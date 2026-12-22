@@ -145,8 +145,9 @@ export type DownloaderClass =
   // stream whose recording the site is still making.
   | { readonly _tag: "not_yet"; readonly at?: string; readonly liveRecording?: true };
 // What the site said it serves only to some signed-in accounts: anyone
-// signed in, one old enough, its members, the accounts its owner lets in.
-export type WallReason = "sign_in" | "age" | "members" | "private";
+// signed in, one old enough, its members, those who pay the site for more,
+// the accounts its owner lets in.
+export type WallReason = "sign_in" | "age" | "members" | "premium" | "private";
 // Why a downloader couldn't, as its adapter tells it, or Sites for a
 // ceiling it stopped the probe at:
 // - `no_reader`: it doesn't read this link, and no request went out;
@@ -157,7 +158,8 @@ export type WallReason = "sign_in" | "age" | "members" | "private";
 //   with;
 // - `turned_away`: the site turned this connection away, not the account,
 //   as YouTube's "confirm you're not a bot" and Reddit's "blocked by network
-//   security", which any sign-in passes, whatever user agent it came with;
+//   security", which any sign-in passes, whatever user agent it came with,
+//   or as YouTube refusing every request, which none may;
 // - `nothing`: it read the page and found nothing it can download;
 // - `unreadable`: a reply it couldn't parse, a crash, a reader of its own
 //   it marks broken or a client rule of its own, and every error it doesn't
@@ -196,6 +198,10 @@ export interface Gone {
   // What the tool answered, where it tells a removed item from one asked
   // for by an id the tool doesn't know it by, as the ids a list held.
   readonly raw?: string;
+  // The site said the item is there but private, which an account its owner
+  // lets in still sees: Sites asks for one for a link a person added, never
+  // for each entry of a list.
+  readonly private?: true;
 }
 export type DownloaderError = EngineError<DownloaderClass> | Gone | SpawnError;
 export type ProcessorError = EngineError<ProcessorClass> | SpawnError;

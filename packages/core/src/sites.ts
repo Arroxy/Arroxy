@@ -82,6 +82,7 @@ import type {
   ThumbnailPick,
   ToolName,
   ToolRef,
+  Gone,
   WallReason,
 } from "@arroxy/engine/values";
 import { type Claim, Spawner } from "@arroxy/engine/values";
@@ -3147,6 +3148,9 @@ export interface SignInWhy {
     readonly route: string;
     readonly rounds: number;
     readonly stamp: Micros;
+    // The account the site turned the connection away with
+    // (`signInAccount`): another one is new to it.
+    readonly account?: string;
   };
 }
 // What the turns kept with a wait say it waits for, beside a sign-in
@@ -3169,8 +3173,12 @@ const waitingOf = (w: {
 // How many newer sets of tools that can't read a page either end its wait
 // as `not_read`: a yt-dlp comes every few weeks, so about two months.
 const ROUNDS = 3;
-// How long each wait in a row lasts before one download tries a site that
-// turned the connection away again.
+// How long each wait in a row lasts before one download tries a page again
+// that no downloader could read, with the tools it was tried with: most need a
+// newer one, but an answer of the site's that no downloader tells apart, as
+// that it is still at work on a video, passes by itself.
+const UNREAD_PACES = [1, 3, 6, 12, 24].map((h) => h * 3_600 * 1_000_000);
+// The same for a site that turned the connection away.
 const AWAY_PACES = [30, 60, 120, 240, 360].map((m) => m * 60 * 1_000_000);
 // The why a `sites_identities` row kept, if a core wrote one.
 const keptWhy = (kept: string | null | undefined): SignInWhy | undefined => {
@@ -3255,9 +3263,10 @@ const wireTried = (turns: ReadonlyArray<Tried>) =>
 //   about the page;
 // - `failed`: a person must act: `refusal`, the account tried and was
 //   refused, as before the ladder (a wait for another account, or a
-//   wall's reason); `off`, the site's sign-in is Off and a sign-in might have
-//   changed an answer; else `not_read`, or the failure the last turn's
-//   code that names one named (Sites keeps it beside the turns).
+//   wall's reason, unless the site turned away the connection alone);
+//   `off`, the site's sign-in is Off and a sign-in might have changed an
+//   answer; else `not_read`, or the failure the last turn's code that names
+//   one named (Sites keeps it beside the turns).
 // `site.signIn`: `none` where the site takes no sign-in; `site.switched`:
 // the step's item already went out as the other identity; `site.own`: the
 // task's own probe, never an entry's or that of a task a list added.
@@ -3270,7 +3279,7 @@ export type LadderEnd =
     }
   | { readonly _tag: "failed"; readonly on: "refusal" | "off" | "not_read" };
 const isWallReason = (a: Tried["answer"]): a is WallReason =>
-  a === "sign_in" || a === "age" || a === "members" || a === "private";
+  a === "sign_in" || a === "age" || a === "members" || a === "premium" || a === "private";
 const isRefusal = (a: Tried["answer"]) =>
   a === "refused" || a === "turned_away" || a === "bot_check" || isWallReason(a);
 // What a sign-in may change: a refusal, a page read empty or not read, and
@@ -4828,9 +4837,19 @@ export const makeSites = Effect.fn(function* (deps: {
   ];
   // Which of a site's downloads tries again first, by what they wait for and
   // who reads them: each set of downloaders has versions of its own.
-  const tries = { page_unread: makeTries([]), turned_away: makeTries(AWAY_PACES) };
-  const triesKey = (w: Waiting, site: string, route: string, readers: ReadonlyArray<string>) =>
-    `again:${w}:${site}:${route}:${readers.join("+")}`;
+  const tries = { page_unread: makeTries(UNREAD_PACES), turned_away: makeTries(AWAY_PACES) };
+  // One group of waiting downloads: with `account`, those the site turned
+  // away signed in with it, whose failures say nothing of another's.
+  const triesKey = (
+    w: Waiting,
+    site: string,
+    route: string,
+    readers: ReadonlyArray<string>,
+    account: string | undefined,
+  ) =>
+    `again:${w}:${site}:${route}:${readers.join("+")}${
+      w === "turned_away" && account !== undefined ? `:${account}` : ""
+    }`;
   // The steps trying again now, until their probe ends or they wait again.
   // `hold`: the one the try is to get past.
   type Trying = { readonly waiting: Waiting; readonly key: string };
@@ -4928,15 +4947,29 @@ export const makeSites = Effect.fn(function* (deps: {
       const at = yield* now;
       const identity = triedSignedIn && signedIn ? "signed_in" : "anonymous";
       const readers = readersOf(link, identity, kept.tried);
-      const key = triesKey(waiting, site, route, readers);
+      const account =
+        identity === "signed_in" && signedIn ? signInAccount(st.credential) : undefined;
+      const key = triesKey(waiting, site, route, readers, account);
       const versions = yield* versionsNow(readers);
-      const had = kept.wait ?? { tools: {}, route, rounds: 0, stamp: 0 };
+      const had: Omit<NonNullable<SignInWhy["wait"]>, "held"> = kept.wait ?? {
+        tools: {},
+        route,
+        rounds: 0,
+        stamp: 0,
+      };
       const pressed = tryAt !== undefined && tryAt > (kept.wait?.stamp ?? row.at);
       if (pressed && waiting === "page_unread") yield* host.lookForNewerTools;
       const w = { id, since: row.at, stamp: had.stamp, versions, pressed };
-      // Another route is as new to a site that turned the last one away.
+      // Another route, or another account but the one the site refused the
+      // item, is as new to a site that turned the last one away.
       const fresh =
-        untried(had.tools, versions) || (waiting === "turned_away" && had.route !== route);
+        untried(had.tools, versions) ||
+        (waiting === "turned_away" &&
+          (had.route !== route ||
+            (account !== undefined &&
+              had.account !== undefined &&
+              account !== had.account &&
+              account !== kept.refusedSignIn)));
       const tools = { ...had.tools, ...versions };
       const hold = (until?: Micros) =>
         waitHold(
@@ -4955,7 +4988,14 @@ export const makeSites = Effect.fn(function* (deps: {
         if (rounds >= ROUNDS) return { _tag: "end", e: notRead(site, kept.tried) } as const;
         yield* keepWho(step, who.key, row.identity, row.at, {
           ...kept,
-          wait: { ...had, held: true, tools, route, rounds },
+          wait: {
+            ...had,
+            held: true,
+            tools,
+            route,
+            rounds,
+            ...(account === undefined ? {} : { account }),
+          },
         });
         turn = tries[waiting].turn(key, { ...w, fresh: false }, at);
       }
@@ -5055,7 +5095,8 @@ export const makeSites = Effect.fn(function* (deps: {
         keys: [
           key,
           ...(waiting === "page_unread" && !own ? [LOOK_KEY] : []),
-          ...(w.lifts ? [signInKey(site)] : []),
+          // Another account may lift what the one it went out with met.
+          ...(w.lifts || waiting === "turned_away" ? [signInKey(site)] : []),
           ...new Set(
             readers.flatMap((d) => {
               const of = toolOf(d);
@@ -5093,7 +5134,10 @@ export const makeSites = Effect.fn(function* (deps: {
   // before any switch.  Signed out makes Sites call `expire`, which every
   // client shows, and the step waits for a new sign-in; an answer that says
   // neither, such as a rate limit or an outage, backs the step off and
-  // leaves the sign-in alone; otherwise a step with no identity left to
+  // leaves the sign-in alone.  Where a probe's ladder says the site turned
+  // the connection away, a sign-in that works, or no answer about it, leaves
+  // the connection as the cause, and the step waits for the site to take it
+  // again (`connectionAlone`).  Otherwise a step with no identity left to
   // switch to waits for another account: `no_access` where the site said
   // the sign-in works, `refused` where it has no such request or refused
   // the client, or a wall's age or members; it fails with any other
@@ -5475,20 +5519,26 @@ export const makeSites = Effect.fn(function* (deps: {
     });
     const who = signed.who;
     // `e` as a turn of a probe's ladder: a downloader's own answer, a
-    // wall's reason, or an anonymous `gone` from the task's own probe at a
-    // site where a private item reads as gone.  A walk's entries, and the
-    // tasks it added, never each spend the account: their gone is gone.
+    // wall's reason, or what is gone where an account may still see it: the
+    // site said it is private, or, signed out, its rule says a private item
+    // reads as gone.  That is for the task's own probe alone: a walk's
+    // entries, and the tasks it added, never each spend the account, so
+    // their gone is gone.
+    const goneAnswer = (g: Gone) =>
+      !ownProbe(step) || signed.fromList === true
+        ? undefined
+        : g.private === true && takesSignIn(site)
+          ? "private"
+          : who?.identity === "anonymous" &&
+              !who.switched &&
+              signInRuleOf(site)?.privateLooksGone === true
+            ? "gone"
+            : undefined;
     const answer: Tried["answer"] | undefined =
       signed.ladder === undefined || who === undefined
         ? undefined
         : e._tag === "gone"
-          ? ownProbe(step) &&
-            signed.fromList !== true &&
-            who.identity === "anonymous" &&
-            !who.switched &&
-            signInRuleOf(site)?.privateLooksGone === true
-            ? "gone"
-            : undefined
+          ? goneAnswer(e)
           : e._tag !== "engine_error"
             ? undefined
             : e.class._tag === "downloader"
@@ -5518,6 +5568,16 @@ export const makeSites = Effect.fn(function* (deps: {
     const backoffOnRoute = (after?: number, noAnswer?: true, fromSite?: true) =>
       Effect.flatMap(host.routeDownAfter(signed.route, at), (hold) =>
         hold === undefined ? backoff(after, noAnswer, fromSite) : ended({ _tag: "hold", hold }),
+      );
+    // `stillSignedIn` for this attempt's account, asked at most once.
+    let known: { readonly answer: boolean | "client" | undefined } | undefined;
+    const knowsAccount = (credential: Credential, route: Route) =>
+      Effect.suspend(() =>
+        known !== undefined
+          ? Effect.succeed(known.answer)
+          : Effect.tap(stillSignedIn(site, credential, route), (answer) =>
+              Effect.sync(() => void (known = { answer })),
+            ),
       );
     // Another identity may help: the site said so (`wall`), asked the
     // account to confirm it's a person (`account_check`), refused the
@@ -5582,7 +5642,7 @@ export const makeSites = Effect.fn(function* (deps: {
         // refused the client too.
         const asks = signInRuleOf(site)?.stillSignedIn !== undefined;
         if (a.identity === "signed_in" && credential !== undefined && !clientBound) {
-          const check = yield* stillSignedIn(site, credential, route);
+          const check = yield* knowsAccount(credential, route);
           if (check === "client") {
             if (credential.userAgent === undefined) return yield* needsAgent;
             clientBound = true;
@@ -5686,6 +5746,10 @@ export const makeSites = Effect.fn(function* (deps: {
             mine.flatMap((t) => (t.version === undefined ? [] : [[t.engine, t.version]])),
           ),
         }));
+        const account =
+          a.identity === "signed_in" && signed.credential !== undefined
+            ? signInAccount(signed.credential)
+            : undefined;
         // Its wait so far, going on with what this ladder tried.
         const waitOf = (waiting: Waiting, held: boolean) =>
           Effect.gen(function* () {
@@ -5702,13 +5766,14 @@ export const makeSites = Effect.fn(function* (deps: {
               route: a.route,
               rounds: (had?.rounds ?? 0) + (newer ? 1 : 0),
               stamp: yield* stamped,
+              ...(account === undefined ? {} : { account }),
             };
           });
         const waits = (waiting: Waiting, as: Identity["_tag"]) =>
           Effect.gen(function* (): Effect.fn.Return<SiteEnded<never>> {
             const mineNow = {
               waiting,
-              key: triesKey(waiting, site, a.route, readers),
+              key: triesKey(waiting, site, a.route, readers, account),
             };
             trailEnded(id);
             const before = trying.get(id);
@@ -5743,6 +5808,18 @@ export const makeSites = Effect.fn(function* (deps: {
               ),
             };
           });
+        // Whether the site turned away the connection, not the account: it
+        // still knows the account, or doesn't answer that either.  A site
+        // with no way to ask may mean the sign-in, which a stale one meets
+        // too, so there the sign-in is asked for anew.
+        const connectionAlone = Effect.gen(function* () {
+          const { credential, route } = signed;
+          if (waiting !== "turned_away" || client !== undefined || credential === undefined)
+            return false;
+          if (signInRuleOf(site)?.stillSignedIn === undefined) return false;
+          const check = yield* knowsAccount(credential, route);
+          return check === true || check === undefined;
+        });
         // On to the other identity, or a wait for one, which says nothing to
         // the downloads that wait as this one did: the next has its turn now.
         const otherwise = (refusal: "client" | undefined, w: SignInWhy) =>
@@ -5778,6 +5855,8 @@ export const makeSites = Effect.fn(function* (deps: {
           case "failed":
             if (end.on === "off" && waiting !== undefined)
               return yield* waits(waiting, "signed_in");
+            if (end.on === "refusal" && waiting !== undefined && (yield* connectionAlone))
+              return yield* waits(waiting, a.identity);
             // A list inside another that can't be read ends, so the list
             // around it goes on without it.
             if (

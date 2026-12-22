@@ -290,6 +290,41 @@ it("a trouble's row words a site that didn't answer as the trouble, never as one
   expect(row).not.toContain("Try now");
 });
 
+it("a row for several downloads that wait for a sign-in names none of their reasons, such as one's members-only video, while one download's names its own", () => {
+  const t = translator("en", { en });
+  const x = {
+    t,
+    has: () => true,
+    code: ((kind, c) => text(t, kind, c)) as Words["code"],
+  } as unknown as Words;
+  // Hand-written, modeled on a held download's record (records.ts,
+  // TaskRecord; codes.ts, `sign_in`).
+  const waiting = (why: string) =>
+    ({
+      state: {
+        _tag: "queued",
+        wait: {
+          _tag: "held",
+          hold: { code: "sign_in", message: "", params: { site: "example.com", why } },
+        },
+      },
+      steps: [],
+    }) as unknown as Task;
+  const own = {
+    age: "Age-restricted: sign in to example.com",
+    members: "Members only: sign in to example.com",
+    premium: "Premium only: sign in to example.com",
+    private: "Private: sign in to example.com",
+  };
+  for (const [why, title] of Object.entries(own)) {
+    expect(statusText(x, statusOf(waiting(why)))).toBe(title);
+    expect(statusText(x, troubleStatus(waiting(why), undefined, 1))).toBe(title);
+    expect(statusText(x, troubleStatus(waiting(why), undefined, 15))).toBe(
+      "Waiting for a sign-in to example.com",
+    );
+  }
+});
+
 // Bug: a download the site's request cap held read "Spacing requests to
 // YouTube", which reads as seconds, though it waits for a download to end.
 it("a download the site's request cap holds says it waits for another of the site's downloads to finish, and one its spacing holds that it spaces requests", () => {

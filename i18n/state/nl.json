@@ -1307,15 +1307,15 @@
       "meaning": "f5d3899a7fe88e3a"
     },
     "hold.sign_in": {
-      "hash": "491a92a35fa2d89b",
-      "meaning": "243162e265cc3327",
+      "hash": "1496862bda99ed34",
+      "meaning": "bf24f594b487bb46",
       "terms": {
         "sign-in": "aanmelding",
         "browser": "browser",
         "account": "account"
       },
       "review": "ok",
-      "back": "Waiting for a sign-in to {site}; expired: a new sign-in; refused: another sign-in; no_access, account_age, account_members: another account at {site}; user_agent: a sign-in to {site} from a recognized browser."
+      "back": "{why, select, sign_in {Waiting to sign in at {site}} age {Age limit: sign in at {site}} members {For members only: sign in at {site}} premium {Only with Premium: sign in at {site}} private {Private: sign in at {site}} unknown {Waiting to sign in at {site}} connection {Waiting to sign in at {site}} e"
     },
     "hold.account_check": {
       "hash": "e4109a3ddcf9227c",
@@ -12065,6 +12065,28 @@
       },
       "review": "ok",
       "back": "Task {id}{titled, select, true { \"{title}\"} other {}} is still waiting: {why}"
+    },
+    "failure.not_live": {
+      "hash": "ec25f5e2e5b764af",
+      "meaning": "cdc4f8b2825e0538",
+      "terms": {
+        "channel": "kanaal"
+      },
+      "review": "ok",
+      "back": "This channel is not live now"
+    },
+    "hold_help.sign_in.premium": {
+      "hash": "8a73ef97f4f04439",
+      "meaning": "1a2c32a0b817f887",
+      "review": "ok",
+      "back": "{site} only plays this if you have a Music Premium subscription.",
+      "polished": true
+    },
+    "tried.premium": {
+      "hash": "2e46247f4525d772",
+      "meaning": "ab380e304773869a",
+      "review": "ok",
+      "back": "{identity, select, signed_in {Signed in: {site} told {engine} this is for Premium members.} other {Not signed in: {site} told {engine} this is for Premium members.}}"
     },
     "notice.old_data_asks": {
       "hash": "2aa184584bf66182",

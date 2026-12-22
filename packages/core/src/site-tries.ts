@@ -6,9 +6,9 @@
 // `ended` how its try ended.  A try that gets through, one the user pressed
 // Try now for included, lets go every download whose wait began before it,
 // at the site's own pacing.  With a version it hasn't tried yet, the third
-// try in a row that fails the same way passes those versions over for the
-// rest, which wait for the next.  With versions it has tried, only time lets
-// one go, at `paces`.
+// such try in a row that fails the same way passes those versions over for
+// the rest, which wait for the next.  With versions it has tried, only time
+// lets one go, at `paces`, and its failure counts toward no such three.
 //
 // The paces begin again once no download waits there.  All is kept in memory
 // alone, so after a start they and the count begin again too.  A try that
@@ -43,8 +43,8 @@ export const updated = (tried: Versions, now: Versions, of?: ReadonlyArray<strin
 export type Turn =
   // It tries now, telling `ended` how it went.
   | { readonly _tag: "go" }
-  // Another tries, or its time hasn't come; `until` absent, only a newer
-  // version or another's success lets it go.
+  // Another tries, or its time hasn't come; `until` absent, as with no
+  // paces, only a newer version or another's success lets it go.
   | { readonly _tag: "wait"; readonly until?: Micros }
   // Others tried these versions and failed: they count as tried for it too.
   | { readonly _tag: "passed_over" };
@@ -55,7 +55,13 @@ interface Waiters {
   failed: number;
   // When a try last got through, on the stamp clock.
   opened?: Micros;
-  trial?: { readonly id: string; readonly at: Micros; readonly pressed: boolean };
+  // `fresh`: with a version, or a route, new to it.
+  trial?: {
+    readonly id: string;
+    readonly at: Micros;
+    readonly pressed: boolean;
+    readonly fresh: boolean;
+  };
   // When one of them last tried.
   last?: Micros;
   // When time lets the next one go, and how many timed waits came before;
@@ -137,7 +143,7 @@ export const makeTries = (paces: ReadonlyArray<Micros>) => {
       }
       s.versions = { ...s.versions, ...w.versions };
       const go = () => {
-        s.trial = { id: w.id, at, pressed: w.pressed };
+        s.trial = { id: w.id, at, pressed: w.pressed, fresh: w.fresh };
         return { _tag: "go" } as const;
       };
       if (w.pressed) return go();
@@ -153,7 +159,7 @@ export const makeTries = (paces: ReadonlyArray<Micros>) => {
         return { _tag: "wait", until: t.at + LEASE };
       return go();
     },
-    /** When time lets the next of them go; none where only a newer version does. */
+    /** When time lets the next of them go; none before one has waited, or with no paces. */
     nextAt: (key: string): Micros | undefined => all.get(key)?.next?.at,
     /**
      * Where `id`'s wait, which began at `since`, stands: when one of them
@@ -195,7 +201,7 @@ export const makeTries = (paces: ReadonlyArray<Micros>) => {
         s.last = at;
         // A try the user pressed for says nothing of the next one's time.
         const counts = mine && !trial.pressed;
-        if (counts) s.failed++;
+        if (counts && trial.fresh) s.failed++;
         if (counts || s.next === undefined || s.next.at <= at)
           schedule(s, s.next === undefined ? 0 : s.next.waits + 1, at);
       }

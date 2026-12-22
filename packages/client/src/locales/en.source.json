@@ -717,8 +717,8 @@
       "note": "Queue status: Arroxy follows the computer's own proxy setting (often turned on by a VPN app), and that proxy doesn't accept connections, so downloads wait until it does or the setting changes."
     },
     "sign_in": {
-      "text": "{why, select, sign_in {Waiting for a sign-in to {site}} age {Waiting for a sign-in to {site}} members {Waiting for a sign-in to {site}} private {Waiting for a sign-in to {site}} unknown {Waiting for a sign-in to {site}} connection {Waiting for a sign-in to {site}} expired {Waiting for a new sign-in to {site}} chosen {Waiting for a sign-in to {site}} own_list {Waiting for a sign-in to {site}} refused {Waiting for another sign-in to {site}} no_access {Waiting for another account at {site}} account_age {Waiting for another account at {site}} account_members {Waiting for another account at {site}} user_agent {Waiting for a sign-in to {site} from its browser} other {Waiting for a sign-in to {site}}}",
-      "note": "Queue status: the task waits for the person to sign in. {why} is why: expired means a sign-in that worked has stopped working, so a new one is needed. {site} is the website's name."
+      "text": "{why, select, sign_in {Waiting for a sign-in to {site}} age {Age-restricted: sign in to {site}} members {Members only: sign in to {site}} premium {Premium only: sign in to {site}} private {Private: sign in to {site}} unknown {Waiting for a sign-in to {site}} connection {Waiting for a sign-in to {site}} expired {Waiting for a new sign-in to {site}} chosen {Waiting for a sign-in to {site}} own_list {Waiting for a sign-in to {site}} refused {Waiting for another sign-in to {site}} no_access {Waiting for another account at {site}} account_age {Waiting for another account at {site}} account_members {Waiting for another account at {site}} user_agent {Waiting for a sign-in to {site} from its browser} other {Waiting for a sign-in to {site}}}",
+      "note": "Queue status: the task waits for the person to sign in. {why} is why: age, members, premium and private name in a word or two what the site said of the video, then what to do, and are kept as short as the English; premium is the site's paid plan, such as YouTube Music Premium; expired means a sign-in that worked has stopped working, so a new one is needed. {site} is the website's name."
     },
     "page_unread": {
       "text": "Can't read {site} yet",
@@ -851,6 +851,10 @@
     "no_tool_for_platform": {
       "text": "{tool} has no build for this computer",
       "note": "Error: a helper tool is not available for this computer's system or processor. {tool} is the tool's name. Same as the notice."
+    },
+    "not_live": {
+      "text": "This channel isn't live now",
+      "note": "Error: the link is a channel's live page and nobody is streaming there now. Keep it short."
     },
     "live_not_supported_yet": {
       "text": "This is a live stream, which Arroxy can't record yet",
@@ -2920,6 +2924,10 @@
         "text": "{site} shows this only to accounts its owner lets in. Sign in to {site} with one, and the download goes on by itself.",
         "note": "Help sentence under a paused download: the site said this is for members or accounts its owner approved; signing in with such an account makes the download continue automatically. {site} is the website's name."
       },
+      "premium": {
+        "text": "{site} plays this only to Music Premium members.",
+        "note": "Help line under a waiting download: the site plays this song or video only to people who pay for YouTube Music Premium, so an account with it is needed. Keep it short. Music Premium is a product name, not translated. {site} is the website's name."
+      },
       "private": {
         "text": "{site} shows this only to accounts its owner lets in. Sign in to {site} with one, and the download goes on by itself.",
         "note": "Help sentence under a paused download: the site said this is private and only for accounts its owner approved; signing in with such an account makes the download continue automatically. {site} is the website's name."
@@ -3098,6 +3106,10 @@
     "members": {
       "text": "{identity, select, signed_in {Signed in, {engine} was told by {site} that this is for accounts its owner lets in.} other {Not signed in, {engine} was told by {site} that this is for accounts its owner lets in.}}",
       "note": "One line of \"What Arroxy tried\" under a download's reason: what one downloader answered at one attempt. {identity} says whether the attempt used the person's sign-in; {engine} is the downloader's name, such as yt-dlp; {site} is the website's name."
+    },
+    "premium": {
+      "text": "{identity, select, signed_in {Signed in, {engine} was told by {site} that this is for Premium members.} other {Not signed in, {engine} was told by {site} that this is for Premium members.}}",
+      "note": "One line of \"What Arroxy tried\" under a download's reason: what one downloader answered at one attempt; Premium is the site's paid plan, a product name. {identity} says whether the attempt used the person's sign-in; {engine} is the downloader's name, such as yt-dlp; {site} is the website's name."
     },
     "private": {
       "text": "{identity, select, signed_in {Signed in, {engine} was told by {site} that this is for accounts its owner lets in.} other {Not signed in, {engine} was told by {site} that this is for accounts its owner lets in.}}",

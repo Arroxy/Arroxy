@@ -131,15 +131,21 @@ type Obj = { readonly [k: string]: Json };
 // ---- Errors.
 
 // One row of the error table: an ERROR line yt-dlp printed, and who spoke
-// (`DownloaderClass`).  `gone` is the item removed at its site; every other
-// outcome is the class of an engine error with the row's code.  A row is
+// (`DownloaderClass`).  `gone` is the item removed at its site, and `private`
+// one the site says is there but private (`Gone`); every other outcome is
+// the class of an engine error with the row's code.  A row is
 // the site's word (`wall`, `final`) only where yt-dlp relays the site's own
 // answer, such as YouTube's playability reason; yt-dlp's own "log in" is
 // often a guess from a status or a page it couldn't parse, so `refused`.
 export interface ErrorRule {
   readonly match: RegExp;
+  // The row holds only where a warning of the run matches this too, for an
+  // ERROR line that says nothing of its cause.
+  readonly warned?: RegExp;
+  // The row holds for a probe alone.
+  readonly probing?: true;
   readonly code: string;
-  readonly outcome: "gone" | DownloaderClass;
+  readonly outcome: "gone" | "private" | DownloaderClass;
   // The matched ERROR line is the error's `raw`, without yt-dlp's advice
   // about its own flags, where the code alone loses what the site said, such
   // as which status, or its own words for turning a run away.
@@ -193,16 +199,36 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     code: "geo_restricted",
     outcome: final,
   },
+  // No request to YouTube's player API got an answer for the video, and a
+  // refusal of one is only warned of (`_video.py`, 2026.12.12); or each was
+  // answered with another video: it turned this connection away.
+  {
+    match: /Failed to extract any player response/i,
+    warned: /Unable to download API page: HTTP Error (?:403|429)\b/,
+    code: "page_turned_away",
+    outcome: turnedAway,
+    keepsLine: true,
+    said: true,
+  },
+  {
+    match: /Your IP is likely being blocked/i,
+    code: "page_turned_away",
+    outcome: turnedAway,
+    keepsLine: true,
+    said: true,
+  },
   // YouTube's country block on a rights holder's claim, which says
   // "copyright" but leaves the video up elsewhere.
   { match: /blocked it in your country/i, code: "blocked_in_country", outcome: final },
-  // YouTube's answer for a live stream that has ended while it makes the
+  // YouTube's answers for a live stream that has ended while it makes the
   // recording (live_status post_live), which it gives no time for.
   {
-    match: /live stream recording is not available/i,
+    match: /live stream recording is not available|This live event has ended/i,
     code: "live_processing",
     outcome: { _tag: "not_yet", liveRecording: true },
   },
+  // A channel's live link while nobody is live (`UserNotLive`).
+  { match: /channel is not currently live/i, code: "not_live", outcome: final },
   {
     match: /Premieres? (?:in|will begin)|live event will begin/i,
     code: "upcoming",
@@ -237,6 +263,13 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     match: /members[- ]only|Join this channel/i,
     code: "members_only",
     outcome: { _tag: "wall", reason: "members" },
+  },
+  {
+    match: /only available to Music Premium members/i,
+    code: "premium_only",
+    outcome: { _tag: "wall", reason: "premium" },
+    keepsLine: true,
+    said: true,
   },
   // YouTube's refusal of the connection, which a sign-in passes whatever
   // user agent it came with, so not `bot_check`.
@@ -275,7 +308,7 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     code: "unsupported_url",
     outcome: { _tag: "downloader", why: "no_reader" },
   },
-  { match: /Private video|This video is private/i, code: "private", outcome: "gone" },
+  { match: /Private video|This video is private/i, code: "private", outcome: "private" },
   {
     match: /has been terminated|closed their (?:YouTube )?account/i,
     code: "account_closed",
@@ -296,6 +329,16 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     match: /formats have been skipped as they are missing a URL/i,
     code: "streamed_only",
     outcome: final,
+  },
+  // One of YouTube's two code challenges, the signature's or `n`, went
+  // unsolved and left no media, which a newer yt-dlp solves; a download
+  // whose links came from a probe asks for new ones first, as below.
+  {
+    match: /Requested format is not available/i,
+    warned: /(?:n challenge|Signature) solving failed/,
+    probing: true,
+    code: "challenge_unsolved",
+    outcome: notReadable,
   },
   { match: /Requested format is not available/i, code: "format_unavailable", outcome: reprobe },
   // A subtitle URL that expired with the rest of the info.
@@ -343,6 +386,13 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     code: "http_status",
     outcome: refused,
     keepsLine: true,
+  },
+  // A YouTube channel or playlist that isn't there, whose tab the API
+  // answers 404.
+  {
+    match: /\[youtube:tab\] [^\s:]+: Unable to download API page: HTTP Error 404/i,
+    code: "no_files",
+    outcome: final,
   },
   // Any other refusal of yt-dlp's request for a page or an API's data, a
   // 404 included: this downloader couldn't, which says nothing sure about
@@ -415,8 +465,9 @@ const errorLines = (stderr: ReadonlyArray<string>): ReadonlyArray<string> => {
 };
 
 // What a failed run means, from its stderr's ERROR lines; warnings never
-// decide it, since yt-dlp warns about what it then works around (the probe
-// reads one warning as an error: why an item has no media, see `probe`).
+// decide it alone, since yt-dlp warns about what it then works around (the
+// probe reads one warning as an error: why an item has no media, see
+// `probe`): they only tell apart the causes of one ERROR line (`warned`).
 // An error the table doesn't know, or a run that died without one, is
 // `unreadable` with the tool's last lines as `raw`: its warnings left out, but the
 // lines of a program it runs, such as FFmpeg's reason for stopping, which
@@ -442,9 +493,15 @@ const wordsOf = (line: string): { readonly said?: string } => {
     .trim();
   return said === "" ? {} : { said };
 };
-export const classify = (stderr: ReadonlyArray<string>): DownloaderError => {
+export const classify = (stderr: ReadonlyArray<string>, probing = false): DownloaderError => {
   const errors = errorLines(stderr);
-  const rule = errorTable.find((r) => errors.some((l) => r.match.test(l)));
+  const warned = (r: RegExp) => stderr.some((l) => l.startsWith("WARNING:") && r.test(l));
+  const rule = errorTable.find(
+    (r) =>
+      errors.some((l) => r.match.test(l)) &&
+      (r.warned === undefined || warned(r.warned)) &&
+      (r.probing !== true || probing),
+  );
   if (rule === undefined) {
     // FFmpeg ends each progress update with a bare `\r`, so one of its
     // lines can hold hundreds; an `ERROR:` line holds its own, which a
@@ -466,6 +523,7 @@ export const classify = (stderr: ReadonlyArray<string>): DownloaderError => {
     });
   }
   if (rule.outcome === "gone") return { _tag: "gone" };
+  if (rule.outcome === "private") return { _tag: "gone", private: true };
   if (rule.outcome._tag === "backoff" && rule.outcome.unresolved !== undefined) {
     const named = errors.map(unresolvedIn).find((c) => c?.unresolved?.host !== undefined);
     return engineError(rule.code, named ?? rule.outcome);
@@ -3357,7 +3415,7 @@ const channelPage = (l: Listing, root: string) =>
       l.run,
       l.requests,
     );
-    if (ran.exit !== 0) return yield* Effect.fail(classify(ran.stderr));
+    if (ran.exit !== 0) return yield* Effect.fail(classify(ran.stderr, true));
     return dump;
   });
 
@@ -3576,7 +3634,7 @@ const listProbe = (l: Listing) =>
         if (ran.stopped !== undefined) return ran.stopped;
         if (ran.exit !== 0) {
           if (!errorLines(ran.stderr).some((e) => MISSING_TAB.test(e)))
-            return yield* Effect.fail(classify(ran.stderr));
+            return yield* Effect.fail(classify(ran.stderr, true));
           missingTab = true;
         }
         // A cursor whose row didn't come at all: the list ended before it.
@@ -4060,7 +4118,7 @@ const instance = (
             run,
             requests,
           );
-          if (ran.exit !== 0) return yield* Effect.fail(classify(ran.stderr));
+          if (ran.exit !== 0) return yield* Effect.fail(classify(ran.stderr, true));
           told.push(...ran.stderr);
           let info: Json | undefined;
           try {

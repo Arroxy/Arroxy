@@ -1320,18 +1320,15 @@
       "meaning": "f5d3899a7fe88e3a"
     },
     "hold.sign_in": {
-      "hash": "491a92a35fa2d89b",
-      "meaning": "243162e265cc3327",
-      "review": "ok",
-      "back": "Waiting for a sign-in to {site}; expired: a new sign-in; refused: a repeated sign-in; no_access, account_age, account_members: another account at {site}; user_agent: a sign-in to {site} from a browser known to the site.",
-      "notes": "In user_agent, \"из браузера, известного сайту\" reads more naturally than \"из известного сайту браузера\".",
-      "polished": true,
+      "hash": "1496862bda99ed34",
+      "meaning": "bf24f594b487bb46",
       "terms": {
         "sign-in": "вход",
         "browser": "браузер",
         "account": "аккаунт"
       },
-      "objection": "The user_agent branch asks for a browser the site recognizes without tying it to the particular browser used to sign in. (read back as: sign_in/age/members/private/unknown/connection/chosen/own_list/other: Waiting for sign-in to {site}. expired: Wait"
+      "review": "ok",
+      "back": "{why, select, sign_in {Waiting for login on {site}} age {Age restriction: log in on {site}} members {For sponsors only: log in on {site}} premium {Only with Premium: log in on {site}} private {Restricted access: log in on {site}} unknown {Waiting for login on {site}} connection {Waiting for login on"
     },
     "hold.account_check": {
       "hash": "e4109a3ddcf9227c",
@@ -12086,6 +12083,28 @@
       },
       "review": "ok",
       "back": "Task {id}{titled, select, true { \"{title}\"} other {}} is still waiting: {why}"
+    },
+    "failure.not_live": {
+      "hash": "ec25f5e2e5b764af",
+      "meaning": "cdc4f8b2825e0538",
+      "terms": {
+        "channel": "канал"
+      },
+      "review": "ok",
+      "back": "There is no live broadcast on this channel right now"
+    },
+    "hold_help.sign_in.premium": {
+      "hash": "8a73ef97f4f04439",
+      "meaning": "1a2c32a0b817f887",
+      "review": "ok",
+      "back": "{site} plays this only for Music Premium subscribers."
+    },
+    "tried.premium": {
+      "hash": "2e46247f4525d772",
+      "meaning": "ab380e304773869a",
+      "review": "ok",
+      "back": "{identity, select, signed_in {With login: {site} told {engine} that this is only for Premium subscribers.} other {Without login: {site} told {engine} that this is only for Premium subscribers.}}",
+      "notes": "Use «Вход выполнен» and «Вход не выполнен» as status labels because «С входом» sounds unnatural in this diagnostic."
     },
     "notice.old_data_asks": {
       "hash": "2aa184584bf66182",

@@ -1088,15 +1088,18 @@
       "meaning": "f5d3899a7fe88e3a"
     },
     "hold.sign_in": {
-      "hash": "491a92a35fa2d89b",
-      "meaning": "243162e265cc3327",
+      "hash": "1496862bda99ed34",
+      "meaning": "bf24f594b487bb46",
+      "review": "ok",
+      "back": "{why, select, sign_in {Waiting to sign in to {site}} age {Restricted by age: sign in to {site}} members {For members only: sign in to {site}} premium {For Premium subscribers only: sign in to {site}} private {Private: sign in to {site}} unknown {Waiting to sign in to {site}} connection {Waiting to s",
+      "notes": "Use «قيود عمرية» in the age branch because «مقيّد بالعمر» sounds like a literal translation in an Arabic status label.",
+      "polished": true,
       "terms": {
         "sign-in": "تسجيل الدخول",
         "browser": "متصفح",
         "account": "حساب"
       },
-      "review": "ok",
-      "back": "Waiting for a sign-in to {site}; expired: a new sign-in; refused: another sign-in; no_access, account_age, account_members: another account at {site}; user_agent: a sign-in to {site} from a browser it recognizes."
+      "objection": "The browser branch asks for a browser the site recognizes, while the source specifies the browser associated with the sign-in. (read back as: {why, select, sign_in {Waiting for a sign-in to {site}} age {Age restrictions: sign in to {site}} members {M"
     },
     "hold.account_check": {
       "hash": "e4109a3ddcf9227c",
@@ -10695,6 +10698,27 @@
       },
       "review": "ok",
       "back": "Task {id}, optionally titled “{title}”, is still waiting for this reason: {why}"
+    },
+    "failure.not_live": {
+      "hash": "ec25f5e2e5b764af",
+      "meaning": "cdc4f8b2825e0538",
+      "terms": {
+        "channel": "قناة"
+      },
+      "review": "ok",
+      "back": "There is no live broadcast on this channel now"
+    },
+    "hold_help.sign_in.premium": {
+      "hash": "8a73ef97f4f04439",
+      "meaning": "1a2c32a0b817f887",
+      "review": "ok",
+      "back": "{site} allows only Music Premium subscribers to play this content."
+    },
+    "tried.premium": {
+      "hash": "2e46247f4525d772",
+      "meaning": "ab380e304773869a",
+      "review": "ok",
+      "back": "{identity, select, signed_in {With sign-in, {site} informed the {engine} tool that this content is reserved for Premium subscribers.} other {Without sign-in, {site} informed the {engine} tool that this content is reserved for Premium subscribers.}}"
     },
     "notice.old_data_asks": {
       "hash": "2aa184584bf66182",

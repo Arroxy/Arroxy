@@ -262,6 +262,10 @@ export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
     : { tone: "running", key: "status.pass.other" };
 };
 
+// Why a sign-in is waited for, where that is the one item's own (contract
+// `SignInWhy`): downloads that wait for the same sign-in differ in it.
+const itemWhys: ReadonlySet<unknown> = new Set(["age", "members", "premium", "private"]);
+
 /**
  * A trouble's line (GLOSSARY.md, trouble), as a row that stands for all
  * `count` of its tasks says it: where the catalog words the trouble for
@@ -273,8 +277,16 @@ export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
  */
 export const troubleStatus = (one: Task, until: string | undefined, count: number): Status => {
   const { ratio: _, ...own } = statusOf(one);
-  // How one task's Try now went is that task's, never its trouble's.
-  const { tried: _tried, ...params } = (own.coded?.params ?? {}) as { readonly tried?: unknown };
+  // How one task's Try now went is that task's, never its trouble's; so is
+  // what the site said of its item, where the row stands for others too.
+  const { tried: _tried, ...rest } = (own.coded?.params ?? {}) as {
+    readonly tried?: unknown;
+    readonly why?: unknown;
+  };
+  const params =
+    count > 1 && own.coded?.code === "sign_in" && itemWhys.has(rest.why)
+      ? { ...rest, why: "sign_in" }
+      : rest;
   const s: typeof own = own.coded === undefined ? own : { ...own, coded: { ...own.coded, params } };
   const many = s.coded !== undefined && s.coded.code in en.trouble;
   if (many)

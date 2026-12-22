@@ -568,15 +568,15 @@
       "meaning": "f5d3899a7fe88e3a"
     },
     "hold.sign_in": {
-      "hash": "491a92a35fa2d89b",
-      "meaning": "243162e265cc3327",
+      "hash": "1496862bda99ed34",
+      "meaning": "bf24f594b487bb46",
       "terms": {
         "sign-in": "inicio de sesión",
         "browser": "navegador",
         "account": "cuenta"
       },
       "review": "ok",
-      "back": "Waiting for a sign-in to {site}; expired: a new sign-in; refused: another sign-in; no_access, account_age, account_members: another account at {site}; user_agent: a sign-in to {site} from a browser it recognizes."
+      "back": "{why, select, sign_in {Waiting to log in to {site}} age {Age restriction: log in to {site}} members {Members only: log in to {site}} premium {Premium only: log in to {site}} private {Private: log in to {site}} unknown {Waiting to log in to {site}} connection {Waiting to log in to {site}} expired {Wa"
     },
     "hold.account_check": {
       "hash": "e4109a3ddcf9227c",
@@ -12100,6 +12100,27 @@
       },
       "review": "ok",
       "back": "The task {id}{titled, select, true { \"{title}\"} other {}} is still waiting: {why}"
+    },
+    "failure.not_live": {
+      "hash": "ec25f5e2e5b764af",
+      "meaning": "cdc4f8b2825e0538",
+      "terms": {
+        "channel": "canal"
+      },
+      "review": "ok",
+      "back": "This channel isn't live right now"
+    },
+    "hold_help.sign_in.premium": {
+      "hash": "8a73ef97f4f04439",
+      "meaning": "1a2c32a0b817f887",
+      "review": "ok",
+      "back": "{site} only plays this for Music Premium members."
+    },
+    "tried.premium": {
+      "hash": "2e46247f4525d772",
+      "meaning": "ab380e304773869a",
+      "review": "ok",
+      "back": "{identity, select, signed_in {With the session signed in: {engine} received a notice from {site} that this is only for Premium members.} other {Without a signed-in session: {engine} received a notice from {site} that this is only for Premium members.}}"
     },
     "notice.old_data_asks": {
       "hash": "2aa184584bf66182",

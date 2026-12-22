@@ -17,6 +17,7 @@ import {
   Spawner,
   type ThumbnailPick,
   type ToolRef,
+  type Walk,
 } from "@arroxy/engine/values";
 import {
   classify,
@@ -140,6 +141,7 @@ const probeWith = (
     ytdlp?: ToolRef;
     ffmpeg?: ToolRef;
     watching?: true;
+    walk?: Walk;
   } = {},
 ) => {
   const { commands, stdin, layer } = playback(script);
@@ -170,6 +172,7 @@ const probeWith = (
         report: rec.report,
         ...(opts.own === undefined ? {} : { own: opts.own }),
         ...(opts.watching === undefined ? {} : { watching: opts.watching }),
+        ...(opts.walk === undefined ? {} : { walk: opts.walk }),
       }),
     );
     return { result, commands, stdin, requests: rec.requests };
@@ -902,6 +905,33 @@ describe("probe", () => {
           class: { _tag: "cooldown" },
         });
         expect(limited.commands).toHaveLength(1);
+        // Bug: with YouTube's code challenge unsolved, which only a newer
+        // yt-dlp solves, and no media left, the look-up tried again shortly
+        // without end.  Both lines from yt-dlp issue 17934.
+        const unsolved =
+          "WARNING: [youtube] aBcDeFgHiJk: n challenge solving failed: Some formats may be missing. Ensure you have a supported JavaScript runtime and challenge solver script distribution installed.";
+        // The signature's warning, the challenge's other half, is hand-written
+        // from yt-dlp's source (`_video.py`, 2026.12.12).
+        const unsigned = unsolved.replace("n challenge", "Signature");
+        for (const warned of [unsolved, unsigned]) {
+          const none = {
+            stderr: [
+              warned,
+              "ERROR: [youtube] aBcDeFgHiJk: Requested format is not available. Use --list-formats for a list of available formats",
+            ],
+            exit: 1,
+          };
+          const asked = yield* probeWith([{ stdout: [storyboards], stderr: [warned] }, none], {
+            link: ytLink,
+            own: "aBcDeFgHiJk",
+          });
+          // As a pasted link is looked up, which may turn out to be a list.
+          const pasted = yield* probeWith(none, { link: ytLink, walk: { filters: [] } });
+          for (const { result } of [asked, pasted])
+            expect(errorOf(result)).toMatchObject({
+              class: { _tag: "downloader", why: "unreadable" },
+            });
+        }
         // A reason the table doesn't know, after a client that failed: the
         // second run, without the flag, says what it is.
         const unknown = yield* probeWith(
@@ -2231,6 +2261,31 @@ const errorLines: ReadonlyArray<readonly [string, string, string | DownloaderCla
   ],
   ["ERROR: [youtube] aBcDeFgHiJk: This video is DRM protected", "drm", "final"],
   ["ERROR: [youtube] aBcDeFgHiJk: Premieres in 3 hours", "upcoming", "not_yet"],
+  // Bug: YouTube's clear answers read as a page only a newer yt-dlp could
+  // read.  Each line as people's logs in yt-dlp's tracker have it (issues
+  // 10427, 16507, 16072 and 9688, read 2026-12-22), the ids replaced.
+  [
+    "ERROR: [youtube] aBcDeFgHiJk: This video is only available to Music Premium members",
+    "premium_only",
+    { _tag: "wall", reason: "premium" },
+  ],
+  [
+    "ERROR: [youtube] aBcDeFgHiJk: This live event has ended.",
+    "live_processing",
+    { _tag: "not_yet", liveRecording: true },
+  ],
+  ["ERROR: [youtube:tab] @channel: The channel is not currently live", "not_live", "final"],
+  [
+    "ERROR: [youtube:tab] PLaBcDeFgHiJk: Unable to download API page: HTTP Error 404: Not Found (caused by <HTTPError 404: Not Found>)",
+    "no_files",
+    "final",
+  ],
+  // Hand-written from yt-dlp's source (2026.12.12, `_video.py`).
+  [
+    "ERROR: [youtube] aBcDeFgHiJk: All player responses are invalid. Your IP is likely being blocked by Youtube",
+    "page_turned_away",
+    { _tag: "downloader", why: "turned_away" },
+  ],
   // Bug: an ended live stream whose recording YouTube was still making
   // failed as one no downloader could read.  Line as yt-dlp gave it for a
   // stream that had just ended (2026-12-16).
@@ -2310,17 +2365,43 @@ describe("error table", () => {
     expect(classify([line])).toMatchObject({ said });
   });
 
+  // Bug: a block read as a yt-dlp too old.  The ERROR line and the 403 as
+  // yt-dlp issue 18073 has them (read 2026-12-22), the id replaced.
+  it("a run whose every request YouTube refused was turned away; one that got no player answer for another reason wasn't", () => {
+    const none =
+      "ERROR: [youtube] aBcDeFgHiJk: Failed to extract any player response; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template.";
+    const refused = (status: string) =>
+      `WARNING: [youtube] aBcDeFgHiJk: Unable to download API page: HTTP Error ${status} (caused by <HTTPError ${status}>)`;
+    for (const status of ["403: Forbidden", "429: Too Many Requests"])
+      expect(classify([refused(status), none])).toMatchObject({
+        class: { _tag: "downloader", why: "turned_away" },
+        said: "Failed to extract any player response",
+      });
+    // The video's own page refused is one request, and not the API's.
+    const page = refused("403: Forbidden").replace("API page", "webpage");
+    for (const other of [[], [refused("400: Bad Request")], [page]])
+      expect(classify([...other, none])).toMatchObject({
+        class: { _tag: "downloader", why: "unreadable" },
+      });
+  });
+
   // Anonymously YouTube words a private playlist exactly as one that never
   // existed (the decision's capture of a missing one reads the same word for
   // word), and a private video its own way; both are gone, which Sites then
   // tries once signed in.
-  it.each(["private-video", "private-playlist-page"])(
-    "reads the captured %s stderr as gone",
-    (name) => {
+  it.each([
+    ["private-video", true],
+    ["private-playlist-page", undefined],
+  ] as const)(
+    "reads the captured %s stderr as gone, private where YouTube says so: %s",
+    (name, isPrivate) => {
       const capture = JSON.parse(
         nodeFs.readFileSync(new URL(`captured/${name}.json`, import.meta.url), "utf8"),
       ) as { stderr: ReadonlyArray<string> };
-      expect(classify(capture.stderr)).toMatchObject({ _tag: "gone" });
+      expect(classify(capture.stderr)).toEqual({
+        _tag: "gone",
+        ...(isPrivate === undefined ? {} : { private: isPrivate }),
+      });
     },
   );
 

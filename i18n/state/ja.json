@@ -1206,15 +1206,15 @@
       "meaning": "f5d3899a7fe88e3a"
     },
     "hold.sign_in": {
-      "hash": "491a92a35fa2d89b",
-      "meaning": "243162e265cc3327",
+      "hash": "1496862bda99ed34",
+      "meaning": "bf24f594b487bb46",
       "terms": {
         "sign-in": "ログイン",
         "browser": "ブラウザー",
         "account": "アカウント"
       },
       "review": "ok",
-      "back": "Waiting for a sign-in to {site}; expired: a new sign-in; refused: a different login; no_access, account_age, account_members: another account at {site}; user_agent: a sign-in to {site} from a browser {site} recognizes."
+      "back": "{why, select, sign_in {Waiting for login to {site}} age {Age restriction: log in to {site}} members {Exclusive to members: log in to {site}} premium {Exclusive to Premium: log in to {site}} private {Private: log in to {site}} unknown {Waiting for login to {site}} connection {Waiting for login to {si"
     },
     "hold.account_check": {
       "hash": "e4109a3ddcf9227c",
@@ -11913,6 +11913,29 @@
       },
       "review": "ok",
       "back": "Task {id}{titled, select, true { \"{title}\"} other {}} is still waiting: {why}",
+      "polished": true
+    },
+    "failure.not_live": {
+      "hash": "ec25f5e2e5b764af",
+      "meaning": "cdc4f8b2825e0538",
+      "terms": {
+        "channel": "チャンネル"
+      },
+      "review": "ok",
+      "back": "This channel is not currently streaming live"
+    },
+    "hold_help.sign_in.premium": {
+      "hash": "8a73ef97f4f04439",
+      "meaning": "1a2c32a0b817f887",
+      "review": "ok",
+      "back": "On {site}, only Music Premium members can play it."
+    },
+    "tried.premium": {
+      "hash": "2e46247f4525d772",
+      "meaning": "ab380e304773869a",
+      "review": "ok",
+      "back": "{identity, select, signed_in {With a sign-in: {engine} was informed by {site} that the content is for Premium members.} other {Without a sign-in: {engine} was informed by {site} that the content is for Premium members.}}",
+      "notes": "Make {site} the subject and use 「…と伝えました」 to avoid the stiff passive.",
       "polished": true
     },
     "notice.old_data_asks": {

@@ -120,6 +120,7 @@ const claimed = (link: string) => {
       "youtu.be",
       "fixture.test",
       "vimeo.com",
+      "bsky.app",
     ].includes(host) ||
     host === "soundcloud.com" ||
     host === "nebula.tv" ||
@@ -3508,7 +3509,7 @@ it.effect(
 );
 
 it.effect(
-  "a page unread with the user's own downloader says it is theirs, and one still waiting after two months still knows what it tried",
+  "a page unread with the user's own downloader says it is theirs, and one still waiting after two months still knows what it tried, and tries again",
   () =>
     Effect.gen(function* () {
       const h = yield* toolSetup;
@@ -3516,9 +3517,46 @@ it.effect(
       expect(yield* h.tries("a", h.unread)).toMatchObject({
         e: { hold: { code: "page_unread", params: { tool: "yt-dlp", own: true } } },
       });
+      yield* h.tries("b", h.unread);
       yield* TestClock.adjust("60 days");
       yield* h.restart;
-      expect(yield* h.offered("a")).toMatchObject({ _tag: "hold", hold: unreadWait });
+      expect(yield* h.offered("a")).toEqual({ _tag: "started" });
+      expect(yield* h.probe("b", h.at("b"))).toMatchObject({
+        _tag: "hold",
+        hold: {
+          code: "page_unread",
+          params: { tried: [{ answer: "no_reader" }, { answer: "unreadable" }] },
+        },
+      });
+    }),
+);
+
+// An answer of the site's that no downloader tells apart, as that it is
+// still at work on a video, passes with no newer downloader.
+it.effect(
+  "an unread page is tried again with the same downloaders after an hour, then at longer waits up to a day, one download at a site first, and once it is read the rest go too",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      const waitOf = (e: unknown) => {
+        const { until, since } = (e as { hold: Hold }).hold;
+        return (until! - since) / 3_600 / S;
+      };
+      yield* h.tries("b", h.unread);
+      yield* TestClock.adjust("1 hour");
+      const waits: Array<number> = [];
+      for (const hours of [3, 6, 12, 24, 24]) {
+        const { e } = yield* h.tries("a", h.unread);
+        expect(e).toMatchObject({ hold: { code: "page_unread" } });
+        waits.push(waitOf(e));
+        expect(yield* h.offered("b")).toMatchObject({ _tag: "hold", hold: unreadWait });
+        yield* TestClock.adjust(`${hours} hours`);
+      }
+      expect(waits).toEqual([3, 6, 12, 24, 24]);
+      expect(yield* h.offered("a")).toEqual({ _tag: "started" });
+      expect(yield* h.probe("b", h.at("b"))).toMatchObject({ _tag: "hold", hold: unreadWait });
+      expect(yield* h.answers({ ok: probed(h.at("a")) })).toMatchObject({ e: { _tag: "done" } });
+      expect(yield* h.offered("b")).toEqual({ _tag: "started" });
     }),
 );
 
@@ -5529,6 +5567,100 @@ it.effect(
     }),
 );
 
+// Bug: a site that refused every request, signed in too, read as one that
+// refused the account, and the wait for another never ended by itself.
+const awaySignedIn = Effect.gen(function* () {
+  const site = yield* fixtureSiteOf([fixtureSite.item("a")]);
+  const h = yield* setup;
+  h.set.route = viaProxy(site);
+  const alice = site.signIn("alice");
+  yield* h.push("fixture", [alice]);
+  const away = failing({ _tag: "downloader", why: "turned_away" });
+  const signedIn = () =>
+    Effect.gen(function* () {
+      const c = yield* h.call;
+      expect(c.run.cookies).toBeDefined();
+      return (yield* h.finish(c, { error: away })).e as { hold: Hold };
+    });
+  const offered = h.probe("a", fixtureSite.link("a"));
+  // Signed out first, then switched to the account in the same step.
+  const first = () =>
+    Effect.gen(function* () {
+      yield* offered;
+      const signedOut = yield* h.call;
+      expect(signedOut.run.cookies).toBeUndefined();
+      yield* Deferred.fail(signedOut.end, away);
+      return yield* signedIn();
+    });
+  return { ...h, site, alice, signedIn, offered, first };
+});
+const awayWait = { code: "turned_away", params: { site: "fixture" } };
+
+it.effect(
+  "a site that turns the connection away signed in too, while it still knows the account, is tried again after half an hour with that account; signed out there meanwhile, the download waits for a new sign-in, asked once whether it still is",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* awaySignedIn;
+      const { hold } = yield* h.first();
+      expect(hold).toMatchObject(awayWait);
+      expect(hold.until! - hold.since).toBe(30 * 60 * S);
+      yield* TestClock.adjust("30 minutes");
+      h.site.signOut(h.alice);
+      yield* h.offered;
+      const before = h.site.requests.length;
+      expect(yield* h.signedIn()).toMatchObject({
+        hold: { code: "sign_in", params: { why: "expired" } },
+      });
+      expect(h.site.requests.length - before).toBe(1);
+    }),
+);
+
+it.effect(
+  "a download its site turned away signed in goes out at once with another account, never for the same one's rotated cookies",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* awaySignedIn;
+      const { hold } = yield* h.first();
+      yield* TestClock.adjust("1 minute");
+      yield* h.push("fixture", [
+        h.alice,
+        { name: "rotating", value: "2", domain: ".fixture.test", path: "/" },
+      ]);
+      expect(yield* h.offered).toMatchObject({ _tag: "hold", hold: awayWait });
+      h.keys.length = 0;
+      yield* h.push("fixture", [h.site.signIn("bob")]);
+      expect(woke(h.keys, { _tag: "hold", hold } as never)).toBe(true);
+      yield* TestClock.adjust("1 minute");
+      expect(yield* h.offered).toEqual({ _tag: "started" });
+      expect(yield* h.signedIn()).toMatchObject({ hold: awayWait });
+      yield* TestClock.adjust("1 minute");
+      expect(yield* h.offered).toMatchObject({ _tag: "hold", hold: awayWait });
+    }),
+);
+
+it.effect(
+  "a site that turns the connection away signed in and doesn't say whether it still knows the account is waited for too; one there is no way to ask waits for another sign-in",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* awaySignedIn;
+      h.site.silence(true);
+      expect(yield* h.first()).toMatchObject({ hold: awayWait });
+      yield* h.push("example.org", [
+        { name: "sid", value: "v", domain: ".example.org", path: "/" },
+      ]);
+      const ends = Effect.gen(function* () {
+        yield* h.probe("b", "https://example.org/b");
+        const { e } = yield* h.finish(yield* h.call, {
+          error: failing({ _tag: "downloader", why: "turned_away" }),
+        });
+        yield* TestClock.adjust("1 minute");
+        return e;
+      });
+      yield* ends;
+      expect(yield* ends).toMatchObject({ hold: { code: "sign_in", params: { why: "refused" } } });
+    }),
+);
+
 // Anonymously a private playlist reads like one that never existed, so
 // on a site whose sign-in rule says a private item can look missing (YouTube)
 // the task's own probe that ends gone is tried once signed in.
@@ -5586,6 +5718,50 @@ it.effect(
       yield* TestClock.adjust("1 minute");
       yield* h.probe("plain", "https://example.org/p");
       expect(yield* h.finish(yield* h.call, gone)).toMatchObject({ e: { _tag: "gone" } });
+    }),
+);
+
+// Bug: a private video, which the site says is there, read as removed.
+it.effect(
+  "an item the site says is private waits for an account that can see it, then for another one, where a person added its link; a list's entry, a download a list added and one at a site with no sign-in end gone",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const isPrivate = { error: { _tag: "gone", private: true } } as const;
+      const ends = Effect.gen(function* () {
+        const { e } = yield* h.finish(yield* h.call, isPrivate);
+        yield* TestClock.adjust("1 minute");
+        return e;
+      });
+      const waits = (why: string) => ({
+        _tag: "hold",
+        hold: { code: "sign_in", params: { site: "example.org", why } },
+      });
+      yield* h.probe("a", "https://example.org/a");
+      expect(yield* ends).toMatchObject(waits("private"));
+      yield* h.sites.probe(
+        { task: "walk", epoch: 1, kind: "probe", on: "entry" },
+        { link: "https://example.org/e" },
+        h.onEnd("walk"),
+        0,
+        undefined,
+      );
+      expect(yield* ends).toEqual({ _tag: "gone" });
+      yield* h.sites.probe(
+        { task: "listed", epoch: 1, kind: "probe" },
+        { link: "https://example.org/l", fromList: true },
+        h.onEnd("listed"),
+        0,
+        undefined,
+      );
+      expect(yield* ends).toEqual({ _tag: "gone" });
+      yield* h.probe("p", "https://bsky.app/profile/someone.bsky.social/post/3l6oveex3ii2l");
+      expect(yield* ends).toEqual({ _tag: "gone" });
+      yield* h.push("example.org", [
+        { name: "sid", value: "v", domain: ".example.org", path: "/" },
+      ]);
+      yield* h.probe("a", "https://example.org/a");
+      expect(yield* ends).toMatchObject(waits("refused"));
     }),
 );
 

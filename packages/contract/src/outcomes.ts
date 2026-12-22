@@ -252,7 +252,8 @@ export const Hold = annotate(
     // away, which goes on in rounds while the hold stands: when it last tried
     // the site or looked for newer tools, when it next does, and whether it
     // does now.  A look is no try, so it lifts nothing at `next`, as `until`
-    // would.  None where no look helps, as with a downloader of the user's own.
+    // would.  None where no look helps, as with a downloader of the user's own,
+    // which is tried again at `until` all the same.
     check: opt(struct({ last: Instant, next: opt(Instant), now: opt(Yes) })),
     passes: struct({
       startNow: Schema.Boolean, // Start now passes it

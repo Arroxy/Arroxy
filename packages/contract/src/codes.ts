@@ -288,10 +288,11 @@ export const TryAnswer = enumOf("TryAnswer", {
   sign_in: "The site told the downloader to sign in",
   age: "The site told the downloader that this is age-restricted",
   members: "The site told the downloader that this is for members",
+  premium: "The site told the downloader that this is for Premium members",
   private: "The site told the downloader that this is private",
 });
 // Why a step goes on signed in, and a sign-in is waited for: the site said
-// so (`sign_in`, `age`, `members`, `private`), every downloader had its turn
+// so (`sign_in`, `age`, `members`, `premium`, `private`), every downloader had its turn
 // (`unknown`, or `connection` when the site turned the connection away), the
 // sign-in expired, the user chose signed-in downloads, the item is an
 // account's own list, or the site refused the account it had (`refused`,
@@ -301,6 +302,7 @@ export const SignInWhy = enumOf("SignInWhy", {
   sign_in: "The site shows this only to people who are signed in",
   age: "The site shows this only to accounts old enough to see it",
   members: "The site shows this only to members",
+  premium: "The site plays this only to its Premium members",
   private: "The site shows this only to accounts its owner lets in",
   unknown: "No downloader got this signed out, and the cause isn't known",
   connection: "The site turned this computer's connection away while it wasn't signed in",
@@ -410,8 +412,9 @@ export const holds = {
     ...tried,
   }),
   // No downloader could read the page: Arroxy tries again by itself once a
-  // newer one is set up, and ends as `not_read` once a few newer ones can't
-  // read it either.  `tool`: the one that reads the site best; `own`: it is
+  // newer one is set up, and now and then meanwhile, since the site may have
+  // answered what no downloader told apart; it ends as `not_read` once a few
+  // newer ones can't read it either.  `tool`: the one that reads the site best; `own`: it is
   // the user's own file, which Arroxy never updates; `signIn`: a sign-in may
   // get past it too, as a few sites hide private pages this way.
   page_unread: h("site", "arroxy", "Can't read {site} yet", {
@@ -557,6 +560,8 @@ export const failures = {
   no_tool_for_platform: fl("tool", noToolForPlatform.message, noToolForPlatform.params), // action use_found_tool_and_retry
   own_tool_missing: fl("tool", ownToolMissing.message, ownToolMissing.params), // action reset_tool_and_retry
   live_not_supported_yet: fl("site", "This is a live stream, which Arroxy can't record yet"),
+  // A channel's live link while nobody is live.
+  not_live: fl("site", "This channel isn't live now"),
   // The site's own refusals for where the attempt goes out from, a proxy's
   // or VPN's country included: its country block, and a rights holder's.
   geo_restricted: fl(

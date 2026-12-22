@@ -12928,6 +12928,7 @@ export const makeTasks = (
     no_tool_for_platform: useFoundAndRetry,
     own_tool_missing: resetToolAndRetry,
     live_not_supported_yet: none,
+    not_live: none, // retry is the task's verb
     geo_restricted: none,
     blocked_in_country: none,
     drm: none,

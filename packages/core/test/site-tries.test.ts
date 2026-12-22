@@ -43,3 +43,19 @@ it("with nothing newer to try, each wait lasts as long as the next of the paces,
   expect(next(10 * M)).toBe(70 * M);
   expect(next(20 * M)).toBe(70 * M);
 });
+
+// Bug: one unreadable page, tried again and again by time, used up a new
+// version's three tries for downloads that never had one.
+it("tries that only time let go count toward no three failures in a row: a version new to another download still gets its try", () => {
+  const tries = makeTries([30 * M]);
+  const ask = (id: string, fresh: boolean, at: number) =>
+    tries.turn("site", { ...wait, id, fresh }, at)._tag;
+  const fails = (id: string, at: number) => tries.ended("site", id, "same", at, at);
+  expect(ask("a", true, M)).toBe("go");
+  fails("a", M);
+  for (const at of [31, 61, 91]) {
+    expect(ask("a", false, at * M)).toBe("go");
+    fails("a", at * M);
+  }
+  expect(ask("b", true, 92 * M)).toBe("go");
+});
