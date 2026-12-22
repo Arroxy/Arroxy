@@ -7612,6 +7612,42 @@ it.effect(
     }),
 );
 
+// Whether a pasted link is in Downloads is its add's record's (its
+// Download again), so a watcher of the paste hears another task's.
+it.effect(
+  "a paste's add is re-sent to its watchers when another task starts or ends making its link's item, with its Download again then offered or gone",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const url = "https://fake.test/one";
+      const p = yield* paste(h.call, url);
+      const from = h.hub.current();
+      const other = (yield* h.call("add", { inputs: [{ _tag: "link", url }] }))["tasks"][0]["ref"][
+        "id"
+      ] as string;
+      expect(yield* h.changesSince(from)).toContain(`add:${p.key}`);
+      expect(yield* addAction(h, p.key, "download_again")).toBeDefined();
+      const ending = h.hub.current();
+      yield* h.write(other, { want: "cancelled" });
+      yield* h.until(other, (r) => r["state"]["_tag"] === "cancelled");
+      expect(yield* h.changesSince(ending)).toContain(`add:${p.key}`);
+      expect(yield* addAction(h, p.key, "download_again")).toBeUndefined();
+      // A link naming both, its look-up taking the list, hears by the
+      // video its link names.
+      const video = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+      const both = yield* paste(h.call, `${video}&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf`);
+      const starting = h.hub.current();
+      const making = (yield* h.call("add", { inputs: [{ _tag: "link", url: video }] }))["tasks"][0][
+        "ref"
+      ]["id"] as string;
+      expect(yield* h.changesSince(starting)).toContain(`add:${both.key}`);
+      const stopping = h.hub.current();
+      yield* h.write(making, { want: "cancelled" });
+      yield* h.until(making, (r) => r["state"]["_tag"] === "cancelled");
+      expect(yield* h.changesSince(stopping)).toContain(`add:${both.key}`);
+    }),
+);
+
 // Download again said it makes another copy, yet a video you have ended
 // as a duplicate under the shipped duplicates choice, and so did one under
 // another profile.

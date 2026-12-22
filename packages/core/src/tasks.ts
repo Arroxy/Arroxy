@@ -2181,26 +2181,100 @@ export const makeTasks = (
       if (view !== undefined) return at < view;
       return Option.isNone(yield* Effect.serviceOption(sql.transactionService));
     });
+  // The items task `id` stands for in Downloads, as a look-up's verdict
+  // may name it: the one its probe keyed it as and the one its link names,
+  // so a paste of either hears when a probe keys it elsewhere.  One read
+  // of its row.
+  const itemsOfTask = (id: string) =>
+    Effect.map(
+      sql.unsafe<{ input: string; item_site: string | null; item_id: string | null }>(
+        `SELECT input, item_site, item_id FROM tasks_tasks WHERE id = ?`,
+        [id],
+      ),
+      ([t]) => {
+        if (t === undefined) return [];
+        const r = sites().rules.recognize(parse<{ url?: string }>(t.input)?.url ?? "");
+        const linked = r._tag === "link" ? r.item : undefined;
+        const keyed = t.item_site === null || t.item_id === null ? undefined : itemOfTaskRow(t);
+        return [
+          ...new Set([keyed, linked].flatMap((k) => (k === undefined ? [] : [itemKeyOf(k)]))),
+        ];
+      },
+    ).pipe(Effect.orDie);
+  // The look-up adds whose verdict names one of `items` (keys as
+  // `itemKeyOf` gives them), by item, with their task: each quiet
+  // top-level task waiting for its add's Download (`waitingTask`, a failed
+  // one included) by the item its record's in-Downloads verdict judges, a
+  // link naming an item as its probe keyed it and one naming both as its
+  // link reads, whether or not it takes its list.  Read through the item
+  // index, and the unprobed and failed indexes for the tasks no probe keyed
+  // yet, which hold a link naming both that takes its list; never a scan
+  // of every task.
+  const lookUpsOf = (items: ReadonlySet<string>) =>
+    Effect.gen(function* () {
+      const by = new Map<string, Array<{ readonly id: string; readonly key: string }>>();
+      if (items.size === 0) return by;
+      const keys = [...items].map((k) => {
+        const i = itemOfKey(k);
+        return [i.site, i.id];
+      });
+      const rows = yield* sql.unsafe<{
+        id: string;
+        key: string;
+        input: string;
+        item_site: string | null;
+        item_id: string | null;
+      }>(
+        `SELECT t.id, a.key, t.input, t.item_site, t.item_id FROM tasks_tasks t
+        JOIN tasks_adds a ON a.key = t.add_key
+        WHERE ((t.item_site, t.item_id) IN (
+            SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))
+          OR (t.item_site IS NULL AND t.ended IS NULL)
+          OR (t.failure_code IS NOT NULL AND t.item_site IS NULL))
+          AND t.input_index IS NOT NULL AND (t.ended IS NULL OR t.end_state = 'failed')
+          AND ${lookUpTop} AND ${quietWhere}`,
+        [JSON.stringify(keys)],
+      );
+      for (const q of rows) {
+        const r = sites().rules.recognize(parse<{ url?: string }>(q.input)?.url ?? "");
+        if (r._tag !== "link") continue;
+        const item = r.names === "both" ? r.item : itemOfTaskRow(q);
+        if (item === undefined || !items.has(itemKeyOf(item))) continue;
+        const k = itemKeyOf(item);
+        by.set(k, [...(by.get(k) ?? []), { id: q.id, key: q.key }]);
+      }
+      return by;
+    }).pipe(Effect.orDie);
   // Once what they tell is committed, so a read an event wakes, on a
   // reader of its own, finds it; counted before the events go out, so that
   // read never finds the count it cached under.
   // A look-up's top-level task's change is its add's too: the add's
-  // Download sums their questions.
+  // Download sums their questions.  So is another task's of the item a
+  // look-up's quiet task names (`lookUpsOf`): whether that item is in
+  // Downloads is part of the look-up's add's record, so its start or end is
+  // the add's change.
   const publishAll = (cs: Iterable<Change>) =>
     Effect.gen(function* () {
       const all: Array<Change> = [];
       const counted: Array<string> = [];
       const given = [...cs].filter((c) => c.type !== "task" || !readying.has(c.key));
       const adds = new Set(given.filter((c) => c.type === "add").map((c) => c.key));
+      const itemsOf = new Map<string, ReadonlyArray<string>>();
       for (const c of given) {
         all.push(c);
         if (c.type !== "task" || c.progress === true) continue;
         counted.push(c.key);
-        const add = yield* lookUpAddOf(c.key);
-        if (add !== undefined && !adds.has(add)) {
-          adds.add(add);
-          all.push({ type: "add", key: add });
-        }
+        itemsOf.set(c.key, yield* itemsOfTask(c.key));
+      }
+      const quiet = yield* lookUpsOf(new Set([...itemsOf.values()].flat()));
+      for (const k of counted) {
+        const same = (itemsOf.get(k) ?? []).flatMap((i) => quiet.get(i) ?? []);
+        const lookUp = yield* lookUpAddOf(k);
+        for (const add of [lookUp, ...same.filter((q) => q.id !== k).map((q) => q.key)])
+          if (add !== undefined && !adds.has(add)) {
+            adds.add(add);
+            all.push({ type: "add", key: add });
+          }
       }
       yield* sql.afterCommit(
         Effect.gen(function* () {
