@@ -14230,6 +14230,7 @@ const oldList = (
     files: dataFolderFiles,
     library: { recordEarlier },
     tasks: { addEarlier: (r) => h.tasks.addEarlier(r) },
+    noteThumbnails: () => Effect.void,
     recognize: rules.recognize,
   });
   return Effect.andThen(

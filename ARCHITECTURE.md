@@ -1338,6 +1338,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A group is offered only by a core that can bring it.
   Each old download becomes a task and, where it had a file, a result, under keys that follow from its old one (`old-downloads.ts`), so a bringing cut short goes on where it stopped and adds nothing twice.
   A finished one is done on its old date; its file is checked but never read, and one gone from its drive is recorded as not found, so it can be found again.
+  Its picture's link comes with it, so a client that shows the row gets the picture as any other, and the import itself asks no site for anything.
   One on a drive that isn't there, even one this core never saw, is recorded on that drive (Host's `volumeNamed`), so it reads offline until the drive is back.
   An unfinished or failed one waits paused, so nothing goes out until the user resumes it, with the quality its row names as its own choices, else its profile's; a cancelled one stays behind.
   Explore's sign-ins are live accounts on this computer, so only an answer from it decides them, and brings them only by name: any answer from another device, and one of everything that doesn't name them, leaves them undecided, to be asked about there.

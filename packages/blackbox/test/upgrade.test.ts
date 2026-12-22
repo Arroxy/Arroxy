@@ -321,9 +321,14 @@ it("a client following its device sees the preferences an answer brings over", a
 
 // Old downloads, end to end: what each row of the old list becomes is
 // tested in process (packages/core/test/old-downloads.test.ts).
-it("a person's old downloads come over: finished ones in Done with their date and file, or said to be missing, the rest paused until resumed; a link had there ends as a duplicate, and a restart brings nothing twice", async () => {
+it("a person's old downloads come over: finished ones in Done with their date, picture and file, or said to be missing, the rest paused until resumed; a link had there ends as a duplicate, and a restart brings nothing twice", async () => {
   const { home, old, data } = oldArroxy();
-  const site = await fixture.start([fixture.video("kept"), fixture.item("waiting")]);
+  const cover = { id: "cover", ext: "jpg", type: "image/jpeg", width: 480, height: 270 };
+  const bytes = fixture.contentOf("cover", 2048);
+  const site = await fixture.start([
+    { ...fixture.video("kept"), thumbnails: [{ ...cover, bytes }] },
+    fixture.item("waiting"),
+  ]);
   try {
     const folder = tempFolder("old-downloads");
     const kept = path.join(folder, "Kept.mp4");
@@ -347,7 +352,10 @@ it("a person's old downloads come over: finished ones in Done with their date an
       path.join(old, "queue.json"),
       JSON.stringify({
         items: [
-          row("kept", "done", media(kept)),
+          row("kept", "done", {
+            ...media(kept),
+            thumbnail: `${fixture.link("kept")}/thumbnail/cover`,
+          }),
           row("gone", "done", media(path.join(folder, "Gone.mp4"))),
           row("waiting", "pending"),
           row("broke", "error", { error: { kind: "network", raw: "The connection dropped" } }),
@@ -408,6 +416,14 @@ it("a person's old downloads come over: finished ones in Done with their date an
       state: { _tag: "done", ended: "2026-10-20T10:03:00.000000Z" },
       result: { state: "present" },
     });
+    const pictures = () => site.requests.filter((r) => r.includes("/thumbnail/")).length;
+    expect(pictures()).toBe(0);
+    const ref = { _tag: "thumbnail", item: here.get("Old kept")!["item"] };
+    expect(await call(data, "get", { ref })).toMatchObject({
+      _tag: "thumbnail",
+      bytes: Buffer.from(bytes).toString("base64"),
+    });
+    expect(pictures()).toBe(1);
     expect(here.get("Old gone")).toMatchObject({
       state: { _tag: "done" },
       result: { state: "not_found" },

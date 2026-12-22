@@ -6940,7 +6940,20 @@ export const makeSites = Effect.fn(function* (deps: {
       yield* sql`DELETE FROM sites_thumbnail_links WHERE at < (
         SELECT at FROM sites_thumbnail_links ORDER BY at DESC LIMIT 1 OFFSET ${THUMBNAIL_ROWS})`;
     }).pipe(Effect.orDie);
-  // The item's thumbnail link as last learned, by a probe or a listing.
+  // The links old Arroxy kept of its downloads' pictures, each as old as its
+  // download: any link learned here is newer and stays, and past the cap
+  // these go first.
+  const noteOldThumbnails = (
+    pictured: ReadonlyArray<{ readonly item: ItemKey; readonly url: string; readonly at: Micros }>,
+  ) =>
+    Effect.forEach(
+      pictured,
+      ({ item, url, at }) => sql`INSERT INTO sites_thumbnail_links (site, id, url, at)
+        VALUES (${item.site}, ${item.id}, ${url}, ${at}) ON CONFLICT (site, id) DO NOTHING`,
+      { discard: true },
+    ).pipe(Effect.orDie);
+  // The item's thumbnail link as last learned, by a probe or a listing, or
+  // as old Arroxy kept it.
   const thumbnailLinkOf = (item: ItemKey) =>
     Effect.map(
       sql<{ readonly url: string }>`SELECT url FROM sites_thumbnail_links
@@ -8655,6 +8668,9 @@ export const makeSites = Effect.fn(function* (deps: {
     // on the route; see `ThumbnailAnswer`.  The front's `get` of a
     // thumbnail ref.
     thumbnail,
+    // Call with the picture links old Arroxy kept of its downloads:
+    // `thumbnail` then fetches one when a client asks, and none before.
+    noteOldThumbnails,
     // What a site shows at an address, read through the site's reader (see
     // `PageAnswer`).  The front's `get` of a site page ref, and `find` of its
     // rows with a page's token.

@@ -692,6 +692,8 @@ export const runDaemon = (
                     files,
                     library: { recordEarlier: (r) => library.recordEarlier(r) },
                     tasks: { addEarlier: (rows) => tasks.addEarlier(rows) },
+                    noteThumbnails: (pictured) =>
+                      Effect.suspend(() => sites!.noteOldThumbnails(pictured)),
                     recognize: (link) => rules.recognize(link),
                   }),
                   signIns: oldSignIns({

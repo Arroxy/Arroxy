@@ -6033,6 +6033,37 @@ const probedWithPictures = (
   });
 
 it.effect(
+  "the pictures old Arroxy's downloads had are asked for only when shown, on the route, one gone from its site is none, and a link learned here stays",
+  () =>
+    Effect.gen(function* () {
+      const [old, newer] = [picture("old", 320), picture("new", 640)];
+      const site = yield* fixtureSiteOf([
+        pictured("one", [old]),
+        pictured("seen", [old, newer]),
+        pictured("gone", []),
+      ]);
+      const h = yield* setupWith(undefined, [fixture]);
+      h.set.route = viaProxy(site);
+      yield* h.probe("a", fixtureSite.link("seen"));
+      yield* h.end;
+      const key = (id: string) => ({ site: "fixture", id });
+      const before = site.requests.length;
+      yield* h.sites.noteOldThumbnails(
+        ["one", "seen", "gone"].map((id) => ({
+          item: key(id),
+          url: `${fixtureSite.link(id)}/thumbnail/old`,
+          at: 0,
+        })),
+      );
+      expect(site.requests.length).toBe(before);
+      expect(yield* h.sites.thumbnail(key("one"))).toEqual(served(old!));
+      expect(yield* h.sites.thumbnail(key("seen"))).toEqual(served(newer!));
+      expect(yield* h.sites.thumbnail(key("gone"))).toMatchObject({ _tag: "failed" });
+      expect(shown(site, "seen", "old")).toBe(0);
+    }).pipe(Effect.scoped),
+);
+
+it.effect(
   "an item's thumbnail is the one nearest at or above 480 px wide, else the widest, fetched once on the route and kept across a restart, which a probed item's link survives too",
   () =>
     Effect.gen(function* () {

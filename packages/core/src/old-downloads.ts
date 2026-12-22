@@ -22,7 +22,7 @@ import { mediaChoices } from "./old-arroxy.ts";
 import type { Look, OldDataParts, OldDownloadsFound } from "./old-data.ts";
 import { pictureSize } from "./ranking.ts";
 import { saidOf } from "./redaction.ts";
-import type { SiteRules } from "./sites.ts";
+import type { SiteRules, Sites } from "./sites.ts";
 import type { Tasks } from "./tasks.ts";
 import { type Micros, now } from "./time.ts";
 
@@ -49,6 +49,8 @@ export interface OldDownload {
   readonly link: string;
   /** Absent where old Arroxy never learned it. */
   readonly title?: string;
+  /** Its picture's link at the site, as old Arroxy last saw it. */
+  readonly thumbnail?: string;
   readonly added?: Micros;
   /** Absent where the row doesn't say, as when it was never looked up. */
   readonly kind?: OldKind;
@@ -229,6 +231,7 @@ const rowOf = (v: unknown): OldDownload | "given_up" | undefined => {
       : main === undefined
         ? undefined
         : path.basename(main.path, path.extname(main.path));
+  const thumbnail = link(row["thumbnail"]);
   const added = time(row["addedAt"]);
   const at = time(row["finishedAt"]);
   const folder = text(row["outputDir"]);
@@ -237,6 +240,7 @@ const rowOf = (v: unknown): OldDownload | "given_up" | undefined => {
     id,
     link: url,
     ...(title === undefined ? {} : { title }),
+    ...(thumbnail === undefined ? {} : { thumbnail }),
     ...(added === undefined ? {} : { added }),
     ...(kind === undefined ? {} : { kind }),
     partCopy: obj(job?.["videoPart"]) !== undefined,
@@ -378,6 +382,8 @@ export const oldDownloads = (o: {
   readonly files: Pick<Files, "read" | "stat">;
   readonly library: Pick<Library, "recordEarlier">;
   readonly tasks: Pick<Tasks, "addEarlier">;
+  /** Keeps the links of pictures for when a client asks for one (Sites' `noteOldThumbnails`). */
+  readonly noteThumbnails: Sites["noteOldThumbnails"];
   readonly recognize: SiteRules["recognize"];
 }): NonNullable<OldDataParts["downloads"]> => ({
   look: (place) =>
@@ -447,6 +453,7 @@ export const oldDownloads = (o: {
                 ...(state._tag === "unfinished" && list_ ? {} : { item }),
                 added: Math.min(r.added ?? ended, ended),
                 place: places.get(r.id)!,
+                picture: r.thumbnail === undefined ? undefined : { url: r.thumbnail, at: ended },
                 ...(state._tag === "finished"
                   ? { ended }
                   : {
@@ -463,7 +470,12 @@ export const oldDownloads = (o: {
             }),
           { concurrency: LOOKS },
         );
-        const tell = yield* o.sql.withTransaction(o.tasks.addEarlier(ready));
+        const pictured = ready.flatMap(({ item, picture }) =>
+          item === undefined || picture === undefined ? [] : [{ item, ...picture }],
+        );
+        const tell = yield* o.sql.withTransaction(
+          Effect.andThen(o.noteThumbnails(pictured), o.tasks.addEarlier(ready)),
+        );
         yield* tell;
         yield* Effect.yieldNow;
       }
