@@ -3805,8 +3805,9 @@ export const makeLists = (deps: ListsDeps) => {
             AND (list_site, list_id) IN (SELECT list_site, list_id FROM tasks_walked
               WHERE task = ${c.task} AND epoch = ${c.epoch} AND row = 'list')`;
         // The ids it names that the page doesn't show: a row the list holds
-        // past the page takes what it gives now, any other row once listed;
-        // an entry the add decided stays decided.
+        // past the page takes what it gives now in place of what an earlier
+        // answer marked on it, any other row once listed; an entry the add
+        // decided stays decided.
         const later = o.later;
         const stash: { [entry: string]: NonNullable<ListData["picks"]>[string] } = {};
         const held = new Map(
@@ -3828,7 +3829,21 @@ export const makeLists = (deps: ListsDeps) => {
           };
           const r = held.get(e);
           if (r === undefined) stash[e] = mark;
-          else yield* setRow(r, r.state as RowState, { ...rowDataOf(r), ...mark });
+          else {
+            // Its listing and profile only: what an earlier answer marked
+            // on it goes, `outside` included, whose place the budget this
+            // answer wrote no longer holds.
+            const d = rowDataOf(r);
+            yield* setRow(r, r.state as RowState, {
+              link: d.link,
+              row: d.row,
+              ...(d.probed === undefined ? {} : { probed: d.probed }),
+              ...(d.outcome === undefined ? {} : { outcome: d.outcome }),
+              ...(d.atSite === undefined ? {} : { atSite: d.atSite }),
+              ...(d.profile === undefined ? {} : { profile: d.profile }),
+              ...mark,
+            });
+          }
         }
         // Its listing's look is over with its question.
         const decided = (yield* listRowOf(c.task, c.epoch, l.entry))!;

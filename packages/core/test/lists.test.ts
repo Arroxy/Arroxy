@@ -3749,7 +3749,7 @@ it.effect(
 );
 
 it.effect(
-  "an answer may name entries its page doesn't show, each applied when the walk lists it: a list of entries keeps one, everything-but leaves one out, the preselection leaves one out in the place it would take, unless a filter turns it away, and also keeps one, in a place while one is left, else outside them, and Download again downloads one again",
+  "an answer may name entries its page doesn't show, each applied when the walk lists it: a list of entries keeps one, everything-but leaves one out, the preselection leaves one out in the place it would take, unless a filter turns it away, and also keeps one, in a place while one is left, else outside them, and Download again downloads one again; a row the list holds past the page takes what the answer says of it, whatever an earlier answer marked on it",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -3767,6 +3767,26 @@ it.effect(
       for (const row of [
         // v4 is listed past the page: the answer reaches its row.
         { pick: { keep: [v("v1"), v("v4")] }, kept: ["v1", "v4"] },
+        // An earlier answer left v4 out: this one keeps it.
+        {
+          held: { left: true, unshown: true },
+          pick: { keep: [v("v1"), v("v4")] },
+          kept: ["v1", "v4"],
+        },
+        // An earlier answer kept v4 outside its places: this one leaves it
+        // out in the 4th of 5, so v5 takes the 5th.
+        {
+          choices: { howMany: 5 },
+          held: { picked: true, unshown: true, outside: true },
+          pick: { keep: { preselected: { but: [v("v4")] } } },
+          kept: ["v1", "v2", "v3", "v5"],
+        },
+        // An earlier answer named v4 to download again: this one keeps it only.
+        {
+          held: { picked: true, unshown: true, again: true },
+          pick: { keep: [v("v1"), v("v4")] },
+          kept: ["v1", "v4"],
+        },
         { pick: { keep: { allBut: [v("v5")] } }, kept: ["v1", "v2", "v3", "v4", "v6"] },
         // How many 5: v1-v4 take 4 places, v5 left out the last.
         {
@@ -3804,6 +3824,10 @@ it.effect(
         yield* walk(c, "PL", pl, [titled(1, 4)]);
         yield* c.end(listed("PL", pl));
         const q = yield* openQuestion(h, id);
+        // What an earlier answer that named v4 left on its row.
+        if ("held" in row)
+          yield* h.sql`UPDATE tasks_walked SET data = json_patch(data, ${JSON.stringify(row.held)})
+            WHERE task = ${id} AND row = 'entry' AND entry = ${v("v4")}`;
         // Everything-but's size isn't known: the yes to any size.
         expect(
           (yield* send(h, answering(q, { ...row.pick, sizeOk: true }, row.answer))).skipped,
@@ -3821,6 +3845,10 @@ it.effect(
             layer: "task",
           });
         }
+        // Kept, v4 doesn't download again unless this answer says so.
+        const v4 = tasks.find((t) => t.link === linkOf("v4"));
+        if ("held" in row && v4 !== undefined)
+          expect((yield* h.record(v4.id))["resolved"]["duplicates"]?.["layer"]).not.toBe("task");
         if ("allBut" in (row.pick.keep as Obj) && row.kept.length === 5)
           expect((yield* h.tasks().entryOf(key, v("v5")))!.decision).toMatchObject({
             _tag: "turned_away",
