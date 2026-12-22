@@ -1044,6 +1044,10 @@
       "text": "This section can't be downloaded alone: {reason, select, no_index {the site serves it as one file that can't be cut while downloading} unsupported {the way the site serves it doesn't let a part be downloaded} other {{reason}}}",
       "note": "Error: a section of this video or track can't be downloaded alone, so nothing was downloaded. {reason} says why: the site serves it as one file that can't be cut while downloading, or the way the site serves it doesn't allow a part."
     },
+    "link_not_recognized": {
+      "text": "Arroxy couldn't tell what this link leads to. The fault is Arroxy's, not the link's or the site's",
+      "note": "Error: the download tool read the link, but Arroxy itself could not work out which video or list it names. A bug in Arroxy; the link, the site and the tool are fine."
+    },
     "engine_error": {
       "text": "{engine} failed",
       "note": "Error: a download engine failed. {engine} is the engine or tool name, such as yt-dlp."

@@ -808,6 +808,13 @@ export const failures = {
   section_no_part: fl("choice", "This section can't be downloaded alone: {reason}", noPart),
   // An unrecognized error is final; the engine's raw output travels only here.
   engine_error: fl("tool", "{engine} failed", { engine: OwnText, output: SiteText }),
+  // A look-up a downloader answered, whose own link no site rule can key: the
+  // rules and the downloader disagree, a bug of Arroxy's that no retry or
+  // sign-in mends.  The core's log holds the link.
+  link_not_recognized: fl(
+    "tool",
+    "Arroxy couldn't tell what this link leads to. The fault is Arroxy's, not the link's or the site's",
+  ),
 };
 
 // The failures that are a reason the site gave for refusing an identity,

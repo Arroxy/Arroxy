@@ -3786,12 +3786,13 @@ const covers = (l: Limit, a: Attempt) =>
 
 // A downloader's offer or header whose own link names nothing Sites can key:
 // the adapter and the site rules disagree, which no retry, other downloader
-// or sign-in mends.
-const noKey = (code: "no_item_id" | "no_list_id", link: string): DownloaderError => ({
+// or sign-in mends.  `raw`, which only the log takes, says which of the two
+// it is and its link.
+const noKey = (of: "item" | "list", link: string): DownloaderError => ({
   _tag: "engine_error",
-  code,
+  code: "link_not_recognized",
   class: { _tag: "final" },
-  raw: link,
+  raw: `${of} ${link}`,
 });
 // What a page's look-up answers where the video it shows is another site's,
 // which refused it: that video's own link, to look up next.
@@ -6131,10 +6132,7 @@ export const makeSites = Effect.fn(function* (deps: {
         ? Effect.logWarning(`${engine}: gone`, e.raw)
         : e._tag === "engine_error" &&
             e.raw !== undefined &&
-            (answer === "unreadable" ||
-              answer === "answered" ||
-              e.code === "no_item_id" ||
-              e.code === "no_list_id")
+            (answer === "unreadable" || answer === "answered" || e.code === "link_not_recognized")
           ? Effect.logWarning(`${engine}: ${e.code}`, e.raw)
           : Effect.void;
     // On a route found down, the step waits for it and costs no attempt.
@@ -8848,7 +8846,7 @@ export const makeSites = Effect.fn(function* (deps: {
             ),
           );
           if (fault !== undefined) return yield* Effect.die(new CoreFault(fault));
-          if (unkeyed !== undefined) return yield* Effect.fail(noKey("no_list_id", unkeyed));
+          if (unkeyed !== undefined) return yield* Effect.fail(noKey("list", unkeyed));
           // One of the post's own videos asked for by its id leads nowhere else,
           // nor does a try for a better file, whose signed-out offer stands.
           const to =
@@ -8868,9 +8866,7 @@ export const makeSites = Effect.fn(function* (deps: {
               ? listKeyOf(own, false, header.account)
               : (item ?? itemKeyOf(own, p.probed.offer.siteId));
           if (key === undefined)
-            return yield* Effect.fail(
-              noKey(header === undefined ? "no_item_id" : "no_list_id", own),
-            );
+            return yield* Effect.fail(noKey(header === undefined ? "item" : "list", own));
           const probed = enveloped(key, p.probed);
           // Kept before the attempt gives its lead up, so the probes held
           // on it find it when they wake.

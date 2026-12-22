@@ -282,6 +282,7 @@
     "subtitles_missing": "No subtitles in the languages asked",
     "section_past_end": "The section starts after the item ends",
     "section_no_part": "This section can't be downloaded alone: {reason, select, no_index {the site serves it as one file that can't be cut while downloading} unsupported {the way the site serves it doesn't let a part be downloaded} other {{reason}}}",
+    "link_not_recognized": "Arroxy couldn't tell what this link leads to. The fault is Arroxy's, not the link's or the site's",
     "engine_error": "{engine} failed",
     "own_tool_missing": "Your own {tool} isn't at {path}",
     "subtitle_tracks_gone": "The subtitle tracks you picked are gone at the site: {tracks}",

@@ -15819,6 +15819,7 @@ export const makeTasks = (
     subtitle_tracks_gone: (p, t, plan) => goneTrackFixes(p, t, plan, true),
     section_past_end: none,
     section_no_part: (_p, t) => [downloadWhole(t)],
+    link_not_recognized: none,
     engine_error: none,
     conversion_failed: (_p, t) => [keepUnconverted(t)],
     short_output: none, // retry is the task's verb

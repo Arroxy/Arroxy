@@ -6398,7 +6398,8 @@ it.effect(
         }),
       ).toMatchObject({
         task: "b",
-        e: { _tag: "failed", failure: { code: "engine_error", params: { output: handle } } },
+        // Arroxy's own fault, never "yt-dlp failed" of a tool that answered.
+        e: { _tag: "failed", failure: { code: "link_not_recognized", params: {} } },
       });
     }),
 );
