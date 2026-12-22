@@ -119,11 +119,15 @@ describe("admit", () => {
     ["0.8", [], /isn't a release version/],
     ["0.8.0-rc.1", [], /isn't a release version/],
     ["0.7.4", [], /isn't above 0.7.4/],
-    ["0.8.0", ["0.7.4", "0.8.0"], /isn't above 0.8.0/],
+    ["0.8.0", ["0.7.4", "0.8.1"], /isn't above 0.8.1/],
   ])("refuses version %s when the releases are %j", (version, released, why) => {
     expect(admit("d".repeat(40), version, false, [], released)).toEqual({
       refused: expect.stringMatching(why),
     });
+  });
+
+  it("takes a version whose own database is saved, as each is before its tag", () => {
+    expect(admit("d".repeat(40), "1.0.1", false, [], ["1.0.0", "1.0.1"])).toEqual({ number: 1 });
   });
 
   it("numbers candidates and dry runs of a version apart", () => {
@@ -137,6 +141,34 @@ describe("admit", () => {
   });
 });
 
+describe("standing", () => {
+  it("a candidate that holds older releases' databases is green only once its package opened each, never as having none older", () => {
+    const packages = [{ name: "installer", file: EXE, os: "win", install: { by: "nsis" } }];
+    const verdict = (rows: ReadonlyArray<Row>) =>
+      standing(recordOf(rows), packages, new Set(), ["1.0.0", "1.0.1"]).verdict;
+    const opened = (v: string) => [
+      row(`5/${EXE}/from-${v}`, "started", "-"),
+      row(`5/${EXE}/from-${v}`, "ended", "green"),
+    ];
+    expect(verdict(GREEN)).toBe("pending");
+    expect(verdict([...GREEN, ...opened("1.0.0")])).toBe("pending");
+    expect(verdict([...GREEN, ...opened("1.0.0"), ...opened("1.0.1")])).toBe("green");
+    const after = { ...HEADER, version: "1.0.1" };
+    expect(standing(recordOf(GREEN, after), packages, new Set(), []).verdict).toBe("pending");
+  });
+
+  it("each Windows installer, DMG and AppImage opens each older release's database, and no other package does", () => {
+    const names = ["installer", "portable", "dmg", "zip", "appimage", "flatpak", "tar.gz"];
+    const packages = names.map((name) => ({ name, file: name, os: "any", install: { by: "x" } }));
+    const steps = standing(recordOf([]), packages, new Set(), ["1.0.0"]).steps;
+    expect(steps.find((s) => s.step === "5")?.items.map((i) => i.key)).toEqual([
+      "5/installer/from-1.0.0",
+      "5/dmg/from-1.0.0",
+      "5/appimage/from-1.0.0",
+    ]);
+  });
+});
+
 describe("setAside", () => {
   const SAID = { cause: "machine", evidence: "the VM's log: disk full", fixed: "a larger disk" };
   const NOW = "2026-11-17T21:00:00Z";
@@ -147,7 +179,7 @@ describe("setAside", () => {
       r.key === key && r.phase === "ended" ? { ...r, verdict: "red" as const } : r,
     );
   const verdictOf = (rows: ReadonlyArray<Row>) =>
-    standing(recordOf(rows), PACKAGES, new Set()).verdict;
+    standing(recordOf(rows), PACKAGES, new Set(), []).verdict;
   const aside = (rows: ReadonlyArray<Row>, key: string, said = SAID) => {
     const out = setAside(recordOf(rows), key, said, NOW);
     if ("refused" in out) throw new Error(out.refused);

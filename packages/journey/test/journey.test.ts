@@ -13,6 +13,7 @@ import { connect, stop } from "@arroxy/client/node/connect";
 import { APP_VERSION } from "@arroxy/contract/handshake";
 import * as fixture from "@arroxy/fixture-site/site";
 import { lockHeld } from "@arroxy/os/lock";
+import { savedFolder } from "../../../scripts/saved-databases.ts";
 import { writeTools } from "../../../scripts/tools/shipped.ts";
 import { startDaemon, tempFolder } from "../../blackbox/test/daemon.ts";
 import { fingerprint } from "../src/oldFolder.ts";
@@ -418,6 +419,7 @@ it("an argument it doesn't take prints its usage, no report, and exits 2", async
     ["--expect-command", "maybe"],
     ["--old-arroxy"],
     ["--leave-running", "--old-arroxy", settings],
+    ["--attach", "--saved-database", "1.0.0.db"],
   ]) {
     const { code, out, err } = await run(args);
     expect(err, args.join(" ")).toMatch(/^usage: /m);
@@ -647,5 +649,24 @@ it("with --old-arroxy and an old Arroxy folder that already exists, the old_fold
     "skipped",
   ]);
   expect(fingerprint(oldFolderIn(home))).toEqual(before);
+  expect(code).toBe(1);
+});
+
+it("with --saved-database and a data folder that already exists, the saved step fails, nothing starts, and the folder is left as it was", async () => {
+  const data = tempFolder("journey-data");
+  fs.writeFileSync(path.join(data, "arroxy.db"), "a user's own");
+  const before = fingerprint(data);
+  const database = path.join(savedFolder, "1.0.0.db");
+  const r = runJourney(process.execPath, bundle, ["--data", data, "--saved-database", database]);
+  const code = await r.ended;
+  const steps = stepsOf(JSON.parse(r.out()) as Obj);
+  expect(steps["saved"]).toMatchObject({ verdict: "failed", detail: { code: "not_staged" } });
+  expect(["start", "ready", "download", "quit"].map((n) => steps[n]["verdict"])).toEqual([
+    "skipped",
+    "skipped",
+    "skipped",
+    "skipped",
+  ]);
+  expect(fingerprint(data)).toEqual(before);
   expect(code).toBe(1);
 });

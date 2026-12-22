@@ -286,6 +286,7 @@ const gate = async (
     clean = true,
     landed = true,
     changed = [],
+    saved = [],
   }: {
     args?: ReadonlyArray<string>;
     queueBusy?: boolean;
@@ -307,6 +308,8 @@ const gate = async (
     landed?: boolean;
     /** What differs between any two commits. */
     changed?: ReadonlyArray<string>;
+    /** The releases whose database the candidate's commit holds. */
+    saved?: ReadonlyArray<string>;
   } = {},
 ) => {
   const reach: Reach = {
@@ -318,7 +321,8 @@ const gate = async (
     publishCheck,
     queueBusy: () => queueBusy,
     isAncestor: ancestor,
-    releases: () => [],
+    saved: () => saved,
+    writeSaved,
     load,
     pause,
     machine: (name) => {
@@ -337,6 +341,16 @@ const gate = async (
     },
   };
   return runCommand(name, c, reach, args);
+};
+
+/** A saved database's two files, each naming the commit they were read from. */
+const writeSaved: Reach["writeSaved"] = (commit, version, to) => {
+  fs.mkdirSync(to, { recursive: true });
+  const write = (x: string) => {
+    fs.writeFileSync(path.join(to, `${version}.${x}`), `${version}'s ${x} at ${commit}`);
+    return path.join(to, `${version}.${x}`);
+  };
+  return [write("db"), write("json")];
 };
 
 const rowsOf = () => openRecord(c)?.rows ?? [];
@@ -1267,6 +1281,108 @@ describe("step 2 and the uninstall on a clean machine", () => {
     expect(ended("2/a.AppImage")?.note).not.toMatch(/Mac load|Rosetta/);
   });
 
+  describe("step 5, an older release's saved database", () => {
+    const NEXT = { ...HEADER, version: "1.0.1" };
+    const at = NEXT.commit;
+    const opened = (saved: object) => ({
+      passed: (saved as { verdict: string }).verdict === "passed",
+      steps: [...passing.steps.slice(0, 2), saved, ...passing.steps.slice(2)],
+    });
+    const kept = opened({
+      name: "saved",
+      verdict: "passed",
+      ms: 80,
+      detail: { tasks: 5, results: 2, profiles: 1, settings: 1 },
+    });
+    const lost = opened({
+      name: "saved",
+      verdict: "failed",
+      ms: 80,
+      detail: { code: "not_kept", message: "The upgrade didn't keep the profiles" },
+    });
+    const run = (args: ReadonlyArray<string>, report: object, saved = ["1.0.0", "1.0.1"]) => {
+      const m = fakeMachine({ report });
+      return { m, done: gate("step5", fakeForgejo(), { args, machine: m.machine, saved }) };
+    };
+
+    it("opens the older release's database with the candidate's own package on a fresh machine, and its row says what was kept", async () => {
+      candidate(NEXT);
+      const { m, done } = run(["a.AppImage", "1.0.0"], kept);
+      await done;
+      const argv = m.journeys[0] ?? [];
+      expect(argv[argv.indexOf("--saved-database") + 1]).toBe(inWork("1.0.0.db"));
+      expect(["db", "json"].map((x) => m.files.get(inWork(`1.0.0.${x}`)))).toEqual([
+        `1.0.0's db at ${at}`,
+        `1.0.0's json at ${at}`,
+      ]);
+      expect(m.acts.slice(0, 2)).toEqual(["hold", "fresh"]);
+      expect(ended("5/a.AppImage/from-1.0.0")).toMatchObject({
+        verdict: "green",
+        note: expect.stringContaining(
+          "1.0.0's database upgraded, all kept: 5 tasks, 2 results, 1 profiles, 1 settings",
+        ),
+      });
+      expect(m.holder()).toBeUndefined();
+    });
+
+    it.each([
+      [
+        "lost a profile",
+        lost,
+        /journey failed at saved \(failed not_kept\).*didn't keep the profiles/,
+      ],
+      ["was never opened", passing, /didn't open the saved database/],
+    ])("a database that %s ends its row red", async (_, report, note) => {
+      candidate(NEXT);
+      await run(["a.AppImage", "1.0.0"], report).done.catch(() => {});
+      expect(ended("5/a.AppImage/from-1.0.0")).toMatchObject({
+        verdict: "red",
+        note: expect.stringMatching(note),
+      });
+    });
+
+    it("on a real candidate the journey downloads the config's link too, and a row whose download didn't pass is red", async () => {
+      c = { ...c, link: "https://media.example.com/clip.mp4" };
+      candidate({ ...NEXT, dryRun: false });
+      const { m, done } = run(["a.AppImage", "1.0.0"], kept);
+      await done.catch(() => {});
+      const argv = m.journeys[0] ?? [];
+      expect(argv[argv.indexOf("--link") + 1]).toBe(c.link);
+      expect(ended("5/a.AppImage/from-1.0.0")).toMatchObject({
+        verdict: "red",
+        note: expect.stringMatching(/failed at download/),
+      });
+    });
+
+    it("never passes as having none older after 1.0.0, whether the candidate's commit holds its database or lost it", async () => {
+      candidate(NEXT);
+      await expect(run([], kept).done).rejects.toThrow(/a version of 1\.0\.0/);
+      await expect(run([], kept, []).done).rejects.toThrow(/doesn't hold 1\.0\.0's/);
+      await expect(run(["a.AppImage", "1.0.1"], kept).done).rejects.toThrow(/no older database/);
+      expect(rowsOf().filter((r) => r.key.startsWith("5/"))).toEqual([]);
+    });
+
+    it("a red result set aside runs again, its first report kept", async () => {
+      candidate(NEXT);
+      const args = ["a.AppImage", "1.0.0"];
+      await run(args, lost).done;
+      expect(ended("5/a.AppImage/from-1.0.0")?.verdict).toBe("red");
+      const why = ["--cause", "machine", "--evidence", "the VM's log", "--fixed", "a fresh VM"];
+      await gate("repeat", fakeForgejo(), { args: ["5/a.AppImage/from-1.0.0", ...why] });
+      await run(args, kept).done;
+      expect(ended("5/a.AppImage/from-1.0.0")?.verdict).toBe("green");
+      const saved = (folder: string) =>
+        JSON.parse(
+          fs.readFileSync(
+            path.join(c.store, title(NEXT), folder, "step5/a.AppImage.from-1.0.0.report.json"),
+            "utf8",
+          ),
+        ) as unknown;
+      expect(saved("set-aside/repeat-1-machine")).toEqual(lost);
+      expect(saved(".")).toEqual(kept);
+    });
+  });
+
   describe("step 4, a copy of old Arroxy's folder", () => {
     const FIXTURES = fileURLToPath(new URL("../../packages/core/test/old-arroxy", import.meta.url));
     const run = (m: ReturnType<typeof fakeMachine>, file = "a.AppImage") =>
@@ -1313,7 +1429,7 @@ describe("step 2 and the uninstall on a clean machine", () => {
       expect(ended("4/a.AppImage")).toMatchObject({
         verdict: "green",
         note: expect.stringContaining(
-          "download not run: step 4 gives its journey no link, steps 2 and 3 download",
+          "download not run: its journey is given no link, steps 2 and 3 download",
         ),
       });
       expect(ended("4/a.AppImage")?.note).not.toMatch(/dry run/);
@@ -1789,7 +1905,7 @@ describe("step 6, the real-site suite", () => {
       const record = openRecord(c);
       return record === undefined
         ? undefined
-        : standing(record, undefined, new Set())
+        : standing(record, undefined, new Set(), [])
             .steps.flatMap((x) => x.items)
             .find((i) => i.key === "6/signed-in")?.state;
     };
@@ -2069,7 +2185,8 @@ describe("step 3, an update from the commit's parent", () => {
           },
           publishCheck: () => ({ ok: true, said: "" }),
           queueBusy: () => false,
-          releases: () => [],
+          saved: () => [],
+          writeSaved,
           load: () => 0,
           pause: async () => {},
           machine: () => machine,
@@ -2132,19 +2249,23 @@ describe("step 3, an update from the commit's parent", () => {
     expect(row?.note).toContain("SLOW UPDATE: its exit took 490 s, over 180 s");
   });
 
-  it("a step 3 that started and hasn't ended holds its machine: another package on it refuses, touching nothing, and runs once it ends", async () => {
-    open();
-    const file = openRecord(c)!.file;
-    appendRow(c, file, { ...row("3/a.tar.gz/from-parent", "started", "-"), where: "linux-x64" });
-    const t = run();
-    await expect(t.step3("a.AppImage")).rejects.toThrow(
-      /linux-x64 is running step 3 of a\.tar\.gz, which releases it/,
-    );
-    expect(t.acts).toEqual([]);
-    appendRow(c, file, { ...row("3/a.tar.gz/from-parent", "ended", "red"), where: "linux-x64" });
-    await t.step3("a.AppImage");
-    expect(ended("3/a.AppImage/from-parent")?.verdict).toBe("green");
-  });
+  it.each(["3", "5"])(
+    "a step %s that started and hasn't ended holds its machine: another package on it refuses, touching nothing, and runs once it ends",
+    async (n) => {
+      open();
+      const file = openRecord(c)!.file;
+      const key = `${n}/a.tar.gz/from-${n === "3" ? "parent" : "0.7.9"}`;
+      appendRow(c, file, { ...row(key, "started", "-"), where: "linux-x64" });
+      const t = run();
+      await expect(t.step3("a.AppImage")).rejects.toThrow(
+        `linux-x64 is running step ${n} of a.tar.gz, which releases it`,
+      );
+      expect(t.acts).toEqual([]);
+      appendRow(c, file, { ...row(key, "ended", "red"), where: "linux-x64" });
+      await t.step3("a.AppImage");
+      expect(ended("3/a.AppImage/from-parent")?.verdict).toBe("green");
+    },
+  );
 
   it("never reads the parent's report as the candidate's journey's", async () => {
     open();

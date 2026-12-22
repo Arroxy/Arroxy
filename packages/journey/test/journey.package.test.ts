@@ -26,6 +26,7 @@ import { startsOf } from "@arroxy/os/processes";
 import { UNPUBLISHED_FEED, unpackedFolder } from "../../shell/package/config.ts";
 import { FLATPAK_REPO } from "../../shell/package/flatpak.ts";
 import { type Package, packagesOf, type UpdateAnswer } from "../../shell/package/packages.ts";
+import { savedFolder, savedReleases } from "../../../scripts/saved-databases.ts";
 import { keepUserPath } from "../../shell/test/userPath.ts";
 import { buildJourney } from "../build.ts";
 import { diagnostics, type Run, runJourney } from "./run.ts";
@@ -320,6 +321,36 @@ it.each(ways)(
     expect(lockHeld(s.data)).toBe(false);
   },
 );
+
+it("with --saved-database the packaged app starts on the oldest release's saved database and serves all it held", async () => {
+  await keepUserPath();
+  const s = sandbox();
+  const { exe, env = {} } = await ways[0]!.app(s.dir);
+  const bundle = await buildJourney(path.join(s.dir, "journey"), "0.0.0");
+  const reportFile = path.join(s.dir, "report.json");
+  const run = runJourney(
+    exe,
+    bundle,
+    [
+      "--step-limit",
+      STEP_LIMIT,
+      "--report",
+      reportFile,
+      "--saved-database",
+      path.join(savedFolder, `${savedReleases()[0]}.db`),
+    ],
+    { ...s.env, ...env, ELECTRON_RUN_AS_NODE: "1" },
+  );
+  const code = await run.ended;
+  const report = JSON.parse(fs.readFileSync(reportFile, "utf8")) as Obj;
+  expect(report["steps"]).toContainEqual({
+    name: "saved",
+    verdict: "passed",
+    ms: expect.any(Number),
+    detail: { tasks: 5, results: 2, profiles: 1, settings: 1 },
+  });
+  expect(code).toBe(0);
+});
 
 // A keyfile's groups, each a map of its keys to their values: flatpak's
 // metadata.

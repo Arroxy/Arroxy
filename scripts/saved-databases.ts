@@ -8,10 +8,12 @@
 // A release whose database isn't saved leaves nothing to fail an edit of a
 // migration its users' databases already ran.
 
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { migrations } from "../packages/core/src/db.ts";
+import { git } from "./git.ts";
 
 type Obj = { readonly [k: string]: any };
 type Migrations = ReadonlyArray<ReadonlyArray<string>>;
@@ -41,11 +43,9 @@ export interface SavedDatabase {
   };
 }
 
+const inRepo = "packages/core/test/captured/databases";
 /** The folder of `<version>.db` and `<version>.json`, one pair per release. */
-export const savedFolder = path.join(
-  import.meta.dirname,
-  "../packages/core/test/captured/databases",
-);
+export const savedFolder = path.join(import.meta.dirname, "..", inRepo);
 
 /** The releases whose database is saved. */
 export const savedReleases = (folder = savedFolder): ReadonlyArray<string> =>
@@ -53,6 +53,38 @@ export const savedReleases = (folder = savedFolder): ReadonlyArray<string> =>
     .filter((f) => f.endsWith(".json"))
     .map((f) => path.basename(f, ".json"))
     .toSorted();
+
+/** The releases whose database `commit` of the repo at `root` holds, whatever its checkout does. */
+export const savedAt = (commit: string, root: string): ReadonlyArray<string> =>
+  git(["ls-tree", "--name-only", commit, "--", `${inRepo}/`], root)
+    .split("\n")
+    .filter((f) => f.endsWith(".json"))
+    .map((f) => path.posix.basename(f, ".json"));
+
+/**
+ * Writes `version`'s database and its note, as `commit` holds them, into the
+ * folder `to`, and answers their paths, the database's first.
+ */
+export const writeSavedAt = (
+  commit: string,
+  version: string,
+  to: string,
+  root: string,
+): readonly [database: string, note: string] => {
+  fs.mkdirSync(to, { recursive: true });
+  const write = (name: string) => {
+    const file = path.join(to, name);
+    // Bytes, which `git` would decode as text.
+    const held = execFileSync("git", ["show", `${commit}:${inRepo}/${name}`], {
+      cwd: root,
+      maxBuffer: 256 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    fs.writeFileSync(file, held);
+    return file;
+  };
+  return [write(`${version}.db`), write(`${version}.json`)];
+};
 
 export const readSaved = (version: string, folder = savedFolder): SavedDatabase =>
   JSON.parse(fs.readFileSync(path.join(folder, `${version}.json`), "utf8")) as SavedDatabase;

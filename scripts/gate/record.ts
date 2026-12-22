@@ -26,7 +26,10 @@
 //   2/<file>, 8/<file>, uninstall/<file>   a package on a clean machine:
 //                                its journey, using it cold, its uninstall
 //   3/<file>/from-parent, 3/<file>/from-0.7.4, 4/<file>   updates, import
-//   5/none-older, 6/<label>, 6/<label>/call, 7/mutants
+//   5/<file>/from-<version>      an older release's saved database opened by
+//                                the candidate's package; 5/none-older when
+//                                the candidate's commit holds none
+//   6/<label>, 6/<label>/call, 7/mutants
 //   repeat/<n>/<cause>           a red result set aside, so its check runs
 //                                again: `where` lists the keys whose rows
 //                                above it no longer count, the note says
@@ -40,7 +43,7 @@
 //                                before its final row
 //   final                        the candidate's verdict; nothing follows
 //
-// A journey's row (steps 2, 3, 4, 6) is `started` before it runs and
+// A journey's row (steps 2 to 6) is `started` before it runs and
 // `ended` with its verdict after; one that never ends (the runner crashed
 // or was stopped) is red, unless its runner still runs.  A row `skipped`
 // is red in its step.  A key takes each phase once, so nothing is rerun to
@@ -356,7 +359,7 @@ export const setAside = (
         (r) =>
           r.key === key ||
           ofRun.includes(r) ||
-          (built("candidate") && /^(2|3|4|8|uninstall)\//.test(r.key)) ||
+          (built("candidate") && /^(2|3|4|5|8|uninstall)\//.test(r.key)) ||
           (built("parent") && /^3\/.*\/from-parent$/.test(r.key)) ||
           (file !== undefined && [`2/${file}`, `8/${file}`, `uninstall/${file}`].includes(r.key)) ||
           (key.startsWith("6/") && r.key === `${key}/call`),
@@ -379,8 +382,12 @@ export const setAside = (
   };
 };
 
+/** Step 5's key on a candidate whose commit holds no older release's database. */
+export const NONE_OLDER = "5/none-older";
+
 /** Keys of journeys, which are `started` before they run. */
-const journey = (key: string) => /^(2|3|4|6)\//.test(key) && !key.endsWith("/call");
+const journey = (key: string) =>
+  /^(2|3|4|5|6)\//.test(key) && key !== NONE_OLDER && !key.endsWith("/call");
 
 /**
  * The line that appends `row` to `record`, or why it can't: the record has
@@ -472,8 +479,6 @@ const NOT_SHIPPED = [
 export const shipped = (files: ReadonlyArray<string>): ReadonlyArray<string> =>
   files.filter((f) => !NOT_SHIPPED.some((p) => p.test(f)));
 
-/** Whether `version` is new Arroxy's: above old Arroxy's last, 0.7.4. */
-export const isNewArroxy = (version: string) => above(version, VERSION_0_7_4);
 const parts = (v: string) => v.split(".").map(Number);
 const above = (a: string, b: ReadonlyArray<number>) => {
   const x = parts(a);
@@ -483,7 +488,8 @@ const above = (a: string, b: ReadonlyArray<number>) => {
 
 /**
  * Whether `commit` may open a record at `version`, and its number: a
- * release version above 0.7.4 and every release in `released`; no record
+ * release version above 0.7.4 and every other release in `released`, which
+ * may list the version itself, saved before its tag; no record
  * names the commit, dry runs included; no record is still open.  Numbers
  * count per version, candidates and dry runs apart.
  */
@@ -495,7 +501,9 @@ export const admit = (
   released: ReadonlyArray<string>,
 ): { readonly number: number } | { readonly refused: string } => {
   if (!isReleaseVersion(version)) return { refused: `${version} isn't a release version (x.y.z)` };
-  const last = [...released].filter(isReleaseVersion).find((r) => !above(version, parts(r)));
+  const last = [...released]
+    .filter((r) => isReleaseVersion(r) && r !== version)
+    .find((r) => !above(version, parts(r)));
   if (!above(version, VERSION_0_7_4) || last !== undefined)
     return { refused: `${version} isn't above ${last ?? "0.7.4"}, the last release` };
   const named = records.find((r) => r.header.commit === commit);
@@ -567,6 +575,16 @@ export interface PackageRow {
 /** Packages old Arroxy 0.7.4 updates from its own updater, so step 3 updates them from it. */
 export const FROM_0_7_4: ReadonlySet<string> = new Set(["installer", "appimage", "flatpak"]);
 
+/** New Arroxy's first release: every later candidate has an older database to open. */
+export const FIRST_RELEASE = "1.0.0";
+
+/** The packages step 5 opens older releases' databases with: one for each OS and architecture. */
+export const OPENS_SAVED: ReadonlySet<string> = new Set(["installer", "dmg", "appimage"]);
+
+/** Of the releases `saved`, those older than `version`, whose databases its users may hold. */
+export const olderThan = (version: string, saved: ReadonlyArray<string>): ReadonlyArray<string> =>
+  saved.filter((v) => isReleaseVersion(v) && above(version, parts(v)));
+
 /** The CI systems step 1 covers. */
 export const SYSTEMS = ["linux", "windows", "macos"] as const;
 
@@ -605,13 +623,15 @@ const PASSING: ReadonlySet<string> = new Set([
  * Where `record` stands: each step's items, from the candidate's
  * `packages` (every package a user installs; the updater's own file is
  * none; `undefined` until the build brings the candidate's table, when
- * steps 2, 3, 4 and 8 each wait on it), with `running` the keys whose
- * journey's runner still runs and of CI runs still going (`sweepRows`).
+ * steps 2, 3, 4, 5 and 8 each wait on it), with `running` the keys whose
+ * journey's runner still runs and of CI runs still going (`sweepRows`),
+ * and `older` the older releases whose databases step 5 opens (`olderThan`).
  */
 export const standing = (
   record: Record,
   packages: ReadonlyArray<PackageRow> | undefined,
   running: ReadonlySet<string>,
+  older: ReadonlyArray<string>,
 ): Standing => {
   const ended = new Map<string, Row>();
   const started = new Set<string>();
@@ -689,7 +709,18 @@ export const standing = (
       ]),
     },
     { step: "4", items: perPackage("4", (p) => [item(`4/${p.file}`)]) },
-    { step: "5", items: [item("5/none-older")] },
+    {
+      step: "5",
+      items:
+        older.length === 0
+          ? // After the first release none older is a database lost, not a pass.
+            olderThan(record.header.version, [FIRST_RELEASE]).length === 0
+            ? [item(NONE_OLDER)]
+            : [{ key: `5/${FIRST_RELEASE}'s database`, state: "pending" as const }]
+          : perPackage("5", (p) =>
+              OPENS_SAVED.has(p.name) ? older.map((v) => item(`5/${p.file}/from-${v}`)) : [],
+            ),
+    },
     { step: "6", items: [real("signed-in"), real("anonymous")] },
     { step: "7", items: [item("7/mutants")] },
     { step: "8", items: perPackage("8", (p) => [item(`8/${p.file}`)]) },

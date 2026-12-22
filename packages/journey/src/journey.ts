@@ -28,6 +28,7 @@ import { lockHeld } from "@arroxy/os/lock";
 import { osProgram } from "@arroxy/os/processes";
 import { findCommand } from "./cold.ts";
 import { differing, fingerprint, type Staged, stage } from "./oldFolder.ts";
+import { type Inventory, missing, stageSaved } from "./saved.ts";
 
 /** What a step found, or why it failed: plain JSON for the report. */
 export type Detail = { readonly [k: string]: unknown };
@@ -66,6 +67,12 @@ export interface Options {
   // was once the core has quit.  The journey fails the step, and starts
   // nothing, when that folder already exists.
   readonly oldArroxy?: string;
+  // A release's saved database, `<version>.db` with its note beside it: the
+  // data folder is made with it before the start, and the `saved` step,
+  // after ready, checks that the core serves everything the note lists.
+  // The journey fails the step, and starts nothing, when the data folder
+  // already exists.  The report has that step only with this set.
+  readonly savedDatabase?: string;
   // The package installs the `arroxy` command, which the app's start puts
   // on the PATH after its core answers: the `command` step, after ready,
   // waits until a new terminal finds it, as a user's terminal opened after
@@ -77,6 +84,7 @@ export type StepName =
   | "start"
   | "ready"
   | "command"
+  | "saved"
   | "import"
   | "download"
   | "quit"
@@ -128,6 +136,7 @@ const LIMITS: { readonly [s in StepName]: Duration.Input } = {
   start: "3 minutes",
   ready: "2 minutes",
   command: "1 minute",
+  saved: "1 minute",
   import: "2 minutes",
   download: "15 minutes",
   quit: "3 minutes",
@@ -405,6 +414,50 @@ const importAll = (data: string) =>
     }),
   );
 
+// That the core serves all that `held`, a saved database's note, lists.  Then
+// it puts the route back to Arroxy's own: the database keeps the one to the
+// test site it was made with, a proxy no longer there, through which nothing
+// after this step could download.
+const servesSaved = (data: string, held: Inventory) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const s = yield* connect(data, CLIENT);
+      const find = (of: string) =>
+        Effect.map(
+          s.call("find", { of: { _tag: of, where: {} }, page: { limit: 100 } } as never),
+          (page) => (page as { records: ReadonlyArray<{ [k: string]: unknown }> }).records,
+        );
+      const found = {
+        task: yield* find("task"),
+        result: yield* find("result"),
+        profile: yield* find("profile"),
+        setting: yield* find("setting"),
+      };
+      const lost = missing(held, found);
+      if (lost.length > 0)
+        return yield* failed("not_kept", `The upgrade didn't keep the ${lost.join(", ")}`, {
+          lost,
+          held,
+        });
+      const { results } = read(
+        WriteReport,
+        yield* s.call("edit", {
+          batch: [{ ref: { _tag: "setting", key: "route" }, patch: { value: null } }],
+        }),
+      );
+      if (results[0]?.outcome !== "changed")
+        return yield* failed("not_changed", "The route to the test site wasn't cleared", {
+          outcome: results[0]?.outcome ?? "none",
+        });
+      return {
+        tasks: held.tasks.length,
+        results: held.results.length,
+        profiles: held.profiles.length,
+        settings: Object.keys(held.settings).length,
+      };
+    }),
+  );
+
 // The newer release the core offers, once its queue's record says so, and
 // how this install takes it.
 const offered = (data: string) =>
@@ -526,54 +579,74 @@ export const journey = (o: Options): Effect.Effect<Report> =>
                 }),
             }),
           );
-    const blocked = staging?.verdict === "failed";
-
-    const start = blocked
-      ? skipped("start", "old_folder failed")
-      : o.attach
-        ? skipped("start", "attach")
-        : yield* withApp(
-            yield* step(
-              "start",
-              Effect.gen(function* () {
-                if (o.app === undefined)
-                  return yield* failed(
-                    "not_on_app",
-                    "Run the journey on the app's binary in Node mode (ELECTRON_RUN_AS_NODE=1), or pass --attach",
-                  );
-                const r = yield* ensure(o.data, CLIENT, openApp(o.app, launch(o.app)));
-                return { app: o.app, started: r.started, replaced: r.replaced };
-              }),
-            ),
+    // The saved database, staged the same way: the start would make a new one.
+    let held: Inventory | undefined;
+    const stagedSaved: Step | undefined =
+      o.savedDatabase === undefined
+        ? undefined
+        : yield* step(
+            "saved",
+            Effect.try({
+              try: () => {
+                held = stageSaved(o.savedDatabase!, o.data);
+                return {};
+              },
+              catch: (e) =>
+                new Failed({
+                  detail: { code: "not_staged", message: (e as Error).message },
+                }),
+            }),
           );
+    const blocked = [staging, stagedSaved].find((s) => s?.verdict === "failed")?.name;
+
+    const start =
+      blocked !== undefined
+        ? skipped("start", `${blocked} failed`)
+        : o.attach
+          ? skipped("start", "attach")
+          : yield* withApp(
+              yield* step(
+                "start",
+                Effect.gen(function* () {
+                  if (o.app === undefined)
+                    return yield* failed(
+                      "not_on_app",
+                      "Run the journey on the app's binary in Node mode (ELECTRON_RUN_AS_NODE=1), or pass --attach",
+                    );
+                  const r = yield* ensure(o.data, CLIENT, openApp(o.app, launch(o.app)));
+                  return { app: o.app, started: r.started, replaced: r.replaced };
+                }),
+              ),
+            );
 
     let version: string | undefined;
     let update: Hello["update"];
-    const ready = blocked
-      ? skipped("ready", "old_folder failed")
-      : start.verdict === "failed"
-        ? skipped("ready", "start failed")
-        : yield* step(
-            "ready",
-            Effect.gen(function* () {
-              // A session opens only on a ready core whose contract matches.
-              yield* Effect.scoped(connect(o.data, CLIENT));
-              const h = yield* hello(o.data, CLIENT);
-              version = h.versions.app;
-              const drm = yield* refusesDrm(o.data);
-              if (h.update === undefined && o.waitUpdate === true) {
-                o.onWait?.("the core to offer the newer release its feed lists");
-                update = yield* offered(o.data);
-              } else update = h.update;
-              return {
-                version: h.versions.app,
-                contract: h.versions.contract,
-                state: h.state.code,
-                ...drm,
-                ...(update === undefined ? {} : { update }),
-              };
-            }),
-          );
+    const ready =
+      blocked !== undefined
+        ? skipped("ready", `${blocked} failed`)
+        : start.verdict === "failed"
+          ? skipped("ready", "start failed")
+          : yield* step(
+              "ready",
+              Effect.gen(function* () {
+                // A session opens only on a ready core whose contract matches.
+                yield* Effect.scoped(connect(o.data, CLIENT));
+                const h = yield* hello(o.data, CLIENT);
+                version = h.versions.app;
+                const drm = yield* refusesDrm(o.data);
+                if (h.update === undefined && o.waitUpdate === true) {
+                  o.onWait?.("the core to offer the newer release its feed lists");
+                  update = yield* offered(o.data);
+                } else update = h.update;
+                return {
+                  version: h.versions.app,
+                  contract: h.versions.contract,
+                  state: h.state.code,
+                  ...drm,
+                  ...(update === undefined ? {} : { update }),
+                };
+              }),
+            );
 
     // Nothing says when the app's start has put the command, so the step
     // looks again every half second, failing 5 s before its limit, which
@@ -616,6 +689,13 @@ export const journey = (o: Options): Effect.Effect<Report> =>
               }),
             );
 
+    const saved =
+      stagedSaved === undefined || held === undefined
+        ? stagedSaved
+        : ready.verdict !== "passed"
+          ? skipped("saved", "ready failed")
+          : yield* step("saved", servesSaved(o.data, held));
+
     const imported =
       o.oldArroxy === undefined
         ? skipped("import", "no old Arroxy")
@@ -645,53 +725,54 @@ export const journey = (o: Options): Effect.Effect<Report> =>
     const app = opened;
     // How the app stood when the quit ran out of time.
     let atLimit: Detail | undefined;
-    const quit = blocked
-      ? skipped("quit", "old_folder failed")
-      : o.leaveRunning === true
-        ? skipped("quit", "left running")
-        : !mayRun() && app === undefined
-          ? skipped("quit", "no core running")
-          : yield* step(
-              "quit",
-              Effect.gen(function* () {
-                if (mayRun()) yield* stopCore;
-                if (app === undefined) return { daemonEnded: true };
-                // The app may still be starting its core: one that comes up
-                // before the app ends is stopped, which ends the app.
-                const ended = Deferred.await(app.ended);
-                const held = Effect.sync(mayRun).pipe(
-                  Effect.repeat({
-                    until: (h) => h,
-                    schedule: Schedule.spaced("100 millis"),
-                  }),
-                );
-                yield* Effect.raceFirst(ended, Effect.andThen(held, stopCore));
-                const exit = yield* ended;
-                // Its core may have taken the folder as the app ended.
-                if (mayRun()) yield* stopCore;
-                // The app ends 0 once its core stopped; anything else is a crash
-                // or a Quit that gave up.  On macOS it is `open -W`'s status.
-                if (exit !== 0)
-                  return yield* failed("app_failed", `The app ended with ${String(exit)}`, {
-                    daemonEnded: true,
-                    appExited: true,
-                    appExit: exit,
-                  });
-                return { daemonEnded: true, appExited: true, appExit: exit };
-              }).pipe(
-                // Out of time: nothing is left running, once the report knows
-                // whether the app had ended on its own.
-                Effect.onInterrupt(() =>
-                  (app === undefined
-                    ? Effect.void
-                    : Effect.tap(appNow(app), (d) => Effect.sync(() => (atLimit = d)))
-                  ).pipe(
-                    Effect.andThen(forceStop(o.data)),
-                    Effect.andThen(app === undefined ? Effect.void : endLaunched(app.process)),
+    const quit =
+      blocked !== undefined
+        ? skipped("quit", `${blocked} failed`)
+        : o.leaveRunning === true
+          ? skipped("quit", "left running")
+          : !mayRun() && app === undefined
+            ? skipped("quit", "no core running")
+            : yield* step(
+                "quit",
+                Effect.gen(function* () {
+                  if (mayRun()) yield* stopCore;
+                  if (app === undefined) return { daemonEnded: true };
+                  // The app may still be starting its core: one that comes up
+                  // before the app ends is stopped, which ends the app.
+                  const ended = Deferred.await(app.ended);
+                  const held = Effect.sync(mayRun).pipe(
+                    Effect.repeat({
+                      until: (h) => h,
+                      schedule: Schedule.spaced("100 millis"),
+                    }),
+                  );
+                  yield* Effect.raceFirst(ended, Effect.andThen(held, stopCore));
+                  const exit = yield* ended;
+                  // Its core may have taken the folder as the app ended.
+                  if (mayRun()) yield* stopCore;
+                  // The app ends 0 once its core stopped; anything else is a crash
+                  // or a Quit that gave up.  On macOS it is `open -W`'s status.
+                  if (exit !== 0)
+                    return yield* failed("app_failed", `The app ended with ${String(exit)}`, {
+                      daemonEnded: true,
+                      appExited: true,
+                      appExit: exit,
+                    });
+                  return { daemonEnded: true, appExited: true, appExit: exit };
+                }).pipe(
+                  // Out of time: nothing is left running, once the report knows
+                  // whether the app had ended on its own.
+                  Effect.onInterrupt(() =>
+                    (app === undefined
+                      ? Effect.void
+                      : Effect.tap(appNow(app), (d) => Effect.sync(() => (atLimit = d)))
+                    ).pipe(
+                      Effect.andThen(forceStop(o.data)),
+                      Effect.andThen(app === undefined ? Effect.void : endLaunched(app.process)),
+                    ),
                   ),
                 ),
-              ),
-            );
+              );
 
     const quitted = yield* withApp(quit, atLimit);
     // The staged folder is as it was, once nothing runs that could write it.
@@ -717,6 +798,7 @@ export const journey = (o: Options): Effect.Effect<Report> =>
       start,
       ready,
       ...(command === undefined ? [] : [command]),
+      ...(saved === undefined ? [] : [saved]),
       imported,
       got,
       quitted,

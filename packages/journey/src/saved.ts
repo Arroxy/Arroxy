@@ -1,0 +1,85 @@
+// An older release's database (scripts/save-database.ts) as the data folder
+// the app starts on, and the check that the app's core serves all it held
+// (CONTRIBUTING.md, Non-negotiables 5).
+
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { isDeepStrictEqual } from "node:util";
+
+type Obj = { readonly [k: string]: any };
+
+/** What a person finds in a saved database's core, by kind of record: its note's `inventory`. */
+export interface Inventory {
+  readonly tasks: ReadonlyArray<Obj>;
+  readonly results: ReadonlyArray<string>;
+  readonly profiles: ReadonlyArray<Obj>;
+  readonly settings: Obj;
+}
+
+/**
+ * Makes `data` the data folder of a user of the release that `database`, a
+ * `<version>.db`, was saved from, and reads what it holds from the
+ * `<version>.json` beside it.  Throws when the folder exists, since a clean
+ * machine has none and a user's would be written, or when the note lists
+ * nothing of a kind, which would check nothing.
+ */
+export const stageSaved = (database: string, data: string): Inventory => {
+  if (fs.lstatSync(data, { throwIfNoEntry: false }) !== undefined)
+    throw new Error(`${data} exists: a clean machine has no data folder`);
+  const note = JSON.parse(fs.readFileSync(database.replace(/\.db$/, ".json"), "utf8")) as {
+    readonly inventory: Inventory;
+  };
+  for (const kind of ["tasks", "results", "profiles", "settings"] as const)
+    if (Object.keys(note.inventory[kind]).length === 0)
+      throw new Error(`the note of ${path.basename(database)} lists no ${kind}`);
+  fs.mkdirSync(data, { recursive: true });
+  fs.copyFileSync(database, path.join(data, "arroxy.db"));
+  return note.inventory;
+};
+
+// Records in the order of what names them, since `find`'s own order is no promise.
+const sorted = (xs: ReadonlyArray<string | Obj>) => {
+  const name = (x: string | Obj) => (typeof x === "string" ? x : String(x["id"] ?? x["key"]));
+  return xs.toSorted((a, b) => (name(a) < name(b) ? -1 : name(a) > name(b) ? 1 : 0));
+};
+
+/**
+ * The kinds of record whose `found`, the core's own records of each type,
+ * aren't what `held` lists; empty when all of it came through.  A record
+ * beyond what was held differs too: an upgrade makes none.
+ */
+export const missing = (
+  held: Inventory,
+  found: { readonly [type in "task" | "result" | "profile" | "setting"]: ReadonlyArray<Obj> },
+): ReadonlyArray<string> => {
+  const now: Inventory = {
+    tasks: found.task.map((t) => ({
+      id: t["ref"]["id"],
+      state: t["state"]["_tag"],
+      wait:
+        t["state"]["wait"] === undefined
+          ? null
+          : {
+              _tag: t["state"]["wait"]["_tag"],
+              ...(t["state"]["wait"]["by"] === undefined ? {} : { by: t["state"]["wait"]["by"] }),
+            },
+      link: t["input"]["url"],
+    })),
+    results: found.result.map((r) => r["message"]),
+    profiles: found.profile
+      .filter((p) => p["builtIn"] === undefined)
+      .map((p) => ({ key: p["ref"]["key"], name: p["message"], layer: p["layer"] })),
+    settings: Object.fromEntries(
+      found.setting
+        // The note leaves out the route to the site the database was made with.
+        .filter((r) => r["userSet"] === true && r["ref"]["key"] !== "route")
+        .map((r) => [r["ref"]["key"], r["spec"]["value"]]),
+    ),
+  };
+  return [
+    ...(["tasks", "results", "profiles"] as const).filter(
+      (k) => !isDeepStrictEqual(sorted(now[k]), sorted(held[k])),
+    ),
+    ...(isDeepStrictEqual(now.settings, held.settings) ? [] : ["settings"]),
+  ];
+};

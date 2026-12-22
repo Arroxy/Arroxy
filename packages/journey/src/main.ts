@@ -3,7 +3,7 @@
 //
 //   ELECTRON_RUN_AS_NODE=1 <app binary> journey.mjs [--attach] [--data <folder>] [--link <url>]
 //     [--wait-update] [--step-limit <seconds>] [--app-log <file>] [--report <file>] [--leave-running]
-//     [--old-arroxy <settings.json>] [--expect-command yes|no]
+//     [--old-arroxy <settings.json>] [--saved-database <version.db>] [--expect-command yes|no]
 //   ELECTRON_RUN_AS_NODE=1 <app binary> journey.mjs --cold without-core|with-core
 //     --expect-command yes|no [--link <url>] [--report <file>]
 //   ELECTRON_RUN_AS_NODE=1 <app binary> journey.mjs --serve-feed <folder> --port <n>
@@ -30,6 +30,10 @@
 // machine has none), answers the first-start question with everything the
 // `import` step, and has `old_folder` check the folder is unchanged once
 // the core has quit (`journey.ts`, `Options`).  `--leave-running` with `--old-arroxy` is refused.
+// `--saved-database` makes the data folder from a release's saved database,
+// its note `<version>.json` beside it, before the start, which fails when
+// that folder already exists, and has the `saved` step check that the core
+// serves everything the note lists.  With `--attach` it is refused.
 // `--expect-command yes` adds the `command` step, which waits after ready
 // until a new terminal finds the `arroxy` command the app's start puts on
 // the PATH.
@@ -52,7 +56,7 @@ import { takeUpdate } from "./take.ts";
 const USAGE =
   "usage: ELECTRON_RUN_AS_NODE=1 <app binary> journey.mjs [--attach] [--data <folder>] [--link <url>]" +
   " [--wait-update] [--step-limit <seconds>] [--app-log <file>] [--report <file>] [--leave-running]" +
-  " [--old-arroxy <settings.json>] [--expect-command yes|no]\n" +
+  " [--old-arroxy <settings.json>] [--saved-database <version.db>] [--expect-command yes|no]\n" +
   "       journey.mjs --cold without-core|with-core --expect-command yes|no [--link <url>] [--report <file>]\n";
 
 const usage = (message: string): never => {
@@ -70,6 +74,7 @@ let values: {
   report?: string;
   "leave-running"?: boolean;
   "old-arroxy"?: string;
+  "saved-database"?: string;
   cold?: string;
   "expect-command"?: string;
   "take-update"?: boolean;
@@ -90,6 +95,7 @@ try {
       report: { type: "string" },
       "leave-running": { type: "boolean" },
       "old-arroxy": { type: "string" },
+      "saved-database": { type: "string" },
       cold: { type: "string" },
       "expect-command": { type: "string" },
       "take-update": { type: "boolean" },
@@ -110,6 +116,9 @@ if (seconds !== undefined && !(Number.isFinite(seconds) && seconds > 0))
 
 if (values["leave-running"] === true && values["old-arroxy"] !== undefined)
   usage("--old-arroxy checks the folder once the core has quit, which --leave-running skips");
+
+if (values.attach === true && values["saved-database"] !== undefined)
+  usage("--saved-database makes the data folder before the start, which --attach skips");
 
 const phases: ReadonlyArray<string> = ["without-core", "with-core"];
 if (values.cold !== undefined) {
@@ -182,6 +191,9 @@ const report =
           ...(values["old-arroxy"] === undefined
             ? {}
             : { oldArroxy: path.resolve(values["old-arroxy"]) }),
+          ...(values["saved-database"] === undefined
+            ? {}
+            : { savedDatabase: path.resolve(values["saved-database"]) }),
           onWait: (what) => void process.stderr.write(`Waiting for ${what}\n`),
           ...(seconds === undefined ? {} : { stepLimit: Duration.seconds(seconds) }),
           ...(values["app-log"] === undefined ? {} : { appLog: path.resolve(values["app-log"]) }),
