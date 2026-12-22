@@ -1,0 +1,1 @@
+If you had turned off the .m3u file for playlists in your earlier Arroxy, bringing your settings over keeps it off.

@@ -793,6 +793,8 @@ export const translate = (input: {
     if (now === undefined) left.push({ code: "template_unfit" });
     else choice("names.item", now);
   }
+  // A playlist's .m3u: on in both unless turned off.
+  if (common["writeM3u"] === false) choice("extras.playlist", false);
   // A file last saved before 0.6.0 has no HDR preference, which old
   // Arroxy then read as HDR.
   const hdr = "hdrPreference" in common ? common["hdrPreference"] : "hdr";

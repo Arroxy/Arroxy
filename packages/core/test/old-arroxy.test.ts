@@ -21,7 +21,7 @@ import {
   type Read,
   translate,
 } from "../src/old-arroxy.ts";
-import { type Homes, resolve } from "../src/planner.ts";
+import { type Homes, type OriginList, resolve } from "../src/planner.ts";
 import { hotkeyOsOf, makeSettings, type OwnToolCheck } from "../src/settings.ts";
 
 // The hand-written fixtures (old-arroxy/README.md): old Arroxy's
@@ -107,7 +107,10 @@ const imported = (
     const { report, browser } = yield* apply(settings, translated, 1_000_000);
     const device = yield* settings.thisDevice;
     const active = yield* settings.activeProfile(device);
-    const plan = (offer: Offer, more: { profile?: string; siteType?: string } = {}) =>
+    const plan = (
+      offer: Offer,
+      more: { profile?: string; siteType?: string; origin?: ReadonlyArray<OriginList> } = {},
+    ) =>
       Effect.map(
         Effect.flatMap(settings.currentPin, (pin) => settings.layers(more.profile ?? active, pin)),
         (layers) =>
@@ -117,6 +120,7 @@ const imported = (
             item: { site: "fixture", id: "abc123" },
             sponsorBlock: true,
             ...(more.siteType === undefined ? {} : { siteType: more.siteType }),
+            ...(more.origin === undefined ? {} : { origin: more.origin }),
           }),
       );
     const value = (key: Parameters<typeof settings.settingRecord>[0]) =>
@@ -369,6 +373,33 @@ it.effect.each([
     });
     const { settings } = yield* imported(text, machine);
     expect((yield* settings.defaultsRecord()).spec.choices?.["folder"]).toBe(global);
+  }),
+);
+
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["off there stays off", { writeM3u: false }, false],
+  ["on there stays Arroxy's own choice, which is on", { writeM3u: true }, undefined],
+  ["never touched there stays Arroxy's own choice, which is on", {}, undefined],
+] as const)("the .m3u beside a playlist's files: %s", ([, common, set]) =>
+  Effect.gen(function* () {
+    const text = edited("settings-0.7.4-untouched.json", (f) => {
+      Object.assign(f.common, common);
+    });
+    const { settings, plan } = yield* imported(text);
+    expect((yield* settings.defaultsRecord("general")).spec.choices?.["extras.playlist"]).toBe(set);
+    const entry = yield* plan(video, {
+      origin: [
+        {
+          list: { site: "fixture", id: "PL" },
+          kind: "playlist",
+          newestFirst: false,
+          title: "Sets",
+          numbers: { place: 1 },
+        },
+      ],
+    });
+    expect(entry.playlist !== undefined).toBe(set !== false);
   }),
 );
 
@@ -798,7 +829,7 @@ it.effect(
       // Six profiles, as the question's six rows: three made, one changed,
       // one hidden and one shown.
       expect(changed.report.came).toEqual({
-        settings: 15,
+        settings: 16,
         profiles: 6,
         signInSource: true,
         folder: "/Users/ann/Movies/Arroxy",
@@ -911,12 +942,12 @@ it.effect("each changed setting comes over with the value set in Settings", () =
       hotkeyOn: false,
       searchEngine: "google",
     });
-    // The batch window's last run, with its description on and no
-    // playlist file, isn't a setting.
+    // The batch window's last run, with its description on, isn't a
+    // setting; its playlist file off is one, which quick downloads read too.
     const p = yield* plan(video, { profile: "builtin.720p" });
     expect(p.choices["extras.description"]?.source).toBe("automatic");
     expect((yield* settings.defaultsRecord("general")).spec.choices?.["extras.playlist"]).toBe(
-      undefined,
+      false,
     );
   }),
 );
