@@ -384,6 +384,7 @@ export const oldDownloads = (o: {
         .reduce<Micros>((a, b) => (b === undefined ? a : Math.min(a, b)), Math.min(list.saved, at));
       const endOf = (r: OldDownload) =>
         Math.min(at, (r.state._tag === "finished" ? r.state.at : undefined) ?? r.added ?? oldest);
+      const places = new Map(list.rows.map((r, i) => [r.id, i]));
       const rows = list.rows.toSorted((a, b) => endOf(b) - endOf(a));
       const came = { finished: 0, unfinished: 0, missing: 0 };
       for (let i = 0; i < rows.length; i += BATCH) {
@@ -429,6 +430,7 @@ export const oldDownloads = (o: {
                 // A list's row has no item of its own.
                 ...(state._tag === "unfinished" && list_ ? {} : { item }),
                 added: Math.min(r.added ?? ended, ended),
+                place: places.get(r.id)!,
                 ...(state._tag === "finished"
                   ? { ended }
                   : {

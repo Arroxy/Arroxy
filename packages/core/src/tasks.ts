@@ -17829,6 +17829,8 @@ export const makeTasks = (
         readonly link: string;
         readonly item?: ItemKey;
         readonly added: Micros;
+        /** Its place in the old list, which orders those added at one moment. */
+        readonly place: number;
         readonly ended?: Micros;
         readonly record: Effect.Effect<
           { readonly result?: string; readonly known?: true },
@@ -17859,11 +17861,11 @@ export const makeTasks = (
               ${r.choices === undefined ? null : at}, ${device}, 'core', ${r.added})`;
           yield* sql`
             INSERT INTO tasks_tasks (id, add_key, input, input_index, want, want_at, want_device,
-              want_client, pin, item_site, item_id, added, ended, end_state, counted)
+              want_client, pin, item_site, item_id, added, turn_order, ended, end_state, counted)
             VALUES (${r.id}, ${r.add}, ${JSON.stringify(input)}, 0,
               ${paused ? "paused" : null}, ${paused ? at : null}, ${paused ? device : null},
               ${paused ? "core" : null}, ${pin}, ${r.item?.site ?? null}, ${r.item?.id ?? null},
-              ${r.added}, ${r.ended ?? null}, ${paused ? null : "done"},
+              ${r.added}, ${r.place}, ${r.ended ?? null}, ${paused ? null : "done"},
               ${paused ? 0 : 1})`;
           if (r.ended !== undefined && result !== undefined)
             yield* sql`

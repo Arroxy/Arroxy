@@ -14536,6 +14536,20 @@ it.effect(
     }),
 );
 
+// Old Arroxy gives every entry of a list one time.
+it.effect("unfinished old downloads added at one moment keep the order the old list had", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const ids = Array.from({ length: 40 }, (_, i) => `e${i}`);
+    yield* oldList(
+      h,
+      ids.map((id) => ({ id, status: "pending" })),
+    );
+    const { all } = yield* oldTasks(h);
+    expect(all.map((r) => r["summary"]["title"])).toEqual(ids.map((id) => `Old ${id}`));
+  }),
+);
+
 it.effect("each of old Arroxy's failures, with what the tool said or without, can be read", () =>
   Effect.gen(function* () {
     const h = yield* setup;
