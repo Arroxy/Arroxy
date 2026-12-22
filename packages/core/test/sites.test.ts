@@ -6205,6 +6205,87 @@ it.effect("an entry's thumbnail comes from its list's listing, before any probe 
 );
 
 it.effect(
+  "a picture its site no longer has is asked for once while the core runs, one whose connection broke at the next ask, and after breaking twice in a row, ten minutes later",
+  () =>
+    Effect.gen(function* () {
+      const p = picture("old", 480);
+      const site = yield* fixtureSiteOf([
+        pictured("gone", []),
+        pictured("once", [p]),
+        pictured("cut", [p]),
+      ]);
+      const h = yield* setupWith(undefined, [fixture]);
+      h.set.route = viaProxy(site);
+      const key = (id: string) => ({ site: "fixture", id });
+      yield* h.sites.noteOldThumbnails(
+        ["gone", "once", "cut"].map((id) => ({
+          item: key(id),
+          url: `${fixtureSite.link(id)}/thumbnail/old`,
+          at: 0,
+        })),
+      );
+      const failed = { _tag: "failed" };
+      const breaks = (id: string) =>
+        site.misbehave(`/item/${id}/thumbnail/old`, { _tag: "drop", at: 100 });
+      for (let i = 0; i < 2; i++)
+        expect(yield* h.sites.thumbnail(key("gone"))).toMatchObject(failed);
+      breaks("once");
+      expect(yield* h.sites.thumbnail(key("once"))).toMatchObject(failed);
+      expect(yield* h.sites.thumbnail(key("once"))).toEqual(served(p));
+      for (let i = 0; i < 2; i++) {
+        breaks("cut");
+        expect(yield* h.sites.thumbnail(key("cut"))).toMatchObject(failed);
+      }
+      expect(yield* h.sites.thumbnail(key("cut"))).toMatchObject(failed);
+      expect([shown(site, "gone", "old"), shown(site, "cut", "old")]).toEqual([1, 2]);
+      yield* TestClock.adjust("10 minutes");
+      expect(yield* h.sites.thumbnail(key("cut"))).toEqual(served(p));
+      expect(yield* h.sites.thumbnail(key("gone"))).toMatchObject(failed);
+      expect(shown(site, "gone", "old")).toBe(1);
+      // The core started again asks once more.
+      yield* h.restart;
+      expect(yield* h.sites.thumbnail(key("gone"))).toMatchObject(failed);
+      expect(yield* h.sites.thumbnail(key("gone"))).toMatchObject(failed);
+      expect(shown(site, "gone", "old")).toBe(2);
+    }).pipe(Effect.scoped),
+);
+
+it.effect(
+  "a picture its site didn't have is asked for again on another route, and once its item is looked up again",
+  () =>
+    Effect.gen(function* () {
+      const p = picture("p", 480);
+      // The same item at a site without the picture and at one with it.
+      const without = yield* fixtureSiteOf([pictured("one", [])]);
+      const with_ = yield* fixtureSiteOf([pictured("one", [p])]);
+      const h = yield* setupWith(undefined, [fixture]);
+      const one = { site: "fixture", id: "one" };
+      const link = `${fixtureSite.link("one")}/thumbnail/p`;
+      yield* h.sites.noteOldThumbnails([{ item: one, url: link, at: 0 }]);
+      h.set.route = viaProxy(without);
+      expect(yield* h.sites.thumbnail(one)).toMatchObject({ _tag: "failed" });
+      h.set.route = viaProxy(with_);
+      expect(yield* h.sites.thumbnail(one)).toEqual(served(p));
+
+      // On one route, the site has it by the time the item is looked up.
+      const pictures: (typeof p)[] = [];
+      const site = yield* fixtureSiteOf([pictured("two", pictures)]);
+      h.set.route = viaProxy(site);
+      const two = { site: "fixture", id: "two" };
+      yield* h.sites.noteOldThumbnails([
+        { item: two, url: `${fixtureSite.link("two")}/thumbnail/p`, at: 0 },
+      ]);
+      expect(yield* h.sites.thumbnail(two)).toMatchObject({ _tag: "failed" });
+      pictures.push(p);
+      expect(yield* h.sites.thumbnail(two)).toMatchObject({ _tag: "failed" });
+      expect(shown(site, "two", "p")).toBe(1);
+      yield* h.probe("a", fixtureSite.link("two"));
+      yield* h.end;
+      expect(yield* h.sites.thumbnail(two)).toEqual(served(p));
+    }).pipe(Effect.scoped),
+);
+
+it.effect(
   "a site limiting its thumbnails holds them, asking it nothing more until the limit ends",
   () =>
     Effect.gen(function* () {

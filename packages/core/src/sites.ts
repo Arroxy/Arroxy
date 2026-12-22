@@ -3589,6 +3589,9 @@ const THUMBNAIL_MAX = 4 * 1024 * 1024;
 const THUMBNAIL_BUDGET = 100 * 1024 * 1024;
 // How many items' thumbnail links are kept, past which the oldest go.
 const THUMBNAIL_ROWS = 100_000;
+// How long a picture link that twice in a row got no answer, or a server's
+// own error, isn't asked for again: the computer may have been offline.
+const THUMBNAIL_RETRY = 10 * 60 * 1_000_000;
 // The engine Sites' own thumbnail requests fail as.
 const THUMBNAILS = "thumbnails";
 // Addresses a thumbnail is never fetched from: this machine, its networks
@@ -3679,7 +3682,7 @@ const refusedPrivate = (e: unknown): boolean => {
 };
 // What a thumbnail asked of Sites answers (see docs/adr/0011-every-request-on-the-users-route.md): its bytes, with their
 // content type and their SHA-256 as its revision; `absent` for an item no
-// probe or listing gave a thumbnail of; a hold Arroxy expects to lift, as a
+// probe, listing or old Arroxy gave a thumbnail of; a hold Arroxy expects to lift, as a
 // cooldown at its site or the route down; or a failure.
 export type ThumbnailAnswer =
   | {
@@ -6828,7 +6831,10 @@ export const makeSites = Effect.fn(function* (deps: {
     Effect.gen(function* () {
       drop(key);
       const pictured = thumbnailLink(probed.offer.thumbnails);
-      if (pictured !== undefined) yield* noteThumbnails([[probed.item, pictured]]);
+      if (pictured !== undefined) {
+        yield* noteThumbnails([[probed.item, pictured]]);
+        yield* forgetPictureless(pictured);
+      }
       const size = JSON.stringify(probed.offer).length + JSON.stringify(probed.fetchData).length;
       // An offer the site streamed only in part says to try again later,
       // which a kept offer would answer with the same formats missing.  A
@@ -6906,7 +6912,7 @@ export const makeSites = Effect.fn(function* (deps: {
 
   // ---- Thumbnails for clients (see docs/adr/0011-every-request-on-the-users-route.md).  An item's thumbnail link is the
   // one `thumbnailLink` picks from the newest probe or listing that showed
-  // it, kept in the database (`sites_thumbnail_links`) so a restart, which
+  // it, else the one old Arroxy kept (`noteOldThumbnails`), kept in the database (`sites_thumbnail_links`) so a restart, which
   // forgets fresh offers, keeps it.  The picture is cached in the data folder's `thumbnails`
   // folder, one file per item, and served from there until the item's link
   // changes or the cache's budget evicts it; no time ends it.  A fetch is
@@ -6942,14 +6948,19 @@ export const makeSites = Effect.fn(function* (deps: {
     }).pipe(Effect.orDie);
   // The links old Arroxy kept of its downloads' pictures, each as old as its
   // download: any link learned here is newer and stays, and past the cap
-  // these go first.
+  // these go first.  Older releases kept plain http links, which are
+  // refused (`thumbnailRefusal`), of hosts that serve https too.
   const noteOldThumbnails = (
     pictured: ReadonlyArray<{ readonly item: ItemKey; readonly url: string; readonly at: Micros }>,
   ) =>
     Effect.forEach(
       pictured,
-      ({ item, url, at }) => sql`INSERT INTO sites_thumbnail_links (site, id, url, at)
-        VALUES (${item.site}, ${item.id}, ${url}, ${at}) ON CONFLICT (site, id) DO NOTHING`,
+      ({ item, url, at }) => {
+        const asked =
+          thumbnailRuleOf(item.site).http === true ? url : url.replace(/^http:/i, "https:");
+        return sql`INSERT INTO sites_thumbnail_links (site, id, url, at)
+          VALUES (${item.site}, ${item.id}, ${asked}, ${at}) ON CONFLICT (site, id) DO NOTHING`;
+      },
       { discard: true },
     ).pipe(Effect.orDie);
   // The item's thumbnail link as last learned, by a probe or a listing, or
@@ -7007,17 +7018,48 @@ export const makeSites = Effect.fn(function* (deps: {
       const gate = gateOf(a, THUMBNAILS, at, undefined);
       return gate._tag === "hold" ? gate.hold : undefined;
     });
+  // The links that last gave no picture, each with the route it was asked
+  // on, its failure and when it may be asked for again: never while this
+  // core runs where the site's answer was no picture, so a row scrolled in
+  // and out of view asks once.  Another route, or a probe that shows the
+  // link again (`forgetPictureless`), asks anew.
+  const pictureless = new Map<
+    string,
+    {
+      readonly route: string;
+      readonly until: Micros;
+      readonly answer: ThumbnailAnswer & { readonly _tag: "failed" };
+    }
+  >();
+  const forgetPictureless = (link: string) => Effect.sync(() => void pictureless.delete(link));
   // One thumbnail's bytes and content type from the site, following its
   // redirects, each checked as the link was; or why not.
   const fetchThumbnail = (site: string, link: string) =>
     Effect.gen(function* () {
       const rule = thumbnailRuleOf(site);
-      const failed = (output: string) =>
-        ({
-          _tag: "failed",
-          failure: { code: "engine_error", params: { engine: THUMBNAILS, output } },
-        }) as const;
       const route = yield* settings.routeTo(link).pipe(Effect.orDie);
+      const known = pictureless.get(link);
+      const last = known?.route === routeKey(route) ? known : undefined;
+      if (last !== undefined && (yield* now) < last.until) return last.answer;
+      // `passing`: a failure a later try may not meet, so the first is
+      // forgiven, as one broken connection is.
+      const failed = (output: string, passing = false) =>
+        Effect.map(now, (at) => {
+          const answer = {
+            _tag: "failed",
+            failure: { code: "engine_error", params: { engine: THUMBNAILS, output } },
+          } as const;
+          pictureless.set(link, {
+            route: routeKey(route),
+            until: !passing
+              ? Number.POSITIVE_INFINITY
+              : last === undefined
+                ? at
+                : at + THUMBNAIL_RETRY,
+            answer,
+          });
+          return answer;
+        });
       const a: Attempt = {
         site,
         route: routeKey(route),
@@ -7037,21 +7079,22 @@ export const makeSites = Effect.fn(function* (deps: {
           let at = link;
           for (let hops = 0; ; hops++) {
             const why = thumbnailRefusal(at, hostsOf(site), rule);
-            if (why !== undefined) return failed(why);
+            if (why !== undefined) return yield* failed(why);
             if (refused(at)) return refusedAt(at);
             const sent = yield* Effect.result(browser.get(at, { _tag: "image", page }));
             if (sent._tag === "Failure") {
-              if (refusedPrivate(sent.failure)) return failed("refused a private address");
+              if (refusedPrivate(sent.failure))
+                return yield* failed("refused a private address", true);
               const hold = yield* host.routeDownAfter(route, yield* now);
               return hold === undefined
-                ? failed(String(sent.failure))
+                ? yield* failed(String(sent.failure), true)
                 : ({ _tag: "hold", hold } as const);
             }
             const res = sent.success;
             const location = res.headers["location"];
             if (res.status >= 300 && res.status < 400 && location !== undefined) {
               yield* Effect.ignore(decodedBody(res, 0));
-              if (hops === MAX_REDIRECTS) return failed("too many redirects");
+              if (hops === MAX_REDIRECTS) return yield* failed("too many redirects");
               at = new URL(location, at).href;
               continue;
             }
@@ -7069,16 +7112,18 @@ export const makeSites = Effect.fn(function* (deps: {
             const type = (res.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase();
             if (res.status !== 200 || !THUMBNAIL_TYPES.has(type)) {
               yield* Effect.ignore(decodedBody(res, 0));
-              return failed(
+              return yield* failed(
                 res.status !== 200 ? `HTTP ${res.status}` : `not a picture: ${type || "no type"}`,
+                res.status >= 500,
               );
             }
             const body = yield* decodedBody(res, THUMBNAIL_MAX).pipe(
               Effect.orElseSucceed(() => null),
             );
-            if (body === null) return failed("the connection broke");
-            if (body._tag === "over") return failed(`larger than ${THUMBNAIL_MAX} bytes`);
-            if (body._tag === "encoding") return failed(`not decoded: ${body.encoding}`);
+            if (body === null) return yield* failed("the connection broke", true);
+            if (body._tag === "over") return yield* failed(`larger than ${THUMBNAIL_MAX} bytes`);
+            if (body._tag === "encoding") return yield* failed(`not decoded: ${body.encoding}`);
+            yield* forgetPictureless(link);
             return { _tag: "fetched", type, bytes: body.bytes } as const;
           }
         }),

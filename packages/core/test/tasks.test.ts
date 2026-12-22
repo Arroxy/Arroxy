@@ -14209,6 +14209,7 @@ const oldList = (
   h: Effect.Success<typeof setup>,
   rows: ReadonlyArray<Rec>,
   recordEarlier: Library["recordEarlier"] = h.library.recordEarlier,
+  noteThumbnails: Parameters<typeof oldDownloads>[0]["noteThumbnails"] = () => Effect.void,
 ) => {
   const place = path.join(h.dir, "old");
   fs.mkdirSync(place, { recursive: true });
@@ -14230,7 +14231,7 @@ const oldList = (
     files: dataFolderFiles,
     library: { recordEarlier },
     tasks: { addEarlier: (r) => h.tasks.addEarlier(r) },
-    noteThumbnails: () => Effect.void,
+    noteThumbnails,
     recognize: rules.recognize,
   });
   return Effect.andThen(
@@ -14557,6 +14558,40 @@ it.effect(
       let fetch = yield* Queue.take(h.fetches);
       while (fetch.step.task !== id(of("part"))) fetch = yield* Queue.take(h.fetches);
       expect(fetch.more?.range).toEqual({ from: 30_000, to: 90_000 });
+    }),
+);
+
+it.effect(
+  "an old download's picture link is noted under its item, newest download first, and none for a row that has no link or stands for a list",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const noted: Array<unknown> = [];
+      const video = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+      const ended = (minute: number) => ({ finishedAt: `1970-01-01T00:${minute}:00.000Z` });
+      yield* oldList(
+        h,
+        [
+          { id: "older", url: video, thumbnail: "https://i.ytimg.com/older.jpg", ...ended(31) },
+          { id: "newer", url: video, thumbnail: "https://i.ytimg.com/newer.jpg", ...ended(40) },
+          { id: "empty", thumbnail: "" },
+          { id: "odd", thumbnail: "data:image/png;base64,AAAA" },
+          {
+            id: "list",
+            url: "https://www.youtube.com/playlist?list=PL123",
+            status: "pending",
+            thumbnail: "https://i.ytimg.com/list.jpg",
+          },
+        ],
+        undefined,
+        (pictured) => Effect.sync(() => void noted.push(...pictured)),
+      );
+      const item = { site: "youtube", id: "dQw4w9WgXcQ" };
+      expect(noted).toEqual([
+        { item, url: "https://i.ytimg.com/newer.jpg", at: 40 * 60_000_000 },
+        { item, url: "https://i.ytimg.com/older.jpg", at: 31 * 60_000_000 },
+      ]);
+      expect((yield* oldTasks(h)).all.length).toBe(5);
     }),
 );
 
