@@ -11,7 +11,7 @@ import { TestClock } from "effect/testing";
 import { decodeList, encodeList } from "@arroxy/manifest/manifest";
 import { generateKeys, sign } from "@arroxy/manifest/sign";
 import { openDatabase } from "../src/db.ts";
-import { makeFiles, Offline, type WatchDir, type WatchTree } from "../src/files.ts";
+import { fileOps, makeFiles, Offline, type WatchDir, type WatchTree } from "../src/files.ts";
 import { manualTimers } from "./timers.ts";
 import {
   folderLook,
@@ -395,6 +395,88 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
           timers.restore();
         }
       }).pipe(Effect.scoped),
+  );
+
+  // Bug: a large file just written to a hard disk or a USB stick takes
+  // longer than 5 s to flush (18 s for 1 GB at 40 MB/s), and its drive was
+  // offline until it was done, for every download on it.
+  it.effect(
+    "a flush that takes a minute leaves its drive answering and so do the calls beside it; one that gives no answer for minutes, or whose drive leaves meanwhile, is offline",
+    () =>
+      Effect.gen(function* () {
+        const t = machine();
+        const drive = t.at("drive");
+        t.plug("disk-1", drive);
+        const file = path.join(drive, "film.mkv");
+        fs.writeFileSync(file, "film");
+        const host = hostOf(t);
+        yield* host.volumeOf(file);
+        const timers = manualTimers();
+        const real = fileOps.sync;
+        let flush = Promise.withResolvers<void>();
+        fileOps.sync = () => flush.promise;
+        const flushing = Effect.gen(function* () {
+          flush = Promise.withResolvers<void>();
+          const fiber = yield* Effect.forkChild(Effect.result(host.files.sync(file)));
+          yield* timers.armed(1);
+          return fiber;
+        });
+        try {
+          const slow = yield* flushing;
+          timers.pass(60_000);
+          expect(yield* host.files.exists(file)).toBe(true);
+          expect(yield* host.present(file)).toBe("present");
+          flush.resolve();
+          expect((yield* Fiber.join(slow))._tag).toBe("Success");
+
+          const never = yield* flushing;
+          timers.pass(10 * 60_000);
+          expect(yield* Fiber.join(never)).toMatchObject({ failure: { _tag: "Offline" } });
+          expect(yield* host.present(file)).toBe("offline");
+          flush.resolve();
+          yield* Effect.promise(() => new Promise((r) => setImmediate(r)));
+          expect(yield* host.present(file)).toBe("present");
+
+          const left = yield* flushing;
+          t.unplug(drive);
+          flush.reject(Object.assign(new Error("EIO: i/o error, fsync"), { code: "EIO" }));
+          expect(yield* Fiber.join(left)).toMatchObject({ failure: { _tag: "Offline" } });
+        } finally {
+          fileOps.sync = real;
+          timers.restore();
+        }
+      }).pipe(Effect.scoped),
+  );
+
+  // Each flush holds one of the few threads every file call runs on.
+  it.effect("a third flush waits until one of two ends, and only then does its time start", () =>
+    Effect.gen(function* () {
+      const host = hostOf(machine());
+      const timers = manualTimers();
+      const real = fileOps.sync;
+      const started: Array<{ file: string; end: () => void }> = [];
+      fileOps.sync = (file) =>
+        new Promise((end) => void started.push({ file: path.basename(file), end }));
+      const names = () => started.map((s) => s.file);
+      try {
+        const dir = tmp();
+        const flushes = yield* Effect.forEach(["a", "b", "c"], (f) =>
+          Effect.forkChild(host.files.sync(path.join(dir, f))),
+        );
+        yield* timers.armed(2);
+        yield* Effect.promise(() => new Promise((r) => setImmediate(r)));
+        expect([names(), timers.live.size]).toEqual([["a", "b"], 2]);
+        started[0]!.end();
+        yield* Fiber.join(flushes[0]!);
+        yield* timers.armed(2);
+        expect(names()).toEqual(["a", "b", "c"]);
+        for (const s of started) s.end();
+        yield* Effect.forEach(flushes, Fiber.join);
+      } finally {
+        fileOps.sync = real;
+        timers.restore();
+      }
+    }).pipe(Effect.scoped),
   );
 
   it.effect("keeps the volumes it saw, and the name limits it learned, in the database", () =>

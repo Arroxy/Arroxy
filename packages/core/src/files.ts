@@ -7,6 +7,7 @@
 // later call on that volume, at once, until the stuck one answers, so
 // calls on a quiet volume don't pile up on libuv's few threads; calls
 // already out when it went quiet still hold theirs (Host's guard, host.ts).
+// A flush has `FLUSH_MS` instead, since it says nothing until it is done.
 // Every volume is watched, a local disk too, and a call is keyed by the
 // volume it reaches through links.  Anything else fails with the error
 // Node gave, unless the drive it was on has left (below).  Two OS calls
@@ -25,7 +26,7 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { pipeline } from "node:stream/promises";
-import { Data, Effect } from "effect";
+import { Data, Effect, Semaphore } from "effect";
 
 type Errno = NodeJS.ErrnoException;
 const codeOf = (e: unknown) => (e as Errno | undefined)?.code ?? "";
@@ -110,6 +111,18 @@ const flipCase = (name: string) =>
       return [...o].length === 1 ? o : c;
     })
     .join("");
+
+// How long a flush may give no answer before its volume counts as offline.
+// The file is on its way out of memory meanwhile: 18 s for 1 GB at a slow
+// hard disk's 40 MB/s, minutes on a USB stick.  A drive that leaves fails
+// the flush at once, and one that hangs is found by any other call on it.
+const FLUSH_MS = 5 * 60_000;
+// How many flushes run at once.  Each holds one of libuv's 4 threads until
+// it is done, and with all of them held every other call would wait past its
+// own limit and make a drive that is there offline.  Two, so one slow flush
+// doesn't hold up the next.  A flush whose caller gave up, as on Cancel,
+// lets the next go while its thread is still held.
+const FLUSHES = 2;
 
 export const fileOps = {
   link: (from: string, dest: string): unknown => fs.promises.link(from, dest),
@@ -356,10 +369,12 @@ export const watchTree = (
 export type WatchTree = typeof watchTree;
 
 // Runs a call on `p`, as Host guards it; the call may say it is still
-// answering, as a long read does, through `alive`.
+// answering, as a long read does, through `alive`.  `within`: how long it
+// may give no answer, in place of the guard's own limit.
 export type Guard = <A>(
   p: string,
   call: (alive: () => void) => Promise<A>,
+  within?: number,
 ) => Effect.Effect<A, unknown>;
 const unguarded: Guard = (_p, f) => Effect.tryPromise({ try: () => f(() => {}), catch: (e) => e });
 
@@ -372,8 +387,8 @@ export const makeFiles = (
   platform: NodeJS.Platform = process.platform,
   gone?: Gone,
 ) => {
-  const on = <A>(p: string, f: (alive: () => void) => A | Promise<A>) =>
-    guard(p, async (alive) => f(alive));
+  const on = <A>(p: string, f: (alive: () => void) => A | Promise<A>, within?: number) =>
+    guard(p, async (alive) => f(alive), within);
   // A call whose errors with these codes come back as values.
   const answering = <A, B>(
     p: string,
@@ -421,6 +436,7 @@ export const makeFiles = (
             if (yield* gone(p)) return yield* Effect.fail(new Offline({ path: p }));
           return yield* again;
         });
+  const flushes = Semaphore.makeUnsafe(FLUSHES);
   // For a call whose answer never says nothing was there: only a failure asks.
   const noEmptyAnswer = () => false;
   const stat = (p: string): Effect.Effect<FileStat | undefined, unknown> =>
@@ -716,11 +732,14 @@ export const makeFiles = (
         () => true,
         on(a, () => fileOps.foldsCase(a, b)),
       ),
+    // Waits its turn (`FLUSHES`) before its own time starts.
     sync: (file: string): Effect.Effect<void, unknown> =>
-      checked(
-        [file],
-        noEmptyAnswer,
-        on(file, () => fileOps.sync(file)),
+      flushes.withPermits(1)(
+        checked(
+          [file],
+          noEmptyAnswer,
+          on(file, () => fileOps.sync(file), FLUSH_MS),
+        ),
       ),
     refuses: (dir: string, name: string): Effect.Effect<boolean, unknown> =>
       on(dir, () => fileOps.refuses(dir, name)),

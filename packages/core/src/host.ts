@@ -1243,7 +1243,11 @@ export const makeHost = (
       if (isUnder(abs, k, platform) && (best === undefined || k.length > best.length)) best = k;
     return best === undefined ? abs : path.join(reals.get(best)!, abs.slice(best.length));
   };
-  const guard: Guard = <A>(p: string, f: (alive: () => void) => Promise<A>) =>
+  const guard: Guard = <A>(
+    p: string,
+    f: (alive: () => void) => Promise<A>,
+    within = NO_ANSWER_MS,
+  ) =>
     Effect.gen(function* () {
       // The last table read: a file call never waits on a read of it.
       const mounts = table?.mounts ?? (yield* mountTable());
@@ -1262,7 +1266,7 @@ export const makeHost = (
           signal();
         };
         const arm = () => {
-          cancel = pathOps.timer(NO_ANSWER_MS, () => {
+          cancel = pathOps.timer(within, () => {
             if (over) return;
             if (heard) {
               heard = false;
