@@ -10,7 +10,8 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
-import { Effect } from "effect";
+import { Effect, Option, Stream } from "effect";
+import * as fixture from "@arroxy/fixture-site/site";
 import type { Obj, Scenario } from "../build.ts";
 import { reportingFrom } from "./usageReports.ts";
 import { intake } from "./feedbackIntake.ts";
@@ -147,4 +148,97 @@ export const upgradeSignInsFirstStart: Scenario = {
     "a core's first start after old Arroxy with sign-ins made in its Explore, first start still open: the window asks what comes over, sign-ins among it",
   firstStart: true,
   daemon: async (folder) => [...(await upgradeSignIns.daemon!(folder)), "--login-ok"],
+};
+
+// Old Arroxy's list of downloads, hand-written in the shape 0.7.4 saved its
+// `queue.json` (packages/core/test/old-downloads.test.ts): finished ones on
+// two days, the file of one gone since, and unfinished ones, two of them
+// failed: one for a reason Arroxy has words for, one with the tool's alone.
+const downloads = (folder: string) => {
+  const dir = path.join(folder, "home", "Movies", "Arroxy");
+  fs.mkdirSync(dir, { recursive: true });
+  const day = 86_400_000;
+  const row = (id: string, title: string, days: number, more: object) => {
+    const at = Date.now() - days * day;
+    return {
+      id,
+      url: fixture.link(id),
+      title,
+      thumbnail: "",
+      outputDir: dir,
+      formatLabel: "1080p",
+      status: "done",
+      error: null,
+      addedAt: new Date(at - 180_000).toISOString(),
+      finishedAt: new Date(at).toISOString(),
+      artifacts: [],
+      job: { kind: "ranged-format", extractor: "generic", intent: { kind: "video-audio" } },
+      ...more,
+    };
+  };
+  const file = (name: string, there = true) => {
+    const at = path.join(dir, name);
+    if (there) fs.writeFileSync(at, "invented");
+    return { artifacts: [{ id: name, kind: "media", path: at, fileName: name, sizeBytes: 8 }] };
+  };
+  const unfinished = { status: "paused-held", finishedAt: null };
+  const failed = (kind: string, raw: string) => ({
+    status: "error",
+    finishedAt: null,
+    error: { kind, raw },
+  });
+  const items = [
+    row("harbour", "Harbour at dawn", 3, file("Harbour at dawn.mp4")),
+    row("lathe", "Turning a bowl on the lathe", 3, file("Turning a bowl on the lathe.mp4")),
+    row("glacier", "Walking the glacier", 9, file("Walking the glacier.mp4", false)),
+    row("orchard", "A year in the orchard", 1, unfinished),
+    row("tides", "How tides work", 2, {
+      ...failed("network", "ERROR: unable to download video data: timed out"),
+    }),
+    row("concert", "Evening concert, first half", 2, failed("geoBlocked", "")),
+  ];
+  fs.writeFileSync(path.join(oldFolder(folder), "queue.json"), JSON.stringify({ items }));
+};
+
+/** The same core where old Arroxy also left a list of downloads. */
+export const upgradeDownloads: Scenario = {
+  ...upgrade,
+  about:
+    "a core's first start after old Arroxy, whose list still held finished, paused and failed downloads: What's new asks whether they come over too",
+  daemon: async (folder) => {
+    const args = await upgrade.daemon!(folder);
+    downloads(folder);
+    return args;
+  },
+};
+
+/** The same once the person brought everything over but the sign-ins. */
+export const oldDownloads: Scenario = {
+  ...upgradeDownloads,
+  about:
+    "old Arroxy's downloads once they came over: finished ones on the days they ended, one whose file is gone, and unfinished ones paused, two saying why they had failed there",
+  build: (ctx) =>
+    Effect.gen(function* () {
+      yield* ctx.call("edit", {
+        batch: [{ ref: { _tag: "import" }, patch: { everything: true } }],
+      });
+      const came = yield* ctx.watch({ of: { _tag: "queue" } }).pipe(
+        Stream.filter((e) =>
+          ((e["record"]?.["notices"] ?? []) as ReadonlyArray<Obj>).some(
+            (n) => n["params"]?.["imported"]?.["downloads"]?.["state"] === "done",
+          ),
+        ),
+        Stream.runHead,
+      );
+      if (Option.isNone(came))
+        return yield* Effect.fail(new Error("old Arroxy's downloads never came over"));
+      const { records } = yield* ctx.call("find", {
+        of: { _tag: "task", where: {} },
+        page: { limit: 20 },
+      });
+      const refs = (records as ReadonlyArray<Obj>).map((r) => r["ref"] as Obj);
+      if (refs.length !== 6)
+        return yield* Effect.fail(new Error(`expected 6 old downloads, got ${refs.length}`));
+      return { refs };
+    }),
 };

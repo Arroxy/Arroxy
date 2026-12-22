@@ -796,6 +796,12 @@ it("prints a notice's reason under it: the reading tool's own words, or a coded 
         params: { output: "description", reason: { code, message: `The core's ${code}` } },
         message: "description wasn't made",
       })),
+      // What a tool said, where Arroxy has no words of its own for it.
+      {
+        code: "failed_before",
+        params: { said: "unable to download video data" },
+        message: "It failed in your earlier Arroxy",
+      },
       // A notice about a tool goes under the tool, its reason with it.
       {
         code: "browser_unreadable",
@@ -812,6 +818,9 @@ it("prints a notice's reason under it: the reading tool's own words, or a coded 
   expect(shown.printed).toContain("  notice: The thumbnail wasn't made\n    why: FFmpeg failed\n");
   expect(shown.printed).toContain(
     "  notice: The subtitles weren't made\n    why: youtube asked Arroxy to slow down\n",
+  );
+  expect(shown.printed).toContain(
+    "  notice: It failed in your earlier Arroxy\n    why: unable to download video data\n",
   );
   for (const why of [
     "You turned it off before it finished",

@@ -522,6 +522,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   An images-only task downloads a post's images again that an as-served result holds.
   Parts are what the item holds, never how its site packages them: each format says which parts it carries, a stream with both picture and sound carrying both, so a video is had alike whether it came as one stream, two, or over SABR.
   A task under Convert has a result only when its picture is in the codec Convert makes, as the result's recorded picture says: an earlier copy in another codec isn't had, so the task makes a converted result beside it, and its duplicates choice judges that one alone; a result made under Convert is had by any task of its kind, Convert or not.
+  An old Arroxy download's result names no parts, since old Arroxy never said which it took: it is had by its kind alone, a clip of it and subtitles, whose languages nobody recorded, aside.
   A list's completeness and a subscription's checks count each entry as `begin` would.
   Why: having is one comparison of what a result holds against what its plan kept, a transcript is never had through its audio, and Arroxy can't have what the site no longer serves; a converted copy sits beside the earlier one, so a subscription under a TV built-in costs disk and CPU for videos already had in another codec, which its duplicates choice and the subscription's rule still govern.
 - **Arroxy records every result per item, and a new result never replaces an earlier one** (`library.ts`, "Arroxy records every result per item"), and Library's `state` says an item's state for a kind (`library.ts`, `state`).
@@ -1334,6 +1335,10 @@ A few rules describe features designed but not built yet, such as subscriptions,
   What it writes and leaves behind is in `old-arroxy.ts`.
   Old downloads and the sign-ins made in old Explore are groups of the same question that the answer only decides: they come over after it, in the background, from a record that outlives a restart, and the `import` record then says how each went (`old-data.ts`).
   A group is offered only by a core that can bring it.
+  Each old download becomes a task and, where it had a file, a result, under keys that follow from its old one (`old-downloads.ts`), so a bringing cut short goes on where it stopped and adds nothing twice.
+  A finished one is done on its old date; its file is checked but never read, and one gone from its drive is recorded as not found, so it can be found again.
+  One on a drive that isn't there, even one this core never saw, is recorded on that drive (Host's `volumeNamed`), so it reads offline until the drive is back.
+  An unfinished or failed one waits paused, so nothing goes out until the user resumes it, with the quality its row names as its own choices, else its profile's; a cancelled one stays behind.
   Explore's sign-ins are live accounts on this computer, so only an answer from it decides them, and brings them only by name: any answer from another device, and one of everything that doesn't name them, leaves them undecided, to be asked about there.
   A person who answered in a release that couldn't bring a group is asked a second time, once, about those groups alone, in a notice of its own that holds back nothing else; settings and profiles aren't asked about again, nor anything done since touched.
   The desktop app copies the sign-ins from old Arroxy's folder into Explore, whose push takes them to the core, since a push from anywhere else would be replaced by Explore's next one.

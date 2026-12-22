@@ -84,6 +84,8 @@ import {
   updateUnanswered,
 } from "./scenarios/updateOffer.ts";
 import {
+  oldDownloads,
+  upgradeDownloads,
   upgrade,
   upgradeFirstStart,
   upgradeGerman,
@@ -165,6 +167,8 @@ export const scenarios: Readonly<Record<string, Scenario>> = {
   "update-unanswered": updateUnanswered,
   upgrade,
   "upgrade-german": upgradeGerman,
+  "upgrade-downloads": upgradeDownloads,
+  "old-downloads": oldDownloads,
   "upgrade-sign-ins": upgradeSignIns,
   "first-start-upgrade": upgradeFirstStart,
   "first-start-upgrade-sign-ins": upgradeSignInsFirstStart,
@@ -263,6 +267,8 @@ export const areas: ReadonlyArray<readonly [area: string, names: ReadonlyArray<s
       "upgrade",
       "upgrade-german",
       "upgrade-sign-ins",
+      "upgrade-downloads",
+      "old-downloads",
       "update-move",
       "update-command",
     ],

@@ -86,6 +86,11 @@ export interface LibraryHost {
     readonly within: string;
     readonly nameLimit?: number;
   }>;
+  // The same for a file an earlier Arroxy recorded, whose drive may never
+  // have been seen: its key is never "".
+  readonly volumeNamed: (
+    file: string,
+  ) => Effect.Effect<{ readonly key: string; readonly within: string }>;
   // Where a volume is mounted now, undefined while it isn't; `fresh` reads
   // the OS's mount table again rather than a recent read of it.
   readonly mountOf: (volume: string, fresh?: boolean) => Effect.Effect<string | undefined>;
@@ -635,6 +640,13 @@ const heightOf = (arrived: string | null): number | undefined => {
   }
 };
 
+// Whether a result's recorded `parts` are those asked for.  A result with
+// none was downloaded by an earlier Arroxy, which never said which it took
+// (`recordEarlier`): it is had by its kind alone, since a link its record
+// calls had must not then download again.  Not subtitles, whose parts are
+// their languages: another language is another download.
+const holdsParts = (kind: string, recorded: ReadonlyArray<string>, asked: ReadonlyArray<string>) =>
+  (recorded.length === 0 && kind !== "subtitles") || sameParts(recorded, asked);
 const sameParts = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
   a.length === b.length && [...a].sort().every((p, i) => p === [...b].sort()[i]);
 
@@ -755,7 +767,13 @@ export type LocatedFile = {
   readonly output: string;
   readonly from: string;
 } & (
-  | { readonly _tag: "relocated"; readonly to: string; readonly by: RelocatedBy }
+  | {
+      readonly _tag: "relocated";
+      readonly to: string;
+      readonly by: RelocatedBy;
+      // It differs from the file Arroxy delivered.
+      readonly changed: boolean;
+    }
   | {
       readonly _tag: "not_located";
       readonly why: "not_found" | "offline" | "folder_offline" | "unreadable" | "missing" | "taken";
@@ -2665,8 +2683,8 @@ export const makeLibrary = (
         const found: Array<{ readonly r: Found; readonly state: ResultState }> = [];
         for (const r of yield* resultsOf(item.site, item.id, kind))
           if (
-            (parts === undefined || sameParts(r.parts, parts)) &&
-            (codec === undefined || r.codec === codec)
+            (parts === undefined || holdsParts(kind, r.parts, parts)) &&
+            (codec === undefined || r.codec === codec || r.parts.length === 0)
           )
             found.push({ r, state: yield* stateOf(r) });
         const skips: ReadonlyArray<ResultState> =
@@ -3451,6 +3469,9 @@ export const makeLibrary = (
     while (i < x.length && i < y.length && x[i] === y[i]) i++;
     return x.length + y.length - 2 * i;
   };
+  // An old download's file, whose hash nobody read (`recordEarlier`): it
+  // can't be told from a changed one, so where a person picks it, it is it.
+  const neverRead = (m: Pick<Missing, "hash">) => m.hash === "";
   // A file found matches nothing below this size: small files share
   // contents too often to tell apart.
   const MIN_MATCH = 1024;
@@ -3498,9 +3519,10 @@ export const makeLibrary = (
           : { candidate: c.at };
       }),
     // Its size and hash, the copy nearest its old place first; only files
-    // of its exact size are read.
+    // of its exact size are read, and none for one whose own was never read.
     (m, free, { hashOf }) =>
       Effect.gen(function* () {
+        if (neverRead(m)) return undefined;
         const from = m.at ?? m.shown;
         const near = index
           .bySize(m.size)
@@ -3610,7 +3632,8 @@ export const makeLibrary = (
 
   // The extras recorded beside a media file relocated: each missing one
   // found with the same name beside its new place as beside its old, the
-  // media's stem changed, confirmed by its size and hash.
+  // media's stem changed, confirmed by its size, and its hash where it was
+  // read (`neverRead`).
   const besideOf = (media: Relocation) =>
     Effect.gen(function* () {
       if (chapterOf(media.m.part) !== undefined) return [];
@@ -3633,9 +3656,13 @@ export const makeLibrary = (
         const v = yield* host.volumeOf(at);
         const to = spottedAt(at, v, st.success);
         if (recorded(to, e)) continue;
-        const h = yield* Effect.result(disk.hash(at));
-        if (h._tag === "Success" && h.success === e.hash)
-          out.push({ m: e, to, by: "hash", changed: false });
+        // Its name follows the media's, and its size is all that is known.
+        if (neverRead(e)) out.push({ m: e, to, by: "pick", changed: false });
+        else {
+          const h = yield* Effect.result(disk.hash(at));
+          if (h._tag === "Success" && h.success === e.hash)
+            out.push({ m: e, to, by: "hash", changed: false });
+        }
       }
       return out;
     });
@@ -4018,14 +4045,15 @@ export const makeLibrary = (
           : false;
       return {
         _tag: "relocation",
-        r: { m, to, by: same ? "hash" : keyed ? "key" : "pick", changed: !same },
+        r: { m, to, by: same ? "hash" : keyed ? "key" : "pick", changed: !same && !neverRead(m) },
       } as const;
     });
 
   // After a pick moved `except` from folder `from` to `to`, the other
   // missing media files of every result that lay under `from`, at the same
   // relative path under `to`, each confirmed by its file ID, size and time
-  // or by its size and hash.  Their results are checked first, so each
+  // or by its size and hash, or its size alone where its hash was never
+  // read: its name, its place and its size are what is known of it.  Their results are checked first, so each
   // one moved reads missing; `dry` stores nothing.
   const nearby = (
     from: string,
@@ -4057,6 +4085,7 @@ export const makeLibrary = (
           spotted.mtime === m.mtime
         )
           out.push({ m, to: spotted, by: "id", changed: m.changed === 1 });
+        else if (neverRead(m)) out.push({ m, to: spotted, by: "pick", changed: false });
         else {
           const h = yield* Effect.result(disk.hash(at));
           if (h._tag === "Success" && h.success === m.hash)
@@ -4207,7 +4236,13 @@ export const makeLibrary = (
         files: [
           ...landed
             .filter((x) => isMedia(x.m))
-            .map((x): LocatedFile => ({ ...named(x.m), _tag: "relocated", to: x.to.at, by: x.by })),
+            .map((x): LocatedFile => ({
+              ...named(x.m),
+              _tag: "relocated",
+              to: x.to.at,
+              by: x.by,
+              changed: x.changed,
+            })),
           ...answers,
         ],
         ...(lookIn === undefined ? {} : { lookIn }),
@@ -7106,6 +7141,101 @@ export const makeLibrary = (
         };
       }),
 
+    // Looks for the files of a download an earlier Arroxy finished, then
+    // answers whether its main file is `gone` from a drive that is there,
+    // and the writes that record it, for the caller's transaction (`write`):
+    // its item, unless the library knows it, which then stays as it is, and its
+    // result, made by `task` at `made`.  The writes answer the result: the
+    // one that already has the main file at that path, where a later
+    // download put its own there, else this one; and `known`, that this one
+    // was recorded before, whatever became of it since, which writes nothing.
+    // It runs only for a download not here yet (Tasks' `addEarlier`).  A file gone from its drive is recorded as not found, so every client
+    // says so and Find it takes another place for it; one whose drive isn't
+    // there, or gives no answer, is offline until the drive is back.
+    //
+    // What nobody recorded isn't guessed: its parts stay empty
+    // (`holdsParts`), and its files' hashes `""`, not read yet, since
+    // reading every old file whole would take hours (`neverRead`).  Such a
+    // file is relocated by its file ID or a person's pick, never by its
+    // hash, and no pass remakes it (`source`).
+    recordEarlier: (r: {
+      readonly id: string;
+      readonly task: string;
+      readonly item: ItemKey;
+      readonly link: string;
+      readonly title?: string;
+      readonly kind: Made;
+      readonly partCopy: boolean;
+      readonly libraryType: string;
+      readonly made: Micros;
+      readonly files: ReadonlyArray<{
+        readonly output: string;
+        readonly path: string;
+        readonly size?: number;
+      }>;
+    }): Effect.Effect<
+      {
+        readonly gone: boolean;
+        readonly write: Effect.Effect<{ readonly result?: string; readonly known?: true }, unknown>;
+      },
+      unknown
+    > =>
+      Effect.gen(function* () {
+        const at = yield* now;
+        const files = yield* Effect.forEach(r.files, (f) =>
+          Effect.gen(function* () {
+            // Its folder's, which many share: Host keeps what it resolves.
+            const v = yield* host.volumeNamed(path.dirname(f.path));
+            const st = yield* Effect.result(disk.stat(f.path));
+            const there = st._tag === "Success" && st.success?.file === true;
+            return {
+              ...f,
+              v: { ...v, within: path.join(v.within, path.basename(f.path)) },
+              st: there ? st.success : undefined,
+              gone: !there && st._tag === "Success" && (yield* host.mountOf(v.key)) !== undefined,
+            };
+          }),
+        );
+        const write = Effect.gen(function* () {
+          if ((yield* sql`SELECT 1 FROM library_results WHERE id = ${r.id}`).length > 0)
+            return { result: r.id, known: true } as const;
+          const item = yield* sql`SELECT 1 FROM library_items
+            WHERE site = ${r.item.site} AND id = ${r.item.id}`;
+          if (item.length === 0)
+            yield* recordItem(
+              r.item,
+              r.link,
+              r.title === undefined ? {} : { title: r.title },
+              "keeps",
+            );
+          const main = files[0];
+          if (main === undefined) return {};
+          const has = (yield* sql<{ result: string }>`
+            SELECT f.result FROM library_files f JOIN library_results x ON x.id = f.result
+            WHERE f.volume = ${main.v.key} AND f.path = ${main.v.within} AND x.deleted IS NULL
+            ORDER BY x.made DESC LIMIT 1`)[0];
+          if (has !== undefined) return { result: has.result };
+          const { within } = main.v;
+          yield* sql`
+            INSERT INTO library_results
+              (id, item_site, item_id, kind, part_copy, library_type, task, epoch, made, volume, stem)
+            VALUES (${r.id}, ${r.item.site}, ${r.item.id}, ${r.kind}, ${r.partCopy ? 1 : 0},
+              ${r.libraryType}, ${r.task}, 1, ${r.made}, ${main.v.key},
+              ${within.slice(0, within.length - path.extname(within).length)})`;
+          for (const [i, f] of files.entries())
+            yield* sql`
+              INSERT OR IGNORE INTO library_files
+                (result, output, part, path, volume, size, hash, mtime, seen, file_id, not_found)
+              VALUES (${r.id}, ${f.output}, ${i === 0 ? "" : String(i)}, ${f.v.within}, ${f.v.key},
+                ${f.st?.size ?? f.size ?? 0}, '', ${f.st?.mtime ?? 0},
+                ${f.st === undefined ? null : at}, ${f.st?.id ?? null},
+                ${f.gone ? at : null})`;
+          yield* changed({ type: "result", key: r.id });
+          return { result: r.id };
+        });
+        return { gone: files[0]?.gone === true, write };
+      }),
+
     // Marks the item gone at its site (`at`), as a task ended `gone` for it
     // learned, recording it with `link` when the library didn't know it
     // (ARCHITECTURE.md, Library, "`gone` ends the task").
@@ -7256,8 +7386,9 @@ export const makeLibrary = (
           SELECT path, volume, size, mtime, hash, arrived, not_found, changed FROM library_files
           WHERE result = ${result} AND output = 'media' ORDER BY length(path), path`)[0];
         if (f === undefined) return { _tag: "refused", why: "not_found" } as const;
-        // Relocated by a pick or with another hash: not the file delivered.
-        if (f.changed === 1) return { _tag: "refused", why: "changed" } as const;
+        // Relocated by a pick or with another hash, or an old download's,
+        // whose parts a pass isn't told and would drop: not the file delivered.
+        if (f.changed === 1 || neverRead(f)) return { _tag: "refused", why: "changed" } as const;
         const at = yield* host.at(f.volume, f.path, 0, true);
         const file = at.path;
         let there: "present" | "absent" | "offline" =

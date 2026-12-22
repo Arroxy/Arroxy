@@ -1,0 +1,2 @@
+Your old downloads come with you
+Arroxy can bring over the downloads list from your earlier Arroxy: finished downloads show in Downloads with their dates and files, and the ones that hadn't finished wait paused until you resume them. If you already answered the question about your earlier Arroxy, it asks once more, about what stayed behind.

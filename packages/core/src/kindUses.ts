@@ -213,7 +213,9 @@ export interface ResultAct {
  * reads the file.  An action named for a change to this file (Loudness,
  * Change container, Embed) sets off every pass a profile or your defaults
  * would add that rewrites a stream, as `also`'s rows turn one off, so it
- * changes this file unless the person adds such a pass to it.
+ * changes this file unless the person adds such a pass to it.  None for a
+ * file whose parts nobody recorded, an old download's: a pass keeps only
+ * the parts it is told of, so it would drop the rest of the person's file.
  */
 export const resultActs = (r: {
   readonly kind: Made;
@@ -222,7 +224,7 @@ export const resultActs = (r: {
   readonly loudnessTags?: boolean;
   readonly sponsorBlock?: boolean;
 }): ReadonlyArray<ResultAct> => {
-  if (!timed(r.kind)) return [];
+  if (!timed(r.kind) || r.parts.length === 0) return [];
   const picture = r.parts.some((p) => p.startsWith("picture"));
   const sound = r.parts.some((p) => p.startsWith("sound"));
   const acts: Array<ResultAct> = [

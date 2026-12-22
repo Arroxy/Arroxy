@@ -52,6 +52,7 @@ import {
 } from "./host.ts";
 import { itemKeyOf, makeHub } from "./hub.ts";
 import { exploreWasOff, findOldArroxy, oldArroxyQuestion } from "./old-arroxy.ts";
+import { oldDownloads } from "./old-downloads.ts";
 import { goBackSteps } from "./go-back.ts";
 import type { NotesData } from "./release-notes.ts";
 import { makeLibrary } from "./library.ts";
@@ -678,13 +679,21 @@ export const runDaemon = (
             homes: homes(process.platform),
             files,
           }),
-          // Sign-ins and Sites are made below; nothing looks or copies before.
-          // The folder in Host's record outlives the flag, so without it a
-          // dev core on a copy of real data leaves the real folder alone.
+          // Library, Tasks, Sign-ins and Sites are made below; nothing looks
+          // or brings before.  The folder in Host's record outlives the flag,
+          // so without it a dev core on a copy of real data leaves the real
+          // folder alone.
           ...(oldArroxy === undefined
             ? {}
             : {
                 oldData: {
+                  downloads: oldDownloads({
+                    sql,
+                    files,
+                    library: { recordEarlier: (r) => library.recordEarlier(r) },
+                    tasks: { addEarlier: (rows) => tasks.addEarlier(rows) },
+                    recognize: (link) => rules.recognize(link),
+                  }),
                   signIns: oldSignIns({
                     signIns: () => signIns,
                     turnedOff: (place) => exploreWasOff(files, place),

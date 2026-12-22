@@ -59,6 +59,7 @@ const harness = (opts: {
         mountsSeen: () => 0,
         untilMountsChange: unused,
         volumeOf: unused,
+        volumeNamed: unused,
         mountOf: unused,
         at: unused,
         present: unused,

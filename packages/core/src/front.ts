@@ -2279,7 +2279,7 @@ export const makeFront = (deps: {
                 ...(f.result === x.id ? {} : { of: { _tag: "result", id: f.result } }),
               }),
             );
-            if (f.by === "pick") said_.push(notice("file_differs", { path: f.to }));
+            if (f.by === "pick" && f.changed) said_.push(notice("file_differs", { path: f.to }));
           } else {
             candidates.push(...(f.candidates ?? []));
             skipped.push(

@@ -432,7 +432,8 @@ export const ChangedLines = Context.Reference<
  * A notice as its lines: its words, marked when only a person gets past it
  * then why it happened, which its message doesn't say, under it:
  * its `reason` param, in the words of the tool that read it, or a coded
- * reason (a failure or hold that stopped it) in the catalog's.
+ * reason (a failure or hold that stopped it) in the catalog's, else what the
+ * tool that met it said (`said`), in its own words.
  */
 export const noticeLines = (w: Wording, notice: Obj): ReadonlyArray<string> => {
   const text = say("words.notice", {
@@ -446,5 +447,7 @@ const reasonWords = (w: Wording, notice: Obj): string | undefined => {
   const reason = (notice["params"] as Obj | undefined)?.["reason"];
   if (typeof reason === "string") return reason;
   const coded = noticeReason(notice);
-  return coded === undefined ? undefined : w.code(coded.kind, coded.reason);
+  if (coded !== undefined) return w.code(coded.kind, coded.reason);
+  const said = (notice["params"] as Obj | undefined)?.["said"];
+  return typeof said === "string" ? said : undefined;
 };

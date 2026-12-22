@@ -43,9 +43,10 @@ import type { FoundTool } from "../src/found-tools.ts";
 import type { InstallCommand } from "../src/install-commands.ts";
 import { makeFront } from "../src/front.ts";
 import { type Change, isBehind, KEEP, makeHub } from "../src/hub.ts";
-import { type FileStat, fileOps, makeFiles, Offline } from "../src/files.ts";
+import { dataFolderFiles, type FileStat, fileOps, makeFiles, Offline } from "../src/files.ts";
 import { manualTimers } from "./timers.ts";
 import { type Library, makeLibrary } from "../src/library.ts";
+import { oldDownloads } from "../src/old-downloads.ts";
 import {
   type EncoderRow,
   encoderSpecs,
@@ -279,6 +280,7 @@ const setup = Effect.gen(function* () {
       ...(drive.plugged ? [{ point: drive.point, type: "exfat", source: "test-drive" }] : []),
     ]),
     fsId: (m) => Effect.succeed(m.source === "test-drive" ? "test-drive" : undefined),
+    mountParents: [path.join(path.dirname(drive.point), "mnt")],
     waiting: Effect.sync(() => dispatcher?.waitsOn(mountsKey) === true),
   });
   // Every volume reads as unplugged, to Library and to the folder checks,
@@ -1692,6 +1694,7 @@ const setup = Effect.gen(function* () {
     signedIn,
     homes,
     dir,
+    library: real,
     session,
     device,
     callFromPhone,
@@ -14187,5 +14190,451 @@ it.effect(
         "as_served",
         "audio",
       ]);
+    }),
+);
+
+// ---- Old downloads: what each row of old Arroxy's list becomes, and what
+// a person can do with it after (old-downloads.ts; how the file is read is
+// in old-downloads.test.ts).
+
+// The harness's clock starts in 1970, so they are from its first hour.
+const OLD_END = Date.parse("1970-01-01T00:30:00Z") * 1000;
+// Old Arroxy's folder holding `rows`, and the bringing of them into `h`.
+const oldList = (
+  h: Effect.Success<typeof setup>,
+  rows: ReadonlyArray<Rec>,
+  recordEarlier: Library["recordEarlier"] = h.library.recordEarlier,
+) => {
+  const place = path.join(h.dir, "old");
+  fs.mkdirSync(place, { recursive: true });
+  const items = rows.map((r) => ({
+    url: `https://fake.test/${r["id"]}`,
+    title: `Old ${r["id"]}`,
+    outputDir: path.join(h.dir, "out"),
+    status: "done",
+    error: null,
+    addedAt: "1970-01-01T00:20:00.000Z",
+    finishedAt: "1970-01-01T00:30:00.000Z",
+    artifacts: [],
+    job: { kind: "ranged-format", intent: { kind: "video-audio" } },
+    ...r,
+  }));
+  fs.writeFileSync(path.join(place, "queue.json"), JSON.stringify({ items }));
+  const { bring } = oldDownloads({
+    sql: h.sql,
+    files: dataFolderFiles,
+    library: { recordEarlier },
+    tasks: { addEarlier: (r) => h.tasks.addEarlier(r) },
+    recognize: rules.recognize,
+  });
+  return Effect.andThen(
+    Effect.flatMap(now, (at) =>
+      at < 2 * OLD_END ? TestClock.setTime(OLD_END / 500) : Effect.void,
+    ),
+    bring(place),
+  );
+};
+// A file of an old download, there unless `there` says not.
+const oldFile = (h: Effect.Success<typeof setup>, name: string, there = true) => {
+  const at = path.join(h.dir, "out", name);
+  fs.mkdirSync(path.dirname(at), { recursive: true });
+  if (there) fs.writeFileSync(at, `old ${name}`);
+  return { artifacts: [{ kind: "media", path: at }] };
+};
+const oldTasks = (h: Effect.Success<typeof setup>) =>
+  Effect.map(h.call("find", { of: { _tag: "task", where: {} }, page: { limit: 100 } }), (r) => {
+    const byTitle = new Map<string, Rec>();
+    for (const t of r["records"] as ReadonlyArray<Rec>)
+      byTitle.set(String(t["summary"]?.["title"]), t);
+    return {
+      all: r["records"] as ReadonlyArray<Rec>,
+      of: (id: string) => byTitle.get(`Old ${id}`)!,
+    };
+  });
+
+it.effect(
+  "an old download's link is had under any profile of its kind, whatever sound language or codec that asks for, but not in another kind, from a trimmed copy, of subtitles, or once its file is gone",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const trimmed = { kind: "ranged-format", videoPart: { startSeconds: 1, endSeconds: 2 } };
+      yield* oldList(h, [
+        { id: "one", ...oldFile(h, "One.mp4") },
+        { id: "cut", ...oldFile(h, "Cut.mp4"), job: trimmed },
+        { id: "gone", ...oldFile(h, "Gone.mp4", false) },
+        { id: "subs", ...oldFile(h, "Subs.srt"), job: { kind: "subtitle-only" } },
+      ]);
+      const again = (id: string, choices: Rec) =>
+        Effect.gen(function* () {
+          const link = `https://fake.test/${id}`;
+          // As a client adds it, never as another copy.
+          const task = (yield* h.call("add", {
+            inputs: [{ _tag: "link", url: link }],
+            choices: { folder: path.join(h.dir, "new"), ...choices },
+          }))["tasks"][0]["ref"]["id"] as string;
+          yield* h.probe(rich({ link }), "fake.test", `/${id}`);
+          // It downloads, or ends with no download.
+          return yield* Effect.raceFirst(
+            Effect.gen(function* () {
+              for (;;)
+                if ((yield* Queue.take(h.fetches)).step.task === task) return "downloads" as const;
+            }),
+            Effect.map(
+              h.until(task, (r) => r["state"]["_tag"] === "done"),
+              noticeCodes,
+            ),
+          );
+        });
+      expect(yield* again("one", { kind: "video" })).toEqual(["duplicate"]);
+      expect(
+        yield* again("one", { kind: "video", "convert.missing": true, "quality.codec": "h264" }),
+      ).toEqual(["duplicate"]);
+      expect(yield* again("one", { kind: "audio" })).toBe("downloads");
+      expect(yield* again("cut", { kind: "video" })).toBe("downloads");
+      expect(yield* again("gone", { kind: "video" })).toBe("downloads");
+      // Which languages the old subtitles are in, nobody recorded.
+      expect(yield* again("subs", { kind: "subtitles", "subtitles.languages": ["en"] })).toBe(
+        "downloads",
+      );
+    }),
+);
+
+it.effect(
+  "an old download whose file is gone says so, and has it again once the file is back; one with no file recorded is done and offers none",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* oldList(h, [
+        { id: "away", ...oldFile(h, "Away.mp4", false) },
+        { id: "bare", artifacts: [] },
+      ]);
+      const before = yield* oldTasks(h);
+      expect(before.of("away")).toMatchObject({
+        state: { _tag: "done", ended: "1970-01-01T00:30:00.000000Z" },
+        result: { state: "not_found" },
+      });
+      expect(before.of("bare")["state"]["_tag"]).toBe("done");
+      expect(before.of("bare")).not.toHaveProperty("result");
+      expect(before.of("bare")["actions"].map((a: Rec) => a["code"])).not.toContain("open_file");
+      oldFile(h, "Away.mp4");
+      // Reading its record a minute on has Library look for the file again.
+      yield* TestClock.adjust("1 minute");
+      yield* h.until(before.of("away")["ref"]["id"], (r) => r["result"]?.["state"] === "present");
+    }),
+);
+
+it.effect(
+  "an old download on a drive that isn't there is offline, not missing, and there once the drive is plugged in",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const drive = path.join(path.dirname(h.drive.point), "mnt", "disk");
+      fs.writeFileSync(path.join(h.drive.point, "Away.mp4"), "old");
+      h.drive.unplug();
+      const came = yield* oldList(h, [
+        { id: "away", artifacts: [{ kind: "media", path: path.join(drive, "Away.mp4") }] },
+      ]);
+      expect(came).toEqual({ came: { finished: 1, unfinished: 0, missing: 0 } });
+      const away = (yield* oldTasks(h)).of("away");
+      expect(away["result"]["state"]).toBe("offline");
+      fs.mkdirSync(path.dirname(drive));
+      h.drive.plug(drive);
+      yield* TestClock.adjust("1 minute");
+      yield* h.until(away["ref"]["id"], (r) => r["result"]?.["state"] === "present");
+    }),
+);
+
+it.effect(
+  "old downloads whose folder was moved are found again by picking one of its files, none of them said to be changed",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const files = (name: string) => {
+        const { artifacts } = oldFile(h, `Shows/${name}`);
+        fs.writeFileSync(artifacts[0]!.path, name.repeat(1024));
+        return { artifacts: [{ ...artifacts[0]!, sizeBytes: name.length * 1024 }] };
+      };
+      const rows = [
+        {
+          id: "a",
+          artifacts: [
+            ...files("A.mp4").artifacts,
+            { ...files("A.en.srt").artifacts[0]!, kind: "subtitle" },
+          ],
+        },
+        { id: "b", ...files("B.mp4") },
+        { id: "other", ...files("C.mp4") },
+      ];
+      const moved = path.join(h.dir, "moved");
+      fs.renameSync(path.join(h.dir, "out", "Shows"), moved);
+      // Another film by then, as its size tells.
+      fs.appendFileSync(path.join(moved, "C.mp4"), "more");
+      yield* oldList(h, rows);
+      const { of } = yield* oldTasks(h);
+      const result = (id: string) => h.call("get", { ref: of(id)["result"]["ref"] });
+      const pathsOf = (r: Rec) => (r["files"] as ReadonlyArray<Rec>).map((f) => f["path"]);
+      expect((yield* result("a"))["state"]).toBe("not_found");
+      const changes = (yield* h.hub.since(h.hub.current()))!;
+      const picked = yield* h.call("edit", {
+        batch: [
+          { ref: of("a")["result"]["ref"], patch: { locate: { file: path.join(moved, "A.mp4") } } },
+        ],
+      });
+      expect(picked["results"][0]["outcome"]).toBe("changed");
+      // Nobody knows what the file held, so it isn't said to differ.
+      expect(noticeCodes(picked["results"][0])).toEqual(["file_relocated", "look_in_added"]);
+      yield* changes.pipe(
+        Stream.filter((e) => "change" in e && e.change.key === of("b")["result"]["ref"]["id"]),
+        Stream.runHead,
+      );
+      for (const id of ["a", "b"]) {
+        const r = yield* result(id);
+        expect(r["state"]).toBe("present");
+        expect(pathsOf(r)).toContain(path.join(moved, `${id.toUpperCase()}.mp4`));
+        expect(JSON.stringify(r["files"])).not.toContain('"changed"');
+      }
+      expect(pathsOf(yield* result("a"))).toContain(path.join(moved, "A.en.srt"));
+      expect((yield* result("other"))["state"]).toBe("not_found");
+    }),
+);
+
+// A pass keeps only the parts it is told of, which nobody recorded here.
+it.effect(
+  "an old download's file is never remade: its result offers only to open and remove it, and a remake asked for anyway fails with the file as it was",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const old = oldFile(h, "One.mp4");
+      yield* oldList(h, [{ id: "one", ...old }]);
+      const ref = (yield* oldTasks(h)).of("one")["result"]["ref"];
+      const result = yield* h.call("get", { ref });
+      expect(result["actions"].map((a: Rec) => a["code"])).toEqual(["open_file", "remove"]);
+      const added = yield* h.call("add", {
+        inputs: [{ ...ref, revision: result["revision"] }],
+        choices: { "embed.tags": true },
+      });
+      const id = added["tasks"][0]["ref"]["id"] as string;
+      const ended = yield* h.until(id, (r) => ["done", "failed"].includes(r["state"]["_tag"]));
+      expect(ended["state"]).toMatchObject({ _tag: "failed", failure: { code: "source_changed" } });
+      expect(h.passes).toEqual([]);
+      expect(fs.readFileSync(old.artifacts[0]!.path, "utf8")).toBe("old One.mp4");
+    }),
+);
+
+it.effect(
+  "old downloads are told to every client as they come, each with its own title though its link doesn't say which item it is, and none ended later than now",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const link = { url: "https://soundcloud.com/jo-music/first-light" };
+      const changes = (yield* h.hub.since(h.hub.current()))!;
+      yield* oldList(h, [
+        { id: "a", ...link, ...oldFile(h, "A.mp3") },
+        { id: "b", ...link, ...oldFile(h, "B.mp3"), finishedAt: "2999-01-01T00:00:00.000Z" },
+      ]);
+      const { all, of } = yield* oldTasks(h);
+      expect(all.map((r) => r["summary"]["title"]).toSorted()).toEqual(["Old a", "Old b"]);
+      expect(Date.parse(of("b")["state"]["ended"]) * 1000).toBeLessThanOrEqual(yield* now);
+      const ids = new Set(all.map((r) => r["ref"]["id"] as string));
+      yield* changes.pipe(
+        Stream.filter((e) => "change" in e && ids.delete(e.change.key)),
+        Stream.takeUntil(() => ids.size === 0),
+        Stream.runDrain,
+      );
+    }),
+);
+
+it.effect("an old download's file renamed since is found by its file ID", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const file = oldFile(h, "One.mp4").artifacts[0]!;
+    fs.writeFileSync(file.path, "one".repeat(1024));
+    yield* oldList(h, [{ id: "one", artifacts: [file] }]);
+    const { of } = yield* oldTasks(h);
+    const to = path.join(h.dir, "out", "Renamed.mp4");
+    fs.renameSync(file.path, to);
+    yield* h.call("get", { ref: of("one")["result"]["ref"] });
+    yield* TestClock.adjust("1 minute");
+    const found = yield* h.until(
+      of("one")["ref"]["id"],
+      (r) => r["result"]?.["state"] === "present" && r["outputs"][0]["files"].includes(to),
+    );
+    expect(found["outputs"][0]["files"]).toEqual([to]);
+  }),
+);
+
+it.effect(
+  "of two old downloads into one file the newest has the result, and both say where it is",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const same = oldFile(h, "Same.mp4");
+      yield* oldList(h, [
+        { id: "first", ...same, finishedAt: "1970-01-01T00:25:00.000Z" },
+        { id: "second", ...same },
+      ]);
+      const { of } = yield* oldTasks(h);
+      for (const id of ["first", "second"]) {
+        expect(of(id)["outputs"][0]["files"]).toEqual([same.artifacts[0]!.path]);
+      }
+      // As a duplicate's: another task made the file, which has the result.
+      expect(of("first")).not.toHaveProperty("result");
+      const made = yield* h.sql<{ item_id: string; made: number }>`
+      SELECT item_id, made FROM library_results`;
+      expect(made).toEqual([{ item_id: "/second", made: OLD_END }]);
+      // Once the person removed that one, a file there again is the next's.
+      yield* h.call("remove", { batch: [{ ref: of("second")["result"]["ref"] }] });
+      yield* oldList(h, [{ id: "third", ...oldFile(h, "Same.mp4") }]);
+      expect((yield* oldTasks(h)).of("third")["result"]["state"]).toBe("present");
+    }),
+);
+
+it.effect(
+  "unfinished old downloads wait paused and look nothing up, a failed one saying why until it is resumed; before it, each shows the quality it was to have; resumed, each goes to the folder and kind it had",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const audio = { kind: "audio-convert" };
+      const small = { kind: "video-audio", goal: "best-picture", tier: "360", fileType: "auto" };
+      yield* oldList(h, [
+        { id: "one", status: "pending", job: audio },
+        { id: "small", status: "pending", job: { kind: "ranged-format", intent: small } },
+        { id: "two", status: "error", error: { kind: "network", raw: "timed out" } },
+        { id: "three", status: "error", error: { kind: "geoBlocked", raw: "" } },
+        { id: "list", url: "https://www.youtube.com/playlist?list=PL123", status: "pending" },
+      ]);
+      const { all: rows, of } = yield* oldTasks(h);
+      expect(rows.map((r) => r["want"])).toEqual(rows.map(() => "paused"));
+      expect(rows.length).toBe(5);
+      expect(yield* Queue.size(h.probes)).toBe(0);
+      // Each shows the quality it will have: its own, else the profile's.
+      expect(of("small")["resolved"]["quality.height"]).toMatchObject({ value: 360 });
+      expect(of("two")["resolved"]["quality.height"]).toMatchObject({ value: 1080 });
+      // The list's: what it holds are items, not it.
+      const listed = yield* h.sql<{ n: number }>`
+        SELECT count(*) n FROM tasks_tasks WHERE item_id IS NULL`;
+      expect(listed[0]!.n).toBe(1);
+      expect(of("two")["notices"]).toMatchObject([
+        { code: "failed_before", params: { said: "timed out" } },
+      ]);
+      // In this core's words where it has them for the same thing.
+      expect(of("three")["notices"]).toMatchObject([
+        {
+          code: "failed_before",
+          params: { reason: { code: "geo_restricted", params: { site: "fake.test" } } },
+        },
+      ]);
+      const id = (r: Rec) => r["ref"]["id"] as string;
+      yield* h.write(id(of("two")), { want: "go" });
+      yield* h.probe(rich({ link: "https://fake.test/two" }), "fake.test", "/two");
+      expect((yield* h.record(id(of("two"))))["notices"]).toEqual([]);
+      yield* h.write(id(of("one")), { want: "go" });
+      yield* h.probe(rich(), "fake.test", "/one");
+      const going = yield* h.until(id(of("one")), (r) => r["state"]["_tag"] === "active");
+      expect(going["resolved"]["kind"]["value"]).toBe("audio");
+      expect(going["resolved"]["folder"]["value"]).toBe(path.join(h.dir, "out"));
+    }),
+);
+
+it.effect("each of old Arroxy's failures, with what the tool said or without, can be read", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const kinds = [
+      "ageRestricted",
+      "geoBlocked",
+      "drmProtected",
+      "unsupportedUrl",
+      "noSubtitles",
+      "rateLimit",
+      "ipBlock",
+      "botBlock",
+      "network",
+      "unknown",
+    ];
+    yield* oldList(
+      h,
+      kinds.flatMap((kind) =>
+        ["", "it broke"].map((raw) => ({
+          id: `${kind}${raw === "" ? "" : "-said"}`,
+          status: "error",
+          error: { kind, raw },
+        })),
+      ),
+    );
+    const { all } = yield* oldTasks(h);
+    expect(all.map((r) => noticeCodes(r))).toEqual(
+      Array.from({ length: 2 * kinds.length }, () => ["failed_before"]),
+    );
+  }),
+);
+
+it.effect(
+  "old downloads brought again add nothing and bring back none the person removed since, and go on with what a quit left out",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const same = { ...oldFile(h, "Same.mp4"), addedAt: "1970-01-01T00:30:00.000Z" };
+      const rows = [
+        { id: "newer", ...same },
+        { id: "same", ...same },
+        { id: "bare" },
+        ...Array.from({ length: 60 }, (_, i) => ({
+          id: `n${i}`,
+          ...(i % 3 === 0
+            ? { status: "pending", addedAt: "1970-01-01T00:30:00.000Z" }
+            : oldFile(h, `N${i}.mp4`)),
+        })),
+      ];
+      // Quit on the 31st: the batches before it are in.
+      const there = yield* Deferred.make<void>();
+      let n = 0;
+      const fiber = yield* Effect.forkChild(
+        oldList(h, rows, (r) =>
+          ++n === 31
+            ? Effect.andThen(Deferred.succeed(there, undefined), Effect.never)
+            : h.library.recordEarlier(r),
+        ),
+      );
+      yield* Deferred.await(there);
+      yield* Fiber.interrupt(fiber);
+      const { all: some } = yield* oldTasks(h);
+      expect(some.length).toBe(25);
+      const title = (r: Rec) => r["summary"]["title"] as string;
+      // One of each sort: with a result, with no file, unfinished, and both
+      // of two into one file, of which only the newest has the result.
+      const removed = ["Old same", "Old newer", "Old bare", "Old n1", "Old n3"];
+      yield* h.call("remove", {
+        batch: some.filter((r) => removed.includes(title(r))).map((r) => ({ ref: r["ref"] })),
+      });
+      // The file they shared goes too: neither of them may record it again.
+      const shared = some.find((r) => title(r) === "Old newer")!["result"]["ref"];
+      yield* h.call("remove", { batch: [{ ref: shared }] });
+      const results = h.sql<{ n: number }>`
+        SELECT count(*) n FROM library_results WHERE deleted IS NULL`;
+      const left = (yield* results)[0]!.n;
+      const came = yield* oldList(h, rows);
+      expect(came).toEqual({ came: { finished: 43, unfinished: 20, missing: 2 } });
+      const { all: now } = yield* oldTasks(h);
+      expect(now.map(title).filter((t) => removed.includes(t))).toEqual([]);
+      expect(now.length).toBe(58);
+      // Of the 38 rows left out, those finished, each with its own file.
+      const rest = now.filter((r) => !some.some((s) => title(s) === title(r)));
+      const finished = rest.filter((r) => r["state"]["_tag"] === "done").length;
+      expect((yield* results)[0]!.n).toBe(left + finished);
+      yield* oldList(h, rows);
+      expect((yield* oldTasks(h)).all.length).toBe(58);
+    }),
+);
+
+it.effect(
+  "old downloads count toward no ask for feedback or a star, and Remove finished downloads, on since before they came, leaves them",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* removeDone(h, true);
+      yield* oldList(h, [{ id: "one", ...oldFile(h, "One.mp4") }]);
+      yield* TestClock.adjust("1 hour");
+      expect(h.finishedCount.n).toBe(0);
+      expect((yield* oldTasks(h)).of("one")["state"]["_tag"]).toBe("done");
     }),
 );

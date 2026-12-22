@@ -1374,13 +1374,17 @@ export const makeHost = (
   // call reaches, by its mount point.
   const stuck = new Map<string, number>();
   // The real path of each folder `locate` resolved, so a call under a link
-  // to another volume is keyed by the volume it reaches.
+  // to another volume is keyed by the volume it reaches.  Every file call
+  // asks, so it walks up from the path and never over the folders known,
+  // which thousands of downloads make thousands.
   const reals = new Map<string, string>();
+  const realKey = (abs: string) => (platform === "win32" ? abs.toLowerCase() : abs);
   const realOf = (abs: string) => {
-    let best: string | undefined;
-    for (const k of reals.keys())
-      if (isUnder(abs, k, platform) && (best === undefined || k.length > best.length)) best = k;
-    return best === undefined ? abs : path.join(reals.get(best)!, abs.slice(best.length));
+    for (let at = abs; ; at = path.dirname(at)) {
+      const real = reals.get(realKey(at));
+      if (real !== undefined) return path.join(real, abs.slice(at.length));
+      if (path.dirname(at) === at) return abs;
+    }
   };
   const guard: Guard = <A>(
     p: string,
@@ -1523,7 +1527,10 @@ export const makeHost = (
         const known = yield* recordedAtNow(m);
         if (known !== undefined) return known;
         const v = yield* volumes.create(yield* identify(m), at);
-        matched?.keys.set(m.point, v.key);
+        // One the OS doesn't list isn't said to be mounted.  Compared by what
+        // they are, as each read of the table makes its own entries.
+        if (matched?.mounts.some((x) => idKey(x) === idKey(m)) === true)
+          matched.keys.set(m.point, v.key);
         return v;
       }),
     );
@@ -1539,7 +1546,8 @@ export const makeHost = (
       const { existing, real } = Option.isSome(found)
         ? found.value
         : { existing: undefined, real: abs };
-      if (existing !== undefined && Option.isSome(found)) reals.set(existing, found.value.resolved);
+      if (existing !== undefined && Option.isSome(found))
+        reals.set(realKey(existing), found.value.resolved);
       const here = mountAt(real, mounts, platform);
       return {
         abs,
@@ -1675,6 +1683,29 @@ export const makeHost = (
         ...(v?.nameLimit === undefined ? {} : { nameLimit: v.nameLimit }),
         within: path.relative(here.point, from),
       };
+    });
+  // `volumeOf` for a file someone else recorded, as old Arroxy's list does,
+  // whose drive may not be there: one Host never saw is recorded at the
+  // point the path names, so the file reads offline until the drive is
+  // mounted there, which then takes that record as its own.  Without it the
+  // file would be on no volume, or on the system disk under the folder the
+  // drive mounts at.
+  const volumeNamed = (file: string): Effect.Effect<Volume & { readonly within: string }> =>
+    Effect.gen(function* () {
+      const { abs, existing, here, listed } = yield* locate(file);
+      const v = yield* volumeOf(file);
+      // One seen there before, away now.
+      if (v.key !== "" && v.mount !== here.point) return v;
+      const parent = mountParents
+        .filter((p) => abs !== p && isUnder(abs, p, platform))
+        .toSorted((a, b) => b.length - a.length)[0];
+      if (parent !== undefined && existing !== undefined && isUnder(parent, existing, platform)) {
+        const point = path.join(parent, path.relative(parent, abs).split(path.sep)[0]!);
+        const { key } = yield* record({ point, type: "", source: "" }, NEVER_SEEN);
+        return { key, mount: point, within: path.relative(point, abs) };
+      }
+      if (v.key !== "") return v;
+      return { ...v, key: (yield* record(here, listed ? yield* now : NEVER_SEEN)).key };
     });
 
   // The mount table read again, never answered by a read that began before
@@ -2174,6 +2205,7 @@ export const makeHost = (
       }),
 
     volumeOf,
+    volumeNamed,
 
     // The dual of `volumeOf`: the path `within` a recorded volume,
     // where the volume is mounted now, or the offline hold of that path under
@@ -3620,37 +3652,49 @@ export interface Seen {
 export interface VolumeRow extends Volume, Omit<Seen, "point"> {
   readonly seenAt: Micros;
 }
+// The `seenAt` of a volume a file names that Host never saw mounted.
+const NEVER_SEEN = 0;
 
 // Which volume each mounted filesystem of one read of the table is:
-// a share's by its share; else the one with its filesystem ID last mounted
+// a share's by its share, or else the one only named at its point
+// (`volumeNamed`), which takes its share; else the one with its filesystem ID last mounted
 // at its point, then the one with its ID seen most lately; else, by its
 // point, the one last mounted there with no share, which, having no ID
 // yet, takes this one's.  A volume is taken by at most one local mount of
 // the read, so of two disks with one ID (a clone) the one at the volume's
 // last point keeps it, and another disk at an old point never takes the
 // key of the disk that is gone.  Answers each matched point's key, and the
-// ID a volume takes.
+// ID or share a volume takes.
+interface Matched {
+  readonly key: string;
+  readonly id?: string;
+  readonly share?: string;
+}
 export const matchMounts = (
   seen: ReadonlyArray<Seen>,
   rows: Iterable<VolumeRow>,
-): Map<string, { readonly key: string; readonly id?: string }> => {
+): Map<string, Matched> => {
   const all = [...rows].sort((a, b) => b.seenAt - a.seenAt);
-  const out = new Map<string, { readonly key: string; readonly id?: string }>();
+  const out = new Map<string, Matched>();
   const taken = new Set<string>();
   const take = (s: Seen, r: VolumeRow | undefined) => {
     if (r === undefined || out.has(s.point)) return;
     if (r.share === undefined) taken.add(r.key);
-    out.set(
-      s.point,
-      s.id !== undefined && r.id === undefined ? { key: r.key, id: s.id } : { key: r.key },
-    );
+    out.set(s.point, {
+      key: r.key,
+      ...(s.id !== undefined && r.id === undefined ? { id: s.id } : {}),
+      ...(s.share !== undefined && r.share === undefined ? { share: s.share } : {}),
+    });
   };
   const free = (r: VolumeRow) => !taken.has(r.key) && r.share === undefined;
   for (const s of seen)
     if (s.share !== undefined)
       take(
         s,
-        all.find((r) => r.share === s.share),
+        all.find((r) => r.share === s.share) ??
+          all.find(
+            (r) => free(r) && r.seenAt === NEVER_SEEN && r.mount === s.point && r.id === undefined,
+          ),
       );
   for (const s of seen)
     if (s.id !== undefined)
@@ -3751,7 +3795,8 @@ const volumeStore = (sql?: SqlClient.SqlClient) => {
             yield* sql`INSERT INTO host_volumes (key, fs_id, share, mount, name_limit, seen_at)
         VALUES (${v.key}, ${v.id ?? null}, ${v.share ?? null}, ${v.mount}, ${v.nameLimit ?? null},
           ${v.seenAt})
-        ON CONFLICT (key) DO UPDATE SET fs_id = excluded.fs_id, mount = excluded.mount,
+        ON CONFLICT (key) DO UPDATE SET fs_id = excluded.fs_id, share = excluded.share,
+          mount = excluded.mount,
           name_limit = excluded.name_limit, seen_at = excluded.seen_at`.pipe(Effect.orDie);
           }
           for (const [point, { key, at }] of points)
@@ -3796,12 +3841,13 @@ const volumeStore = (sql?: SqlClient.SqlClient) => {
         for (const [point, m] of found) {
           keys.set(point, m.key);
           const v = s.rows.get(m.key)!;
-          if (v.mount !== point || m.id !== undefined)
+          if (v.mount !== point || m.id !== undefined || m.share !== undefined)
             put(s, {
               ...v,
               mount: point,
               seenAt: at,
               ...(m.id === undefined ? {} : { id: m.id }),
+              ...(m.share === undefined ? {} : { share: m.share }),
             });
         }
         return keys;

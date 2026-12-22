@@ -351,6 +351,9 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
         });
         yield* Effect.forkScoped(host.watch);
         yield* host.folderState(local, 0);
+        const link = path.join(local, "link");
+        fs.symlinkSync(share, link);
+        yield* host.folderState(link, 0);
         // The share stops answering: every call on it waits until let go.
         const timers = manualTimers();
         const real = pathOps.call;
@@ -379,6 +382,10 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
           expect(yield* Effect.flip(host.files.stat(path.join(share, "b.mkv")))).toBeInstanceOf(
             Offline,
           );
+          // So does one deep under a link into it.
+          expect(
+            yield* Effect.flip(host.files.stat(path.join(link, "Music", "Live", "b.mkv"))),
+          ).toBeInstanceOf(Offline);
           expect(calls).toBe(before);
           pathOps.call = real;
           expect(yield* host.files.exists(local)).toBe(true);
@@ -514,11 +521,118 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
       expect(yield* next.volumeOf(elsewhere)).toMatchObject({ key, nameLimit: 143 });
     }).pipe(Effect.scoped),
   );
+
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+  it.effect.each([
+    ["a disk", (t: Machine, at: string) => t.plug("disk-1", at)],
+    ["a disk with no ID", (t: Machine, at: string) => t.plug(undefined, at)],
+    ["a share", (t: Machine, at: string) => t.share(at, "//me@nas.local/media")],
+  ] as const)(
+    "a file recorded on %s Host never saw, not mounted now, is on that drive once it is mounted, after a restart too, and never on the system disk",
+    ([, mount]) =>
+      Effect.gen(function* () {
+        const db = yield* openDatabase(tmp(), 1, () => Effect.void);
+        if (db._tag !== "open") return yield* Effect.die(db.failure);
+        const t = machine();
+        const more = { sql: db.sql, mountParents: [t.at("")] };
+        const drive = t.at("drive");
+        const file = path.join(drive, "Movies", "a.mkv");
+        const host = hostOf(t, more);
+        const { key, within } = yield* host.volumeNamed(file);
+        expect(within).toBe(path.join("Movies", "a.mkv"));
+        expect(yield* host.mountOf(key)).toBeUndefined();
+        // Another file there is on the same drive.
+        expect((yield* host.volumeNamed(path.join(drive, "b.mkv"))).key).toBe(key);
+        mount(t, drive);
+        yield* later;
+        expect(yield* host.mountOf(key)).toBe(drive);
+        expect((yield* host.volumeOf(file)).key).toBe(key);
+        const next = hostOf(t, more);
+        expect((yield* next.volumeOf(file)).key).toBe(key);
+        expect(yield* next.mountOf(key)).toBe(drive);
+      }).pipe(Effect.scoped),
+  );
+
+  // The table read as the drive's folder answers has other entries for the
+  // same drive than the one it was found in.
+  it.effect("a drive seen first as another is plugged in is recorded once, and mounted", () =>
+    Effect.gen(function* () {
+      const t = machine();
+      const drive = t.at("drive");
+      t.plug("disk-1", drive);
+      const host = makeHost(() => Effect.void, undefined, {
+        mounts: Effect.map(t.mounts, (all) => all.map((m) => ({ ...m }))),
+        fsId: t.fsId,
+      });
+      yield* host.mountOf("v_9");
+      const real = pathOps.call;
+      const asked = Promise.withResolvers<void>();
+      const answer = Promise.withResolvers<void>();
+      pathOps.call = <A>(f: () => Promise<A>) => {
+        asked.resolve();
+        return answer.promise.then(f);
+      };
+      try {
+        const first = yield* Effect.forkChild(host.volumeOf(drive));
+        yield* Effect.promise(() => asked.promise);
+        t.plug("disk-2", t.at("other"));
+        yield* later;
+        answer.resolve();
+        const { key } = yield* Fiber.join(first);
+        expect(yield* host.mountOf(key)).toBe(drive);
+        expect((yield* host.volumeOf(drive)).key).toBe(key);
+      } finally {
+        pathOps.call = real;
+      }
+    }),
+  );
+
+  it.effect("a file recorded on a drive that gives no answer is on that drive", () =>
+    Effect.gen(function* () {
+      const t = machine();
+      const drive = t.at("drive");
+      t.plug("disk-1", drive);
+      const host = hostOf(t);
+      const timers = manualTimers();
+      const real = pathOps.call;
+      const held: Array<() => Promise<void>> = [];
+      pathOps.call = <A>(f: () => Promise<A>) =>
+        new Promise<A>((resolve) => held.push(() => f().then(resolve)));
+      try {
+        const naming = yield* Effect.forkChild(host.volumeNamed(path.join(drive, "a.mkv")));
+        yield* timers.armed(1);
+        timers.fireAll();
+        const { key } = yield* Fiber.join(naming);
+        pathOps.call = real;
+        yield* Effect.promise(() => Promise.all(held.map((go) => go())));
+        yield* Effect.promise(() => new Promise((r) => setImmediate(r)));
+        expect((yield* host.volumeOf(drive)).key).toBe(key);
+        expect(yield* host.mountOf(key)).toBe(drive);
+      } finally {
+        pathOps.call = real;
+        timers.restore();
+      }
+    }).pipe(Effect.scoped),
+  );
 });
 
 // Bug: on Windows Host read no mount table, so a mapped drive whose share
 // didn't answer was a folder on a drive never seen, failing at once.
 describe.runIf(process.platform === "win32")("Windows drives", () => {
+  it.effect("a file recorded on a drive letter that isn't there is on a drive that is away", () =>
+    Effect.gen(function* () {
+      const host = makeHost(() => Effect.void, undefined, {
+        mounts: Effect.succeed([{ point: "C:\\", type: "local", source: "\\\\?\\Volume{c}\\" }]),
+      });
+      // R: is mapped to nothing on this machine.
+      for (const file of ["R:\\Movies\\a.mkv", "\\\\nas.invalid\\media\\a.mkv"]) {
+        const { key } = yield* host.volumeNamed(file);
+        expect(key).not.toBe("");
+        expect(yield* host.mountOf(key)).toBeUndefined();
+      }
+    }),
+  );
+
   it.effect("holds a folder on a mapped drive whose share is away offline", () =>
     Effect.gen(function* () {
       // Q: and R: are mapped to nothing on this machine.

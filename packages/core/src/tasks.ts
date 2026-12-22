@@ -9502,6 +9502,9 @@ export const makeTasks = (
         UPDATE tasks_tasks SET want = ${want}, want_at = ${at}, want_device = ${session.device},
           want_client = ${session.client}, revision = revision + 1
         WHERE id = ${id}`;
+      // Going, it no longer waits because it had failed (`addEarlier`).
+      if (want === "go" || want === "now")
+        yield* sql`DELETE FROM tasks_notices WHERE task = ${id} AND code = 'failed_before'`;
       if (want === "cancelled") yield* cancel(id);
       else {
         const t = was?.want === "now" && want === "go" ? yield* taskRow(id) : undefined;
@@ -14221,9 +14224,7 @@ export const makeTasks = (
               const params = parse<Obj>(t.failure_params) ?? {};
               const entry = failures[t.failure_code as keyof typeof failures];
               return {
-                code: t.failure_code,
-                ...(Object.keys(params).length === 0 ? {} : { params }),
-                message: english(entry?.message ?? t.failure_code, params),
+                ...coded(failures, t.failure_code, params),
                 cause: entry?.cause ?? "tool",
                 movedBy: "person",
                 at: rfc3339(t.ended ?? t.added),
@@ -14398,7 +14399,6 @@ export const makeTasks = (
         notices: yield* Effect.forEach(ns, (n) =>
           Effect.gen(function* () {
             const params = JSON.parse(n.params) as Obj;
-            const entry = notices[n.code as keyof typeof notices];
             // Download the rest's size, read from the list's walk; unknown
             // where the walk can't be read, so the client asks.
             const size =
@@ -14419,9 +14419,7 @@ export const makeTasks = (
                 ? undefined
                 : (over: Obj) => listAgainCall(t, a, own, plan.libraryType, over);
             return {
-              code: n.code,
-              ...(Object.keys(params).length === 0 ? {} : { params }),
-              message: english(entry?.message ?? n.code, params),
+              ...coded(notices, n.code, params),
               id: n.id,
               cause: noticeCause(n.code, params),
               at: rfc3339(n.at),
@@ -17807,6 +17805,87 @@ export const makeTasks = (
         if (lookUp) yield* clearPasteOf(session, key, holder);
         // A new add's revision is its first, 0.
         return { _tag: "created", key, tasks, skipped, revision: "0", profile, pin } as const;
+      }),
+
+    // The writes that put downloads of an earlier Arroxy here, for the
+    // caller's transaction, each its own add of one link: with `ended`, done
+    // then with the result `record` answers (Library's `recordEarlier`), or
+    // none where it had no file; else paused, so nothing of it goes out
+    // until the person resumes it, with the folder and kind it had, and why
+    // it had failed as a notice.  One brought before is skipped, recording
+    // nothing: its add is here, which outlives its removed task, or its
+    // result is `known`.  So the same rows written twice are here once, and
+    // none the person removed comes back.  Answers what tells every client
+    // of them and readies the paused ones, which the caller runs once the
+    // transaction has committed.
+    //
+    // A finished one counts as told (`counted`), so an old list never makes
+    // Arroxy ask for a star.  Its profile is the one this computer's
+    // device's downloads take, which Download again reads.
+    addEarlier: (
+      rows: ReadonlyArray<{
+        readonly id: string;
+        readonly add: string;
+        readonly link: string;
+        readonly item?: ItemKey;
+        readonly added: Micros;
+        readonly ended?: Micros;
+        readonly record: Effect.Effect<
+          { readonly result?: string; readonly known?: true },
+          unknown
+        >;
+        readonly choices?: Obj;
+        readonly failed?: { readonly reason?: Obj; readonly said?: string };
+      }>,
+    ): Effect.Effect<Effect.Effect<void, unknown>, unknown> =>
+      Effect.gen(function* () {
+        const device = yield* settings.thisDevice;
+        const pin = yield* settings.currentPin;
+        const profile = yield* settings.activeProfile(device);
+        const language = (yield* settings.languageOf(device)) ?? env.locale;
+        const made: Array<string> = [];
+        for (const r of rows) {
+          if ((yield* addRow(r.add)) !== undefined) continue;
+          const { result, known } = yield* r.record;
+          if (known === true) continue;
+          const input = { _tag: "link", url: r.link };
+          const at = yield* stamp;
+          const paused = r.ended === undefined;
+          yield* sql`
+            INSERT INTO tasks_adds (key, inputs, profile, profile_from, language, choices, choices_at,
+              device, client, added)
+            VALUES (${r.add}, ${JSON.stringify([input])}, ${profile}, 'yours', ${language},
+              ${r.choices === undefined ? null : JSON.stringify(r.choices)},
+              ${r.choices === undefined ? null : at}, ${device}, 'core', ${r.added})`;
+          yield* sql`
+            INSERT INTO tasks_tasks (id, add_key, input, input_index, want, want_at, want_device,
+              want_client, pin, item_site, item_id, added, ended, end_state, counted)
+            VALUES (${r.id}, ${r.add}, ${JSON.stringify(input)}, 0,
+              ${paused ? "paused" : null}, ${paused ? at : null}, ${paused ? device : null},
+              ${paused ? "core" : null}, ${pin}, ${r.item?.site ?? null}, ${r.item?.id ?? null},
+              ${r.added}, ${r.ended ?? null}, ${paused ? null : "done"},
+              ${paused ? 0 : 1})`;
+          if (r.ended !== undefined && result !== undefined)
+            yield* sql`
+              INSERT INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
+              VALUES (${r.id}, 1, 'media', '', 1, 'delivered', ${result}, ${r.ended})`;
+          if (r.failed !== undefined) yield* notice(r.id, 1, "failed_before", { ...r.failed });
+          made.push(r.id);
+        }
+        const paused = new Set(rows.filter((r) => r.ended === undefined).map((r) => r.id));
+        return Effect.andThen(
+          hub.publishAll([
+            ...rows
+              .filter((r) => made.includes(r.id))
+              .map((r) => ({ type: "add", key: r.add }) as const),
+            ...made.map((id) => ({ type: "task", key: id }) as const),
+          ]),
+          Effect.forEach(
+            made.filter((id) => paused.has(id)),
+            advance,
+            { discard: true },
+          ),
+        );
       }),
 
     // A new route: every network step running on the old one stops and is

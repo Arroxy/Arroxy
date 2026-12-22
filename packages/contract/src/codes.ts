@@ -739,6 +739,7 @@ export const causeOfReason = (reason: unknown): CauseValue | undefined => {
   return typeof code === "string" ? reportedCauses.get(code) : undefined;
 };
 const ExtraReason = reasonOf("ExtraReason", [holds, failures, extraEnds]);
+const EarlierReason = reasonOf("EarlierReason", [holds, failures]);
 const ReworkReason = reasonOf("ReworkReason", [failures, reworkEnds]);
 export const WalkReason = reasonOf("WalkReason", [failures]);
 export const SeedingProblem = enumOf("SeedingProblem", {
@@ -1484,6 +1485,13 @@ export const notices = {
   old_data_came: c("update", "From your earlier Arroxy", {
     imported: Imported.strict,
   }), // action dismiss
+  // On a paused download that came from old Arroxy, where it had failed,
+  // until it is resumed: `reason`, why, where old Arroxy's own code means
+  // what one here does, and `said`, what the tool said then, in its words.
+  failed_before: c("site", "It failed in your earlier Arroxy", {
+    reason: Schema.optionalKey(EarlierReason),
+    said: Schema.optionalKey(SiteText),
+  }),
   // The core's record: Arroxy `version`, newer than the `current` one that
   // runs, is offered, until a client dismisses it; its actions are the
   // update's (the queue's `update`, `cancel_update`, `restart_to_update`)

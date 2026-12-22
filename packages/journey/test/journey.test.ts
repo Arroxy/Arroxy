@@ -437,9 +437,8 @@ it("an argument it doesn't take prints its usage, no report, and exits 2", async
 // machine's file, which Settings refuses where none is: left behind as
 // missing, it signs nothing in.
 const CAME = process.platform === "win32" ? { profiles: 1 } : { profiles: 6, signInSource: false };
-const LEFT = [
-  { code: "queue" },
-  ...(process.platform === "win32"
+const LEFT =
+  process.platform === "win32"
     ? [{ code: "hotkey_unfit" }]
     : [
         {
@@ -448,8 +447,7 @@ const LEFT = [
           path: "/Users/ann/Documents/cookies.txt",
           reason: "missing",
         },
-      ]),
-];
+      ];
 
 // Each system's own: the macOS file's folders are no paths on Windows, where
 // Settings refuses them, as the gate's step 4 picks by system too.

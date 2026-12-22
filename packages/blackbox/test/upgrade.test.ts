@@ -13,7 +13,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "@effect/vitest";
-import { Effect, Stream } from "effect";
+import { Effect, Result, Stream } from "effect";
 import { connect, stop } from "@arroxy/client/node/connect";
 import * as fixture from "@arroxy/fixture-site/site";
 import { oldStore } from "../../os/test/oldStore.ts";
@@ -78,6 +78,8 @@ const oldArroxy = () => {
   fs.mkdirSync(old, { recursive: true });
   const file = JSON.parse(fs.readFileSync(settings, "utf8"));
   file.common.cookiesMode = "browser";
+  // The user's own tools would read this computer's files.
+  delete file.common.binaryOverrides;
   fs.writeFileSync(path.join(old, "settings.json"), JSON.stringify(file));
   fs.mkdirSync(path.join(old, "Partitions"));
   fs.writeFileSync(path.join(old, "Partitions", "Cookies"), "Explore's own");
@@ -89,6 +91,21 @@ const call = (data: string, method: string, payload: unknown) =>
   Effect.runPromise(
     Effect.scoped(Effect.flatMap(connect(data, "renderer"), (c) => c.call(method, payload))),
   ) as Promise<Record<string, any>>;
+// The answer that ticks everything the question lists now.
+const everything = async (data: string) => {
+  const question = await call(data, "get", { ref: { _tag: "import" } });
+  return call(data, "edit", {
+    batch: [
+      {
+        ref: { _tag: "import" },
+        patch: {
+          groups: question["groups"].map((g: Record<string, unknown>) => g["group"]),
+          profiles: question["profiles"].map((p: Record<string, unknown>) => p["id"]),
+        },
+      },
+    ],
+  });
+};
 const codes = (notice: Record<string, any> | undefined) =>
   ((notice?.["actions"] ?? []) as ReadonlyArray<Record<string, unknown>>).map((a) => a["code"]);
 
@@ -156,7 +173,7 @@ it("an answer brings what it ticks once, What's new tells it until dismissed, an
   const told = updated(await record(data, "queue", "show"));
   expect(told?.["params"]?.["imported"]).toMatchObject({
     came: { profiles: 6, signInSource: true },
-    left: expect.arrayContaining([{ code: "queue" }, { code: "browser_sites" }]),
+    left: [{ code: "browser_sites" }, { code: "profile_subfolder", profile: "Lectures" }],
   });
   expect(codes(told)).toEqual(["release_notes", "choose_sites", "dismiss"]);
   expect((await arroxy(data, "queue", "dismiss")).code).toBe(0);
@@ -164,7 +181,7 @@ it("an answer brings what it ticks once, What's new tells it until dismissed, an
   expect((await record(data, "diagnostics", "show"))["imported"]).toMatchObject({
     profiles: 6,
     signInSource: true,
-    left: expect.arrayContaining(["queue", "browser_sites"]),
+    left: ["browser_sites", "profile_subfolder"],
   });
   await Effect.runPromise(stop(data, "cli"));
   expect(await daemon.exited).toBe(0);
@@ -296,4 +313,137 @@ it("a client following its device sees the preferences an answer brings over", a
   expect((await dark)._tag).toBe("Some");
   await Effect.runPromise(stop(data, "cli"));
   expect(await daemon.exited).toBe(0);
+});
+
+// Old downloads, end to end: what each row of the old list becomes is
+// tested in process (packages/core/test/old-downloads.test.ts).
+it("a person's old downloads come over: finished ones in Done with their date and file, or said to be missing, the rest paused until resumed; a link had there ends as a duplicate, and a restart brings nothing twice", async () => {
+  const { home, old, data } = oldArroxy();
+  const site = await fixture.start([fixture.video("kept"), fixture.item("waiting")]);
+  try {
+    const folder = tempFolder("old-downloads");
+    const kept = path.join(folder, "Kept.mp4");
+    fs.writeFileSync(kept, "an old file");
+    // Hand-written, in the shape old Arroxy 0.7.4 saved its queue.json.
+    const row = (id: string, status: string, more: object = {}) => ({
+      id: `old-${id}`,
+      url: fixture.link(id),
+      title: `Old ${id}`,
+      outputDir: folder,
+      status,
+      error: null,
+      addedAt: "2026-10-20T10:00:00.000Z",
+      finishedAt: status === "done" ? "2026-10-20T10:03:00.000Z" : null,
+      artifacts: [],
+      job: { kind: "single-format", extractor: "generic", extractorKey: "Generic" },
+      ...more,
+    });
+    const media = (file: string) => ({ artifacts: [{ kind: "media", path: file, sizeBytes: 11 }] });
+    fs.writeFileSync(
+      path.join(old, "queue.json"),
+      JSON.stringify({
+        items: [
+          row("kept", "done", media(kept)),
+          row("gone", "done", media(path.join(folder, "Gone.mp4"))),
+          row("waiting", "pending"),
+          row("broke", "error", { error: { kind: "network", raw: "The connection dropped" } }),
+          { id: "damaged" },
+        ],
+      }),
+    );
+    const before = tree(old);
+    const daemon = startDaemon(data, ["--old-arroxy"], { home });
+    await daemon.next("ready");
+    await call(data, "edit", {
+      batch: [
+        {
+          ref: { _tag: "setting", key: "route" },
+          patch: { value: { _tag: "proxy", url: site.proxy } },
+        },
+      ],
+    });
+    const question = await call(data, "get", { ref: { _tag: "import" } });
+    expect(
+      question["groups"].find((g: Record<string, unknown>) => g["group"] === "old_downloads"),
+    ).toMatchObject({
+      downloads: { state: "offered", finished: 2, unfinished: 2, unreadable: 1 },
+    });
+    expect((await everything(data))["results"][0]["outcome"]).toBe("changed");
+    // What's new tells once they are in.
+    const came = await Effect.runPromise(
+      Effect.scoped(
+        Effect.flatMap(connect(data, "renderer"), (c) =>
+          c.watch({ of: { _tag: "queue" } }).pipe(
+            Stream.filterMap((e) => {
+              const queue = (e as Record<string, any>)["record"] as Record<string, any> | undefined;
+              const d = updated(queue ?? { notices: [] })?.["params"]?.["imported"]?.["downloads"];
+              return d?.state === "done" ? Result.succeed(d.came) : Result.failVoid;
+            }),
+            Stream.runHead,
+          ),
+        ),
+      ),
+    );
+    expect(came).toMatchObject({ value: { finished: 2, unfinished: 2, missing: 1 } });
+
+    const tasks = async () =>
+      (
+        await call(data, "find", {
+          of: { _tag: "task", where: {} },
+          page: { limit: 50 },
+        })
+      )["records"] as ReadonlyArray<Record<string, any>>;
+    const here = new Map((await tasks()).map((t) => [t["summary"]?.["title"], t]));
+    expect([...here.keys()].toSorted()).toEqual([
+      "Old broke",
+      "Old gone",
+      "Old kept",
+      "Old waiting",
+    ]);
+    expect(here.get("Old kept")).toMatchObject({
+      state: { _tag: "done", ended: "2026-10-20T10:03:00.000000Z" },
+      result: { state: "present" },
+    });
+    expect(here.get("Old gone")).toMatchObject({
+      state: { _tag: "done" },
+      result: { state: "not_found" },
+    });
+    expect(here.get("Old waiting")).toMatchObject({ want: "paused" });
+    expect(here.get("Old broke")).toMatchObject({
+      want: "paused",
+      notices: [{ code: "failed_before", params: { said: "The connection dropped" } }],
+    });
+
+    // Had to the end: the download starts, finds the old file and makes none.
+    const elsewhere = tempFolder("again");
+    const added = await call(data, "add", {
+      inputs: [{ _tag: "link", url: fixture.link("kept") }],
+      choices: { folder: elsewhere },
+    });
+    const again = added["tasks"][0].ref;
+    await call(data, "wait", { ref: again });
+    const ended = await call(data, "get", { ref: again });
+    expect(ended["state"]["_tag"]).toBe("done");
+    expect(ended["notices"].map((n: Record<string, unknown>) => n["code"])).toEqual(["duplicate"]);
+    expect(fs.readdirSync(elsewhere)).toEqual([]);
+
+    // Resumed, it downloads into the folder it had.
+    const waiting = here.get("Old waiting")!["ref"];
+    await call(data, "edit", { batch: [{ ref: waiting, patch: { want: "go" } }] });
+    await call(data, "wait", { ref: waiting });
+    const resumed = await call(data, "get", { ref: waiting });
+    expect(resumed["state"]["_tag"]).toBe("done");
+    expect(path.dirname(resumed["outputs"][0]["files"][0])).toBe(folder);
+
+    await Effect.runPromise(stop(data, "cli"));
+    expect(await daemon.exited).toBe(0);
+    const second = startDaemon(data, ["--old-arroxy"], { home });
+    await second.next("ready");
+    expect((await tasks()).length).toBe(5);
+    await Effect.runPromise(stop(data, "cli"));
+    expect(await second.exited).toBe(0);
+    expect(tree(old)).toEqual(before);
+  } finally {
+    await site.close();
+  }
 });

@@ -491,11 +491,18 @@ const media = (raw: Obj | undefined): Obj | undefined => {
   };
 };
 
-const mapProfile = (p: Obj, label: string, ctx: Context): Mapped => {
+const mediaKind = (m: Obj | undefined) =>
+  pick(m?.["kind"], ["video-audio", "video-only", "audio-only", "subtitles-only"]);
+
+/**
+ * The choices old Arroxy's media settings (`raw`), a profile's or those a
+ * queued download took of one, stand for; null where they leave a choice to
+ * Arroxy.  A value it can't read is left out.
+ */
+export const mediaChoices = (raw: unknown): Readonly<Record<string, unknown>> => {
   const out: Record<string, unknown> = {};
-  const lines: Array<Left> = [];
-  const m = media(obj(p["media"]));
-  const kind = pick(m?.["kind"], ["video-audio", "video-only", "audio-only", "subtitles-only"]);
+  const m = media(obj(raw));
+  const kind = mediaKind(m);
   const video = kind === "video-audio" || kind === "video-only";
   if (m !== undefined && video) {
     const tier = pick(m["tier"], tiers);
@@ -540,6 +547,16 @@ const mapProfile = (p: Obj, label: string, ctx: Context): Mapped => {
     if (typeof kbps === "number" && [128, 192, 256, 320].includes(kbps))
       out["audioBitrate"] = String(kbps);
   } else if (kind === "subtitles-only") out["kind"] = "subtitles";
+  return out;
+};
+
+const mapProfile = (p: Obj, label: string, ctx: Context): Mapped => {
+  const out: Record<string, unknown> = {};
+  const lines: Array<Left> = [];
+  const m = media(obj(p["media"]));
+  const kind = mediaKind(m);
+  const video = kind === "video-audio" || kind === "video-only";
+  Object.assign(out, mediaChoices(m));
 
   const s = obj(p["subtitles"]);
   const on = kind === "subtitles-only" ? true : bool(s?.["enabled"]);

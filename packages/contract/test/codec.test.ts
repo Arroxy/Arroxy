@@ -16,6 +16,7 @@ import {
   holds,
   ImportFailed,
   ImportLeft,
+  ImportState,
   SignInWhy,
   TryAnswer,
   installManagers,
@@ -248,11 +249,66 @@ const byName: { readonly [name: string]: (r: Rng) => Json } = {
 };
 const importLeft = ImportLeft.strict.literals;
 const importFailed = ImportFailed.strict.literals;
+const importStates = ImportState.strict.literals;
+const siteStates = ["brings", "ended", "kept_yours", "came", "again"];
 const entryWords = EntryWord.strict.literals;
 const videoCodecs = VideoCodec.strict.literals;
 const encoderIds = EncoderId.strict.literals;
 const signedInGives = SignedInGives.strict.literals;
 const subtitleKinds = SubtitleKind.strict.literals;
+// What came of the import from old Arroxy, as two notices carry it.
+const imported = (r: Rng): Json => ({
+  came: {
+    settings: int(r, 0, 30),
+    profiles: int(r, 0, 10),
+    signInSource: r() < 0.5,
+    ...(r() < 0.5 ? { folder: str(r) } : {}),
+  },
+  // One line with every field, so each field's type is always on the wire.
+  left: [
+    { code: one(r, importLeft), profile: str(r), path: str(r), setting: str(r), reason: str(r) },
+    ...some(r, 3, (r) => ({
+      code: one(r, importLeft),
+      ...(r() < 0.5 ? { profile: str(r) } : {}),
+      ...(r() < 0.5 ? { path: str(r) } : {}),
+      ...(r() < 0.5 ? { setting: str(r) } : {}),
+      ...(r() < 0.5 ? { reason: str(r) } : {}),
+    })),
+  ],
+  ...(r() < 0.5 ? { failed: one(r, importFailed) } : {}),
+  // How old downloads and the sign-ins went, each often absent.
+  ...(r() < 0.5
+    ? {
+        downloads: {
+          state: one(r, importStates),
+          finished: int(r, 0, 9000),
+          unfinished: int(r, 0, 90),
+          unreadable: int(r, 0, 9),
+          ...(r() < 0.5
+            ? {
+                came: {
+                  finished: int(r, 0, 9000),
+                  unfinished: int(r, 0, 90),
+                  missing: int(r, 0, 90),
+                },
+              }
+            : {}),
+          ...(r() < 0.5 ? { failed: one(r, importFailed) } : {}),
+        },
+      }
+    : {}),
+  ...(r() < 0.5
+    ? {
+        signIns: {
+          state: one(r, importStates),
+          sites: some(r, 3, (r) => ({ site: str(r), state: one(r, siteStates) })),
+          ...(r() < 0.5 ? { others: true } : {}),
+          ...(r() < 0.5 ? { from: str(r), keep: some(r, 3, str) } : {}),
+          ...(r() < 0.5 ? { failed: one(r, importFailed) } : {}),
+        },
+      }
+    : {}),
+});
 const byCode: { readonly [codeParam: string]: (r: Rng) => Json } = {
   "better_signed_in.what": (r) => one(r, signedInGives),
   "container_forced.kind": (r) => one(r, subtitleKinds),
@@ -264,26 +320,8 @@ const byCode: { readonly [codeParam: string]: (r: Rng) => Json } = {
   "nothing_kept.entryWord": (r) => one(r, entryWords),
   "entries_wrong_kind.entryWord": (r) => one(r, entryWords),
   "browser_unreadable.reason": str,
-  "updated.imported": (r) => ({
-    came: {
-      settings: int(r, 0, 30),
-      profiles: int(r, 0, 10),
-      signInSource: r() < 0.5,
-      ...(r() < 0.5 ? { folder: str(r) } : {}),
-    },
-    // One line with every field, so each field's type is always on the wire.
-    left: [
-      { code: one(r, importLeft), profile: str(r), path: str(r), setting: str(r), reason: str(r) },
-      ...some(r, 3, (r) => ({
-        code: one(r, importLeft),
-        ...(r() < 0.5 ? { profile: str(r) } : {}),
-        ...(r() < 0.5 ? { path: str(r) } : {}),
-        ...(r() < 0.5 ? { setting: str(r) } : {}),
-        ...(r() < 0.5 ? { reason: str(r) } : {}),
-      })),
-    ],
-    ...(r() < 0.5 ? { failed: one(r, importFailed) } : {}),
-  }),
+  "updated.imported": imported,
+  "old_data_came.imported": imported,
   "rework_refused.why": (r) =>
     one(r, ["not_found", "deleted", "changed", "cut", "nothing", "other_task", "split"]),
   "segments_missing.why": (r) => one(r, ["none_yet", "unreachable"]),
