@@ -2739,6 +2739,84 @@ export const makeLibrary = (
   };
   const { fileState, stateOf, hadOf, fitUnder, placeOf } = onDrives(host);
 
+  // The paths of result `id`'s files that may hold another's file, which
+  // removing `id` leaves: a file deleted outside Arroxy leaves its name to a
+  // later download, and a check takes whatever lies at a path for its own
+  // (`check`).  `others`: a delivery is placing one there; or another live
+  // result records the place too, and the file has the size and time it
+  // recorded, or not those `id` did; or the file is one another result
+  // recorded at a place now empty.  `unread`: one another may own that can't
+  // be read now.
+  const othersFiles = (id: string) =>
+    Effect.gen(function* () {
+      interface Row {
+        readonly path: string;
+        readonly volume: string;
+        readonly size: number;
+        readonly mtime: number;
+        readonly file_id: string | null;
+      }
+      const cols = sql.literal("f.path, f.volume, f.size, f.mtime, f.file_id");
+      const own = yield* sql<Row>`SELECT ${cols} FROM library_files f WHERE f.result = ${id}`;
+      // Read before the records: a delivery's files go from one to the other
+      // in one transaction, so one of the two reads finds them.
+      const placing = yield* sql<Pick<Row, "volume" | "path">>`
+        SELECT volume, dest AS path FROM library_making_files WHERE result IS NOT ${id}`;
+      const recorded = yield* sql<Row>`
+        SELECT ${cols} FROM library_files f JOIN library_results r ON r.id = f.result
+        WHERE f.result <> ${id} AND r.deleted IS NULL
+          AND f.volume IN (SELECT volume FROM library_files WHERE result = ${id})`;
+      type Claim = Pick<Row, "volume" | "path"> & { readonly row?: Row };
+      const byPlace = new Map<string, Array<Claim>>();
+      const byTime = new Map<number, Array<Row>>();
+      const add = <K, V>(to: Map<K, Array<V>>, key: K, v: V) => {
+        const there = to.get(key);
+        if (there === undefined) to.set(key, [v]);
+        else there.push(v);
+      };
+      for (const p of placing) add(byPlace, pathKey(p.volume, p.path), p);
+      for (const row of recorded) {
+        add(byPlace, pathKey(row.volume, row.path), { volume: row.volume, path: row.path, row });
+        add(byTime, row.mtime, row);
+      }
+      const out = new Map<string, "others" | "unread">();
+      for (const f of own) {
+        const mount = yield* host.mountOf(f.volume);
+        if (mount === undefined) continue;
+        const file = path.join(mount, f.path);
+        const claims = byPlace.get(pathKey(f.volume, f.path)) ?? [];
+        const looked = yield* Effect.result(disk.stat(file));
+        if (looked._tag === "Failure") {
+          if (claims.length > 0) out.set(file, "unread");
+          continue;
+        }
+        const st = looked.success;
+        if (st === undefined) continue;
+        const asRecorded = (r: Row) => r.size === st.size && r.mtime === st.mtime;
+        for (const c of claims) {
+          if (c.path !== f.path) {
+            // Another spelling, one place only where the drive finds the
+            // same file by both; a drive with no file IDs gives them all one.
+            const it = yield* Effect.orElseSucceed(disk.stat(path.join(mount, c.path)), () => st);
+            if (it?.id !== st.id || it.size !== st.size || it.mtime !== st.mtime) continue;
+          }
+          if (c.row === undefined || asRecorded(c.row) || !asRecorded(f)) out.set(file, "others");
+        }
+        if (asRecorded(f) || out.has(file)) continue;
+        for (const o of byTime.get(st.mtime) ?? []) {
+          if (!asRecorded(o) || o.volume !== f.volume || o.file_id === null) continue;
+          if (inoOf(o.file_id) !== inoOf(st.id)) continue;
+          // With a file still at its own place, this is a hard link to it.
+          const its = yield* Effect.orElseSucceed(
+            disk.stat(path.join(mount, o.path)),
+            () => undefined,
+          );
+          if (its === undefined) out.set(file, "others");
+        }
+      }
+      return out;
+    });
+
   // The one reader of the disk for a recorded file's state (ARCHITECTURE.md,
   // Library, "Library stores each recorded file's last check"): stats each
   // file of each of `results` not removed, on a volume mounted now, and
@@ -6677,7 +6755,9 @@ export const makeLibrary = (
     // counting as changed, else deletes
     // none of them; and keeps its record as deleted once every file is gone,
     // a file not found counting as gone, so "ever had" still sees it.  While
-    // any file's volume isn't mounted it touches nothing; a file the trash
+    // any file's volume isn't mounted it touches nothing; a file that is
+    // or may be another result's by now (`othersFiles`) stays, unsaid, but
+    // named, as the trash's refusals are, when it can't be read; a file the trash
     // refuses, or whose volume goes away meanwhile, stays where it is, the
     // others already in the trash, so removing again finishes, once the user
     // has moved or deleted any that changed.  Each file left where it was is
@@ -6735,8 +6815,12 @@ export const makeLibrary = (
               left.push({ path: f.path, why: there === "offline" ? "offline" : "refused" });
           });
         const bare: Array<ResultFileView> = [];
+        const others = yield* othersFiles(id);
         for (const f of v.files) {
           if (f.state !== "present") continue;
+          const whose = others.get(f.path);
+          if (whose === "unread") yield* gone(f);
+          if (whose !== undefined) continue;
           const trashed = yield* Effect.result(host.trash(f.path));
           if (trashed._tag === "Success" && trashed.success === "no_trash") bare.push(f);
           else yield* gone(f);

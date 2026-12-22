@@ -586,6 +586,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   On a site where a private item can look missing, the task's own probe tries once signed in before it ends `gone` (`sites.ts`, "A private item reads anonymously").
   Why: a subscription decides each entry once, so a private video isn't retried at every check, while a restored channel is one Retry away, and its own code keeps any client from offering it as a fix that should work.
 - Removing a result keeps its record as deleted (`library.ts`, "Removes a result"); an extra that arrives for a removed result isn't made.
+  A file at its path that is, or may be, another result's by now stays, as when a file deleted outside Arroxy was downloaded again to its name (`library.ts`, `othersFiles`).
 
 - **A person may follow a list's item record (`followingSince`);** Library creates the record of a list they follow from the Follow's link and title when no task found it, and Subscriptions join the same list by its key.
   The mark is on the record, keyed by the site's id (`docs/adr/0010-items-keyed-by-site-id.md`), so a renamed channel stays followed, and `find` of items with `following` is the Following list.

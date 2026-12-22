@@ -2426,3 +2426,221 @@ it.effect(
       });
     }),
 );
+
+// ---- Removing one of two results recorded at one path (ARCHITECTURE.md,
+// Library, "Removing a result keeps its record as deleted").
+
+// Item `two` downloaded, its file deleted outside Arroxy, and item `one`
+// downloaded to the name it left, in the spelling `named`.
+const nameTakenOver = (s: Effect.Success<typeof setup>, named = "Їжак") =>
+  Effect.gen(function* () {
+    yield* s.library.begin(s.making("t1", { item: two }), 1);
+    const old = yield* s.deliver("t1", "Їжак", big("old"));
+    const kept = path.join(s.dir, "kept.mp4");
+    moveTo(old.files[0]!.path, kept);
+    yield* s.library.begin(s.making("t2"), 1);
+    const newer = yield* s.deliver("t2", named, big("newer"));
+    return { old: old.result, newer: newer.result, at: newer.files[0]!.path, kept };
+  });
+// What a file holds, undefined when none is there.
+const contentOf = (file: string) =>
+  fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined;
+const removed = (s: Effect.Success<typeof setup>, id: string) =>
+  Effect.map(s.library.removeResult(id, undefined, false, 9 as Micros), (r) => r._tag);
+
+// Bug: a check takes whatever lies at a result's path for its file, so
+// removing the old result sent the newer one's only file to the trash.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["as downloaded", () => Effect.void],
+  [
+    "edited since",
+    (_s: Effect.Success<typeof setup>, at: string) =>
+      Effect.sync(() => fs.appendFileSync(at, "edit")),
+  ],
+  [
+    "moved away, followed, and moved back",
+    (s: Effect.Success<typeof setup>, at: string, newer: string) =>
+      Effect.gen(function* () {
+        const to = path.join(s.folder, "Moved", "Mine.mp4");
+        moveTo(at, to);
+        yield* s.library.locate(newer, undefined, false);
+        const followed = pathOf((yield* s.library.resultRecord(newer))!);
+        if (followed !== to) return yield* Effect.die(`not followed: ${followed}`);
+        moveTo(to, at);
+      }),
+  ],
+] as const)(
+  "removing a result whose deleted file's name a newer download took leaves the newer one's file, %s",
+  ([, then]) =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      const { old, newer, at } = yield* nameTakenOver(s);
+      yield* then(s, at, newer);
+      const content = fs.readFileSync(at, "utf8");
+      yield* s.library.check([old, newer]);
+      expect(yield* removed(s, old)).toBe("removed");
+      expect(contentOf(at)).toBe(content);
+    }),
+);
+
+it.effect("removing the newer of two results at one path sends its file to the trash", () =>
+  Effect.gen(function* () {
+    const s = yield* setup;
+    const { old, newer, at } = yield* nameTakenOver(s);
+    yield* s.library.check([old, newer]);
+    expect(yield* removed(s, newer)).toBe("removed");
+    expect(fs.existsSync(at)).toBe(false);
+    expect(fs.readdirSync(s.trash.at)).toEqual([path.basename(at)]);
+    expect(yield* removed(s, old)).toBe("removed");
+  }),
+);
+
+it.effect(
+  "an old result's own file put back at a path a newer result records goes when the old one is removed, and stays when the newer is",
+  () =>
+    Effect.gen(function* () {
+      for (const goes of ["old", "newer"] as const) {
+        const s = yield* setup;
+        const made = yield* nameTakenOver(s);
+        fs.rmSync(made.at);
+        moveTo(made.kept, made.at);
+        yield* s.library.check([made.old, made.newer]);
+        expect(yield* removed(s, made[goes])).toBe("removed");
+        expect(fs.existsSync(made.at), goes).toBe(goes === "newer");
+      }
+    }),
+);
+
+// The drive decides whether two spellings are one place: macOS's and
+// Windows' are case-blind, Linux's are not.
+it.effect(
+  "removing a result whose deleted file's name was taken in another case leaves the newer file, and takes its own put back beside it on a drive that tells them apart",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      const { old, newer, at, kept } = yield* nameTakenOver(s, "їжак");
+      const olds = path.join(s.folder, "Їжак.mp4");
+      const blind = fs.existsSync(olds);
+      if (!blind) moveTo(kept, olds);
+      // Edited, so neither record's size and time say whose a file is.
+      for (const f of blind ? [at] : [at, olds]) fs.appendFileSync(f, "edit");
+      yield* s.library.check([old, newer]);
+      expect(yield* removed(s, old)).toBe("removed");
+      expect(contentOf(at)).toBe(`${big("newer")}edit`);
+      if (!blind) expect(fs.existsSync(olds)).toBe(false);
+    }),
+);
+
+it.effect(
+  "removing a result whose deleted file's name a delivery just took, in its case or another, not yet recorded, leaves the delivery's file",
+  () =>
+    Effect.gen(function* () {
+      for (const named of ["One", "ONE"]) {
+        const s = yield* setup;
+        yield* s.library.begin(s.making("t1", { item: two }), 1);
+        const old = yield* s.deliver("t1", "One", big("old"));
+        fs.rmSync(old.files[0]!.path);
+        yield* s.library.begin(s.making("t2"), 1);
+        const at = path.join(s.folder, `${named}.mp4`);
+        let tag: string | undefined;
+        // The delivery reads its placed file's time before it records it.
+        s.looks.stat = (file, stat) => {
+          if (file !== at || !fs.existsSync(at)) return stat(file);
+          s.looks.stat = (f, read) => read(f);
+          return Effect.andThen(
+            Effect.orDie(Effect.tap(removed(s, old.result), (t) => Effect.sync(() => (tag = t)))),
+            stat(file),
+          );
+        };
+        yield* s.deliver("t2", named, big("newer"));
+        expect(tag).toBe("removed");
+        expect(contentOf(at), named).toBe(big("newer"));
+      }
+    }),
+);
+
+it.effect(
+  "removing a result whose deleted file's name an older result's remake took leaves the remade file, edited since",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      yield* s.library.begin(s.making("t1"), 1);
+      const older = yield* s.deliver("t1", "One", big("one"));
+      yield* s.library.begin(s.making("t2", { item: two }), 1);
+      const newer = yield* s.deliver("t2", "Two", big("two"));
+      const at = path.join(s.folder, "One.mkv");
+      // As if the newer one had been delivered as `One.mkv`, since deleted.
+      fs.rmSync(newer.files[0]!.path);
+      yield* s.db.sql`UPDATE library_files SET path = 'One.mkv' WHERE result = ${newer.result}`;
+      const from = path.join(s.folder, ".arroxy-t1", "new.mkv");
+      fs.mkdirSync(path.dirname(from), { recursive: true });
+      fs.writeFileSync(from, big("remade"));
+      expect(yield* s.library.replace("t1", older.result, { from, ext: "mkv" }, {})).toMatchObject({
+        _tag: "replaced",
+        path: at,
+      });
+      fs.appendFileSync(at, "edit");
+      expect(yield* removed(s, newer.result)).toBe("removed");
+      expect(contentOf(at)).toBe(`${big("remade")}edit`);
+    }),
+);
+
+it.effect(
+  "a file two results both recorded with its size and time stays when either is removed, and goes with the last",
+  () =>
+    Effect.gen(function* () {
+      for (const first of ["old", "newer"] as const) {
+        const s = yield* setup;
+        const made = yield* nameTakenOver(s);
+        yield* s.db.sql`UPDATE library_files SET
+          size = (SELECT size FROM library_files WHERE result = ${made.newer}),
+          mtime = (SELECT mtime FROM library_files WHERE result = ${made.newer})`;
+        expect(yield* removed(s, made[first])).toBe("removed");
+        expect(contentOf(made.at), first).toBe(big("newer"));
+        expect(yield* removed(s, made[first === "old" ? "newer" : "old"])).toBe("removed");
+        expect(contentOf(made.at), first).toBeUndefined();
+      }
+    }),
+);
+
+it.effect(
+  "removing a result whose file can't be read while another result records its path is refused, naming the file, until it can be; an unread file no other result records goes",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      const { newer, at } = yield* nameTakenOver(s);
+      const three = { site: "fixture", id: "three", link: "https://fixture.test/three" };
+      yield* s.library.begin(s.making("t3", { item: three }), 1);
+      const alone = yield* s.deliver("t3", "Alone", big("alone"));
+      s.trash.unreadable = true;
+      expect(yield* s.library.removeResult(newer, undefined, false, 9 as Micros)).toMatchObject({
+        _tag: "refused",
+        files: [{ path: at, why: "refused" }],
+      });
+      expect(contentOf(at)).toBe(big("newer"));
+      expect(yield* removed(s, alone.result)).toBe("removed");
+      expect(contentOf(alone.files[0]!.path)).toBeUndefined();
+      s.trash.unreadable = false;
+      expect(yield* removed(s, newer)).toBe("removed");
+      expect(contentOf(at)).toBeUndefined();
+    }),
+);
+
+it.effect(
+  "removing a result whose file was replaced by a hard link to another result's takes the link and leaves the other's file",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      yield* s.library.begin(s.making("t1"), 1);
+      const one = yield* s.deliver("t1", "One", big("one"));
+      yield* s.library.begin(s.making("t2", { item: two }), 1);
+      const other = yield* s.deliver("t2", "Two", big("two"));
+      const at = one.files[0]!.path;
+      fs.rmSync(at);
+      fs.linkSync(other.files[0]!.path, at);
+      expect(yield* removed(s, one.result)).toBe("removed");
+      expect(contentOf(at)).toBeUndefined();
+      expect(contentOf(other.files[0]!.path)).toBe(big("two"));
+    }),
+);
