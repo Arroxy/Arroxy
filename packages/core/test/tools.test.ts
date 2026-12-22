@@ -32,19 +32,21 @@ import {
 import { tempFolder } from "@arroxy/dev/temp";
 
 // A delete Windows refuses while a file is open or Defender scans it
-// (EBUSY), made to happen on any OS: `p`'s next delete fails, until the
-// test's scope closes.
-const refuseNextDelete = (p: string) =>
+// (EBUSY), made to happen on any OS: the next delete of each of `ps` fails,
+// until the test's scope closes.
+const refuseNextDelete = (...ps: ReadonlyArray<string>) =>
   Effect.acquireRelease(
     Effect.sync(() => {
       const real = toolOps.remove;
-      toolOps.remove = (q) => {
-        if (q !== p) return real(q);
-        toolOps.remove = real;
-        return Effect.fail(
-          Object.assign(new Error(`EBUSY: resource busy or locked, rm '${q}'`), { code: "EBUSY" }),
-        );
-      };
+      const refused = new Set(ps);
+      toolOps.remove = (q) =>
+        refused.delete(q)
+          ? Effect.fail(
+              Object.assign(new Error(`EBUSY: resource busy or locked, rm '${q}'`), {
+                code: "EBUSY",
+              }),
+            )
+          : real(q);
       return real;
     }),
     (real) => Effect.sync(() => void (toolOps.remove = real)),
@@ -898,6 +900,33 @@ it.effect(
       ]);
       expect(fs.readdirSync(path.join(folder, "gallery-dl"))).toEqual([]);
       expect(fs.readdirSync(path.join(folder, ".partial"))).toEqual([a.sha256]);
+    }),
+);
+
+// On Windows a process a crash left, or antivirus, holds a file open past the
+// delete's own retries, and may at every start.
+it.effect(
+  "starts though an old version, an unpack cut short and a partial can't be deleted, deletes the rest, and deletes those at the next start",
+  () =>
+    Effect.gen(function* () {
+      const a = yield* Effect.promise(() => archive());
+      const { tools, folder } = yield* setup(
+        listOf(1, [{ version: "2", build: build("https://example.test/2", a) }]),
+      );
+      const stale = [
+        ".tmp-yt-dlp-abc",
+        path.join("yt-dlp", "0"),
+        path.join("yt-dlp", "1"),
+        path.join(".partial", "f".repeat(64)),
+      ];
+      for (const s of stale) fs.mkdirSync(path.join(folder, s), { recursive: true });
+      const held = stale.filter((s) => s !== path.join("yt-dlp", "1"));
+      yield* refuseNextDelete(...held.map((s) => path.join(folder, s)));
+      const left = () => stale.filter((s) => fs.existsSync(path.join(folder, s)));
+      yield* Effect.scoped(tools.start);
+      expect(left()).toEqual(held);
+      yield* Effect.scoped(tools.start);
+      expect(left()).toEqual([]);
     }),
 );
 

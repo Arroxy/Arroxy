@@ -1214,8 +1214,12 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
   // Deletes unpacks cut short, partial downloads no listed build names, and
   // every version nothing will run: one not listed, or older than both the
   // newest listed and the newest installed one still listed that checks out.
+  // One the disk won't read or delete, such as a version a process left by a
+  // crash or antivirus holds open on Windows, waits for the next start: none
+  // of it is needed, so it never keeps the core from starting.
+  // A tools folder that can't be read itself fails the start, which says so:
+  // no tool could be set up there.
   const clean = Effect.gen(function* () {
-    if (!(yield* files.exists(folder))) return;
     const shas = new Set<string>();
     const keep = new Set<string>();
     for (const tool of Object.keys(list.tools)) {
@@ -1229,15 +1233,28 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
           break;
         }
     }
+    const drop = (name: string) =>
+      toolOps
+        .remove(path.join(folder, name))
+        .pipe(
+          Effect.catch((e) => Effect.logWarning(`${name} in tools left for the next start`, e)),
+        );
+    const within = (name: string) =>
+      files
+        .readdir(path.join(folder, name))
+        .pipe(
+          Effect.catch((e) =>
+            Effect.as(Effect.logWarning(`${name} in tools not read at start`, e), []),
+          ),
+        );
     for (const entry of yield* files.entries(folder)) {
-      const full = path.join(folder, entry.name);
-      if (entry.name.startsWith(".tmp-")) yield* toolOps.remove(full);
+      if (entry.name.startsWith(".tmp-")) yield* drop(entry.name);
       else if (entry.name === ".partial") {
-        for (const p of yield* files.readdir(full))
-          if (!shas.has(p)) yield* toolOps.remove(path.join(full, p));
+        for (const p of yield* within(entry.name))
+          if (!shas.has(p)) yield* drop(path.join(entry.name, p));
       } else if (entry.dir && !entry.name.startsWith("."))
-        for (const v of yield* files.readdir(full))
-          if (!keep.has(path.join(entry.name, v))) yield* toolOps.remove(path.join(full, v));
+        for (const v of yield* within(entry.name))
+          if (!keep.has(path.join(entry.name, v))) yield* drop(path.join(entry.name, v));
     }
   }).pipe(Effect.orDie);
 
