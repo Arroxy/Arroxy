@@ -1,7 +1,7 @@
 // What a client takes as a link in copied text: what a user copies from an
 // address bar or a chat, with or without its scheme.
 import { expect, it } from "vitest";
-import { linksFoundIn, typedLink } from "../src/links.ts";
+import { copiedLinks, linksFoundIn, linksIn, typedLink } from "../src/links.ts";
 
 // Hand-written, modeled on Firefox's bookmarks export (Netscape bookmark
 // file format, with its ICON_URI attributes), a CSV of links in either
@@ -74,13 +74,140 @@ it.each([
     text: "Notes from Tuesday:\n- youtu.be/a1 (the long one)\n- magnet:?xt=urn:btih:c12f, then www.site.com/b.",
     found: ["https://youtu.be/a1", "magnet:?xt=urn:btih:c12f", "https://www.site.com/b"],
   },
+  {
+    of: "links joined by commas, semicolons or |, bare or in quotes",
+    text: "https://a.test/1,https://b.test/2;https://c.test/3|https://d.test/4,www.e.test/5\n['https://f.test/6','https://g.test/7', \"https://h.test/8\"]\n| https://i.test/9|Its title |",
+    found: [
+      "https://a.test/1",
+      "https://b.test/2",
+      "https://c.test/3",
+      "https://d.test/4",
+      "https://www.e.test/5",
+      "https://f.test/6",
+      "https://g.test/7",
+      "https://h.test/8",
+      "https://i.test/9",
+    ],
+  },
+  {
+    of: "a chat, with <\u2026>, bold and a link shown as its own words",
+    text: "<https://youtu.be/a1> **https://youtu.be/b2**, [https://youtu.be/c3](https://youtu.be/c3) [watch https://youtu.be/d4](https://youtu.be/d4) link:https://youtu.be/e5",
+    found: [
+      "https://youtu.be/a1",
+      "https://youtu.be/b2",
+      "https://youtu.be/c3",
+      "https://youtu.be/d4",
+      "https://youtu.be/e5",
+    ],
+  },
+  {
+    of: "YouTube links whose ids a mark or a | after them never belongs to",
+    text: "https://www.youtube.com/watch?v=dQw4w9WgXcQ!!\n(https://www.youtube.com/watch?v=aaaaaaaaaaa?)\nhttps://www.youtube.com/watch?v=bbbbbbbbbbb|Intro\nyoutu.be/a1|youtu.be/b2\nhttps://www.youtube.com/results?search_query=why?",
+    found: [
+      "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "https://www.youtube.com/watch?v=aaaaaaaaaaa",
+      "https://www.youtube.com/watch?v=bbbbbbbbbbb",
+      "https://youtu.be/a1",
+      "https://youtu.be/b2",
+      "https://www.youtube.com/results?search_query=why?",
+    ],
+  },
+  {
+    of: "a bracket opened on the line before, and one around a link in quotes that holds its own",
+    text: '(see\nhttps://a.test/1)\n(see "https://b.test/2)%20Intro.mp4" now)',
+    found: ["https://a.test/1", "https://b.test/2)%20Intro.mp4"],
+  },
+  {
+    of: "Slack's links with a title and a forum's heading",
+    text: "<https://a.test/1|My talk> [h1]https://b.test/2[/h1]",
+    found: ["https://a.test/1", "https://b.test/2"],
+  },
+  {
+    of: "brackets around words and a link, whatever follows them",
+    text: "\u00ab(\u0434\u0438\u0432. https://a.test/1)\u00bb (see https://b.test/2)[2] [Fig https://c.test/3][ref] [x https://d.test/4](/rel) (or https://e.test/5 and https://f.test/6)\u2014so [url]https://g.test/7[/url] [url=https://h.test/8]it[/url] \u7247\uff08\u898b https://i.test/9\uff09\u548c\u300chttps://j.test/10\u300d",
+    found: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `https://${"abcdefghij"[n - 1]}.test/${n}`),
+  },
+  {
+    of: "sentences, whose marks and 's aren't the link's",
+    text: "Can you get https://www.youtube.com/watch?v=dQw4w9WgXcQ? Or https://b.test/2's intro! (https://vimeo.com/search?q=cats)?",
+    found: [
+      "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "https://b.test/2",
+      "https://vimeo.com/search?q=cats",
+    ],
+  },
 ])("finds every link in $of once, in order, wherever it sits", ({ text, found }) => {
   expect(linksFoundIn(text)).toEqual(found);
+});
+
+// The paste says a repeat is the same as the link before it, so its reader
+// drops none.
+it.each([
+  [
+    "https://a.test/1\nhttps://b.test/2\nhttps://a.test/1",
+    ["https://a.test/1", "https://b.test/2", "https://a.test/1"],
+  ],
+  ["<https://a.test/1>, <https://a.test/1>", ["https://a.test/1", "https://a.test/1"]],
+])("a paste of %j, and a copy of it, holds each link as often as it does: %j", (text, links) => {
+  expect(linksIn(text)).toEqual(links);
+  expect(copiedLinks(text)).toEqual(links);
+  expect(linksFoundIn(text)).toEqual([...new Set(links)]);
+});
+
+it.each([
+  ["[https://a.test/1](https://a.test/1)", ["https://a.test/1"]],
+  ["[**https://a.test/1**](<https://a.test/1>)", ["https://a.test/1"]],
+  ["[url=https://a.test/1]https://a.test/1[/url]", ["https://a.test/1"]],
+  ['<a href="https://a.test/1">https://a.test/1</a>', ["https://a.test/1"]],
+  ["[https://a.test/1](https://b.test/2)", ["https://a.test/1", "https://b.test/2"]],
+])("a paste of %j, a link shown as an address, holds %j", (text, links) => {
+  expect(linksIn(text)).toEqual(links);
+});
+
+// Real links that hold what also parts links from text: the first ones are
+// test links of yt-dlp's extractors (tvn24, LBRY, Last.fm, Empflix, Teamcoco,
+// Yandex and, below, 20min), the rest hand-written.
+it.each([
+  "http://fakty.tvn24.pl/ogladaj-online,60/53-konferencja-bezpieczenstwa-w-monachium,716431.html",
+  "https://lbry.tv/@lacajadepandora:a/TRUMP-EST%C3%81-BIEN-PUESTO-con-Pilar-Baselga,-Carlos-Senra,-Luis-Palacios-(720p_30fps_H264-192kbit_AAC):1",
+  "https://www.last.fm/music/Oasis/(What%27s+the+Story)+Morning+Glory%3F",
+  "http://www.empflix.com/videos/[AROMA][ARMD-718]-Aoi-Yoshino-Sawa-25826.html",
+  "http://teamcoco.com/video/full-episode?playlist=x;eyJ0eXBlIjoidGFnIiwiaWQiOjl9",
+  "https://yandex.ru/video/preview/?text=Le%20Bon%20Et%20Les%20MC)chants&path=wizard",
+  "https://cdn.test/John's-video.mp4",
+  "https://cdn.test/course/1)%20Intro.mp4",
+  "https://cdn.test/a).mp4",
+  "https://a.test/v?x=a)&b=2",
+  "https://cdn.test/a),b.mp4",
+  "https://a.test/v?token=abc!",
+  "https://web.archive.org/web/2006/http://www.youtube.com:80/watch.php?v=a1",
+])("keeps %s whole alone, in <\u2026>, in quotes and before the next line's link", (link) => {
+  for (const text of [link, `<${link}>`, `"${link}"`, `${link}\nhttps://b.test/2`])
+    expect(linksIn(text)).toEqual(text.endsWith("/2") ? [link, "https://b.test/2"] : [link]);
+});
+
+it.each([
+  "http://www.20min.ch/videoplayer/videoplayer.html?params=client@twentyDE|videoId@523629",
+  "https://cdn.test/files/a|b.mp4",
+])("keeps %s, which holds a |, whole alone and in quotes", (link) => {
+  for (const text of [link, `see "${link}" now`]) expect(linksIn(text)).toEqual([link]);
+});
+
+// What the clipboard watch offers: a copy that is only links.
+it.each([
+  ["<https://youtu.be/a1>", ["https://youtu.be/a1"]],
+  ["https://youtu.be/a1, https://youtu.be/b2", ["https://youtu.be/a1", "https://youtu.be/b2"]],
+  ["[the talk](https://youtu.be/a1)", []],
+  ["hunter2 https://youtu.be/a1", []],
+  ['<a href="https://youtu.be/a1" title="hunter2"><img></a>', []],
+])("a copy of %j is only links, or offers none: %j", (text, links) => {
+  expect(copiedLinks(text)).toEqual(links);
 });
 
 // A command's argument, as the add bar reads the same text.
 it.each([
   ["www.youtube.com/watch?v=a1", "https://www.youtube.com/watch?v=a1"],
+  ["www.com", "https://www.com"],
   // Typed, an address keeps its last character, as one with its scheme does.
   ["en.wikipedia.org/wiki/Apple_Inc.", "https://en.wikipedia.org/wiki/Apple_Inc."],
   // A host's port is no scheme; a host in any script is a host, its
@@ -94,6 +221,9 @@ it.each([
   ["site.test:8080", undefined],
   ["http://site.test/a", "http://site.test/a"],
   ["magnet:?xt=urn:btih:abc", "magnet:?xt=urn:btih:abc"],
+  // One argument is one link, whatever it holds.
+  ["site.test/a,www.site.test/b", "https://site.test/a,www.site.test/b"],
+  ["<www.site.test/a>", undefined],
   ["youtube/a1", undefined],
   ["node.js", undefined],
   ["see www.youtube.com/watch?v=a1", undefined],
