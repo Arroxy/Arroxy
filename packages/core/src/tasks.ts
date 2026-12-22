@@ -120,7 +120,6 @@ import {
   makeLists,
   type NewEntryTask,
   foldMissing,
-  pickRefusal,
   probeEnd,
   type Size,
   type SizeOk,
@@ -11162,7 +11161,10 @@ export const makeTasks = (
       // person's yes, without it (`sizeAsks`).
       if (p.pick !== undefined) {
         const q = tq?.asked;
-        const why = tq?.list === undefined ? undefined : pickRefusal(tq.list.q, p.pick as ListPick);
+        const why =
+          tq?.list === undefined
+            ? undefined
+            : yield* lists.pickRefusal(tq.list.q, p.pick as ListPick);
         out.set(
           "pick",
           q === undefined
@@ -11564,7 +11566,9 @@ export const makeTasks = (
             return { _tag: "skipped", code: "question_pending" } as const;
           if (all.includes("pick_refused")) {
             const why =
-              tq?.list === undefined ? undefined : pickRefusal(tq.list.q, p.pick as ListPick);
+              tq?.list === undefined
+                ? undefined
+                : yield* lists.pickRefusal(tq.list.q, p.pick as ListPick);
             if (why === undefined)
               return yield* Effect.die(new Error("a refused answer without why"));
             if (why === "but_also") return { _tag: "skipped", code: "pick_both" } as const;
@@ -16419,7 +16423,7 @@ export const makeTasks = (
       const q = c === undefined ? undefined : yield* lists.question(c);
       if (c === undefined || q === undefined || q.pending) return none;
       const pick = foldMissing(q, named);
-      if (pickRefusal(q, pick) !== undefined) return none;
+      if ((yield* lists.pickRefusal(q, pick)) !== undefined) return none;
       const gone = yield* goneProfiles(pick as unknown as Obj);
       const choices = patch["choices"] as Obj | null | undefined;
       const a = yield* lists.answerScreened(c, q, pick, {

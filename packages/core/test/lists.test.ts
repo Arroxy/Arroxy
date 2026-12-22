@@ -4085,7 +4085,7 @@ it.effect(
 );
 
 it.effect(
-  "Download again names kept entries, whose tasks set duplicates to again in their own layer; naming one the answer doesn't keep is refused",
+  "Download again names kept entries, whose tasks set duplicates to again in their own layer; naming one the answer doesn't keep is refused, and so is naming a list, shown, listed past the page, or not listed by this walk yet but known from an earlier listing",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -4106,6 +4106,39 @@ it.effect(
         layer: "task",
       });
       expect((yield* h.record(t2!.id))["resolved"]["duplicates"]["value"]).not.toBe("again");
+      // An earlier listing of PM reached the list L3; this walk lists a page
+      // of 2 over v1 and the list L1, the list L2 past it, and not L3 yet.
+      const pm = { site: SITE, id: "PM" };
+      yield* h.library.noteList(
+        pm,
+        { link: linkOf("PM"), kind: "playlist", newestFirst: false },
+        1,
+      );
+      yield* h.library.noteEntries(
+        pm,
+        [...titled(1, 1), listRow("L1", 2), listRow("L2", 3), listRow("L3", 4)],
+        1,
+        { id: "earlier listing of PM", fromTop: true },
+      );
+      yield* h.loadLimit(2);
+      const nested = yield* h.add(linkOf("PM"), { choices: { entries: "ask" } });
+      const n = yield* h.probeOf(nested.id);
+      yield* walk(n, "PM", header("PM"), [[...titled(1, 1), listRow("L1", 2), listRow("L2", 3)]]);
+      yield* n.end(listed("PM", header("PM")));
+      const nq = yield* openQuestion(h, nested.id);
+      const entryOf = new Map(
+        (yield* h.library.entriesOf({ site: SITE, id: "PM" })).map((e) => [e.leadsTo.id, e.id]),
+      );
+      for (const list of ["L1", "L2", "L3"]) {
+        const sent = yield* send(
+          h,
+          answering(nq, { keep: { allBut: [] }, again: [entryOf.get(list)!], sizeOk: true }),
+        );
+        expect({ list, skipped: sent.skipped }).toMatchObject({
+          list,
+          skipped: [{ code: "pick_refused", params: { why: "again_list" } }],
+        });
+      }
     }),
 );
 

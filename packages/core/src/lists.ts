@@ -1072,8 +1072,10 @@ export type PickRefused =
 // and gives profiles; or why it can't be taken: a range of
 // positions on a list whose positions shift, one that counts backwards (3-1),
 // or past what its listing reached; Download again naming an entry the
-// answer doesn't keep, or a list entry it shows, which has no task of its own; an
-// entry both left out of the preselection and also kept.
+// answer doesn't keep, or a list entry, which has no task of its own,
+// whether the page shows it or not (`lists`, the ids it names that the page
+// doesn't show which Library knows lead to lists); an entry both left out
+// of the preselection and also kept.
 export const pickOutcome = (
   page: {
     readonly shown: ReadonlyArray<{
@@ -1083,6 +1085,7 @@ export const pickOutcome = (
     }>;
     readonly stable: boolean;
     readonly reach: number;
+    readonly lists: ReadonlySet<string>;
   },
   pick: ListPick,
 ):
@@ -1147,7 +1150,10 @@ export const pickOutcome = (
     [...againLater].some((e) => (isAllBut(keep) ? leftLater.has(e) : !keptLater.has(e)))
   )
     return { _tag: "refused", why: "again_not_kept" };
-  if (page.shown.some((e) => e.isList && again.has(e.id)))
+  if (
+    page.shown.some((e) => e.isList && again.has(e.id)) ||
+    [...againLater].some((e) => page.lists.has(e))
+  )
     return { _tag: "refused", why: "again_list" };
   const profiles = new Map<string, string>();
   const profilesLater = new Map<string, string>();
@@ -1316,12 +1322,6 @@ export interface Screened {
   readonly preselectsRest?: true;
   readonly preselectsRestUpTo?: number;
 }
-// Why the list's question can't take this answer, if it can't: what Tasks
-// refuses the answer whole with, before it writes anything.
-export const pickRefusal = (q: ListQuestion, pick: ListPick): PickRefused | undefined => {
-  const o = pickOutcome(q, pick);
-  return o._tag === "refused" ? o.why : undefined;
-};
 
 // The places a list's budget leaves, which the preselection gives out in
 // listing order: `take(out)` gives one to a row unless the filters leave it
@@ -3673,6 +3673,18 @@ export const makeLists = (deps: ListsDeps) => {
       } satisfies Omit<ShownEntry, "preselected">;
     });
 
+  // `pickOutcome` over the question `q`, with the ids the answer names to
+  // download again that the page doesn't show and Library recorded as
+  // lists when an earlier listing gave them their ids.
+  const pickOutcomeOf = (q: ListQuestion, pick: ListPick) =>
+    Effect.gen(function* () {
+      const shown = new Set(q.shown.map((e) => e.id));
+      const lists = new Set<string>();
+      for (const e of pick.again ?? [])
+        if (typeof e === "string" && !shown.has(e) && (yield* library.entry(e))?.isList === true)
+          lists.add(e);
+      return pickOutcome({ ...q, lists }, pick);
+    });
   // Answers the walk's question, in one transaction whatever the task's
   // want, as the module's comment says: decides the asking list's page,
   // writes its budget row, or for a how-many answer (`setsHowMany`, whose
@@ -3704,7 +3716,7 @@ export const makeLists = (deps: ListsDeps) => {
         const rows = yield* listedRowsOf(c);
         const which = asked?._tag === "which";
         const page = yield* question(c);
-        const o = page === undefined ? undefined : pickOutcome(page, pick);
+        const o = page === undefined ? undefined : yield* pickOutcomeOf(page, pick);
         // Tasks refused it before writing anything.
         if (o === undefined || o._tag === "refused") return stop;
         const { again, profiles, but, also } = o;
@@ -4047,7 +4059,7 @@ export const makeLists = (deps: ListsDeps) => {
   ): Effect.Effect<{ readonly size: Size; readonly screened?: Screened }, unknown> =>
     Effect.gen(function* () {
       const taken = pick;
-      const o = pickOutcome(q, taken);
+      const o = yield* pickOutcomeOf(q, taken);
       if (o._tag === "refused") return { size: sized(0, true) };
       if (pick.keep === "none" && !screening) return { size: sized(0, true) };
       const l = q.list === undefined ? undefined : yield* listRowOf(c.task, c.epoch, q.via);
@@ -4409,6 +4421,12 @@ export const makeLists = (deps: ListsDeps) => {
     itemOfTask,
     onListOffer,
     question,
+    // Why the list's question can't take this answer, if it can't: what
+    // Tasks refuses the answer whole with, before it writes anything.  An
+    // entry named before the walk lists it is judged by what Library
+    // recorded of it when an earlier listing gave it its id.
+    pickRefusal: (q: ListQuestion, pick: ListPick) =>
+      Effect.map(pickOutcomeOf(q, pick), (o) => (o._tag === "refused" ? o.why : undefined)),
     answer,
     answerSize,
     answerScreened,
