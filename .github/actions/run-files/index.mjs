@@ -22,7 +22,10 @@ try {
     const folder = input("download");
     fs.mkdirSync(folder, { recursive: true });
     for (const name of names) {
-      const bytes = await download(name).catch((e) => console.log(`${name}: ${e.message}`));
+      const bytes = await download(name).catch((e) => {
+        if (!e.message.includes("has no artifact")) throw e;
+        console.log(`${name}: ${e.message}`);
+      });
       if (bytes === undefined) continue;
       for (const f of unzip(bytes)) {
         // A name is a file of the folder, never a way out of it.

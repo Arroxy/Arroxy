@@ -192,6 +192,11 @@ jobs:
             ARROXY_BLACKBOX_RUNTIME=$(cd packages/shell && node -p 'require("electron")')
             export ARROXY_BLACKBOX_RUNTIME
           fi
+          # GitHub's Windows gives its temp folder by a short name (`RUNNER~1`),
+          # which no path a tool or Windows says back equals.
+          if [ "$RUNNER_OS" = Windows ]; then
+            export TEMP="$RUNNER_TEMP" TMP="$RUNNER_TEMP"
+          fi
           ARROXY_DEV_TOOLS="$GITHUB_WORKSPACE/cache" npx vitest run .tools.test. "--project=!screens, real tools"
       - name: verdict
         env:

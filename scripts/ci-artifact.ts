@@ -5,7 +5,8 @@
 // server takes it: appended to on Forgejo, as an Azure blob's blocks on GitHub.
 // Requests are in snake_case, as GitHub's own client sends them, which both
 // take; answers are read in either spelling, camelCase from Forgejo and
-// snake_case from GitHub.  A
+// snake_case from GitHub.  GitHub gives a file's address only to who names the
+// job that uploaded it, so a download asks for that first.  A
 // workflow here can't use `actions/upload-artifact` or its download twin:
 // the runner would fetch them anonymously from an instance that requires
 // sign-in.  A file one job uploads reaches a later job of the same run on
@@ -18,11 +19,12 @@
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { crc32, deflateRawSync, inflateRawSync } from "node:zlib";
 
 // One request's share of the zip, as `actions/upload-artifact` sends it.
 const CHUNK = 8 * 1024 * 1024;
-// One request's wait for Forgejo, so a server that stalls fails the step
+// One request's wait, so a server that stalls fails the step
 // rather than holding the job to its own limit.
 const TIMEOUT_MS = 120_000;
 
@@ -118,27 +120,56 @@ export const unzip = (bytes: Buffer) => {
   return files;
 };
 
+const onGitHub = (env: Env) => env["GITHUB_SERVER_URL"] === "https://github.com";
+
+/**
+ * `fetch` and its whole answer, on GitHub sent up to five times, as its own
+ * client does, when the answer doesn't come, breaks off or says to come back
+ * (429, 5xx).  Forgejo is the runner's neighbour, where a failure is news, and
+ * an upload it appended can't be sent twice.
+ */
+const send = async (env: Env, url: string, init: RequestInit = {}) => {
+  for (let left = onGitHub(env) ? 4 : 0, wait = 1000; ; left--, wait *= 2) {
+    try {
+      const res = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      const body = Buffer.from(await res.arrayBuffer());
+      if (left === 0 || !(res.status === 429 || res.status >= 500))
+        return { ok: res.ok, status: res.status, body };
+    } catch (e) {
+      if (left === 0) throw e;
+    }
+    await sleep(wait);
+  }
+};
+
 // The v4 protocol's calls for this job: the run and job are the ones the
-// job's runtime token names in its scope (`Actions.Results:<run>:<job>`).
+// job's runtime token names in its scope (`Actions.Results:<run>:<job>`),
+// unless a call's body names others.
 const session = (env: Env) => {
   const token = need(env, "ACTIONS_RUNTIME_TOKEN");
   const base = `${need(env, "ACTIONS_RESULTS_URL").replace(/\/$/, "")}/twirp/github.actions.results.api.v1.ArtifactService/`;
   const claims = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString()) as {
     readonly scp?: string;
   };
-  const scope = /Actions\.Results:(\d+):(\d+)/.exec(claims.scp ?? "");
-  if (scope === null) throw new Error("the job's runtime token names no run");
+  // Numbers on Forgejo, UUIDs on GitHub.
+  const scope = /(?:^| )Actions\.Results:([\w-]+):([\w-]+)(?: |$)/.exec(claims.scp ?? "");
+  if (scope === null) {
+    // Which scopes it has and of how many parts, never their values.
+    const has = (claims.scp ?? "")
+      .split(" ")
+      .map((s) => `${s.split(":")[0]}/${s.split(":").length}`);
+    throw new Error(`the job's runtime token names no run and job: its scopes are ${has.join()}`);
+  }
   const ids = { workflow_run_backend_id: scope[1], workflow_job_run_backend_id: scope[2] };
   const call = async (method: string, body: object) => {
-    const res = await fetch(base + method, {
+    const res = await send(env, base + method, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ ...ids, ...body }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!res.ok)
-      throw new Error(`${method}: the server answered ${res.status} ${await res.text()}`);
-    return (await res.json()) as Record<string, unknown>;
+      throw new Error(`${method}: the server answered ${res.status} ${res.body.toString()}`);
+    return JSON.parse(res.body.toString()) as Record<string, unknown>;
   };
   return call;
 };
@@ -159,16 +190,12 @@ export const upload = async (
   });
   const url = created.signedUploadUrl ?? created.signed_upload_url;
   if (typeof url !== "string") throw new Error("CreateArtifact gave no address to upload to");
-  const put = async (query: string, body: string | Uint8Array<ArrayBuffer>) => {
-    const res = await fetch(`${url}&${query}`, {
-      method: "PUT",
-      body,
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
+  const put = async (query: string, body: string | Uint8Array<ArrayBuffer>, headers = {}) => {
+    const res = await send(env, `${url}&${query}`, { method: "PUT", headers, body });
     if (!res.ok)
-      throw new Error(`UploadArtifact: the server answered ${res.status} ${await res.text()}`);
+      throw new Error(`UploadArtifact: the server answered ${res.status} ${res.body.toString()}`);
   };
-  const github = env["GITHUB_SERVER_URL"] === "https://github.com";
+  const github = onGitHub(env);
   const blocks: Array<string> = [];
   for (let at = 0; at < bytes.length; at += CHUNK) {
     const chunk = new Uint8Array(bytes.subarray(at, at + CHUNK));
@@ -185,6 +212,7 @@ export const upload = async (
     await put(
       "comp=blocklist",
       `<?xml version="1.0" encoding="utf-8"?><BlockList>${blocks.map((id) => `<Latest>${id}</Latest>`).join("")}</BlockList>`,
+      { "x-ms-blob-content-type": "application/zip" },
     );
   await call("FinalizeArtifact", {
     name,
@@ -193,16 +221,33 @@ export const upload = async (
   });
 };
 
+// The run and job that uploaded this run's artifact `name`, the latest of that
+// name, as a job run again uploads it again.
+const uploaderOf = async (call: ReturnType<typeof session>, name: string) => {
+  const { artifacts = [] } = (await call("ListArtifacts", { name_filter: name })) as {
+    readonly artifacts?: ReadonlyArray<{
+      readonly workflow_run_backend_id: string;
+      readonly workflow_job_run_backend_id: string;
+      readonly database_id: string;
+    }>;
+  };
+  const latest = artifacts.toSorted((a, b) => Number(b.database_id) - Number(a.database_id))[0];
+  if (latest === undefined) throw new Error(`this run has no artifact ${name}`);
+  const { workflow_run_backend_id, workflow_job_run_backend_id } = latest;
+  return { workflow_run_backend_id, workflow_job_run_backend_id };
+};
+
 /** The zip an earlier job of this run uploaded as its artifact `name`. */
 export const download = async (name: string, env: Env = process.env) => {
   const call = session(env);
-  const signed = await call("GetSignedArtifactURL", { name });
+  const from = onGitHub(env) ? await uploaderOf(call, name) : {};
+  const signed = await call("GetSignedArtifactURL", { ...from, name });
   const url = signed.signedUrl ?? signed.signed_url;
   if (typeof url !== "string") throw new Error(`this run has no artifact ${name}`);
-  const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+  const res = await send(env, url);
   if (!res.ok)
-    throw new Error(`DownloadArtifact: the server answered ${res.status} ${await res.text()}`);
-  return Buffer.from(await res.arrayBuffer());
+    throw new Error(`DownloadArtifact: the server answered ${res.status} ${res.body.toString()}`);
+  return res.body;
 };
 
 if (import.meta.main) {
