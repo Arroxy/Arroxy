@@ -1086,6 +1086,7 @@
       "explore_sign_ins": "在「探索」中的登入",
       "browser_sites": "哪些網站讀取您瀏覽器的登入",
       "custom_pacing": "您自訂的請求間隔",
+      "own_pace": "同時下載數量與網站存取頻率（一開始採用 Arroxy 的預設值）",
       "socks4_proxy": "SOCKS4 Proxy 伺服器",
       "proxy_unfit": "Arroxy 無法使用的 Proxy 位址",
       "retry_count": "重試次數，因為 Arroxy 現在會自動重試",
@@ -1101,7 +1102,7 @@
     },
     "ImportGroup": {
       "downloads": "下載資料夾和偏好設定",
-      "network": "Proxy、速度限制和連線",
+      "network": "Proxy 與速度限制",
       "preferences": "外觀、語言和行為",
       "sign_in": "瀏覽器和 Cookie 檔案",
       "tools": "您自己的 yt-dlp 和 FFmpeg",

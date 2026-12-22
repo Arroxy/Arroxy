@@ -61,6 +61,16 @@ it.each<[string, Imported, string]>([
     "Your settings came over.",
   ],
   [
+    "how many downloads at once and how gently, which this Arroxy sets itself",
+    { ...settings, left: [{ code: "own_pace" }] },
+    "Your settings came over.",
+  ],
+  [
+    "a pacing of one's own, as 1.0.0 recorded it, which nobody misses either",
+    { ...settings, left: [{ code: "custom_pacing" }] },
+    "Your settings came over.",
+  ],
+  [
     "a setting this Arroxy can't use",
     { ...settings, left: [{ code: "socks4_proxy" }] },
     "Your settings came over. Some things stayed behind.",

@@ -3962,15 +3962,14 @@
       "back": "Download folder and preferences"
     },
     "value.ImportGroup.network": {
-      "hash": "123b2e7393607a7b",
-      "meaning": "781c7d7aa06a56a9",
+      "hash": "c4f80190b968eea3",
+      "meaning": "36e1579e2193c22f",
       "terms": {
         "proxy": "proxy",
-        "connection": "réseau",
         "limit": "limite"
       },
       "review": "ok",
-      "back": "Proxy, speed limit and network connections"
+      "back": "Proxy and speed limit"
     },
     "value.ImportGroup.preferences": {
       "hash": "20a3652749348416",
@@ -12275,8 +12274,18 @@
       "hash": "c28e523e25fc8351",
       "meaning": "d625497aff633d62",
       "review": "ok",
-      "back": "This download had failed in your old Arroxy",
-      "notes": "Use « dans votre ancienne version d’Arroxy » for a more idiomatic reference to the version."
+      "back": "This download had failed in your old version of Arroxy",
+      "polished": true
+    },
+    "value.ImportLeft.own_pace": {
+      "hash": "0519c736e60f9712",
+      "meaning": "236cba4cfd53e0c9",
+      "terms": {
+        "download": "téléchargement"
+      },
+      "review": "ok",
+      "back": "number of simultaneous downloads and pace of requests sent to websites (at first, Arroxy’s default values)",
+      "notes": "Use «au départ, les valeurs par défaut d’Arroxy s’appliquent» so the parentheses read naturally."
     }
   },
   "renderer": {

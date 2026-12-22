@@ -6960,15 +6960,14 @@
       "back": "Download folder and preferences"
     },
     "value.ImportGroup.network": {
-      "hash": "123b2e7393607a7b",
-      "meaning": "781c7d7aa06a56a9",
+      "hash": "c4f80190b968eea3",
+      "meaning": "36e1579e2193c22f",
       "terms": {
         "proxy": "serwer proxy",
-        "connection": "połączenie",
         "limit": "limit"
       },
       "review": "ok",
-      "back": "Proxy server, speed limit and connections"
+      "back": "Proxy server and speed limit"
     },
     "value.ImportGroup.preferences": {
       "hash": "20a3652749348416",
@@ -13180,6 +13179,15 @@
       "meaning": "d625497aff633d62",
       "review": "ok",
       "back": "It failed in the previous version of Arroxy"
+    },
+    "value.ImportLeft.own_pace": {
+      "hash": "0519c736e60f9712",
+      "meaning": "236cba4cfd53e0c9",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "how many downloads can run at the same time and how often Arroxy sends requests to websites (the app’s default values are used at first)"
     }
   },
   "renderer": {

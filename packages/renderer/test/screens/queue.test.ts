@@ -406,11 +406,14 @@ test("after an earlier Arroxy, What's new says in a line that the settings came 
       { exact: true },
     ),
   ).toBeVisible();
-  // The journey core has its own network route set; nothing else stayed behind.
+  // The old settings had their own numbers at once, and the journey core has a route of its own set.
   await expect(
-    notice.getByText("Not brought over: Connect (already changed here, stays as you set it)", {
-      exact: true,
-    }),
+    notice.getByText(
+      "Not brought over: how many downloads at once and how gently (these start at Arroxy's own values) and Connect (already changed here, stays as you set it)",
+      {
+        exact: true,
+      },
+    ),
   ).toBeVisible();
   await a11y("What's new after an earlier Arroxy");
   await p.getByRole("button", { name: "Choose sites that use Firefox" }).click();

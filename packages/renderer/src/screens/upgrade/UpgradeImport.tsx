@@ -232,8 +232,6 @@ export function ImportChoices({
       return new Intl.DisplayNames([x.lang], { type: "language" }).of(v) ?? v;
     if (c.key === "zoom" && typeof v === "number")
       return x.t("upgradeImport.percent", { value: x.number(v) });
-    if (c.key === "gentle")
-      return x.t(`code.choice.gentle.${String(v)}`, { defaultValue: String(v) });
     const keys = v as { readonly key?: unknown; readonly modifiers?: unknown } | null;
     if (c.key === "hotkey" && typeof keys?.key === "string" && Array.isArray(keys.modifiers))
       // Isolated left to right, as the keys read: ⇧ and ⌘ have no direction of

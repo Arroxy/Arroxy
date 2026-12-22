@@ -31,14 +31,14 @@ test("after an earlier Arroxy, What's new asks in place of Dismiss, its Choose o
   await notice.getByRole("button", { name: "Choose what comes over…" }).click();
   const pane = p.locator("[data-pane]");
   await expect(pane.getByRole("heading", { name: "Your earlier Arroxy" })).toBeVisible();
-  const network = pane.getByRole("checkbox", { name: "Proxy, speed limit and connections" });
+  const network = pane.getByRole("checkbox", { name: "Proxy and speed limit" });
   await expect(network).toBeChecked();
   // A row says what it is; what it would change is behind its arrow.
   await expect(pane.getByText(/^Speed limit: /)).toHaveCount(0);
   for (const row of [
     "6 profiles",
     "Download folder and preferences",
-    "Proxy, speed limit and connections",
+    "Proxy and speed limit",
     "Look, language and behavior",
   ])
     await openRow(pane, row);
@@ -67,7 +67,7 @@ test("after an earlier Arroxy, What's new asks in place of Dismiss, its Choose o
   );
   await expect(
     pane.getByText(
-      /^which sites read your browser's sign-ins and a profile's subfolder.* Your downloaded files stay where they are\.$/,
+      /^how many downloads at once and how gently \(these start at Arroxy's own values\), which sites read your browser's sign-ins, and a profile's subfolder.* Your downloaded files stay where they are\.$/,
     ),
   ).toBeVisible();
   await expect(
@@ -376,7 +376,7 @@ test("the import's question keeps what is unticked through a change of the windo
     .toBeGreaterThan(0);
   events.release();
   // The window takes the change in before it takes a click.
-  await pane.getByRole("checkbox", { name: "Proxy, speed limit and connections" }).uncheck();
+  await pane.getByRole("checkbox", { name: "Proxy and speed limit" }).uncheck();
   expect(asked.asked).toBe(0);
   asked.release();
   await expect(lectures).not.toBeChecked();

@@ -1086,6 +1086,7 @@
       "explore_sign_ins": "在“探索”中进行的登录",
       "browser_sites": "哪些网站读取你浏览器中的登录状态",
       "custom_pacing": "你自定义的请求间隔",
+      "own_pace": "同时下载数和网站访问频率（初始为 Arroxy 的默认值）",
       "socks4_proxy": "SOCKS4 代理",
       "proxy_unfit": "Arroxy 无法使用的代理地址",
       "retry_count": "重试次数，因为 Arroxy 现在会自动重试",
@@ -1101,7 +1102,7 @@
     },
     "ImportGroup": {
       "downloads": "下载文件夹和偏好",
-      "network": "代理、限速和连接数",
+      "network": "代理和速度限制",
       "preferences": "外观、语言和行为",
       "sign_in": "浏览器和 Cookie 文件",
       "tools": "你自己的 yt-dlp 和 FFmpeg",

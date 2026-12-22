@@ -5855,15 +5855,14 @@
       "back": "Download folder and preferences"
     },
     "value.ImportGroup.network": {
-      "hash": "123b2e7393607a7b",
-      "meaning": "781c7d7aa06a56a9",
+      "hash": "c4f80190b968eea3",
+      "meaning": "36e1579e2193c22f",
       "terms": {
         "proxy": "代理",
-        "connection": "连接",
         "limit": "限制"
       },
       "review": "ok",
-      "back": "Proxy, speed limit and number of connections"
+      "back": "Proxy and speed limit"
     },
     "value.ImportGroup.preferences": {
       "hash": "20a3652749348416",
@@ -12194,6 +12193,15 @@
       "meaning": "d625497aff633d62",
       "review": "ok",
       "back": "The download had failed in the old version of Arroxy"
+    },
+    "value.ImportLeft.own_pace": {
+      "hash": "0519c736e60f9712",
+      "meaning": "236cba4cfd53e0c9",
+      "terms": {
+        "download": "下载"
+      },
+      "review": "ok",
+      "back": "number of downloads running at once and frequency of website access (initially set to Arroxy’s defaults)"
     }
   },
   "renderer": {

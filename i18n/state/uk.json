@@ -4973,15 +4973,14 @@
       "back": "Download folder and settings"
     },
     "value.ImportGroup.network": {
-      "hash": "123b2e7393607a7b",
-      "meaning": "781c7d7aa06a56a9",
+      "hash": "c4f80190b968eea3",
+      "meaning": "36e1579e2193c22f",
       "terms": {
         "proxy": "проксі-сервер",
-        "connection": "підключення",
         "limit": "обмеження"
       },
       "review": "ok",
-      "back": "Proxy server, speed limit and connections"
+      "back": "Proxy server and speed limit"
     },
     "value.ImportGroup.preferences": {
       "hash": "20a3652749348416",
@@ -10932,6 +10931,15 @@
       "meaning": "d625497aff633d62",
       "review": "ok",
       "back": "The download failed in the previous version of Arroxy"
+    },
+    "value.ImportLeft.own_pace": {
+      "hash": "0519c736e60f9712",
+      "meaning": "236cba4cfd53e0c9",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "number of simultaneous downloads and frequency of requests to sites (Arroxy’s default values are set at first)"
     }
   },
   "renderer": {

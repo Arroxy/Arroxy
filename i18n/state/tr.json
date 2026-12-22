@@ -5685,15 +5685,14 @@
       "back": "Download folder and preferences"
     },
     "value.ImportGroup.network": {
-      "hash": "123b2e7393607a7b",
-      "meaning": "781c7d7aa06a56a9",
+      "hash": "c4f80190b968eea3",
+      "meaning": "36e1579e2193c22f",
       "terms": {
         "proxy": "Proxy",
-        "connection": "Ağ bağlantısı",
         "limit": "Sınır"
       },
       "review": "ok",
-      "back": "Proxy, speed limit and network connections"
+      "back": "Proxy and speed limit"
     },
     "value.ImportGroup.preferences": {
       "hash": "20a3652749348416",
@@ -12075,8 +12074,17 @@
       "hash": "c28e523e25fc8351",
       "meaning": "d625497aff633d62",
       "review": "ok",
-      "back": "It failed in your previous Arroxy",
-      "notes": "Use “Arroxy'nin önceki sürümünde” to refer more naturally to the earlier version."
+      "back": "It failed in the previous version of Arroxy",
+      "polished": true
+    },
+    "value.ImportLeft.own_pace": {
+      "hash": "0519c736e60f9712",
+      "meaning": "236cba4cfd53e0c9",
+      "terms": {
+        "download": "İndirme"
+      },
+      "review": "ok",
+      "back": "how many downloads will run at once and how often requests will be sent to sites (Arroxy’s default values are used initially)"
     }
   },
   "renderer": {

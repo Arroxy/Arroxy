@@ -3776,6 +3776,10 @@
         "text": "your own pacing",
         "note": "Item in a list of what was not carried over: the person's own custom delays between requests to sites. Fragment, lowercase."
       },
+      "own_pace": {
+        "text": "how many downloads at once and how gently (these start at Arroxy's own values)",
+        "note": "Item in a list of what was not carried over: the person's own numbers for how many downloads run at the same time and how gently, that is with how many requests and pauses, Arroxy treats sites. Here these settings begin at the new version's own values, and the person can still change them in Settings, so never say they are gone or fixed. Fragment, lowercase, no period."
+      },
       "socks4_proxy": {
         "text": "a SOCKS4 proxy",
         "note": "Item in a list of what was not carried over: a proxy server of the older SOCKS4 type, which the new version does not support. Fragment, lowercase."
@@ -3831,8 +3835,8 @@
         "note": "Label of a group of settings in the import from the earlier version: where files are saved, how they are named and download choices. Checkbox-style label; a list of topics."
       },
       "network": {
-        "text": "Proxy, speed limit and connections",
-        "note": "Label of a group of settings in the import from the earlier version: proxy server, speed limit, delays between requests and number of connections. A list of topics."
+        "text": "Proxy and speed limit",
+        "note": "Label of a group of settings in the import from the earlier version: the proxy server and the download speed limit. A list of topics."
       },
       "preferences": {
         "text": "Look, language and behavior",

@@ -1102,6 +1102,7 @@
       "explore_sign_ins": "sign-ins made in Explore",
       "browser_sites": "which sites read your browser's sign-ins",
       "custom_pacing": "your own pacing",
+      "own_pace": "how many downloads at once and how gently (these start at Arroxy's own values)",
       "socks4_proxy": "a SOCKS4 proxy",
       "proxy_unfit": "a proxy address Arroxy can't use",
       "retry_count": "the retry count, since Arroxy now retries on its own",
@@ -1117,7 +1118,7 @@
     },
     "ImportGroup": {
       "downloads": "Download folder and preferences",
-      "network": "Proxy, speed limit and connections",
+      "network": "Proxy and speed limit",
       "preferences": "Look, language and behavior",
       "sign_in": "Browser and cookies file",
       "tools": "Your own yt-dlp and FFmpeg",

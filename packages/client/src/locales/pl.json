@@ -1086,6 +1086,7 @@
       "explore_sign_ins": "logowania z „Odkrywaj”",
       "browser_sites": "które witryny odczytują logowania z Twojej przeglądarki",
       "custom_pacing": "Twoje własne odstępy między żądaniami",
+      "own_pace": "ile pobrań może trwać jednocześnie i jak często Arroxy wysyła zapytania do witryn (początkowo używane są domyślne wartości aplikacji)",
       "socks4_proxy": "serwer proxy SOCKS4",
       "proxy_unfit": "adres serwera proxy, którego Arroxy nie może użyć",
       "retry_count": "liczba ponowień, ponieważ Arroxy teraz samodzielnie ponawia pobieranie",
@@ -1101,7 +1102,7 @@
     },
     "ImportGroup": {
       "downloads": "Folder i preferencje pobierania",
-      "network": "Serwer proxy, limit szybkości i połączenia",
+      "network": "Serwer proxy i limit szybkości",
       "preferences": "Wygląd, język i zachowanie",
       "sign_in": "Przeglądarka i plik cookie",
       "tools": "Twoje własne yt-dlp i FFmpeg",

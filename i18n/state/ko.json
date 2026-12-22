@@ -5660,15 +5660,14 @@
       "back": "Download folder and preferences"
     },
     "value.ImportGroup.network": {
-      "hash": "123b2e7393607a7b",
-      "meaning": "781c7d7aa06a56a9",
+      "hash": "c4f80190b968eea3",
+      "meaning": "36e1579e2193c22f",
       "terms": {
         "proxy": "프록시",
-        "connection": "연결",
         "limit": "제한"
       },
       "review": "ok",
-      "back": "Proxy, speed limit and connections"
+      "back": "Proxy and speed limit"
     },
     "value.ImportGroup.preferences": {
       "hash": "20a3652749348416",
@@ -12030,8 +12029,18 @@
       "hash": "c28e523e25fc8351",
       "meaning": "d625497aff633d62",
       "review": "ok",
-      "back": "Failed in the previous Arroxy",
-      "notes": "Use ‘이전 버전의 Arroxy에서 실패했습니다’ so the notice reads as a formal polite sentence."
+      "back": "It failed in the previous version of Arroxy",
+      "notes": "Use the more natural word order “Arroxy 이전 버전에서 실패했습니다”.",
+      "polished": true
+    },
+    "value.ImportLeft.own_pace": {
+      "hash": "0519c736e60f9712",
+      "meaning": "236cba4cfd53e0c9",
+      "terms": {
+        "download": "다운로드"
+      },
+      "review": "ok",
+      "back": "number of concurrent downloads and frequency of site requests (initially set to Arroxy’s defaults)"
     }
   },
   "renderer": {

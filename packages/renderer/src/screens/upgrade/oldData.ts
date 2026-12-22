@@ -56,13 +56,15 @@ export const offeredLine = (x: Text, g: Entry): string | undefined => {
 };
 
 // What stays behind and nobody loses by it: a choice made here since, or a
-// thing this Arroxy does its own way.  Any other, a newer core's own among
-// them, is something the person may miss.
+// thing this Arroxy does its own way or starts at a value of its own.  Any
+// other, a newer core's own among them, is something the person may miss.
 const unmissed: ReadonlySet<string> = new Set([
   "kept_yours",
   "browser_sites",
   "profile_subfolder",
   "retry_count",
+  "custom_pacing",
+  "own_pace",
   "icon_unfit",
   "explore_hidden",
 ]);

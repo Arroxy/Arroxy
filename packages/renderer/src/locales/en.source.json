@@ -549,7 +549,7 @@
     },
     "behindWhat": {
       "text": "{what}. Your downloaded files stay where they are.",
-      "note": "What the control What stays behind shows. {what} is a list of things that never come over from the earlier version, such as your own pacing."
+      "note": "What the control What stays behind shows. {what} is a list of things that never come over from the earlier version, such as a SOCKS4 proxy."
     }
   },
   "oldData": {
