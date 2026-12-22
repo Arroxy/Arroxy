@@ -766,7 +766,9 @@ export const ImportLeft = enumOf("ImportLeft", {
   history: "Your download history",
   explore_sign_ins: "Sign-ins made in Explore",
   browser_sites: "The sites that read your browser's sign-ins",
+  // Only in what 1.0.0 recorded, which brought the other numbers over.
   custom_pacing: "Your own pacing",
+  own_pace: "How many downloads at once and how gently: these start as Arroxy's own",
   socks4_proxy: "A SOCKS4 proxy",
   proxy_unfit: "A proxy address Arroxy can't use",
   retry_count: "The retry count: Arroxy retries on its own",
@@ -863,7 +865,7 @@ export const Imported = struct({
 // The import's groups of settings, which its question ticks one by one.
 export const ImportGroup = enumOf("ImportGroup", {
   downloads: "Download folder, file names and download preferences",
-  network: "Proxy, speed limit, pacing and connections",
+  network: "Proxy and speed limit",
   preferences: "Look, language, shortcut, clipboard, tray and finished downloads",
   sign_in: "Where sign-ins come from: a cookies file or a browser",
   tools: "Your own yt-dlp and FFmpeg",

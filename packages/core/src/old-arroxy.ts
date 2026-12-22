@@ -841,18 +841,19 @@ export const translate = (input: {
   const limit = text(common["limitRate"]);
   const bytes = limit === undefined ? undefined : rate(limit);
   if (bytes !== undefined) setting("speed_limit", bytes);
-  const pacing = common["networkPacingPreset"];
-  if (pacing === "off" || pacing === "careful") setting("gentle", pacing);
-  else if (pacing === "custom") left.push({ code: "custom_pacing" });
-  for (const [old, key, lo, hi, shipped] of [
-    ["downloadConnections", "connections", 0, 16, 0],
-    ["concurrentDownloads", "slots.network", 1, 8, 1],
-    ["concurrentProbes", "slots.probe", 1, 4, 2],
-    ["playlistProbeLimit", "load_limit", 1, 5000, 100],
-  ] as const) {
-    const v = int(common[old], lo, hi);
-    if (v !== undefined && v !== shipped) setting(key, v);
-  }
+  // How many at once and how gently stay behind and start as this core's
+  // own: it paces sites and fills its slots by other rules than old Arroxy's,
+  // so the old numbers would do something else here.
+  const pacing = pick(common["networkPacingPreset"], ["off", "careful", "custom"]);
+  const ownPace = (
+    [
+      ["downloadConnections", 0, 16, 0],
+      ["concurrentDownloads", 1, 8, 1],
+      ["concurrentProbes", 1, 4, 2],
+      ["playlistProbeLimit", 1, 5000, 100],
+    ] as const
+  ).some(([old, lo, hi, shipped]) => (int(common[old], lo, hi) ?? shipped) !== shipped);
+  if (pacing !== undefined || ownPace) left.push({ code: "own_pace" });
   if ((int(common["autoRetryAttempts"], 1, 10) ?? 0) > 0) left.push({ code: "retry_count" });
   if (common["autoRemoveCompleted"] === true) setting("remove_done", true);
 
@@ -1401,8 +1402,6 @@ const partOfLine = (l: Left, t: Translated): Part | undefined => {
   switch (l.code) {
     case "socks4_proxy":
     case "proxy_unfit":
-    case "custom_pacing":
-    case "retry_count":
       return { group: "network" };
     case "ffprobe_only":
       return { group: "tools" };

@@ -339,11 +339,12 @@ it.effect(
 
 it.effect("what the user never changed stays unset, so Arroxy's own values act", () =>
   Effect.gen(function* () {
-    const { settings, value, plan, device } = yield* imported(
+    const { settings, value, plan, device, report } = yield* imported(
       fixture("settings-0.7.4-untouched.json"),
     );
     for (const key of ["route", "gentle", "speed_limit", "slots.network"] as const)
       expect(yield* value(key)).toBeUndefined();
+    expect(report.left).not.toContainEqual({ code: "own_pace" });
     expect((yield* settings.defaultsRecord()).spec).toEqual({});
     expect((yield* settings.defaultsRecord("general")).spec).toEqual({});
     expect((yield* settings.deviceRecord(device, device))?.spec).toEqual({
@@ -753,7 +754,7 @@ it.effect.each([
   ["as 0.4.27 left it", "0.4.27.json"],
   ["after 0.6.2 opened it", "0.4.27-then-0.6.2.json"],
 ] as const)(
-  "what a user set in 0.4.27's window comes over as set there, %s: the folder, file names, proxy, speed limit, downloads at once, Firefox's sign-ins, surround sound, light theme, the ⌥⌘K shortcut and usage reports off; Lectures active and as made, HDR preferred; TV 720 and Podcasts; Small file at 360p under its shipped name; Smart TV SD hidden",
+  "what a user set in 0.4.27's window comes over as set there, %s: the folder, file names, proxy, speed limit, Firefox's sign-ins, surround sound, light theme, the ⌥⌘K shortcut and usage reports off; Lectures active and as made, HDR preferred; TV 720 and Podcasts; Small file at 360p under its shipped name; Smart TV SD hidden",
   ([, name]) =>
     Effect.gen(function* () {
       const { plan, value, settings, device, active, browser, translated } = yield* imported(
@@ -762,7 +763,6 @@ it.effect.each([
       );
       expect(yield* value("route")).toEqual({ _tag: "proxy", url: "http://127.0.0.1:8080" });
       expect(yield* value("speed_limit")).toBe(500 * 1024);
-      expect(yield* value("slots.network")).toBe(3);
       expect(browser).toBe("firefox");
       expect((yield* settings.deviceRecord(device, device))?.spec).toMatchObject({
         theme: "light",
@@ -822,20 +822,20 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const changed = yield* imported(fixture("settings-0.7.4-changed.json"));
-      // Fifteen settings besides the folder and the sign-in source: the
-      // template, speed limit, proxy, SDR, careful pacing, two downloads,
-      // four connections, three link lookups, 250 entries, the user's own
-      // FFmpeg, the hotkey off, dark theme, zoom, Polish and quit on close.
+      // Eleven settings besides the sign-in source: the folder, the
+      // template, speed limit, proxy, SDR, the user's own FFmpeg, the hotkey
+      // off, dark theme, zoom, Polish and quit on close.
       // Six profiles, as the question's six rows: three made, one changed,
       // one hidden and one shown.
       expect(changed.report.came).toEqual({
-        settings: 16,
+        settings: 11,
         profiles: 6,
         signInSource: true,
         folder: "/Users/ann/Movies/Arroxy",
       });
       const left = [
         { code: "profile_subfolder", profile: "Lectures" },
+        { code: "own_pace" },
         { code: "queue" },
         { code: "history" },
         { code: "explore_sign_ins" },
@@ -917,39 +917,45 @@ it("old download folders inside old Arroxy's own folder aren't kept", () => {
   expect(folders.some((d) => d.includes("Application Support"))).toBe(false);
 });
 
-it.effect("each changed setting comes over with the value set in Settings", () =>
-  Effect.gen(function* () {
-    const { value, settings, device, plan } = yield* imported(
-      edited("settings-0.7.4-changed.json", (f) => {
-        f.common.autoRemoveCompleted = true;
-        f.common.exploreSearchEngine = "google";
-      }),
-    );
-    expect(yield* value("route")).toEqual({ _tag: "proxy", url: "socks5://127.0.0.1:1080" });
-    expect(yield* value("speed_limit")).toBe(2 * 1024 * 1024); // "2M", as yt-dlp counts
-    expect(yield* value("gentle")).toBe("careful");
-    expect(yield* value("slots.network")).toBe(2);
-    expect(yield* value("connections")).toBe(4);
-    expect(yield* value("slots.probe")).toBe(3);
-    expect(yield* value("load_limit")).toBe(250);
-    expect(yield* value("tools.ffmpeg")).toBe("/opt/homebrew/bin/ffmpeg");
-    expect(yield* value("remove_done")).toBe(true);
-    expect((yield* settings.deviceRecord(device, device))?.spec).toMatchObject({
-      theme: "dark",
-      zoom: 110,
-      language: "pl",
-      closeToTray: false,
-      hotkeyOn: false,
-      searchEngine: "google",
-    });
-    // The batch window's last run, with its description on, isn't a
-    // setting; its playlist file off is one, which quick downloads read too.
-    const p = yield* plan(video, { profile: "builtin.720p" });
-    expect(p.choices["extras.description"]?.source).toBe("automatic");
-    expect((yield* settings.defaultsRecord("general")).spec.choices?.["extras.playlist"]).toBe(
-      false,
-    );
-  }),
+it.effect(
+  "each changed setting comes over with the value set in Settings, but how many at once and how gently, which start as this Arroxy's own",
+  () =>
+    Effect.gen(function* () {
+      const { value, settings, device, plan, report } = yield* imported(
+        edited("settings-0.7.4-changed.json", (f) => {
+          f.common.autoRemoveCompleted = true;
+          f.common.exploreSearchEngine = "google";
+        }),
+      );
+      expect(yield* value("route")).toEqual({ _tag: "proxy", url: "socks5://127.0.0.1:1080" });
+      expect(yield* value("speed_limit")).toBe(2 * 1024 * 1024); // "2M", as yt-dlp counts
+      for (const key of [
+        "gentle",
+        "slots.network",
+        "connections",
+        "slots.probe",
+        "load_limit",
+      ] as const)
+        expect(yield* value(key)).toBeUndefined();
+      expect(report.left.filter((l) => l.code === "own_pace")).toEqual([{ code: "own_pace" }]);
+      expect(yield* value("tools.ffmpeg")).toBe("/opt/homebrew/bin/ffmpeg");
+      expect(yield* value("remove_done")).toBe(true);
+      expect((yield* settings.deviceRecord(device, device))?.spec).toMatchObject({
+        theme: "dark",
+        zoom: 110,
+        language: "pl",
+        closeToTray: false,
+        hotkeyOn: false,
+        searchEngine: "google",
+      });
+      // The batch window's last run, with its description on, isn't a
+      // setting; its playlist file off is one, which quick downloads read too.
+      const p = yield* plan(video, { profile: "builtin.720p" });
+      expect(p.choices["extras.description"]?.source).toBe("automatic");
+      expect((yield* settings.defaultsRecord("general")).spec.choices?.["extras.playlist"]).toBe(
+        false,
+      );
+    }),
 );
 
 it.effect("surround sound picked in Settings holds for a built-in that says nothing of it", () =>
@@ -972,8 +978,33 @@ it.effect.each<readonly [string, object, object, Unset]>([
   [
     "custom pacing",
     { networkPacingPreset: "custom", pacingSleepRequests: 2 },
-    { code: "custom_pacing" },
+    { code: "own_pace" },
     ["setting", "gentle"],
+  ],
+  [
+    "careful pacing",
+    { networkPacingPreset: "careful" },
+    { code: "own_pace" },
+    ["setting", "gentle"],
+  ],
+  [
+    "connections of a download",
+    { downloadConnections: 4 },
+    { code: "own_pace" },
+    ["setting", "connections"],
+  ],
+  [
+    "downloads at once",
+    { concurrentDownloads: 3 },
+    { code: "own_pace" },
+    ["setting", "slots.network"],
+  ],
+  ["look-ups at once", { concurrentProbes: 3 }, { code: "own_pace" }, ["setting", "slots.probe"]],
+  [
+    "list items looked up at a time",
+    { playlistProbeLimit: 250 },
+    { code: "own_pace" },
+    ["setting", "load_limit"],
   ],
   [
     "a SOCKS4 proxy",
@@ -1068,13 +1099,13 @@ it.effect.each([
 it.effect("a bad value drops only itself; a malformed usage reports switch keeps them off", () =>
   Effect.gen(function* () {
     const text = edited("settings-0.7.4-changed.json", (f) => {
-      f.common.concurrentDownloads = "two";
+      f.common.proxyUrl = 5;
       f.common.uiZoom = "big";
       f.common.analyticsEnabled = "no";
       f.profiles.custom[0].media.tier = "1080p";
     });
     const { value, settings, device, plan, translated } = yield* imported(text);
-    expect(yield* value("slots.network")).toBeUndefined();
+    expect(yield* value("route")).toBeUndefined();
     expect(yield* value("speed_limit")).toBe(2 * 1024 * 1024);
     const spec = (yield* settings.deviceRecord(device, device))?.spec;
     expect(spec?.["zoom"]).toBeUndefined();
@@ -1376,6 +1407,23 @@ it.effect(
           }),
       );
       expect(fresh).toEqual({ state: "not_asked", updated: undefined, question: undefined });
+    }),
+);
+
+it.effect(
+  "someone who changed only how downloads are paced or retried is offered no proxy and speed limit, and told both stay behind",
+  () =>
+    Effect.gen(function* () {
+      const old = yield* oldFolder(
+        edited("settings-0.7.4-untouched.json", (f) => {
+          Object.assign(f.common, { concurrentDownloads: 3, autoRetryAttempts: 3 });
+        }),
+      );
+      const q = yield* onCore(yield* tempDir("arroxy-data-"), old, (c) => c.host.importQuestion);
+      expect(q?.groups.map((g) => g.group)).not.toContain("network");
+      expect(q?.left).toEqual(
+        expect.arrayContaining([{ code: "own_pace" }, { code: "retry_count" }]),
+      );
     }),
 );
 
