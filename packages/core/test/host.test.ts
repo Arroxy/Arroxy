@@ -1678,16 +1678,16 @@ describe("What's new", () => {
   );
 
   it.effect(
-    "carries the notes of every release since the version told while What's new stands, and only the running version's after a dismiss, a new install or an upgrade from old Arroxy",
+    "carries the notes of every release since the version told while What's new stands, after an upgrade from old Arroxy those of every release up to the running one, past the end of first start, and only the running version's after a dismiss or on a new install",
     () =>
       Effect.gen(function* () {
         const changes = { n: 0 };
         const release = (version: string) => ({
           version,
-          intro: [],
+          intro: [`Welcome to ${version}.`],
           sections: [{ kind: "fix" as const, entries: [{ text: `Mended in ${version}.` }] }],
         });
-        const notes = ["1.2.0", "1.1.0", "1.0.0"].map(release);
+        const notes = ["1.3.0", "1.2.0", "1.1.0", "1.0.0"].map(release);
         const start = <A>(
           dir: string,
           version: string,
@@ -1704,19 +1704,27 @@ describe("What's new", () => {
           Effect.map(h.notes(), (n) => n.releases.map((r) => r.version));
         // A new install has missed nothing.
         expect(yield* start(tmp(), "1.2.0", shown)).toEqual(["1.2.0"]);
-        // An upgrade from old Arroxy, whose version no release follows.
-        expect(
-          yield* start(tmp(), "1.2.0", shown, {
-            days: { first: "2026-01-01", last: "2026-01-02" },
-            folders: [],
-          }),
-        ).toEqual(["1.2.0"]);
+        // An upgrade from old Arroxy: every release so far is news.
+        yield* start(
+          tmp(),
+          "1.2.0",
+          (h) =>
+            Effect.gen(function* () {
+              const all = [release("1.2.0"), release("1.1.0"), release("1.0.0")];
+              expect((yield* h.notes()).releases).toEqual(all);
+              yield* h.firstStartDone;
+              expect((yield* h.notes()).releases).toEqual(all);
+              yield* h.dismiss(["updated:1.2.0"]);
+              expect(yield* shown(h)).toEqual(["1.2.0"]);
+            }),
+          { days: { first: "2026-01-01", last: "2026-01-02" }, folders: [] },
+        );
         // A database 1.0.0 started on: 1.2.0's start shows what it missed, until a dismiss.
         const dir = tmp();
         yield* start(dir, "1.0.0", () => Effect.void);
         yield* start(dir, "1.2.0", (h) =>
           Effect.gen(function* () {
-            expect(yield* shown(h)).toEqual(["1.2.0", "1.1.0"]);
+            expect((yield* h.notes()).releases).toEqual([release("1.2.0"), release("1.1.0")]);
             yield* h.dismiss(["updated:1.2.0"]);
             expect(yield* shown(h)).toEqual(["1.2.0"]);
           }),

@@ -3,7 +3,6 @@
     "v1_0_0": {
       "command-line_lead": "Arroxy w wierszu polecenia",
       "command-line": "Dodawaj linki, śledź je, wstrzymuj i wznawiaj z terminala poleceniem arroxy, aby Twoje skrypty i Twój własny agent AI także mogły korzystać z Arroxy.",
-      "import": "Jeśli wcześniejsze Arroxy było przez Ciebie używane, przy pierwszym uruchomieniu Arroxy zaproponuje przeniesienie Twoich ustawień, profili oraz informacji o tym, skąd pochodzą Twoje logowania, najpierw pokazując podgląd. Twoja kolejka, historia i logowania w „Odkrywaj” nie są przenoszone, więc link pobrany wcześniej zostanie pobrany ponownie, jeśli wkleisz go jeszcze raz.",
       "known-reddit-lists": "Znany problem: listy New, Hot i Rising subredditu nie są pobierane, ponieważ Reddit odrzuca żądania dotyczące tych list. Listy Top i Best, pojedyncze posty i filmy działają po zalogowaniu się do Reddita, a Arroxy informuje o tym, gdy tak się stanie.",
       "known-tumblr-limit": "Znany problem: pobieranie z Tumblra korzysta z jednego dziennego przydziału, wspólnego dla wszystkich, którzy używają tego samego narzędzia do pobierania. Gdy się wyczerpie, pobieranie z Tumblra czeka na jego odnowienie. Możesz też dodać własny klucz Tumblra na ekranie „Ustawienia”.",
       "library-types_lead": "Nazwy plików dopasowane do Twojej kolekcji",
@@ -14,8 +13,6 @@
       "sites": "Pobieraj z Instagrama, X, Bluesky, Tumblra, Imgura, DeviantArt i MangaDex, a także z bezpośrednich linków do grafik.",
       "mcp-adapter_lead": "Twój agent AI może korzystać z Arroxy",
       "mcp-adapter": "Dodaj Arroxy do aplikacji agenta obsługującej MCP, takiej jak Claude Desktop, Grok Build, VS Code, LM Studio czy Kiro, jednym kliknięciem na nowym ekranie „Agenci” albo przekaż swojemu agentowi programistycznemu, takiemu jak Claude Code czy Codex, prompt wyświetlany w „Agenci”. Twój agent może wtedy pobierać linki i playlisty, śledzić je aż do plików, sprawdzać, dlaczego coś utknęło, oraz wstrzymywać lub ponawiać pobieranie, a aplikacja agenta zapyta Cię, zanim cokolwiek usunie lub ponownie utworzy plik, który już masz.",
-      "mcp-questions": "Gdy pobieranie zadaje pytanie, na przykład jaki rodzaj pliku utworzyć lub które pozycje playlisty pobrać, aplikacja agenta AI, która obsługuje formularze, przedstawi Ci je w formularzu, jeśli pytanie do niego pasuje, a odrzucenie tego formularza działa tak samo jak „Nie pobieraj” w Arroxy. W przeciwnym razie agent otrzymuje pytanie, aby na nie odpowiedzieć lub zapytać Ciebie.",
-      "mcp-site-text-marked": "Tekst pochodzący z witryny, taki jak tytuł filmu lub nazwa przesyłającego, trafia do Twojego agenta AI przez MCP oznaczony jako tekst samej witryny, więc strona nie może podać swoich słów za Twoje polecenia.",
       "queue-troubles_lead": "Jeden wiersz i jedno rozwiązanie dla wielu pobierań",
       "queue-troubles": "Gdy wiele pobierań czeka lub kończy się niepowodzeniem z tego samego powodu, ekran „Pobieranie” pokazuje je jako jeden wiersz z przyczyną i liczbą pobierań, a proponowane rozwiązanie, takie jak „Spróbuj teraz” czy „Wybierz folder”, obejmuje każde z nich. Przycisk przy nagłówku „Czeka na Ciebie” jednym działaniem ponawia nieudane pobierania, podając, ile pobierań ponowiono i dlaczego część pominięto, a pobierania czekające na logowanie wznawiają się same po zalogowaniu."
     }

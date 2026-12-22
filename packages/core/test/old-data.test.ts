@@ -17,6 +17,7 @@ import { type HostMachine, type ImportTicked, makeHost } from "../src/host.ts";
 import { makeHub } from "../src/hub.ts";
 import type { OldDataParts, OldSignInsFound, OldSites } from "../src/old-data.ts";
 import { findOldArroxy, oldArroxyQuestion } from "../src/old-arroxy.ts";
+import { plainNotes } from "../src/release-notes.ts";
 import { hotkeyOsOf, makeSettings } from "../src/settings.ts";
 
 const captured = path.join(import.meta.dirname, "captured");
@@ -138,6 +139,8 @@ const start = <A>(
       const host = makeHost(() => Effect.void, machine, {
         sql,
         version: "1.0.1",
+        // Earlier releases' notes would keep What's new for a reason of their own (host.test.ts).
+        notes: plainNotes([]),
         oldArroxy: oldArroxyQuestion({
           sql,
           settings,

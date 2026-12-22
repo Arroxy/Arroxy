@@ -187,21 +187,23 @@ export const plainNotes = (releases: ReadonlyArray<ReleaseNotes>): NotesData => 
  * The releases a person who last saw `told`'s has not read, newest first:
  * the running version's own, always (a build that ships none for itself
  * gives none), and every release after `told` and before it, so a jump of
- * several versions misses none.  A `told` that names no version, as an
- * upgrade from old Arroxy's does, has missed nothing before the running
- * one.  A release is stable: the notes of a pre-release's changes are its
- * stable release's.
+ * several versions misses none.  None `told` is a person new from old
+ * Arroxy, to whom every release so far is news: they get them all, so what
+ * an earlier release's notes say stays true and short for them
+ * (release-notes/README.md).  A release is stable: the notes of a
+ * pre-release's changes are its stable release's.
  */
 export const notesSince = (
   all: ReadonlyArray<ReleaseStructure>,
   running: string,
-  told: string,
+  told: string | undefined,
 ): ReadonlyArray<ReleaseStructure> =>
   all
     .filter(
       (r) =>
         r.version === running ||
-        (isNewerVersion(r.version, told) && isNewerVersion(running, r.version)),
+        ((told === undefined || isNewerVersion(r.version, told)) &&
+          isNewerVersion(running, r.version)),
     )
     .toSorted((a, b) =>
       a.version === b.version ? 0 : isNewerVersion(a.version, b.version) ? -1 : 1,

@@ -1079,6 +1079,10 @@ export const makeHost = (
         readonly upgrade: Option.Option<UpgradeRecord>;
       }
     | undefined;
+  const notesData = options.notes ?? shippedNotes;
+  // What What's new holds: the notes of the releases since the one `t` names.
+  const unread = (t: { readonly version: string }) =>
+    notesSince(notesData.structure, version, t.version === PREDECESSOR ? undefined : t.version);
   const toldNow = Effect.gen(function* () {
     if (seen !== undefined) return seen;
     let told = version;
@@ -2435,16 +2439,14 @@ export const makeHost = (
     // once its line is dismissed.
     releaseNotes: { version, page: releaseNotesPage(version) },
     // The running version's notes and, while What's new stands, those of
-    // each release since the version told, in the best language the build
-    // has them in for `language`, else English.
+    // each release since the version told (after an upgrade from old Arroxy,
+    // of each before it), in the best language the build has them in for
+    // `language`, else English.
     notes: (language?: string) =>
-      Effect.map(toldNow, (t) => {
-        const data = options.notes ?? shippedNotes;
-        return {
-          language: languageOf(data, language),
-          releases: worded(data, notesSince(data.structure, version, t.version), language),
-        };
-      }),
+      Effect.map(toldNow, (t) => ({
+        language: languageOf(notesData, language),
+        releases: worded(notesData, unread(t), language),
+      })),
     // The core record's notices Host keeps: the manifest's and the tools',
     // a stuck one's with why no command installs the user's own, then
     // What's new.  While the user's own file of a tool is set, the downloads
@@ -2538,14 +2540,17 @@ export const makeHost = (
           consent.notice(settings.usageReports) === "ask",
       };
     }),
-    // A device finished first start: What's new, which Done already
-    // showed, goes unless it still offers something beyond Dismiss.
+    // A device finished first start: What's new, whose report Done already
+    // showed, goes unless it still offers something beyond Dismiss or holds
+    // the notes of releases before this one, which Done doesn't show and
+    // which would go with it.
     firstStartDone: Effect.gen(function* () {
       const t = yield* toldNow;
       const u = Option.getOrUndefined(t.upgrade);
       if (t.version === version || asking(u) || u?.browser !== undefined) return;
       // What is still coming over, or didn't, is told there.
       if (newsStands(u?.data)) return;
+      if (unread(t).some((r) => r.version !== version)) return;
       if (sql !== undefined)
         yield* sql`UPDATE host_heartbeat SET told_version = ${version}`.pipe(Effect.orDie);
       seen = { ...t, version };
