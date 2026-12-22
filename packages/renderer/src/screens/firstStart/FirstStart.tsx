@@ -42,9 +42,10 @@ import { useText } from "@/i18n";
 import { useLanguageHint } from "@/components/language-hint";
 import { AskLanguage } from "@/components/ask-language";
 import { languages, wordsFor } from "@/lib/i18n";
-import { type Device, type Shell, type Action, useStore } from "@/store";
+import { type Device, type Shell, useStore } from "@/store";
 import { languageName } from "@/view/language";
 import { usePick } from "@/view/pick";
+import { unsaved } from "@/view/refused";
 import { builtInLine, profileName, shownProfilesOf } from "@/view/profile";
 import { bareWords, valueText } from "@/view/value";
 import type { Key } from "@/view/choices";
@@ -566,29 +567,46 @@ function News({ welcome }: { welcome: Welcome }) {
   );
 }
 
+// A press writes the setting, as the notice's own actions do, since the
+// notice goes with the first answer while this step stays.  The answer shown
+// is the one the core holds, or a press on its way there, so a quick change
+// back is a press too: a radio already shown picked reports none.
 function Privacy() {
   const s = useStore();
   const x = useText();
-  const q = s.queue.notices.find((n) => n.code === "usage_reports_unanswered");
-  const [picked, setPicked] = useState<"allow" | "decline">();
-  const answer = (code: "allow_usage_reports" | "decline_usage_reports") => {
-    const a: Action | undefined = q?.actions.find((x) => x.code === code);
-    setPicked(code === "allow_usage_reports" ? "allow" : "decline");
-    if (a === undefined) return;
-    s.send(a, undefined, { quiet: true }).catch(() => {
-      setPicked(undefined);
-      s.toast({ key: "firstStart.notSaved" });
-    });
+  const setting = s.settings.find((r) => r.ref.key === "usage_reports");
+  // None until the user answers: what an unanswered one ships as isn't an answer.
+  const held = (setting?.spec as { readonly value?: boolean } | undefined)?.value;
+  // The last press, until the core refuses it, or has saved it and the
+  // setting's record has moved on from the one it was made on.
+  const [asked, setAsked] = useState<{
+    readonly allow: boolean;
+    readonly on: string | undefined;
+    readonly saved?: true;
+  }>();
+  const last = useRef<object>(undefined);
+  const shown =
+    asked === undefined || (asked.saved && setting?.revision !== asked.on) ? held : asked.allow;
+  const answer = async (allow: boolean) => {
+    const press = { allow, on: setting?.revision };
+    last.current = press;
+    setAsked(press);
+    const no = await unsaved(
+      s.edit([
+        { ref: { _tag: "setting", key: "usage_reports" }, patch: { value: allow } } as never,
+      ]),
+    );
+    if (last.current !== press) return;
+    setAsked(no === undefined ? { ...press, saved: true } : undefined);
+    if (no !== undefined) s.toast({ key: "firstStart.notSaved" });
   };
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">{x.t("firstStart.reportsWhat")}</p>
       <Card>
         <RadioGroup
-          value={picked ?? ""}
-          onValueChange={(v) =>
-            answer(v === "allow" ? "allow_usage_reports" : "decline_usage_reports")
-          }
+          value={shown === undefined ? "" : shown ? "allow" : "decline"}
+          onValueChange={(v) => void answer(v === "allow")}
           className="gap-0 divide-y"
         >
           <Label row className="flex cursor-pointer items-center gap-3 px-4 py-3">

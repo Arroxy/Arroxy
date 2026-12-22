@@ -5,9 +5,11 @@
 // three steps; after old Arroxy, in Germany, the import comes first and the
 // usage reports question is a step.
 // Shows: firstStart, settings, upgrade.
+import { connect } from "@arroxy/client/node/connect";
+import { Effect } from "effect";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
-import { journey } from "./journey.ts";
+import { journey, routeCore } from "./journey.ts";
 import { answer, hotkeyPaused } from "./shell.ts";
 import { expect, launch } from "./window.ts";
 
@@ -240,6 +242,63 @@ test("where the law asks before usage reports, first start has a fourth step for
   await expect(p.getByRole("heading", { name: "You're set" })).toBeVisible();
   // Unanswered, the question stays in Downloads.
   await expect(p.getByText("The usage reports question waits in Downloads.")).toBeVisible();
+});
+
+// Bug: the first answer took the question's notice away, and a later one was
+// shown picked but never sent.
+test("first start's usage reports step takes an answer changed either way, a quick change back too, shows the one the core holds, and leaves that one shown when the core refuses another", async () => {
+  const { page: p, scenario } = await journey(browser, "first-start-eea");
+  const core = await routeCore(p);
+  for (const heading of ["Welcome to Arroxy", "Your downloads", "While you work"]) {
+    await expect(p.getByRole("heading", { name: heading })).toBeVisible();
+    await p.getByRole("button", { name: "Next" }).click();
+  }
+  const allow = p.getByRole("radio", { name: "Allow usage reports" });
+  const decline = p.getByRole("radio", { name: "Don't allow" });
+  const held = () =>
+    Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const c = yield* connect(scenario.data, "cli");
+          const r = (yield* c.call("get", {
+            ref: { _tag: "setting", key: "usage_reports" },
+          } as never)) as { readonly spec: { readonly value?: unknown } };
+          return r.spec.value;
+        }),
+      ),
+    );
+  for (const [radio, value] of [
+    [allow, true],
+    [decline, false],
+    [allow, true],
+  ] as const) {
+    await radio.click();
+    await expect(radio).toBeChecked();
+    await expect.poll(held).toBe(value);
+  }
+  // Changed back before the window has heard of the change.
+  const records = core.holdRecord(
+    (r) => (r as { ref?: { key?: unknown } }).ref?.key === "usage_reports",
+  );
+  await decline.click();
+  await expect.poll(held).toBe(false);
+  await expect(decline).toBeChecked();
+  await allow.click();
+  await expect.poll(held).toBe(true);
+  records.release();
+  await expect(allow).toBeChecked();
+  // Hand-written around a refusal's shape (`invalid` with no problems).
+  const refusal = core.refuse((sent) => sent.startsWith('{"method":"edit"'), {
+    _tag: "invalid",
+    message: "Some values aren't ones this core accepts",
+    problems: [],
+  });
+  await decline.click();
+  await refusal.refused;
+  await expect(p.getByText("Couldn't save that choice. Try again.")).toBeVisible();
+  await expect(allow).toBeChecked();
+  await expect(decline).not.toBeChecked();
+  expect(await held()).toBe(true);
 });
 
 test("where users are told about usage reports instead of asked, first start has the three steps, and Downloads keeps the notice that turns them off", async () => {
