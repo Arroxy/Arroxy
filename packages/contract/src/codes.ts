@@ -1649,16 +1649,24 @@ export const actions = {
   // On the going queue: every pause an add or a download holds, lifted.
   resume_all: a("Resume all"),
   check_now: a("Check now"),
-  // On a done task or an entry, a new download of the same thing; on a
-  // look-up's add whose Download would skip its link as one Downloads
-  // already makes (`in_downloads`), that Download with `again`, started or
-  // added paused; on a link's plan whose verdict says an add would repeat
-  // it (`InputPlan.verdict`), that link's add with `again`, its item when
-  // it names both, so a Download offered before a look-up never ends as a
-  // duplicate (a live stream's look-up, whose Download starts nothing,
-  // offers none); on a write's report, a write skipped as `in_downloads`
-  // saying to download again (duplicates `again`), the paused one for a
-  // write that adds it paused.
+  // Another copy of what Arroxy made or makes, never one that ends as a
+  // duplicate; the paused one adds it paused.  Its call, by where it is:
+  // - a done task or an entry: a new download of the same thing, a Retry
+  //   with duplicates `again`;
+  // - a look-up's add whose Download would skip its link as one Downloads
+  //   already makes (`in_downloads`) or end it as one you have: that
+  //   Download with `again`, and of a link naming both that takes its list,
+  //   the switch to its video before it, so it copies the video alone;
+  // - a look-up's task whose question is open while that verdict stands:
+  //   its question's answer with duplicates `again` beside the choices it
+  //   writes, under the answer's slots but duplicates', which a client
+  //   fills as it fills the answer's;
+  // - a link's plan whose verdict says an add would repeat it
+  //   (`InputPlan.verdict`): that link's add with `again`, its item when it
+  //   names both;
+  // - a write's report: the write skipped as `in_downloads`, saying to
+  //   download again (duplicates `again`).
+  // A live stream's look-up, whose Download starts nothing, offers none.
   download_again: a("Download again"),
   download_again_paused: a("Add again without starting"),
   seed_again: a("Seed again"), // a Retry on the done task: its new epoch seeds afresh
@@ -2175,7 +2183,7 @@ export const actionOn = {
   resume_all: ["queue"],
   check_now: ["task", "add"],
   download_again: ["task", "entry", "add", "link"],
-  download_again_paused: ["add", "link"],
+  download_again_paused: ["task", "add", "link"],
   seed_again: ["task"],
   stop_seeding: ["task"],
   end_recording: ["task"],

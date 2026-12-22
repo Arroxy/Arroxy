@@ -1,6 +1,8 @@
 // A pasted link's card on the add bar on a real core and the fixture site:
 // what it says before anything is asked, and the tiles it keeps.
 // Shows: details, queue.
+import * as fs from "node:fs";
+import * as path from "node:path";
 import type { Browser, Page } from "playwright";
 import { Effect } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
@@ -389,6 +391,41 @@ test("a pasted video you have already downloaded makes another copy from its Dow
     page.getByText("You have it: Download again makes another copy", { exact: true }),
   ).toBeVisible();
   await tile(page, "Download again").click();
+  await expect(page.getByText("2 downloads finished.")).toBeVisible();
+  await expect.poll(copies).toBe(2);
+});
+
+// Bug: Choose first on a video you have showed Download, which ended as a duplicate, though the
+// add bar said Download again makes another copy.
+test("Choose first on a pasted video you have reads Download again in its pane, which makes another copy, and Add again without starting on its arrow", async () => {
+  const { page, scenario } = await journey(browser, "fresh", { everything: true });
+  const link = "http://fixture.test/item/p001";
+  const copies = () => copiesOf(scenario.data, link);
+  await pasteLinks(page, link);
+  await expect(pasteRow(page, "Fixture p001")).toContainText("Looked up, ready to download");
+  await tile(page, "Download").click();
+  await expect(page.getByText("1 download finished.")).toBeVisible();
+  await pasteLinks(page, link);
+  await expect(pasteRow(page, "Fixture p001")).toContainText("You have it");
+  await chooseFirst(page).click();
+  const pane = page.getByRole("complementary", {
+    name: /^(Download details|Choose from the |Download this video)/,
+  });
+  const main = pane.getByRole("button", { name: /^Download/ }).first();
+  await expect(main).toBeVisible();
+  // The pane, when asked for: `CAPTURES=<folder>`, named by `CAPTURE_AS`.
+  const folder = process.env["CAPTURES"];
+  if (folder !== undefined) {
+    fs.mkdirSync(folder, { recursive: true });
+    await page.screenshot({
+      path: path.join(folder, `${process.env["CAPTURE_AS"] ?? "after"}-choose-first.png`),
+    });
+  }
+  await expect(main).toHaveAccessibleName(/^Download again/);
+  await pane.getByRole("button", { name: "More ways to download" }).click();
+  await expect(page.getByRole("menuitem", { name: /^Add again without starting/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await main.click();
   await expect(page.getByText("2 downloads finished.")).toBeVisible();
   await expect.poll(copies).toBe(2);
 });

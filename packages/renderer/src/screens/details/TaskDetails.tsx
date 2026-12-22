@@ -577,7 +577,8 @@ export function TaskDetails({
         onDone={onAnswered ?? onClose}
         {...(toPaste ? { onBack: toPaste.onClick } : {})}
         frame={frame}
-        others={more(ordered)}
+        // Its Download again is the answer's own.
+        others={more(ordered.filter((a) => !a.code.startsWith("download_again")))}
       />
     );
   if (editing === t.ref.id) return <ChoicesEditor t={t} frame={frame} onDone={doneEditing} />;

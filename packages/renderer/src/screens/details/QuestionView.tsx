@@ -412,8 +412,13 @@ export function QuestionView({
   }>();
   const added = picks.find((p) => p?.count !== undefined)?.count;
   const discard = q.actions.find((a) => a.code === "discard");
-  const answer = q.answer ?? q.actions.find((b) => b.code === "accept");
-  const paused = q.actions.find((a) => a.code === "answer_paused");
+  // A look-up of a video you have, or have in Downloads, answers as the core's Download again,
+  // which makes another copy, as the add bar's does: the plain answer would end as a duplicate.
+  const again = own?.actions.find((a) => a.code === "download_again");
+  const answer = again ?? q.answer ?? q.actions.find((b) => b.code === "accept");
+  const paused =
+    own?.actions.find((a) => a.code === "download_again_paused") ??
+    q.actions.find((a) => a.code === "answer_paused");
   const key = q.plan?.planned[0]?.profile?.key;
   // One for all of them: the profile every entry the answer keeps reads, which the core's
   // `profile` slot takes. The download's own profile, its add's, is left as it is: a paste's other
@@ -964,7 +969,9 @@ export function QuestionView({
                           count: counted,
                           entryWord: prompt?.list.entryWord ?? "items",
                         })
-                      : x.t("question.download")}
+                      : again
+                        ? actionText(again)
+                        : x.t("question.download")}
                     {answer?.size?.ask && answer.size.count !== undefined ? "…" : null}
                   </>
                 }
@@ -978,7 +985,7 @@ export function QuestionView({
                     ? [
                         {
                           key: "paused",
-                          label: x.t("question.addPaused"),
+                          label: again ? actionText(paused) : x.t("question.addPaused"),
                           icon: <ListPlus aria-hidden />,
                           hint: x.t("question.pausedHint", { many: prompt ? "yes" : "no" }),
                           disabled: sending || held,

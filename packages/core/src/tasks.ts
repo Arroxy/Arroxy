@@ -15395,6 +15395,7 @@ export const makeTasks = (
                 ])
             : []),
           ...(yield* followNamed(t, actionsOfTask(t, a, q, taskFacts, pin, resumes, heldRemake))),
+          ...(tq?.list === undefined ? yield* answerAgain(t, a, asked) : []),
           // Last, after each way to get the file: most failures need no report.
           ...(state === "failed" && env.feedback === true
             ? [
@@ -17066,6 +17067,49 @@ export const makeTasks = (
       },
     };
   };
+  // A look-up's question answered as Download again: its answer, and its
+  // Add without starting, with duplicates `again` beside the choices it
+  // writes, under the same slots but duplicates' own, offered on its task
+  // (`download_again`, `download_again_paused`) while the verdict calls its
+  // item had or in Downloads (`verdictOfLookUp`), as the look-up's add
+  // offers its Download again, so Choose first's Download never ends as a
+  // duplicate.  None where that write wouldn't make a copy: a live
+  // stream's, or one landing on the add while the task's own layer sets
+  // duplicates.
+  const answerAgain = (t: TaskFacts, a: AddRow, q: Asked | undefined) =>
+    Effect.gen(function* () {
+      if (q === undefined || q.pending || q.missing !== undefined || q.answer === undefined)
+        return [];
+      if (t.quiet !== 1 || t.covered !== null || t.ended !== null) return [];
+      if (parse<Offer>(t.offer)?.live === "live") return [];
+      if ((yield* verdictOfLookUp(t, a)) === undefined) return [];
+      if ((yield* landsOnAdd(t, a)) && (yield* ownsDuplicates(t, a))) return [];
+      const again = (x: Obj, code: "download_again" | "download_again_paused") => {
+        const [first, ...rest] = (x["call"] as { batch: ReadonlyArray<Obj> }).batch;
+        const patch = first!["patch"] as Obj;
+        return {
+          code,
+          message: actionMessage(code),
+          call: {
+            ...(x["call"] as Obj),
+            batch: [
+              {
+                ...first,
+                patch: { ...patch, choices: { ...(patch["choices"] as Obj), duplicates: "again" } },
+              },
+              ...rest,
+            ],
+          },
+          slots: ((x["slots"] ?? []) as ReadonlyArray<Obj>).filter(
+            (sl) => (sl["at"] as ReadonlyArray<unknown>).at(-1) !== "duplicates",
+          ),
+        };
+      };
+      return [
+        again(q.answer, "download_again"),
+        ...(q.paused === undefined ? [] : [again(q.paused, "download_again_paused")]),
+      ];
+    });
   // Whether task `t`'s own layer, under its add's, sets duplicates.
   const ownsDuplicates = (t: TaskRow, a: AddRow) =>
     Effect.map(

@@ -7715,6 +7715,59 @@ it.effect(
       yield* h.fetched(yield* Queue.take(h.fetches));
       const entryCopy = yield* h.until(entry, (r) => r["state"]["_tag"] === "done");
       expect(noticeCodes(entryCopy)).not.toContain("duplicate");
+      // So does Choose first's: its question's answer, and its Add without
+      // starting, offered on the look-up's task as Download again.
+      const chosen = yield* paste(h.call, url);
+      yield* probe;
+      const asked = yield* h.until(
+        chosen.id,
+        (r) => r["state"]["question"] !== undefined && r["state"]["question"]["pending"] !== true,
+      );
+      const answer = asked["state"]["question"]["answer"];
+      const againOf = (code: string) =>
+        (asked["actions"] as ReadonlyArray<Rec>).find((x) => x["code"] === code);
+      for (const [code, want] of [
+        ["download_again", {}],
+        ["download_again_paused", { want: "paused" }],
+      ] as const) {
+        const [item] = againOf(code)!["call"]["batch"];
+        expect(item["patch"]).toEqual({
+          ...answer["call"]["batch"][0]["patch"],
+          ...want,
+          choices: { ...answer["call"]["batch"][0]["patch"]["choices"], duplicates: "again" },
+        });
+        expect(againOf(code)!["slots"]).toEqual(
+          answer["slots"].filter((x: Rec) => x["at"].at(-1) !== "duplicates"),
+        );
+      }
+      const { _tag: answered, ...answeredCall } = againOf("download_again")!["call"];
+      const sentChosen = yield* h.call(answered, answeredCall);
+      expect(sentChosen["results"][0]["skipped"]).toEqual([]);
+      // It downloads the copy: a duplicate fetches nothing.
+      const chosenFetch = yield* Queue.take(h.fetches);
+      expect(chosenFetch.step.task).toBe(chosen.id);
+      expect(
+        (yield* h.call("get", { ref: { _tag: "task", id: chosen.id } }))["spec"]["choices"][
+          "duplicates"
+        ],
+      ).toBe("again");
+      yield* h.fetched(chosenFetch);
+      // Its other fetches, until it is done, as no duplicate is.
+      for (;;) {
+        const next = yield* Effect.raceFirst(
+          Effect.map(
+            h.until(chosen.id, (r) => r["state"]["_tag"] === "done"),
+            (r) => ({ done: r }) as const,
+          ),
+          Effect.map(Queue.take(h.fetches), (f) => ({ fetch: f }) as const),
+        );
+        if ("done" in next) {
+          expect(noticeCodes(next.done)).not.toContain("duplicate");
+          break;
+        }
+        expect(next.fetch.step.task).toBe(chosen.id);
+        yield* h.fetched(next.fetch);
+      }
       const p = yield* paste(h.call, url);
       yield* probe;
       const again = yield* addAction(h, p.key, "download_again");
