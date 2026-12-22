@@ -1396,14 +1396,20 @@ const setup = Effect.gen(function* () {
         }
       return r as Rec;
     });
-  // Waits for the task's record to satisfy `pred`, on the hub's events.
+  // Waits for the task's record to satisfy `pred`, read again at each event
+  // that may have changed it, as its watchers do (`touchedBy`): its own,
+  // and any result's, which tells of a file found or gone.
   const until = (id: string, pred: (r: Rec) => boolean) =>
     Effect.gen(function* () {
       const changes = (yield* hub.since(hub.current()))!;
       const got = yield* Stream.concat(
         Stream.make(undefined),
         changes.pipe(
-          Stream.filter((e) => "change" in e && e.change.type === "task" && e.change.key === id),
+          Stream.filter(
+            (e) =>
+              "change" in e &&
+              (e.change.type === "result" || (e.change.type === "task" && e.change.key === id)),
+          ),
         ),
       ).pipe(
         Stream.mapEffect(() => record(id)),
@@ -14460,7 +14466,7 @@ it.effect("an old download's file renamed since is found by its file ID", () =>
     const { of } = yield* oldTasks(h);
     const to = path.join(h.dir, "out", "Renamed.mp4");
     fs.renameSync(file.path, to);
-    yield* h.call("get", { ref: of("one")["result"]["ref"] });
+    // A check that looked before the rename is asked for again a minute on.
     yield* TestClock.adjust("1 minute");
     const found = yield* h.until(
       of("one")["ref"]["id"],
