@@ -1307,11 +1307,17 @@ export const apply = (
     const notMade = new Set<string>();
     let placed: string | undefined; // the last profile placed
     // Where a profile's place write puts it: after the first profile `after`
-    // names that was made, or, with no `after`, after the last one placed.
-    const placeOf = (w: Write) => {
-      const anchor = w.after === undefined ? placed : w.after.find((k) => !notMade.has(k));
-      return anchor === undefined ? "first" : { after: anchor };
-    };
+    // names that shows here, since Settings places none beside a hidden one,
+    // or, with no `after`, after the last one placed.
+    const placeOf = (w: Write) =>
+      Effect.gen(function* () {
+        const shown = w.after === undefined ? [] : yield* settings.profileKeys();
+        const anchor =
+          w.after === undefined
+            ? placed
+            : w.after.find((k) => !notMade.has(k) && shown.includes(k));
+        return anchor === undefined ? "first" : { after: anchor };
+      });
 
     const settingKeys = t.writes.flatMap((w) =>
       w.item.ref["_tag"] === "setting" ? [String(w.item.ref["key"])] : [],
@@ -1383,7 +1389,7 @@ export const apply = (
               patch: { activeProfile: active },
             }
           : w.places !== undefined
-            ? { ...w.item, patch: { place: placeOf(w) } }
+            ? { ...w.item, patch: { place: yield* placeOf(w) } }
             : w.item.ref["_tag"] === "device" && w.item.ref["id"] === THIS_DEVICE
               ? { ...w.item, ref: { _tag: "device", id: device } }
               : w.item;
@@ -1459,21 +1465,15 @@ export const picked = (t: Translated, pick: Ticked): Translated => {
   const lead = t.active[0];
   const leadId = lead === undefined ? undefined : idOf(lead);
   const keepActive = leadId !== undefined && pick.profiles.includes(leadId);
-  // The built-ins hidden here that old Arroxy showed, left unticked: they stay hidden.
-  const hidden = new Set(
-    t.writes.flatMap((w) =>
-      w.item.patch?.["restore"] === true && !ticks(w.part) ? [w.item.ref["key"]] : [],
-    ),
-  );
   // A ticked profile goes after the nearest profile before it in old
-  // Arroxy's order that shows here, since Settings places none after a
-  // hidden one: a built-in, or a custom one it makes.
+  // Arroxy's order that exists here, a built-in or a custom one it makes;
+  // `apply` passes over one hidden here.
   const stays: Array<string> = [];
   const writes: Array<Write> = [];
   for (const w of t.writes) {
     if (w.places !== undefined) {
       if (ticks(w.part)) writes.push({ ...w, after: stays.toReversed() });
-      if (w.needs === undefined ? !hidden.has(w.places) : ticks(w.part)) stays.push(w.places);
+      if (w.needs === undefined || ticks(w.part)) stays.push(w.places);
     } else if (ticks(w.part)) writes.push(w);
   }
   return {

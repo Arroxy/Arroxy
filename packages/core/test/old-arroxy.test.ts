@@ -1655,14 +1655,27 @@ it.effect.each([
     "clips",
     "builtin.subtitles",
   ],
+  [
+    "Clips, with the last of them hidden here since, goes after the one before it",
+    CLIPS,
+    "clips",
+    "builtin.audio",
+    "builtin.subtitles",
+  ],
   ["Lectures, which old Arroxy showed first, goes first", LECTURES, "lectures", undefined],
 ] as const)(
   "ticking only a profile of several, %s, moves none the user didn't tick and is refused nothing",
-  ([, id, key, after]) =>
+  ([, id, key, after, hide]) =>
     Effect.gen(function* () {
       const old = yield* oldFolder(changed());
       const seen = yield* onCore(yield* tempDir("arroxy-data-"), old, (c) =>
         Effect.gen(function* () {
+          if (hide !== undefined)
+            yield* c.settings.remove([{ ref: { _tag: "profile", key: hide } }], {
+              dryRun: false,
+              who: { device: yield* c.settings.thisDevice, client: "renderer" },
+              at: AT,
+            });
           const before = yield* c.settings.profileKeys();
           yield* c.host.answerImport({ groups: [], profiles: [id] });
           const updated = yield* c.updated;
