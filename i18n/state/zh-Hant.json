@@ -13232,6 +13232,24 @@
       },
       "review": "ok",
       "back": "number of simultaneous downloads and frequency of website access (Arroxy’s default values are used at first)"
+    },
+    "hold.proxy_unusable": {
+      "hash": "85cbedd97de69165",
+      "meaning": "ccb95ab30d7f7404",
+      "terms": {
+        "proxy": "Proxy"
+      },
+      "review": "ok",
+      "back": "{why, select, socks4 {Arroxy doesn't support SOCKS4 proxies} kind {Arroxy doesn't support proxies of this kind} unreadable {Arroxy can't recognize your proxy address} other {Arroxy can't use your proxy}}"
+    },
+    "value.ImportLeft.template_site": {
+      "hash": "a1a858617ea9255b",
+      "meaning": "ea0b47e4cf42e4a3",
+      "terms": {
+        "file name": "檔案名稱"
+      },
+      "review": "ok",
+      "back": "the website address in file names (now uses the site's short name instead, for example youtube)"
     }
   },
   "renderer": {

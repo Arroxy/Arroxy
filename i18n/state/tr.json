@@ -12086,6 +12086,26 @@
       },
       "review": "ok",
       "back": "how many downloads will run at once and how often requests will be sent to sites (Arroxy’s default values are used initially)"
+    },
+    "hold.proxy_unusable": {
+      "hash": "85cbedd97de69165",
+      "meaning": "ccb95ab30d7f7404",
+      "terms": {
+        "proxy": "Proxy"
+      },
+      "review": "ok",
+      "back": "{why, select, socks4 {Arroxy doesn't support SOCKS4 proxies} kind {Arroxy doesn't support this proxy type} unreadable {Arroxy can't read the address of your proxy} other {Arroxy can't use your proxy}}",
+      "notes": "Drop the commas after Arroxy and attach the suffixes to the common noun proxy directly, as in «proxynizin»."
+    },
+    "value.ImportLeft.template_site": {
+      "hash": "a1a858617ea9255b",
+      "meaning": "ea0b47e4cf42e4a3",
+      "terms": {
+        "file name": "Dosya adı"
+      },
+      "review": "ok",
+      "back": "the site address in file names (its short name, like youtube, is now used)",
+      "notes": "Put the example after the complete clause, as in «artık kısa adı kullanılıyor, örneğin youtube»."
     }
   },
   "renderer": {

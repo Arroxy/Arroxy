@@ -10894,6 +10894,24 @@
       "review": "ok",
       "back": "the number of simultaneous downloads and the pace of requests to sites (these settings begin with the defaults in Arroxy)",
       "polished": true
+    },
+    "hold.proxy_unusable": {
+      "hash": "85cbedd97de69165",
+      "meaning": "ccb95ab30d7f7404",
+      "terms": {
+        "proxy": "خادم وكيل"
+      },
+      "review": "ok",
+      "back": "{why, select, socks4 {Arroxy doesn't support SOCKS4 proxy servers} kind {Arroxy doesn't support this type of proxy server} unreadable {Arroxy is unable to read the proxy server address} other {Arroxy is unable to use the proxy server}}"
+    },
+    "value.ImportLeft.template_site": {
+      "hash": "a1a858617ea9255b",
+      "meaning": "ea0b47e4cf42e4a3",
+      "terms": {
+        "file name": "اسم الملف"
+      },
+      "review": "ok",
+      "back": "the site's address in file names (its abbreviated name now appears there, such as youtube)"
     }
   },
   "renderer": {

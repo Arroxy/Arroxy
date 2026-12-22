@@ -13188,6 +13188,24 @@
       },
       "review": "ok",
       "back": "how many downloads can run at the same time and how often Arroxy sends requests to websites (the app’s default values are used at first)"
+    },
+    "hold.proxy_unusable": {
+      "hash": "85cbedd97de69165",
+      "meaning": "ccb95ab30d7f7404",
+      "terms": {
+        "proxy": "serwer proxy"
+      },
+      "review": "ok",
+      "back": "{why, select, socks4 {Arroxy doesn't support SOCKS4 proxy servers} kind {Arroxy doesn't support that type of proxy server} unreadable {Arroxy can't read your proxy server's address} other {Arroxy can't use your proxy server}}"
+    },
+    "value.ImportLeft.template_site": {
+      "hash": "a1a858617ea9255b",
+      "meaning": "ea0b47e4cf42e4a3",
+      "terms": {
+        "file name": "nazwa pliku"
+      },
+      "review": "ok",
+      "back": "the website address in file names (its short name is there now, e.g. youtube)"
     }
   },
   "renderer": {
