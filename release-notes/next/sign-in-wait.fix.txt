@@ -1,1 +1,0 @@
-A download no longer asks for a sign-in when a sign-in isn't the fix. If its page can't be read, it waits for an update and tries again by itself. If the site refused your connection, it says so and tries again later.

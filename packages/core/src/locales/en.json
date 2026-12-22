@@ -1,20 +1,34 @@
 {
   "notes": {
     "v1_0_0": {
-      "command-line_lead": "Arroxy on the command line",
-      "command-line": "Add links, follow them, pause and resume from a terminal with the arroxy command, so your scripts and your own AI agent can use Arroxy too.",
-      "known-reddit-lists": "Known issue: a subreddit's New, Hot and Rising lists don't download, because Reddit refuses them. Top and Best lists, single posts and videos work when you are signed in to Reddit, and Arroxy says so when it happens.",
-      "known-tumblr-limit": "Known issue: Tumblr downloads share one daily allowance with everyone who uses the same download tool. When it runs out, your Tumblr downloads wait until it resets, or you can add a Tumblr key of your own in Settings.",
-      "library-types_lead": "Files named for what you are building",
-      "library-types": "Say whether it is music, shows, films, podcasts, manga, pictures or something else, or let Arroxy decide from the link, and Arroxy names and numbers the files to match.",
-      "site-profile_lead": "A profile for each site",
-      "site-profile": "Tick Remember beside the add bar's profile and every link from that site gets it, until you change it on the Sites screen. A profile picked without ticking is for that download only.",
-      "sites_lead": "Photos, galleries and manga, not only videos",
-      "sites": "Download from Instagram, X, Bluesky, Tumblr, Imgur, DeviantArt and MangaDex, and from direct image links.",
-      "mcp-adapter_lead": "Your AI agent can use Arroxy",
-      "mcp-adapter": "Add Arroxy to an agent app that speaks MCP, such as Claude Desktop, Grok Build, VS Code, LM Studio or Kiro, in one click from the new Agents screen, or give your coding agent, such as Claude Code or Codex, the prompt Agents shows. Your agent can then download links and playlists, follow them to their files, find out why something is stuck and pause or retry it, and your agent app asks you before it deletes anything or remakes a file you already have.",
-      "queue-troubles_lead": "One row and one fix for many downloads",
-      "queue-troubles": "When many downloads wait or fail for the same reason, Downloads shows them as one row that says why and how many, and the fix it offers, such as Try now or Pick a folder, reaches every one of them. A button on the Needs you heading retries your failed downloads in one action, saying how many and why it leaves any out, and downloads waiting for a sign-in go on by themselves once you sign in."
+      "command-line_lead": "Arroxy in the terminal.",
+      "command-line": "The arroxy command adds, follows and pauses downloads.",
+      "known-reddit-lists": "Reddit needs a sign-in. Its New, Hot and Rising lists don't download.",
+      "known-tumblr-limit": "Tumblr has a daily limit that everyone shares. Your own key in Settings gets you past it.",
+      "library-types_lead": "Better file names.",
+      "library-types": "Music, shows, films and podcasts each get their own kind.",
+      "site-profile_lead": "A profile for each site.",
+      "site-profile": "Tick Remember beside the profile, and the site keeps it.",
+      "sites_lead": "Pictures, galleries and manga, not only videos.",
+      "sites": "From Instagram, X, Bluesky, Tumblr, Imgur, DeviantArt and MangaDex.",
+      "mcp-adapter_lead": "Your AI agent can use Arroxy.",
+      "mcp-adapter": "Connect it on the Agents screen.",
+      "queue-troubles_lead": "One button for many stuck downloads.",
+      "queue-troubles": "Those stuck for the same reason share one row."
+    },
+    "v1_0_1": {
+      "old-downloads-again": "Old SoundCloud and Bandcamp links download again if you add them again.",
+      "old-downloads-remake": "To trim or convert an old download, download it again.",
+      "earlier-downloads_lead": "Your old downloads come over.",
+      "earlier-downloads": "Finished ones are in Done, the rest wait paused.",
+      "old-sign-ins_lead": "So do your Explore sign-ins.",
+      "old-sign-ins": "Arroxy says which sites need you to sign in again.",
+      "site-messages": "Clearer messages when a site won't work.",
+      "window-size": "The window remembers its size. On Windows, a click on the tray icon opens it.",
+      "pasted-links": "Pasted links are found in quotes and lists too.",
+      "tool-updates_lead": "yt-dlp updates by itself.",
+      "tool-updates": "Broken sites get fixed sooner.",
+      "wait-exit-code": "In scripts, exit code 6 means a download will go on by itself later."
     }
   }
 }

@@ -1,1 +1,0 @@
-Trim, Extract audio and Convert aren't offered on the downloads from your earlier Arroxy: download them again to use those. Old subtitles aren't recognised either, so adding them again downloads them again.

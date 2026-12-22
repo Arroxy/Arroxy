@@ -1,20 +1,34 @@
 {
   "notes": {
     "v1_0_0": {
-      "command-line_lead": "Arroxy en ligne de commande",
-      "command-line": "Ajoutez des liens, suivez-les, mettez-les en pause et reprenez-les depuis un terminal avec la commande arroxy, pour que vos scripts et votre propre agent IA puissent aussi utiliser Arroxy.",
-      "known-reddit-lists": "Problème connu : les listes New, Hot et Rising d'un subreddit ne se téléchargent pas, car Reddit les refuse. Les listes Top et Best, les publications individuelles et les vidéos fonctionnent si vous êtes connecté à Reddit, et Arroxy vous le signale quand cela arrive.",
-      "known-tumblr-limit": "Problème connu : les téléchargements Tumblr partagent un même quota quotidien avec tous ceux qui utilisent le même téléchargeur. Quand il est épuisé, vos téléchargements Tumblr attendent qu'il soit réinitialisé, à moins que vous n'ajoutiez votre propre clé Tumblr dans Paramètres.",
-      "library-types_lead": "Des noms de fichiers adaptés à ce que vous créez",
-      "library-types": "Indiquez s'il s'agit de musique, de séries, de films, de podcasts, de mangas, d'images ou d'autre chose, ou laissez Arroxy le déduire du lien. Arroxy nomme et numérote alors les fichiers en conséquence.",
-      "site-profile_lead": "Un profil pour chaque site",
-      "site-profile": "Cochez « Mémoriser » à côté du profil de la barre d'ajout, et chaque lien de ce site l'utilisera, jusqu'à ce que vous le changiez sur l'écran Sites. Si vous ne cochez pas « Mémoriser », le profil choisi ne vaut que pour ce téléchargement.",
-      "sites_lead": "Photos, galeries et mangas, pas seulement des vidéos",
-      "sites": "Téléchargez depuis Instagram, X, Bluesky, Tumblr, Imgur, DeviantArt et MangaDex, ainsi que depuis des liens directs vers des images.",
-      "mcp-adapter_lead": "Votre agent IA peut utiliser Arroxy",
-      "mcp-adapter": "Ajoutez Arroxy en un clic depuis le nouvel écran Agents à une application d'agent compatible MCP, comme Claude Desktop, Grok Build, VS Code, LM Studio ou Kiro, ou donnez à votre agent de programmation, comme Claude Code ou Codex, le prompt affiché dans Agents. Votre agent peut alors télécharger des liens et des playlists, les suivre jusqu'à leurs fichiers, découvrir pourquoi quelque chose est bloqué et le mettre en pause ou le réessayer, et votre application d'agent vous demande votre accord avant de supprimer quoi que ce soit ou de refaire un fichier que vous avez déjà.",
-      "queue-troubles_lead": "Une seule ligne et une seule solution pour de nombreux téléchargements",
-      "queue-troubles": "Quand de nombreux téléchargements attendent ou échouent pour la même raison, l'écran Téléchargements les affiche sur une seule ligne qui indique le motif et le nombre de téléchargements, et la solution proposée, comme « Réessayer maintenant » ou « Choisir un dossier », s'applique à chacun d'eux. Un bouton sur l'en-tête « Action requise » réessaie vos téléchargements en échec en une seule action, en indiquant leur nombre et, s'il en laisse de côté, pourquoi, et les téléchargements qui attendent une connexion reprennent d'eux-mêmes dès que vous vous connectez."
+      "command-line_lead": "Arroxy dans le terminal.",
+      "command-line": "La commande arroxy ajoute, suit et met en pause les téléchargements.",
+      "known-reddit-lists": "Reddit exige une connexion. Ses listes New, Hot et Rising ne se téléchargent pas.",
+      "known-tumblr-limit": "Tumblr a une limite quotidienne partagée par tous. Avec votre propre clé dans Paramètres, vous y échappez.",
+      "library-types_lead": "De meilleurs noms de fichier.",
+      "library-types": "Musique, séries, films et podcasts ont chacun leur propre style.",
+      "site-profile_lead": "Un profil pour chaque site.",
+      "site-profile": "Cochez Mémoriser à côté du profil, et le site le garde.",
+      "sites_lead": "Images, galeries et mangas, pas seulement des vidéos.",
+      "sites": "Depuis Instagram, X, Bluesky, Tumblr, Imgur, DeviantArt et MangaDex.",
+      "mcp-adapter_lead": "Votre agent IA peut utiliser Arroxy.",
+      "mcp-adapter": "Connectez-le depuis l'écran Agents.",
+      "queue-troubles_lead": "Un seul bouton pour plusieurs téléchargements bloqués.",
+      "queue-troubles": "Ceux qui sont bloqués pour la même raison partagent une ligne."
+    },
+    "v1_0_1": {
+      "old-downloads-again": "Les anciens liens SoundCloud et Bandcamp se téléchargent à nouveau si vous les ajoutez de nouveau.",
+      "old-downloads-remake": "Pour découper ou convertir un ancien téléchargement, téléchargez-le à nouveau.",
+      "earlier-downloads_lead": "Vos anciens téléchargements vous suivent.",
+      "earlier-downloads": "Ceux qui sont finis sont dans Terminés, les autres attendent en pause.",
+      "old-sign-ins_lead": "Vos connexions d'Explorer vous suivent aussi.",
+      "old-sign-ins": "Arroxy indique les sites où vous devez vous reconnecter.",
+      "site-messages": "Messages plus clairs quand le téléchargement depuis un site est impossible.",
+      "window-size": "La fenêtre garde sa taille en mémoire. Sous Windows, elle s'ouvre d'un clic sur l'icône de la zone de notification.",
+      "pasted-links": "Les liens collés sont aussi détectés entre guillemets et dans les listes.",
+      "tool-updates_lead": "yt-dlp se met à jour tout seul.",
+      "tool-updates": "Les sites qui ne fonctionnent plus sont réparés plus vite.",
+      "wait-exit-code": "Dans les scripts, le code de sortie 6 signifie qu'un téléchargement reprendra tout seul plus tard."
     }
   }
 }

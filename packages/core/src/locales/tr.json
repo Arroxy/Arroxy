@@ -1,20 +1,34 @@
 {
   "notes": {
     "v1_0_0": {
-      "command-line_lead": "Komut satırında Arroxy",
-      "command-line": "Bağlantı ekleyin, takip edin, duraklatın ve devam ettirin: hepsini bir terminalden arroxy komutuyla yapın. Böylece betikleriniz ve kendi yapay zekâ ajanınız da Arroxy'yi kullanabilir.",
-      "known-reddit-lists": "Bilinen sorun: Reddit izin vermediği için bir subreddit'in New, Hot ve Rising listeleri indirilmez. Top ve Best listeleri, tek gönderiler ve videolar Reddit'te oturum açtığınızda çalışır; bu durum yaşandığında Arroxy bunu belirtir.",
-      "known-tumblr-limit": "Bilinen sorun: Tumblr indirmeleri, aynı indirme aracını kullanan herkesle tek bir günlük kotayı paylaşır. Kota tükendiğinde Tumblr indirmeleriniz kota sıfırlanana kadar bekler ya da Ayarlar ekranından kendi Tumblr anahtarınızı ekleyebilirsiniz.",
-      "library-types_lead": "Oluşturduğunuz kitaplığa göre adlandırılan dosyalar",
-      "library-types": "Müzik, dizi, film, podcast, manga, görüntü ya da başka bir şey olduğunu belirtin veya Arroxy'nin bağlantıya bakarak karar vermesine izin verin; Arroxy dosyaları buna uygun şekilde adlandırır ve numaralandırır.",
-      "site-profile_lead": "Her site için bir profil",
-      "site-profile": "Ekleme çubuğundaki profilin yanındaki “… için hatırla” kutusunu işaretleyin; Siteler ekranında değiştirene kadar o siteden gelen her bağlantı bu profili kullanır. İşaretlemeden seçilen bir profil yalnızca o indirme için geçerlidir.",
-      "sites_lead": "Yalnızca videolar değil; fotoğraflar, galeriler ve manga",
-      "sites": "Instagram, X, Bluesky, Tumblr, Imgur, DeviantArt ve MangaDex'ten, ayrıca doğrudan görsel bağlantılarından indirin.",
-      "mcp-adapter_lead": "Yapay zeka ajanınız Arroxy'yi kullanabilir",
-      "mcp-adapter": "Arroxy'yi yeni \"Ajanlar\" ekranından tek tıklamayla MCP destekleyen bir ajan uygulamasına (Claude Desktop, Grok Build, VS Code, LM Studio veya Kiro gibi) ekleyin ya da Claude Code veya Codex gibi kodlama ajanınıza \"Ajanlar\" ekranının gösterdiği istemi verin. Ajanınız bundan sonra bağlantıları ve oynatma listelerini indirebilir, dosyalarına kadar takip edebilir, bir şeyin neden takıldığını öğrenip onu duraklatabilir veya yeniden deneyebilir; ajan uygulamanız da bir şeyi silmeden ya da zaten sahip olduğunuz bir dosyayı yeniden oluşturmadan önce size sorar.",
-      "queue-troubles_lead": "Birçok indirme için tek satır ve tek çözüm",
-      "queue-troubles": "Birçok indirme aynı nedenle beklediğinde ya da başarısız olduğunda İndirmeler ekranı bunları, indirmelerin neden beklediğini veya başarısız olduğunu ve sayısını gösteren tek bir satırda gösterir ve “Şimdi dene” ya da “Klasör seç” gibi sunduğu çözüm hepsine uygulanır. “Sizi bekleyenler” başlığındaki bir düğme başarısız indirmelerinizi tek işlemle yeniden dener, kaç tane olduğunu ve dışarıda bıraktığı varsa nedenini belirtir; oturum açılmasını bekleyen indirmeler ise siz oturum açtığınızda kendiliğinden devam eder."
+      "command-line_lead": "Arroxy terminalde.",
+      "command-line": "arroxy komutu indirme ekler, izler ve duraklatır.",
+      "known-reddit-lists": "Reddit için oturum açmak gerekir. New, Hot ve Rising listeleri indirilmez.",
+      "known-tumblr-limit": "Tumblr'ın herkesin paylaştığı günlük bir sınırı var. “Ayarlar” ekranına kendi anahtarınızı ekleyerek bu sınırı aşabilirsiniz.",
+      "library-types_lead": "Daha iyi dosya adları.",
+      "library-types": "Müzik, dizi, film ve podcast'lerin her biri kendine özgü adlandırılır.",
+      "site-profile_lead": "Her siteye bir profil.",
+      "site-profile": "Profilin yanındaki “Hatırla” kutusunu işaretleyin, site hep o profili kullansın.",
+      "sites_lead": "Yalnızca videolar değil; görseller, galeriler ve mangalar da.",
+      "sites": "Instagram, X, Bluesky, Tumblr, Imgur, DeviantArt ve MangaDex'ten.",
+      "mcp-adapter_lead": "Yapay zekâ ajanınız Arroxy'yi kullanabilir.",
+      "mcp-adapter": "“Ajanlar” ekranından bağlayın.",
+      "queue-troubles_lead": "Takılan birçok indirme için tek düğme.",
+      "queue-troubles": "Aynı nedenle takılanlar tek satırda toplanır."
+    },
+    "v1_0_1": {
+      "old-downloads-again": "Eski SoundCloud ve Bandcamp bağlantıları, tekrar eklerseniz yeniden indirilir.",
+      "old-downloads-remake": "Eski bir indirmeyi kırpmak veya dönüştürmek için onu yeniden indirin.",
+      "earlier-downloads_lead": "Eski indirmeleriniz aktarılır.",
+      "earlier-downloads": "Bitenler “Tamamlananlar” ekranında, kalanlar duraklatılmış olarak bekliyor.",
+      "old-sign-ins_lead": "“Keşfet” oturumlarınız da aktarılır.",
+      "old-sign-ins": "Arroxy hangi sitelerde yeniden oturum açmanız gerektiğini söyler.",
+      "site-messages": "Bir siteden indirme yapılamadığında daha anlaşılır mesajlar.",
+      "window-size": "Pencere, boyutunu hatırlar. Windows'ta bildirim alanındaki simgeye tıklayınca pencere açılır.",
+      "pasted-links": "Yapıştırılan bağlantılar tırnak içinde veya listede olsa da bulunur.",
+      "tool-updates_lead": "yt-dlp kendiliğinden güncellenir.",
+      "tool-updates": "Bozulan siteler daha çabuk düzelir.",
+      "wait-exit-code": "Betiklerde 6 çıkış kodu, indirmenin daha sonra kendiliğinden devam edeceği anlamına gelir."
     }
   }
 }

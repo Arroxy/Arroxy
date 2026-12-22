@@ -1,20 +1,34 @@
 {
   "notes": {
     "v1_0_0": {
-      "command-line_lead": "在命令行中使用 Arroxy",
-      "command-line": "在终端中用 arroxy 命令添加链接、跟踪链接、暂停和继续，让你的脚本和你自己的 AI 智能体也能使用 Arroxy。",
-      "known-reddit-lists": "已知问题：子版块的 New、Hot 和 Rising 列表无法下载，因为 Reddit 会拒绝这些请求。登录 Reddit 后，Top 和 Best 列表、单个帖子和视频都能正常下载；出现这种情况时，Arroxy 会告诉你。",
-      "known-tumblr-limit": "已知问题：所有使用同一下载工具的人共用一个 Tumblr 下载每日额度。额度用完后，你的 Tumblr 下载会等到额度重置，你也可以在“设置”中添加自己的 Tumblr 密钥。",
-      "library-types_lead": "按你要建立的媒体库命名文件",
-      "library-types": "说明它是音乐、剧集、电影、播客、漫画、图片还是其他内容，或者让 Arroxy 根据链接自行判断。Arroxy 会相应地为文件命名和编号。",
-      "site-profile_lead": "每个网站一个预设",
-      "site-profile": "勾选添加栏中预设旁的“记住”，之后来自该网站的每个链接都会使用这个预设，直到你在“网站”页面中更改。未勾选时选择的预设只用于这一次下载。",
-      "sites_lead": "照片、图集和漫画，不只是视频",
-      "sites": "可从 Instagram、X、Bluesky、Tumblr、Imgur、DeviantArt 和 MangaDex 下载，也支持图片的直接链接。",
-      "mcp-adapter_lead": "你的 AI 智能体可以使用 Arroxy 了",
-      "mcp-adapter": "在全新的“智能体”页面中，一键将 Arroxy 添加到支持 MCP 的智能体应用（如 Claude Desktop、Grok Build、VS Code、LM Studio 或 Kiro），或把“智能体”页面显示的提示词交给你的编程智能体（如 Claude Code 或 Codex）。之后，你的智能体就能下载链接和播放列表、跟踪到对应的文件、查明卡住的原因并暂停或重试；在删除任何内容或重新生成你已有的文件之前，智能体应用都会先询问你。",
-      "queue-troubles_lead": "多个下载，一行显示，一次解决",
-      "queue-troubles": "当许多下载因同一原因等待或失败时，“下载”页面会将它们合并为一行，说明原因和数量，而它提供的解决办法（如“立即重试”或“选择文件夹”）会作用于其中每一个。“需要你处理”标题上的按钮可一次重试你失败的下载，并说明数量，如有下载被排除也会说明原因；等待登录的下载会在你登录后自动继续。"
+      "command-line_lead": "在终端里用 Arroxy。",
+      "command-line": "用 arroxy 命令添加、跟踪和暂停下载。",
+      "known-reddit-lists": "Reddit 需要登录。它的 New、Hot 和 Rising 列表无法下载。",
+      "known-tumblr-limit": "Tumblr 有所有人共用的每日限制。在“设置”中填入你自己的密钥即可绕过。",
+      "library-types_lead": "更好的文件名。",
+      "library-types": "音乐、节目、电影和播客各有各的命名方式。",
+      "site-profile_lead": "每个网站都能有自己的预设。",
+      "site-profile": "勾选预设旁的“记住此预设”，该网站就会一直用它。",
+      "sites_lead": "不只是视频，还有图片、图集和漫画。",
+      "sites": "来自 Instagram、X、Bluesky、Tumblr、Imgur、DeviantArt 和 MangaDex。",
+      "mcp-adapter_lead": "你的 AI 智能体可以使用 Arroxy。",
+      "mcp-adapter": "在“智能体”页面连接它。",
+      "queue-troubles_lead": "一个按钮处理多个卡住的下载。",
+      "queue-troubles": "因同一原因卡住的下载合并为一行。"
+    },
+    "v1_0_1": {
+      "old-downloads-again": "重新添加以前的 SoundCloud 和 Bandcamp 链接，会再下载一次。",
+      "old-downloads-remake": "要截取或转换以前的下载，请重新下载。",
+      "earlier-downloads_lead": "你以前的下载会迁移过来。",
+      "earlier-downloads": "下载完的在“已完成”中，其余的保持暂停。",
+      "old-sign-ins_lead": "“探索”中的登录也会迁移过来。",
+      "old-sign-ins": "Arroxy 会告诉你哪些网站需要重新登录。",
+      "site-messages": "无法从某个网站下载时，会更清楚地说明原因。",
+      "window-size": "窗口会记住上次的大小。在 Windows 上，单击通知区域图标即可打开窗口。",
+      "pasted-links": "粘贴的文本中，引号和列表里的链接也能识别。",
+      "tool-updates_lead": "yt-dlp 会自动更新。",
+      "tool-updates": "出问题的网站能更快修复。",
+      "wait-exit-code": "在脚本中，退出代码 6 表示下载稍后会自动继续。"
     }
   }
 }

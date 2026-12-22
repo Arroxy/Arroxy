@@ -1,20 +1,34 @@
 {
   "notes": {
     "v1_0_0": {
-      "command-line_lead": "Arroxy in der Befehlszeile",
-      "command-line": "Links hinzufügen, verfolgen, pausieren und fortsetzen – im Terminal mit dem Befehl arroxy, damit auch Ihre Skripte und Ihr eigener KI-Agent Arroxy nutzen können.",
-      "known-reddit-lists": "Bekanntes Problem: Die Listen „New“, „Hot“ und „Rising“ eines Subreddits werden nicht heruntergeladen, weil Reddit sie verweigert. Die Listen „Top“ und „Best“, einzelne Beiträge und Videos funktionieren, wenn Sie bei Reddit angemeldet sind, und Arroxy weist darauf hin, wenn das passiert.",
-      "known-tumblr-limit": "Bekanntes Problem: Tumblr-Downloads teilen sich ein tägliches Kontingent mit allen, die dasselbe Download-Tool verwenden. Ist es aufgebraucht, warten Ihre Tumblr-Downloads, bis es zurückgesetzt wird, oder Sie fügen unter „Einstellungen“ einen eigenen Tumblr-Schlüssel hinzu.",
-      "library-types_lead": "Dateinamen passend zu dem, was Sie aufbauen",
-      "library-types": "Geben Sie an, ob es Musik, Serien, Filme, Podcasts, Manga, Bilder oder etwas anderes ist, oder lassen Sie Arroxy anhand des Links entscheiden – Arroxy benennt und nummeriert die Dateien passend dazu.",
-      "site-profile_lead": "Ein Profil für jede Website",
-      "site-profile": "Aktivieren Sie „Merken“ neben dem Profil in der Eingabeleiste, und jeder Link von dieser Website erhält es, bis Sie es auf dem Bildschirm „Websites“ ändern. Ein Profil, das ohne Häkchen gewählt wird, gilt nur für diesen Download.",
-      "sites_lead": "Fotos, Galerien und Manga, nicht nur Videos",
-      "sites": "Laden Sie Inhalte von Instagram, X, Bluesky, Tumblr, Imgur, DeviantArt und MangaDex sowie über direkte Bild-Links herunter.",
-      "mcp-adapter_lead": "Ihr KI-Agent kann Arroxy nutzen",
-      "mcp-adapter": "Fügen Sie Arroxy mit einem Klick auf der neuen Seite „Agenten“ zu einer Agenten-App hinzu, die MCP spricht, etwa Claude Desktop, Grok Build, VS Code, LM Studio oder Kiro, oder geben Sie Ihrem Coding-Agenten, etwa Claude Code oder Codex, den Prompt, den „Agenten“ anzeigt. Ihr Agent kann dann Links und Playlists herunterladen, sie bis zu ihren Dateien verfolgen, herausfinden, warum etwas hängt, und es pausieren oder wiederholen; Ihre Agenten-App fragt Sie, bevor der Agent etwas löscht oder eine Datei neu erstellt, die Sie bereits haben.",
-      "queue-troubles_lead": "Eine Zeile und eine Lösung für viele Downloads",
-      "queue-troubles": "Wenn viele Downloads aus demselben Grund warten oder fehlschlagen, zeigt „Downloads“ sie in einer einzigen Zeile an, die Grund und Anzahl nennt, und die angebotene Lösung, etwa „Jetzt versuchen“ oder „Ordner auswählen“, gilt für alle. Eine Schaltfläche an der Überschrift „Wartet auf Sie“ wiederholt Ihre fehlgeschlagenen Downloads auf einmal und nennt dabei die Anzahl und, falls sie welche auslässt, den Grund, und Downloads, die auf eine Anmeldung warten, laufen von selbst weiter, sobald Sie sich anmelden."
+      "command-line_lead": "Arroxy im Terminal.",
+      "command-line": "Mit dem Befehl arroxy Downloads hinzufügen, verfolgen und pausieren.",
+      "known-reddit-lists": "Reddit erfordert eine Anmeldung. Die Listen „New“, „Hot“ und „Rising“ lassen sich nicht herunterladen.",
+      "known-tumblr-limit": "Tumblr hat ein Tageslimit, das sich alle teilen. Mit Ihrem eigenen Schlüssel unter „Einstellungen“ umgehen Sie es.",
+      "library-types_lead": "Bessere Dateinamen.",
+      "library-types": "Musik, Serien, Filme und Podcasts haben jeweils ein eigenes Schema.",
+      "site-profile_lead": "Ein Profil für jede Website.",
+      "site-profile": "Setzen Sie neben dem Profil das Häkchen bei „Merken“, und die Website behält es.",
+      "sites_lead": "Bilder, Galerien und Manga, nicht nur Videos.",
+      "sites": "Von Instagram, X, Bluesky, Tumblr, Imgur, DeviantArt und MangaDex.",
+      "mcp-adapter_lead": "Ihr KI-Agent kann Arroxy nutzen.",
+      "mcp-adapter": "Verbinden Sie ihn unter „Agenten“.",
+      "queue-troubles_lead": "Eine Schaltfläche für viele hängende Downloads.",
+      "queue-troubles": "Was aus demselben Grund hängt, steht in einer Zeile."
+    },
+    "v1_0_1": {
+      "old-downloads-again": "Alte Links von SoundCloud und Bandcamp werden erneut heruntergeladen, wenn Sie sie wieder hinzufügen.",
+      "old-downloads-remake": "Um einen alten Download zu kürzen oder zu konvertieren, laden Sie ihn erneut herunter.",
+      "earlier-downloads_lead": "Ihre alten Downloads kommen mit.",
+      "earlier-downloads": "Fertige stehen unter „Erledigt“, der Rest ist pausiert.",
+      "old-sign-ins_lead": "Ihre Anmeldungen aus „Erkunden“ kommen auch mit.",
+      "old-sign-ins": "Arroxy zeigt, bei welchen Websites Sie sich neu anmelden müssen.",
+      "site-messages": "Klarere Meldungen, wenn der Download von einer Website nicht möglich ist.",
+      "window-size": "Das Fenster merkt sich seine Größe. Unter Windows öffnet es sich per Klick auf das Symbol im Infobereich.",
+      "pasted-links": "Eingefügte Links werden auch in Anführungszeichen und Listen erkannt.",
+      "tool-updates_lead": "yt-dlp aktualisiert sich von selbst.",
+      "tool-updates": "Probleme mit Websites werden schneller behoben.",
+      "wait-exit-code": "In Skripten bedeutet Exit-Code 6, dass ein Download später von selbst weitergeht."
     }
   }
 }

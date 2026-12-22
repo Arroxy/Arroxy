@@ -1,20 +1,34 @@
 {
   "notes": {
     "v1_0_0": {
-      "command-line_lead": "Arroxy dalla riga di comando",
-      "command-line": "Aggiungi link, seguili, mettili in pausa e riprendili da un terminale con il comando arroxy, così anche i tuoi script e il tuo agente IA possono usare Arroxy.",
-      "known-reddit-lists": "Problema noto: gli elenchi Nuovi, Hot e In ascesa di un subreddit non si scaricano, perché Reddit li rifiuta. Gli elenchi Top e Migliori, i singoli post e i video funzionano se hai effettuato l'accesso a Reddit, e Arroxy te lo segnala quando succede.",
-      "known-tumblr-limit": "Problema noto: i download da Tumblr condividono un'unica quota giornaliera con tutti quelli che usano lo stesso strumento di download. Quando si esaurisce, i tuoi download da Tumblr attendono finché non si rinnova, oppure puoi aggiungere una tua chiave Tumblr in Impostazioni.",
-      "library-types_lead": "File con nomi adatti a ciò che stai creando",
-      "library-types": "Indica se si tratta di musica, serie, film, podcast, manga, immagini o altro, oppure lascia che Arroxy lo deduca dal link, e Arroxy darà ai file nomi e numeri adatti al tipo di contenuto.",
-      "site-profile_lead": "Un profilo per ogni sito",
-      "site-profile": "Seleziona «Ricorda» accanto al profilo nella barra di aggiunta e ogni link di quel sito lo userà, finché non lo cambi nella schermata Siti. Un profilo scelto senza selezionare «Ricorda» vale solo per quel download.",
-      "sites_lead": "Foto, gallerie e manga, non solo video",
-      "sites": "Scarica da Instagram, X, Bluesky, Tumblr, Imgur, DeviantArt e MangaDex, e dai link diretti alle immagini.",
-      "mcp-adapter_lead": "Il tuo agente IA può usare Arroxy",
-      "mcp-adapter": "Aggiungi Arroxy con un clic dalla nuova schermata Agenti a un'app per agenti compatibile con MCP, come Claude Desktop, Grok Build, VS Code, LM Studio o Kiro, oppure dai al tuo agente di programmazione, come Claude Code o Codex, il prompt mostrato in Agenti. Il tuo agente potrà quindi scaricare link e playlist, seguirli fino ai loro file, scoprire perché qualcosa è bloccato e metterlo in pausa o riprovare, e la tua app per agenti ti chiederà conferma prima di eliminare qualcosa o di rifare un file che hai già.",
-      "queue-troubles_lead": "Una riga e una soluzione per molti download",
-      "queue-troubles": "Quando molti download restano in attesa o finiscono in errore per lo stesso motivo, la schermata Download li mostra in un'unica riga che indica il motivo e il numero di download, e la soluzione proposta, come “Riprova ora” o “Scegli una cartella”, vale per tutti. Un pulsante sull'intestazione “Da gestire” riprova i tuoi download con errore in un'unica azione, indicando quanti sono e, se ne esclude qualcuno, perché, e i download in attesa di un accesso riprendono da soli appena accedi."
+      "command-line_lead": "Arroxy nel terminale.",
+      "command-line": "Il comando arroxy aggiunge, segue e mette in pausa i download.",
+      "known-reddit-lists": "Reddit richiede l'accesso. I suoi elenchi New, Hot e Rising non si scaricano.",
+      "known-tumblr-limit": "Tumblr ha un limite giornaliero condiviso da tutti. Con una tua chiave in Impostazioni lo eviti.",
+      "library-types_lead": "Nomi file migliori.",
+      "library-types": "Musica, serie, film e podcast hanno ciascuno il proprio stile.",
+      "site-profile_lead": "Un profilo per ogni sito.",
+      "site-profile": "Spunta Ricorda accanto al profilo e il sito lo mantiene.",
+      "sites_lead": "Immagini, gallerie e manga, non solo video.",
+      "sites": "Da Instagram, X, Bluesky, Tumblr, Imgur, DeviantArt e MangaDex.",
+      "mcp-adapter_lead": "Il tuo agente IA può usare Arroxy.",
+      "mcp-adapter": "Collegalo nella schermata Agenti.",
+      "queue-troubles_lead": "Un solo pulsante per tanti download bloccati.",
+      "queue-troubles": "Quelli bloccati per lo stesso motivo condividono una riga."
+    },
+    "v1_0_1": {
+      "old-downloads-again": "I vecchi link di SoundCloud e Bandcamp si scaricano di nuovo se li aggiungi ancora.",
+      "old-downloads-remake": "Per tagliare o convertire un vecchio download, scaricalo di nuovo.",
+      "earlier-downloads_lead": "I tuoi vecchi download ti seguono.",
+      "earlier-downloads": "Quelli finiti sono in Completati, gli altri restano in pausa.",
+      "old-sign-ins_lead": "Anche i tuoi accessi di Esplora ti seguono.",
+      "old-sign-ins": "Arroxy ti dice in quali siti devi accedere di nuovo.",
+      "site-messages": "Messaggi più chiari quando non è possibile scaricare da un sito.",
+      "window-size": "La finestra ricorda le sue dimensioni. Su Windows si apre con un clic sull'icona nell'area di notifica.",
+      "pasted-links": "I link incollati vengono rilevati anche tra virgolette e negli elenchi.",
+      "tool-updates_lead": "yt-dlp si aggiorna da solo.",
+      "tool-updates": "I siti che smettono di funzionare vengono sistemati più in fretta.",
+      "wait-exit-code": "Negli script, il codice di uscita 6 significa che un download riprenderà da solo più tardi."
     }
   }
 }

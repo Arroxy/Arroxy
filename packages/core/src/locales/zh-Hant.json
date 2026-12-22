@@ -1,20 +1,34 @@
 {
   "notes": {
     "v1_0_0": {
-      "command-line_lead": "在命令列使用 Arroxy",
-      "command-line": "在終端機中使用 arroxy 指令新增連結、追蹤下載進度、暫停及繼續，讓您的指令碼和您自己的 AI 代理程式也能使用 Arroxy。",
-      "known-reddit-lists": "已知問題：Reddit 子版的 New、Hot 和 Rising 清單無法下載，因為 Reddit 會拒絕這些要求。登入 Reddit 後，Top 和 Best 清單、單篇貼文和影片都能下載；遇到這個問題時，Arroxy 會告訴您。",
-      "known-tumblr-limit": "已知問題：Tumblr 下載與所有使用同一下載工具的人共用同一份每日額度。額度用完時，您的 Tumblr 下載會等到額度重設，您也可以在「設定」中新增自己的 Tumblr 金鑰。",
-      "library-types_lead": "依您要建立的媒體櫃命名檔案",
-      "library-types": "指定內容是音樂、節目、電影、Podcast、漫畫、圖片或其他類型，或讓 Arroxy 依連結自行判斷。Arroxy 會據此為檔案命名和編號。",
-      "site-profile_lead": "每個網站各有預設集",
-      "site-profile": "勾選新增列中預設集旁的「記住」，之後來自該網站的每個連結都會套用它，直到您在「網站」頁面中變更為止。未勾選時選擇的預設集只套用於該次下載。",
-      "sites_lead": "照片、相簿和漫畫，不只是影片",
-      "sites": "可從 Instagram、X、Bluesky、Tumblr、Imgur、DeviantArt 和 MangaDex 下載，也能從圖片的直接連結下載。",
-      "mcp-adapter_lead": "您的 AI 代理程式也能使用 Arroxy",
-      "mcp-adapter": "在全新的「代理程式」頁面中按一下，即可將 Arroxy 加入支援 MCP 的代理程式應用程式（例如 Claude Desktop、Grok Build、VS Code、LM Studio 或 Kiro），或將「代理程式」顯示的提示詞交給您的程式設計代理程式（例如 Claude Code 或 Codex）。之後，您的代理程式就能下載連結和播放清單、追蹤至對應的檔案、查明卡住的原因並暫停或重試。在刪除任何內容或重新製作您已有的檔案之前，代理程式應用程式都會先詢問您。",
-      "queue-troubles_lead": "多個下載，一列顯示、一次修正",
-      "queue-troubles": "當許多下載因同一原因等待或失敗時，「下載」會將它們顯示為一列，說明原因和數量，而它提供的修正方式（例如「立即嘗試」或「選擇資料夾」）會套用到其中每一個。「需要您處理」標題上的按鈕可一次重試您失敗的下載並說明數量，凡是未重試的下載，都會說明原因；等待登入的下載會在您登入後自動繼續。"
+      "command-line_lead": "在終端機使用 Arroxy。",
+      "command-line": "用 arroxy 指令新增、追蹤和暫停下載。",
+      "known-reddit-lists": "Reddit 需要登入。它的 New、Hot 和 Rising 清單無法下載。",
+      "known-tumblr-limit": "Tumblr 有所有人共用的每日限制。在「設定」中填入您自己的金鑰即可避開。",
+      "library-types_lead": "更好的檔案名稱。",
+      "library-types": "音樂、節目、電影和 Podcast 各有自己的命名方式。",
+      "site-profile_lead": "每個網站都能有自己的預設集。",
+      "site-profile": "勾選預設集旁的「記住」，該網站就會一直使用它。",
+      "sites_lead": "不只影片，還有圖片、圖庫和漫畫。",
+      "sites": "來自 Instagram、X、Bluesky、Tumblr、Imgur、DeviantArt 和 MangaDex。",
+      "mcp-adapter_lead": "您的 AI 代理程式可以使用 Arroxy。",
+      "mcp-adapter": "在「代理程式」畫面連接它。",
+      "queue-troubles_lead": "一個按鈕處理多個卡住的下載。",
+      "queue-troubles": "因相同原因卡住的下載會合併成一列。"
+    },
+    "v1_0_1": {
+      "old-downloads-again": "重新加入以前的 SoundCloud 和 Bandcamp 連結，會再下載一次。",
+      "old-downloads-remake": "若要剪輯或轉換以前的下載，請重新下載。",
+      "earlier-downloads_lead": "您以前的下載會移轉過來。",
+      "earlier-downloads": "下載完的在「已完成」中，其餘的保持暫停。",
+      "old-sign-ins_lead": "「探索」中的登入也會移轉過來。",
+      "old-sign-ins": "Arroxy 會告訴您哪些網站需要重新登入。",
+      "site-messages": "無法從網站下載時，顯示的訊息更清楚了。",
+      "window-size": "視窗會記住上次的大小。在 Windows 上，按一下系統匣圖示即可開啟視窗。",
+      "pasted-links": "貼上的內容中，引號和清單裡的連結現在也找得到。",
+      "tool-updates_lead": "yt-dlp 會自動更新。",
+      "tool-updates": "出問題的網站能更快修好。",
+      "wait-exit-code": "在指令碼中，結束代碼 6 表示下載稍後會自動繼續。"
     }
   }
 }

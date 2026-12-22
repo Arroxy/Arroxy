@@ -25874,197 +25874,231 @@
   },
   "core": {
     "notes.v1_0_0.command-line_lead": {
-      "hash": "68ce7a9514f02ed9",
-      "meaning": "7da9f69c2adf36a3",
-      "terms": {
-        "command line": "ligne de commande"
-      },
+      "hash": "a86d63660a235756",
+      "meaning": "c6bb3ee4d544b384",
       "review": "ok",
-      "back": "Arroxy on the command line"
+      "back": "Arroxy in the terminal."
     },
     "notes.v1_0_0.command-line": {
-      "hash": "023855ff36112163",
-      "meaning": "2e3d41541b1c604e",
-      "terms": {
-        "link": "lien",
-        "resume": "reprendre"
-      },
-      "review": "ok",
-      "back": "Add links, follow them, pause them and resume them from a terminal with the arroxy command, so that your scripts and your own AI agent can also use Arroxy.",
-      "polished": true
-    },
-    "notes.v1_0_0.import": {
-      "hash": "2b6d75334aac855b",
-      "meaning": "ebd5c9badbd60e5b",
-      "terms": {
-        "download": "téléchargement",
-        "queue": "file d'attente",
-        "profile": "profil",
-        "sign-in": "connexion",
-        "link": "lien",
-        "Explore": "Explorer"
-      },
-      "review": "ok",
-      "back": "If you used the old Arroxy, the new version offers on first launch to carry over your settings, profiles and sign-in sources, after showing a preview. Your queue, history and Explore sign-ins are left behind, so a link that has already been downloaded will download again if you paste it again.",
-      "notes": "Use « si vous le recollez » to avoid repeating « à nouveau » and « de nouveau ».",
-      "polished": true
-    },
-    "notes.v1_0_0.known-reddit-lists": {
-      "hash": "b6cd96fadb75ded3",
-      "meaning": "0405eb001972f970",
-      "terms": {
-        "download": "téléchargement",
-        "list": "liste",
-        "video": "vidéo",
-        "post": "publication"
-      },
-      "review": "ok",
-      "back": "Known issue: A subreddit's New, Hot and Rising lists won't download because Reddit rejects them. Top and Best lists, individual posts and videos work if you're signed in to Reddit, and Arroxy lets you know when this happens."
-    },
-    "notes.v1_0_0.known-tumblr-limit": {
-      "hash": "718bd5a084077048",
-      "meaning": "042c724f66bfbd27",
-      "terms": {
-        "download": "téléchargement",
-        "tool": "outil",
-        "allowance": "quota",
-        "Settings": "Paramètres"
-      },
-      "review": "ok",
-      "back": "Known issue: Tumblr downloads share a single daily quota with everyone using the same downloader. When the quota is used up, your Tumblr downloads wait for it to reset unless you add your own Tumblr key in Settings."
-    },
-    "notes.v1_0_0.library-types_lead": {
-      "hash": "f5f59d371f1f804e",
-      "meaning": "c7bc803b2db50824",
-      "review": "ok",
-      "back": "File names suited to what you create",
-      "polished": true
-    },
-    "notes.v1_0_0.library-types": {
-      "hash": "0aea11539c0e02d6",
-      "meaning": "3964fc667e8ee932",
-      "terms": {
-        "picture": "image",
-        "link": "lien"
-      },
-      "review": "ok",
-      "back": "Specify whether it is music, series, movies, podcasts, manga, images or something else, or let Arroxy infer it from the link. Arroxy then names and numbers the files accordingly.",
-      "polished": true
-    },
-    "notes.v1_0_0.site-profile_lead": {
-      "hash": "bdbada8021ac86fb",
-      "meaning": "f21d51ee35e54fcf",
-      "terms": {
-        "profile": "profil"
-      },
-      "review": "ok",
-      "back": "A profile for each site"
-    },
-    "notes.v1_0_0.site-profile": {
-      "hash": "94f554c7da16e95c",
-      "meaning": "916cc5e0f5fe1861",
-      "terms": {
-        "download": "téléchargement",
-        "profile": "profil",
-        "link": "lien",
-        "Sites": "Sites"
-      },
-      "review": "ok",
-      "back": "Check Remember next to the profile in the add bar, and every link from that site will use it until you change it on the Sites screen. If you leave Remember unchecked, the selected profile applies only to that download.",
-      "notes": "Use « ce profil s’appliquera à chaque lien de ce site » for a more natural phrasing.",
-      "polished": true
-    },
-    "notes.v1_0_0.sites_lead": {
-      "hash": "fb5c41893abf046d",
-      "meaning": "0260fa0452d45459",
-      "terms": {
-        "video": "vidéo"
-      },
-      "review": "ok",
-      "back": "Photos, galleries and manga, not just videos"
-    },
-    "notes.v1_0_0.sites": {
-      "hash": "6019002e15c32fe6",
-      "meaning": "67ca597254d936db",
-      "terms": {
-        "download": "téléchargement",
-        "link": "lien",
-        "image": "image"
-      },
-      "review": "ok",
-      "back": "Download from Instagram, X, Bluesky, Tumblr, Imgur, DeviantArt and MangaDex, as well as from direct links to images.",
-      "polished": true
-    },
-    "notes.v1_0_0.mcp-adapter_lead": {
-      "hash": "5eced501790f5665",
-      "meaning": "2e0fec420fba56f4",
-      "review": "ok",
-      "back": "Your AI agent can use Arroxy"
-    },
-    "notes.v1_0_0.mcp-adapter": {
-      "hash": "566ed3524136ca20",
-      "meaning": "f5e655aef8b0ec4c",
-      "terms": {
-        "download": "téléchargement",
-        "playlist": "playlist",
-        "link": "lien",
-        "retry": "réessayer",
-        "app": "application"
-      },
-      "review": "ok",
-      "back": "Add Arroxy in one click from the new Agents screen to an MCP-compatible agent application, such as Claude Desktop, Grok Build, VS Code, LM Studio or Kiro, or give your programming agent, such as Claude Code or Codex, the prompt shown in Agents. Your agent can then download links and playlists, follo"
-    },
-    "notes.v1_0_0.mcp-questions": {
-      "hash": "e3019aa4eefffc49",
-      "meaning": "33e3de6c09ad907a",
-      "terms": {
-        "download": "téléchargement",
-        "playlist": "playlist",
-        "question": "question",
-        "app": "application",
-        "entry": "entrée",
-        "answer": "réponse"
-      },
-      "review": "ok",
-      "back": "When a download asks a question, such as the type of result to create or the entries of a playlist to take, an AI agent application that shows forms asks it to you in a form when it lends itself to one, and refusing it amounts to choosing Don't download in Arroxy; otherwise, the agent receives the q"
-    },
-    "notes.v1_0_0.mcp-site-text-marked": {
-      "hash": "f47c6d1c75e045fd",
-      "meaning": "9001686243d89bf1",
-      "terms": {
-        "video": "vidéo"
-      },
-      "review": "ok",
-      "back": "Text that comes from a website, such as a video's title or the name of the person who put it online, reaches your AI agent via MCP marked as coming from the site, so that a page can't pass its words off as your instructions."
-    },
-    "notes.v1_0_0.queue-troubles_lead": {
-      "hash": "079c606e36fa6273",
-      "meaning": "f1ea4437696dd49d",
+      "hash": "c9dd8795fef50898",
+      "meaning": "123b8c523ecfdd5b",
       "terms": {
         "download": "téléchargement"
       },
       "review": "ok",
-      "back": "A single line and a single solution for many downloads"
+      "back": "The arroxy command adds, follows and pauses downloads."
     },
-    "notes.v1_0_0.queue-troubles": {
-      "hash": "f1ae2af7251a8778",
-      "meaning": "078d7391a317a06f",
+    "notes.v1_0_0.known-reddit-lists": {
+      "hash": "8b5630f7665539bd",
+      "meaning": "0d6814d3ce082640",
       "terms": {
         "download": "téléchargement",
         "sign-in": "connexion",
-        "folder": "dossier",
-        "retry": "réessayer",
-        "Downloads": "Téléchargements"
+        "list": "liste"
       },
       "review": "ok",
-      "back": "When many downloads are waiting or have failed for the same reason, Downloads groups them on one row showing the reason and number of downloads. The fix offered, such as “Retry now” or “Choose a folder,” applies to each of them. A button on the “Action required” header retries your failed downloads ",
-      "notes": "Start the second sentence with the « Action requise » heading and use a parallel construction for the retry button and automatic resumption to make the long sentence easier to follow.",
+      "back": "Reddit requires a sign-in. Its New, Hot and Rising lists don't download."
+    },
+    "notes.v1_0_0.known-tumblr-limit": {
+      "hash": "5a65c2cc85f6b8f9",
+      "meaning": "d81dd3d947fe446f",
+      "terms": {
+        "limit": "limite",
+        "Settings": "Paramètres"
+      },
+      "review": "ok",
+      "back": "Tumblr has a daily limit shared by everyone. With your own key in Settings, you escape it."
+    },
+    "notes.v1_0_0.library-types_lead": {
+      "hash": "ba988248d8b71ab7",
+      "meaning": "994120a0f288a862",
+      "terms": {
+        "file name": "nom de fichier"
+      },
+      "review": "ok",
+      "back": "Better file names."
+    },
+    "notes.v1_0_0.library-types": {
+      "hash": "853bbd38473d6645",
+      "meaning": "307c0af2af4cc023",
+      "review": "ok",
+      "back": "Music, series, films and podcasts each have their own style."
+    },
+    "notes.v1_0_0.site-profile_lead": {
+      "hash": "885ef89310496178",
+      "meaning": "6249663aa4fb62a9",
+      "terms": {
+        "profile": "profil"
+      },
+      "review": "ok",
+      "back": "A profile for each site."
+    },
+    "notes.v1_0_0.site-profile": {
+      "hash": "cd928a74ae1b6c7e",
+      "meaning": "bba20c4fcdebac4e",
+      "terms": {
+        "profile": "profil"
+      },
+      "review": "ok",
+      "back": "Tick Remember beside the profile, and the site keeps it."
+    },
+    "notes.v1_0_0.sites_lead": {
+      "hash": "12e6627b292888e2",
+      "meaning": "da62770a3e4dce93",
+      "terms": {
+        "video": "vidéo",
+        "picture": "image"
+      },
+      "review": "ok",
+      "back": "Pictures, galleries and manga, not only videos."
+    },
+    "notes.v1_0_0.sites": {
+      "hash": "d26e4191e672e51f",
+      "meaning": "c1301018626cd40a",
+      "review": "ok",
+      "back": "From Instagram, X, Bluesky, Tumblr, Imgur, DeviantArt and MangaDex."
+    },
+    "notes.v1_0_0.mcp-adapter_lead": {
+      "hash": "6da7b153ee2e7970",
+      "meaning": "c77d037908c976ee",
+      "review": "ok",
+      "back": "Your AI agent can use Arroxy."
+    },
+    "notes.v1_0_0.mcp-adapter": {
+      "hash": "39884706227f07e5",
+      "meaning": "aefc3726c7150e09",
+      "review": "ok",
+      "back": "Connect it from the Agents screen."
+    },
+    "notes.v1_0_0.queue-troubles_lead": {
+      "hash": "49e9f7abc5b20ac0",
+      "meaning": "21ddebd469c9edfa",
+      "terms": {
+        "download": "téléchargement"
+      },
+      "review": "ok",
+      "back": "A single button for several stuck downloads."
+    },
+    "notes.v1_0_0.queue-troubles": {
+      "hash": "1eed848813e63fe4",
+      "meaning": "a949a238d222c82d",
+      "review": "ok",
+      "back": "Those that are stuck for the same reason share a row."
+    },
+    "notes.v1_0_1.old-downloads-again": {
+      "hash": "d5a8e5118662e9cb",
+      "meaning": "9093b021b3804e62",
+      "terms": {
+        "download": "téléchargement",
+        "link": "lien"
+      },
+      "review": "ok",
+      "back": "Old SoundCloud and Bandcamp links download again if you add them again.",
       "polished": true
+    },
+    "notes.v1_0_1.old-downloads-remake": {
+      "hash": "b84531f00a489128",
+      "meaning": "b65e1214ee628b4d",
+      "terms": {
+        "download": "téléchargement",
+        "convert": "convertir"
+      },
+      "review": "ok",
+      "back": "To trim or convert an old download, download it again."
+    },
+    "notes.v1_0_1.earlier-downloads_lead": {
+      "hash": "f0a7eaddecf171b8",
+      "meaning": "b96f3940f9304426",
+      "terms": {
+        "download": "téléchargement"
+      },
+      "review": "ok",
+      "back": "Your old downloads come along with you."
+    },
+    "notes.v1_0_1.earlier-downloads": {
+      "hash": "751a2d998c747bb8",
+      "meaning": "9c4aaefd8b0251e1",
+      "terms": {
+        "paused": "en pause",
+        "Done": "Terminés"
+      },
+      "review": "ok",
+      "back": "Those that are finished are in Done, the others wait paused."
+    },
+    "notes.v1_0_1.old-sign-ins_lead": {
+      "hash": "fac251afb4ba5291",
+      "meaning": "038bcbf4769cb77a",
+      "terms": {
+        "sign-in": "connexion",
+        "Explore": "Explorer"
+      },
+      "review": "ok",
+      "back": "Your Explore sign-ins come along too."
+    },
+    "notes.v1_0_1.old-sign-ins": {
+      "hash": "6c956f1635f18215",
+      "meaning": "e258c1d8971b82f5",
+      "review": "ok",
+      "back": "Arroxy shows the sites where you must sign in again."
+    },
+    "notes.v1_0_1.tool-updates_lead": {
+      "hash": "aaa99678eed9d677",
+      "meaning": "8d0d4d5335bb6138",
+      "terms": {
+        "update": "mise à jour"
+      },
+      "review": "ok",
+      "back": "yt-dlp updates all by itself."
+    },
+    "notes.v1_0_1.tool-updates": {
+      "hash": "6dc756215e6ca49a",
+      "meaning": "ceae0f7b1d5fa72e",
+      "review": "ok",
+      "back": "Sites that no longer work are repaired faster."
+    },
+    "notes.v1_0_1.wait-exit-code": {
+      "hash": "0eed8c264b931f5c",
+      "meaning": "3950e13e3ad0b6fc",
+      "terms": {
+        "download": "téléchargement"
+      },
+      "review": "ok",
+      "back": "In scripts, exit code 6 means that a download will resume by itself later."
+    },
+    "notes.v1_0_1.site-messages": {
+      "hash": "4493e30896e02c60",
+      "meaning": "32867ba7ff70ed04",
+      "terms": {
+        "message": "message"
+      },
+      "review": "ok",
+      "back": "Clearer messages when downloading from a site is impossible."
+    },
+    "notes.v1_0_1.window-size": {
+      "hash": "9474ce8301e03928",
+      "meaning": "f5fb90e80cf3319c",
+      "terms": {
+        "tray": "zone de notification",
+        "icon": "icône"
+      },
+      "review": "ok",
+      "back": "The window keeps its size in memory. On Windows, it opens with one click on the icon in the notification area.",
+      "polished": true
+    },
+    "notes.v1_0_1.pasted-links": {
+      "hash": "a1a71cf73cfe3875",
+      "meaning": "a813e7dc2dc38df7",
+      "terms": {
+        "list": "liste",
+        "link": "lien"
+      },
+      "review": "ok",
+      "back": "Pasted links are also detected between quotation marks and in lists."
     }
   },
   "models": {
-    "translate": "default",
-    "review": "gpt-6.2-sol"
+    "review": "opus",
+    "translate": "default"
   },
   "glossary": {
     "download": "téléchargement",

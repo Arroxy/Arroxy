@@ -1,1 +1,0 @@
-Old downloads from SoundCloud, Bandcamp and short share links show in Downloads too, but Arroxy can't tell that you already have them, so adding one of those links again downloads it again.

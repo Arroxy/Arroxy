@@ -10888,6 +10888,9 @@
           "welcome",
           "updated",
           "updated_asks",
+          "old_data_asks",
+          "old_data_came",
+          "failed_before",
           "update_available",
           "update_not_downloaded",
           "earlier_entries",
@@ -10988,7 +10991,10 @@
           "language_offer": "Want Arroxy in {language}?",
           "welcome": "This device hasn't finished first start",
           "updated": "Arroxy {version} is installed",
-          "updated_asks": "Arroxy {version} is installed. Your settings and profiles from your earlier Arroxy haven't come over: choose what comes over, or start fresh",
+          "updated_asks": "Arroxy {version} is installed. What you had in your earlier Arroxy hasn't come over: choose what comes over, or start fresh",
+          "old_data_asks": "Arroxy can now bring over more from your earlier Arroxy: choose what comes over, or leave it behind",
+          "old_data_came": "From your earlier Arroxy",
+          "failed_before": "It failed in your earlier Arroxy",
           "update_available": "Arroxy {version} is available; you have {current}",
           "update_not_downloaded": "Arroxy {version} didn't download: {why}",
           "earlier_entries": "The edit applies from today; earlier entries can be added once",
@@ -11018,6 +11024,7 @@
           "no_tool_for_platform",
           "own_tool_missing",
           "live_not_supported_yet",
+          "not_live",
           "geo_restricted",
           "blocked_in_country",
           "drm",
@@ -11060,6 +11067,7 @@
           "no_tool_for_platform": "{tool} has no build for this computer",
           "own_tool_missing": "Your own {tool} isn't at {path}",
           "live_not_supported_yet": "This is a live stream, which Arroxy can't record yet",
+          "not_live": "This channel isn't live now",
           "geo_restricted": "{site} doesn't show this in the country this computer connects from",
           "blocked_in_country": "A rights holder blocked this at {site} in the country this computer connects from",
           "drm": "{site} serves this only with copy protection, which Arroxy can't download",
@@ -11099,8 +11107,11 @@
           "replace_unfinished",
           "day_open",
           "route_down",
+          "proxy_unusable",
           "system_proxy_down",
           "sign_in",
+          "page_unread",
+          "turned_away",
           "account_check",
           "not_yet",
           "not_yet_untimed",
@@ -11128,8 +11139,11 @@
           "replace_unfinished": "Waiting to finish tidying an earlier copy of this file",
           "day_open": "Waiting until every entry of {day} is listed",
           "route_down": "The route is down",
+          "proxy_unusable": "{why, select, socks4 {Arroxy doesn't support SOCKS4 proxies} kind {Arroxy doesn't support this type of proxy} unreadable {Arroxy can't read your proxy's address} other {Arroxy can't use your proxy}}",
           "system_proxy_down": "This computer's proxy isn't answering",
           "sign_in": "Waiting for a sign-in to {site}",
+          "page_unread": "Can't read {site} yet",
+          "turned_away": "{site} didn't let us in",
           "account_check": "{site} wants you to confirm it's you",
           "not_yet": "Not available until {at}",
           "not_yet_untimed": "Not released yet; {site} hasn't said when",
@@ -16779,13 +16793,48 @@
       },
       "ImportGroup": {
         "type": "string",
-        "enum": ["downloads", "network", "preferences", "sign_in", "tools"],
+        "enum": [
+          "downloads",
+          "network",
+          "preferences",
+          "sign_in",
+          "tools",
+          "old_downloads",
+          "explore_sign_ins"
+        ],
         "x-values": {
           "downloads": "Download folder, file names and download preferences",
-          "network": "Proxy, speed limit, pacing and connections",
+          "network": "Proxy and speed limit",
           "preferences": "Look, language, shortcut, clipboard, tray and finished downloads",
           "sign_in": "Where sign-ins come from: a cookies file or a browser",
-          "tools": "Your own yt-dlp and FFmpeg"
+          "tools": "Your own yt-dlp and FFmpeg",
+          "old_downloads": "Your downloads",
+          "explore_sign_ins": "Sign-ins you made in Explore"
+        }
+      },
+      "ImportFailed": {
+        "type": "string",
+        "enum": [
+          "permission",
+          "io",
+          "not_a_file",
+          "timed_out",
+          "too_large",
+          "unparsable",
+          "interrupted",
+          "error",
+          "gone"
+        ],
+        "x-values": {
+          "permission": "Arroxy isn't allowed to read old Arroxy's settings",
+          "io": "Old Arroxy's settings couldn't be read",
+          "not_a_file": "Old Arroxy's settings aren't a file",
+          "timed_out": "Reading old Arroxy's settings took too long",
+          "too_large": "Old Arroxy's settings file is too large",
+          "unparsable": "Old Arroxy's settings file is damaged",
+          "interrupted": "The import stopped before it finished",
+          "error": "The import ran into an error",
+          "gone": "Old Arroxy's settings are no longer there"
         }
       },
       "EditItem": {
@@ -24783,6 +24832,28 @@
                     "x-values": {
                       "true": "Yes"
                     }
+                  },
+                  "signIns": {
+                    "type": "object",
+                    "properties": {
+                      "copied": {
+                        "type": "boolean",
+                        "enum": [true],
+                        "x-values": {
+                          "true": "Yes"
+                        }
+                      },
+                      "spared": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "failed": {
+                        "$ref": "#/$defs/ImportFailed"
+                      }
+                    },
+                    "additionalProperties": false
                   }
                 },
                 "additionalProperties": false
@@ -37081,6 +37152,72 @@
                 "enum": ["bring_over_everything"],
                 "x-values": {
                   "bring_over_everything": "Bring over everything"
+                }
+              },
+              "params": {
+                "not": {
+                  "type": "null"
+                }
+              },
+              "message": {
+                "type": "string"
+              },
+              "call": {
+                "$ref": "#/$defs/Call"
+              },
+              "slots": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Slot"
+                }
+              },
+              "reach": {
+                "$ref": "#/$defs/Tally"
+              },
+              "leftOut": {
+                "$ref": "#/$defs/Tally"
+              },
+              "size": {
+                "$ref": "#/$defs/Size"
+              },
+              "confirm": {
+                "type": "boolean",
+                "enum": [true],
+                "x-values": {
+                  "true": "Yes"
+                }
+              },
+              "deletes": {
+                "type": "boolean",
+                "enum": [true],
+                "x-values": {
+                  "true": "Yes"
+                }
+              },
+              "changes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ChoiceChange"
+                }
+              },
+              "outcome": {
+                "$ref": "#/$defs/ActionSort"
+              },
+              "unavailable": {
+                "$ref": "#/$defs/ResultState"
+              }
+            },
+            "required": ["code", "message"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["leave_behind"],
+                "x-values": {
+                  "leave_behind": "Leave it behind"
                 }
               },
               "params": {
@@ -49816,6 +49953,7 @@
           "sign_in",
           "age",
           "members",
+          "premium",
           "private"
         ],
         "x-values": {
@@ -49836,6 +49974,7 @@
           "sign_in": "The site told the downloader to sign in",
           "age": "The site told the downloader that this is age-restricted",
           "members": "The site told the downloader that this is for members",
+          "premium": "The site told the downloader that this is for Premium members",
           "private": "The site told the downloader that this is private"
         }
       },
@@ -49875,6 +50014,7 @@
           "sign_in",
           "age",
           "members",
+          "premium",
           "private",
           "unknown",
           "connection",
@@ -49891,6 +50031,7 @@
           "sign_in": "The site shows this only to people who are signed in",
           "age": "The site shows this only to accounts old enough to see it",
           "members": "The site shows this only to members",
+          "premium": "The site plays this only to its Premium members",
           "private": "The site shows this only to accounts its owner lets in",
           "unknown": "No downloader got this signed out, and the cause isn't known",
           "connection": "The site turned this computer's connection away while it wasn't signed in",
@@ -49998,17 +50139,20 @@
           "explore_sign_ins",
           "browser_sites",
           "custom_pacing",
+          "own_pace",
           "socks4_proxy",
           "proxy_unfit",
           "retry_count",
           "ffprobe_only",
           "hotkey_unfit",
           "template_unfit",
+          "template_site",
           "profile_subfolder",
           "icon_unfit",
           "inside_old_folder",
           "refused",
-          "kept_yours"
+          "kept_yours",
+          "explore_hidden"
         ],
         "x-values": {
           "queue": "Your queue",
@@ -50016,42 +50160,42 @@
           "explore_sign_ins": "Sign-ins made in Explore",
           "browser_sites": "The sites that read your browser's sign-ins",
           "custom_pacing": "Your own pacing",
+          "own_pace": "How many downloads at once and how gently: these start as Arroxy's own",
           "socks4_proxy": "A SOCKS4 proxy",
           "proxy_unfit": "A proxy address Arroxy can't use",
           "retry_count": "The retry count: Arroxy retries on its own",
           "ffprobe_only": "Your own ffprobe without your own FFmpeg",
           "hotkey_unfit": "A download shortcut Arroxy can't use",
           "template_unfit": "A file name template Arroxy can't use",
+          "template_site": "The site's address in file names, which is the site's short name here",
           "profile_subfolder": "A profile's subfolder",
           "icon_unfit": "A profile's icon",
           "inside_old_folder": "A file inside old Arroxy's folder",
           "refused": "A setting Arroxy refused",
-          "kept_yours": "One you had already changed here, which stays as you set it"
+          "kept_yours": "One you had already changed here, which stays as you set it",
+          "explore_hidden": "Explore turned off: it always shows here"
         }
       },
-      "ImportFailed": {
+      "ImportState": {
         "type": "string",
-        "enum": [
-          "permission",
-          "io",
-          "not_a_file",
-          "timed_out",
-          "too_large",
-          "unparsable",
-          "interrupted",
-          "error",
-          "gone"
-        ],
+        "enum": ["offered", "left", "waiting", "done", "failed"],
         "x-values": {
-          "permission": "Arroxy isn't allowed to read old Arroxy's settings",
-          "io": "Old Arroxy's settings couldn't be read",
-          "not_a_file": "Old Arroxy's settings aren't a file",
-          "timed_out": "Reading old Arroxy's settings took too long",
-          "too_large": "Old Arroxy's settings file is too large",
-          "unparsable": "Old Arroxy's settings file is damaged",
-          "interrupted": "The import stopped before it finished",
-          "error": "The import ran into an error",
-          "gone": "Old Arroxy's settings are no longer there"
+          "offered": "Waits for the answer",
+          "left": "Not picked, so it stays in old Arroxy's folder",
+          "waiting": "Coming over",
+          "done": "Came over",
+          "failed": "Couldn't come over"
+        }
+      },
+      "ImportSiteState": {
+        "type": "string",
+        "enum": ["brings", "ended", "kept_yours", "came", "again"],
+        "x-values": {
+          "brings": "Its sign-in can come over",
+          "ended": "Its sign-in had already ended",
+          "kept_yours": "Already signed in here, which stays",
+          "came": "Signed in here now",
+          "again": "Needs signing in again"
         }
       },
       "UpdateNotDownloaded": {
@@ -51082,6 +51226,25 @@
                             "enum": ["live_not_supported_yet"],
                             "x-values": {
                               "live_not_supported_yet": "This is a live stream, which Arroxy can't record yet"
+                            }
+                          },
+                          "params": {
+                            "not": {
+                              "type": "null"
+                            }
+                          }
+                        },
+                        "required": ["code"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["not_live"],
+                            "x-values": {
+                              "not_live": "This channel isn't live now"
                             }
                           },
                           "params": {
@@ -52848,6 +53011,33 @@
                         "properties": {
                           "code": {
                             "type": "string",
+                            "enum": ["proxy_unusable"],
+                            "x-values": {
+                              "proxy_unusable": "{why, select, socks4 {Arroxy doesn't support SOCKS4 proxies} kind {Arroxy doesn't support this type of proxy} unreadable {Arroxy can't read your proxy's address} other {Arroxy can't use your proxy}}"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "route": {
+                                "type": "string"
+                              },
+                              "why": {
+                                "$ref": "#/$defs/RouteAddressRefusal"
+                              }
+                            },
+                            "required": ["route", "why"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
                             "enum": ["system_proxy_down"],
                             "x-values": {
                               "system_proxy_down": "This computer's proxy isn't answering"
@@ -52911,6 +53101,115 @@
                               }
                             },
                             "required": ["site", "why", "tried"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["page_unread"],
+                            "x-values": {
+                              "page_unread": "Can't read {site} yet"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              },
+                              "tool": {
+                                "type": "string"
+                              },
+                              "own": {
+                                "type": "boolean"
+                              },
+                              "signIn": {
+                                "type": "boolean"
+                              },
+                              "tried": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "engine": {
+                                      "type": "string"
+                                    },
+                                    "identity": {
+                                      "$ref": "#/$defs/Identity"
+                                    },
+                                    "answer": {
+                                      "$ref": "#/$defs/TryAnswer"
+                                    },
+                                    "said": {
+                                      "type": "string",
+                                      "x-site-text": true
+                                    }
+                                  },
+                                  "required": ["engine", "identity", "answer"],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": ["site", "tool", "tried"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["turned_away"],
+                            "x-values": {
+                              "turned_away": "{site} didn't let us in"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              },
+                              "bot": {
+                                "type": "boolean"
+                              },
+                              "signIn": {
+                                "type": "boolean"
+                              },
+                              "tried": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "engine": {
+                                      "type": "string"
+                                    },
+                                    "identity": {
+                                      "$ref": "#/$defs/Identity"
+                                    },
+                                    "answer": {
+                                      "$ref": "#/$defs/TryAnswer"
+                                    },
+                                    "said": {
+                                      "type": "string",
+                                      "x-site-text": true
+                                    }
+                                  },
+                                  "required": ["engine", "identity", "answer"],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": ["site", "tried"],
                             "additionalProperties": false
                           }
                         },
@@ -53906,6 +54205,25 @@
                             "enum": ["live_not_supported_yet"],
                             "x-values": {
                               "live_not_supported_yet": "This is a live stream, which Arroxy can't record yet"
+                            }
+                          },
+                          "params": {
+                            "not": {
+                              "type": "null"
+                            }
+                          }
+                        },
+                        "required": ["code"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["not_live"],
+                            "x-values": {
+                              "not_live": "This channel isn't live now"
                             }
                           },
                           "params": {
@@ -55468,6 +55786,25 @@
                             "enum": ["live_not_supported_yet"],
                             "x-values": {
                               "live_not_supported_yet": "This is a live stream, which Arroxy can't record yet"
+                            }
+                          },
+                          "params": {
+                            "not": {
+                              "type": "null"
+                            }
+                          }
+                        },
+                        "required": ["code"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["not_live"],
+                            "x-values": {
+                              "not_live": "This channel isn't live now"
                             }
                           },
                           "params": {
@@ -59946,6 +60283,9 @@
                             "profile": {
                               "type": "string"
                             },
+                            "template": {
+                              "type": "string"
+                            },
                             "path": {
                               "type": "string"
                             },
@@ -59962,6 +60302,101 @@
                       },
                       "failed": {
                         "$ref": "#/$defs/ImportFailed"
+                      },
+                      "downloads": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "$ref": "#/$defs/ImportState"
+                          },
+                          "finished": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "unfinished": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "unreadable": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "came": {
+                            "type": "object",
+                            "properties": {
+                              "finished": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "unfinished": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "missing": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": ["finished", "unfinished", "missing"],
+                            "additionalProperties": false
+                          },
+                          "failed": {
+                            "$ref": "#/$defs/ImportFailed"
+                          }
+                        },
+                        "required": ["state", "finished", "unfinished", "unreadable"],
+                        "additionalProperties": false
+                      },
+                      "signIns": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "$ref": "#/$defs/ImportState"
+                          },
+                          "sites": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "site": {
+                                  "type": "string"
+                                },
+                                "state": {
+                                  "$ref": "#/$defs/ImportSiteState"
+                                }
+                              },
+                              "required": ["site", "state"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "others": {
+                            "type": "boolean",
+                            "enum": [true],
+                            "x-values": {
+                              "true": "Yes"
+                            }
+                          },
+                          "from": {
+                            "type": "string"
+                          },
+                          "keep": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "failed": {
+                            "$ref": "#/$defs/ImportFailed"
+                          }
+                        },
+                        "required": ["state", "sites"],
+                        "additionalProperties": false
                       }
                     },
                     "required": ["came", "left"],
@@ -60017,7 +60452,7 @@
                 "type": "string",
                 "enum": ["updated_asks"],
                 "x-values": {
-                  "updated_asks": "Arroxy {version} is installed. Your settings and profiles from your earlier Arroxy haven't come over: choose what comes over, or start fresh"
+                  "updated_asks": "Arroxy {version} is installed. What you had in your earlier Arroxy hasn't come over: choose what comes over, or start fresh"
                 }
               },
               "params": {
@@ -60041,6 +60476,2420 @@
                 "enum": ["update"],
                 "x-values": {
                   "update": "Updating Arroxy"
+                }
+              },
+              "at": {
+                "$ref": "#/$defs/Instant"
+              },
+              "actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Action"
+                }
+              },
+              "needsPerson": {
+                "type": "boolean",
+                "enum": [true],
+                "x-values": {
+                  "true": "Yes"
+                }
+              },
+              "tool": {
+                "type": "string"
+              },
+              "noInstall": {
+                "$ref": "#/$defs/NoInstall"
+              }
+            },
+            "required": ["code", "params", "message", "id", "cause", "at", "actions"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["old_data_asks"],
+                "x-values": {
+                  "old_data_asks": "Arroxy can now bring over more from your earlier Arroxy: choose what comes over, or leave it behind"
+                }
+              },
+              "params": {
+                "not": {
+                  "type": "null"
+                }
+              },
+              "message": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "cause": {
+                "type": "string",
+                "enum": ["update"],
+                "x-values": {
+                  "update": "Updating Arroxy"
+                }
+              },
+              "at": {
+                "$ref": "#/$defs/Instant"
+              },
+              "actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Action"
+                }
+              },
+              "needsPerson": {
+                "type": "boolean",
+                "enum": [true],
+                "x-values": {
+                  "true": "Yes"
+                }
+              },
+              "tool": {
+                "type": "string"
+              },
+              "noInstall": {
+                "$ref": "#/$defs/NoInstall"
+              }
+            },
+            "required": ["code", "message", "id", "cause", "at", "actions"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["old_data_came"],
+                "x-values": {
+                  "old_data_came": "From your earlier Arroxy"
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "imported": {
+                    "type": "object",
+                    "properties": {
+                      "came": {
+                        "type": "object",
+                        "properties": {
+                          "settings": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "profiles": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "signInSource": {
+                            "type": "boolean"
+                          },
+                          "folder": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["settings", "profiles", "signInSource"],
+                        "additionalProperties": false
+                      },
+                      "left": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "$ref": "#/$defs/ImportLeft"
+                            },
+                            "profile": {
+                              "type": "string"
+                            },
+                            "template": {
+                              "type": "string"
+                            },
+                            "path": {
+                              "type": "string"
+                            },
+                            "setting": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["code"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "failed": {
+                        "$ref": "#/$defs/ImportFailed"
+                      },
+                      "downloads": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "$ref": "#/$defs/ImportState"
+                          },
+                          "finished": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "unfinished": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "unreadable": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "came": {
+                            "type": "object",
+                            "properties": {
+                              "finished": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "unfinished": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "missing": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": ["finished", "unfinished", "missing"],
+                            "additionalProperties": false
+                          },
+                          "failed": {
+                            "$ref": "#/$defs/ImportFailed"
+                          }
+                        },
+                        "required": ["state", "finished", "unfinished", "unreadable"],
+                        "additionalProperties": false
+                      },
+                      "signIns": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "$ref": "#/$defs/ImportState"
+                          },
+                          "sites": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "site": {
+                                  "type": "string"
+                                },
+                                "state": {
+                                  "$ref": "#/$defs/ImportSiteState"
+                                }
+                              },
+                              "required": ["site", "state"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "others": {
+                            "type": "boolean",
+                            "enum": [true],
+                            "x-values": {
+                              "true": "Yes"
+                            }
+                          },
+                          "from": {
+                            "type": "string"
+                          },
+                          "keep": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "failed": {
+                            "$ref": "#/$defs/ImportFailed"
+                          }
+                        },
+                        "required": ["state", "sites"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": ["came", "left"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["imported"],
+                "additionalProperties": false
+              },
+              "message": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "cause": {
+                "type": "string",
+                "enum": ["update"],
+                "x-values": {
+                  "update": "Updating Arroxy"
+                }
+              },
+              "at": {
+                "$ref": "#/$defs/Instant"
+              },
+              "actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Action"
+                }
+              },
+              "needsPerson": {
+                "type": "boolean",
+                "enum": [true],
+                "x-values": {
+                  "true": "Yes"
+                }
+              },
+              "tool": {
+                "type": "string"
+              },
+              "noInstall": {
+                "$ref": "#/$defs/NoInstall"
+              }
+            },
+            "required": ["code", "params", "message", "id", "cause", "at", "actions"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["failed_before"],
+                "x-values": {
+                  "failed_before": "It failed in your earlier Arroxy"
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["slot"],
+                            "x-values": {
+                              "slot": "Waiting for a free {resource} slot"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "resource": {
+                                "$ref": "#/$defs/Resource"
+                              }
+                            },
+                            "required": ["resource"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["tool_setup"],
+                            "x-values": {
+                              "tool_setup": "Preparing"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "tool": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["tool"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["tool_retry"],
+                            "x-values": {
+                              "tool_retry": "Preparing failed; trying again shortly"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "tool": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["tool"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["no_connection"],
+                            "x-values": {
+                              "no_connection": "Waiting for an internet connection"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "tool": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["tool"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["folder_offline"],
+                            "x-values": {
+                              "folder_offline": "The folder is offline"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "tool": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["path"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["folder_full"],
+                            "x-values": {
+                              "folder_full": "The folder has no room"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "need": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": ["path", "need"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["same_parts"],
+                            "x-values": {
+                              "same_parts": "Another task is making the same result"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "task": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["task"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["earlier_delivery"],
+                            "x-values": {
+                              "earlier_delivery": "Waiting for its earlier files to finish moving"
+                            }
+                          },
+                          "params": {
+                            "not": {
+                              "type": "null"
+                            }
+                          }
+                        },
+                        "required": ["code"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["replace_unfinished"],
+                            "x-values": {
+                              "replace_unfinished": "Waiting to finish tidying an earlier copy of this file"
+                            }
+                          },
+                          "params": {
+                            "not": {
+                              "type": "null"
+                            }
+                          }
+                        },
+                        "required": ["code"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["day_open"],
+                            "x-values": {
+                              "day_open": "Waiting until every entry of {day} is listed"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "day": {
+                                "type": "string"
+                              },
+                              "task": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["day", "task"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["route_down"],
+                            "x-values": {
+                              "route_down": "The route is down"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "route": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["route"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["proxy_unusable"],
+                            "x-values": {
+                              "proxy_unusable": "{why, select, socks4 {Arroxy doesn't support SOCKS4 proxies} kind {Arroxy doesn't support this type of proxy} unreadable {Arroxy can't read your proxy's address} other {Arroxy can't use your proxy}}"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "route": {
+                                "type": "string"
+                              },
+                              "why": {
+                                "$ref": "#/$defs/RouteAddressRefusal"
+                              }
+                            },
+                            "required": ["route", "why"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["system_proxy_down"],
+                            "x-values": {
+                              "system_proxy_down": "This computer's proxy isn't answering"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "route": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["route"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["sign_in"],
+                            "x-values": {
+                              "sign_in": "Waiting for a sign-in to {site}"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              },
+                              "why": {
+                                "$ref": "#/$defs/SignInWhy"
+                              },
+                              "tried": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "engine": {
+                                      "type": "string"
+                                    },
+                                    "identity": {
+                                      "$ref": "#/$defs/Identity"
+                                    },
+                                    "answer": {
+                                      "$ref": "#/$defs/TryAnswer"
+                                    },
+                                    "said": {
+                                      "type": "string",
+                                      "x-site-text": true
+                                    }
+                                  },
+                                  "required": ["engine", "identity", "answer"],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": ["site", "why", "tried"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["page_unread"],
+                            "x-values": {
+                              "page_unread": "Can't read {site} yet"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              },
+                              "tool": {
+                                "type": "string"
+                              },
+                              "own": {
+                                "type": "boolean"
+                              },
+                              "signIn": {
+                                "type": "boolean"
+                              },
+                              "tried": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "engine": {
+                                      "type": "string"
+                                    },
+                                    "identity": {
+                                      "$ref": "#/$defs/Identity"
+                                    },
+                                    "answer": {
+                                      "$ref": "#/$defs/TryAnswer"
+                                    },
+                                    "said": {
+                                      "type": "string",
+                                      "x-site-text": true
+                                    }
+                                  },
+                                  "required": ["engine", "identity", "answer"],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": ["site", "tool", "tried"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["turned_away"],
+                            "x-values": {
+                              "turned_away": "{site} didn't let us in"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              },
+                              "bot": {
+                                "type": "boolean"
+                              },
+                              "signIn": {
+                                "type": "boolean"
+                              },
+                              "tried": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "engine": {
+                                      "type": "string"
+                                    },
+                                    "identity": {
+                                      "$ref": "#/$defs/Identity"
+                                    },
+                                    "answer": {
+                                      "$ref": "#/$defs/TryAnswer"
+                                    },
+                                    "said": {
+                                      "type": "string",
+                                      "x-site-text": true
+                                    }
+                                  },
+                                  "required": ["engine", "identity", "answer"],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": ["site", "tried"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["account_check"],
+                            "x-values": {
+                              "account_check": "{site} wants you to confirm it's you"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["site"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["not_yet"],
+                            "x-values": {
+                              "not_yet": "Not available until {at}"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "$ref": "#/$defs/Instant"
+                              }
+                            },
+                            "required": ["at"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["not_yet_untimed"],
+                            "x-values": {
+                              "not_yet_untimed": "Not released yet; {site} hasn't said when"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["site"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["live_processing"],
+                            "x-values": {
+                              "live_processing": "{site} hasn't made this live stream's recording available yet"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["site"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["cooldown"],
+                            "x-values": {
+                              "cooldown": "{site} asked Arroxy to slow down"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              },
+                              "tried": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "engine": {
+                                      "type": "string"
+                                    },
+                                    "identity": {
+                                      "$ref": "#/$defs/Identity"
+                                    },
+                                    "answer": {
+                                      "$ref": "#/$defs/TryAnswer"
+                                    },
+                                    "said": {
+                                      "type": "string",
+                                      "x-site-text": true
+                                    }
+                                  },
+                                  "required": ["engine", "identity", "answer"],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": ["site"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["blocked"],
+                            "x-values": {
+                              "blocked": "{proof, select, true {{site} refused Arroxy's requests} other {{site} refused this network}}"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              },
+                              "proof": {
+                                "type": "boolean"
+                              },
+                              "tried": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "engine": {
+                                      "type": "string"
+                                    },
+                                    "identity": {
+                                      "$ref": "#/$defs/Identity"
+                                    },
+                                    "answer": {
+                                      "$ref": "#/$defs/TryAnswer"
+                                    },
+                                    "said": {
+                                      "type": "string",
+                                      "x-site-text": true
+                                    }
+                                  },
+                                  "required": ["engine", "identity", "answer"],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": ["site"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["after_trial"],
+                            "x-values": {
+                              "after_trial": "Waiting while one download tries {site}; this one follows if it gets through"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["site"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["quota"],
+                            "x-values": {
+                              "quota": "{site}'s limit for this is used up until {at}"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              },
+                              "at": {
+                                "$ref": "#/$defs/Instant"
+                              }
+                            },
+                            "required": ["site", "at"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["allowance"],
+                            "x-values": {
+                              "allowance": "{engine}'s allowance at {site} is used up until {at}"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              },
+                              "engine": {
+                                "type": "string"
+                              },
+                              "at": {
+                                "$ref": "#/$defs/Instant"
+                              },
+                              "own": {
+                                "type": "boolean"
+                              },
+                              "tried": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "engine": {
+                                      "type": "string"
+                                    },
+                                    "identity": {
+                                      "$ref": "#/$defs/Identity"
+                                    },
+                                    "answer": {
+                                      "$ref": "#/$defs/TryAnswer"
+                                    },
+                                    "said": {
+                                      "type": "string",
+                                      "x-site-text": true
+                                    }
+                                  },
+                                  "required": ["engine", "identity", "answer"],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": ["site", "engine", "at", "own"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["pacing"],
+                            "x-values": {
+                              "pacing": "{cap, select, true {Waiting for another download from {site} to finish} other {Spacing requests to {site}}}"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              },
+                              "cap": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": ["site", "cap"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["looking_up"],
+                            "x-values": {
+                              "looking_up": "Waiting for another lookup of the same item on {site}"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["site"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["backoff"],
+                            "x-values": {
+                              "backoff": "Trying {site} again shortly"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              },
+                              "tried": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "engine": {
+                                      "type": "string"
+                                    },
+                                    "identity": {
+                                      "$ref": "#/$defs/Identity"
+                                    },
+                                    "answer": {
+                                      "$ref": "#/$defs/TryAnswer"
+                                    },
+                                    "said": {
+                                      "type": "string",
+                                      "x-site-text": true
+                                    }
+                                  },
+                                  "required": ["engine", "identity", "answer"],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": ["site"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["no_answer"],
+                            "x-values": {
+                              "no_answer": "No answer from {site}"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              },
+                              "tried": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "engine": {
+                                      "type": "string"
+                                    },
+                                    "identity": {
+                                      "$ref": "#/$defs/Identity"
+                                    },
+                                    "answer": {
+                                      "$ref": "#/$defs/TryAnswer"
+                                    },
+                                    "said": {
+                                      "type": "string",
+                                      "x-site-text": true
+                                    }
+                                  },
+                                  "required": ["engine", "identity", "answer"],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": ["site"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["processor_backoff"],
+                            "x-values": {
+                              "processor_backoff": "Trying {tool} again shortly"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "tool": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["tool"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["wrong_kind"],
+                            "x-values": {
+                              "wrong_kind": "The item has no {kind} part"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "$ref": "#/$defs/Kind"
+                              },
+                              "has": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/$defs/Kind"
+                                }
+                              }
+                            },
+                            "required": ["kind", "has"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["filtered_out"],
+                            "x-values": {
+                              "filtered_out": "The filters left none of its parts"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "filters": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/$defs/ChoiceKey"
+                                }
+                              }
+                            },
+                            "required": ["filters"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["gone"],
+                            "x-values": {
+                              "gone": "Removed at its site"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["site"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["unsupported_link"],
+                            "x-values": {
+                              "unsupported_link": "No downloader found anything at this link"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "tried": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "engine": {
+                                      "type": "string"
+                                    },
+                                    "identity": {
+                                      "$ref": "#/$defs/Identity"
+                                    },
+                                    "answer": {
+                                      "$ref": "#/$defs/TryAnswer"
+                                    },
+                                    "said": {
+                                      "type": "string",
+                                      "x-site-text": true
+                                    }
+                                  },
+                                  "required": ["engine", "identity", "answer"],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["not_read"],
+                            "x-values": {
+                              "not_read": "No downloader could read this page at {site}"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              },
+                              "tried": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "engine": {
+                                      "type": "string"
+                                    },
+                                    "identity": {
+                                      "$ref": "#/$defs/Identity"
+                                    },
+                                    "answer": {
+                                      "$ref": "#/$defs/TryAnswer"
+                                    },
+                                    "said": {
+                                      "type": "string",
+                                      "x-site-text": true
+                                    }
+                                  },
+                                  "required": ["engine", "identity", "answer"],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": ["site"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["host_not_found"],
+                            "x-values": {
+                              "host_not_found": "{site} wasn't found: check the link"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["site"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["already_subscribed"],
+                            "x-values": {
+                              "already_subscribed": "Another subscription has this list and kind"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["key"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["pick_folder"],
+                            "x-values": {
+                              "pick_folder": "This machine can't use the folder"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["path"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["no_downloader_on_route"],
+                            "x-values": {
+                              "no_downloader_on_route": "No downloader can go out on {route}"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "route": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["route"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["age_restricted"],
+                            "x-values": {
+                              "age_restricted": "{site} shows this only to accounts old enough to see it"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              },
+                              "signedIn": {
+                                "type": "boolean",
+                                "allOf": [
+                                  {
+                                    "description": "Whether an account was tried for this item since the task last started"
+                                  }
+                                ]
+                              },
+                              "tried": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "engine": {
+                                      "type": "string"
+                                    },
+                                    "identity": {
+                                      "$ref": "#/$defs/Identity"
+                                    },
+                                    "answer": {
+                                      "$ref": "#/$defs/TryAnswer"
+                                    },
+                                    "said": {
+                                      "type": "string",
+                                      "x-site-text": true
+                                    }
+                                  },
+                                  "required": ["engine", "identity", "answer"],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": ["site", "signedIn"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["members_only"],
+                            "x-values": {
+                              "members_only": "{site} shows this only to the channel's members"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              },
+                              "signedIn": {
+                                "type": "boolean",
+                                "allOf": [
+                                  {
+                                    "description": "Whether an account was tried for this item since the task last started"
+                                  }
+                                ]
+                              },
+                              "tried": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "engine": {
+                                      "type": "string"
+                                    },
+                                    "identity": {
+                                      "$ref": "#/$defs/Identity"
+                                    },
+                                    "answer": {
+                                      "$ref": "#/$defs/TryAnswer"
+                                    },
+                                    "said": {
+                                      "type": "string",
+                                      "x-site-text": true
+                                    }
+                                  },
+                                  "required": ["engine", "identity", "answer"],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": ["site", "signedIn"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["tool_blocked"],
+                            "x-values": {
+                              "tool_blocked": "Something on this computer removes {tool} from {path}"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "tool": {
+                                "type": "string"
+                              },
+                              "version": {
+                                "type": "string"
+                              },
+                              "path": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["tool", "version", "path"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["tool_changed"],
+                            "x-values": {
+                              "tool_changed": "Something on this computer keeps changing {tool} in {path}"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "tool": {
+                                "type": "string"
+                              },
+                              "version": {
+                                "type": "string"
+                              },
+                              "path": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["tool", "version", "path"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["tool_check_failed"],
+                            "x-values": {
+                              "tool_check_failed": "{tool} keeps arriving damaged"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "tool": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["tool"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["no_tool_for_platform"],
+                            "x-values": {
+                              "no_tool_for_platform": "{tool} has no build for this computer"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "tool": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["tool"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["own_tool_missing"],
+                            "x-values": {
+                              "own_tool_missing": "Your own {tool} isn't at {path}"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "tool": {
+                                "type": "string"
+                              },
+                              "path": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["tool", "path"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["live_not_supported_yet"],
+                            "x-values": {
+                              "live_not_supported_yet": "This is a live stream, which Arroxy can't record yet"
+                            }
+                          },
+                          "params": {
+                            "not": {
+                              "type": "null"
+                            }
+                          }
+                        },
+                        "required": ["code"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["not_live"],
+                            "x-values": {
+                              "not_live": "This channel isn't live now"
+                            }
+                          },
+                          "params": {
+                            "not": {
+                              "type": "null"
+                            }
+                          }
+                        },
+                        "required": ["code"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["geo_restricted"],
+                            "x-values": {
+                              "geo_restricted": "{site} doesn't show this in the country this computer connects from"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["site"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["blocked_in_country"],
+                            "x-values": {
+                              "blocked_in_country": "A rights holder blocked this at {site} in the country this computer connects from"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["site"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["drm"],
+                            "x-values": {
+                              "drm": "{site} serves this only with copy protection, which Arroxy can't download"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["site"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["streamed_only"],
+                            "x-values": {
+                              "streamed_only": "{site} sent this item only in a form the downloader can't read yet; try again later"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["site"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["token_sign_in_not_supported_yet"],
+                            "x-values": {
+                              "token_sign_in_not_supported_yet": "{site} sign-in isn't supported in this release: it doesn't take the cookies Arroxy signs in with"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["site"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["reddit_list_refused"],
+                            "x-values": {
+                              "reddit_list_refused": "Reddit won't show this list, even signed in. Its Top and Best lists work"
+                            }
+                          },
+                          "params": {
+                            "not": {
+                              "type": "null"
+                            }
+                          }
+                        },
+                        "required": ["code"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["share_not_followed"],
+                            "x-values": {
+                              "share_not_followed": "This share link doesn't lead to a post or profile"
+                            }
+                          },
+                          "params": {
+                            "not": {
+                              "type": "null"
+                            }
+                          }
+                        },
+                        "required": ["code"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["no_files"],
+                            "x-values": {
+                              "no_files": "Nothing to download at this link"
+                            }
+                          },
+                          "params": {
+                            "not": {
+                              "type": "null"
+                            }
+                          }
+                        },
+                        "required": ["code"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["files_unsupported"],
+                            "x-values": {
+                              "files_unsupported": "Arroxy can't download this post's files, such as {names}"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "names": {
+                                "type": "string",
+                                "x-site-text": true
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": ["names", "count"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["site_refused"],
+                            "x-values": {
+                              "site_refused": "Arroxy doesn't download from {site}"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["site"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["pass_failed"],
+                            "x-values": {
+                              "pass_failed": "{tool} couldn't make the file"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "tool": {
+                                "type": "string"
+                              },
+                              "output": {
+                                "type": "string",
+                                "x-site-text": true
+                              },
+                              "container": {
+                                "type": "string"
+                              },
+                              "said": {
+                                "type": "string",
+                                "x-site-text": true
+                              }
+                            },
+                            "required": ["tool", "output"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["conversion_failed"],
+                            "x-values": {
+                              "conversion_failed": "Couldn't convert the picture: {tool} stopped"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "tool": {
+                                "type": "string"
+                              },
+                              "at": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": ["tool"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["short_output"],
+                            "x-values": {
+                              "short_output": "{tool} made a shorter file than asked: the source may be damaged"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "tool": {
+                                "type": "string"
+                              },
+                              "asked": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "got": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": ["tool", "asked", "got"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["source_not_found"],
+                            "x-values": {
+                              "source_not_found": "The file to act on wasn't found"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "result": {
+                                "type": "string"
+                              },
+                              "link": {
+                                "type": "string",
+                                "x-site-text": true
+                              }
+                            },
+                            "required": ["result", "link"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["action_no_change"],
+                            "x-values": {
+                              "action_no_change": "These choices leave the file as it is; pick other choices to change it"
+                            }
+                          },
+                          "params": {
+                            "not": {
+                              "type": "null"
+                            }
+                          }
+                        },
+                        "required": ["code"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["source_changed"],
+                            "x-values": {
+                              "source_changed": "The file changed since Arroxy delivered it"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "result": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["result"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["result_split"],
+                            "x-values": {
+                              "result_split": "This result is split into chapters"
+                            }
+                          },
+                          "params": {
+                            "not": {
+                              "type": "null"
+                            }
+                          }
+                        },
+                        "required": ["code"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["path_too_long"],
+                            "x-values": {
+                              "path_too_long": "The file names can't fit in {path}"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["path"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["subtitles_missing"],
+                            "x-values": {
+                              "subtitles_missing": "No subtitles in the languages asked"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "offered": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "x-site-text": true
+                                }
+                              }
+                            },
+                            "required": ["offered"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["subtitle_tracks_gone"],
+                            "x-values": {
+                              "subtitle_tracks_gone": "The subtitle tracks picked are gone at the site"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "tracks": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "part": {
+                                      "type": "string"
+                                    },
+                                    "language": {
+                                      "type": "string",
+                                      "x-site-text": true
+                                    },
+                                    "automatic": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": ["part"],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": ["tracks"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["section_past_end"],
+                            "x-values": {
+                              "section_past_end": "The section starts after the item ends"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "duration": {
+                                "type": "integer",
+                                "maximum": 9007199254740991,
+                                "exclusiveMinimum": 0
+                              }
+                            },
+                            "required": ["duration"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["section_no_part"],
+                            "x-values": {
+                              "section_no_part": "This section can't be downloaded alone: {reason}"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "reason": {
+                                "$ref": "#/$defs/NoPartReason"
+                              }
+                            },
+                            "required": ["reason"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["engine_error"],
+                            "x-values": {
+                              "engine_error": "{engine} failed"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "engine": {
+                                "type": "string"
+                              },
+                              "output": {
+                                "type": "string",
+                                "x-site-text": true
+                              }
+                            },
+                            "required": ["engine", "output"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "said": {
+                    "type": "string",
+                    "x-site-text": true
+                  }
+                },
+                "additionalProperties": false
+              },
+              "message": {
+                "type": "string",
+                "x-site-text": true
+              },
+              "id": {
+                "type": "string"
+              },
+              "cause": {
+                "type": "string",
+                "enum": ["site"],
+                "x-values": {
+                  "site": "What the site serves or allows"
                 }
               },
               "at": {
@@ -62704,6 +65553,26 @@
               "until": {
                 "$ref": "#/$defs/Instant"
               },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
+              },
               "passes": {
                 "type": "object",
                 "properties": {
@@ -62781,6 +65650,26 @@
               },
               "until": {
                 "$ref": "#/$defs/Instant"
+              },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
               },
               "passes": {
                 "type": "object",
@@ -62860,6 +65749,26 @@
               "until": {
                 "$ref": "#/$defs/Instant"
               },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
+              },
               "passes": {
                 "type": "object",
                 "properties": {
@@ -62937,6 +65846,26 @@
               },
               "until": {
                 "$ref": "#/$defs/Instant"
+              },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
               },
               "passes": {
                 "type": "object",
@@ -63018,6 +65947,26 @@
               },
               "until": {
                 "$ref": "#/$defs/Instant"
+              },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
               },
               "passes": {
                 "type": "object",
@@ -63102,6 +66051,26 @@
               "until": {
                 "$ref": "#/$defs/Instant"
               },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
+              },
               "passes": {
                 "type": "object",
                 "properties": {
@@ -63176,6 +66145,26 @@
               "until": {
                 "$ref": "#/$defs/Instant"
               },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
+              },
               "passes": {
                 "type": "object",
                 "properties": {
@@ -63249,6 +66238,26 @@
               "until": {
                 "$ref": "#/$defs/Instant"
               },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
+              },
               "passes": {
                 "type": "object",
                 "properties": {
@@ -63312,6 +66321,26 @@
               },
               "until": {
                 "$ref": "#/$defs/Instant"
+              },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
               },
               "passes": {
                 "type": "object",
@@ -63380,6 +66409,26 @@
               },
               "until": {
                 "$ref": "#/$defs/Instant"
+              },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
               },
               "passes": {
                 "type": "object",
@@ -63459,6 +66508,127 @@
               "until": {
                 "$ref": "#/$defs/Instant"
               },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
+              },
+              "passes": {
+                "type": "object",
+                "properties": {
+                  "startNow": {
+                    "type": "boolean"
+                  },
+                  "tryNow": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["startNow", "tryNow"],
+                "additionalProperties": false
+              },
+              "progress": {
+                "$ref": "#/$defs/Progress"
+              },
+              "actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Action"
+                }
+              }
+            },
+            "required": [
+              "code",
+              "params",
+              "message",
+              "cause",
+              "movedBy",
+              "since",
+              "passes",
+              "actions"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["proxy_unusable"],
+                "x-values": {
+                  "proxy_unusable": "{why, select, socks4 {Arroxy doesn't support SOCKS4 proxies} kind {Arroxy doesn't support this type of proxy} unreadable {Arroxy can't read your proxy's address} other {Arroxy can't use your proxy}}"
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "route": {
+                    "type": "string"
+                  },
+                  "why": {
+                    "$ref": "#/$defs/RouteAddressRefusal"
+                  }
+                },
+                "required": ["route", "why"],
+                "additionalProperties": false
+              },
+              "message": {
+                "type": "string"
+              },
+              "cause": {
+                "type": "string",
+                "enum": ["network"],
+                "x-values": {
+                  "network": "The route or the connection"
+                }
+              },
+              "movedBy": {
+                "type": "string",
+                "enum": ["person"],
+                "x-values": {
+                  "person": "Waits for a person"
+                }
+              },
+              "since": {
+                "$ref": "#/$defs/Instant"
+              },
+              "until": {
+                "$ref": "#/$defs/Instant"
+              },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
+              },
               "passes": {
                 "type": "object",
                 "properties": {
@@ -63536,6 +66706,26 @@
               },
               "until": {
                 "$ref": "#/$defs/Instant"
+              },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
               },
               "passes": {
                 "type": "object",
@@ -63642,6 +66832,285 @@
               "until": {
                 "$ref": "#/$defs/Instant"
               },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
+              },
+              "passes": {
+                "type": "object",
+                "properties": {
+                  "startNow": {
+                    "type": "boolean"
+                  },
+                  "tryNow": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["startNow", "tryNow"],
+                "additionalProperties": false
+              },
+              "progress": {
+                "$ref": "#/$defs/Progress"
+              },
+              "actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Action"
+                }
+              }
+            },
+            "required": [
+              "code",
+              "params",
+              "message",
+              "cause",
+              "movedBy",
+              "since",
+              "passes",
+              "actions"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["page_unread"],
+                "x-values": {
+                  "page_unread": "Can't read {site} yet"
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "site": {
+                    "type": "string"
+                  },
+                  "tool": {
+                    "type": "string"
+                  },
+                  "own": {
+                    "type": "boolean"
+                  },
+                  "signIn": {
+                    "type": "boolean"
+                  },
+                  "tried": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "engine": {
+                          "type": "string"
+                        },
+                        "identity": {
+                          "$ref": "#/$defs/Identity"
+                        },
+                        "answer": {
+                          "$ref": "#/$defs/TryAnswer"
+                        },
+                        "said": {
+                          "type": "string",
+                          "x-site-text": true
+                        }
+                      },
+                      "required": ["engine", "identity", "answer"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["site", "tool", "tried"],
+                "additionalProperties": false
+              },
+              "message": {
+                "type": "string",
+                "x-site-text": true
+              },
+              "cause": {
+                "type": "string",
+                "enum": ["site"],
+                "x-values": {
+                  "site": "What the site serves or allows"
+                }
+              },
+              "movedBy": {
+                "type": "string",
+                "enum": ["arroxy"],
+                "x-values": {
+                  "arroxy": "Goes on by itself, by time or an event Arroxy watches"
+                }
+              },
+              "since": {
+                "$ref": "#/$defs/Instant"
+              },
+              "until": {
+                "$ref": "#/$defs/Instant"
+              },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
+              },
+              "passes": {
+                "type": "object",
+                "properties": {
+                  "startNow": {
+                    "type": "boolean"
+                  },
+                  "tryNow": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["startNow", "tryNow"],
+                "additionalProperties": false
+              },
+              "progress": {
+                "$ref": "#/$defs/Progress"
+              },
+              "actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Action"
+                }
+              }
+            },
+            "required": [
+              "code",
+              "params",
+              "message",
+              "cause",
+              "movedBy",
+              "since",
+              "passes",
+              "actions"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["turned_away"],
+                "x-values": {
+                  "turned_away": "{site} didn't let us in"
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "site": {
+                    "type": "string"
+                  },
+                  "bot": {
+                    "type": "boolean"
+                  },
+                  "signIn": {
+                    "type": "boolean"
+                  },
+                  "tried": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "engine": {
+                          "type": "string"
+                        },
+                        "identity": {
+                          "$ref": "#/$defs/Identity"
+                        },
+                        "answer": {
+                          "$ref": "#/$defs/TryAnswer"
+                        },
+                        "said": {
+                          "type": "string",
+                          "x-site-text": true
+                        }
+                      },
+                      "required": ["engine", "identity", "answer"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["site", "tried"],
+                "additionalProperties": false
+              },
+              "message": {
+                "type": "string",
+                "x-site-text": true
+              },
+              "cause": {
+                "type": "string",
+                "enum": ["network"],
+                "x-values": {
+                  "network": "The route or the connection"
+                }
+              },
+              "movedBy": {
+                "type": "string",
+                "enum": ["arroxy"],
+                "x-values": {
+                  "arroxy": "Goes on by itself, by time or an event Arroxy watches"
+                }
+              },
+              "since": {
+                "$ref": "#/$defs/Instant"
+              },
+              "until": {
+                "$ref": "#/$defs/Instant"
+              },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
+              },
               "passes": {
                 "type": "object",
                 "properties": {
@@ -63719,6 +67188,26 @@
               },
               "until": {
                 "$ref": "#/$defs/Instant"
+              },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
               },
               "passes": {
                 "type": "object",
@@ -63798,6 +67287,26 @@
               "until": {
                 "$ref": "#/$defs/Instant"
               },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
+              },
               "passes": {
                 "type": "object",
                 "properties": {
@@ -63876,6 +67385,26 @@
               "until": {
                 "$ref": "#/$defs/Instant"
               },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
+              },
               "passes": {
                 "type": "object",
                 "properties": {
@@ -63953,6 +67482,26 @@
               },
               "until": {
                 "$ref": "#/$defs/Instant"
+              },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
               },
               "passes": {
                 "type": "object",
@@ -64055,6 +67604,26 @@
               },
               "until": {
                 "$ref": "#/$defs/Instant"
+              },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
               },
               "passes": {
                 "type": "object",
@@ -64161,6 +67730,26 @@
               "until": {
                 "$ref": "#/$defs/Instant"
               },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
+              },
               "passes": {
                 "type": "object",
                 "properties": {
@@ -64238,6 +67827,26 @@
               },
               "until": {
                 "$ref": "#/$defs/Instant"
+              },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
               },
               "passes": {
                 "type": "object",
@@ -64319,6 +67928,26 @@
               },
               "until": {
                 "$ref": "#/$defs/Instant"
+              },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
               },
               "passes": {
                 "type": "object",
@@ -64431,6 +68060,26 @@
               "until": {
                 "$ref": "#/$defs/Instant"
               },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
+              },
               "passes": {
                 "type": "object",
                 "properties": {
@@ -64512,6 +68161,26 @@
               "until": {
                 "$ref": "#/$defs/Instant"
               },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
+              },
               "passes": {
                 "type": "object",
                 "properties": {
@@ -64589,6 +68258,26 @@
               },
               "until": {
                 "$ref": "#/$defs/Instant"
+              },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
               },
               "passes": {
                 "type": "object",
@@ -64692,6 +68381,26 @@
               "until": {
                 "$ref": "#/$defs/Instant"
               },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
+              },
               "passes": {
                 "type": "object",
                 "properties": {
@@ -64794,6 +68503,26 @@
               "until": {
                 "$ref": "#/$defs/Instant"
               },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
+              },
               "passes": {
                 "type": "object",
                 "properties": {
@@ -64871,6 +68600,26 @@
               },
               "until": {
                 "$ref": "#/$defs/Instant"
+              },
+              "check": {
+                "type": "object",
+                "properties": {
+                  "last": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  "now": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["last"],
+                "additionalProperties": false
               },
               "passes": {
                 "type": "object",
@@ -66101,6 +69850,54 @@
                 "enum": ["live_not_supported_yet"],
                 "x-values": {
                   "live_not_supported_yet": "This is a live stream, which Arroxy can't record yet"
+                }
+              },
+              "params": {
+                "not": {
+                  "type": "null"
+                }
+              },
+              "message": {
+                "type": "string"
+              },
+              "cause": {
+                "type": "string",
+                "enum": ["site"],
+                "x-values": {
+                  "site": "What the site serves or allows"
+                }
+              },
+              "movedBy": {
+                "type": "string",
+                "enum": ["person"],
+                "x-values": {
+                  "person": "Waits for a person"
+                }
+              },
+              "at": {
+                "$ref": "#/$defs/Instant"
+              },
+              "step": {
+                "type": "string"
+              },
+              "actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Action"
+                }
+              }
+            },
+            "required": ["code", "message", "cause", "movedBy", "at", "actions"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["not_live"],
+                "x-values": {
+                  "not_live": "This channel isn't live now"
                 }
               },
               "params": {
@@ -72415,7 +76212,17 @@
       },
       "ImportField": {
         "type": "string",
-        "enum": ["message", "notices", "actions", "groups", "profiles", "left", "failed"],
+        "enum": [
+          "message",
+          "notices",
+          "actions",
+          "groups",
+          "profiles",
+          "left",
+          "failed",
+          "second",
+          "answered"
+        ],
         "x-values": {
           "message": "Its message field",
           "notices": "Its notices field",
@@ -72423,7 +76230,9 @@
           "groups": "Its groups field",
           "profiles": "Its profiles field",
           "left": "Its left field",
-          "failed": "Its failed field"
+          "failed": "Its failed field",
+          "second": "Its second field",
+          "answered": "Its answered field"
         }
       },
       "GoBackField": {
@@ -75230,6 +79039,25 @@
                                   "properties": {
                                     "code": {
                                       "type": "string",
+                                      "enum": ["not_live"],
+                                      "x-values": {
+                                        "not_live": "This channel isn't live now"
+                                      }
+                                    },
+                                    "params": {
+                                      "not": {
+                                        "type": "null"
+                                      }
+                                    }
+                                  },
+                                  "required": ["code"],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "code": {
+                                      "type": "string",
                                       "enum": ["geo_restricted"],
                                       "x-values": {
                                         "geo_restricted": "{site} doesn't show this in the country this computer connects from"
@@ -77235,6 +81063,25 @@
                                       "enum": ["live_not_supported_yet"],
                                       "x-values": {
                                         "live_not_supported_yet": "This is a live stream, which Arroxy can't record yet"
+                                      }
+                                    },
+                                    "params": {
+                                      "not": {
+                                        "type": "null"
+                                      }
+                                    }
+                                  },
+                                  "required": ["code"],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "code": {
+                                      "type": "string",
+                                      "enum": ["not_live"],
+                                      "x-values": {
+                                        "not_live": "This channel isn't live now"
                                       }
                                     },
                                     "params": {
@@ -87003,6 +90850,9 @@
                     },
                     "hold": {
                       "$ref": "#/$defs/Hold"
+                    },
+                    "again": {
+                      "$ref": "#/$defs/Hold"
                     }
                   },
                   "required": ["id", "kind", "state", "outputs"],
@@ -96378,6 +100228,9 @@
                           "profile": {
                             "type": "string"
                           },
+                          "template": {
+                            "type": "string"
+                          },
                           "path": {
                             "type": "string"
                           },
@@ -96390,6 +100243,108 @@
                         },
                         "required": ["code"],
                         "additionalProperties": false
+                      }
+                    },
+                    "downloads": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "$ref": "#/$defs/ImportState"
+                        },
+                        "finished": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "unfinished": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "unreadable": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "came": {
+                          "type": "object",
+                          "properties": {
+                            "finished": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "unfinished": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "missing": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": ["finished", "unfinished", "missing"],
+                          "additionalProperties": false
+                        },
+                        "failed": {
+                          "$ref": "#/$defs/ImportFailed"
+                        }
+                      },
+                      "required": ["state", "finished", "unfinished", "unreadable"],
+                      "additionalProperties": false
+                    },
+                    "signIns": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "$ref": "#/$defs/ImportState"
+                        },
+                        "sites": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              },
+                              "state": {
+                                "$ref": "#/$defs/ImportSiteState"
+                              }
+                            },
+                            "required": ["site", "state"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "others": {
+                          "type": "boolean",
+                          "enum": [true],
+                          "x-values": {
+                            "true": "Yes"
+                          }
+                        },
+                        "from": {
+                          "type": "string"
+                        },
+                        "keep": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "failed": {
+                          "$ref": "#/$defs/ImportFailed"
+                        }
+                      },
+                      "required": ["state", "sites"],
+                      "additionalProperties": false
+                    },
+                    "unticked": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "x-values": {
+                        "true": "Yes"
                       }
                     }
                   },
@@ -96451,6 +100406,9 @@
                           "profile": {
                             "type": "string"
                           },
+                          "template": {
+                            "type": "string"
+                          },
                           "path": {
                             "type": "string"
                           },
@@ -96491,6 +100449,9 @@
                     "profile": {
                       "type": "string"
                     },
+                    "template": {
+                      "type": "string"
+                    },
                     "path": {
                       "type": "string"
                     },
@@ -96507,6 +100468,20 @@
               },
               "failed": {
                 "$ref": "#/$defs/ImportFailed"
+              },
+              "second": {
+                "type": "boolean",
+                "enum": [true],
+                "x-values": {
+                  "true": "Yes"
+                }
+              },
+              "answered": {
+                "type": "boolean",
+                "enum": [true],
+                "x-values": {
+                  "true": "Yes"
+                }
               }
             },
             "required": [
@@ -96575,7 +100550,7 @@
                           "type": "string",
                           "enum": ["kept"],
                           "x-values": {
-                            "kept": "Your earlier Arroxy's settings, profiles, queue, history and sign-ins in {folder} are as they were before this Arroxy came: it only read them"
+                            "kept": "Your earlier Arroxy's settings, profiles, queue, history and sign-ins in {folder} are as they were before this Arroxy came: it only read them. A site you have used here since may ask you to sign in there again"
                           }
                         },
                         "params": {
@@ -96602,7 +100577,7 @@
                           "type": "string",
                           "enum": ["kept_somewhere"],
                           "x-values": {
-                            "kept_somewhere": "Your earlier Arroxy's settings, profiles, queue, history and sign-ins are as they were before this Arroxy came: it only read them"
+                            "kept_somewhere": "Your earlier Arroxy's settings, profiles, queue, history and sign-ins are as they were before this Arroxy came: it only read them. A site you have used here since may ask you to sign in there again"
                           }
                         },
                         "params": {

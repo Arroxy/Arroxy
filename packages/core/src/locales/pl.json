@@ -1,20 +1,34 @@
 {
   "notes": {
     "v1_0_0": {
-      "command-line_lead": "Arroxy w wierszu polecenia",
-      "command-line": "Dodawaj linki, śledź je, wstrzymuj i wznawiaj z terminala poleceniem arroxy, aby Twoje skrypty i Twój własny agent AI także mogły korzystać z Arroxy.",
-      "known-reddit-lists": "Znany problem: listy New, Hot i Rising subredditu nie są pobierane, ponieważ Reddit odrzuca żądania dotyczące tych list. Listy Top i Best, pojedyncze posty i filmy działają po zalogowaniu się do Reddita, a Arroxy informuje o tym, gdy tak się stanie.",
-      "known-tumblr-limit": "Znany problem: pobieranie z Tumblra korzysta z jednego dziennego przydziału, wspólnego dla wszystkich, którzy używają tego samego narzędzia do pobierania. Gdy się wyczerpie, pobieranie z Tumblra czeka na jego odnowienie. Możesz też dodać własny klucz Tumblra na ekranie „Ustawienia”.",
-      "library-types_lead": "Nazwy plików dopasowane do Twojej kolekcji",
-      "library-types": "Określ, czy to muzyka, seriale, filmy, podcasty, manga, obrazy czy coś innego, albo pozwól Arroxy rozpoznać to po linku, a Arroxy odpowiednio nazwie i ponumeruje pliki.",
-      "site-profile_lead": "Profil dla każdej witryny",
-      "site-profile": "Zaznacz „Zapamiętaj” obok profilu na pasku dodawania, a każdy link z tej witryny będzie go używać, dopóki nie zmienisz go na ekranie „Witryny”. Profil wybrany bez zaznaczenia dotyczy tylko tego pobierania.",
-      "sites_lead": "Zdjęcia, galerie i manga, nie tylko filmy",
-      "sites": "Pobieraj z Instagrama, X, Bluesky, Tumblra, Imgura, DeviantArt i MangaDex, a także z bezpośrednich linków do grafik.",
-      "mcp-adapter_lead": "Twój agent AI może korzystać z Arroxy",
-      "mcp-adapter": "Dodaj Arroxy do aplikacji agenta obsługującej MCP, takiej jak Claude Desktop, Grok Build, VS Code, LM Studio czy Kiro, jednym kliknięciem na nowym ekranie „Agenci” albo przekaż swojemu agentowi programistycznemu, takiemu jak Claude Code czy Codex, prompt wyświetlany w „Agenci”. Twój agent może wtedy pobierać linki i playlisty, śledzić je aż do plików, sprawdzać, dlaczego coś utknęło, oraz wstrzymywać lub ponawiać pobieranie, a aplikacja agenta zapyta Cię, zanim cokolwiek usunie lub ponownie utworzy plik, który już masz.",
-      "queue-troubles_lead": "Jeden wiersz i jedno rozwiązanie dla wielu pobierań",
-      "queue-troubles": "Gdy wiele pobierań czeka lub kończy się niepowodzeniem z tego samego powodu, ekran „Pobieranie” pokazuje je jako jeden wiersz z przyczyną i liczbą pobierań, a proponowane rozwiązanie, takie jak „Spróbuj teraz” czy „Wybierz folder”, obejmuje każde z nich. Przycisk przy nagłówku „Czeka na Ciebie” jednym działaniem ponawia nieudane pobierania, podając, ile pobierań ponowiono i dlaczego część pominięto, a pobierania czekające na logowanie wznawiają się same po zalogowaniu."
+      "command-line_lead": "Arroxy w terminalu.",
+      "command-line": "Polecenie arroxy dodaje, śledzi i wstrzymuje pobierania.",
+      "known-reddit-lists": "Reddit wymaga logowania. Listy New, Hot i Rising się nie pobierają.",
+      "known-tumblr-limit": "Tumblr ma dzienny limit wspólny dla wszystkich. Własny klucz na ekranie „Ustawienia” pozwala go ominąć.",
+      "library-types_lead": "Lepsze nazwy plików.",
+      "library-types": "Muzyka, seriale, filmy i podcasty mają osobne rodzaje nazw.",
+      "site-profile_lead": "Profil dla każdej witryny.",
+      "site-profile": "Zaznacz „Zapamiętaj” obok profilu, a witryna go zachowa.",
+      "sites_lead": "Grafiki, galerie i manga, nie tylko filmy.",
+      "sites": "Z serwisów Instagram, X, Bluesky, Tumblr, Imgur, DeviantArt i MangaDex.",
+      "mcp-adapter_lead": "Twój agent AI może korzystać z Arroxy.",
+      "mcp-adapter": "Połącz go na ekranie „Agenci”.",
+      "queue-troubles_lead": "Jeden przycisk dla wielu zablokowanych pobierań.",
+      "queue-troubles": "Te zablokowane z tego samego powodu mają wspólny wiersz."
+    },
+    "v1_0_1": {
+      "old-downloads-again": "Stare linki z SoundCloud i Bandcamp pobiorą się ponownie, jeśli znów je dodasz.",
+      "old-downloads-remake": "Aby przyciąć lub przekonwertować stare pobieranie, pobierz je ponownie.",
+      "earlier-downloads_lead": "Twoje stare pobierania zostaną przeniesione.",
+      "earlier-downloads": "Zakończone są na ekranie „Ukończone”, reszta czeka wstrzymana.",
+      "old-sign-ins_lead": "Twoje logowania z ekranu „Odkrywaj” też zostaną przeniesione.",
+      "old-sign-ins": "Arroxy wskaże witryny, w których trzeba zalogować się ponownie.",
+      "site-messages": "Bardziej zrozumiałe komunikaty, gdy z witryny nie da się nic pobrać.",
+      "window-size": "Okno pamięta swój rozmiar. W systemie Windows otwiera je kliknięcie ikony w zasobniku systemowym.",
+      "pasted-links": "Wklejone linki są wykrywane także w cudzysłowach i na listach.",
+      "tool-updates_lead": "yt-dlp aktualizuje się samo.",
+      "tool-updates": "Niedziałające witryny są szybciej naprawiane.",
+      "wait-exit-code": "W skryptach kod wyjścia 6 oznacza, że pobieranie będzie później kontynuowane automatycznie."
     }
   }
 }

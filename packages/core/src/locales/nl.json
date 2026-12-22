@@ -1,20 +1,34 @@
 {
   "notes": {
     "v1_0_0": {
-      "command-line_lead": "Arroxy op de opdrachtregel",
-      "command-line": "Voeg links toe, volg ze, pauzeer en hervat ze vanuit een terminal met de opdracht arroxy, zodat je scripts en je eigen AI-agent Arroxy ook kunnen gebruiken.",
-      "known-reddit-lists": "Bekend probleem: de lijsten New, Hot en Rising van een subreddit worden niet gedownload, omdat Reddit ze weigert. Top- en Best-lijsten, losse posts en video's werken als je bij Reddit bent aangemeld, en Arroxy laat het weten als dat gebeurt.",
-      "known-tumblr-limit": "Bekend probleem: Tumblr-downloads delen één dagelijks quotum met iedereen die hetzelfde hulpprogramma voor downloaden gebruikt. Als het op is, wachten je Tumblr-downloads tot het quotum wordt vernieuwd, of je kunt ook een eigen Tumblr-sleutel toevoegen in Instellingen.",
-      "library-types_lead": "Bestandsnamen die passen bij wat je verzamelt",
-      "library-types": "Geef aan of het muziek, series, films, podcasts, manga, afbeeldingen of iets anders is, of laat Arroxy het aan de hand van de link bepalen. Arroxy geeft de bestanden dan passende namen en nummers.",
-      "site-profile_lead": "Een profiel per site",
-      "site-profile": "Vink Onthouden aan naast het profiel in de toevoegbalk en elke link van die site krijgt dat profiel, tot je het wijzigt op het scherm Sites. Een profiel dat je kiest zonder Onthouden aan te vinken, geldt alleen voor die download.",
-      "sites_lead": "Foto's, galerijen en manga, niet alleen video's",
-      "sites": "Download van Instagram, X, Bluesky, Tumblr, Imgur, DeviantArt en MangaDex, en via directe afbeeldingslinks.",
-      "mcp-adapter_lead": "Je AI-agent kan Arroxy gebruiken",
-      "mcp-adapter": "Voeg Arroxy met één klik vanuit het nieuwe scherm Agents toe aan een agent-app die MCP spreekt, zoals Claude Desktop, Grok Build, VS Code, LM Studio of Kiro, of geef je codeeragent, zoals Claude Code of Codex, de prompt die Agents toont. Je agent kan dan links en afspeellijsten downloaden, ze tot aan hun bestanden volgen, uitzoeken waarom iets vastzit en het pauzeren of opnieuw proberen, en je agent-app vraagt het je voordat de agent iets verwijdert of een bestand opnieuw maakt dat je al hebt.",
-      "queue-troubles_lead": "Eén rij en één oplossing voor veel downloads",
-      "queue-troubles": "Als veel downloads om dezelfde reden wachten of mislukken, toont het scherm Downloads ze als één rij met de reden en het aantal downloads, en de oplossing die het biedt, zoals “Nu proberen” of “Map kiezen”, geldt voor elk ervan. Een knop bij de kop “Wacht op jou” probeert je downloads met een fout in één keer opnieuw, zegt hoeveel het er zijn en, als hij er overslaat, waarom, en downloads die op een aanmelding wachten, gaan vanzelf verder zodra je je aanmeldt."
+      "command-line_lead": "Arroxy in de terminal.",
+      "command-line": "Met de opdracht arroxy kun je downloads toevoegen, volgen en pauzeren.",
+      "known-reddit-lists": "Voor Reddit is een aanmelding nodig. De lijsten New, Hot en Rising worden niet gedownload.",
+      "known-tumblr-limit": "Tumblr heeft een daglimiet die iedereen deelt. Met je eigen sleutel in Instellingen heb je daar geen last van.",
+      "library-types_lead": "Betere bestandsnamen.",
+      "library-types": "Muziek, series, films en podcasts krijgen elk hun eigen soort naam.",
+      "site-profile_lead": "Een profiel voor elke site.",
+      "site-profile": "Vink Onthouden aan naast het profiel, dan blijft het bij die site.",
+      "sites_lead": "Afbeeldingen, galerijen en manga, niet alleen video's.",
+      "sites": "Van Instagram, X, Bluesky, Tumblr, Imgur, DeviantArt en MangaDex.",
+      "mcp-adapter_lead": "Je AI-agent kan Arroxy gebruiken.",
+      "mcp-adapter": "Verbind hem op het scherm Agents.",
+      "queue-troubles_lead": "Eén knop voor veel vastgelopen downloads.",
+      "queue-troubles": "Downloads die om dezelfde reden vastzitten, delen één rij."
+    },
+    "v1_0_1": {
+      "old-downloads-again": "Oude links van SoundCloud en Bandcamp worden opnieuw gedownload als je ze weer toevoegt.",
+      "old-downloads-remake": "Wil je een oude download bijknippen of converteren, download die dan opnieuw.",
+      "earlier-downloads_lead": "Je oude downloads komen mee.",
+      "earlier-downloads": "Wat klaar is, staat in Voltooid; de rest staat gepauzeerd.",
+      "old-sign-ins_lead": "Je aanmeldingen in Verkennen komen ook mee.",
+      "old-sign-ins": "Arroxy laat zien bij welke sites je je opnieuw moet aanmelden.",
+      "site-messages": "Duidelijkere uitleg als downloaden van een site niet lukt.",
+      "window-size": "Het venster onthoudt zijn grootte. In Windows open je het met een klik op het pictogram in het systeemvak.",
+      "pasted-links": "Geplakte links worden ook herkend tussen aanhalingstekens en in lijsten.",
+      "tool-updates_lead": "yt-dlp werkt zichzelf bij.",
+      "tool-updates": "Sites die niet meer werken, worden sneller gerepareerd.",
+      "wait-exit-code": "In scripts betekent afsluitcode 6 dat een download later vanzelf verdergaat."
     }
   }
 }

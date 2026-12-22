@@ -25640,197 +25640,229 @@
   },
   "core": {
     "notes.v1_0_0.command-line_lead": {
-      "hash": "68ce7a9514f02ed9",
-      "meaning": "7da9f69c2adf36a3",
-      "terms": {
-        "command line": "命令行"
-      },
+      "hash": "a86d63660a235756",
+      "meaning": "c6bb3ee4d544b384",
       "review": "ok",
-      "back": "Use Arroxy on the command line."
+      "back": "Use Arroxy in the terminal."
     },
     "notes.v1_0_0.command-line": {
-      "hash": "023855ff36112163",
-      "meaning": "2e3d41541b1c604e",
-      "terms": {
-        "link": "链接",
-        "resume": "继续"
-      },
-      "review": "ok",
-      "back": "In a terminal, use the arroxy command to add links, track links, pause and resume, so that your scripts and your own AI agent can also use Arroxy.",
-      "polished": true
-    },
-    "notes.v1_0_0.import": {
-      "hash": "2b6d75334aac855b",
-      "meaning": "ebd5c9badbd60e5b",
-      "terms": {
-        "download": "下载",
-        "queue": "队列",
-        "profile": "预设",
-        "sign-in": "登录",
-        "link": "链接",
-        "Explore": "探索"
-      },
-      "review": "ok",
-      "back": "If you've used an older version of Arroxy, on first launch it asks if you want to import your settings, presets and the sources of your sign-in information, and lets you preview them first. Your queue, history and sign-ins in Explore won't carry over, so pasting a link you've downloaded before will ",
-      "notes": "Drop the repeated「你的」before「设置」to make the import list flow better.",
-      "polished": true
-    },
-    "notes.v1_0_0.known-reddit-lists": {
-      "hash": "b6cd96fadb75ded3",
-      "meaning": "0405eb001972f970",
-      "terms": {
-        "download": "下载",
-        "list": "列表",
-        "video": "视频",
-        "post": "帖子"
-      },
-      "review": "ok",
-      "back": "Known issue: a subreddit's New, Hot and Rising lists can't be downloaded because Reddit rejects those requests. Once you sign in to Reddit, Top and Best lists, individual posts and videos download normally, and Arroxy will tell you when this happens."
-    },
-    "notes.v1_0_0.known-tumblr-limit": {
-      "hash": "718bd5a084077048",
-      "meaning": "042c724f66bfbd27",
-      "terms": {
-        "download": "下载",
-        "tool": "工具",
-        "allowance": "额度",
-        "Settings": "设置"
-      },
-      "review": "ok",
-      "back": "Known issue: Everyone using the same download tool shares a daily Tumblr download quota. Once the quota is used up, your Tumblr downloads wait for it to reset, or you can add your own Tumblr key in Settings.",
-      "notes": "Use「每日 Tumblr 下载额度」for more natural word order.",
-      "polished": true
-    },
-    "notes.v1_0_0.library-types_lead": {
-      "hash": "f5f59d371f1f804e",
-      "meaning": "c7bc803b2db50824",
-      "review": "ok",
-      "back": "Name files according to the media library you want to build."
-    },
-    "notes.v1_0_0.library-types": {
-      "hash": "0aea11539c0e02d6",
-      "meaning": "3964fc667e8ee932",
-      "terms": {
-        "picture": "画面",
-        "link": "链接"
-      },
-      "review": "ok",
-      "back": "Specify whether it's music, TV series, movies, podcasts, comics, pictures or something else, or let Arroxy determine that from the link. Arroxy will name and number the files accordingly.",
-      "polished": true
-    },
-    "notes.v1_0_0.site-profile_lead": {
-      "hash": "bdbada8021ac86fb",
-      "meaning": "f21d51ee35e54fcf",
-      "terms": {
-        "profile": "预设"
-      },
-      "review": "ok",
-      "back": "One profile for each site."
-    },
-    "notes.v1_0_0.site-profile": {
-      "hash": "94f554c7da16e95c",
-      "meaning": "916cc5e0f5fe1861",
-      "terms": {
-        "download": "下载",
-        "profile": "预设",
-        "link": "链接",
-        "Sites": "网站"
-      },
-      "review": "ok",
-      "back": "Check Remember next to the profile in the add bar, and every subsequent link from that site will use that profile until you change it on the Sites page. A profile selected without checking the box applies only to this download."
-    },
-    "notes.v1_0_0.sites_lead": {
-      "hash": "fb5c41893abf046d",
-      "meaning": "0260fa0452d45459",
-      "terms": {
-        "video": "视频"
-      },
-      "review": "ok",
-      "back": "Photos, galleries and manga, not just videos."
-    },
-    "notes.v1_0_0.sites": {
-      "hash": "6019002e15c32fe6",
-      "meaning": "67ca597254d936db",
-      "terms": {
-        "download": "下载",
-        "link": "链接",
-        "image": "图片"
-      },
-      "review": "ok",
-      "back": "You can download from Instagram, X, Bluesky, Tumblr, Imgur, DeviantArt and MangaDex, and direct links to images are supported too.",
-      "notes": "Keeping the verb parallel reads more smoothly: 也可从图片直链下载。",
-      "polished": true
-    },
-    "notes.v1_0_0.mcp-adapter_lead": {
-      "hash": "5eced501790f5665",
-      "meaning": "2e0fec420fba56f4",
-      "review": "ok",
-      "back": "Your AI agent can now use Arroxy"
-    },
-    "notes.v1_0_0.mcp-adapter": {
-      "hash": "566ed3524136ca20",
-      "meaning": "f5e655aef8b0ec4c",
-      "terms": {
-        "download": "下载",
-        "playlist": "播放列表",
-        "link": "链接",
-        "retry": "重试",
-        "app": "应用"
-      },
-      "review": "ok",
-      "back": "On the brand-new Agents screen, add Arroxy in one click to an agent app that supports MCP (such as Claude Desktop, Grok Build, VS Code, LM Studio or Kiro), or hand the prompt the Agents screen shows to your coding agent (such as Claude Code or Codex). After that, your agent can download links and pl"
-    },
-    "notes.v1_0_0.mcp-questions": {
-      "hash": "e3019aa4eefffc49",
-      "meaning": "33e3de6c09ad907a",
-      "terms": {
-        "download": "下载",
-        "playlist": "播放列表",
-        "question": "提问",
-        "app": "应用",
-        "entry": "条目",
-        "answer": "回答"
-      },
-      "review": "ok",
-      "back": "When a download has a question (for example which type to make, or which entries of a playlist to get), an AI agent app that can show forms asks you directly in a form when the question suits one, and declining it equals choosing Don't download in Arroxy; otherwise the agent receives the question an"
-    },
-    "notes.v1_0_0.mcp-site-text-marked": {
-      "hash": "f47c6d1c75e045fd",
-      "meaning": "9001686243d89bf1",
-      "terms": {
-        "video": "视频"
-      },
-      "review": "ok",
-      "back": "Text from a website (such as a video title or uploader name) is marked as the site's own content and then passed to your AI agent through MCP, so a web page cannot pass its words off as your instructions."
-    },
-    "notes.v1_0_0.queue-troubles_lead": {
-      "hash": "079c606e36fa6273",
-      "meaning": "f1ea4437696dd49d",
+      "hash": "c9dd8795fef50898",
+      "meaning": "123b8c523ecfdd5b",
       "terms": {
         "download": "下载"
       },
       "review": "ok",
-      "back": "Multiple downloads, shown in one row and dealt with in one go."
+      "back": "Use the arroxy command to add, follow and pause downloads."
     },
-    "notes.v1_0_0.queue-troubles": {
-      "hash": "f1ae2af7251a8778",
-      "meaning": "078d7391a317a06f",
+    "notes.v1_0_0.known-reddit-lists": {
+      "hash": "8b5630f7665539bd",
+      "meaning": "0d6814d3ce082640",
       "terms": {
         "download": "下载",
         "sign-in": "登录",
-        "folder": "文件夹",
-        "retry": "重试",
-        "Downloads": "下载"
+        "list": "列表"
       },
       "review": "ok",
-      "back": "If many downloads are waiting or fail for the same reason, the Downloads screen groups them into a single row that gives the reason and the count, and the remedy it offers, such as Try again now or Choose a folder, applies to each one. A button on the Needs your attention heading retries your failed",
-      "notes": "Use 「失败的下载」 in place of 「你失败的下载」 for a more natural description of the downloads the button retries.",
-      "polished": true
+      "back": "Reddit needs a sign-in. Its New, Hot and Rising lists can't be downloaded."
+    },
+    "notes.v1_0_0.known-tumblr-limit": {
+      "hash": "5a65c2cc85f6b8f9",
+      "meaning": "d81dd3d947fe446f",
+      "terms": {
+        "limit": "限制",
+        "Settings": "设置"
+      },
+      "review": "ok",
+      "back": "Tumblr has a daily limit shared by everyone. Enter your own key in Settings to get around it."
+    },
+    "notes.v1_0_0.library-types_lead": {
+      "hash": "ba988248d8b71ab7",
+      "meaning": "994120a0f288a862",
+      "terms": {
+        "file name": "文件名"
+      },
+      "review": "ok",
+      "back": "Better file names."
+    },
+    "notes.v1_0_0.library-types": {
+      "hash": "853bbd38473d6645",
+      "meaning": "307c0af2af4cc023",
+      "review": "ok",
+      "back": "Music, shows, films and podcasts each have their own way of naming."
+    },
+    "notes.v1_0_0.site-profile_lead": {
+      "hash": "885ef89310496178",
+      "meaning": "6249663aa4fb62a9",
+      "terms": {
+        "profile": "预设"
+      },
+      "review": "ok",
+      "back": "Each site can have its own profile."
+    },
+    "notes.v1_0_0.site-profile": {
+      "hash": "cd928a74ae1b6c7e",
+      "meaning": "bba20c4fcdebac4e",
+      "terms": {
+        "profile": "预设"
+      },
+      "review": "ok",
+      "back": "Tick \"Remember this profile\" beside the profile, and that site will keep using it."
+    },
+    "notes.v1_0_0.sites_lead": {
+      "hash": "12e6627b292888e2",
+      "meaning": "da62770a3e4dce93",
+      "terms": {
+        "video": "视频",
+        "picture": "画面"
+      },
+      "review": "ok",
+      "back": "Not only videos, but also pictures, galleries and manga."
+    },
+    "notes.v1_0_0.sites": {
+      "hash": "d26e4191e672e51f",
+      "meaning": "c1301018626cd40a",
+      "review": "ok",
+      "back": "From Instagram, X, Bluesky, Tumblr, Imgur, DeviantArt and MangaDex."
+    },
+    "notes.v1_0_0.mcp-adapter_lead": {
+      "hash": "6da7b153ee2e7970",
+      "meaning": "c77d037908c976ee",
+      "review": "ok",
+      "back": "Your AI agent can use Arroxy."
+    },
+    "notes.v1_0_0.mcp-adapter": {
+      "hash": "39884706227f07e5",
+      "meaning": "aefc3726c7150e09",
+      "review": "ok",
+      "back": "Connect it on the Agents screen."
+    },
+    "notes.v1_0_0.queue-troubles_lead": {
+      "hash": "49e9f7abc5b20ac0",
+      "meaning": "21ddebd469c9edfa",
+      "terms": {
+        "download": "下载"
+      },
+      "review": "ok",
+      "back": "One button handles several stuck downloads."
+    },
+    "notes.v1_0_0.queue-troubles": {
+      "hash": "1eed848813e63fe4",
+      "meaning": "a949a238d222c82d",
+      "review": "ok",
+      "back": "Downloads stuck for the same reason are merged into one row."
+    },
+    "notes.v1_0_1.old-downloads-again": {
+      "hash": "d5a8e5118662e9cb",
+      "meaning": "9093b021b3804e62",
+      "terms": {
+        "download": "下载",
+        "link": "链接"
+      },
+      "review": "ok",
+      "back": "Adding earlier SoundCloud and Bandcamp links again downloads them once more."
+    },
+    "notes.v1_0_1.old-downloads-remake": {
+      "hash": "b84531f00a489128",
+      "meaning": "b65e1214ee628b4d",
+      "terms": {
+        "download": "下载",
+        "convert": "转换"
+      },
+      "review": "ok",
+      "back": "To trim or convert an earlier download, download it again."
+    },
+    "notes.v1_0_1.earlier-downloads_lead": {
+      "hash": "f0a7eaddecf171b8",
+      "meaning": "b96f3940f9304426",
+      "terms": {
+        "download": "下载"
+      },
+      "review": "ok",
+      "back": "Your earlier downloads are moved over."
+    },
+    "notes.v1_0_1.earlier-downloads": {
+      "hash": "751a2d998c747bb8",
+      "meaning": "9c4aaefd8b0251e1",
+      "terms": {
+        "paused": "已暂停",
+        "Done": "已完成"
+      },
+      "review": "ok",
+      "back": "Finished ones are in Done, the rest stay paused."
+    },
+    "notes.v1_0_1.old-sign-ins_lead": {
+      "hash": "fac251afb4ba5291",
+      "meaning": "038bcbf4769cb77a",
+      "terms": {
+        "sign-in": "登录",
+        "Explore": "探索"
+      },
+      "review": "ok",
+      "back": "Sign-ins in Explore are moved over too."
+    },
+    "notes.v1_0_1.old-sign-ins": {
+      "hash": "6c956f1635f18215",
+      "meaning": "e258c1d8971b82f5",
+      "review": "ok",
+      "back": "Arroxy tells you which sites need you to sign in again."
+    },
+    "notes.v1_0_1.tool-updates_lead": {
+      "hash": "aaa99678eed9d677",
+      "meaning": "8d0d4d5335bb6138",
+      "terms": {
+        "update": "更新"
+      },
+      "review": "ok",
+      "back": "yt-dlp updates automatically."
+    },
+    "notes.v1_0_1.tool-updates": {
+      "hash": "6dc756215e6ca49a",
+      "meaning": "ceae0f7b1d5fa72e",
+      "review": "ok",
+      "back": "Sites with problems can be fixed sooner."
+    },
+    "notes.v1_0_1.wait-exit-code": {
+      "hash": "0eed8c264b931f5c",
+      "meaning": "3950e13e3ad0b6fc",
+      "terms": {
+        "download": "下载"
+      },
+      "review": "ok",
+      "back": "In scripts, exit code 6 means the download will continue automatically later."
+    },
+    "notes.v1_0_1.site-messages": {
+      "hash": "4493e30896e02c60",
+      "meaning": "32867ba7ff70ed04",
+      "terms": {
+        "message": "留言"
+      },
+      "review": "ok",
+      "back": "When it isn't possible to download from a website, the reason is explained more clearly."
+    },
+    "notes.v1_0_1.window-size": {
+      "hash": "9474ce8301e03928",
+      "meaning": "f5fb90e80cf3319c",
+      "terms": {
+        "tray": "通知区域",
+        "icon": "图标"
+      },
+      "review": "ok",
+      "back": "The window remembers its last size. On Windows, click the notification area icon to open the window."
+    },
+    "notes.v1_0_1.pasted-links": {
+      "hash": "a1a71cf73cfe3875",
+      "meaning": "a813e7dc2dc38df7",
+      "terms": {
+        "list": "列表",
+        "link": "链接"
+      },
+      "review": "ok",
+      "back": "In pasted text, links inside quotation marks and lists can be recognized too."
     }
   },
   "models": {
-    "translate": "default",
-    "review": "gpt-6.2-sol"
+    "review": "opus",
+    "translate": "default"
   },
   "glossary": {
     "download": "下载",

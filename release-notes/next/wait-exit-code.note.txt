@@ -1,1 +1,0 @@
-In the terminal, arroxy add and arroxy task wait now end with exit code 6 when a download will go on by itself later, such as after a yt-dlp update. Code 0 still means everything is done.

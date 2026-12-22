@@ -1,5 +1,46 @@
 [
   {
+    "version": "1.0.1",
+    "notes": [
+      {
+        "slug": "earlier-downloads",
+        "kind": "highlight"
+      },
+      {
+        "slug": "old-sign-ins",
+        "kind": "highlight"
+      },
+      {
+        "slug": "tool-updates",
+        "kind": "highlight"
+      },
+      {
+        "slug": "site-messages",
+        "kind": "fix"
+      },
+      {
+        "slug": "window-size",
+        "kind": "fix"
+      },
+      {
+        "slug": "pasted-links",
+        "kind": "fix"
+      },
+      {
+        "slug": "old-downloads-again",
+        "kind": "note"
+      },
+      {
+        "slug": "old-downloads-remake",
+        "kind": "note"
+      },
+      {
+        "slug": "wait-exit-code",
+        "kind": "note"
+      }
+    ]
+  },
+  {
     "version": "1.0.0",
     "notes": [
       {
