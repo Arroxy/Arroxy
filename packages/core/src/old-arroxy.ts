@@ -1459,14 +1459,21 @@ export const picked = (t: Translated, pick: Ticked): Translated => {
   const lead = t.active[0];
   const leadId = lead === undefined ? undefined : idOf(lead);
   const keepActive = leadId !== undefined && pick.profiles.includes(leadId);
+  // The built-ins hidden here that old Arroxy showed, left unticked: they stay hidden.
+  const hidden = new Set(
+    t.writes.flatMap((w) =>
+      w.item.patch?.["restore"] === true && !ticks(w.part) ? [w.item.ref["key"]] : [],
+    ),
+  );
   // A ticked profile goes after the nearest profile before it in old
-  // Arroxy's order that exists here: a built-in, or a custom one it makes.
+  // Arroxy's order that shows here, since Settings places none after a
+  // hidden one: a built-in, or a custom one it makes.
   const stays: Array<string> = [];
   const writes: Array<Write> = [];
   for (const w of t.writes) {
     if (w.places !== undefined) {
       if (ticks(w.part)) writes.push({ ...w, after: stays.toReversed() });
-      if (w.needs === undefined || ticks(w.part)) stays.push(w.places);
+      if (w.needs === undefined ? !hidden.has(w.places) : ticks(w.part)) stays.push(w.places);
     } else if (ticks(w.part)) writes.push(w);
   }
   return {

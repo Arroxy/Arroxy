@@ -1644,24 +1644,37 @@ it.effect("a profile named as one the user removed comes too, beside it", () =>
 );
 
 // Bug: a profile ticked alone went first in Profiles, above every built-in,
-// because it was placed after the last profile placed, and none was.
+// because it was placed after the last profile placed, and none was.  And
+// one old Arroxy showed after a built-in hidden here was listed as refused,
+// though it came over.
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
 it.effect.each([
-  ["Clips, which old Arroxy showed after every built-in, goes after them", CLIPS, "clips", "last"],
-  ["Lectures, which old Arroxy showed first, goes first", LECTURES, "lectures", "first"],
+  [
+    "Clips, which old Arroxy showed after every built-in it had, goes after the last of them shown here",
+    CLIPS,
+    "clips",
+    "builtin.subtitles",
+  ],
+  ["Lectures, which old Arroxy showed first, goes first", LECTURES, "lectures", undefined],
 ] as const)(
-  "ticking only a profile of several, %s, and moves none the user didn't tick",
-  ([, id, key, where]) =>
+  "ticking only a profile of several, %s, moves none the user didn't tick and is refused nothing",
+  ([, id, key, after]) =>
     Effect.gen(function* () {
       const old = yield* oldFolder(changed());
       const seen = yield* onCore(yield* tempDir("arroxy-data-"), old, (c) =>
         Effect.gen(function* () {
           const before = yield* c.settings.profileKeys();
           yield* c.host.answerImport({ groups: [], profiles: [id] });
-          return { before, after: yield* c.settings.profileKeys() };
+          const updated = yield* c.updated;
+          const imported = (
+            updated?.["params"] as { imported?: { left: ReadonlyArray<{ code: string }> } }
+          ).imported;
+          return { before, after: yield* c.settings.profileKeys(), left: imported?.left };
         }),
       );
-      expect(seen.after).toEqual(where === "first" ? [key, ...seen.before] : [...seen.before, key]);
+      expect(seen.left?.filter((l) => l.code === "refused")).toEqual([]);
+      const at = after === undefined ? 0 : seen.before.indexOf(after) + 1;
+      expect(seen.after).toEqual(seen.before.toSpliced(at, 0, key));
     }),
 );
 
