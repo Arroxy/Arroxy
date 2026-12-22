@@ -19,9 +19,9 @@
 //       (scripts/tools/shipped.ts) and refuses one a release can't carry,
 //       then puts it on the draft; for a release's own draft it also
 //       refuses a commit whose contract isn't the one `released.json`
-//       saved (contract-check `--released`) or that has no release notes
-//       for the version (release-notes.ts `check <version>`), which needs
-//       the install
+//       saved (contract-check `--released`), that has no saved database of
+//       the version's (saved-databases.ts `--released`) or no release notes
+//       for it (release-notes.ts `check <version>`), which needs the install
 //   node scripts/release-build.ts tools <folder>
 //       writes the tools folder this run's packages carry from the list
 //       on the draft RELEASE_ID names, with `shipped.json`'s key
@@ -567,6 +567,17 @@ const draft = async (argv: ReadonlyArray<string>) => {
     }).status !== 0
   )
     throw new Error("this commit's contract isn't the one released.json saved");
+  // Its users' databases run this commit's migrations, which only a saved
+  // database keeps from being edited later (saved-databases.ts).
+  if (
+    release &&
+    spawnSync(
+      process.execPath,
+      ["scripts/saved-databases.ts", "--released", values.version ?? ""],
+      { cwd: root, stdio: "inherit", env },
+    ).status !== 0
+  )
+    throw new Error(`${tag}'s database isn't saved; the reason is above`);
   // The version's notes are what What's new shows its users, so a release
   // with none is refused before anything is built.
   if (

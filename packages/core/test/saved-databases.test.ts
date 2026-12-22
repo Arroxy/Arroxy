@@ -1,10 +1,8 @@
 // Upgrading loses nothing (CONTRIBUTING.md, Non-negotiables 5): each release's
 // database, saved by scripts/save-database.ts, is opened by the current core,
 // which serves all it held.  The migrations a saved database ran are kept
-// as they were.  Until one is saved, the migration list is `first` alone
-// (db.ts, `migrations`).
+// as they were (db.ts, `migrations`).
 
-import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -15,48 +13,54 @@ import { DatabaseSync } from "node:sqlite";
 import { readDiscovery } from "@arroxy/os/discovery";
 import { runDaemon } from "../src/daemon.ts";
 import { migrations, SCHEMA } from "../src/db.ts";
+import {
+  migrationHash,
+  readSaved,
+  savedFolder,
+  savedReleases,
+} from "../../../scripts/saved-databases.ts";
 import { greet } from "./greet.ts";
 
 type Obj = { readonly [k: string]: any };
 
-const saved = path.join(import.meta.dirname, "captured/databases");
-const releases = (fs.existsSync(saved) ? fs.readdirSync(saved) : [])
-  .filter((f) => f.endsWith(".json"))
-  .map((f) => path.basename(f, ".json"))
-  .toSorted();
+const releases = savedReleases();
+/** The releases the core has notes for: each that shipped, and the next once its notes are assembled. */
+const noted: ReadonlyArray<{ readonly version: string }> = JSON.parse(
+  fs.readFileSync(path.join(import.meta.dirname, "../src/release-notes.json"), "utf8"),
+);
 
-const noted = (version: string) =>
-  JSON.parse(fs.readFileSync(path.join(saved, `${version}.json`), "utf8")) as {
-    readonly schema: number;
-    readonly migrations: ReadonlyArray<string>;
-    readonly inventory: {
-      readonly tasks: ReadonlyArray<{
-        id: string;
-        state: string;
-        wait: Obj | null;
-        link: string;
-      }>;
-      readonly results: ReadonlyArray<string>;
-      readonly profiles: ReadonlyArray<{ key: string; name: string; layer: Obj }>;
-      readonly settings: Obj;
-    };
-  };
-
-const sha256 = (statements: ReadonlyArray<string>) =>
-  createHash("sha256").update(JSON.stringify(statements)).digest("hex");
-
-it("a second migration comes only once a release's database is saved: until then the schema is one migration", () => {
+it("every release with notes has its database saved, so what its users hold is kept from edits", () => {
+  expect(noted.length).toBeGreaterThan(0);
   expect(
-    releases.length > 0 || migrations.length === 1,
-    "No release's database is saved, so no user holds an older schema: fold the new migration into migrations/first.ts. If a release has shipped, save its database first, from its tag: `node scripts/save-database.ts <version>`.",
-  ).toBe(true);
+    noted.map((n) => n.version).filter((v) => !releases.includes(v)),
+    "Save each one's database, from its tag once it has shipped: `node scripts/save-database.ts <version>`.",
+  ).toEqual([]);
 });
 
 describe.each(releases)("the database saved from %s", (version) => {
-  const note = noted(version);
+  const note = readSaved(version);
+
+  it("holds the schema its note names, which its migrations still build", () => {
+    // Opened as a copy, so reading it leaves nothing beside the saved file.
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-saved-schema-"));
+    fs.copyFileSync(path.join(savedFolder, `${version}.db`), path.join(dir, "saved.db"));
+    const held = new DatabaseSync(path.join(dir, "saved.db"));
+    const built = new DatabaseSync(":memory:");
+    try {
+      for (const s of migrations.slice(0, note.schema).flat()) built.exec(s);
+      const tables = (db: DatabaseSync) =>
+        db.prepare("SELECT type, name, sql FROM sqlite_master ORDER BY type, name").all();
+      expect(held.prepare("PRAGMA user_version").get()).toEqual({ user_version: note.schema });
+      expect(tables(held)).toEqual(tables(built));
+    } finally {
+      held.close();
+      built.close();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 
   it("ran migrations that are unchanged", () => {
-    const now = migrations.slice(0, note.schema).map(sha256);
+    const now = migrations.slice(0, note.schema).map(migrationHash);
     expect(
       now,
       `A released migration never changes: add a new migration instead. If ${version} isn't tagged yet, save its database again with \`node scripts/save-database.ts ${version}\`.`,
@@ -65,7 +69,7 @@ describe.each(releases)("the database saved from %s", (version) => {
 
   it("opens in the current core, upgraded to its schema, serving every download, profile and setting it held, its results with no transcripts", async () => {
     const data = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-saved-database-"));
-    fs.copyFileSync(path.join(saved, `${version}.db`), path.join(data, "arroxy.db"));
+    fs.copyFileSync(path.join(savedFolder, `${version}.db`), path.join(data, "arroxy.db"));
     // The database was saved on macOS, whose volume is `/`: on Windows it is also a
     // data folder moved from another OS, whose records it still serves.
     // The daemon's own signal handlers, which this process must not keep.

@@ -1,0 +1,58 @@
+{
+  "provenance": "captured: Arroxy 1.0.0's core, 2026-12-22, at commit 3f962d092173b1fc4cb5f26e888eae88118617f4, by `node scripts/save-database.ts 1.0.0`: the dev scenario ended-downloads, then a paused add, a new profile and the gentle setting, all through the contract; the daemon stopped, the file checkpointed and VACUUMed",
+  "schema": 1,
+  "migrations": ["c03eeb8f72751fe1aa04a83ccb0ccb05bd25e0f1b53b9f927a737605e94ce3dc"],
+  "inventory": {
+    "tasks": [
+      {
+        "id": "t_4zaqp75teaf5rtc4",
+        "state": "done",
+        "wait": null,
+        "link": "http://fixture.test/item/q001"
+      },
+      {
+        "id": "t_fm4ta611dcqsrd72",
+        "state": "done",
+        "wait": null,
+        "link": "http://fixture.test/item/q002"
+      },
+      {
+        "id": "t_n7x4s9natxe10k7e",
+        "state": "cancelled",
+        "wait": null,
+        "link": "http://fixture.test/item/q003"
+      },
+      {
+        "id": "t_aw2mz4896rp1nh9h",
+        "state": "failed",
+        "wait": null,
+        "link": "http://fixture.test/item/q004"
+      },
+      {
+        "id": "t_wayy3er82qmf1t85",
+        "state": "queued",
+        "wait": {
+          "_tag": "paused",
+          "by": "add"
+        },
+        "link": "http://fixture.test/item/later"
+      }
+    ],
+    "results": ["Fixture q002", "Fixture q001"],
+    "profiles": [
+      {
+        "key": "p_r2t2ak0qkd0mgrh2",
+        "name": "Saved profile",
+        "layer": {
+          "quality.height": {
+            "value": 720,
+            "source": "set"
+          }
+        }
+      }
+    ],
+    "settings": {
+      "gentle": "careful"
+    }
+  }
+}

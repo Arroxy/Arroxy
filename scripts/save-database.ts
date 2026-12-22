@@ -12,16 +12,18 @@
 //   node scripts/save-database.ts <version>
 //
 // Run it for a release before it is tagged, and again if a migration
-// changes before the tag.
+// changes before the tag; a release's build refuses a version whose saved
+// database ran other migrations (saved-databases.ts).
 
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pnpmSync } from "./launch.ts";
 import { migrations } from "../packages/core/src/db.ts";
+import { DOWNLOAD_LINK } from "../packages/core/src/feeds.ts";
+import { migrationHash, savedFolder, savedReleases } from "./saved-databases.ts";
 import * as fixture from "../packages/fixture-site/src/site.ts";
 
 type Obj = { readonly [k: string]: any };
@@ -36,16 +38,27 @@ if (version === undefined || !/^\d+\.\d+\.\d+$/.test(version)) {
   process.exit(64);
 }
 const root = path.join(import.meta.dirname, "..");
-const out = path.join(root, "packages/core/test/captured/databases");
+const out = savedFolder;
 // The scenario's daemon and its folders use /tmp, not this user's temp folder,
 // so no per-user path lands in the database; its home is under the scenario's folder.
 process.env["TMPDIR"] = "/tmp";
 // Loaded now: a scenario reads the temp folder as it loads.
 const { runScenario, stopScenario } = await import("../packages/dev/src/scenarios.ts");
+// A published version's saved database is what holds its migrations: saved
+// again from an edited one, it would pass that edit.
+if (
+  savedReleases().includes(version) &&
+  execFileSync(
+    "git",
+    ["ls-remote", "--tags", path.posix.dirname(DOWNLOAD_LINK), `refs/tags/v${version}`],
+    { encoding: "utf8" },
+  ) !== ""
+) {
+  process.stderr.write(`${version} is published and its database is saved: it stays as it is.\n`);
+  process.exit(1);
+}
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-saved-database-"));
 
-const sha256 = (statements: ReadonlyArray<string>) =>
-  createHash("sha256").update(JSON.stringify(statements)).digest("hex");
 const file = path.join(out, `${version}.db`);
 let inventory: Obj;
 let schema: number;
@@ -127,7 +140,7 @@ fs.writeFileSync(
     {
       provenance: `captured: Arroxy ${version}'s core, ${date}, at commit ${commit}, by \`node scripts/save-database.ts ${version}\`: the dev scenario ${SCENARIO}, then a paused add, a new profile and the gentle setting, all through the contract; the daemon stopped, the file checkpointed and VACUUMed`,
       schema,
-      migrations: migrations.slice(0, schema).map(sha256),
+      migrations: migrations.slice(0, schema).map(migrationHash),
       inventory,
     },
     null,

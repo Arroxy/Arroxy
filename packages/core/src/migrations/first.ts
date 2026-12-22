@@ -1,7 +1,6 @@
-// Migration 1: the tables the first release reads and writes.  Never edited
-// once released (CONTRIBUTING.md, Tests); until then it is the one
-// migration (db.ts, `migrations`).  One statement per string: node:sqlite
-// prepares one at a time.
+// Migration 1: the tables 1.0.0 reads and writes.  Released, so never edited:
+// a change to the schema is a new migration (db.ts, `migrations`).  One
+// statement per string: node:sqlite prepares one at a time.
 //
 // Conventions:
 //   * STRICT tables, foreign keys on, WAL; the lock is a database of its own
