@@ -1,10 +1,14 @@
 // The app's icon as a person meets it (tray.ts), on a stand-in for
 // Electron's tray, menus and notifications, hand-written from its docs.
 
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const seen = vi.hoisted(() => ({
   trayClick: undefined as (() => void) | undefined,
+  told: [] as Array<string>,
 }));
 vi.mock("electron", () => ({
   app: { commandLine: { getSwitchValue: () => "" } },
@@ -13,8 +17,14 @@ vi.mock("electron", () => ({
   nativeImage: { createFromPath: () => ({}) },
   Notification: class {
     static isSupported = () => true;
+    readonly said: string;
+    constructor(o: { readonly title: string; readonly body: string }) {
+      this.said = `${o.title}: ${o.body}`;
+    }
     on() {}
-    show() {}
+    show() {
+      seen.told.push(this.said);
+    }
   },
   Tray: class {
     on(event: string, f: () => void) {
@@ -22,6 +32,9 @@ vi.mock("electron", () => ({
     }
     setToolTip() {}
     setContextMenu() {}
+    displayBalloon(o: { readonly title: string; readonly content: string }) {
+      seen.told.push(`${o.title}: ${o.content}`);
+    }
   },
 }));
 
@@ -31,15 +44,21 @@ const real = Object.getOwnPropertyDescriptor(process, "platform")!;
 const on = (platform: NodeJS.Platform) =>
   Object.defineProperty(process, "platform", { ...real, value: platform });
 
+let folder = "";
 beforeEach(() => {
   seen.trayClick = undefined;
+  seen.told = [];
+  folder = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-tray-"));
 });
-afterEach(() => void Object.defineProperty(process, "platform", real));
+afterEach(() => {
+  Object.defineProperty(process, "platform", real);
+  fs.rmSync(folder, { recursive: true, force: true });
+});
 
-// The app's icon, as one start of the app makes it.
-const started = () => {
+// The app's icon, as one start of the app makes it on the profile `folder`.
+const started = (balloons = false) => {
   let shows = 0;
-  presence({
+  const icon = presence({
     icon: "tray.png",
     show: () => void shows++,
     quit: () => {},
@@ -47,9 +66,10 @@ const started = () => {
     hotkeyChanged: () => {},
     hotkeyCaught: () => {},
     hotkeyMemory: { granted: undefined, remember: () => {}, forget: () => {} },
-    balloons: false,
+    closeTold: path.join(folder, "close-told"),
+    balloons,
   });
-  return { shows: () => shows };
+  return { icon, shows: () => shows };
 };
 
 it.each([
@@ -62,4 +82,34 @@ it.each([
   const { shows } = started();
   seen.trayClick?.();
   expect(shows()).toBe(times);
+});
+
+it.each([
+  ["darwin", false, "menu bar"],
+  ["win32", false, "notification area"],
+  // The portable's notifications are its icon's balloons.
+  ["win32", true, "notification area"],
+  ["linux", false, "system tray"],
+] as const)(
+  "on %s (balloons: %s) the first close to the tray says Arroxy still runs and that its icon is in the %s; no later one does, in this run or the next",
+  (platform, balloons, place) => {
+    on(platform);
+    const { icon } = started(balloons);
+    expect(seen.told).toEqual([]);
+    icon.closed();
+    const first = [`Arroxy is still running: Open it or quit it from its icon in the ${place}.`];
+    expect(seen.told).toEqual(first);
+    icon.closed();
+    started(balloons).icon.closed();
+    expect(seen.told).toEqual(first);
+  },
+);
+
+it("where the profile can't remember that the first close was told, one run still tells it only once", () => {
+  on("linux");
+  fs.rmSync(folder, { recursive: true });
+  const { icon } = started();
+  icon.closed();
+  icon.closed();
+  expect(seen.told).toHaveLength(1);
 });

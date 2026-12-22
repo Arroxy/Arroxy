@@ -254,6 +254,7 @@ const show = () => {
         if (!tray || !closeToTray) return void quit();
         window?.hide();
         inDock(false);
+        shown?.closed();
       });
     });
   }
@@ -762,6 +763,7 @@ const main = async () => {
     },
     hotkeyCaught: () => tellRenderer(window, "arroxy:hotkey-caught", undefined),
     hotkeyMemory: askedMemory(path.join(app.getPath("userData"), "shortcut-granted")),
+    closeTold: path.join(app.getPath("userData"), "close-told"),
     balloons: ["portable", "scoop"].includes(thisInstall().kind),
   });
   shown = tray;

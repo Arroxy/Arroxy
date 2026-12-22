@@ -78,6 +78,14 @@
       "testNotificationBody": {
         "text": "Arroxy will tell you here when a download needs you.",
         "note": "Body of the test notification shown from the first-start screen. It says what notifications are for."
+      },
+      "stillRunningTitle": {
+        "text": "Arroxy is still running",
+        "note": "Title of a notification shown once, the first time the person closes the window and the app goes on in the background."
+      },
+      "stillRunning": {
+        "text": "Open it or quit it from its icon in the {place, select, menu_bar {menu bar} notification_area {notification area} other {system tray}}.",
+        "note": "Body of the Arroxy is still running notification: how to get the app back or quit it, now that its window is closed. {place} is where this system shows the app's icon: menu_bar is the strip at the top of a Mac's screen, notification_area the corner of the Windows taskbar by the clock, other a Linux desktop's status icons. Use each system's own name for the place."
       }
     },
     "notice": {

@@ -29,7 +29,7 @@ import {
   portalPresent,
   kwinKeys,
 } from "./hotkey.ts";
-import { notifier } from "./notifications.ts";
+import { notifier, once } from "./notifications.ts";
 import { say, spoken, translate } from "./say.ts";
 import {
   type Action,
@@ -62,6 +62,9 @@ export interface Presence {
   readonly device: (d: DeviceSeen) => void;
   // A task that needs a person, as the core's watch of them sends it.
   readonly needs: (t: NeedsSeen) => void;
+  // The window closed to the tray: the first time ever on this profile, a
+  // notification says Arroxy still runs and where its icon is.
+  readonly closed: () => void;
   // The window the taskbar's bar goes on, once it exists.
   readonly window: (w: BrowserWindow) => void;
   // The line for the menu and tooltip while no session is open.
@@ -110,6 +113,8 @@ export const presence = (opts: {
     readonly remember: (keys: Hotkey) => void;
     readonly forget: () => void;
   };
+  // The file that remembers the first close to the tray was told.
+  readonly closeTold: string;
   // Whether the X server the app draws on is XWayland, where it could be asked (xserver.ts).
   readonly xwayland?: boolean | undefined;
   readonly balloons: boolean;
@@ -286,6 +291,19 @@ export const presence = (opts: {
     },
   );
 
+  const closed = once(opts.closeTold, () =>
+    notify(
+      say("tray.stillRunningTitle"),
+      say("tray.stillRunning", {
+        place:
+          process.platform === "darwin"
+            ? "menu_bar"
+            : process.platform === "win32"
+              ? "notification_area"
+              : "tray",
+      }),
+    ),
+  );
   const needs = needsYou(notify);
   render();
   return {
@@ -307,6 +325,7 @@ export const presence = (opts: {
       render();
     },
     needs: (t) => needs.task(t),
+    closed,
     window: (w) => {
       windows.add(w);
       progressOn(w);

@@ -21,7 +21,9 @@
       "shortcutTakenTitle": "Arroxy's shortcut is taken",
       "shortcutTaken": "{keys} isn't free: another app may use it. Pick other keys in Settings.",
       "testNotificationTitle": "Notifications are on",
-      "testNotificationBody": "Arroxy will tell you here when a download needs you."
+      "testNotificationBody": "Arroxy will tell you here when a download needs you.",
+      "stillRunningTitle": "Arroxy is still running",
+      "stillRunning": "Open it or quit it from its icon in the {place, select, menu_bar {menu bar} notification_area {notification area} other {system tray}}."
     },
     "notice": {
       "nothingAdded": "Nothing added",

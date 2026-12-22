@@ -3,6 +3,8 @@
 // one, and its Notifications pane is where a "Don't Allow" is undone.
 // Windows and Linux ask no permission, so there is no pane to open.
 
+import * as fs from "node:fs";
+
 const MAC_PANE = "x-apple.systempreferences:com.apple.Notifications-Settings.extension";
 
 /** Opens the Notifications pane; false where the OS has none for an app to open. */
@@ -63,4 +65,23 @@ export const notifier = (o: {
     n.show();
   };
   return { notify, holds: (n) => held.has(n) };
+};
+
+/**
+ * Runs `tell` at the first call ever, which the presence of `file`
+ * remembers over restarts.  Where the file can't be written, each run of the
+ * app tells once.
+ */
+export const once = (file: string, tell: () => void) => {
+  let told = fs.existsSync(file);
+  return () => {
+    if (told) return;
+    told = true;
+    try {
+      fs.writeFileSync(file, "");
+    } catch {
+      // Unwritable: the next run tells again.
+    }
+    tell();
+  };
 };
