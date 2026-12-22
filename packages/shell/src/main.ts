@@ -214,6 +214,9 @@ const watch = clipboardWatch({
 });
 
 const show = () => {
+  // Closed for good while a Quit still runs, which an update's install can
+  // hold for minutes.
+  if (window?.isDestroyed() === true) return;
   if (window === undefined) {
     window = rendererWindow(appIcon);
     windowMenus(window, app.isPackaged);
@@ -278,10 +281,11 @@ const quit = async (ask = true, install = false) => {
   if (Exit.isFailure(stopped) || !install) return Exit.isFailure(stopped) ? app.exit(0) : undefined;
   // `stop` answers once the drain has begun: the installer waits for the
   // daemon to let go of the data folder, so nothing runs on the binary it replaces.
+  let failed: Promise<Error> | undefined;
   const ran = await Effect.runPromise(
     installOnceDrained(
       () => lockHeld(dataFolder),
-      () => updater?.quitAndInstall(),
+      () => void (failed = updater?.quitAndInstall()),
     ),
   ).catch((e: unknown) => {
     console.error("Installing the update:", e);
@@ -292,12 +296,14 @@ const quit = async (ask = true, install = false) => {
       console.error("The update wasn't installed: the daemon didn't let go of the data folder");
     return app.exit(0);
   }
-  // A started installer has the updater quit the app within a tick; if the
-  // app still runs after this long, none started and the daemon is gone.
-  setTimeout(() => {
-    console.error("The update's installer didn't start");
-    app.exit(0);
-  }, 30_000).unref();
+  // A started installer ends the app, so past here none started and the
+  // daemon is gone.
+  console.error("The update wasn't installed:", await failed);
+  // On macOS nothing touched the app: it opens again, its window too, and
+  // offers the update again.
+  if (process.platform === "darwin")
+    app.relaunch({ args: process.argv.slice(1).filter((a) => a !== "--hidden") });
+  app.exit(0);
 };
 
 // What stopping now cuts short, from the queue's record, shown before Quit
@@ -729,8 +735,10 @@ const main = async () => {
   speak(undefined, app.getPreferredSystemLanguages());
   await showsTray();
   app.dock?.setIcon(appIcon);
+  // Once an update installs, the window never hears that no core is left,
+  // which would tell the user to start Arroxy again under the installer.
   serveRenderer(rendererFolder, dataFolder, () =>
-    Effect.runPromise(loopbackEndpoint(dataFolder, "shell")),
+    installing ? new Promise(() => {}) : Effect.runPromise(loopbackEndpoint(dataFolder, "shell")),
   );
   const tray = presence({
     xwayland: await xwayland,

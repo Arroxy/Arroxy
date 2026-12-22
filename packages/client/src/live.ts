@@ -81,7 +81,11 @@ const noSession: Partial<Record<Connection["_tag"], ConnectError["code"]>> = {
 
 /** How a window reaches its daemon: asked again before each connect, as a daemon's port changes per start. */
 export type Reach = {
-  /** The daemon's WebSocket URL now, as `Endpoint` says. */
+  /**
+   * The daemon's WebSocket URL now, as `Endpoint` says.  One that never
+   * answers keeps the window at what it last said of its daemon: the app's,
+   * once the daemon stopped for an update's install, at "stopping".
+   */
   readonly endpoint: () => Promise<Endpoint>;
   readonly prover: Prover;
   /**

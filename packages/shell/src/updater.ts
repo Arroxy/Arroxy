@@ -29,6 +29,7 @@ export interface AutoUpdater {
   checkForUpdates(): Promise<{ readonly isUpdateAvailable?: boolean } | null>;
   downloadUpdate(): Promise<unknown>;
   quitAndInstall(isSilent?: boolean, isForceRunAfter?: boolean): void;
+  once(event: "error", heard: (error: Error) => void): unknown;
   setFeedURL(options: { readonly provider: "generic"; readonly url: string }): void;
 }
 
@@ -176,15 +177,28 @@ export interface Updater {
    * record offers does nothing.
    */
   install(): Promise<void>;
-  /** Runs the downloaded installer silently and relaunches the app. */
-  quitAndInstall(): void;
+  /**
+   * Runs the downloaded installer silently and relaunches the app: an
+   * install that starts ends this process, so an answer is always why none
+   * did, as soon as the updater says so or once `installerStarts` is over.
+   */
+  quitAndInstall(): Promise<Error>;
 }
+
+// How long the updater has to quit the app for the installer.  Windows' and
+// Linux's installers start at once.  On macOS Squirrel first copies, unpacks
+// and checks the whole app, seconds on a fast Mac and minutes on a slow or
+// busy one, and cutting it short would do so again at each Install; it says
+// when it fails, so this ends only one that hangs.
+const installerStarts = (platform: NodeJS.Platform) =>
+  platform === "darwin" ? 8 * 60_000 : 30_000;
 
 /** Sets the updater up for this app's rules and wraps it. */
 export const makeUpdater = (
   au: AutoUpdater,
   core: CoreUpdate,
   serve: typeof serveCopy = serveCopy,
+  platform: NodeJS.Platform = process.platform,
 ): Updater => {
   au.autoDownload = false;
   au.autoInstallOnAppQuit = false;
@@ -316,6 +330,22 @@ export const makeUpdater = (
       handed !== undefined && handed === copyOf(core.latest())?.version
         ? Promise.resolve()
         : (running ??= run().finally(() => (running = undefined))),
-    quitAndInstall: () => au.quitAndInstall(true, true),
+    quitAndInstall: () =>
+      new Promise((resolve) => {
+        const failed = (e: unknown) => {
+          clearTimeout(late);
+          resolve(e instanceof Error ? e : new Error(String(e)));
+        };
+        const late = setTimeout(
+          () => failed("the installer didn't start in time"),
+          installerStarts(platform),
+        );
+        au.once("error", failed);
+        try {
+          au.quitAndInstall(true, true);
+        } catch (e) {
+          failed(e);
+        }
+      }),
   };
 };

@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import {
   type AutoUpdater,
   clearUpdaterCache,
@@ -42,6 +42,7 @@ const fake = (over: Partial<AutoUpdater> = {}) => {
   const calls: Array<string> = [];
   let feed = "";
   const fetched: Array<Buffer> = [];
+  const errors: Array<(e: Error) => void> = [];
   const au: AutoUpdater = {
     autoDownload: true,
     autoInstallOnAppQuit: true,
@@ -73,9 +74,13 @@ const fake = (over: Partial<AutoUpdater> = {}) => {
       fetched.push(bytes);
     },
     quitAndInstall: (silent, run) => calls.push(`install ${silent} ${run}`),
+    once: (_event, heard) => (errors.push(heard), au),
     ...over,
   };
-  return { au, calls, fetched, feedUrl: () => feed };
+  const fails = (why: string) => {
+    for (const f of errors.splice(0)) f(new Error(why));
+  };
+  return { au, calls, fetched, feedUrl: () => feed, fails };
 };
 
 // The core: a queue record offering Install, which `send` answers by
@@ -317,6 +322,43 @@ it("electron-updater's own copies of the last update are removed from its cache 
     kept: ["another-app", "arroxy-app-updater", "arroxy-updater"],
     linux: ["another-app", "arroxy-updater"],
   });
+});
+
+// The app quits, not updated, once `quitAndInstall` answers.  Squirrel on
+// macOS unpacks and checks the update only then: an estimated 35 to 85 s
+// under Rosetta in a VM, where the rest of an update ran 26 to 58 times slower.
+it("a slow Mac has minutes to unpack an update before the app gives up on it, and an update that fails or never starts ends the wait, saying why", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const installing = (platform: NodeJS.Platform, over: Partial<AutoUpdater> = {}) => {
+      const f = fake(over);
+      const u = makeUpdater(f.au, core(copy()).api, undefined, platform);
+      const at = { gaveUp: undefined as string | undefined };
+      void Promise.resolve(u.quitAndInstall()).then((e) => (at.gaveUp = e?.message ?? "no reason"));
+      return { ...f, at };
+    };
+    const slow = installing("darwin");
+    const failing = installing("darwin");
+    const windows = installing("win32");
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(slow.calls).toEqual(["install true true"]);
+    expect([slow.at.gaveUp, failing.at.gaveUp]).toEqual([undefined, undefined]);
+    expect(windows.at.gaveUp).toMatch(/didn't start/);
+    failing.fails("Code signature did not pass validation");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(failing.at.gaveUp).toBe("Code signature did not pass validation");
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(slow.at.gaveUp).toMatch(/didn't start/);
+    const throwing = installing("linux", {
+      quitAndInstall: () => {
+        throw new Error("no APPIMAGE");
+      },
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(throwing.at.gaveUp).toBe("no APPIMAGE");
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 // electron-updater's own rule, which a newer version may change.
