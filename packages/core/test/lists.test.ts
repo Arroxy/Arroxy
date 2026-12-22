@@ -6255,6 +6255,64 @@ it.effect(
     }),
 );
 
+// Bug: an entry an answer kept outside the places added one to the list's
+// budget, which stayed when its probe turned it away, so one entry more
+// than the how many downloaded.
+it.effect(
+  "an entry an answer keeps outside a list's places that its probe then turns away gives its place back: the walk keeps the how many and no more, whether the page showed it or the walk listed it past the page",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.loadLimit(3);
+      const pl = header("PL");
+      // July passes the date filter, January doesn't; a row with no date
+      // waits for its entry probe.
+      const july = (from: number, to: number) =>
+        titled(from, to).map((r) => ({ ...r, date: "2026-07-01" }));
+      for (const row of [
+        // v3, shown under a how many of 8, is kept outside the 2 places
+        // a how many set beside the answer leaves.
+        {
+          howMany: 8,
+          answer: { howMany: 2 },
+          rows: [...july(1, 2), ...titled(3, 3), ...july(4, 5)],
+          also: "v3",
+          kept: range(1, 2),
+        },
+        // v4, listed past the page, is kept with no place left.
+        {
+          howMany: 3,
+          rows: [...july(1, 3), ...titled(4, 4), ...july(5, 6)],
+          also: "v4",
+          kept: range(1, 3),
+        },
+      ]) {
+        const { id, key } = yield* h.add(linkOf("PL"), {
+          choices: { entries: "ask", howMany: row.howMany, "filter.date": { after: "2026-06-01" } },
+        });
+        const c = yield* h.probeOf(id);
+        yield* walk(c, "PL", pl, [row.rows]);
+        yield* c.end(listed("PL", pl));
+        const q = yield* openQuestion(h, id);
+        const also = (yield* h.library.entriesOf({ site: SITE, id: "PL" })).find(
+          (e) => e.leadsTo.id === row.also,
+        )!.id;
+        expect(
+          (yield* send(h, answering(q, { keep: { preselected: { also: [also] } } }, row.answer)))
+            .skipped,
+        ).toEqual([]);
+        yield* (yield* h.probeOf(id, also)).end(itemProbed(row.also, { date: "2026-01-01" }));
+        const done = yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+        expect(linksOf(yield* h.entryTasks(key, id)).sort()).toEqual(row.kept);
+        expect((yield* h.tasks().entryOf(key, also))!.decision).toMatchObject({
+          _tag: "turned_away",
+          reason: { params: { filter: "filter.date" } },
+        });
+        expect(notice(done, "kept_first")).toBeDefined();
+      }
+    }),
+);
+
 it.effect(
   "an answer that picks entries whose probes still run and changes a site filter keeps each pick under the profile the answer gave it when the list is listed again",
   () =>

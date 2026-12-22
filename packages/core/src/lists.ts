@@ -741,6 +741,7 @@ interface ListData {
       readonly again?: true;
       readonly left?: true;
       readonly unshown?: true;
+      readonly outside?: true;
     };
   };
   // How far the listings of this list reached before it was last listed
@@ -811,6 +812,12 @@ interface RowData {
   // `placesOver` works it out for the page: one left out takes the place it
   // would have taken; one kept with no place left is kept outside them.
   readonly unshown?: true;
+  // An answer kept it outside the list's places, which added one to the
+  // list's stored budget (`placesOver`'s shift, `screenOne`): turned away
+  // later, by its entry probe's outcome say, it takes that one back
+  // (`decide`), so the room for the entries listed later stays the how
+  // many less what was kept.
+  readonly outside?: true;
   // An answer kept it while its entry probe ran, which decides it when that
   // ends, a paused walk included: its task copies the pause as any the answer
   // adds does, so deciding it downloads nothing.
@@ -1346,9 +1353,9 @@ const placesOf = (budget: number | "all", already: number) => {
 // (`beyond`), which wait undecided; a row the filters leave out stays
 // kept, for its filters to turn away.  One it also keeps (`also`) or
 // names to download again is kept wherever it is.  `shift` is those kept
-// past the places less the left-out within them, which the list's stored
-// budget adds so the room for the entries listed later stays its how many
-// less what the preselection took and the add kept before.
+// past the places (`outside`) less the left-out within them, which the
+// list's stored budget adds so the room for the entries listed later stays
+// its how many less what the preselection took and the add kept before.
 export const placesOver = (
   budget: number | "all",
   already: number,
@@ -1363,6 +1370,7 @@ export const placesOver = (
   const placed: Array<string> = [];
   const kept = new Set<string>();
   const beyond = new Set<string>();
+  const outside = new Set<string>();
   let shift = 0;
   for (const r of rows) {
     const at = !r.pasted && places.take(r.out);
@@ -1371,13 +1379,14 @@ export const placesOver = (
       if (at) shift -= 1;
     } else if (edit.also?.has(r.entry)) {
       kept.add(r.entry);
-      if (!at && !r.out) shift += 1;
+      if (!at && !r.out) outside.add(r.entry);
     } else if (at || r.out || edit.again?.has(r.entry)) {
       if (!r.pasted || edit.again?.has(r.entry)) kept.add(r.entry);
-      if (!at && !r.out) shift += 1;
+      if (!at && !r.out) outside.add(r.entry);
     } else if (!r.pasted) beyond.add(r.entry);
   }
-  return { placed, kept, beyond, shift, rest: places.left(), upTo: places.upTo() };
+  shift += outside.size;
+  return { placed, kept, beyond, outside, shift, rest: places.left(), upTo: places.upTo() };
 };
 
 export const makeLists = (deps: ListsDeps) => {
@@ -2002,6 +2011,8 @@ export const makeLists = (deps: ListsDeps) => {
           ${decision._tag === "turned_away" && decision.about === "item" ? judgedUnderOf(c) : null})
         RETURNING entry`;
       if (wrote.length > 0) yield* library.entryChanged(r.entry);
+      if (wrote.length > 0 && decision._tag === "turned_away" && d.outside === true)
+        yield* moveBudget(c.add, keyOf(r.list_site, r.list_id), -1);
       yield* dropRow(r);
       if (wrote.length === 0 || decision._tag !== "kept" || d.row.isList) return;
       const task = yield* deps.addTask({
@@ -2196,7 +2207,8 @@ export const makeLists = (deps: ListsDeps) => {
   // budget moving by one either way.
   const screenOne = (list: WalkContext, r: WalkedDb, added: Array<Added>) =>
     Effect.gen(function* () {
-      const { unshown, ...d } = rowDataOf(r);
+      const { unshown, ...data } = rowDataOf(r);
+      let d: RowData = data;
       const c = d.profile === undefined ? list : yield* underProfile(list, d.profile);
       const decided = yield* decisionDb(c.add, r.entry);
       if (decided !== undefined) {
@@ -2223,8 +2235,13 @@ export const makeLists = (deps: ListsDeps) => {
       }
       if (unshown === true && d.picked === true) {
         const s = yield* judge(c, r, d);
-        if (s._tag !== "turned_away" && (pasted !== undefined || (yield* leftOf(c, key)).left <= 0))
+        if (
+          s._tag !== "turned_away" &&
+          (pasted !== undefined || (yield* leftOf(c, key)).left <= 0)
+        ) {
           yield* moveBudget(c.add, key, 1);
+          d = { ...d, outside: true };
+        }
       }
       // Kept by no answer that named it, one another link of the paste
       // downloads is left to that link, unless an everything-but answer took
@@ -2541,6 +2558,7 @@ export const makeLists = (deps: ListsDeps) => {
             ...(d.again === true ? { again: true as const } : {}),
             ...(d.left === true ? { left: true as const } : {}),
             ...(d.unshown === true ? { unshown: true as const } : {}),
+            ...(d.outside === true ? { outside: true as const } : {}),
           };
       }
       yield* sql`DELETE FROM tasks_walked WHERE task = ${c.task} AND epoch = ${c.epoch}
@@ -3713,6 +3731,7 @@ export const makeLists = (deps: ListsDeps) => {
         // answer leaves.  The rest of the page waits undecided, as rows
         // past any budget do.
         let beyond: ReadonlySet<string> = new Set<string>();
+        let outside: ReadonlySet<string> = new Set<string>();
         let shift = 0;
         if (which && edited) {
           const judged = [];
@@ -3736,6 +3755,7 @@ export const makeLists = (deps: ListsDeps) => {
           });
           keep = p.kept;
           beyond = p.beyond;
+          outside = p.outside;
           shift = p.shift;
         }
         for (const r of rows) {
@@ -3745,6 +3765,7 @@ export const makeLists = (deps: ListsDeps) => {
             ...rest,
             ...(profile === undefined ? {} : { profile }),
             ...(again.has(r.entry) ? { again: true as const } : {}),
+            ...(outside.has(r.entry) ? { outside: true as const } : {}),
           };
           if (beyond.has(r.entry)) {
             if (probe === true) stop.push(probeOf(r.entry));
