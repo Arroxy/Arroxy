@@ -727,6 +727,16 @@ it("a pass that makes one of a download's own files is named by that file, its o
   ]);
 });
 
+// The core lists each track of a subtitles-only download as its main output,
+// in the track's language.
+it("a subtitles-only download's file is named by its language, and any other main file as the download", () => {
+  const t = i18n.t.bind(i18n);
+  expect([outputText(t, "media", "English"), outputText(t, "media", "")]).toEqual([
+    "Subtitles, English",
+    "The download",
+  ]);
+});
+
 // A newer core may add a step kind, a pass, a state or an output this
 // client's contract reads as an unknown value (open on read).
 it("a step, a pass, a state and an output a newer core adds read in general words in a download's details, never as their keys", () => {

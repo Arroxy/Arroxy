@@ -213,9 +213,15 @@ export const encoderText = (t: TFunction, e: { readonly on: string; readonly nam
 export const stepStateText = (t: TFunction, state: string) =>
   t(`stepState.${state}`, { defaultValue: t("stepState.unknown") });
 
-/** An output's words, with the language it is in, named. */
+/**
+ * An output's words, with the language it is in, named. A main output in a
+ * language is a subtitles-only download's track, so it reads as subtitles.
+ */
 export const outputText = (t: TFunction, output: string, language: string) =>
-  t(`output.${output}`, { language, defaultValue: t("output.unknown") });
+  t(`output.${output === "media" && language !== "" ? "subtitles" : output}`, {
+    language,
+    defaultValue: t("output.unknown"),
+  });
 
 /** An output's state in words. */
 export const outputStateText = (t: TFunction, state: string) =>

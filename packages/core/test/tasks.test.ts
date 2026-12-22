@@ -10438,6 +10438,41 @@ it.effect(
 );
 
 it.effect(
+  "a subtitles-only download on Automatic of a video with none in the computer's language takes the ones in the language spoken, whatever code the site lists it under",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const { id } = yield* h.add({ choices: { folder, kind: "subtitles" } });
+      // As YouTube lists a Hebrew video: its old code in the ids.
+      yield* h.probe(
+        rich({
+          parts: [
+            { id: "picture", kind: "picture" },
+            { id: "sound", kind: "sound", language: "he" },
+            { id: "subtitle:iw", kind: "subtitle", language: "he", automatic: false },
+            { id: "subtitle:de", kind: "subtitle", language: "de", automatic: false },
+          ],
+          formats: [
+            { id: "v", carries: ["picture"], height: 720, videoCodec: "h264", size: 10 },
+            { id: "a", carries: ["sound"], audioCodec: "aac", size: 10 },
+            { id: "iw.vtt", carries: ["subtitle:iw"], container: "vtt" },
+            { id: "de.ass", carries: ["subtitle:de"], container: "ass" },
+          ],
+        }),
+      );
+      const f = yield* Queue.take(h.fetches);
+      expect(formatsOf(f.picks)).toEqual(["iw.vtt"]);
+      yield* h.fetched(f);
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      expect(tree(folder)).toEqual(["One [one].iw.srt"]);
+      expect((done["outputs"] as ReadonlyArray<Rec>).map((o) => [o.part, o.language])).toEqual([
+        ["subtitle:iw", "he"],
+      ]);
+    }),
+);
+
+it.effect(
   "delivers a subtitles-only task's tracks as its media, fetched in a download's slot, needing no pass",
   () =>
     Effect.gen(function* () {

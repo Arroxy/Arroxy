@@ -339,7 +339,8 @@ export const AudioBitrate = enumOf("AudioBitrate", {
 
 // Subtitle tracks, as files (`extras.subtitles`), embedded (`embed.subtitles`)
 // or as the main output (`kind: subtitles`).  A base code takes its regional
-// variants; machine-translated tracks are never taken.
+// variants; machine-translated tracks are never taken.  Under `kind:
+// subtitles`, `auto` takes the language spoken when the add's has none.
 export const SubtitleLanguages = anyOf([
   arr(OwnText),
   lit("AddLanguage", "auto", optionMessages.addLanguage),

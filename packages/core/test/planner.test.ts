@@ -804,6 +804,95 @@ describe("subtitles", () => {
   });
 });
 
+describe("subtitles only with its languages on Automatic", () => {
+  // `subtitled` has English and automatic German subtitles.
+  const heard = (...sounds: ReadonlyArray<Partial<Part>>): Offer => ({
+    ...subtitled,
+    parts: [
+      ...sounds.map((p, i): Part => ({ id: `sound:${i}`, kind: "sound", ...p })),
+      ...subtitled.parts.filter((p) => p.kind === "subtitle"),
+    ],
+  });
+  const enUsSound = { language: "en-us" };
+  const jaOriginal = { language: "ja", original: true };
+  const took = (o: Offer, language: string | undefined, choices: object = {}) => {
+    const p = resolve(
+      layers({ add: { kind: "subtitles", ...choices } }),
+      o,
+      known(language === undefined ? {} : { language }),
+    );
+    return p.subtitles?.tracks.map((t) => t.language) ?? p.subtitlesMissing;
+  };
+  const failed = { offered: ["en", "en-US", "en-GB", "de"] };
+  it.each([
+    ["the computer's language when the video has it", heard(enUsSound), "de-DE", ["de"]],
+    [
+      "the spoken language when it doesn't, every region of it",
+      heard(enUsSound),
+      "fr",
+      ["en", "en-US"],
+    ],
+    [
+      "the original track's language, not a dub's",
+      heard({ language: "ja" }, { ...enUsSound, original: true }),
+      "fr",
+      ["en", "en-US"],
+    ],
+    [
+      "the spoken language where the computer's isn't known",
+      heard(enUsSound),
+      undefined,
+      ["en", "en-US"],
+    ],
+    [
+      "nothing when the spoken language has none either",
+      heard(jaOriginal, enUsSound),
+      "fr",
+      failed,
+    ],
+    [
+      "nothing when tracks in several languages leave the spoken one unknown",
+      heard({ language: "ja" }, enUsSound),
+      "fr",
+      failed,
+    ],
+    ["nothing when neither the sound nor one automatic language says", heard({}), "fr", failed],
+    [
+      "no dub's language, whether or not the site marks the original, which names none",
+      heard({ original: true }, enUsSound),
+      "fr",
+      failed,
+    ],
+    ["nor an AI dub's", heard({}, { ...enUsSound, aiDubbed: true }), "fr", failed],
+  ] as const)("takes %s", (_, o, language, want) => {
+    expect(took(o, language)).toEqual(want);
+  });
+
+  it("says the language asked for isn't offered when it takes the spoken one", () => {
+    const verdictIn = (language: string) =>
+      resolve(layers({ add: { kind: "subtitles" } }), heard(enUsSound), known({ language }))
+        .why?.find((w) => w.kind === "subtitle")
+        ?.reasons.find((r) => r.code === "subtitle_language")?.verdict;
+    expect([verdictIn("fr"), verdictIn("en")]).toEqual(["not_offered", "met"]);
+  });
+
+  it("takes the automatic subtitles' language where no sound track names one", () => {
+    const o = heard({});
+    const spoken = { ...o, parts: o.parts.filter((p) => p.id !== deAuto.id) };
+    expect(took(spoken, "fr")).toEqual(["en", "en-US"]);
+  });
+
+  it("leaves a named language strict, and a video's own subtitles in the computer's language alone", () => {
+    expect(took(heard(enUsSound), "fr", { "subtitles.languages": ["fr"] })).toEqual(failed);
+    const beside = { kind: "video", "extras.subtitles": true, "subtitles.languages": "auto" };
+    const p = resolve(layers({ add: beside }), subtitled, known({ language: "ja" }));
+    expect([p.subtitles, p.notices]).toEqual([
+      undefined,
+      [{ code: "subtitles_missing", params: { languages: ["ja"] } }],
+    ]);
+  });
+});
+
 describe("a language with two codes", () => {
   // The codes a computer or Arroxy's language list has beside the ones
   // yt-dlp's YouTube extractor lists (`_SUPPORTED_LANG_CODES`): `iw`, `no`

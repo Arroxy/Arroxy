@@ -87,8 +87,11 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **Kind is what the main output is and the parts it is made from; extras are the optional outputs:** subtitles, thumbnail, description, NFO, transcript and, for a list, its own files (see Library types) and a playlist.
   Every field is a choice of its own, under a dotted key such as `quality.height`, `embed.cover` or `extras.nfo`, as each entry filter is, so a layer that sets one leaves the rest to the layers below.
   As served, the shipped kind, takes every media part, never subtitle tracks.
+  Subtitle languages left Automatic are the add's language; under Subtitles only, when the item has none in it, they are the language it is spoken in.
+  A language a layer names stays the only one, and subtitles beside or inside a video that has none in the add's language are left out with a notice.
   Every choice is one line of the contract's table (`choices.ts`, `choiceFields`).
   Why: a profile that sets a height cap leaves the user's codec preference alone, and `.info.json`, which only niche tools read, would tie Arroxy to yt-dlp's layout.
+  Someone who asks for only the subtitles and names no language wants the ones there are, not a failure on every video that isn't in their computer's language.
 - **Which choices can act on a kind is one table, `kindUses.ts`, which the planner's rule of what acts and the schema's `uses` both read:** a choice outside a kind's list never acts on that kind's output, whatever the offer holds; the converse needs the offer (a section, chapters, SponsorBlock's coverage, the switch a choice belongs to), which the planner adds.
   The schema serves `uses` for each kind that makes one kind of output, never for Everything, an unset kind or Ask, which show every choice; a profile's editor narrows to the list of its kind and names what the profile keeps for others, and Your defaults are never narrowed, since every profile inherits them.
   Why: a client that held its own list of what a kind uses would drift from the plan, and a value kept for another kind comes back when a one-time change or an answer makes that the task's kind.
