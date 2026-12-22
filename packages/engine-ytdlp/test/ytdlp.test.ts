@@ -1404,9 +1404,10 @@ describe("fetch of a range, subtitles and a thumbnail", () => {
   // level, its chunk size among them, and downloads each format as the info
   // under that format (YoutubeDL.process_video_result: `new_info.update(fmt)`).
   // A head read that inherits the chunk size reads its Range, then asks on
-  // from past its end: "Conflicting range. (start=65536 > end=65535)".
+  // from past its end: "Conflicting range. (start=65536 > end=65535)".  From
+  // yt-dlp 2026.12.12 each of the part's pieces inherits it too.
   it.effect(
-    "reads a part's head as exactly the Range it asks, inheriting no chunk size or pieces the info repeats at its top",
+    "reads a part's head and its pieces as exactly the Ranges it asks, inheriting no chunk size or pieces the info repeats at its top",
     () =>
       Effect.gen(function* () {
         const capture = JSON.parse(
@@ -1438,6 +1439,12 @@ describe("fetch of a range, subtitles and a thumbnail", () => {
           "bytes=0-65535",
           "bytes=0-65535",
         ]);
+        const pieces = (yield* infoOf(folder, "pieces")) as {
+          formats: Array<Record<string, unknown>>;
+        } & Record<string, unknown>;
+        expect(pieces.formats).toHaveLength(2);
+        for (const f of pieces.formats)
+          expect({ ...pieces, ...f }).not.toHaveProperty("downloader_options");
       }),
   );
 
@@ -2835,6 +2842,20 @@ describe("what a sign-in would give beyond an offer", () => {
       "an age-restricted video gives fewer formats without a sign-in",
       [
         "[youtube] aBcDeFgHiJk: This video is age-restricted; some formats may be missing without authentication. Use --cookies-from-browser or --cookies for the authentication.",
+      ],
+      { gives: ["formats"] },
+    ],
+    [
+      "an age-restricted video says so in yt-dlp 2026.12.12's words",
+      [
+        "WARNING: [youtube] aBcDeFgHiJk: This video is age-restricted; some (or all) formats may be missing without authentication. Use --cookies-from-browser or --cookies for the authentication.",
+      ],
+      { gives: ["formats"] },
+    ],
+    [
+      "a video YouTube asks to sign in for gives fewer formats without a sign-in",
+      [
+        "WARNING: [youtube] aBcDeFgHiJk: One or more player clients are being asked to sign in; some (or all) formats may be missing without authentication. Use --cookies-from-browser or --cookies for the authentication.",
       ],
       { gives: ["formats"] },
     ],

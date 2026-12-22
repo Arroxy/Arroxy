@@ -15,7 +15,7 @@
 // size, or came with no length, is stitched: yt-dlp sends no `If-Range` and
 // shows no validator to compare.
 //
-// Facts this module depends on, checked against yt-dlp 2026.11.23:
+// Facts this module depends on, checked against yt-dlp 2026.12.12:
 // - `-J` prints the info as one JSON line on stdout, with `_version` set;
 //   everything else, ERROR lines included, goes to stderr.
 // - On Windows it writes stdout and stderr in the ANSI code page and drops
@@ -1377,17 +1377,22 @@ const playerClientOf = (info: Obj, id: string): string | undefined => {
 
 // What yt-dlp's own words, on stderr, say a signed-in account would get
 // beyond the item it read, and the offer lacks:
-// - YouTube, age-restricted: "some formats may be missing without
-//   authentication";
+// - YouTube, age-restricted or asking to sign in: "some (or all) formats
+//   may be missing without authentication", which a yt-dlp before
+//   2026.12.12, as a person's own may be, words without "(or all)";
 // - SoundCloud's original file, "only available for registered users";
 // - Bilibili's higher qualities, which "are missing".
-// Read from yt-dlp 2026.11.23's extractors (youtube/_video.py,
+// Read from yt-dlp 2026.12.12's extractors (youtube/_video.py,
 // soundcloud.py, bilibili.py).
 export const signedInGivesOf = (stderr: ReadonlyArray<string>): ReadonlyArray<SignedInGives> => {
   const gives = new Set<SignedInGives>();
   for (const raw of stderr) {
     const l = raw.replace(/\r/g, "");
-    if (/This video is age-restricted; some formats may be missing without authentication/.test(l))
+    if (
+      /(?:This video is age-restricted|player clients are being asked to sign in); some (?:\(or all\) )?formats may be missing without authentication/.test(
+        l,
+      )
+    )
       gives.add("formats");
     if (/Original download format is only available for registered users/.test(l))
       gives.add("original");
@@ -1914,12 +1919,14 @@ const plain = (o: Obj): Obj => {
   const { downloader_options: _o, fragments: _f, hls_aes: _a, ...rest } = o;
   return rest;
 };
-// The info a read of plain files loads: yt-dlp downloads each format as the
-// info under that format (YoutubeDL's `process_video_result`), and a -J
-// repeats its best format's own fields at its top level, YouTube's chunk
-// size among them, so the top drops what each format does.  A chunked read
-// of a `Range` reads to its end, then asks on from past it and fails
-// "Conflicting range" (yt-dlp 2026.11.23, downloader/http.py).
+// The info a run that asks for byte ranges loads, a read of plain files or a
+// part's pieces: yt-dlp downloads each format as the info under that format
+// (YoutubeDL's `process_video_result`), and a -J repeats its best format's
+// own fields at its top level, YouTube's chunk size among them, so the top
+// drops what each format does.  A chunked read of a `Range` reads to its
+// end, then asks on from past it and fails "Conflicting range"
+// (downloader/http.py), and from yt-dlp 2026.12.12 each piece is read in
+// the info's chunks too (downloader/fragment.py).
 const readableInfo = (data: Obj, formats: ReadonlyArray<Obj>): Obj => ({
   ...plain(data),
   formats,
@@ -2384,9 +2391,9 @@ const fetchPart = (c: Call, picks: ReadonlyArray<Pick>, range: Range) =>
       // The pieces, in one run.
       const infoFile = yield* writeInfo(
         c,
-        {
-          ...c.data,
-          formats: left.map((id) => {
+        readableInfo(
+          c.data,
+          left.map((id) => {
             const {
               downloader_options: _o,
               filesize: _s,
@@ -2395,7 +2402,7 @@ const fetchPart = (c: Call, picks: ReadonlyArray<Pick>, range: Range) =>
             } = format(id);
             return { ...rest, ...plans.get(id)!.patch, arx_stem: joined.get(id)! };
           }),
-        },
+        ),
         "pieces",
       );
       // The total each format's pieces add up to, which yt-dlp's own count of
@@ -2832,7 +2839,7 @@ const fetchStill = (c: Call, pick: Pick) =>
 // `playlist_index`.  The list's own fields print once more at its end
 // (`-O playlist:`), which gives the header of a list with no rows.
 //
-// Facts this section depends on, read from yt-dlp 2026.11.23's source:
+// Facts this section depends on, read from yt-dlp 2026.12.12's source:
 // - YouTube's tab extractor lists a channel's root as one playlist per tab,
 //   each listed whole before the next, so the adapter lists a root as its
 //   tabs itself, each a list entry with its own link (`<root>/<tab>`), and

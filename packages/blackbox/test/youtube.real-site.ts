@@ -8,7 +8,7 @@
 // Anonymous, whenever it asks, the attempt must carry one.  Signed in,
 // the attempt gets no way to ask, since YouTube refuses the anonymous
 // minter's proof there, and yt-dlp skips what a client wants a proof for,
-// as it does alone (from 2026.11.23 it wants one for `web_embedded`).  So
+// as it does alone (2026.12.12 wants one for `web`'s HTTPS formats).  So
 // the signed-in cases are the canary that a client needing no proof still
 // serves the offer's top picture, the measurement a signed-in minter would
 // wait for.  Whether YouTube accepts the proofs

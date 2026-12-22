@@ -1,7 +1,7 @@
 {
   "yt-dlp": {
-    "version": "2026.11.23",
-    "source": "https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.11.23/yt_dlp/extractor/unsupported.py",
+    "version": "2026.12.12",
+    "source": "https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.12.12/yt_dlp/extractor/unsupported.py",
     "patterns": [
       "play\\.hbomax\\.com",
       "channel(?:4|5)\\.com",

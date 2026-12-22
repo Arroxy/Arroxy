@@ -7,7 +7,7 @@
 # yt-dlp alone decides which client and context need one and what it is
 # bound to; Arroxy makes it.
 #
-# Checked against yt-dlp 2026.11.23's `yt_dlp.extractor.youtube.pot`.
+# Checked against yt-dlp 2026.12.12's `yt_dlp.extractor.youtube.pot`.
 
 import json
 import sys

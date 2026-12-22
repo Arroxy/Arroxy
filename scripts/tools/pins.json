@@ -1,14 +1,14 @@
 {
   "yt-dlp": {
-    "version": "2026.11.23",
+    "version": "2026.12.12",
     "licence": "GPL-3.0-or-later",
     "note": "Upstream's onedir zips; each SHA-256 is the asset's line in the release's SHA2-256SUMS. macOS's is one universal2 build for both arches. Each carries Arroxy's site-proof provider (packages/engine-ytdlp/plugin), added by the build, and certifi's certificate authorities, which the FFmpeg yt-dlp starts is given to trust the same sites.",
     "platforms": {
       "darwin-arm64": {
         "assets": [
           {
-            "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_macos.zip",
-            "sha256": "43fc87fc581f64b48c366ce20b9cacb9c2949cc1ac4b9eca56fe25ac52dbb63b"
+            "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_macos.zip",
+            "sha256": "29148ce37b511c90c7df1972b0c42746b20eef22dfc307224a1364ca3b5e1991"
           }
         ],
         "keep": ["."],
@@ -24,8 +24,8 @@
       "darwin-x64": {
         "assets": [
           {
-            "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_macos.zip",
-            "sha256": "43fc87fc581f64b48c366ce20b9cacb9c2949cc1ac4b9eca56fe25ac52dbb63b"
+            "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_macos.zip",
+            "sha256": "29148ce37b511c90c7df1972b0c42746b20eef22dfc307224a1364ca3b5e1991"
           }
         ],
         "keep": ["."],
@@ -41,8 +41,8 @@
       "win32-x64": {
         "assets": [
           {
-            "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_win.zip",
-            "sha256": "824860984b96ca01de09f98f7bfd74ed7bbdce72a3340b51af8b9dc5ee037a5f"
+            "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_win.zip",
+            "sha256": "838224680e56894d2873fad6441c29a6f52641d96f7ecfd03dd3c799be53a9d7"
           }
         ],
         "keep": ["."],
@@ -58,8 +58,8 @@
       "linux-x64": {
         "assets": [
           {
-            "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_linux.zip",
-            "sha256": "cc4a3aa98fb438a1dac04a6fb006fe57acbeed00fc12db9ec84e3036dbbe6ccb"
+            "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_linux.zip",
+            "sha256": "37490532c844b62736f0625b355ef7af7f9006ffc7a7fcb51a4a0edd07294367"
           }
         ],
         "keep": ["."],
@@ -75,8 +75,8 @@
       "linux-arm64": {
         "assets": [
           {
-            "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_linux_aarch64.zip",
-            "sha256": "e80b05e7e7ae5e2b7ff480937b51699c733563bfa5c185a19dfceadc4e6191bf"
+            "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_linux_aarch64.zip",
+            "sha256": "e8d0d7891d24b558aa8d99bcd159b0bc9673c07c85c3fb3ba492df8ebae08d16"
           }
         ],
         "keep": ["."],
