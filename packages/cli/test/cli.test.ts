@@ -7384,8 +7384,13 @@ it("each example in the help is a command whose flags and values the core's comm
 });
 
 // zsh, macOS's default shell, refuses an unquoted `?` or `*` with "no matches
-// found" before Arroxy runs, and bash ends a command at `&` or `;`.
-it("each example in the help runs as pasted in zsh and bash: a link with ? or & in it is quoted", async () => {
+// found" before Arroxy runs, and bash ends a command at `&` or `;`.  Command
+// Prompt hands a program its line as typed, and the program groups words
+// only by double quotes (Microsoft's "Parsing C command-line arguments"), so
+// `'https://…'` reaches Arroxy quotes and all.  Inside double quotes a shell
+// still reads some characters: `$`, a backtick, `!` or `\` in bash or zsh, `$`
+// or a backtick in PowerShell, `%` in Command Prompt.
+it("each example in the help runs as pasted in zsh, bash and Command Prompt: a link with ? or & in it is in double quotes", async () => {
   const view = readSchema(served());
   const examples = async (path: ReadonlyArray<string>) => {
     const r = await helpOf([...path, "--help"], view);
@@ -7397,14 +7402,16 @@ it("each example in the help runs as pasted in zsh and bash: a link with ? or & 
   };
   const shown = [...(await examples([])), ...(await examples(["add"]))];
   expect(shown.some((e) => e.includes("https://"))).toBe(true);
-  // What stays outside single quotes, placeholders such as <link> aside.
+  // What stays outside double quotes, placeholders such as <link> aside.
   const bare = (example: string) =>
     example
-      .replace(/'[^']*'/g, "")
+      .replace(/"[^"]*"/g, "")
       .split(" ")
       .filter((w) => !/^<[^>]*>$/.test(w))
       .join(" ");
-  expect(shown.filter((e) => /[?*[\]&;|()]/.test(bare(e)))).toEqual([]);
+  expect(shown.filter((e) => /[?*[\]&;|()']/.test(bare(e)))).toEqual([]);
+  const quoted = (example: string) => (example.match(/"[^"]*"/g) ?? []).join(" ");
+  expect(shown.filter((e) => /[$`!%\\]/.test(quoted(e)))).toEqual([]);
 });
 
 it("the help offers only flags that act and commands that exist: no library --wizard or --log-level, task's verbs as its commands, and a list's actions as a list's", async () => {
@@ -8278,7 +8285,7 @@ it("help with no core answering shows daemon, says most commands are missing and
     expect(r.printed).toContain(why);
     expect(r.printed.includes("starts it in the background")).toBe(starts);
     // The everyday job is still a copyable line, which opens the app when run.
-    expect(r.printed).toContain("arroxy add 'https://www.youtube.com/watch?v=jNQXAC9IVRw'");
+    expect(r.printed).toContain('arroxy add "https://www.youtube.com/watch?v=jNQXAC9IVRw"');
   }
 });
 

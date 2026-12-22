@@ -73,10 +73,11 @@ const offline = make([daemon, mcpListed()]);
 // The everyday jobs, for the help of a CLI that has the core's commands.
 const everyday = [
   // A link that works as it is, so a newcomer can paste it and see it
-  // download: YouTube's first video, 19 seconds, public since 2005.  Quoted,
-  // since zsh refuses its `?` unquoted.
+  // download: YouTube's first video, 19 seconds, public since 2005.  In
+  // double quotes: zsh refuses its `?` unquoted, and Command Prompt keeps
+  // single quotes as part of the link.
   {
-    command: "arroxy add 'https://www.youtube.com/watch?v=jNQXAC9IVRw'",
+    command: 'arroxy add "https://www.youtube.com/watch?v=jNQXAC9IVRw"',
     description: "Download it, following it to the end",
   },
   {
