@@ -31,3 +31,11 @@ it("Help's Feedback and What's new show their places in the window and Discord o
   expect(did[1]).toBe("open https://discord.gg/ueGvXwQH8y");
   expect(did[2]).toBe("go notes");
 });
+
+it("⌘W closes the window: a macOS menu has Electron's Close, whose shortcut it is", () => {
+  const { a } = acts();
+  const roles = menuTemplate("darwin", "Arroxy", a)!.flatMap((m) =>
+    (Array.isArray(m.submenu) ? m.submenu : []).map((i) => i.role),
+  );
+  expect(roles).toContain("close");
+});

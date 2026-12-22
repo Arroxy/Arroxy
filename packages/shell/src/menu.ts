@@ -1,4 +1,4 @@
-// The app's own menu: on macOS, Arroxy, Edit and Help; on Windows
+// The app's own menu: on macOS, Arroxy, Edit, Window and Help; on Windows
 // and Linux none, so Electron's default menu (Reload, developer tools, a
 // bar inside the window) never ships.  A checkout's app adds its dev menu
 // (devMenu.ts) on every system.  Zoom has no menu item: Ctrl/⌘ with
@@ -66,7 +66,18 @@ export const menuTemplate = (
       ],
     },
     ...(dev === undefined ? [] : [dev]),
-    { role: "windowMenu" },
+    {
+      // Electron's `windowMenu` has no Close on macOS, so ⌘W would do nothing.
+      role: "window",
+      submenu: [
+        { role: "close" },
+        { type: "separator" },
+        { role: "minimize" },
+        { role: "zoom" },
+        { type: "separator" },
+        { role: "front" },
+      ],
+    },
     {
       role: "help",
       submenu: [
