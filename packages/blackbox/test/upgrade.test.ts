@@ -173,7 +173,11 @@ it("an answer brings what it ticks once, What's new tells it until dismissed, an
   const told = updated(await record(data, "queue", "show"));
   expect(told?.["params"]?.["imported"]).toMatchObject({
     came: { profiles: 6, signInSource: true },
-    left: [{ code: "browser_sites" }, { code: "profile_subfolder", profile: "Lectures" }],
+    left: [
+      { code: "own_pace" },
+      { code: "browser_sites" },
+      { code: "profile_subfolder", profile: "Lectures" },
+    ],
   });
   expect(codes(told)).toEqual(["release_notes", "choose_sites", "dismiss"]);
   expect((await arroxy(data, "queue", "dismiss")).code).toBe(0);
@@ -181,7 +185,7 @@ it("an answer brings what it ticks once, What's new tells it until dismissed, an
   expect((await record(data, "diagnostics", "show"))["imported"]).toMatchObject({
     profiles: 6,
     signInSource: true,
-    left: ["browser_sites", "profile_subfolder"],
+    left: ["own_pace", "browser_sites", "profile_subfolder"],
   });
   await Effect.runPromise(stop(data, "cli"));
   expect(await daemon.exited).toBe(0);
