@@ -109,6 +109,18 @@ it("breaks on what the core accepts when a field, value, type or union member go
   ).toEqual(["methods.get.payload: no longer accepts keys it doesn't name"]);
 });
 
+it("lets the core send a new code among those a union tells apart by code, wherever it is listed, and still breaks when one's params change", () => {
+  const coded = (code: string, params: Json) => obj({ code: values(code), params: obj(params) });
+  const before = { anyOf: [coded("paused", {}), coded("moved", { path: str })] };
+  const added = coded("asks", { version: str });
+  expect(
+    sends(before, { anyOf: [coded("paused", {}), added, coded("moved", { path: str })] }),
+  ).toEqual([]);
+  expect(sends(before, { anyOf: [added, coded("paused", {}), coded("moved", {})] })).toEqual([
+    "methods.get.answer | code moved.params: no longer sends path",
+  ]);
+});
+
 it("breaks when a method goes or its stream flag changes, and on any change to a keyword it doesn't read", () => {
   const before = doc(obj({}), obj({})) as { properties: { methods: { properties: Json } } };
   const none = structuredClone(before);
