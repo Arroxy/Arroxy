@@ -10,6 +10,7 @@
 // agent sends back has the wrapping taken off (`unwrap`), so a call or a
 // ref read from a wrapped answer reaches the core as the core wrote it.
 
+import { chosen } from "@arroxy/contract/codec";
 import { served } from "@arroxy/contract/served";
 
 type Obj = { readonly [k: string]: unknown };
@@ -246,12 +247,14 @@ export const wrap = (value: unknown, node: Node): unknown => {
     // A key a closed object doesn't know is a newer core's; an open one is a free value the core owns.
     out[k] = at !== undefined ? wrap(v, at) : rest === false ? wrapAll(v, k) : v;
   }
-  // A coded message made from site text: the code's own words, its params beside it.
+  // A coded message made from site text: the code's own words, as its count
+  // or its reason picks them, each param's place left named and the params beside it.
   const message = properties["message"] as Node | undefined;
   if (message !== undefined && marked(resolve(message)) && typeof value["code"] === "string") {
     const code = resolve((properties["code"] as Node | undefined) ?? {});
     const template = (code["x-values"] as Obj | undefined)?.[value["code"]];
-    if (typeof template === "string") out["message"] = template;
+    if (typeof template === "string")
+      out["message"] = chosen(template, isObj(value["params"]) ? value["params"] : {});
   }
   return out;
 };

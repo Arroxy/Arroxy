@@ -35,7 +35,7 @@ import { skipAbout } from "./skip-about.ts";
 import { deletesMark } from "./deletes.ts";
 import { BUILT_IN_PREFIX } from "@arroxy/contract/base";
 import { Problem as ProblemDef } from "@arroxy/contract/calls";
-import { type In, registry } from "@arroxy/contract/codec";
+import { type In, phraseFor, registry } from "@arroxy/contract/codec";
 import {
   actions,
   notices,
@@ -58,6 +58,7 @@ import { makeVotes, type Votes } from "./votes.ts";
 import {
   choiceMessages,
   GlobalSignInMode,
+  LibraryType,
   settingFields,
   settingKeyMessages,
 } from "@arroxy/contract/values";
@@ -2764,7 +2765,7 @@ export const makeSettings = (
         message:
           libraryType === undefined
             ? "Your defaults"
-            : `Your defaults for the library type ${libraryType}`,
+            : `Your defaults for the library type ${phraseFor(LibraryType.strict, libraryType) ?? libraryType}`,
         notices: [],
         actions: [],
         spec: Object.keys(choices).length === 0 ? {} : { choices },

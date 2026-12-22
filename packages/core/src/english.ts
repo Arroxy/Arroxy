@@ -15,7 +15,7 @@
 
 import { type Schema } from "effect";
 import type { Problem } from "@arroxy/contract/calls";
-import { type In, phraseFor } from "@arroxy/contract/codec";
+import { chosen, type In, phraseFor } from "@arroxy/contract/codec";
 import { fill, problems } from "@arroxy/contract/codes";
 import { browserName } from "@arroxy/contract/values";
 import { siteName } from "./sites.ts";
@@ -51,37 +51,6 @@ const named = (params: Params): Params => {
   return out;
 };
 
-// A message's `{param, select, value {words} other {words}}`, as the client
-// catalog's ICU says it, by the param's value, or `other`, and its
-// `{param, plural, one {words} other {words}}`, by its count, with `#` the
-// count itself; a template it can't read stays as it is.
-const selected = (template: string, params: Params): string => {
-  const m = /\{(\w+), (select|plural), /.exec(template);
-  if (m === null) return template;
-  const options = new Map<string, string>();
-  let i = m.index + m[0].length;
-  while (template[i] !== "}") {
-    const key = /^\s*(\w+)\s*\{/.exec(template.slice(i));
-    if (key === null) return template;
-    i += key[0].length;
-    const start = i;
-    for (let depth = 1; depth > 0; i++) {
-      if (i >= template.length) return template;
-      if (template[i] === "{") depth++;
-      else if (template[i] === "}") depth--;
-    }
-    options.set(key[1]!, template.slice(start, i - 1));
-    while (template[i] === " ") i++;
-  }
-  const [param, plural] = [m[1]!, m[2] === "plural"];
-  const value = plural && params[param] === 1 ? "one" : String(params[param]);
-  const words = options.get(value) ?? options.get("other") ?? "";
-  const chosen = plural ? words.replaceAll("#", `{${param}}`) : words;
-  return (
-    template.slice(0, m.index) + selected(chosen, params) + selected(template.slice(i + 1), params)
-  );
-};
-
 // A code table's entry: its message, the schema of each of its params,
 // and its own words for some of their values.
 type Entry = {
@@ -108,7 +77,7 @@ const phrased = (params: Params, entry: Entry): Params => {
 export const english = (entry: Entry, params?: Params): string =>
   params === undefined
     ? fill(entry.message)
-    : fill(selected(entry.message, params), named(phrased(params, entry)));
+    : fill(chosen(entry.message, params), named(phrased(params, entry)));
 
 /** Those of `params` that `entry`'s message puts in, or picks its words by. */
 export const putIn = (entry: Entry, params: Params): Params =>

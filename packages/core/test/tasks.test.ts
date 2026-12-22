@@ -16749,6 +16749,25 @@ it.effect(
     }),
 );
 
+// Bug: the queue's record said Downloading of an idle queue, and of one
+// with nothing left but what a person must act on.
+it.effect(
+  "the queue's message says nothing downloads while idle, Downloading while a download goes on, and nothing downloads again, with how many need a person, once it fails",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const message = Effect.map(queueOf(h), (q) => q["message"]);
+      expect(yield* message).toBe("Nothing downloading");
+      const { id } = yield* h.add();
+      yield* h.probe(separate);
+      const f = yield* Queue.take(h.fetches);
+      expect(yield* message).toBe("Downloading");
+      yield* f.end({ _tag: "failed", failure: { code: "gone", params: { site: "fake" } } });
+      yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+      expect(yield* message).toBe("Nothing downloading; 1 needs you");
+    }),
+);
+
 // A download paused before its size is known ends, with the pause, the batch
 // it was the last to go on in: the first record after the pause counts only
 // what is left, not a later one.
@@ -17374,16 +17393,17 @@ it.effect(
       const c = yield* Queue.take(h.probes);
       const wait = Effect.map(h.record(id), (r) => r["state"]["wait"]);
       expect(yield* wait).toBeUndefined();
-      h.stalls.set(stepId(c.step), { since: 5_000_000, site: "fake" });
+      h.stalls.set(stepId(c.step), { since: 5_000_000, site: "youtube" });
       expect(yield* wait).toEqual({
         _tag: "quiet",
-        message: "No answer from fake yet",
+        message: "No answer from YouTube yet",
         movedBy: "arroxy",
         cause: "network",
         step: stepId(c.step),
-        site: "fake",
+        site: "youtube",
         since: "1970-01-01T00:00:05.000000Z",
       });
+      expect((yield* h.record(id))["message"]).toMatch(/: No answer from YouTube yet$/);
       h.stalls.delete(stepId(c.step));
       expect(yield* wait).toBeUndefined();
       yield* probedAs(c, "one", combined("c", 720));

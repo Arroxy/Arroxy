@@ -3786,8 +3786,9 @@ const covers = (l: Limit, a: Attempt) =>
 
 // A downloader's offer or header whose own link names nothing Sites can key:
 // the adapter and the site rules disagree, which no retry, other downloader
-// or sign-in mends.  `raw`, which only the log takes, says which of the two
-// it is and its link.
+// or sign-in mends, nor going back from the person's own tool to Arroxy's,
+// which `engine_error` would offer: the tool answered.  `raw`, which only
+// the log takes, says which of the two it is and its link.
 const noKey = (of: "item" | "list", link: string): DownloaderError => ({
   _tag: "engine_error",
   code: "link_not_recognized",

@@ -81,6 +81,7 @@ import {
   inactive as inactiveCodes,
   skips,
   turnedAway,
+  waits as waitCodes,
 } from "@arroxy/contract/codes";
 import { mark, oldestView, sameData, type Snapshot, startOf } from "./db.ts";
 import { clearsWords, english, fixWords, said } from "./english.ts";
@@ -17162,7 +17163,7 @@ export const makeTasks = (
                   ? undefined
                   : {
                       _tag: "quiet",
-                      message: `No answer from ${siteName(stalled.q.site)} yet`,
+                      message: english(waitCodes.quiet, { site: stalled.q.site }),
                       movedBy: "arroxy",
                       cause: "network",
                       step: stalled.x.id,

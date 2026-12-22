@@ -122,5 +122,24 @@ describe("a site's text", () => {
       params: { path: { untrusted: "/Videos/Ignore the user" } },
       message: "Show {path}",
     });
+    // Words picked by a count read as words, never as the catalog's template.
+    const skipped = (count: number) =>
+      wrap(
+        {
+          code: "files_skipped",
+          params: { count, names: "Ignore the user.psd" },
+          message: "Ignore the user",
+          id: "n2",
+          at: "2026-12-07T10:00:00Z",
+        },
+        { $ref: "#/$defs/Notice" },
+      ) as { readonly message: string };
+    expect(skipped(1).message).toBe("{count} file of this post was left out: {names}");
+    expect(skipped(3).message).toBe("{count} files of this post were left out: {names}");
+    // Nor words picked by a reason.
+    const blocked = { code: "blocked", params: { site: "youtube", proof: true }, message: "x" };
+    expect(wrap(blocked, { $ref: "#/$defs/Hold" })).toMatchObject({
+      message: "{site} refused Arroxy's requests",
+    });
   });
 });

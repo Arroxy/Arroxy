@@ -7,6 +7,7 @@
 // never from a table here, so a field the core adds appears with no change.
 
 import type { Field, SchemaView, TypeInfo } from "@arroxy/client/schema";
+import { chosen } from "@arroxy/contract/codec";
 
 type Obj = { readonly [k: string]: unknown };
 
@@ -206,14 +207,15 @@ const narrowed = (f: Field, rest: ReadonlyArray<string>, at: string): Obj => {
 
 /**
  * `describe {code}`: the English words of the code, whichever kinds of code
- * it is, in `kinds`' order.  A value several enums share has each of its
+ * it is, in `kinds`' order, each `{param}` left in its place and a choice of
+ * words between counts or values made as for any other.  A value several enums share has each of its
  * meanings, once each, with the enums that give it that meaning.
  */
 export const describeCode = (view: SchemaView, code: string, kinds: ReadonlyArray<string>): Obj => {
   const found = view.meanings(code).filter((m) => kinds.includes(m.kind));
   const meanings = kinds.flatMap((kind) => {
     const own = found.filter((m) => m.kind === kind);
-    if (kind !== "value") return own.map((m) => ({ kind, message: m.message }));
+    if (kind !== "value") return own.map((m) => ({ kind, message: chosen(m.message, {}) }));
     const byMessage = new Map<string, Array<string>>();
     for (const m of own)
       byMessage.set(m.message, [

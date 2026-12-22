@@ -1010,8 +1010,8 @@ export const makeFront = (deps: {
           ref: { _tag: "queue" },
           revision: q.revision,
           // Paused too when each download left is, by its own button or its
-          // add's, as `waiting` says.
-          message: `${q.want === "paused" || q.waiting === "paused" ? "Downloads paused" : "Downloading"}${
+          // add's, as `waiting` says; Downloading only while one does.
+          message: `${q.want === "paused" || q.waiting === "paused" ? "Downloads paused" : q.sections.some((g) => g.key.section === "downloading" && g.count > 0) ? "Downloading" : "Nothing downloading"}${
             need === 0 ? "" : `; ${need} need${need === 1 ? "s" : ""} you`
           }`,
           // A tool that can't be set up also offers, on the core's own

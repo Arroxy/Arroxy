@@ -6396,7 +6396,7 @@ it.effect(
             appliedAtSite: [],
           },
         }),
-      ).toMatchObject({
+      ).toEqual({
         task: "b",
         // Arroxy's own fault, never "yt-dlp failed" of a tool that answered.
         e: { _tag: "failed", failure: { code: "link_not_recognized", params: {} } },

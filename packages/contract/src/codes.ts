@@ -2679,10 +2679,13 @@ export const skips = {
   // A report's send whose `links` the person's yes doesn't cover
   // (writes.ts, `FeedbackSend`): each with its title and its link as it
   // would go, for a client to put to the person.
-  links_unconfirmed: e("It would send the links of {count} downloads: ask the person first", {
-    count: Tallied,
-    links: Schema.Array(Schema.Struct({ task: OwnText, title: SiteText, link: SiteText })),
-  }),
+  links_unconfirmed: e(
+    "It would send {count, plural, one {the link of # download} other {the links of # downloads}}: ask the person first",
+    {
+      count: Tallied,
+      links: Schema.Array(Schema.Struct({ task: OwnText, title: SiteText, link: SiteText })),
+    },
+  ),
   // An edit or an answer setting a value the item can't take: a part that
   // runs past the item's end (its length in ms), once the offer says it, or
   // sound tracks naming no language for a kind with sound.

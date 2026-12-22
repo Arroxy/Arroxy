@@ -340,3 +340,37 @@ export const fill = (template: string, params?: { readonly [k: string]: unknown 
   template.replace(/\{(\w+)\}/g, (m, k: string) =>
     params?.[k] === undefined || params[k] === null ? m : String(params[k]),
   );
+
+/**
+ * `template` with each `{param, select, value {words} other {words}}` and
+ * `{param, plural, one {words} other {words}}`, written as the client
+ * catalog's ICU, made the words `params` picks, else its `other`, a plural's
+ * `#` its `{param}`.  Every plain `{name}` stays for `fill`, or for a reader
+ * who may not see a param's value; a template it can't read stays as it is.
+ */
+export const chosen = (template: string, params: { readonly [k: string]: unknown }): string => {
+  const m = /\{(\w+), (select|plural), /.exec(template);
+  if (m === null) return template;
+  const options = new Map<string, string>();
+  let i = m.index + m[0].length;
+  while (template[i] !== "}") {
+    const key = /^\s*(\w+)\s*\{/.exec(template.slice(i));
+    if (key === null) return template;
+    i += key[0].length;
+    const start = i;
+    for (let depth = 1; depth > 0; i++) {
+      if (i >= template.length) return template;
+      if (template[i] === "{") depth++;
+      else if (template[i] === "}") depth--;
+    }
+    options.set(key[1]!, template.slice(start, i - 1));
+    while (template[i] === " ") i++;
+  }
+  const [param, plural] = [m[1]!, m[2] === "plural"];
+  const value = plural && params[param] === 1 ? "one" : String(params[param]);
+  const words = options.get(value) ?? options.get("other") ?? "";
+  const picked = plural ? words.replaceAll("#", `{${param}}`) : words;
+  return (
+    template.slice(0, m.index) + chosen(picked, params) + chosen(template.slice(i + 1), params)
+  );
+};
