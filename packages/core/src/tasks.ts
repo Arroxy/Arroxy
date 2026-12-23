@@ -4747,8 +4747,8 @@ export const makeTasks = (
           .filter((s) => !walk.all.some((x) => stepId(x) === stepId(s))),
       ].filter(runningStep);
       const lanes = new Map<string, Readied>();
-      for (const s of steps)
-        lanes.set(stepId(s.step), yield* walkReadied(t, a, s.step, walk.steps));
+      const walked = byStep(walk.steps);
+      for (const s of steps) lanes.set(stepId(s.step), yield* walkReadied(t, a, s.step, walked));
       for (const s of d.readyOf(t.id)) if (!lanes.has(stepId(s))) yield* d.withdraw(s);
       // Paused by its own want, it stays paused until Resume, as a task
       // whose step a pause stopped does, so that Resume reaches the tasks
@@ -5190,22 +5190,25 @@ export const makeTasks = (
   // and Waits): in Start now's lane; in the question lane for one that
   // opens or fills in its question, `fills` saying it fills in one already
   // open; for its first probe while that runs, in the lane an unprobed
-  // task's takes; else in its turn.  `walk`: the walk's steps, when the
-  // caller has them.
+  // task's takes; else in its turn.  `walk`: the walk's steps (`byStep`),
+  // when the caller has them, as one that readies many does, since a list
+  // may have thousands.
   // `order`: an entry probe's is its entry's place, any other step's its
   // task's.
   type Readied = { readonly lane: Lane; readonly fills: boolean; readonly order: number };
+  type WalkSteps = ReadonlyMap<string, WalkStep>;
+  const byStep = (steps: ReadonlyArray<WalkStep>): WalkSteps =>
+    new Map(steps.map((s) => [stepId(s.step), s]));
   const walkReadied = (
     t: TaskFacts,
     a: AddRow,
     step: StepRef,
-    walk?: ReadonlyArray<WalkStep>,
+    walk?: WalkSteps,
   ): Effect.Effect<Readied, unknown> =>
     Effect.gen(function* () {
       const own = { fills: false, order: t.turn_order };
       if (t.want === "now") return { ...own, lane: "now" };
-      const steps = walk ?? (yield* walkStepsOf(t));
-      const found = steps.find((x) => stepId(x.step) === stepId(step));
+      const found = (walk ?? (yield* walkStepsOf(t))).get(stepId(step));
       const question = found?.question;
       if (question !== undefined) return { ...own, lane: askingLane, fills: question === "fills" };
       if (firstProbe(t, step)) return { ...own, lane: yield* laneOf(t, a, "probe") };
@@ -5220,7 +5223,7 @@ export const makeTasks = (
   const walkStepsOf = (t: TaskFacts) =>
     Effect.gen(function* () {
       const c = yield* walkContext(t.id);
-      return c === undefined ? [] : yield* lists.readySteps(c);
+      return byStep(c === undefined ? [] : yield* lists.readySteps(c));
     });
   // The `rest` a step reads the pause rule with (`pausedOf`): for a probe,
   // which lists or looks up and never downloads, the task's own stamp (a
@@ -5244,7 +5247,7 @@ export const makeTasks = (
     t: TaskFacts,
     a: AddRow,
     step: StepRef,
-    walk?: ReadonlyArray<WalkStep>,
+    walk?: WalkSteps,
   ): Effect.Effect<Readied, unknown> =>
     walkProbe(t, step)
       ? walkReadied(t, a, step, walk)
@@ -9753,7 +9756,7 @@ export const makeTasks = (
         (step) => !runningStep(step) && dispatcher().lastHold(step)?.tryNow === true,
       );
       const a = yield* addRow(t.add_key);
-      const walk = tried.some((step) => walkProbe(t, step)) ? yield* walkStepsOf(t) : [];
+      const walk = tried.some((step) => walkProbe(t, step)) ? yield* walkStepsOf(t) : undefined;
       if (a !== undefined)
         for (const step of tried)
           yield* dispatcher().ready(step, {
