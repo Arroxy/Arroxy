@@ -18,11 +18,15 @@ import { noRegion } from "../src/consent.ts";
 import { openDatabase } from "../src/db.ts";
 import type { Install } from "@arroxy/os/installKind";
 import {
+  type AnswerCount,
+  answerQuery,
   heartbeatQuery,
   installAge,
   installChannel,
   makeReports,
+  moreAnswersQuery,
   setupQuery,
+  siteLabel,
 } from "../src/reports.ts";
 import { makeRoutes, type Routes } from "../src/routes.ts";
 import { servedRoute } from "./served-route.ts";
@@ -342,7 +346,7 @@ it.effect(
 // The stats server's tests run against this same file under the same hash, so
 // a change to the query is made in both places or fails one of them.
 const USAGE_WIRE = new URL("./fixtures/usage-wire.json", import.meta.url);
-const USAGE_WIRE_SHA256 = "840569b7c6d956dfafe027ee2a07a839cef9418f0c5e3b64c52d8a093e8be271";
+const USAGE_WIRE_SHA256 = "ec1e7fd98539d4510fb71cc21f838758d16eed75e45991cbf114d30d70ba38fb";
 
 it("sends the hits the stats server's example shows, field for field", () => {
   const text = fs.readFileSync(USAGE_WIRE);
@@ -353,6 +357,17 @@ it("sends the hits the stats server's example shows, field for field", () => {
     const { transfer: _t, ...rest } = report(r);
     return rest;
   };
+  const answered = (a: Partial<AnswerCount>): AnswerCount => ({
+    day: "2026-12-22",
+    app: "1.2.3",
+    site: "youtube",
+    downloader: "yt-dlp",
+    version: "2026.12.12",
+    identity: "anonymous",
+    answer: "ok",
+    count: 1,
+    ...a,
+  });
   expect(example).toEqual({
     heartbeat: heartbeatQuery(system, "winget", "1-7d", "answer"),
     setupOk: setupQuery(system, report(), "answer"),
@@ -372,5 +387,29 @@ it("sends the hits the stats server's example shows, field for field", () => {
       unmeasured({ outcome: "started", manifest: "stored" }),
       "answer",
     ),
+    answerOk: answerQuery(
+      answered({
+        site: siteLabel("youtube", true),
+        version: "2026.12.12",
+        identity: "signed_in",
+        count: 30,
+      }),
+      "answer",
+    ),
+    answerOtherSite: answerQuery(
+      answered({
+        site: siteLabel("someone.example.co.uk", false),
+        downloader: "gallery-dl",
+        version: "own",
+        answer: "unreadable",
+        count: 3,
+      }),
+      "default",
+    ),
+    answerPrivateSite: answerQuery(
+      answered({ site: siteLabel("nas.local", false), version: "unknown", answer: "no_reader" }),
+      "answer",
+    ),
+    answersMore: moreAnswersQuery("1.2.3", 12, "answer"),
   });
 });
