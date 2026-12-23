@@ -336,14 +336,17 @@ it.skipIf(process.platform === "win32")(
   },
 );
 
-it("with --report it writes the report to that file and nothing to stdout, and exits as it would", async () => {
+it("with --report it writes the report to that file and nothing to stdout, with the core's log when a step failed, and exits as it would", async () => {
   const file = path.join(tempFolder("report"), "report.json");
-  const { code, out } = await run(["--attach", "--data", tempFolder("none"), "--report", file]);
+  const data = tempFolder("none");
+  fs.writeFileSync(path.join(data, "daemon.log"), "what the core said last\n");
+  const { code, out } = await run(["--attach", "--data", data, "--report", file]);
   const report = JSON.parse(fs.readFileSync(file, "utf8")) as Obj;
   expect(stepsOf(report)["ready"]).toMatchObject({
     verdict: "failed",
     detail: { code: "none_running" },
   });
+  expect(report["logs"]).toEqual({ core: "what the core said last\n" });
   expect(out).toBe("");
   expect(code).toBe(1);
 });

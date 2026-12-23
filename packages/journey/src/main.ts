@@ -16,7 +16,8 @@
 //
 // It prints one JSON object, the report (`journey.ts`), or writes it to
 // the file `--report` names, for a binary whose stdout reaches no one (the
-// Windows portable's launcher passes on only the exit code), and exits 0 when
+// Windows portable's launcher passes on only the exit code), with the end of
+// the core's and the app's logs as `logs` when a step failed, and exits 0 when
 // every step passed, 1 when one failed, and 2 on arguments it doesn't take.
 // The data folder is the one every client reaches unless `--data` names
 // another.  `--wait-update` has the ready step wait until the core offers
@@ -245,9 +246,25 @@ const report =
         expectCommand: values["expect-command"] === "yes",
         ...(values.link === undefined ? {} : { link: values.link }),
       });
+// The end of a log, for the report of a run that failed: the machine it
+// ran on may be gone by the time anyone reads it.
+const endOf = (file: string) => {
+  try {
+    return fs.readFileSync(file, "utf8").slice(-20_000);
+  } catch {
+    return undefined; // the run ended before anything wrote one
+  }
+};
 const code = report.passed ? 0 : 1;
 if (values.report !== undefined) {
-  fs.writeFileSync(values.report, `${JSON.stringify(report)}\n`);
+  const app = values["app-log"];
+  const logs = report.passed
+    ? undefined
+    : {
+        core: endOf(path.join(data, "daemon.log")),
+        ...(app === undefined ? {} : { app: endOf(app), appErrors: endOf(`${app}.err`) }),
+      };
+  fs.writeFileSync(values.report, `${JSON.stringify({ ...report, logs })}\n`);
   process.exit(code);
 }
 // Exits once the report is written: a pipe may take it after `write` returns.
