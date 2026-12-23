@@ -1285,20 +1285,36 @@
     "findNone": "「{find}」に一致する設定はありません。",
     "found": "見つかった設定",
     "section": {
-      "general": "全般",
+      "appearance": "外観",
       "computer": "このコンピューター",
       "downloads": "ダウンロード",
       "library": "ライブラリ",
       "network": "ネットワーク",
+      "explore": "探索",
       "updates": "アップデートとツール",
       "about": "バージョン情報"
     },
-    "appearance": "外観",
     "themes": {
       "system": "システムに合わせる",
       "light": "ライト",
       "dark": "ダーク"
     },
+    "theme": {
+      "graphite": "グラファイト",
+      "ocean": "オーシャン",
+      "forest": "フォレスト",
+      "lavender": "ラベンダー",
+      "rose": "ローズ",
+      "sand": "サンド"
+    },
+    "themesOne": "ライトでもダークでも「{theme}」を使用します。",
+    "themesTwo": "ライトでは「{light}」、ダークでは「{dark}」を使用します。",
+    "themeSide": {
+      "light": "ライトのときは「{theme}」",
+      "dark": "ダークのときは「{theme}」"
+    },
+    "themeBoth": "ライトとダークの両方で「{theme}」",
+    "sizeAndLanguage": "サイズと言語",
     "zoomHint": "{primary} キーを押しながら + または − を押すと、Arroxy のどの画面でも変更できます。",
     "languageSystem": "システムに合わせる",
     "languageUnfetched": "Arroxy は{language}の表示テキストを取得できなかったため、{shown}で表示しています。",
@@ -1430,6 +1446,7 @@
     "runsOn": "Electron {electron}、Chromium {chrome}、Node {node} で動作",
     "gentleCustom": "カスタム：通常の {factor} 倍の間隔",
     "desktopOnlyComputer": "ログイン時の起動、通知領域、通知、ダウンロード用ショートカット、コピーしたリンク、コマンドラインはデスクトップアプリの機能です。",
+    "desktopOnlyExplore": "「探索」はデスクトップアプリの機能です。",
     "startAndClose": "起動とウィンドウを閉じる動作",
     "addingLinks": "リンクの追加",
     "commandLine": "ターミナル",
@@ -2077,8 +2094,8 @@
       "retry": "再試行",
       "thumb": "{feature}に投票",
       "sentLabel": "{feature}への投票を送信済み",
-      "never": "今後は確認しない：以降の投票はワンクリックで送信します。確認は「設定 › プライバシー」で再びオンにできます。「今はしない」を選んだ場合は無視されます。",
-      "offNote": "クリックするとすぐに投票が送信されます。送信前に再び確認するには、「設定 › プライバシー」で「投票を送信する前に確認」をオンにしてください。",
+      "never": "今後は確認しない：次回からワンクリックで投票を送信します。確認は「設定 › バージョン情報」で再びオンにできます。「今はしない」を選んだ場合、このチェックは適用されません。",
+      "offNote": "クリックするとすぐに投票が送信されます。再び送信前に確認するようにするには、「設定 › バージョン情報」で「投票を送信する前に確認」をオンにしてください。",
       "openSettings": "「設定」を開く"
     },
     "library": {

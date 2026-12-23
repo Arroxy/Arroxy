@@ -1285,20 +1285,36 @@
     "findNone": "Nessuna impostazione corrisponde a “{find}”.",
     "found": "Impostazioni trovate",
     "section": {
-      "general": "Generali",
+      "appearance": "Aspetto",
       "computer": "Questo computer",
       "downloads": "Download",
       "library": "Libreria",
       "network": "Rete",
+      "explore": "Esplora",
       "updates": "Aggiornamenti e strumenti",
       "about": "Informazioni"
     },
-    "appearance": "Aspetto",
     "themes": {
       "system": "Come il sistema",
       "light": "Chiaro",
       "dark": "Scuro"
     },
+    "theme": {
+      "graphite": "Grafite",
+      "ocean": "Oceano",
+      "forest": "Foresta",
+      "lavender": "Lavanda",
+      "rose": "Rosa",
+      "sand": "Sabbia"
+    },
+    "themesOne": "{theme} in modalità chiara e in modalità scura.",
+    "themesTwo": "{light} in modalità chiara, {dark} in modalità scura.",
+    "themeSide": {
+      "light": "{theme} in modalità chiara",
+      "dark": "{theme} in modalità scura"
+    },
+    "themeBoth": "{theme} in modalità chiara e scura",
+    "sizeAndLanguage": "Dimensioni e lingua",
     "zoomHint": "{primary} con + e − la cambia ovunque in Arroxy.",
     "languageSystem": "Come il sistema",
     "languageUnfetched": "Arroxy non è riuscito a recuperare i testi in {language}, quindi mostra i testi in {shown}.",
@@ -1430,6 +1446,7 @@
     "runsOn": "Funziona su Electron {electron}, Chromium {chrome} e Node {node}",
     "gentleCustom": "Personalizzato: {factor} volte più lento",
     "desktopOnlyComputer": "L'avvio all'accesso, l'area di notifica, le notifiche, la scorciatoia di download, i link copiati e la riga di comando sono disponibili solo nell'app desktop.",
+    "desktopOnlyExplore": "“Esplora” è disponibile solo nell'app desktop.",
     "startAndClose": "Avvio e chiusura",
     "addingLinks": "Aggiunta dei link",
     "commandLine": "Terminale",
@@ -2077,8 +2094,8 @@
       "retry": "Riprova",
       "thumb": "Vota per {feature}",
       "sentLabel": "Voto per {feature} inviato",
-      "never": "Non chiedere più: invia i voti successivi con un clic. Per riattivare la domanda, vai in Impostazioni › Privacy. Se scegli Non ora, la casella viene ignorata.",
-      "offNote": "Un clic invia subito il tuo voto. Per ricevere di nuovo la richiesta di conferma, attiva “Chiedi prima di inviare un voto” in Impostazioni › Privacy.",
+      "never": "Non chiedere più: invia i miei prossimi voti con un clic. Puoi riattivare la richiesta in Impostazioni › Informazioni. Non ha effetto se scegli “Non ora”.",
+      "offNote": "Un clic invia subito il tuo voto. Per ricevere di nuovo la richiesta prima dell'invio, attiva “Chiedi prima di inviare un voto” in Impostazioni › Informazioni.",
       "openSettings": "Apri Impostazioni"
     },
     "library": {

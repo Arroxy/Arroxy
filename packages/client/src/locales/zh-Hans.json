@@ -1206,7 +1206,8 @@
       "note": "值得了解"
     },
     "DevicePref": {
-      "theme": "主题",
+      "theme": "浅色或深色",
+      "lightTheme": "主题",
       "zoom": "文字和控件大小",
       "language": "语言",
       "searchEngine": "搜索引擎",

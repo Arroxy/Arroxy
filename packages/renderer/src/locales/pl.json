@@ -1285,20 +1285,36 @@
     "findNone": "Żadne ustawienie nie pasuje do „{find}”.",
     "found": "Znalezione ustawienia",
     "section": {
-      "general": "Ogólne",
+      "appearance": "Wygląd",
       "computer": "Ten komputer",
       "downloads": "Pobieranie",
       "library": "Biblioteka",
       "network": "Sieć",
+      "explore": "Odkrywaj",
       "updates": "Aktualizacje i narzędzia",
       "about": "Informacje"
     },
-    "appearance": "Wygląd",
     "themes": {
       "system": "Jak w systemie",
       "light": "Jasny",
       "dark": "Ciemny"
     },
+    "theme": {
+      "graphite": "Grafit",
+      "ocean": "Ocean",
+      "forest": "Las",
+      "lavender": "Lawenda",
+      "rose": "Róża",
+      "sand": "Piasek"
+    },
+    "themesOne": "{theme} w trybie jasnym i ciemnym.",
+    "themesTwo": "{light} w trybie jasnym, {dark} w ciemnym.",
+    "themeSide": {
+      "light": "{theme} w trybie jasnym",
+      "dark": "{theme} w trybie ciemnym"
+    },
+    "themeBoth": "{theme} w trybie jasnym i ciemnym",
+    "sizeAndLanguage": "Rozmiar i język",
     "zoomHint": "{primary} z + i − zmienia go w dowolnym miejscu Arroxy.",
     "languageSystem": "Jak w systemie",
     "languageUnfetched": "Nie udało się pobrać tłumaczenia Arroxy (język: {language}), więc Arroxy wyświetla się w języku: {shown}.",
@@ -1430,6 +1446,7 @@
     "runsOn": "Działa w oparciu o Electron {electron}, Chromium {chrome} i Node {node}",
     "gentleCustom": "Niestandardowe: {factor} razy wolniej",
     "desktopOnlyComputer": "Otwieranie Arroxy przy logowaniu do systemu, zasobnik systemowy, powiadomienia, skrót klawiszowy pobierania, skopiowane linki i wiersz polecenia są dostępne tylko w aplikacji na komputer.",
+    "desktopOnlyExplore": "Ekran „Odkrywaj” jest dostępny tylko w aplikacji na komputer.",
     "startAndClose": "Uruchamianie i zamykanie",
     "addingLinks": "Dodawanie linków",
     "commandLine": "Terminal",
@@ -2077,8 +2094,8 @@
       "retry": "Spróbuj ponownie",
       "thumb": "Zagłosuj na „{feature}”",
       "sentLabel": "Wysłano głos na „{feature}”",
-      "never": "Nie pytaj ponownie: wysyłaj kolejne głosy jednym kliknięciem. Pytanie włączysz z powrotem w „Ustawienia” › Prywatność. Ignorowane, jeśli wybierzesz „Nie teraz”.",
-      "offNote": "Kliknięcie od razu wysyła Twój głos. Aby znów pojawiało się pytanie, włącz „Pytaj przed wysłaniem głosu” w „Ustawienia” › Prywatność.",
+      "never": "Nie pytaj ponownie: wysyłaj moje kolejne głosy jednym kliknięciem. Pytanie możesz włączyć z powrotem w sekcji „Ustawienia › Informacje”. To zaznaczenie zostanie zignorowane, jeśli wybierzesz „Nie teraz”.",
+      "offNote": "Kliknięcie od razu wysyła Twój głos. Aby pytanie znów pojawiało się przed wysłaniem, włącz „Pytaj przed wysłaniem głosu” w sekcji „Ustawienia › Informacje”.",
       "openSettings": "Otwórz „Ustawienia”"
     },
     "library": {

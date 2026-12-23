@@ -1206,7 +1206,8 @@
       "note": "Bilmekte yarar var"
     },
     "DevicePref": {
-      "theme": "Tema",
+      "theme": "Açık veya koyu mod",
+      "lightTheme": "Renk temaları",
       "zoom": "Metin ve denetimlerin boyutu",
       "language": "Dil",
       "searchEngine": "Arama motoru",

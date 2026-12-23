@@ -1206,7 +1206,8 @@
       "note": "Goed om te weten"
     },
     "DevicePref": {
-      "theme": "Thema",
+      "theme": "Licht of donker",
+      "lightTheme": "Kleurthema's",
       "zoom": "Grootte van tekst en bedieningselementen",
       "language": "Taal",
       "searchEngine": "Zoekmachine",

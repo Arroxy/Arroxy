@@ -1206,7 +1206,8 @@
       "note": "Gut zu wissen"
     },
     "DevicePref": {
-      "theme": "Design",
+      "theme": "Hell oder dunkel",
+      "lightTheme": "Designs",
       "zoom": "Größe von Text und Bedienelementen",
       "language": "Sprache",
       "searchEngine": "Suchmaschine",

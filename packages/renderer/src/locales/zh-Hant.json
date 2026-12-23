@@ -1285,20 +1285,36 @@
     "findNone": "沒有符合「{find}」的設定。",
     "found": "找到的設定",
     "section": {
-      "general": "一般",
+      "appearance": "外觀",
       "computer": "這台電腦",
       "downloads": "下載",
       "library": "媒體櫃",
       "network": "網路",
+      "explore": "探索",
       "updates": "更新與工具",
       "about": "關於"
     },
-    "appearance": "外觀",
     "themes": {
       "system": "與系統相同",
       "light": "淺色",
       "dark": "深色"
     },
+    "theme": {
+      "graphite": "石墨",
+      "ocean": "海洋",
+      "forest": "森林",
+      "lavender": "薰衣草",
+      "rose": "玫瑰",
+      "sand": "沙灘"
+    },
+    "themesOne": "淺色和深色模式都使用「{theme}」。",
+    "themesTwo": "淺色模式使用「{light}」，深色模式使用「{dark}」。",
+    "themeSide": {
+      "light": "淺色模式使用「{theme}」",
+      "dark": "深色模式使用「{theme}」"
+    },
+    "themeBoth": "淺色和深色模式都使用「{theme}」",
+    "sizeAndLanguage": "大小與語言",
     "zoomHint": "在 Arroxy 的任何地方，按住 {primary} 並按 + 或 − 即可調整。",
     "languageSystem": "與系統相同",
     "languageUnfetched": "Arroxy 無法取得{language}的介面文字，因此改為顯示{shown}。",
@@ -1430,6 +1446,7 @@
     "runsOn": "採用 Electron {electron}、Chromium {chrome} 和 Node {node}",
     "gentleCustom": "自訂：等候時間延長為 {factor} 倍",
     "desktopOnlyComputer": "登入時啟動、系統匣、通知、下載快速鍵、複製的連結與命令列，都屬於桌面應用程式的功能。",
+    "desktopOnlyExplore": "「探索」是桌面應用程式的功能。",
     "startAndClose": "啟動與關閉",
     "addingLinks": "加入連結",
     "commandLine": "終端機",
@@ -2077,8 +2094,8 @@
       "retry": "再試一次",
       "thumb": "為「{feature}」投票",
       "sentLabel": "已為「{feature}」投票",
-      "never": "不再詢問：之後的投票只要按一下就會傳送。可在「設定」›「隱私權」中重新開啟詢問。如果您選擇「稍後再說」，則此選項無效。",
-      "offNote": "按一下就會立即傳送您的投票。若要改回先詢問，請在「設定」›「隱私權」中開啟「傳送投票前先詢問」。",
+      "never": "不再詢問：之後只要按一下就會傳送我的投票。您可以在「設定 › 關於」中重新開啟詢問。如果選擇「稍後再說」，此選項不會生效。",
+      "offNote": "按一下就會立即傳送您的投票。如要恢復傳送前先詢問，請在「設定 › 關於」中開啟「傳送投票前先詢問」。",
       "openSettings": "開啟「設定」"
     },
     "library": {

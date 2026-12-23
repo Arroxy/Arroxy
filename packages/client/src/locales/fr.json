@@ -1206,7 +1206,8 @@
       "note": "Bon à savoir"
     },
     "DevicePref": {
-      "theme": "Thème",
+      "theme": "Clair ou sombre",
+      "lightTheme": "Thèmes",
       "zoom": "Taille du texte et des commandes",
       "language": "Langue",
       "searchEngine": "Moteur de recherche",

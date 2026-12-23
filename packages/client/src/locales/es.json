@@ -1206,7 +1206,8 @@
       "note": "A tener en cuenta"
     },
     "DevicePref": {
-      "theme": "Tema",
+      "theme": "Claro u oscuro",
+      "lightTheme": "Temas",
       "zoom": "Tamaño del texto y los controles",
       "language": "Idioma",
       "searchEngine": "Buscador",

@@ -1285,20 +1285,36 @@
     "findNone": "Ningún ajuste coincide con “{find}”.",
     "found": "Opciones encontradas",
     "section": {
-      "general": "General",
+      "appearance": "Apariencia",
       "computer": "Este equipo",
       "downloads": "Descargas",
       "library": "Biblioteca",
       "network": "Red",
+      "explore": "Explorar",
       "updates": "Actualizaciones y herramientas",
       "about": "Acerca de"
     },
-    "appearance": "Apariencia",
     "themes": {
       "system": "Como el sistema",
       "light": "Claro",
       "dark": "Oscuro"
     },
+    "theme": {
+      "graphite": "Grafito",
+      "ocean": "Océano",
+      "forest": "Bosque",
+      "lavender": "Lavanda",
+      "rose": "Rosa",
+      "sand": "Arena"
+    },
+    "themesOne": "{theme} en modo claro y en modo oscuro.",
+    "themesTwo": "{light} en modo claro, {dark} en modo oscuro.",
+    "themeSide": {
+      "light": "{theme} en modo claro",
+      "dark": "{theme} en modo oscuro"
+    },
+    "themeBoth": "{theme} en modo claro y oscuro",
+    "sizeAndLanguage": "Tamaño e idioma",
     "zoomHint": "{primary} con + y − lo cambia en cualquier parte de Arroxy.",
     "languageSystem": "Como el sistema",
     "languageUnfetched": "Arroxy no pudo obtener sus textos en {language}, así que se muestra en {shown}.",
@@ -1430,6 +1446,7 @@
     "runsOn": "Funciona con Electron {electron}, Chromium {chrome} y Node {node}",
     "gentleCustom": "Personalizado: {factor} veces más lento",
     "desktopOnlyComputer": "Abrir al iniciar sesión, el área de notificación, las notificaciones, el atajo de descarga, los enlaces copiados y la línea de comandos son parte de la aplicación de escritorio.",
+    "desktopOnlyExplore": "“Explorar” es parte de la aplicación de escritorio.",
     "startAndClose": "Inicio y cierre",
     "addingLinks": "Agregar enlaces",
     "commandLine": "Terminal",
@@ -2077,8 +2094,8 @@
       "retry": "Reintentar",
       "thumb": "Votar por {feature}",
       "sentLabel": "Voto por {feature} enviado",
-      "never": "No volver a preguntar: enviar mis próximos votos con un clic. Vuelve a activar la pregunta en Configuración › Privacidad. Se ignora si eliges Ahora no.",
-      "offNote": "Un clic envía tu voto al instante. Para que se te pregunte antes otra vez, activa «Preguntar antes de enviar un voto» en Configuración › Privacidad.",
+      "never": "No volver a preguntar: enviar mis próximos votos con un clic. Puedes volver a activar la pregunta en Configuración › Acerca de. No se aplica si eliges “Ahora no”.",
+      "offNote": "Un clic envía tu voto al instante. Para que Arroxy vuelva a preguntarte antes, activa “Preguntar antes de enviar un voto” en Configuración › Acerca de.",
       "openSettings": "Abrir Configuración"
     },
     "library": {

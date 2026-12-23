@@ -1285,20 +1285,36 @@
     "findNone": "Aucun paramètre ne correspond à « {find} ».",
     "found": "Paramètres trouvés",
     "section": {
-      "general": "Général",
+      "appearance": "Apparence",
       "computer": "Cet ordinateur",
       "downloads": "Téléchargements",
       "library": "Bibliothèque",
       "network": "Réseau",
+      "explore": "Explorer",
       "updates": "Mises à jour et outils",
       "about": "À propos"
     },
-    "appearance": "Apparence",
     "themes": {
       "system": "Comme le système",
       "light": "Clair",
       "dark": "Sombre"
     },
+    "theme": {
+      "graphite": "Graphite",
+      "ocean": "Océan",
+      "forest": "Forêt",
+      "lavender": "Lavande",
+      "rose": "Rose",
+      "sand": "Sable"
+    },
+    "themesOne": "{theme} en mode clair et en mode sombre.",
+    "themesTwo": "{light} en mode clair, {dark} en mode sombre.",
+    "themeSide": {
+      "light": "{theme} en mode clair",
+      "dark": "{theme} en mode sombre"
+    },
+    "themeBoth": "{theme} en modes clair et sombre",
+    "sizeAndLanguage": "Taille et langue",
     "zoomHint": "{primary} avec + et − la modifie partout dans Arroxy.",
     "languageSystem": "Comme le système",
     "languageUnfetched": "Arroxy n'a pas pu récupérer ses textes en {language} ; il s'affiche donc en {shown}.",
@@ -1430,6 +1446,7 @@
     "runsOn": "Fonctionne avec Electron {electron}, Chromium {chrome} et Node {node}",
     "gentleCustom": "Personnalisé : {factor} fois plus lent",
     "desktopOnlyComputer": "Le démarrage à l’ouverture de session, la zone de notification, les notifications, le raccourci de téléchargement, les liens copiés et la ligne de commande relèvent de l’application de bureau.",
+    "desktopOnlyExplore": "« Explorer » est réservé à l'application de bureau.",
     "startAndClose": "Démarrage et fermeture",
     "addingLinks": "Ajout de liens",
     "commandLine": "Terminal",
@@ -2077,8 +2094,8 @@
       "retry": "Réessayer",
       "thumb": "Voter pour {feature}",
       "sentLabel": "Vote pour {feature} envoyé",
-      "never": "Ne plus demander : mes prochains votes partiront en un clic. Réactivez la question dans Paramètres › Confidentialité. Sans effet si vous choisissez « Pas maintenant ».",
-      "offNote": "Un clic envoie votre vote immédiatement. Pour qu'Arroxy vous redemande avant chaque envoi, activez « Demander avant d'envoyer un vote » dans Paramètres › Confidentialité.",
+      "never": "Ne plus demander : envoyer mes prochains votes en un clic. Vous pouvez réactiver la question dans Paramètres › À propos. Sans effet si vous choisissez « Pas maintenant ».",
+      "offNote": "Un clic envoie votre vote immédiatement. Pour qu'Arroxy vous pose à nouveau la question avant l'envoi, activez « Demander avant d'envoyer un vote » dans Paramètres › À propos.",
       "openSettings": "Ouvrir Paramètres"
     },
     "library": {

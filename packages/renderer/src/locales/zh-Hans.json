@@ -1285,20 +1285,36 @@
     "findNone": "没有与“{find}”匹配的设置。",
     "found": "匹配的设置",
     "section": {
-      "general": "常规",
+      "appearance": "外观",
       "computer": "这台电脑",
       "downloads": "下载",
       "library": "媒体库",
       "network": "网络",
+      "explore": "探索",
       "updates": "更新和工具",
       "about": "关于"
     },
-    "appearance": "外观",
     "themes": {
       "system": "跟随系统",
       "light": "浅色",
       "dark": "深色"
     },
+    "theme": {
+      "graphite": "石墨",
+      "ocean": "海洋",
+      "forest": "森林",
+      "lavender": "薰衣草",
+      "rose": "玫瑰",
+      "sand": "沙滩"
+    },
+    "themesOne": "浅色和深色模式下均使用“{theme}”。",
+    "themesTwo": "浅色模式下使用“{light}”，深色模式下使用“{dark}”。",
+    "themeSide": {
+      "light": "浅色模式下使用“{theme}”",
+      "dark": "深色模式下使用“{theme}”"
+    },
+    "themeBoth": "浅色和深色模式下均使用“{theme}”",
+    "sizeAndLanguage": "大小和语言",
     "zoomHint": "在 Arroxy 的任意界面按住 {primary} 再按 + 或 − 即可调整。",
     "languageSystem": "跟随系统",
     "languageUnfetched": "Arroxy 无法获取{language}的译文，因此改为显示{shown}。",
@@ -1430,6 +1446,7 @@
     "runsOn": "基于 Electron {electron}、Chromium {chrome} 和 Node {node} 运行",
     "gentleCustom": "自定义：等待时间为平时的 {factor} 倍",
     "desktopOnlyComputer": "登录时启动、通知区域、通知、下载快捷键、复制的链接和命令行仅在桌面应用中提供。",
+    "desktopOnlyExplore": "“探索”仅在桌面应用中提供。",
     "startAndClose": "启动与关闭",
     "addingLinks": "添加链接",
     "commandLine": "终端",
@@ -2077,8 +2094,8 @@
       "retry": "重试",
       "thumb": "为{feature}投票",
       "sentLabel": "已为{feature}投票",
-      "never": "不再询问：以后点一下即可发送投票。可在“设置 › 隐私”中重新开启询问。如果你选择“暂不”，此项无效。",
-      "offNote": "点击会立即发送你的投票。若想恢复发送前先询问，请在“设置 › 隐私”中打开“发送投票前询问”。",
+      "never": "不再询问：以后点击一次即可发送我的投票。可在“设置 › 关于”中重新开启询问。如果选择“暂不”，此选项不会生效。",
+      "offNote": "点击一次就会立即发送你的投票。如需恢复发送前询问，请在“设置 › 关于”中开启“发送投票前询问”。",
       "openSettings": "打开“设置”"
     },
     "library": {

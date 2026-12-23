@@ -1206,7 +1206,8 @@
       "note": "知っておきたいこと"
     },
     "DevicePref": {
-      "theme": "テーマ",
+      "theme": "ライト／ダーク",
+      "lightTheme": "テーマ",
       "zoom": "文字とコントロールのサイズ",
       "language": "言語",
       "searchEngine": "検索エンジン",

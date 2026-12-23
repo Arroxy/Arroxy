@@ -1285,20 +1285,36 @@
     "findNone": "Geen instelling komt overeen met “{find}”.",
     "found": "Gevonden instellingen",
     "section": {
-      "general": "Algemeen",
+      "appearance": "Weergave",
       "computer": "Deze computer",
       "downloads": "Downloads",
       "library": "Bibliotheek",
       "network": "Netwerk",
+      "explore": "Verkennen",
       "updates": "Updates en hulpprogramma's",
       "about": "Over"
     },
-    "appearance": "Weergave",
     "themes": {
       "system": "Zoals het systeem",
       "light": "Licht",
       "dark": "Donker"
     },
+    "theme": {
+      "graphite": "Grafiet",
+      "ocean": "Oceaan",
+      "forest": "Bos",
+      "lavender": "Lavendel",
+      "rose": "Roos",
+      "sand": "Zand"
+    },
+    "themesOne": "{theme} in de lichte en de donkere modus.",
+    "themesTwo": "{light} in de lichte modus, {dark} in de donkere.",
+    "themeSide": {
+      "light": "{theme} in de lichte modus",
+      "dark": "{theme} in de donkere modus"
+    },
+    "themeBoth": "{theme} in de lichte en de donkere modus",
+    "sizeAndLanguage": "Grootte en taal",
     "zoomHint": "{primary} met + en − past de tekstgrootte overal in Arroxy aan.",
     "languageSystem": "Zoals het systeem",
     "languageUnfetched": "Arroxy kon de woorden voor {language} niet ophalen en toont daarom {shown}.",
@@ -1430,6 +1446,7 @@
     "runsOn": "Draait op Electron {electron}, Chromium {chrome} en Node {node}",
     "gentleCustom": "Aangepast: {factor} keer trager",
     "desktopOnlyComputer": "Starten bij inloggen, het systeemvak, meldingen, de downloadsneltoets, gekopieerde links en de opdrachtregel horen bij de desktop-app.",
+    "desktopOnlyExplore": "Verkennen is alleen beschikbaar in de desktop-app.",
     "startAndClose": "Starten en sluiten",
     "addingLinks": "Links toevoegen",
     "commandLine": "Terminal",
@@ -2077,8 +2094,8 @@
       "retry": "Opnieuw proberen",
       "thumb": "Stemmen op {feature}",
       "sentLabel": "Stem op {feature} verstuurd",
-      "never": "Niet meer vragen: mijn volgende stemmen met één klik versturen. Schakel de vraag weer in via Instellingen › Privacy. Heeft geen effect als je Niet nu kiest.",
-      "offNote": "Een klik verstuurt je stem meteen. Wil je dat Arroxy eerst weer vraagt, zet dan “Vragen voordat een stem wordt verzonden” aan in Instellingen › Privacy.",
+      "never": "Niet meer vragen: mijn volgende stemmen met één klik versturen. Je zet de vraag weer aan via Instellingen › Over. Heeft geen effect als je “Niet nu” kiest.",
+      "offNote": "Een klik verstuurt je stem meteen. Wil je dat Arroxy het weer eerst vraagt, zet dan “Vragen voordat een stem wordt verzonden” aan via Instellingen › Over.",
       "openSettings": "Instellingen openen"
     },
     "library": {

@@ -1206,7 +1206,8 @@
       "note": "참고 사항"
     },
     "DevicePref": {
-      "theme": "테마",
+      "theme": "밝게 또는 어둡게",
+      "lightTheme": "테마",
       "zoom": "텍스트 및 컨트롤 크기",
       "language": "언어",
       "searchEngine": "검색 엔진",

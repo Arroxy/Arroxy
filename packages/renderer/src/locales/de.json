@@ -1285,20 +1285,36 @@
     "findNone": "Keine Einstellung passt zu „{find}“.",
     "found": "Gefundene Einstellungen",
     "section": {
-      "general": "Allgemein",
+      "appearance": "Darstellung",
       "computer": "Dieser Computer",
       "downloads": "Downloads",
       "library": "Bibliothek",
       "network": "Netzwerk",
+      "explore": "Erkunden",
       "updates": "Updates und Tools",
       "about": "Über Arroxy"
     },
-    "appearance": "Darstellung",
     "themes": {
       "system": "Wie das System",
       "light": "Hell",
       "dark": "Dunkel"
     },
+    "theme": {
+      "graphite": "Graphit",
+      "ocean": "Ozean",
+      "forest": "Wald",
+      "lavender": "Lavendel",
+      "rose": "Rose",
+      "sand": "Sand"
+    },
+    "themesOne": "{theme} im hellen und im dunklen Modus.",
+    "themesTwo": "{light} im hellen Modus, {dark} im dunklen Modus.",
+    "themeSide": {
+      "light": "{theme} im hellen Modus",
+      "dark": "{theme} im dunklen Modus"
+    },
+    "themeBoth": "{theme} im hellen und dunklen Modus",
+    "sizeAndLanguage": "Größe und Sprache",
     "zoomHint": "Mit {primary} und + bzw. − ändern Sie sie überall in Arroxy.",
     "languageSystem": "Wie das System",
     "languageUnfetched": "Arroxy konnte die Texte für {language} nicht abrufen und zeigt daher {shown} an.",
@@ -1430,6 +1446,7 @@
     "runsOn": "Läuft auf Electron {electron}, Chromium {chrome} und Node {node}",
     "gentleCustom": "Benutzerdefiniert: {factor}-mal langsamer",
     "desktopOnlyComputer": "Der Start bei der Anmeldung, der Infobereich, Benachrichtigungen, das Download-Tastenkürzel, kopierte Links und die Befehlszeile gehören zur Desktop-App.",
+    "desktopOnlyExplore": "„Erkunden“ gehört zur Desktop-App.",
     "startAndClose": "Starten und Schließen",
     "addingLinks": "Links hinzufügen",
     "commandLine": "Terminal",
@@ -2077,8 +2094,8 @@
       "retry": "Erneut versuchen",
       "thumb": "Für {feature} stimmen",
       "sentLabel": "Stimme für {feature} gesendet",
-      "never": "Nicht mehr fragen: spätere Stimmen mit einem Klick senden. Die Nachfrage können Sie unter Einstellungen › Datenschutz wieder einschalten. Wird ignoriert, wenn Sie „Nicht jetzt“ wählen.",
-      "offNote": "Ein Klick sendet Ihre Stimme sofort. Um vorher wieder gefragt zu werden, schalten Sie „Vor dem Senden einer Stimme fragen“ unter Einstellungen › Datenschutz ein.",
+      "never": "Nicht mehr fragen: meine künftigen Stimmen mit einem Klick senden. Die Nachfrage lässt sich unter „Einstellungen › Über Arroxy“ wieder aktivieren. Ohne Wirkung, wenn Sie „Nicht jetzt“ wählen.",
+      "offNote": "Ein Klick sendet Ihre Stimme sofort. Damit Arroxy vorher wieder nachfragt, aktivieren Sie „Vor dem Senden einer Stimme fragen“ unter „Einstellungen › Über Arroxy“.",
       "openSettings": "Einstellungen öffnen"
     },
     "library": {

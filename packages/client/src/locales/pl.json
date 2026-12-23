@@ -1206,7 +1206,8 @@
       "note": "Warto wiedzieć"
     },
     "DevicePref": {
-      "theme": "Motyw",
+      "theme": "Jasny lub ciemny",
+      "lightTheme": "Motywy kolorystyczne",
       "zoom": "Rozmiar tekstu i elementów sterujących",
       "language": "Język",
       "searchEngine": "Wyszukiwarka",

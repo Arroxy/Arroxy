@@ -6065,9 +6065,11 @@
       "back": "Worth knowing."
     },
     "value.DevicePref.theme": {
-      "hash": "aa3fa4ea26c34064",
+      "hash": "f4cac6e7c7ad9ea9",
+      "meaning": "5f08ab2a005bd93c",
       "review": "ok",
-      "meaning": "49d55fbf7777cdaa"
+      "back": "Light or dark mode",
+      "polished": true
     },
     "value.DevicePref.zoom": {
       "hash": "47acc26a28cc8dd9",
@@ -12323,6 +12325,12 @@
       },
       "review": "ok",
       "back": "There is no link to send for {id}. `arroxy feedback show` lists the existing links."
+    },
+    "value.DevicePref.lightTheme": {
+      "hash": "56351a9f48f5344e",
+      "meaning": "61b99f640ff48917",
+      "review": "ok",
+      "back": "Color themes"
     }
   },
   "renderer": {
@@ -18251,11 +18259,6 @@
       "review": "ok",
       "meaning": "087edd695f3d1444"
     },
-    "settings.section.general": {
-      "hash": "6a536546613b0d1f",
-      "review": "ok",
-      "meaning": "da28ae719b580d9b"
-    },
     "settings.section.computer": {
       "hash": "51db90a34affa298",
       "terms": {
@@ -18290,11 +18293,6 @@
       "hash": "7d3e268cb9e444bf",
       "review": "ok",
       "meaning": "70acc7e9471f5a69"
-    },
-    "settings.appearance": {
-      "hash": "6f7b2eb9c28396a3",
-      "review": "ok",
-      "meaning": "f27f06141e84ba97"
     },
     "settings.themes.system": {
       "hash": "4732dcb32cbbe665",
@@ -22001,24 +21999,24 @@
       "meaning": "b223249ee2f5b192"
     },
     "coming.vote.never": {
-      "hash": "3cb193a3e333006f",
-      "meaning": "ec40549f9a5841ad",
+      "hash": "90aa77cc215a81a2",
+      "meaning": "dd9967ede9055773",
       "terms": {
         "Settings": "Ayarlar"
       },
       "review": "ok",
-      "back": "Do not ask again. Send my later votes with a single click. You can re-enable this question under Settings › Privacy. If you choose Not now, this is ignored.",
+      "back": "Don't ask again: send my next votes with a single click. You can turn on being asked this question again from the Settings › About section. If you choose “Not now”, it is not taken into account.",
+      "notes": "«Bu sorunun yeniden sorulmasını … açabilirsiniz» is an awkward pairing; «Soruyu Ayarlar › Hakkında bölümünden yeniden açabilirsiniz» is shorter and natural.",
       "polished": true
     },
     "coming.vote.offNote": {
-      "hash": "6e2e1d8f3cefe924",
-      "meaning": "8a7a76787c46ef3d",
+      "hash": "84917befe0499a87",
+      "meaning": "3c96adfe21fa288b",
       "terms": {
         "Settings": "Ayarlar"
       },
       "review": "ok",
-      "back": "One click sends your vote immediately. If you want to be asked again before sending, turn on Ask before sending a vote under Settings › Privacy.",
-      "polished": true
+      "back": "With a single click your vote is sent right away. If you want to be asked again before sending, turn on the “Ask before sending a vote” option in the Settings › About section."
     },
     "coming.vote.openSettings": {
       "hash": "9d94b0309a00c962",
@@ -25905,6 +25903,106 @@
       "meaning": "b54443abad37bc34",
       "review": "ok",
       "back": "Saved to your defaults: {choices}"
+    },
+    "settings.section.appearance": {
+      "hash": "b2b7b9b386c179c6",
+      "meaning": "f27f06141e84ba97",
+      "review": "ok",
+      "back": "Appearance"
+    },
+    "settings.section.explore": {
+      "hash": "1fba2f5abd9b09f1",
+      "meaning": "58119d6582f1aa65",
+      "terms": {
+        "Explore": "Keşfet"
+      },
+      "review": "ok",
+      "back": "Explore"
+    },
+    "settings.theme.graphite": {
+      "hash": "59d8a61e9b1af1f1",
+      "meaning": "497579e032740ece",
+      "review": "ok",
+      "back": "Graphite"
+    },
+    "settings.theme.ocean": {
+      "hash": "b14e1ca17f975c95",
+      "meaning": "5114ba90fcb3ba44",
+      "review": "ok",
+      "back": "Ocean"
+    },
+    "settings.theme.forest": {
+      "hash": "044490f9cb230869",
+      "meaning": "2d5185e3a36bb704",
+      "review": "ok",
+      "back": "Forest"
+    },
+    "settings.theme.lavender": {
+      "hash": "fd153c4bc0e2d7cb",
+      "meaning": "1dfd1868da5009ce",
+      "review": "ok",
+      "back": "Lavender"
+    },
+    "settings.theme.rose": {
+      "hash": "2f20d94fe52d7e7f",
+      "meaning": "226bb095cfde695f",
+      "review": "ok",
+      "back": "Rose"
+    },
+    "settings.theme.sand": {
+      "hash": "1676fc8cd8dbc76e",
+      "meaning": "64f567df897e0b10",
+      "review": "ok",
+      "back": "Sand"
+    },
+    "settings.themesOne": {
+      "hash": "8ff67b9d423dd7ef",
+      "meaning": "ed2dadf0b7719ffe",
+      "review": "ok",
+      "back": "{theme} in both light and dark mode."
+    },
+    "settings.themesTwo": {
+      "hash": "c5a98283efb78f6e",
+      "meaning": "54572aef6d34e21c",
+      "review": "ok",
+      "back": "{light} in light mode, {dark} in dark."
+    },
+    "settings.themeSide.light": {
+      "hash": "bb3b2c90df268fd6",
+      "meaning": "bd5ecbf2c6c92147",
+      "review": "ok",
+      "back": "{theme} in light mode"
+    },
+    "settings.themeSide.dark": {
+      "hash": "20b164f891f309e1",
+      "meaning": "f1f0f17ae8fd6c46",
+      "review": "ok",
+      "back": "{theme} in dark mode"
+    },
+    "settings.themeBoth": {
+      "hash": "4891467e7481fe0c",
+      "meaning": "2ba1afd6e22f926b",
+      "review": "ok",
+      "back": "{theme} in light and dark mode"
+    },
+    "settings.sizeAndLanguage": {
+      "hash": "ba19445b2671ba44",
+      "meaning": "5b58cadd31a1620c",
+      "terms": {
+        "language": "Dil"
+      },
+      "review": "ok",
+      "back": "Size and language"
+    },
+    "settings.desktopOnlyExplore": {
+      "hash": "0d5af6f36fc07488",
+      "meaning": "fd7977c1c2673ccb",
+      "terms": {
+        "desktop app": "Masaüstü uygulaması",
+        "Explore": "Keşfet"
+      },
+      "review": "ok",
+      "back": "Explore can be used only in the desktop app."
     }
   },
   "core": {

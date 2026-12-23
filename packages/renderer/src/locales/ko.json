@@ -1285,20 +1285,36 @@
     "findNone": "“{find}”에 일치하는 설정이 없습니다.",
     "found": "검색된 설정",
     "section": {
-      "general": "일반",
+      "appearance": "모양",
       "computer": "이 컴퓨터",
       "downloads": "다운로드",
       "library": "라이브러리",
       "network": "네트워크",
+      "explore": "탐색",
       "updates": "업데이트 및 도구",
       "about": "정보"
     },
-    "appearance": "모양",
     "themes": {
       "system": "시스템 설정과 동일",
       "light": "밝게",
       "dark": "어둡게"
     },
+    "theme": {
+      "graphite": "그래파이트",
+      "ocean": "오션",
+      "forest": "포레스트",
+      "lavender": "라벤더",
+      "rose": "로즈",
+      "sand": "샌드"
+    },
+    "themesOne": "밝은 모드와 어두운 모드 모두 {theme} 테마를 사용합니다.",
+    "themesTwo": "밝은 모드는 {light} 테마, 어두운 모드는 {dark} 테마를 사용합니다.",
+    "themeSide": {
+      "light": "밝은 모드에 {theme} 테마",
+      "dark": "어두운 모드에 {theme} 테마"
+    },
+    "themeBoth": "밝은 모드와 어두운 모드 모두 {theme} 테마",
+    "sizeAndLanguage": "크기 및 언어",
     "zoomHint": "Arroxy 어디에서나 {primary} 키와 + 또는 − 키로 변경할 수 있습니다.",
     "languageSystem": "시스템 설정과 동일",
     "languageUnfetched": "Arroxy가 {language} 번역을 가져오지 못해 {shown}(으)로 표시합니다.",
@@ -1430,6 +1446,7 @@
     "runsOn": "Electron {electron}, Chromium {chrome}, Node {node} 기반",
     "gentleCustom": "사용자 지정: {factor}배 느리게",
     "desktopOnlyComputer": "로그인 시 시작, 알림 영역, 알림, 다운로드 단축키, 복사한 링크, 명령줄은 데스크톱 앱에서만 사용할 수 있습니다.",
+    "desktopOnlyExplore": "'탐색'은 데스크톱 앱에서만 사용할 수 있습니다.",
     "startAndClose": "시작 및 닫기",
     "addingLinks": "링크 추가",
     "commandLine": "터미널",
@@ -2077,8 +2094,8 @@
       "retry": "다시 시도",
       "thumb": "{feature} 기능에 투표",
       "sentLabel": "{feature} 기능에 투표함",
-      "never": "다시 묻지 않음: 이후 투표는 클릭 한 번으로 보냅니다. 설정 › 개인 정보에서 다시 묻도록 설정할 수 있습니다. “나중에”를 선택하면 적용되지 않습니다.",
-      "offNote": "클릭하면 바로 투표가 전송됩니다. 다시 확인 메시지를 받으려면 ‘설정 › 개인 정보’에서 ‘투표 전송 전에 확인’을 켜세요.",
+      "never": "다시 묻지 않음: 다음부터는 클릭 한 번으로 투표를 보냅니다. 설정 › 정보에서 다시 묻도록 설정할 수 있습니다. “나중에”를 선택하면 적용되지 않습니다.",
+      "offNote": "클릭하면 바로 투표가 전송됩니다. 보내기 전에 다시 묻도록 하려면 설정 › 정보에서 “투표 전송 전에 확인”을 켜세요.",
       "openSettings": "설정 열기"
     },
     "library": {

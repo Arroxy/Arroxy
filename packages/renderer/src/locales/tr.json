@@ -1285,20 +1285,36 @@
     "findNone": "“{find}” ile eşleşen ayar yok.",
     "found": "Bulunan ayarlar",
     "section": {
-      "general": "Genel",
+      "appearance": "Görünüm",
       "computer": "Bu bilgisayar",
       "downloads": "İndirmeler",
       "library": "Kitaplık",
       "network": "Ağ",
+      "explore": "Keşfet",
       "updates": "Güncellemeler ve araçlar",
       "about": "Hakkında"
     },
-    "appearance": "Görünüm",
     "themes": {
       "system": "Sistemle aynı",
       "light": "Açık",
       "dark": "Koyu"
     },
+    "theme": {
+      "graphite": "Grafit",
+      "ocean": "Okyanus",
+      "forest": "Orman",
+      "lavender": "Lavanta",
+      "rose": "Gül",
+      "sand": "Kum"
+    },
+    "themesOne": "Hem açık hem koyu modda {theme}.",
+    "themesTwo": "Açık modda {light}, koyu modda {dark}.",
+    "themeSide": {
+      "light": "Açık modda {theme}",
+      "dark": "Koyu modda {theme}"
+    },
+    "themeBoth": "Açık ve koyu modda {theme}",
+    "sizeAndLanguage": "Boyut ve dil",
     "zoomHint": "{primary} ile + ve − tuşları, Arroxy'nin her yerinde bunu değiştirir.",
     "languageSystem": "Sistemle aynı",
     "languageUnfetched": "Arroxy, {language} metinlerini alamadı; bu yüzden {shown} gösteriliyor.",
@@ -1430,6 +1446,7 @@
     "runsOn": "Electron {electron}, Chromium {chrome} ve Node {node} üzerinde çalışır",
     "gentleCustom": "Özel: {factor} kat daha yavaş",
     "desktopOnlyComputer": "Oturum açıldığında başlatma, bildirim alanı, bildirimler, indirme kısayolu, kopyalanan bağlantılar ve komut satırı masaüstü uygulamasına aittir.",
+    "desktopOnlyExplore": "Keşfet yalnızca masaüstü uygulamasında kullanılabilir.",
     "startAndClose": "Başlatma ve kapatma",
     "addingLinks": "Bağlantı ekleme",
     "commandLine": "Terminal",
@@ -2077,8 +2094,8 @@
       "retry": "Yeniden dene",
       "thumb": "{feature} için oy ver",
       "sentLabel": "{feature} için oy gönderildi",
-      "never": "Bir daha sorma: sonraki oylarımı tek tıklamayla gönder. Bu soruyu Ayarlar › Gizlilik bölümünden yeniden etkinleştirebilirsiniz. “Şimdi değil”i seçerseniz dikkate alınmaz.",
-      "offNote": "Tek tıklamayla oyunuz hemen gönderilir. Göndermeden önce yeniden sorulmasını istiyorsanız Ayarlar › Gizlilik bölümünde “Oy göndermeden önce sor” seçeneğini açın.",
+      "never": "Bir daha sorma: sonraki oylarımı tek tıklamayla gönder. Bu sorunun yeniden sorulmasını Ayarlar › Hakkında bölümünden açabilirsiniz. “Şimdi değil” seçeneğini seçerseniz dikkate alınmaz.",
+      "offNote": "Tek tıklamayla oyunuz hemen gönderilir. Göndermeden önce yeniden sorulmasını istiyorsanız Ayarlar › Hakkında bölümünde “Oy göndermeden önce sor” seçeneğini açın.",
       "openSettings": "Ayarlar ekranını aç"
     },
     "library": {
