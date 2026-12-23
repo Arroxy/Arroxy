@@ -1724,6 +1724,19 @@ it("the window opens at the size and place an earlier run left it, and on Window
   expect(await windowNow(app)).toMatchObject({ bounds: left, maximised: maximized });
 });
 
+it("what the system draws of the app, such as its title bar, takes the Theme set in Arroxy", async () => {
+  const { app, trayReady, scenario } = await open("held-step");
+  await trayReady();
+  const dark = app.evaluate(
+    ({ nativeTheme }) =>
+      new Promise((ok) =>
+        nativeTheme.on("updated", () => nativeTheme.themeSource === "dark" && ok(true)),
+      ),
+  );
+  await setDevicePrefs(scenario, { theme: "dark" });
+  expect(await dark).toBe(true);
+});
+
 // Windows, as a runner's Linux display has no window manager to fill the screen.
 it.runIf(process.platform === "win32")(
   "an app that ended while a video filled the screen opens its window at the size it had, not full screen",

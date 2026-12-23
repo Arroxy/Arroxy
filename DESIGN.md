@@ -346,7 +346,8 @@ Many rows, small type, little decoration:
 Everyday controls show on the screen; the rest is one click away, in a popover, a "…" menu or an Options panel, never two clicks.
 
 **It follows the computer.**
-Light or dark follows the system setting.
+Light or dark follows the system setting until the user picks one as Arroxy's Theme.
+What the system draws of the app (on macOS its title bar, everywhere its menus and dialogs) follows the Theme too, and so does the look a site in Explore is told: a white title bar on a dark window read as a fault.
 What the browser draws itself (scrollbars, native selects, date and colour pickers, autofill) stays native and follows the theme through `color-scheme`: `light` on `:root`, `dark` under `.dark`.
 
 ## Colors

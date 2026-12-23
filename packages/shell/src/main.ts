@@ -17,6 +17,7 @@ import {
   dialog,
   Menu,
   type MessageBoxOptions,
+  nativeTheme,
   powerMonitor,
   shell,
 } from "electron";
@@ -69,6 +70,7 @@ import { names, namesQuery } from "@arroxy/client/names";
 import type { AgentApp } from "@arroxy/client/bridge";
 import { hostApps } from "@arroxy/os/hostCommand";
 import { addTo, type AppsHost } from "./agentApps.ts";
+import { systemTheme, type Theme } from "./theme.ts";
 import { linuxShowsTray, type Presence, presence } from "./tray.ts";
 import { preferSystemLibnotify } from "./systemLibnotify.ts";
 import { xwaylandAt } from "./xserver.ts";
@@ -206,6 +208,8 @@ let quitting = false;
 let installing = false;
 // The device's Close to tray, as its record says.
 let closeToTray = true;
+// Has what the system draws of the app follow the device's Theme, once the app is ready.
+let followTheme: ((theme: Theme) => void) | undefined;
 // The clipboard watch, on while the device's record has it on.
 const watch = clipboardWatch({
   read: () => clipboard.readText(),
@@ -605,6 +609,7 @@ const session = Effect.scoped(
       const prefs = devicePrefs(d);
       if (speak(prefs.language, app.getPreferredSystemLanguages())) spoke();
       closeToTray = prefs.closeToTray;
+      followTheme?.(prefs.theme);
       void watch.use(prefs.clipboardWatch);
       shown?.device(d);
     });
@@ -749,6 +754,7 @@ const main = async () => {
         )
       : Promise.resolve(undefined);
   speak(undefined, app.getPreferredSystemLanguages());
+  followTheme = systemTheme(path.join(app.getPath("userData"), "theme"), nativeTheme);
   await showsTray();
   app.dock?.setIcon(appIcon);
   // Once an update installs, the window never hears that no core is left,

@@ -11,6 +11,7 @@ import { type Coded, skipText, text, waitText } from "@arroxy/client/text";
 import type { actions } from "@arroxy/contract/codes";
 import type { Hotkey as HotkeyKeys } from "@arroxy/contract/writes";
 import { say, spoken, translate } from "./say.ts";
+import type { Theme } from "./theme.ts";
 
 /** The queue's record, as far as the shell reads it. */
 export interface QueueSeen {
@@ -209,6 +210,7 @@ export const keysText = (h: Hotkey, platform: NodeJS.Platform): string => {
 
 interface DevicePrefs {
   readonly language?: string;
+  readonly theme?: Theme;
   readonly notifications?: boolean;
   readonly hotkeyOn?: boolean;
   readonly hotkey?: Hotkey;
@@ -222,12 +224,13 @@ export interface DeviceSeen {
   readonly shipped?: DevicePrefs;
 }
 
-/** The device's preferences the shell applies: its language, shortcut, Close to tray, notifications and the clipboard watch. */
+/** The device's preferences the shell applies: its language, theme, shortcut, Close to tray, notifications and the clipboard watch. */
 export const devicePrefs = (d: DeviceSeen) => {
   const on = d.spec?.hotkeyOn ?? d.shipped?.hotkeyOn ?? false;
   const key = d.spec?.hotkey ?? d.shipped?.hotkey;
   return {
     language: d.spec?.language ?? d.shipped?.language,
+    theme: d.spec?.theme ?? d.shipped?.theme ?? "system",
     hotkey: on ? key : undefined,
     closeToTray: d.spec?.closeToTray ?? d.shipped?.closeToTray ?? true,
     notifications: d.spec?.notifications ?? d.shipped?.notifications ?? true,
