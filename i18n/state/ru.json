@@ -6274,9 +6274,10 @@
       "polished": true
     },
     "value.DevicePref.zoom": {
-      "hash": "47acc26a28cc8dd9",
+      "hash": "dca4a200bfb698ac",
+      "meaning": "bdb7a5d110a4ec84",
       "review": "ok",
-      "meaning": "ea3e02dc6f8f671f"
+      "back": "Scale (zoom)"
     },
     "value.DevicePref.language": {
       "hash": "3a6e495f959c8dc4",
@@ -12545,6 +12546,24 @@
       "meaning": "61da6bfebb316c3c",
       "review": "ok",
       "back": "hue of a colour in degrees, from {min} (turquoise) to {max} (raspberry)"
+    },
+    "value.DevicePref.font": {
+      "hash": "62a293ef518464fd",
+      "meaning": "4a051e2fd787122d",
+      "review": "ok",
+      "back": "Font"
+    },
+    "value.DevicePref.textSize": {
+      "hash": "bc2f07ddba217563",
+      "meaning": "ffccdf93b9c9541e",
+      "review": "ok",
+      "back": "Size of the text"
+    },
+    "takes.text_size": {
+      "hash": "5a24c02af781617f",
+      "meaning": "827e97bd1e5f1dfd",
+      "review": "ok",
+      "back": "text size in pixels, from {min} to {max}"
     }
   },
   "renderer": {
@@ -18731,10 +18750,13 @@
       "meaning": "c63ed4ac7fb1a519"
     },
     "settings.zoomHint": {
-      "hash": "211f816b52b8b589",
-      "meaning": "e9ef5244fabd119c",
+      "hash": "16accb6a155e1fd9",
+      "meaning": "b4b72ee2498d8eab",
+      "terms": {
+        "icon": "значок"
+      },
       "review": "ok",
-      "back": "{primary} together with + and − changes it anywhere in Arroxy."
+      "back": "Everything in the window, including buttons and icons. {primary} with + and − does the same."
     },
     "settings.languageSystem": {
       "hash": "cec75d3509474445",
@@ -26479,15 +26501,6 @@
       "review": "ok",
       "back": "{theme} in light and dark mode"
     },
-    "settings.sizeAndLanguage": {
-      "hash": "ba19445b2671ba44",
-      "meaning": "5b58cadd31a1620c",
-      "terms": {
-        "language": "язык"
-      },
-      "review": "ok",
-      "back": "Size and language"
-    },
     "settings.desktopOnlyExplore": {
       "hash": "0d5af6f36fc07488",
       "meaning": "fd7977c1c2673ccb",
@@ -26612,6 +26625,61 @@
       "meaning": "7ac8c9c496f35bd3",
       "review": "ok",
       "back": "Maximum"
+    },
+    "settings.text": {
+      "hash": "e3843eecab9317fc",
+      "meaning": "82208d84c912a4df",
+      "review": "ok",
+      "back": "Text"
+    },
+    "settings.fontArroxy": {
+      "hash": "9a0f9796a34e8fd2",
+      "meaning": "cc8ea35a87a2f678",
+      "review": "ok",
+      "back": "Arroxy font (Inter)"
+    },
+    "settings.fontSystem": {
+      "hash": "9cd050a733fdb10d",
+      "meaning": "fd57684f53f5774e",
+      "review": "ok",
+      "back": "System one"
+    },
+    "settings.fontFind": {
+      "hash": "837992493f5a6477",
+      "meaning": "7db4e15eb9496b29",
+      "terms": {
+        "computer": "компьютер"
+      },
+      "review": "ok",
+      "back": "Search among {count} font(s) on this computer"
+    },
+    "settings.fontHintBrowser": {
+      "hash": "d5fad593e063b4ff",
+      "meaning": "155da3852f335ddf",
+      "terms": {
+        "desktop app": "настольное приложение",
+        "computer": "компьютер"
+      },
+      "review": "ok",
+      "back": "Only the desktop app can use fonts installed on the computer."
+    },
+    "settings.fontNone": {
+      "hash": "333345138f0bb1e8",
+      "meaning": "eab6df54b7efa1bf",
+      "review": "ok",
+      "back": "There is no font with that name"
+    },
+    "settings.textSizeHint": {
+      "hash": "f2c48227a4ac1a25",
+      "meaning": "f06a545df6e9b81e",
+      "review": "ok",
+      "back": "Only the text. Zoom changes everything."
+    },
+    "settings.textSizeAt": {
+      "hash": "f06bb5a97fa6b9bb",
+      "meaning": "ef1600098387463d",
+      "review": "ok",
+      "back": "{size} pixels (abbreviated)"
     }
   },
   "core": {

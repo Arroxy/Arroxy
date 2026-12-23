@@ -6036,9 +6036,10 @@
       "back": "Light or dark"
     },
     "value.DevicePref.zoom": {
-      "hash": "47acc26a28cc8dd9",
+      "hash": "dca4a200bfb698ac",
+      "meaning": "bdb7a5d110a4ec84",
       "review": "ok",
-      "meaning": "ea3e02dc6f8f671f"
+      "back": "Zoom in/out"
     },
     "value.DevicePref.language": {
       "hash": "3a6e495f959c8dc4",
@@ -12304,6 +12305,24 @@
       "review": "ok",
       "back": "a colour-wheel angle between {min} degrees (teal) and {max} degrees (rose)",
       "polished": true
+    },
+    "value.DevicePref.font": {
+      "hash": "62a293ef518464fd",
+      "meaning": "4a051e2fd787122d",
+      "review": "ok",
+      "back": "Font"
+    },
+    "value.DevicePref.textSize": {
+      "hash": "bc2f07ddba217563",
+      "meaning": "ffccdf93b9c9541e",
+      "review": "ok",
+      "back": "Text size"
+    },
+    "takes.text_size": {
+      "hash": "5a24c02af781617f",
+      "meaning": "827e97bd1e5f1dfd",
+      "review": "ok",
+      "back": "a text size between {min} and {max} (pixels)"
     }
   },
   "renderer": {
@@ -18343,10 +18362,13 @@
       "meaning": "c63ed4ac7fb1a519"
     },
     "settings.zoomHint": {
-      "hash": "211f816b52b8b589",
-      "meaning": "e9ef5244fabd119c",
+      "hash": "16accb6a155e1fd9",
+      "meaning": "b4b72ee2498d8eab",
+      "terms": {
+        "icon": "아이콘"
+      },
       "review": "ok",
-      "back": "You can change it anywhere in Arroxy with the {primary} key and the + or − key."
+      "back": "Applies to every element in the window, including buttons and icons. You can also change it with the {primary} key and the + or − key."
     },
     "settings.languageSystem": {
       "hash": "cec75d3509474445",
@@ -26152,15 +26174,6 @@
       "notes": "The phrase breaks off after «테마»; «밝은 모드와 어두운 모드 모두에 {theme} 테마 사용» reads as a complete button name.",
       "polished": true
     },
-    "settings.sizeAndLanguage": {
-      "hash": "ba19445b2671ba44",
-      "meaning": "5b58cadd31a1620c",
-      "terms": {
-        "language": "언어"
-      },
-      "review": "ok",
-      "back": "Size and language"
-    },
     "settings.desktopOnlyExplore": {
       "hash": "0d5af6f36fc07488",
       "meaning": "fd7977c1c2673ccb",
@@ -26285,6 +26298,61 @@
       "meaning": "7ac8c9c496f35bd3",
       "review": "ok",
       "back": "Strongest"
+    },
+    "settings.text": {
+      "hash": "e3843eecab9317fc",
+      "meaning": "82208d84c912a4df",
+      "review": "ok",
+      "back": "Text"
+    },
+    "settings.fontArroxy": {
+      "hash": "9a0f9796a34e8fd2",
+      "meaning": "cc8ea35a87a2f678",
+      "review": "ok",
+      "back": "Arroxy font (Inter)"
+    },
+    "settings.fontSystem": {
+      "hash": "9cd050a733fdb10d",
+      "meaning": "fd57684f53f5774e",
+      "review": "ok",
+      "back": "System font"
+    },
+    "settings.fontFind": {
+      "hash": "837992493f5a6477",
+      "meaning": "7db4e15eb9496b29",
+      "terms": {
+        "computer": "컴퓨터"
+      },
+      "review": "ok",
+      "back": "Search in the {count} fonts on this computer"
+    },
+    "settings.fontHintBrowser": {
+      "hash": "d5fad593e063b4ff",
+      "meaning": "155da3852f335ddf",
+      "terms": {
+        "desktop app": "데스크톱 앱",
+        "computer": "컴퓨터"
+      },
+      "review": "ok",
+      "back": "Fonts installed on the computer can be used only in the desktop app."
+    },
+    "settings.fontNone": {
+      "hash": "333345138f0bb1e8",
+      "meaning": "eab6df54b7efa1bf",
+      "review": "ok",
+      "back": "No font with that name"
+    },
+    "settings.textSizeHint": {
+      "hash": "f2c48227a4ac1a25",
+      "meaning": "f06a545df6e9b81e",
+      "review": "ok",
+      "back": "Only the text size changes. “Zoom” changes the size of every element."
+    },
+    "settings.textSizeAt": {
+      "hash": "f06bb5a97fa6b9bb",
+      "meaning": "ef1600098387463d",
+      "review": "ok",
+      "back": "{size} pixels"
     }
   },
   "core": {
