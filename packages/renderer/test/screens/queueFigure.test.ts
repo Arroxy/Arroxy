@@ -44,7 +44,7 @@ test("once the downloads are all in and only their merges run, the queue's figur
   // The bar stops short of full while the merges still have work to do.
   await expect(bar).toHaveAttribute("aria-valuenow", "99");
   // Bug: it said they downloaded, the whole size of the whole size.
-  await expect(bar.locator("xpath=..")).toHaveText(/^Finishing · [\d.,]+ [kMG]?B/);
+  await expect(bar.locator("xpath=..")).toHaveText(/^Finishing · [\d.,]+\s[kMG]?B$/);
   // The captures of the window, when asked for: `CAPTURES=<folder>`, named by `CAPTURE_AS`.
   const folder = process.env["CAPTURES"];
   if (folder !== undefined) {
