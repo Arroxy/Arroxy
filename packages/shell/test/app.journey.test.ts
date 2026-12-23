@@ -1498,6 +1498,28 @@ it("a second launch on the same data folder ends, leaving the first app on the s
   expect(await startId(scenario)).toBe(before);
 });
 
+// Electron ends the process itself when it finds no display, after the
+// app's own script has begun.
+it.runIf(process.platform === "linux")(
+  "the app opened where there is no display ends without starting a core, which nothing would show or stop",
+  async () => {
+    const folder = fs.mkdtempSync(path.join(run, "journey-"));
+    onTestFinished(() => fs.rmSync(folder, { recursive: true, force: true, maxRetries: 50 }));
+    const data = path.join(folder, "data");
+    const { DISPLAY: _d, WAYLAND_DISPLAY: _w, XDG_SESSION_TYPE: _t, ...env } = callers;
+    // Its own runtime folder, where Chromium would look for Wayland's socket.
+    const p = spawn(
+      electronPath as unknown as string,
+      ["--no-sandbox", shell, "--data", data, "--no-tool-search", "--hidden"],
+      { env: { ...env, XDG_RUNTIME_DIR: folder }, stdio: "ignore" },
+    );
+    await ended(p);
+    expect(p.exitCode).toBe(1);
+    // A start makes the folder and its core's log before the core runs.
+    expect(fs.existsSync(path.join(data, "daemon.log"))).toBe(false);
+  },
+);
+
 it("Quit, the app's or its window's, with a download running first asks, saying in the app's words what stopping cuts short, one download as one; Cancel keeps the app and its core, Quit drains it", async () => {
   const { scenario, app, page, proc, dialog, answer } = await open("busy-queue");
   const before = await startId(scenario);

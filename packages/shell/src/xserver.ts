@@ -16,7 +16,7 @@ const pad = (n: number) => (4 - (n % 4)) % 4;
  * entry with no number); none if it holds none.  Entries: family, then
  * address, display number, name and data, each a length and its bytes.
  */
-const cookieFor = (file: string, number: string): Buffer | undefined => {
+export const cookieFor = (file: string, number: string): Buffer | undefined => {
   let b: Buffer;
   try {
     b = fs.readFileSync(file);
@@ -47,6 +47,16 @@ const cookieFor = (file: string, number: string): Buffer | undefined => {
   return (found.find((e) => e.number === number) ?? found.find((e) => e.number === ""))?.data;
 };
 
+/** The number of the local display `display` names; none for one on another machine. */
+export const displayNumber = (display: string | undefined): string | undefined =>
+  /^(?:unix)?:(\d+)(?:\.\d+)?$/.exec(display ?? "")?.[1];
+
+/** Where a local display's server listens: an abstract socket and one in `/tmp/.X11-unix`, as Xlib tries them in that order. */
+export const socketsOf = (number: string): ReadonlyArray<string> => [
+  `\0/tmp/.X11-unix/X${number}`,
+  `/tmp/.X11-unix/X${number}`,
+];
+
 /** Connects to the first of `paths` that answers; none if none does. */
 const reach = (paths: ReadonlyArray<string>, then: (s: net.Socket) => void, fail: () => void) => {
   const [path, ...rest] = paths;
@@ -65,22 +75,17 @@ const reach = (paths: ReadonlyArray<string>, then: (s: net.Socket) => void, fail
  * another machine, no socket, a server that refuses the app, or no answer
  * within `ms`.  `authority` is the file of cookies the server expects
  * (`XAUTHORITY`, else `~/.Xauthority`).  `sockets` names where a local
- * display's server listens: by default an abstract socket and one in
- * `/tmp/.X11-unix`, as Xlib tries them in that order.
+ * display's server listens, which a test sets.
  */
 export const xwaylandAt = (
   display: string | undefined,
   authority: string | undefined,
-  sockets: (number: string) => ReadonlyArray<string> = (n) => [
-    `\0/tmp/.X11-unix/X${n}`,
-    `/tmp/.X11-unix/X${n}`,
-  ],
+  sockets: (number: string) => ReadonlyArray<string> = socketsOf,
   ms = 2000,
 ): Promise<boolean | undefined> =>
   new Promise((resolve) => {
-    const m = /^(?:unix)?:(\d+)(?:\.\d+)?$/.exec(display ?? "");
-    if (m === null || authority === undefined) return resolve(undefined);
-    const number = m[1] as string;
+    const number = displayNumber(display);
+    if (number === undefined || authority === undefined) return resolve(undefined);
     const cookie = cookieFor(authority, number);
     let socket: net.Socket | undefined;
     const done = (answer: boolean | undefined) => {

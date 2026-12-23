@@ -51,11 +51,12 @@ import { captureWindow } from "./capture.ts";
 import { chromiumLook } from "./chromiumLook.ts";
 import { daemonLog, startDaemon } from "./daemon.ts";
 import { installOnceDrained } from "./drain.ts";
-import { askedMemory } from "./hotkey.ts";
+import { askedMemory, ozoneOf } from "./hotkey.ts";
 import { openNotificationSettings } from "./notifications.ts";
 import { sweepLeftovers } from "./leftovers.ts";
 import { live, type Started } from "./life.ts";
 import { answerDialogs } from "./dialogs.ts";
+import { displayThere } from "./display.ts";
 import { installCommandOf, openInstallTerminal, thisComputer } from "./installTerminal.ts";
 import { configHome, launchedByLoginWindow, linuxAutostart, loginItem } from "./loginItem.ts";
 import { oldArroxyArgs } from "./oldArroxy.ts";
@@ -720,6 +721,13 @@ const main = async () => {
   // A drain at launch, such as a Quit moments ago, is waited out; any later
   // one is a client's stop.  A Quit meanwhile waits for it (startQuit.ts).
   const held = holdQuitDuringStart(app);
+  // On Linux Electron looks for a display only after this script has begun,
+  // and ends the process when it finds none: a core started by then would run
+  // on without an app.  Where no display shows at a look, the core waits for
+  // Electron; elsewhere it starts meanwhile, so the window comes up no later.
+  const ozone = ozoneOf((name) => app.commandLine.getSwitchValue(name));
+  if (process.platform === "linux" && !displayThere(ozone, process.env, os.homedir()))
+    await app.whenReady();
   const state: Started = await ensured();
   // Losing it means another app holds it, whose session Quits the daemon;
   // never stop it here, since two apps started together share one.  Its
@@ -752,7 +760,7 @@ const main = async () => {
   await app.whenReady();
   // Asked while the rest starts; on X11 only, since another platform draws on no X server.
   const xwayland =
-    process.platform === "linux" && app.commandLine.getSwitchValue("ozone-platform") === "x11"
+    process.platform === "linux" && ozone === "x11"
       ? xwaylandAt(
           process.env["DISPLAY"],
           process.env["XAUTHORITY"] ?? path.join(os.homedir(), ".Xauthority"),
