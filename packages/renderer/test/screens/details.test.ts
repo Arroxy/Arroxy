@@ -1565,11 +1565,15 @@ test("a change in a download's Choices that would download again a video another
     (await tasks()).filter(
       (t) => t.input?.url === `${video}?list=playlist` && t.spec?.choices?.itemOrList === "item",
     ).length;
-  await (await changed()).getByRole("button", { name: "Show" }).click();
+  const toast = await changed();
+  await toast.getByRole("button", { name: "Show" }).click();
   await expect(
     page.locator('[aria-label^="Download details"]').getByText(video, { exact: true }),
   ).toBeVisible();
   expect(await takesVideo()).toBe(0);
+  // Show closes it, with a fade-out. Until it is off the page, Tab out of it goes back to what had
+  // the focus before it, so the next walk by keys would go round and round.
+  await expect(toast).toHaveCount(0);
   await (await changed()).getByRole("button", { name: "Download again" }).click();
   await expect.poll(takesVideo).toBe(1);
 });
