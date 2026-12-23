@@ -15253,47 +15253,15 @@
       "notes": "Use «Seleziona» and «per applicarlo a tutti i link di {site} da ora in poi» to smooth the checkbox instruction.",
       "polished": true
     },
-    "add.site.scopeMany": {
-      "hash": "f3cbf9d0b6b8bc63",
-      "meaning": "c0e7ddf24bdc8680",
-      "terms": {
-        "download": "download"
-      },
-      "review": "ok",
-      "back": "Just these downloads / this download / these # downloads. Check the box next to the picker to keep it for each of their sites.",
-      "notes": "Use «Seleziona la casella accanto al selettore per salvare il profilo per ciascuno dei siti» for a more natural checkbox instruction.",
-      "polished": true
-    },
     "add.site.remember": {
       "hash": "d731d0c70b77025f",
       "review": "ok",
       "meaning": "941b0fbf1f418081"
     },
-    "add.site.rememberMany": {
-      "hash": "17676c4a03930ea8",
-      "meaning": "b7f8305994906010",
-      "review": "ok",
-      "back": "Remember for # site(s)",
-      "polished": true
-    },
     "add.site.remembered": {
       "hash": "41d4805cce947dfc",
       "review": "ok",
       "meaning": "681ef41b9d1488bd"
-    },
-    "add.site.rememberedMany": {
-      "hash": "9bbd7cf597f0afbe",
-      "meaning": "101554862314fd1c",
-      "review": "ok",
-      "back": "Remembered for # site(s)",
-      "polished": true
-    },
-    "add.site.rememberedSome": {
-      "hash": "9f9bbb290d81a80d",
-      "meaning": "21bac96da93e9928",
-      "review": "ok",
-      "back": "Remembered for {kept} out of # site(s)",
-      "polished": true
     },
     "add.site.rememberedShort": {
       "hash": "04c9af6fbbcac596",

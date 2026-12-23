@@ -529,3 +529,19 @@ test("a link pasted in another window while a cleared look-up hasn't answered fi
   held.release();
   await expect(linkBox(page)).toHaveValue(other);
 });
+
+// Bug: the box and the list of its links grew with every link, so twenty of them pushed Download
+// and everything after it out of the window.
+test("with twenty links in the link box, Download, Choose first… and the downloads' filters stay in the window, at its default size and its smallest", async () => {
+  const { page, a11y } = await journey(browser, "fresh");
+  await linkBox(page).fill(
+    Array.from({ length: 20 }, (_, i) => `http://fixture.test/item/n${i + 1}`).join("\n"),
+  );
+  await expect(page.getByText("Download looks up these 20 links and starts them")).toBeVisible();
+  for (const width of [1100, 640]) {
+    await page.setViewportSize({ width, height: 760 });
+    for (const name of ["Download", "Choose first…", "Needs you"])
+      await expect(page.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+  }
+  await a11y("twenty links in the link box");
+});

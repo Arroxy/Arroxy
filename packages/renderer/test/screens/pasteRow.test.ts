@@ -812,5 +812,5 @@ test("at 390 px a look-up whose site has stopped answering says so on its card, 
       return line.scrollWidth <= line.clientWidth && line.scrollHeight <= line.clientHeight;
     }),
   ).toBe(true);
-  expect((await card.boundingBox())?.height).toBe(76);
+  expect((await card.boundingBox())?.height).toBe(68);
 });

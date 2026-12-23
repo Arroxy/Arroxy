@@ -18326,47 +18326,15 @@
       "back": "{of, select, list {Only these downloads.} other {{count, plural, =1 {Only this download.} one {Only # download.} many {Only these # downloads.} other {Only these # downloads.}}}} Check “Remember for {site}” to use it for every link from {site} from now on.",
       "polished": true
     },
-    "add.site.scopeMany": {
-      "hash": "f3cbf9d0b6b8bc63",
-      "meaning": "c0e7ddf24bdc8680",
-      "terms": {
-        "download": "téléchargement"
-      },
-      "review": "ok",
-      "back": "{of, select, list {Only these downloads.} other {{count, plural, =1 {Only this download.} one {Only # download.} many {Only these # downloads.} other {Only these # downloads.}}}} Check the box next to the picker to keep it for each of their sites.",
-      "notes": "« Mémoriser ce profil pour chaque site concerné » reads more naturally than « le garder pour chacun de leurs sites ».",
-      "polished": true
-    },
     "add.site.remember": {
       "hash": "d731d0c70b77025f",
       "review": "ok",
       "meaning": "941b0fbf1f418081"
     },
-    "add.site.rememberMany": {
-      "hash": "17676c4a03930ea8",
-      "meaning": "b7f8305994906010",
-      "review": "ok",
-      "back": "{count, plural, one {Remember for # site} many {Remember for # sites} other {Remember for # sites}}",
-      "polished": true
-    },
     "add.site.remembered": {
       "hash": "41d4805cce947dfc",
       "review": "ok",
       "meaning": "681ef41b9d1488bd"
-    },
-    "add.site.rememberedMany": {
-      "hash": "9bbd7cf597f0afbe",
-      "meaning": "101554862314fd1c",
-      "review": "ok",
-      "back": "{count, plural, one {Remembered for # site} many {Remembered for # sites} other {Remembered for # sites}}",
-      "polished": true
-    },
-    "add.site.rememberedSome": {
-      "hash": "9f9bbb290d81a80d",
-      "meaning": "21bac96da93e9928",
-      "review": "ok",
-      "back": "{count, plural, one {Remembered for {kept} out of # site} many {Remembered for {kept} out of # sites} other {Remembered for {kept} out of # sites}}",
-      "polished": true
     },
     "add.site.rememberedShort": {
       "hash": "04c9af6fbbcac596",

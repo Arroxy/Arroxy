@@ -653,11 +653,15 @@ Rare actions (duplicate, reorder, hide) go into one "…" menu, as on a queue ro
 A status never looks like a button, and an editable field never looks disabled.
 
 **The add bar's tiles are the one place a button grows.**
-Under the paste box, the buttons that start a download (Download; or This video and The playlist; or One video and A playlist) are 56 px tiles with an 8 px radius, sharing the bar's width with the profile card, which takes their height.
-Choose first… and Several links are 32 px outlined tiles with a chevron, a row beneath them.
-A tile holds its icon, its title and, when it has a menu, its ▾; what the filled one will start is a line under the row, never only a hint.
+Under the paste box, the buttons that start a download (Download; or This video and The playlist; or One video and A playlist) are 48 px tiles with an 8 px radius, sharing the bar's width with the profile card, which is as tall: its picker and its Remember box are 24 px each.
+Choose first… and Several links are 32 px outlined tiles with a chevron, at the end of the row beneath them.
+A tile holds its icon, its title and, when it has a menu, its ▾; what the filled one will start is said at the start of that row, never only in a hint.
+Before any link nothing is said there, and the two share the row.
 Every other button keeps the 32 px and the full rounding of Layout and Shapes.
 Why: adding a link is the app's one everyday job and the bar its front door, so its first press gets the biggest target, in the shape old Arroxy's users know; two tiles of one size side by side read as two ways to take the link, a video or its list, not an action and an extra; and a tile keeps its place and size while late facts change only its label (No button waits).
+
+**The add bar takes no more height than it needs**, since the downloads under it are what people came to watch: 8 px between its rows and around it, a row's empty end used before a new row is added, and links that need more than a few lines scroll in place, so Download never leaves the window.
+What a pasted link's look-up found is a 52 px card, its picture beside two lines; where the bar is under 512 px it is 68 px, with a line more for its note.
 
 **No button waits.**
 A download button works as soon as a link is in the box.

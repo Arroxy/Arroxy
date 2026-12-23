@@ -591,7 +591,7 @@ export function PasteSummary({
     <div
       aria-current={open || undefined}
       className={cn(
-        "flex flex-wrap items-center gap-3 rounded-lg border bg-background px-3 py-1.5 text-sm",
+        "flex flex-wrap items-center gap-3 rounded-lg border bg-background px-3 py-1 text-sm",
         open && "bg-primary/15 ring-1 ring-primary/40 ring-inset",
       )}
     >

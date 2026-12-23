@@ -198,9 +198,10 @@ export function QuickSettings({
   card,
 }: {
   /**
-   * The add bar's profile card, beside its download tiles: the picker and
-   * the Remember box stacked, then what the paste changes, with no chip and
-   * no line under it; else the settings line.
+   * The add bar's profile card, beside its download tile and as tall: the
+   * picker over the Remember box, or beside it where the card has the bar's
+   * width, then a line of what the paste changes, with no chip and no line
+   * under it; else the settings line.
    */
   card?: boolean;
   /** Hears the picker open and close, which shows every quick setting's value. */
@@ -246,6 +247,31 @@ export function QuickSettings({
   const clear = () => onChange(withoutChanges(values));
   const chip = useChip();
   const scope = useScope();
+  const changes = (
+    <>
+      {/* Each value after the first on a line has its dot in the gap before it; the one starting a line has it clipped off. */}
+      <div
+        className={cn(
+          "flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-1 [clip-path:inset(-8px_-8px_-8px_0)] rtl:[clip-path:inset(-8px_0_-8px_-8px)]",
+          card ? "px-2" : changed.length > 0 && "@max-md/paste:order-last @max-md/paste:basis-full",
+        )}
+      >
+        {changed.map((r) => (
+          <span
+            key={r.key}
+            className="relative before:pointer-events-none before:absolute before:-start-[0.95rem] before:top-1/2 before:-translate-y-1/2 before:text-muted-foreground before:content-['·']"
+          >
+            <ValueLink setting={r} onChange={onChange} back={back} />
+          </span>
+        ))}
+      </div>
+      {changed.length ? (
+        <span className="ms-auto inline-flex shrink-0 items-center">
+          <SaveOffer menu="back" actions={saves} downloads={downloads} onBack={clear} />
+        </span>
+      ) : null}
+    </>
+  );
   return (
     <>
       <div
@@ -254,14 +280,15 @@ export function QuickSettings({
         aria-busy={saving}
         className={
           card
-            ? "flex min-h-14 min-w-0 flex-col justify-center gap-0.5 rounded-md border px-1.5 py-1 [&_label]:text-xs"
+            ? "flex min-h-12 min-w-0 flex-1 flex-col justify-center rounded-md px-1.5 ring-1 ring-border ring-inset @sm/profile:flex-row @sm/profile:flex-wrap @sm/profile:items-center @sm/profile:justify-start @sm/profile:gap-x-3"
             : "flex flex-wrap items-center gap-x-4 gap-y-1 border-t py-1.5 ps-2 pe-2"
         }
       >
         <div
           className={cn(
             "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1",
-            card && "flex-col items-start gap-y-1.5 px-1 [&>button]:h-6 [&>button]:max-w-full",
+            card &&
+              "flex-col items-start gap-y-0 @sm/profile:flex-row @sm/profile:items-center [&_button]:h-6 [&_button]:max-w-full [&>label]:min-h-6 [&>label]:max-w-full [&>label]:px-2 [&>label]:text-xs [&_[data-slot=checkbox]]:after:-inset-y-1",
           )}
         >
           {line.kind === "perSite" ? (
@@ -311,29 +338,15 @@ export function QuickSettings({
             onForget={profile.onForget}
           />
         </div>
-        {/* Each value after the first on a line has its dot in the gap before it; the one starting a line has it clipped off. */}
-        <div
-          className={cn(
-            "flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-1 [clip-path:inset(-8px_-8px_-8px_0)] rtl:[clip-path:inset(-8px_0_-8px_-8px)]",
-            changed.length > 0 && "@max-md/paste:order-last @max-md/paste:basis-full",
-            card && changed.length === 0 && "hidden",
-            card && "px-1 text-xs",
-          )}
-        >
-          {changed.map((r) => (
-            <span
-              key={r.key}
-              className="relative before:pointer-events-none before:absolute before:-start-[0.95rem] before:top-1/2 before:-translate-y-1/2 before:text-muted-foreground before:content-['·']"
-            >
-              <ValueLink setting={r} onChange={onChange} back={back} />
-            </span>
-          ))}
-        </div>
-        {changed.length ? (
-          <span className={cn("inline-flex shrink-0 items-center", card ? "px-1" : "ms-auto")}>
-            <SaveOffer menu="back" actions={saves} downloads={downloads} onBack={clear} />
-          </span>
-        ) : null}
+        {card ? (
+          changed.length ? (
+            <div className="flex items-center gap-2 pb-1 @sm/profile:flex-1 @sm/profile:pb-0">
+              {changes}
+            </div>
+          ) : null
+        ) : (
+          changes
+        )}
       </div>
       {card ? null : (
         <ProfileWhy

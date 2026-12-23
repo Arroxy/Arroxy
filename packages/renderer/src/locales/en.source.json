@@ -2013,29 +2013,13 @@
         "text": "{of, select, list {Only these downloads.} other {{count, plural, one {Only this download.} other {Only these # downloads.}}}} Tick Remember for {site} to use it for every {site} link from now on.",
         "note": "Line under the add bar's profile picker title. {count} is how many downloads the pick covers; {site} is the pasted link's website, such as instagram.com. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet."
       },
-      "scopeMany": {
-        "text": "{of, select, list {Only these downloads.} other {{count, plural, one {Only this download.} other {Only these # downloads.}}}} Tick the box beside the picker to keep it for each of their sites.",
-        "note": "Line under the add bar's profile picker title when several links are pasted. {count} is how many. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet."
-      },
       "remember": {
         "text": "Remember for {site}",
         "note": "Checkbox beside the add bar's profile picker: keep the shown profile for every later link of this website. {site} is the website, such as instagram.com."
       },
-      "rememberMany": {
-        "text": "{count, plural, one {Remember for # site} other {Remember for # sites}}",
-        "note": "Checkbox beside the add bar's profile picker when the pasted links are at {count} websites: keep the shown profile for each of them."
-      },
       "remembered": {
         "text": "Remembered for {site}",
         "note": "Ticked checkbox beside the add bar's profile picker: this website keeps the shown profile. {site} is the website."
-      },
-      "rememberedMany": {
-        "text": "{count, plural, one {Remembered for # site} other {Remembered for # sites}}",
-        "note": "Ticked checkbox beside the add bar's profile picker: each of the {count} websites keeps the shown profile."
-      },
-      "rememberedSome": {
-        "text": "{count, plural, one {Remembered for {kept} of # site} other {Remembered for {kept} of # sites}}",
-        "note": "Read-only checkbox beside the add bar's profile picker: {kept} of the pasted links' {count} websites keep a profile of their own."
       },
       "rememberedShort": {
         "text": "remembered",

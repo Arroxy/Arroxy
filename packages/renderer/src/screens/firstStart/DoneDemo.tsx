@@ -29,7 +29,14 @@ import { useReducedMotion } from "@/lib/reducedMotion";
 import { activeProfileOf, downloadHint } from "@/view/profile";
 import { useText } from "@/i18n";
 import { ClipboardList, SlidersHorizontal } from "lucide-react";
-import { AddFrame, DoesLine, LinkField, PasteButton, TilesRow } from "@/screens/queue/PasteBar";
+import {
+  AddFoot,
+  AddFrame,
+  DoesLine,
+  LinkField,
+  PasteButton,
+  TilesRow,
+} from "@/screens/queue/PasteBar";
 import { AddCard } from "@/screens/queue/AddCard";
 import { DownloadTile, RowTile } from "@/screens/queue/AddTiles";
 import { QuickSettings } from "@/screens/queue/QuickSettings";
@@ -287,10 +294,10 @@ export function DoneDemo() {
                       />
                     }
                   />
-                  {shown === "reading" || shown === "pasted" ? (
-                    <DoesLine>{x.t("add.does.item")}</DoesLine>
-                  ) : null}
-                  <div className="flex gap-2">
+                  <AddFoot
+                    empty={shown !== "reading" && shown !== "pasted"}
+                    says={<DoesLine>{x.t("add.does.item")}</DoesLine>}
+                  >
                     <RowTile
                       icon={SlidersHorizontal}
                       title={x.t("add.bar.chooseFirst")}
@@ -302,7 +309,7 @@ export function DoneDemo() {
                       title={x.t("several.button")}
                       hint={x.t("several.buttonHint")}
                     />
-                  </div>
+                  </AddFoot>
                 </AddFrame>
                 <FilterLine
                   filter="all"

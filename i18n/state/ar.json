@@ -12845,35 +12845,15 @@
       "review": "ok",
       "meaning": "ff73cc4e6b2d507d"
     },
-    "add.site.scopeMany": {
-      "hash": "f3cbf9d0b6b8bc63",
-      "review": "ok",
-      "meaning": "c0e7ddf24bdc8680"
-    },
     "add.site.remember": {
       "hash": "d731d0c70b77025f",
       "review": "ok",
       "meaning": "941b0fbf1f418081"
     },
-    "add.site.rememberMany": {
-      "hash": "17676c4a03930ea8",
-      "review": "ok",
-      "meaning": "b7f8305994906010"
-    },
     "add.site.remembered": {
       "hash": "41d4805cce947dfc",
       "review": "ok",
       "meaning": "681ef41b9d1488bd"
-    },
-    "add.site.rememberedMany": {
-      "hash": "9bbd7cf597f0afbe",
-      "review": "ok",
-      "meaning": "101554862314fd1c"
-    },
-    "add.site.rememberedSome": {
-      "hash": "9f9bbb290d81a80d",
-      "review": "ok",
-      "meaning": "21bac96da93e9928"
     },
     "add.site.rememberedShort": {
       "hash": "04c9af6fbbcac596",

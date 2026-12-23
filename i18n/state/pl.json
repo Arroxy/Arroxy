@@ -16477,47 +16477,17 @@
       "review": "ok",
       "back": "Only these downloads, this download, or these {count} downloads. Check “Remember for {site}” to use it for every {site} link from now on."
     },
-    "add.site.scopeMany": {
-      "hash": "f3cbf9d0b6b8bc63",
-      "meaning": "c0e7ddf24bdc8680",
-      "terms": {
-        "download": "pobieranie"
-      },
-      "review": "ok",
-      "back": "Only these downloads for a list; otherwise, only this download or only these # downloads depending on count. Tick the box next to the profiles list to keep it for each of their sites.",
-      "polished": true
-    },
     "add.site.remember": {
       "hash": "d731d0c70b77025f",
       "meaning": "941b0fbf1f418081",
       "review": "ok",
       "back": "Remember for {site}"
     },
-    "add.site.rememberMany": {
-      "hash": "17676c4a03930ea8",
-      "meaning": "b7f8305994906010",
-      "review": "ok",
-      "back": "Remember for {count} sites."
-    },
     "add.site.remembered": {
       "hash": "41d4805cce947dfc",
       "meaning": "681ef41b9d1488bd",
       "review": "ok",
       "back": "Remembered for {site}"
-    },
-    "add.site.rememberedMany": {
-      "hash": "9bbd7cf597f0afbe",
-      "meaning": "101554862314fd1c",
-      "review": "ok",
-      "back": "Remembered for {count} sites."
-    },
-    "add.site.rememberedSome": {
-      "hash": "9f9bbb290d81a80d",
-      "meaning": "21bac96da93e9928",
-      "review": "ok",
-      "back": "Remembered for {kept} out of # sites (all branches).",
-      "notes": "Use „z # witryn” or recast the singular branch to avoid „spośród # witryny”.",
-      "polished": true
     },
     "add.site.rememberedShort": {
       "hash": "04c9af6fbbcac596",

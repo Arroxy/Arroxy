@@ -1,6 +1,7 @@
 // What the look-up of the box's one link found, above the bar's tiles: its
 // picture, title, who made it and how long it runs; a list's kind and
-// size; a video in a list, its own facts and the list it is in. It keeps
+// size; a video in a list, its own facts and the list it is in. Its note
+// shares the facts' line, or has its own where the bar is narrow. It keeps
 // its height from the paste on, so nothing under it moves as facts come,
 // and its wait follows DESIGN.md's ladder: nothing under 0.1 s, then the
 // words, then a spinner after 1 s. It also says what the look-up found
@@ -140,8 +141,8 @@ export function AddCard({
   const quietWords =
     quiet && st?.coded ? (
       <>
-        <span className="@max-[32rem]/card:hidden">{statusText(st)}</span>
-        <span className="hidden @max-[32rem]/card:inline">{x.code(st.coded.kind, st.coded)}</span>
+        <span className="@max-lg/paste:hidden">{statusText(st)}</span>
+        <span className="hidden @max-lg/paste:inline">{x.code(st.coded.kind, st.coded)}</span>
       </>
     ) : undefined;
   // The note line: how its look-up stands, what the link lacks and its fix, how a wait or
@@ -156,7 +157,7 @@ export function AddCard({
           className={cn(
             "min-w-0 truncate",
             st.tone === "failed" && "text-destructive",
-            quiet && "@max-[32rem]/card:line-clamp-2 @max-[32rem]/card:whitespace-normal",
+            quiet && "@max-lg/paste:line-clamp-2 @max-lg/paste:whitespace-normal",
           )}
         >
           {quietWords ?? statusText(st)}
@@ -247,29 +248,29 @@ export function AddCard({
       aria-label={x.t("add.card.label")}
       aria-busy={looking}
       aria-describedby={statusId}
-      className="@container/card relative flex h-[4.75rem] items-center gap-3 overflow-hidden rounded-md bg-muted/40 p-2"
+      className="relative flex h-17 items-center gap-3 overflow-hidden rounded-md bg-muted/40 px-2 py-1 @lg/paste:h-13"
     >
       {t && !looking ? (
         picture ? (
           <div
-            className="relative aspect-video w-20 shrink-0 overflow-hidden rounded-md"
+            className="relative aspect-video w-20 @lg/paste:w-16 shrink-0 overflow-hidden rounded-md"
             aria-hidden
           >
             <img src={picture} alt="" className="absolute inset-0 size-full object-cover" />
           </div>
         ) : named ? (
           <div
-            className="grid aspect-video w-20 shrink-0 place-items-center rounded-md bg-muted"
+            className="grid aspect-video w-20 @lg/paste:w-16 shrink-0 place-items-center rounded-md bg-muted"
             aria-hidden
           >
             <ListVideo className="size-5 text-muted-foreground" />
           </div>
         ) : (
-          <Thumb t={t} className="aspect-video w-20" />
+          <Thumb t={t} className="aspect-video w-20 @lg/paste:w-16" />
         )
       ) : (
         <div
-          className="grid aspect-video w-20 shrink-0 place-items-center rounded-md bg-muted"
+          className="grid aspect-video w-20 @lg/paste:w-16 shrink-0 place-items-center rounded-md bg-muted"
           aria-hidden
         >
           {spin ? <Spinner className="size-4 text-muted-foreground" /> : null}
@@ -291,7 +292,7 @@ export function AddCard({
             >
               {quietWords ?? x.t("add.lookingUpKind", { kind: listed?.kind ?? kind ?? "link" })}
             </span>
-            <span className={quiet ? "h-2" : "h-6"} aria-hidden />
+            <span className={cn("@lg/paste:hidden", quiet ? "h-2" : "h-6")} aria-hidden />
           </>
         ) : (
           <>
@@ -302,20 +303,27 @@ export function AddCard({
                 <TaskTitle t={t} title={titleOf(t)} />
               )}
             </span>
-            <span
-              className={cn("block h-4 truncate leading-4", quiet && "@max-[32rem]/card:hidden")}
-            >
-              {facts}
-            </span>
-            <span
-              className={cn(
-                "flex h-6 min-w-0 items-center gap-1.5 whitespace-nowrap",
-                quiet &&
-                  "@max-[32rem]/card:h-10 @max-[32rem]/card:items-start @max-[32rem]/card:pt-1",
-              )}
-            >
-              {note}
-            </span>
+            {/* The facts and the note: a line each where the card is narrow, else one line, whose
+                note keeps its words first. */}
+            <div className="flex min-w-0 flex-col @lg/paste:h-6 @lg/paste:flex-row @lg/paste:items-center @lg/paste:gap-3">
+              <span
+                className={cn(
+                  "block h-4 min-w-0 truncate leading-4 @lg/paste:empty:hidden",
+                  quiet && "@max-lg/paste:hidden",
+                )}
+              >
+                {facts}
+              </span>
+              <span
+                className={cn(
+                  "flex h-6 min-w-0 items-center gap-1.5 whitespace-nowrap @lg/paste:shrink-0",
+                  facts ? "@lg/paste:max-w-3/4" : "@lg/paste:max-w-full",
+                  quiet && "@max-lg/paste:h-10 @max-lg/paste:items-start @max-lg/paste:pt-1",
+                )}
+              >
+                {note}
+              </span>
+            </div>
             {/* The status is said once: on the note line, else here for screen readers. */}
             {noteSays ? null : (
               <span id={statusId} className="sr-only">

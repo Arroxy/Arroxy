@@ -27,8 +27,9 @@ export type PasteSite = {
  * from `from`. `perSite`: the links' sites give them different profiles,
  * or only some of them remember theirs, so the picker says Per site and
  * each site's is in `sites`. `box`: the Remember box, `on` when every
- * link's profile is its site's, `off` when none is, `some` for a mix,
- * which only the picker's popover changes; none with no link.
+ * link's profile is its site's, `off` when none is. There is one only while
+ * every link is of one site: with several, a tick would set each one's
+ * profile at once, which nobody pasting links means to.
  */
 export type ProfileLine =
   | {
@@ -41,7 +42,6 @@ export type ProfileLine =
   | {
       readonly kind: "perSite";
       readonly sites: ReadonlyArray<PasteSite>;
-      readonly box: "on" | "off" | "some";
     };
 
 /** The host a link names, as a person reads it: no `www.`. */
@@ -97,17 +97,17 @@ export function profileLine(
     });
   }
   const bySite = linked.filter((p) => p.profileFrom === "site").length;
-  const box = bySite === linked.length ? "on" : bySite === 0 ? "off" : "some";
   const profiles = new Set(linked.map((p) => p.profile!.key));
   const froms = new Set(linked.map((p) => p.profileFrom!));
-  if (profiles.size > 1 || box === "some")
-    return { kind: "perSite", sites: [...sites.values()], box };
+  if (profiles.size > 1 || (bySite > 0 && bySite < linked.length))
+    return { kind: "perSite", sites: [...sites.values()] };
+  const oneSite = sites.size === 1 && linked.every((p) => p.input?.site !== undefined);
   return {
     kind: "one",
     profile: [...profiles][0],
     from: froms.size === 1 ? [...froms][0]! : "download",
     sites: [...sites.values()],
-    box,
+    box: oneSite ? (bySite > 0 ? "on" : "off") : undefined,
   };
 }
 

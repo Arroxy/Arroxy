@@ -1,12 +1,12 @@
 // The add bar's profile and its sites (ARCHITECTURE.md, Adds and
 // subscriptions, "Which profile a link gets"): the picker picks a profile
-// for this paste's downloads only; the Remember box beside it means "the
-// profile shown is the site's", so ticking it keeps the shown profile as
-// each of the paste's sites' own, in the add's own write, and unticking
-// forgets it; the line under the bar says which profile applies and why.
-// Where the paste's sites give different profiles, or only some remember
-// one, the picker says Per site and its popover sets or forgets each
-// site's, the box then only saying how many remember theirs.
+// for this paste's downloads only; the Remember box beside it, while the
+// paste is of one site, means "the profile shown is the site's", so ticking
+// it keeps the shown profile as the site's own, in the add's own write, and
+// unticking forgets it; the line under the bar says which profile applies
+// and why.  Where the paste's sites give different profiles, or only some
+// remember one, the picker says Per site and its popover sets or forgets
+// each site's.
 import { type ReactNode } from "react";
 import { ChevronDown, Info, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -43,10 +43,6 @@ function useNameOf() {
     return p ? profileName(x.t, p) : (key ?? "");
   };
 }
-
-/** The sites by their hosts, as one list in the window's language. */
-const hostsText = (lang: string, sites: ReadonlyArray<PasteSite>) =>
-  new Intl.ListFormat(lang, { type: "unit" }).format(sites.map((s) => s.host));
 
 /**
  * The downloads a pick covers: a count, else "list" for a list's link, whose
@@ -85,18 +81,16 @@ export function useScope() {
   return (line: ProfileLine, downloads: Covers, canRemember: boolean) => ({
     title: x.t("add.site.title", coversValues(downloads)),
     scope:
-      line.sites.length === 0 || !canRemember
+      line.kind === "perSite" || line.box === undefined || !canRemember
         ? x.t("add.site.scopeNoSite", coversValues(downloads))
-        : line.sites.length === 1
-          ? x.t("add.site.scopeOne", { ...coversValues(downloads), site: line.sites[0]!.host })
-          : x.t("add.site.scopeMany", coversValues(downloads)),
+        : x.t("add.site.scopeOne", { ...coversValues(downloads), site: line.sites[0]!.host }),
   });
 }
 
 /**
- * The Remember box beside the picker: unticked, ticking it keeps the shown
- * profile for each site (`onRemember`); ticked, unticking forgets it on
- * each (`onForget`); for a mix, read-only. Disabled while `enabled` is
+ * The Remember box beside the picker, for a paste of one site
+ * (`ProfileLine`): unticked, ticking it keeps the shown profile for the site
+ * (`onRemember`); ticked, unticking forgets it (`onForget`). Disabled while `enabled` is
  * false: before the paste's add exists, and while the line is about links
  * typed but not pasted.
  */
@@ -112,36 +106,19 @@ export function RememberBox({
   onForget: (sites: ReadonlyArray<PasteSite>) => void;
 }) {
   const x = useText();
-  if (line.box === undefined || line.sites.length === 0) return null;
-  const many = line.sites.length > 1;
+  if (line.kind === "perSite" || line.box === undefined) return null;
   const kept = line.sites.filter((s) => s.from === "site");
-  const label =
-    line.box === "some"
-      ? x.t("add.site.rememberedSome", { count: line.sites.length, kept: kept.length })
-      : line.box === "on"
-        ? many
-          ? x.t("add.site.rememberedMany", { count: line.sites.length })
-          : x.t("add.site.remembered", { site: line.sites[0]!.host })
-        : many
-          ? x.t("add.site.rememberMany", { count: line.sites.length })
-          : x.t("add.site.remember", { site: line.sites[0]!.host });
+  const label = x.t(line.box === "on" ? "add.site.remembered" : "add.site.remember", {
+    site: line.sites[0]!.host,
+  });
   return (
-    <Label
-      row
-      className={cn("min-w-0 shrink", (!enabled || line.box === "some") && "text-muted-foreground")}
-    >
+    <Label row className={cn("min-w-0 shrink", !enabled && "text-muted-foreground")}>
       <Checkbox
         checked={line.box === "on"}
-        indeterminate={line.box === "some"}
-        disabled={!enabled || line.box === "some"}
+        disabled={!enabled}
         onCheckedChange={(on) => (on ? onRemember() : onForget(kept))}
       />
-      <span className="min-w-0">{label}</span>
-      {many && line.box === "off" ? (
-        <span className="truncate text-xs text-muted-foreground max-md:hidden">
-          <bdi dir="ltr">{hostsText(x.lang, line.sites)}</bdi>
-        </span>
-      ) : null}
+      <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
     </Label>
   );
 }

@@ -379,7 +379,7 @@ export function PasteBar({
             if (typed) window.dispatchEvent(new Event(CHOOSE));
           }}
           readOnly={looking && !mine}
-          rows={links.length > 1 ? Math.min(8, text.split("\n").length) : 1}
+          rows={links.length > 1 ? Math.min(3, text.split("\n").length) : 1}
           placeholder={x.t(narrow ? "add.placeholderNarrow" : "add.placeholder")}
         />
       }
@@ -540,11 +540,12 @@ export function AddFrame({
   children?: ReactNode;
 }) {
   return (
-    <div {...root} data-add-bar className="shrink-0 border-b px-4 py-3">
+    <div {...root} data-add-bar className="shrink-0 border-b px-4 py-2">
       {/* A container, so where the bar is narrow its tiles stack. */}
-      <div className="@container/paste mx-auto flex w-full max-w-3xl flex-col gap-2 rounded-[10px] border bg-card p-2">
-        <div className="flex items-start gap-2 ps-1.5">
-          <LinkIcon className="mt-2 size-4 shrink-0 text-muted-foreground" aria-hidden />
+      <div className="@container/paste mx-auto flex w-full max-w-3xl flex-col gap-2 rounded-[10px] border bg-card p-2 pt-1">
+        {/* The field pads itself, so what follows comes 4 px closer. */}
+        <div className="-mb-1 flex items-start gap-2 ps-1.5">
+          <LinkIcon className="mt-1.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
           {field}
           {trailing}
         </div>
@@ -554,7 +555,10 @@ export function AddFrame({
   );
 }
 
-/** The bar's box for links. */
+/**
+ * The bar's box for links: it grows with them to three lines,
+ * then scrolls.
+ */
 export function LinkField({
   ref,
   ...props
@@ -565,7 +569,7 @@ export function LinkField({
       ref={ref}
       aria-label={x.t("add.label")}
       dir="auto"
-      className="min-h-0 resize-none rounded-none border-0 bg-transparent px-0 py-1 text-[15px] shadow-none placeholder:indent-0.5 focus-visible:ring-0 dark:bg-transparent"
+      className="max-h-17 min-h-0 resize-none rounded-none border-0 bg-transparent px-0 py-1 text-[15px] leading-5 break-all shadow-none placeholder:indent-0.5 focus-visible:ring-0 dark:bg-transparent"
       {...props}
     />
   );
@@ -601,15 +605,21 @@ export function TilesRow({
   tiles: ReactElement | ReadonlyArray<ReactElement> | null;
   profile: ReactNode;
 }) {
+  // Two tiles need more of the bar than one before the card fits beside them.
+  const two = Array.isArray(tiles);
   return (
-    <div className="flex flex-col gap-2 @2xl/paste:flex-row @2xl/paste:items-stretch">
+    <div className={cn("flex flex-col gap-2", two ? "@2xl/paste:flex-row" : "@lg/paste:flex-row")}>
       {tiles === null ? null : (
         <div className="flex min-w-0 flex-1 flex-col gap-2 @sm/paste:flex-row">{tiles}</div>
       )}
       <div
         className={cn(
-          "flex shrink-0 flex-col",
-          tiles === null ? "@2xl/paste:flex-1" : "@2xl/paste:w-64",
+          "@container/profile flex shrink-0 flex-col",
+          tiles === null
+            ? "@lg/paste:flex-1"
+            : two
+              ? "@2xl/paste:w-64"
+              : "@lg/paste:w-60 @2xl/paste:w-64",
         )}
       >
         {profile}
@@ -624,6 +634,31 @@ export function DoesLine({ children }: { children: ReactNode }) {
     <p className="px-1 text-xs text-muted-foreground" role="status">
       {children}
     </p>
+  );
+}
+
+/**
+ * The bar's last row: what the filled tile will start (`says`), then the row
+ * tiles at its end, on one row where the bar has room, else the words over
+ * the tiles. Before any link (`empty`) nothing is said and the tiles share
+ * the width; from the link on they keep their places, whatever is said.
+ */
+export function AddFoot({
+  says,
+  empty,
+  children,
+}: {
+  says: ReactNode;
+  empty: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-x-3 gap-y-1 @lg/paste:min-h-8 @lg/paste:flex-row @lg/paste:items-center">
+      {empty ? null : <div className="min-w-0 flex-1">{says}</div>}
+      <div className={cn("grid min-w-0 gap-2 @sm/paste:grid-cols-2", empty && "flex-1")}>
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -1056,12 +1091,16 @@ function Panel({
           profile={profileCard}
         />
       )}
-      {repeatNote && !paneSays ? (
-        <DoesLine>{repeatNote}</DoesLine>
-      ) : does && !sizing ? (
-        <DoesLine>{does}</DoesLine>
-      ) : null}
-      <div className="flex flex-col gap-2 @sm/paste:flex-row">
+      <AddFoot
+        empty={kind === "none"}
+        says={
+          repeatNote && !paneSays ? (
+            <DoesLine>{repeatNote}</DoesLine>
+          ) : does && !sizing ? (
+            <DoesLine>{does}</DoesLine>
+          ) : null
+        }
+      >
         {kind === "both" ? (
           <ChooseWhich
             open={which}
@@ -1091,7 +1130,7 @@ function Panel({
           pressed={side.shows === "several"}
           onClick={onSeveral}
         />
-      </div>
+      </AddFoot>
       {several ? (
         <SeveralPaste
           paste={paste}
@@ -1469,7 +1508,8 @@ function TypedLinks({
 }) {
   const x = useText();
   return (
-    <ul className="flex flex-col divide-y rounded-md border bg-background">
+    // Past four and a half links it scrolls, the cut row saying there are more.
+    <ul className="flex max-h-28 flex-col divide-y overflow-y-auto rounded-md border bg-background">
       {plans.map((q, n) => {
         const i = q.input;
         if (!i) return null;
@@ -1478,7 +1518,7 @@ function TypedLinks({
           <li
             key={n}
             className={cn(
-              "flex items-start gap-3 px-3 py-2 text-sm",
+              "flex items-start gap-3 px-3 py-1 text-xs",
               (!i.taken || i.repeatOf !== undefined) && "text-muted-foreground",
             )}
           >

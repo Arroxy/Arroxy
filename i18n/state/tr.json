@@ -14667,44 +14667,16 @@
       "review": "ok",
       "meaning": "ff73cc4e6b2d507d"
     },
-    "add.site.scopeMany": {
-      "hash": "f3cbf9d0b6b8bc63",
-      "meaning": "c0e7ddf24bdc8680",
-      "terms": {
-        "download": "İndirme"
-      },
-      "review": "ok",
-      "back": "For a list: only these downloads. One: only this download. Other: only these # downloads. Tick the box beside the picker to save this profile for each site these links belong to.",
-      "notes": "Simplify the chain of possessives in ‘bu bağlantıların sitelerinin her biri’.",
-      "polished": true
-    },
     "add.site.remember": {
       "hash": "d731d0c70b77025f",
       "review": "ok",
       "meaning": "941b0fbf1f418081"
-    },
-    "add.site.rememberMany": {
-      "hash": "17676c4a03930ea8",
-      "review": "ok",
-      "meaning": "b7f8305994906010"
     },
     "add.site.remembered": {
       "hash": "41d4805cce947dfc",
       "meaning": "681ef41b9d1488bd",
       "review": "ok",
       "back": "Saved for {site}"
-    },
-    "add.site.rememberedMany": {
-      "hash": "9bbd7cf597f0afbe",
-      "meaning": "101554862314fd1c",
-      "review": "ok",
-      "back": "{count, plural, one {Saved for # site} other {Saved for # sites}}"
-    },
-    "add.site.rememberedSome": {
-      "hash": "9f9bbb290d81a80d",
-      "meaning": "21bac96da93e9928",
-      "review": "ok",
-      "back": "{count, plural, one {Saved for {kept} out of # site} other {Saved for {kept} out of # sites}}"
     },
     "add.site.rememberedShort": {
       "hash": "04c9af6fbbcac596",

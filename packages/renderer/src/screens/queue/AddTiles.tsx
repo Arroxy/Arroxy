@@ -1,5 +1,5 @@
 // The add bar's tiles (DESIGN.md, Components, "The add bar's tiles are the
-// one place a button grows"): a download tile, 56 px with an 8 px radius,
+// one place a button grows"): a download tile, 48 px with an 8 px radius,
 // filled for the main one and outlined beside it, with its ▾ when it has a
 // menu; a row tile, 32 px and outlined with a chevron, for Choose first…
 // and Several links; and what a list's ▾ holds, How many and Add without
@@ -72,7 +72,7 @@ export function DownloadTile({
             disabled={disabled}
             onClick={onClick}
             className={cn(
-              "h-14 min-w-0 flex-1 justify-start gap-2.5 rounded-md px-3 text-start",
+              "h-12 min-w-0 flex-1 justify-start gap-2.5 rounded-md px-3 text-start",
               menu && "rounded-e-none",
             )}
           />
@@ -90,7 +90,7 @@ export function DownloadTile({
                 disabled={disabled}
                 aria-label={more}
                 className={cn(
-                  "h-14 w-10 rounded-s-none rounded-e-md border-s-0 px-0",
+                  "h-12 w-10 rounded-s-none rounded-e-md border-s-0 px-0",
                   main && "border-s! border-primary-foreground/25",
                 )}
               />

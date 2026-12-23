@@ -15076,47 +15076,15 @@
       "back": "Just these downloads / this download / these # downloads. Check “Remember for {site}” to use it on every link from {site} from now on.",
       "polished": true
     },
-    "add.site.scopeMany": {
-      "hash": "f3cbf9d0b6b8bc63",
-      "meaning": "c0e7ddf24bdc8680",
-      "terms": {
-        "download": "download"
-      },
-      "review": "ok",
-      "back": "Just these downloads / this download / these # downloads. Check the box beside the selector to keep it for each site those links come from.",
-      "notes": "Use “para salvar o perfil em cada um desses sites” to smooth out the last clause.",
-      "polished": true
-    },
     "add.site.remember": {
       "hash": "d731d0c70b77025f",
       "review": "ok",
       "meaning": "941b0fbf1f418081"
     },
-    "add.site.rememberMany": {
-      "hash": "17676c4a03930ea8",
-      "meaning": "b7f8305994906010",
-      "review": "ok",
-      "back": "Always use on # site / Always use on # sites",
-      "polished": true
-    },
     "add.site.remembered": {
       "hash": "41d4805cce947dfc",
       "review": "ok",
       "meaning": "681ef41b9d1488bd"
-    },
-    "add.site.rememberedMany": {
-      "hash": "9bbd7cf597f0afbe",
-      "meaning": "101554862314fd1c",
-      "review": "ok",
-      "back": "Profile saved for # site / Profile saved for # sites",
-      "polished": true
-    },
-    "add.site.rememberedSome": {
-      "hash": "9f9bbb290d81a80d",
-      "meaning": "21bac96da93e9928",
-      "review": "ok",
-      "back": "Profile saved for {kept} out of # site / Profile saved for {kept} out of # sites",
-      "polished": true
     },
     "add.site.rememberedShort": {
       "hash": "04c9af6fbbcac596",

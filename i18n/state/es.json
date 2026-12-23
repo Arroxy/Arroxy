@@ -15078,45 +15078,15 @@
       "notes": "Use «estos» in the many branch to agree with «millones».",
       "polished": true
     },
-    "add.site.scopeMany": {
-      "hash": "f3cbf9d0b6b8bc63",
-      "meaning": "c0e7ddf24bdc8680",
-      "terms": {
-        "download": "descarga"
-      },
-      "review": "ok",
-      "back": "{of, select, list {Just these downloads.} other {{count, plural, one {Just this download.} many {Just these # downloads.} other {Just these # downloads.}}}} Check the box next to the picker to save it as the profile for each of their sites.",
-      "notes": "Use «estos» in the many branch to agree with «millones».",
-      "polished": true
-    },
     "add.site.remember": {
       "hash": "d731d0c70b77025f",
       "review": "ok",
       "meaning": "941b0fbf1f418081"
     },
-    "add.site.rememberMany": {
-      "hash": "17676c4a03930ea8",
-      "meaning": "b7f8305994906010",
-      "review": "ok",
-      "back": "Remember for # site(s)",
-      "polished": true
-    },
     "add.site.remembered": {
       "hash": "41d4805cce947dfc",
       "review": "ok",
       "meaning": "681ef41b9d1488bd"
-    },
-    "add.site.rememberedMany": {
-      "hash": "9bbd7cf597f0afbe",
-      "meaning": "101554862314fd1c",
-      "review": "ok",
-      "back": "Profile saved for # site(s)",
-      "polished": true
-    },
-    "add.site.rememberedSome": {
-      "hash": "9f9bbb290d81a80d",
-      "review": "ok",
-      "meaning": "21bac96da93e9928"
     },
     "add.site.rememberedShort": {
       "hash": "04c9af6fbbcac596",

@@ -19,14 +19,19 @@ it("before any link the bar shows the draft's profile, with no box", () => {
   ).toEqual({ kind: "one", profile: "builtin.1080p", from: "yours", sites: [], box: undefined });
 });
 
-it("several sites with one profile show it once; sites that differ, or only some remembering theirs, show Per site with a read-only box", () => {
+it("several sites with one profile show it once; sites that differ, or only some remembering theirs, show Per site; the Remember box is there only while every link is of one site", () => {
   const three = [
     link("instagram", insta, "builtin.1080p", "yours"),
     link("youtube", "https://www.youtube.com/watch?v=x", "builtin.1080p", "yours"),
     link("tiktok", "https://www.tiktok.com/@mira/video/1", "builtin.1080p", "yours"),
   ];
   const none = profileLine(plans(...three), [], []);
-  expect(none).toMatchObject({ kind: "one", profile: "builtin.1080p", from: "yours", box: "off" });
+  expect(none).toMatchObject({
+    kind: "one",
+    profile: "builtin.1080p",
+    from: "yours",
+    box: undefined,
+  });
   expect(none.sites.map((s) => s.host)).toEqual(["instagram.com", "youtube.com", "tiktok.com"]);
   const mixed = profileLine(
     plans(
@@ -37,7 +42,7 @@ it("several sites with one profile show it once; sites that differ, or only some
     [],
     [],
   );
-  expect(mixed).toMatchObject({ kind: "perSite", box: "some" });
+  expect(mixed).toMatchObject({ kind: "perSite" });
   expect(mixed.sites.map((s) => [s.host, s.profile, s.from])).toEqual([
     ["instagram.com", "builtin.images", "site"],
     ["youtube.com", "builtin.720p", "site"],
@@ -46,12 +51,30 @@ it("several sites with one profile show it once; sites that differ, or only some
   // One profile, but only one of two sites keeps it: still Per site.
   expect(
     profileLine(plans(link("instagram", insta, "builtin.1080p", "site"), three[1]!), [], []),
-  ).toMatchObject({ kind: "perSite", box: "some" });
-  // Two links of one site are one site.
+  ).toMatchObject({ kind: "perSite" });
+  // Two links of one site are one site, which can remember the profile, and does or doesn't yet.
+  const pair = (from: From) =>
+    profileLine(
+      plans(
+        link("instagram", insta, "builtin.1080p", from),
+        link("instagram", `${insta}?b`, "builtin.1080p", from),
+      ),
+      [],
+      [],
+    );
+  expect(pair("yours")).toMatchObject({ box: "off", sites: [{ host: "instagram.com" }] });
+  expect(pair("site")).toMatchObject({ box: "on", sites: [{ host: "instagram.com" }] });
+  // Sites that all remember one profile show it once, and still have no box.
   expect(
-    profileLine(plans(three[0]!, link("instagram", `${insta}?b`, "builtin.1080p", "yours")), [], [])
-      .sites,
-  ).toHaveLength(1);
+    profileLine(
+      plans(
+        link("instagram", insta, "builtin.1080p", "site"),
+        link("youtube", "https://www.youtube.com/watch?v=x", "builtin.1080p", "site"),
+      ),
+      [],
+      [],
+    ),
+  ).toMatchObject({ kind: "one", from: "site", box: undefined });
 });
 
 it("a site is named by its own host, not the link's, before it remembers a profile", () => {
