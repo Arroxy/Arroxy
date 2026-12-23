@@ -211,9 +211,13 @@ export interface Wanted {
   readonly sha512: string;
 }
 
-/** Why a fetch didn't end in the file: the network, or bytes that don't match. */
+/**
+ * Why a fetch didn't end in the file: the network, the disk it is written to,
+ * such as a full one, or bytes that don't match.
+ */
 export type FetchFailure =
   | { readonly _tag: "network"; readonly reason: string }
+  | { readonly _tag: "disk"; readonly reason: string }
   | { readonly _tag: "check"; readonly reason: string };
 
 // The whole file's size, where an answer states it: a range's total
@@ -246,7 +250,7 @@ export const fetchFile = (
 ): Effect.Effect<void, FetchFailure> =>
   Effect.gen(function* () {
     const disk = <A>(e: Effect.Effect<A, unknown>) =>
-      Effect.mapError(e, (x): FetchFailure => ({ _tag: "network", reason: String(x) }));
+      Effect.mapError(e, (x): FetchFailure => ({ _tag: "disk", reason: String(x) }));
     const net = <A>(e: Effect.Effect<A, string>) =>
       Effect.mapError(e, (reason): FetchFailure => ({ _tag: "network", reason }));
     let have = (yield* Effect.orElseSucceed(files.stat(partial), () => undefined))?.size ?? 0;

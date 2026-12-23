@@ -859,18 +859,33 @@ it.effect(
       yield* disk.offered(diskCheck);
       yield* diskCheck.install("1.2.0");
       const notSaved = yield* failedOf(disk, diskCheck);
+      // A full disk: Linux's device that has no room for any write; elsewhere
+      // a folder in the copy's place, which no try can open.
+      const full = yield* downloading({});
+      const partial = path.join(full.folder, "1.2.0", "Arroxy-linux-x64.AppImage.partial");
+      const linux = process.platform === "linux";
+      fs.mkdirSync(linux ? path.dirname(partial) : partial, { recursive: true });
+      if (linux) fs.symlinkSync("/dev/full", partial);
+      const fullCheck = yield* full.make;
+      yield* full.offered(fullCheck);
+      yield* fullCheck.install("1.2.0");
+      const notWritten = yield* failedOf(full, fullCheck);
       expect({
         network,
         triedAgain: net.fileAsks() > 1,
         corrupt,
         corruptKept: fs.readdirSync(path.join(wrong.folder, "1.2.0")),
         notSaved,
+        notWritten,
+        triedOnceOnFull: !linux || full.fileAsks() === 1,
       }).toEqual({
         network: { phase: "offered", failed: { why: "fetch_failed", at: expect.any(Number) } },
         triedAgain: true,
         corrupt: { phase: "offered", failed: { why: "corrupt", at: expect.any(Number) } },
         corruptKept: [],
         notSaved: { phase: "offered", failed: { why: "not_saved", at: expect.any(Number) } },
+        notWritten: { phase: "offered", failed: { why: "not_saved", at: expect.any(Number) } },
+        triedOnceOnFull: true,
       });
     }).pipe(Effect.scoped),
 );

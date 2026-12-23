@@ -642,6 +642,10 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
             return yield* ready(version, final, w.file, kept);
           }
           const failure: FetchFailure = tried;
+          // A full disk has nothing to wait for; another refusal of the disk's
+          // may pass, as while antivirus holds the file.
+          if (failure._tag === "disk" && failure.reason.includes("ENOSPC"))
+            return yield* notSaved(failure.reason);
           // Counted before the route's hold, since the copy is gone by now.
           if (failure._tag === "check") {
             damaged++;
@@ -671,6 +675,7 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
             most = Math.max(most, done);
           }
           if (tries >= TRIES || damaged >= TRIES) {
+            if (failure._tag === "disk") return yield* notSaved(failure.reason);
             // What went wrong, for the daemon's log; the record says it plainly.
             yield* Effect.logWarning(`The update ${version} didn't download: ${failure.reason}`);
             return yield* set(version, {
