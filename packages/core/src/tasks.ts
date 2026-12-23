@@ -7806,6 +7806,18 @@ export const makeTasks = (
       );
     });
 
+  // A finished file gone before it moved is made again once an epoch, which
+  // its `removed:<file>` row records.  One gone a second time is removed by
+  // something, as a virus scanner does, and would be made again without end.
+  const removedAgain = (t: TaskFacts, file: string) =>
+    Effect.map(stepEnds(t.id, t.epoch), (ends) => ends.has(`removed:${file}`));
+  const noteRemoved = (t: TaskFacts, file: string) =>
+    setStepEnd(t.id, t.epoch, `removed:${file}`, "done");
+  const removedFailure = (file: string) => ({
+    code: "engine_error" as const,
+    params: { engine: "arroxy", output: `Something on this computer removed ${file} twice` },
+  });
+
   // How a rework's replace landed: done with the file in place, the old
   // one kept with a notice when the trash refused it; refused or failed,
   // done with the file as it was and the notice why; offline, waiting for
@@ -7849,9 +7861,16 @@ export const makeTasks = (
           return yield* end(t.id, "failed", r.failure);
         case "lost":
           // The remade file went before it moved: the pass makes it again.
-          yield* sql`DELETE FROM tasks_files WHERE task = ${t.id} AND epoch = ${t.epoch} AND step = 'pass'`;
-          yield* sql`DELETE FROM tasks_steps WHERE task = ${t.id} AND epoch = ${t.epoch}
-            AND step IN ('pass', 'pass:shown')`;
+          if (yield* removedAgain(t, "pass"))
+            return yield* end(t.id, "failed", removedFailure("the remade file"));
+          yield* sql.withTransaction(
+            Effect.gen(function* () {
+              yield* noteRemoved(t, "pass");
+              yield* sql`DELETE FROM tasks_files WHERE task = ${t.id} AND epoch = ${t.epoch} AND step = 'pass'`;
+              yield* sql`DELETE FROM tasks_steps WHERE task = ${t.id} AND epoch = ${t.epoch}
+                AND step IN ('pass', 'pass:shown')`;
+            }),
+          );
           return yield* advanceU(t.id);
         case "hold":
           return yield* readyHeld(t, stepRef(t, "deliver"), r.hold);
@@ -7879,29 +7898,42 @@ export const makeTasks = (
             return yield* readyHeld(t, stepRef(t, "deliver"), folderOffline(r.folder, yield* now));
           if (r._tag === "missing") {
             if (t.want === "cancelled") return yield* end(t.id, "cancelled");
-            // A chapter's file gone: the split makes them all again, from
-            // the pass's file, which the pass makes again when it's gone too.
             const of = yield* sql<{ step: string }>`SELECT step FROM tasks_files
               WHERE task = ${t.id} AND epoch = ${t.epoch} AND path = ${inWork(t.id, r.from)}`;
+            const w = yield* workOf(t);
+            const rel = inWork(t.id, r.from);
+            if (yield* removedAgain(t, rel)) {
+              const failure = removedFailure(r.from);
+              const extra = w?.outputs.find(
+                (o) =>
+                  o.state === "made" &&
+                  !o.o.required &&
+                  relInWork(t.id, o.made?.path ?? "") === rel,
+              );
+              if (w === undefined || extra === undefined)
+                return yield* end(t.id, "failed", failure);
+              yield* notMadeOutputs(t, w, [extra], failure);
+              return yield* advanceU(t.id);
+            }
+            // A chapter's file gone: the split makes them all again, from
+            // the pass's file, which the pass makes again when it's gone too.
+            const steps: Array<string> = [];
             if (of[0]?.step === "split") {
-              const w = yield* workOf(t);
               const whole = w?.pass?.path;
               const gone =
                 whole === undefined || (yield* orOffline(files.exists(whole), true)) === false;
-              const steps = gone ? ["split", "pass", "pass:shown"] : ["split"];
-              yield* sql.withTransaction(
-                Effect.forEach(
-                  steps,
-                  (s) =>
-                    Effect.andThen(
-                      sql`DELETE FROM tasks_files WHERE task = ${t.id} AND epoch = ${t.epoch} AND step = ${s}`,
-                      sql`DELETE FROM tasks_steps WHERE task = ${t.id} AND epoch = ${t.epoch} AND step = ${s}`,
-                    ),
-                  { discard: true },
-                ),
-              );
+              steps.push(...(gone ? ["split", "pass", "pass:shown"] : ["split"]));
             }
-            yield* sql`DELETE FROM tasks_files WHERE task = ${t.id} AND epoch = ${t.epoch} AND path = ${inWork(t.id, r.from)}`;
+            yield* sql.withTransaction(
+              Effect.gen(function* () {
+                yield* noteRemoved(t, rel);
+                for (const s of steps) {
+                  yield* sql`DELETE FROM tasks_files WHERE task = ${t.id} AND epoch = ${t.epoch} AND step = ${s}`;
+                  yield* sql`DELETE FROM tasks_steps WHERE task = ${t.id} AND epoch = ${t.epoch} AND step = ${s}`;
+                }
+                yield* sql`DELETE FROM tasks_files WHERE task = ${t.id} AND epoch = ${t.epoch} AND path = ${rel}`;
+              }),
+            );
             return yield* advanceU(t.id);
           }
           const w = yield* workOf(t);

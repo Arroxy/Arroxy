@@ -1,0 +1,1 @@
+A finished file that something on the computer removes is downloaded again once, then the download says so, instead of starting over for ever.

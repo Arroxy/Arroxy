@@ -5674,6 +5674,48 @@ it.effect(
     }),
 );
 
+// Bug: a virus scanner that removed the finished file each time had it
+// downloaded again without end.
+it.effect(
+  "a finished file removed before it is moved to its folder is downloaded again once, and fails the download the second time",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add();
+      yield* h.probe({
+        link: "https://fake.test/post",
+        catalog: { title: "Post" },
+        parts: [{ id: "image:1", kind: "image" }],
+        formats: [{ id: "i1", carries: ["image:1"], container: "jpg" }],
+        outputs: ["media"],
+      });
+      for (const _ of [1, 2]) {
+        const c = yield* Queue.take(h.fetches);
+        yield* c.end({
+          _tag: "done",
+          value: [{ format: "i1", parts: ["image:1"], path: `${c.work}/removed.jpg` }],
+        });
+      }
+      const ended = yield* Effect.raceFirst(
+        Effect.map(
+          h.until(id, (r) => r["state"]["_tag"] === "failed"),
+          (r) => r["state"],
+        ),
+        Effect.as(Queue.take(h.fetches), "downloaded a third time"),
+      );
+      expect(ended).toMatchObject({
+        _tag: "failed",
+        failure: {
+          code: "engine_error",
+          params: {
+            engine: "arroxy",
+            output: expect.stringMatching(/removed .*removed\.jpg twice/),
+          },
+        },
+      });
+    }),
+);
+
 // Keep it unconverted turns Convert off on the task and retries, so the
 // files already downloaded are delivered as they are.
 it.effect(
