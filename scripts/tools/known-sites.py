@@ -3,6 +3,8 @@
 in an extractor of its own, the only sites without a rule that a feedback report
 names by itself (packages/core/src/recentDownloads.ts). The collector of the usage
 reports names sites from a copy of the same list, so a site reads the same in both.
+After a change here, copy the list to the collector too, no later than the release
+that ships it.
 
     python3 -I scripts/tools/known-sites.py <yt-dlp checkout> <gallery-dl checkout> [--shrink]
 
