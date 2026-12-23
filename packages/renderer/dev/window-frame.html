@@ -2,8 +2,10 @@
 <!-- A shot of the app inside the frame its system draws around it, on nothing,
      with the shadow it casts and room for that. frame.ts fills the {{…}} slots;
      another frame is another file with the same slots. This one is macOS 27's, as
-     it draws the packaged app's window: a 32 px bar, buttons of 14 px, 23 px
-     apart, the name beside them, corners of 16 px, the bar #2b2b2b in dark mode. -->
+     it draws the packaged app's window: no title bar, its buttons of 14 px,
+     23 px apart, over the app's top row, on the side frame.ts names, the
+     first 14 px in and 17 px down (packages/shell/src/buttons.ts), and corners
+     of 16 px. -->
 <html class="{{SCHEME}}" lang="en">
   <head>
     <meta charset="utf-8" />
@@ -14,17 +16,11 @@
         background: transparent;
       }
       .dark {
-        --bar: #2b2b2b;
-        --name: #ffffffd8;
-        --rule: #1a1a1a;
         --line: #ffffff33;
         --dim: rgb(3 5 14 / 0.52);
         --beam: rgb(170 200 255 / 0.07);
       }
       .light {
-        --bar: #fff;
-        --name: #000000b3;
-        --rule: #0000001a;
         --line: #0000001f;
         --dim: rgb(38 50 77 / 0.24);
         --beam: transparent;
@@ -47,26 +43,23 @@
         overflow: hidden;
         border-radius: inherit;
       }
-      .bar {
-        box-sizing: border-box;
-        height: 32px;
+      .buttons {
+        position: absolute;
+        top: 17px;
+        left: 14px;
         display: flex;
-        align-items: center;
         gap: 9px;
-        padding-left: 9px;
-        background: var(--bar);
-        border-bottom: 1px solid var(--rule);
-        color: var(--name);
-        font: 700 13px system-ui;
       }
-      .bar i {
+      .buttons.right {
+        right: 14px;
+        left: auto;
+        flex-direction: row-reverse;
+      }
+      .buttons i {
         width: 14px;
         height: 14px;
         border-radius: 50%;
         box-shadow: inset 0 0 0 0.5px #0003;
-      }
-      .bar span {
-        margin-left: 6px;
       }
       .shot {
         display: block;
@@ -91,11 +84,11 @@
     <div class="room">
       <div class="window">
         <div class="inside">
-          <div class="bar">
-            <i style="background: #ff5f57"></i><i style="background: #febc2e"></i
-            ><i style="background: #28c840"></i><span>Arroxy</span>
-          </div>
           <img class="shot" src="{{SHOT}}" alt="" />
+          <div class="buttons {{SIDE}}">
+            <i style="background: #fa7e76"></i><i style="background: #fec938"></i
+            ><i style="background: #84d85c"></i>
+          </div>
           {{LIT}}
           <div class="line"></div>
         </div>

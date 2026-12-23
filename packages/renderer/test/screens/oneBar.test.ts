@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
 import { journey } from "./journey.ts";
+import { type Buttons, lay, overlaid } from "./overlay.ts";
 import { expect, launch } from "./window.ts";
 
 let browser: Browser;
@@ -15,18 +16,13 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
-/** How far the buttons come in from the window's left and right. */
-interface Buttons {
-  readonly left: number;
-  readonly right: number;
-}
+const HEIGHT = 47;
 // Windows' three, GNOME's moved to the left, and a desktop with some at each end.
 const SIDES: ReadonlyArray<Buttons> = [
-  { left: 0, right: 138 },
-  { left: 113, right: 0 },
-  { left: 44, right: 82 },
+  { left: 0, right: 138, height: HEIGHT },
+  { left: 113, right: 0, height: HEIGHT },
+  { left: 44, right: 82, height: HEIGHT },
 ];
-const HEIGHT = 47;
 
 /** A journey whose page finds the overlay as it loads, as the app's does, with no buttons until `lay`. */
 const opened = async (name: string, o?: Parameters<typeof journey>[2]) =>
@@ -34,67 +30,40 @@ const opened = async (name: string, o?: Parameters<typeof journey>[2]) =>
 /** The same, with the journey's scenario. */
 const openedWith = async (name: string, o?: Parameters<typeof journey>[2]) => {
   const { page: p, scenario } = await journey(browser, name, o);
-  await p.addInitScript(() =>
-    Object.defineProperty(navigator, "windowControlsOverlay", {
-      value: Object.assign(new EventTarget(), { visible: false }),
-    }),
-  );
+  await p.addInitScript(overlaid);
   await p.reload();
   return { page: p, scenario };
 };
 
-/** Has the system lay its buttons over the page so, from now on. */
-const lay = (p: Page, b: Buttons) =>
-  p.evaluate(
-    ([b, height]) => {
-      const nav = navigator as unknown as { windowControlsOverlay: EventTarget };
-      Object.assign(nav.windowControlsOverlay, {
-        visible: true,
-        getTitlebarAreaRect: () =>
-          new DOMRect(b.left, 0, window.innerWidth - b.left - b.right, height),
-      });
-      const root = document.documentElement;
-      root.style.setProperty("--buttons-left", `${b.left}px`);
-      root.style.setProperty("--buttons-right", `${b.right}px`);
-      root.style.setProperty("--buttons-height", `${height}px`);
-      nav.windowControlsOverlay.dispatchEvent(new Event("geometrychange"));
-    },
-    [b, HEIGHT] as const,
-  );
-
 /** What a person sees or presses that lies under the buttons, by its words. */
 const under = (p: Page, b: Buttons) =>
-  p.evaluate(
-    ([b, height]) => {
-      const areas = [
-        { from: 0, to: b.left },
-        { from: window.innerWidth - b.right, to: window.innerWidth },
-      ];
-      const said = (el: Element) =>
-        `${el.tagName.toLowerCase()} "${el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 40)}"`;
-      const found = new Set<string>();
-      for (const { from, to } of areas)
-        for (let x = from + 2; x < to; x += 4)
-          for (let y = 2; y < height; y += 4) {
-            const el = document.elementFromPoint(x, y);
-            const thing = el?.closest(
-              "button, a, input, select, img, svg, h1, h2, h3, [tabindex='0']",
-            );
-            if (thing) found.add(said(thing));
-            // Words of their own, outside any control.
-            for (const t of el?.childNodes ?? []) {
-              if (t.nodeType !== Node.TEXT_NODE || !t.textContent?.trim()) continue;
-              const r = document.createRange();
-              r.selectNodeContents(t);
-              for (const q of r.getClientRects())
-                if (q.left <= x && x <= q.right && q.top <= y && y <= q.bottom)
-                  found.add(said(el!));
-            }
+  p.evaluate((b) => {
+    const areas = [
+      { from: 0, to: b.left },
+      { from: window.innerWidth - b.right, to: window.innerWidth },
+    ];
+    const said = (el: Element) =>
+      `${el.tagName.toLowerCase()} "${el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 40)}"`;
+    const found = new Set<string>();
+    for (const { from, to } of areas)
+      for (let x = from + 2; x < to; x += 4)
+        for (let y = 2; y < b.height; y += 4) {
+          const el = document.elementFromPoint(x, y);
+          const thing = el?.closest(
+            "button, a, input, select, img, svg, h1, h2, h3, [tabindex='0']",
+          );
+          if (thing) found.add(said(thing));
+          // Words of their own, outside any control.
+          for (const t of el?.childNodes ?? []) {
+            if (t.nodeType !== Node.TEXT_NODE || !t.textContent?.trim()) continue;
+            const r = document.createRange();
+            r.selectNodeContents(t);
+            for (const q of r.getClientRects())
+              if (q.left <= x && x <= q.right && q.top <= y && y <= q.bottom) found.add(said(el!));
           }
-      return [...found];
-    },
-    [b, HEIGHT] as const,
-  );
+        }
+    return [...found];
+  }, b);
 
 /** Whether the sidebar lies over the button that shows and hides it. */
 const overToggle = (p: Page) =>
@@ -175,9 +144,9 @@ test("beside the window's own ×, a side pane's close moves to the pane's start,
   const pane = p.locator("[data-pane]");
   const close = pane.locator("[data-slot=pane-close]");
   const fromStart = async () => (await close.boundingBox())!.x - (await pane.boundingBox())!.x;
-  await lay(p, { left: 113, right: 0 });
+  await lay(p, { left: 113, right: 0, height: HEIGHT });
   await expect.poll(fromStart).toBeGreaterThan(200);
-  await lay(p, { left: 0, right: 138 });
+  await lay(p, { left: 0, right: 138, height: HEIGHT });
   await expect.poll(fromStart).toBeLessThan(40);
   await close.click();
   await pane.waitFor({ state: "detached" });
@@ -188,7 +157,7 @@ test("beside the window's own ×, a side pane's close moves to the pane's start,
 
 test("where the window is too short for an empty Downloads beside a pane, the top row stays at its top and the rest scrolls under it", async () => {
   const p = await opened("fresh");
-  await lay(p, { left: 0, right: 138 });
+  await lay(p, { left: 0, right: 138, height: HEIGHT });
   await p.setViewportSize({ width: 1100, height: 520 });
   await p.getByRole("button", { name: "Several links", exact: true }).click();
   await p.locator("[data-pane] textarea").waitFor();
@@ -206,7 +175,7 @@ test("where the window is too short for an empty Downloads beside a pane, the to
 test("beside the window's buttons, the icon rail's end of the top row meets the row beside it, keeps the rail's icons where they are when that row wraps, and has a line under it only where that row has one", async () => {
   const { page: p, scenario } = await openedWith("item-question", { shell: true });
   await p.locator("[role=row][data-key]").first().waitFor();
-  await lay(p, { left: 113, right: 0 });
+  await lay(p, { left: 113, right: 0, height: HEIGHT });
   await p.keyboard.press("ControlOrMeta+b");
   const ends = () =>
     p.evaluate(() =>
@@ -239,7 +208,7 @@ test("first start leaves the window's buttons an empty row, and none in a browse
   await p.getByRole("heading", { name: "Welcome to Arroxy" }).waitFor();
   const strip = async () => (await p.locator(".top-row").boundingBox())!.height;
   expect(await strip()).toBe(0);
-  await lay(p, { left: 0, right: 138 });
+  await lay(p, { left: 0, right: 138, height: HEIGHT });
   expect(await strip()).toBe(HEIGHT);
-  expect(await under(p, { left: 0, right: 138 })).toEqual([]);
+  expect(await under(p, { left: 0, right: 138, height: HEIGHT })).toEqual([]);
 });

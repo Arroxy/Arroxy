@@ -40,6 +40,9 @@ export const pasteInList = async (p: Page) => {
   await pointAway(p);
 };
 
+/** A window wide enough for Explore's bar, with the window's buttons in it, to keep to one line in every language. */
+export const EXPLORE_WIDTH = 1100;
+
 /**
  * Explore on the channel's page, invented (readme-channel.html) and drawn
  * where the window asks the app's shell to lay the page, as the shell lays
@@ -48,6 +51,9 @@ export const pasteInList = async (p: Page) => {
  */
 export const explore = async (p: Page): Promise<() => Promise<void>> => {
   await sidebar(p).getByRole("button", { name: "Explore" }).first().click();
+  // Off the sidebar, where a button's hint would cover the page, and an
+  // address opens nothing under one.
+  await pointAway(p);
   const address = p.getByRole("textbox", { name: "Address" });
   // The home page opens first, over an address typed before it has.  The field
   // is a new one for each page, so each wait finds it anew.
@@ -56,7 +62,6 @@ export const explore = async (p: Page): Promise<() => Promise<void>> => {
   );
   await address.fill(PAGE);
   await address.press("Enter");
-  // Off the sidebar's Explore, whose hint would cover the page.
   await pointAway(p);
   await p.waitForFunction((page) => {
     const field = document.querySelector<HTMLInputElement>("input[name=address]")!;
@@ -107,6 +112,11 @@ export const explore = async (p: Page): Promise<() => Promise<void>> => {
 /** The question of the download `title`, its sections whose headings start `sections` lit, the first at the pane's top. */
 export const askedAt = async (p: Page, title: string, ...sections: ReadonlyArray<string>) => {
   await chooseVideo(p, title);
+  return sectionsLit(p, ...sections);
+};
+
+/** The shot of the open question at the first of `sections`, all of them lit. */
+export const sectionsLit = async (p: Page, ...sections: ReadonlyArray<string>) => {
   const headings = await Promise.all(sections.map((s) => headed(p, s)));
   const lights = over(...(await Promise.all(headings.map(sectionOf))));
   return async () => {

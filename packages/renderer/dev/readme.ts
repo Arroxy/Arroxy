@@ -46,11 +46,14 @@ import {
   askedAt,
   chaptersPicked,
   choose,
+  chooseVideo,
   explore,
+  EXPLORE_WIDTH,
   lessons,
   pasteInList,
   profileEditor,
   profilePerLesson,
+  sectionsLit,
 } from "./screens.ts";
 import {
   appCss,
@@ -103,6 +106,25 @@ const editorGroup = async (p: Page, profile: string, group: string) => {
   const heading = await headed(p, group);
   await scrolledTo(heading);
   return heading;
+};
+
+// H.265 picked among the choices shown, and converting when the site doesn't
+// have it, which a codec other than Best shows, turned on; answers those rows
+// and the conversion's own.
+const converting = async (p: Page) => {
+  const codec = p.getByRole("group", { name: "Video codec" });
+  await codec.getByRole("button", { name: "H.265", exact: true }).click();
+  const convert = p.getByRole("group", { name: "Convert when the site doesn't have it" });
+  await convert.getByRole("button", { name: "On", exact: true }).click();
+  const speed = p.getByRole("combobox", { name: "Conversion speed" });
+  await speed.waitFor();
+  await pointAway(p);
+  return over(
+    await held(p.getByText("Video codec", { exact: true }).first()),
+    await held(codec),
+    await held(convert),
+    await held(speed),
+  );
 };
 
 /** Each shot by its file's name. */
@@ -177,26 +199,14 @@ const shots: Record<string, Shot> = {
       return async () => (await p.locator(".frame").boundingBox())!;
     },
   },
-  // A profile's picture choices: H.265 picked, and converting when the site
-  // doesn't have it, which a codec other than Best shows, turned on.
+  // A profile's picture choices, converting to H.265.
   codec: {
     alone: true,
-    size: { width: 766, height: 752 },
+    // Wide enough for its rows of buttons in every language.
+    size: { width: 1040, height: 700 },
     to: async (p) => {
       const picture = await editorGroup(p, "1080p video", "Picture");
-      const codec = p.getByRole("group", { name: "Video codec" });
-      await codec.getByRole("button", { name: "H.265", exact: true }).click();
-      const convert = p.getByRole("group", { name: "Convert when the site doesn't have it" });
-      await convert.getByRole("button", { name: "On", exact: true }).click();
-      const speed = p.getByRole("combobox", { name: "Conversion speed" });
-      await speed.waitFor();
-      await pointAway(p);
-      const lights = over(
-        await held(p.getByText("Video codec", { exact: true }).first()),
-        await held(codec),
-        await held(convert),
-        await held(speed),
-      );
+      const lights = await converting(p);
       return async () => {
         await scrolledTo(picture);
         return lights();
@@ -206,7 +216,7 @@ const shots: Record<string, Shot> = {
   // Audio only's library type set to Music, and where its files go then, both in sight.
   library: {
     alone: true,
-    size: { width: 766, height: 800 },
+    size: { width: 766, height: 890 },
     to: async (p) => {
       await editorGroup(p, "Audio only", "Library");
       await p.getByRole("combobox", { name: "Library type" }).click();
@@ -223,7 +233,7 @@ const shots: Record<string, Shot> = {
   // The playlist's question, its list choices opened, at the filters that
   // keep only some of a list, below where the group starts.
   filters: {
-    size: { width: 766, height: 832 },
+    size: { width: 766, height: 880 },
     to: async (p) => {
       await choose(p, readme.list);
       await p.getByRole("button", { name: /^Playlists and channels/ }).click();
@@ -284,13 +294,51 @@ const shots: Record<string, Shot> = {
       return over(tools);
     },
   },
-  explore: { size: { width: 1040, height: 740 }, to: explore },
+  // Your defaults' picture choices in Settings, converting to H.265.
+  encoding: {
+    alone: true,
+    size: { width: 1040, height: 700 },
+    to: async (p) => {
+      await sidebar(p).getByRole("button", { name: "Settings" }).click();
+      await p.getByRole("option", { name: "Downloads" }).click();
+      const main = p.locator("main");
+      await main.getByRole("button", { name: /^Picture\b/ }).click();
+      const picture = await headed(p, "Picture");
+      await scrolledTo(picture);
+      const lights = await converting(p);
+      return async () => {
+        await scrolledTo(picture);
+        return lights();
+      };
+    },
+  },
+  explore: { size: { width: EXPLORE_WIDTH, height: 740 }, to: explore },
   perItem: { to: profilePerLesson },
-  editor: { size: { width: 900, height: 740 }, to: profileEditor },
+  // Wide enough for the links beside its choices in every language.
+  editor: { size: { width: 980, height: 740 }, to: profileEditor },
   quality: {
     scenario: "readme-asks",
     size: { width: 766, height: 706 },
     to: (p) => askedAt(p, readmeAsked.quality.title, "Picture"),
+  },
+  // The same question with H.265 picked, which the site doesn't have, so each
+  // size it offers is a file Arroxy converts.
+  convert: {
+    scenario: "readme-asks",
+    alone: true,
+    size: { width: 766, height: 706 },
+    to: async (p) => {
+      await chooseVideo(p, readmeAsked.quality.title);
+      const picture = p.getByRole("group", { name: "Picture", exact: true });
+      await picture
+        .getByRole("group", { name: "Video codec" })
+        .getByRole("button", { name: "H.265", exact: true })
+        .click();
+      await picture.getByRole("checkbox", { name: /^Convert to H\.265/ }).click();
+      await picture.getByRole("radio").filter({ hasText: "converted" }).first().waitFor();
+      await pointAway(p);
+      return sectionsLit(p, "Picture");
+    },
   },
   sound: {
     scenario: "readme-asks",
@@ -312,7 +360,7 @@ const cardOf = async (b: Browser, up: Up) => {
   const png = (data: Buffer) => `data:image/png;base64,${data.toString("base64")}`;
   // Down to the end of a row, so the card cuts none.
   const paste = await dark({ to: pasteInList }, { width: narrow.width, height: 672 });
-  const browse = await dark({ to: explore }, { width: 1040, height: 780 });
+  const browse = await dark({ to: explore }, { width: EXPLORE_WIDTH, height: 780 });
   const mascot = fs.readFileSync(path.join(root, "src", "assets", "mascot", "main.png"));
   const html = fs
     .readFileSync(path.join(import.meta.dirname, "readme-banner.html"), "utf8")

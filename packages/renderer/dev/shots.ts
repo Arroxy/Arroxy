@@ -18,9 +18,10 @@ import { APP_VERSION } from "@arroxy/contract/handshake";
 import { endScenario, openScenario } from "@arroxy/dev/journey";
 import { connect } from "@arroxy/client/node/connect";
 import { shippedLanguages } from "@arroxy/client/language";
+import { lay, overlaid } from "../test/screens/overlay.ts";
 import { standInScript } from "../test/screens/shell.ts";
 import { corePath } from "./core.ts";
-import { framed } from "./frame.ts";
+import { BUTTONS, framed, type Side } from "./frame.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -188,9 +189,10 @@ const newest = () =>
 // Puts what an installed Arroxy's window says where a dev core's says its
 // own: the fixture site by its name or its host, where a person's site with
 // no name of its own goes by its host, here `readme.host`; and the version.
+// The scenario's home folder, a path of this computer's, is cut to `~`.
 // Answers the words a picture mustn't show: any other of the fixture's names,
 // and this computer's paths.
-const asShown = (p: Page) =>
+const asShown = (p: Page, data: string) =>
   p.evaluate(
     (said) => {
       const all = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -205,7 +207,11 @@ const asShown = (p: Page) =>
       }
       return left;
     },
-    [...readme.ownNames.map((n) => [n, readme.host] as const), [APP_VERSION, newest()] as const],
+    [
+      ...readme.ownNames.map((n) => [n, readme.host] as const),
+      [APP_VERSION, newest()] as const,
+      [path.join(path.dirname(data), "home"), "~"] as const,
+    ],
   );
 
 // Until nothing in the window is on its way: no skeleton, spinner or bare
@@ -226,6 +232,14 @@ export const settled = async (p: Page) => {
 
 /** The pixels of a picture for each of the window's, for screens of a high density. */
 const SCALE = 2;
+
+// Has macOS's buttons lie over the window's top row on `side`.
+const layMac = (p: Page, side: Side) =>
+  lay(p, {
+    left: side === "left" ? BUTTONS.width : 0,
+    right: side === "right" ? BUTTONS.width : 0,
+    height: BUTTONS.height,
+  });
 
 /** The window on `scheme`, moved to `shot`, in its frame, its `shadow` around it, as a PNG in each of `languages`. */
 export const take = async (
@@ -256,6 +270,7 @@ export const take = async (
   await context.addInitScript({ content: standInScript() });
   // Explore's one-time tip seen (its `spareKey`), so it covers none of the page.
   await context.addInitScript(() => localStorage.setItem("arroxy.explore.spareSeen", "1"));
+  await context.addInitScript(overlaid);
   const taken = new Map<string, Buffer>();
   try {
     const page = await context.newPage();
@@ -265,6 +280,7 @@ export const take = async (
     await page.waitForLoadState("networkidle");
     // Every scenario's queue holds downloads: until one shows, the window is starting.
     await page.locator("[role=row][data-key]").first().waitFor();
+    if (!shot.cut) await layMac(page, "left");
     if (!shot.sidebar) await hideSidebar(page);
     const lights = await shot.to(page, up);
     for (const language of languages) {
@@ -273,9 +289,16 @@ export const take = async (
         await setLanguage(up.data, language);
         await page.waitForFunction((l) => document.documentElement.lang === l, language);
       }
+      // As on a Mac in the same language.
+      const side = await page.evaluate(() =>
+        document.documentElement.dir === "rtl" ? ("right" as const) : ("left" as const),
+      );
+      if (!shot.cut) await layMac(page, side);
       await settled(page);
+      // First, as other words may take another room; then again, for what came since.
+      await asShown(page, up.data);
       const lit = (await lights?.()) ?? undefined;
-      const left = await asShown(page);
+      const left = await asShown(page, up.data);
       if (left.length > 0) throw new Error(`the shot shows ${left.join(" | ")}`);
       taken.set(
         language,
@@ -285,6 +308,7 @@ export const take = async (
               size: viewport,
               scale: SCALE,
               shadow,
+              side,
               ...(lit ? { lit } : {}),
             }),
       );

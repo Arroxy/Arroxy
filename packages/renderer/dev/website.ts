@@ -16,6 +16,7 @@ import { readme, readmeAsked } from "@arroxy/dev/catalog";
 import { launch } from "../test/screens/window.ts";
 import {
   explore,
+  EXPLORE_WIDTH,
   pasteInList,
   askedAt,
   profilePerLesson,
@@ -27,14 +28,13 @@ import { held, languagesNamed, over, pointAway, row, type Shot, takeAll } from "
 // The page shows a picture about 470 pixels wide, so its window is the
 // narrowest its words fit in.
 const windowSize = { width: 640, height: 560 };
-// The page's first picture lays its two windows over each other, so with their title bars they share one shape.
-const TITLE_BAR = 32;
-const front = (width: number) => ({ width, height: Math.round(width * 0.8425) - TITLE_BAR });
+// The page's first picture lays its two windows over each other, so they share one shape.
+const front = (width: number) => ({ width, height: Math.round(width * 0.8425) });
 
 /** Each shot by the name the site gives it. */
 const shots: Record<string, Shot> = {
   "home-screen": { size: front(680), alone: true, to: pasteInList },
-  "explore-browsing": { size: front(1040), to: explore },
+  "explore-browsing": { size: front(EXPLORE_WIDTH), to: explore },
   "downloading-in-parallel": { size: { width: 640, height: 730 }, to: async () => {} },
   // One row of the queue, which the page lays over its first picture.
   "download-row": {
