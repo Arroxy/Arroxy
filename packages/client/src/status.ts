@@ -466,26 +466,20 @@ export const downloadingCount = (q: Pick<Queue, "sections">) =>
   q.sections.find((g) => g.key.section === "downloading")?.count ?? 0;
 
 /**
- * Whether the queue's downloads are all in and only passes over their files,
- * such as merges and conversions, are left: the core sends the figure's
- * `share` only while one is still to run (contract `Progress`), so a client
- * says they are finishing, not that they download the whole of their size.
- * Never of an estimated total: a download that passes its estimate raises the
- * total to what it has, so the two are equal while its bytes still come.
+ * Whether the queue's downloads are all in and only work on their files is
+ * left, such as a merge, a conversion or the move into their folder: the core
+ * sends a figure only while a download is unended, and one of unknown size
+ * that still runs leaves it without its total (contract `Progress`).  So a
+ * client says they are finishing, not that they download the whole of their
+ * size.  Never of an estimated total: a download that passes its estimate
+ * raises the total to what it has, so the two are equal while its bytes still
+ * come.
  */
 export const isFinishing = (
-  p:
-    | {
-        readonly done?: number;
-        readonly total?: number;
-        readonly share?: number;
-        readonly estimate?: true;
-      }
-    | undefined,
+  p: { readonly done?: number; readonly total?: number; readonly estimate?: true } | undefined,
 ): boolean =>
-  p?.share !== undefined &&
-  p.estimate !== true &&
-  p.done !== undefined &&
+  p?.estimate !== true &&
+  p?.done !== undefined &&
   p.total !== undefined &&
   p.total > 0 &&
   p.done >= p.total;

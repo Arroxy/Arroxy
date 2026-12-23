@@ -63,6 +63,14 @@ it.each([
     is: { progress: 0.99, line: "1 finishing · 1 needs you", paused: false },
   },
   {
+    name: "still finishing while the merged file moves into its folder, which no share says",
+    q: {
+      sections: [{ key: { section: "downloading" }, count: 1 }],
+      progress: { done: 20, total: 20 },
+    },
+    is: { progress: 1, line: "1 finishing", paused: false },
+  },
+  {
     name: "downloading, once a download has passed its size's estimate, which then says no more than what it has",
     q: {
       sections: [{ key: { section: "downloading" }, count: 1 }],
