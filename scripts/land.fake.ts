@@ -17,8 +17,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { POLL_MS, Refused, type Run, type Status } from "./ci-wait.ts";
 import { git, gitOk } from "./git.ts";
-import type { PushedRun } from "./headroom-history.ts";
-import { ON_ELECTRON } from "./headroom.ts";
 import {
   drive,
   ensureDriven,
@@ -220,8 +218,6 @@ interface FakeRun {
   readonly workflow?: string;
   /** The gate job that reported its failure (`breaks`' `job`). */
   readonly job?: string;
-  /** Its test ran in the black-box suite's Electron pass (`breaks`' `electron`). */
-  readonly electron?: true;
 }
 
 /** `run` after `caller` has slept `ms` on the shared clock: a landing that starts later than the others. */
@@ -249,11 +245,10 @@ export interface Fake extends Caller {
    */
   breaks: Array<{
     readonly files: ReadonlyArray<string>;
+    /** The test that fails, or several, one a line. */
     readonly test: string;
     /** The gate job that reports it (`failures / <job>`); absent: `windows`. */
     readonly job?: string;
-    /** It ran in the black-box suite’s Electron pass. */
-    readonly electron?: true;
     /** It breaks only this many runs on `queue`, as a loaded runner's slowness does; absent: every run. */
     times?: number;
     /** A run of its test alone passes, as a flake's does: it fails only runs on `queue`. */
@@ -362,8 +357,6 @@ export interface Fake extends Caller {
   readonly headroomSeen: Map<string, ReadonlyMap<string, string>>;
   /** Each commit's other statuses, such as a manual run's. */
   readonly statuses: Map<string, ReadonlyArray<Status>>;
-  /** The runs of workflows other than the queue's, such as screens.yml's, the newest first (default: none). */
-  workflowRuns: ReadonlyArray<PushedRun>;
   /** Called at each point a caller traces; true kills that caller there. */
   kill: ((pid: number, point: string) => boolean) | undefined;
   /**
@@ -473,9 +466,6 @@ export const fake = (): Fake => {
       broken.job !== undefined
         ? { job: broken.job }
         : {}),
-      ...(ending === "failure" && broken !== undefined && "electron" in broken
-        ? { electron: true as const }
-        : {}),
     });
   };
   // Each commit a push moved `branch` to since the last look, read from the
@@ -571,12 +561,6 @@ export const fake = (): Fake => {
               ? runs.toReversed().map((r) => ({ ...asRun(r), commit_sha: r.sha }))
               : [];
           },
-          workflowRuns: async (workflow, page) => {
-            down();
-            return f.workflowRuns
-              .filter((r) => r.workflow_id === workflow)
-              .slice((page - 1) * 50, page * 50);
-          },
           jobs: async () => [],
           statuses: async (sha) => {
             down();
@@ -591,8 +575,13 @@ export const fake = (): Fake => {
                   description:
                     r.unnamed !== undefined
                       ? CUT_SHORT_RECORD
-                      : `${r.electron === true ? `${ON_ELECTRON}\n` : ""}FAIL  |in process| ${r.test?.includes(" > ") === true ? r.test : `${r.test} > breaks`}
-  AssertionError: red`,
+                      : (r.test ?? "undefined")
+                          .split("\n")
+                          .map(
+                            (t) =>
+                              `FAIL  |in process| ${t.includes(" > ") ? t : `${t} > breaks`}\n  AssertionError: red`,
+                          )
+                          .join("\n"),
                 })),
               ...[...(headroom.get(sha) ?? [])].map(([job, description]): Status => ({
                 context: `headroom / ${job}`,
@@ -803,7 +792,6 @@ export const fake = (): Fake => {
     onNext: onNextCheckout,
     toolsTests: () => [],
     screensTests: () => ({ run: [], left: 0 }),
-    workflowRuns: [],
     readingTests: () => [],
     reached: () => undefined,
     lifts: () => [],

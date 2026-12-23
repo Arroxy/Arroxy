@@ -6,7 +6,6 @@ import {
   type FileChange,
   type Finding,
   parseTests,
-  pickBase,
   unnamed,
 } from "./tests-removed.ts";
 
@@ -348,15 +347,6 @@ describe("compareFile", () => {
 });
 
 describe("the range", () => {
-  const ancestor = (sha: string) => sha === "b4";
-
-  it("checks a push to next from its before, or HEAD~1 without a usable one", () => {
-    expect(pickBase({ branch: "next", before: "b4", isAncestor: ancestor })).toBe("before");
-    expect(pickBase({ branch: "next", before: "0000000", isAncestor: ancestor })).toBe("parent");
-    expect(pickBase({ branch: "next", before: "", isAncestor: ancestor })).toBe("parent");
-    expect(pickBase({ branch: "next", before: "f0", isAncestor: ancestor })).toBe("parent");
-  });
-
   it("takes the remote's next over a local one that is behind or equal", () => {
     const local = "refs/heads/next";
     const remote = "refs/remotes/upstream/next";

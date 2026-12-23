@@ -4,8 +4,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { failureSummary, passedRun, reportCommand, stackFiles } from "./ci-gate.ts";
-import { decodeSeen, ON_ELECTRON } from "./headroom.ts";
+import { failureSummary, reportCommand, stackFiles } from "./ci-gate.ts";
+import { decodeSeen } from "./headroom.ts";
 import {
   type Deps,
   forgejoDeps,
@@ -136,40 +136,6 @@ describe("ci-wait", () => {
 });
 
 describe("ci-gate", () => {
-  it.each([
-    [
-      "a passed gate run on queue",
-      [run(314, "failure", "check.yml", "queue"), run(315, "success", "check.yml", "queue")],
-      315,
-    ],
-    ["a passed gate run on next", [run(315, "success", "check.yml", "next")], 315],
-    // Linux alone, on a commit that isn't the stack.
-    ["a work branch's passed gate run", [run(315, "success")], undefined],
-    [
-      "a failed or running gate run on queue",
-      [run(314, "failure", "check.yml", "queue"), run(315, "running", "check.yml", "queue")],
-      undefined,
-    ],
-    ["a passed manual run on queue", [run(316, "success", "manual.yml", "queue")], undefined],
-    // A dispatch may ask for macOS alone.
-    [
-      "a passed dispatched gate run on next",
-      [run(317, "success", "check.yml", "next", "workflow_dispatch")],
-      undefined,
-    ],
-    // pnpm land's own, when its push showed no run.
-    [
-      "a passed dispatched gate run on queue",
-      [run(318, "success", "check.yml", "queue", "workflow_dispatch")],
-      318,
-    ],
-  ])(
-    "next skips the suite only for its commit's gate run that passed on Linux and Windows on queue or next: %s",
-    (_n, runs, id) => {
-      expect(passedRun(runs, "check.yml")?.id).toBe(id);
-    },
-  );
-
   it("a Vitest failure is summed up as each failing test, its error and where it failed", () => {
     // Captured 2026-11-11 with vitest 5.0.5: `CI=true npx vitest run` on a
     // throwaway file with two failing tests, beside a passing file; the
@@ -400,38 +366,6 @@ describe("ci-gate's report verb", () => {
     expect(await run("passed")).toEqual([0, "success"]);
   });
 
-  it("puts the failures of the black-box suite's Electron pass last in a red job's report, after the line that says they ran on Electron, so a run alone of them can run them there", async () => {
-    // Hand-written vitest failures, as the Linux journeys job's checks print them.
-    const fail = (file: string) => ` FAIL  |processes| ${file} > breaks\nAssertionError: red\n`;
-    const run = await reported({
-      job: "linux journeys",
-      jobStatus: "failure",
-      logName: "tools",
-      failed: [
-        ["electron", fail("packages/blackbox/test/b.test.ts")],
-        ["package", fail("packages/shell/test/p.package.test.ts")],
-      ],
-    });
-    const failure = run.posted.find((p) => p.context === "failures / linux journeys");
-    expect(failure?.description.split("\n")).toEqual([
-      "FAIL  |processes| packages/shell/test/p.package.test.ts > breaks",
-      "  AssertionError: red",
-      ON_ELECTRON,
-      "FAIL  |processes| packages/blackbox/test/b.test.ts > breaks",
-      "  AssertionError: red",
-    ]);
-  });
-
-  it("tells a slow test of the black-box suite's Electron pass, in the Linux journeys job, from one of its plain Node pass, in the job's status", async () => {
-    const electron = await reported({ job: "linux journeys", logName: "electron" });
-    const node = await reported({ job: "linux journeys", logName: "tools" });
-
-    const status = (r: typeof electron) =>
-      r.posted.find((p) => p.context === "headroom / linux journeys")?.description;
-    expect(status(electron)).toContain("4.2 s of 5 s on Electron: ");
-    expect(status(node)).toContain("4.2 s of 5 s: ");
-  });
-
   it("keeps a red job's own failures in its report, where a slow test of the stack would otherwise replace them", async () => {
     const red = await reported({ jobStatus: "failure" });
     const reports = red.posted.filter((p) => p.context === "failures / windows suite");
@@ -494,31 +428,6 @@ describe("ci-gate's stackFiles", () => {
 });
 
 describe("ci-wait's Forgejo client", () => {
-  it("lists a workflow's runs by the workflow and the page asked, as Forgejo 15 lists none for event=schedule though a timer's run says schedule", async () => {
-    // Hand-written, modeled on Forgejo 15.0.11's answers of 2026-12-02 for the first hourly
-    // screens.yml run, read with curl: `?event=schedule` gave total_count 0, `?workflow_id=screens.yml` the run.
-    const run = {
-      index_in_repo: 6185,
-      workflow_id: "screens.yml",
-      trigger_event: "schedule",
-      prettyref: "next",
-      commit_sha: "39fa11676880ab5b3384f6dcbdb70f2e8a2644b8",
-    };
-    const asked: Array<string> = [];
-    const call = (async (path: string) => {
-      asked.push(path);
-      const q = new URL(path, "https://x").searchParams;
-      return q.get("workflow_id") === "screens.yml" &&
-        q.get("event") === null &&
-        q.get("page") === "2"
-        ? { total_count: 1, workflow_runs: [run] }
-        : { total_count: 0, workflow_runs: [] };
-    }) as ForgejoCall;
-    const runs = await forgejoApi(".", call).workflowRuns("screens.yml", 2);
-    expect(runs.map((r) => r.index_in_repo)).toEqual([6185]);
-    expect(asked).toHaveLength(1);
-  });
-
   describe("lists every run of a commit, each once", () => {
     const sha = "a".repeat(40);
     const run = (n: number): Run => ({

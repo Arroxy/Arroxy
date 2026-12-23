@@ -58,23 +58,11 @@ export const runConfig = async (): Promise<RunConfig> => {
   return { budgets, slowestFirst };
 };
 
-/**
- * The first line `ci-gate.ts` puts before the text of a log its job's tests ran
- * on Electron in (the black-box suite's second pass, in Linux's journeys job),
- * so `timedTests` tells those tests from the same files' run on Node.  A red
- * job's report (`ci-gate.ts report`) puts that log's failures last, after this
- * line: every line after it ran on Electron, which a run alone of those tests
- * asks for too (queue/decide.ts, `probeEnv`).
- */
-export const ON_ELECTRON = "[the tests of this log ran on Electron]";
-
 export interface Timed {
   readonly project: string;
   /** Its file, then each group it is in and its own name, joined by ` > `, as vitest names it. */
   readonly test: string;
   readonly ms: number;
-  /** Its log was an Electron pass's (`ON_ELECTRON`); absent for a run on Node, the default. */
-  readonly electron?: true;
 }
 
 // eslint-disable-next-line no-control-regex -- the escape is what it strips
@@ -96,7 +84,6 @@ const testLine = /^ {3}((?: {2})*)(?:✓|×|❯) (.+?)(?: (\d+)ms)?$/;
  */
 export const timedTests = (log: string): ReadonlyArray<Timed> => {
   const out: Array<Timed> = [];
-  const electron = log.startsWith(ON_ELECTRON) ? { electron: true as const } : {};
   let file: { project: string; path: string } | undefined;
   const groups: Array<string> = [];
   for (const raw of log.replace(ansi, "").split(/\r?\n/)) {
@@ -120,7 +107,6 @@ export const timedTests = (log: string): ReadonlyArray<Timed> => {
         project: file.project,
         test: [file.path, ...groups, name].join(" > "),
         ms: Number(t[3]),
-        ...electron,
       });
   }
   return out;
@@ -154,7 +140,7 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1).replace(/\.0$/, "")} s
 
 /** One flagged test as a status records it and `land --status` reads it back. */
 export const describeFlagged = (f: Flagged): string =>
-  `${seconds(f.ms)} of ${seconds(f.budget)}${f.electron === true ? " on Electron" : ""}: ${f.test}`;
+  `${seconds(f.ms)} of ${seconds(f.budget)}: ${f.test}`;
 
 /** The test a `describeFlagged` line names, with its file and times; undefined for any other line. */
 export const readFlagged = (
@@ -165,18 +151,16 @@ export const readFlagged = (
       readonly file: string;
       readonly ms: number;
       readonly budget: number;
-      readonly electron: boolean;
     }
   | undefined => {
-  const m = /^([\d.]+) s of ([\d.]+) s( on Electron)?: ((\S+?\.test\.ts)\b.*)$/.exec(line.trim());
+  const m = /^([\d.]+) s of ([\d.]+) s: ((\S+?\.test\.ts)\b.*)$/.exec(line.trim());
   return m === null
     ? undefined
     : {
-        test: m[4] ?? "",
-        file: m[5] ?? "",
+        test: m[3] ?? "",
+        file: m[4] ?? "",
         ms: Number(m[1]) * 1000,
         budget: Number(m[2]) * 1000,
-        electron: m[3] !== undefined,
       };
 };
 

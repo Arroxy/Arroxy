@@ -25,8 +25,8 @@
 //   pnpm gate status      judges the candidate's runs, prints each step
 //   pnpm gate step1       starts check.yml at the commit on macOS, and
 //                         screens.yml there on Linux and Windows: every
-//                         screens test, which the queue's run may have run
-//                         only some of
+//                         screens test, which the queue's run has on Linux
+//                         alone
 //   pnpm gate build [--feed <url>] [--without-mac]
 //                         starts the release build of the commit and of its
 //                         parent; once both ended green, downloads, checks
@@ -1828,7 +1828,7 @@ export const commands: globalThis.Record<
     console.log(
       `check.yml on macOS: run ${run.number}${run.started ? " started" : ""}; pnpm gate status follows it`,
     );
-    // Every screens test, on Linux and Windows: the queue's run may have run only some.
+    // Every screens test, on Linux and Windows: the queue's run has them on Linux alone.
     const both = { system: "both" };
     const screens = await ensureRun(
       c,

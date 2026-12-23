@@ -109,32 +109,10 @@ export const listedFirst = <S extends Spec>(
   );
 };
 
-/** `items` in the order `seed` picks, the same for the same seed. */
-export const seededShuffle = <T>(items: ReadonlyArray<T>, seed: number): Array<T> => {
-  const out = [...items];
-  for (let n = out.length; n > 0; seed++) {
-    const x = Math.sin(seed) * 1e4;
-    const i = Math.floor((x - Math.floor(x)) * n--);
-    [out[n], out[i]] = [out[i]!, out[n]!];
-  }
-  return out;
-};
-
-/**
- * The run's file order: `slowestFirst`'s files first, or, in a run that
- * shuffles (`--sequence.shuffle --sequence.seed=<n>`, as the flake hunter's),
- * the order its seed picks.  A custom sequencer replaces vitest's shuffling
- * one, which vitest/node doesn't export, so the shuffle is done here.  Only
- * the boolean flag shuffles files: vitest resolves the object form
- * (`sequence.shuffle.files` / `.tests`, as `vitest doctor` uses) to its
- * tests' flag alone, so `.files` shuffles nothing here and `.tests` both.
- */
+/** The run's file order: `slowestFirst`'s files first. */
 export class SlowestFirst extends BaseSequencer {
   override async sort(files: Array<TestSpecification>): Promise<Array<TestSpecification>> {
-    const { shuffle, seed } = this.ctx.config.sequence;
-    return shuffle
-      ? seededShuffle(files, seed)
-      : listedFirst(await super.sort(files), slowestFirst);
+    return listedFirst(await super.sort(files), slowestFirst);
   }
 }
 
@@ -146,8 +124,8 @@ const tests = ["packages/*/test/**/*.test.ts", "scripts/**/*.test.ts"];
 const packaged = ["packages/*/test/**/*.package.test.ts"];
 const journeys = ["packages/shell/test/**/*.journey.test.ts"];
 const screens = "packages/renderer/test/screens/**/*.test.ts";
-// The screens test files a queue run's stack calls for (scripts/queue/screens.ts),
-// a JSON list check.yml sets; unset, all of them.  With none, the run has no
+// The screens test files this job runs (scripts/queue/screens.ts), a JSON list
+// check.yml sets; unset, all of them.  With none, as on Windows, the run has no
 // screens project, so its global setup, which builds the renderer, doesn't run.
 // It narrows only the run that reads it: taken out of the environment here,
 // before any worker starts, so a vitest that one of the run's tests starts

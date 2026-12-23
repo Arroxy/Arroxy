@@ -37,21 +37,16 @@ it("the listed files come first, in the list's order, each within its own group,
   ]);
 });
 
-// The run's own sequencer, on the checkout's files, as vitest makes it from
-// the config with or without `--sequence.shuffle --sequence.seed=<n>`.
-const sorted = async (sequence: { shuffle: boolean; seed: number }) => {
+it("a run starts the slowest files first", async () => {
+  // The run's own sequencer, on the checkout's files, as vitest makes it from the config.
   const Sequencer = config.test!.sequence!.sequencer!;
-  const ctx = { config: { sequence }, cache: { getTestSpecificationResult: () => undefined } };
+  const ctx = {
+    config: { sequence: { shuffle: false, seed: 1 } },
+    cache: { getTestSpecificationResult: () => undefined },
+  };
   const files = ["scripts/headroom.test.ts", ...slowestFirst.slice(0, 5), "scripts/red.test.ts"];
-  return names(await new Sequencer(ctx as never).sort(files.map((f) => spec(f))));
-};
-
-it("a run starts the slowest files first, and a run that shuffles takes the order its seed picks instead", async () => {
-  expect((await sorted({ shuffle: false, seed: 1 })).slice(0, 5)).toEqual(slowestFirst.slice(0, 5));
-  const one = await sorted({ shuffle: true, seed: 1 });
-  expect(await sorted({ shuffle: true, seed: 1 })).toEqual(one);
-  expect(await sorted({ shuffle: true, seed: 2 })).not.toEqual(one);
-  expect(one.slice(0, 5)).not.toEqual(slowestFirst.slice(0, 5));
+  const sorted = await new Sequencer(ctx as never).sort(files.map((f) => spec(f)));
+  expect(names(sorted).slice(0, 5)).toEqual(slowestFirst.slice(0, 5));
 });
 
 it("every file vitest.config.ts starts first is one of the checkout's test files", () => {

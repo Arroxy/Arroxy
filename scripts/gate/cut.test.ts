@@ -145,7 +145,13 @@ describe("openParentCut", () => {
 });
 
 describe("releaseBranchRefusal", () => {
-  const PARTS = ["linux suite", "linux journeys", "windows suite", "windows journeys"];
+  const PARTS = [
+    "linux suite",
+    "linux journeys",
+    "windows suite",
+    "windows journeys",
+    "windows packaged",
+  ];
   // A full check.yml run as Forgejo lists it: a task per part, named as the
   // workflow's matrix names them (`check (2, linux suite, …)`).
   const full = (
@@ -215,7 +221,7 @@ describe("releaseBranchRefusal", () => {
       case: "the green jobs are another run's",
       runs: [{ ...full(7), jobs: full(8).jobs }],
       o: {},
-      says: /didn't pass linux suite, linux journeys, windows suite, windows journeys$/,
+      says: /didn't pass linux suite, linux journeys, windows suite, windows journeys, windows packaged$/,
     },
     {
       case: "a part passed only on a rerun",

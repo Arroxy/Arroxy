@@ -628,8 +628,8 @@ export const olderThan = (version: string, saved: ReadonlyArray<string>): Readon
 export const SYSTEMS = ["linux", "windows", "macos"] as const;
 
 /**
- * The systems step 1 needs every screens test run on too: a queue run may
- * run only some of them, so the candidate needs a green `screens.yml` run
+ * The systems step 1 needs every screens test run on too: a queue run runs
+ * them on Linux alone, so the candidate needs a green `screens.yml` run
  * of its own on each (`pnpm gate step1` starts one).
  */
 export const SCREENS_SYSTEMS = ["linux", "windows"] as const;

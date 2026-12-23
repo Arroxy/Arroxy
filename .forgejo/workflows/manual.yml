@@ -31,7 +31,7 @@ on:
         required: false
         default: ""
       runtime:
-        description: "What runs the daemon in the black-box suite: Node, or Electron in Node mode (the gate runs Node in Linux's suite and both in its journeys)"
+        description: "What runs the daemon in the black-box suite: Node, or Electron in Node mode (the gate runs Node on Linux and Electron elsewhere)"
         type: choice
         options: [node, electron]
         default: node
@@ -46,8 +46,7 @@ jobs:
     # `queue` the queue's own (its runs and the runs alone it asks for), so a
     # queue run never shares the Linux CPUs with more than one pre-check.
     # Windows runs on `windows-hunt`, the second VM's label, so a manual job
-    # never takes the first, the queue's suite runner, and waits for the
-    # second as a hunt does; `windows-suite` is the first VM's own label,
+    # never takes the first, the queue's suite runner; `windows-suite` is the first VM's own label,
     # which the queue asks for to reproduce a Windows suite failure.
     runs-on: ${{ inputs.runner == 'windows' && 'windows-hunt' || inputs.runner }}
     timeout-minutes: ${{ fromJSON(inputs.minutes || '40') }}

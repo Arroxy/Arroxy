@@ -1,18 +1,22 @@
 // The gate's own bookkeeping on Forgejo, run by check.yml's jobs:
 //
-//   node scripts/ci-gate.ts prior            sets `passed=true` in the step's
-//                                            outputs when the pushed commit
-//                                            already passed the gate on
-//                                            `queue` or `next`
-//   node scripts/ci-gate.ts screens          on `queue`, sets ARROXY_SCREENS for
-//                                            the job's later steps to the
-//                                            screens test files the stack calls
-//                                            for (queue/screens.ts), those that
-//                                            read a file it changed included,
-//                                            which vitest.config.ts runs alone; never
-//                                            fails: anywhere else, or when the
-//                                            stack's files can't be read or
-//                                            weighed, all run
+//   node scripts/ci-gate.ts short            on `queue`, sets `short=true` in the
+//                                            step's outputs when the app can
+//                                            read no file the stack changed
+//                                            (queue/short.ts), saying why
+//                                            either way; never fails: when the
+//                                            stack's files can't be read, the
+//                                            full suite runs
+//   node scripts/ci-gate.ts readers          prints the test files that read a
+//                                            file such a stack changed, one a
+//                                            line; fails for any other stack
+//   node scripts/ci-gate.ts screens          sets ARROXY_SCREENS for the job's
+//                                            later steps to its share of the
+//                                            screens test files (SCREENS_SHARD,
+//                                            queue/screens.ts), which
+//                                            vitest.config.ts runs alone; never
+//                                            fails: with no share, or files
+//                                            that can't be weighed, all run
 //   node scripts/ci-gate.ts report <log>...  records a job's failures on its
 //                                            commit, for `pnpm ci-wait`, from
 //                                            the logs its failed checks left,
@@ -27,10 +31,7 @@
 //                                            `pnpm land --status` counts
 //
 // Landing moves `next` only to a commit whose run on `queue`, the landing
-// stack, passed on Linux and Windows; `prior` lets `next`'s run report that
-// verdict instead of running the suite again.  A work branch's push runs
-// nothing.  `prior` never fails its job: anything it can't read means the
-// suite runs.
+// stack, passed; nothing runs on `next`, nor on a work branch's push.
 //
 // Forgejo has no API for a job's log, so `report` sends a job's failing
 // tests, with their assertion lines, as a commit status whose link is the
@@ -41,18 +42,17 @@
 
 import { appendFileSync, readFileSync, statSync } from "node:fs";
 import { basename } from "node:path";
-import type { Run } from "./ci-wait.ts";
-import { commitRuns } from "./forgejo-pages.ts";
 import { diffNames, git, nextBase } from "./git.ts";
 import { readersIn } from "./queue/join-tests.ts";
-import { readShows, screensFor, shareOf, weightIn } from "./queue/screens.ts";
+import { keptLine } from "./queue/kept-journeys.ts";
+import { readShows, shareOf, weightIn } from "./queue/screens.ts";
+import { shortFor } from "./queue/short.ts";
 import {
   encodeSeen,
   HEADROOM_FAILED,
   passingVerdict,
   headroomContext,
   headroomStatus,
-  ON_ELECTRON,
   flaggedTests,
   runConfig,
   seenContext,
@@ -62,25 +62,6 @@ import {
   vitestRead,
 } from "./headroom.ts";
 import { CUT_SHORT, ENDED, STARTED, STILL_RUNNING } from "./vitest-progress.ts";
-
-/** The branches whose gate runs cover Windows. */
-const LANDING_BRANCHES: ReadonlySet<string> = new Set(["queue", "next"]);
-
-/**
- * A gate run of this commit that passed on Linux and Windows, other than the
- * running one: one a push to a landing branch started, or a dispatch on
- * `queue`, as `pnpm land` makes when a push showed no run, which check.yml
- * runs on Linux and Windows whatever it asks.  A dispatch anywhere else may
- * have asked for macOS alone (check.yml's `system`), so it doesn't count.
- */
-export const passedRun = (runs: ReadonlyArray<Run>, workflow: string): Run | undefined =>
-  runs.find(
-    (r) =>
-      r.workflow_id === workflow &&
-      r.status === "success" &&
-      LANDING_BRANCHES.has(r.prettyref) &&
-      (r.trigger_event === "push" || r.prettyref === "queue"),
-  );
 
 const REPORT = "failures / ";
 /** The commit status context a job's report goes under. */
@@ -138,7 +119,8 @@ export const cutShort = (
  * its error and the line it points at, as Vitest prints them under "Failed
  * Tests"; for anything else (typecheck, lint, the format or contract check,
  * a crash) the log's last lines, where a stopped `&&` chain leaves its
- * failure.  Cut to fit a status.
+ * failure.  Failing window journeys are led by what the kept ones would have
+ * missed of them (`keptLine`).  Cut to fit a status.
  */
 export const failureSummary = (
   log: string,
@@ -165,9 +147,11 @@ export const failureSummary = (
       }
     }
   }
+  const kept = keptLine(lines.join("\n"));
   const text = (
     out.length > 0
-      ? out
+      ? // First, so a long list of failures never cuts it.
+        [...(kept === undefined ? [] : [kept]), ...out]
       : lines
           .filter((l) => l.trim() !== "")
           .slice(-TAIL_LINES)
@@ -192,43 +176,17 @@ export const api = (path: string, init?: RequestInit): Promise<Response> =>
     },
   });
 
-const prior = async (): Promise<void> => {
-  let passed: Run | undefined;
-  try {
-    const runs = await commitRuns(env("GITHUB_SHA"), async (path) => {
-      const res = await api(path);
-      if (!res.ok) throw new Error(`Forgejo answered ${res.status}`);
-      return ((await res.json()) as { workflow_runs: ReadonlyArray<Run> | null }).workflow_runs;
-    });
-    passed = passedRun(runs, "check.yml");
-  } catch (e) {
-    console.log(
-      `can't tell whether this commit passed before (${(e as Error).message}): running the suite`,
-    );
-  }
-  if (passed === undefined) {
-    console.log("no gate run of this commit passed on queue or next yet: running the suite");
-    return;
-  }
-  console.log(`this commit passed the gate in ${passed.html_url}: not running the suite again`);
-  appendFileSync(env("GITHUB_OUTPUT"), "passed=true\n");
-};
-
 // Keep a failing check’s own evidence even if its log is incomplete.
 const report = async (logs: ReadonlyArray<string>, unread: string | undefined): Promise<void> => {
   const failed = env("JOB_STATUS") !== "success";
-  // The black-box suite's Electron pass last, after `ON_ELECTRON`: what follows
-  // that line ran on Electron, which a run of its tests alone asks for too.
-  const electron = (f: string) => basename(f).startsWith("electron.");
   const summary = failed
-    ? [...logs.filter((f) => !electron(f)), ...logs.filter(electron)]
+    ? logs
         .map((f) => {
           try {
-            const text = failureSummary(readFileSync(f, "utf8"), {
+            return failureSummary(readFileSync(f, "utf8"), {
               check: basename(f, ".log"),
               at: statSync(f).mtimeMs,
             });
-            return electron(f) && text !== "" ? `${ON_ELECTRON}\n${text}` : text;
           } catch {
             // A check that passed, or never ran, left no log.
             return "";
@@ -254,11 +212,12 @@ const report = async (logs: ReadonlyArray<string>, unread: string | undefined): 
 };
 
 /**
- * Where the commit under test left `next`, and the files it added or changed
- * since: those of the stack a queue run tests, which are the branches' own.
+ * Where the commit under test left `next`, and the files it added, changed or
+ * removed since, a renamed one under both its paths: those of the stack a
+ * queue run tests, which are the branches' own.
  * Fetches `next` and the history it needs when the checkout is shallow, as the
- * removed-test guard's step does.  Nothing for any other ref: a run on `next`
- * tests no stack.
+ * removed-test guard's step does.  Nothing for any other ref, whose
+ * run tests no stack.
  */
 export const stackFiles = (
   cwd = process.cwd(),
@@ -280,22 +239,24 @@ export const stackFiles = (
     cwd,
   );
   const base = nextBase("HEAD", cwd);
-  return { base, files: diffNames([base, "HEAD"], cwd).map((n) => n.path) };
+  return {
+    base,
+    files: diffNames([base, "HEAD"], cwd).flatMap((n) =>
+      n.from === undefined ? [n.path] : [n.from, n.path],
+    ),
+  };
 };
 
 /**
  * Each check's log, failed (`<name>.log`) or passed (`<name>.passed.log`), as
- * text; one that isn't there says nothing.  The black-box suite's Electron
- * pass (`electron.log`) says it ran on Electron (`ON_ELECTRON`).
+ * text; one that isn't there says nothing.
  */
 const logTexts = (logs: ReadonlyArray<string>): Map<string, string> => {
   const texts = new Map<string, string>();
   for (const path of logs) {
     for (const f of [path, path.replace(/\.log$/, ".passed.log")]) {
       try {
-        const text = readFileSync(f, "utf8");
-        const name = basename(f);
-        texts.set(name, name.startsWith("electron.") ? `${ON_ELECTRON}\n${text}` : text);
+        texts.set(basename(f), readFileSync(f, "utf8"));
       } catch {
         // Only scheduled tests must leave a log. Check those below.
       }
@@ -359,47 +320,60 @@ export const reportCommand = async (logs: ReadonlyArray<string>): Promise<number
 };
 
 /**
- * The `screens` verb: on `queue`, sets ARROXY_SCREENS in the job's
- * environment file to the screens test files the stack's changes call for
- * (queue/screens.ts), saying which and why; anywhere else every one.  In a
- * job that runs one of a run's two shares of them (`SCREENS_SHARD`,
- * check.yml), only that share, by each file's weight (`weightIn`); when the
- * stack's files can't be read, or a file can't be weighed, every one whatever
- * the share (`shareOf`).  Never fails its job.
+ * The `short` verb: on `queue`, whether the stack's changes can't reach the
+ * app (queue/short.ts), said with why, and set as the step's output `short`
+ * when so.  Never fails its job: files it can't read mean the full suite.
+ */
+export const shortCommand = (cwd = process.cwd()): number => {
+  try {
+    const where = stackFiles(cwd);
+    const said =
+      where === undefined
+        ? { short: false, why: "the full suite runs: this run tests no stack" }
+        : shortFor(where.files);
+    console.log(said.why);
+    if (said.short) appendFileSync(env("GITHUB_OUTPUT"), "short=true\n");
+  } catch (e) {
+    console.log(`the full suite runs: the stack's files can't be read (${(e as Error).message})`);
+  }
+  return 0;
+};
+
+/**
+ * The `readers` verb: prints the test files that read a file the stack
+ * changed, for the short check to run.  Throws unless the stack's changes
+ * can't reach the app, so a short check of any other stack fails.
+ */
+export const readersCommand = (cwd = process.cwd()): number => {
+  const files = stackFiles(cwd)?.files ?? [];
+  const { short, why } = shortFor(files);
+  if (!short) throw new Error(`the short check can't judge this run: ${why}`);
+  for (const f of [...readersIn(cwd, files)].toSorted()) console.log(f);
+  return 0;
+};
+
+/**
+ * The `screens` verb: sets ARROXY_SCREENS in the job's environment file to
+ * the job's share of the screens test files (`SCREENS_SHARD`, check.yml,
+ * `shareOf`), by each file's weight (`weightIn`), and says which.  Sets
+ * nothing, so every one runs, in a job with no share or when a file can't be
+ * weighed.  Never fails its job.
  */
 export const screensCommand = (cwd = process.cwd()): number => {
   const shard = process.env["SCREENS_SHARD"] || undefined;
-  let every: ReadonlyArray<string> = [];
-  const chosen = ((): ReadonlyArray<string> | undefined => {
-    try {
-      const shows = readShows(cwd);
-      every = [...shows.keys()];
-      const where = stackFiles(cwd);
-      const choice =
-        where === undefined
-          ? { files: every, why: "every one: this run tests no stack" }
-          : screensFor(where.files, shows, readersIn(cwd, where.files));
-      console.log(`screens tests: ${choice.why}`);
-      return choice.files;
-    } catch (e) {
-      console.log(
-        `every screens test runs: the stack's files can't be read (${(e as Error).message})`,
-      );
-      return undefined;
-    }
-  })();
   try {
-    const mine = shareOf(chosen, shard, weightIn(cwd), every);
+    const every = [...readShows(cwd).keys()];
+    const mine = shareOf(every, shard, weightIn(cwd));
     if (mine === undefined) {
-      if (chosen !== undefined) console.log("every screens test runs: its files can't be weighed");
+      console.log(`every screens test runs: ${every.length} files`);
       return 0;
     }
-    if (shard !== undefined)
-      console.log(`this job's share (${shard}): ${mine.length} of ${chosen?.length}`);
+    console.log(
+      `this job's share (${shard}) of the screens tests: ${mine.length} of ${every.length} files`,
+    );
     for (const f of mine) console.log(`  ${f}`);
     appendFileSync(env("GITHUB_ENV"), `ARROXY_SCREENS=${JSON.stringify(mine)}\n`);
   } catch (e) {
-    // The environment file can't be written: nothing set, every screens test runs.
     console.log(`every screens test runs: this job's share can't be set (${(e as Error).message})`);
   }
   return 0;
@@ -407,14 +381,19 @@ export const screensCommand = (cwd = process.cwd()): number => {
 
 if (import.meta.main) {
   const [verb, ...rest] = process.argv.slice(2);
-  const done =
-    verb === "prior"
-      ? prior().then(() => 0)
-      : verb === "screens"
-        ? Promise.resolve(screensCommand())
-        : verb === "report"
-          ? reportCommand(rest)
-          : Promise.reject(new Error("usage: ci-gate.ts prior | screens | report <log>..."));
+  const run = (): Promise<number> | number =>
+    verb === "short"
+      ? shortCommand()
+      : verb === "readers"
+        ? readersCommand()
+        : verb === "screens"
+          ? screensCommand()
+          : verb === "report"
+            ? reportCommand(rest)
+            : Promise.reject(
+                new Error("usage: ci-gate.ts short | readers | screens | report <log>..."),
+              );
+  const done = Promise.resolve().then(run);
   done.then(
     (code) => process.exit(code),
     (e: unknown) => {

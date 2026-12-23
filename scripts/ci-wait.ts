@@ -19,7 +19,7 @@
 // The verdict is the run's status, never the commit status: a cancelled job
 // leaves its commit status at "pending" for good.  A commit pushed to two
 // branches has a run per push; the newest one decides.  A work branch's push
-// runs nothing; the landing stack's on `queue` and `next`'s run Linux
+// runs nothing, nor does `next`'s; the landing stack's on `queue` runs Linux
 // and Windows, and a dispatched one whatever its `system` input asks (macOS alone, for the release gate), so for landing
 // only a run on `queue` counts (each run's branch is its `prettyref`).  The API's address
 // and token come from the `forgejo` remote and git's credential helper, the
@@ -131,12 +131,6 @@ export interface Forgejo {
   readonly runs: (sha: string) => Promise<ReadonlyArray<Run>>;
   /** A page of 50 runs of pushes of any workflow and branch, the newest first, from page 1. */
   readonly pushRuns: (page: number) => Promise<ReadonlyArray<PushedRun>>;
-  /**
-   * A page of 50 runs of `workflow`, of any branch and event, the newest
-   * first, from page 1.  By workflow, not by event: Forgejo 15 lists no run
-   * for `event=schedule`, though a timer's runs say `schedule`.
-   */
-  readonly workflowRuns: (workflow: string, page: number) => Promise<ReadonlyArray<PushedRun>>;
   /** The latest jobs, for printing each one's result during a wait. */
   readonly jobs: () => Promise<ReadonlyArray<Job>>;
   /**
@@ -220,12 +214,6 @@ export const forgejoApi = (cwd: string, call: ForgejoCall = forgejoCall(cwd)): F
       (
         await call<{ workflow_runs: ReadonlyArray<PushedRun> | null }>(
           `/actions/runs?event=push&limit=50&page=${page}`,
-        )
-      )?.workflow_runs ?? [],
-    workflowRuns: async (workflow, page) =>
-      (
-        await call<{ workflow_runs: ReadonlyArray<PushedRun> | null }>(
-          `/actions/runs?workflow_id=${encodeURIComponent(workflow)}&limit=50&page=${page}`,
         )
       )?.workflow_runs ?? [],
     jobs: async () =>

@@ -188,7 +188,7 @@ describe("staleBy", () => {
     [[".forgejo/workflows/check.yml"], true],
     [[".forgejo/workflows/manual.yml"], true],
     [["scripts/queue/decide.test.ts", "scripts/land-queue.test.ts"], false],
-    [[".forgejo/workflows/screens.yml", ".forgejo/workflows/hunt.yml"], false],
+    [[".forgejo/workflows/screens.yml", ".forgejo/workflows/mutants.yml"], false],
     [["packages/core/src/tasks.ts"], false],
   ])("a change to %j is queue code: %s", (changed, is) => {
     const land = new Set(landFiles(fileURLToPath(new URL("..", import.meta.url))));

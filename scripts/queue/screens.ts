@@ -1,11 +1,10 @@
 // Which of the renderer's screens test files a change calls for: the files it
 // changed, the files that show a screen folder it changes, and every one of
-// them when it changes window code every screen shares.  The queue's run
-// runs only those (check.yml, through `ci-gate.ts screens`), and the full
-// set runs on `next` on a timer (screens.yml), where a red names the
-// landings from the last green run to the first red one and blocks nobody.
-// `pnpm land`'s Linux pre-check runs the files a branch's screen folders call
-// for but those that show every screen (join-tests.ts).
+// them when it changes window code every screen shares.  `pnpm land`'s Linux
+// pre-check runs the files a branch's screen folders call for but those that
+// show every screen (join-tests.ts).  The queue's run, which a group of
+// branches shares, runs every one of them, on Linux, split between its jobs
+// (`sharesOf`, check.yml through `ci-gate.ts screens`).
 //
 // A screens test file says which screen folders it shows in a line of its
 // own: `// Shows: details, queue.` (folders under
@@ -39,7 +38,7 @@ export const SCREENS_SRC = "packages/renderer/src/screens/";
  * and the fixture site every journey's core runs on, and the lockfile,
  * which holds the window's libraries and the browser driver.
  * `vitest.config.ts`, which every suite's change touches, is not: a change
- * to the screens project's options there is found on the timer.
+ * to the screens project's options there is found by the queue's run.
  */
 export const SHARED_WINDOW_CODE: ReadonlyArray<string> = [
   "packages/renderer/src/",
@@ -171,16 +170,18 @@ const listed = (paths: ReadonlyArray<string>) =>
     ? paths.join(", ")
     : `${paths.slice(0, 3).join(", ")} and ${paths.length - 3} more`;
 
+/** The queue's Linux jobs that run screens tests (check.yml): the suite's, then the two that run nothing else. */
+export type Share = "a" | "b" | "c";
+
 /**
- * How much of the queue's screens work the rest of the suite is, which its
- * suite job runs beside its share of the screens tests: the share of every
- * screens file's weight (`weightIn`) that job starts with (`shardsOf`).  A
- * green run's suite jobs (2026-12-13): on Linux, the source checks and the
- * suite but the screens took about 5 minutes against 23 for every screens
- * test; on Windows, 7 against 18.  Weight stands for time, so the same
- * share holds for it.
+ * The work each share's job has before its screens tests, as a part of every
+ * screens file's weight (`weightIn`), which stands for time.  From a week of
+ * green runs to 2026-12-23, where every screens test took 39.6 minutes over
+ * two jobs: `a`'s job runs the source checks and the rest of the suite too,
+ * 4.2 minutes; `c`'s starts on the runner the journeys leave, 11.6 minutes
+ * in, with an install of its own, about 1.5.
  */
-export const SUITE_SHARE = 0.3;
+export const HEAD_START: Readonly<Record<Share, number>> = { a: 0.11, b: 0, c: 0.33 };
 
 // Block comments and whole-line `//` comments, which may quote an import.
 const COMMENTS = /\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm;
@@ -190,7 +191,7 @@ const RELATIVE_IMPORT =
   /^\s*(?:import|export)\s+(?!type\b)(?:[^"';]*?\sfrom\s*)?["'](\.{1,2}\/[^"']+)["']|\bimport\(\s*["'](\.{1,2}\/[^"']+)["']\s*\)/gm;
 
 /**
- * What each screens test file of `folder`'s checkout weighs, as `shardsOf`
+ * What each screens test file of `folder`'s checkout weighs, as `sharesOf`
  * reads it, a stand-in for its time: its size in bytes, and that of each
  * module of the screens test folder it imports, directly or through others,
  * that fewer than half the screens test files reach.  A file whose journeys
@@ -270,61 +271,46 @@ export const weightIn = (folder: string): ((file: string) => number) => {
 };
 
 /**
- * `files`, the screens test files a run calls for, split between its two
- * jobs that run them: `a`, the suite's own job, and `b`, the one that runs
- * only screens tests.  Heaviest first, each goes to the job with less work,
- * a file's `weight` standing for its time (`weightIn`), where `a` starts with
- * `SUITE_SHARE` of the weight of `every` screens test file, for the rest of
- * the suite it runs.  So a few files all go to `b`.  The same files give the
- * same split.  Asks `weight` once a file.
+ * `files` split between the queue's jobs that run screens tests.  Heaviest
+ * first, each goes to the job with the least work, a file's `weight` standing
+ * for its time, each job starting with its `HEAD_START`.  The same files give
+ * the same split, so each job works out its own.  Asks `weight` once a file.
  */
-export const shardsOf = (
+export const sharesOf = (
   files: ReadonlyArray<string>,
   weight: (file: string) => number,
-  every: ReadonlyArray<string>,
-): { readonly a: ReadonlyArray<string>; readonly b: ReadonlyArray<string> } => {
-  const weights = new Map<string, number>();
-  const w = (f: string) => {
-    let found = weights.get(f);
-    if (found === undefined) weights.set(f, (found = weight(f)));
-    return found;
-  };
-  let a = SUITE_SHARE * every.reduce((t, f) => t + w(f), 0);
-  let b = 0;
-  const shards = { a: [] as Array<string>, b: [] as Array<string> };
+): Readonly<Record<Share, ReadonlyArray<string>>> => {
+  const weights = new Map(files.map((f) => [f, weight(f)]));
+  const w = (f: string) => weights.get(f) ?? 0;
+  const all = files.reduce((t, f) => t + w(f), 0);
+  const jobs = (["a", "b", "c"] as const).map((share) => ({
+    share,
+    work: HEAD_START[share] * all,
+    files: [] as Array<string>,
+  }));
   for (const f of files.toSorted((x, y) => w(y) - w(x) || x.localeCompare(y))) {
-    if (a < b) {
-      shards.a.push(f);
-      a += w(f);
-    } else {
-      shards.b.push(f);
-      b += w(f);
-    }
+    const least = jobs.reduce((l, j) => (j.work < l.work ? j : l));
+    least.files.push(f);
+    least.work += w(f);
   }
-  return shards;
+  const of = (share: Share) => jobs.find((j) => j.share === share)?.files ?? [];
+  return { a: of("a"), b: of("b"), c: of("c") };
 };
 
 /**
- * What one job of a run sets its screens tests to (check.yml's
- * `ARROXY_SCREENS`): `chosen`, the files the run calls for, or undefined
- * when they can't be read; in a job that runs one of the run's two shares
- * (`shard` `a` or `b`), that share of them (`shardsOf`).  Each job reads
- * the run's choice and weighs its files on its own, so a job that can't
- * read the choice, or whose `weight` throws, runs every screens test
- * whatever its share: when only one job fails to, the system's files still
- * all run, some twice.  Undefined means every one.
+ * The screens test files one job of a run runs (check.yml's `shard`): its
+ * share of `every` (`sharesOf`), none for `none`, a Windows job's, or
+ * undefined, meaning every one, with no share.  Throws for a share there
+ * isn't, and when `weight` does: its job then runs every one, so a system's
+ * files still all run, some twice.
  */
 export const shareOf = (
-  chosen: ReadonlyArray<string> | undefined,
+  every: ReadonlyArray<string>,
   shard: string | undefined,
   weight: (file: string) => number,
-  every: ReadonlyArray<string>,
 ): ReadonlyArray<string> | undefined => {
-  if (chosen === undefined) return undefined;
-  if (shard !== "a" && shard !== "b") return chosen;
-  try {
-    return shardsOf(chosen, weight, every)[shard];
-  } catch {
-    return undefined;
-  }
+  if (shard === undefined) return undefined;
+  if (shard === "none") return [];
+  if (shard !== "a" && shard !== "b" && shard !== "c") throw new Error(`no share ${shard}`);
+  return sharesOf(every, weight)[shard];
 };

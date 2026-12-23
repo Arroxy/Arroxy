@@ -30,6 +30,13 @@ import {
   type View,
   withdraw,
   withdrawUnstaked,
+  hold,
+  openGroup,
+  probed,
+  probeRound,
+  suspectsOf,
+  takes,
+  ungrouped,
 } from "./decide.ts";
 import type { Replayed } from "./replay.ts";
 import { type Entry, emptyState, type Outcome, type Stack, type State } from "./store.ts";
@@ -128,7 +135,7 @@ describe("decide", () => {
         { "a+b+c+d": "red" },
         { probe: () => ({ kind: "start", file: "x.test.ts", runner: "docker" }) },
       ),
-      { kind: "probe", count: 4, file: "x.test.ts" },
+      { kind: "probe", count: 4, counts: [1, 2, 3, 4], file: "x.test.ts" },
     ],
     [
       "a failing test alone is started on the runner kind the red job was",
@@ -137,7 +144,7 @@ describe("decide", () => {
         { "a+b+c+d": "red" },
         { probe: () => ({ kind: "start", file: "x.test.ts", runner: "windows-suite" }) },
       ),
-      { kind: "probe", count: 4, file: "x.test.ts", runner: "windows-suite" },
+      { kind: "probe", count: 4, counts: [1, 2, 3, 4], file: "x.test.ts", runner: "windows-suite" },
     ],
     [
       "the test's runs alone going are waited for, with nothing pushed to queue",
@@ -175,7 +182,7 @@ describe("decide", () => {
           probe: () => ({ kind: "start", file: "x.test.ts", runner: "windows-suite" }),
         },
       ),
-      { kind: "probe", count: 4, file: "x.test.ts", runner: "windows-suite" },
+      { kind: "probe", count: 4, counts: [1, 2, 3, 4], file: "x.test.ts", runner: "windows-suite" },
     ],
     [
       "an entry whose failing tests run alone first is ejected on blame when they can't run alone",
@@ -1003,9 +1010,9 @@ const none = (): boolean => false;
 
 describe("stackOf", () => {
   const onto = (onto: string, e: Entry): Replayed => ({ kind: "tip", sha: `${onto}+${e.branch}` });
-  it("stacks up to 8 entries with no queue code in join order, each on the one before, skipping one that conflicts with those ahead of it or repeats their changes", () => {
-    const waiting = ["a", "b", "x", "c", "y", "d", "e", "f", "g", "h", "i"].map((b, i) =>
-      entry(i + 1, b),
+  it("stacks up to 20 entries with no queue code in join order, each on the one before, skipping one that conflicts with those ahead of it or repeats their changes", () => {
+    const waiting = ["a", "b", "x", "c", "y", ...Array.from({ length: 20 }, (_, i) => `d${i}`)].map(
+      (b, i) => entry(i + 1, b),
     );
     const replayed = (at: string, e: Entry): Replayed =>
       e.branch === "x"
@@ -1014,20 +1021,13 @@ describe("stackOf", () => {
           ? { kind: "empty" }
           : onto(at, e);
     const prefixes = stackOf("n", waiting, replayed, none);
-    expect(prefixes.map((p) => p.ids)).toEqual([
-      [1],
-      [1, 2],
-      [1, 2, 4],
-      [1, 2, 4, 6],
-      [1, 2, 4, 6, 7],
-      [1, 2, 4, 6, 7, 8],
-      [1, 2, 4, 6, 7, 8, 9],
-      [1, 2, 4, 6, 7, 8, 9, 10],
-    ]);
+    // 20 of the 23 that stack: entries 3 and 5 don't.
+    expect(prefixes.at(-1)?.ids).toEqual([1, 2, 4, ...Array.from({ length: 17 }, (_, i) => i + 6)]);
+    expect(prefixes.map((p) => p.ids.length)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
     expect(prefixes[3]).toEqual({
-      sha: "n+a+b+c+d",
+      sha: "n+a+b+c+d0",
       ids: [1, 2, 4, 6],
-      tips: ["n+a", "n+a+b", "n+a+b+c", "n+a+b+c+d"],
+      tips: ["n+a", "n+a+b", "n+a+b+c", "n+a+b+c+d0"],
     });
   });
 
@@ -1700,5 +1700,85 @@ describe("stackOrder", () => {
       "c",
       "d",
     ]);
+  });
+});
+
+describe("a red stack's failing test run alone, in rounds", () => {
+  // A stack of `size` whose entry `breaks` is the first to fail the test; each
+  // round's runs have ended by the time it is read.
+  const search = (size: number, breaks: number) => {
+    const tips = Array.from({ length: size }, (_, i) => `t${i + 1}`);
+    const runs = (tip: string) =>
+      tip !== "next" && Number(tip.slice(1)) >= breaks ? ("failed" as const) : ("passed" as const);
+    let asked = probeRound(0, size, true);
+    const rounds = [asked.length];
+    for (;;) {
+      const said = probed(
+        { file: "x.test.ts", at: NOW, tips, base: "next", asked },
+        runs,
+        NOW + MINUTE,
+      );
+      if (said?.kind !== "more") return { said, rounds };
+      asked = [...asked, ...said.counts];
+      rounds.push(said.counts.length);
+    }
+  };
+
+  it("names the entry that breaks it, wherever it stands in a stack of any size to 20, in at most two rounds of five runs", () => {
+    for (let size = 2; size <= 20; size++)
+      for (let breaks = 1; breaks <= size; breaks++) {
+        const { said, rounds } = search(size, breaks);
+        expect(said, `${breaks} of ${size}`).toEqual({ kind: "found", count: breaks });
+        expect(rounds.length).toBeLessThanOrEqual(2);
+        expect(Math.max(...rounds)).toBeLessThanOrEqual(5);
+      }
+  });
+});
+
+describe("suspectsOf", () => {
+  const on = (file: string, ...ids: ReadonlyArray<number>): Blame => ({
+    kind: "suspects",
+    file,
+    ids,
+  });
+  it("names each entry a failing test file points at, with its files, and no one once a file points at several or none", () => {
+    expect(suspectsOf([on("a.test.ts", 3), on("b.test.ts", 1), on("c.test.ts", 3)])).toEqual([
+      { id: 3, files: ["a.test.ts", "c.test.ts"] },
+      { id: 1, files: ["b.test.ts"] },
+    ]);
+    expect(suspectsOf([on("a.test.ts", 3), on("b.test.ts", 1, 2)])).toEqual([]);
+    expect(suspectsOf([on("a.test.ts", 3), { kind: "untouched", file: "b.test.ts" }])).toEqual([]);
+    expect(suspectsOf([])).toEqual([]);
+  });
+});
+
+describe("openGroup", () => {
+  const heldState = (entries: ReadonlyArray<Entry>) =>
+    hold(state(entries), "by hand: groups", NOW).state;
+
+  it("with a branch, opens the queue for it and what it joined --after alone, the rest waiting", () => {
+    const s = heldState([entry(1, "a"), entry(2, "p"), entry(3, "c", { after: "p" })]);
+    const opened = openGroup(s, "c").state;
+    expect(opened.stopped).toBeUndefined();
+    expect(opened.entries.filter((e) => takes(opened, e)).map((e) => e.branch)).toEqual(["p", "c"]);
+  });
+
+  it("takes a branch asked to go first that joins meanwhile, as it fixes what stops the group", () => {
+    const opened = openGroup(heldState([entry(1, "a")]), undefined).state;
+    expect(takes(opened, entry(2, "late"))).toBe(false);
+    expect(takes(opened, entry(3, "fix", { front: true }))).toBe(true);
+  });
+
+  it("goes on after a hold the queue made itself, but not after a new --stop", () => {
+    const opened = openGroup(heldState([entry(1, "a")]), undefined).state;
+    expect(go(hold(opened, "its runs said nothing", NOW, "sha").state).state.group).toEqual(
+      opened.group,
+    );
+    expect(go(hold(ungrouped(opened), "by hand: x", NOW).state).state.group).toBeUndefined();
+  });
+
+  it("is refused when the queue isn't held, or the branch doesn't wait", () => {
+    expect(openGroup(state([entry(1, "a")]), undefined).refused).toContain("isn't held");
+    expect(openGroup(heldState([entry(1, "a")]), "b").refused).toBe("b doesn't wait in the queue");
   });
 });

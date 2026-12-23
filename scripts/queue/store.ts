@@ -53,7 +53,7 @@ export const VERSION = 4;
 
 /**
  * What a run alone of a failing test runs on (manual.yml's `runner`): Linux,
- * the Windows machine kept for hunts (the journeys' kind), or the one the
+ * the Windows machine work branches' runs take (the journeys' kind), or the one the
  * gate's Windows suite runs on.
  */
 export type Runner = "docker" | "windows" | "windows-suite";
@@ -321,7 +321,7 @@ export interface Stack {
    */
   readonly cleared?: ReadonlyArray<number>;
   /**
-   * Its failing test `file` run alone (`manual.yml`): on each prefix's tip,
+   * Its failing test `file` run alone (`manual.yml`): on its prefixes' tips,
    * `tips[j - 1]` the tip of its first `j` entries, started at `at` (ms), on
    * the runner kind of the job that failed it (`runner`, Linux's when absent),
    * to name the entry that breaks it when no entry's changes do (`probed`).
@@ -332,6 +332,14 @@ export interface Stack {
     readonly file: string;
     readonly at: number;
     readonly tips: ReadonlyArray<string>;
+    /**
+     * The prefixes, by their count, whose tips it was run on so far: a search
+     * goes in rounds (decide.ts, `probeRound`).  Absent in a probe an older
+     * `land` started, which ran it on every tip at once.
+     */
+    readonly asked?: ReadonlyArray<number>;
+    /** The round after the first: when it started, in ms, and how many runs it has. */
+    readonly round?: { readonly at: number; readonly runs: number };
     /**
      * The control: `next`'s own tip when the probe started, which `file` ran
      * alone on too.  A file that fails there fails with no entry's changes,
@@ -405,6 +413,14 @@ export interface State {
     readonly why: string;
     readonly held?: true;
   };
+  /**
+   * The entries a held queue was opened for (`land --group`), and why it was
+   * held: only they go into stacks (decide.ts, `takes`), and once none of
+   * them can the queue is held for `why` again.  Absent while the queue is
+   * open to every entry, or held.  Needs no `VERSION` bump: every machine's
+   * driver runs next's copy.
+   */
+  readonly group?: { readonly ids: ReadonlyArray<number>; readonly why: string };
 }
 
 export const emptyState: State = {

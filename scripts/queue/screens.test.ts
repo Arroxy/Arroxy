@@ -20,9 +20,10 @@ import {
   SCREENS_TESTS,
   screensFor,
   SHARED_WINDOW_CODE,
-  shardsOf,
+  HEAD_START,
+  type Share,
   shareOf,
-  SUITE_SHARE,
+  sharesOf,
   type Shows,
   showsOf,
   STRINGS,
@@ -123,49 +124,27 @@ describe("the screens test files a change calls for", () => {
   });
 });
 
-describe("a queue run's two shares of its screens tests", () => {
+describe("a queue run's three shares of the screens tests", () => {
   // Hand-written weights, a file's weight standing for its time as in the gate.
   const weight = (f: string) => Number(/(\d+)\.test\.ts$/.exec(f)?.[1] ?? 0);
   const every = [60, 39, 38, 30, 27, 23, 19, 19, 16, 12, 10, 9, 8, 6, 5, 4].map(
     (n, i) => `packages/renderer/test/screens/f${i}-${n}.test.ts`,
   );
-  const total = every.reduce((t, f) => t + weight(f), 0);
+  const work = (fs: ReadonlyArray<string>) => fs.reduce((t, f) => t + weight(f), 0);
 
-  it("hold every file it is given once between them, whichever files the stack calls for", () => {
-    for (const files of [every, every.slice(3, 9), every.slice(-2), []]) {
-      const { a, b } = shardsOf(files, weight, every);
-      expect([...a, ...b].toSorted()).toEqual([...files].toSorted());
-    }
-  });
-
-  it("give the suite's own job less, so that with the rest of the suite it runs, both jobs end close together", () => {
-    const { a, b } = shardsOf(every, weight, every);
-    const work = (fs: ReadonlyArray<string>) => fs.reduce((t, f) => t + weight(f), 0);
-    expect(work(a)).toBeLessThan(work(b));
-    expect(Math.abs(work(a) + SUITE_SHARE * total - work(b))).toBeLessThanOrEqual(
-      Math.max(...every.map(weight)),
+  it("hold every file once between them, and end their jobs close together, each job's other work counted", () => {
+    const shares = sharesOf(every, weight);
+    expect(Object.values(shares).flat().toSorted()).toEqual([...every].toSorted());
+    const ends = (["a", "b", "c"] as const).map(
+      (s: Share) => HEAD_START[s] * work(every) + work(shares[s]),
     );
+    expect(Math.max(...ends) - Math.min(...ends)).toBeLessThanOrEqual(weight(every[2]!));
   });
 
-  it("are the same split however often each job works it out, and a job that can't read the run's choice runs every file whatever its share", () => {
-    const chosen = every.slice(2, 11);
-    const a = shareOf(chosen, "a", weight, every);
-    const b = shareOf(chosen, "b", weight, every);
-    expect(shareOf([...chosen].reverse(), "a", weight, every)).toEqual(a);
-    expect([...(a ?? []), ...(b ?? [])].toSorted()).toEqual([...chosen].toSorted());
-    // Only one of the system's jobs can't read the choice: every file still runs.
-    for (const [share, other] of [
-      ["a", b],
-      ["b", a],
-    ] as const) {
-      expect(shareOf(undefined, share, weight, every)).toBeUndefined();
-      expect(other?.length).toBeLessThan(chosen.length);
-    }
-    expect(shareOf(chosen, undefined, weight, every)).toEqual(chosen);
-  });
-
-  it("give a few files all to the screens job, as the suite's job is busy with the rest of the suite", () => {
-    expect(shardsOf(every.slice(-3), weight, every)).toEqual({ a: [], b: every.slice(-3) });
+  it("are none for a Windows job, every one for a job with no share, and the same however the files are listed", () => {
+    expect(shareOf(every, "none", weight)).toEqual([]);
+    expect(shareOf(every, undefined, weight)).toBeUndefined();
+    expect(shareOf(every.toReversed(), "b", weight)).toEqual(shareOf(every, "b", weight));
   });
 
   describe("as each job of a run works them out from its checkout", () => {
@@ -211,11 +190,10 @@ describe("a queue run's two shares of its screens tests", () => {
       const path = (f: string) => posix.join(SCREENS_TESTS, f);
       return { stubs: stubs.map(path), own: own.map(path), path };
     };
-    /** What the job of `shard` sets ARROXY_SCREENS to, on `next`, which calls for every file; undefined when it sets nothing. */
+    /** What the job of `shard` sets ARROXY_SCREENS to; undefined when it sets nothing. */
     const share = (shard: string): ReadonlyArray<string> | undefined => {
       const envFile = join(folder, `env-${shard}`);
       writeFileSync(envFile, "");
-      vi.stubEnv("GITHUB_REF_NAME", "next");
       vi.stubEnv("GITHUB_ENV", envFile);
       vi.stubEnv("SCREENS_SHARD", shard);
       vi.spyOn(console, "log").mockImplementation(() => {});
@@ -235,13 +213,11 @@ describe("a queue run's two shares of its screens tests", () => {
       expect(weight(own[0]!)).toBe(size(own[0]!));
     });
 
-    it("put files that run a module a few of them share in both jobs, and every file in one job", () => {
+    it("put files that run a module a few of them share in several jobs, and every file in one job", () => {
       const { stubs } = checkout("there");
-      const a = share("a") ?? [];
-      const b = share("b") ?? [];
-      expect([...a, ...b].toSorted()).toEqual([...readShows(folder).keys()].toSorted());
-      expect(stubs.filter((f) => a.includes(f)).length).toBeGreaterThan(0);
-      expect(stubs.filter((f) => b.includes(f)).length).toBeGreaterThan(0);
+      const shares = ["a", "b", "c"].map((s) => share(s) ?? []);
+      expect(shares.flat().toSorted()).toEqual([...readShows(folder).keys()].toSorted());
+      expect(shares.filter((s) => stubs.some((f) => s.includes(f))).length).toBeGreaterThan(1);
     });
 
     it("are every file in a job that can't weigh them, whatever its share", () => {

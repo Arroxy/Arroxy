@@ -217,6 +217,21 @@ describe("pnpm land: the queue", () => {
     expect(git(["log", "--format=%B", STATE_REF], main)).not.toContain("maybe a flake");
   });
 
+  it("two branches of a red stack that each broke a test of their own are both ejected on that one run, and the third lands on one more", async () => {
+    const f = fake();
+    f.breaks = [
+      { files: ["a.test.ts", "c.test.ts"], test: "a.test.ts\nc.test.ts" },
+      { files: ["a.test.ts"], test: "a.test.ts" },
+      { files: ["c.test.ts"], test: "c.test.ts" },
+    ];
+    const { results } = await whileRunGoes(f, ["a", "b", "c"]);
+
+    expect(results).toEqual([EJECTED, LANDED, EJECTED]);
+    // The held run, the stack of three, and b alone.
+    expect(f.queue()).toHaveLength(3);
+    expect(f.violations()).toEqual([]);
+  });
+
   it("a red stack's branch that neither changed nor reaches its failing test leaves the search at once: the halves are made of the branches that reach it, and it lands as any other once the search ends", async () => {
     commitFilesOnNext(XY);
     const f = fake();

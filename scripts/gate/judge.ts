@@ -7,16 +7,17 @@
 //   a push showed no run) is judged by the landing queue's own rule
 //   (`stackVerdict`): a run cancelled with no failure, or skipped, tested
 //   nothing and is passed over;
-// - a push to `next` or to a work branch is ignored: `next`'s run of a
-//   commit that passed on `queue` skips every row, and a work branch's
-//   run, Windows only where its files ask for it, is judged again by the
-//   queue's;
+// - a short check there, of a stack the app can't read (queue/short.ts),
+//   tested no system, so it is passed over too: a candidate that is such a
+//   landing gets its Linux and Windows suites from a dispatch at its commit;
+// - a push anywhere else is ignored: the gate runs on none, and `next`'s of
+//   before it stopped running skipped every row;
 // - every other run (a dispatch anywhere but `queue`: the gate's own, at the
 //   commit, and anyone else's) gets the strict rule: only `success` is
 //   green.
 //
-// A `screens.yml` run (every screens test, which a queue run may run only
-// some of) gets the strict rule too, and covers the systems whose verdict
+// A `screens.yml` run (every screens test, which a queue run runs on Linux
+// alone) gets the strict rule too, and covers the systems whose verdict
 // its own jobs posted on the commit (screens-run.ts), each linked to its
 // run: its matrix keeps a row to skip when there is nothing to run, so its
 // jobs' names don't say what ran.  Forgejo keeps only the latest status per
@@ -95,6 +96,9 @@ const systemOf = (jobName: string): System | undefined => {
 };
 
 const GOING: ReadonlySet<string> = new Set(["waiting", "running", "blocked"]);
+
+/** The one job of a queue run's short check (check.yml), in its name as Forgejo lists it. */
+const SHORT_JOB = ", linux short,";
 
 /** Whether a run in Forgejo's `status` may still end otherwise; any other status has ended. */
 export const isGoing = (status: string): boolean => GOING.has(status);
@@ -187,6 +191,16 @@ export const judgeCommit = <R extends Run>(
       const systems = [...new Set(Object.values(SYSTEM_OF_RUNNER))].filter((s) => ran.has(s));
       const attempts = Math.max(0, ...perJob.values());
       if (run.workflow_id === SCREENS_WORKFLOW) return [screensJudged(run, attempts, statuses)];
+      if (rule === "queue" && [...perJob.keys()].some((name) => name.includes(SHORT_JOB)))
+        return [
+          {
+            run,
+            rule,
+            systems: [],
+            verdict: isGoing(run.status) ? "going" : "passed_over",
+            why: "a short check: the full suite needs a run of check.yml at the commit",
+          },
+        ];
       const judged: Judged<R> = { run, rule, systems, ...verdictOf(run, rule, attempts, statuses) };
       return [judged];
     });

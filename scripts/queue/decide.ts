@@ -33,13 +33,24 @@
 
 import { CUT_SHORT, STILL_RUNNING } from "../vitest-progress.ts";
 import { DEADLINE_MS, NO_RUN_MS, NO_RUNNER_MS, type Verdict } from "../ci-wait.ts";
-import { HEADROOM_FAILED, ON_ELECTRON } from "../headroom.ts";
+import { HEADROOM_FAILED } from "../headroom.ts";
 import { scansChange } from "./imports.ts";
 import type { Replayed } from "./replay.ts";
 import type { Caller, Entry, Outcome, Runner, Stack, Starting, State } from "./store.ts";
 
-/** How many waiting entries one stack takes when none of them changes queue code (`isQueueCode`). */
-const STACK_SIZE = 8;
+/**
+ * How many waiting entries one stack takes when none of them changes queue
+ * code (`isQueueCode`): a day's finished branches, so they share one run.
+ */
+const STACK_SIZE = 20;
+
+/**
+ * How many of a red stack's tips one round runs its failing test alone on
+ * (`probeRound`): enough that two rounds name one entry of `STACK_SIZE`, few
+ * enough that a round ends in minutes on the Linux runners that take
+ * them, or on the one Windows runner.
+ */
+const ROUND_TIPS = 5;
 
 /** How many waiting entries one stack takes when any of them changes queue code. */
 const QUEUE_CODE_STACK_SIZE = 4;
@@ -86,7 +97,7 @@ export type Action =
   /**
    * The first entry alone on `next` is red: eject it.  Or, on blame, a red
    * prefix `count` larger than one whose failing test files exactly one of its
-   * entries changed (`soleSuspect`): eject entry `id`, whose changes touch
+   * entries changed (`suspectsOf`): eject entry `id`, whose changes touch
    * `blame`'s files, with no search; the others stay.  With `sha`, the same
    * blame by a red stack that is no longer a prefix (`View.reds`).
    */
@@ -138,13 +149,15 @@ export type Action =
     }
   /**
    * Red prefix `count`, whose failing test `file` no single entry's changes
-   * explain: start `file` alone on the tip of each of its prefixes
-   * (`Stack.probe`), on `runner`'s kind (the failed job's, `probeRunner`; Linux's
+   * explain: start `file` alone on the tips of its prefixes `counts`
+   * (`probeRound`, `Stack.probe`), on `runner`'s kind (the failed job's, `probeRunner`; Linux's
    * when absent), before another stack takes the time of a full run.
    */
   | {
       readonly kind: "probe";
       readonly count: number;
+      /** The prefixes whose tips it runs on, the smallest first; none with `controlOnly`. */
+      readonly counts: ReadonlyArray<number>;
       /** One file, or several, one a line. */
       readonly file: string;
       readonly runner?: Runner;
@@ -210,10 +223,11 @@ export interface View {
    */
   readonly parkable: (sha: string) => boolean;
   /**
-   * For a red prefix of two entries or more: the one entry whose changes
-   * touch every failing test file, and those files, when exactly one entry
-   * does (`soleSuspect`); undefined otherwise.  `aloneFirst` when those
-   * files run alone on each tip before it is ejected (`aloneFirst`).
+   * For a red prefix of two entries or more: the first entry still waiting
+   * of those its failing test files point at, and the files that point at it,
+   * when each file points at exactly one entry (`suspectsOf`); undefined
+   * otherwise.  `aloneFirst` when those files run alone on its tips before it
+   * is ejected (`aloneFirst`).
    */
   readonly culprit: (sha: string) =>
     | {
@@ -270,6 +284,8 @@ export type Probe =
       readonly kind: "start";
       readonly file: string;
       readonly runner: Runner;
+      /** A later round of a search under way: the prefixes left to tell apart (`probed`). */
+      readonly counts?: ReadonlyArray<number>;
       readonly base?: string;
       readonly controlOnly?: true;
     } & ProbeEnv)
@@ -291,7 +307,7 @@ export const PROBE_MS = 15 * 60_000;
  * What each tip beyond the first adds to that wait on a Windows runner kind,
  * whose one runner takes them one after the other: a run of one file took
  * about two minutes on the Windows suite's runner (measured), more on a cold
- * cache, and the journeys' kind shares its runner with the hunts.
+ * cache, and the journeys' kind shares its runner with work branches' runs.
  */
 const PROBE_WINDOWS_MS = 4 * 60_000;
 
@@ -302,12 +318,37 @@ export const probeWaitMs = (runner: Runner | undefined, tips: number): number =>
     : PROBE_MS + Math.max(0, tips - 1) * PROBE_WINDOWS_MS;
 
 /**
+ * The prefixes a round of a search runs the failing test alone on, to find
+ * the first to fail among those past `passed`, up to `failed`, which is the
+ * whole stack in the first round and fails already in a later one: all of
+ * them when they are `ROUND_TIPS` or fewer, else as many spread evenly, the
+ * whole stack's among them in the first round.
+ */
+export const probeRound = (
+  passed: number,
+  failed: number,
+  first: boolean,
+): ReadonlyArray<number> => {
+  // A later round knows `failed` fails: only those before it are left to run.
+  const last = first ? failed : failed - 1;
+  const left = last - passed;
+  if (left <= ROUND_TIPS) return Array.from({ length: left }, (_, i) => passed + 1 + i);
+  const parts = first ? ROUND_TIPS : ROUND_TIPS + 1;
+  return Array.from(
+    { length: ROUND_TIPS },
+    (_, i) => passed + Math.round(((i + 1) * (failed - passed)) / parts),
+  );
+};
+
+/**
  * What the runs of `probe`'s file on its tips say, given each tip's run
  * (`none` when no run showed): the runs going, while they may still show or
  * end; the first prefix to fail alone, which names its last entry, when the
- * whole stack failed alone too and every tip before it passed; `green` when
- * the whole stack's tip passed alone, whatever the other tips are still
- * running (the failure came of the full run, or a flake); else nothing.
+ * whole stack failed alone too and the tip right before it passed; the next
+ * round's prefixes (`more`) when tips not yet run lie between those two;
+ * `green` when the whole stack's tip passed alone, whatever the other tips
+ * are still running (the failure came of the full run, or a flake); else
+ * nothing.
  * With a control (`Stack.probe.base`), `next`: when the file failed alone
  * there, whatever the tips say, since an entry's tip failing it proves
  * nothing against it (queue runs 6066 and 6074 ejected the first entry of a
@@ -323,19 +364,23 @@ export const probed = (
   | { readonly kind: "going" }
   | { readonly kind: "green" }
   | { readonly kind: "next" }
+  | { readonly kind: "more"; readonly counts: ReadonlyArray<number> }
   | { readonly kind: "found"; readonly count: number }
   | undefined => {
   const control = probe.base === undefined ? undefined : runs(probe.base);
   if (control === "failed") return { kind: "next" };
-  const states = probe.tips.map(runs);
+  // An older land.ts ran every tip at once and says none of `asked`.
+  const asked = probe.asked ?? probe.tips.map((_, i) => i + 1);
+  const states = new Map(asked.map((n) => [n, runs(probe.tips[n - 1] ?? "")]));
   // The whole stack's tip decides, whatever the other tips are still saying:
   // passed alone, no tip is the first to fail, and a Windows runner takes the
   // runs one after the other, the whole stack's first, so the others may be
   // still going.  Without its failure no tip is the first to fail either.
-  const whole = states.at(-1);
+  const whole = states.get(probe.tips.length);
   if (whole === "passed") return { kind: "green" };
-  // The control is one more run for the runner to take.
-  const slots = probe.tips.length + (control === undefined ? 0 : 1);
+  // The control is one more run for the runner to take, in the first round.
+  const round = probe.round ?? { at: probe.at, runs: asked.length };
+  const slots = round.runs + (control === undefined || probe.round !== undefined ? 0 : 1);
   if (control !== undefined) {
     if (control !== "passed") {
       const wait = control === "running" || (control === "none" && now - probe.at < NO_RUN_MS);
@@ -346,16 +391,20 @@ export const probed = (
     // A lone entry's probe has no tip: next passing alone says nothing against the entry.
     if (probe.tips.length === 0) return undefined;
   }
-  const going =
-    states.includes("running") || (states.includes("none") && now - probe.at < NO_RUN_MS);
+  const said = [...states.values()];
+  const going = said.includes("running") || (said.includes("none") && now - round.at < NO_RUN_MS);
   if (whole !== undefined && whole !== "failed" && whole !== "running" && whole !== "none")
     return undefined;
-  if (going && now - probe.at < probeWaitMs(probe.runner, slots)) return { kind: "going" };
-  if (states.at(-1) !== "failed") return undefined;
-  const first = states.indexOf("failed");
-  return states.slice(0, first).every((s) => s === "passed")
-    ? { kind: "found", count: first + 1 }
-    : undefined;
+  if (going && now - round.at < probeWaitMs(probe.runner, slots)) return { kind: "going" };
+  if (whole !== "failed") return undefined;
+  const ordered = [...states].toSorted(([a], [b]) => a - b);
+  const at = ordered.findIndex(([, st]) => st === "failed");
+  if (!ordered.slice(0, at).every(([, st]) => st === "passed")) return undefined;
+  const failed = ordered[at]?.[0] ?? 0;
+  const passed = ordered[at - 1]?.[0] ?? 0;
+  return failed - passed === 1
+    ? { kind: "found", count: failed }
+    : { kind: "more", counts: probeRound(passed, failed, false) };
 };
 
 const since = (st: Stack | undefined): number | undefined => st?.dispatched ?? st?.pushed;
@@ -364,7 +413,7 @@ const since = (st: Stack | undefined): number | undefined => st?.dispatched ?? s
  * The one move the queue makes next.  A prefix whose `queue` run passed
  * lands, the largest first; a red first entry is ejected, and so is the
  * only entry of a larger red prefix that changed its failing tests' files,
- * without a search (`soleSuspect`), unless they run alone on each tip and
+ * without a search (`suspectsOf`), unless they run alone on each tip and
  * on next's first (`aloneFirst`); while `queue` has
  * a run going, or a push or dispatch of it whose run may still show (3
  * minutes), nothing is pushed: a push would cancel that run, and a stack
@@ -651,6 +700,7 @@ const stop = (v: View, sha: string, why: string): Action => ({
 const probeAction = (count: number, p: Extract<Probe, { kind: "start" }>): Action => ({
   kind: "probe",
   count,
+  counts: p.controlOnly === true ? [] : (p.counts ?? probeRound(0, count, true)),
   file: p.file,
   ...(p.runner === "docker" ? {} : { runner: p.runner }),
   ...(p.base === undefined ? {} : { base: p.base }),
@@ -697,6 +747,8 @@ export const stackOf = (
   replay: (onto: string, e: Entry) => Replayed,
   queueCode: (e: Entry) => boolean,
   opts: {
+    /** The entries this opening of the queue takes (`takes`); absent, every one. */
+    readonly takes?: (e: Entry) => boolean;
     /** Receives each parked entry that would replay to the commit it was parked on, which is skipped. */
     readonly skipped?: Array<Entry>;
     /** The search under way (`searchOf`): its red stack, and its suspects, the only entries taken. */
@@ -731,6 +783,7 @@ export const stackOf = (
   let small = false;
   for (const e of waiting) {
     if (out.length === (small ? QUEUE_CODE_STACK_SIZE : STACK_SIZE)) break;
+    if (opts.takes?.(e) === false) continue;
     // A branch joined `--after` another goes into a stack only behind the
     // parent's waiting entry, or once the parent has landed: it carries the
     // parent's commits, which it must not land by itself.
@@ -1154,7 +1207,7 @@ export const namesNoTest = (failures: ReadonlyArray<string>): boolean => {
   const lines = failures
     .filter((l) => /^\s/.test(l))
     .map((l) => l.trim())
-    .filter((l) => l !== "" && l !== ON_ELECTRON);
+    .filter((l) => l !== "");
   return lines.length > 0 && lines.every((l) => l.startsWith(CUT_SHORT));
 };
 
@@ -1217,11 +1270,6 @@ export const failureHeadlines = (failures: ReadonlyArray<string>): ReadonlyArray
       job = l.replace(/ failed:?\s*$/, "").trim();
       continue;
     }
-    // Says where the failures after it ran, not what any of them said.
-    if (l.trim() === ON_ELECTRON) {
-      open = undefined;
-      continue;
-    }
     if (l.trimStart().startsWith(CUT_SHORT)) {
       open = undefined;
       found.set(`${job}\0${l.trim()}`, { head: `${job}: ${l.trim()}` });
@@ -1270,7 +1318,7 @@ export const failingTests = (failures: ReadonlyArray<string>): ReadonlyArray<str
 /**
  * The kind of runner a test failed on, from the gate jobs that reported it:
  * the Windows suite's own when it did, else the Windows journeys' kind when
- * another Windows job did (the journeys or the screens job), else Linux's.
+ * another Windows job did, else Linux's.
  */
 const runnerOf = (jobs: ReadonlyArray<string>): Runner =>
   jobs.includes("windows suite")
@@ -1314,12 +1362,10 @@ const jobsFailing = (failures: ReadonlyArray<string>, file: string): ReadonlyArr
  * How a run alone of a red run's failing test files sets up their run, as the
  * gate's own step ran them (check.yml), so a failure only that setup makes
  * fails next's tip too and is read as next's (`probed`):
- * `runtime` Electron, as Windows runs the black-box suite's daemon, and as
- * Linux's journeys job does in its Electron pass, whose failures its report
- * puts after `ON_ELECTRON` (ci-gate.ts); `suite` when only the jobs that run
- * the suite's step (`linux suite`, `windows suite` and their `screens`
- * jobs) failed them, whose step has no
- * real tools set up and no virtual display (manual.yml's `like`).
+ * `runtime` Electron, as Windows runs the black-box suite's daemon; `suite`
+ * when only the jobs that run the suite's step (the suites' and the `screens`
+ * jobs) failed them, whose step has no real tools set up and no virtual
+ * display (manual.yml's `like`).
  */
 export interface ProbeEnv {
   readonly runtime?: "electron";
@@ -1330,14 +1376,13 @@ const SUITE_JOBS: ReadonlyArray<string> = [
   "linux suite",
   "windows suite",
   "linux screens",
-  "windows screens",
+  "linux screens 2",
 ];
 
 /**
  * What `files`, run alone on `runner`'s kind, are run with (`ProbeEnv`), from
- * `failures`.  One run takes one setup: files that failed on Node and on
- * Electron all run on Electron, and those the journeys' jobs failed too with
- * the real tools set up.
+ * `failures`.  One run takes one setup: files the journeys' jobs failed too
+ * run with the real tools set up.
  */
 export const probeEnv = (
   failures: ReadonlyArray<string>,
@@ -1347,12 +1392,8 @@ export const probeEnv = (
   const jobs = jobLines(failures).filter((j) =>
     failingFiles(j.lines).some((f) => files.includes(f)),
   );
-  const onElectron = jobs.some((j) => {
-    const at = j.lines.findIndex((l) => l.trim() === ON_ELECTRON);
-    return at >= 0 && failingFiles(j.lines.slice(at + 1)).some((f) => files.includes(f));
-  });
   return {
-    ...(runner !== "docker" || onElectron ? { runtime: "electron" as const } : {}),
+    ...(runner !== "docker" ? { runtime: "electron" as const } : {}),
     ...(jobs.length > 0 && jobs.every((j) => SUITE_JOBS.includes(j.name))
       ? { suite: true as const }
       : {}),
@@ -1360,7 +1401,7 @@ export const probeEnv = (
 };
 
 /**
- * Whether a red blamed on one entry (`soleSuspect`) runs its failing test
+ * Whether a red blamed on one entry (`suspectsOf`) runs its failing test
  * files alone on each tip and on next's before that entry is ejected: each
  * reaches the entry's changes only through what it imports, and only Windows
  * jobs failed it.  Such a test never ran on the entry's tree on Windows
@@ -1372,7 +1413,7 @@ export const aloneFirst = (
   blames: ReadonlyArray<Blame>,
   failures: ReadonlyArray<string>,
 ): boolean =>
-  blames.length > 0 &&
+  suspectsOf(blames).length === 1 &&
   blames.every((b) => {
     if (b.kind !== "suspects" || b.through !== true) return false;
     const jobs = jobsFailing(failures, b.file);
@@ -1631,29 +1672,35 @@ export const leftReds = (
     .map((st) => st.sha);
 };
 
+/** An entry a red stack's failing test files point at, and those files. */
+export interface Suspect {
+  readonly id: number;
+  readonly files: ReadonlyArray<string>;
+  /** Some of them import its changes rather than being among them (`Blame`'s `through`). */
+  readonly through?: true;
+}
+
 /**
- * The one entry a red stack's failing tests point at: every failing test
- * file is changed by `suspects` and they are one entry in all, which is
- * ejected on blame.  Undefined when a file is changed by no entry or by
- * several, or the entries differ between files, or no test file failed:
- * those keep the search's halving.
+ * The entries a red stack's failing tests point at, in the files' order:
+ * every failing test file is changed or reached by exactly one entry of it
+ * (`suspects`), and each such entry is ejected on blame, one move after the
+ * other, so a stack of many entries with two broken ones takes one more run
+ * rather than two.  None when a file points at no entry or at several, or no
+ * test file failed: those keep the search.
  */
-export const soleSuspect = (
-  blames: ReadonlyArray<Blame>,
-):
-  | { readonly id: number; readonly files: ReadonlyArray<string>; readonly through?: true }
-  | undefined => {
-  if (blames.length === 0) return undefined;
-  const ids = new Set<number>();
+export const suspectsOf = (blames: ReadonlyArray<Blame>): ReadonlyArray<Suspect> => {
+  const found = new Map<number, Suspect>();
   for (const b of blames) {
-    if (b.kind !== "suspects") return undefined;
-    for (const id of b.ids) ids.add(id);
+    const [id, ...rest] = b.kind === "suspects" ? b.ids : [];
+    if (b.kind !== "suspects" || id === undefined || rest.length > 0) return [];
+    const was = found.get(id);
+    found.set(id, {
+      id,
+      files: [...(was?.files ?? []), b.file],
+      ...(was?.through === true || b.through === true ? { through: true as const } : {}),
+    });
   }
-  const [id] = [...ids];
-  const through = blames.some((b) => b.kind === "suspects" && b.through === true);
-  return ids.size === 1 && id !== undefined
-    ? { id, files: blames.map((b) => b.file), ...(through ? { through: true as const } : {}) }
-    : undefined;
+  return [...found.values()];
 };
 
 /**
@@ -2104,22 +2151,44 @@ export const record = (
     case "probe": {
       const pr = p(action.count);
       const old = pr === undefined ? undefined : at(pr.sha);
+      if (pr === undefined) break;
+      const files = fileList(action.file);
+      const on = action.runner === undefined ? "" : ` on ${action.runner}`;
       // An older land.ts's run alone of a slow test (`probe.confirm`), or a
       // run again for no verdict, is over when a search starts: the search's
       // record takes its place.
       if (
-        pr === undefined ||
-        (old?.probe !== undefined &&
-          old.probe.confirm !== true &&
-          old.probe.noVerdict === undefined)
-      )
-        break;
-      const files = fileList(action.file);
-      const on = action.runner === undefined ? "" : ` on ${action.runner}`;
+        old?.probe !== undefined &&
+        old.probe.confirm !== true &&
+        old.probe.noVerdict === undefined
+      ) {
+        const search = old.probe;
+        const asked = search.asked ?? search.tips.map((_, i) => i + 1);
+        const more = action.counts.filter((n) => !asked.includes(n));
+        if (more.length === 0) break;
+        lines.push(
+          `run ${files} alone${on} on ${more.length} more of the ${action.count} tips of ${short(pr.sha)}'s stack, between the last to pass it and the first to fail it`,
+        );
+        return {
+          state: {
+            ...base,
+            stacks: upsert(base.stacks, {
+              ...old,
+              ...pr,
+              probe: {
+                ...search,
+                asked: [...asked, ...more].toSorted((a, b) => a - b),
+                round: { at: now, runs: more.length },
+              },
+            }),
+          },
+          lines,
+        };
+      }
       lines.push(
         action.controlOnly === true && action.base !== undefined
           ? `run ${files} alone${on} on next's tip ${short(action.base)}, to tell whether next itself is red, as no entry of ${short(pr.sha)}'s stack (${names(s, pr.ids)}) changed ${action.file.includes("\n") ? "them" : "it"}`
-          : `run ${files} alone${on} on each of the ${action.count} tips of ${short(pr.sha)}'s stack (${names(s, pr.ids)})${action.base === undefined ? "" : ` and on next's tip ${short(action.base)}`}, to find the entry that breaks it`,
+          : `run ${files} alone${on} on ${action.counts.length === action.count ? `each of the ${action.count}` : `${action.counts.length} of the ${action.count}`} tips of ${short(pr.sha)}'s stack (${names(s, pr.ids)})${action.base === undefined ? "" : ` and on next's tip ${short(action.base)}`}, to find the entry that breaks it`,
       );
       return {
         state: {
@@ -2134,6 +2203,7 @@ export const record = (
                 action.controlOnly === true
                   ? []
                   : prefixes.slice(0, action.count).map((x) => x.sha),
+              asked: action.counts,
               ...(action.base === undefined ? {} : { base: action.base }),
               ...(action.runner === undefined ? {} : { runner: action.runner }),
             },
@@ -2224,11 +2294,68 @@ export const record = (
     }
     case "held":
       return hold(s, action.why, now, action.sha);
-    case "idle":
+    case "idle": {
+      // The group the queue was opened for has landed or left it.
+      if (base.group === undefined) break;
+      const held = hold(ungrouped(base), base.group.why, now);
+      return { state: held.state, lines: [...lines, ...held.lines] };
+    }
     case "parked":
       break;
   }
   return { state: base, lines };
+};
+
+/**
+ * Whether the stacks take waiting entry `e`: any, but while the queue is open
+ * for a group (`openGroup`) only its entries, and one asked to go first
+ * (`front`), which comes to fix what stops them.
+ */
+export const takes = (s: State, e: Entry): boolean =>
+  s.group === undefined || e.front === true || s.group.ids.includes(e.id);
+
+/** `s` with entry `id` in the group of the entry `was`, whose place it takes. */
+const inPlaceOf = (s: State, was: number, id: number): State =>
+  s.group?.ids.includes(was) === true
+    ? { ...s, group: { ...s.group, ids: [...s.group.ids, id] } }
+    : s;
+
+/**
+ * Opens a held queue for one group (`land --group`): the entries that wait
+ * now, or `branch`'s alone, with those it joined `--after`.  They go into
+ * stacks as usual; a branch that joins later waits, and once the group has
+ * left the queue it is held again for the reason it was held.  Refused, with
+ * why, when the queue isn't held or nothing it names waits.
+ */
+export const openGroup = (
+  s: State,
+  branch: string | undefined,
+): Changed & { readonly refused?: string } => {
+  const no = (refused: string) => ({ state: s, lines: [], refused });
+  if (s.stopped?.held !== true)
+    return no("the queue isn't held, so every waiting branch goes already");
+  const waiting = s.entries.filter((e) => e.outcome === undefined);
+  const group: Array<Entry> = [];
+  if (branch === undefined) group.push(...waiting);
+  else
+    for (let b: string | undefined = branch; b !== undefined; b = group.at(-1)?.after) {
+      const e = waiting.find((w) => w.branch === b && !group.includes(w));
+      if (e === undefined) break;
+      group.push(e);
+    }
+  if (group.length === 0)
+    return no(branch === undefined ? "no branch waits" : `${branch} doesn't wait in the queue`);
+  const { why } = s.stopped;
+  const opened = go(s);
+  return {
+    state: { ...opened.state, group: { ids: group.map((e) => e.id), why: s.group?.why ?? why } },
+    lines: [
+      `the queue opens for ${names(
+        s,
+        group.map((e) => e.id),
+      )}, and is held again once ${group.length === 1 ? "it has" : "they have"} left it`,
+    ],
+  };
 };
 
 /**
@@ -2246,9 +2373,16 @@ export const hold = (s: State, why: string, now: number, sha = ""): Changed =>
         lines: [`held: ${why}`],
       };
 
+/** `s` open to every entry again, not to one group: what `land --stop` holds, so its `--go` opens all of it. */
+export const ungrouped = (s: State): State => {
+  const { group: _, ...rest } = s;
+  return rest;
+};
+
 /**
- * Lets a held queue move again (`land --go`); a queue not held is left as it
- * is.  A stack held for runs that said nothing of its code loses the record
+ * Lets a held queue move again (`land --go`), for every entry, those that
+ * join later included, or for the rest of the group it was open for when it
+ * held itself; a queue not held is left as it is.  A stack held for runs that said nothing of its code loses the record
  * of its run again, so it gets one more of its own, fresh.
  */
 export const go = (s: State): Changed => {
@@ -2294,6 +2428,7 @@ export const lostPush = (s: State, sha: string, holder: string): Changed => {
  */
 export const renew = (s: State, prefixes: ReadonlyArray<Prefix>): Changed => {
   const lines: Array<string> = [];
+  const renewed: Array<readonly [was: number, id: number]> = [];
   let seq = s.seq;
   const entries = s.entries.map((e): Entry => {
     if (e.outcome !== undefined || e.newer === undefined) return e;
@@ -2307,9 +2442,14 @@ export const renew = (s: State, prefixes: ReadonlyArray<Prefix>): Changed => {
       `renew ${e.branch}: ${short(newer.vetted)} takes the place of ${short(e.vetted)}, whose stacks failed`,
     );
     seq += 1;
+    renewed.push([e.id, seq]);
     return { ...rest, id: seq, vetted: newer.vetted, base: newer.base, took: e.id };
   });
-  return lines.length === 0 ? { state: s, lines } : { state: { ...s, seq, entries }, lines };
+  if (lines.length === 0) return { state: s, lines };
+  return {
+    state: renewed.reduce<State>((st, [was, id]) => inPlaceOf(st, was, id), { ...s, seq, entries }),
+    lines,
+  };
 };
 
 /** `entry` placed in `entries`: at the end, or right behind its parent's waiting entry and the entries already behind that. */
@@ -2466,11 +2606,7 @@ export const join = (
   const at = rest.indexOf(entry) + 1;
   const entries = [...rest.slice(0, at), ...followers, ...rest.slice(at)];
   return {
-    state: {
-      ...s,
-      seq: id,
-      entries,
-    },
+    state: inPlaceOf({ ...s, seq: id, entries }, waiting?.id ?? -1, id),
     lines: [
       first(
         waiting === undefined

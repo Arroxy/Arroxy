@@ -121,13 +121,13 @@ describe("pnpm land: the queue", () => {
   });
 
   it.each([
-    ["windows suite", "", "windows-suite", "electron", "suite"],
-    ["linux suite", "", "queue", "", "suite"],
-    ["linux journeys", " in its Electron pass", "queue", "electron", ""],
+    ["windows suite", "windows-suite", "electron", "suite"],
+    ["linux suite", "queue", "", "suite"],
+    ["linux screens 2", "queue", "", "suite"],
+    ["linux journeys", "queue", "", ""],
   ])(
-    "a red stack's failing test runs alone as the job that failed it ran it: a %s job's failure%s, on %s, asking for runtime '%s' and like '%s'",
-    async (job, where, runner, runtime, like) => {
-      const electron = where !== "";
+    "a red stack's failing test runs alone as the job that failed it ran it: a %s job's failure, on %s, asking for runtime '%s' and like '%s'",
+    async (job, runner, runtime, like) => {
       const f = fake();
       f.probes = true;
       f.breaks = [
@@ -135,7 +135,6 @@ describe("pnpm land: the queue", () => {
           files: ["b.test.ts"],
           test: "shared.test.ts",
           job,
-          ...(electron ? { electron: true as const } : {}),
         },
       ];
       const { results } = await whileRunGoes(f, ["a", "b"], true, sharing);

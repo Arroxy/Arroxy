@@ -65,7 +65,13 @@ export const openOptions = (
 };
 
 /** The parts of check.yml's full suite, as its jobs' names carry them. */
-const FULL_SUITE = ["linux suite", "linux journeys", "windows suite", "windows journeys"];
+const FULL_SUITE = [
+  "linux suite",
+  "linux journeys",
+  "windows suite",
+  "windows journeys",
+  "windows packaged",
+];
 
 /**
  * Why `commit` can't be a release's candidate opened on branch `branch` of

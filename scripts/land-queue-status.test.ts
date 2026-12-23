@@ -120,7 +120,7 @@ describe("pnpm land --status", () => {
     expect(text.slice(at)).toMatch(
       new RegExp(
         [
-          "^headroom: tests past 40% of their budget, and slow files that start late, in next's runs:",
+          "^headroom: tests past 40% of their budget, and slow files that start late, in the queue run of next's tip:",
           "  4\\.2 s of 5 s: a\\.test\\.ts > waits for its core \\(windows suite\\); last changed on next by a \\([0-9a-f]{10}\\)",
           "  3 s of 5 s: a\\.test\\.ts > starts \\(macos journeys\\); last changed on next by a \\([0-9a-f]{10}\\)",
           "  2\\.6 s of 5 s: a\\.test\\.ts > waits… \\(macos journeys\\); last changed on next by a \\([0-9a-f]{10}\\)",
@@ -246,78 +246,6 @@ describe("pnpm land --status", () => {
         new RegExp(
           `^  b\\.test\\.ts > waits \\(${job}\\): past 40% in 3 of its job's last 5 queue runs; last changed on next in [0-9a-f]{10} "b\\.test\\.ts: b"$`,
         ),
-      ),
-    ]);
-  });
-
-  it("shows the newest verdict of each job of the full screens run on next, a red one whole with its blame and a run that gave none as such, and names a screens test past 40% in 3 of its job's last 5 full runs as slow for good", async () => {
-    const f = fake();
-    // Six commits of next, each one an hourly run's, the newest first.
-    const shas: Array<string> = [];
-    for (const n of ["a", "b", "c", "d", "e", "f"]) {
-      commitOnNext(`${n}.test.ts`, n);
-      shas.unshift(remoteRef("refs/heads/next") ?? "");
-    }
-    f.workflowRuns = shas.map((sha, i) => ({
-      index_in_repo: 100 - i,
-      prettyref: "next",
-      workflow_id: "screens.yml",
-      commit_sha: sha,
-    }));
-    const job = "screens linux";
-    const verdict = (sha: string, status: string, description: string) => ({
-      context: `screens on next / ${job}`,
-      status,
-      target_url: link(Number.parseInt(sha.slice(0, 6), 16)),
-      description,
-    });
-    const blame = `failed: f.test.ts\nred since ${shas[0]!.slice(0, 10)}\nlandings since the last green run, ${shas[1]!.slice(0, 10)}:\n  ${shas[0]!.slice(0, 10)} f.test.ts: f`;
-    // The newest run on Windows ended before its tests ran; the one before was green.
-    f.statuses.set(shas[0]!, [
-      verdict(shas[0]!, "failure", blame),
-      {
-        ...verdict(shas[0]!, "error", "no verdict: the job ended before its tests ran"),
-        context: "screens on next / screens windows",
-      },
-    ]);
-    f.statuses.set(shas[1]!, [
-      verdict(shas[1]!, "success", "passed"),
-      { ...verdict(shas[1]!, "success", "passed"), context: "screens on next / screens windows" },
-    ]);
-    for (const sha of shas.slice(2)) f.statuses.set(sha, [verdict(sha, "success", "passed")]);
-    // a.test.ts past 40% in 3 of the 5 newest full runs, the sixth aside; b in 2.
-    const slow = (test: string) =>
-      ({ test, project: "screens", ms: 20_000, budget: 45_000 }) as Flagged;
-    const runs = [
-      ["a.test.ts > opens"],
-      ["b.test.ts > waits"],
-      ["a.test.ts > opens", "b.test.ts > waits"],
-      [],
-      ["a.test.ts > opens"],
-      ["b.test.ts > waits"],
-    ];
-    shas.forEach((sha, i) => {
-      const tests = (runs[i] ?? []).map(slow);
-      f.headroomSeen.set(sha, new Map([[job, encodeSeen(tests, 3000)]]));
-      f.headroom.set(sha, new Map([[job, tests.map(describeFlagged).join("\n")]]));
-    });
-
-    const look = f.caller(3);
-    await status(main, look.deps);
-
-    const at = look.lines.findIndex((l) => l.startsWith("screens on next:"));
-    expect(at).toBeGreaterThan(-1);
-    expect(look.lines.slice(at + 1, at + 8)).toEqual([
-      `  ${job}: red at ${shas[0]!.slice(0, 10)} ${link(Number.parseInt(shas[0]!.slice(0, 6), 16))}`,
-      ...blame.split("\n").map((l) => `    ${l}`),
-      `  screens windows: no verdict at ${shas[0]!.slice(0, 10)} ${link(Number.parseInt(shas[0]!.slice(0, 6), 16))}`,
-      `  screens windows: green at ${shas[1]!.slice(0, 10)} ${link(Number.parseInt(shas[1]!.slice(0, 6), 16))}`,
-    ]);
-    const slowAt = look.lines.findIndex((l) => l.startsWith("slow for good:"));
-    const rest = look.lines.slice(slowAt + 1);
-    expect(rest.slice(0, rest.findIndex((l) => !l.startsWith("  ")) >>> 0)).toEqual([
-      expect.stringMatching(
-        /^ {2}a\.test\.ts > opens \(screens linux\): past 40% in 3 of its job's last 5 full runs on next; last changed on next in [0-9a-f]{10} "a\.test\.ts: a"$/,
       ),
     ]);
   });

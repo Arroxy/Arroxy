@@ -2,7 +2,7 @@
 // and a stack with no verdict.  The fake Forgejo is land.fake.ts.
 
 import { describe, expect, it } from "vitest";
-import { holdQueue, land, LANDED, STILL_WAITING, status, waitFor } from "./land.ts";
+import { groupQueue, holdQueue, land, LANDED, STILL_WAITING, status, waitFor } from "./land.ts";
 import {
   after,
   branchWith,
@@ -39,6 +39,35 @@ describe("pnpm land: the 110 minutes end", () => {
     expect(await holdQueue(main, undefined, f.caller(4).deps)).toBe(LANDED);
     expect(await waitFor("a", main, f.caller(6).deps)).toBe(LANDED);
     expect(f.queue()).toHaveLength(1);
+  });
+
+  it("a held queue opened for a group lands what waits as one stack, holds itself again for the same reason, and leaves a branch that joined meanwhile waiting", async () => {
+    const f = fake();
+    const [a, b, late] = [branchWith("a"), branchWith("b"), branchWith("late")];
+    await holdQueue(main, "landing in groups", f.caller(2).deps);
+    for (const [n, dir] of [
+      ["a", a],
+      ["b", b],
+    ] as const)
+      expect(await land(n, { keep: false }, dir, f.caller(3).deps)).toBe(LANDED);
+    const opener = f.caller(4);
+    expect(await groupQueue(main, undefined, opener.deps)).toBe(LANDED);
+    expect(opener.lines.join("\n")).toContain("the queue opens for a, b");
+    expect(await land("late", { keep: false }, late, f.caller(5).deps)).toBe(LANDED);
+
+    expect(await waitFor("b", main, f.caller(6).deps)).toBe(LANDED);
+    expect(
+      await waitFor("late", main, { ...f.caller(7).deps, until: f.clock.now + 6 * MINUTE }),
+    ).toBe(STILL_WAITING);
+    expect(f.queue()).toHaveLength(1);
+    const { state } = readState(main);
+    expect(state.stopped).toMatchObject({ held: true, why: "by hand: landing in groups" });
+    expect(state.entries.find((e) => e.branch === "late")?.outcome).toBeUndefined();
+
+    // The next group takes it.
+    expect(await groupQueue(main, undefined, f.caller(8).deps)).toBe(LANDED);
+    expect(await waitFor("late", main, f.caller(9).deps)).toBe(LANDED);
+    expect(f.queue()).toHaveLength(2);
   });
 
   it("while Forgejo is out of reach: --wait still exits 6 on time, the entry staying", async () => {

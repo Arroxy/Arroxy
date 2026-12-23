@@ -9,6 +9,7 @@
 //   node scripts/land.ts                    make sure a driver moves the queue (--resume-gone: the same)
 //   node scripts/land.ts --withdraw <branch>  withdraw a landing that waits
 //   node scripts/land.ts --stop <why> | --go  hold the queue, or let it move again
+//   node scripts/land.ts --group [<branch>]   open a held queue for the branches waiting now, or one, then hold it again
 //   node scripts/land.ts --drive            the driver itself, which the others start
 //   node scripts/land.ts --help             print the usage
 //   pnpm land …                             the same
@@ -188,7 +189,7 @@
 //     git can't delete a checked-out branch.  A shell in a removed worktree
 //     must `cd` out of it: its folder is gone.  Then it writes the verdict.
 //
-// The queue.  Up to 8 waiting entries, in join order, or 4 when any of them
+// The queue.  Up to 20 waiting entries, in join order, or 4 when any of them
 // changes queue code (queue/decide.ts, `isQueueCode` and `stackOf`), are replayed onto
 // `next` one after another (scripts/queue/replay.ts): a commit whose parent
 // is unchanged is kept, so a lone branch on the `next` it left is its own
@@ -352,7 +353,18 @@
 // going ends on its own; --status shows when none is.  The queue holds
 // itself, with the same way out, when `queue` holds a run it never pushed:
 // another land queue, or a person, pushes `queue`.
-// --go: lets a held queue move again.  Both exit 0.
+// --go: lets a held queue move again, for the branches that join later too,
+// until the next --stop.  Both exit 0.
+//
+// --group [<branch>]: how a held queue lands a group of finished branches in
+// one run.  Branches join a held queue as any other and wait.  --group opens
+// it for those waiting now, one stack of them (up to 20, or 4 when one changes
+// queue code, the rest behind it), and the queue holds itself again, for the
+// same reason, once they have landed or left it; a branch that joins meanwhile
+// waits for the next group.  With a branch, it opens for that one alone, and
+// what it joined --after: a fix that can't wait for the group.  An entry asked
+// to go first goes too, whenever it joined, as it comes to fix what stops the
+// group.  Refused (3) when the queue isn't held or nothing it names waits.
 //
 // --front: the entry goes first, for the fix or quarantine of a test that
 // fails whoever is in a stack (CONTRIBUTING.md, Tests): once no stack's run
@@ -406,6 +418,7 @@
 //     <file>: <who it points at>            each failing test of a red one
 //   stopped: <why>                          the queue can't move on its own, and what to do
 //   held: <why>; pnpm land --go moves it again   the queue moves nothing until --go (--stop, or a run it never pushed)
+//   open for: <branches>; the queue is held again once they have left it: <why>   the rest of a --group
 //   drivers:                                (or "drivers: none recorded")
 //     <machine> pid <pid>, started <time>: running|gone   each driver the state records
 //   started a driver for the queue; its log: <file>      or what else `ensureDriven` found
@@ -415,7 +428,7 @@
 //     <time> unreviewed <branch> at <commit>: <why>
 //   failed join checks, last day:           each test that failed a join's check: refused the join, or, on Windows, reported it
 //     [triage today: ]<file> > <test>: <n> branches (<names>)   "triage today" when it failed two or more branches' checks
-//   headroom: tests past 40% of their budget, and slow files that start late, in next's runs
+//   headroom: tests past 40% of their budget, and slow files that start late, in the queue run of next's tip
 //     <time> of <limit>: <test> (<job>); <who last changed its file>
 //     <time>, not on vitest.config.ts's slowestFirst: <file> (<job>); <who last changed it>
 //     <job>: unreadable: <why>               its logs' tests couldn't be read
@@ -491,29 +504,19 @@ import { dirname, join, posix, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import {
-  isRunning,
-  OUTAGE_MS,
-  outageClock,
-  POLL_MS,
-  Refused,
-  type Run,
-  type Status,
-} from "./ci-wait.ts";
+import { isRunning, OUTAGE_MS, outageClock, POLL_MS, Refused, type Run } from "./ci-wait.ts";
 import { recentSeen, type Seen } from "./headroom-history.ts";
-import { jobOfVerdict, SCREENS_ROWS } from "./screens-run.ts";
+import { KEPT_MARK } from "./queue/kept-journeys.ts";
 import { diffNames, git, gitOk } from "./git.ts";
 import { pnpmSync } from "./launch.ts";
 import { realWorld, take } from "./heavy.ts";
 import {
   FAILING_RUNS,
   jobOfHeadroom,
-  decodeSeen,
   readCut,
   readFlagged,
   readUnlisted,
   RECENT_RUNS,
-  seenContext,
   seenKey,
   SHARE,
   UNREADABLE,
@@ -560,7 +563,11 @@ import {
   type RefusedWhere,
   renew,
   settle,
-  soleSuspect,
+  suspectsOf,
+  type Suspect,
+  openGroup,
+  takes,
+  ungrouped,
   namesNoTest,
   redIn,
   aloneFirst,
@@ -3020,11 +3027,11 @@ const explain = (
   readonly held: ReadonlyArray<string>;
   /** Whether `red` is one entry alone that failed a test another red stack holding it failed (`failedAlone`). */
   readonly alone: boolean;
-  /** The one entry every failing test file points at (`soleSuspect`). */
-  readonly sole: ReturnType<typeof soleSuspect>;
+  /** The entries its failing test files point at, when each points at one (`suspectsOf`). */
+  readonly suspects: ReadonlyArray<Suspect>;
   /** Every failing test file is changed by no entry of the stack, nor reached by what one changed, and no other red stack explains it: a lone entry's red then may be next's. */
   readonly unexplained: boolean;
-  /** `sole`'s files run alone on each tip and on next's before it is ejected (`aloneFirst`). */
+  /** The one suspect's files run alone on its tips and on next's before it is ejected (`aloneFirst`). */
   readonly aloneFirst: boolean;
 } => {
   const branchOf = (id: number) => s.entries.find((e) => e.id === id)?.branch ?? `#${id}`;
@@ -3073,11 +3080,13 @@ const explain = (
                 : "  no failing test named: read the run's log",
             ]),
         ...failureHeadlines(red.failures).map((h) => `  failed in ${h}`),
+        // The trial of the kept journeys is judged from the log these lines go to.
+        ...red.failures.flatMap((l) => (l.trim().startsWith(KEPT_MARK) ? [`  ${l.trim()}`] : [])),
       ],
       broken: broken.length > 0 ? broken.join("; ") : undefined,
       held: blames.flatMap((b) => (b.kind === "held" ? b.branches : [])),
       alone: failedAlone(red, reds),
-      sole: soleSuspect(blames),
+      suspects: suspectsOf(blames),
       unexplained: blames.length > 0 && blames.every((b) => b.kind === "untouched"),
       aloneFirst: aloneFirst(blames, red.failures),
     };
@@ -3087,7 +3096,7 @@ const explain = (
       broken: undefined,
       held: [],
       alone: false,
-      sole: undefined,
+      suspects: [],
       unexplained: false,
       aloneFirst: false,
     };
@@ -3247,7 +3256,11 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
           ordered,
           (onto, e) => replay(onto, e, main),
           (e) => isQueueCode(changedFiles(main, e), landCode(main)),
-          { skipped, ...(search === undefined ? {} : { search }) },
+          {
+            skipped,
+            takes: (e) => takes(state, e),
+            ...(search === undefined ? {} : { search }),
+          },
         );
         for (const sha of [
           ...prefixes.map((p) => p.sha),
@@ -3307,7 +3320,7 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
           const probe = state.stacks.find((st) => st.sha === p.sha)?.probe;
           for (const tip of [
             ...(probe?.base === undefined ? [] : [probe.base]),
-            ...(probe?.tips ?? []),
+            ...(probe?.tips.filter((_, i) => probe.asked?.includes(i + 1) ?? true) ?? []),
           ])
             if (!probeRuns.has(`${tip} ${probe?.at}`))
               probeRuns.set(
@@ -3378,10 +3391,13 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
               prefixes.find((x) => x.sha === sha) ?? state.stacks.find((x) => x.sha === sha);
             const red = p === undefined ? undefined : redOf(p);
             if (red === undefined || red.ids.length < 2) return undefined;
-            const { sole, aloneFirst } = explain(main, state, next, red, now);
-            if (sole === undefined || !red.ids.includes(sole.id)) return undefined;
-            if (!waiting.some((e) => e.id === sole.id)) return undefined;
-            return aloneFirst ? { ...sole, aloneFirst: true as const } : sole;
+            const { suspects, aloneFirst } = explain(main, state, next, red, now);
+            const first = suspects.find(
+              ({ id }) => red.ids.includes(id) && waiting.some((e) => e.id === id),
+            );
+            return first !== undefined && aloneFirst
+              ? { ...first, aloneFirst: true as const }
+              : first;
           },
           probe: (sha): Probe | undefined => {
             const p = prefixes.find((x) => x.sha === sha);
@@ -3408,6 +3424,10 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
             }
             const said = probed(probe, (tip) => probeRuns.get(`${tip} ${probe.at}`) ?? "none", now);
             if (said === undefined || said.kind === "going" || said.kind === "green") return said;
+            if (said.kind === "more") {
+              const start = searchStart(red.failures, state.stacks, sha);
+              return start?.kind === "start" ? { ...start, counts: said.counts } : undefined;
+            }
             if (said.kind === "next")
               return { kind: "next", file: probe.file, who: whoNext(probe.file) };
             const id = foundBy(prefixes, said.count, search);
@@ -3632,8 +3652,7 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
     // Each tip on a branch of its own, the failing test dispatched on it.  A
     // tip that can't be started shows no run, which `probed` gives up on.
     const at = t.state.stacks.find((st) => st.sha === tip(action.count))?.probe?.at ?? 0;
-    const tips =
-      action.controlOnly === true ? [] : prefixes.slice(0, action.count).map((p) => p.sha);
+    const tips = prefixes.filter((_, i) => action.counts.includes(i + 1)).map((p) => p.sha);
     // Next's own tip, the control, first: it names no entry, and a failure of
     // it makes the tips' runs worthless.  Then the whole stack's tip, which
     // decides, a Windows runner taking them in turn.  No run carries a
@@ -3731,7 +3750,7 @@ const describe = (m: Moved): string => {
     case "probe":
       if (a.controlOnly === true)
         return `${short(p(a.count)?.sha)} (${branches(p(a.count))}) failed in ${fileList(a.file)}, which none of its entries changed: running it alone${a.runner === undefined ? "" : ` on ${a.runner}`} on next's tip first, to tell whether next itself is red before ejecting anyone for it`;
-      return `${short(p(a.count)?.sha)} (${branches(p(a.count))}) failed in ${fileList(a.file)}: running it alone${a.runner === undefined ? "" : ` on ${a.runner}`} on each tip${a.base === undefined ? "" : " and on next's"}, to find the entry that breaks it${searching}`;
+      return `${short(p(a.count)?.sha)} (${branches(p(a.count))}) failed in ${fileList(a.file)}: running it alone${a.runner === undefined ? "" : ` on ${a.runner}`} on ${a.counts.length} of its ${a.count} tips${a.base === undefined ? "" : " and on next's"}, to find the entry that breaks it${searching}`;
     case "rerun":
       if (a.unnamed === true)
         return `${short(p(a.count)?.sha)} (${branches(p(a.count))}) failed with no failing test named (cut short, or its runners lost), which says nothing of any branch: ejecting no one and dispatching check.yml on queue for it again, once`;
@@ -3826,9 +3845,11 @@ const follow = async (main: string, d: LandDeps, each: (m: Moved) => boolean): P
         return why === undefined ? [] : [`${e.branch} is ${why}`];
       });
       d.out(
-        held.length === 0
-          ? "no entry waits in the queue"
-          : `no entry the queue can stack waits: ${held.join("; ")}`,
+        m.state.stopped?.held === true
+          ? `the group the queue was opened for has left it, so it is held again: ${m.state.stopped.why}`
+          : held.length === 0
+            ? "no entry waits in the queue"
+            : `no entry the queue can stack waits: ${held.join("; ")}`,
       );
       return LANDED;
     }
@@ -4259,6 +4280,10 @@ export const status = async (cwd: string, d: LandDeps): Promise<number> => {
         ? `held: ${state.stopped.why}; pnpm land --go moves it again`
         : `stopped: ${state.stopped.why}`,
     );
+  if (state.group !== undefined)
+    d.out(
+      `open for: ${branches(state.group.ids.filter((id) => ids.has(id)))}; the queue is held again once they have left it: ${state.group.why}`,
+    );
   if (state.drivers.length === 0) d.out("drivers: none recorded");
   else {
     d.out("drivers:");
@@ -4291,9 +4316,7 @@ export const status = async (cwd: string, d: LandDeps): Promise<number> => {
       );
   }
   if (next !== undefined) for (const l of await headroomOn(main, next, d)) d.out(l);
-  const timer = await timerVerdicts(d);
-  for (const l of screensOnNext(timer)) d.out(l);
-  if (next !== undefined) for (const l of await slowForGood(main, next, d, timer)) d.out(l);
+  if (next !== undefined) for (const l of await slowForGood(main, next, d)) d.out(l);
   return 0;
 };
 
@@ -4325,8 +4348,8 @@ const askedFirst = (
 
 /**
  * The tests past `SHARE` of their budget in `FAILING_RUNS` or more of their
- * job's latest `RECENT_RUNS` queue runs, for each job `next`'s run recorded
- * headroom for. These tests fail no run,
+ * job's latest `RECENT_RUNS` queue runs, for each job the run that passed
+ * `next`'s tip recorded headroom for. These tests fail no run,
  * and each is an item for whoever last changed its file.
  * Not one that no run saw past it since its file last changed on next:
  * that change may have split, renamed or sped it up.
@@ -4337,11 +4360,10 @@ const slowForGood = async (
   main: string,
   next: string,
   d: LandDeps,
-  timer: TimerVerdicts,
 ): Promise<ReadonlyArray<string>> => {
   const read = cachedStatuses(d);
   const slow: Array<{ line: string; times: number }> = [];
-  const count = async (job: string, recent: ReadonlyArray<Seen>, runs: string) => {
+  const count = async (job: string, recent: ReadonlyArray<Seen>) => {
     const named = new Map<string, string>();
     for (const r of recent)
       for (const s of await read(r.commit))
@@ -4363,7 +4385,7 @@ const slowForGood = async (
       if (times >= FAILING_RUNS)
         slow.push({
           times,
-          line: `  ${test} (${job}): past ${SHARE * 100}% in ${times} of its job's last ${recent.length} ${runs}; ${lastChanged(main, next, file, d.now())}`,
+          line: `  ${test} (${job}): past ${SHARE * 100}% in ${times} of its job's last ${recent.length} queue runs; ${lastChanged(main, next, file, d.now())}`,
         });
     }
   };
@@ -4371,7 +4393,7 @@ const slowForGood = async (
     const jobs = new Set(
       (await read(next)).flatMap((s) => {
         const job = jobOfHeadroom(s.context);
-        return job === undefined || timer.has(job) ? [] : [job];
+        return job === undefined ? [] : [job];
       }),
     );
     for (const job of jobs)
@@ -4382,14 +4404,6 @@ const slowForGood = async (
           { pushRuns: (page) => d.forgejo.pushRuns(page), statuses: read },
           { count: RECENT_RUNS, failed: () => {} },
         ),
-        "queue runs",
-      );
-    // The screens tests a queue run may not run: counted over the full runs on next.
-    for (const [job, verdicts] of timer)
-      await count(
-        job,
-        verdicts.flatMap((v) => v.seen ?? []).slice(0, RECENT_RUNS),
-        "full runs on next",
       );
   } catch {
     return [];
@@ -4422,98 +4436,9 @@ const cachedStatuses = (d: LandDeps) => {
   };
 };
 
-/** A verdict of the full screens run on next (screens-run.ts), with what it saw past 40%. */
-interface TimerVerdict {
-  readonly sha: string;
-  readonly status: Status;
-  readonly seen?: Seen;
-}
-
 /**
- * How many pages of screens.yml's runs `timerVerdicts` reads at most: 150
- * runs, six days or more of hourly runs, so six nights or more; each run's
- * statuses are one more call, so a job with no verdicts costs 150.
- */
-const TIMER_PAGES = 3;
-
-/** Each job of the full screens run on next, with its verdicts, the newest first. */
-type TimerVerdicts = ReadonlyMap<string, ReadonlyArray<TimerVerdict>>;
-
-/**
- * The verdicts of the full screens runs on `next` (screens.yml, the timer's
- * and any dispatch there), by job, the newest first; a commit whose run is
- * still going says nothing.  Read page by page until each job has
- * `RECENT_RUNS` verdicts with what they saw, which `slowForGood` counts, or
- * `TIMER_PAGES` pages are read: Linux runs hourly and Windows nightly, so
- * Windows' fifth night is some 100 runs back.  None when Forgejo can't say.
- */
-const timerVerdicts = async (d: LandDeps): Promise<TimerVerdicts> => {
-  const read = cachedStatuses(d);
-  const byJob = new Map<string, Array<TimerVerdict>>();
-  const enough = () =>
-    SCREENS_ROWS.every(
-      ({ job }) => (byJob.get(job) ?? []).filter((v) => v.seen !== undefined).length >= RECENT_RUNS,
-    );
-  const done = new Set<string>();
-  for (let page = 1; page <= TIMER_PAGES && !enough(); page++) {
-    try {
-      const runs = await d.forgejo.workflowRuns("screens.yml", page);
-      if (runs.length === 0) break;
-      for (const r of runs) {
-        const sha = r.commit_sha;
-        if (r.prettyref !== "next" || done.has(sha)) continue;
-        done.add(sha);
-        const all = await read(sha);
-        for (const status of all) {
-          const job = jobOfVerdict(status.context);
-          if (job === undefined || status.status === "pending") continue;
-          const record = all.find((s) => s.context === seenContext(job));
-          const keys = record === undefined ? undefined : decodeSeen(record.description);
-          const list = byJob.get(job) ?? [];
-          list.push({
-            sha,
-            status,
-            ...(record === undefined || keys === undefined ? {} : { seen: { keys, commit: sha } }),
-          });
-          byJob.set(job, list);
-        }
-        if (enough()) break;
-      }
-    } catch {
-      // A later page Forgejo couldn't give keeps the verdicts read before it.
-      if (page === 1) return new Map();
-      break;
-    }
-  }
-  return byJob;
-};
-
-/**
- * The newest verdict of each job of the full screens run on next: green as
- * a line, red whole, with what failed, the first red of its streak and the
- * landings since the last green run, for an item to be filed.
- */
-const screensOnNext = (timer: TimerVerdicts): ReadonlyArray<string> => {
-  if (timer.size === 0) return [];
-  const lines = [
-    "screens on next: every screens test, hourly on Linux and nightly on Windows (screens.yml), which fails no run; each red is an item for the landings it names (CONTRIBUTING.md, Tests):",
-  ];
-  for (const [job, verdicts] of [...timer].toSorted(([a], [b]) => a.localeCompare(b))) {
-    // A newer run that ended before its tests ran gave no verdict: said, beside the newest that did.
-    const none = verdicts[0]?.status.status === "error" ? verdicts[0] : undefined;
-    if (none !== undefined)
-      lines.push(`  ${job}: no verdict at ${short(none.sha)} ${none.status.target_url}`);
-    const v = verdicts.find((x) => x.status.status !== "error");
-    if (v === undefined) continue;
-    const red = v.status.status !== "success";
-    lines.push(`  ${job}: ${red ? "red" : "green"} at ${short(v.sha)} ${v.status.target_url}`);
-    if (red) for (const l of v.status.description.split("\n")) lines.push(`    ${l}`);
-  }
-  return lines;
-};
-
-/**
- * The tests past `SHARE` of their budget in `next`'s runs, the worst
+ * The tests past `SHARE` of their budget in the queue run that passed
+ * `next`'s tip, whose commit carries its statuses, the worst
  * job's time for each, then the files past `SLOW_FILE_MS` that
  * vitest.config.ts doesn't start first, the slowest first, each with
  * whoever last changed its file, each job whose logs couldn't be read for
@@ -4560,7 +4485,7 @@ const headroomOn = async (
   }
   if (worst.size === 0 && late.size === 0 && unread.length === 0) return [];
   return [
-    `headroom: tests past ${SHARE * 100}% of their budget, and slow files that start late, in next's runs:`,
+    `headroom: tests past ${SHARE * 100}% of their budget, and slow files that start late, in the queue run of next's tip:`,
     ...[...worst.values()]
       .toSorted((a, b) => b.share - a.share)
       .map((w) => `  ${w.line} (${w.job}); ${lastChanged(main, next, w.file, d.now())}`),
@@ -4605,15 +4530,26 @@ export const withdrawLanding = async (
   }
 };
 
+/** `land --group [<branch>]`: opens a held queue for one group (queue/decide.ts, `openGroup`). */
+export const groupQueue = (cwd: string, branch: string | undefined, d: LandDeps): Promise<number> =>
+  onState(d, async () => {
+    const t = await transact(mainOf(cwd), d.now, d.sleep, (s) => {
+      const r = openGroup(s, branch);
+      return { ...r, result: r };
+    });
+    if (t.result.refused !== undefined) {
+      d.err(`refused: ${t.result.refused}`);
+      return REFUSED;
+    }
+    for (const l of t.result.lines) d.out(l);
+    return LANDED;
+  });
+
 /** `land --stop <why>` with `why`, `land --go` without. */
-export const holdQueue = async (
-  cwd: string,
-  why: string | undefined,
-  d: LandDeps,
-): Promise<number> => {
-  try {
+export const holdQueue = (cwd: string, why: string | undefined, d: LandDeps): Promise<number> =>
+  onState(d, async () => {
     const t = await transact(mainOf(cwd), d.now, d.sleep, (s) => ({
-      ...(why === undefined ? go(s) : hold(s, `by hand: ${why}`, d.now())),
+      ...(why === undefined ? go(s) : hold(ungrouped(s), `by hand: ${why}`, d.now())),
       result: undefined,
     }));
     d.out(
@@ -4622,6 +4558,12 @@ export const holdQueue = async (
         : "the queue isn't held",
     );
     return LANDED;
+  });
+
+/** `call`, a command that only writes the state: refuses (3) when the state is another version's or out of reach. */
+const onState = async (d: LandDeps, call: () => Promise<number>): Promise<number> => {
+  try {
+    return await call();
   } catch (e) {
     if (e instanceof VersionMismatch) {
       d.err(`refused: ${e.message}`);
@@ -4871,7 +4813,7 @@ const UNREACHABLE_STATE =
   "Forgejo, which holds the landing queue's state, is out of reach, so nothing changed: run it again once Forgejo answers";
 
 const USAGE =
-  "usage: pnpm land <branch> [--keep] [--front | --after <parent>] [--closes <item>]... [--unreviewed <why>] [--hold] | pnpm land --verdict <branch> | pnpm land --wait <branch> | pnpm land --status | pnpm land | pnpm land --withdraw <branch> | pnpm land --stop <why> | pnpm land --go | pnpm land --help";
+  "usage: pnpm land <branch> [--keep] [--front | --after <parent>] [--closes <item>]... [--unreviewed <why>] [--hold] | pnpm land --verdict <branch> | pnpm land --wait <branch> | pnpm land --status | pnpm land | pnpm land --withdraw <branch> | pnpm land --stop <why> | pnpm land --go | pnpm land --group [<branch>] | pnpm land --help";
 
 /** A command of the header's usage, as `parseCommand` reads it from the arguments. */
 export type Command =
@@ -4887,7 +4829,8 @@ export type Command =
   | { readonly kind: "verdict"; readonly branch: string }
   | { readonly kind: "wait"; readonly branch: string }
   | { readonly kind: "withdraw"; readonly branch: string }
-  | { readonly kind: "hold"; readonly stop: string | undefined };
+  | { readonly kind: "hold"; readonly stop: string | undefined }
+  | { readonly kind: "group"; readonly branch: string | undefined };
 
 /** The command `args` names; `usage` for arguments the header's usage doesn't allow. */
 const parseCommand = (args: ReadonlyArray<string>): Command => {
@@ -4917,6 +4860,7 @@ const parsed = (args: ReadonlyArray<string>): Command => {
       "resume-gone": { type: "boolean", default: false },
       stop: { type: "string" },
       go: { type: "boolean", default: false },
+      group: { type: "boolean", default: false },
     },
     allowPositionals: true,
   });
@@ -4932,6 +4876,7 @@ const parsed = (args: ReadonlyArray<string>): Command => {
     resumeGone,
     values.stop !== undefined,
     values.go,
+    values.group,
   ].filter(Boolean).length;
   if (values.stop !== undefined && values.stop.trim() === "")
     throw new Error(`--stop takes why the queue is held, which every caller prints\n${USAGE}`);
@@ -4958,6 +4903,7 @@ const parsed = (args: ReadonlyArray<string>): Command => {
       (branch !== undefined || values.keep || values.front || values.after !== undefined)) ||
     ((values.withdraw || values.wait || values.verdict) &&
       (branch === undefined || values.keep || values.front || values.after !== undefined)) ||
+    (values.group && (values.keep || values.front || values.after !== undefined)) ||
     (values.hold && (branch === undefined || alone > 0)) ||
     (branch === undefined && (values.keep || values.front || values.after !== undefined))
   )
@@ -4965,6 +4911,7 @@ const parsed = (args: ReadonlyArray<string>): Command => {
   if (values.help) return { kind: "help" };
   if (values.status) return { kind: "status" };
   if (holding) return { kind: "hold", stop: values.stop };
+  if (values.group) return { kind: "group", branch };
   if (values.drive) return { kind: "drive" };
   if (resumeGone) return { kind: "ensure" };
   if (values.wait) return { kind: "wait", branch: branch ?? "" };
@@ -5030,6 +4977,9 @@ export const runCommand = async (c: Command, cwd: string, d: LandDeps): Promise<
     case "hold":
       ensure();
       return holdQueue(cwd, c.stop, e);
+    case "group":
+      ensure();
+      return groupQueue(cwd, c.branch, e);
     case "ensure":
       return ensureCommand(cwd, e);
     case "verdict":

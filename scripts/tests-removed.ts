@@ -4,14 +4,13 @@
 // takes away from the tests, and fails unless the range's commit messages
 // name it.
 //
-//   node scripts/tests-removed.ts [--branch <name>] [--before <sha>] [--head <rev>] [--base <rev>]
+//   node scripts/tests-removed.ts [--branch <name>] [--head <rev>] [--base <rev>]
 //   pnpm tests-removed          this branch since it left `next`
 //
 // The range.  On any branch but `next`, everything the branch added since it
 // left the newest `next` (scripts/git.ts), all its commit messages included,
 // whatever the push: a later push can't turn an earlier failure green.  On
-// `next` itself, the push: before..head when `before` is an ancestor of head,
-// else (a force push, a manual run) the last commit, HEAD~1..head.
+// `next` itself, the last commit, HEAD~1..head.
 // `--branch` defaults to the checked-out branch.  `--base` sets the range's
 // start, whatever the branch: `pnpm land` passes the commit of the waiting
 // parent a branch lands behind (`--after`), whose commits, and the tests
@@ -1046,21 +1045,6 @@ export const explain = (
   return { text: lines.join("\n"), ok: false };
 };
 
-/**
- * Where the checked range starts: on `next`, the push's `before` when it is
- * an ancestor of head, else the parent; on any other branch, where it left
- * `next`, so that every push checks the whole branch.
- */
-export const pickBase = (o: {
-  readonly branch: string;
-  readonly before: string;
-  readonly isAncestor: (sha: string) => boolean;
-}): "before" | "parent" | "next" => {
-  if (o.branch !== "next") return "next";
-  const usable = /^[0-9a-f]+$/.test(o.before) && !/^0+$/.test(o.before);
-  return usable && o.isAncestor(o.before) ? "before" : "parent";
-};
-
 // The range's changes to the files the guard reads, with renames followed
 // so a moved file compares with where it came from.
 const changes = (base: string, head: string): Array<FileChange> => {
@@ -1086,35 +1070,25 @@ const main = () => {
   const { values } = parseArgs({
     options: {
       branch: { type: "string" },
-      before: { type: "string", default: "" },
       head: { type: "string", default: "HEAD" },
       base: { type: "string" },
     },
   });
   const head = git(["rev-parse", values.head]).trim();
   const branch = values.branch ?? git(["rev-parse", "--abbrev-ref", "HEAD"]).trim();
-  const how = pickBase({
-    branch,
-    before: values.before,
-    isAncestor: (sha) => gitOk(["merge-base", "--is-ancestor", sha, head]),
-  });
   const base =
     values.base !== undefined
       ? git(["rev-parse", values.base]).trim()
-      : how === "before"
-        ? values.before
-        : how === "parent"
-          ? git(["rev-parse", `${head}~1`]).trim()
-          : nextBase(head);
+      : branch === "next"
+        ? git(["rev-parse", `${head}~1`]).trim()
+        : nextBase(head);
   const span = `${base.slice(0, 10)}..${head.slice(0, 10)}`;
   const range =
     values.base !== undefined
       ? `this branch since ${base.slice(0, 10)} (${span})`
-      : how === "before"
-        ? `the push ${span}`
-        : how === "parent"
-          ? `next's last commit (${span})`
-          : `this branch since it left next (${span})`;
+      : branch === "next"
+        ? `next's last commit (${span})`
+        : `this branch since it left next (${span})`;
   const messages = git(["log", "--format=%B%n", `${base}..${head}`]);
   // A range with no package.json, as a test's repo, has no scripts to follow.
   const manifest = (rev: string) =>

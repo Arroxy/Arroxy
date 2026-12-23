@@ -52,4 +52,11 @@ describe("judgeCommit", () => {
       expect(judgeCommit([r], [task(5, LINUX)], statuses)[0]?.verdict).toBe(verdict);
     },
   );
+
+  it("a queue run's short check covers no system, so it is no green of the candidate's", () => {
+    const short = "check (2, linux short, checks, short, queue, 20, 10)";
+    expect(judgeCommit([run(5, "success", "queue", "push")], [task(5, short)], [])).toMatchObject([
+      { verdict: "passed_over", systems: [] },
+    ]);
+  });
 });
