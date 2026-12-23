@@ -3055,21 +3055,6 @@ it("diagnostics show prints the versions, the machine, the tools, the core's not
     expect(r.printed).toContain(line);
 });
 
-it("a failed download's Report this is, in the terminal, the command that sends a report about it", async () => {
-  // Hand-written, modeled on a failed task's record (core tasks.ts, `taskRecord`).
-  const task = {
-    _tag: "task",
-    ref: { _tag: "task", id: "t-1" },
-    message: "One",
-    notices: [],
-    actions: [{ code: "report_download", params: { about: "t-1" }, message: "Report this" }],
-  };
-  const shown = await run(["task", "show", "t-1"], () => task);
-  expect(shown.printed).toContain(
-    "arroxy feedback send --about t-1 'What went wrong'  Report this",
-  );
-});
-
 // Once the update is down, the CLI offered Restart to update as a
 // command that could only fail, and didn't say where to do it.
 it("shows an action only a person can do as the app's, and running it says so and exits 1 sending nothing", async () => {
@@ -3588,8 +3573,7 @@ describe("vote", () => {
   });
 });
 
-// `--attach` takes WebP files and says how to make one otherwise; `--about`
-// names a download.
+// `--attach` takes WebP files and says how to make one otherwise.
 describe("feedback send", () => {
   // Hand-written: the container's first twelve bytes and a body, which is
   // all the command reads; the core checks and strips the rest.
@@ -3653,23 +3637,6 @@ describe("feedback send", () => {
       webp.toString("base64"),
       Buffer.concat([webp, Buffer.from("x")]).toString("base64"),
     ]);
-  });
-
-  it("--about sends the report the core shows for that download", async () => {
-    const ref = { _tag: "feedback", about: "t-1" };
-    const [action] = record.actions;
-    const edit = {
-      _tag: "edit",
-      batch: [{ ref, revision: "l1", patch: { diagnostics: "r1" } }],
-    };
-    const r = await run(["feedback", "send", "It stops at 99%", "--about", "t-1"], (m) =>
-      m === "get" ? { ...record, ref, actions: [{ ...action, call: edit }] } : sentReport,
-    );
-    expect(r.code).toBe(0);
-    expect(r.calls.find((c) => c.method === "get")?.payload).toMatchObject({ ref });
-    expect(r.calls.find((c) => c.method === "edit")?.payload).toMatchObject({
-      batch: [{ ref, patch: { message: "It stops at 99%" } }],
-    });
   });
 
   it("says before it sends which sites the diagnostics name, and nothing of them without the diagnostics", async () => {
