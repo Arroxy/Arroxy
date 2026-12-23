@@ -1,0 +1,600 @@
+<!-- Translated from README.md at 183c7993c1603d9aec67d3bf8c70ae162a734023. -->
+
+<div align="center">
+
+<img src="../../build/banners/en-5fc4c7252d.jpg" alt="Arroxy. Plak een link of kijk gewoon rond. Een geplakte link naar een video uit een afspeellijst, met de keuze tussen de video en de hele afspeellijst, naast Verkennen op de pagina van een kanaal" width="1200">
+
+# Arroxy
+
+Gratis opensource-downloader voor YouTube en duizenden andere sites, met een ingebouwde browser en een opdrachtregel. Voor Windows, macOS en Linux.
+
+<p>
+  <img src="https://img.shields.io/badge/Ingebouwde%20browser-30363d?style=flat" alt="Ingebouwde browser" height="22">
+  <img src="https://img.shields.io/badge/Aanmelden%20met%20je%20accounts-30363d?style=flat" alt="Aanmelden met je accounts" height="22">
+  <img src="https://img.shields.io/badge/Tot%208K-30363d?style=flat" alt="Tot 8K" height="22">
+  <img src="https://img.shields.io/badge/60%20fps-30363d?style=flat" alt="60 fps" height="22">
+  <img src="https://img.shields.io/badge/HDR-30363d?style=flat" alt="HDR" height="22">
+  <img src="https://img.shields.io/badge/Dolby--geluid-30363d?style=flat" alt="Dolby-geluid" height="22">
+  <img src="https://img.shields.io/badge/Deel%20van%20een%20video-30363d?style=flat" alt="Deel van een video" height="22">
+  <img src="https://img.shields.io/badge/Afspeellijsten%20en%20kanalen-30363d?style=flat" alt="Afspeellijsten en kanalen" height="22">
+  <img src="https://img.shields.io/badge/Shorts-30363d?style=flat" alt="Shorts" height="22">
+  <img src="https://img.shields.io/badge/MP3-30363d?style=flat" alt="MP3" height="22">
+  <img src="https://img.shields.io/badge/Ondertiteling-30363d?style=flat" alt="Ondertiteling" height="22">
+  <img src="https://img.shields.io/badge/SponsorBlock-30363d?style=flat" alt="SponsorBlock" height="22">
+  <img src="https://img.shields.io/badge/Opdrachtregel-30363d?style=flat" alt="Opdrachtregel" height="22">
+  <img src="https://img.shields.io/badge/Duizenden%20sites-30363d?style=flat" alt="Duizenden sites" height="22">
+</p>
+
+**Talen:** [Deutsch](README.de.md) · [English](../../README.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · **Nederlands** · [Polski](README.pl.md) · [Português (Brasil)](README.pt.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [简体中文](README.zh.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
+
+[**↓ Arroxy installeren**](#install) &nbsp;·&nbsp; [**Website**](https://arroxy.com)
+
+[Eerste keer starten op Windows](#windows-first-launch) · [Eerste keer starten op Linux](#linux-first-launch) · [Je download controleren](#check)
+
+[![Release](https://img.shields.io/github/v/release/Arroxy/arroxy?label=Release&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![Licentie](https://img.shields.io/badge/licentie-AGPL--3.0--or--later-blue)](../../LICENSE) ![Talen](https://img.shields.io/badge/talen-16-blue)
+
+Geen advertenties, geen account, geen betaalde versie en geen gebruikslimieten.
+
+[![Word lid van de Discord-community](https://img.shields.io/badge/Word%20lid%20van%20de%20Discord--community-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/ueGvXwQH8y)
+
+Bespaart Arroxy je tijd? Met een ⭐ help je anderen het te vinden.
+
+</div>
+
+Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) en [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md). Plak een link en je krijgt het juiste bestand, of surf in de app zelf en download de pagina waar je bent.
+
+## Inhoud
+
+- [✨ Wat je ermee kunt](#features)
+- [📥 Installeren](#install)
+- [🚀 Gebruiken](#use)
+- [🗺 Op komst](#coming)
+- [🔒 Privacy](#privacy)
+- [💬 Hulp en feedback](#help)
+- [🤝 Bijdragen](#contributing)
+- [📜 Voorwaarden](#terms)
+- [⚖ Licentie](#licence)
+
+## <a id="features"></a>✨ Wat je ermee kunt
+
+- **Plak een link, krijg het bestand.** Arroxy maakt verstandige keuzes voor je, dus voor een gewone download hoef je niets in te stellen. Wil je dat wel, dan is elke keuze één klik weg.
+
+  <p>
+  <img src="nl/several-dark.webp" alt="Vier links in één keer geplakt: vier video's van een kanaal, opgezocht en aangevinkt, één profiel voor allemaal en de knop “4 downloaden”">
+  </p>
+
+- **Surf in de app.** Verkennen is een ingebouwde browser: ga naar een pagina en download die met één klik.
+
+  <p>
+  <img src="nl/explore-dark.webp" alt="Verkennen op de pagina Video's van een kanaal, met de knop Downloaden naast het adres">
+  </p>
+
+- **Meld je één keer aan** om te downloaden wat je account mag zien, zoals privévideo's. Arroxy kan de aanmelding overnemen uit een browser die je gebruikt, uit een cookiebestand of uit Verkennen. Een site kan een account dat veel downloadt beperken of blokkeren, dus je kunt je beter aanmelden met een reserveaccount.
+- **Bewaar je voorkeuren als profiel**: video of alleen audio, kwaliteit, formaat, map. Kies per download een profiel of stel je standaardinstellingen in.
+
+  <p>
+  <img src="nl/profiles-dark.webp" alt="De profielkiezer bij het toevoegen: de videoprofielen, waarvan enkele voor tv's, en eenmalige wijzigingen voor alleen deze download">
+  </p>
+
+  <p>
+  <img src="nl/editor-dark.webp" alt="Het profiel 1080p-video in Profielen: de map, wat je downloadt, de hoogste kwaliteit en de ondertitelingstalen, met bij elke keuze waar die vandaan komt">
+  </p>
+
+- **Download een deel van een video**, of kies welke video's je van een afspeellijst of kanaal wilt.
+
+  <p>
+  <img src="nl/part-dark.webp" alt="Een tekencursus waarbij Arroxy vraagt welk deel je wilt: de hoofdstukken op een tijdlijn en in een lijst, of zelf een begin- en eindtijd typen">
+  </p>
+
+  <p>
+  <img src="nl/list-dark.webp" alt="Een afspeellijst waarbij Arroxy vraagt welke video's je wilt: vijf lessen aangevinkt, één profiel voor allemaal en de knop “5 video's downloaden”">
+  </p>
+
+  <p>
+  <img src="nl/perItem-dark.webp" alt="Dezelfde afspeellijst met een ander profiel voor sommige video's: de eerste les in 4K-video, twee als Alleen audio en de rest in 1080p-video">
+  </p>
+
+- **Houd zelf de regie.** Pauzeer en hervat downloads of probeer ze opnieuw. Heeft een download een beslissing van je nodig, bijvoorbeeld over de kwaliteit, dan vraagt hij erom en wacht hij.
+
+  <p>
+  <img src="nl/quality-dark.webp" alt="Een download die vraagt welke kwaliteit je wilt: elk formaat dat de site aanbiedt, geordend op resolutie en codec, in SDR en HDR, met de keuze van je profiel gemarkeerd">
+  </p>
+
+  <p>
+  <img src="nl/sound-dark.webp" alt="Een download die vraagt welke audio je wilt, in zeven talen met Engels als origineel, met de bitrate en grootte van elk spoor, en welke ondertiteling, in twaalf talen door mensen gemaakt">
+  </p>
+
+  <p>
+  <img src="nl/dolby-dark.webp" alt="Een concert waarbij Arroxy vraagt welke audio je wilt: sporen in Opus, AAC, Dolby Digital Plus en Dolby Digital">
+  </p>
+
+- **Gebruik het vanaf de opdrachtregel**, in een script of in de terminal van een AI-agent, met dezelfde downloads en dezelfde keuzes als in de app.
+- **Laat je AI-agent ermee werken.** Voeg Arroxy vanuit Agents met één klik toe aan een agent-app die MCP ondersteunt, zoals VS Code, LM Studio, Grok Build of, op Windows en macOS, Claude Desktop, of geef je codeeragent de prompt die daar staat. Je agent kan dan links en afspeellijsten downloaden, ze volgen tot de bestanden er zijn en ze pauzeren of opnieuw proberen. Voordat er iets wordt verwijderd, krijg jij de vraag of dat mag.
+
+### Alles wat het kan
+
+<details open>
+<summary><strong>🆕 Nieuw sinds Arroxy 0.7</strong></summary>
+
+- **Afbeeldingen en posts**, niet alleen video en audio: naast yt-dlp is er nu gallery-dl, dus je kunt ook downloaden van afbeeldingensites, uit galerijen en van sociale media. Kan de ene downloader een link niet lezen, dan is de volgende aan de beurt.
+- **Bestanden geordend voor je mediaserver**: kies een soort bibliotheek (Muziek, Podcasts, Series, Films, Cursussen, Kanalen en meer) en elke download komt in een eigen map met een passende naam, zoals `Artist/Album/03 Title`, desgewenst met `.nfo`-infobestanden en hoezen.
+
+  <p>
+  <img src="nl/library-dark.webp" alt="Waar de bestanden van het profiel Alleen audio terechtkomen als de soort bibliotheek Muziek is: een albummap met artiest en album, een bestandsnaam met tracknummer en titel, en een voorbeeld, An artist/An album/03 A track">
+  </p>
+
+- **De codec die je wilt, ook als de site die niet heeft**: kies AV1, VP9, H.264 of H.265 en zet **Converteren als de site het niet heeft** aan. Arroxy maakt er dan na de download H.264, H.265 of AV1 van, als het kan op je videokaart. De profielen voor tv's en om te delen doen dit al.
+
+  **Voor één video, via Eerst kiezen:** kies een codec en vink Converteren aan. Bij elk formaat dat de site niet in die codec heeft, staat dan vanuit welke codec Arroxy het converteert.
+
+  <p>
+  <img src="nl/convert-dark.webp" alt="De eigen keuzes van een video: H.265 gekozen en “Converteren naar H.265 als de site het niet heeft” aangevinkt; elk formaat is een H.265-bestand, met op de kaart “geconverteerd vanuit AV1” of “geconverteerd vanuit VP9”">
+  </p>
+
+  <details>
+  <summary><strong>Eén keer instellen, in een profiel of in Instellingen</strong></summary>
+
+  **In een profiel:** voor elke download met dat profiel.
+
+  <p>
+  <img src="nl/codec-dark.webp" alt="De beeldkeuzes van het profiel 1080p-video: H.265 gekozen als videocodec, “Converteren als de site het niet heeft” ingeschakeld, en de kwaliteit en snelheid van de conversie">
+  </p>
+
+  **In Instellingen › Downloads:** voor elke download, tenzij het profiel iets anders bepaalt.
+
+  <p>
+  <img src="nl/encoding-dark.webp" alt="Downloads in Instellingen, met de beeldkeuzes voor elke download: H.265 gekozen als videocodec, “Converteren als de site het niet heeft” ingeschakeld, en de kwaliteit en snelheid van de conversie">
+  </p>
+
+  </details>
+
+- **Meerdere audiotalen in één bestand**, elk als eigen spoor; standaard jouw taal en anders het origineel. AI-nagesynchroniseerde sporen en audiodescriptie worden overgeslagen, tenzij je erom vraagt.
+- **Een video die in een lijst staat**: Arroxy vraagt of je alleen die video wilt of de hele lijst.
+- **Lijstfilters**: houd alleen over wat past bij een periode, een lengte, een grootte of een taal, laat livestreams weg of neem juist alleen die, of download alleen de eerste paar die je nog niet hebt.
+
+  <p>
+  <img src="nl/filters-dark.webp" alt="De vraag bij een afspeellijst met de lijstkeuzes open: lengte, datum, weergaven, kanaaltabbladen, te bewaren onderdelen en grootte">
+  </p>
+
+- **Een profiel dat per site wordt onthouden**, zoals Alleen audio voor een muzieksite.
+- **Aanmeldingen per site**: kies waar de aanmelding van elke site vandaan komt (een browserprofiel, een cookiebestand of Verkennen) en wanneer die wordt gebruikt: alleen als het vereist is, ook voor een beter bestand of voor elke download.
+
+  <p>
+  <img src="nl/sites-dark.webp" alt="Sites, met de drie sites die daar zijn ingesteld: YouTube met de aanmelding uit Verkennen, ook gebruikt voor een beter bestand, Instagram met het profiel Afbeeldingen en TikTok met het profiel Om te delen">
+  </p>
+
+- **Downloads die wachten en vanzelf verdergaan**: zodra de verbinding terug is, of zodra een video die nog niet uit is, verschijnt.
+- **Splits een download in hoofdstukken**, elk als eigen genummerd bestand, en bewaar desgewenst ook het hele bestand.
+- **Voltooid, per site**: blader per site door wat je hebt gedownload en download opnieuw wat je wilt.
+- **Je eigen hulpprogramma's**: gebruik je eigen yt-dlp, gallery-dl of FFmpeg in plaats van de versies die Arroxy installeert.
+
+  <p>
+  <img src="nl/tools-dark.webp" alt="Hulpprogramma's die Arroxy gebruikt: yt-dlp, gallery-dl en FFmpeg, elk met de knop “Een eigen bestand gebruiken”, en een vak voor je eigen Tumblr-sleutel">
+  </p>
+
+- **De opdracht `arroxy`**: zie [Gebruiken](#use).
+- **Je AI-agent, via MCP**: voeg Arroxy vanuit **Agents** met één klik toe aan een agent-app zoals VS Code, LM Studio of, op Windows en macOS, Claude Desktop. Je agent downloadt dan voor je, volgt downloads en lost problemen op; je agent-app vraagt het je voordat hij iets verwijdert.
+- **Kom je van Arroxy 0.7?** Arroxy neemt je instellingen en profielen over, en jij kiest wat er meekomt. De oude gegevens worden alleen gelezen. Arroxy vertelt ook hoe je weer teruggaat.
+
+</details>
+
+<details open>
+<summary><strong>⚡ Elke dag</strong></summary>
+
+- **Download vanuit elke app.** Kopieer een link en druk op Ctrl+Shift+D (⇧⌘D op een Mac): Arroxy downloadt hem zonder het venster te openen. Je kunt de toetsen wijzigen. Staat je desktop zo'n sneltoets niet toe, plak de link dan in Arroxy.
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="hotkey-light.webp">
+    <img src="hotkey-dark.webp" alt="De downloadsneltoets, Ctrl+Shift+D op Windows en Linux en Shift+Cmd+D op macOS, naast de download die ermee is gestart in Downloads">
+  </picture>
+  </p>
+
+- **Gekopieerde links staan voor je klaar.** Een link die je in een andere app kopieert, komt in het vak voor nieuwe downloads te staan, klaar om op te zoeken. Met Ongedaan maken haal je hem weer weg.
+- **Plak waar je wilt** in het venster met Ctrl+V (⌘V op een Mac). Of plak een willekeurige tekst in **Meerdere links**, of sleep er een `.txt`-, `.csv`-, `.html`- of bladwijzerbestand naartoe: de links worden per site gegroepeerd en je vinkt uit wat je niet wilt.
+- **Het gaat door als het venster dicht is**, in het systeemvak (op een Mac in de menubalk), als je desktop dat heeft, en Arroxy kan vanzelf openen wanneer je inlogt.
+- **Je raakt niets kwijt bij afsluiten of bijwerken**: downloads worden gepauzeerd en gaan verder als je Arroxy weer start.
+- **Meldingen** wanneer een download je nodig heeft.
+
+</details>
+
+<details>
+<summary><strong>🧭 Verkennen</strong></summary>
+
+- Bekijk YouTube of een andere site in Arroxy en download de video, de lijst of het kanaal waar je bent, met je eigen profiel; met de pijl naast **Downloaden** kies je een ander.
+- Klik met de rechtermuisknop op een link op de pagina om die te downloaden.
+- De adresbalk opent een webadres of zoekt, met de zoekmachine die jij kiest.
+- Bekijk en verwijder de cookies van Verkennen per site.
+- **Advertenties blokkeren** op de pagina's in Verkennen, met één klik (staat eerst uit).
+- Downloads die een pagina zelf aanbiedt, lopen via Arroxy en komen in jouw mappen, en Verkennen volgt de verbindingsinstelling van Arroxy.
+- Een startpagina met de sites waarvan je het meest downloadt.
+
+</details>
+
+<details>
+<summary><strong>🎞 Kwaliteit en formaten</strong></summary>
+
+- Tot 8K, met de hoogste framesnelheid, en HDR als je dat liever hebt.
+- **Kies de kwaliteit**: elk formaat dat een video biedt, geordend op resolutie en codec, in SDR en HDR, met de keuze van je profiel gemarkeerd, en **Waarom deze keuze?** om te zien wat de doorslag gaf.
+- MP4, MKV of WebM, zonder conversie als de site de codec levert.
+- Conversiekwaliteit en -snelheid in gewone woorden, op de processor of de videokaart (NVIDIA, Intel, AMD, Apple).
+- Bij formaten staat wat ze echt zijn: AI-opgeschaald, met verhoogde bitrate, beschadigd of met watermerk. AI-opgeschaalde formaten worden overgeslagen zolang er een ander is dat voldoet.
+- Een melding als je met een aanmelding een betere kwaliteit of het originele bestand zou krijgen.
+
+</details>
+
+<details>
+<summary><strong>🔊 Audio</strong></summary>
+
+- **Alleen audio** als MP3, M4A, Opus, FLAC of WAV, of zoals de site het levert; Beste, Kleinste bestand of Verliesvrij.
+- Dolby- en surroundsporen als een video die heeft.
+- **Stabiel volume** (de versie die de site zelf gelijkmatiger maakt) en **Gelijke luidheid**.
+- Vierkante hoezen voor muziek en podcasts.
+
+</details>
+
+<details>
+<summary><strong>📝 Ondertiteling en extra's</strong></summary>
+
+- Ondertiteling als SRT, WebVTT of ASS, door mensen gemaakt of automatisch, in elke taal die de video heeft, of precies de sporen die je aanvinkt.
+- In de video, ernaast of in een ondertitelingsmap; **Alleen ondertiteling** downloadt niets anders.
+- **SponsorBlock**: laat sponsorsegmenten, intro's en andere delen staan, markeer ze als hoofdstukken of knip ze weg.
+- Deel van een video: kies hoofdstukken op een tijdlijn of typ de tijden; geknipt bij het dichtstbijzijnde keyframe, of precies.
+- Tags, hoofdstukken en de hoes worden in het bestand gezet; de miniatuur en beschrijving krijg je desgewenst als losse bestanden.
+- Een afspeellijstbestand (`.m3u`) bij de downloads van een lijst.
+
+</details>
+
+<details>
+<summary><strong>📁 Waar bestanden terechtkomen</strong></summary>
+
+- Elk soort download heeft een eigen map, of alles gaat naar één map.
+- Bestandsnamen zoals jij ze wilt, met velden als titel, uploader, datum, resolutie, lijsttitel, plaats in de lijst, serie, seizoen en aflevering, en mappen per kanaal, album of serie.
+- Is een naam al bezet, dan krijgt het bestand een nieuwe; een te lange naam wordt ingekort.
+- Staat een map op een schijf die offline of vol is, dan wachten downloads in plaats van te mislukken.
+
+</details>
+
+<details>
+<summary><strong>📋 Afspeellijsten, kanalen en lijsten</strong></summary>
+
+- Afspeellijsten, kanalen (Video's, Shorts, Eerdere livestreams, Podcasts, Afspeellijsten), albums, mixen, gelikete video's, Later bekijken, zoekresultaten, shows, feeds, galerijen en posts.
+- Een lijst in een lijst, zoals de afspeellijsten van een kanaal of de albums van een artiest, wordt ook doorlopen.
+- Kies hoeveel, welke en in welke volgorde, of vink ze zelf aan en geef sommige een ander profiel.
+- Wat je al hebt, wordt niet opnieuw gedownload.
+- Lange lijsten komen in delen, met **Meer ophalen** en **Alles ophalen**; Arroxy vraagt het je voordat het een heel groot aantal downloads start.
+
+</details>
+
+<details>
+<summary><strong>🎛 Profielen</strong></summary>
+
+- Ingebouwde profielen voor video (Beste kwaliteit, van 4K tot 480p, AV1 voor kleinere bestanden), voor tv's, om te delen, Alleen audio, Alleen ondertiteling, Afbeeldingen, Documenten en Alles.
+- Maak je eigen profielen, groepeer ze en geef ze pictogrammen; een ingebouwd profiel kun je dupliceren, verbergen of herstellen.
+- **Je standaardinstellingen** vullen aan wat een profiel openlaat; elke keuze kan op **Elke keer vragen** staan.
+- Bij elke keuze zie je waar die vandaan komt: Automatisch, je standaardinstellingen, het profiel of deze download.
+- Wijzig de keuzes van een download en werk daarmee het profiel bij, of sla ze op als een nieuw profiel.
+- Als je een profiel bewerkt, houden downloads in de wachtrij de keuzes waarmee ze zijn begonnen.
+
+</details>
+
+<details>
+<summary><strong>⏯ Downloads en bediening</strong></summary>
+
+- Pauzeren, hervatten, nu starten, terug in de rij zetten, opnieuw proberen en annuleren, of alle downloads in één keer pauzeren.
+- Selecteer er meerdere en doe er in één keer iets mee; zoek downloads en toon ze allemaal, alleen die op jou wachten of alleen die bezig zijn.
+- Toevoegen zonder te starten.
+- De details van elke download: de bestanden, de keuzes (te wijzigen zolang de download wacht) en de stappen.
+- Bij elke wachttijd staat de reden: geen vrije plek voor downloads, de verbinding, een schijf die vol of offline is, een site die vraagt om het rustiger aan te doen, een aanmelding.
+- Probeert het vanzelf opnieuw en wacht daar elke keer langer mee.
+- **Downloads tegelijk**, **Aantal links dat tegelijk wordt opgezocht** en **Conversies tegelijk**, een **Snelheidslimiet** voor alle downloads samen, en **Sites ontzien** om de verzoeken aan een site te spreiden.
+
+</details>
+
+<details>
+<summary><strong>✅ Voltooid</strong></summary>
+
+- Zoek in wat klaar is en bekijk de downloads van vandaag of van de afgelopen 7 of 30 dagen.
+- Weergeven in map, openen, het pad of de link kopiëren, openen op de site, of de bestanden naar de prullenbak (op een Mac de prullenmand) verplaatsen.
+- Voltooide downloads kunnen na 5 seconden uit de lijst verdwijnen; de bestanden blijven staan.
+
+</details>
+
+<details>
+<summary><strong>⌨ Opdrachtregel</strong></summary>
+
+- Alle downloads, instellingen, profielen en aanmeldingen, niet alleen links toevoegen.
+- Links uit een bestand of een pipe met `--from`; `--json` voor scripts.
+- Dezelfde vragen en antwoorden als in de app, in de terminal; en hulp die ook werkt als Arroxy niet draait en uitlegt hoe je het start.
+
+</details>
+
+<details>
+<summary><strong>🌐 Sites</strong></summary>
+
+- Duizenden sites uit de lijsten van [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) en [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md), met een eigen aanpak voor YouTube, Bandcamp, Bluesky, DeviantArt, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo en X.
+- Een video die in een webpagina is ingesloten: plak de pagina en je krijgt de video.
+- Trackinggegevens worden uit links gehaald.
+- Als een site weigert, zegt Arroxy in gewone taal waarom: geblokkeerd in jouw land, kopieerbeveiliging, een leeftijdscontrole, alleen voor leden, verwijderd.
+
+</details>
+
+<details>
+<summary><strong>⚙ Instellingen en updates</strong></summary>
+
+- Verbinden zoals deze computer, rechtstreeks of via een proxy (HTTP, HTTPS of SOCKS5).
+- 16 talen, met die van je systeem als je er zelf geen kiest; licht, donker of zoals het systeem; tekst en bedieningselementen zo groot als jij prettig vindt.
+- Zoeken in de instellingen, en een manier om op dit apparaat de oorspronkelijke instellingen van Arroxy terug te zetten.
+- Wat er nieuw is na een update, ook uit versies die je hebt overgeslagen; de hulpprogramma's worden bijgewerkt zonder nieuwe versie van Arroxy en gecontroleerd aan de hand van de handtekening van Arroxy.
+
+</details>
+
+#### 💻 Meer dan een schil om yt-dlp
+
+De meeste download-apps zijn een venster dat een yt-dlp-opdracht voor je typt. Arroxy niet. Een yt-dlp-opdracht wordt één keer uitgevoerd en is dan weg. Arroxy houdt alle downloads bij in één wachtrij die een herstart overleeft, en de app, de opdracht `arroxy` en je AI-agent delen die. Het spreidt verzoeken, zodat sites je minder snel blokkeren, en als ze dat toch doen, wacht het en probeert het vanzelf opnieuw. Het geeft een link door aan gallery-dl als yt-dlp die niet kan lezen, en het weet wat je al hebt gedownload. Gaat er iets mis, dan vertelt het je waarom en hoe je het oplost, in plaats van je met een lap tekst te laten zitten. Je krijgt dezelfde duizenden sites, zonder dat je een pagina vol opties hoeft te leren.
+
+## <a id="install"></a>📥 Installeren
+
+| Systeem | Download |
+| --- | --- |
+| Windows | [![Windows-installatieprogramma](https://img.shields.io/badge/Windows-Setup-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-win-x64-Setup.exe) [![Windows, zonder installatie](https://img.shields.io/badge/Windows-Zonder%20installatie-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-win-x64-Portable.exe) |
+| macOS | [![macOS, Apple silicon](https://img.shields.io/badge/macOS-Apple%20silicon-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-mac-arm64.dmg) [![macOS, Intel](https://img.shields.io/badge/macOS-Intel-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-mac-x64.dmg) |
+| Linux | [![Linux AppImage](https://img.shields.io/badge/Linux-AppImage-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-linux-x64.AppImage) [![Linux Flatpak](https://img.shields.io/badge/Linux-Flatpak-4A90D9?style=for-the-badge&logo=flathub&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-linux-x64.flatpak) [![Linux tar.gz](https://img.shields.io/badge/Linux-tar.gz-6B7280?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-linux-x64.tar.gz) |
+| Controlesommen | [![SHA256-controlesommen](https://img.shields.io/badge/SHA256-Controlesommen-4B5563?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/SHA256SUMS) |
+
+[**Alle bestanden van de nieuwste versie →**](https://github.com/Arroxy/arroxy/releases/latest)
+
+De versies voor Windows en Linux zijn voor 64-bitsprocessors van Intel en AMD (x64).
+
+- **Windows:** het installatieprogramma (Setup) installeert Arroxy; de versie zonder installatie (`Arroxy-win-x64-Portable.exe`) start meteen, maar bewaart je instellingen, aanmeldingen en downloadlijst op dezelfde plek als de geïnstalleerde versie, niet naast het bestand. Geen van beide is ondertekend, dus Windows kan je de eerste keer waarschuwen: zie [Eerste keer starten op Windows](#windows-first-launch).
+- **macOS:** Apple silicon voor Macs met een M-chip, Intel voor de andere. Open het bestand en sleep Arroxy naar Apps.
+- **Linux:** één opdracht installeert de AppImage met een menu-item en controleert die aan de hand van de controlesommen van de release:
+
+  ```sh
+  curl -fsSL https://raw.githubusercontent.com/Arroxy/arroxy/main/scripts/install.sh | sh
+  ```
+
+  Liever de Flatpak:
+
+  ```sh
+  curl -fsSL https://raw.githubusercontent.com/Arroxy/arroxy/main/scripts/install.sh | sh -s -- --flatpak
+  ```
+
+  Geen `curl`? Gebruik dan `wget -qO-` in plaats daarvan.
+
+Het installatieprogramma, de Mac-app en de AppImage werken zichzelf bij. De versie zonder installatie en de `tar.gz` vertellen je waar je de nieuwe versie vindt, en de Flatpak werk je bij met `flatpak update`.
+
+<details>
+<summary><strong><a id="windows-first-launch"></a>🪟 Eerste keer starten op Windows</strong></summary>
+
+De eerste keer dat je het installatieprogramma of de versie zonder installatie opent, kan Windows **“Windows heeft uw pc beveiligd”** melden. De Windows-versies van Arroxy zijn niet ondertekend, dus SmartScreen kent de uitgever niet. Dat alleen betekent niet dat er iets mis mee is. Zo ga je verder:
+
+<p align="center">
+  <img src="win-smartscreen-more-info.png" width="46%" alt="Windows heeft uw pc beveiligd, met de link Meer informatie (More info) gemarkeerd">
+  <img src="win-smartscreen-run-anyway.png" width="46%" alt="Hetzelfde venster na Meer informatie, met de knop Toch uitvoeren (Run anyway) gemarkeerd">
+</p>
+
+1. Klik op **Meer informatie** (More info).
+2. Klik op **Toch uitvoeren** (Run anyway).
+
+Ook Microsoft Defender ziet niet-ondertekende apps soms als verdacht. Als het bestand daardoor wordt verwijderd, zet je het terug via **Windows-beveiliging › Virus- en bedreigingsbeveiliging › Beveiligingsgeschiedenis**.
+
+Download Arroxy alleen van de [releasepagina](https://github.com/Arroxy/arroxy/releases/latest). Heb je het bestand ergens anders vandaan, verwijder het dan en download het daar opnieuw.
+
+| | Installatieprogramma (Setup) | Versie zonder installatie |
+| --- | :---: | :---: |
+| Wordt geïnstalleerd | Ja | Nee: start vanaf elke plek |
+| Werkt zichzelf bij | Ja | Nee: vertelt je waar je de nieuwe versie vindt |
+| In het menu Start | Ja | Nee |
+| Verwijderen | Via de instellingen van Windows | Zet **Arroxy openen wanneer je inlogt** uit in Instellingen en verwijder dan het bestand |
+| Instellingen, aanmeldingen en downloadlijst | `%LOCALAPPDATA%\Arroxy Core` | `%LOCALAPPDATA%\Arroxy Core` |
+| Opdracht `arroxy` | Ja | Nee |
+
+Welke van de twee je ook verwijdert, je instellingen, aanmeldingen en downloadlijst blijven in die map staan. Wil je die ook weg hebben, kies dan **Arroxy afsluiten** in het menu van het systeemvakpictogram en verwijder daarna `%LOCALAPPDATA%\Arroxy Core`.
+
+Wil je overstappen naar een andere pc, kies dan **Arroxy afsluiten** in het menu van het systeemvakpictogram en kopieer die map naar dezelfde plek op de nieuwe pc. Je instellingen en de aanmeldingen die je in Arroxy hebt gedaan, gaan mee. De downloadlijst ook, maar Arroxy houdt schijven uit elkaar en ziet die van de nieuwe pc als een andere: downloads van de oude pc worden getoond alsof ze op een niet-verbonden schijf staan, zelfs als je de bestanden meekopieert.
+
+</details>
+
+<details>
+<summary><strong><a id="linux-first-launch"></a>🐧 Eerste keer starten op Linux</strong></summary>
+
+De installatieopdracht hierboven zet de AppImage voor je klaar. Wil je zelf een gedownloade AppImage starten, maak die dan eerst uitvoerbaar:
+
+```sh
+chmod +x Arroxy-linux-x64.AppImage
+./Arroxy-linux-x64.AppImage
+```
+
+Opent hij nog steeds niet, dan mist je systeem misschien FUSE (`fuse3`, dat op de meeste desktops aanwezig is). Start hem dan zonder te koppelen:
+
+```sh
+./Arroxy-linux-x64.AppImage --appimage-extract-and-run
+```
+
+De `tar.gz` is dezelfde app zonder AppImage eromheen en heeft geen FUSE nodig: pak hem uit waar je wilt en start hem.
+
+```sh
+tar xzf Arroxy-linux-x64.tar.gz
+./Arroxy-linux-x64/arroxy-app
+```
+
+De Linux-versies zijn er alleen voor x64, dus ze werken niet op ARM-computers zoals een Raspberry Pi.
+
+</details>
+
+<details>
+<summary><strong><a id="check"></a>🔐 Je download controleren (SHA256)</strong></summary>
+
+Bij elke release staan de controlesommen in [`SHA256SUMS`](https://github.com/Arroxy/arroxy/releases/latest/download/SHA256SUMS), zodat je kunt nagaan of een bestand volledig en ongewijzigd is aangekomen: voer de opdracht voor jouw systeem uit op het gedownloade bestand. De controlesom die je krijgt, moet gelijk zijn aan die op de regel van dat bestand.
+
+- Windows: `certutil -hashfile Arroxy-win-x64-Setup.exe SHA256`
+- macOS: `shasum -a 256 Arroxy-mac-arm64.dmg`
+- Linux: `sha256sum Arroxy-linux-x64.AppImage`
+
+Wil je een second opinion, upload het bestand dan naar [VirusTotal](https://www.virustotal.com).
+
+</details>
+
+## <a id="use"></a>🚀 Gebruiken
+
+Plak in de app een link in het vak bij Downloads en druk op Enter. Arroxy toont de download in de wachtrij, vraagt het je als er iets te beslissen valt en verplaatst hem naar Voltooid als hij klaar is.
+
+<p>
+<img src="nl/downloads-dark.webp" alt="Downloads: het vak om links in te plakken, een afspeellijst die op jouw keuzes wacht, een afspeellijst van 60 video's waarvan er 14 klaar zijn, nog twee lopende downloads en twee in de rij">
+</p>
+
+<p>
+<img src="nl/done-dark.webp" alt="Voltooid: de 14 voltooide video's van een afspeellijst in één rij, vier andere voltooide downloads en het geopende menu van een rij met “Weergeven in map”">
+</p>
+
+Hetzelfde kan ook vanuit een terminal: PowerShell of Opdrachtprompt op Windows, elke shell op macOS en Linux.
+
+| Opdracht | Wat die doet |
+| --- | --- |
+| `arroxy add "<link>"` | Downloadt de link en volgt de download tot het einde |
+| `arroxy plan --look-up "<link>"` | Laat zien wat de link bevat, zonder te downloaden |
+| `arroxy task list` | Toont je downloads |
+| `arroxy --help` | Toont al het overige |
+
+Laat de aanhalingstekens staan: veel links bevatten een `&`, en dat teken heeft in een terminal een eigen betekenis.
+
+Het Windows-installatieprogramma, het Linux-installatiescript en de Homebrew-cask voegen de opdracht `arroxy` toe; de Mac-app en de `tar.gz` doen dat bij de eerste start. Open daarna een nieuwe terminal. Wordt de opdracht op Linux nog steeds niet gevonden, meld je dan af en weer aan. De versie zonder installatie, de Flatpak en een AppImage die je zelf hebt gedownload, voegen de opdracht niet toe.
+
+**Je AI-agent**, zonder iets te typen: open **Agents** in de app en voeg Arroxy met één klik toe aan de app van je agent, of kopieer de prompt die daar staat naar een codeeragent. Arroxy hoeft niet open te blijven: de eerste aanroep van de agent start het.
+
+Handmatig: voeg dit toe aan de MCP-servers in de instellingen van de agent-app. Waar `you` staat, vul je je eigen gebruikersnaam in. **Agents** toont de exacte vermelding voor jouw installatie.
+
+<details>
+<summary><strong>Windows</strong></summary>
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "C:\\Users\\you\\AppData\\Local\\Arroxy Core\\shell\\bin\\arroxy.exe",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Voor de versie zonder installatie is er geen vermelding, omdat die zich bij elke start in een nieuwe map uitpakt: gebruik het installatieprogramma.
+
+</details>
+
+<details>
+<summary><strong>macOS</strong></summary>
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "/Applications/Arroxy.app/Contents/MacOS/Arroxy",
+      "args": ["/Applications/Arroxy.app/Contents/Resources/app/dist/cli.js", "mcp"],
+      "env": { "ELECTRON_RUN_AS_NODE": "1" }
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><strong>Linux</strong></summary>
+
+Met het installatiescript (heb je de AppImage zelf gedownload, zet dan het pad van dat bestand in plaats van het laatste pad in het blok hieronder):
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "bash",
+      "args": ["-c", "exec -a arroxy \"$0\" mcp", "/home/you/.local/share/arroxy/Arroxy.AppImage"]
+    }
+  }
+}
+```
+
+Met de Flatpak (open Arroxy voordat je agent het gebruikt):
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "flatpak",
+      "args": [
+        "run",
+        "--env=ELECTRON_RUN_AS_NODE=1",
+        "--command=/app/main/arroxy-app",
+        "io.github.antonio_orionus.Arroxy",
+        "/app/main/resources/app/dist/cli.js",
+        "mcp"
+      ]
+    }
+  }
+}
+```
+
+Met de `tar.gz`, na de eerste start:
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "/home/you/.local/bin/arroxy",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+</details>
+
+## <a id="coming"></a>🗺 Op komst
+
+Wat er voor Arroxy gepland staat, in de volgorde waarin het er waarschijnlijk komt. Dezelfde lijst staat in de zijbalk van de app, onder Op komst.
+
+### Binnenkort
+
+- **Bibliotheek**: Alles wat je hebt gedownload, op één plek
+
+### Gepland
+
+- **Abonnementen**: Volg een kanaal of afspeellijst en ontvang de nieuwste video's
+- **Live**: Een livestream opnemen
+- **Externe toegang**: Gebruik Arroxy vanaf je telefoon of een andere computer
+- **Zelf hosten**: Draai Arroxy op een NAS of een thuisserver
+- **Browserextensie**: Stuur de pagina waarop je bent naar Arroxy
+
+### Later
+
+Er zijn nog geen datums bekend.
+
+- **Studio**: Bewerk wat je hebt gedownload
+- **Automatiseringen**: Iets doen na een download
+- **Plug-ins**: Geef Arroxy meer mogelijkheden
+- **Stemscheiding**: Splits een nummer in stem en muziek
+- **Nummerherkenning**: Ontdek welk nummer het is
+
+## <a id="privacy"></a>🔒 Privacy
+
+Arroxy werkt zonder account en bewaart je downloads, profielen en aanmeldingen op je computer. Het verstuurt anonieme gebruiksrapporten: waar de wet dat vereist, vraagt het eerst toestemming; elders laat het je dat weten, en je kunt ze altijd uitzetten. Feedback wordt alleen verstuurd als je op Versturen klikt, en het formulier laat precies zien wat erin staat.
+
+## <a id="help"></a>💬 Hulp en feedback
+
+Werkt er iets niet of mis je iets? Gebruik **Feedback** in de zijbalk van de app, [open een issue](https://github.com/Arroxy/arroxy/issues) of stel je vraag op [Discord](https://discord.gg/ueGvXwQH8y). Vermeld welk systeem je gebruikt en wat je hebt gedaan.
+
+Doneren is vrijwillig; zie [DONATE.md](../../DONATE.md).
+
+## <a id="contributing"></a>🤝 Bijdragen
+
+In [CONTRIBUTING.md](../../CONTRIBUTING.md) staat hoe Arroxy is gebouwd en welke regels voor elke wijziging gelden. [GLOSSARY.md](../../GLOSSARY.md) bevat de begrippen en [DESIGN.md](../../DESIGN.md) beschrijft hoe de schermen eruitzien.
+
+## <a id="terms"></a>📜 Voorwaarden
+
+Arroxy downloadt wat jij opgeeft. Je bent zelf verantwoordelijk voor wat je downloadt en voor het naleven van de voorwaarden van elke site en de wetten van het land waar je woont. Arroxy is gebouwd op [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl) en [FFmpeg](https://ffmpeg.org).
+
+## <a id="licence"></a>⚖ Licentie
+
+[GNU AGPL v3 of nieuwer](../../LICENSE).

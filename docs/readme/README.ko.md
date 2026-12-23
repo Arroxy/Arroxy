@@ -1,0 +1,600 @@
+<!-- Translated from README.md at 183c7993c1603d9aec67d3bf8c70ae162a734023. -->
+
+<div align="center">
+
+<img src="../../build/banners/en-5fc4c7252d.jpg" alt="Arroxy. 링크를 붙여 넣거나 그냥 둘러보세요. 재생목록에 있는 동영상의 링크를 붙여 넣자 동영상만 받을지 재생목록 전체를 받을지 고르는 화면과, 채널 페이지를 연 ‘탐색’" width="1200">
+
+# Arroxy
+
+YouTube를 비롯한 수천 개 사이트를 지원하는 무료 오픈 소스 다운로더입니다. 브라우저가 내장되어 있고 명령줄에서도 쓸 수 있습니다. Windows, macOS, Linux를 지원합니다.
+
+<p>
+  <img src="https://img.shields.io/badge/내장%20브라우저-30363d?style=flat" alt="내장 브라우저" height="22">
+  <img src="https://img.shields.io/badge/내%20계정으로%20로그인-30363d?style=flat" alt="내 계정으로 로그인" height="22">
+  <img src="https://img.shields.io/badge/최대%208K-30363d?style=flat" alt="최대 8K" height="22">
+  <img src="https://img.shields.io/badge/60%20fps-30363d?style=flat" alt="60 fps" height="22">
+  <img src="https://img.shields.io/badge/HDR-30363d?style=flat" alt="HDR" height="22">
+  <img src="https://img.shields.io/badge/Dolby%20오디오-30363d?style=flat" alt="Dolby 오디오" height="22">
+  <img src="https://img.shields.io/badge/동영상%20일부만-30363d?style=flat" alt="동영상 일부만" height="22">
+  <img src="https://img.shields.io/badge/재생목록%20및%20채널-30363d?style=flat" alt="재생목록 및 채널" height="22">
+  <img src="https://img.shields.io/badge/Shorts-30363d?style=flat" alt="Shorts" height="22">
+  <img src="https://img.shields.io/badge/MP3-30363d?style=flat" alt="MP3" height="22">
+  <img src="https://img.shields.io/badge/자막-30363d?style=flat" alt="자막" height="22">
+  <img src="https://img.shields.io/badge/SponsorBlock-30363d?style=flat" alt="SponsorBlock" height="22">
+  <img src="https://img.shields.io/badge/명령줄-30363d?style=flat" alt="명령줄" height="22">
+  <img src="https://img.shields.io/badge/수천%20개%20사이트-30363d?style=flat" alt="수천 개 사이트" height="22">
+</p>
+
+**언어:** [Deutsch](README.de.md) · [English](../../README.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [简体中文](README.zh.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · **한국어**
+
+[**↓ Arroxy 설치**](#install) &nbsp;·&nbsp; [**웹사이트**](https://arroxy.com)
+
+[Windows에서 처음 실행하기](#windows-first-launch) · [Linux에서 처음 실행하기](#linux-first-launch) · [다운로드한 파일 확인](#check)
+
+[![릴리스](https://img.shields.io/github/v/release/Arroxy/arroxy?label=릴리스&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![라이선스](https://img.shields.io/badge/라이선스-AGPL--3.0--or--later-blue)](../../LICENSE) ![언어](https://img.shields.io/badge/언어-16-blue)
+
+광고도, 회원 가입도, 유료 요금제도, 사용량 제한도 없습니다.
+
+[![Discord 커뮤니티 참여](https://img.shields.io/badge/Discord%20커뮤니티%20참여-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/ueGvXwQH8y)
+
+Arroxy 덕분에 시간을 아꼈다면 ⭐를 눌러 주세요. 다른 사람들이 Arroxy를 찾는 데 도움이 됩니다.
+
+</div>
+
+동영상과 음악은 물론 그 밖의 것까지, [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md)와 [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md)의 지원 목록에 있는 모든 사이트에서 다운로드할 수 있습니다. 링크를 붙여 넣으면 알맞은 파일을 받을 수 있고, 앱 안에서 사이트를 둘러보다가 보고 있는 페이지를 바로 다운로드할 수도 있습니다.
+
+## 목차
+
+- [✨ 주요 기능](#features)
+- [📥 설치](#install)
+- [🚀 사용 방법](#use)
+- [🗺 앞으로 나올 기능](#coming)
+- [🔒 개인정보 보호](#privacy)
+- [💬 도움말 및 피드백](#help)
+- [🤝 기여하기](#contributing)
+- [📜 이용 조건](#terms)
+- [⚖ 라이선스](#licence)
+
+## <a id="features"></a>✨ 주요 기능
+
+- **링크만 붙여 넣으면 파일을 받을 수 있습니다.** 옵션은 Arroxy가 알아서 무난하게 고르므로 평소에는 따로 정할 것이 없습니다. 바꾸고 싶을 때는 어떤 옵션이든 클릭 한 번이면 열립니다.
+
+  <p>
+  <img src="ko/several-dark.webp" alt="한꺼번에 붙여 넣은 링크 4개. 한 채널의 동영상 4개가 조회되어 모두 선택되어 있고, 모든 링크에 같은 프로필이 지정되어 있으며, ‘다운로드 4개’ 버튼이 보인다">
+  </p>
+
+- **앱 안에서 둘러보세요.** ‘탐색’은 내장 브라우저입니다. 원하는 페이지로 가서 클릭 한 번으로 다운로드하세요.
+
+  <p>
+  <img src="ko/explore-dark.webp" alt="채널의 동영상 페이지를 연 ‘탐색’. 주소 옆에 ‘다운로드’ 버튼이 있다">
+  </p>
+
+- **한 번만 로그인하면** 비공개 동영상처럼 내 계정으로 볼 수 있는 것을 다운로드할 수 있습니다. 로그인은 평소 쓰는 브라우저, 쿠키 파일 또는 ‘탐색’에서 가져옵니다. 다운로드를 많이 하는 계정은 사이트에서 제한하거나 차단할 수 있으니 예비 계정으로 로그인하는 편이 안전합니다.
+- **원하는 저장 방식을 프로필로** 만들어 두세요. 동영상으로 받을지 오디오만 받을지, 품질, 형식, 폴더를 정해 두고 다운로드할 때마다 프로필을 고르거나, 늘 쓰는 설정을 기본값으로 정해 두면 됩니다.
+
+  <p>
+  <img src="ko/profiles-dark.webp" alt="링크 추가란의 프로필 선택 메뉴. TV용을 포함한 동영상 프로필과 이 다운로드에만 적용되는 일회성 변경">
+  </p>
+
+  <p>
+  <img src="ko/editor-dark.webp" alt="‘프로필’에서 연 ‘1080p 동영상’ 프로필. 폴더, 다운로드 대상, 최고 품질, 자막 언어가 있고 각 값의 출처가 함께 표시되어 있다">
+  </p>
+
+- **동영상의 일부만 다운로드**하거나, 재생목록이나 채널에서 받을 동영상을 고를 수 있습니다.
+
+  <p>
+  <img src="ko/part-dark.webp" alt="그림 강좌 동영상에서 다운로드할 부분을 고르는 화면. 타임라인과 목록에 나온 챕터에서 고르거나 시작과 끝 시간을 입력한다">
+  </p>
+
+  <p>
+  <img src="ko/list-dark.webp" alt="재생목록에서 어떤 동영상을 받을지 묻는 화면. 강의 5개가 선택되어 있고, 모두 같은 프로필이 지정되어 있으며, ‘동영상 5개 다운로드’ 버튼이 보인다">
+  </p>
+
+  <p>
+  <img src="ko/perItem-dark.webp" alt="같은 재생목록에서 일부에 다른 프로필을 지정한 화면. 첫 강의는 ‘4K 동영상’, 두 개는 ‘오디오만’, 나머지는 ‘1080p 동영상’">
+  </p>
+
+- **언제나 직접 제어하세요.** 다운로드를 일시 중지하고, 재개하고, 다시 시도할 수 있습니다. 품질 선택처럼 결정이 필요한 다운로드는 먼저 묻고 답을 기다립니다.
+
+  <p>
+  <img src="ko/quality-dark.webp" alt="품질을 묻는 다운로드. 사이트가 제공하는 모든 크기가 해상도와 코덱별, SDR과 HDR별로 나와 있고 프로필이 고른 것이 표시되어 있다">
+  </p>
+
+  <p>
+  <img src="ko/sound-dark.webp" alt="받을 오디오와 자막을 묻는 다운로드. 오디오는 7개 언어로 영어가 원본이며 트랙마다 비트레이트와 크기가 표시되고, 사람이 작성한 자막은 12개 언어가 있다">
+  </p>
+
+  <p>
+  <img src="ko/dolby-dark.webp" alt="받을 오디오를 묻는 콘서트 동영상. Opus, AAC, Dolby Digital Plus, Dolby Digital 트랙이 있다">
+  </p>
+
+- **명령줄에서도 쓸 수 있습니다.** 스크립트나 AI 에이전트의 터미널에서도 앱과 똑같은 다운로드와 옵션을 그대로 사용합니다.
+- **AI 에이전트에게 맡기세요.** VS Code, LM Studio, Grok Build나 Windows와 macOS용 Claude Desktop처럼 MCP를 지원하는 에이전트 앱에는 ‘에이전트’에서 클릭 한 번으로 Arroxy를 추가할 수 있습니다. 코딩 에이전트에는 ‘에이전트’에 표시되는 프롬프트를 전달하세요. 그러면 에이전트가 링크와 재생목록을 다운로드하고, 파일이 완성될 때까지 지켜보고, 일시 중지하거나 다시 시도할 수 있습니다. 무엇이든 삭제하기 전에는 먼저 확인을 받습니다.
+
+### 전체 기능
+
+<details open>
+<summary><strong>🆕 Arroxy 0.7 이후 새로워진 점</strong></summary>
+
+- **동영상과 오디오뿐 아니라 이미지와 게시물까지.** yt-dlp에 gallery-dl이 더해져 이미지 사이트, 갤러리, 소셜 게시물도 다운로드합니다. 한 다운로더가 링크를 읽지 못하면 다른 다운로더가 이어서 시도합니다.
+- **미디어 서버에 맞춘 파일 정리**: 라이브러리 유형(음악, 팟캐스트, TV 프로그램, 영화, 강좌, 채널 등)을 고르면 다운로드마다 전용 폴더가 생기고 `Artist/Album/03 Title`처럼 유형에 맞는 이름이 붙습니다. 원하면 `.nfo` 정보 파일과 커버도 함께 저장합니다.
+
+  <p>
+  <img src="ko/library-dark.webp" alt="라이브러리 유형을 ‘음악’으로 정한 ‘오디오만’ 프로필의 파일 저장 위치. 앨범 폴더는 아티스트와 앨범, 파일 이름은 트랙 번호와 제목으로 되어 있고, 예시로 An artist/An album/03 A track이 표시되어 있다">
+  </p>
+
+- **사이트에 없는 코덱도 원하는 대로**: AV1, VP9, H.264, H.265 중에서 고르고 **사이트에 없으면 변환**을 켜면 다운로드가 끝난 뒤 Arroxy가 H.264, H.265 또는 AV1로 변환합니다. 가능하면 그래픽 카드를 사용합니다. TV용 프로필과 공유용 프로필은 처음부터 이렇게 되어 있습니다.
+
+  **동영상 하나만**(‘먼저 선택’): 코덱을 고르고 ‘변환’에 체크하면, 사이트가 그 코덱으로 제공하지 않는 크기마다 어느 코덱에서 변환하는지 표시됩니다.
+
+  <p>
+  <img src="ko/convert-dark.webp" alt="동영상 하나의 선택 화면. 코덱은 H.265이고 ‘사이트에 없으면 H.265 코덱으로 변환’에 체크되어 있다. 모든 크기가 H.265 파일이며, 카드에 ‘AV1에서 변환 예정’ 또는 ‘VP9에서 변환 예정’이라고 표시되어 있다">
+  </p>
+
+  <details>
+  <summary><strong>프로필이나 ‘설정’에서 한 번만 정해 두기</strong></summary>
+
+  **프로필**에서: 그 프로필을 쓰는 모든 다운로드에 적용됩니다.
+
+  <p>
+  <img src="ko/codec-dark.webp" alt="‘1080p 동영상’ 프로필의 영상 옵션. 동영상 코덱은 H.265, ‘사이트에 없으면 변환’은 켜져 있고, 변환 품질과 변환 속도도 고를 수 있다">
+  </p>
+
+  **설정 › 다운로드**에서: 프로필에 따로 정해 둔 것이 없으면 모든 다운로드에 적용됩니다.
+
+  <p>
+  <img src="ko/encoding-dark.webp" alt="‘설정’의 ‘다운로드’에 있는, 모든 다운로드에 적용되는 영상 옵션. 동영상 코덱은 H.265, ‘사이트에 없으면 변환’은 켜져 있고, 변환 품질과 변환 속도도 고를 수 있다">
+  </p>
+
+  </details>
+
+- **한 파일에 여러 언어의 오디오를** 각각 별도의 트랙으로 담을 수 있습니다. 기본적으로 내 언어를 고르고, 없으면 원본을 고릅니다. AI 더빙과 화면 해설 트랙은 따로 지정하지 않는 한 건너뜁니다.
+- **목록에 포함된 동영상**이면 그 동영상만 받을지 목록 전체를 받을지 묻습니다.
+- **목록 필터**: 날짜 범위, 길이, 크기, 언어로 거르고, 라이브 스트림을 빼거나 라이브 스트림만 남기고, 아직 받지 않은 것 중 앞에서부터 몇 개만 받을 수도 있습니다.
+
+  <p>
+  <img src="ko/filters-dark.webp" alt="재생목록 질문에서 목록 옵션을 펼친 화면. 길이, 날짜, 조회수, 채널 탭, 유지할 부분, 크기">
+  </p>
+
+- **사이트마다 프로필 기억**: 예를 들어 음악 사이트에는 ‘오디오만’을 지정해 둘 수 있습니다.
+- **사이트별 로그인 설정**: 사이트마다 로그인을 어디에서 가져올지(브라우저 프로필, 쿠키 파일, ‘탐색’), 언제 사용할지(사이트에서 요구할 때만, 더 나은 파일을 받을 수 있을 때도, 모든 다운로드에) 정합니다.
+
+  <p>
+  <img src="ko/sites-dark.webp" alt="사이트 3곳을 설정한 ‘사이트’ 화면. YouTube는 ‘탐색’에서 가져온 로그인을 더 나은 파일을 받을 수 있을 때도 사용하고, Instagram에는 ‘이미지’, TikTok에는 ‘공유용’ 프로필이 지정되어 있다">
+  </p>
+
+- **기다렸다가 알아서 이어지는 다운로드**: 연결이 돌아오거나 아직 공개되지 않은 동영상이 공개되면 저절로 진행됩니다.
+- **챕터별로 나누기**: 챕터마다 번호가 붙은 파일로 저장하고, 원하면 전체 파일도 함께 남깁니다.
+- **‘완료’를 사이트별로 보기**: 다운로드한 것을 출처 사이트별로 둘러보고, 무엇이든 다시 다운로드할 수 있습니다.
+- **내 도구 사용**: Arroxy가 설치하는 것 대신 직접 준비한 yt-dlp, gallery-dl, FFmpeg를 쓸 수 있습니다.
+
+  <p>
+  <img src="ko/tools-dark.webp" alt="‘Arroxy가 사용하는 도구’ 화면. yt-dlp, gallery-dl, FFmpeg마다 ‘내 파일 사용’이 있고, 내 Tumblr 키를 넣는 입력란도 있다">
+  </p>
+
+- **`arroxy` 명령줄**: [사용 방법](#use)을 참고하세요.
+- **MCP로 연결하는 AI 에이전트**: **에이전트**에서 클릭 한 번으로 VS Code, LM Studio나 Windows와 macOS용 Claude Desktop 같은 에이전트 앱에 Arroxy를 추가하세요. 에이전트가 대신 다운로드하고, 진행 상황을 지켜보고, 문제를 해결합니다. 무엇이든 삭제하기 전에는 에이전트 앱이 먼저 묻습니다.
+- **Arroxy 0.7을 쓰고 계셨나요?** 설정과 프로필 중 무엇을 가져올지 골라 옮길 수 있습니다. 이전 데이터는 읽기만 하고 바꾸지 않으며, 이전 버전으로 돌아가는 방법도 알려 줍니다.
+
+</details>
+
+<details open>
+<summary><strong>⚡ 매일 쓰는 기능</strong></summary>
+
+- **어느 앱에서든 다운로드하세요.** 링크를 복사하고 Ctrl+Shift+D(Mac에서는 ⇧⌘D)를 누르면 Arroxy가 창을 열지 않고 다운로드합니다. 키는 바꿀 수 있습니다. 이런 단축키를 허용하지 않는 데스크톱 환경에서는 링크를 Arroxy에 붙여 넣으세요.
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="hotkey-light.webp">
+    <img src="hotkey-dark.webp" alt="다운로드 단축키(Windows와 Linux에서는 Ctrl+Shift+D, macOS에서는 Shift+Cmd+D)와 이 단축키로 시작되어 ‘다운로드’에 나타난 다운로드">
+  </picture>
+  </p>
+
+- **복사한 링크가 기다리고 있습니다.** 다른 앱에서 복사한 링크는 새 다운로드 입력란에 들어가 바로 조회할 수 있습니다. 필요 없으면 ‘실행 취소’를 누르세요.
+- **어디에나 붙여 넣으세요.** 창 어디에서든 Ctrl+V(Mac에서는 ⌘V)로 붙여 넣을 수 있습니다. **여러 링크**에는 어떤 텍스트든 붙여 넣거나 `.txt`, `.csv`, `.html`, 북마크 파일을 끌어다 놓을 수 있습니다. 링크가 사이트별로 묶이므로 원하지 않는 것만 선택 해제하면 됩니다.
+- **창을 닫아도 계속됩니다.** 알림 영역(Mac에서는 메뉴 막대)이 있는 데스크톱에서는 그곳에서 계속 실행되며, 로그인할 때 자동으로 열리게 할 수도 있습니다.
+- **종료하거나 업데이트해도 잃는 것이 없습니다.** 다운로드는 일시 중지되었다가 다음에 시작할 때 이어집니다.
+- **알림**: 다운로드에 사용자의 조치가 필요하면 알려 줍니다.
+
+</details>
+
+<details>
+<summary><strong>🧭 탐색</strong></summary>
+
+- Arroxy 안에서 YouTube나 다른 사이트를 둘러보고, 보고 있는 동영상, 목록, 채널을 내 프로필로 다운로드하세요. **다운로드** 옆의 화살표를 누르면 다른 프로필을 고를 수 있습니다.
+- 페이지에 있는 링크는 마우스 오른쪽 버튼으로 클릭해 다운로드할 수 있습니다.
+- 주소 표시줄에서 웹 주소를 열거나, 직접 고른 검색 엔진으로 검색할 수 있습니다.
+- ‘탐색’의 쿠키를 사이트별로 확인하고 삭제할 수 있습니다.
+- **광고 차단**: 클릭 한 번으로 페이지의 광고를 차단합니다(처음에는 꺼져 있음).
+- 페이지에서 시작한 다운로드도 Arroxy가 받아 내 폴더에 저장하며, ‘탐색’도 Arroxy의 연결 설정을 따릅니다.
+- 시작 페이지에는 가장 자주 다운로드하는 사이트가 나옵니다.
+
+</details>
+
+<details>
+<summary><strong>🎞 품질과 형식</strong></summary>
+
+- 최대 8K와 가장 높은 프레임 속도를 지원하며, 원하면 HDR로 받습니다.
+- **품질 선택**: 동영상이 제공하는 모든 크기를 해상도와 코덱별, SDR과 HDR별로 보여 주고 프로필이 고른 것을 표시합니다. **이 형식을 선택한 이유는?** 항목에서는 무엇이 선택을 결정했는지 볼 수 있습니다.
+- MP4, MKV, WebM을 지원하며, 사이트가 해당 코덱을 제공하면 변환하지 않습니다.
+- 변환 품질과 속도를 쉬운 말로 고르고, 프로세서나 그래픽 카드(NVIDIA, Intel, AMD, Apple)로 변환합니다.
+- AI 업스케일, 향상된 비트레이트, 손상됨, 워터마크 있음 등 형식의 실제 상태를 표시합니다. AI 업스케일 형식은 쓸 만한 다른 형식이 있으면 건너뜁니다.
+- 로그인하면 더 나은 품질이나 원본 파일을 받을 수 있을 때 알려 줍니다.
+
+</details>
+
+<details>
+<summary><strong>🔊 오디오</strong></summary>
+
+- **오디오만** 받을 때는 MP3, M4A, Opus, FLAC, WAV 또는 사이트가 제공하는 형식 그대로 저장합니다. 품질은 ‘최고’, ‘가장 작은 파일’, ‘무손실’ 중에서 고릅니다.
+- 동영상에 Dolby나 서라운드 트랙이 있으면 받을 수 있습니다.
+- **안정적인 볼륨**(사이트에서 음량 차이를 줄인 버전)과 **음량 균일화**를 지원합니다.
+- 음악과 팟캐스트의 커버는 정사각형으로 저장합니다.
+
+</details>
+
+<details>
+<summary><strong>📝 자막과 부가 항목</strong></summary>
+
+- 자막은 SRT, WebVTT, ASS로 저장합니다. 사람이 작성한 자막이든 자동 생성 자막이든 동영상에 있는 모든 언어로 받을 수 있고, 원하는 트랙만 고를 수도 있습니다.
+- 자막은 동영상 안이나 동영상 옆, 자막 폴더에 저장할 수 있습니다. **자막만** 프로필을 쓰면 자막만 다운로드합니다.
+- **SponsorBlock**: 스폰서 구간, 인트로 등을 그대로 두거나, 챕터로 표시하거나, 잘라낼 수 있습니다.
+- 동영상의 일부만 받을 때는 타임라인에서 챕터를 고르거나 시간을 입력합니다. 가장 가까운 키프레임에서 자르거나 지정한 시간에 정확하게 자를 수 있습니다.
+- 태그, 챕터, 커버를 파일에 기록합니다. 원하면 썸네일과 설명을 별도 파일로도 저장합니다.
+- 목록을 다운로드할 때 재생목록 파일(`.m3u`)도 함께 만들 수 있습니다.
+
+</details>
+
+<details>
+<summary><strong>📁 파일 저장 위치</strong></summary>
+
+- 다운로드 종류마다 폴더를 따로 두거나, 모두 한 폴더에 저장할 수 있습니다.
+- 파일 이름은 제목, 업로더, 날짜, 해상도, 목록 제목, 목록 내 순서, 프로그램, 시즌, 에피소드 등을 조합해 마음대로 정하고, 채널, 앨범, 프로그램별로 폴더를 나눌 수 있습니다.
+- 이미 있는 이름이면 새 이름을 붙이고, 너무 긴 이름은 알맞게 줄입니다.
+- 저장할 드라이브가 연결되어 있지 않거나 가득 차면 다운로드가 실패하지 않고 기다립니다.
+
+</details>
+
+<details>
+<summary><strong>📋 재생목록, 채널, 목록</strong></summary>
+
+- 재생목록, 채널(동영상, Shorts, 지난 라이브 스트림, 팟캐스트, 재생목록), 앨범, 믹스, 좋아요 표시한 동영상, 나중에 볼 동영상, 검색 결과, 프로그램, 피드, 갤러리, 게시물을 지원합니다.
+- 채널의 재생목록이나 아티스트의 앨범처럼 목록 안에 또 목록이 있으면 그 안까지 찾아 들어갑니다.
+- 몇 개를, 무엇을, 어떤 순서로 받을지 정하세요. 직접 하나씩 선택하고 일부에는 다른 프로필을 지정할 수도 있습니다.
+- 이미 받은 것은 다시 다운로드하지 않습니다.
+- 긴 목록은 나누어 불러오며, **더 불러오기**와 **모두 불러오기**로 이어서 볼 수 있습니다. 아주 많은 다운로드를 시작하기 전에는 먼저 묻습니다.
+
+</details>
+
+<details>
+<summary><strong>🎛 프로필</strong></summary>
+
+- 기본 제공 프로필에는 동영상용(최고 품질, 4K부터 480p까지, 파일이 더 작은 AV1), TV용, 공유용, 오디오만, 자막만, 이미지, 문서, ‘모두’가 있습니다.
+- 직접 프로필을 만들고, 그룹으로 묶고, 아이콘을 붙이고, 복사본을 만들 수 있습니다. 기본 제공 프로필은 숨기거나 원래대로 되돌릴 수 있습니다.
+- 프로필에서 정하지 않은 옵션에는 **내 기본값**이 적용됩니다. 어떤 옵션이든 **매번 확인**으로 설정할 수 있습니다.
+- 모든 옵션에는 값의 출처가 표시됩니다. 자동, 내 기본값, 프로필, 이 다운로드 중 하나입니다.
+- 다운로드의 옵션을 바꾼 다음 그 내용으로 프로필을 업데이트하거나 새 프로필로 저장할 수 있습니다.
+- 프로필을 편집해도 대기열에 있는 다운로드는 처음 추가할 때의 옵션을 유지합니다.
+
+</details>
+
+<details>
+<summary><strong>⏯ 다운로드와 제어</strong></summary>
+
+- 일시 중지, 재개, 지금 시작, 원래 순서로 되돌리기, 다시 시도, 취소를 할 수 있고, 모든 다운로드를 한꺼번에 일시 중지할 수도 있습니다.
+- 여러 개를 선택해 한 번에 처리하세요. 다운로드를 찾거나, ‘모두’, ‘확인 필요’, ‘진행 중’으로 나누어 볼 수 있습니다.
+- 시작하지 않고 추가만 해 둘 수 있습니다.
+- 다운로드마다 세부 정보에서 파일, 옵션(기다리는 동안 변경 가능), 단계를 볼 수 있습니다.
+- 기다릴 때는 항상 이유를 알려 줍니다. 빈 다운로드 슬롯, 연결, 가득 찼거나 연결되지 않은 드라이브, 속도를 늦춰 달라는 사이트의 요청, 로그인 등입니다.
+- 실패하면 알아서 다시 시도하고, 그때마다 더 오래 기다립니다.
+- **동시 다운로드 수**, **동시 링크 조회 수**, **동시 변환 수**, 모든 다운로드에 함께 적용되는 **속도 제한**, 사이트에 보내는 요청 간격을 띄우는 **사이트 부담 줄이기**를 설정할 수 있습니다.
+
+</details>
+
+<details>
+<summary><strong>✅ 완료</strong></summary>
+
+- 완료된 다운로드를 검색하고, 오늘이나 지난 7일, 지난 30일 동안의 것만 볼 수 있습니다.
+- 폴더에서 보기, 파일 열기, 경로나 링크 복사, 사이트에서 열기, 파일을 휴지통으로 이동하기를 할 수 있습니다.
+- 완료된 다운로드를 5초 뒤 ‘완료’ 목록에서 자동으로 제거할 수 있습니다. 파일은 그대로 남습니다.
+
+</details>
+
+<details>
+<summary><strong>⌨ 명령줄</strong></summary>
+
+- 링크 추가뿐 아니라 다운로드, 설정, 프로필, 로그인을 모두 다룰 수 있습니다.
+- `--from`으로 파일이나 파이프에서 링크를 읽고, `--json`으로 스크립트용 출력을 얻습니다.
+- 앱과 똑같은 질문에 터미널에서 똑같이 답할 수 있습니다. 도움말은 Arroxy가 실행 중이 아니어도 볼 수 있고, 시작하는 방법도 알려 줍니다.
+
+</details>
+
+<details>
+<summary><strong>🌐 사이트</strong></summary>
+
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md)와 [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md)의 지원 목록에 있는 수천 개 사이트에서 쓸 수 있습니다. YouTube, Bandcamp, Bluesky, DeviantArt, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo, X는 사이트마다 맞춤으로 처리합니다.
+- 웹 페이지에 삽입된 동영상은 그 페이지의 링크를 붙여 넣으면 받을 수 있습니다.
+- 링크에서 추적용 부분을 제거합니다.
+- 사이트가 거부하면 국가 차단, 복사 방지, 연령 확인, 회원 전용, 삭제됨 등 그 이유를 쉬운 말로 알려 줍니다.
+
+</details>
+
+<details>
+<summary><strong>⚙ 설정과 업데이트</strong></summary>
+
+- 연결 방식은 ‘이 컴퓨터와 동일’, ‘직접 연결’, 프록시(HTTP, HTTPS, SOCKS5) 중에서 고릅니다.
+- 16개 언어를 지원하며, 따로 고르지 않으면 시스템 언어를 따릅니다. 테마는 ‘밝게’, ‘어둡게’, ‘시스템 설정과 동일’ 중에서 고르고, 텍스트와 컨트롤의 크기도 조절할 수 있습니다.
+- 설정을 검색할 수 있고, 이 기기의 설정을 Arroxy의 기본값으로 되돌릴 수 있습니다.
+- 업데이트 후에는 건너뛴 릴리스까지 포함해 새로운 점을 보여 줍니다. 도구는 Arroxy를 새로 설치하지 않아도 업데이트되며, 그때마다 Arroxy의 서명으로 검증합니다.
+
+</details>
+
+#### 💻 흔한 yt-dlp 래퍼가 아닙니다
+
+다운로드 앱은 대부분 yt-dlp 명령을 대신 입력해 주는 창에 불과합니다. Arroxy는 다릅니다. yt-dlp 명령은 한 번 실행되면 그것으로 끝입니다. Arroxy는 모든 다운로드를 하나의 대기열에 보관하며, 이 대기열은 다시 시작해도 사라지지 않습니다. 앱과 `arroxy` 명령, AI 에이전트가 이 대기열을 함께 씁니다. 요청 간격을 띄워 사이트에 차단될 가능성을 줄이고, 차단되면 기다렸다가 알아서 다시 시도합니다. yt-dlp가 읽지 못하는 링크는 gallery-dl에 넘기고, 이미 다운로드한 것도 기억합니다. 실패하면 알아보기 힘든 로그만 잔뜩 보여 주는 대신 이유와 해결 방법을 알려 줍니다. 수많은 명령 옵션을 익히지 않아도 똑같은 수천 개 사이트를 이용할 수 있습니다.
+
+## <a id="install"></a>📥 설치
+
+| 시스템 | 다운로드 |
+| --- | --- |
+| Windows | [![Windows 설치 프로그램](https://img.shields.io/badge/Windows-설치%20프로그램-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-win-x64-Setup.exe) [![Windows, 설치 불필요](https://img.shields.io/badge/Windows-무설치-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-win-x64-Portable.exe) |
+| macOS | [![macOS, Apple Silicon](https://img.shields.io/badge/macOS-Apple%20Silicon-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-mac-arm64.dmg) [![macOS, Intel](https://img.shields.io/badge/macOS-Intel-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-mac-x64.dmg) |
+| Linux | [![Linux AppImage](https://img.shields.io/badge/Linux-AppImage-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-linux-x64.AppImage) [![Linux Flatpak](https://img.shields.io/badge/Linux-Flatpak-4A90D9?style=for-the-badge&logo=flathub&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-linux-x64.flatpak) [![Linux tar.gz](https://img.shields.io/badge/Linux-tar.gz-6B7280?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-linux-x64.tar.gz) |
+| 체크섬 | [![SHA256 체크섬](https://img.shields.io/badge/SHA256-체크섬-4B5563?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/SHA256SUMS) |
+
+[**최신 릴리스의 모든 파일 →**](https://github.com/Arroxy/arroxy/releases/latest)
+
+Windows와 Linux 빌드는 64비트 Intel 및 AMD 프로세서(x64)용입니다.
+
+- **Windows:** 설치 프로그램(Setup)은 Arroxy를 설치합니다. 무설치 버전(`Arroxy-win-x64-Portable.exe`)은 설치 없이 실행되지만, 설정, 로그인, 다운로드 목록은 실행 파일 옆이 아니라 설치 버전과 같은 위치에 저장됩니다. 둘 다 서명되어 있지 않아 처음 실행할 때 Windows가 경고할 수 있습니다. [Windows에서 처음 실행하기](#windows-first-launch)를 참고하세요.
+- **macOS:** M 시리즈 Mac은 Apple Silicon, 그 외에는 Intel을 고르세요. 파일을 열고 Arroxy를 응용 프로그램 폴더로 드래그하세요.
+- **Linux:** 다음 명령 하나로 AppImage를 설치하고, 메뉴에 등록하고, 릴리스의 체크섬과 대조합니다.
+
+  ```sh
+  curl -fsSL https://raw.githubusercontent.com/Arroxy/arroxy/main/scripts/install.sh | sh
+  ```
+
+  Flatpak으로 설치하려면:
+
+  ```sh
+  curl -fsSL https://raw.githubusercontent.com/Arroxy/arroxy/main/scripts/install.sh | sh -s -- --flatpak
+  ```
+
+  `curl`이 없다면 그 자리에 `wget -qO-`를 쓰세요.
+
+설치 버전, Mac 앱, AppImage는 스스로 업데이트됩니다. 무설치 버전과 `tar.gz`는 새 버전을 받을 곳을 알려 주고, Flatpak은 `flatpak update`로 업데이트합니다.
+
+<details>
+<summary><strong><a id="windows-first-launch"></a>🪟 Windows에서 처음 실행하기</strong></summary>
+
+설치 프로그램이나 무설치 버전을 처음 열면 ‘**Windows의 PC 보호**’라는 창이 나타날 수 있습니다. Arroxy의 Windows 빌드는 서명되어 있지 않아 SmartScreen이 게시자를 알 수 없기 때문입니다. 이 창이 떴다고 해서 파일에 문제가 있다는 뜻은 아닙니다. 계속하려면:
+
+<p align="center">
+  <img src="win-smartscreen-more-info.png" width="46%" alt="‘Windows의 PC 보호’ 창. ‘추가 정보’ 링크가 표시되어 있다">
+  <img src="win-smartscreen-run-anyway.png" width="46%" alt="‘추가 정보’를 클릭한 뒤의 같은 창. ‘실행’ 버튼이 표시되어 있다">
+</p>
+
+1. **추가 정보** (More info)를 클릭합니다.
+2. **실행** (Run anyway)을 클릭합니다.
+
+Microsoft Defender가 서명되지 않은 앱을 위협으로 표시할 때도 있습니다. 파일이 제거되었다면 **Windows 보안 › 바이러스 및 위협 방지 › 보호 기록**에서 복원하세요.
+
+Arroxy는 반드시 [릴리스 페이지](https://github.com/Arroxy/arroxy/releases/latest)에서만 다운로드하세요. 다른 곳에서 받은 파일은 삭제하고 릴리스 페이지에서 다시 받으세요.
+
+| | 설치 프로그램(Setup) | 무설치 버전 |
+| --- | :---: | :---: |
+| 설치 | 예 | 아니요. 어디서나 실행 |
+| 자동 업데이트 | 예 | 아니요. 새 버전을 받을 곳을 안내 |
+| 시작 메뉴에 표시 | 예 | 아니요 |
+| 제거 | Windows 설정에서 | ‘설정’에서 **로그인할 때 Arroxy 열기**를 끈 다음 파일 삭제 |
+| 설정, 로그인, 다운로드 목록 | `%LOCALAPPDATA%\Arroxy Core` | `%LOCALAPPDATA%\Arroxy Core` |
+| `arroxy` 명령줄 | 예 | 아니요 |
+
+어느 쪽을 제거해도 설정, 로그인, 다운로드 목록은 이 폴더에 남습니다. 이것까지 지우려면 알림 영역 메뉴에서 **Arroxy 종료**를 선택한 다음 `%LOCALAPPDATA%\Arroxy Core`를 삭제하세요.
+
+다른 PC로 옮기려면 알림 영역 메뉴에서 **Arroxy 종료**를 선택하고 이 폴더를 새 PC의 같은 위치에 복사하세요. 설정과 Arroxy에서 한 로그인이 함께 옮겨집니다. 다운로드 목록도 옮겨지지만, Arroxy는 드라이브를 구분하므로 새 PC의 드라이브를 다른 드라이브로 봅니다. 그래서 이전 PC에서 받은 다운로드는 파일을 함께 복사해도 연결되지 않은 드라이브에 있는 것으로 표시됩니다.
+
+</details>
+
+<details>
+<summary><strong><a id="linux-first-launch"></a>🐧 Linux에서 처음 실행하기</strong></summary>
+
+위의 설치 명령을 쓰면 AppImage 준비가 모두 끝납니다. 다운로드한 AppImage를 직접 실행하려면 먼저 실행 권한을 주세요.
+
+```sh
+chmod +x Arroxy-linux-x64.AppImage
+./Arroxy-linux-x64.AppImage
+```
+
+그래도 열리지 않는다면 시스템에 FUSE(`fuse3`, 대부분의 데스크톱에는 있음)가 없을 수 있습니다. 이럴 때는 마운트하지 않고 실행하세요.
+
+```sh
+./Arroxy-linux-x64.AppImage --appimage-extract-and-run
+```
+
+`tar.gz`는 AppImage로 감싸지 않은 같은 앱이며 FUSE가 필요 없습니다. 원하는 곳에 압축을 풀고 실행하세요.
+
+```sh
+tar xzf Arroxy-linux-x64.tar.gz
+./Arroxy-linux-x64/arroxy-app
+```
+
+Linux 빌드는 x64 전용이므로 Raspberry Pi 같은 ARM 컴퓨터에서는 실행되지 않습니다.
+
+</details>
+
+<details>
+<summary><strong><a id="check"></a>🔐 다운로드한 파일 확인(SHA256)</strong></summary>
+
+릴리스마다 [`SHA256SUMS`](https://github.com/Arroxy/arroxy/releases/latest/download/SHA256SUMS)에 체크섬이 나와 있어 받은 파일이 빠진 부분 없이 원본 그대로인지 확인할 수 있습니다. 받은 파일에 사용 중인 시스템의 명령을 실행했을 때 나오는 체크섬이 그 목록에서 같은 파일의 줄에 있는 값과 일치해야 합니다.
+
+- Windows: `certutil -hashfile Arroxy-win-x64-Setup.exe SHA256`
+- macOS: `shasum -a 256 Arroxy-mac-arm64.dmg`
+- Linux: `sha256sum Arroxy-linux-x64.AppImage`
+
+한 번 더 확인하고 싶다면 파일을 [VirusTotal](https://www.virustotal.com)에 업로드해 보세요.
+
+</details>
+
+## <a id="use"></a>🚀 사용 방법
+
+앱에서는 ‘다운로드’의 입력란에 링크를 붙여 넣고 Enter 키를 누르세요. 다운로드가 대기열에 나타나고, 결정이 필요하면 질문이 표시되며, 끝나면 ‘완료’로 옮겨집니다.
+
+<p>
+<img src="ko/downloads-dark.webp" alt="‘다운로드’ 화면. 링크를 붙여 넣는 입력란, 옵션 선택을 기다리는 재생목록, 동영상 60개 중 14개가 완료된 재생목록, 진행 중인 다른 다운로드 2개와 대기 중인 다운로드 2개">
+</p>
+
+<p>
+<img src="ko/done-dark.webp" alt="‘완료’ 화면. 한 재생목록에서 완료된 동영상 14개가 한 줄로 묶여 있고, 완료된 다른 다운로드 4개가 있으며, 그중 하나의 메뉴가 열려 ‘폴더에서 보기’가 보인다">
+</p>
+
+터미널에서도 똑같이 할 수 있습니다. Windows에서는 PowerShell이나 명령 프롬프트를, macOS와 Linux에서는 아무 셸이나 사용하세요.
+
+| 명령 | 하는 일 |
+| --- | --- |
+| `arroxy add "<link>"` | 다운로드하고 끝날 때까지 진행 상황 보기 |
+| `arroxy plan --look-up "<link>"` | 다운로드하지 않고 내용 확인 |
+| `arroxy task list` | 내 다운로드 목록 보기 |
+| `arroxy --help` | 그 밖의 모든 명령 보기 |
+
+따옴표는 빼지 마세요. 많은 링크에 들어 있는 `&`는 터미널에서 특별한 의미를 갖습니다.
+
+`arroxy` 명령은 Windows 설치 프로그램, Linux 설치 스크립트, Homebrew Cask로 설치할 때 추가되고, Mac 앱과 `tar.gz`에서는 처음 실행할 때 추가됩니다. 그런 다음 터미널을 새로 여세요. Linux에서 그래도 명령을 찾을 수 없으면 로그아웃했다가 다시 로그인하세요. 무설치 버전, Flatpak, 직접 다운로드한 AppImage에서는 추가되지 않습니다.
+
+**AI 에이전트**에서 쓸 때는 아무것도 입력할 필요가 없습니다. 앱에서 **에이전트**를 열고 클릭 한 번으로 에이전트 앱에 Arroxy를 추가하거나, 그곳의 프롬프트를 복사해 코딩 에이전트에 붙여 넣으세요. Arroxy를 계속 열어 둘 필요도 없습니다. 에이전트가 처음 호출하면 시작됩니다.
+
+직접 추가하려면 에이전트 앱 설정의 MCP 서버에 다음 내용을 넣으세요. `you`라고 된 곳에는 내 사용자 이름을 적으세요. 내 설치 환경에 맞는 정확한 항목은 **에이전트**에 표시됩니다.
+
+<details>
+<summary><strong>Windows</strong></summary>
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "C:\\Users\\you\\AppData\\Local\\Arroxy Core\\shell\\bin\\arroxy.exe",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+무설치 버전은 실행할 때마다 새 폴더에 압축을 풀기 때문에 설정에 넣을 항목이 없습니다. 대신 설치 프로그램을 사용하세요.
+
+</details>
+
+<details>
+<summary><strong>macOS</strong></summary>
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "/Applications/Arroxy.app/Contents/MacOS/Arroxy",
+      "args": ["/Applications/Arroxy.app/Contents/Resources/app/dist/cli.js", "mcp"],
+      "env": { "ELECTRON_RUN_AS_NODE": "1" }
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><strong>Linux</strong></summary>
+
+설치 스크립트로 설치한 경우(AppImage를 직접 다운로드했다면 아래 블록의 마지막 경로를 그 파일의 경로로 바꾸세요):
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "bash",
+      "args": ["-c", "exec -a arroxy \"$0\" mcp", "/home/you/.local/share/arroxy/Arroxy.AppImage"]
+    }
+  }
+}
+```
+
+Flatpak의 경우(에이전트가 사용하기 전에 Arroxy를 먼저 열어 두세요):
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "flatpak",
+      "args": [
+        "run",
+        "--env=ELECTRON_RUN_AS_NODE=1",
+        "--command=/app/main/arroxy-app",
+        "io.github.antonio_orionus.Arroxy",
+        "/app/main/resources/app/dist/cli.js",
+        "mcp"
+      ]
+    }
+  }
+}
+```
+
+`tar.gz`의 경우(처음 한 번 실행한 뒤):
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "/home/you/.local/bin/arroxy",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+</details>
+
+## <a id="coming"></a>🗺 앞으로 나올 기능
+
+Arroxy가 계획한 기능을 나올 가능성이 높은 순서대로 정리했습니다. 같은 목록이 앱 사이드바의 ‘출시 예정’에도 있습니다.
+
+### 곧 출시
+
+- **라이브러리**: 다운로드한 모든 항목을 한곳에서
+
+### 계획됨
+
+- **구독**: 채널이나 재생목록을 팔로우하고 새 동영상 받기
+- **라이브**: 라이브 스트림 녹화
+- **원격 액세스**: 휴대폰이나 다른 컴퓨터에서 Arroxy 사용
+- **셀프 호스팅**: NAS나 홈 서버에서 Arroxy 실행
+- **브라우저 확장 프로그램**: 보고 있는 페이지를 Arroxy로 보내기
+
+### 나중에
+
+날짜는 아직 정해지지 않았습니다.
+
+- **스튜디오**: 다운로드한 파일 편집
+- **자동화**: 다운로드 후 작업 실행
+- **플러그인**: Arroxy의 기능 확장
+- **보컬 분리**: 노래를 보컬과 반주로 분리
+- **노래 인식**: 무슨 노래인지 알아보기
+
+## <a id="privacy"></a>🔒 개인정보 보호
+
+Arroxy에는 회원 가입이 없으며 다운로드, 프로필, 로그인은 내 컴퓨터에 보관됩니다. 익명 사용 현황 보고를 보내는데, 법에서 동의를 요구하는 곳에서는 먼저 묻고 그 밖의 곳에서는 보낸다는 사실을 알려 줍니다. 보고는 언제든 끌 수 있습니다. 피드백은 ‘보내기’를 누를 때만 전송되며, 어떤 내용이 전송되는지 양식에 그대로 표시됩니다.
+
+## <a id="help"></a>💬 도움말 및 피드백
+
+문제가 있거나 아쉬운 기능이 있나요? 앱 사이드바의 **피드백**을 이용하거나, [이슈를 등록](https://github.com/Arroxy/arroxy/issues)하거나, [Discord](https://discord.gg/ueGvXwQH8y)에서 물어보세요. 어떤 시스템을 쓰는지, 무엇을 했는지도 함께 적어 주세요.
+
+후원은 선택 사항입니다. [DONATE.md](../../DONATE.md)를 참고하세요.
+
+## <a id="contributing"></a>🤝 기여하기
+
+[CONTRIBUTING.md](../../CONTRIBUTING.md)에는 Arroxy가 어떻게 만들어졌는지와 모든 변경이 따르는 규칙이 있습니다. [GLOSSARY.md](../../GLOSSARY.md)에는 용어가, [DESIGN.md](../../DESIGN.md)에는 화면 디자인이 정리되어 있습니다.
+
+## <a id="terms"></a>📜 이용 조건
+
+Arroxy는 사용자가 지정한 것을 다운로드합니다. 다운로드하는 내용에 대한 책임과 각 사이트의 약관 및 거주 지역의 법률을 지킬 책임은 사용자에게 있습니다. Arroxy는 [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl), [FFmpeg](https://ffmpeg.org)를 기반으로 만들어졌습니다.
+
+## <a id="licence"></a>⚖ 라이선스
+
+[GNU AGPL v3 이상](../../LICENSE).

@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="build/banners/en-50d64e990d.jpg" alt="Arroxy. Paste a link, or just browse. A pasted link to a video in a playlist, offering the video or the whole playlist, beside Explore on a channel's page" width="1200">
+<img src="build/banners/en-5fc4c7252d.jpg" alt="Arroxy. Paste a link, or just browse. A pasted link to a video in a playlist, offering the video or the whole playlist, beside Explore on a channel's page" width="1200">
 
 # Arroxy
 
@@ -22,6 +22,8 @@ Free and open-source downloader for YouTube and thousands of other sites, with a
   <img src="https://img.shields.io/badge/Command%20line-30363d?style=flat" alt="Command line" height="22">
   <img src="https://img.shields.io/badge/Thousands%20of%20sites-30363d?style=flat" alt="Thousands of sites" height="22">
 </p>
+
+**Read in:** [Deutsch](docs/readme/README.de.md) · **English** · [Español](docs/readme/README.es.md) · [Français](docs/readme/README.fr.md) · [Italiano](docs/readme/README.it.md) · [Nederlands](docs/readme/README.nl.md) · [Polski](docs/readme/README.pl.md) · [Português (Brasil)](docs/readme/README.pt.md) · [Türkçe](docs/readme/README.tr.md) · [العربية](docs/readme/README.ar.md) · [Русский](docs/readme/README.ru.md) · [Українська](docs/readme/README.uk.md) · [简体中文](docs/readme/README.zh.md) · [繁體中文](docs/readme/README.zh-Hant.md) · [日本語](docs/readme/README.ja.md) · [한국어](docs/readme/README.ko.md)
 
 [**↓ Install Arroxy**](#install) &nbsp;·&nbsp; [**Website**](https://arroxy.com)
 
@@ -77,7 +79,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
   <p>
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="docs/readme/profiles-light.webp">
-    <img src="docs/readme/profiles-dark.webp" alt="The add bar's profile picker: the video, TV and other profiles, and one-time changes for this download only">
+    <img src="docs/readme/profiles-dark.webp" alt="The add bar's profile picker: the video profiles, some for TVs, and one-time changes for this download only">
   </picture>
   </p>
 
@@ -135,7 +137,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
   </p>
 
 - **Use it from the command line**, from a script or from an AI agent's terminal, with the same downloads and the same choices as the app.
-- **Let your AI agent use it.** Add Arroxy to an agent app that speaks MCP, such as Claude Desktop, Grok Build, VS Code or LM Studio, in one click from Agents, or give your coding agent the prompt Agents shows. Your agent can then download links and playlists, follow them to their files and pause or retry them, and you are asked before anything is deleted.
+- **Let your AI agent use it.** Add Arroxy to an agent app that speaks MCP, such as VS Code, LM Studio, Grok Build or, on Windows and macOS, Claude Desktop, in one click from Agents, or give your coding agent the prompt Agents shows. Your agent can then download links and playlists, follow them to their files and pause or retry them, and you are asked before anything is deleted.
 
 ### Everything it does
 
@@ -154,12 +156,37 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 
 - **The codec you want, even when the site doesn't have it**: pick AV1, VP9, H.264 or H.265, and turn on **Convert when the site doesn't have it** to have Arroxy make H.264, H.265 or AV1 after the download, on your graphics card when it can. The profiles for TVs and for sharing do this already.
 
+  **For one video, in Choose first:** pick a codec and tick Convert, and each size the site doesn't have in it says what Arroxy converts it from.
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/convert-light.webp">
+    <img src="docs/readme/convert-dark.webp" alt="A video's own choices with H.265 picked and Convert to H.265 when the site doesn't have it ticked: every size is an H.265 file, its card saying from AV1 or from VP9, converted">
+  </picture>
+  </p>
+
+  <details>
+  <summary><strong>Set it once, in a profile or in Settings</strong></summary>
+
+  **In a profile:** for every download with that profile.
+
   <p>
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="docs/readme/codec-light.webp">
     <img src="docs/readme/codec-dark.webp" alt="The 1080p video profile's picture choices: H.265 picked as the video codec, Convert when the site doesn't have it turned on, and the conversion's quality and speed">
   </picture>
   </p>
+
+  **In Settings › Downloads:** for every download, unless its profile says otherwise.
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/encoding-light.webp">
+    <img src="docs/readme/encoding-dark.webp" alt="Settings, Downloads, the picture choices for every download: H.265 picked as the video codec, Convert when the site doesn't have it turned on, and the conversion's quality and speed">
+  </picture>
+  </p>
+
+  </details>
 
 - **Several sound languages in one file**, each its own track; by default, your language, else the original. AI-dubbed and audio-description tracks are passed over unless you ask for them.
 - **A video that's in a list** asks whether you want just that video or the whole list.
@@ -168,7 +195,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
   <p>
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="docs/readme/filters-light.webp">
-    <img src="docs/readme/filters-dark.webp" alt="A playlist's question with its list choices open: length, date, views, which of the channel's tabs, and the parts to keep">
+    <img src="docs/readme/filters-dark.webp" alt="A playlist's question with its list choices open: length, date, views, which of the channel's tabs, the parts to keep, and size">
   </picture>
   </p>
 
@@ -178,7 +205,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
   <p>
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="docs/readme/sites-light.webp">
-    <img src="docs/readme/sites-dark.webp" alt="Sites: YouTube's sign-in used also for a better file, TikTok given the For sharing profile and Instagram the Images profile, the rest as every site">
+    <img src="docs/readme/sites-dark.webp" alt="Sites, with the three sites set there: YouTube's sign-in taken from Explore and used also for a better file, Instagram given the Images profile and TikTok the For sharing profile">
   </picture>
   </p>
 
@@ -195,7 +222,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
   </p>
 
 - **The `arroxy` command line**: see [Use it](#use).
-- **Your AI agent, through MCP**: add Arroxy to an agent app such as Claude Desktop, VS Code or LM Studio in one click from **Agents**, and your agent downloads, follows and fixes downloads for you; your agent app asks you before it deletes anything.
+- **Your AI agent, through MCP**: add Arroxy to an agent app such as VS Code, LM Studio or, on Windows and macOS, Claude Desktop in one click from **Agents**, and your agent downloads, follows and fixes downloads for you; your agent app asks you before it deletes anything.
 - **Coming from Arroxy 0.7?** Arroxy brings your settings and profiles over, choosing what comes, and only reads the old ones; it also says how to go back.
 
 </details>
@@ -214,7 +241,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 
 - **Copied links wait for you.** A link you copy in another app is put in the box for new downloads, ready to look up, with Undo.
 - **Paste anywhere** in the window with Ctrl+V (⌘V on a Mac), or paste any text, or drop a `.txt`, `.csv`, `.html` or bookmarks file, into **Several links**: links are grouped by site, and you untick what you don't want.
-- **It keeps going with the window closed**, from the menu bar or the notification area, where your desktop has one, and can open when you log in.
+- **It keeps going with the window closed**, in the notification area (the menu bar on a Mac), where your desktop has one, and can open when you log in.
 - **Nothing is lost on quit or update**: downloads pause and go on at the next start.
 - **Notifications** when a download needs you.
 
@@ -317,7 +344,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 <summary><strong>✅ Done</strong></summary>
 
 - Search what finished, and see today's or the last 7 or 30 days'.
-- Show in folder, open, copy the path or the link, open it at the site, or move its files to the trash.
+- Show in folder, open, copy the path or the link, open it at the site, or move its files to the Recycle Bin or the trash.
 - Finished downloads can leave the list after 5 seconds; their files stay.
 
 </details>
@@ -408,7 +435,7 @@ Download Arroxy only from its [releases](https://github.com/Arroxy/arroxy/releas
 | Installs | Yes | No: runs from anywhere |
 | Updates itself | Yes | No: tells you where to get the new one |
 | In the Start menu | Yes | No |
-| Uninstall | From Windows' settings | Turn off **Start Arroxy at login** in Settings, then delete the file |
+| Uninstall | From Windows' settings | Turn off **Open Arroxy when you log in** in Settings, then delete the file |
 | Settings, sign-ins and downloads list | `%LOCALAPPDATA%\Arroxy Core` | `%LOCALAPPDATA%\Arroxy Core` |
 | `arroxy` command line | Yes | No |
 
@@ -465,27 +492,54 @@ In the app, paste a link into the box on Downloads and press Enter. Arroxy shows
 <p>
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/readme/downloads-light.webp">
-  <img src="docs/readme/downloads-dark.webp" alt="Downloads: the box to paste links in, a playlist that needs your choices, three downloads running and two in line">
+  <img src="docs/readme/downloads-dark.webp" alt="Downloads: the box to paste links in, a playlist that needs your choices, a playlist of 60 videos with 14 done, two more downloads running and two in line">
 </picture>
 </p>
 
 <p>
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/readme/done-light.webp">
-  <img src="docs/readme/done-dark.webp" alt="Done: four finished downloads, one row's menu open on Show in folder">
+  <img src="docs/readme/done-dark.webp" alt="Done: a playlist's 14 finished videos in one row, four other finished downloads, and one row's menu open on Show in folder">
 </picture>
 </p>
 
-From a terminal, the same job. The Windows installer and the Homebrew cask put the `arroxy` command on your PATH as they install Arroxy, and the app does the first time it starts (open a new terminal afterwards); the no-install version and the Flatpak don't, and the Linux install script above links it into `~/.local/bin`.
+The same job from a terminal: PowerShell or Command Prompt on Windows, any shell on macOS and Linux.
 
-```sh
-arroxy add <link>        # download it, following it to the end
-arroxy plan <link>       # see what it holds, without downloading
-arroxy task list         # your downloads
-arroxy --help            # everything else
+| Command | What it does |
+| --- | --- |
+| `arroxy add "<link>"` | Downloads it, following it to the end |
+| `arroxy plan --look-up "<link>"` | Shows what it holds, without downloading |
+| `arroxy task list` | Lists your downloads |
+| `arroxy --help` | Shows everything else |
+
+Keep the quotes: many links hold an `&`, which a terminal takes for its own.
+
+The Windows installer, the Linux install script and the Homebrew cask add the `arroxy` command; the Mac app and the `tar.gz` add it the first time they start. Open a new terminal afterwards; on Linux, log out and back in if it still isn't found. The no-install version, the Flatpak and an AppImage you downloaded yourself don't add it.
+
+**Your AI agent**, with nothing to type: open **Agents** in the app and add Arroxy to your agent's app in one click, or copy the prompt there into a coding agent. Arroxy needn't stay open: the agent's first call starts it.
+
+By hand, add this to the MCP servers in the agent app's settings. Where it says `you`, put your own user name. **Agents** shows the exact entry for your install.
+
+<details>
+<summary><strong>Windows</strong></summary>
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "C:\\Users\\you\\AppData\\Local\\Arroxy Core\\shell\\bin\\arroxy.exe",
+      "args": ["mcp"]
+    }
+  }
+}
 ```
 
-Your AI agent can use Arroxy before you ever open it: its first call starts Arroxy hidden. Add Arroxy to the agent's MCP servers; **Agents** in the app shows the entry for your install, and so does `arroxy mcp --help`. From the macOS disk image, with Arroxy dragged to Applications, the entry is:
+The no-install version has no entry, since it unpacks into a new folder each time it starts: use the installer.
+
+</details>
+
+<details>
+<summary><strong>macOS</strong></summary>
 
 ```json
 {
@@ -499,9 +553,62 @@ Your AI agent can use Arroxy before you ever open it: its first call starts Arro
 }
 ```
 
+</details>
+
+<details>
+<summary><strong>Linux</strong></summary>
+
+With the install script (if you downloaded the AppImage yourself, put its path in place of the last one):
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "bash",
+      "args": ["-c", "exec -a arroxy \"$0\" mcp", "/home/you/.local/share/arroxy/Arroxy.AppImage"]
+    }
+  }
+}
+```
+
+With the Flatpak (open Arroxy before your agent uses it):
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "flatpak",
+      "args": [
+        "run",
+        "--env=ELECTRON_RUN_AS_NODE=1",
+        "--command=/app/main/arroxy-app",
+        "io.github.antonio_orionus.Arroxy",
+        "/app/main/resources/app/dist/cli.js",
+        "mcp"
+      ]
+    }
+  }
+}
+```
+
+With the `tar.gz`, after its first start:
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "/home/you/.local/bin/arroxy",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+</details>
+
 ## <a id="coming"></a>🗺 What's coming
 
-What Arroxy plans, in the order it is likely to arrive. The same list is in the app's sidebar, under Coming.
+What Arroxy plans, in the order it is likely to arrive. The same list is in the app's sidebar, under Coming soon.
 
 ### Soon
 

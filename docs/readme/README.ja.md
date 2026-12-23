@@ -1,0 +1,600 @@
+<!-- Translated from README.md at 183c7993c1603d9aec67d3bf8c70ae162a734023. -->
+
+<div align="center">
+
+<img src="../../build/banners/en-5fc4c7252d.jpg" alt="Arroxy。リンクを貼り付けるか、そのままブラウズ。再生リスト内の動画のリンクを貼り付けて、動画だけか再生リスト全体かを選ぶ画面と、チャンネルのページを開いた「探索」" width="1200">
+
+# Arroxy
+
+YouTube をはじめ数千のサイトに対応した、無料でオープンソースのダウンローダーです。ブラウザーを内蔵し、コマンドラインからも使えます。Windows、macOS、Linux 対応。
+
+<p>
+  <img src="https://img.shields.io/badge/ブラウザー内蔵-30363d?style=flat" alt="ブラウザー内蔵" height="22">
+  <img src="https://img.shields.io/badge/自分のアカウントでログイン-30363d?style=flat" alt="自分のアカウントでログイン" height="22">
+  <img src="https://img.shields.io/badge/最大%208K-30363d?style=flat" alt="最大 8K" height="22">
+  <img src="https://img.shields.io/badge/60%20fps-30363d?style=flat" alt="60 fps" height="22">
+  <img src="https://img.shields.io/badge/HDR-30363d?style=flat" alt="HDR" height="22">
+  <img src="https://img.shields.io/badge/Dolby%20音声-30363d?style=flat" alt="Dolby 音声" height="22">
+  <img src="https://img.shields.io/badge/動画の一部だけ-30363d?style=flat" alt="動画の一部だけ" height="22">
+  <img src="https://img.shields.io/badge/再生リストとチャンネル-30363d?style=flat" alt="再生リストとチャンネル" height="22">
+  <img src="https://img.shields.io/badge/Shorts-30363d?style=flat" alt="Shorts" height="22">
+  <img src="https://img.shields.io/badge/MP3-30363d?style=flat" alt="MP3" height="22">
+  <img src="https://img.shields.io/badge/字幕-30363d?style=flat" alt="字幕" height="22">
+  <img src="https://img.shields.io/badge/SponsorBlock-30363d?style=flat" alt="SponsorBlock" height="22">
+  <img src="https://img.shields.io/badge/コマンドライン-30363d?style=flat" alt="コマンドライン" height="22">
+  <img src="https://img.shields.io/badge/数千のサイト-30363d?style=flat" alt="数千のサイト" height="22">
+</p>
+
+**言語：** [Deutsch](README.de.md) · [English](../../README.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [简体中文](README.zh.md) · [繁體中文](README.zh-Hant.md) · **日本語** · [한국어](README.ko.md)
+
+[**↓ Arroxy をインストール**](#install) &nbsp;·&nbsp; [**ウェブサイト**](https://arroxy.com)
+
+[Windows での初回起動](#windows-first-launch) · [Linux での初回起動](#linux-first-launch) · [ダウンロードしたファイルの確認](#check)
+
+[![リリース](https://img.shields.io/github/v/release/Arroxy/arroxy?label=リリース&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![ライセンス](https://img.shields.io/badge/ライセンス-AGPL--3.0--or--later-blue)](../../LICENSE) ![言語](https://img.shields.io/badge/言語-16-blue)
+
+広告なし、アカウント登録なし、有料プランなし、利用制限なし。
+
+[![Discord コミュニティに参加](https://img.shields.io/badge/Discord%20コミュニティに参加-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/ueGvXwQH8y)
+
+Arroxy が時間の節約に役立ったら、⭐ を付けていただけると、ほかの人にも見つけてもらいやすくなります。
+
+</div>
+
+動画も音楽もそれ以外も、[yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) と [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) の対応サイト一覧にあるすべてのサイトからダウンロードできます。リンクを貼り付ければ適切なファイルが手に入り、アプリ内でサイトを見て回りながら、開いているページをダウンロードすることもできます。
+
+## 目次
+
+- [✨ できること](#features)
+- [📥 インストール](#install)
+- [🚀 使い方](#use)
+- [🗺 今後の予定](#coming)
+- [🔒 プライバシー](#privacy)
+- [💬 ヘルプとフィードバック](#help)
+- [🤝 開発への参加](#contributing)
+- [📜 利用条件](#terms)
+- [⚖ ライセンス](#licence)
+
+## <a id="features"></a>✨ できること
+
+- **リンクを貼り付ければ、ファイルが手に入ります。** 設定は Arroxy がほどよく選ぶので、普段のダウンロードで迷うことはありません。変えたいときは、どの項目も 1 クリックで開けます。
+
+  <p>
+  <img src="ja/several-dark.webp" alt="まとめて貼り付けた 4 件のリンク。あるチャンネルの動画 4 本が解析されてチェック済みになり、すべてに同じプロファイルが選ばれ、「4 件をダウンロード」ボタンが表示されている">
+  </p>
+
+- **アプリの中でブラウズできます。** 「探索」は内蔵ブラウザーです。ページを開いて、1 クリックでダウンロードできます。
+
+  <p>
+  <img src="ja/explore-dark.webp" alt="チャンネルの動画ページを開いた「探索」。アドレスの横に「ダウンロード」ボタンがある">
+  </p>
+
+- **一度ログインすれば**、非公開動画など、自分のアカウントで見られるものをダウンロードできます。ログインは、普段使っているブラウザー、Cookie ファイル、「探索」のいずれかから取得できます。大量にダウンロードするアカウントは、サイトによって制限または停止されることがあるため、予備のアカウントでログインするほうが安全です。
+- **好みの保存方法をプロファイルに**まとめられます。動画か音声のみか、品質、フォーマット、フォルダーを決めておき、ダウンロードごとにプロファイルを選ぶことも、いつもの設定を既定値にしておくこともできます。
+
+  <p>
+  <img src="ja/profiles-dark.webp" alt="リンク追加欄のプロファイル選択。テレビ向けを含む動画のプロファイルと、このダウンロードのみに適用される一時的な変更">
+  </p>
+
+  <p>
+  <img src="ja/editor-dark.webp" alt="「プロファイル」で開いた「1080p動画」。フォルダー、ダウンロードする内容、最高品質、字幕の言語が並び、それぞれの値がどこから来たかも表示されている">
+  </p>
+
+- **動画の一部だけをダウンロード**したり、再生リストやチャンネルからダウンロードする動画を選んだりできます。
+
+  <p>
+  <img src="ja/part-dark.webp" alt="絵の講座の動画で、ダウンロードするパートを選ぶ画面。タイムラインとリストに並ぶチャプターから選ぶか、開始と終了の時間を入力する">
+  </p>
+
+  <p>
+  <img src="ja/list-dark.webp" alt="再生リストのどの動画をダウンロードするかを選ぶ画面。5 本のレッスンがチェック済みで、すべてに同じプロファイルが選ばれ、「動画 5 件をダウンロード」ボタンが表示されている">
+  </p>
+
+  <p>
+  <img src="ja/perItem-dark.webp" alt="同じ再生リストで、一部に別のプロファイルを設定した画面。最初のレッスンは「4K動画」、2 本は「音声のみ」、残りは「1080p動画」">
+  </p>
+
+- **主導権はいつもあなたに。** ダウンロードは一時停止、再開、再試行できます。品質の選択など、あなたの判断が必要なときは、質問を表示して回答を待ちます。
+
+  <p>
+  <img src="ja/quality-dark.webp" alt="ダウンロードする品質を選ぶ画面。サイトが提供するすべてのサイズが解像度とコーデック別、SDR と HDR 別に並び、プロファイルが選んだものに印が付いている">
+  </p>
+
+  <p>
+  <img src="ja/sound-dark.webp" alt="ダウンロードする音声と字幕を選ぶ画面。音声は 7 言語で英語がオリジナル、トラックごとにビットレートとサイズが表示され、字幕は人が作成したものが 12 言語ある">
+  </p>
+
+  <p>
+  <img src="ja/dolby-dark.webp" alt="コンサート動画の音声を選ぶ画面。Opus、AAC、Dolby Digital Plus、Dolby Digital のトラックが並んでいる">
+  </p>
+
+- **コマンドラインからも使えます。** スクリプトや AI エージェントのターミナルからでも、アプリと同じダウンロードと同じ設定項目を扱えます。
+- **AI エージェントに任せられます。** VS Code、LM Studio、Grok Build や、Windows と macOS で使える Claude Desktop など、MCP に対応したエージェントアプリには、「エージェント」から 1 クリックで Arroxy を追加できます。コーディングエージェントには、「エージェント」に表示されるプロンプトを渡してください。エージェントは、リンクや再生リストをダウンロードし、ファイルになるまで見届け、一時停止や再試行もできます。何かを削除する前には、必ずあなたに確認します。
+
+### 全機能
+
+<details open>
+<summary><strong>🆕 Arroxy 0.7 からの新機能</strong></summary>
+
+- **動画と音声だけでなく、画像と投稿も。** yt-dlp に gallery-dl が加わり、画像サイト、ギャラリー、SNS の投稿もダウンロードできます。一方のダウンローダーで読み取れないリンクは、もう一方で試します。
+- **メディアサーバーに合わせてファイルを整理**：ライブラリの種類（音楽、ポッドキャスト、番組、映画、講座、チャンネルなど）を選ぶと、ダウンロードごとに専用のフォルダーが作られ、`Artist/Album/03 Title` のような種類に合った名前が付きます。必要なら `.nfo` 情報ファイルとカバー画像も保存します。
+
+  <p>
+  <img src="ja/library-dark.webp" alt="ライブラリの種類を「音楽」にした「音声のみ」プロファイルの保存先。アルバムのフォルダーはアーティストとアルバム、ファイル名はトラック番号とタイトルで、例として An artist/An album/03 A track が表示されている">
+  </p>
+
+- **サイトにないコーデックでも手に入ります**：AV1、VP9、H.264、H.265 から選んで **サイトにない場合は変換** をオンにすると、ダウンロード後に Arroxy が H.264、H.265、AV1 のいずれかに変換します。可能ならグラフィックカードを使います。テレビ向けと共有用のプロファイルでは、最初からオンになっています。
+
+  **動画 1 本だけ**（「先に選択」）：コーデックを選んで「変換」にチェックを入れると、サイトにそのコーデックがないサイズには、どのコーデックから変換するかが表示されます。
+
+  <p>
+  <img src="ja/convert-dark.webp" alt="動画 1 本の選択画面。コーデックは H.265 で、「サイトにない場合は H.265 に変換」にチェックが入っている。どのサイズも H.265 のファイルになり、カードに「AV1 から変換」「VP9 から変換」などと表示されている">
+  </p>
+
+  <details>
+  <summary><strong>プロファイルか「設定」で、一度決めておくだけ</strong></summary>
+
+  **プロファイル**：そのプロファイルを使うすべてのダウンロードに適用されます。
+
+  <p>
+  <img src="ja/codec-dark.webp" alt="「1080p動画」プロファイルの映像の設定項目。動画コーデックは H.265、「サイトにない場合は変換」はオンで、変換の品質と速度も選べる">
+  </p>
+
+  **設定 › ダウンロード**：プロファイルに別の指定がない限り、すべてのダウンロードに適用されます。
+
+  <p>
+  <img src="ja/encoding-dark.webp" alt="「設定」の「ダウンロード」にある、すべてのダウンロード向けの映像の設定項目。動画コーデックは H.265、「サイトにない場合は変換」はオンで、変換の品質と速度も選べる">
+  </p>
+
+  </details>
+
+- **複数の言語の音声を 1 つのファイルに**、それぞれ別のトラックとして保存できます。既定ではあなたの言語、なければオリジナルの音声を選びます。AI 吹き替えと音声解説のトラックは、指定しない限り選びません。
+- **リストに含まれる動画**のリンクでは、その動画だけか、リスト全体かを確認します。
+- **リストの絞り込み**：日付の範囲、長さ、サイズ、言語で絞り込んだり、ライブ配信を除外したり、逆にライブ配信だけにしたり、まだ持っていないものを先頭から指定した数だけ取ったりできます。
+
+  <p>
+  <img src="ja/filters-dark.webp" alt="再生リストの質問で、リストの設定項目を開いた画面。長さ、日付、再生回数、チャンネルのタブ、保持するパート、サイズ">
+  </p>
+
+- **サイトごとにプロファイルを記憶**：音楽サイトなら「音声のみ」、のように使い分けられます。
+- **ログインをサイトごとに設定**：ログインの取得元（ブラウザーのプロファイル、Cookie ファイル、「探索」）と、使うタイミング（必要な場合のみ、より良いファイルにも使用、すべてのダウンロード）を選べます。
+
+  <p>
+  <img src="ja/sites-dark.webp" alt="3 つのサイトを設定した「サイト」画面。YouTube は「探索」からのログインをより良いファイルにも使用し、Instagram には「画像」、TikTok には「共有用」のプロファイルを設定している">
+  </p>
+
+- **待って、自動で続けるダウンロード**：接続が戻ったときや、未公開の動画が公開されたときに、自動で続きを始めます。
+- **チャプターごとに分割**：チャプターを番号付きの個別のファイルにできます。分割前のファイルも残せます。
+- **「完了」をサイト別に表示**：ダウンロードしたものを元のサイトごとに見て、どれでももう一度ダウンロードできます。
+- **自分のツールを使用**：Arroxy が用意するものの代わりに、手持ちの yt-dlp、gallery-dl、FFmpeg を使えます。
+
+  <p>
+  <img src="ja/tools-dark.webp" alt="「Arroxy が使用するツール」の画面。yt-dlp、gallery-dl、FFmpeg のそれぞれに「ご自身のファイルを使用」があり、独自の Tumblr キーの入力欄もある">
+  </p>
+
+- **`arroxy` コマンドライン**：[使い方](#use)をご覧ください。
+- **MCP で AI エージェントから**：VS Code、LM Studio や、Windows と macOS で使える Claude Desktop などのエージェントアプリに、**エージェント** から 1 クリックで Arroxy を追加できます。エージェントがダウンロードの開始から経過の確認、問題の解決まで行い、何かを削除する前にはエージェントアプリがあなたに確認します。
+- **Arroxy 0.7 をお使いでしたか？** 設定とプロファイルは、どれを引き継ぐかを選んで移せます。以前のデータは読み取るだけで、変更しません。元のバージョンに戻す方法も案内します。
+
+</details>
+
+<details open>
+<summary><strong>⚡ 毎日の使い勝手</strong></summary>
+
+- **どのアプリからでもダウンロード。** リンクをコピーして Ctrl+Shift+D（Mac では ⇧⌘D）を押すと、ウィンドウを開かずにダウンロードします。キーは変更できます。こうしたショートカットを使えないデスクトップ環境では、リンクを Arroxy に貼り付けてください。
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="hotkey-light.webp">
+    <img src="hotkey-dark.webp" alt="ダウンロード用ショートカット（Windows と Linux では Ctrl+Shift+D、macOS では Shift+Cmd+D）と、それで始まった「ダウンロード」画面のダウンロード">
+  </picture>
+  </p>
+
+- **コピーしたリンクが入力済みに。** ほかのアプリでコピーしたリンクは、新しいダウンロードの入力欄に入り、すぐに解析できます。不要なら「元に戻す」で取り消せます。
+- **どこにでも貼り付け。** ウィンドウのどこででも Ctrl+V（Mac では ⌘V）で貼り付けられます。**複数のリンク** には、どんなテキストでも貼り付けられ、`.txt`、`.csv`、`.html` やブックマークのファイルもドロップできます。リンクはサイトごとにまとめられるので、不要なもののチェックを外すだけです。
+- **ウィンドウを閉じても続きます。** 通知領域（Mac ではメニューバー）があるデスクトップでは、そこで動き続けます。ログイン時に自動で開くこともできます。
+- **終了してもアップデートしても、何も失われません。** ダウンロードは一時停止し、次に起動したときに続きから再開します。
+- **通知**：ダウンロードで操作が必要になるとお知らせします。
+
+</details>
+
+<details>
+<summary><strong>🧭 探索</strong></summary>
+
+- YouTube でもほかのサイトでも Arroxy の中で開き、表示中の動画、リスト、チャンネルを自分のプロファイルでダウンロードできます。**ダウンロード** の横の矢印で別のプロファイルを選べます。
+- ページ上のリンクは、右クリックでダウンロードできます。
+- アドレスバーでは、ウェブアドレスを開くことも、好きな検索エンジンで検索することもできます。
+- 「探索」の Cookie をサイトごとに確認し、削除できます。
+- **広告をブロック**：ページ上の広告を 1 クリックでブロックします（最初はオフ）。
+- ページ側のダウンロードも Arroxy が受け取り、あなたのフォルダーに保存します。接続には Arroxy の設定が使われます。
+- スタートページには、よくダウンロードするサイトが並びます。
+
+</details>
+
+<details>
+<summary><strong>🎞 品質とフォーマット</strong></summary>
+
+- 最大 8K、最高のフレームレートに対応し、好みに応じて HDR も選べます。
+- **品質を選択**：動画が提供するすべてのサイズを、解像度とコーデック別、SDR と HDR 別に表示し、プロファイルが選んだものに印を付けます。**この選択の理由は？** を開くと、その決め手がわかります。
+- MP4、MKV、WebM に対応。サイトがそのコーデックを提供していれば、変換はしません。
+- 変換の品質と速度はわかりやすい言葉で選べます。処理にはプロセッサーかグラフィックカード（NVIDIA、Intel、AMD、Apple）を使います。
+- AI アップスケール、ビットレート強化、破損、透かしありなど、フォーマットの実態を表示します。AI アップスケールのものは、ほかに使えるものがあれば選びません。
+- ログインすればより良い品質や元のファイルが手に入る場合は、お知らせします。
+
+</details>
+
+<details>
+<summary><strong>🔊 音声</strong></summary>
+
+- **音声のみ** を MP3、M4A、Opus、FLAC、WAV、またはサイトが提供する形式のまま保存できます。品質は「最高」「最小ファイルサイズ」「ロスレス」から選べます。
+- 動画に Dolby やサラウンドのトラックがあれば、それも選べます。
+- **一定音量**（音量差を抑えたサイト側のバージョン）と **音量の均一化** に対応しています。
+- 音楽とポッドキャストのカバー画像は正方形にします。
+
+</details>
+
+<details>
+<summary><strong>📝 字幕と追加オプション</strong></summary>
+
+- 字幕は SRT、WebVTT、ASS で保存できます。人が作成したものも自動生成も、動画にあるどの言語でも選べ、特定のトラックだけにチェックを入れることもできます。
+- 字幕の保存先は、動画の中、動画と同じ場所、字幕用フォルダーから選べます。**字幕のみ** なら字幕だけをダウンロードします。
+- **SponsorBlock**：スポンサー部分やイントロなどを、そのまま残すか、チャプターとして印を付けるか、カットするかを選べます。
+- 動画の一部だけ：タイムラインでチャプターを選ぶか、時間を入力します。カット位置は、最も近いキーフレームか、指定どおりの正確な時間です。
+- タグ、チャプター、カバー画像をファイルに書き込みます。必要なら、サムネイルと説明を別のファイルとしても保存します。
+- リストのダウンロードには、再生リストファイル（`.m3u`）を添えられます。
+
+</details>
+
+<details>
+<summary><strong>📁 保存先</strong></summary>
+
+- ダウンロードの種類ごとにフォルダーを分けることも、1 つにまとめることもできます。
+- ファイル名は、タイトル、投稿者、日付、解像度、リストのタイトル、リスト内の位置、番組、シーズン、エピソードなどを組み合わせて自由に決められます。チャンネル、アルバム、番組ごとのフォルダーも作れます。
+- 同じ名前のファイルがあれば別の名前を付け、長すぎる名前は収まる長さに縮めます。
+- 保存先のドライブが未接続や満杯のときは、失敗にせず、使えるようになるまで待ちます。
+
+</details>
+
+<details>
+<summary><strong>📋 再生リスト、チャンネル、リスト</strong></summary>
+
+- 再生リスト、チャンネル（動画、Shorts、過去のライブ配信、ポッドキャスト、再生リスト）、アルバム、ミックスリスト、高く評価した動画、後で見る、検索結果、番組、フィード、ギャラリー、投稿に対応しています。
+- チャンネルの再生リストやアーティストのアルバムのように、リストの中にリストがある場合は、その中身までたどります。
+- ダウンロードする件数、対象、順番を指定できます。自分でチェックを入れて、一部に別のプロファイルを設定することもできます。
+- すでに持っているものは、もう一度ダウンロードしません。
+- 長いリストは少しずつ読み込みます。続きは **さらに読み込み** か **すべて読み込み** で表示できます。非常に多くのダウンロードを始める前には確認します。
+
+</details>
+
+<details>
+<summary><strong>🎛 プロファイル</strong></summary>
+
+- 組み込みのプロファイルは、動画用（最高品質、4K から 480p まで、ファイルが小さくなる AV1）、テレビ向け、共有用、音声のみ、字幕のみ、画像、ドキュメント、「すべて」です。
+- 自分のプロファイルを作り、グループに分け、アイコンを付けられます。複製もでき、組み込みのプロファイルは非表示にしたりリセットしたりできます。
+- プロファイルで決めていない項目には **あなたの既定値** が使われます。どの項目も **毎回確認する** にできます。
+- どの設定項目にも、値がどこから来たかが表示されます。自動、あなたの既定値、プロファイル、このダウンロードのいずれかです。
+- ダウンロードの設定項目を変更したら、その内容でプロファイルを更新したり、新しいプロファイルとして保存したりできます。
+- プロファイルを編集しても、キューにあるダウンロードは追加時の設定のままです。
+
+</details>
+
+<details>
+<summary><strong>⏯ ダウンロードと操作</strong></summary>
+
+- 一時停止、再開、今すぐ開始、順番待ちに戻す、再試行、キャンセルができます。すべてのダウンロードをまとめて一時停止することもできます。
+- 複数を選択してまとめて操作できます。ダウンロードを検索したり、「すべて」「要対応」「進行中」で表示を切り替えたりできます。
+- 開始せずに追加だけしておくこともできます。
+- ダウンロードごとの詳細には、ファイル、設定項目（待機中は変更可能）、ステップが表示されます。
+- 待っているときは、必ず理由を表示します。ダウンロード枠の空き、接続、満杯または未接続のドライブ、アクセスを減らしてほしいというサイトの要求、ログインなどです。
+- 自動で再試行し、回を重ねるごとに待ち時間を延ばします。
+- **同時ダウンロード数**、**同時に解析するリンク数**、**同時変換数** のほか、ダウンロード全体にかかる **速度の上限** と、サイトへのリクエストの間隔を空ける **サイトへの負荷を抑える** を設定できます。
+
+</details>
+
+<details>
+<summary><strong>✅ 完了</strong></summary>
+
+- 完了したものを検索したり、今日、過去 7 日間、過去 30 日間の分を表示したりできます。
+- フォルダーで表示、ファイルを開く、パスやリンクのコピー、サイトで開く、ファイルをゴミ箱に移動、といった操作ができます。
+- 完了したダウンロードを 5 秒後に「完了」から自動で消すこともできます。ファイルは残ります。
+
+</details>
+
+<details>
+<summary><strong>⌨ コマンドライン</strong></summary>
+
+- リンクの追加だけでなく、ダウンロード、設定、プロファイル、ログインのすべてを扱えます。
+- `--from` でファイルやパイプからリンクを読み込み、`--json` でスクリプト向けに出力します。
+- アプリと同じ質問に、ターミナルで同じように回答できます。ヘルプは Arroxy が起動していなくても表示でき、起動方法も案内します。
+
+</details>
+
+<details>
+<summary><strong>🌐 サイト</strong></summary>
+
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) と [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) の一覧にある数千のサイトに対応しています。YouTube、Bandcamp、Bluesky、DeviantArt、Imgur、Instagram、MangaDex、Pixiv、Reddit、SoundCloud、TikTok、Tumblr、Vimeo、X には、それぞれ専用の処理があります。
+- ウェブページに埋め込まれた動画も、そのページのリンクを貼り付ければダウンロードできます。
+- リンクから追跡用の部分を取り除きます。
+- サイトに拒否されたときは、国による制限、コピー保護、年齢確認、メンバー限定、削除済みなど、理由をわかりやすい言葉で伝えます。
+
+</details>
+
+<details>
+<summary><strong>⚙ 設定とアップデート</strong></summary>
+
+- 接続方法は、このコンピューターと同じ、直接接続、プロキシ経由（HTTP、HTTPS、SOCKS5）から選べます。
+- 16 言語に対応し、指定しなければシステムの言語に従います。テーマは「ライト」「ダーク」「システムに合わせる」の 3 種類で、文字とコントロールのサイズも変えられます。
+- 設定を検索でき、このデバイスの設定を Arroxy の初期状態に戻すこともできます。
+- アップデート後には、見逃したリリースの分も含めて変更点を表示します。ツールは Arroxy 本体の更新を待たずにアップデートされ、そのつど Arroxy の署名で検証されます。
+
+</details>
+
+#### 💻 ただの yt-dlp ラッパーではありません
+
+ダウンロードアプリの多くは、yt-dlp のコマンドを代わりに入力してくれるウィンドウにすぎません。Arroxy は違います。yt-dlp のコマンドは、一度実行すればそれで終わりです。Arroxy はすべてのダウンロードを、再起動しても消えない 1 つのキューで管理し、アプリ、`arroxy` コマンド、AI エージェントが同じキューを共有します。リクエストの間隔を空けてサイトにブロックされにくくし、ブロックされたときは待ってから自動で再試行します。yt-dlp で読み取れないリンクは gallery-dl に渡し、すでにダウンロードしたものも把握しています。失敗したときは、大量のログを見せて終わりにするのではなく、理由と直し方を伝えます。大量のオプションを覚えなくても、同じ数千のサイトを利用できます。
+
+## <a id="install"></a>📥 インストール
+
+| システム | ダウンロード |
+| --- | --- |
+| Windows | [![Windows インストーラー](https://img.shields.io/badge/Windows-インストーラー-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-win-x64-Setup.exe) [![Windows、インストール不要](https://img.shields.io/badge/Windows-インストール不要-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-win-x64-Portable.exe) |
+| macOS | [![macOS、Apple シリコン](https://img.shields.io/badge/macOS-Apple%20シリコン-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-mac-arm64.dmg) [![macOS、Intel](https://img.shields.io/badge/macOS-Intel-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-mac-x64.dmg) |
+| Linux | [![Linux AppImage](https://img.shields.io/badge/Linux-AppImage-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-linux-x64.AppImage) [![Linux Flatpak](https://img.shields.io/badge/Linux-Flatpak-4A90D9?style=for-the-badge&logo=flathub&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-linux-x64.flatpak) [![Linux tar.gz](https://img.shields.io/badge/Linux-tar.gz-6B7280?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-linux-x64.tar.gz) |
+| チェックサム | [![SHA256 チェックサム](https://img.shields.io/badge/SHA256-チェックサム-4B5563?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/SHA256SUMS) |
+
+[**最新リリースの全ファイル →**](https://github.com/Arroxy/arroxy/releases/latest)
+
+Windows 版と Linux 版は、64 ビットの Intel および AMD プロセッサー（x64）用です。
+
+- **Windows：** インストーラー（Setup）は Arroxy をインストールします。インストール不要版（`Arroxy-win-x64-Portable.exe`）はそのまま実行できますが、設定、ログイン、ダウンロードの一覧は、実行ファイルの隣ではなく、インストーラー版と同じ場所に保存されます。どちらも署名されていないため、初回に Windows の警告が表示されることがあります。[Windows での初回起動](#windows-first-launch)をご覧ください。
+- **macOS：** M シリーズの Mac は「Apple シリコン」、それ以外は「Intel」を選びます。ファイルを開き、Arroxy を「アプリケーション」フォルダーにドラッグしてください。
+- **Linux：** 次のコマンド 1 つで、AppImage のインストール、メニューへの追加、リリースのチェックサムとの照合まで行います。
+
+  ```sh
+  curl -fsSL https://raw.githubusercontent.com/Arroxy/arroxy/main/scripts/install.sh | sh
+  ```
+
+  Flatpak を使う場合：
+
+  ```sh
+  curl -fsSL https://raw.githubusercontent.com/Arroxy/arroxy/main/scripts/install.sh | sh -s -- --flatpak
+  ```
+
+  `curl` がない場合は、代わりに `wget -qO-` を使ってください。
+
+インストーラー版、Mac アプリ、AppImage は自動でアップデートされます。インストール不要版と `tar.gz` は新しいバージョンの入手先を案内し、Flatpak は `flatpak update` でアップデートします。
+
+<details>
+<summary><strong><a id="windows-first-launch"></a>🪟 Windows での初回起動</strong></summary>
+
+インストーラーまたはインストール不要版を初めて開くと、「**Windows によって PC が保護されました**」と表示されることがあります。Arroxy の Windows 版は署名されていないため、SmartScreen には発行元がわかりません。この表示だけで、ファイルに問題があるということにはなりません。続けるには：
+
+<p align="center">
+  <img src="win-smartscreen-more-info.png" width="46%" alt="「Windows によって PC が保護されました」の画面。「詳細情報」のリンクに印が付いている">
+  <img src="win-smartscreen-run-anyway.png" width="46%" alt="「詳細情報」をクリックした後の同じ画面。「実行」ボタンに印が付いている">
+</p>
+
+1. **詳細情報** (More info) をクリックします。
+2. **実行** (Run anyway) をクリックします。
+
+Microsoft Defender も、署名されていないアプリを検出することがあります。ファイルが削除された場合は、**Windows セキュリティ › ウイルスと脅威の防止 › 保護の履歴** から復元してください。
+
+Arroxy は必ず[リリースページ](https://github.com/Arroxy/arroxy/releases/latest)からダウンロードしてください。ほかの場所で入手したファイルは削除し、リリースページからダウンロードし直してください。
+
+| | インストーラー（Setup） | インストール不要版 |
+| --- | :---: | :---: |
+| インストール | する | しない（どこからでも実行可能） |
+| 自動アップデート | あり | なし（新しいバージョンの入手先を案内） |
+| スタート メニューへの登録 | あり | なし |
+| アンインストール | Windows の設定から | 「設定」で **ログイン時に Arroxy を開く** をオフにしてから、ファイルを削除 |
+| 設定、ログイン、ダウンロードの一覧 | `%LOCALAPPDATA%\Arroxy Core` | `%LOCALAPPDATA%\Arroxy Core` |
+| `arroxy` コマンドライン | あり | なし |
+
+どちらをアンインストールしても、設定、ログイン、ダウンロードの一覧はこのフォルダーに残ります。これらも削除するには、通知領域メニューで **Arroxyを終了** を選んでから、`%LOCALAPPDATA%\Arroxy Core` を削除してください。
+
+別の PC に移行するには、通知領域メニューで **Arroxyを終了** を選び、このフォルダーを新しい PC の同じ場所にコピーします。設定と、Arroxy で行ったログインが引き継がれます。ダウンロードの一覧も引き継がれますが、Arroxy はドライブを区別するため、新しい PC のドライブは別のものとして扱われます。以前の PC でダウンロードしたものは、ファイルをコピーしても、未接続のドライブにあると表示されます。
+
+</details>
+
+<details>
+<summary><strong><a id="linux-first-launch"></a>🐧 Linux での初回起動</strong></summary>
+
+上のインストールコマンドを使えば、AppImage の準備はすべて済みます。ダウンロードした AppImage を自分で実行する場合は、先に実行権限を付けてください。
+
+```sh
+chmod +x Arroxy-linux-x64.AppImage
+./Arroxy-linux-x64.AppImage
+```
+
+それでも開かない場合は、システムに FUSE（`fuse3`、ほとんどのデスクトップ環境には入っています）がない可能性があります。その場合は、マウントせずに実行してください。
+
+```sh
+./Arroxy-linux-x64.AppImage --appimage-extract-and-run
+```
+
+`tar.gz` は、同じアプリを AppImage にせずにまとめたもので、FUSE は不要です。好きな場所に展開して実行してください。
+
+```sh
+tar xzf Arroxy-linux-x64.tar.gz
+./Arroxy-linux-x64/arroxy-app
+```
+
+Linux 版は x64 専用のため、Raspberry Pi などの ARM コンピューターでは動作しません。
+
+</details>
+
+<details>
+<summary><strong><a id="check"></a>🔐 ダウンロードしたファイルの確認（SHA256）</strong></summary>
+
+各リリースの [`SHA256SUMS`](https://github.com/Arroxy/arroxy/releases/latest/download/SHA256SUMS) にはチェックサムが記載されていて、ファイルが欠けたり変更されたりしていないことを確認できます。入手したファイルに対してお使いのシステムのコマンドを実行し、表示されたチェックサムが、その一覧にある同じファイルの行と一致すれば問題ありません。
+
+- Windows：`certutil -hashfile Arroxy-win-x64-Setup.exe SHA256`
+- macOS：`shasum -a 256 Arroxy-mac-arm64.dmg`
+- Linux：`sha256sum Arroxy-linux-x64.AppImage`
+
+念のため別の手段でも確認したい場合は、ファイルを [VirusTotal](https://www.virustotal.com) にアップロードしてください。
+
+</details>
+
+## <a id="use"></a>🚀 使い方
+
+アプリでは、「ダウンロード」の入力欄にリンクを貼り付けて Enter キーを押します。ダウンロードがキューに表示され、判断が必要なら質問が出て、終わると「完了」に移ります。
+
+<p>
+<img src="ja/downloads-dark.webp" alt="「ダウンロード」画面。リンクを貼り付ける入力欄、設定項目の選択を待っている再生リスト、60 本中 14 本が完了した再生リスト、進行中のダウンロードがほかに 2 件、順番待ちが 2 件">
+</p>
+
+<p>
+<img src="ja/done-dark.webp" alt="「完了」画面。再生リストの完了した動画 14 本が 1 行にまとまり、ほかに完了したダウンロードが 4 件あり、そのうち 1 件のメニューが開いて「フォルダーで表示」が見えている">
+</p>
+
+ターミナルからも同じことができます。Windows では PowerShell かコマンド プロンプト、macOS と Linux では好きなシェルを使ってください。
+
+| コマンド | 内容 |
+| --- | --- |
+| `arroxy add "<link>"` | ダウンロードし、終わるまで経過を表示 |
+| `arroxy plan --look-up "<link>"` | ダウンロードせずに内容を確認 |
+| `arroxy task list` | ダウンロードの一覧を表示 |
+| `arroxy --help` | その他すべてのコマンドを表示 |
+
+引用符は省略しないでください。多くのリンクに含まれる `&` は、ターミナルでは特別な意味を持ちます。
+
+`arroxy` コマンドは、Windows のインストーラー、Linux 用インストールスクリプト、Homebrew Cask ではインストール時に、Mac アプリと `tar.gz` では初回起動時に追加されます。その後、ターミナルを開き直してください。Linux でコマンドがまだ見つからない場合は、いったんログアウトしてからログインし直してください。インストール不要版、Flatpak、自分でダウンロードした AppImage では追加されません。
+
+**AI エージェント** から使う場合、コマンドの入力は不要です。アプリの **エージェント** を開き、1 クリックでエージェントアプリに Arroxy を追加するか、表示されるプロンプトをコピーしてコーディングエージェントに貼り付けてください。Arroxy を開いたままにする必要はありません。エージェントが最初に呼び出したときに起動します。
+
+手動で追加する場合は、エージェントアプリの設定にある MCP サーバーに次の内容を追加してください。`you` と書かれている部分には、自分のユーザー名を入れます。お使いの環境に合った正確な設定は、**エージェント** に表示されます。
+
+<details>
+<summary><strong>Windows</strong></summary>
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "C:\\Users\\you\\AppData\\Local\\Arroxy Core\\shell\\bin\\arroxy.exe",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+インストール不要版は、起動のたびに新しいフォルダーに展開されるため、追加できる設定がありません。代わりにインストーラー版を使ってください。
+
+</details>
+
+<details>
+<summary><strong>macOS</strong></summary>
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "/Applications/Arroxy.app/Contents/MacOS/Arroxy",
+      "args": ["/Applications/Arroxy.app/Contents/Resources/app/dist/cli.js", "mcp"],
+      "env": { "ELECTRON_RUN_AS_NODE": "1" }
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><strong>Linux</strong></summary>
+
+インストールスクリプトの場合（AppImage を自分でダウンロードした場合は、下のブロックの最後のパスをそのファイルのパスに置き換えてください）：
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "bash",
+      "args": ["-c", "exec -a arroxy \"$0\" mcp", "/home/you/.local/share/arroxy/Arroxy.AppImage"]
+    }
+  }
+}
+```
+
+Flatpak の場合（エージェントから使う前に Arroxy を開いておいてください）：
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "flatpak",
+      "args": [
+        "run",
+        "--env=ELECTRON_RUN_AS_NODE=1",
+        "--command=/app/main/arroxy-app",
+        "io.github.antonio_orionus.Arroxy",
+        "/app/main/resources/app/dist/cli.js",
+        "mcp"
+      ]
+    }
+  }
+}
+```
+
+`tar.gz` の場合（初回起動後）：
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "/home/you/.local/bin/arroxy",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+</details>
+
+## <a id="coming"></a>🗺 今後の予定
+
+Arroxy で予定している機能を、実現しそうな順に並べています。同じ一覧は、アプリのサイドバーの「今後の機能」にもあります。
+
+### 近日公開
+
+- **ライブラリ**: ダウンロードしたすべてを1か所に
+
+### リリース予定
+
+- **購読**: チャンネルや再生リストをフォローして新着を入手
+- **ライブ**: ライブ配信を録画
+- **リモートアクセス**: スマートフォンや別のコンピューターからArroxyを使う
+- **セルフホスティング**: NASやホームサーバーでArroxyを実行
+- **ブラウザー拡張機能**: 開いているページをArroxyに送る
+
+### 時期未定
+
+時期はまだ決まっていません。
+
+- **スタジオ**: ダウンロードしたものを編集
+- **自動化**: ダウンロード後に処理を実行
+- **プラグイン**: Arroxyにできることを増やす
+- **ボーカル分離**: 曲を声と音楽に分ける
+- **曲の識別**: 何の曲か調べる
+
+## <a id="privacy"></a>🔒 プライバシー
+
+Arroxy にアカウント登録はなく、ダウンロード、プロファイル、ログインはお使いのコンピューターに保存されます。匿名の使用状況レポートを送信しますが、法律で同意が必要な地域では先に確認し、それ以外の地域ではその旨をお知らせします。レポートはいつでもオフにできます。フィードバックは「送信」を押したときにだけ送られ、送られる内容はすべてフォームに表示されます。
+
+## <a id="help"></a>💬 ヘルプとフィードバック
+
+うまく動かないことや、足りない機能がありますか？アプリのサイドバーの **フィードバック** から送るか、[Issue を作成](https://github.com/Arroxy/arroxy/issues)するか、[Discord](https://discord.gg/ueGvXwQH8y) で質問してください。お使いのシステムと、行った操作も書いてください。
+
+寄付は任意です。[DONATE.md](../../DONATE.md) をご覧ください。
+
+## <a id="contributing"></a>🤝 開発への参加
+
+[CONTRIBUTING.md](../../CONTRIBUTING.md) では Arroxy の作りと、すべての変更が従うルールを説明しています。用語は [GLOSSARY.md](../../GLOSSARY.md)、画面のデザインは [DESIGN.md](../../DESIGN.md) にまとめています。
+
+## <a id="terms"></a>📜 利用条件
+
+Arroxy は、あなたが指定したものをダウンロードします。ダウンロードする内容への責任と、各サイトの利用規約やお住まいの地域の法律を守る責任は、あなたにあります。Arroxy は [yt-dlp](https://github.com/yt-dlp/yt-dlp)、[gallery-dl](https://github.com/mikf/gallery-dl)、[FFmpeg](https://ffmpeg.org) を利用して作られています。
+
+## <a id="licence"></a>⚖ ライセンス
+
+[GNU AGPL v3 以降](../../LICENSE)。

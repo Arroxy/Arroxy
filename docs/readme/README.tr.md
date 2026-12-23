@@ -1,0 +1,600 @@
+<!-- Translated from README.md at 183c7993c1603d9aec67d3bf8c70ae162a734023. -->
+
+<div align="center">
+
+<img src="../../build/banners/en-5fc4c7252d.jpg" alt="Arroxy. Bağlantı yapıştırın ya da yalnızca gezinin. Oynatma listesindeki bir videonun yapıştırılmış bağlantısı, video ile listenin tamamı arasında seçim, yanında da bir kanalın sayfasında Keşfet" width="1200">
+
+# Arroxy
+
+YouTube ve binlerce başka site için ücretsiz ve açık kaynaklı indirici. Yerleşik tarayıcısı ve komut satırı var. Windows, macOS ve Linux için.
+
+<p>
+  <img src="https://img.shields.io/badge/Yerleşik%20tarayıcı-30363d?style=flat" alt="Yerleşik tarayıcı" height="22">
+  <img src="https://img.shields.io/badge/Hesaplarınızla%20oturum%20açma-30363d?style=flat" alt="Hesaplarınızla oturum açma" height="22">
+  <img src="https://img.shields.io/badge/8K'ya%20kadar-30363d?style=flat" alt="8K'ya kadar" height="22">
+  <img src="https://img.shields.io/badge/60%20fps-30363d?style=flat" alt="60 fps" height="22">
+  <img src="https://img.shields.io/badge/HDR-30363d?style=flat" alt="HDR" height="22">
+  <img src="https://img.shields.io/badge/Dolby%20ses-30363d?style=flat" alt="Dolby ses" height="22">
+  <img src="https://img.shields.io/badge/Videonun%20bir%20parçası-30363d?style=flat" alt="Videonun bir parçası" height="22">
+  <img src="https://img.shields.io/badge/Oynatma%20listeleri%20ve%20kanallar-30363d?style=flat" alt="Oynatma listeleri ve kanallar" height="22">
+  <img src="https://img.shields.io/badge/Shorts-30363d?style=flat" alt="Shorts" height="22">
+  <img src="https://img.shields.io/badge/MP3-30363d?style=flat" alt="MP3" height="22">
+  <img src="https://img.shields.io/badge/Altyazı-30363d?style=flat" alt="Altyazı" height="22">
+  <img src="https://img.shields.io/badge/SponsorBlock-30363d?style=flat" alt="SponsorBlock" height="22">
+  <img src="https://img.shields.io/badge/Komut%20satırı-30363d?style=flat" alt="Komut satırı" height="22">
+  <img src="https://img.shields.io/badge/Binlerce%20site-30363d?style=flat" alt="Binlerce site" height="22">
+</p>
+
+**Diğer diller:** [Deutsch](README.de.md) · [English](../../README.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt.md) · **Türkçe** · [العربية](README.ar.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [简体中文](README.zh.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
+
+[**↓ Arroxy'yi yükleyin**](#install) &nbsp;·&nbsp; [**Web sitesi**](https://arroxy.com)
+
+[Windows'ta ilk açılış](#windows-first-launch) · [Linux'ta ilk açılış](#linux-first-launch) · [İndirdiğiniz dosyayı doğrulayın](#check)
+
+[![Sürüm](https://img.shields.io/github/v/release/Arroxy/arroxy?label=Sürüm&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![Lisans](https://img.shields.io/badge/lisans-AGPL--3.0--or--later-blue)](../../LICENSE) ![Diller](https://img.shields.io/badge/diller-16-blue)
+
+Reklam yok, hesap yok, ücretli sürüm yok, kullanım sınırı yok.
+
+[![Discord topluluğuna katılın](https://img.shields.io/badge/Discord%20topluluğuna%20katılın-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/ueGvXwQH8y)
+
+Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yardımcı olur.
+
+</div>
+
+[yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) ve [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) listelerindeki her siteden video, müzik ve daha fazlası. Bağlantıyı yapıştırıp doğru dosyayı alın ya da uygulamanın içinde gezinip bulunduğunuz sayfayı indirin.
+
+## İçindekiler
+
+- [✨ Neler yapabilirsiniz?](#features)
+- [📥 Yükleme](#install)
+- [🚀 Kullanım](#use)
+- [🗺 Sırada ne var?](#coming)
+- [🔒 Gizlilik](#privacy)
+- [💬 Yardım ve geri bildirim](#help)
+- [🤝 Katkıda bulunma](#contributing)
+- [📜 Koşullar](#terms)
+- [⚖ Lisans](#licence)
+
+## <a id="features"></a>✨ Neler yapabilirsiniz?
+
+- **Bağlantıyı yapıştırın, dosyayı alın.** Arroxy sizin yerinize makul seçimler yapar; gündelik bir indirmede hiçbir şey ayarlamanız gerekmez. İstediğinizde de her seçenek bir tık uzağınızda.
+
+  <p>
+  <img src="tr/several-dark.webp" alt="Aynı anda yapıştırılmış dört bağlantı: bir kanalın sorgulanıp işaretlenmiş dört videosu, hepsi için tek profil ve “İndir (4)” düğmesi">
+  </p>
+
+- **Uygulamanın içinde gezinin.** Keşfet, yerleşik bir tarayıcıdır: bir sayfaya gidin ve tek tıkla indirin.
+
+  <p>
+  <img src="tr/explore-dark.webp" alt="Bir kanalın videolar sayfasında Keşfet, adresin yanında “İndir” düğmesi">
+  </p>
+
+- **Bir kez oturum açın**; özel videolar gibi hesabınızın görebildiği her şeyi indirin. Arroxy oturumu kullandığınız bir tarayıcıdan, bir çerez dosyasından veya Keşfet'ten alabilir. Siteler çok indirme yapan bir hesabı kısıtlayabilir veya yasaklayabilir; bu yüzden yedek bir hesapla oturum açmak daha güvenlidir.
+- **Tercihlerinizi profil olarak kaydedin**: video veya yalnızca ses, kalite, biçim, klasör. Her indirme için bir profil seçin ya da varsayılanlarınızı belirleyin.
+
+  <p>
+  <img src="tr/profiles-dark.webp" alt="Bağlantı eklerken açılan profil seçici: bazıları TV'ler için olan video profilleri ve yalnızca bu indirme için tek seferlik değişiklikler">
+  </p>
+
+  <p>
+  <img src="tr/editor-dark.webp" alt="Profiller ekranında “1080p video” profili: klasörü, ne indirileceği, en yüksek kalite ve altyazı dilleri; her birinin nereden geldiği yazıyor">
+  </p>
+
+- **Videonun yalnızca bir parçasını indirin** ya da bir oynatma listesinden veya kanaldan hangi videoları alacağınızı seçin.
+
+  <p>
+  <img src="tr/part-dark.webp" alt="Hangi parçanın indirileceğini soran bir çizim kursu: zaman çizelgesinde ve listede bölümleri, ayrıca başlangıç ve bitiş zamanı alanları">
+  </p>
+
+  <p>
+  <img src="tr/list-dark.webp" alt="Hangi videoların indirileceğini soran bir oynatma listesi: işaretlenmiş beş ders, tümü için tek profil ve “5 videoyu indir” düğmesi">
+  </p>
+
+  <p>
+  <img src="tr/perItem-dark.webp" alt="Aynı oynatma listesi, bazı videolar için farklı profille: ilk ders “4K video”, iki ders “Yalnızca ses”, kalanlar “1080p video”">
+  </p>
+
+- **Kontrol sizde olsun.** İndirmeleri duraklatın, devam ettirin, yeniden deneyin. Kalite gibi bir konuda karar vermeniz gerektiğinde Arroxy sorar ve yanıtınızı bekler.
+
+  <p>
+  <img src="tr/quality-dark.webp" alt="Kalitesini soran bir indirme: sitenin sunduğu tüm boyutlar çözünürlüğe ve kodeğe göre, SDR ve HDR olarak; profilinizin seçimi işaretli">
+  </p>
+
+  <p>
+  <img src="tr/sound-dark.webp" alt="Hangi sesin indirileceğini soran bir indirme: yedi dilde ses (orijinali İngilizce), her parçanın bit hızı ve boyutu, ayrıca on iki dilde insanların yazdığı altyazılar">
+  </p>
+
+  <p>
+  <img src="tr/dolby-dark.webp" alt="Hangi sesin indirileceğini soran bir konser: Opus, AAC, Dolby Digital Plus ve Dolby Digital parçaları">
+  </p>
+
+- **Komut satırından kullanın**: bir betikten veya yapay zekâ ajanının terminalinden, uygulamadakiyle aynı indirmeler ve aynı seçeneklerle.
+- **Yapay zekâ ajanınız da kullansın.** Arroxy'yi VS Code, LM Studio, Grok Build veya (Windows ve macOS'ta) Claude Desktop gibi MCP destekleyen bir ajan uygulamasına Ajanlar ekranından tek tıkla ekleyin ya da orada gösterilen istemi kodlama ajanınıza verin. Ajanınız artık bağlantıları ve oynatma listelerini indirebilir, dosyaları hazır olana kadar takip edebilir, indirmeleri duraklatabilir veya yeniden deneyebilir. Herhangi bir şey silinmeden önce size sorulur.
+
+### Yapabildiği her şey
+
+<details open>
+<summary><strong>🆕 Arroxy 0.7'den bu yana yenilikler</strong></summary>
+
+- **Yalnızca video ve ses değil, görseller ve gönderiler de**: yt-dlp'ye gallery-dl eklendi; artık görsel sitelerinden, galerilerden ve sosyal medya gönderilerinden de indirebilirsiniz. Bir indirici bağlantıyı okuyamazsa sıra diğerine geçer.
+- **Medya sunucunuza göre düzenlenmiş dosyalar**: bir kitaplık türü seçin (Müzik, Podcastler, Diziler ve programlar, Filmler, Kurslar, Kanallar ve diğerleri); her indirme, `Artist/Album/03 Title` örneğindeki gibi uygun adlarla kendi klasörüne yerleşir. İsterseniz `.nfo` bilgi dosyaları ve kapaklar da eklenir.
+
+  <p>
+  <img src="tr/library-dark.webp" alt="Kitaplık türü “Müzik” olduğunda “Yalnızca ses” profilinin dosyalarının konumu: sanatçı ve albümden oluşan albüm klasörü, şarkı numarası ve başlıktan oluşan dosya adı ve bir örnek, An artist/An album/03 A track">
+  </p>
+
+- **Sitede olmasa bile istediğiniz kodek**: AV1, VP9, H.264 veya H.265'i seçip **Sitede yoksa dönüştür** seçeneğini açın; Arroxy indirmeden sonra H.264, H.265 veya AV1'e dönüştürür, mümkünse ekran kartınızda. TV'ler ve paylaşım için olan profiller bunu zaten yapar.
+
+  **Tek bir video için, “Önce seç” ekranında:** bir kodek seçip dönüştürme kutusunu işaretleyin; sitede o kodekle bulunmayan her boyutta Arroxy'nin hangi kodekten dönüştüreceği yazar.
+
+  <p>
+  <img src="tr/convert-dark.webp" alt="Tek bir videonun seçenekleri: H.265 seçili, “Sitede yoksa H.265 kodeğine dönüştür” kutusu işaretli; her boyut bir H.265 dosyası ve kartında “kaynak: AV1, dönüştürülür” veya “kaynak: VP9, dönüştürülür” yazıyor">
+  </p>
+
+  <details>
+  <summary><strong>Bir kez ayarlayın: profilde veya Ayarlar'da</strong></summary>
+
+  **Profilde:** o profille yapılan her indirme için.
+
+  <p>
+  <img src="tr/codec-dark.webp" alt="“1080p video” profilinin görüntü seçenekleri: video kodeği olarak H.265 seçili, “Sitede yoksa dönüştür” açık, altında dönüştürme kalitesi ve hızı">
+  </p>
+
+  **Ayarlar › İndirmeler bölümünde:** profili aksini belirtmedikçe her indirme için.
+
+  <p>
+  <img src="tr/encoding-dark.webp" alt="Ayarlar'ın İndirmeler bölümünde tüm indirmeler için görüntü seçenekleri: video kodeği olarak H.265 seçili, “Sitede yoksa dönüştür” açık, altında dönüştürme kalitesi ve hızı">
+  </p>
+
+  </details>
+
+- **Tek dosyada birden çok ses dili**, her biri ayrı bir parça olarak; varsayılan olarak sizin diliniz, yoksa orijinali. Yapay zekâ dublajı ve sesli betimleme parçaları, siz istemedikçe atlanır.
+- **Bir listedeki video** için Arroxy, yalnızca o videoyu mu yoksa listenin tamamını mı istediğinizi sorar.
+- **Liste filtreleri**: yalnızca belirli bir tarih aralığına, süreye, boyuta veya dile uyanları alın, canlı yayınları dışarıda bırakın ya da yalnızca onları alın; isterseniz sadece henüz sizde olmayan ilk öğeleri indirin.
+
+  <p>
+  <img src="tr/filters-dark.webp" alt="Bir oynatma listesi için sorulan soru, liste seçenekleri açık: süre, tarih, görüntülenme, kanal sekmeleri, saklanacak parçalar ve boyut">
+  </p>
+
+- **Her site için hatırlanan profil**: örneğin bir müzik sitesi için “Yalnızca ses”.
+- **Siteye göre oturum seçimi**: her sitenin oturumunun nereden alınacağını (tarayıcı profili, çerez dosyası veya Keşfet) ve ne zaman kullanılacağını belirleyin: yalnızca gerektiğinde, daha iyi bir dosya için de veya her indirme için.
+
+  <p>
+  <img src="tr/sites-dark.webp" alt="Siteler ekranı ve orada ayarlanmış üç site: oturumu Keşfet'ten alınan ve daha iyi bir dosya için de kullanılan YouTube, “Görseller” profili verilen Instagram ve “Paylaşım için” profili verilen TikTok">
+  </p>
+
+- **Bekleyen ve kendiliğinden devam eden indirmeler**: bağlantı geri geldiğinde veya henüz çıkmamış bir video yayınlandığında.
+- **İndirmeyi bölümlere ayırın**: her bölüm ayrı, numaralı bir dosya olur; isterseniz dosyanın tamamı da saklanır.
+- **Siteye göre Tamamlananlar**: indirdiklerinize geldikleri siteye göre göz atın ve dilediğinizi yeniden indirin.
+- **Kendi araçlarınız**: Arroxy'nin kurduğu araçlar yerine kendi yt-dlp, gallery-dl veya FFmpeg dosyanızı kullanın.
+
+  <p>
+  <img src="tr/tools-dark.webp" alt="“Arroxy'nin kullandığı araçlar”: her birinde “Kendi dosyamı kullan” düğmesi olan yt-dlp, gallery-dl ve FFmpeg, altında kendi Tumblr anahtarınız için bir kutu">
+  </p>
+
+- **`arroxy` komut satırı**: bkz. [Kullanım](#use).
+- **MCP ile yapay zekâ ajanınız**: Arroxy'yi **Ajanlar** ekranından VS Code, LM Studio veya (Windows ve macOS'ta) Claude Desktop gibi bir ajan uygulamasına tek tıkla ekleyin; ajanınız sizin için indirsin, indirmeleri takip etsin ve sorunları gidersin. Ajan uygulamanız herhangi bir şeyi silmeden önce size sorar.
+- **Arroxy 0.7'den mi geliyorsunuz?** Arroxy ayarlarınızı ve profillerinizi aktarır, nelerin aktarılacağını siz seçersiniz. Eski verileri yalnızca okur, değiştirmez; eski sürüme nasıl döneceğinizi de anlatır.
+
+</details>
+
+<details open>
+<summary><strong>⚡ Günlük kullanım</strong></summary>
+
+- **Her uygulamadan indirin.** Bir bağlantıyı kopyalayıp Ctrl+Shift+D'ye (Mac'te ⇧⌘D) basın: Arroxy, penceresini açmadan indirir. Tuşları değiştirebilirsiniz. Masaüstünüz böyle bir kısayola izin vermiyorsa bağlantıyı Arroxy'ye yapıştırın.
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="hotkey-light.webp">
+    <img src="hotkey-dark.webp" alt="İndirme kısayolu, Windows ve Linux'ta Ctrl+Shift+D, macOS'te Shift+Cmd+D; yanında İndirmeler ekranında bu kısayolla başlatılan indirme">
+  </picture>
+  </p>
+
+- **Kopyalanan bağlantılar sizi bekler.** Başka bir uygulamada kopyaladığınız bağlantı, yeni indirme kutusuna sorgulanmaya hazır olarak eklenir; istemezseniz “Geri al” ile kaldırabilirsiniz.
+- **Pencerenin herhangi bir yerine yapıştırın**: Ctrl+V (Mac'te ⌘V) yeter. **Birden çok bağlantı** ekranına herhangi bir metni yapıştırabilir ya da `.txt`, `.csv`, `.html` veya yer işareti dosyası bırakabilirsiniz: bağlantılar siteye göre gruplanır, istemediklerinizin işaretini kaldırırsınız.
+- **Pencere kapalıyken de çalışır**: masaüstünüzde varsa bildirim alanında (Mac'te menü çubuğunda) kalır. İsterseniz oturum açtığınızda da başlar.
+- **Çıkışta veya güncellemede hiçbir şey kaybolmaz**: indirmeler duraklatılır, bir sonraki açılışta devam eder.
+- **Bildirimler**, bir indirme sizi beklediğinde haber verir.
+
+</details>
+
+<details>
+<summary><strong>🧭 Keşfet</strong></summary>
+
+- YouTube'da veya herhangi bir sitede Arroxy'nin içinde gezinin; açık olan videoyu, listeyi veya kanalı profilinizle indirin. **İndir** düğmesinin yanındaki okla başka bir profil seçebilirsiniz.
+- İndirmek için sayfadaki bir bağlantıya sağ tıklayın.
+- Adres çubuğu web adreslerini açar veya seçtiğiniz arama motoruyla arama yapar.
+- Keşfet'in çerezlerini siteye göre görün ve kaldırın.
+- **Reklamları engelle** ile gezdiğiniz sayfalardaki reklamları tek tıkla engelleyin (başlangıçta kapalıdır).
+- Sayfaların kendi indirmeleri de Arroxy üzerinden klasörlerinize gelir; Keşfet, Arroxy'nin bağlantı ayarını kullanır.
+- En çok indirme yaptığınız siteleri gösteren bir başlangıç sayfası.
+
+</details>
+
+<details>
+<summary><strong>🎞 Kalite ve biçimler</strong></summary>
+
+- En yüksek kare hızıyla 8K'ya kadar, tercih ederseniz HDR olarak.
+- **Kaliteyi seçin**: videonun sunduğu tüm boyutlar çözünürlüğe ve kodeğe göre, SDR ve HDR olarak listelenir, profilinizin seçimi işaretlenir. **Neden bu seçildi?** ise bu seçimi neyin belirlediğini gösterir.
+- MP4, MKV veya WebM; site o kodeği sunuyorsa dönüştürme yapılmaz.
+- Sade sözcüklerle anlatılan dönüştürme kalitesi ve hızı, işlemcide veya ekran kartında (NVIDIA, Intel, AMD, Apple).
+- Biçimler gerçekte ne iseler öyle işaretlenir: yapay zekâyla çözünürlüğü artırılmış, bit hızı artırılmış, bozuk veya filigranlı. Uygun başka bir biçim varken yapay zekâyla çözünürlüğü artırılmış olanlar atlanır.
+- Oturum açmak daha iyi bir kalite veya orijinal dosyayı sağlayacaksa bunu belirten bir uyarı.
+
+</details>
+
+<details>
+<summary><strong>🔊 Ses</strong></summary>
+
+- MP3, M4A, Opus, FLAC veya WAV olarak ya da sitenin sunduğu biçimde **Yalnızca ses**; kalite için “En iyi”, “En küçük dosya” veya “Kayıpsız”.
+- Videoda varsa Dolby ve surround ses parçaları.
+- **Sabit ses seviyesi** (sitenin dengelenmiş sürümü) ve **Eşit ses yüksekliği**.
+- Müzik ve podcast'ler için kare kapaklar.
+
+</details>
+
+<details>
+<summary><strong>📝 Altyazılar ve ekstralar</strong></summary>
+
+- SRT, WebVTT veya ASS olarak altyazılar: insanların yazdığı veya otomatik, videoda bulunan her dilde ya da tam olarak işaretlediğiniz parçalar.
+- Videonun içinde, yanında veya bir altyazı klasöründe; **Yalnızca altyazı** ise sadece altyazıları indirir.
+- **SponsorBlock**: sponsorlu kısımları, girişleri ve diğer parçaları olduğu gibi bırakın, bölüm olarak işaretleyin veya kesip çıkarın.
+- Videonun bir parçası: zaman çizelgesinde bölümleri seçin veya zamanları yazın; en yakın anahtar kareden veya tam yerinden kesin.
+- Etiketler, bölümler ve kapak dosyanın içine yazılır; isterseniz küçük resim ve açıklama ayrı dosya olarak kaydedilir.
+- Bir listenin indirmelerinin yanında oynatma listesi dosyası (`.m3u`).
+
+</details>
+
+<details>
+<summary><strong>📁 Dosyaların konumu</strong></summary>
+
+- Her indirme türünün kendi klasörü olur ya da hepsi tek klasöre gider.
+- Dosya adları istediğiniz gibi: başlık, yükleyen, tarih, çözünürlük, liste başlığı, listedeki sıra, program, sezon ve bölüm gibi alanlar; ayrıca kanal, albüm veya programa göre klasörler.
+- Ad zaten kullanılıyorsa dosyaya yeni bir ad verilir; uzun adlar sığacak şekilde kısaltılır.
+- Klasörün bulunduğu sürücü bağlı değilse veya doluysa indirmeler başarısız olmaz, bekler.
+
+</details>
+
+<details>
+<summary><strong>📋 Oynatma listeleri, kanallar ve listeler</strong></summary>
+
+- Oynatma listeleri, kanallar (Videolar, Shorts, Geçmiş canlı yayınlar, Podcast'ler, Oynatma listeleri), albümler, Mix'ler, beğenilen videolar, Daha sonra izle, arama sonuçları, programlar, akışlar, galeriler ve gönderiler.
+- Bir kanalın oynatma listeleri veya bir sanatçının albümleri gibi liste içindeki listeler de taranır.
+- Kaç tane, hangilerini ve hangi sırayla indireceğinizi seçin ya da kendiniz işaretleyin ve bazılarına farklı bir profil verin.
+- Zaten sizde olanlar yeniden indirilmez.
+- Uzun listeler parça parça gelir; **Daha fazla listele** ve **Tümünü listele** ile devamını getirirsiniz. Çok sayıda indirme başlatmadan önce Arroxy size sorar.
+
+</details>
+
+<details>
+<summary><strong>🎛 Profiller</strong></summary>
+
+- Yerleşik profiller: video için (en iyi kalite, 4K'dan 480p'ye, daha küçük dosyalar için AV1), TV'ler için, paylaşım için, “Yalnızca ses”, “Yalnızca altyazı”, “Görseller”, “Belgeler” ve “Her şey”.
+- Kendi profillerinizi oluşturun, gruplayın, simge verin; yerleşik profilleri çoğaltın, gizleyin veya sıfırlayın.
+- **Varsayılanlarınız**, profilin boş bıraktığı seçenekleri doldurur; her seçenek **Her seferinde sor** olarak ayarlanabilir.
+- Her seçeneğin nereden geldiği görünür: otomatik, varsayılanlarınız, profil veya bu indirme.
+- Bir indirmenin seçeneklerini değiştirin, ardından profilini güncelleyin veya yeni bir profil olarak kaydedin.
+- Bir profili düzenlediğinizde kuyruktaki indirmeler eklendikleri andaki seçenekleri korur.
+
+</details>
+
+<details>
+<summary><strong>⏯ İndirmeler ve kontrol</strong></summary>
+
+- Duraklatın, devam ettirin, şimdi başlatın, sıraya geri alın, yeniden deneyin, iptal edin ya da tüm indirmeleri bir kerede duraklatın.
+- Birkaçını seçip birlikte yönetin; indirmelerde arama yapın, tümünü, sizi bekleyenleri veya devam edenleri gösterin.
+- Başlatmadan ekleyin.
+- Her indirmenin ayrıntıları: dosyaları, seçenekleri (beklerken değiştirebilirsiniz) ve adımları.
+- Her beklemenin nedeni görünür: aynı anda indirme sınırı, bağlantı, dolu veya bağlı olmayan bir sürücü, yavaşlama isteyen bir site, oturum açma.
+- Kendiliğinden yeniden dener, her seferinde biraz daha uzun bekler.
+- **Aynı anda indirme sayısı**, **Aynı anda sorgulanan bağlantı sayısı** ve **Aynı anda dönüştürme sayısı**, tüm indirmeler için ortak bir **Hız sınırı** ve bir siteye giden isteklerin arasını açan **Siteleri yormadan indir**.
+
+</details>
+
+<details>
+<summary><strong>✅ Tamamlananlar</strong></summary>
+
+- Tamamlananlarda arama yapın; bugünün, son 7 günün veya son 30 günün indirmelerini görün.
+- Klasörde gösterin, açın, yolunu veya bağlantısını kopyalayın, sitede açın ya da dosyalarını Geri Dönüşüm Kutusu'na veya Çöp Sepeti'ne taşıyın.
+- Tamamlanan indirmeler 5 saniye sonra listeden kalkabilir; dosyaları yerinde kalır.
+
+</details>
+
+<details>
+<summary><strong>⌨ Komut satırı</strong></summary>
+
+- Yalnızca bağlantı eklemek değil, tüm indirmeler, ayarlar, profiller ve oturumlar.
+- `--from` ile bir dosyadan veya başka bir komutun çıktısından (pipe) alınan bağlantılar; betikler için `--json`.
+- Uygulamadaki soruların ve yanıtların aynısı terminalde; yardım, Arroxy çalışmıyorken de açılır ve onu nasıl başlatacağınızı söyler.
+
+</details>
+
+<details>
+<summary><strong>🌐 Siteler</strong></summary>
+
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) ve [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) listelerindeki binlerce site; YouTube, Bandcamp, Bluesky, DeviantArt, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo ve X için ayrıca özel destek.
+- Web sayfasına gömülü video: sayfanın adresini yapıştırın, videoyu alın.
+- Bağlantılardaki izleme parçaları temizlenir.
+- Bir site izin vermediğinde Arroxy nedenini sade sözcüklerle söyler: ülke engeli, kopya koruması, yaş doğrulaması, yalnızca üyelere açık olması, kaldırılmış olması.
+
+</details>
+
+<details>
+<summary><strong>⚙ Ayarlar ve güncellemeler</strong></summary>
+
+- Bu bilgisayardaki gibi, doğrudan veya bir proxy (HTTP, HTTPS veya SOCKS5) üzerinden bağlanın.
+- 16 dil; siz seçmedikçe sisteminizin dili kullanılır. Açık, koyu veya sistemle aynı tema; metin ve denetimler istediğiniz boyutta.
+- Ayarlarda arama ve bu cihazda Arroxy'nin kendi ayarlarına dönme olanağı.
+- Güncellemeden sonra, kaçırdığınız sürümler de dahil olmak üzere yenilikler; araçlar yeni bir Arroxy sürümü gerekmeden güncellenir ve Arroxy'nin imzasıyla doğrulanır.
+
+</details>
+
+#### 💻 Sıradan bir yt-dlp arayüzü değil
+
+İndirme uygulamalarının çoğu, sizin yerinize bir yt-dlp komutu yazan bir pencereden ibarettir. Arroxy öyle değil. Bir yt-dlp komutu bir kez çalışır ve biter. Arroxy ise tüm indirmeleri, kapatıp açsanız da kaybolmayan tek bir kuyrukta tutar; uygulama, `arroxy` komutu ve yapay zekâ ajanınız bu kuyruğu paylaşır. Sitelerin sizi engelleme olasılığını azaltmak için isteklerin arasını açar, engellendiğinde de bekleyip kendiliğinden yeniden dener. yt-dlp bir bağlantıyı okuyamazsa Arroxy onu gallery-dl'ye verir ve daha önce ne indirdiğinizi bilir. Bir şey başarısız olduğunda sizi bir metin yığınıyla baş başa bırakmaz, nedenini ve nasıl düzelteceğinizi söyler. Sayfalarca parametre öğrenmeden aynı binlerce siteye ulaşırsınız.
+
+## <a id="install"></a>📥 Yükleme
+
+| Sistem | İndir |
+| --- | --- |
+| Windows | [![Windows yükleyicisi](https://img.shields.io/badge/Windows-Yükleyici-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-win-x64-Setup.exe) [![Windows, kurulumsuz](https://img.shields.io/badge/Windows-Kurulumsuz-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-win-x64-Portable.exe) |
+| macOS | [![macOS, Apple silicon](https://img.shields.io/badge/macOS-Apple%20silicon-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-mac-arm64.dmg) [![macOS, Intel](https://img.shields.io/badge/macOS-Intel-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-mac-x64.dmg) |
+| Linux | [![Linux AppImage](https://img.shields.io/badge/Linux-AppImage-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-linux-x64.AppImage) [![Linux Flatpak](https://img.shields.io/badge/Linux-Flatpak-4A90D9?style=for-the-badge&logo=flathub&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-linux-x64.flatpak) [![Linux tar.gz](https://img.shields.io/badge/Linux-tar.gz-6B7280?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-linux-x64.tar.gz) |
+| Sağlama toplamları | [![SHA256 sağlama toplamları](https://img.shields.io/badge/SHA256-Sağlama%20toplamları-4B5563?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/SHA256SUMS) |
+
+[**En son sürümün tüm dosyaları →**](https://github.com/Arroxy/arroxy/releases/latest)
+
+Windows ve Linux sürümleri 64 bit Intel ve AMD işlemciler (x64) içindir.
+
+- **Windows:** yükleyici (Setup), Arroxy'yi bilgisayarınıza yükler. Kurulumsuz sürüm (`Arroxy-win-x64-Portable.exe`) yükleme gerektirmeden çalışır, ancak ayarlarınızı, oturumlarınızı ve indirme listenizi kendi dosyasının yanında değil, yüklenen sürümle aynı yerde tutar. İkisi de imzalı olmadığından Windows ilk seferde sizi uyarabilir: bkz. [Windows'ta ilk açılış](#windows-first-launch).
+- **macOS:** M serisi Mac'ler için Apple silicon, diğerleri için Intel. Dosyayı açıp Arroxy'yi Uygulamalar klasörüne sürükleyin.
+- **Linux:** tek bir komut AppImage'ı menü girdisiyle birlikte yükler ve sürümün sağlama toplamlarıyla doğrular:
+
+  ```sh
+  curl -fsSL https://raw.githubusercontent.com/Arroxy/arroxy/main/scripts/install.sh | sh
+  ```
+
+  Flatpak'i tercih ederseniz:
+
+  ```sh
+  curl -fsSL https://raw.githubusercontent.com/Arroxy/arroxy/main/scripts/install.sh | sh -s -- --flatpak
+  ```
+
+  `curl` yok mu? Yerine `wget -qO-` kullanın.
+
+Yükleyiciyle kurulan sürüm, Mac uygulaması ve AppImage kendini günceller. Kurulumsuz sürüm ve `tar.gz`, yenisini nereden alacağınızı söyler; Flatpak ise `flatpak update` ile güncellenir.
+
+<details>
+<summary><strong><a id="windows-first-launch"></a>🪟 Windows'ta ilk açılış</strong></summary>
+
+Yükleyiciyi veya kurulumsuz sürümü ilk kez açtığınızda Windows **“Windows kişisel bilgisayarınızı korudu”** diyebilir. Arroxy'nin Windows sürümleri imzalı olmadığından SmartScreen bunların yayımcısını tanımaz; bu tek başına dosyalarda bir sorun olduğu anlamına gelmez. Devam etmek için:
+
+<p align="center">
+  <img src="win-smartscreen-more-info.png" width="46%" alt="“Windows kişisel bilgisayarınızı korudu” penceresi, “Ek bilgi” bağlantısı işaretli">
+  <img src="win-smartscreen-run-anyway.png" width="46%" alt="“Ek bilgi” tıklandıktan sonra aynı pencere, “Yine de çalıştır” düğmesi işaretli">
+</p>
+
+1. **Ek bilgi** (More info) bağlantısına tıklayın.
+2. **Yine de çalıştır** (Run anyway) düğmesine tıklayın.
+
+Microsoft Defender da bazen imzasız uygulamaları işaretler. Dosyayı kaldırırsa **Windows Güvenliği › Virüs ve tehdit koruması › Koruma geçmişi** bölümünden geri yükleyin.
+
+Arroxy'yi yalnızca kendi [sürümler sayfasından](https://github.com/Arroxy/arroxy/releases/latest) indirin. Dosyayı başka bir yerden aldıysanız silin ve bu sayfadan yeniden indirin.
+
+| | Yükleyici (Setup) | Kurulumsuz sürüm |
+| --- | :---: | :---: |
+| Yükleme yapar | Evet | Hayır: her yerden çalışır |
+| Kendini günceller | Evet | Hayır: yenisini nereden alacağınızı söyler |
+| Başlat menüsünde | Evet | Hayır |
+| Kaldırma | Windows ayarlarından | Ayarlar'da **Oturum açtığınızda Arroxy'yi aç** seçeneğini kapatın, ardından dosyayı silin |
+| Ayarlar, oturumlar ve indirme listesi | `%LOCALAPPDATA%\Arroxy Core` | `%LOCALAPPDATA%\Arroxy Core` |
+| `arroxy` komut satırı | Evet | Hayır |
+
+Hangisini kaldırırsanız kaldırın ayarlarınız, oturumlarınız ve indirme listeniz o klasörde kalır. Onları da kaldırmak için bildirim alanındaki Arroxy menüsünden **Arroxy'den Çık** komutunu seçin, ardından `%LOCALAPPDATA%\Arroxy Core` klasörünü silin.
+
+Başka bir bilgisayara geçmek için bildirim alanındaki menüden **Arroxy'den Çık** komutunu seçin ve bu klasörü yeni bilgisayarda aynı yere kopyalayın. Ayarlarınız ve Arroxy'de açtığınız oturumlar da taşınır. İndirme listesi de gelir, ancak Arroxy sürücüleri birbirinden ayırt eder ve yeni bilgisayarın sürücüsünü farklı bir sürücü sayar: eski bilgisayarda yapılan indirmeler, dosyalarını kopyalasanız bile bağlı olmayan bir sürücüde görünür.
+
+</details>
+
+<details>
+<summary><strong><a id="linux-first-launch"></a>🐧 Linux'ta ilk açılış</strong></summary>
+
+Yukarıdaki yükleme komutu AppImage'ı sizin için hazırlar. İndirdiğiniz bir AppImage'ı kendiniz çalıştırmak için önce dosyaya çalıştırma izni verin:
+
+```sh
+chmod +x Arroxy-linux-x64.AppImage
+./Arroxy-linux-x64.AppImage
+```
+
+Yine de açılmıyorsa sisteminizde FUSE eksik olabilir (`fuse3`, çoğu masaüstünde bulunur). Bu durumda bağlama (mount) yapmadan çalıştırın:
+
+```sh
+./Arroxy-linux-x64.AppImage --appimage-extract-and-run
+```
+
+`tar.gz`, AppImage paketi olmadan aynı uygulamadır ve FUSE gerektirmez: istediğiniz yere açıp çalıştırın.
+
+```sh
+tar xzf Arroxy-linux-x64.tar.gz
+./Arroxy-linux-x64/arroxy-app
+```
+
+Linux sürümleri yalnızca x64 içindir; Raspberry Pi gibi ARM bilgisayarlarda çalışmaz.
+
+</details>
+
+<details>
+<summary><strong><a id="check"></a>🔐 İndirdiğiniz dosyayı doğrulayın (SHA256)</strong></summary>
+
+Her sürümün sağlama toplamları [`SHA256SUMS`](https://github.com/Arroxy/arroxy/releases/latest/download/SHA256SUMS) dosyasında yer alır; böylece bir dosyanın eksiksiz ve değişmeden geldiğini doğrulayabilirsiniz. İndirdiğiniz dosya için sisteminizin komutunu çalıştırın; çıkan toplam, listede o dosyanın satırındakiyle aynı olmalıdır.
+
+- Windows: `certutil -hashfile Arroxy-win-x64-Setup.exe SHA256`
+- macOS: `shasum -a 256 Arroxy-mac-arm64.dmg`
+- Linux: `sha256sum Arroxy-linux-x64.AppImage`
+
+İkinci bir görüş isterseniz dosyayı [VirusTotal](https://www.virustotal.com)'a yükleyin.
+
+</details>
+
+## <a id="use"></a>🚀 Kullanım
+
+Uygulamada bağlantıyı İndirmeler ekranındaki kutuya yapıştırıp Enter'a basın. Arroxy indirmeyi kuyrukta gösterir, karar vermeniz gereken bir şey varsa sorar ve bittiğinde Tamamlananlar'a taşır.
+
+<p>
+<img src="tr/downloads-dark.webp" alt="İndirmeler: bağlantıların yapıştırıldığı kutu, seçiminizi bekleyen bir oynatma listesi, 60 videosundan 14'ü tamamlanmış bir oynatma listesi, süren iki indirme daha ve sırada iki indirme">
+</p>
+
+<p>
+<img src="tr/done-dark.webp" alt="Tamamlananlar: bir oynatma listesinin tamamlanan 14 videosu tek satırda, dört tamamlanmış indirme daha ve satırlardan birinin açık menüsünde “Klasörde göster”">
+</p>
+
+Aynı işi terminalden de yapabilirsiniz: Windows'ta PowerShell veya Komut İstemi, macOS ve Linux'ta herhangi bir kabuk.
+
+| Komut | Ne yapar? |
+| --- | --- |
+| `arroxy add "<link>"` | Bağlantıyı indirir ve sonuna kadar takip eder |
+| `arroxy plan --look-up "<link>"` | Bağlantıda ne olduğunu gösterir, indirme yapmaz |
+| `arroxy task list` | İndirmelerinizi listeler |
+| `arroxy --help` | Geri kalan her şeyi gösterir |
+
+Tırnakları kaldırmayın: birçok bağlantıda, terminal için ayrı bir anlamı olan `&` karakteri bulunur.
+
+Windows yükleyicisi, Linux yükleme betiği ve Homebrew cask'ı `arroxy` komutunu ekler; Mac uygulaması ve `tar.gz` ise bunu ilk açılışta yapar. Ardından yeni bir terminal açın; Linux'ta komut hâlâ bulunamıyorsa oturumu kapatıp yeniden açın. Kurulumsuz sürümde, Flatpak'ta ve kendiniz indirdiğiniz bir AppImage'da bu komut eklenmez.
+
+**Yapay zekâ ajanınız** için bir şey yazmanız gerekmez: uygulamada **Ajanlar** ekranını açıp Arroxy'yi ajanınızın uygulamasına tek tıkla ekleyin ya da oradaki istemi kopyalayıp bir kodlama ajanına verin. Arroxy'nin açık kalması gerekmez: ajanın ilk çağrısı onu başlatır.
+
+Elle eklemek için ajan uygulamasının ayarlarındaki MCP sunucularına şunu ekleyin. `you` yazan yere kendi kullanıcı adınızı girin. Kurulumunuz için gereken girdinin tam hâlini **Ajanlar** ekranında bulabilirsiniz.
+
+<details>
+<summary><strong>Windows</strong></summary>
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "C:\\Users\\you\\AppData\\Local\\Arroxy Core\\shell\\bin\\arroxy.exe",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Kurulumsuz sürüm için girdi yoktur, çünkü bu sürüm her açılışta yeni bir klasöre çıkarılır: yükleyiciyi kullanın.
+
+</details>
+
+<details>
+<summary><strong>macOS</strong></summary>
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "/Applications/Arroxy.app/Contents/MacOS/Arroxy",
+      "args": ["/Applications/Arroxy.app/Contents/Resources/app/dist/cli.js", "mcp"],
+      "env": { "ELECTRON_RUN_AS_NODE": "1" }
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><strong>Linux</strong></summary>
+
+Yükleme betiğiyle (AppImage'ı kendiniz indirdiyseniz aşağıdaki bloktaki son yolun yerine o dosyanın yolunu yazın):
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "bash",
+      "args": ["-c", "exec -a arroxy \"$0\" mcp", "/home/you/.local/share/arroxy/Arroxy.AppImage"]
+    }
+  }
+}
+```
+
+Flatpak ile (ajanınız kullanmadan önce Arroxy'yi açın):
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "flatpak",
+      "args": [
+        "run",
+        "--env=ELECTRON_RUN_AS_NODE=1",
+        "--command=/app/main/arroxy-app",
+        "io.github.antonio_orionus.Arroxy",
+        "/app/main/resources/app/dist/cli.js",
+        "mcp"
+      ]
+    }
+  }
+}
+```
+
+`tar.gz` ile, ilk açılıştan sonra:
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "/home/you/.local/bin/arroxy",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+</details>
+
+## <a id="coming"></a>🗺 Sırada ne var?
+
+Arroxy'nin planları, büyük olasılıkla gelecekleri sırayla. Aynı liste uygulamanın kenar çubuğunda, Yaklaşanlar altında da var.
+
+### Yakında
+
+- **Kitaplık**: İndirdiğiniz her şey tek bir yerde
+
+### Planlananlar
+
+- **Abonelikler**: Bir kanalı veya oynatma listesini takip edin, yeni videolar size gelsin
+- **Canlı**: Canlı yayın kaydedin
+- **Uzaktan erişim**: Arroxy'yi telefonunuzdan veya başka bir bilgisayardan kullanın
+- **Kendi sunucunuzda**: Arroxy'yi bir NAS'ta veya ev sunucusunda çalıştırın
+- **Tarayıcı uzantısı**: Bulunduğunuz sayfayı Arroxy'ye gönderin
+
+### Daha sonra
+
+Henüz tarih yok.
+
+- **Stüdyo**: İndirdiklerinizi düzenleyin
+- **Otomasyonlar**: Bir indirmenin ardından bir işlem yapın
+- **Eklentiler**: Arroxy'nin yapabileceklerini genişletin
+- **Vokal ayırma**: Bir şarkıyı vokal ve müzik olarak ayırın
+- **Şarkı tanıma**: Hangi şarkı olduğunu öğrenin
+
+## <a id="privacy"></a>🔒 Gizlilik
+
+Arroxy hesap gerektirmez; indirmelerinizi, profillerinizi ve oturumlarınızı bilgisayarınızda tutar. Anonim kullanım raporları gönderir: yasaların gerektirdiği yerlerde önce sorar, diğer yerlerde bunu size bildirir; raporları istediğiniz zaman kapatabilirsiniz. Geri bildirim yalnızca “Gönder” düğmesine bastığınızda gönderilir ve form, tam olarak ne gönderildiğini gösterir.
+
+## <a id="help"></a>💬 Yardım ve geri bildirim
+
+Bir sorun veya eksik mi var? Uygulamanın kenar çubuğundaki **Geri bildirim** bölümünü kullanın, [bir sorun kaydı açın](https://github.com/Arroxy/arroxy/issues) veya [Discord](https://discord.gg/ueGvXwQH8y)'da sorun. Lütfen hangi sistemi kullandığınızı ve ne yaptığınızı yazın.
+
+Bağış isteğe bağlıdır; bkz. [DONATE.md](../../DONATE.md).
+
+## <a id="contributing"></a>🤝 Katkıda bulunma
+
+[CONTRIBUTING.md](../../CONTRIBUTING.md), Arroxy'nin nasıl geliştirildiğini ve her değişikliğin uyduğu kuralları anlatır. [GLOSSARY.md](../../GLOSSARY.md) Arroxy'de kullanılan terimleri açıklar, [DESIGN.md](../../DESIGN.md) ise ekranlarının nasıl göründüğünü anlatır.
+
+## <a id="terms"></a>📜 Koşullar
+
+Arroxy, ona gösterdiğiniz şeyi indirir. İndirdiklerinizden, her sitenin koşullarına ve yaşadığınız yerin yasalarına uymaktan siz sorumlusunuz. Arroxy; [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl) ve [FFmpeg](https://ffmpeg.org) üzerine kuruludur.
+
+## <a id="licence"></a>⚖ Lisans
+
+[GNU AGPL v3 veya üstü](../../LICENSE).

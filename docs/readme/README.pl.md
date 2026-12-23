@@ -1,0 +1,600 @@
+<!-- Translated from README.md at 183c7993c1603d9aec67d3bf8c70ae162a734023. -->
+
+<div align="center">
+
+<img src="../../build/banners/en-5fc4c7252d.jpg" alt="Arroxy. Wklej link albo po prostu przeglądaj. Wklejony link do filmu z playlisty, z wyborem między filmem a całą playlistą, a obok „Odkrywaj” na stronie kanału" width="1200">
+
+# Arroxy
+
+Darmowy program o otwartym kodzie do pobierania z YouTube i tysięcy innych witryn, z wbudowaną przeglądarką i obsługą z wiersza polecenia. Dla systemów Windows, macOS i Linux.
+
+<p>
+  <img src="https://img.shields.io/badge/Wbudowana%20przeglądarka-30363d?style=flat" alt="Wbudowana przeglądarka" height="22">
+  <img src="https://img.shields.io/badge/Logowanie%20na%20Twoje%20konta-30363d?style=flat" alt="Logowanie na Twoje konta" height="22">
+  <img src="https://img.shields.io/badge/Do%208K-30363d?style=flat" alt="Do 8K" height="22">
+  <img src="https://img.shields.io/badge/60%20fps-30363d?style=flat" alt="60 fps" height="22">
+  <img src="https://img.shields.io/badge/HDR-30363d?style=flat" alt="HDR" height="22">
+  <img src="https://img.shields.io/badge/Dźwięk%20Dolby-30363d?style=flat" alt="Dźwięk Dolby" height="22">
+  <img src="https://img.shields.io/badge/Fragment%20filmu-30363d?style=flat" alt="Fragment filmu" height="22">
+  <img src="https://img.shields.io/badge/Playlisty%20i%20kanały-30363d?style=flat" alt="Playlisty i kanały" height="22">
+  <img src="https://img.shields.io/badge/Shorts-30363d?style=flat" alt="Shorts" height="22">
+  <img src="https://img.shields.io/badge/MP3-30363d?style=flat" alt="MP3" height="22">
+  <img src="https://img.shields.io/badge/Napisy-30363d?style=flat" alt="Napisy" height="22">
+  <img src="https://img.shields.io/badge/SponsorBlock-30363d?style=flat" alt="SponsorBlock" height="22">
+  <img src="https://img.shields.io/badge/Wiersz%20polecenia-30363d?style=flat" alt="Wiersz polecenia" height="22">
+  <img src="https://img.shields.io/badge/Tysiące%20witryn-30363d?style=flat" alt="Tysiące witryn" height="22">
+</p>
+
+**Języki:** [Deutsch](README.de.md) · [English](../../README.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · **Polski** · [Português (Brasil)](README.pt.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [简体中文](README.zh.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
+
+[**↓ Zainstaluj Arroxy**](#install) &nbsp;·&nbsp; [**Strona internetowa**](https://arroxy.com)
+
+[Pierwsze uruchomienie w Windows](#windows-first-launch) · [Pierwsze uruchomienie w Linuksie](#linux-first-launch) · [Sprawdź pobrany plik](#check)
+
+[![Wydanie](https://img.shields.io/github/v/release/Arroxy/arroxy?label=Wydanie&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![Licencja](https://img.shields.io/badge/licencja-AGPL--3.0--or--later-blue)](../../LICENSE) ![Języki](https://img.shields.io/badge/języki-16-blue)
+
+Bez reklam, bez konta, bez płatnej wersji i bez limitów użycia.
+
+[![Dołącz do społeczności na Discordzie](https://img.shields.io/badge/Dołącz%20do%20społeczności%20na%20Discordzie-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/ueGvXwQH8y)
+
+Jeśli Arroxy oszczędza Ci czas, ⭐ pomoże innym je znaleźć.
+
+</div>
+
+Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) i [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md). Wklej link i odbierz właściwy plik albo przeglądaj internet w aplikacji i pobierz stronę, na której jesteś.
+
+## Spis treści
+
+- [✨ Co potrafi Arroxy](#features)
+- [📥 Instalacja](#install)
+- [🚀 Jak używać](#use)
+- [🗺 Co dalej](#coming)
+- [🔒 Prywatność](#privacy)
+- [💬 Pomoc i opinie](#help)
+- [🤝 Współtworzenie](#contributing)
+- [📜 Warunki](#terms)
+- [⚖ Licencja](#licence)
+
+## <a id="features"></a>✨ Co potrafi Arroxy
+
+- **Wklejasz link, dostajesz plik.** Arroxy samo dobiera rozsądne ustawienia, więc przy zwykłym pobieraniu nie musisz nic wybierać. A gdy chcesz wybrać samodzielnie, do każdej opcji dzieli Cię jedno kliknięcie.
+
+  <p>
+  <img src="pl/several-dark.webp" alt="Cztery linki wklejone naraz: cztery sprawdzone i zaznaczone filmy z jednego kanału, jeden profil dla wszystkich i przycisk „Pobierz 4”">
+  </p>
+
+- **Przeglądaj w aplikacji.** „Odkrywaj” to wbudowana przeglądarka: wejdź na stronę i pobierz ją jednym kliknięciem.
+
+  <p>
+  <img src="pl/explore-dark.webp" alt="„Odkrywaj” na stronie z filmami kanału, z przyciskiem „Pobierz” obok adresu">
+  </p>
+
+- **Zaloguj się raz**, aby pobierać to, do czego ma dostęp Twoje konto, na przykład prywatne filmy. Arroxy może użyć logowania z Twojej przeglądarki, z pliku cookie albo z „Odkrywaj”. Witryna może ograniczyć lub zablokować konto, które dużo pobiera, więc bezpieczniej zalogować się na konto zapasowe.
+- **Zapisz swoje ulubione ustawienia jako profil**: film lub sam dźwięk, jakość, format, folder. Wybieraj profil przy każdym pobieraniu albo ustaw własne opcje domyślne.
+
+  <p>
+  <img src="pl/profiles-dark.webp" alt="Wybór profilu przy dodawaniu linku: profile filmów, w tym kilka dla telewizorów, oraz jednorazowe zmiany tylko dla tego pobierania">
+  </p>
+
+  <p>
+  <img src="pl/editor-dark.webp" alt="Profil „Film 1080p” na ekranie „Profile”: folder, co pobrać, najwyższa jakość i języki napisów, a przy każdej opcji informacja, skąd pochodzi">
+  </p>
+
+- **Pobierz fragment filmu** albo wybierz, które filmy z playlisty lub kanału chcesz mieć.
+
+  <p>
+  <img src="pl/part-dark.webp" alt="Kurs rysunku z pytaniem, którą część pobrać: rozdziały na osi czasu i na liście oraz pola na czas początku i końca">
+  </p>
+
+  <p>
+  <img src="pl/list-dark.webp" alt="Playlista z pytaniem, które filmy pobrać: pięć zaznaczonych lekcji, jeden profil dla wszystkich i przycisk „Pobierz 5 filmów”">
+  </p>
+
+  <p>
+  <img src="pl/perItem-dark.webp" alt="Ta sama playlista z innym profilem dla niektórych filmów: pierwsza lekcja z profilem „Film 4K”, dwie z „Tylko audio”, reszta z „Film 1080p”">
+  </p>
+
+- **Wszystko pod kontrolą.** Wstrzymuj, wznawiaj i ponawiaj pobieranie. Gdy trzeba o czymś zdecydować, na przykład o jakości, Arroxy pyta i czeka na odpowiedź.
+
+  <p>
+  <img src="pl/quality-dark.webp" alt="Pobieranie z pytaniem o jakość: wszystkie rozmiary dostępne w witrynie według rozdzielczości i kodeka, w SDR i HDR, z zaznaczonym wyborem profilu">
+  </p>
+
+  <p>
+  <img src="pl/sound-dark.webp" alt="Pobieranie z pytaniem o dźwięk, w siedmiu językach, z angielskim jako oryginalnym, z szybkością transmisji i rozmiarem każdej ścieżki, oraz o napisy, w dwunastu językach, tworzone przez ludzi">
+  </p>
+
+  <p>
+  <img src="pl/dolby-dark.webp" alt="Koncert z pytaniem, który dźwięk pobrać: ścieżki Opus, AAC, Dolby Digital Plus i Dolby Digital">
+  </p>
+
+- **Używaj z wiersza polecenia**, w skrypcie lub w terminalu agenta AI: pobierania i opcje są te same co w aplikacji.
+- **Oddaj Arroxy w ręce agenta AI.** Na ekranie „Agenci” jednym kliknięciem dodasz Arroxy do aplikacji agenta obsługującej MCP, takiej jak VS Code, LM Studio, Grok Build czy Claude Desktop (w systemach Windows i macOS), a agentowi programistycznemu możesz przekazać prompt, który tam znajdziesz. Agent może wtedy pobierać linki i playlisty, śledzić je aż do gotowych plików oraz wstrzymywać je i ponawiać, a zanim cokolwiek zostanie usunięte, zobaczysz pytanie o zgodę.
+
+### Wszystkie możliwości
+
+<details open>
+<summary><strong>🆕 Nowości od wersji Arroxy 0.7</strong></summary>
+
+- **Grafiki i posty**, nie tylko filmy i dźwięk: do yt-dlp dołącza gallery-dl, więc możesz pobierać też z witryn z grafikami, z galerii i z serwisów społecznościowych. Gdy jeden silnik pobierania nie radzi sobie z linkiem, próbuje następny.
+- **Pliki ułożone pod Twój serwer multimediów**: wybierz typ biblioteki (Muzyka, Podcasty, Programy i seriale, Filmy, Kursy, Kanały i inne), a każde pobieranie trafi do własnego folderu, z pasującymi nazwami, na przykład `Artist/Album/03 Title`, a na życzenie także z plikami informacyjnymi `.nfo` i okładkami.
+
+  <p>
+  <img src="pl/library-dark.webp" alt="Gdzie trafiają pliki profilu „Tylko audio”, gdy typ biblioteki to „Muzyka”: folder albumu z wykonawcy i albumu, nazwa pliku z numeru utworu i tytułu oraz przykład, An artist/An album/03 A track">
+  </p>
+
+- **Kodek, jaki chcesz, nawet gdy witryna go nie ma**: wybierz AV1, VP9, H.264 lub H.265 i włącz opcję **Konwertuj, gdy witryna tego nie ma**, a Arroxy po pobraniu utworzy H.264, H.265 lub AV1, w miarę możliwości na karcie graficznej. Profile dla telewizorów i do udostępniania już tak działają.
+
+  **Dla jednego filmu, przyciskiem „Najpierw wybierz”:** wybierz kodek i zaznacz „Konwertuj”, a przy każdym rozmiarze, którego witryna nie ma w tym kodeku, zobaczysz, z jakiego kodeka Arroxy go przekonwertuje.
+
+  <p>
+  <img src="pl/convert-dark.webp" alt="Opcje jednego filmu: wybrany kodek H.265 i zaznaczone pole „Konwertuj do H.265, gdy witryna go nie ma”; każdy rozmiar to plik H.265 z dopiskiem „z AV1, po konwersji” lub „z VP9, po konwersji”">
+  </p>
+
+  <details>
+  <summary><strong>Ustaw raz, w profilu lub w Ustawieniach</strong></summary>
+
+  **W profilu:** dla każdego pobierania z tym profilem.
+
+  <p>
+  <img src="pl/codec-dark.webp" alt="Opcje obrazu w profilu „Film 1080p”: kodek wideo H.265, włączona opcja „Konwertuj, gdy witryna tego nie ma” oraz jakość i szybkość konwersji">
+  </p>
+
+  **W sekcji Ustawienia › Pobieranie:** dla każdego pobierania, chyba że w jego profilu ustawiono inaczej.
+
+  <p>
+  <img src="pl/encoding-dark.webp" alt="Sekcja „Pobieranie” w Ustawieniach z opcjami obrazu dla wszystkich pobierań: kodek wideo H.265, włączona opcja „Konwertuj, gdy witryna tego nie ma” oraz jakość i szybkość konwersji">
+  </p>
+
+  </details>
+
+- **Kilka języków dźwięku w jednym pliku**, każdy jako osobna ścieżka; domyślnie Twój język, a jeśli go nie ma, oryginał. Ścieżki z dubbingiem AI i audiodeskrypcją są pomijane, chyba że o nie poprosisz.
+- **Film, który jest na liście**: Arroxy pyta, czy chcesz tylko ten film, czy całą listę.
+- **Filtry list**: zostaw tylko to, co mieści się w zakresie dat, długości lub rozmiaru albo jest w danym języku, pomiń transmisje na żywo lub weź tylko je, albo pobierz tylko pierwsze pozycje, których jeszcze nie masz.
+
+  <p>
+  <img src="pl/filters-dark.webp" alt="Pytanie o playlistę z rozwiniętymi opcjami listy: długość, data, wyświetlenia, karty kanału, części do zachowania i rozmiar">
+  </p>
+
+- **Profil zapamiętany dla każdej witryny**, na przykład „Tylko audio” dla witryny z muzyką.
+- **Logowanie ustawiane osobno dla każdej witryny**: skąd pochodzi (z profilu przeglądarki, pliku cookie lub „Odkrywaj”) i kiedy jest używane: tylko gdy jest wymagane, także dla lepszego pliku albo przy każdym pobieraniu.
+
+  <p>
+  <img src="pl/sites-dark.webp" alt="„Witryny” z trzema ustawionymi witrynami: YouTube z logowaniem z „Odkrywaj”, używanym także dla lepszego pliku, Instagram z profilem „Grafiki” i TikTok z profilem „Do udostępniania”">
+  </p>
+
+- **Pobierania, które czekają i same ruszają dalej**: gdy wróci połączenie albo gdy ukaże się film, który nie miał jeszcze premiery.
+- **Podział na rozdziały**: każdy trafia do osobnego, ponumerowanego pliku, a jeśli chcesz, zostaje też cały plik.
+- **„Ukończone” według witryn**: przeglądaj pobrane rzeczy według witryny, z której pochodzą, i pobieraj je ponownie.
+- **Własne narzędzia**: używaj swojego yt-dlp, gallery-dl lub FFmpeg zamiast tych, które instaluje Arroxy.
+
+  <p>
+  <img src="pl/tools-dark.webp" alt="„Narzędzia używane przez Arroxy”: yt-dlp, gallery-dl i FFmpeg, każde z przyciskiem „Użyj własnego pliku”, oraz pole na własny klucz Tumblr">
+  </p>
+
+- **Polecenie `arroxy` w terminalu**: zobacz [Jak używać](#use).
+- **Twój agent AI, przez MCP**: na ekranie **Agenci** jednym kliknięciem dodasz Arroxy do aplikacji agenta, takiej jak VS Code, LM Studio czy Claude Desktop (w systemach Windows i macOS), a agent będzie za Ciebie pobierać, śledzić postęp i rozwiązywać problemy; zanim coś usunie, jego aplikacja zapyta Cię o zgodę.
+- **Masz Arroxy 0.7?** Arroxy przeniesie Twoje ustawienia i profile, a Ty wybierzesz, które. Stare dane tylko odczytuje i podpowiada też, jak wrócić do poprzedniej wersji.
+
+</details>
+
+<details open>
+<summary><strong>⚡ Na co dzień</strong></summary>
+
+- **Pobieraj z dowolnej aplikacji.** Skopiuj link i naciśnij Ctrl+Shift+D (⇧⌘D na Macu): Arroxy pobierze go bez otwierania okna. Klawisze możesz zmienić, a jeśli Twoje środowisko pulpitu nie pozwala na taki skrót, po prostu wklej link do Arroxy.
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="hotkey-light.webp">
+    <img src="hotkey-dark.webp" alt="Skrót klawiszowy pobierania, Ctrl+Shift+D w systemach Windows i Linux oraz Shift+Cmd+D w macOS, a obok rozpoczęte nim pobieranie na ekranie „Pobieranie”">
+  </picture>
+  </p>
+
+- **Skopiowane linki czekają na Ciebie.** Link skopiowany w innej aplikacji trafia do pola nowych pobierań, gotowy do sprawdzenia, a „Cofnij” go stamtąd usuwa.
+- **Wklejaj w dowolnym miejscu okna** skrótem Ctrl+V (⌘V na Macu). Możesz też wkleić dowolny tekst albo upuścić plik `.txt`, `.csv`, `.html` lub plik zakładek w **Kilka linków**: linki zostaną pogrupowane według witryn, a Ty odznaczysz te, których nie chcesz.
+- **Działa dalej po zamknięciu okna**, w obszarze powiadomień (na Macu na pasku menu), jeśli Twoje środowisko pulpitu go ma, i może otwierać się przy logowaniu do systemu.
+- **Nic nie ginie przy zamknięciu ani aktualizacji**: pobierania zostają wstrzymane i ruszają dalej przy następnym uruchomieniu.
+- **Powiadomienia**, gdy pobieranie wymaga Twojej uwagi.
+
+</details>
+
+<details>
+<summary><strong>🧭 Odkrywaj</strong></summary>
+
+- Przeglądaj YouTube lub dowolną witrynę w Arroxy i pobieraj otwarty film, listę lub kanał ze swoim profilem; strzałka obok przycisku **Pobierz** pozwala wybrać inny.
+- Kliknij link na stronie prawym przyciskiem myszy, aby go pobrać.
+- Pasek adresu otwiera adresy internetowe i wyszukuje w wybranej przez Ciebie wyszukiwarce.
+- Przeglądaj i usuwaj pliki cookie „Odkrywaj” według witryn.
+- **Blokuj reklamy** na odwiedzanych stronach jednym kliknięciem (na początku wyłączone).
+- Pliki pobierane przez same strony przechodzą przez Arroxy i trafiają do Twoich folderów, a „Odkrywaj” korzysta z ustawień połączenia Arroxy.
+- Strona startowa z witrynami, z których pobierasz najczęściej.
+
+</details>
+
+<details>
+<summary><strong>🎞 Jakość i formaty</strong></summary>
+
+- Do 8K, z najwyższą liczbą klatek na sekundę i w HDR, jeśli go wolisz.
+- **Wybierz jakość**: wszystkie rozmiary filmu według rozdzielczości i kodeka, w SDR i HDR, z zaznaczonym wyborem Twojego profilu, a **Dlaczego ten wybór?** pokazuje, co o nim zdecydowało.
+- MP4, MKV lub WebM, bez konwersji, gdy witryna udostępnia dany kodek.
+- Jakość i szybkość konwersji opisane zwykłymi słowami, na procesorze lub karcie graficznej (NVIDIA, Intel, AMD, Apple).
+- Przy formatach widać, czym naprawdę są: przeskalowane przez AI, z podwyższoną szybkością transmisji, uszkodzone lub ze znakiem wodnym. Przeskalowane przez AI są pomijane, jeśli nadaje się inny format.
+- Informacja, gdy zalogowanie się dałoby lepszą jakość lub oryginalny plik.
+
+</details>
+
+<details>
+<summary><strong>🔊 Dźwięk</strong></summary>
+
+- **Tylko audio** jako MP3, M4A, Opus, FLAC lub WAV albo tak, jak udostępnia je witryna; jakość „Najlepsza”, „Najmniejszy plik” lub „Bezstratna”.
+- Ścieżki Dolby i dźwięk przestrzenny, jeśli film je ma.
+- **Stabilna głośność** (wyrównana wersja z witryny) i **Wyrównana głośność**.
+- Kwadratowe okładki muzyki i podcastów.
+
+</details>
+
+<details>
+<summary><strong>📝 Napisy i dodatki</strong></summary>
+
+- Napisy w formacie SRT, WebVTT lub ASS, tworzone przez ludzi lub automatyczne, w każdym języku dostępnym dla filmu, albo dokładnie te ścieżki, które zaznaczysz.
+- W pliku filmu, obok niego lub w folderze na napisy; **Tylko napisy** pobiera same napisy.
+- **SponsorBlock**: zostaw segmenty sponsorowane, czołówki i inne części, oznacz je jako rozdziały albo wytnij.
+- Fragment filmu: wybierz rozdziały na osi czasu lub wpisz czasy; cięcie na najbliższej klatce kluczowej albo dokładnie we wskazanym miejscu.
+- Tagi, rozdziały i okładka zapisane w pliku; miniatura i opis jako osobne pliki, jeśli chcesz.
+- Plik playlisty (`.m3u`) obok plików pobranych z listy.
+
+</details>
+
+<details>
+<summary><strong>📁 Gdzie trafiają pliki</strong></summary>
+
+- Każdy rodzaj pobierania ma własny folder albo wszystko trafia do jednego.
+- Nazwy plików po Twojemu, z polami takimi jak tytuł, kto przesłał, data, rozdzielczość, tytuł listy, pozycja na liście, program, sezon i odcinek, oraz osobne foldery dla kanałów, albumów lub programów.
+- Jeśli nazwa jest już zajęta, plik dostaje nową, a zbyt długa zostaje skrócona.
+- Gdy dysk z folderem jest odłączony lub pełny, pobierania czekają, zamiast kończyć się niepowodzeniem.
+
+</details>
+
+<details>
+<summary><strong>📋 Playlisty, kanały i listy</strong></summary>
+
+- Playlisty, kanały (Filmy, Shorts, Zakończone transmisje na żywo, Podcasty, Playlisty), albumy, składanki, polubione filmy, „Do obejrzenia”, wyniki wyszukiwania, programy, kanały aktualności, galerie i posty.
+- Arroxy zagląda też do list w listach, takich jak playlisty kanału czy albumy wykonawcy.
+- Wybierz, ile pozycji pobrać, które i w jakiej kolejności, albo zaznacz je samodzielnie i ustaw niektórym inny profil.
+- To, co już masz, nie pobiera się ponownie.
+- Długie listy wczytują się partiami, z przyciskami **Wczytaj więcej** i **Wczytaj wszystkie**; przed rozpoczęciem bardzo dużej liczby pobierań Arroxy pyta o zgodę.
+
+</details>
+
+<details>
+<summary><strong>🎛 Profile</strong></summary>
+
+- Wbudowane profile filmów (najlepsza jakość, od 4K do 480p, AV1 dla mniejszych plików), dla telewizorów, do udostępniania, „Tylko audio”, „Tylko napisy”, „Grafiki”, „Dokumenty” i „Wszystko”.
+- Twórz własne, grupuj je, nadawaj im ikony, a wbudowane kopiuj, ukrywaj lub resetuj.
+- **Twoje ustawienia domyślne** uzupełniają to, czego profil nie określa; każda opcja może mieć wartość **Pytaj za każdym razem**.
+- Przy każdej opcji widać, skąd pochodzi: automatycznie, z Twoich ustawień domyślnych, z profilu czy z tego pobierania.
+- Zmień opcje pobierania, a potem zaktualizuj jego profil lub zapisz je jako nowy.
+- Gdy edytujesz profil, pobierania w kolejce zachowują opcje, z którymi zostały dodane.
+
+</details>
+
+<details>
+<summary><strong>⏯ Pobieranie i sterowanie</strong></summary>
+
+- Wstrzymaj, wznów, uruchom teraz, przywróć do kolejki, ponów i anuluj, albo wstrzymaj wszystkie pobierania naraz.
+- Zaznacz kilka i steruj nimi razem; wyszukuj pobierania i pokazuj wszystkie, te, które czekają na Ciebie, albo te w toku.
+- Dodawaj bez uruchamiania.
+- Szczegóły każdego pobierania: pliki, opcje (możesz je zmienić, dopóki czeka) i etapy.
+- Przy każdym oczekiwaniu widać powód: limit jednoczesnych pobierań, połączenie, pełny lub odłączony dysk, prośba witryny o zwolnienie tempa, logowanie.
+- Samo ponawia próby, za każdym razem po dłuższej przerwie.
+- **Jednoczesne pobierania**, **Jednocześnie sprawdzane linki** i **Jednoczesne konwersje**, wspólny **Limit prędkości** dla wszystkich pobierań oraz opcja **Nie obciążaj witryn**, która robi przerwy między żądaniami do witryny.
+
+</details>
+
+<details>
+<summary><strong>✅ Ukończone</strong></summary>
+
+- Przeszukuj ukończone pobierania i wyświetlaj te z dzisiaj albo z ostatnich 7 lub 30 dni.
+- Pokaż w folderze, otwórz, skopiuj ścieżkę lub link, otwórz w witrynie albo przenieś pliki do Kosza.
+- Ukończone pobierania mogą znikać z listy po 5 sekundach; ich pliki zostają.
+
+</details>
+
+<details>
+<summary><strong>⌨ Wiersz polecenia</strong></summary>
+
+- Wszystkie pobierania, ustawienia, profile i logowania, nie tylko dodawanie linków.
+- Linki z pliku lub potoku dzięki `--from`; `--json` do skryptów.
+- Te same pytania i odpowiedzi co w aplikacji, tylko w terminalu; pomoc działa nawet wtedy, gdy Arroxy nie jest uruchomione, i podpowiada, jak je uruchomić.
+
+</details>
+
+<details>
+<summary><strong>🌐 Witryny</strong></summary>
+
+- Tysiące witryn z list [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) i [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md), a do tego osobna obsługa YouTube, Bandcamp, Bluesky, DeviantArt, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo i X.
+- Film osadzony na stronie internetowej: wklej adres strony, a dostaniesz film.
+- Z linków usuwane są elementy śledzące.
+- Gdy witryna odmawia, Arroxy zwykłymi słowami mówi dlaczego: blokada w danym kraju, ochrona przed kopiowaniem, weryfikacja wieku, dostęp tylko dla członków, materiał usunięty.
+
+</details>
+
+<details>
+<summary><strong>⚙ Ustawienia i aktualizacje</strong></summary>
+
+- Połączenie takie jak na tym komputerze, bezpośrednie albo przez serwer proxy (HTTP, HTTPS lub SOCKS5).
+- 16 języków, domyślnie ten co w systemie, chyba że wybierzesz inny; motyw jasny, ciemny lub jak w systemie; tekst i przyciski w takim rozmiarze, jaki lubisz.
+- Wyszukiwanie w ustawieniach i możliwość przywrócenia domyślnych ustawień Arroxy na tym urządzeniu.
+- Lista nowości po aktualizacji, także z pominiętych wydań; narzędzia aktualizują się bez nowej wersji Arroxy, po sprawdzeniu podpisu Arroxy.
+
+</details>
+
+#### 💻 To nie kolejna nakładka na yt-dlp
+
+Większość programów do pobierania to okno, które wpisuje za Ciebie polecenie yt-dlp. Arroxy działa inaczej. Polecenie yt-dlp wykonuje się raz i znika. Arroxy trzyma wszystkie pobierania w jednej kolejce, która przetrwa ponowne uruchomienie, a korzystają z niej wspólnie aplikacja, polecenie `arroxy` i Twój agent AI. Robi przerwy między żądaniami, żeby witryny rzadziej Cię blokowały, a gdy to zrobią, czeka i samo próbuje ponownie. Gdy yt-dlp nie radzi sobie z linkiem, Arroxy przekazuje go do gallery-dl. Pamięta też, co już zostało pobrane. Kiedy coś się nie uda, mówi, dlaczego i jak to naprawić, zamiast zostawiać Cię ze ścianą tekstu. Masz te same tysiące witryn, bez uczenia się całej strony parametrów.
+
+## <a id="install"></a>📥 Instalacja
+
+| System | Pobierz |
+| --- | --- |
+| Windows | [![Instalator dla Windows](https://img.shields.io/badge/Windows-Instalator-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-win-x64-Setup.exe) [![Windows, bez instalacji](https://img.shields.io/badge/Windows-Bez%20instalacji-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-win-x64-Portable.exe) |
+| macOS | [![macOS, Apple silicon](https://img.shields.io/badge/macOS-Apple%20silicon-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-mac-arm64.dmg) [![macOS, Intel](https://img.shields.io/badge/macOS-Intel-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-mac-x64.dmg) |
+| Linux | [![Linux AppImage](https://img.shields.io/badge/Linux-AppImage-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-linux-x64.AppImage) [![Linux Flatpak](https://img.shields.io/badge/Linux-Flatpak-4A90D9?style=for-the-badge&logo=flathub&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-linux-x64.flatpak) [![Linux tar.gz](https://img.shields.io/badge/Linux-tar.gz-6B7280?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-linux-x64.tar.gz) |
+| Sumy kontrolne | [![Sumy kontrolne SHA256](https://img.shields.io/badge/SHA256-Sumy%20kontrolne-4B5563?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/SHA256SUMS) |
+
+[**Wszystkie pliki najnowszego wydania →**](https://github.com/Arroxy/arroxy/releases/latest)
+
+Wersje dla systemów Windows i Linux są przeznaczone na 64-bitowe procesory Intel i AMD (x64).
+
+- **Windows:** instalator (Setup) instaluje Arroxy; wersja bez instalacji (`Arroxy-win-x64-Portable.exe`) działa bez instalowania, ale przechowuje ustawienia, logowania i listę pobierań tam, gdzie wersja z instalatora, a nie obok swojego pliku. Żaden z tych plików nie jest podpisany, więc za pierwszym razem Windows może wyświetlić ostrzeżenie: zobacz [Pierwsze uruchomienie w Windows](#windows-first-launch).
+- **macOS:** Apple silicon dla Maców z procesorem z serii M, Intel dla pozostałych. Otwórz plik i przeciągnij Arroxy do folderu Aplikacje.
+- **Linux:** jedno polecenie instaluje AppImage, dodaje pozycję w menu i porównuje plik z sumami kontrolnymi wydania:
+
+  ```sh
+  curl -fsSL https://raw.githubusercontent.com/Arroxy/arroxy/main/scripts/install.sh | sh
+  ```
+
+  A jeśli wolisz Flatpak:
+
+  ```sh
+  curl -fsSL https://raw.githubusercontent.com/Arroxy/arroxy/main/scripts/install.sh | sh -s -- --flatpak
+  ```
+
+  Nie masz `curl`? Użyj zamiast niego `wget -qO-`.
+
+Wersja z instalatora, aplikacja na Maca i AppImage aktualizują się same; wersja bez instalacji i `tar.gz` podpowiadają, skąd pobrać nową, a Flatpak zaktualizujesz poleceniem `flatpak update`.
+
+<details>
+<summary><strong><a id="windows-first-launch"></a>🪟 Pierwsze uruchomienie w Windows</strong></summary>
+
+Gdy pierwszy raz otwierasz instalator lub wersję bez instalacji, może pojawić się komunikat **„System Windows ochronił ten komputer”**. Pliki Arroxy dla Windows nie są podpisane, więc SmartScreen nie zna ich wydawcy; samo to nie oznacza, że coś jest z nimi nie tak. Aby przejść dalej:
+
+<p align="center">
+  <img src="win-smartscreen-more-info.png" width="46%" alt="Okno „System Windows ochronił ten komputer” z zaznaczonym linkiem „Więcej informacji”">
+  <img src="win-smartscreen-run-anyway.png" width="46%" alt="To samo okno po kliknięciu „Więcej informacji”, z zaznaczonym przyciskiem „Uruchom mimo to”">
+</p>
+
+1. Kliknij **Więcej informacji** (More info).
+2. Kliknij **Uruchom mimo to** (Run anyway).
+
+Microsoft Defender też czasem oznacza niepodpisane aplikacje jako podejrzane. Jeśli usunie plik, przywróć go w aplikacji **Zabezpieczenia Windows › Ochrona przed wirusami i zagrożeniami › Historia ochrony**.
+
+Pobieraj Arroxy tylko ze strony [wydań](https://github.com/Arroxy/arroxy/releases/latest). Jeśli masz plik z innego miejsca, usuń go i pobierz nowy z tej strony.
+
+| | Instalator (Setup) | Wersja bez instalacji |
+| --- | :---: | :---: |
+| Instaluje się | Tak | Nie: działa z dowolnego miejsca |
+| Aktualizuje się samo | Tak | Nie: podpowiada, skąd pobrać nową wersję |
+| W menu Start | Tak | Nie |
+| Odinstalowanie | W ustawieniach systemu Windows | Wyłącz **Otwieraj Arroxy przy logowaniu do systemu** na ekranie „Ustawienia”, a potem usuń plik |
+| Ustawienia, logowania i lista pobierań | `%LOCALAPPDATA%\Arroxy Core` | `%LOCALAPPDATA%\Arroxy Core` |
+| Polecenie `arroxy` | Tak | Nie |
+
+Po odinstalowaniu dowolnej z tych wersji ustawienia, logowania i lista pobierań zostają w tym folderze. Aby usunąć również je, wybierz **Zakończ Arroxy** w menu ikony w zasobniku systemowym, a potem usuń `%LOCALAPPDATA%\Arroxy Core`.
+
+Aby przenieść się na inny komputer, wybierz **Zakończ Arroxy** w menu ikony w zasobniku i skopiuj ten folder w to samo miejsce na nowym komputerze. Przeniosą się Twoje ustawienia i logowania wykonane w Arroxy. Lista pobierań też, ale Arroxy rozróżnia dyski, a dysk nowego komputera jest dla niego innym dyskiem: pobierania ze starego komputera będą widoczne jako zapisane na niepodłączonym dysku, nawet jeśli skopiujesz ich pliki.
+
+</details>
+
+<details>
+<summary><strong><a id="linux-first-launch"></a>🐧 Pierwsze uruchomienie w Linuksie</strong></summary>
+
+Polecenie instalacji podane wyżej samo przygotuje AppImage. Jeśli chcesz uruchomić pobrany AppImage bez niego, najpierw nadaj plikowi prawo do wykonywania:
+
+```sh
+chmod +x Arroxy-linux-x64.AppImage
+./Arroxy-linux-x64.AppImage
+```
+
+Jeśli nadal się nie otwiera, w systemie może brakować FUSE (pakiet `fuse3`, obecny w większości środowisk graficznych). Uruchom wtedy AppImage bez montowania:
+
+```sh
+./Arroxy-linux-x64.AppImage --appimage-extract-and-run
+```
+
+`tar.gz` to ta sama aplikacja bez opakowania AppImage i nie wymaga FUSE: rozpakuj ją w dowolnym miejscu i uruchom.
+
+```sh
+tar xzf Arroxy-linux-x64.tar.gz
+./Arroxy-linux-x64/arroxy-app
+```
+
+Wersje dla Linuksa są tylko na x64, więc nie działają na komputerach ARM, takich jak Raspberry Pi.
+
+</details>
+
+<details>
+<summary><strong><a id="check"></a>🔐 Sprawdź pobrany plik (SHA256)</strong></summary>
+
+Każde wydanie podaje swoje sumy kontrolne w pliku [`SHA256SUMS`](https://github.com/Arroxy/arroxy/releases/latest/download/SHA256SUMS), więc możesz sprawdzić, czy plik dotarł w całości i bez zmian: uruchom polecenie dla swojego systemu na pobranym pliku i porównaj wyświetloną sumę z wierszem dla tego pliku na liście.
+
+- Windows: `certutil -hashfile Arroxy-win-x64-Setup.exe SHA256`
+- macOS: `shasum -a 256 Arroxy-mac-arm64.dmg`
+- Linux: `sha256sum Arroxy-linux-x64.AppImage`
+
+Jeśli chcesz zasięgnąć drugiej opinii, prześlij plik do [VirusTotal](https://www.virustotal.com).
+
+</details>
+
+## <a id="use"></a>🚀 Jak używać
+
+W aplikacji wklej link w pole na ekranie „Pobieranie” i naciśnij Enter. Arroxy pokaże pobieranie w kolejce, zapyta, jeśli trzeba o czymś zdecydować, a po zakończeniu przeniesie je do „Ukończone”.
+
+<p>
+<img src="pl/downloads-dark.webp" alt="„Pobieranie”: pole do wklejania linków, playlista czekająca na Twój wybór, playlista z 60 filmami, z których 14 jest gotowych, dwa kolejne pobierania w toku i dwa w kolejce">
+</p>
+
+<p>
+<img src="pl/done-dark.webp" alt="„Ukończone”: 14 gotowych filmów z playlisty w jednym wierszu, cztery inne ukończone pobierania i otwarte menu jednego z nich na pozycji „Pokaż w folderze”">
+</p>
+
+To samo zrobisz w terminalu: w systemie Windows w PowerShellu lub Wierszu polecenia, a w macOS i Linuksie w dowolnej powłoce.
+
+| Polecenie | Działanie |
+| --- | --- |
+| `arroxy add "<link>"` | Pobiera link i śledzi pobieranie aż do końca |
+| `arroxy plan --look-up "<link>"` | Pokazuje, co jest pod linkiem, bez pobierania |
+| `arroxy task list` | Wyświetla listę Twoich pobierań |
+| `arroxy --help` | Pokazuje całą resztę |
+
+Nie pomijaj cudzysłowów: wiele linków zawiera znak `&`, który w terminalu ma własne znaczenie.
+
+Instalator dla Windows, skrypt instalacyjny dla Linuksa i cask Homebrew dodają polecenie `arroxy`; aplikacja na Maca i wersja `tar.gz` dodają je przy pierwszym uruchomieniu. Potem otwórz nowy terminal; jeśli w Linuksie polecenia nadal nie można znaleźć, wyloguj się i zaloguj ponownie. Wersja bez instalacji, Flatpak i samodzielnie pobrany AppImage go nie dodają.
+
+**Twój agent AI**, bez wpisywania czegokolwiek: otwórz w aplikacji ekran **Agenci** i jednym kliknięciem dodaj Arroxy do aplikacji swojego agenta albo skopiuj stamtąd prompt i wklej go agentowi programistycznemu. Arroxy nie musi być cały czas otwarte: agent sam je uruchomi przy pierwszym wywołaniu.
+
+Ręcznie: dodaj to do serwerów MCP w ustawieniach aplikacji agenta. Tam, gdzie jest `you`, wpisz swoją nazwę użytkownika. Dokładny wpis dla Twojej instalacji znajdziesz na ekranie **Agenci**.
+
+<details>
+<summary><strong>Windows</strong></summary>
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "C:\\Users\\you\\AppData\\Local\\Arroxy Core\\shell\\bin\\arroxy.exe",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Dla wersji bez instalacji nie ma wpisu, bo przy każdym uruchomieniu rozpakowuje się ona do nowego folderu: użyj instalatora.
+
+</details>
+
+<details>
+<summary><strong>macOS</strong></summary>
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "/Applications/Arroxy.app/Contents/MacOS/Arroxy",
+      "args": ["/Applications/Arroxy.app/Contents/Resources/app/dist/cli.js", "mcp"],
+      "env": { "ELECTRON_RUN_AS_NODE": "1" }
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><strong>Linux</strong></summary>
+
+Po instalacji skryptem (przy samodzielnie pobranym pliku AppImage wpisz jego ścieżkę zamiast ostatniej ścieżki w bloku poniżej):
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "bash",
+      "args": ["-c", "exec -a arroxy \"$0\" mcp", "/home/you/.local/share/arroxy/Arroxy.AppImage"]
+    }
+  }
+}
+```
+
+Dla wersji Flatpak (otwórz Arroxy, zanim Twój agent go użyje):
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "flatpak",
+      "args": [
+        "run",
+        "--env=ELECTRON_RUN_AS_NODE=1",
+        "--command=/app/main/arroxy-app",
+        "io.github.antonio_orionus.Arroxy",
+        "/app/main/resources/app/dist/cli.js",
+        "mcp"
+      ]
+    }
+  }
+}
+```
+
+Dla wersji `tar.gz`, po jej pierwszym uruchomieniu:
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "/home/you/.local/bin/arroxy",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+</details>
+
+## <a id="coming"></a>🗺 Co dalej
+
+Plany Arroxy, w kolejności, w jakiej prawdopodobnie się pojawią. Tę samą listę znajdziesz na pasku bocznym aplikacji, pod „Nadchodzące”.
+
+### Niedługo
+
+- **Biblioteka**: Wszystkie Twoje pobrane pliki w jednym miejscu
+
+### Zaplanowane
+
+- **Subskrypcje**: Obserwuj kanał lub playlistę i dostawaj nowości
+- **Na żywo**: Nagraj transmisję na żywo
+- **Dostęp zdalny**: Korzystaj z Arroxy na telefonie lub innym komputerze
+- **Własny serwer**: Uruchom Arroxy na serwerze NAS lub serwerze domowym
+- **Rozszerzenie**: Wyślij otwartą stronę do Arroxy
+
+### Później
+
+Na razie bez dat.
+
+- **Studio**: Edytuj pobrane pliki
+- **Automatyzacje**: Zrób coś po zakończeniu pobierania
+- **Wtyczki**: Rozszerz możliwości Arroxy
+- **Oddzielanie wokalu**: Rozdziel piosenkę na głos i muzykę
+- **Rozpoznawanie muzyki**: Sprawdź, co to za piosenka
+
+## <a id="privacy"></a>🔒 Prywatność
+
+Arroxy nie wymaga konta i przechowuje pobierania, profile i logowania na Twoim komputerze. Wysyła anonimowe statystyki użytkowania: tam, gdzie wymaga tego prawo, najpierw pyta o zgodę, a gdzie indziej informuje o tym, i w każdej chwili możesz je wyłączyć. Opinia jest wysyłana dopiero po naciśnięciu „Wyślij”, a formularz pokazuje dokładnie, co zawiera.
+
+## <a id="help"></a>💬 Pomoc i opinie
+
+Coś nie działa albo czegoś brakuje? Wybierz **Opinie** na pasku bocznym aplikacji, [utwórz zgłoszenie](https://github.com/Arroxy/arroxy/issues) albo zapytaj na [Discordzie](https://discord.gg/ueGvXwQH8y). Napisz, jakiego systemu używasz i jakie kroki doprowadziły do problemu.
+
+Darowizny są dobrowolne; zobacz [DONATE.md](../../DONATE.md).
+
+## <a id="contributing"></a>🤝 Współtworzenie
+
+[CONTRIBUTING.md](../../CONTRIBUTING.md) opisuje, jak zbudowane jest Arroxy i jakich zasad trzyma się każda zmiana. [GLOSSARY.md](../../GLOSSARY.md) objaśnia pojęcia używane w Arroxy, a [DESIGN.md](../../DESIGN.md) mówi, jak wyglądają ekrany.
+
+## <a id="terms"></a>📜 Warunki
+
+Arroxy pobiera to, co mu wskażesz. Odpowiadasz za to, co pobierasz, oraz za przestrzeganie warunków każdej witryny i prawa obowiązującego tam, gdzie mieszkasz. Arroxy korzysta z [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl) i [FFmpeg](https://ffmpeg.org).
+
+## <a id="licence"></a>⚖ Licencja
+
+[GNU AGPL v3 lub nowsza](../../LICENSE).

@@ -1,0 +1,600 @@
+<!-- Translated from README.md at 183c7993c1603d9aec67d3bf8c70ae162a734023. -->
+
+<div align="center">
+
+<img src="../../build/banners/en-5fc4c7252d.jpg" alt="Arroxy。貼上連結，或直接瀏覽就好。圖中貼上的連結是播放清單裡的一部影片，可選擇下載這部影片或整份播放清單；旁邊是「探索」，正開著一個頻道的頁面" width="1200">
+
+# Arroxy
+
+免費的開源下載器，支援 YouTube 和其他數千個網站，內建瀏覽器，也有命令列。適用於 Windows、macOS 和 Linux。
+
+<p>
+  <img src="https://img.shields.io/badge/內建瀏覽器-30363d?style=flat" alt="內建瀏覽器" height="22">
+  <img src="https://img.shields.io/badge/登入您的帳戶-30363d?style=flat" alt="登入您的帳戶" height="22">
+  <img src="https://img.shields.io/badge/最高%208K-30363d?style=flat" alt="最高 8K" height="22">
+  <img src="https://img.shields.io/badge/60%20fps-30363d?style=flat" alt="60 fps" height="22">
+  <img src="https://img.shields.io/badge/HDR-30363d?style=flat" alt="HDR" height="22">
+  <img src="https://img.shields.io/badge/杜比音訊-30363d?style=flat" alt="杜比音訊" height="22">
+  <img src="https://img.shields.io/badge/擷取影片片段-30363d?style=flat" alt="擷取影片片段" height="22">
+  <img src="https://img.shields.io/badge/播放清單和頻道-30363d?style=flat" alt="播放清單和頻道" height="22">
+  <img src="https://img.shields.io/badge/Shorts-30363d?style=flat" alt="Shorts" height="22">
+  <img src="https://img.shields.io/badge/MP3-30363d?style=flat" alt="MP3" height="22">
+  <img src="https://img.shields.io/badge/字幕-30363d?style=flat" alt="字幕" height="22">
+  <img src="https://img.shields.io/badge/SponsorBlock-30363d?style=flat" alt="SponsorBlock" height="22">
+  <img src="https://img.shields.io/badge/命令列-30363d?style=flat" alt="命令列" height="22">
+  <img src="https://img.shields.io/badge/數千個網站-30363d?style=flat" alt="數千個網站" height="22">
+</p>
+
+**閱讀語言：** [Deutsch](README.de.md) · [English](../../README.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [简体中文](README.zh.md) · **繁體中文** · [日本語](README.ja.md) · [한국어](README.ko.md)
+
+[**↓ 安裝 Arroxy**](#install) &nbsp;·&nbsp; [**網站**](https://arroxy.com)
+
+[Windows 首次啟動](#windows-first-launch) · [Linux 首次啟動](#linux-first-launch) · [驗證下載的檔案](#check)
+
+[![發行版本](https://img.shields.io/github/v/release/Arroxy/arroxy?label=發行版本&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![授權條款](https://img.shields.io/badge/授權條款-AGPL--3.0--or--later-blue)](../../LICENSE) ![語言](https://img.shields.io/badge/語言-16-blue)
+
+沒有廣告、不必註冊、沒有付費版，也沒有用量限制。
+
+[![加入 Discord 社群](https://img.shields.io/badge/加入%20Discord%20社群-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/ueGvXwQH8y)
+
+如果 Arroxy 替您省下了時間，按個 ⭐ 就能讓更多人找到它。
+
+</div>
+
+影片、音樂和其他內容，只要來自 [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) 和 [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) 列出的網站，都能下載。貼上連結就能取得合適的檔案，也可以在應用程式裡瀏覽，直接下載眼前的頁面。
+
+## 目錄
+
+- [✨ 能做什麼](#features)
+- [📥 安裝](#install)
+- [🚀 使用方式](#use)
+- [🗺 即將推出](#coming)
+- [🔒 隱私權](#privacy)
+- [💬 說明與意見回饋](#help)
+- [🤝 參與貢獻](#contributing)
+- [📜 使用條款](#terms)
+- [⚖ 授權條款](#licence)
+
+## <a id="features"></a>✨ 能做什麼
+
+- **貼上連結，檔案就到手**。Arroxy 會替您挑好合適的選項，平常下載什麼都不必設定。想自己決定時，每個選項都只要按一下就能更改。
+
+  <p>
+  <img src="zh-Hant/several-dark.webp" alt="一次貼上的四個連結：同一頻道的四部影片，都已查詢並勾選，全部使用同一個預設集，按鈕顯示「下載 4」">
+  </p>
+
+- **在應用程式裡瀏覽**。「探索」是內建的瀏覽器：前往任一網頁，按一下就能下載。
+
+  <p>
+  <img src="zh-Hant/explore-dark.webp" alt="「探索」正開著頻道的影片頁面，網址旁邊就是「下載」按鈕">
+  </p>
+
+- **登入一次**，就能下載您的帳戶看得到的內容，例如私人影片。登入狀態可以取自您使用的瀏覽器、Cookie 檔案或「探索」。網站可能會限制或停權下載量大的帳戶，因此用備用帳戶登入比較保險。
+- **把您喜歡的下載方式存成預設集**：影片或僅音訊、品質、格式、資料夾。每次下載都能挑選預設集，也可以設定您的預設值。
+
+  <p>
+  <img src="zh-Hant/profiles-dark.webp" alt="新增列的預設集選單：各種影片預設集，其中幾個適用於電視，還有僅限此下載的一次性變更">
+  </p>
+
+  <p>
+  <img src="zh-Hant/editor-dark.webp" alt="「預設集」中的「1080p 影片」：資料夾、下載內容、最高品質和字幕語言，每一項都標明設定來自哪裡">
+  </p>
+
+- **只下載影片的一部分**，或從播放清單、頻道中挑選要下載的影片。
+
+  <p>
+  <img src="zh-Hant/part-dark.webp" alt="一部繪畫課程影片，正在詢問要下載哪個部分：章節列在時間軸和清單上，也可以輸入開始和結束時間">
+  </p>
+
+  <p>
+  <img src="zh-Hant/list-dark.webp" alt="一份播放清單，正在詢問要下載哪些影片：已勾選五堂課，全部使用同一個預設集，按鈕顯示「下載 5 部影片」">
+  </p>
+
+  <p>
+  <img src="zh-Hant/perItem-dark.webp" alt="同一份播放清單，部分影片使用不同的預設集：第一堂課用「4K 影片」，兩堂用「僅音訊」，其餘用「1080p 影片」">
+  </p>
+
+- **一切由您掌控**。下載可以暫停、繼續和重試。需要您決定時，例如要哪種品質，下載會先詢問，等您回答。
+
+  <p>
+  <img src="zh-Hant/quality-dark.webp" alt="正在詢問品質的下載：依解析度和編解碼器列出網站提供的每種大小，分成 SDR 和 HDR，並標出預設集選中的項目">
+  </p>
+
+  <p>
+  <img src="zh-Hant/sound-dark.webp" alt="正在詢問音訊和字幕的下載：音訊有七種語言，原始語言是英文，每條音軌都標示位元速率和大小；人工製作的字幕有十二種語言">
+  </p>
+
+  <p>
+  <img src="zh-Hant/dolby-dark.webp" alt="一場演唱會，正在詢問要下載哪種音訊：Opus、AAC、Dolby Digital Plus 和 Dolby Digital 音軌">
+  </p>
+
+- **從命令列使用**，也可以寫進指令碼，或在 AI 代理程式的終端機中執行，下載和選項都與應用程式相同。
+- **交給您的 AI 代理程式使用**。在「代理程式」中按一下，就能把 Arroxy 新增到支援 MCP 的應用程式，例如 VS Code、LM Studio、Grok Build，或 Windows 和 macOS 上的 Claude Desktop；如果用的是程式設計代理程式，把「代理程式」中顯示的提示詞交給它即可。接著，代理程式就能下載連結和播放清單，一路追蹤到檔案下載完成，也能暫停或重試；刪除任何內容之前，都會先詢問您。
+
+### 完整功能
+
+<details open>
+<summary><strong>🆕 Arroxy 0.7 之後的新功能</strong></summary>
+
+- **圖片和貼文**，不再只有影片和音訊：除了 yt-dlp，現在還加入 gallery-dl，圖片網站、圖庫和社群貼文也能下載。一個下載器無法讀取連結時，就換下一個試試。
+- **替媒體伺服器整理好檔案**：選擇媒體櫃類型（音樂、Podcast 節目、節目、電影、課程、頻道等），每項下載都會放進各自的資料夾，並取好對應的名稱，例如 `Artist/Album/03 Title`，需要時還會附上 `.nfo` 資訊檔和封面。
+
+  <p>
+  <img src="zh-Hant/library-dark.webp" alt="媒體櫃類型設為「音樂」後，「僅音訊」預設集的檔案儲存位置：專輯資料夾由演出者和專輯組成，檔案名稱由曲目編號和標題組成，範例為 An artist/An album/03 A track">
+  </p>
+
+- **想要的編解碼器，網站沒有也沒關係**：選擇 AV1、VP9、H.264 或 H.265，再開啟**網站未提供時進行轉換**，Arroxy 就會在下載後轉換成 H.264、H.265 或 AV1，可以的話會使用顯示卡。「適用於電視」和「分享用」的預設集已經這樣設定好了。
+
+  **只針對一部影片**，用「先選擇」：選好編解碼器並勾選「轉換」，凡是網站沒有提供該編解碼器的大小，都會標示是從哪種編解碼器轉換的。
+
+  <p>
+  <img src="zh-Hant/convert-dark.webp" alt="單一影片的選項：編解碼器選了 H.265，並勾選「網站沒有時轉換為 H.265」；每種大小都會是 H.265 檔案，卡片上標示「由 AV1 轉換」、「由 VP9 轉換」等字樣">
+  </p>
+
+  <details>
+  <summary><strong>在預設集或「設定」裡設定一次就好</strong></summary>
+
+  **在預設集裡**：套用到使用該預設集的所有下載。
+
+  <p>
+  <img src="zh-Hant/codec-dark.webp" alt="「1080p 影片」預設集的畫面選項：影片編解碼器選了 H.265，已開啟「網站未提供時進行轉換」，下方是轉換品質和轉換速度">
+  </p>
+
+  **在設定 › 下載裡**：套用到所有下載，除非預設集另有設定。
+
+  <p>
+  <img src="zh-Hant/encoding-dark.webp" alt="「設定」的「下載」頁面中，套用到所有下載的畫面選項：影片編解碼器選了 H.265，已開啟「網站未提供時進行轉換」，下方是轉換品質和轉換速度">
+  </p>
+
+  </details>
+
+- **一個檔案收錄多種語言的音訊**，每種語言各有一條音軌；預設選用您的語言，沒有的話就用原始語言。除非您指定，否則會略過 AI 配音和口述影像音軌。
+- **清單中的影片**會先詢問您：只要這部影片，還是整份清單。
+- **清單篩選條件**：只保留特定日期範圍、長度、大小或語言的內容，排除直播或只留下直播，也可以只下載最前面幾項您還沒有的。
+
+  <p>
+  <img src="zh-Hant/filters-dark.webp" alt="播放清單的提問，已展開清單選項：長度、日期、觀看次數、頻道分頁、要保留的部分和大小">
+  </p>
+
+- **為每個網站記住預設集**，例如音樂網站用「僅音訊」。
+- **各網站的登入分開設定**：每個網站的登入來自哪裡（瀏覽器設定檔、Cookie 檔案或「探索」），以及何時使用：僅在需要時、也用於取得更好的檔案，或用於每次下載。
+
+  <p>
+  <img src="zh-Hant/sites-dark.webp" alt="「網站」中設定了三個網站：YouTube 的登入來自「探索」，也用於取得更好的檔案；Instagram 使用「圖片」預設集；TikTok 使用「分享用」預設集">
+  </p>
+
+- **下載會自己等待，再自動繼續**：等連線恢復，或等尚未公開的影片上線。
+- **依章節分割下載**，每章各存成一個編號檔案，也可以同時保留完整檔案。
+- **依網站瀏覽「已完成」**：依來源網站查看下載過的內容，任何一項都能重新下載。
+- **使用您自己的工具**：用您自己的 yt-dlp、gallery-dl 或 FFmpeg，取代 Arroxy 準備的版本。
+
+  <p>
+  <img src="zh-Hant/tools-dark.webp" alt="「Arroxy 使用的工具」：yt-dlp、gallery-dl 和 FFmpeg，每個都有「使用您自己的檔案」按鈕，另有一個欄位可填入您自己的 Tumblr 金鑰">
+  </p>
+
+- **`arroxy` 命令列**：請參閱[使用方式](#use)。
+- **透過 MCP 連接您的 AI 代理程式**：在**代理程式**中按一下，就能把 Arroxy 新增到 VS Code、LM Studio，或 Windows 和 macOS 上的 Claude Desktop 等應用程式，讓代理程式替您下載、追蹤進度並處理出錯的下載；刪除任何內容之前，該應用程式都會先詢問您。
+- **從 Arroxy 0.7 升級嗎？** Arroxy 會移轉您的設定和預設集，要移轉哪些由您選擇；舊版的資料只會讀取，不會更動。它也會說明如何回到舊版。
+
+</details>
+
+<details open>
+<summary><strong>⚡ 日常使用</strong></summary>
+
+- **從任何應用程式下載**。複製連結，再按 Ctrl+Shift+D（Mac 上是 ⇧⌘D），Arroxy 不必開啟視窗就會開始下載。按鍵可以變更；如果桌面環境不允許這種快速鍵，把連結貼到 Arroxy 即可。
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="hotkey-light.webp">
+    <img src="hotkey-dark.webp" alt="下載快速鍵，在 Windows 和 Linux 上是 Ctrl+Shift+D，在 macOS 上是 Shift+Cmd+D；旁邊是用它在「下載」中開始的下載">
+  </picture>
+  </p>
+
+- **複製的連結會等著您**。在其他應用程式複製的連結會自動填入新下載的輸入框，隨時可以查詢，也可以復原。
+- **到處都能貼上**：在視窗任何地方按 Ctrl+V（Mac 上是 ⌘V）。也可以把任何文字貼到**多個連結**，或把 `.txt`、`.csv`、`.html` 或書籤檔案拖曳進去：連結會依網站分類，不要的取消勾選就好。
+- **關閉視窗後仍會繼續執行**，在支援的桌面環境中會留在通知區域（Mac 上是選單列），也可以在您登入電腦時自動開啟。
+- **結束或更新都不會遺失下載**：下載會先暫停，下次啟動時再繼續。
+- **通知**會在下載需要您處理時提醒您。
+
+</details>
+
+<details>
+<summary><strong>🧭 探索</strong></summary>
+
+- 在 Arroxy 裡瀏覽 YouTube 或任何網站，用您的預設集下載目前的影片、清單或頻道；按**下載**旁的箭頭可以改用其他預設集。
+- 在頁面的連結上按一下滑鼠右鍵即可下載。
+- 網址列可以開啟網址，也可以用您選擇的搜尋引擎搜尋。
+- 依網站查看和移除「探索」的 Cookie。
+- 按一下就能在網頁上**封鎖廣告**（預設為關閉）。
+- 網頁本身的下載也會交給 Arroxy，存進您的資料夾；「探索」同樣會依照 Arroxy 的連線設定。
+- 起始頁會列出您最常下載的網站。
+
+</details>
+
+<details>
+<summary><strong>🎞 品質和格式</strong></summary>
+
+- 最高 8K，並採用最高影格速率；偏好 HDR 的話也可以優先選用。
+- **選擇品質**：依解析度和編解碼器列出影片提供的每種大小，分成 SDR 和 HDR，並標出預設集選中的項目；按一下**為什麼選這個？**，就能看到決定因素。
+- MP4、MKV 或 WebM，只要網站提供該編解碼器，就不需要轉換。
+- 轉換品質和轉換速度都用白話說明，可使用處理器或顯示卡（NVIDIA、Intel、AMD、Apple）。
+- 如實標示格式的狀況：AI 提升解析度、增強位元速率、已損壞或有浮水印。只要有其他格式可用，就會略過 AI 提升解析度的格式。
+- 如果登入後能取得更好的品質或原始檔案，會通知您。
+
+</details>
+
+<details>
+<summary><strong>🔊 音訊</strong></summary>
+
+- **僅音訊**可存成 MP3、M4A、Opus、FLAC 或 WAV，也可以保留網站提供的格式；品質可選最佳、最小檔案或無損。
+- 影片有杜比和環繞聲音軌時，也能下載。
+- **穩定音量**（網站提供的音量平衡版本）和**均衡響度**。
+- 音樂和 Podcast 使用方形封面。
+
+</details>
+
+<details>
+<summary><strong>📝 字幕和附加內容</strong></summary>
+
+- 字幕可存成 SRT、WebVTT 或 ASS，人工製作或自動產生的都可以；影片有的語言都能選，也可以直接勾選特定的字幕軌。
+- 字幕可以嵌入影片、放在影片旁，或放在字幕資料夾中；**僅字幕**則只下載字幕。
+- **SponsorBlock**：贊助片段、片頭和其他部分可以保留、標記為章節，或直接剪掉。
+- 只下載影片的一部分：在時間軸上選擇章節，或輸入時間；可以在最近的關鍵影格剪輯，也可以精確剪輯。
+- 標籤、章節和封面會寫入檔案；縮圖和說明也可以另存成檔案。
+- 清單的下載旁可附上播放清單檔案（`.m3u`）。
+
+</details>
+
+<details>
+<summary><strong>📁 檔案儲存位置</strong></summary>
+
+- 每種下載都有自己的資料夾，也可以全部放在同一個資料夾。
+- 檔案名稱由您決定，可用的欄位有標題、上傳者、日期、解析度、清單標題、清單中的位置、節目、季和集等，也可以依頻道、專輯或節目建立資料夾。
+- 名稱已被使用時會換一個新的，太長時會自動縮短。
+- 資料夾所在的磁碟機未連接或已滿時，下載會等待，不會失敗。
+
+</details>
+
+<details>
+<summary><strong>📋 播放清單、頻道和清單</strong></summary>
+
+- 播放清單、頻道（影片、Shorts、過去的直播、Podcast 節目、播放清單）、專輯、合輯、喜歡的影片、稍後觀看、搜尋結果、節目、動態消息、圖庫和貼文。
+- 清單裡還有清單時，例如頻道的播放清單或演出者的專輯，會逐一展開。
+- 選擇要下載幾個、哪些、依什麼順序；也可以自己勾選，並讓其中幾個改用其他預設集。
+- 您已經有的不會重複下載。
+- 長清單會分批列出，可以按**列出更多**和**全部列出**；要開始的下載數量非常多時，Arroxy 會先詢問您。
+
+</details>
+
+<details>
+<summary><strong>🎛 預設集</strong></summary>
+
+- 內建預設集涵蓋影片（最佳品質、4K 到 480p、檔案較小的 AV1）、適用於電視、分享用、僅音訊、僅字幕、圖片、文件和全部。
+- 可以建立自己的預設集，加以分組、設定圖示；內建的預設集可以建立複本、隱藏或重設。
+- 預設集沒有設定的選項會採用**您的預設值**；任何選項都可以設為**每次詢問**。
+- 每個選項都會顯示來源：自動、您的預設值、預設集，或此下載。
+- 變更某項下載的選項後，可以更新它的預設集，也可以另存為新預設集。
+- 編輯預設集時，佇列中的下載會保留原本的選項。
+
+</details>
+
+<details>
+<summary><strong>⏯ 下載和控制</strong></summary>
+
+- 暫停、繼續、立即開始、回到排隊位置、重試和取消，也可以一次暫停所有下載。
+- 選取多項下載一起操作；可以尋找下載，也可以顯示全部、需要您處理的或進行中的下載。
+- 新增但不開始。
+- 每項下載的詳細資料：檔案、選項（等待時可以變更）和步驟。
+- 每次等待都會說明原因：等候下載名額、連線問題、磁碟機已滿或未連接、網站要求放慢速度，或需要登入。
+- 自動重試，每次等待的時間會逐漸拉長。
+- 可以設定**同時下載數**、**同時查詢的連結數**和**同時轉換數**，用**速度限制**控制所有下載的總速度，並用**減輕網站負擔**拉開對同一網站的要求間隔。
+
+</details>
+
+<details>
+<summary><strong>✅ 已完成</strong></summary>
+
+- 搜尋已完成的下載，查看今天、最近 7 天或最近 30 天的項目。
+- 在資料夾中顯示、開啟、複製路徑或連結、在網站上開啟，或把檔案移到資源回收筒或垃圾桶。
+- 下載完成後，可以在 5 秒後自動從清單中移除，檔案則會保留。
+
+</details>
+
+<details>
+<summary><strong>⌨ 命令列</strong></summary>
+
+- 不只能新增連結，下載、設定、預設集和登入也都能管理。
+- 用 `--from` 從檔案或管線讀取連結；用 `--json` 搭配指令碼。
+- 在終端機裡也有與應用程式相同的提問和回答；Arroxy 沒有執行時也能查看說明，並會告訴您如何啟動它。
+
+</details>
+
+<details>
+<summary><strong>🌐 網站</strong></summary>
+
+- 支援 [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) 和 [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) 列出的數千個網站，並針對 YouTube、Bandcamp、Bluesky、DeviantArt、Imgur、Instagram、MangaDex、Pixiv、Reddit、SoundCloud、TikTok、Tumblr、Vimeo 和 X 做了專門處理。
+- 內嵌在網頁裡的影片：貼上網頁連結，就能下載影片。
+- 自動移除連結中的追蹤參數。
+- 網站拒絕下載時，Arroxy 會用白話說明原因：國家/地區限制、防拷保護、年齡驗證、會員限定，或內容已移除。
+
+</details>
+
+<details>
+<summary><strong>⚙ 設定和更新</strong></summary>
+
+- 連線方式可以與這台電腦相同、直接連線，或透過 Proxy（HTTP、HTTPS 或 SOCKS5）。
+- 16 種語言，預設依照系統語言，也可以自行選擇；主題有淺色、深色或與系統相同；文字和控制項的大小也能調整。
+- 可以搜尋設定，也可以把此裝置的設定還原成 Arroxy 原本的設定。
+- 更新後可以查看新功能，包括您錯過的版本；工具不必等 Arroxy 推出新版就能更新，並會以 Arroxy 的簽章驗證。
+
+</details>
+
+#### 💻 不只是幫 yt-dlp 套個介面
+
+大多數下載應用程式只是一個視窗，替您輸入 yt-dlp 命令。Arroxy 不一樣。yt-dlp 命令執行一次就結束了，Arroxy 則把所有下載放在同一個佇列裡，重新啟動後也還在，應用程式、`arroxy` 命令和您的 AI 代理程式都共用這個佇列。它會拉開要求的間隔，降低被網站封鎖的機會；真的被封鎖時，也會自己等待再重試。yt-dlp 讀不了的連結，它會交給 gallery-dl；您下載過什麼，它也都知道。出錯時，它會告訴您原因和解決方法，而不是丟給您一大串看不懂的文字。同樣是那數千個網站，卻不必去學一整頁的命令參數。
+
+## <a id="install"></a>📥 安裝
+
+| 系統 | 下載 |
+| --- | --- |
+| Windows | [![Windows 安裝程式](https://img.shields.io/badge/Windows-安裝程式-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-win-x64-Setup.exe) [![Windows 免安裝版](https://img.shields.io/badge/Windows-免安裝版-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-win-x64-Portable.exe) |
+| macOS | [![macOS，Apple 晶片](https://img.shields.io/badge/macOS-Apple%20晶片-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-mac-arm64.dmg) [![macOS，Intel](https://img.shields.io/badge/macOS-Intel-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-mac-x64.dmg) |
+| Linux | [![Linux AppImage](https://img.shields.io/badge/Linux-AppImage-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-linux-x64.AppImage) [![Linux Flatpak](https://img.shields.io/badge/Linux-Flatpak-4A90D9?style=for-the-badge&logo=flathub&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-linux-x64.flatpak) [![Linux tar.gz](https://img.shields.io/badge/Linux-tar.gz-6B7280?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-linux-x64.tar.gz) |
+| 總和檢查碼 | [![SHA256 總和檢查碼](https://img.shields.io/badge/SHA256-總和檢查碼-4B5563?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/SHA256SUMS) |
+
+[**最新版本的所有檔案 →**](https://github.com/Arroxy/arroxy/releases/latest)
+
+Windows 和 Linux 版本適用於 64 位元的 Intel 和 AMD 處理器（x64）。
+
+- **Windows**：安裝程式（Setup）會把 Arroxy 安裝到電腦上；免安裝版（`Arroxy-win-x64-Portable.exe`）不必安裝就能執行，但設定、登入和下載清單會存放在與安裝版相同的位置，而不是程式檔旁邊。兩者都沒有簽章，因此第一次開啟時 Windows 可能會發出警告，請參閱 [Windows 首次啟動](#windows-first-launch)。
+- **macOS**：M 系列晶片的 Mac 請選 Apple 晶片版，其他機型選 Intel 版。開啟檔案，把 Arroxy 拖曳到「應用程式」。
+- **Linux**：一行命令就能安裝 AppImage、加入選單項目，並用該版本的總和檢查碼驗證檔案：
+
+  ```sh
+  curl -fsSL https://raw.githubusercontent.com/Arroxy/arroxy/main/scripts/install.sh | sh
+  ```
+
+  想改用 Flatpak 的話：
+
+  ```sh
+  curl -fsSL https://raw.githubusercontent.com/Arroxy/arroxy/main/scripts/install.sh | sh -s -- --flatpak
+  ```
+
+  沒有 `curl`？改用 `wget -qO-` 即可。
+
+安裝版、Mac 應用程式和 AppImage 會自動更新；免安裝版和 `tar.gz` 會告訴您到哪裡下載新版本；Flatpak 則用 `flatpak update` 更新。
+
+<details>
+<summary><strong><a id="windows-first-launch"></a>🪟 Windows 首次啟動</strong></summary>
+
+第一次開啟安裝程式或免安裝版時，Windows 可能會顯示「**Windows 已保護您的電腦**」。Arroxy 的 Windows 版本沒有簽章，所以 SmartScreen 不認得它的發行者；光憑這一點並不代表檔案有問題。若要繼續：
+
+<p align="center">
+  <img src="win-smartscreen-more-info.png" width="46%" alt="「Windows 已保護您的電腦」視窗，標出了「其他資訊」連結">
+  <img src="win-smartscreen-run-anyway.png" width="46%" alt="按下「其他資訊」後的同一個視窗，標出了「仍要執行」按鈕">
+</p>
+
+1. 按一下**其他資訊**（More info）。
+2. 按一下**仍要執行**（Run anyway）。
+
+Microsoft Defender 有時也會把未簽章的應用程式標示為威脅。如果檔案被它移除，可以到 **Windows 安全性 › 病毒與威脅防護 › 保護歷程記錄**還原。
+
+請只從 Arroxy 的[發行頁面](https://github.com/Arroxy/arroxy/releases/latest)下載。如果檔案是從其他地方取得的，請將它刪除，再到那裡重新下載。
+
+| | 安裝程式（Setup） | 免安裝版 |
+| --- | :---: | :---: |
+| 需要安裝 | 是 | 否：放在哪裡都能執行 |
+| 自動更新 | 是 | 否：會告訴您到哪裡下載新版本 |
+| 出現在「開始」功能表 | 是 | 否 |
+| 解除安裝 | 從 Windows 的設定解除安裝 | 在「設定」中關閉**登入時開啟 Arroxy**，再刪除檔案 |
+| 設定、登入和下載清單 | `%LOCALAPPDATA%\Arroxy Core` | `%LOCALAPPDATA%\Arroxy Core` |
+| `arroxy` 命令列 | 有 | 無 |
+
+不論解除安裝哪一種，設定、登入和下載清單都會留在該資料夾中。如果也想一併移除，請在系統匣選單中選擇**結束 Arroxy**，再刪除 `%LOCALAPPDATA%\Arroxy Core`。
+
+要換到另一台電腦時，請在系統匣選單中選擇**結束 Arroxy**，再把該資料夾複製到新電腦的相同位置。您的設定和在 Arroxy 中完成的登入都會一起帶過去。下載清單也會，但 Arroxy 會區分不同的磁碟機，對它來說，新電腦的磁碟機是另一個：在舊電腦上完成的下載會顯示為磁碟機未連接，即使您把檔案也複製過去了。
+
+</details>
+
+<details>
+<summary><strong><a id="linux-first-launch"></a>🐧 Linux 首次啟動</strong></summary>
+
+上面的安裝命令會替您設定好 AppImage。如果想自行執行下載的 AppImage，請先賦予執行權限：
+
+```sh
+chmod +x Arroxy-linux-x64.AppImage
+./Arroxy-linux-x64.AppImage
+```
+
+如果還是打不開，可能是系統缺少 FUSE（`fuse3`，大多數桌面環境都有）。可以改用不掛載的方式執行：
+
+```sh
+./Arroxy-linux-x64.AppImage --appimage-extract-and-run
+```
+
+`tar.gz` 裡是同一個應用程式，只是沒有包成 AppImage，也不需要 FUSE：解壓縮到任何位置就能執行。
+
+```sh
+tar xzf Arroxy-linux-x64.tar.gz
+./Arroxy-linux-x64/arroxy-app
+```
+
+Linux 版本僅支援 x64，因此無法在 Raspberry Pi 等 ARM 電腦上執行。
+
+</details>
+
+<details>
+<summary><strong><a id="check"></a>🔐 驗證下載的檔案（SHA256）</strong></summary>
+
+每個版本都會在 [`SHA256SUMS`](https://github.com/Arroxy/arroxy/releases/latest/download/SHA256SUMS) 中列出總和檢查碼，讓您確認檔案完整且未經更動：對下載的檔案執行適用於您系統的命令，顯示的總和檢查碼應與清單中該檔案的總和檢查碼相符。
+
+- Windows：`certutil -hashfile Arroxy-win-x64-Setup.exe SHA256`
+- macOS：`shasum -a 256 Arroxy-mac-arm64.dmg`
+- Linux：`sha256sum Arroxy-linux-x64.AppImage`
+
+想再多一層確認，可以把檔案上傳到 [VirusTotal](https://www.virustotal.com)。
+
+</details>
+
+## <a id="use"></a>🚀 使用方式
+
+在應用程式中，把連結貼到「下載」的輸入框，再按 Enter。Arroxy 會在佇列中顯示這項下載，需要您決定時會詢問，完成後會移到「已完成」。
+
+<p>
+<img src="zh-Hant/downloads-dark.webp" alt="「下載」：貼上連結的輸入框、一份需要您選擇的播放清單、一份有 60 部影片且已完成 14 部的播放清單，另外還有兩項進行中和兩項排隊中的下載">
+</p>
+
+<p>
+<img src="zh-Hant/done-dark.webp" alt="「已完成」：一份播放清單的 14 部已完成影片合為一列，另有四項已完成的下載，其中一列開著選單，可以看到「在資料夾中顯示」">
+</p>
+
+在終端機裡也能做同樣的事：Windows 上用 PowerShell 或命令提示字元，macOS 和 Linux 上用任何 shell 都可以。
+
+| 命令 | 用途 |
+| --- | --- |
+| `arroxy add "<link>"` | 下載，並顯示進度直到完成 |
+| `arroxy plan --look-up "<link>"` | 查看連結中的內容，不下載 |
+| `arroxy task list` | 列出您的下載 |
+| `arroxy --help` | 顯示其他所有命令 |
+
+請保留引號：許多連結含有 `&`，而這個符號在終端機裡有特殊意義。
+
+Windows 安裝程式、Linux 安裝指令碼和 Homebrew cask 會加入 `arroxy` 命令；Mac 應用程式和 `tar.gz` 則在第一次啟動時加入。之後請開啟新的終端機視窗；在 Linux 上，如果仍然找不到此命令，請登出後再重新登入。免安裝版、Flatpak 和自行下載的 AppImage 不會加入此命令。
+
+交給**您的 AI 代理程式**使用，不必輸入任何命令：在應用程式中開啟**代理程式**，按一下就能把 Arroxy 新增到執行代理程式的應用程式，或把那裡的提示詞複製到程式設計代理程式。Arroxy 不必一直開著：代理程式第一次呼叫時，它就會啟動。
+
+若要手動新增，請在執行代理程式的應用程式設定中，把以下內容加到 MCP 伺服器。出現 `you` 的地方，請填入您自己的使用者名稱。**代理程式**會顯示與您的安裝方式完全對應的設定項目。
+
+<details>
+<summary><strong>Windows</strong></summary>
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "C:\\Users\\you\\AppData\\Local\\Arroxy Core\\shell\\bin\\arroxy.exe",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+免安裝版每次啟動都會解壓縮到新的資料夾，因此沒有可用的設定項目，請改用安裝程式。
+
+</details>
+
+<details>
+<summary><strong>macOS</strong></summary>
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "/Applications/Arroxy.app/Contents/MacOS/Arroxy",
+      "args": ["/Applications/Arroxy.app/Contents/Resources/app/dist/cli.js", "mcp"],
+      "env": { "ELECTRON_RUN_AS_NODE": "1" }
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><strong>Linux</strong></summary>
+
+用安裝指令碼安裝的（如果 AppImage 是您自行下載的，請把下方程式碼區塊中的最後一個路徑換成該檔案的路徑）：
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "bash",
+      "args": ["-c", "exec -a arroxy \"$0\" mcp", "/home/you/.local/share/arroxy/Arroxy.AppImage"]
+    }
+  }
+}
+```
+
+用 Flatpak 安裝的（請先開啟 Arroxy，再讓代理程式使用）：
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "flatpak",
+      "args": [
+        "run",
+        "--env=ELECTRON_RUN_AS_NODE=1",
+        "--command=/app/main/arroxy-app",
+        "io.github.antonio_orionus.Arroxy",
+        "/app/main/resources/app/dist/cli.js",
+        "mcp"
+      ]
+    }
+  }
+}
+```
+
+使用 `tar.gz` 的（第一次啟動之後）：
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "/home/you/.local/bin/arroxy",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+</details>
+
+## <a id="coming"></a>🗺 即將推出
+
+Arroxy 規劃中的功能，大致依推出的先後排列。應用程式側邊欄的「即將推出」也有同一份清單。
+
+### 近期
+
+- **媒體櫃**: 您下載過的所有內容，集中在一處
+
+### 已規劃
+
+- **訂閱**: 追蹤頻道或播放清單，取得最新內容
+- **直播**: 錄製直播
+- **遠端存取**: 在手機或其他電腦上使用 Arroxy
+- **自行架設**: 在 NAS 或家用伺服器上執行 Arroxy
+- **瀏覽器擴充功能**: 將您正在瀏覽的頁面傳送到 Arroxy
+
+### 日後
+
+目前還沒有確切日期。
+
+- **工作室**: 編輯您下載的內容
+- **自動化**: 在下載後執行動作
+- **外掛程式**: 擴充 Arroxy 的功能
+- **人聲分離**: 將歌曲分離為人聲和音樂
+- **歌曲辨識**: 找出這是哪首歌
+
+## <a id="privacy"></a>🔒 隱私權
+
+Arroxy 沒有帳戶機制，您的下載、預設集和登入都保存在您自己的電腦上。它會傳送匿名的使用情況報告：在法律要求徵得同意的地方，會先詢問您；在其他地方則會告知您，您隨時都能關閉。意見回饋只有在您按下「傳送」後才會送出，表單會完整顯示其中包含的內容。
+
+## <a id="help"></a>💬 說明與意見回饋
+
+遇到問題，或缺少什麼功能嗎？可以使用應用程式側邊欄的**意見回饋**、[建立 issue](https://github.com/Arroxy/arroxy/issues)，或到 [Discord](https://discord.gg/ueGvXwQH8y) 發問。請說明您使用的系統，以及做了哪些操作。
+
+贊助與否完全隨意，詳情請見 [DONATE.md](../../DONATE.md)。
+
+## <a id="contributing"></a>🤝 參與貢獻
+
+[CONTRIBUTING.md](../../CONTRIBUTING.md) 說明 Arroxy 的開發方式，以及每項變更都要遵守的規則。[GLOSSARY.md](../../GLOSSARY.md) 收錄 Arroxy 的用語，[DESIGN.md](../../DESIGN.md) 則說明畫面的設計。
+
+## <a id="terms"></a>📜 使用條款
+
+Arroxy 只下載您指定的內容。您須為自己下載的內容負責，並遵守各網站的條款和您所在地的法律。Arroxy 以 [yt-dlp](https://github.com/yt-dlp/yt-dlp)、[gallery-dl](https://github.com/mikf/gallery-dl) 和 [FFmpeg](https://ffmpeg.org) 為基礎打造。
+
+## <a id="licence"></a>⚖ 授權條款
+
+[GNU AGPL v3 或更新版本](../../LICENSE)。
