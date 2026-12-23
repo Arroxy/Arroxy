@@ -349,12 +349,12 @@ describe("waits and questions through the adapter", () => {
     expect((got.value["actions"] as ReadonlyArray<any>).map((a) => a.code)).toContain("remove");
     expect(unmarked(got.value["outputs"]).flatMap((o: any) => o.files).length).toBeGreaterThan(0);
     const omitted = got.value["omitted"] as ReadonlyArray<any>;
-    expect(omitted.map((o) => o.field)).toContain("resolved");
+    expect(omitted.flatMap((o) => o.fields)).toContain("resolved");
     for (const o of omitted) {
-      expect(got.value[o.field]).toBeUndefined();
+      for (const f of o.fields) expect(got.value[f]).toBeUndefined();
       const part = await h.tool(o.read.tool, o.read.arguments);
       expect(part.error).toBe(false);
-      expect(Object.keys(part.value["fields"])).toEqual([o.field]);
+      expect(Object.keys(part.value["fields"])).toEqual(o.fields);
     }
     expect(await h.close()).toBe(0);
   });
@@ -424,7 +424,7 @@ describe("waits and questions through the adapter", () => {
     // Its question's plan passes the limit: the state stays, with its tag and the question's prompts, and get reads the plan.
     expect(record.state._tag).toBeDefined();
     expect(record.state.question.prompts).toBeDefined();
-    const plan = record.omitted.find((o: any) => o.field === "state.question.plan");
+    const plan = record.omitted.find((o: any) => o.fields[0] === "state.question.plan");
     expect(plan.read).toEqual({
       tool: "get",
       arguments: { ref: record.ref, fields: ["state.question.plan"] },

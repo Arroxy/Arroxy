@@ -1205,6 +1205,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   a field, or, inside a field too big to read alone that a dotted path splits, a part of it by its path,
   so an asking download whose question passes the limit keeps its state's tag and its question's prompts, and an agent reads a download's state, actions and files in one call;
   a part too big to read alone that no path splits (an array, a site's text) is named all the same, and its `get` answers `too_big`,
+  a plan of several links gives each link an equal share of the result and leaves out an entry's biggest parts the same way, named together in its `omitted` with the one call that reads them, the same plan of that link alone,
   a part is read by dotted paths in `get`'s or `find`'s `fields` (`state.question.prompts`; objects only, never an array's entries; the core answers each keyed by its path, and leaves out a part the record lacks), `get`'s reaching a field only `get` reads, such as a download's offer,
   a wait ends within 50 seconds, and the schema is read through `describe`, in parts, never whole.
   Why: agent hosts cap a tool's output and end a call after about a minute, and a cut record is a wrong one.

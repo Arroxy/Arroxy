@@ -244,13 +244,27 @@ const methodsOf = () =>
     readonly [m: string]: Node;
   };
 
+const partOfMethod = (method: string, part: "payload" | "answer"): Node =>
+  ((methodsOf()[method]?.["properties"] as Obj | undefined)?.[part] as Node | undefined) ?? {};
+
 /** The schema of `method`'s answer, or of a refusal. */
 export const answerOf = (method: string | "refusal"): Node =>
   method === "refusal"
     ? ((schema()["properties"] as Obj)["refusal"] as Node)
-    : (((((methodsOf()[method] ?? {}) as Obj)["properties"] as Obj | undefined)?.["answer"] as
-        | Node
-        | undefined) ?? {});
+    : partOfMethod(method, "answer");
+
+/**
+ * A plan's payload as an agent would send it again, its site text wrapped
+ * as in any answer.  Plan's own schema takes a draft's choices as any
+ * object, so an add draft is read by the add it drafts, which types them.
+ */
+export const wrapPlanPayload = (payload: Obj): Obj => {
+  const of = payload["of"];
+  const wrapped = wrap(payload, partOfMethod("plan", "payload")) as Obj;
+  return isObj(of) && of["_tag"] === "add"
+    ? { ...wrapped, of: wrap(of, partOfMethod("add", "payload")) }
+    : wrapped;
+};
 
 /**
  * `value` with this adapter's own wrapping taken off: what an agent sends

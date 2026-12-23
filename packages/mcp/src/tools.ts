@@ -21,7 +21,7 @@ import { describeCode, describeType, index } from "./describe.ts";
 import { sizeSkip, sizeWorded } from "./form.ts";
 import { enumWords, payloadWords, shallow } from "./schemas.ts";
 import { RESULT_LIMIT, WAIT_LIMIT_MS } from "./limits.ts";
-import { answerOf, unwrap, wrap } from "./untrusted.ts";
+import { answerOf, unwrap, wrap, wrapPlanPayload } from "./untrusted.ts";
 import { Ask, type Host, waitRun } from "./wait.ts";
 
 export { Ask, type Host, RESULT_LIMIT, WAIT_LIMIT_MS };
@@ -36,6 +36,8 @@ export interface Tool {
   readonly description: string;
   readonly annotations: ToolAnnotations;
   readonly inputSchema: { readonly [k: string]: unknown };
+  /** What the agent does about an answer too big for one result; absent, what it does about a record. */
+  readonly smaller?: string;
   /** Its answer, or a form for the host to show the person (only `wait` asks). */
   readonly run: (args: Obj, core: Core, host: Host) => Promise<Obj | Ask>;
 }
@@ -157,12 +159,6 @@ const read = (
   run: (args, core, host) => answer(core, method, args, host.signal),
 });
 
-const plan: Tool = read(
-  "plan",
-  "plan",
-  `Read what links are and what adding them would download, without adding anything: a dry run of add for a link, a video, a playlist or a channel. Each link's input says what it names (unsaid: the link doesn't say whether it is one video or a list, known once looked up) and its verdict: the person has it, or it is already in Downloads, where its actions offer Download again, which makes another copy. For one link: plan ${PLAN_EXAMPLE}.`,
-);
-
 // A record's fields a fitted answer always keeps: what names it.
 const NAMING = new Set(["_tag", "ref", "revision", "message"]);
 
@@ -184,25 +180,66 @@ const openable = (v: unknown): v is { [k: string]: unknown } =>
   !("untrusted" in v && Object.keys(v).length === 1) &&
   Object.keys(v).every(isPartKey);
 
+/** How an answer's parts are left out and named, by the call that reads them. */
+interface Leaving {
+  /** Whether the part at a dotted path always stays. */
+  readonly keeps: (path: string) => boolean;
+  /** Whether a part of `n` characters that a path splits is left out by its own parts, not whole. */
+  readonly opens: (path: string, n: number) => boolean;
+  /** The parts left out, each with the call that reads it. */
+  readonly omitted: (paths: ReadonlyArray<string>) => ReadonlyArray<Obj>;
+}
+
 /**
- * A record that fits `room` characters (one result's, by default): whole
- * when it does or has no ref to read the rest by; else without its biggest
- * parts, biggest first, until it fits, each named in `omitted` with the
- * get that reads it.  A part is a field, or, inside a field too big to read
- * alone that a dotted path splits, a part of it by its path: the field
- * stays, opened, so an asking download whose question passes the limit
- * keeps its state's tag and its question's prompts.  A part too big to read
- * alone that no path splits (an array, a site's text) is named all the
- * same, and its get answers too_big.  Never cut: a download's choices take
- * most of the limit once it is looked up, and its question more, and an
- * agent that reads its actions or files needs none of them.
+ * `whole` in `room` characters: as it is when it fits, else without its
+ * biggest parts, biggest first, until it does, each named in `omitted`.  A
+ * part is a field, or, inside one `opens` picks, a part of it by its dotted
+ * path: that field stays, opened.  Never cut.  Still over when what stays
+ * passes the room.
  */
-const fitted = (record: Obj, room = RESULT_LIMIT): Obj => {
-  const ref = record["ref"];
-  if (ref === undefined || size(record) <= room) return record;
-  const kept = structuredClone(record) as { [k: string]: unknown };
-  const omitted: Array<Obj> = [];
+const fitted = (whole: Obj, room: number, { keeps, opens, omitted }: Leaving): Obj => {
+  if (size(whole) <= room) return whole;
+  const kept = structuredClone(whole) as { [k: string]: unknown };
+  const left: Array<string> = [];
   const opened = new Set<string>();
+  type Part = { parent: { [k: string]: unknown }; key: string; path: string; n: number };
+  // The parts it could leave out: every field but what stays, and inside an
+  // opened one, its parts.
+  const parts = (parent: { [k: string]: unknown }, at: string): Array<Part> =>
+    Object.keys(parent).flatMap((key) => {
+      const path = at === "" ? key : `${at}.${key}`;
+      if (keeps(path)) return [];
+      return opened.has(path)
+        ? parts(parent[key] as { [k: string]: unknown }, path)
+        : [{ parent, key, path, n: size(parent[key]) }];
+    });
+  while (size({ ...kept, omitted: omitted(left) }) > room) {
+    const [top] = parts(kept, "").sort((a, b) => b.n - a.n);
+    if (top === undefined) break;
+    if (opens(top.path, top.n) && openable(top.parent[top.key])) {
+      opened.add(top.path);
+      continue;
+    }
+    delete top.parent[top.key];
+    left.push(top.path);
+  }
+  return { ...kept, omitted: omitted(left) };
+};
+
+/**
+ * A record in `room` characters (one result's, by default), each part left
+ * out named with the `get` that reads it; whole when it has no ref to read
+ * the rest by.  A field too big to read alone is opened where a path splits
+ * it, so an asking download whose question passes the limit keeps its
+ * state's tag and its question's prompts; one no path splits (an array, a
+ * site's text) is named all the same, and its get answers too_big.  A
+ * download's choices take most of the limit once it is looked up, and its
+ * question more, and an agent that reads its actions or files needs none of
+ * them.
+ */
+const fittedRecord = (record: Obj, room = RESULT_LIMIT): Obj => {
+  const ref = record["ref"];
+  if (ref === undefined) return record;
   // What a get of one part answers beside the part itself.
   const envelope = size({
     _tag: "projected",
@@ -211,31 +248,55 @@ const fitted = (record: Obj, room = RESULT_LIMIT): Obj => {
     revision: record["revision"],
     fields: {},
   });
-  type Part = { parent: { [k: string]: unknown }; key: string; path: string; n: number };
-  // The parts it could leave out: every field but what names it, and inside
-  // an opened one, its parts.
-  const parts = (parent: { [k: string]: unknown }, at: string): Array<Part> =>
-    Object.keys(parent)
-      .filter((k) => at !== "" || !NAMING.has(k))
-      .flatMap((key) => {
-        const path = at === "" ? key : `${at}.${key}`;
-        return opened.has(path)
-          ? parts(parent[key] as { [k: string]: unknown }, path)
-          : [{ parent, key, path, n: size(parent[key]) }];
+  return fitted(record, room, {
+    keeps: (path) => NAMING.has(path),
+    opens: (path, n) => envelope + path.length + 3 + n > RESULT_LIMIT,
+    omitted: (paths) => paths.map((path) => ({ fields: [path], read: readOf(ref, path) })),
+  });
+};
+
+/**
+ * A plan of several links that fits one result: each link gets an equal
+ * share of it, and an entry over its share leaves out its biggest parts,
+ * all named together, since one call reads them: the same plan of that link
+ * alone.  Its `input`, what the link is, is never left out whole and always
+ * says which link.  A plan of one link comes as it is, since nothing
+ * narrower reads its parts, so the call named answers too_big where a
+ * draft's own choices are long enough to take one link past the limit.
+ */
+const fittedPlan = (a: Obj, args: Obj): Obj => {
+  const planned = a["planned"];
+  if (size(a) <= RESULT_LIMIT || !Array.isArray(planned) || planned.length < 2) return a;
+  const room = Math.floor((RESULT_LIMIT - size({ ...a, planned: [] })) / planned.length) - 1;
+  const asked = wrapPlanPayload(args);
+  return {
+    ...a,
+    planned: planned.map((entry: Obj) => {
+      const link = (entry["input"] as Obj | undefined)?.["input"];
+      if (link === undefined) return entry;
+      const of = { ...(asked["of"] as Obj), inputs: [link] };
+      const read = { tool: "plan", arguments: { ...asked, of } };
+      return fitted(entry, room, {
+        // Which link it is, and which earlier link it repeats: a plan of it alone can't say that.
+        keeps: (path) => path === "input.input" || path === "input.repeatOf",
+        opens: (path) => path === "input",
+        omitted: (fields) => [{ fields, read }],
       });
-  while (size({ ...kept, omitted }) > room) {
-    const [top] = parts(kept, "").sort((a, b) => b.n - a.n);
-    if (top === undefined) break;
-    const alone = envelope + top.path.length + 3 + top.n <= RESULT_LIMIT;
-    const value = top.parent[top.key];
-    if (!alone && openable(value)) {
-      opened.add(top.path);
-      continue;
-    }
-    delete top.parent[top.key];
-    omitted.push({ field: top.path, read: readOf(ref, top.path) });
-  }
-  return { ...kept, omitted };
+    }),
+  };
+};
+
+const planRead = read(
+  "plan",
+  "plan",
+  `Read what links are and what adding them would download, without adding anything: a dry run of add for a link, a video, a playlist or a channel. Each link's input says what it names (unsaid: the link doesn't say whether it is one video or a list, known once looked up) and its verdict: the person has it, or it is already in Downloads, where its actions offer Download again, which makes another copy. For one link: plan ${PLAN_EXAMPLE}. Several links too big for one result come without each link's biggest parts, named in its omitted with the plan of that link alone, which reads them.`,
+);
+
+const plan: Tool = {
+  ...planRead,
+  smaller:
+    "plan fewer links, or an edit of fewer records or of one of an add's downloads, in one call. For links, light: true reads only what each one is.",
+  run: async (args, core, { signal }) => fittedPlan(await answer(core, "plan", args, signal), args),
 };
 
 const getRead = read(
@@ -264,7 +325,7 @@ const get: Tool = {
       throw new Bad("the schema is too big to read whole: call describe");
     const got = await answer(core, "get", args, signal);
     // The agent's own pick of fields comes whole or too big.
-    return args["fields"] === undefined ? fitted(got) : got;
+    return args["fields"] === undefined ? fittedRecord(got) : got;
   },
 };
 
@@ -277,7 +338,7 @@ const fittedPage = (a: Obj): Obj => {
   const records = a["records"];
   if (!Array.isArray(records) || records.length !== 1) return a;
   const room = RESULT_LIMIT - JSON.stringify({ ...a, records: [] }).length;
-  return { ...a, records: [fitted(records[0] as Obj, room)] };
+  return { ...a, records: [fittedRecord(records[0] as Obj, room)] };
 };
 
 // A page of records that fits one result, by its size, never cut: when the
@@ -473,6 +534,9 @@ export const tools: ReadonlyArray<Tool> = [describeTool, plan, add, get, find, w
 
 // ---- results
 
+const RECORD_SMALLER =
+  "ask for a narrower record, get the record by its ref, which leaves out its biggest parts, or read a part of it by a dotted path in get's or find's fields, such as state.question.prompts.";
+
 const result = (value: Obj, isError: boolean): CallToolResult => ({
   content: [{ type: "text", text: JSON.stringify(value) }],
   structuredContent: value as { [k: string]: unknown },
@@ -501,7 +565,7 @@ export const call = async (
         result: result(
           {
             code: "too_big",
-            message: `This answer is over ${RESULT_LIMIT} characters, more than one result holds, and can't be made smaller: ask for a narrower record, get the record by its ref, which leaves out its biggest parts, or read a part of it by a dotted path in get's or find's fields, such as state.question.prompts.`,
+            message: `This answer is over ${RESULT_LIMIT} characters, more than one result holds, and can't be made smaller: ${tool.smaller ?? RECORD_SMALLER}`,
           },
           true,
         ),

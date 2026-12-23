@@ -307,7 +307,7 @@ describe("the reads", () => {
           ref,
           steps: [],
           omitted: [
-            { field: "state", read: { tool: "get", arguments: { ref, fields: ["state"] } } },
+            { fields: ["state"], read: { tool: "get", arguments: { ref, fields: ["state"] } } },
           ],
         },
       ],
@@ -324,7 +324,7 @@ describe("the reads", () => {
       RESULT_LIMIT,
     );
     const [kept] = (less.result.structuredContent as { records: ReadonlyArray<any> }).records;
-    expect(kept.omitted.map((o: any) => o.field)).toEqual(["state", "steps"]);
+    expect(kept.omitted.map((o: any) => o.fields)).toEqual([["state"], ["steps"]]);
     // A projection is the agent's own pick of fields: whole or too big.
     const picked = recording(() => ({
       _tag: "projected",
@@ -389,7 +389,7 @@ describe("get", () => {
     expect(Object.keys(kept["state"]["question"])).toEqual(["offer"]);
     expect(omitted).toEqual(
       ["resolved", "steps", "state.question.plan"].map((field) => ({
-        field,
+        fields: [field],
         read: { tool: "get", arguments: { ref, fields: [field] } },
       })),
     );
@@ -415,6 +415,64 @@ describe("get", () => {
     expect(named.result.isError).toBe(true);
     expect(named.result.structuredContent).toMatchObject({ code: "too_big" });
   });
+});
+
+describe("plan", () => {
+  const link = (i: number) => ({ _tag: "link", url: `https://example.test/${i}` });
+  // One link's plan, about as big as the core's: 12,000 characters, three quarters of them its choices.
+  const entry = (input: unknown) => ({
+    input: {
+      input,
+      taken: true,
+      names: "item",
+      actions: [{ code: "download", message: "Download", call: { _tag: "x".repeat(1_000) } }],
+    },
+    offer: "sample",
+    choices: { x: "x".repeat(9_000) },
+    names: [],
+    needs: [],
+    picks: ["x".repeat(1_000)],
+    actions: [],
+  });
+  const core = () =>
+    recording((s) => ({ planned: s.payload.of.inputs.map(entry), actions: [] as unknown[] }));
+
+  // A format an offered action names holds a site's words.
+  const seen = { codec: "vp9 from the site" };
+  const formats = { "quality.formats": [{ format: "137", parts: ["v"], seen }] };
+
+  it.each([
+    ["links", { _tag: "links" }],
+    ["links an add takes with its choices", { _tag: "add", choices: formats }],
+  ])(
+    "of several %s fits one result: each link says what it is and names its biggest parts with the one plan that reads them all, a site's text in it marked",
+    async (_, draft) => {
+      for (const n of [2, 3, 10]) {
+        const inputs = Array.from({ length: n }, (_, i) => link(i));
+        const got = await run("plan", { of: { ...draft, inputs } }, core().core);
+        expect(got.result.isError).toBeUndefined();
+        const { planned } = got.result.structuredContent;
+        expect(planned).toHaveLength(n);
+        for (const [i, p] of planned.entries()) {
+          expect(unwrap(p.input.input)).toEqual(link(i));
+          expect(p.input).toMatchObject({ taken: true, names: "item" });
+          const [{ fields, read }, ...more] = p.omitted;
+          expect(more).toEqual([]);
+          expect(fields[0]).toBe("choices");
+          const { inputs: named, choices } = read.arguments.of;
+          expect(named[0].url).toEqual({ untrusted: link(i).url });
+          expect(
+            JSON.stringify(choices ?? {}).replaceAll(/\{"untrusted":"[^"]*"\}/g, ""),
+          ).not.toContain(seen.codec);
+          // The call it names, sent as the agent reads it, answers the link's whole plan.
+          const again = core();
+          const one = await run(read.tool, read.arguments, again.core);
+          expect(again.sent[0]!.payload).toEqual({ of: { ...draft, inputs: [link(i)] } });
+          expect(unwrap(one.result.structuredContent.planned)).toEqual([entry(link(i))]);
+        }
+      }
+    },
+  );
 });
 
 describe("a failed connection", () => {

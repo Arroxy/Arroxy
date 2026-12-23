@@ -36,7 +36,7 @@ Everyday jobs:
 
 On first start, Arroxy asks a few setup questions, each a notice on get {"ref": {"_tag": "queue"}}: what comes over from an earlier Arroxy (get {"ref": {"_tag": "import"}} shows what would, and its edit brings only what the person picks), where downloads go, and whether it starts at login. Until one is answered, its default holds, so downloads never wait on them. Ask the person, write the action its notice offers, with its folder slot filled where it has one, then get the queue again: the next question may show only after an answer.
 
-A record too big for one result comes from get, or as find's page of one, without its biggest parts: its omitted names each, with the get call that reads it.
+A record too big for one result comes from get, or as find's page of one, without its biggest parts: its omitted names each, with the get call that reads it. A plan of several links does the same for each link, with the plan of that link alone.
 
 describe explains everything else: the record types, their filters, fields and actions, the choices a download takes, and a code's meaning.
 
