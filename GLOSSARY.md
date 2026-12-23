@@ -63,6 +63,9 @@ The sidebar's group of features Arroxy plans but has not built, each opening a p
 **vote**:
 A user's thumb or "I want this" on a coming feature, or "Ask for {language}" for a language Arroxy has no words for: one report to the maintainers that the core sends as feedback, naming the feature or the language alone, once, only after the user's yes, which they may give once for all votes on a device; in the CLI and MCP, running the command is the yes.
 
+**usage mark**:
+One thing's name in a usage report, saying it was used on a day, never how often: a way in, a feature, a setting changed from what Arroxy ships, or an agent app.
+
 **app**:
 The desktop app as shipped: shell, renderer and the daemon, which it starts or adopts.
 

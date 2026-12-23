@@ -74,7 +74,7 @@ import { type OwnToolName, ownToolNames } from "./tools.ts";
 import { distance } from "./nearest.ts";
 import { clashKey } from "./names.ts";
 import type { EncoderNumbers } from "./media.ts";
-import { libraryTypes, shippedPlaces, STARTING_PROFILE } from "./shipped.ts";
+import { libraryTypes, shippedFor, shippedPlaces, STARTING_PROFILE } from "./shipped.ts";
 import { between, neighbours, type Ordered, placeIn, shippedOrder } from "./order.ts";
 import { bypasses } from "@arroxy/os/systemProxy";
 import type { ComputerProxy } from "./computerProxy.ts";
@@ -686,6 +686,9 @@ export interface WriteOptions {
 interface SettingState {
   readonly value?: unknown; // absent: the shipped value
   readonly revision: number;
+  // The value answers an older question than the one this core asks
+  // (migrations/second.ts).
+  readonly outdated?: true;
 }
 // ---- Rows.
 
@@ -780,6 +783,11 @@ const devicePrefs = [
   ["notifications", "notifications", "bool", "restore"],
   ["searchEngine", "search_engine", "text", "restore"],
 ] as const;
+/** The preferences a device's Restore puts back to what Arroxy ships. */
+export type DevicePref = Extract<
+  (typeof devicePrefs)[number],
+  readonly [string, string, string, "restore"]
+>[0];
 type Hotkey = { readonly key: string; readonly modifiers: ReadonlyArray<string> };
 // A preference as its column holds it, and back; a hotkey in one spelling,
 // so writing the stored one back is unchanged.
@@ -1230,13 +1238,15 @@ export const makeSettings = (
 
   const read = (key: string) =>
     Effect.map(
-      sql<{ value: string; revision: number }>`
-        SELECT value, revision FROM settings_values WHERE key = ${key}`,
+      sql<{ value: string; revision: number; outdated: number }>`
+        SELECT value, revision, outdated FROM settings_values WHERE key = ${key}`,
       (rows): SettingState => {
         const r = rows[0];
         if (r === undefined) return { revision: 0 };
         const value = JSON.parse(r.value) as unknown;
-        return value === null ? { revision: r.revision } : { value, revision: r.revision };
+        return value === null
+          ? { revision: r.revision }
+          : { value, revision: r.revision, ...(r.outdated === 1 ? { outdated: true } : {}) };
       },
     );
 
@@ -1713,7 +1723,9 @@ export const makeSettings = (
       if (notBuiltSettings.has(key) && p["value"] !== undefined && p["value"] !== null)
         return refused(ref, skipOf("not_built", ref, {}, ["patch", "value"]), now.revision);
       const value = key === "library.look_in" ? lookInStored(p["value"]) : p["value"];
-      if (value === undefined || same(now.value ?? null, value))
+      // The same value again answers the question anew, where the stored one
+      // answered an older question.
+      if (value === undefined || (same(now.value ?? null, value) && now.outdated !== true))
         return report(ref, "unchanged", now.revision);
       if (item.revision !== undefined && item.revision !== String(now.revision))
         return refused(ref, skipOf("changed_since", ref), now.revision);
@@ -1763,7 +1775,7 @@ export const makeSettings = (
           INSERT INTO settings_values (key, value, at, revision)
           VALUES (${key}, ${JSON.stringify(value)}, ${o.at}, 1)
           ON CONFLICT (key) DO UPDATE SET value = excluded.value, at = excluded.at,
-            revision = revision + 1`;
+            revision = revision + 1, outdated = 0`;
         changes.push({ type: "setting", key });
         if (key === "start_at_login") yield* recordAnswer("first_start_login", o.at, changes);
         // The queue's record shows each encoder's numbers and offers Restore for a changed row.
@@ -3277,6 +3289,43 @@ export const makeSettings = (
         numbers: (Array.isArray(numbers) ? numbers : []) as EncoderNumbers,
       };
     }).pipe(Effect.orElseSucceed(() => ({ encoder: "auto" as const, numbers: [] }))),
+    // What stands at a value the user set that isn't what Arroxy ships, by
+    // name alone, for usage reports (uses.ts).
+    changed: Effect.gen(function* () {
+      const values = yield* sql<{ key: string; value: string }>`
+        SELECT key, value FROM settings_values`;
+      const devices = yield* sql<DeviceRow>`SELECT * FROM settings_devices`;
+      const layers = yield* sql<{ layer: string; choices: string }>`
+        SELECT layer, choices FROM settings_versions v
+        WHERE (layer = 'defaults' OR layer LIKE 'defaults:%')
+          AND seq = (SELECT max(seq) FROM settings_versions WHERE layer = v.layer)`;
+      return {
+        settings: values.flatMap((r) => {
+          const v = JSON.parse(r.value) as unknown;
+          return v === null ||
+            same(v, shippedSettings[r.key] ?? null) ||
+            notBuiltSettings.has(r.key)
+            ? []
+            : [r.key];
+        }),
+        device: devicePrefs.flatMap(([field, column, how, restore]) => {
+          if (restore !== "restore") return [];
+          const ships = (shippedDevice as Obj)[field];
+          const stored = ships === undefined ? null : storedPref(how, ships);
+          return devices.some((d) => d[column] !== null && d[column] !== stored) ? [field] : [];
+        }),
+        defaults: [
+          ...new Set(
+            layers.flatMap(({ layer, choices }) => {
+              const ships = shippedFor(layer.split(":")[1] ?? "general");
+              return Object.entries(parse(choices)).flatMap(([k, v]) =>
+                same(v, ships[k] ?? null) ? [] : [k],
+              );
+            }),
+          ),
+        ],
+      };
+    }),
     // What Host acts on, as each record shows it: each resource's slots
     // and the speed limit, the user's value or the shipped one; a slot with
     // neither left out (automatic); whether usage reports go out; and the
@@ -3302,12 +3351,19 @@ export const makeSettings = (
           ownToolsSince[t] = rows[0]!.at;
         }
       }
-      const reports = yield* valueOf("usage_reports");
+      const reports = yield* read("usage_reports");
       return {
         slots,
         ...(typeof limit === "number" ? { speedLimit: limit } : {}),
         // Unset is no answer: Host reads what the computer's place makes of it.
-        ...(typeof reports === "boolean" ? { usageReports: reports } : {}),
+        ...(typeof reports.value === "boolean"
+          ? {
+              usageReports: {
+                allow: reports.value,
+                ...(reports.outdated === true ? { older: true as const } : {}),
+              },
+            }
+          : {}),
         ownTools,
         ownToolsSince,
       };

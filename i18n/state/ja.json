@@ -941,19 +941,21 @@
       "back": "There are no more subscriptions, but Arroxy still launches at login"
     },
     "notice.usage_reports_unanswered": {
-      "hash": "234a04f0f5b1d8b7",
-      "meaning": "8820f060a30fc90c",
+      "hash": "4f51f93c6fb07420",
+      "meaning": "46b4585ffd25c101",
       "terms": {
+        "download": "ダウンロード",
         "sign-in": "ログイン",
         "link": "リンク",
         "tool": "ツール",
         "language": "言語",
+        "app": "アプリ",
+        "command line": "コマンドライン",
         "answer": "回答",
-        "downloader": "ダウンローダー",
         "usage reports": "使用状況レポート"
       },
       "review": "ok",
-      "back": "Allow anonymous usage reports? Once daily Arroxy sends its version, your system and language and whether each downloader worked on each site. When installing a tool it reports that installation began and the result. Links, files and sign-in information are never sent. Nothing is sent before you answ"
+      "back": "Allow anonymous usage reports? Arroxy sends its own version, the method and time of installation, your system and language, how frequently downloads succeeded on each site and whether you were signed in, and the result of setting up its tools. For the features used (including the command line and AI"
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -969,18 +971,20 @@
       "meaning": "015a1b702591fe0c"
     },
     "notice.usage_reports_on": {
-      "hash": "39633ab553b1e1e8",
-      "meaning": "5dd0ca7d07686f55",
+      "hash": "aff52d7855a91e02",
+      "meaning": "8208605ff7e3cfcb",
       "terms": {
+        "download": "ダウンロード",
         "sign-in": "ログイン",
         "link": "リンク",
         "tool": "ツール",
         "language": "言語",
-        "downloader": "ダウンローダー",
+        "app": "アプリ",
+        "command line": "コマンドライン",
         "usage reports": "使用状況レポート"
       },
       "review": "ok",
-      "back": "Anonymous usage reports are on. Arroxy sends its version, your system and language and each downloader’s success per site once daily. During tool installation it reports the start and result. Links, files and sign-in information are never sent."
+      "back": "Anonymous usage reports are on. Arroxy sends its own version, the method and time of installation, your system and language, how frequently downloads succeeded on each site and whether you were signed in, and the result of setting up its tools. For the features used (including the command line and A"
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -7332,30 +7336,34 @@
       "back": "Send anonymous usage reports"
     },
     "setting.usage_reportsHint": {
-      "hash": "22f09427c010f548",
-      "meaning": "96c60213feb8a40f",
+      "hash": "0da9e2d6a7db334a",
+      "meaning": "5c2e93c702f08a58",
       "terms": {
+        "download": "ダウンロード",
         "sign-in": "ログイン",
         "link": "リンク",
         "tool": "ツール",
         "language": "言語",
-        "downloader": "ダウンローダー"
+        "app": "アプリ",
+        "command line": "コマンドライン"
       },
       "review": "ok",
-      "back": "Once daily it sends the Arroxy version, your system and language and whether each downloader worked per site. When installing a tool it sends notice that installation began and its outcome. Links, files and sign-in information are never sent."
+      "back": "Arroxy sends its own version, the method and time of installation, your system and language, how frequently downloads succeeded on each site and whether you were signed in, and the result of setting up its tools. For the features used (including the command line and AI agent apps) and the settings c"
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "2623ce615bb60c32",
-      "meaning": "287491844d2f046c",
+      "hash": "50e31118ac22b73e",
+      "meaning": "7e96d444ddd8a8bd",
       "terms": {
+        "download": "ダウンロード",
         "sign-in": "ログイン",
         "link": "リンク",
         "tool": "ツール",
         "language": "言語",
-        "downloader": "ダウンローダー"
+        "app": "アプリ",
+        "command line": "コマンドライン"
       },
       "review": "ok",
-      "back": "You haven’t replied yet, so nothing is sent. Once daily it sends the Arroxy version, your system and language and each downloader’s success per site. When installing a tool it reports the start and result. Links, files and sign-in information are never sent."
+      "back": "You have not answered yet, so nothing is sent. Arroxy sends its own version, the method and time of installation, your system and language, how frequently downloads succeeded on each site and whether you were signed in, and the result of setting up its tools. For the features used (including the com"
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -12145,6 +12153,33 @@
       "review": "ok",
       "back": "Of {of, number} items, {count, number} are complete"
     },
+    "notice.usage_reports_uses_unanswered": {
+      "hash": "b392e965f7b3dae0",
+      "meaning": "01e642f6f1787c97",
+      "terms": {
+        "download": "ダウンロード",
+        "sign-in": "ログイン",
+        "link": "リンク",
+        "tool": "ツール",
+        "language": "言語",
+        "app": "アプリ",
+        "command line": "コマンドライン",
+        "usage reports": "使用状況レポート"
+      },
+      "review": "ok",
+      "back": "What usage reports contain has grown. Keep allowing them? Arroxy sends its own version, the method and time of installation, your system and language, how frequently downloads succeeded on each site and whether you were signed in, and the result of setting up its tools. For the features used (includ"
+    },
+    "cli.follow.reportsNotice": {
+      "hash": "930e282a9340443b",
+      "meaning": "6b00727674f0023d",
+      "terms": {
+        "answer": "回答",
+        "message": "メッセージ",
+        "usage reports": "使用状況レポート"
+      },
+      "review": "ok",
+      "back": "There is a message from Arroxy about usage reports. To check it and answer: {command}"
+    },
     "status.fetchingLeft": {
       "hash": "7c2be580267ff5d1",
       "meaning": "8d7ac0a7014ae941",
@@ -13123,20 +13158,21 @@
       "meaning": "6d1765c828aa0aa5"
     },
     "firstStart.reportsWhat": {
-      "hash": "4ad042f725d165a7",
-      "meaning": "5b313fd8c0b4fc23",
+      "hash": "e226419f22d40884",
+      "meaning": "fcab687a6d9b9816",
       "terms": {
         "download": "ダウンロード",
         "sign-in": "ログイン",
         "link": "リンク",
         "tool": "ツール",
         "language": "言語",
+        "app": "アプリ",
+        "command line": "コマンドライン",
         "answer": "回答",
-        "downloader": "ダウンローダー",
         "Downloads": "ダウンロード"
       },
       "review": "ok",
-      "back": "Once daily Arroxy sends its version, your system and language and whether each downloader worked per site. When installing a tool it reports that installation started and its result. Links, files and sign-in information are never sent. Reports identify sites that stopped working so they get fixed fa"
+      "back": "Arroxy sends its own version, the method and time of installation, your system and language, how frequently downloads succeeded on each site and whether you were signed in, and the result of setting up its tools. For the features used (including the command line and AI agent apps) and the settings c"
     },
     "firstStart.allowReports": {
       "hash": "149bb4286e0af624",

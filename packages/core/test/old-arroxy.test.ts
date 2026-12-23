@@ -2125,7 +2125,7 @@ it.effect.each([
       yield* consent.load;
       // What reports would do with the setting as it stands.
       const reports = (answer: unknown) => {
-        const a = answer as boolean | undefined;
+        const a = answer === undefined ? undefined : { allow: answer === true };
         return { permit: consent.permit(a), notice: consent.notice(a) };
       };
       const off = yield* oldFolder(changed());

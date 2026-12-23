@@ -134,6 +134,7 @@ import {
 import { holdView } from "./hold-view.ts";
 import type { Channel, Feed, Refresh } from "./feed.ts";
 import { type Micros, now, rfc3339 } from "./time.ts";
+import type { Call } from "./uses.ts";
 import { type CrashReport, makeCrashes } from "./crashes.ts";
 import { toolWords } from "./tools.ts";
 import { ownEngineWords } from "./english.ts";
@@ -449,6 +450,9 @@ export const makeFront = (deps: {
     readonly releases: ReadonlyArray<ReleaseNotes>;
   }>;
   readonly dismiss: (ids: ReadonlyArray<string>, dryRun: boolean) => Effect.Effect<boolean>;
+  // Told of each call answered and each watch opened, which usage reports
+  // count as use where it is (uses.ts).
+  readonly called?: (c: Call) => Effect.Effect<void>;
   // Host's part of the diagnostics record, and how it leaves out
   // who the person is.
   readonly diagnostics: Effect.Effect<{
@@ -839,7 +843,7 @@ export const makeFront = (deps: {
         : [previewImportAction(), ...importAnswers(n.importAsk.second, n.importAsk.signIns, own)]),
       ...(n.firstStartAsk === undefined ? [] : firstStartActions(n.firstStartAsk)),
       ...(n.chooseSites === undefined ? [] : [chooseSitesAction(n.chooseSites)]),
-      ...(n.usageReports === "ask"
+      ...(n.usageReports === "ask" || n.usageReports === "ask_uses"
         ? [usageReportsAction("allow_usage_reports"), usageReportsAction("decline_usage_reports")]
         : n.usageReports === "notice"
           ? [usageReportsAction("keep_usage_reports"), usageReportsAction("turn_off_usage_reports")]
@@ -5007,11 +5011,23 @@ export const makeFront = (deps: {
         );
   };
 
+  const called = (method: string, payload: unknown, session: Session, answer?: unknown) =>
+    deps.called?.({
+      method,
+      payload,
+      client: session.client,
+      ...(answer === undefined ? {} : { answer }),
+      ...(session.agent === undefined ? {} : { agent: session.agent }),
+    }) ?? Effect.void;
+
   return {
     // One contract call, answered to its session's device (`toSession`).
     call: (method: string, json: unknown, session: Session) =>
       Effect.flatMap(answer(method, json, session), (a) =>
-        toSession(withoutOff(a, offParts), session),
+        Effect.andThen(
+          called(method, json, session, a),
+          toSession(withoutOff(a, offParts), session),
+        ),
       ),
     watch: (json: unknown, session: Session) => {
       const decoded = decodeRequest("watch", json);
@@ -5024,8 +5040,13 @@ export const makeFront = (deps: {
             readonly [k: string]: unknown;
           },
         );
-      return Stream.mapEffect(watch(decoded.success as Obj, session), (e) =>
-        toSession(withoutOff(e, offParts), session),
+      return Stream.unwrap(
+        Effect.as(
+          called("watch", json, session),
+          Stream.mapEffect(watch(decoded.success as Obj, session), (e) =>
+            toSession(withoutOff(e, offParts), session),
+          ),
+        ),
       );
     },
     // A session opened: its app's OS locale, as the session frame reports

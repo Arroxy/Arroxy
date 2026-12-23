@@ -347,7 +347,8 @@ export type Store = {
    * screen that shows what it added itself, and `said`, what the toast
    * would have said when something was skipped, noticed or refused, for it
    * to show; `shows`, the skips an add's caller says itself, such as
-   * `in_downloads` under its Download, which its toast leaves out. An add
+   * `in_downloads` under its Download, which its toast leaves out; `from`,
+   * an add made on the Explore screen. An add
    * settles with no write results or notices, `added`, the tasks it made,
    * and `add`, the add, none when it added nothing, and `skipped`, the
    * links it left out, each with the core's reason. `dryRun`: an `edit` or
@@ -361,6 +362,7 @@ export type Store = {
       readonly dryRun?: boolean;
       readonly quiet?: boolean;
       readonly shows?: ReadonlyArray<string>;
+      readonly from?: "explore";
     },
   ) => Promise<
     | (WriteReport & {

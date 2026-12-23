@@ -263,6 +263,7 @@ export const SCENARIOS = [
   "update-offer",
   "upgrade",
   "usage-reports-ask",
+  "usage-reports-ask-again",
   "usage-reports-told",
   "feedback-intake",
   "feedback-asked",

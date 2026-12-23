@@ -1404,6 +1404,14 @@ export const notices = {
     "config",
     `Allow anonymous usage reports? ${usageReportsSend}. Nothing is sent until you answer`,
   ), // actions allow_usage_reports, decline_usage_reports
+  // The core's record: where the law asks first and the user's yes came
+  // before reports said what was used, that waits for a new answer while the
+  // earlier reports go on.  It names all that goes out, so one yes covers it
+  // all; a no turns them all off, being the one setting's.
+  usage_reports_uses_unanswered: c(
+    "config",
+    `Usage reports now say more. Still allow them? ${usageReportsSend}`,
+  ), // actions allow_usage_reports, decline_usage_reports
   // The core's record, where reports go out from the first start and the
   // law asks only that the user is told and may turn them off.
   usage_reports_on: c("config", `Anonymous usage reports are on. ${usageReportsSend}`), // actions keep_usage_reports, turn_off_usage_reports

@@ -92,7 +92,11 @@ import {
   upgradeSignIns,
   upgradeSignInsFirstStart,
 } from "./scenarios/upgrade.ts";
-import { usageReportsAsk, usageReportsTold } from "./scenarios/usageReports.ts";
+import {
+  usageReportsAsk,
+  usageReportsAskAgain,
+  usageReportsTold,
+} from "./scenarios/usageReports.ts";
 
 /**
  * The scripts a scenario runs its daemon and its fixture site from: this
@@ -173,6 +177,7 @@ export const scenarios: Readonly<Record<string, Scenario>> = {
   "first-start-upgrade": upgradeFirstStart,
   "first-start-upgrade-sign-ins": upgradeSignInsFirstStart,
   "usage-reports-ask": usageReportsAsk,
+  "usage-reports-ask-again": usageReportsAskAgain,
   "usage-reports-told": usageReportsTold,
   "update-move": updateMove,
   "update-command": updateCommand,
@@ -286,7 +291,14 @@ export const areas: ReadonlyArray<readonly [area: string, names: ReadonlyArray<s
   ],
   [
     "Feedback and usage reports",
-    ["feedback-intake", "feedback-asked", "star-asked", "usage-reports-ask", "usage-reports-told"],
+    [
+      "feedback-intake",
+      "feedback-asked",
+      "star-asked",
+      "usage-reports-ask",
+      "usage-reports-ask-again",
+      "usage-reports-told",
+    ],
   ],
 ];
 

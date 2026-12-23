@@ -53,7 +53,12 @@ export interface DaemonView {
 }
 
 export type Outcome =
-  | { readonly _tag: "session"; readonly client: string; readonly language?: string }
+  | {
+      readonly _tag: "session";
+      readonly client: string;
+      readonly language?: string;
+      readonly agent?: string;
+    }
   | { readonly _tag: "stop" }
   | { readonly _tag: "closed" };
 
@@ -201,6 +206,7 @@ export const handshake = async (socket: Duplex, view: DaemonView): Promise<Outco
         _tag: "session",
         client: String(hello["client"]),
         ...(typeof language === "string" ? { language } : {}),
+        ...(typeof f["agent"] === "string" ? { agent: f["agent"] } : {}),
       };
     }
     if (f._tag === "unknown") send({ _tag: "unsupported", frame: String(f["tag"] ?? "") });

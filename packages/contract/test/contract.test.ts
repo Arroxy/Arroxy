@@ -2533,14 +2533,18 @@ test.each(proofs)("%s", (_, ok, detail) => {
 test("the usage_reports setting's message names all that usage reports send, as the notices asking and telling about them do", () => {
   const asks = catalog.notice.usage_reports_unanswered.message;
   const sent = asks.slice(asks.indexOf("? ") + 2, asks.indexOf(". Nothing is sent"));
-  // The heartbeat and each site's downloader answers once a day, and each
-  // tool setup as it begins and ends (reports.ts).
+  // The heartbeat, each site's downloader answers, each tool setup and what
+  // was used (reports.ts).
   for (const part of [
-    "Once a day Arroxy sends its version, your system and language",
-    "for each site, whether each downloader worked",
-    "when it sets up a tool, that the setup began and how it went",
+    "Arroxy sends its version, how and when it was installed, your system and language",
+    "how often downloads worked on each site and whether you were signed in",
+    "how setting up its tools went",
+    "the features you used (command line and agent apps too) and settings you changed, by name only",
+    "Our server also counts your country",
   ])
     expect(sent).toContain(part);
   expect(catalog.notice.usage_reports_on.message).toContain(sent);
   expect(settingKeyMessages.usage_reports).toContain(sent);
+  // Someone who had allowed what reports said before is asked about the whole.
+  expect(catalog.notice.usage_reports_uses_unanswered.message).toContain(sent);
 });

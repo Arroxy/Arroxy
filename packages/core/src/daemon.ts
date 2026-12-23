@@ -445,7 +445,12 @@ export const runDaemon = (
                   params: { state: current.code },
                 }),
               );
-            const session = { device: current.device, client: o.client, id: randomId("s") };
+            const session = {
+              device: current.device,
+              client: o.client,
+              id: randomId("s"),
+              ...(o.agent === undefined ? {} : { agent: o.agent }),
+            };
             // Answered once its opening is written (ARCHITECTURE.md, Daemon,
             // "A session is answered once its opening is written"), or once a
             // handshake's time passes while another program holds the
@@ -666,6 +671,8 @@ export const runDaemon = (
           // Open there is judged by the same rules and starts nothing.
           ...(fixtureSite === true ? { opener: inertOpener } : {}),
           ...(reports === undefined ? {} : { reports }),
+          changed: settings.changed,
+          off: allAreas === true ? [] : offInRelease,
           // Where the OS says the computer is, which decides whether usage
           // reports ask first; a test names its own.
           region: osMounts.region ?? (() => readOsRegion()),
@@ -875,6 +882,7 @@ export const runDaemon = (
         releaseNotes: host.releaseNotes,
         notes: host.notes,
         dismiss: host.dismiss,
+        called: host.called,
         goBack: Effect.gen(function* () {
           const from = yield* host.upgradedFrom;
           if (from === undefined) return undefined;

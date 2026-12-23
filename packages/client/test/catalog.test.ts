@@ -488,7 +488,11 @@ it("a turn's line ends with what its downloader said, as it said it", () => {
 // ARCHITECTURE.md, Daemon, "Usage reports go only where the daemon is told":
 // what goes out is named in one account, whichever client shows it.
 it("words the usage-reports notices in the core's own English, so what reports send reads the same from every client", () => {
-  for (const code of ["usage_reports_unanswered", "usage_reports_on"] as const)
+  for (const code of [
+    "usage_reports_unanswered",
+    "usage_reports_uses_unanswered",
+    "usage_reports_on",
+  ] as const)
     expect(en["notice"]?.[code]).toBe(catalog.notice[code].message);
 });
 

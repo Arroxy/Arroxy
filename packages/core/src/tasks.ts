@@ -89,7 +89,7 @@ import { mark, oldestView, type Snapshot, startOf } from "./db.ts";
 import { clearsWords, english, fixWords, said } from "./english.ts";
 import { choiceMessages, isNamesKey, settingFields } from "@arroxy/contract/values";
 import type { FixSource } from "./signins.ts";
-import { TaskSection as TaskSectionSchema } from "@arroxy/contract/base";
+import { BUILT_IN_PREFIX, TaskSection as TaskSectionSchema } from "@arroxy/contract/base";
 import { choiceOptions, profileHolds } from "@arroxy/contract/choices";
 import type { remakeNotBuilt } from "@arroxy/contract/plan";
 import type { Chapter, Container, Kept as KeptStretch } from "@arroxy/engine/processor";
@@ -281,6 +281,7 @@ import type { PlayRefusal, PlayTask, PlaybackPaths, Playing } from "./playing.ts
 import { makeBatch, unsizedOf, type Waits, waitingOf, type Weighed } from "./progress.ts";
 import { holdView as holdViewOf, type Mover } from "./hold-view.ts";
 import { fromRfc3339, now, rfc3339, type Micros } from "./time.ts";
+import type { Downloaded } from "./uses.ts";
 import {
   type Facts,
   isCancelling,
@@ -337,6 +338,8 @@ export interface Session {
   // is bound to so it ends with the session that made it.  Absent for a
   // session no daemon opened.
   readonly id?: string;
+  // The agent app's own name, which an MCP session's client gives.
+  readonly agent?: string;
 }
 // The add filters Tasks answers (contract `AddWhere`); the front refuses
 // the others as not built.
@@ -530,8 +533,9 @@ export interface TasksEnv {
   // The queue's want, as it stands at start and after each change.
   readonly queueWant?: (want: "go" | "paused") => Effect.Effect<void>;
   // An item task's end, called inside its end transaction when the task made
-  // a finished download, which Asks counts once toward its milestones.
-  readonly itemDone?: () => Effect.Effect<void>;
+  // a finished download, which Asks counts once toward its milestones; what
+  // it was made with is read only if `made` is run.
+  readonly itemDone?: (made: Effect.Effect<Downloaded | undefined, unknown>) => Effect.Effect<void>;
   // How far a hold has come where its owner shows any, as a tool being
   // set up does, read each time the task's view is built.
   readonly holdProgress?: (hold: Hold) => Progress | undefined;
@@ -2629,6 +2633,18 @@ export const makeTasks = (
         ...(origin.length === 0 ? {} : { origin }),
         ...(src === undefined ? {} : { beside: { stem: src.stem }, sponsorBlock: false }),
       });
+    });
+  // What a finished download was made with, for usage reports (uses.ts).
+  const madeWith = (t: TaskFacts): Effect.Effect<Downloaded | undefined, unknown> =>
+    Effect.gen(function* () {
+      const a = yield* addRow(t.add_key);
+      if (a === undefined) return undefined;
+      const profile = profileOf(t, a);
+      return {
+        choices: (yield* planOf(t, a)).choices,
+        ownProfile: profile !== "" && !profile.startsWith(BUILT_IN_PREFIX),
+        fromList: (yield* lists.originOf(t.id)).length > 0,
+      };
     });
   // The lists on a task's origin as its names read them (ARCHITECTURE.md,
   // Library types), outermost first: what Library keeps of each and the
@@ -4971,7 +4987,7 @@ export const makeTasks = (
             if (dup === undefined) {
               const counted = yield* sql`UPDATE tasks_tasks SET counted = 1
                 WHERE id = ${id} AND counted = 0 RETURNING id`;
-              if (counted.length > 0) yield* env.itemDone?.() ?? Effect.void;
+              if (counted.length > 0) yield* env.itemDone?.(madeWith(t)) ?? Effect.void;
             }
           }
           if (t !== undefined && state !== "done" && !carries)

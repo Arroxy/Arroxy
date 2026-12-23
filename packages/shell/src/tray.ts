@@ -142,13 +142,22 @@ export const presence = (opts: {
     if (Notification.isSupported()) toast.notify(title, body);
   };
 
-  // An add's payload, told in a notification.
-  const send = async (payload: { readonly inputs: ReadonlyArray<{ readonly url?: unknown }> }) => {
+  // An add's payload, told in a notification; `from`, the way in that made it.
+  const send = async (
+    payload: {
+      readonly inputs: ReadonlyArray<{ readonly url?: unknown }>;
+      readonly facts?: object;
+    },
+    from: "hotkey" | "tray" | "explore",
+  ) => {
     const c = core;
     if (c === undefined) return notify(say("notice.nothingAdded"), say("notice.stillStarting"));
     const links = payload.inputs.map((i) => String(i.url ?? ""));
     try {
-      const report = (await c.call("add", payload)) as AddSeen;
+      const report = (await c.call("add", {
+        ...payload,
+        facts: { ...payload.facts, from },
+      })) as AddSeen;
       const t = addedText(links, report);
       notify(t.title, t.body);
     } catch (e) {
@@ -157,11 +166,11 @@ export const presence = (opts: {
   };
 
   // Download the copied link: a plain add of each link in the clipboard.
-  const downloadCopied = async () => {
+  const downloadCopied = async (from: "hotkey" | "tray") => {
     if (core === undefined) return;
     const links = linksIn(await clipboard.readText());
     if (links.length === 0) return notify(say("notice.noLinkTitle"), say("notice.noLinkBody"));
-    await send({ inputs: links.map((url) => ({ _tag: "link", url })) });
+    await send({ inputs: links.map((url) => ({ _tag: "link", url })) }, from);
   };
 
   // Pause downloads or Resume downloads, as the core offers it.  What the
@@ -218,7 +227,7 @@ export const presence = (opts: {
             label: say("tray.downloadCopied"),
             enabled: ready,
             ...(hotkey === undefined ? {} : { accelerator: hotkey, registerAccelerator: false }),
-            click: () => void downloadCopied(),
+            click: () => void downloadCopied("tray"),
           },
           ...(toggleNow === undefined
             ? []
@@ -264,7 +273,7 @@ export const presence = (opts: {
   // other keys, none or a new session with the core come between.
   const shortcut = hotkeyHolder(
     globalShortcut,
-    () => void downloadCopied(),
+    () => void downloadCopied("hotkey"),
     (now) => {
       if (now._tag === "taken")
         notify(
@@ -340,7 +349,7 @@ export const presence = (opts: {
     },
     add: (call) => {
       const { _tag, ...payload } = call as { _tag?: unknown; inputs?: ReadonlyArray<object> };
-      return send({ ...payload, inputs: payload.inputs ?? [] });
+      return send({ ...payload, inputs: payload.inputs ?? [] }, "explore");
     },
     hotkey: () => shortcut.state(),
     pauseHotkey: (paused) => shortcut.pause(paused),

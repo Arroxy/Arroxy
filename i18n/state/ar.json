@@ -863,20 +863,21 @@
       "polished": true
     },
     "notice.usage_reports_unanswered": {
-      "hash": "234a04f0f5b1d8b7",
-      "meaning": "8820f060a30fc90c",
+      "hash": "4f51f93c6fb07420",
+      "meaning": "46b4585ffd25c101",
       "terms": {
+        "download": "تنزيل",
         "sign-in": "تسجيل الدخول",
         "link": "رابط",
         "tool": "أداة",
         "language": "اللغة",
+        "app": "تطبيق",
+        "command line": "سطر الأوامر",
         "answer": "إجابة",
-        "downloader": "أداة التنزيل",
         "usage reports": "تقارير الاستخدام"
       },
       "review": "ok",
-      "back": "Allow anonymous usage reports? Once a day Arroxy sends its version, your system and language, and for each site whether each downloader worked. When installing one of its tools, it reports the start of installation and its result. Your links, files and sign-in data are never sent. Nothing is sent be",
-      "notes": "Use مجهولة الهوية for the idiomatic wording for anonymous reports.",
+      "back": "Allow anonymous usage reports? Arroxy sends its version, how it was installed and when, your system and language, and information on how often downloads succeeded on each site and whether you had signed in to it, and on how setting up Arroxy's tools went. As for the features you used (including the ",
       "polished": true
     },
     "notice.feedback_ask": {
@@ -890,19 +891,20 @@
       "meaning": "015a1b702591fe0c"
     },
     "notice.usage_reports_on": {
-      "hash": "39633ab553b1e1e8",
-      "meaning": "5dd0ca7d07686f55",
+      "hash": "aff52d7855a91e02",
+      "meaning": "8208605ff7e3cfcb",
       "terms": {
+        "download": "تنزيل",
         "sign-in": "تسجيل الدخول",
         "link": "رابط",
         "tool": "أداة",
         "language": "اللغة",
-        "downloader": "أداة التنزيل",
+        "app": "تطبيق",
+        "command line": "سطر الأوامر",
         "usage reports": "تقارير الاستخدام"
       },
       "review": "ok",
-      "back": "Anonymous usage reports are enabled. Once a day Arroxy sends its version, your system and language, and for each site whether each downloader worked. When installing one of its tools, it reports the start of installation and its result. Your links, files and sign-in data are never sent.",
-      "notes": "Use مجهولة الهوية for the idiomatic wording for anonymous reports.",
+      "back": "Anonymous usage reports are on. Arroxy sends its version, how it was installed and when, your system and language, and information on how often downloads succeeded on each site and whether you had signed in to it, and on how setting up Arroxy's tools went. As for the features you used (including the",
       "polished": true
     },
     "notice.profile_removed_active": {
@@ -6327,30 +6329,36 @@
       "back": "Send anonymous usage reports"
     },
     "setting.usage_reportsHint": {
-      "hash": "22f09427c010f548",
-      "meaning": "96c60213feb8a40f",
+      "hash": "0da9e2d6a7db334a",
+      "meaning": "5c2e93c702f08a58",
       "terms": {
+        "download": "تنزيل",
         "sign-in": "تسجيل الدخول",
         "link": "رابط",
         "tool": "أداة",
         "language": "اللغة",
-        "downloader": "أداة التنزيل"
+        "app": "تطبيق",
+        "command line": "سطر الأوامر"
       },
       "review": "ok",
-      "back": "Once daily: Arroxy version, your system and language and whether each download tool worked per site. When Arroxy installs one of its tools: installation start and result. Your links, files and sign-in data are never sent."
+      "back": "Arroxy sends its version, how it was installed and when, your system and language, and information on how often downloads succeeded on each site and whether you had signed in to it, and on how setting up Arroxy's tools went. As for the features you used (including the command line and AI agent apps)",
+      "polished": true
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "2623ce615bb60c32",
-      "meaning": "287491844d2f046c",
+      "hash": "50e31118ac22b73e",
+      "meaning": "7e96d444ddd8a8bd",
       "terms": {
+        "download": "تنزيل",
         "sign-in": "تسجيل الدخول",
         "link": "رابط",
         "tool": "أداة",
         "language": "اللغة",
-        "downloader": "أداة التنزيل"
+        "app": "تطبيق",
+        "command line": "سطر الأوامر"
       },
       "review": "ok",
-      "back": "No answer yet, so nothing is sent. Once daily: Arroxy version, your system and language and each download tool’s success per site. When Arroxy installs one of its tools: installation start and result. Your links, files and sign-in data are never sent."
+      "back": "No answer has been given yet, so nothing is sent. Arroxy sends its version, how it was installed and when, your system and language, and information on how often downloads succeeded on each site and whether you had signed in to it, and on how setting up Arroxy's tools went. As for the features you u",
+      "polished": true
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -10931,6 +10939,34 @@
       "meaning": "f261446489977d1b",
       "review": "ok",
       "back": "{count, number} finished out of a total of {of, number}"
+    },
+    "notice.usage_reports_uses_unanswered": {
+      "hash": "b392e965f7b3dae0",
+      "meaning": "01e642f6f1787c97",
+      "terms": {
+        "download": "تنزيل",
+        "sign-in": "تسجيل الدخول",
+        "link": "رابط",
+        "tool": "أداة",
+        "language": "اللغة",
+        "app": "تطبيق",
+        "command line": "سطر الأوامر",
+        "usage reports": "تقارير الاستخدام"
+      },
+      "review": "ok",
+      "back": "Usage reports now include more information. Do you want to keep allowing them? Arroxy sends its version, how it was installed and when, your system and language, and information on how often downloads succeeded on each site and whether you had signed in to it, and on how setting up Arroxy's tools we",
+      "polished": true
+    },
+    "cli.follow.reportsNotice": {
+      "hash": "930e282a9340443b",
+      "meaning": "6b00727674f0023d",
+      "terms": {
+        "answer": "إجابة",
+        "message": "رسالة",
+        "usage reports": "تقارير الاستخدام"
+      },
+      "review": "ok",
+      "back": "Arroxy has a message for you regarding usage reports. To read it and answer it: {command}"
     },
     "status.fetchingLeft": {
       "hash": "7c2be580267ff5d1",
@@ -19557,20 +19593,21 @@
       "meaning": "6d1765c828aa0aa5"
     },
     "firstStart.reportsWhat": {
-      "hash": "4ad042f725d165a7",
-      "meaning": "5b313fd8c0b4fc23",
+      "hash": "e226419f22d40884",
+      "meaning": "fcab687a6d9b9816",
       "terms": {
         "download": "تنزيل",
         "sign-in": "تسجيل الدخول",
         "link": "رابط",
         "tool": "أداة",
         "language": "اللغة",
+        "app": "تطبيق",
+        "command line": "سطر الأوامر",
         "answer": "إجابة",
-        "downloader": "أداة التنزيل",
         "Downloads": "التنزيلات"
       },
       "review": "ok",
-      "back": "Once a day Arroxy sends its version, your system and language, and for each site whether each downloader worked. When installing one of its tools, it reports the start of installation and its result. Your links, files and sign-in data are never sent. These reports show which sites have stopped worki",
+      "back": "Arroxy sends its version, how it was installed and when, your system and language, and information on how often downloads succeeded on each site and whether you had signed in to it, and on how setting up Arroxy's tools went. As for the features you used (including the command line and AI agent apps)",
       "polished": true
     },
     "firstStart.allowReports": {

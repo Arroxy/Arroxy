@@ -1114,19 +1114,21 @@
       "back": "No subscriptions remain, and Arroxy still starts at system login."
     },
     "notice.usage_reports_unanswered": {
-      "hash": "234a04f0f5b1d8b7",
-      "meaning": "8820f060a30fc90c",
+      "hash": "4f51f93c6fb07420",
+      "meaning": "46b4585ffd25c101",
       "terms": {
+        "download": "pobieranie",
         "sign-in": "logowanie",
         "link": "link",
         "tool": "narzędzie",
         "language": "język",
+        "app": "aplikacja",
+        "command line": "wiersz polecenia",
         "answer": "odpowiedź",
-        "downloader": "silnik pobierania",
         "usage reports": "statystyki użytkowania"
       },
       "review": "ok",
-      "back": "Allow anonymous usage statistics to be sent? Arroxy sends its version, your system and language and each download engine’s success per site once daily. When installing a tool it reports that installation started and how it went. It never sends your links, files or sign-in data. Nothing is sent befor"
+      "back": "Allow anonymous usage statistics to be sent? Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloading worked on the individual sites and whether it was done while signed in, and how the setup of Arroxy's tools went, and also just the"
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -1144,18 +1146,20 @@
       "back": "Do you like Arroxy? A GitHub star helps others find Arroxy."
     },
     "notice.usage_reports_on": {
-      "hash": "39633ab553b1e1e8",
-      "meaning": "5dd0ca7d07686f55",
+      "hash": "aff52d7855a91e02",
+      "meaning": "8208605ff7e3cfcb",
       "terms": {
+        "download": "pobieranie",
         "sign-in": "logowanie",
         "link": "link",
         "tool": "narzędzie",
         "language": "język",
-        "downloader": "silnik pobierania",
+        "app": "aplikacja",
+        "command line": "wiersz polecenia",
         "usage reports": "statystyki użytkowania"
       },
       "review": "ok",
-      "back": "Anonymous usage statistics are enabled. Once daily Arroxy sends its version, your system and language and whether individual download engines worked on each site. At tool installation it reports the start and outcome. It never sends your links, files or sign-in data."
+      "back": "Anonymous usage statistics are on. Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloading worked on the individual sites and whether it was done while signed in, and how the setup of Arroxy's tools went, and also just the names of "
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -8887,30 +8891,34 @@
       "back": "Send anonymous usage statistics."
     },
     "setting.usage_reportsHint": {
-      "hash": "22f09427c010f548",
-      "meaning": "96c60213feb8a40f",
+      "hash": "0da9e2d6a7db334a",
+      "meaning": "5c2e93c702f08a58",
       "terms": {
+        "download": "pobieranie",
         "sign-in": "logowanie",
         "link": "link",
         "tool": "narzędzie",
         "language": "język",
-        "downloader": "silnik pobierania"
+        "app": "aplikacja",
+        "command line": "wiersz polecenia"
       },
       "review": "ok",
-      "back": "Once daily: Arroxy version, your system and language and each engine’s success per site. When Arroxy installs a tool: notice of installation starting and how it went. Your links, files and sign-in data are never sent."
+      "back": "Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloading worked on the individual sites and whether it was done while signed in, and how the setup of Arroxy's tools went, and also just the names of the features used (including the co"
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "2623ce615bb60c32",
-      "meaning": "287491844d2f046c",
+      "hash": "50e31118ac22b73e",
+      "meaning": "7e96d444ddd8a8bd",
       "terms": {
+        "download": "pobieranie",
         "sign-in": "logowanie",
         "link": "link",
         "tool": "narzędzie",
         "language": "język",
-        "downloader": "silnik pobierania"
+        "app": "aplikacja",
+        "command line": "wiersz polecenia"
       },
       "review": "ok",
-      "back": "No reply yet, so nothing is sent. Once daily: Arroxy version, your system and language and whether each download engine worked per site. During tool installation Arroxy reports its start and outcome. Your links, files and sign-in data are never sent."
+      "back": "No answer has been given yet, so nothing is sent. Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloading worked on the individual sites and whether it was done while signed in, and how the setup of Arroxy's tools went, and also jus"
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -13222,6 +13230,33 @@
       "review": "ok",
       "back": "Completed {count, number} out of {of, number}"
     },
+    "notice.usage_reports_uses_unanswered": {
+      "hash": "b392e965f7b3dae0",
+      "meaning": "01e642f6f1787c97",
+      "terms": {
+        "download": "pobieranie",
+        "sign-in": "logowanie",
+        "link": "link",
+        "tool": "narzędzie",
+        "language": "język",
+        "app": "aplikacja",
+        "command line": "wiersz polecenia",
+        "usage reports": "statystyki użytkowania"
+      },
+      "review": "ok",
+      "back": "Usage statistics now contain more information. Still allow them? Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloading worked on the individual sites and whether it was done while signed in, and how the setup of Arroxy's tools wen"
+    },
+    "cli.follow.reportsNotice": {
+      "hash": "930e282a9340443b",
+      "meaning": "6b00727674f0023d",
+      "terms": {
+        "answer": "odpowiedź",
+        "message": "wiadomość",
+        "usage reports": "statystyki użytkowania"
+      },
+      "review": "ok",
+      "back": "Arroxy has a message for you about usage statistics. To read it and answer: {command}"
+    },
     "status.fetchingLeft": {
       "hash": "7c2be580267ff5d1",
       "meaning": "8d7ac0a7014ae941",
@@ -14640,20 +14675,21 @@
       "back": "Two things the previous version of Arroxy didn't have:"
     },
     "firstStart.reportsWhat": {
-      "hash": "4ad042f725d165a7",
-      "meaning": "5b313fd8c0b4fc23",
+      "hash": "e226419f22d40884",
+      "meaning": "fcab687a6d9b9816",
       "terms": {
         "download": "pobieranie",
         "sign-in": "logowanie",
         "link": "link",
         "tool": "narzędzie",
         "language": "język",
+        "app": "aplikacja",
+        "command line": "wiersz polecenia",
         "answer": "odpowiedź",
-        "downloader": "silnik pobierania",
         "Downloads": "Pobieranie"
       },
       "review": "ok",
-      "back": "Once daily Arroxy sends its version, your system and language and whether individual download engines worked per site. When installing a tool it reports that installation began and how it went. It never sends your links, files or sign-in data. Statistics show which sites stopped working so they’ll b"
+      "back": "Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloading worked on the individual sites and whether it was done while signed in, and how the setup of Arroxy's tools went, and also just the names of the features used (including the co"
     },
     "firstStart.allowReports": {
       "hash": "149bb4286e0af624",

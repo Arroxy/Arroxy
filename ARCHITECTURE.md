@@ -972,9 +972,15 @@ A few rules describe features designed but not built yet, such as subscriptions,
   what unset means comes from the places the OS names (`consent.ts`, "Three verdicts"):
   where reports wait for the answer, the queue's record asks it as one notice (`usage_reports_unanswered`, its Allow and Don't allow each a write of the setting, so every client answers it alike);
   where they go out from the first start, one notice (`usage_reports_on`) says so, its Keep them on and Turn usage reports off writing the same setting.
-  What goes out is named in those words and nowhere else: the heartbeat, each tool setup, and, once a UTC day has ended, how often each downloader answered each site and with what (`reports.ts`, `answerQuery`): the site, the downloader and its tool's version, the identity, the answer and a bucket of how many times, never a link, an item, an account, a platform or a language.
+  What goes out is named in those words and nowhere else: the heartbeat, each tool setup, what was used that day, and, once a UTC day has ended, how often each downloader answered each site and with what (`reports.ts`, `answerQuery`):
+  the site, the downloader and its tool's version, the identity, the answer and a bucket of how many times, never a link, an item, an account, a platform or a language.
   A site with a rule goes by its key, any other by its main domain by the public suffix list, so a name in a subdomain never leaves, and a host no public site can be (one label, an IP address, a port of its own, `.local`, `.lan`, `.internal`, `.home.arpa`, `.onion`) as `private`; a day's forty most used answers are hits of their own and the rest one `more`.
   Why: the collector counts install-days, so one heavy user can't bend a site's numbers, and a reader that broke for everyone shows the next day as `ok` falling and `unreadable` rising for one tool version.
+  What was used goes as usage marks: a way in, a feature, a changed setting's or default's name, or an agent app, each at most once a day in a hit of its own, true or absent (`uses.ts`, which holds the one list of them).
+  A mark's hit carries its name, its day and what let it go out, never the version or anything else two marks could be matched by, and a name that could hold the user's own word goes under a fixed one (`site_key`).
+  The core makes the marks from the calls it answers and the downloads it finishes, so no client counts anything; a client only says what the core can't see (`AddFacts.from`, the agent app's name in the session frame).
+  Ruled out: how often a thing was used, or one hit that lists a day's marks, since either can tell one install from the rest.
+  A yes covers only what its words named: after an update that adds to them, a place that asks asks once more, and until then the earlier reports go on and the marks wait; a no stays a no (`consent.ts`).
   The core is built with the list of places that ask, and the signed tools manifest's `consentRegions` adds to it and never takes from it (`scripts/tools/previous.ts`, `consentAddingOnly`).
   What a report carries and what the collector keeps are `reports.ts`'s.
   Why: no environment variable or default URL can make a test or a developer's daemon report, and the decision is the core's so every client shows the same question.

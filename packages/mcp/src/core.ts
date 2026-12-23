@@ -98,6 +98,8 @@ interface Open {
 }
 
 export interface Core {
+  /** The agent app's own name, said as the session opens: the first one named holds, as one app starts one adapter. */
+  readonly calledBy: (agent: string | undefined) => void;
   /** One contract call, answered as JSON; rejects with `CallFailed`. */
   readonly call: (method: string, payload: unknown, signal?: AbortSignal) => Promise<unknown>;
   /** Ends the session, if one is open. */
@@ -112,6 +114,7 @@ export interface Core {
 /** `replaces`: an outdated adapter's replacement takes over this process (main.ts). */
 export const makeCore = (folder: string, start: Start | undefined, replaces = false): Core => {
   let opening: Promise<Open> | undefined;
+  let agent: string | undefined;
   const canStart = start !== undefined;
 
   const open = (): Promise<Open> => {
@@ -122,7 +125,7 @@ export const makeCore = (folder: string, start: Start | undefined, replaces = fa
         const session = await settle(
           Effect.andThen(
             ensure(folder, "mcp", start, { startIfNone: true }),
-            connect(folder, "mcp"),
+            connect(folder, "mcp", undefined, agent),
           ).pipe(Scope.provide(scope)),
         );
         const o: Open = { session, scope, ended: false };
@@ -155,6 +158,7 @@ export const makeCore = (folder: string, start: Start | undefined, replaces = fa
     o.ended || (await Effect.runPromise(Effect.timeoutOption(o.session.closed, 0)))._tag === "Some";
 
   return {
+    calledBy: (name) => void (agent ??= name),
     call: async (method, payload, signal) => {
       let o: Open;
       try {

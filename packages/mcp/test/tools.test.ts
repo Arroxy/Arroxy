@@ -29,6 +29,7 @@ const recording = (answer: (s: Sent) => unknown = () => ({})) => {
       sent.push(s);
       return answer(s);
     },
+    calledBy: () => {},
     close: async () => {},
   };
   return { core, sent };
@@ -126,6 +127,7 @@ describe("write and delete", () => {
       call: async () => {
         throw new CallFailed(refusal);
       },
+      calledBy: () => {},
       close: async () => {},
     });
     const refusal = { _tag: "unsupported", message: "would delete", problems: [] };

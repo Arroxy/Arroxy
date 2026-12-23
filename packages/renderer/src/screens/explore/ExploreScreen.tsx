@@ -748,7 +748,10 @@ export function ExploreScreen() {
           ? (await s.plan(payload)).planned[0]?.input?.actions.find((b) => b.code === code)
           : a;
       if (now === undefined) return;
-      const r = await s.send(now, anew ? againFills(now) : [], { shows: ["in_downloads"] });
+      const r = await s.send(now, anew ? againFills(now) : [], {
+        shows: ["in_downloads"],
+        from: "explore",
+      });
       // A link already in Downloads is said under the toolbar, with that copy and Add it again.
       const of = inDownloadsOf(r)[0];
       if (of !== undefined) setRepeat({ action: now, of });

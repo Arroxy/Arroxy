@@ -23,3 +23,6 @@ export const fromRfc3339 = (s: string): Micros => {
   if (Number.isNaN(ms)) throw new Error(`not an RFC 3339 instant: ${s}`);
   return ms * 1000 + Number((m![2] ?? "").padEnd(6, "0").slice(0, 6));
 };
+
+/** The UTC day of a time, as `YYYY-MM-DD`. */
+export const utcDay = (at: Micros) => new Date(Math.floor(at / 1000)).toISOString().slice(0, 10);

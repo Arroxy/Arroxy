@@ -11,7 +11,17 @@
 // downloader's answer (`Answer`), counted by day for a daily report: one
 // hit for each site, downloader, tool version, identity and answer of a
 // UTC day, sent after the day ends, so the collector can tell a reader that
-// broke for everyone from one user's bad day.
+// broke for everyone from one user's bad day.  What was used on a day
+// (uses.ts) goes the same way, one hit for each mark, the day it is noted.
+//
+// The day's answers and marks go out a few a minute (`PACE`), after the
+// heartbeat, and stop once the collector takes no more or doesn't answer, so they never
+// crowd out a heartbeat or a setup's report, this install's or that of
+// another behind the same address.  One the collector took or may have
+// taken, its reply lost, is never sent again: a day counts at most once.
+//
+// People allow what `usageReportsSend` (contract, values.ts) names, so a
+// field that goes out is named there first.
 //
 // Every value is a coarse bucket many installs share.  The heartbeat
 // counts installs, once per UTC day, and is never retried; a setup report
@@ -23,7 +33,7 @@
 
 import * as os from "node:os";
 import Undici from "@effect/platform-node/Undici";
-import { Duration, Effect, type Scope } from "effect";
+import { Duration, Effect, type Scope, Semaphore } from "effect";
 import { parse as parseHost } from "tldts";
 import type { SqlClient } from "effect/sql";
 import { APP_VERSION } from "@arroxy/contract/handshake";
@@ -33,8 +43,9 @@ import { type OsRegion, readOsRegion } from "@arroxy/os/region";
 import type { By } from "./consent.ts";
 import { dataFolderFiles as files } from "./files.ts";
 import { type CurrentRoute, dispatcherFor } from "./routes.ts";
-import { type Micros, now } from "./time.ts";
+import { type Micros, now, utcDay } from "./time.ts";
 import type { SetupReport } from "./tools.ts";
+import type { Mark, Uses } from "./uses.ts";
 
 // The daemon's flags: the collector's URL and how this install came to
 // the machine (`direct`, `winget`, `homebrew`, `server`…), which the app
@@ -42,6 +53,9 @@ import type { SetupReport } from "./tools.ts";
 export interface ReportsConfig {
   readonly url: string;
   readonly channel?: string;
+  // The wait between two hits of a day's answers and marks, where a test
+  // names its own.
+  readonly paceMs?: number;
 }
 
 /**
@@ -141,11 +155,22 @@ export interface ReportsDeps {
   // The OS's region, read once and shared with consent.
   readonly region: () => Promise<OsRegion>;
   readonly system?: System; // from `region` by default
+  // What was used, and why it may go out (consent.ts); none sends no marks.
+  readonly uses?: {
+    readonly kept: Uses;
+    readonly permit: () => By | undefined;
+    // What a day in which the core runs is noted with, used or not: the
+    // settings that stand changed.
+    readonly standing: Effect.Effect<ReadonlyArray<string>, unknown>;
+  };
 }
 
 const HIT_HOST = "https://desktop.arroxy";
 const SEND_MS = 5_000;
 const HOUR = Duration.hours(1);
+// Between two hits of a day's answers and marks: 12 a minute, of the 60 the
+// collector takes from an address.
+const PACE = Duration.seconds(5);
 const DAY: Micros = 86_400_000_000;
 const KEPT = 4; // the newest setup reports kept unsent: two setups' worth
 const KEPT_FOR = 7 * DAY;
@@ -155,8 +180,6 @@ const MORE = "more";
 const isMore = (r: AnswerCount) => r.site === MORE && r.downloader === MORE;
 
 // ---- Buckets, as old Arroxy draws them.
-
-export const utcDay = (at: Micros) => new Date(Math.floor(at / 1000)).toISOString().slice(0, 10);
 
 // The install's age from its first heartbeat's UTC day: `existing` when
 // that day is unknown, and a first day in the future, a clock set back,
@@ -306,7 +329,32 @@ export const moreAnswersQuery = (app: string, count: number, by: By): string =>
     ht: "1",
   }).toString();
 
+// One mark (uses.ts): its name, the day it is of and what let it go out, and
+// nothing of the install, which would help tell two marks are one's.
+export const markQuery = (m: Mark, by: By): string =>
+  new URLSearchParams({ sid: "arroxy-used", p: `/${m.mark}`, d: m.day, by }).toString();
+
 // ---- Sending.
+
+// What became of a hit: the collector took it, takes no more from this address
+// for now (a 429), failed on it uncounted (any other status), never got it, or
+// may have it, its reply lost.
+type Sent = "taken" | "too_many" | "failed" | "not_sent" | "unknown";
+// A request that failed before a byte of it went out.
+const NEVER_SENT = new Set([
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "ENETUNREACH",
+  "EHOSTUNREACH",
+  "UND_ERR_CONNECT_TIMEOUT",
+]);
+const neverSent = (e: unknown): boolean => {
+  const x = e as { readonly code?: unknown; readonly cause?: unknown } | undefined;
+  return x !== undefined && x !== null && typeof x === "object"
+    ? NEVER_SENT.has(String(x.code)) || neverSent(x.cause)
+    : false;
+};
 
 export const makeReports = (config: ReportsConfig, deps: ReportsDeps) => {
   const { sql } = deps;
@@ -323,14 +371,14 @@ export const makeReports = (config: ReportsConfig, deps: ReportsDeps) => {
   // so Quit ends it with the rest.
   let scope: Scope.Scope | undefined;
 
-  // One GET on the route to it; whether the collector answered 2xx.
+  // One GET on the route to it, and what became of it.
   // Never fails: a report can't break what it reports on.
-  const send = (query: string): Effect.Effect<boolean> =>
+  const sending = (query: string): Effect.Effect<Sent> =>
     Effect.gen(function* () {
-      if ((yield* deps.route.gate([config.url], yield* now)) !== undefined) return false;
+      if ((yield* deps.route.gate([config.url], yield* now)) !== undefined) return "not_sent";
       const route = yield* deps.route.to(config.url);
-      if (route === undefined) return false;
-      return yield* Effect.tryPromise(async (signal) => {
+      if (route === undefined) return "not_sent";
+      return yield* Effect.promise(async (signal): Promise<Sent> => {
         const url = new URL(config.url);
         url.search = query;
         const dispatcher = dispatcherFor(route);
@@ -340,12 +388,45 @@ export const makeReports = (config: ReportsConfig, deps: ReportsDeps) => {
             signal: AbortSignal.any([signal, AbortSignal.timeout(SEND_MS)]),
           });
           await res.body.dump();
-          return res.statusCode >= 200 && res.statusCode < 300;
+          return res.statusCode >= 200 && res.statusCode < 300
+            ? "taken"
+            : res.statusCode === 429
+              ? "too_many"
+              : "failed";
+        } catch (e) {
+          return neverSent(e) ? "not_sent" : "unknown";
         } finally {
           dispatcher.destroy().catch(() => undefined);
         }
       });
-    }).pipe(Effect.orElseSucceed(() => false));
+    }).pipe(Effect.orElseSucceed(() => "not_sent" as const));
+  const send = (query: string) => Effect.map(sending(query), (s) => s === "taken");
+
+  // Sends one of a day's answers or marks, `PACE` after the one before it;
+  // whether to go on to the next.  `take` takes it out of what waits first,
+  // answering false when it was dropped or sent meanwhile: a hit cut off
+  // halfway is never sent again.  `giveBack` puts back one surely not
+  // counted, unless reports went off meanwhile, on again or not.  One at a
+  // time, so two looks at once keep the one pace.
+  let paced = false;
+  let offs = 0;
+  const one = Semaphore.makeUnsafe(1);
+  const sendPaced = (
+    query: string,
+    by: () => By | undefined,
+    take: Effect.Effect<boolean, unknown>,
+    giveBack: Effect.Effect<unknown, unknown>,
+  ) =>
+    Effect.gen(function* () {
+      if (paced) yield* Effect.sleep(config.paceMs ?? PACE);
+      if (by() === undefined) return false;
+      if (!(yield* take)) return true;
+      paced = true;
+      const before = offs;
+      const s = yield* sending(query);
+      if (s !== "taken" && s !== "unknown" && offs === before) yield* giveBack;
+      return s === "taken" || s === "failed";
+    }).pipe(one.withPermits(1));
 
   // Today's heartbeat, unless it went out today.  The day is recorded
   // before sending: a lost heartbeat is better than a day counted twice.
@@ -378,8 +459,9 @@ export const makeReports = (config: ReportsConfig, deps: ReportsDeps) => {
     );
 
   // Each ended day's counts, sent once each: a hit is dropped when the
-  // collector answers it, one it didn't answer waits for the next look, and
-  // a day older than a week is dropped unsent.  The answers beyond a day's
+  // collector took it or may have, one it turned away or never got waits for
+  // the next look with those after it, and a day older than a week is
+  // dropped unsent.  The answers beyond a day's
   // `ANSWER_HITS` most used are folded into one `more` row before anything
   // is sent, so an interrupted look never sends the tail a hit at a time.
   // Whether reports may still go out is asked before each hit: a user who
@@ -396,9 +478,16 @@ export const makeReports = (config: ReportsConfig, deps: ReportsDeps) => {
         SELECT DISTINCT day FROM host_answers WHERE day < ${utcDay(at)} ORDER BY day`).map(
         (r) => r.day,
       );
-      const gone = (r: AnswerCount) => sql`DELETE FROM host_answers WHERE day = ${r.day}
-        AND site = ${r.site} AND downloader = ${r.downloader} AND version = ${r.version}
-        AND app = ${r.app} AND identity = ${r.identity} AND answer = ${r.answer}`;
+      const isAnswer = (r: AnswerCount) => [
+        sql`day = ${r.day}`,
+        sql`site = ${r.site}`,
+        sql`downloader = ${r.downloader}`,
+        sql`version = ${r.version}`,
+        sql`app = ${r.app}`,
+        sql`identity = ${r.identity}`,
+        sql`answer = ${r.answer}`,
+      ];
+      const gone = (r: AnswerCount) => sql`DELETE FROM host_answers WHERE ${sql.and(isAnswer(r))}`;
       const ofDay = (day: string) =>
         sql<AnswerCount>`SELECT day, site, downloader, version, app, identity, answer, count
           FROM host_answers WHERE day = ${day}
@@ -419,10 +508,66 @@ export const makeReports = (config: ReportsConfig, deps: ReportsDeps) => {
           const by = deps.permit();
           if (by === undefined) return;
           const query = isMore(r) ? moreAnswersQuery(r.app, r.count, by) : answerQuery(r, by);
-          if (yield* send(query)) yield* gone(r);
+          const take = Effect.map(
+            sql`DELETE FROM host_answers WHERE ${sql.and(isAnswer(r))} RETURNING count`,
+            (rows) => rows.length > 0,
+          );
+          const giveBack = sql`INSERT INTO host_answers
+            (day, site, downloader, version, app, identity, answer, count)
+            VALUES (${r.day}, ${r.site}, ${r.downloader}, ${r.version}, ${r.app}, ${r.identity},
+              ${r.answer}, ${r.count})
+            ON CONFLICT (day, site, downloader, version, app, identity, answer)
+            DO UPDATE SET count = count + excluded.count`;
+          if (!(yield* sendPaced(query, deps.permit, take, giveBack))) return;
         }
       }
-    }).pipe(Effect.ignore, Effect.ensuring(Effect.sync(() => void (sendingAnswers = false))));
+    }).pipe(Effect.ignoreCause, Effect.ensuring(Effect.sync(() => void (sendingAnswers = false))));
+  });
+
+  // What was used, each mark once for its day, as the answers go.  A day the
+  // core runs in is noted first with what stands changed.
+  let sendingUses = false;
+  // Asked for since the running look began, as a setting changed then may
+  // have made a mark that look hasn't read.
+  let lookAgain = false;
+  const sendUses: Effect.Effect<void> = Effect.gen(function* () {
+    const uses = deps.uses;
+    if (uses === undefined) return;
+    lookAgain = true;
+    if (sendingUses) return;
+    sendingUses = true;
+    // Answers whether another look may follow: not after a hit that stopped
+    // this one.
+    const look = Effect.gen(function* () {
+      // None may go out: those of an earlier yes, to words that no longer
+      // cover them, go too, so no later answer sends them.
+      if (uses.permit() === undefined) {
+        yield* uses.kept.drop;
+        return true;
+      }
+      yield* uses.kept.note(["counted", ...(yield* uses.standing)]);
+      for (const m of yield* uses.kept.waiting) {
+        const by = uses.permit();
+        if (by === undefined) return true;
+        if (
+          !(yield* sendPaced(
+            markQuery(m, by),
+            uses.permit,
+            uses.kept.take(m),
+            uses.kept.giveBack(m),
+          ))
+        )
+          return false;
+      }
+      return true;
+    });
+    yield* Effect.gen(function* () {
+      let more = true;
+      while (more && lookAgain) {
+        lookAgain = false;
+        more = yield* look;
+      }
+    }).pipe(Effect.ignoreCause, Effect.ensuring(Effect.sync(() => void (sendingUses = false))));
   });
 
   return {
@@ -476,17 +621,23 @@ export const makeReports = (config: ReportsConfig, deps: ReportsDeps) => {
     // answers 2xx and dropped after a week.
     sendAnswers,
 
+    // Sends what was used, on the day it was and up to a week after.
+    sendUses,
+
     // Call on every change of the setting: off drops what waits unsent,
-    // reports and counts; on, once started, sends today's heartbeat unless
-    // it went out, so an answer doesn't wait for the next hour.
+    // reports, counts and marks; on, once started, sends today's heartbeat,
+    // unless it went out, and marks, so an answer doesn't wait for the next hour.
     settingChanged: Effect.suspend(() =>
       deps.permit() !== undefined
         ? scope === undefined
           ? Effect.void
-          : Effect.asVoid(Effect.forkIn(heartbeat, scope))
-        : Effect.andThen(sql`DELETE FROM host_reports`, sql`DELETE FROM host_answers`).pipe(
-            Effect.ignore,
-          ),
+          : Effect.asVoid(Effect.forkIn(Effect.andThen(heartbeat, sendUses), scope))
+        : Effect.all([
+            Effect.sync(() => void offs++),
+            sql`DELETE FROM host_reports`,
+            sql`DELETE FROM host_answers`,
+            deps.uses?.kept.drop ?? Effect.void,
+          ]).pipe(Effect.ignore),
     ),
 
     // Sends what earlier starts left unsent, once each, and today's
@@ -510,9 +661,13 @@ export const makeReports = (config: ReportsConfig, deps: ReportsDeps) => {
           );
       }).pipe(Effect.ignore);
       yield* heartbeat;
-      yield* sendAnswers;
+      // Paced, so a start isn't done only once they went.
+      const day = Effect.andThen(sendUses, sendAnswers);
       yield* Effect.forkScoped(
-        Effect.forever(Effect.andThen(Effect.sleep(HOUR), Effect.andThen(heartbeat, sendAnswers))),
+        Effect.andThen(
+          day,
+          Effect.forever(Effect.andThen(Effect.sleep(HOUR), Effect.andThen(heartbeat, day))),
+        ),
         { startImmediately: true },
       );
     }),

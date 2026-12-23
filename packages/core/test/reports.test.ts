@@ -24,6 +24,7 @@ import {
   installAge,
   installChannel,
   makeReports,
+  markQuery,
   moreAnswersQuery,
   setupQuery,
   siteLabel,
@@ -31,6 +32,7 @@ import {
 import { makeRoutes, type Routes } from "../src/routes.ts";
 import { servedRoute } from "./served-route.ts";
 import { now } from "../src/time.ts";
+import { makeUses, marks } from "../src/uses.ts";
 import type { SetupReport } from "../src/tools.ts";
 
 // A collector answering `status`, each hit's query as an object.
@@ -88,11 +90,16 @@ const harness = Effect.gen(function* () {
   if (db._tag !== "open") return yield* Effect.die(db.failure);
   const on = { yes: true, answered: true };
   const route: { now: Route } = { now: { _tag: "direct" } };
+  // What was used, and whether the user's answer covers it.
+  const covers = { uses: false };
+  const mayUses = () => (on.yes && covers.uses ? ("answer" as const) : undefined);
+  const uses = makeUses(db.sql, () => mayUses() !== undefined);
   const start = (routes: Routes = makeRoutes(() => Effect.void), sql: typeof db.sql = db.sql) =>
     makeReports(
-      { url: srv.url, channel: "winget" },
+      { url: srv.url, channel: "winget", paceMs: 0 },
       {
         sql,
+        uses: { kept: uses, permit: mayUses, standing: Effect.succeed([]) },
         route: servedRoute(
           routes,
           [srv.url],
@@ -107,7 +114,7 @@ const harness = Effect.gen(function* () {
     db.sql<{ n: number }>`SELECT count(*) AS n FROM host_reports`,
     (r) => r[0]?.n,
   );
-  return { srv, sql: db.sql, on, route, start, kept };
+  return { srv, sql: db.sql, on, covers, uses, route, start, kept };
 });
 
 const at = (iso: string) => TestClock.setTime(Date.parse(iso));
@@ -346,7 +353,7 @@ it.effect(
 // The stats server's tests run against this same file under the same hash, so
 // a change to the query is made in both places or fails one of them.
 const USAGE_WIRE = new URL("./fixtures/usage-wire.json", import.meta.url);
-const USAGE_WIRE_SHA256 = "ec1e7fd98539d4510fb71cc21f838758d16eed75e45991cbf114d30d70ba38fb";
+const USAGE_WIRE_SHA256 = "b06ac596bb6777c5bb26c7a0238af4614a3ff4bb32b6a11c851e1bb15a1941f0";
 
 it("sends the hits the stats server's example shows, field for field", () => {
   const text = fs.readFileSync(USAGE_WIRE);
@@ -411,5 +418,36 @@ it("sends the hits the stats server's example shows, field for field", () => {
       "answer",
     ),
     answersMore: moreAnswersQuery("1.2.3", 12, "answer"),
+    marked: markQuery({ day: "2026-11-24", mark: "clip" }, "answer"),
+    markedByDefault: markQuery({ day: "2026-11-25", mark: "agent.claude_code" }, "default"),
+    // The server counts no other: a new one goes on its list first.
+    marks: [...marks].toSorted().join(" "),
   });
 });
+
+const marksIn = (srv: Collector) =>
+  srv.seen.flatMap((h) => (h["sid"] === "arroxy-used" ? [h["p"]!.slice(1)] : []));
+
+it.effect(
+  "sends no mark and keeps none where the answer doesn't cover what was used, while the heartbeat goes, off drops the ones waiting, and a mark goes once a day",
+  () =>
+    Effect.gen(function* () {
+      const { srv, uses, on, covers, start } = yield* harness;
+      yield* at("2026-12-01T12:00:00Z");
+      const reports = start();
+      covers.uses = false;
+      yield* uses.note(["clip"]);
+      yield* reports.start;
+      yield* reports.sendUses;
+      expect(srv.seen.map((h) => h["sid"])).toEqual(["arroxy"]);
+      covers.uses = true;
+      yield* uses.note(["list"]);
+      on.yes = false;
+      yield* reports.settingChanged;
+      on.yes = true;
+      yield* reports.sendUses;
+      // Noted at each look, and sent once a day: a repeat would say how often.
+      yield* reports.sendUses;
+      expect(marksIn(srv)).toEqual(["counted"]);
+    }).pipe(Effect.scoped),
+);

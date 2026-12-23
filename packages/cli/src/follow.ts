@@ -20,11 +20,22 @@ import { coreStopped, dataFolder } from "./core.ts";
 import { Core, refused } from "./fixed.ts";
 import { AddReport, WaitAnswer } from "@arroxy/contract/calls";
 import type { Read } from "@arroxy/contract/codec";
-import { failures, fill, skips } from "@arroxy/contract/codes";
+import { failures, fill, type notices, skips } from "@arroxy/contract/codes";
 import { forward, read } from "@arroxy/contract/decode";
 import { PlanAnswer } from "@arroxy/contract/plan";
 import { decidedLegend, picksText } from "./why.ts";
-import { ask, canAsk, confirmed, emit, exact, Exit, exitCodes, Json, stdout } from "./out.ts";
+import {
+  ask,
+  canAsk,
+  confirmed,
+  emit,
+  exact,
+  Exit,
+  exitCodes,
+  Json,
+  stderr,
+  stdout,
+} from "./out.ts";
 import { type FieldFlags, fieldFlags, overFlags } from "./flags.ts";
 import { actionText, noticesText, reportWrite, sizeSkip, sizeText, skipLines } from "./report.ts";
 import { language, say } from "./say.ts";
@@ -1173,6 +1184,26 @@ export const timeoutFlag = Flag.String("timeout").pipe(
   Flag.optional,
 );
 
+// The queue's notices that ask or tell about usage reports.
+const aboutReports: ReadonlySet<string> = new Set([
+  "usage_reports_unanswered",
+  "usage_reports_uses_unanswered",
+  "usage_reports_on",
+] satisfies ReadonlyArray<keyof typeof notices>);
+// Says that such a notice stands, with the command that shows it, to someone
+// at a terminal: who only ever adds links never sees the queue's record.  A
+// script or an agent isn't told, since the answer is a person's.  A core slow
+// to say, or one that answers something else, never holds or fails the add.
+const tellReports = Effect.gen(function* () {
+  if ((yield* Json) || !(yield* canAsk)) return;
+  const queue = (yield* (yield* Core).call("get", { ref: { _tag: "queue" } })) as Obj;
+  const notices = (queue["notices"] as ReadonlyArray<Obj> | undefined) ?? [];
+  if (notices.some((n) => aboutReports.has(String(n["code"]))))
+    yield* stderr(
+      say("follow.reportsNotice", { command: commandLine(["arroxy", "queue", "show"]) }),
+    );
+}).pipe(Effect.timeout("1 second"), Effect.ignoreCause);
+
 // An add's report as `arroxy add` prints it, then, unless `noWait`, the wait
 // for its tasks: the one reading of what an `add` call answers, for the `add`
 // command and for an offered action whose call is an add.  Ends with the exit
@@ -1232,6 +1263,7 @@ export const reportAdded = (
           : []),
       ].join("\n"),
     );
+    yield* tellReports;
     const add = report.add as Obj | undefined;
     if (o.noWait || add === undefined) {
       const code = exitOf(undefined, report.outcome);

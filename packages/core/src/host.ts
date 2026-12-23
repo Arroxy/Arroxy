@@ -65,13 +65,24 @@ import {
 } from "./old-data.ts";
 import { type Feedback, type FeedbackConfig, makeFeedback } from "./feedback.ts";
 import { machineNames, redactSecrets } from "./redaction.ts";
-import { type Answer, makeReports, type ReportsConfig, systemOf, utcDay } from "./reports.ts";
-import { makeConsent, noRegion } from "./consent.ts";
+import { type Answer, makeReports, type ReportsConfig, systemOf } from "./reports.ts";
+import { makeConsent, noRegion, type ReportsAnswer } from "./consent.ts";
+import {
+  type Call,
+  type Changed,
+  type Downloaded,
+  makeUses,
+  nothingChanged,
+  usesOf,
+  usesOfChanged,
+  usesOfDownload,
+} from "./uses.ts";
+import type { Area } from "@arroxy/contract/areas";
 import type { OsRegion } from "@arroxy/os/region";
 import { type FoundTool, makeFoundTools, type NoInstall, toolFolders } from "./found-tools.ts";
 import { type InstallCommand, managerPlaces } from "./install-commands.ts";
 import { type Reap, reapLeftovers, SpawnScope, spawnerLayer } from "./spawner.ts";
-import { type Micros, now } from "./time.ts";
+import { type Micros, now, utcDay } from "./time.ts";
 import { afterRead } from "./db.ts";
 import { APP_VERSION } from "@arroxy/contract/handshake";
 import { ImportDownloads, Imported as ImportedSchema, ImportSignIns } from "@arroxy/contract/codes";
@@ -146,13 +157,13 @@ export const slotKey = (r: Resource) => `slot:${r}`;
 // The settings Host acts on, as Settings holds them: each resource's slot
 // count (`slots.<resource>`, unset meaning automatic) and the speed limit
 // (`speed_limit`, bytes per second, unset meaning none), and whether usage
-// reports go out (`usage_reports`, reports.ts: the user's answer, left out
+// reports go out (`usage_reports`, reports.ts: the user's `ReportsAnswer`, left out
 // while there is none, consent.ts), and the user's own tools
 // (`tools.<tool>`).
 export interface HostSettings {
   readonly slots?: Partial<Record<Resource, number>>;
   readonly speedLimit?: number;
-  readonly usageReports?: boolean;
+  readonly usageReports?: ReportsAnswer;
   readonly ownTools?: OwnTools;
   // When each own tool's setting was last written, as its notice says.
   readonly ownToolsSince?: { readonly [T in OwnToolName]?: Micros };
@@ -437,6 +448,10 @@ export interface HostOptions {
   // Where usage reports go (the daemon's `--reports-url`), with a
   // machine; without, none are sent.
   readonly reports?: ReportsConfig;
+  // What the user's settings stand changed to, by name, and the areas this
+  // core turns off, whose settings and choices usage reports leave out.
+  readonly changed?: Effect.Effect<Changed, unknown>;
+  readonly off?: ReadonlyArray<Area>;
   // Where feedback goes (the daemon's `--feedback-url`); without, or without
   // a machine, the core offers no feedback.
   readonly feedback?: FeedbackConfig;
@@ -515,6 +530,7 @@ export type HostNotice = Omit<ToolsNotice, "code"> & {
     | "own_tool_missing"
     | "database_held"
     | "usage_reports_unanswered"
+    | "usage_reports_uses_unanswered"
     | "usage_reports_on"
     | "download_folder_unanswered"
     | "start_at_login_unanswered"
@@ -523,9 +539,9 @@ export type HostNotice = Omit<ToolsNotice, "code"> & {
   // Put every download in one folder; `login`, Start at login and Don't.
   readonly firstStartAsk?: "folder" | "login";
   // The usage reports notice's actions: `ask`, Allow and Don't
-  // allow; `notice`, Keep them on and Turn off.  Each writes the setting, which is
+  // allow, as for `ask_uses`; `notice`, Keep them on and Turn off.  Each writes the setting, which is
   // the answer.
-  readonly usageReports?: "ask" | "notice";
+  readonly usageReports?: "ask" | "ask_uses" | "notice";
   // The asks' actions (asks.ts).
   readonly feedbackAsk?: AskNotice["feedbackAsk"];
   readonly starAsk?: AskNotice["starAsk"];
@@ -982,6 +998,12 @@ export const makeHost = (
     region: options.region ?? (() => Promise.resolve(noRegion)),
     listed: () => tools?.consentRegions() ?? [],
   });
+  // What was used on a day, kept only where reports go somewhere and may say it.
+  const mayUses = () => consent.permitUses(settings.usageReports);
+  const uses =
+    machine === undefined || options.reports === undefined
+      ? undefined
+      : makeUses(machine.sql, () => mayUses() !== undefined);
   const reports =
     machine === undefined || route === undefined || options.reports === undefined
       ? undefined
@@ -990,6 +1012,17 @@ export const makeHost = (
           route,
           permit: () => consent.permit(settings.usageReports),
           region: consent.region,
+          ...(uses === undefined
+            ? {}
+            : {
+                uses: {
+                  kept: uses,
+                  permit: mayUses,
+                  standing: Effect.map(options.changed ?? Effect.succeed(nothingChanged), (c) =>
+                    usesOfChanged(c, options.off ?? []),
+                  ),
+                },
+              }),
         });
   // The queue record's notice about usage reports, while the user hasn't
   // answered: the question where reports wait for it, the notice where they
@@ -1009,8 +1042,13 @@ export const makeHost = (
       asking(Option.getOrUndefined(t.upgrade))
     )
       return [];
-    const id = which === "ask" ? "usage_reports_unanswered" : "usage_reports_on";
-    const n: HostNotice = { id, code: id, params: {}, at: t.at, usageReports: which };
+    const id = {
+      ask: "usage_reports_unanswered",
+      ask_uses: "usage_reports_uses_unanswered",
+      notice: "usage_reports_on",
+    } as const satisfies { readonly [K in typeof which]: HostNotice["code"] };
+    const code = id[which];
+    const n: HostNotice = { id: code, code, params: {}, at: t.at, usageReports: which };
     return [n];
   });
   // The queue record's notice for each of the core's first-start questions
@@ -2136,7 +2174,11 @@ export const makeHost = (
         settings = next;
         // An answer, or its change, takes the question's notice off, or
         // changes it, for every client.
-        if (answerBefore !== next.usageReports && machine?.onChange !== undefined)
+        if (
+          (answerBefore?.allow !== next.usageReports?.allow ||
+            answerBefore?.older !== next.usageReports?.older) &&
+          machine?.onChange !== undefined
+        )
           yield* machine.onChange;
         yield* Effect.forEach(
           resources.filter((r, i) => slots(r) > before[i]!),
@@ -2435,7 +2477,13 @@ export const makeHost = (
     orders: (): { readonly [site: string]: unknown } => tools?.orders() ?? {},
     // Counts a downloader's answer to one turn for the day's usage report
     // (reports.ts); nothing where reports are off or the core has no collector.
-    answered: (a: Answer): Effect.Effect<void> => reports?.onAnswer(a) ?? Effect.void,
+    answered: (a: Answer): Effect.Effect<void> =>
+      Effect.andThen(
+        reports?.onAnswer(a) ?? Effect.void,
+        a.identity === "signed_in" && a.answer === "ok"
+          ? (uses?.note(["sign_in"]) ?? Effect.void)
+          : Effect.void,
+      ),
     // Whether usage reports are on as the core ships them, which the
     // setting's record shows as its shipped value: on, unless this computer's
     // place asks first.  A core with no collector sends none, so it ships on.
@@ -2461,8 +2509,19 @@ export const makeHost = (
     // version that has it is ready, that build's notice stays, with its fix
     // but not `needsPerson`, as the user's own still downloads, only without
     // that file; with no build for this computer there is never one to borrow.
-    // Tasks tells Asks of each finished download.
-    itemDone: asks.itemDone,
+    // Tasks tells Asks of each finished download, and usage reports what it
+    // was made with, read only where they may say it.
+    itemDone: (made?: Effect.Effect<Downloaded | undefined, unknown>): Effect.Effect<void> =>
+      Effect.andThen(
+        asks.itemDone(),
+        uses === undefined || mayUses() === undefined || made === undefined
+          ? Effect.void
+          : Effect.flatMap(made, (d) =>
+              d === undefined ? Effect.void : uses.note(usesOfDownload(d)),
+            ).pipe(Effect.ignoreCause),
+      ),
+    // A client's call was answered, which usage reports count as use where it is (uses.ts).
+    called: (c: Call): Effect.Effect<void> => uses?.noteBeside(usesOf(c)) ?? Effect.void,
     notices: noticesFor,
     // A client dismissed these notices: What's new goes for every client and
     // every later start of this version, the offered update's goes for that

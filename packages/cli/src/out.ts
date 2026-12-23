@@ -2,8 +2,9 @@
 //
 // `--json` prints one JSON object per line, `{type, value}`, where `value`
 // is the contract's own value untouched, so a contract field never collides
-// with the tag.  Text is for people.  A terminal changes only live redraw and
-// prompting, never what is printed or the exit code.
+// with the tag.  Text is for people.  A terminal changes only live redraw,
+// prompting and, on stderr, the line that a question for the person waits
+// (follow.ts, `tellReports`), never what else is printed or the exit code.
 
 import { Data, Effect, Option, Stream } from "effect";
 import { Flag, GlobalFlag } from "effect/cli";

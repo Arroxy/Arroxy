@@ -935,19 +935,21 @@
       "back": "There are no subscriptions left. Arroxy still starts at login"
     },
     "notice.usage_reports_unanswered": {
-      "hash": "234a04f0f5b1d8b7",
-      "meaning": "8820f060a30fc90c",
+      "hash": "4f51f93c6fb07420",
+      "meaning": "46b4585ffd25c101",
       "terms": {
+        "download": "다운로드",
         "sign-in": "로그인",
         "link": "링크",
         "tool": "도구",
         "language": "언어",
+        "app": "앱",
+        "command line": "명령줄",
         "answer": "답변",
-        "downloader": "다운로더",
         "usage reports": "사용 현황 보고"
       },
       "review": "ok",
-      "back": "Allow anonymous usage reporting? Once daily Arroxy sends the version, system and language and whether each downloader worked per site. When installing a tool it sends the fact that installation started and its result. Links, files and sign-in information are never sent. Nothing is sent before you an"
+      "back": "Allow anonymous usage reports? Arroxy sends its own version, how and when it was installed, your system and language, for each site how frequently downloads succeeded and whether you were signed in, and the result of preparing its tools; for the features used (including the command line and AI agent"
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -964,18 +966,20 @@
       "back": "Do you like Arroxy? Clicking Star on GitHub helps others find Arroxy."
     },
     "notice.usage_reports_on": {
-      "hash": "39633ab553b1e1e8",
-      "meaning": "5dd0ca7d07686f55",
+      "hash": "aff52d7855a91e02",
+      "meaning": "8208605ff7e3cfcb",
       "terms": {
+        "download": "다운로드",
         "sign-in": "로그인",
         "link": "링크",
         "tool": "도구",
         "language": "언어",
-        "downloader": "다운로더",
+        "app": "앱",
+        "command line": "명령줄",
         "usage reports": "사용 현황 보고"
       },
       "review": "ok",
-      "back": "Anonymous usage reporting is on. Arroxy sends the version, system, language and each downloader’s success by site once daily. When installing a tool it reports the start and result of installation. Links, files and sign-in information are never sent."
+      "back": "Anonymous usage reports are on. Arroxy sends its own version, how and when it was installed, your system and language, for each site how frequently downloads succeeded and whether you were signed in, and the result of preparing its tools; for the features used (including the command line and AI agen"
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -7231,30 +7235,34 @@
       "back": "Send anonymous usage reports"
     },
     "setting.usage_reportsHint": {
-      "hash": "22f09427c010f548",
-      "meaning": "96c60213feb8a40f",
+      "hash": "0da9e2d6a7db334a",
+      "meaning": "5c2e93c702f08a58",
       "terms": {
+        "download": "다운로드",
         "sign-in": "로그인",
         "link": "링크",
         "tool": "도구",
         "language": "언어",
-        "downloader": "다운로더"
+        "app": "앱",
+        "command line": "명령줄"
       },
       "review": "ok",
-      "back": "The Arroxy version, system, language and whether each downloader worked per site are sent once daily. When Arroxy installs a tool it reports that installation started and the result. Links, files and sign-in information are never sent."
+      "back": "Arroxy sends its own version, how and when it was installed, your system and language, for each site how frequently downloads succeeded and whether you were signed in, and the result of preparing its tools; for the features used (including the command line and AI agent apps) and the settings changed"
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "2623ce615bb60c32",
-      "meaning": "287491844d2f046c",
+      "hash": "50e31118ac22b73e",
+      "meaning": "7e96d444ddd8a8bd",
       "terms": {
+        "download": "다운로드",
         "sign-in": "로그인",
         "link": "링크",
         "tool": "도구",
         "language": "언어",
-        "downloader": "다운로더"
+        "app": "앱",
+        "command line": "명령줄"
       },
       "review": "ok",
-      "back": "You haven’t replied yet, so nothing is sent. Once daily the Arroxy version, system, language and each downloader’s success by site are sent. When Arroxy installs a tool it reports installation starting and the result. Links, files and sign-in information are never sent."
+      "back": "You have not answered yet, so nothing is sent. Arroxy sends its own version, how and when it was installed, your system and language, for each site how frequently downloads succeeded and whether you were signed in, and the result of preparing its tools; for the features used (including the command l"
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -12077,6 +12085,33 @@
       "review": "ok",
       "back": "Of {of, number} items, {count, number} are complete"
     },
+    "notice.usage_reports_uses_unanswered": {
+      "hash": "b392e965f7b3dae0",
+      "meaning": "01e642f6f1787c97",
+      "terms": {
+        "download": "다운로드",
+        "sign-in": "로그인",
+        "link": "링크",
+        "tool": "도구",
+        "language": "언어",
+        "app": "앱",
+        "command line": "명령줄",
+        "usage reports": "사용 현황 보고"
+      },
+      "review": "ok",
+      "back": "Usage reports now include more. Keep allowing them? Arroxy sends its own version, how and when it was installed, your system and language, for each site how frequently downloads succeeded and whether you were signed in, and the result of preparing its tools; for the features used (including the comm"
+    },
+    "cli.follow.reportsNotice": {
+      "hash": "930e282a9340443b",
+      "meaning": "6b00727674f0023d",
+      "terms": {
+        "answer": "답변",
+        "message": "메시지",
+        "usage reports": "사용 현황 보고"
+      },
+      "review": "ok",
+      "back": "There is a message from Arroxy about usage reports. To read it and answer: {command}"
+    },
     "status.fetchingLeft": {
       "hash": "7c2be580267ff5d1",
       "meaning": "8d7ac0a7014ae941",
@@ -13076,21 +13111,21 @@
       "meaning": "6d1765c828aa0aa5"
     },
     "firstStart.reportsWhat": {
-      "hash": "4ad042f725d165a7",
-      "meaning": "5b313fd8c0b4fc23",
+      "hash": "e226419f22d40884",
+      "meaning": "fcab687a6d9b9816",
       "terms": {
         "download": "다운로드",
         "sign-in": "로그인",
         "link": "링크",
         "tool": "도구",
         "language": "언어",
+        "app": "앱",
+        "command line": "명령줄",
         "answer": "답변",
-        "downloader": "다운로더",
         "Downloads": "다운로드"
       },
       "review": "ok",
-      "back": "Once a day Arroxy sends its version, system and language, and whether each downloader worked for each site. When it installs a tool, it reports that installation started and gives the result. It never sends links, files or sign-in information. These reports show which sites are not working so they c",
-      "polished": true
+      "back": "Arroxy sends its own version, how and when it was installed, your system and language, for each site how frequently downloads succeeded and whether you were signed in, and the result of preparing its tools; for the features used (including the command line and AI agent apps) and the settings changed"
     },
     "firstStart.allowReports": {
       "hash": "149bb4286e0af624",

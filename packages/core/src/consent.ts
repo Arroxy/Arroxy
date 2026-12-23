@@ -13,6 +13,12 @@
 // time (`settings_values.at`) are the proof of the answer, and an answer
 // holds for any version of the list of places: a newer list that adds one
 // asks only those who haven't answered.
+//
+// A yes covers only what the question named.  Reports first said nothing of
+// what was used, so a yes from before they did (`ReportsAnswer.older`) goes on
+// covering the earlier reports, while what was used (uses.ts) waits: where the
+// place asks, for one more answer, to a question that names all that goes
+// out, and where it tells, for the notice once more.  A no is a no to both.
 
 import { Effect } from "effect";
 import type { OsRegion } from "@arroxy/os/region";
@@ -68,14 +74,23 @@ export interface ConsentDeps {
 /** What the OS says when nothing reads it, as in a test's Host: nowhere. */
 export const noRegion: OsRegion = { locale: undefined, regions: [], timeZone: undefined };
 
+/**
+ * The `usage_reports` setting's value, the user's answer.  `older`: it was
+ * given before reports said what was used, and nothing answered since.
+ */
+export interface ReportsAnswer {
+  readonly allow: boolean;
+  readonly older?: true;
+}
+
 /** What let a report go out: the user's answer, or the place's default. */
 export type By = "answer" | "default";
 
 /**
  * Everything the core decides about asking, from the regions `load` read
  * once and the list in force when it is asked, so a list that adds a place
- * changes the next answer.  `answer` is the `usage_reports` setting's value,
- * none while the user hasn't answered.  Before `load` the place is unknown:
+ * changes the next answer.  `answer` is none while the user hasn't
+ * answered.  Before `load` the place is unknown:
  * reports wait, and no notice shows.
  */
 export const makeConsent = (deps: ConsentDeps) => {
@@ -85,15 +100,13 @@ export const makeConsent = (deps: ConsentDeps) => {
   const region = (): Promise<OsRegion> => (read ??= deps.region());
   const verdict = (): Verdict =>
     regions === undefined ? "ask" : verdictOf(regions, deps.listed());
+  const byDefault = (): By | undefined => (verdict() === "ask" ? undefined : "default");
   /** Why reports may go out, or undefined when they may not. */
-  const permit = (answer: boolean | undefined): By | undefined =>
-    answer === undefined
-      ? verdict() === "ask"
-        ? undefined
-        : "default"
-      : answer
-        ? "answer"
-        : undefined;
+  const permit = (answer: ReportsAnswer | undefined): By | undefined =>
+    answer === undefined ? byDefault() : answer.allow ? "answer" : undefined;
+  /** Why what was used may be noted and go out, or undefined when it may not. */
+  const permitUses = (answer: ReportsAnswer | undefined): By | undefined =>
+    answer?.allow === true && answer.older === true ? byDefault() : permit(answer);
   return {
     region,
     load: Effect.promise(region).pipe(
@@ -101,11 +114,17 @@ export const makeConsent = (deps: ConsentDeps) => {
       Effect.asVoid,
     ),
     permit,
-    /** The notice the queue's record carries while `answer` is none: the question, or the one that tells. */
-    notice: (answer: boolean | undefined): "ask" | "notice" | undefined => {
-      if (answer !== undefined || regions === undefined) return undefined;
+    permitUses,
+    /**
+     * The notice the queue's record carries: the question (`ask`, or
+     * `ask_uses` of one who had allowed reports that said less, which go on
+     * meanwhile), or the one that tells; none once an answer covers all.
+     */
+    notice: (answer: ReportsAnswer | undefined): "ask" | "ask_uses" | "notice" | undefined => {
+      if (regions === undefined) return undefined;
+      if (answer !== undefined && !(answer.allow && answer.older === true)) return undefined;
       const v = verdict();
-      return v === "on" ? undefined : v;
+      return v === "on" ? undefined : v === "ask" && answer !== undefined ? "ask_uses" : v;
     },
   };
 };

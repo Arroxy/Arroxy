@@ -5,6 +5,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -196,6 +197,8 @@ type Own = {
   readonly setEngine: (e: string | null) => void;
   readonly copied: ReadonlyArray<string>;
   readonly setCopied: (links: ReadonlyArray<string>) => void;
+  /** The links the clipboard watch offered and no add has taken, which says where an add of one came from. */
+  readonly offered: Set<string>;
 };
 const Ctx = createContext<{ readonly core: Live; readonly own: Own } | null>(null);
 
@@ -292,6 +295,11 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       },
     ),
   );
+  const [offered] = useState(() => new Set<string>());
+  // In a layout effect, so a link is known before the link box, which takes it in an effect, adds it.
+  useLayoutEffect(() => {
+    for (const link of copied) offered.add(link);
+  }, [copied, offered]);
   useEffect(() => {
     prefs.arrived();
     return core().subscribe(prefs.arrived);
@@ -299,9 +307,9 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo(
     () => ({
       core: core(),
-      own: { prefs, toasts, setToasts, engine, setEngine, copied, setCopied },
+      own: { prefs, toasts, setToasts, engine, setEngine, copied, setCopied, offered },
     }),
-    [prefs, toasts, engine, copied],
+    [prefs, toasts, engine, copied, offered],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -352,15 +360,23 @@ export function useLiveStore(): Store {
   const c = useContext(Ctx);
   if (!c) throw new Error("useStore outside StoreProvider");
   const { core: l, own } = c;
-  const { prefs: held, toasts, setToasts, engine, setEngine, copied, setCopied } = own;
+  const { prefs: held, toasts, setToasts, engine, setEngine, copied, setCopied, offered } = own;
   const explore = liveExplore();
   const s = useSyncExternalStore(l.subscribe, l.get);
   const device = deviceOf(s);
   const votes = records<VoteRead>(s, "votes")[0];
   return useMemo((): Store => {
     const call = (method: string, payload: unknown) => l.call(method, payload);
-    const adding = (payload: unknown, quiet: boolean, shows?: ReadonlyArray<string>) =>
-      sendAdd((p) => call("add", p), payload as AddPayload, quiet, new Set(shows));
+    const adding = (payload: unknown, quiet: boolean, shows?: ReadonlyArray<string>) => {
+      const p = payload as AddPayload;
+      const copied = p.inputs.filter((i) => i._tag === "link" && offered.delete(i.url));
+      return sendAdd(
+        (add) => call("add", add),
+        copied.length === 0 ? p : { ...p, facts: { from: "clipboard" as const, ...p.facts } },
+        quiet,
+        new Set(shows),
+      );
+    };
     const tasks = [...records<Task>(s, "tasks")].sort((a, b) =>
       String(b.added.at).localeCompare(String(a.added.at)),
     );
@@ -392,7 +408,11 @@ export function useLiveStore(): Store {
         // Only a write that reports takes a dry run; an add would really add.
         if (o?.dryRun && method !== "edit" && method !== "remove")
           throw new Error(`No dry run of ${method}`);
-        const payload = o?.dryRun ? { ...sent, dryRun: true } : sent;
+        const from =
+          method !== "add" || o?.from === undefined
+            ? {}
+            : { facts: { ...(sent["facts"] as AddPayload["facts"]), from: o.from } };
+        const payload = o?.dryRun ? { ...sent, dryRun: true } : { ...sent, ...from };
         if (method === "add") {
           const quiet = o?.quiet ?? false;
           const { ids, add, skipped, said } = await adding(payload, quiet, o?.shows);
@@ -498,7 +518,7 @@ export function useLiveStore(): Store {
         const { ids, said } = await adding(
           {
             inputs: [{ _tag: "link", url: link }],
-            facts: { lookUp: true, holder: "watch" },
+            facts: { lookUp: true, holder: "watch", from: "explore" },
           },
           true,
         );
@@ -563,7 +583,7 @@ export function useLiveStore(): Store {
       },
       dismiss: (id) => setToasts((ts) => ts.filter((t) => t.id !== id)),
     };
-  }, [s, l, held, toasts, setToasts, engine, setEngine, copied, setCopied, device, votes]);
+  }, [s, l, held, toasts, setToasts, engine, setEngine, copied, setCopied, offered, device, votes]);
 }
 
 // Relative times read the wall clock, read again each minute and on every

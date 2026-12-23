@@ -10,6 +10,7 @@ import { Effect, Fiber, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import { decodeList, encodeList } from "@arroxy/manifest/manifest";
 import { generateKeys, sign } from "@arroxy/manifest/sign";
+import type { ReportsAnswer } from "../src/consent.ts";
 import { openDatabase } from "../src/db.ts";
 import { fileOps, makeFiles, Offline, type WatchDir, type WatchTree } from "../src/files.ts";
 import { manualTimers } from "./timers.ts";
@@ -1350,7 +1351,7 @@ describe("usage reports", () => {
       // `oldArroxy`: the import's question, open once `db` holds an upgrade
       // record that names a place.
       const host = (
-        usageReports: boolean | undefined,
+        usageReports: ReportsAnswer | undefined,
         regions?: ReadonlyArray<string>,
         oldArroxy?: OldArroxyQuestion,
       ) =>
@@ -1444,12 +1445,56 @@ describe("usage reports", () => {
             // The answer, as the setting's value, takes the question off,
             // and tells the clients watching the record.
             const before = changes.n;
-            yield* asking.useSettings({ usageReports: true });
+            yield* asking.useSettings({ usageReports: { allow: true } });
             expect(changes.n).toBeGreaterThan(before);
             expect(yield* asking.notices("none")).toEqual([]);
             expect(yield* Queue.take(srv.hits)).toMatchObject({ sid: "arroxy", by: "answer" });
           }),
         );
+      }).pipe(Effect.scoped),
+  );
+
+  // A yes given before reports said what was used covers the earlier
+  // reports alone: the law wants a yes to what is added, a place that only
+  // tells tells it once more, and a no is a no to both.
+  it.effect(
+    "a yes from before reports said what was used is asked for once more where the place asks, told where it tells, and the earlier reports go on meanwhile, without what was used where it asks",
+    () =>
+      Effect.gen(function* () {
+        const srv = yield* collector;
+        const older = { allow: true, older: true } as const;
+        for (const [place, notice] of [
+          ["DE", { code: "usage_reports_uses_unanswered", usageReports: "ask_uses" }],
+          ["GB", { code: "usage_reports_on", usageReports: "notice" }],
+          ["US", undefined],
+        ] as const) {
+          const { host, changes, db } = yield* machine(srv.url);
+          const core = host(older, [place]);
+          const noted = Effect.map(
+            Effect.andThen(
+              Effect.suspend(() => core.called({ method: "find", payload: {}, client: "cli" })),
+              db.sql<{ mark: string }>`SELECT mark FROM host_uses WHERE mark = 'cli'`,
+            ),
+            (rows) => rows.length,
+          );
+          yield* Effect.scoped(
+            Effect.gen(function* () {
+              yield* core.start;
+              expect(yield* Queue.take(srv.hits)).toMatchObject({ sid: "arroxy", by: "answer" });
+              expect(yield* core.notices("none"), place).toMatchObject(
+                notice === undefined ? [] : [notice],
+              );
+              // What was used waits for the new answer where the place asks.
+              expect(yield* noted, place).toBe(place === "DE" ? 0 : 1);
+              // The same yes again is the new answer, which ends it for every client.
+              const before = changes.n;
+              yield* core.useSettings({ usageReports: { allow: true } });
+              expect(changes.n).toBeGreaterThan(before);
+              expect(yield* core.notices("none"), place).toEqual([]);
+              expect(yield* noted, place).toBe(1);
+            }),
+          );
+        }
       }).pipe(Effect.scoped),
   );
 
@@ -1519,7 +1564,7 @@ describe("usage reports", () => {
               ]);
               expect(yield* Queue.take(srv.hits)).toMatchObject({ sid: "arroxy", by: "default" });
               // Turning it off, which is an answer, drops the notice.
-              yield* uk.useSettings({ usageReports: false });
+              yield* uk.useSettings({ usageReports: { allow: false } });
               expect(yield* uk.notices("none")).toEqual([]);
             }),
           );

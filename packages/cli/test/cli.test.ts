@@ -6640,7 +6640,8 @@ it("asks a question in a terminal, offering List more first and asking again ove
   const r = await run(
     ["add", "https://x.test/a"],
     (m, p) => {
-      if (m === "get") order.push("get");
+      // The task's reads alone: an add at a terminal reads the queue's notices too.
+      if (m === "get" && (p["ref"] as Obj)["_tag"] === "task") order.push("get");
       if (m === "add")
         return {
           outcome: "created",
@@ -7800,7 +7801,7 @@ it("setting show and setting list say a value in Settings' words, beside what --
 it("setting show and setting list print under a setting the line Settings shows under it, the one that says nothing is sent while usage reports wait for an answer, and none where this computer can't apply the setting", async () => {
   // Settings' line under the usage reports switch (the window's catalog).
   const sends =
-    "Once a day, Arroxy's version, your system and language and, for each site, whether each downloader worked; when it sets up a tool, that the setup began and how it went. Never your links, files or sign-ins.";
+    "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. Never your links, files, sign-ins or a setting's value.";
   const show = async (record: Obj) =>
     (await run(["setting", "show", "usage_reports"], () => record)).printed;
   expect(await show(unsetSetting("usage_reports", true))).toContain(

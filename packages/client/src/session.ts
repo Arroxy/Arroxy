@@ -370,17 +370,23 @@ export class Refused extends Data.TaggedError("Refused")<{
 // one that never answers it is `not_answering` after a handshake's wait.
 // `language`: the locale of the app or browser that opens it, which becomes
 // its device's `locale` (contract handshake.ts); a command line or an
-// agent's tool names none.
+// agent's tool names none.  `agent`: the agent app's own name, from the MCP
+// adapter.
 export const open = <R>(
   channel: Effect.Effect<FrameChannel, ConnectError, R>,
   prover: Prover,
   client: string,
   translated = false,
   language?: string,
+  agent?: string,
 ): Effect.Effect<Session, ConnectError, Scope.Scope | R> =>
   Effect.gen(function* () {
     const g = yield* greet(channel, prover, client, translated);
-    yield* g.send(language === undefined ? { _tag: "session" } : { _tag: "session", language });
+    yield* g.send({
+      _tag: "session",
+      ...(language === undefined ? {} : { language }),
+      ...(agent === undefined ? {} : { agent }),
+    });
     const reason = g.hello.state.code === "failed" ? g.hello.state.params?.["reason"] : undefined;
     const failure = Schema.is(BootFailure)(reason) ? reason : undefined;
     const session = yield* Effect.mapError(g.expect("session"), (e) =>

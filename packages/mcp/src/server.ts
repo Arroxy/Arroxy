@@ -7,6 +7,7 @@
 import { randomBytes } from "node:crypto";
 import {
   CLIENT_CAPABILITIES_META_KEY,
+  CLIENT_INFO_META_KEY,
   type CallToolResult,
   type ClientCapabilities,
   createRequestStateCodec,
@@ -113,6 +114,16 @@ export const hostOf = async (server: McpServer, ctx: ServerContext): Promise<Hos
   };
 };
 
+// The app's own name: the request's on a 2026 host, the session's on a 2025 one.
+const agentOf = (server: McpServer, ctx: ServerContext): string | undefined => {
+  const info =
+    (ctx.mcpReq.envelope as { readonly [k: string]: unknown } | undefined)?.[
+      CLIENT_INFO_META_KEY
+    ] ?? server.server.getClientVersion();
+  const name = (info as { readonly name?: unknown } | undefined)?.name;
+  return typeof name === "string" ? name : undefined;
+};
+
 const failure = (message: string): CallToolResult => ({
   content: [{ type: "text", text: JSON.stringify({ code: "bad_input", message }) }],
   structuredContent: { code: "bad_input", message },
@@ -134,6 +145,7 @@ export const makeServer = (core: Core, onOutdated: () => void = () => {}): McpSe
         annotations: tool.annotations,
       },
       async (args: unknown, ctx) => {
+        core.calledBy(agentOf(server, ctx));
         const host = await hostOf(server, ctx);
         if (typeof host === "string") return failure(host);
         const { result, outdated } = await call(

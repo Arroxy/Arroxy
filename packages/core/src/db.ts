@@ -43,6 +43,7 @@ import { SqlClient, type SqlError, Statement } from "effect/sql";
 import type { Connection } from "effect/sql/SqlConnection";
 import { isBusy } from "@arroxy/os/lock";
 import { first } from "./migrations/first.ts";
+import { second } from "./migrations/second.ts";
 import { randomId } from "./ids.ts";
 import { STARTING_PROFILE } from "./shipped.ts";
 import type { Micros } from "./time.ts";
@@ -56,7 +57,7 @@ import { dataFolderFiles as files } from "./files.ts";
 // test/captured/databases holds each release's database and the hash of
 // each migration it ran, which fail an edit; a release saves its own before
 // its tag, or its build is refused (scripts/saved-databases.ts).
-export const migrations: ReadonlyArray<ReadonlyArray<string>> = [first];
+export const migrations: ReadonlyArray<ReadonlyArray<string>> = [first, second];
 export const SCHEMA = migrations.length;
 const KEEP_BACKUPS = 3;
 

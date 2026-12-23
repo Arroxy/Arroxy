@@ -242,7 +242,7 @@
     "notSaved": "No se pudo guardar esa opción. Inténtalo de nuevo.",
     "allowed": "Ya lo permití",
     "newLead": "Dos cosas que tu Arroxy anterior no tenía:",
-    "reportsWhat": "Una vez al día, Arroxy envía su versión, tu sistema e idioma y, para cada sitio, si funcionó cada descargador; cuando instala una herramienta, informa que la instalación comenzó y cómo resultó. Nunca tus enlaces, archivos ni inicios de sesión. Muestran qué sitios dejaron de funcionar, para que se arreglen antes. No se envía nada hasta que respondas, y puedes responder más tarde en Descargas.",
+    "reportsWhat": "Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste (también la línea de comandos y las aplicaciones de agentes de IA) y los ajustes que cambiaste. Nuestro servidor también contabiliza tu país. Nunca se envían tus enlaces, archivos, inicios de sesión ni el valor de un ajuste. Los informes muestran qué sitios dejaron de funcionar, para que se arreglen antes. No se envía nada hasta que respondas, y puedes responder más tarde en Descargas.",
     "allowReports": "Permitir informes de uso",
     "declineReports": "No permitir",
     "fromEarlier": "De tu Arroxy anterior",

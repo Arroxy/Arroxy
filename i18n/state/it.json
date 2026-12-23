@@ -968,19 +968,21 @@
       "back": "No subscription remains; Arroxy still starts at login"
     },
     "notice.usage_reports_unanswered": {
-      "hash": "234a04f0f5b1d8b7",
-      "meaning": "8820f060a30fc90c",
+      "hash": "4f51f93c6fb07420",
+      "meaning": "46b4585ffd25c101",
       "terms": {
+        "download": "download",
         "sign-in": "accesso",
         "link": "link",
         "tool": "strumento",
         "language": "lingua",
+        "app": "app",
+        "command line": "riga di comando",
         "answer": "risposta",
-        "downloader": "downloader",
         "usage reports": "report di utilizzo"
       },
       "review": "ok",
-      "back": "Do you want to allow anonymous usage reports? Once a day Arroxy sends its version, your system and language, and whether each downloader worked for each site. When it installs a tool, it reports that installation started and how it went. Never your links, files or sign-ins. Nothing is sent until you",
+      "back": "Do you want to allow anonymous usage reports? Arroxy sends its version, your system and your language, and states how and when Arroxy was installed, how frequently downloads worked on each site, whether you had signed in there and how the setup of its tools went. Of the features you used (including ",
       "polished": true
     },
     "notice.feedback_ask": {
@@ -997,18 +999,20 @@
       "meaning": "015a1b702591fe0c"
     },
     "notice.usage_reports_on": {
-      "hash": "39633ab553b1e1e8",
-      "meaning": "5dd0ca7d07686f55",
+      "hash": "aff52d7855a91e02",
+      "meaning": "8208605ff7e3cfcb",
       "terms": {
+        "download": "download",
         "sign-in": "accesso",
         "link": "link",
         "tool": "strumento",
         "language": "lingua",
-        "downloader": "downloader",
+        "app": "app",
+        "command line": "riga di comando",
         "usage reports": "report di utilizzo"
       },
       "review": "ok",
-      "back": "Anonymous usage reports are active. Once a day Arroxy sends its version, your system and language, and whether each downloader worked for each site. When it installs a tool, it reports that installation started and how it went. Never your links, files or sign-ins",
+      "back": "Anonymous usage reports are on. Arroxy sends its version, your system and your language, and states how and when Arroxy was installed, how frequently downloads worked on each site, whether you had signed in there and how the setup of its tools went. Of the features you used (including the command li",
       "polished": true
     },
     "notice.profile_removed_active": {
@@ -7812,31 +7816,35 @@
       }
     },
     "setting.usage_reportsHint": {
-      "hash": "22f09427c010f548",
-      "meaning": "96c60213feb8a40f",
+      "hash": "0da9e2d6a7db334a",
+      "meaning": "5c2e93c702f08a58",
       "terms": {
+        "download": "download",
         "sign-in": "accesso",
         "link": "link",
         "tool": "strumento",
         "language": "lingua",
-        "downloader": "downloader"
+        "app": "app",
+        "command line": "riga di comando"
       },
       "review": "ok",
-      "back": "Once a day, Arroxy's version, your system and language, and whether each downloader worked for each site. When Arroxy installs a tool, it reports that installation started and how it went. Never your links, files or sign-ins.",
+      "back": "Arroxy sends its version, your system and your language, and states how and when Arroxy was installed, how frequently downloads worked on each site, whether you had signed in there and how the setup of its tools went. Of the features you used (including the command line and AI agent apps) and the se",
       "polished": true
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "2623ce615bb60c32",
-      "meaning": "287491844d2f046c",
+      "hash": "50e31118ac22b73e",
+      "meaning": "7e96d444ddd8a8bd",
       "terms": {
+        "download": "download",
         "sign-in": "accesso",
         "link": "link",
         "tool": "strumento",
         "language": "lingua",
-        "downloader": "downloader"
+        "app": "app",
+        "command line": "riga di comando"
       },
       "review": "ok",
-      "back": "You haven't answered yet, so nothing is sent. Once a day, Arroxy's version, your system and language, and whether each downloader worked for each site. When Arroxy installs a tool, it reports that installation started and how it went. Never your links, files or sign-ins.",
+      "back": "You have not answered yet, so nothing is sent. Arroxy sends its version, your system and your language, and states how and when Arroxy was installed, how frequently downloads worked on each site, whether you had signed in there and how the setup of its tools went. Of the features you used (including",
       "polished": true
     },
     "setting.incoming_port": {
@@ -12641,6 +12649,34 @@
       "notes": "Use «Download completati» so the heading reads naturally as a tally of finished downloads.",
       "polished": true
     },
+    "notice.usage_reports_uses_unanswered": {
+      "hash": "b392e965f7b3dae0",
+      "meaning": "01e642f6f1787c97",
+      "terms": {
+        "download": "download",
+        "sign-in": "accesso",
+        "link": "link",
+        "tool": "strumento",
+        "language": "lingua",
+        "app": "app",
+        "command line": "riga di comando",
+        "usage reports": "report di utilizzo"
+      },
+      "review": "ok",
+      "back": "Usage reports now contain more information. Do you want to keep allowing them? Arroxy sends its version, your system and your language, and states how and when Arroxy was installed, how frequently downloads worked on each site, whether you had signed in there and how the setup of its tools went. Of ",
+      "polished": true
+    },
+    "cli.follow.reportsNotice": {
+      "hash": "930e282a9340443b",
+      "meaning": "6b00727674f0023d",
+      "terms": {
+        "answer": "risposta",
+        "message": "messaggio",
+        "usage reports": "report di utilizzo"
+      },
+      "review": "ok",
+      "back": "Arroxy has a message for you about usage reports. To read it and answer: {command}"
+    },
     "status.fetchingLeft": {
       "hash": "7c2be580267ff5d1",
       "meaning": "8d7ac0a7014ae941",
@@ -13656,20 +13692,21 @@
       "meaning": "6d1765c828aa0aa5"
     },
     "firstStart.reportsWhat": {
-      "hash": "4ad042f725d165a7",
-      "meaning": "5b313fd8c0b4fc23",
+      "hash": "e226419f22d40884",
+      "meaning": "fcab687a6d9b9816",
       "terms": {
         "download": "download",
         "sign-in": "accesso",
         "link": "link",
         "tool": "strumento",
         "language": "lingua",
+        "app": "app",
+        "command line": "riga di comando",
         "answer": "risposta",
-        "downloader": "downloader",
         "Downloads": "Download"
       },
       "review": "ok",
-      "back": "Once a day Arroxy sends its version, your system and language, and whether each downloader worked for each site. When it installs a tool, it reports that the installation started and how it went. Never your links, files or sign-ins. The reports show which sites stopped working so they get fixed soon",
+      "back": "Arroxy sends its version, your system and your language, and states how and when Arroxy was installed, how frequently downloads worked on each site, whether you had signed in there and how the setup of its tools went. Of the features you used (including the command line and AI agent apps) and the se",
       "polished": true
     },
     "firstStart.allowReports": {

@@ -1059,19 +1059,21 @@
       "back": "No subscriptions are left; Arroxy still starts when you log in"
     },
     "notice.usage_reports_unanswered": {
-      "hash": "234a04f0f5b1d8b7",
-      "meaning": "8820f060a30fc90c",
+      "hash": "4f51f93c6fb07420",
+      "meaning": "46b4585ffd25c101",
       "terms": {
+        "download": "загрузка",
         "sign-in": "вход",
         "link": "ссылка",
         "tool": "инструмент",
         "language": "язык",
+        "app": "приложение",
+        "command line": "командная строка",
         "answer": "ответ",
-        "downloader": "загрузчик",
         "usage reports": "отчёты об использовании"
       },
       "review": "ok",
-      "back": "Allow anonymous usage reports? Arroxy sends its version, your system and language and each downloader’s success per site once daily; at tool installation, that installation started and how it ended. Your links, files and account sign-ins are never sent. Nothing goes out before you answer."
+      "back": "Allow anonymous usage reports? Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloads from each site succeeded and whether you were signed in there, how the preparation of Arroxy's tools went, and also only the names of the features "
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -1087,18 +1089,20 @@
       "meaning": "015a1b702591fe0c"
     },
     "notice.usage_reports_on": {
-      "hash": "39633ab553b1e1e8",
-      "meaning": "5dd0ca7d07686f55",
+      "hash": "aff52d7855a91e02",
+      "meaning": "8208605ff7e3cfcb",
       "terms": {
+        "download": "загрузка",
         "sign-in": "вход",
         "link": "ссылка",
         "tool": "инструмент",
         "language": "язык",
-        "downloader": "загрузчик",
+        "app": "приложение",
+        "command line": "командная строка",
         "usage reports": "отчёты об использовании"
       },
       "review": "ok",
-      "back": "Anonymous usage reports are enabled. Once daily Arroxy sends its version, your system and language and whether each downloader succeeded per site; at tool installation it reports the start and outcome. Your links, files and account sign-ins are never sent."
+      "back": "Anonymous usage reports are on. Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloads from each site succeeded and whether you were signed in there, how the preparation of Arroxy's tools went, and also only the names of the features"
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -7533,30 +7537,34 @@
       "back": "Send anonymous usage reports"
     },
     "setting.usage_reportsHint": {
-      "hash": "22f09427c010f548",
-      "meaning": "96c60213feb8a40f",
+      "hash": "0da9e2d6a7db334a",
+      "meaning": "5c2e93c702f08a58",
       "terms": {
+        "download": "загрузка",
         "sign-in": "вход",
         "link": "ссылка",
         "tool": "инструмент",
         "language": "язык",
-        "downloader": "загрузчик"
+        "app": "приложение",
+        "command line": "командная строка"
       },
       "review": "ok",
-      "back": "Once daily: Arroxy version, your system and language and each downloader’s success per site. At tool installation: that installation started and how it ended. Your links, files and account sign-ins are never sent."
+      "back": "Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloads from each site succeeded and whether you were signed in there, how the preparation of Arroxy's tools went, and also only the names of the features used (including the command lin"
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "2623ce615bb60c32",
-      "meaning": "287491844d2f046c",
+      "hash": "50e31118ac22b73e",
+      "meaning": "7e96d444ddd8a8bd",
       "terms": {
+        "download": "загрузка",
         "sign-in": "вход",
         "link": "ссылка",
         "tool": "инструмент",
         "language": "язык",
-        "downloader": "загрузчик"
+        "app": "приложение",
+        "command line": "командная строка"
       },
       "review": "ok",
-      "back": "No answer yet, so nothing is sent. Once daily: Arroxy version, your system and language and whether each downloader worked per site. At tool installation: its start and outcome. Your links, files and account sign-ins are never sent."
+      "back": "There is no answer yet, so nothing is sent. Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloads from each site succeeded and whether you were signed in there, how the preparation of Arroxy's tools went, and also only the names of "
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -12092,8 +12100,8 @@
       "hash": "2e46247f4525d772",
       "meaning": "ab380e304773869a",
       "review": "ok",
-      "back": "{identity, select, signed_in {With login: {site} told {engine} that this is only for Premium subscribers.} other {Without login: {site} told {engine} that this is only for Premium subscribers.}}",
-      "notes": "Use «Вход выполнен» and «Вход не выполнен» as status labels because «С входом» sounds unnatural in this diagnostic."
+      "back": "{identity, select, signed_in {Signed in: {site} told {engine} this is only for Premium subscribers.} other {Not signed in: {site} told {engine} this is only for Premium subscribers.}}",
+      "polished": true
     },
     "notice.old_data_asks": {
       "hash": "2aa184584bf66182",
@@ -12318,6 +12326,34 @@
       "meaning": "f261446489977d1b",
       "review": "ok",
       "back": "Done: {count, number} out of {of, number}"
+    },
+    "notice.usage_reports_uses_unanswered": {
+      "hash": "b392e965f7b3dae0",
+      "meaning": "01e642f6f1787c97",
+      "terms": {
+        "download": "загрузка",
+        "sign-in": "вход",
+        "link": "ссылка",
+        "tool": "инструмент",
+        "language": "язык",
+        "app": "приложение",
+        "command line": "командная строка",
+        "usage reports": "отчёты об использовании"
+      },
+      "review": "ok",
+      "back": "Usage reports now contain more information. Keep allowing them? Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloads from each site succeeded and whether you were signed in there, how the preparation of Arroxy's tools went, and als"
+    },
+    "cli.follow.reportsNotice": {
+      "hash": "930e282a9340443b",
+      "meaning": "6b00727674f0023d",
+      "terms": {
+        "answer": "ответ",
+        "message": "сообщение",
+        "usage reports": "отчёты об использовании"
+      },
+      "review": "ok",
+      "back": "Arroxy has a message for you about usage reports. To read it and answer: {command}",
+      "notes": "Write «сообщение насчёт отчётов об использовании» to avoid «об» twice in a row."
     },
     "status.fetchingLeft": {
       "hash": "7c2be580267ff5d1",
@@ -13439,20 +13475,21 @@
       "meaning": "6d1765c828aa0aa5"
     },
     "firstStart.reportsWhat": {
-      "hash": "4ad042f725d165a7",
-      "meaning": "5b313fd8c0b4fc23",
+      "hash": "e226419f22d40884",
+      "meaning": "fcab687a6d9b9816",
       "terms": {
         "download": "загрузка",
         "sign-in": "вход",
         "link": "ссылка",
         "tool": "инструмент",
         "language": "язык",
+        "app": "приложение",
+        "command line": "командная строка",
         "answer": "ответ",
-        "downloader": "загрузчик",
         "Downloads": "Загрузки"
       },
       "review": "ok",
-      "back": "Once daily Arroxy sends its version, your system and language and whether each downloader worked per site. At tool installation it reports that installation began and how it ended. Your links, files and account sign-ins are never sent. Reports identify sites that stopped working so they can be fixed"
+      "back": "Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloads from each site succeeded and whether you were signed in there, how the preparation of Arroxy's tools went, and also only the names of the features used (including the command lin"
     },
     "firstStart.allowReports": {
       "hash": "149bb4286e0af624",

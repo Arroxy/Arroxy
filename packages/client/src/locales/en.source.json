@@ -543,8 +543,12 @@
       "note": "Notice after the last subscription was removed: Arroxy still launches at login because that setting stays on."
     },
     "usage_reports_unanswered": {
-      "text": "Allow anonymous usage reports? Once a day Arroxy sends its version, your system and language and, for each site, whether each downloader worked; when it sets up a tool, that the setup began and how it went. Never your links, files or sign-ins. Nothing is sent until you answer",
-      "note": "Prompt asking permission to send anonymous usage reports; explains what is sent and when (once a day the version, system, language and, for each site, whether each downloader worked; when a tool is set up, that the setup began and how it went) and that nothing is sent until the person answers. Answer buttons are separate."
+      "text": "Allow anonymous usage reports? Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. Never your links, files, sign-ins or a setting's value. Nothing is sent until you answer",
+      "note": "Prompt asking permission to send anonymous usage reports. It says what is sent: the version; how and when Arroxy was installed (the way, such as an installer or a package manager, and roughly how long ago); the system and language; for each site roughly how often downloads worked there, and whether the person was signed in there; how setting up Arroxy's own tools (the programs it runs, such as yt-dlp) went; and the names of the features the person used (the command line and AI agent apps such as Claude or Cursor count as features) and of the settings they changed. The server the reports reach also counts countries, from the connection. Keep it short. Never links, files, sign-ins or a setting's value. Nothing is sent until the person answers. Answer buttons are separate."
+    },
+    "usage_reports_uses_unanswered": {
+      "text": "Usage reports now say more. Still allow them? Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. Never your links, files, sign-ins or a setting's value",
+      "note": "Second question for a person who allowed usage reports before they said this much: do they still allow them, now that they say more? What follows is the same text, in the same words, as usage_reports_unanswered, without its last sentence. Answer buttons are separate: Allow usage reports, and Don't allow, which turns all reports off."
     },
     "feedback_ask": {
       "text": "Enjoying Arroxy? You've finished {milestone} downloads. Tell us what works and what doesn't.",
@@ -555,8 +559,8 @@
       "note": "Friendly prompt suggesting the person star the project on GitHub. GitHub is the site and star its rating feature."
     },
     "usage_reports_on": {
-      "text": "Anonymous usage reports are on. Once a day Arroxy sends its version, your system and language and, for each site, whether each downloader worked; when it sets up a tool, that the setup began and how it went. Never your links, files or sign-ins",
-      "note": "Notice confirming anonymous usage reports are enabled, listing what is sent and when (once a day, and when a tool is set up, that the setup began and how it went) and what is never sent (links, files, sign-ins)."
+      "text": "Anonymous usage reports are on. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. Never your links, files, sign-ins or a setting's value",
+      "note": "Notice confirming anonymous usage reports are on. It says what is sent: the version; how and when Arroxy was installed (the way, such as an installer or a package manager, and roughly how long ago); the system and language; for each site roughly how often downloads worked there, and whether the person was signed in there; how setting up Arroxy's own tools (the programs it runs, such as yt-dlp) went; and the names of the features the person used (the command line and AI agent apps such as Claude or Cursor count as features) and of the settings they changed. The server the reports reach also counts countries, from the connection. Keep it short. Never links, files, sign-ins or a setting's value."
     },
     "download_folder_unanswered": {
       "text": "Where should downloads go? Until you answer, each goes to your usual folder for its kind: videos, music, pictures, documents or downloads",
@@ -5233,11 +5237,11 @@
       "note": "Label of an on/off switch: send anonymous usage statistics to the developers."
     },
     "usage_reportsHint": {
-      "text": "Once a day, Arroxy's version, your system and language and, for each site, whether each downloader worked; when it sets up a tool, that the setup began and how it went. Never your links, files or sign-ins.",
-      "note": "Explanation under the usage reports switch: once a day the app version, system, language and, per site, whether each downloader worked; when a tool is set up, that the setup began and how it went, sent then, not daily. Never links, files or sign-ins."
+      "text": "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. Never your links, files, sign-ins or a setting's value.",
+      "note": "Explanation under the usage reports switch. It says what is sent: the version; how and when Arroxy was installed (the way, such as an installer or a package manager, and roughly how long ago); the system and language; for each site roughly how often downloads worked there, and whether the person was signed in there; how setting up Arroxy's own tools (the programs it runs, such as yt-dlp) went; and the names of the features the person used (the command line and AI agent apps such as Claude or Cursor count as features) and of the settings they changed. The server the reports reach also counts countries, from the connection. Keep it short. Never links, files, sign-ins or a setting's value."
     },
     "usage_reportsUnanswered": {
-      "text": "Not answered yet, so nothing is sent. Once a day, Arroxy's version, your system and language and, for each site, whether each downloader worked; when it sets up a tool, that the setup began and how it went. Never your links, files or sign-ins.",
+      "text": "Not answered yet, so nothing is sent. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. Never your links, files, sign-ins or a setting's value.",
       "note": "Same explanation as the usage reports hint, shown when the person has not yet decided. It starts by saying nothing is sent until they answer."
     },
     "incoming_port": {
@@ -6834,6 +6838,10 @@
       "addedPaused": {
         "text": "Paused: start them with {command}",
         "note": "Last line printed after `arroxy add --paused`, which adds downloads without starting them. {command} is the command that starts them, such as arroxy task resume-add t_abc, which stays as written."
+      },
+      "reportsNotice": {
+        "text": "Arroxy has a message for you about usage reports: read and answer it with {command}",
+        "note": "One line of `arroxy add` in a terminal while Arroxy's question or notice about its anonymous usage reports waits for the person's answer. {command} is the command that shows it, arroxy queue show, which stays as written."
       },
       "inDownloads": {
         "text": "see it with {show}, or add it again with --again",

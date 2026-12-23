@@ -33,8 +33,9 @@
 // rows on an earlier day; `--notes <json>`, a third, which gives a test core
 // the release notes the JSON holds (release-notes.ts) in place of the
 // ones the build ships; `--login-ok`, a fourth, on which Start at login
-// applies as it does for a packaged app on the user's own data folder.  The
-// core is the same without them.
+// applies as it does for a packaged app on the user's own data folder;
+// `--reports-pace <ms>`, a fifth, the wait between two hits of a day's usage
+// report.  The core is the same without them.
 
 import * as path from "node:path";
 import { Clock, Effect } from "effect";
@@ -80,6 +81,7 @@ const install = ((kind) => {
   process.stderr.write(`main.ts: --install takes no kind ${kind}\n`);
   return process.exit(2);
 })(installFlag);
+const reportsPace = flag("--reports-pace");
 const osRegion = flag("--os-region");
 // A test core's wall clock, shifted by this many milliseconds.
 const clockShift = flag("--clock-shift");
@@ -138,7 +140,13 @@ const daemon = runDaemon(
     ...(toolSearch === undefined ? {} : { toolSearch }),
     ...(reportsUrl === undefined
       ? {}
-      : { reports: { url: reportsUrl, ...(channel === undefined ? {} : { channel }) } }),
+      : {
+          reports: {
+            url: reportsUrl,
+            ...(channel === undefined ? {} : { channel }),
+            ...(reportsPace === undefined ? {} : { paceMs: Number(reportsPace) }),
+          },
+        }),
     ...(feedbackUrl === undefined ? {} : { feedback: { url: feedbackUrl } }),
     ...(osRegion === undefined
       ? {}

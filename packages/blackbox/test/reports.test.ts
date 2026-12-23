@@ -79,7 +79,7 @@ describe("a daemon told where to report", () => {
       outcome: "changed",
     });
     expect(await reported).toMatchObject({ sid: "arroxy", by: "answer" });
-    expect(hits).toHaveLength(1);
+    expect(hits.filter((h) => h["sid"] === "arroxy")).toHaveLength(1);
     // The answer took the question off for every client.
     expect(await noticesIn(data)).toEqual([]);
     await stopped(data, daemon);
@@ -107,6 +107,61 @@ describe("a daemon told where to report", () => {
     expect(
       (await callIn(data, "get", { ref: { _tag: "setting", key: "usage_reports" } }))["spec"],
     ).toEqual({ value: false });
+    await stopped(data, daemon);
+  });
+
+  it("sends what was used as marks from its list alone, each in a hit of its own that says nothing of the install, its links, its agent's name or a setting's value", async () => {
+    hits.length = 0;
+    const data = tempFolder("data");
+    const daemon = startDaemon(data, [
+      "--reports-url",
+      url,
+      "--os-region",
+      "GB",
+      "--reports-pace",
+      "0",
+    ]);
+    await daemon.next("ready");
+    const as = (client: string, method: string, payload: unknown, agent?: string) =>
+      Effect.runPromise(
+        Effect.scoped(
+          Effect.flatMap(connect(data, client, undefined, agent), (s) => s.call(method, payload)),
+        ),
+      );
+    await as("renderer", "add", {
+      inputs: [{ _tag: "link", url: "https://alice-smith.example/holiday" }],
+      want: "paused",
+      facts: { from: "clipboard" },
+    });
+    await as("mcp", "get", { ref: { _tag: "queue" } }, "Alice's own agent");
+    await as("cli", "get", { ref: { _tag: "queue" } });
+    // A changed setting sends what the day has noted.
+    await as("cli", "edit", {
+      batch: [
+        { ref: { _tag: "setting", key: "site_key.tumblr" }, patch: { value: "alicesOwnKey" } },
+      ],
+    });
+    const marks = () => hits.filter((h) => h["sid"] === "arroxy-used");
+    while (marks().length < 8) await nextHit();
+    expect(
+      marks()
+        .map((h) => h["p"])
+        .toSorted(),
+    ).toEqual([
+      "/agent.other",
+      "/cli",
+      "/clipboard",
+      "/counted",
+      "/mcp",
+      "/setting.site_key",
+      "/used",
+      "/window",
+    ]);
+    for (const h of marks()) {
+      expect(Object.keys(h)).toEqual(["sid", "p", "d", "by"]);
+      expect(h["d"]).toMatch(/^\d{4}-\d\d-\d\d$/);
+    }
+    expect(JSON.stringify(hits)).not.toMatch(/alice|holiday|tumblr/i);
     await stopped(data, daemon);
   });
 });

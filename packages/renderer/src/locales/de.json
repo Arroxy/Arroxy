@@ -242,7 +242,7 @@
     "notSaved": "Diese Option konnte nicht gespeichert werden. Versuchen Sie es erneut.",
     "allowed": "Ich habe es erlaubt",
     "newLead": "Zwei Dinge, die Ihr bisheriges Arroxy nicht hatte:",
-    "reportsWhat": "Einmal täglich sendet Arroxy seine Version, Ihr System und Ihre Sprache sowie für jede Website, ob jeder Downloader funktioniert hat; beim Installieren eines Tools, dass die Installation begonnen hat und wie sie verlaufen ist. Niemals Ihre Links, Dateien oder Anmeldungen. Die Berichte zeigen, welche Websites nicht mehr funktionieren, damit die Probleme schneller behoben werden. Bis zu Ihrer Antwort wird nichts gesendet, und Sie können auch später unter Downloads antworten.",
+    "reportsWhat": "Arroxy sendet seine Version, Ihr System und Ihre Sprache und meldet, wie und wann Arroxy installiert wurde, wie oft Downloads auf den einzelnen Websites funktioniert haben, ob Sie dort angemeldet waren und wie die Einrichtung seiner Tools verlaufen ist. Von Funktionen, die Sie verwendet haben (auch Befehlszeile und KI-Agenten-Apps), und Einstellungen, die Sie geändert haben, sendet Arroxy nur die Namen. Unser Server zählt außerdem Ihr Land mit. Ihre Links, Dateien, Anmeldungen und die Werte von Einstellungen werden niemals gesendet. Die Berichte zeigen, welche Websites nicht mehr funktionieren, damit die Probleme schneller behoben werden. Bis zu Ihrer Antwort wird nichts gesendet, und Sie können auch später unter Downloads antworten.",
     "allowReports": "Nutzungsberichte erlauben",
     "declineReports": "Nicht erlauben",
     "fromEarlier": "Aus Ihrem bisherigen Arroxy",

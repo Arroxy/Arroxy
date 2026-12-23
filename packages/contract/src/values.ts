@@ -957,9 +957,9 @@ export const settingFields = {
   // lists the videos the site relates to it.
   related_videos: Schema.Boolean,
   incoming_port: Port,
-  // The core's daily anonymous heartbeat, its reports of tool setups and
-  // its daily counts of each downloader's answers per site, all by this one
-  // switch.
+  // The core's daily anonymous heartbeat, its reports of tool setups, its
+  // daily counts of each downloader's answers per site and its marks of what
+  // was used, all by this one switch.
   usage_reports: Schema.Boolean,
   // A tool's own file on the core's computer, run instead of the version
   // Arroxy lists, untested and never updated, until unset.  Set
@@ -1000,15 +1000,17 @@ export const ownToolWords = {
 const ownToolMessage = (tool: keyof typeof ownToolWords) =>
   `Your own ${ownToolWords[tool]}, run instead of Arroxy's`;
 /**
- * What usage reports send and when, in the core's words: the
- * `usage_reports` setting's message and the notices that ask and tell
- * about it (codes.ts, `usage_reports_unanswered`, `usage_reports_on`) each
- * name it in these words, so a change to what goes out changes them all.
- * The heartbeat and the per-site answers go once a day; a tool setup's
- * reports go as a setup begins and as it ends (reports.ts).
+ * What usage reports send and what the server they reach adds, in the
+ * core's words: the `usage_reports` setting's message and the notices that
+ * ask and tell about it (codes.ts, `usage_reports_unanswered`,
+ * `usage_reports_uses_unanswered`, `usage_reports_on`) each name it in these
+ * words, so a change to what goes out changes them all.  It is read as the
+ * whole list, so every field a report has is named here, and a new sort of
+ * field asks those who had allowed the rest once more (consent.ts).  When
+ * each part goes is in reports.ts.
  */
 export const usageReportsSend =
-  "Once a day Arroxy sends its version, your system and language and, for each site, whether each downloader worked; when it sets up a tool, that the setup began and how it went. Never your links, files or sign-ins";
+  "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. Never your links, files, sign-ins or a setting's value";
 export const settingKeyMessages = {
   load_limit: "How many entries a list's walk or question takes at a time",
   speed_limit: "The download speed limit, in bytes per second",

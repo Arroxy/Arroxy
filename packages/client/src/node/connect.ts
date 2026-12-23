@@ -384,9 +384,11 @@ export const connect = (
   dataFolder: string,
   client: string,
   onStarting?: (hello: session.Hello) => void,
+  // The agent app's own name, from the MCP adapter.
+  agent?: string,
 ): Effect.Effect<session.Session, ConnectError, Scope.Scope> => {
   const open = local(dataFolder, (channel, prover) =>
-    session.open(channel, prover, client, runsTranslated()),
+    session.open(channel, prover, client, runsTranslated(), undefined, agent),
   );
   const starting = (state: unknown) => state === "starting" || state === "migrating";
   const ready = hello(dataFolder, client).pipe(

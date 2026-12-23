@@ -270,6 +270,16 @@ export const Pick = struct({
 // Facts the adding client states.  The session adds its device and client kind.
 export const AddFacts = vstruct({
   page: opt(SiteText), // the page the extension added from
+  // Which of the app's ways in made the add, where it isn't the paste box
+  // alone: what usage reports count as used (core, uses.ts).
+  from: opt(
+    enumOf("AddFrom", {
+      hotkey: "The global keyboard shortcut",
+      tray: "The tray's menu",
+      clipboard: "A link the clipboard watch offered",
+      explore: "The built-in browser",
+    }),
+  ),
   // Add it again: the entry it came from, whose list's folder and library
   // type pick its task takes.
   entry: opt(EntryId),
