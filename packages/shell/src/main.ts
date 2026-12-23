@@ -26,7 +26,7 @@ import { WriteReport } from "@arroxy/contract/calls";
 import type { Read } from "@arroxy/contract/codec";
 import { QueueRecord } from "@arroxy/contract/records";
 import { read } from "@arroxy/contract/decode";
-import { Cause, Effect, Exit, Schema, Stream } from "effect";
+import { Cause, Effect, Exit, Schema } from "effect";
 import {
   connect,
   ended as daemonEnded,
@@ -63,6 +63,7 @@ import { configHome, launchedByLoginWindow, linuxAutostart, loginItem } from "./
 import { oldArroxyArgs } from "./oldArroxy.ts";
 import { builtReporting, reportingArgs } from "./reporting.ts";
 import { type Explore, explore, windowMenus } from "./explore.ts";
+import { follow } from "./follow.ts";
 import { oldSignIns } from "./oldSignIns.ts";
 import { windowGone } from "./windowGone.ts";
 import { clipboardWatch } from "./clipboard.ts";
@@ -446,27 +447,6 @@ const applyStartAtLogin = (on: boolean) => {
       args: [...item.args],
     });
 };
-
-// Each record a watch of `of` sends, for the session's life.
-const follow = (
-  s: { readonly watch: (payload: unknown) => Stream.Stream<unknown, unknown> },
-  of: object,
-  f: (record: Record<string, unknown>) => void,
-) =>
-  Effect.forkScoped(
-    Stream.runForEach(s.watch({ of }), (e) =>
-      Effect.sync(() => {
-        const ev = e as { readonly _tag: string; readonly record?: Record<string, unknown> };
-        if (ev._tag !== "record" || ev.record === undefined) return;
-        // A record the shell can't apply never ends the watch.
-        try {
-          f(ev.record);
-        } catch (err) {
-          console.error("Applying a record:", err);
-        }
-      }),
-    ).pipe(Effect.ignore),
-  );
 
 // The `arroxy` command on the PATH: put there or pointed at this app
 // at each start, and Settings' state, Install and Remove.
