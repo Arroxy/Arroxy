@@ -678,6 +678,9 @@ interface Found {
   readonly codec?: string;
 }
 
+// The result an item is had by, and the title its item goes by.
+export type Had = { readonly result: string; readonly title?: string };
+
 // The filters `selectResults` takes (refs.ts, ResultWhere).
 export type ResultWhere = typeof ResultWhereSchema.strict.Type;
 // The items the lists hold, nested lists included, each once.
@@ -2281,6 +2284,27 @@ export const makeLibrary = (
         state: best(perKind.map((j) => j.state)),
         had: perKind.some((j) => j.had !== undefined),
       };
+    });
+  // The result that makes `judgeEntry` say an item is had under "as served"
+  // and Arroxy's shipped duplicates choice, one whose files are there before
+  // one on a drive that is away, the newest of those, with its item's title
+  // when it has one.
+  const hadResultOf = (item: { readonly site: string; readonly id: string }) =>
+    Effect.gen(function* () {
+      const each = yield* Effect.forEach(yield* kindsOf(item), ({ kind }) =>
+        hadOf(item, kind, undefined, SHIPPED_DUPLICATES),
+      );
+      const had = each.flatMap((h) => (h.had === undefined ? [] : [h.had]));
+      const top = best(had.map((h) => h.state));
+      const ids = had.filter((h) => h.state === top).map((h) => h.r.id);
+      const [one] = yield* sql<{ id: string }>`
+        SELECT id FROM library_results WHERE id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))
+        ORDER BY made DESC LIMIT 1`;
+      if (one === undefined) return undefined;
+      const [i] = yield* sql<{ title: string | null }>`
+        SELECT catalog ->> '$.title' AS title FROM library_items
+        WHERE site = ${item.site} AND id = ${item.id}`;
+      return { result: one.id, ...(i?.title == null ? {} : { title: i.title }) };
     });
   // Every kind the library has a result of, or is making, of the item,
   // part copies left out.
@@ -7015,16 +7039,19 @@ export const makeLibrary = (
     // parts: under "as served" over each kind the library has or makes of
     // the item, its best state, had when any of them is.
     judgeEntry,
-    // Whether the library has each of `items`, as `judgeEntry` judges it
-    // under "as served" and Arroxy's shipped duplicates choice: one read
-    // finds the items with any result, and only those are judged.
+    // The result the library has of each of `items`, if any, with its title
+    // (`hadResultOf`): one read finds the items with any result, and only
+    // those are judged.
     hadItems: (
       items: ReadonlyArray<{ readonly site: string; readonly id: string }>,
-    ): Effect.Effect<(item: { readonly site: string; readonly id: string }) => boolean, unknown> =>
+    ): Effect.Effect<
+      (item: { readonly site: string; readonly id: string }) => Had | undefined,
+      unknown
+    > =>
       Effect.gen(function* () {
         const keyOf = (i: { readonly site: string; readonly id: string }) =>
           JSON.stringify([i.site, i.id]);
-        const had = new Set<string>();
+        const had = new Map<string, Had>();
         if (items.length > 0)
           for (const r of yield* sql<{ item_site: string; item_id: string }>`
             SELECT DISTINCT item_site, item_id FROM library_results
@@ -7033,9 +7060,10 @@ export const makeLibrary = (
                 FROM json_each(${JSON.stringify(items.map((i) => [i.site, i.id]))}))
               AND part_copy = 0`) {
             const item = { site: r.item_site, id: r.item_id };
-            if ((yield* judgeEntry(item, "as_served", undefined)).had) had.add(keyOf(item));
+            const one = yield* hadResultOf(item);
+            if (one !== undefined) had.set(keyOf(item), one);
           }
-        return (item) => had.has(keyOf(item));
+        return (item) => had.get(keyOf(item));
       }),
     // How many of a list's item entries, and of the lists it holds, lead to
     // an item the library has as `duplicates` counts it, for a result of

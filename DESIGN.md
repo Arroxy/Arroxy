@@ -665,6 +665,7 @@ Why: adding a link is the app's one everyday job and the bar its front door, so 
 Its box holds one link, a long one wrapped to three lines at most.
 Copied links waiting for the person are one 44 px row under the box, the same for two or twenty: how many, their sites, Open and ✕; Open is the filled button while the box is empty and no paste waits, the box's Download staying in its place, disabled.
 What a pasted link's look-up found is a 52 px card, its picture beside two lines; where the bar is under 672 px it is 68 px, with a line more for its note.
+A link the person already has gets the same card before any look-up, with the title and picture of what they have, which stay until the look-up's own come.
 
 **No button waits.**
 A download button works as soon as a link is in the box.

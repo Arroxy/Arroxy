@@ -108,7 +108,7 @@ const harness = (
         Effect.sync(() => more.suggestions?.(site, words) ?? { _tag: "none" }),
       feed: () => Effect.succeed({ rows: [], gone: [], newlyGone: [] }),
       newestUpload: () => Effect.succeed(undefined),
-      results: { hadItems: () => Effect.succeed(() => false) } as never,
+      results: { hadItems: () => Effect.succeed(() => undefined) } as never,
       snapshot: db.snapshot,
     });
     const call = (method: string, json: unknown) =>

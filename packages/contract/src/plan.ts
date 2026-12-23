@@ -23,6 +23,7 @@ import {
   Pin,
   ProfileKey,
   ProfileState,
+  ResultId,
   ResultState,
   SiteKey,
   Tallied,
@@ -220,9 +221,17 @@ export const InputPlan = struct({
   // task of the item that Downloads shows (`task`, the earliest), which a
   // look-up waiting for its Download, the asking paste's own row among
   // them, never is; else `had`, the library has a result of it, as a page
-  // row's `downloaded` (`RowHave`) counts one.  A second add still goes by its duplicates
-  // choice; this only says so first.  Absent for a light plan, as `item` is.
-  verdict: opt(oneOf([tagged("in_downloads", { task: TaskId }), tagged("had", {})])),
+  // row's `downloaded` (`RowHave`) counts one: `result`, the newest whose
+  // files are there, else the newest on a drive that is away, and the
+  // `title` of what it is, so a client can name it with no look-up; an
+  // older core gives neither.  A second add still goes by its duplicates
+  // choice; this only says so first.  A light plan gives it too, though not `item`.
+  verdict: opt(
+    oneOf([
+      tagged("in_downloads", { task: TaskId }),
+      tagged("had", { result: opt(ResultId), title: opt(SiteText) }),
+    ]),
+  ),
   // The adds a person can make of this link alone, none when no
   // downloader takes it: Download, or the item and the list each said
   // outright; Download again where `verdict` is set; then Choose first and
@@ -493,7 +502,8 @@ export const Planned = annotate(
 // Absent when no link is taken, and for a subscription's draft.
 // `inputs`: a light plan's (`links` with `light`), each link as `recognize`
 // and an add's skip rules see it, with no adds of its own (`actions` empty)
-// and not what the library holds of it (`item`), `planned` then empty.
+// and not what the library holds of it beyond its `verdict` (`item`),
+// `planned` then empty.
 export const PlanAnswer = struct({
   planned: arr(Planned),
   inputs: opt(arr(InputPlan)),

@@ -5638,7 +5638,7 @@ it("plan of an input the core leaves out, or takes as an earlier one's repeat, s
   );
 });
 
-it("plan of a link you have, or one already in Downloads, says so above its plan, the latter with the command that shows that copy", async () => {
+it("plan of a link you have, or one already in Downloads, says so above its plan, the former with its title, the latter with the command that shows that copy", async () => {
   // Hand-written, modeled on PlanAnswer (plan.ts): `input.verdict`.
   const planned = (url: string, verdict: object) => ({
     offer: "none",
@@ -5653,13 +5653,13 @@ it("plan of a link you have, or one already in Downloads, says so above its plan
   });
   const r = await run(["plan", "https://x.test/a", "https://x.test/b"], () => ({
     planned: [
-      planned("https://x.test/a", { _tag: "had" }),
+      planned("https://x.test/a", { _tag: "had", result: "r_a", title: "One" }),
       planned("https://x.test/b", { _tag: "in_downloads", task: "t_b" }),
     ],
   }));
   expect(r.code).toBe(0);
   expect(r.printed).toBe(
-    "you have it already\ndownload: /out/one.mp4\nalready in Downloads, see arroxy task show t_b\ndownload: /out/one.mp4\n",
+    "you have it already\n  One\ndownload: /out/one.mp4\nalready in Downloads, see arroxy task show t_b\ndownload: /out/one.mp4\n",
   );
 });
 

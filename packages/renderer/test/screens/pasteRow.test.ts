@@ -389,7 +389,7 @@ test("a pasted video you have already downloaded makes another copy from its Dow
 
 // Bug: a link of a video you have, typed or put in the box by the clipboard watch, offered a
 // plain Download before its look-up, which ended as a duplicate.
-test("a video you have, typed into the link box or put there by the clipboard watch, reads Download again before any look-up, which makes another copy", async () => {
+test("a video you have, typed into the link box or put there by the clipboard watch, shows its title and reads Download again before any look-up, which makes another copy", async () => {
   const { page, scenario } = await journey(browser, "fresh", { everything: true, shell: true });
   const link = "http://fixture.test/item/p001";
   const copies = () => copiesOf(scenario.data, link);
@@ -406,6 +406,7 @@ test("a video you have, typed into the link box or put there by the clipboard wa
     await expect(
       page.getByText("You have it: Download again makes another copy", { exact: true }),
     ).toBeVisible();
+    await expect(pasteRow(page, "Fixture p001")).toContainText("You have it");
     await tile(page, "Download again").click();
     await expect(page.getByText(`${i + 2} downloads finished.`)).toBeVisible();
     await expect.poll(copies).toBe(i + 2);

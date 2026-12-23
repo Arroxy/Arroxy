@@ -16076,11 +16076,9 @@ export const makeTasks = (
         tasks: (i: ItemKey) => tasks(i).map((t) => t.id),
         verdict: (i: ItemKey) => {
           const task = shown(i);
-          return task !== undefined
-            ? ({ _tag: "in_downloads", task } as const)
-            : had(i)
-              ? ({ _tag: "had" } as const)
-              : undefined;
+          if (task !== undefined) return { _tag: "in_downloads", task } as const;
+          const one = had(i);
+          return one === undefined ? undefined : ({ _tag: "had", ...one } as const);
         },
       };
     });
@@ -16334,7 +16332,7 @@ export const makeTasks = (
       return out;
     });
   // Each input's plan, with what a new add of it would repeat; `light`
-  // leaves out what the library and the queue hold for its item, which
+  // leaves out what else the library and the queue hold for its item, which
   // reads the database per link.
   const inputPlans = (inputs: ReadonlyArray<Obj>, light = false) =>
     Effect.gen(function* () {

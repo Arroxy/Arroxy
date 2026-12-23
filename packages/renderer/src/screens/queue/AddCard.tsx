@@ -1,6 +1,8 @@
 // What the look-up of the box's one link found, above the bar's tiles: its
 // picture, title, who made it and how long it runs; a list's kind and
-// size; a video in a list, its own facts and the list it is in. Its note
+// size; a video in a list, its own facts and the list it is in. A link you
+// have shows the title and picture of what you have until then, from
+// before any look-up. Its note
 // shares the facts' line, or has its own where the bar is narrow. It keeps
 // its height from the paste on, so nothing under it moves as facts come,
 // and its wait follows DESIGN.md's ladder: nothing under 0.1 s, then the
@@ -63,19 +65,25 @@ function useItemPicture(item: { readonly site: string; readonly id: string } | u
  * the link, named while nothing is known; `kind`: what the link names
  * before the look-up says, for the wait's words; `verdict`: what the core
  * says a new add of the link would repeat, a copy in Downloads, which
- * `show` opens, or a result the library has.
+ * `show` opens, or a result the library has, whose title and the picture of
+ * whose `item` stand in until the look-up gives its own.  `idle`: the link
+ * waits for a press, with no look-up on its way.
  */
 export function AddCard({
   t,
   link,
   kind,
   verdict,
+  item,
+  idle = false,
   show,
 }: {
   t: Task | undefined;
   link: string;
   kind: Kind | undefined;
   verdict: Verdict | undefined;
+  item?: { readonly site: string; readonly id: string } | undefined;
+  idle?: boolean;
   show: (task: string) => void;
 }) {
   const x = useText();
@@ -84,11 +92,16 @@ export function AddCard({
   const actionText = useActionText();
   const statusText = useStatusText();
   const statusId = useId();
-  const looking = t === undefined || looksUp(t);
+  const looking = !idle && (t === undefined || looksUp(t));
   const cue = useWaited(looking, 100);
   const spin = useWaited(looking, 1000);
   const named = t?.summary?.named;
-  const picture = useItemPicture(named?.item);
+  const had = verdict?._tag === "had" ? verdict : undefined;
+  // Nothing of the look-up's own to show yet.
+  const untitled = t === undefined || (looking && !hasTitle(t));
+  // What the library has stands in for a title the look-up hasn't given.
+  const stands = had !== undefined && (t === undefined || !hasTitle(t));
+  const picture = useItemPicture(stands ? item : named?.item);
   const listed = t?.summary?.list;
   const st = t ? statusOf(t) : undefined;
   const lookedUp = st?.key === "status.lookedUp";
@@ -250,7 +263,7 @@ export function AddCard({
       aria-describedby={statusId}
       className="relative flex h-17 items-center gap-3 overflow-hidden rounded-md bg-muted/40 px-2 py-1 @2xl/paste:h-13"
     >
-      {t && !looking ? (
+      {picture || (t && !looking) ? (
         picture ? (
           <div
             className="relative aspect-video w-20 @2xl/paste:w-16 shrink-0 overflow-hidden rounded-md"
@@ -266,7 +279,7 @@ export function AddCard({
             <ListVideo className="size-5 text-muted-foreground" />
           </div>
         ) : (
-          <Thumb t={t} className="aspect-video w-20 @2xl/paste:w-16" />
+          t && <Thumb t={t} className="aspect-video w-20 @2xl/paste:w-16" />
         )
       ) : (
         <div
@@ -277,28 +290,52 @@ export function AddCard({
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col text-xs text-muted-foreground">
-        {t === undefined || (looking && !hasTitle(t)) ? (
+        {untitled ? (
           <>
-            <bdi dir="ltr" className="block h-5 truncate font-mono leading-5">
-              {link}
-            </bdi>
-            <span
-              id={statusId}
-              className={cn(
-                "block leading-4",
-                quiet ? "line-clamp-2 h-8" : "h-4 truncate",
-                !cue && !quiet && "invisible",
-              )}
-            >
-              {quietWords ?? x.t("add.lookingUpKind", { kind: listed?.kind ?? kind ?? "link" })}
-            </span>
-            <span className={cn("@2xl/paste:hidden", quiet ? "h-2" : "h-6")} aria-hidden />
+            {had?.title === undefined ? (
+              <bdi dir="ltr" className="block h-5 truncate font-mono leading-5">
+                {link}
+              </bdi>
+            ) : (
+              <span className="block h-5 truncate text-sm leading-5 font-medium text-foreground">
+                <bdi>{had.title}</bdi>
+              </span>
+            )}
+            {idle && verdict ? (
+              <>
+                {/* The looked-up card's line of facts, so the title keeps its place. */}
+                <span className="h-4 @2xl/paste:hidden" aria-hidden />
+                <span id={statusId} role="status" className="flex h-6 items-center">
+                  <VerdictNote v={verdict} show={show} />
+                </span>
+              </>
+            ) : (
+              <span
+                id={statusId}
+                className={cn(
+                  "block leading-4",
+                  quiet ? "line-clamp-2 h-8" : "h-4 truncate @2xl/paste:h-6 @2xl/paste:leading-6",
+                  !cue && !quiet && "invisible",
+                )}
+              >
+                {/* The picture has the place of the wait's own spinner. */}
+                {spin && picture && !quiet ? (
+                  <Spinner className="me-1.5 inline size-3.5 align-[-0.2em]" aria-hidden />
+                ) : null}
+                {quietWords ?? x.t("add.lookingUpKind", { kind: listed?.kind ?? kind ?? "link" })}
+              </span>
+            )}
+            {idle ? null : (
+              <span className={cn("@2xl/paste:hidden", quiet ? "h-2" : "h-6")} aria-hidden />
+            )}
           </>
         ) : (
           <>
             <span className="block h-5 truncate text-sm leading-5 font-medium text-foreground">
               {named?.title !== undefined ? (
                 <bdi>{named.title}</bdi>
+              ) : stands && had.title !== undefined ? (
+                <bdi>{had.title}</bdi>
               ) : (
                 <TaskTitle t={t} title={titleOf(t)} />
               )}
@@ -333,9 +370,7 @@ export function AddCard({
           </>
         )}
       </div>
-      {st && t !== undefined && !(looking && !hasTitle(t)) ? (
-        <StatusBar s={st} className="absolute inset-x-2 bottom-1" />
-      ) : null}
+      {st && !untitled ? <StatusBar s={st} className="absolute inset-x-2 bottom-1" /> : null}
     </div>
   );
 }

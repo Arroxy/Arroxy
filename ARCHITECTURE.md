@@ -1156,7 +1156,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A contract test fails for any string the core sends that is neither, so a field added later can't slip through unmarked.
   Why: a site's text can carry instructions, and only the core knows which fields came from a site, so a client that must treat it as data, such as an agent's adapter, keeps no list of its own.
 - **Only the core says what a link is:** `plan` returns, without asking the site, each link's site, whether a downloader takes it, whether it names an item, a list or both, which links of a paste repeat an earlier one, leading to the same download before any answer, and, for a link whose item `recognize` names, that item's state in the library and its unended tasks.
-  It adds the verdict a client shows for such a link: already in Downloads, naming that copy, or had (`InputPlan.verdict`).
+  It adds the verdict a client shows for such a link: already in Downloads, naming that copy, or had, naming the result (`InputPlan.verdict`).
   A client finds the links in a text itself and sends only them, and shows the verdict as the core gives it, never working one out from the item's state.
   Why: a re-pasted link shows as in Downloads or had before it becomes a task, the same in every client, with the asking paste's own look-up never counted as a copy, and the rest of a copied text, a password included, never leaves the device.
 - **An add of a link the verdict calls already in Downloads asks first, and adding a repeated link again makes another copy:** `add` leaves it out, and each copy of it in the call, and a look-up's Download leaves its task looked up, each with the skip `in_downloads` naming that copy, unless the call says `again` (Add it again);

@@ -6304,7 +6304,7 @@ it.effect(
 // A light plan is for a text or file of thousands of links (contract
 // `PlanPayload`), asked of them all at once: each link's verdict is its own.
 it.effect(
-  "a light plan of several links says which is in Downloads and which you have, each on its own link, and nothing of the rest",
+  "a light plan of several links says which is in Downloads and which you have, by its title and result, each on its own link, and nothing of the rest",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -6314,7 +6314,7 @@ it.effect(
       });
       yield* h.probe(rich(), "fake.test", "/two");
       yield* h.fetched(yield* Queue.take(h.fetches));
-      yield* h.until(had.id, (r) => r["state"]["_tag"] === "done");
+      const done = yield* h.until(had.id, (r) => r["state"]["_tag"] === "done");
       const copy = yield* h.add({ choices: { folder: h.drive.point, "embed.cover": false } });
       const links = [
         "https://fake.test/n0",
@@ -6332,7 +6332,7 @@ it.effect(
         undefined,
         { _tag: "in_downloads", task: copy.id },
         undefined,
-        { _tag: "had" },
+        { _tag: "had", result: done["result"]["ref"]["id"], title: rich().catalog["title"] },
         undefined,
       ]);
     }),

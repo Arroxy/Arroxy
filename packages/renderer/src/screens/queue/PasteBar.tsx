@@ -738,7 +738,7 @@ function Panel({
     first === undefined
       ? undefined
       : t
-        ? JSON.stringify(first.input) === JSON.stringify(t.input)
+        ? isOf(first, t)
           ? first
           : undefined
         : first.input._tag === "link" && first.input.url === current
@@ -764,10 +764,7 @@ function Panel({
   const total = t?.summary?.list?.total;
   // What the core says a new add of the card's link would repeat, from the plan of that link:
   // the paste's while the answer is for its link, not one kept from before.
-  const verdict =
-    ip?.verdict && (t === undefined || JSON.stringify(ip.input) === JSON.stringify(t.input))
-      ? ip.verdict
-      : undefined;
+  const verdict = ip?.verdict && (t === undefined || isOf(ip, t)) ? ip.verdict : undefined;
   // A verdict's Show opens the copy in Downloads in the details.
   const show = (task: string) => onChoose([task], task);
   const missing = missingOf(t);
@@ -1032,6 +1029,8 @@ function Panel({
   if (missing) does = x.t("add.does.missing");
   if (kind === "none" || failed) does = null;
   const typedOne = !mine && cardLink === undefined && links.length === 1 ? sayOf(ip) : undefined;
+  // A link you have gets the card before any press: its title and picture say what you have.
+  const typedHad = typedOne?._tag === "verdict" && typedOne.verdict._tag === "had";
   // What the core left out of the last Download: in the paste's pane while it is open, as it
   // covers the bar on a narrow window, else under the tiles.
   // When it is about the card's own verdict, one line: the card leaves its own Already in
@@ -1052,16 +1051,18 @@ function Panel({
   const paneSays = several && side.shows === "paste";
   return (
     <>
-      {cardLink !== undefined ? (
+      {cardLink !== undefined || typedHad ? (
         <AddCard
           t={t}
-          link={cardLink}
+          link={cardLink ?? links[0]!}
           kind={listKind}
           verdict={ownVerdict && repeatNote !== undefined ? undefined : verdict}
+          item={ip?.item?.key}
+          idle={typedHad}
           show={show}
         />
       ) : null}
-      {typedOne ? (
+      {typedOne && !typedHad ? (
         <p
           className="flex flex-wrap items-center gap-2 px-1 text-xs text-muted-foreground"
           role="status"
@@ -1503,6 +1504,11 @@ const aboutOf = (rows: ReadonlyArray<Task>, asked: ReadonlyMap<string, Size>) =>
   const own = asked.size === 1 ? rows.filter((t) => asked.has(t.add)) : [];
   return own.length === 1 ? titleOf(own[0]!) : undefined;
 };
+
+// Whether plan `i` is of task `t`'s link, which the core keeps cleaned.
+const isOf = (i: InputPlan, t: Task) =>
+  JSON.stringify(i.input) === JSON.stringify(t.input) ||
+  (i.cleaned !== undefined && t.input._tag === "link" && t.input.url === i.cleaned);
 
 type Say =
   | { readonly _tag: "notTaken"; readonly why?: InputPlan["ignored"] }

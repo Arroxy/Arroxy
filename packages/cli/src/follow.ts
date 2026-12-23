@@ -1610,7 +1610,11 @@ export const planCommand = (view: SchemaView) => {
         };
         const verdictLine = (v: NonNullable<(typeof answer.planned)[number]["input"]>["verdict"]) =>
           v?._tag === "had"
-            ? [say("follow.verdict", { verdict: "had", command: "" })]
+            ? [
+                say("follow.verdict", { verdict: "had", command: "" }),
+                // What it is, unless it has no title or an older core didn't say.
+                ...(v.title === undefined ? [] : [`  ${v.title}`]),
+              ]
             : v?._tag === "in_downloads"
               ? [
                   say("follow.verdict", {
