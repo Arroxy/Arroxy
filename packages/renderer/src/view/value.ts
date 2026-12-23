@@ -91,6 +91,7 @@ export const valueText = (x: ValueWords, key: Key, v: unknown): string => {
     return v.length ? names(v as ReadonlyArray<string>) : x.t("code.choice.none");
   if (key === "filter.title")
     return ((v as { matches?: ReadonlyArray<string> }).matches ?? []).join(", ");
+  if (key === "fileName") return (v as { text?: string }).text ?? "";
   if (typeof v === "string" && key === "folder") {
     // A place by its words, true on every OS, with the folder the core has
     // for it as served (never joined with the folders under it here: the

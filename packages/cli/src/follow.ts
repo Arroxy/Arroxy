@@ -14,7 +14,7 @@ import { linksFoundIn, typedLink } from "@arroxy/client/links";
 import { actsUnder } from "@arroxy/client/question";
 import type { SchemaView } from "@arroxy/client/schema";
 import { answerSlot, type Fill, listedEntries, slotNeeding } from "@arroxy/client/slots";
-import type { Coded } from "@arroxy/client/text";
+import { type Coded, codeKey } from "@arroxy/client/text";
 import { commandLine } from "@arroxy/os/commandLine";
 import { coreStopped, dataFolder } from "./core.ts";
 import { Core, refused } from "./fixed.ts";
@@ -38,7 +38,7 @@ import {
 } from "./out.ts";
 import { type FieldFlags, fieldFlags, overFlags } from "./flags.ts";
 import { actionText, noticesText, reportWrite, sizeSkip, sizeText, skipLines } from "./report.ts";
-import { language, say } from "./say.ts";
+import { language, say, wordsFor } from "./say.ts";
 import { howManyValue, keepValue, lengthOf, setPairs, stateOf, usage, usageSay } from "./values.ts";
 import { noticeLines, Offered, recordName, type TaskWait, Wording } from "./words.ts";
 
@@ -1845,9 +1845,20 @@ export const planCommand = (view: SchemaView) => {
                       return say("follow.output", {
                         output: n.output,
                         fallback: n.output.replaceAll("_", " "),
-                        path: String(n.path ?? n.segments.map((x) => segment(x as Obj)).join("")),
+                        path: String(
+                          n.path ??
+                            (n.cleaned || n.shortened ? n.stem : undefined) ??
+                            n.segments.map((x) => segment(x as Obj)).join(""),
+                        ),
                       });
                     }),
+                    ...p.names.flatMap((n) =>
+                      (["taken", "cleaned", "shortened"] as const).flatMap((r) =>
+                        n[r]
+                          ? [`  ${wordsFor()(codeKey("fileName", r), { defaultValue: r })}`]
+                          : [],
+                      ),
+                    ),
                     ...(lookingUp ? [] : unreadLines(p.names)),
                     ...p.needs.map((x) => `  ${say("follow.needs", { what: w.code("need", x) })}`),
                     ...p.notices.flatMap((x) =>

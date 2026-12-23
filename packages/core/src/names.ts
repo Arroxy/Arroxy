@@ -38,6 +38,9 @@ export type Segment =
       readonly text: string;
       readonly field: NameFieldName;
       readonly state: "present" | "missing" | "unknown";
+      // The name a person typed for the file, which shortens as far as it
+      // must, where a site's title keeps enough to tell it by.
+      readonly typed?: true;
     };
 
 export interface FitTo {
@@ -124,6 +127,7 @@ const cut = (s: string, maxBytes: number, maxUnits: number) => {
 interface Tok {
   readonly literal: boolean;
   readonly field?: NameFieldName;
+  readonly typed?: true;
   graphemes: ReadonlyArray<string>;
   keep: number; // how many of its graphemes the rendering takes
 }
@@ -141,7 +145,13 @@ const levelsOf = (segments: ReadonlyArray<Segment>): Array<Array<Tok>> => {
     }
     // An unknown field fits as a missing one: the shortest it can be.
     const g = s.state === "present" ? split(clean(s.text)) : [];
-    levels.at(-1)!.push({ literal: false, field: s.field, graphemes: g, keep: g.length });
+    levels.at(-1)!.push({
+      literal: false,
+      field: s.field,
+      ...(s.typed === undefined ? {} : { typed: s.typed }),
+      graphemes: g,
+      keep: g.length,
+    });
   }
   return levels;
 };
@@ -253,7 +263,8 @@ const shrink = (
 // Fits a rendered name under `to.folder`.  When it doesn't fit, the file
 // level shortens first, its optional fields each down to 12 characters,
 // then its title down to 40; then the folders' optional fields down to 12;
-// last, the folders' titles down to 40.  Those minimums count bytes on a
+// last, the folders' titles down to 40.  A name a person typed shortens as
+// far as it must.  Those minimums count bytes on a
 // volume with a learned limit.  The id, numbers and dates never shorten,
 // and no field shortens to nothing: what can't fit that way is too long.
 export const fit = (segments: ReadonlyArray<Segment>, to: FitTo): Fitted => {
@@ -292,7 +303,11 @@ export const fit = (segments: ReadonlyArray<Segment>, to: FitTo): Fitted => {
   // Each phase: the fields it shortens, at one level, and their floor.
   const phases = [
     { level: last, toks: fieldsOf(last, optional), floor: FIELD_FLOOR },
-    { level: last, toks: fieldsOf(last, (f) => f === "title"), floor: TITLE_FLOOR },
+    {
+      level: last,
+      toks: fieldsOf(last, (f) => f === "title"),
+      floor: levels[last]!.some((t) => t.typed) ? 1 : TITLE_FLOOR,
+    },
     ...folders.map((i) => ({ level: i, toks: fieldsOf(i, optional), floor: FIELD_FLOOR })),
     ...folders.map((i) => ({
       level: i,
@@ -350,6 +365,43 @@ export const numbered = (stem: string, n: number) => (n === 1 ? stem : `${stem} 
 export const titleOnly = (stem: string): ReadonlyArray<Segment> => [
   { text: stem, field: "title", state: "present" },
 ];
+
+// The endings a download's main files have: what Arroxy makes, and what a
+// site serves as an image or a document.
+const endings: ReadonlySet<string> = new Set(
+  (
+    "mp4 m4v mov mkv webm ogv m4a mp3 opus ogg flac wav jpg jpeg jpe png gif webp avif heic " +
+    "bmp jxl cbz zip pdf epub srt vtt ass lrc"
+  ).split(" "),
+);
+// No file name comes near it, and a longer text costs only time.
+const TYPED_MAX = 1000;
+// The name a person typed for one file, as the one field of its level: its
+// text less one ending such a file has, since the file gets its own, whose
+// container only delivery knows for sure; and whether making it safe
+// changes it.  None when nothing of it is left, which is the pattern's name.
+export const typedName = (
+  text: string,
+): { readonly text: string; readonly cleaned: boolean } | undefined => {
+  const typed = text.slice(0, TYPED_MAX).normalize("NFC").trim();
+  const dot = typed.lastIndexOf(".");
+  const ended = dot >= 0 && endings.has(typed.slice(dot + 1).toLowerCase());
+  const name = ended ? typed.slice(0, dot).trimEnd() : typed;
+  const safe = cut(clean(name), Infinity, Infinity);
+  return safe === "" ? undefined : { text: name, cleaned: safe !== name };
+};
+
+// `name` with what follows its last `/` replaced by `stem`: the folders the
+// pattern makes stay.
+export const nameAs = (name: ReadonlyArray<Segment>, stem: string): ReadonlyArray<Segment> => {
+  const last = name.findLastIndex((s) => s.field === undefined && s.text.includes("/"));
+  const at = name[last]?.text.lastIndexOf("/") ?? -1;
+  return [
+    ...name.slice(0, Math.max(0, last)),
+    ...(last < 0 ? [] : [{ text: name[last]!.text.slice(0, at + 1) }]),
+    { text: stem, field: "title", state: "present", typed: true },
+  ];
+};
 
 // A chapter's file name, inside the folder named after its result's stem:
 // its number, zero-padded to the width of the last (two digits at least),

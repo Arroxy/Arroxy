@@ -4039,6 +4039,20 @@
       "note": "Button that starts the download with the chosen options.",
       "limit": 15
     },
+    "fileName": {
+      "saves": {
+        "text": "Saves as {name}",
+        "note": "Line under the field where a person types a name for a download's file, when the file will be called something else. {name} is the name it will have, with its ending, such as “Talk (2).mp4”. A reason follows."
+      },
+      "back": {
+        "text": "Back to Arroxy's name",
+        "note": "Button in the field where a person types a name for a download's file: drops the typed name, so the file gets the one Arroxy gives it. Tooltip and accessible name."
+      },
+      "ending": {
+        "text": "File ending {ending}",
+        "note": "Accessible name of the text at the end of the file name field that can't be edited. {ending} is the file's ending with its dot, such as .mp4."
+      }
+    },
     "addEntries": {
       "text": "{count, plural, =0 {Download} one {Download # {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}}} other {Download # {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}}}}",
       "note": "Button that starts downloading the selected items. {count} is how many are selected. With none selected it just says Download. {entryWord} picks the noun for what the list holds (videos, tracks, posts, items), worded inside this sentence; each branch words it in the form {count} needs."

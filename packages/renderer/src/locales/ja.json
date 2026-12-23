@@ -1125,6 +1125,11 @@
     "find": "タイトルで検索",
     "lookingUp": "解析中…",
     "download": "ダウンロード",
+    "fileName": {
+      "saves": "{name} として保存されます",
+      "back": "Arroxy が付ける名前に戻す",
+      "ending": "ファイルの拡張子 {ending}"
+    },
     "addEntries": "{count, plural, =0 {ダウンロード} other {{entryWord, select, videos {動画} tracks {トラック} posts {投稿} items {アイテム} other {アイテム}} # 件をダウンロード}}",
     "discard": "ダウンロードしない",
     "discardHint": "この質問の対象は何もダウンロードしません",

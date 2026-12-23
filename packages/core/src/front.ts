@@ -29,7 +29,6 @@ import {
   Layer,
   LayerPatch,
   ProfileLayerPatch,
-  takesNone,
   TypeLayerPatch,
 } from "@arroxy/contract/choices";
 import type { Def } from "@arroxy/contract/codec";
@@ -88,7 +87,7 @@ import {
   type ResultWhere,
 } from "./library.ts";
 import type { EncoderNumbers, EncoderRow } from "./media.ts";
-import { isBuilt, libraryTypes } from "./planner.ts";
+import { isBuilt, libraryTypes, ofOneLink } from "./planner.ts";
 import {
   everyDefaults,
   type Item as SettingsItem,
@@ -203,19 +202,16 @@ const inputsNotBuilt = (inputs: ReadonlyArray<{ readonly _tag: string }>, at: Pa
   return undefined;
 };
 
-// `none` on an add of several links, at `at`: it is one download's own
-// (contract `None`), so `add` refuses it, and so does the plan of an add.
-const noneOnSeveral = (inputs: ReadonlyArray<unknown>, choices: Obj | undefined, at: Path) => {
-  const k =
-    inputs.length > 1
-      ? Object.keys(choices ?? {}).find((c) => choices?.[c] === "none" && takesNone(c))
-      : undefined;
-  return k === undefined
+// A choice of one download's own on an add of several links, at `at`:
+// `add` refuses it, and so does the plan of an add (`ofOneLink`).
+const ownOnSeveral = (inputs: ReadonlyArray<unknown>, choices: Obj | undefined, at: Path) => {
+  const own = inputs.length > 1 ? ofOneLink(choices) : undefined;
+  return own === undefined
     ? undefined
     : ({
         _tag: "invalid",
         message: refusals.invalid.message,
-        problems: [{ path: [...at, k], ...said("none_one_link") }],
+        problems: [{ path: [...at, own.key], ...said(own.code) }],
       } satisfies Refusal);
 };
 
@@ -1905,7 +1901,7 @@ export const makeFront = (deps: {
           return yield* refuse(notBuilt(["choices", k], `the ${k} choice`));
       const inputs = p["inputs"] as ReadonlyArray<{ _tag: string; url?: string; id?: string }>;
       const unbuilt =
-        inputsNotBuilt(inputs, ["inputs"]) ?? noneOnSeveral(inputs, choices, ["choices"]);
+        inputsNotBuilt(inputs, ["inputs"]) ?? ownOnSeveral(inputs, choices, ["choices"]);
       if (unbuilt !== undefined) return yield* refuse(unbuilt);
       const { page, ...payload } = p;
       const acting = inputs.findIndex((i) => i._tag === "result");
@@ -2134,7 +2130,7 @@ export const makeFront = (deps: {
         const inputs = (of["inputs"] as ReadonlyArray<{ _tag: string }> | undefined) ?? [];
         const unbuilt =
           inputsNotBuilt(inputs, ["of", "inputs"]) ??
-          noneOnSeveral(inputs, of["choices"] as Obj | undefined, ["of", "choices"]);
+          ownOnSeveral(inputs, of["choices"] as Obj | undefined, ["of", "choices"]);
         if (unbuilt !== undefined) return yield* refuse(unbuilt);
         const { _tag, ...draft } = of;
         const c = yield* checkChoices(draft["choices"] as Obj | undefined, Layer, [

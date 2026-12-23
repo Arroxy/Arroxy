@@ -688,6 +688,8 @@ export const makingKey = (site: string, id: string) => `making:${site}/${id}`;
 const NAME_FLOOR = 64;
 // How many times one delivery may choose its stem again before it gives up.
 const CHOICES = 32;
+// How many numbers a plan tries before it says no name it would get.
+const FORECAST_NUMBERS = 20;
 // How long a delivery a quiet volume held up waits before it tries again,
 // as a folder's offline hold does.
 const RETRY_MS = 30_000;
@@ -1951,6 +1953,47 @@ export const makeLibrary = (
         .map((d) => path.basename(d));
       return new Set([...there, ...reserved].map(clashKey));
     });
+
+  // The number a file `stem` + `ending` would get in `dir` were it delivered
+  // now, 1 while its name is free: a forecast for `plan`, since a delivery
+  // that comes first takes the name.  It looks only at the names it would
+  // use, never lists the folder: a long listing on a slow drive passes the
+  // guard, which marks the drive offline.  So a name that differs only in
+  // case on a volume that tells them apart, or an extra's name taken, is
+  // missed.  None when the folder gives no answer, or every number tried is
+  // taken.  `task`: the one the file is of, for which a name its delivery or
+  // its result has is its own.
+  const numberFor = (dir: string, stem: string, ending: string, task?: string) =>
+    Effect.gen(function* () {
+      const v = yield* host.volumeOf(dir);
+      const key = clashKey(path.join(v.within));
+      const own = new Set(
+        task === undefined
+          ? []
+          : (yield* sql<{ stem: string }>`
+              SELECT stem FROM library_making
+                WHERE task = ${task} AND stem IS NOT NULL AND stem_volume = ${v.key}
+              UNION SELECT stem FROM library_results
+                WHERE task = ${task} AND deleted IS NULL AND volume = ${v.key}`).map((r) =>
+              clashKey(r.stem),
+            ),
+      );
+      const held = new Set(
+        (yield* sql<{ dest: string; task: string }>`
+          SELECT dest, task FROM library_making_files WHERE volume = ${v.key}`)
+          .filter((r) => r.task !== task && clashKey(path.dirname(r.dest)) === key)
+          .map((r) => clashKey(path.basename(r.dest))),
+      );
+      for (let n = 1; n <= FORECAST_NUMBERS; n++) {
+        const s = numbered(stem, n);
+        if (own.has(clashKey(path.join(v.within, s)))) return n;
+        let free = true;
+        for (const name of [`${s}${ending}`, s])
+          free &&= !held.has(clashKey(name)) && !(yield* disk.exists(path.join(dir, name)));
+        if (free) return n;
+      }
+      return undefined;
+    }).pipe(Effect.catch(() => Effect.succeed(undefined)));
 
   // The link whose files are marked as downloaded from the internet
   // (`markDownloaded`): any but a file on the user's own disk.
@@ -6408,6 +6451,7 @@ export const makeLibrary = (
     // Where a result's files would go now, placing nothing: for `plan`,
     // whose path it shows, and a names change on a task past `begin`.
     placeOf,
+    numberFor,
 
     // A result's media file as recorded, its path within its volume (the
     // shortest, as `reworkable` takes it): for a caller that puts it where
@@ -7860,6 +7904,7 @@ const StoredSegment = Schema.Union([
     text: Str,
     field: NameField.strict,
     state: Schema.Literals(["present", "missing", "unknown"]),
+    typed: optional(Schema.Literal(true)),
   }),
   Schema.Struct({ text: Str, field: optional(Schema.Undefined) }),
 ]);

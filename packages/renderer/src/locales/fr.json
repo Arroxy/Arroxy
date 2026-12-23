@@ -1125,6 +1125,11 @@
     "find": "Filtrer par titre",
     "lookingUp": "Analyse en cours…",
     "download": "Télécharger",
+    "fileName": {
+      "saves": "Sera enregistré sous le nom {name}",
+      "back": "Revenir au nom donné par Arroxy",
+      "ending": "Extension du fichier {ending}"
+    },
     "addEntries": "{count, plural, =0 {Télécharger} one {Télécharger # {entryWord, select, videos {vidéo} tracks {piste} posts {publication} items {élément} other {élément}}} many {Télécharger # {entryWord, select, videos {de vidéos} tracks {de pistes} posts {de publications} items {d’éléments} other {d’éléments}}} other {Télécharger # {entryWord, select, videos {vidéos} tracks {pistes} posts {publications} items {éléments} other {éléments}}}}",
     "discard": "Ne pas télécharger",
     "discardHint": "Rien de ce que couvre cette question ne sera téléchargé",

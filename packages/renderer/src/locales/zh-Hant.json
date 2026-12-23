@@ -1125,6 +1125,11 @@
     "find": "依標題尋找",
     "lookingUp": "正在查詢…",
     "download": "下載",
+    "fileName": {
+      "saves": "將儲存為 {name}",
+      "back": "恢復為 Arroxy 提供的名稱",
+      "ending": "副檔名 {ending}"
+    },
     "addEntries": "{count, plural, =0 {下載} other {下載 # {entryWord, select, videos {部影片} tracks {首曲目} posts {篇貼文} items {個項目} other {個項目}}}}",
     "discard": "不要下載",
     "discardHint": "不下載此提問涉及的任何內容",

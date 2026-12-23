@@ -550,6 +550,7 @@
     "built_in_profile_key": "Schlüssel, die mit {prefix} beginnen, sind die integrierten Profile von Arroxy",
     "inherit_needs_built_in_value": "inherit weicht nur einem Wert, den das integrierte Profil festlegt",
     "none_one_link": "none schaltet eine Option für den Download eines einzelnen Links aus, nicht für das Hinzufügen mehrerer Links",
+    "file_name_one_link": "ein Dateiname gilt für den Download eines einzelnen Links, nicht für das Hinzufügen mehrerer Links",
     "template_unmatched_close": "Eine schließende Klammer „'}'“ ohne Gegenstück",
     "template_unmatched_open": "Eine öffnende Klammer „'{'“ ohne Gegenstück",
     "template_illegal_character": "{character}, das kein Dateiname enthalten kann",
@@ -611,7 +612,9 @@
     "not_covered": "SponsorBlock deckt diese Website nicht ab",
     "on_a_part": "Nicht verwendet, wenn nur ein Teil des Videos heruntergeladen wird",
     "no_cut": "Nur verwendet, um einen Teil oder die Segmente von SponsorBlock herauszuschneiden",
-    "no_convert_codec": "Nur verwendet mit AV1, H.264 oder H.265 als Video-Codec"
+    "no_convert_codec": "Nur verwendet mit AV1, H.264 oder H.265 als Video-Codec",
+    "list_has_files": "Nicht verwendet für eine Liste, da jede ihrer Dateien einen eigenen Namen braucht",
+    "named_beside": "Hier nicht verwendet: Die Datei wird nach der Datei benannt, neben der sie gespeichert wird"
   },
   "editable": {
     "changes_now": "Wirkt sofort",
@@ -1024,7 +1027,7 @@
       },
       "folder": "Ordner",
       "names": {
-        "item": "Dateiname",
+        "item": "Dateinamensvorlage",
         "list": "Listenordner",
         "channel": "Kanalordner",
         "album": "Albumordner",
@@ -1034,6 +1037,7 @@
         "series": "Serienordner",
         "uploader": "Uploader-Ordner"
       },
+      "fileName": "Dateiname",
       "entries": "Welche Elemente",
       "howMany": "Wie viele",
       "order": "Reihenfolge",
@@ -1438,6 +1442,11 @@
       "direct": "Direkt",
       "proxy": "Über den Proxy {url}"
     }
+  },
+  "fileName": {
+    "taken": "Dieser Name ist im Ordner bereits vergeben, daher erhält diese Datei eine Nummer.",
+    "cleaned": "Ein Dateiname kann nicht alles enthalten, was Sie eingegeben haben.",
+    "shortened": "Die Eingabe war zu lang für einen Dateinamen."
   },
   "format": {
     "kbps": "{n} kbit/s",

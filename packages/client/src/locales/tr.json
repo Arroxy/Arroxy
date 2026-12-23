@@ -550,6 +550,7 @@
     "built_in_profile_key": "{prefix} ile başlayan anahtarlar Arroxy'nin yerleşik profilleridir",
     "inherit_needs_built_in_value": "inherit yalnızca yerleşik profilin belirlediği bir değere yerini bırakır",
     "none_one_link": "none, birden çok bağlantı eklenirken değil, tek bir bağlantı indirilirken bir seçeneği kapatır",
+    "file_name_one_link": "dosya adı tek bir bağlantının indirmesi içindir, birden çok bağlantı eklenirken kullanılamaz",
     "template_unmatched_close": "Eşi olmayan bir '}'",
     "template_unmatched_open": "Eşi olmayan bir '{'",
     "template_illegal_character": "{character}, hiçbir dosya adında bulunamaz",
@@ -611,7 +612,9 @@
     "not_covered": "SponsorBlock bu siteyi kapsamıyor",
     "on_a_part": "Videonun bir parçası için kullanılmaz",
     "no_cut": "Yalnızca bir parçayı veya SponsorBlock'un segmentlerini kesmek için kullanılır",
-    "no_convert_codec": "Yalnızca video kodeki AV1, H.264 veya H.265 olduğunda kullanılır"
+    "no_convert_codec": "Yalnızca video kodeki AV1, H.264 veya H.265 olduğunda kullanılır",
+    "list_has_files": "Listeler için kullanılmaz: her dosyanın kendi adı olmalıdır",
+    "named_beside": "Burada kullanılmaz: dosya, yanına kaydedildiği dosyanın adını alır"
   },
   "editable": {
     "changes_now": "Hemen değişir",
@@ -1024,7 +1027,7 @@
       },
       "folder": "Klasör",
       "names": {
-        "item": "Dosya adı",
+        "item": "Dosya adı şablonu",
         "list": "Liste klasörü",
         "channel": "Kanal klasörü",
         "album": "Albüm klasörü",
@@ -1034,6 +1037,7 @@
         "series": "Seri klasörü",
         "uploader": "Yükleyen klasörü"
       },
+      "fileName": "Dosya adı",
       "entries": "Hangi öğeler",
       "howMany": "Kaç tane",
       "order": "Sıra",
@@ -1438,6 +1442,11 @@
       "direct": "Doğrudan",
       "proxy": "{url} proxy'si üzerinden"
     }
+  },
+  "fileName": {
+    "taken": "Bu ad klasörde zaten kullanılıyor, bu yüzden bu dosyaya bir numara eklenir.",
+    "cleaned": "Yazdığınız bazı karakterler dosya adında kullanılamaz.",
+    "shortened": "Yazdığınız ad, dosya adı için çok uzundu."
   },
   "format": {
     "kbps": "{n} kbit/sn",

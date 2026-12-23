@@ -550,6 +550,7 @@
     "built_in_profile_key": "Chaves que começam com {prefix} são os perfis integrados do Arroxy",
     "inherit_needs_built_in_value": "inherit só é aceito onde o perfil embutido define um valor",
     "none_one_link": "none desativa uma opção no download de um único link, não ao adicionar vários de uma vez",
+    "file_name_one_link": "o nome do arquivo vale para o download de um único link, não ao adicionar vários de uma vez",
     "template_unmatched_close": "Um '}' sem par",
     "template_unmatched_open": "Um '{' sem par",
     "template_illegal_character": "{character}, que nenhum nome de arquivo aceita",
@@ -611,7 +612,9 @@
     "not_covered": "O SponsorBlock não cobre este site",
     "on_a_part": "Não usado para uma parte do vídeo",
     "no_cut": "Usado só para cortar uma parte ou os segmentos do SponsorBlock",
-    "no_convert_codec": "Usado só com AV1, H.264 ou H.265 como codec de vídeo"
+    "no_convert_codec": "Usado só com AV1, H.264 ou H.265 como codec de vídeo",
+    "list_has_files": "Não usado para uma lista, porque cada arquivo dela precisa ter seu próprio nome",
+    "named_beside": "Não usado aqui: o arquivo recebe o nome daquele que ele acompanha"
   },
   "editable": {
     "changes_now": "Muda agora",
@@ -1024,7 +1027,7 @@
       },
       "folder": "Pasta",
       "names": {
-        "item": "Nome do arquivo",
+        "item": "Modelo de nome do arquivo",
         "list": "Pasta da lista",
         "channel": "Pasta do canal",
         "album": "Pasta do álbum",
@@ -1034,6 +1037,7 @@
         "series": "Pasta da série",
         "uploader": "Pasta de quem enviou"
       },
+      "fileName": "Nome do arquivo",
       "entries": "Quais itens",
       "howMany": "Quantos",
       "order": "Ordem",
@@ -1102,7 +1106,7 @@
       "retry_count": "o número de novas tentativas, já que o Arroxy agora tenta novamente sozinho",
       "ffprobe_only": "seu próprio ffprobe sem seu próprio FFmpeg",
       "hotkey_unfit": "um atalho de download que o Arroxy não pode usar",
-      "template_unfit": "um padrão de nome do arquivo que o Arroxy não consegue usar",
+      "template_unfit": "um modelo de nome do arquivo que o Arroxy não consegue usar",
       "template_site": "o endereço do site nos nomes dos arquivos (agora aparece o nome curto dele, como youtube)",
       "profile_subfolder": "a subpasta de um perfil",
       "icon_unfit": "o ícone de um perfil",
@@ -1438,6 +1442,11 @@
       "direct": "Diretamente",
       "proxy": "Pelo proxy {url}"
     }
+  },
+  "fileName": {
+    "taken": "Esse nome já está em uso na pasta, então este arquivo recebe um número.",
+    "cleaned": "O nome do arquivo não pode conter tudo o que você digitou.",
+    "shortened": "O que você digitou era longo demais para o nome do arquivo."
   },
   "format": {
     "kbps": "{n} kbit/s",

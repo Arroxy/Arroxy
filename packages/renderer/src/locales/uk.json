@@ -1125,6 +1125,11 @@
     "find": "Пошук за назвою",
     "lookingUp": "Пошук…",
     "download": "Завантажити",
+    "fileName": {
+      "saves": "Збережеться як {name}",
+      "back": "Повернути ім’я, яке дає Arroxy",
+      "ending": "Розширення файлу {ending}"
+    },
     "addEntries": "{count, plural, =0 {Завантажити} one {Завантажити # {entryWord, select, videos {відео} tracks {трек} posts {допис} items {елемент} other {елемент}}} few {Завантажити # {entryWord, select, videos {відео} tracks {треки} posts {дописи} items {елементи} other {елементи}}} many {Завантажити # {entryWord, select, videos {відео} tracks {треків} posts {дописів} items {елементів} other {елементів}}} other {Завантажити # {entryWord, select, videos {відео} tracks {трека} posts {допису} items {елемента} other {елемента}}}}",
     "discard": "Не завантажувати",
     "discardHint": "Не завантажує нічого, про що йдеться в цьому запитанні",

@@ -19,6 +19,8 @@ export type Prompt = Question["prompts"][number];
 // as its formats, files or section, which no profile holds.
 const isLead = (p: Prompt) =>
   p._tag !== "choice" || p.choice === "itemOrList" || perInput(p.choice as never);
+/** The file's name, which has a field of its own above the prompts. */
+const isName = (p: Prompt) => p._tag === "choice" && p.choice === "fileName";
 /** Whether two choice values are the same value. */
 export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -106,7 +108,7 @@ export const layoutOf = (
   picks: Drafted = [],
   firstOpen = false,
 ) => {
-  const shown = prompts.filter((p) => acts(p, prompts, picks));
+  const shown = prompts.filter((p) => !isName(p) && acts(p, prompts, picks));
   const open = shown.some(isLead) || !firstOpen ? isLead : (p: Prompt) => p === shown[0];
   const at = (keep: (p: Prompt) => boolean) =>
     prompts.flatMap((p, i) => (shown.includes(p) && keep(p) ? [i] : []));

@@ -881,8 +881,8 @@ test.each(editors)(
   async ({ name, open }) => {
     const { page: p, a11y } = await journey(browser, "fresh");
     await open(p);
-    const row = p.locator('[data-found="File name"]');
-    const field = row.getByRole("textbox", { name: "File name" });
+    const row = p.locator('[data-found="File name pattern"]');
+    const field = row.getByRole("textbox", { name: "File name pattern" });
     const embed = p
       .locator("[data-found='Subtitles inside the video file']")
       .getByRole("button", { name: "Off", exact: true });

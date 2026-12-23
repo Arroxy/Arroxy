@@ -74,6 +74,7 @@ import { SaveOffer } from "@/screens/choices/SaveOffer";
 import { useTaskDetail } from "@/view/detail";
 import { useMakeDefault } from "@/view/makeDefault";
 import { FormatsPicker, type FormatsPickerProps, pickedLine, TracksPicker } from "./FormatsPicker";
+import { NameField, type PlannedName } from "./NameField";
 import { PartPicker } from "./PartPicker";
 import { MissingPicker } from "./MissingPicker";
 import { type EntriesPick, EntryList } from "./EntryList";
@@ -423,8 +424,10 @@ export function QuestionView({
   const setBase = (to: string) => setForAll(to === key ? undefined : { key: to });
   // Each pick goes in the slot the core named for its prompt, its entries to download again in theirs.
   // A choice put back to its preselection isn't sent: left alone it is `accepted`, which follows a
-  // profile for all of them, where its value would hold over it.
+  // profile for all of them, where its value would hold over it. Put back over a value saved
+  // before, it says `accepted`: the action the core composed still holds the saved one.
   const changedPicks = changedOf(q.prompts, picks);
+  const savedNow = savedChoices(q);
   // `without`: a prompt left as the core composed it.
   const fillsOf = (a: typeof answer, without?: number) =>
     (a?.slots ?? []).flatMap((sl) => {
@@ -435,7 +438,7 @@ export function QuestionView({
           ? sl.prompt !== undefined &&
             q.prompts[sl.prompt]?._tag === "choice" &&
             !changedPicks.includes(sl.prompt)
-            ? undefined
+            ? savedNow[sl.prompt] && "accepted"
             : pk?.value
           : sl.need === "again" && pk?.again?.length
             ? pk.again
@@ -705,6 +708,7 @@ export function QuestionView({
       ),
     );
   const layout = layoutOf(q.prompts, picks, quiet);
+  const nameAt = choiceAt("fileName");
   const review = layout.review.flatMap((i) => {
     const p = q.prompts[i]!;
     return p._tag === "choice" ? [{ p, i }] : [];
@@ -994,6 +998,24 @@ export function QuestionView({
         run={() => void download(false)}
         enabled={() => !holds && !!answer && !held && !sending && asking === undefined}
       />
+      {nameAt < 0 ? null : (
+        <NameField
+          typed={(picks[nameAt]?.value as { readonly text?: string } | undefined)?.text}
+          planned={
+            planFailed
+              ? undefined
+              : (drafted?.names.find((n) => n.output === "media") as PlannedName | undefined)
+          }
+          waiting={draftWait.waiting}
+          set={(text) =>
+            setPicks(
+              Object.assign([...picks], {
+                [nameAt]: text === undefined ? undefined : { value: { text } },
+              }),
+            )
+          }
+        />
+      )}
       {askedAt.length ? (
         // What to do, never how many choices: each is filled with its suggestion already.
         <p className="flex items-start gap-2 text-sm">

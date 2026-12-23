@@ -550,6 +550,7 @@
     "built_in_profile_key": "以 {prefix} 开头的键是 Arroxy 的内置预设",
     "inherit_needs_built_in_value": "inherit 只会采用内置预设所设的值",
     "none_one_link": "none 用于关闭单个链接下载的某个选项，不适用于一次添加多个链接",
+    "file_name_one_link": "文件名用于单个链接的下载，不适用于一次添加多个链接",
     "template_unmatched_close": "未配对的 '}'",
     "template_unmatched_open": "未配对的 '{'",
     "template_illegal_character": "{character}，文件名中不能包含此字符",
@@ -611,7 +612,9 @@
     "not_covered": "SponsorBlock 不覆盖此网站",
     "on_a_part": "只下载视频的一部分时不使用",
     "no_cut": "仅在按时间范围剪出某个部分，或剪去 SponsorBlock 片段时使用",
-    "no_convert_codec": "仅在视频编码为 AV1、H.264 或 H.265 时使用"
+    "no_convert_codec": "仅在视频编码为 AV1、H.264 或 H.265 时使用",
+    "list_has_files": "不用于列表，因为其中每个文件都需要有自己的名称",
+    "named_beside": "此处不使用：文件名与它所搭配的文件一致"
   },
   "editable": {
     "changes_now": "立即生效",
@@ -1024,7 +1027,7 @@
       },
       "folder": "文件夹",
       "names": {
-        "item": "文件名",
+        "item": "文件名模板",
         "list": "列表文件夹",
         "channel": "频道文件夹",
         "album": "专辑文件夹",
@@ -1034,6 +1037,7 @@
         "series": "系列文件夹",
         "uploader": "上传者文件夹"
       },
+      "fileName": "文件名",
       "entries": "要下载的项目",
       "howMany": "数量",
       "order": "顺序",
@@ -1438,6 +1442,11 @@
       "direct": "直接连接",
       "proxy": "通过代理 {url}"
     }
+  },
+  "fileName": {
+    "taken": "该名称在此文件夹中已被占用，因此此文件会加上编号。",
+    "cleaned": "文件名无法包含你输入的所有内容。",
+    "shortened": "输入的名称太长，不能用作文件名。"
   },
   "format": {
     "kbps": "{n} 千比特/秒",

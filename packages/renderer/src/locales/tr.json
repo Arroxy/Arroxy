@@ -1125,6 +1125,11 @@
     "find": "Başlığa göre ara",
     "lookingUp": "Sorgulanıyor…",
     "download": "İndir",
+    "fileName": {
+      "saves": "{name} olarak kaydedilir",
+      "back": "Arroxy'nin verdiği ada dön",
+      "ending": "Dosya uzantısı {ending}"
+    },
     "addEntries": "{count, plural, =0 {İndir} one {# {entryWord, select, videos {videoyu} tracks {şarkıyı} posts {gönderiyi} items {öğeyi} other {öğeyi}} indir} other {# {entryWord, select, videos {videoyu} tracks {şarkıyı} posts {gönderiyi} items {öğeyi} other {öğeyi}} indir}}",
     "discard": "İndirmekten vazgeç",
     "discardHint": "Bu sorunun kapsadığı hiçbir şey indirilmez",

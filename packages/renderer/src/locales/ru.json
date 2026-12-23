@@ -1125,6 +1125,11 @@
     "find": "Поиск по названию",
     "lookingUp": "Получаем сведения…",
     "download": "Загрузить",
+    "fileName": {
+      "saves": "Сохранится как {name}",
+      "back": "Вернуть имя, которое даёт Arroxy",
+      "ending": "Расширение файла {ending}"
+    },
     "addEntries": "{count, plural, =0 {Загрузить} one {Загрузить # {entryWord, select, videos {видео} tracks {трек} posts {публикацию} items {элемент} other {элемент}}} few {Загрузить # {entryWord, select, videos {видео} tracks {трека} posts {публикации} items {элемента} other {элемента}}} many {Загрузить # {entryWord, select, videos {видео} tracks {треков} posts {публикаций} items {элементов} other {элементов}}} other {Загрузить # {entryWord, select, videos {видео} tracks {трека} posts {публикации} items {элемента} other {элемента}}}}",
     "discard": "Не загружать",
     "discardHint": "Ничего из перечисленного в этом вопросе не будет загружено",

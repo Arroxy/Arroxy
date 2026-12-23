@@ -27,7 +27,7 @@ it.each([
 it("each choice's value is told in a report or kept back on purpose, a new one until someone decides", () => {
   const keptBack = Object.keys(choiceFields).filter((k) => SAID[k] === undefined);
   expect(keptBack.filter((k) => !/^(?:names|filter)\./.test(k)).sort()).toEqual(
-    ["files", "folder", "liveEnd", "quality.formats", "subtitles.tracks"].sort(),
+    ["fileName", "files", "folder", "liveEnd", "quality.formats", "subtitles.tracks"].sort(),
   );
 });
 

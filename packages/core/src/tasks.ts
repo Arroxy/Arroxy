@@ -87,7 +87,7 @@ import {
 } from "@arroxy/contract/codes";
 import { mark, oldestView, type Snapshot, startOf } from "./db.ts";
 import { clearsWords, english, fixWords, said } from "./english.ts";
-import { choiceMessages, isNamesKey, settingFields } from "@arroxy/contract/values";
+import { choiceMessages, settingFields } from "@arroxy/contract/values";
 import type { FixSource } from "./signins.ts";
 import { BUILT_IN_PREFIX, TaskSection as TaskSectionSchema } from "@arroxy/contract/base";
 import { choiceOptions, profileHolds } from "@arroxy/contract/choices";
@@ -193,7 +193,7 @@ import {
   type StepRef,
   stepId,
 } from "./model.ts";
-import type { Segment } from "./names.ts";
+import { numbered, type Segment } from "./names.ts";
 import { placeOfToken, tokenOf } from "./page-token.ts";
 import {
   type Homes,
@@ -217,7 +217,10 @@ import {
   budgetOf,
   type Change as ChangeRow,
   changes as changeRows,
+  namesPath,
+  ofOneLink,
   oneInputKeys,
+  pathChoices,
   lackedOf,
   madeFrom,
   wrongKindParams,
@@ -1266,7 +1269,9 @@ const readerStep = (key: string) => {
 // reads, but an asked one, which its answer sets, and a switch.
 const startedValues = (plan: Plan, step: string): Obj =>
   Object.fromEntries(
-    Object.entries(plan.choices).flatMap(([k, c]) =>
+    // A path is fixed whole, the folders of a pattern a typed name stands in
+    // for included.
+    [...new Map([...pathChoices(plan), ...Object.entries(plan.choices)])].flatMap(([k, c]) =>
       readerStep(k) === step && c.value !== undefined && c.asked === undefined && !switches(k)
         ? [[k, c.value] as const]
         : [],
@@ -2470,7 +2475,8 @@ export const makeTasks = (
       // list's task screens its entries") keeps under its own layer what
       // the add's and the list task's layers set about its one input and
       // `forEntry` dropped, an ask included; under an Interactive list it
-      // asks each of them.
+      // asks each of them.  A file name is left out: under a list no file
+      // takes it.
       const self = yield* lists.isSelf(t.id);
       const star = [theirs.task, theirs.add, theirs.profile?.values, theirs.defaults].find(
         (l) => l?.["*"] !== undefined,
@@ -2478,12 +2484,15 @@ export const makeTasks = (
       const kept = self
         ? {
             ...(star === "ask"
-              ? Object.fromEntries(oneInputKeys.map((k) => [k, "ask"] as const))
+              ? Object.fromEntries(
+                  oneInputKeys.filter((k) => k !== "fileName").map((k) => [k, "ask"] as const),
+                )
               : {}),
             ...Object.fromEntries(
               Object.entries({ ...theirs.add, ...theirs.task }).filter(
                 ([k, v]) =>
                   k !== "*" &&
+                  k !== "fileName" &&
                   (v !== "ask" || aboutOneInput(k)) &&
                   !(k in (listed.add ?? {})) &&
                   !(listed.list ?? []).some((l) => k in l.values),
@@ -2648,13 +2657,15 @@ export const makeTasks = (
     );
   // The home folders, the add's language, the site rules' library type for
   // the link, the stored pick and the item's key, which names read.
-  const knownOf = (t: TaskRow, a: AddRow): Known => {
+  const knownOf = (t: TaskFacts, a: AddRow): Known => {
     const r = sites().rules.recognize(inputUrl(t));
     const siteType = r._tag === "link" ? r.libraryType : undefined;
     const src = sourceOf(t);
     return {
       homes: env.homes,
       home: env.home,
+      ...(isListTask(t) ? { list: true as const } : {}),
+      ...(sourceOf(t) === undefined || remakes(t) ? {} : { copies: true as const }),
       language: a.language ?? env.locale,
       ...(siteType === undefined ? {} : { siteType }),
       ...(r._tag === "link" ? { names: r.names } : {}),
@@ -3356,7 +3367,7 @@ export const makeTasks = (
         beside: place.beside,
         item: rec.item,
       };
-      const plan = resolve(layers, offer, known);
+      const plan = resolve(layers, offer, { ...known, copies: true });
       // A remake is planned over the file's own record and the add alone,
       // its segments fetched where SponsorBlock covers the site.
       const remade = resolve(
@@ -10516,21 +10527,25 @@ export const makeTasks = (
   ) =>
     Effect.gen(function* () {
       // Every level's names, which together make the path.
-      if (Object.keys(keptOf(t)).some(isNamesKey) || (yield* namesFit(at.moved ?? t, a, at)))
+      if (Object.keys(keptOf(t)).some(namesPath) || (yield* namesFit(at.moved ?? t, a, at)))
         return "fits" as const;
       if (!dry) {
-        const names = Object.entries((yield* planOf(t, a)).choices).filter(
-          ([k, c]) => isNamesKey(k) && c.value !== undefined,
+        const names: Array<readonly [string, Kept[string]]> = pathChoices(yield* planOf(t, a)).map(
+          ([k, c]) => [k, { value: c.value, source: c.source }] as const,
         );
+        // No name typed before: an empty one keeps the pattern's.
+        if (
+          at.own?.add?.values?.["fileName"] !== undefined &&
+          !names.some(([k]) => k === "fileName")
+        )
+          names.push(["fileName", { value: { text: "" }, source: "automatic" }]);
         if (names.length > 0) {
           const steps = startedSteps(t);
           yield* writeStarted(t.id, t.epoch, {
             ...steps,
             [KEPT]: {
               ...keptOf(t),
-              ...Object.fromEntries(
-                names.map(([k, c]) => [k, { value: c.value, source: c.source }]),
-              ),
+              ...Object.fromEntries(names),
             },
           });
         }
@@ -10820,7 +10835,7 @@ export const makeTasks = (
               ? "outcome_fixed"
               : refused !== undefined
                 ? refused.code
-                : c.keys.some(isNamesKey) && !(yield* namesFit(t, a, { own: c.own }))
+                : c.keys.some(namesPath) && !(yield* namesFit(t, a, { own: c.own }))
                   ? "path_too_long"
                   : "apply",
         );
@@ -12066,13 +12081,10 @@ export const makeTasks = (
           p0.back !== undefined)
       )
         return refused("conflict", ["patch", "accept"]);
-      // `none` is one download's own (contract `None`): an add of several
-      // links holds none.
-      const none = oneInput(a)
-        ? undefined
-        : Object.keys(p0.choices ?? {}).find((k) => isNone(k, p0.choices?.[k]));
-      if (none !== undefined)
-        return refused("not_settable", ["patch", "choices", none], a.revision);
+      // An add of several links holds no choice of one download's own.
+      const own1 = oneInput(a) ? undefined : ofOneLink(p0.choices);
+      if (own1 !== undefined)
+        return refused("not_settable", ["patch", "choices", own1.key], a.revision);
       // Back to ‹profile›: the edit that unsets its rows' keys.
       if (p0.back !== undefined) {
         const r = yield* addBackRows(a, yield* tasksOfAdd(key));
@@ -12326,7 +12338,7 @@ export const makeTasks = (
           if ((yield* keepNames(now_, a, { ...at, own: yield* own(now_) }, dry)) === "kept")
             kept.add(t.id);
         });
-      if (keys.some(isNamesKey)) for (const t of ts) yield* keep(t, {});
+      if (keys.some(namesPath)) for (const t of ts) yield* keep(t, {});
       for (const [t, o] of moves) yield* keep(t, { pin: o.target });
       if (switching)
         for (const t of ts)
@@ -15626,32 +15638,56 @@ export const makeTasks = (
   // Over a sample of a link's type, each field waits on the lookup
   // (`unknown`); `path` comes once every field is known.  `work`: the
   // task's work folder, a begun one's or the one it would get.
-  const namesOf = (plan: Plan, unknown: boolean, work: string | undefined) =>
+  // `task`: the one whose file it is, none for a draft's.
+  const namesOf = (
+    plan: Plan,
+    unknown: boolean,
+    work: string | undefined,
+    task: string | undefined,
+  ) =>
     Effect.gen(function* () {
       const blind = (segs: ReadonlyArray<Segment>) =>
         segs.map((g): Segment =>
-          unknown && g.field !== undefined ? { text: "", field: g.field, state: "unknown" } : g,
+          // What the person typed is known before any lookup.
+          unknown && g.field !== undefined && g.typed !== true
+            ? { text: "", field: g.field, state: "unknown" }
+            : g,
         );
       const below = blind(plan.name);
       const folder = plan.folder.value;
       // An entry's levels below its list's go under the folder Library
       // keeps for the list, shown as it is, or as its levels render before
       // any entry placed it.
-      const placed = yield* library.placeOf({
-        folder,
-        libraryType: plan.libraryType.value,
-        ...(plan.under === undefined
-          ? {}
-          : { under: { ...plan.under, name: blind(plan.under.name) } }),
-        name: below,
-        work: work ?? workPathOf(folder, randomId("t")),
-        ...(plan.split === undefined ? {} : { split: true as const }),
-      });
+      const workAt = work ?? workPathOf(folder, randomId("t"));
+      const place = (name: ReadonlyArray<Segment>) =>
+        library.placeOf({
+          folder,
+          libraryType: plan.libraryType.value,
+          ...(plan.under === undefined
+            ? {}
+            : { under: { ...plan.under, name: blind(plan.under.name) } }),
+          name,
+          work: workAt,
+          ...(plan.split === undefined ? {} : { split: true as const }),
+        });
+      const placed = yield* place(below);
+      const instead =
+        plan.typed === undefined || unknown ? undefined : yield* place(plan.typed.pattern);
       const segments =
         placed.shown.length === 0 ? below : [...placed.shown, { text: "/" }, ...below];
-      const known =
-        plan.expected !== undefined &&
-        segments.every((g) => g.field === undefined || g.state !== "unknown");
+      const known = segments.every((g) => g.field === undefined || g.state !== "unknown");
+      const at = known && placed._tag === "fits" ? placed.name : undefined;
+      const dir = at === undefined ? "" : path.join((placed as { dir: string }).dir, ...at.dirs);
+      const expected = unknown ? undefined : plan.expected;
+      const ending = expected === undefined ? "" : `.${expected}`;
+      const number =
+        // With the ending not known yet, only a folder of chapters says what to look for.
+        at === undefined ||
+        plan.typed === undefined ||
+        (expected === undefined && plan.split === undefined)
+          ? 1
+          : yield* library.numberFor(dir, at.stem, ending, task);
+      const stem = at === undefined ? undefined : numbered(at.stem, number ?? 1);
       return {
         fits: placed._tag === "fits",
         names: [
@@ -15662,15 +15698,21 @@ export const makeTasks = (
                 ? { text: g.text }
                 : { text: g.text, field: g.field, state: g.state },
             ),
-            ...(known && placed._tag === "fits" && placed.name !== undefined
-              ? {
-                  path: path.join(
-                    placed.dir,
-                    ...placed.name.dirs,
-                    `${placed.name.stem}.${plan.expected}`,
-                  ),
-                }
-              : {}),
+            ...(stem === undefined ? {} : { stem }),
+            ...(expected === undefined ? {} : { ending: expected }),
+            ...(stem === undefined || expected === undefined
+              ? {}
+              : { path: path.join(dir, `${stem}${ending}`) }),
+            ...(plan.typed === undefined
+              ? {}
+              : {
+                  ...(instead?._tag === "fits" && instead.name !== undefined
+                    ? { pattern: instead.name.stem }
+                    : {}),
+                  ...(plan.typed.cleaned ? { cleaned: true } : {}),
+                  ...(at?.shortened === true ? { shortened: true } : {}),
+                  ...(number !== undefined && number > 1 ? { taken: true } : {}),
+                }),
           },
         ],
       };
@@ -16198,7 +16240,7 @@ export const makeTasks = (
   }) =>
     Effect.gen(function* () {
       const used = o.profile === undefined ? undefined : yield* settings.used(o.profile, o.pin);
-      const names = yield* namesOf(o.plan, o.unknownNames === true, o.work);
+      const names = yield* namesOf(o.plan, o.unknownNames === true, o.work, o.task);
       const why = o.offer === "sample" ? o.plan.order : o.plan.why;
       const folder = yield* folderView(
         o.plan.folder.value,
@@ -16922,7 +16964,17 @@ export const makeTasks = (
             const a = yield* addRow(t.add_key);
             if (a === undefined) continue;
             const onAdd = ref["_tag"] === "add" || (yield* landsOnAdd(t, a));
-            const own = yield* draftedOwn(t, a, onAdd, choices);
+            // A draft on several links' add takes no choice of one download's
+            // own, which the edit refuses.
+            const own1 = onAdd && !oneInput(a) ? ofOneLink(choices) : undefined;
+            const own = yield* draftedOwn(
+              t,
+              a,
+              onAdd,
+              own1 === undefined
+                ? choices
+                : Object.fromEntries(Object.entries(choices ?? {}).filter(([k]) => k !== own1.key)),
+            );
             // As the add's write switches it (`writeAddU`): a named profile
             // also takes back the one a link's site gave its task.
             const switched =
@@ -16962,7 +17014,14 @@ export const makeTasks = (
                   ? t.pin
                   : Math.max(t.pin, Math.min(to, current));
             const layers = yield* layersOf(read, a, { pin, profile, own });
-            const known = knownOf(t, a);
+            // Its names read what the task's own plan reads (`planOf`).
+            const origin = yield* originLists(t.id);
+            const src = sourceOf(t);
+            const known = {
+              ...knownOf(t, a),
+              ...(origin.length === 0 ? {} : { origin }),
+              ...(src === undefined ? {} : { beside: { stem: src.stem }, sponsorBlock: false }),
+            };
             // A list task's draft is judged as its question's plan is: over
             // its library type's sample, which its entries' tasks resemble,
             // not the list's own offer.

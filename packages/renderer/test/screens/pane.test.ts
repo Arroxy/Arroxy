@@ -111,14 +111,14 @@ test("choosing a field for a file name keeps the profile on screen as it is writ
   // The file name's editor is in a folded group, which opens once the core has answered.
   await p.getByRole("button", { name: /^Where files go/ }).click();
   await p
-    .locator('[data-found="File name"]')
+    .locator('[data-found="File name pattern"]')
     .getByRole("group", { name: "Fields you can put in the name" })
     .getByRole("button")
     .first()
     .click();
   await p.waitForFunction(() =>
     (
-      document.querySelector('input[aria-label="File name"]') as HTMLInputElement | null
+      document.querySelector('input[aria-label="File name pattern"]') as HTMLInputElement | null
     )?.value.includes("{"),
   );
   expect(await p.evaluate(() => (window as unknown as { seen: { gone: boolean } }).seen.gone)).toBe(

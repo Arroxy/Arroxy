@@ -25,10 +25,11 @@
 // no OS reads: the home folders, the add's language and what the site
 // rules say come in `known`.
 
-import { choiceOptions, takesNone } from "@arroxy/contract/choices";
+import { choiceFields, choiceOptions, profileHolds, takesNone } from "@arroxy/contract/choices";
 import type { In } from "@arroxy/contract/codec";
 import {
   choiceMessages,
+  type FileName,
   isNamesKey,
   Kind,
   type NameFieldName,
@@ -53,7 +54,7 @@ import {
 import { kindActs, moving, partKindsOf, timed } from "./kindUses.ts";
 import { containerFor, fits, mp4First, soundCodecFor, type VideoContainer } from "./containers.ts";
 import { filledChapters, mapSpan } from "./media-cuts.ts";
-import { codecLabels, type Segment } from "./names.ts";
+import { codecLabels, nameAs, type Segment, typedName } from "./names.ts";
 import {
   bestOf,
   closest,
@@ -151,6 +152,11 @@ export interface Known {
     readonly stem: string;
     readonly set?: { readonly folder?: string; readonly libraryType?: string };
   };
+  // An action's task that makes a new file, such as a trim's, which a typed
+  // name may name; absent, the file itself is remade under the name it has.
+  readonly copies?: true;
+  // The task takes a list, whatever offer it is resolved over.
+  readonly list?: true;
 }
 
 // One list on an entry's origin, as names read it: what Library keeps of
@@ -299,6 +305,7 @@ export const firstReaders = {
   "split.chapters": "pass",
   "split.keepWhole": "pass",
   ...namesReaders,
+  fileName: "deliver",
   seedLimit: "seed",
 } as const satisfies { readonly [K in ChoiceKey]: Reader };
 export const readerOf = (key: string): Reader | undefined =>
@@ -315,6 +322,7 @@ export const builtChoices: ReadonlySet<string> = new Set<ChoiceKey>([
   "folder",
   "duplicates",
   ...nameLevels.map((l) => `names.${l}` as const),
+  "fileName",
   "quality.height",
   "quality.frameRate",
   "quality.hdr",
@@ -896,7 +904,9 @@ export type InactiveWhy =
         | "on_a_part"
         | "no_cut"
         | "no_convert_codec"
-        | "no_chapters";
+        | "no_chapters"
+        | "list_has_files"
+        | "named_beside";
     };
 
 export type Refusal =
@@ -1077,6 +1087,9 @@ export interface Plan {
   // no offer, or while its entry's place waits on its day's count; Library
   // fits it (names.ts).
   readonly name: ReadonlyArray<Segment>;
+  // Set while a name the person typed (`fileName`) names the file: whether
+  // making it safe changes it, and the name the pattern would give instead.
+  readonly typed?: { readonly cleaned: boolean; readonly pattern: ReadonlyArray<Segment> };
   // What sets this result apart from another of its item: its picture's
   // codec, as the file will hold it, rendered for a file name.  Library adds
   // ` - <text>` to the name only when an earlier result of the same item
@@ -1671,6 +1684,8 @@ export interface NamesOf {
   readonly name: ReadonlyArray<Segment>;
   readonly under?: NonNullable<Plan["under"]>;
 }
+// A plan's names: the pattern's, or with the name a person typed.
+type Named = NamesOf & { readonly typed?: NonNullable<Plan["typed"]> };
 // `templateOf`: the resolved template of a level.  `fields`: the item's,
 // undefined while there is no offer.
 const namesOf = (
@@ -2820,15 +2835,40 @@ const resolveAll = (layers: Layers, offer: Offer | undefined, known: Known): Pla
     documents: value("container.documents"),
   };
   // The names choice of each level, rendered into segments Library fits.
-  const templateOf = (l: NameLevel) => {
-    const v = choices[`names.${l.level}`]?.value;
-    return typeof v === "string" ? v : l.names;
-  };
+  const templates = new Map(
+    typeLevels(type).map((l) => {
+      const v = choices[`names.${l.level}`]?.value;
+      return [l.level, typeof v === "string" ? v : l.names] as const;
+    }),
+  );
+  const templateOf = (l: NameLevel) => templates.get(l.level) ?? l.names;
   const origin = known.origin ?? [];
-  const named = (fields: NameFields | undefined): NamesOf =>
-    known.beside === undefined
-      ? namesOf(type, templateOf, fields, origin)
-      : { name: [{ text: known.beside.stem }] };
+  // Why a typed name names nothing here, if it doesn't.
+  const unnamed =
+    offer?.list !== undefined || known.list === true
+      ? ({ code: "list_has_files" } as const)
+      : known.beside !== undefined && known.copies !== true
+        ? ({ code: "named_beside" } as const)
+        : undefined;
+  // A typed name takes no part's range and no label: the person gets the
+  // name they typed.
+  const named = (fields: NameFields | undefined, range?: string): Named => {
+    const n =
+      known.beside === undefined
+        ? namesOf(type, templateOf, fields, origin)
+        : { name: [{ text: known.beside.stem }] };
+    const own = { ...n, name: [...n.name, ...(range === undefined ? [] : [{ text: range }])] };
+    const text =
+      unnamed === undefined ? value<In<typeof FileName> | undefined>("fileName") : undefined;
+    const typed = text === undefined ? undefined : typedName(text.text);
+    return typed === undefined
+      ? own
+      : {
+          ...n,
+          name: nameAs(n.name, typed.text),
+          typed: { cleaned: typed.cleaned, pattern: own.name },
+        };
+  };
   const blindNames = named(undefined);
   const listFiles = listFilesPlan(
     type,
@@ -2858,11 +2898,20 @@ const resolveAll = (layers: Layers, offer: Offer | undefined, known: Known): Pla
     ...((r) => (r === undefined ? {} : { refused: r }))(
       refusalsOf(undefined, undefined, madeOf(String(kind.value)), value("soundTracks")),
     ),
-    name: blindNames.name,
-    ...(blindNames.under === undefined ? {} : { under: blindNames.under }),
+    ...blindNames,
     ...(listFiles === undefined ? {} : { listFiles }),
   };
   if (offer === undefined) return plan;
+  const deactivate = (key: string, why: InactiveWhy) => {
+    const c = choices[key];
+    if (c === undefined) return;
+    if (c.value !== undefined) inactive[key] = { choice: c, why };
+    delete choices[key];
+  };
+  // A typed name replaces the pattern's, except where one name can't serve.
+  if (unnamed !== undefined) deactivate("fileName", unnamed);
+  else if (blindNames.typed !== undefined)
+    deactivate("names.item", { code: "replaced", params: { choice: "fileName" } });
   const held = heldOf(offer);
   // A list with no media part of its own makes nothing itself; its
   // entries' tasks do.  On an item, nothing reads what a walk reads.
@@ -2999,12 +3048,6 @@ const resolveAll = (layers: Layers, offer: Offer | undefined, known: Known): Pla
     embedCover: value("embed.cover") === true || choices["embed.cover"]?.asked !== undefined,
     chapters: hasChapters(kept, range),
     splitting: value("split.chapters") === true || choices["split.chapters"]?.asked !== undefined,
-  };
-  const deactivate = (key: string, why: InactiveWhy) => {
-    const c = choices[key];
-    if (c === undefined) return;
-    if (c.value !== undefined) inactive[key] = { choice: c, why };
-    delete choices[key];
   };
   for (const key of Object.keys(choices))
     if (!actsOn(key, output, acts)) deactivate(key, inactiveWhy(key, output, acts));
@@ -3371,6 +3414,10 @@ const resolveAll = (layers: Layers, offer: Offer | undefined, known: Known): Pla
           : {}),
       }
     : undefined;
+  const names = named(
+    nameFieldsOf(kept, known, video && picture !== undefined ? pictureSize(picture) : undefined),
+    section === undefined ? undefined : ` [${rangeLabel(section)}]`,
+  );
   const loudness = value<string | undefined>("loudness");
   // Split into chapters, where it acts: after the pass's cuts, on the
   // cut choice, numbering the chapters as tracks where the type does.
@@ -3407,28 +3454,16 @@ const resolveAll = (layers: Layers, offer: Offer | undefined, known: Known): Pla
     ...(section === undefined ? {} : { section }),
     ...playlist,
     leftOut: media.map((p) => p.id).filter((id) => !parts.includes(id)),
-    // A part of a video carries its range in its name, so it never takes
-    // the whole video's (ARCHITECTURE.md, Library, "A result has a kind").
-    ...(() => {
-      const n = named(
-        nameFieldsOf(
-          kept,
-          known,
-          video && picture !== undefined ? pictureSize(picture) : undefined,
-        ),
-      );
-      return {
-        name: [
-          ...n.name,
-          ...(section === undefined ? [] : [{ text: ` [${rangeLabel(section)}]` }]),
-        ],
-        ...(n.under === undefined ? {} : { under: n.under }),
-      };
-    })(),
+    // A part of a video carries its range in the name the pattern gives, so
+    // it never takes the whole video's (ARCHITECTURE.md, Library, "A result
+    // has a kind").
+    ...names,
     ...(() => {
       const codec = convertTo ?? picture?.videoCodec;
       const text = codec === undefined ? undefined : codecLabels[codec];
-      return video && text !== undefined ? { label: { text, codec: codec! } } : {};
+      return video && text !== undefined && names.typed === undefined
+        ? { label: { text, codec: codec! } }
+        : {};
     })(),
     ...(ex === undefined ? {} : { expected: ex.container }),
     ...(toAac ? { soundCodec: "aac" as const } : {}),
@@ -3593,13 +3628,9 @@ export const soundFor = (plan: Plan, container: Container) => ({
 // which drops only the download's own values, never the profile's, with
 // exact formats turned into the rule that picks them from `offer`.  Never
 // the user's defaults or Arroxy's values.
-const oneInput: ReadonlySet<string> = new Set([
-  "files",
-  "section.range",
-  "liveEnd",
-  "quality.formats",
-  "subtitles.tracks",
-]);
+const oneInput: ReadonlySet<string> = new Set(
+  Object.keys(choiceFields).filter((k) => !profileHolds(k)),
+);
 // What a profile never takes from a download: Interactive (`"*"`), where
 // its link leads (item or list) and the choices about one input.
 const downloadOnly = (k: string) => k === "*" || k === "itemOrList" || oneInput.has(k);
@@ -4295,6 +4326,32 @@ export const budgetOf = (
   return loadLimit;
 };
 
+/**
+ * The first choice of `choices` that is one download's own, which an add of
+ * several links can't hold: `none`, which turns a choice off for one, and a
+ * file name typed for one file.  Asking for a name is each download's own
+ * question, so an add of several may.
+ */
+export const ofOneLink = (
+  choices: Obj | null | undefined,
+): { readonly key: string; readonly code: "none_one_link" | "file_name_one_link" } | undefined => {
+  for (const [key, v] of Object.entries(choices ?? {})) {
+    if (isNone(key, v)) return { key, code: "none_one_link" };
+    if (key === "fileName" && v !== null && sets(v)) return { key, code: "file_name_one_link" };
+  }
+  return undefined;
+};
+/** Whether a choice names the file or a folder of it, so changing it moves the path. */
+export const namesPath = (key: string) => isNamesKey(key) || key === "fileName";
+/**
+ * The choices the file's path comes from, as the plan reads them: with the
+ * pattern a typed name stands in for, whose folders it still makes.
+ */
+export const pathChoices = (plan: Plan): ReadonlyArray<readonly [string, Choice]> =>
+  [
+    ...Object.entries(plan.choices),
+    ...Object.entries(plan.inactive ?? {}).map(([k, i]) => [k, i.choice] as const),
+  ].filter(([k, c]) => namesPath(k) && c.value !== undefined);
 // A choice about one input (exact formats, which files, a section, a live
 // end): a list asks it only for its own parts, on the task for the item
 // alone (ARCHITECTURE.md, Questions).

@@ -550,6 +550,7 @@
     "built_in_profile_key": "Le chiavi che iniziano con {prefix} sono i profili integrati di Arroxy",
     "inherit_needs_built_in_value": "solo un valore impostato dal profilo integrato può sostituire inherit",
     "none_one_link": "none disattiva un'opzione per il download di un solo link, non quando aggiungi più link",
+    "file_name_one_link": "un nome file vale per il download di un solo link, non quando aggiungi più link",
     "template_unmatched_close": "Una '}' senza corrispondenza",
     "template_unmatched_open": "Una '{' senza corrispondenza",
     "template_illegal_character": "{character}, che nessun nome file può contenere",
@@ -611,7 +612,9 @@
     "not_covered": "SponsorBlock non copre questo sito",
     "on_a_part": "Non usato se scarichi solo una parte del video",
     "no_cut": "Usato solo per tagliare una parte o i segmenti di SponsorBlock",
-    "no_convert_codec": "Usato solo con AV1, H.264 o H.265 come codec video"
+    "no_convert_codec": "Usato solo con AV1, H.264 o H.265 come codec video",
+    "list_has_files": "Non usato per un elenco, perché ogni suo file deve avere un nome diverso",
+    "named_beside": "Non usato qui: il file prende il nome di quello a cui si affianca"
   },
   "editable": {
     "changes_now": "Si applica subito",
@@ -1024,7 +1027,7 @@
       },
       "folder": "Cartella",
       "names": {
-        "item": "Nome file",
+        "item": "Modello di nome file",
         "list": "Cartella dell'elenco",
         "channel": "Cartella del canale",
         "album": "Cartella dell'album",
@@ -1034,6 +1037,7 @@
         "series": "Cartella della serie",
         "uploader": "Cartella di chi ha caricato"
       },
+      "fileName": "Nome file",
       "entries": "Quali contenuti",
       "howMany": "Quanti",
       "order": "Ordine",
@@ -1438,6 +1442,11 @@
       "direct": "Direttamente",
       "proxy": "Tramite il proxy {url}"
     }
+  },
+  "fileName": {
+    "taken": "Questo nome è già in uso nella cartella, quindi a questo file viene aggiunto un numero.",
+    "cleaned": "Un nome file non può contenere tutto ciò che hai digitato.",
+    "shortened": "Era troppo lungo per un nome file."
   },
   "format": {
     "kbps": "{n} kbit/s",

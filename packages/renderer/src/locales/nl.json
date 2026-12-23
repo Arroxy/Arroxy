@@ -1125,6 +1125,11 @@
     "find": "Zoeken op titel",
     "lookingUp": "Opzoeken…",
     "download": "Downloaden",
+    "fileName": {
+      "saves": "Wordt opgeslagen als {name}",
+      "back": "Terug naar de naam die Arroxy geeft",
+      "ending": "Bestandsextensie {ending}"
+    },
     "addEntries": "{count, plural, =0 {Downloaden} one {# {entryWord, select, videos {video} tracks {nummer} posts {post} items {item} other {item}} downloaden} other {# {entryWord, select, videos {video's} tracks {nummers} posts {posts} items {items} other {items}} downloaden}}",
     "discard": "Niet downloaden",
     "discardHint": "Downloadt niets waar deze vraag over gaat",

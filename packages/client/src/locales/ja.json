@@ -550,6 +550,7 @@
     "built_in_profile_key": "{prefix} で始まるキーは Arroxy の組み込みプロファイルです",
     "inherit_needs_built_in_value": "inherit を指定できるのは、組み込みプロファイルが値を設定している場合のみです",
     "none_one_link": "none は1つのリンクのダウンロードで設定項目をオフにするもので、複数のリンクの追加には使えません",
+    "file_name_one_link": "ファイル名は1つのリンクのダウンロードに付けるもので、複数のリンクの追加には使えません",
     "template_unmatched_close": "対になっていない '}'",
     "template_unmatched_open": "対になっていない '{'",
     "template_illegal_character": "{character}（ファイル名に使用できない文字）",
@@ -611,7 +612,9 @@
     "not_covered": "SponsorBlock はこのサイトに対応していません",
     "on_a_part": "動画のパートだけをダウンロードするときは使用されません",
     "no_cut": "パートまたは SponsorBlock のセグメントをカットする場合のみ使用されます",
-    "no_convert_codec": "動画コーデックが AV1、H.264、H.265 の場合のみ使用されます"
+    "no_convert_codec": "動画コーデックが AV1、H.264、H.265 の場合のみ使用されます",
+    "list_has_files": "リストでは使用されません。ファイルごとに別の名前が必要なためです",
+    "named_beside": "ここでは使用されません。新しいファイルは、すでにあるファイルと同じフォルダーに、そのファイルの名前に合わせて保存されます"
   },
   "editable": {
     "changes_now": "すぐに反映",
@@ -1024,7 +1027,7 @@
       },
       "folder": "フォルダー",
       "names": {
-        "item": "ファイル名",
+        "item": "ファイル名テンプレート",
         "list": "リストのフォルダー",
         "channel": "チャンネルのフォルダー",
         "album": "アルバムのフォルダー",
@@ -1034,6 +1037,7 @@
         "series": "シリーズのフォルダー",
         "uploader": "アップロード者のフォルダー"
       },
+      "fileName": "ファイル名",
       "entries": "対象のアイテム",
       "howMany": "件数",
       "order": "順序",
@@ -1438,6 +1442,11 @@
       "direct": "直接接続",
       "proxy": "プロキシ {url} 経由"
     }
+  },
+  "fileName": {
+    "taken": "この名前はフォルダー内ですでに使われているため、このファイルには番号が付きます。",
+    "cleaned": "入力した文字の一部はファイル名に使えません。",
+    "shortened": "入力した名前は、ファイル名としては長すぎました。"
   },
   "format": {
     "kbps": "{n} kbit/s",

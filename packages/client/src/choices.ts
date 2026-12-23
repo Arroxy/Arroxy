@@ -38,7 +38,7 @@ export const choiceGroups: ReadonlyArray<ChoiceGroup> = (
         "subtitles.place",
       ],
     ],
-    ["where", true, ["folder", ...names]],
+    ["where", true, ["folder", "fileName", ...names]],
     [
       "lists",
       false,

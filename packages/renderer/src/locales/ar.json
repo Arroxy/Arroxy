@@ -1125,6 +1125,11 @@
     "find": "البحث حسب العنوان",
     "lookingUp": "جارٍ البحث…",
     "download": "تنزيل",
+    "fileName": {
+      "saves": "سيُحفظ باسم {name}",
+      "back": "الرجوع إلى الاسم الذي يختاره Arroxy",
+      "ending": "امتداد الملف {ending}"
+    },
     "addEntries": "{count, plural, =0 {تنزيل} zero {تنزيل} one {تنزيل {entryWord, select, videos {فيديو واحد} tracks {مقطوعة واحدة} posts {منشور واحد} items {عنصر واحد} other {عنصر واحد}}} two {تنزيل {entryWord, select, videos {فيديوهين} tracks {مقطوعتين} posts {منشورين} items {عنصرين} other {عنصرين}}} few {تنزيل # {entryWord, select, videos {فيديوهات} tracks {مقطوعات} posts {منشورات} items {عناصر} other {عناصر}}} many {تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشورًا} items {عنصرًا} other {عنصرًا}}} other {تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}}}}",
     "discard": "عدم التنزيل",
     "discardHint": "لن يُنزَّل أي شيء يتعلق بهذا السؤال",

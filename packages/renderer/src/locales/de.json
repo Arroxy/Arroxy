@@ -1125,6 +1125,11 @@
     "find": "Nach Titel suchen",
     "lookingUp": "Wird abgefragt…",
     "download": "Herunterladen",
+    "fileName": {
+      "saves": "Wird als {name} gespeichert",
+      "back": "Zurück zum von Arroxy vergebenen Namen",
+      "ending": "Dateiendung {ending}"
+    },
     "addEntries": "{count, plural, =0 {Herunterladen} one {# {entryWord, select, videos {Video} tracks {Titel} posts {Beitrag} items {Element} other {Element}} herunterladen} other {# {entryWord, select, videos {Videos} tracks {Titel} posts {Beiträge} items {Elemente} other {Elemente}} herunterladen}}",
     "discard": "Nicht herunterladen",
     "discardHint": "Lädt nichts herunter, was diese Frage betrifft",

@@ -550,6 +550,7 @@
     "built_in_profile_key": "Les clés commençant par {prefix} sont les profils intégrés d'Arroxy",
     "inherit_needs_built_in_value": "inherit ne cède la place qu'à une valeur définie par le profil intégré",
     "none_one_link": "none désactive une option pour le téléchargement d’un seul lien, pas lors d’un ajout groupé",
+    "file_name_one_link": "un nom de fichier vaut pour le téléchargement d'un seul lien, pas pour un ajout groupé",
     "template_unmatched_close": "Une accolade '}' sans correspondance",
     "template_unmatched_open": "Une accolade '{' sans correspondance",
     "template_illegal_character": "{character}, qu'aucun nom de fichier ne peut contenir",
@@ -611,7 +612,9 @@
     "not_covered": "SponsorBlock ne couvre pas ce site",
     "on_a_part": "Non utilisé pour une partie de la vidéo",
     "no_cut": "Utilisé seulement pour couper une partie ou les segments de SponsorBlock",
-    "no_convert_codec": "Utilisé seulement avec AV1, H.264 ou H.265 comme codec vidéo"
+    "no_convert_codec": "Utilisé seulement avec AV1, H.264 ou H.265 comme codec vidéo",
+    "list_has_files": "Non utilisé pour une liste, car chacun de ses fichiers doit avoir son propre nom",
+    "named_beside": "Non utilisé ici : le fichier prend le nom de celui qu'il accompagne"
   },
   "editable": {
     "changes_now": "S'applique maintenant",
@@ -1024,7 +1027,7 @@
       },
       "folder": "Dossier",
       "names": {
-        "item": "Nom de fichier",
+        "item": "Modèle de nom de fichier",
         "list": "Dossier de la liste",
         "channel": "Dossier de la chaîne",
         "album": "Dossier de l'album",
@@ -1034,6 +1037,7 @@
         "series": "Dossier de la série",
         "uploader": "Dossier de l'auteur de la mise en ligne"
       },
+      "fileName": "Nom de fichier",
       "entries": "Quels éléments",
       "howMany": "Combien",
       "order": "Ordre",
@@ -1438,6 +1442,11 @@
       "direct": "Directement",
       "proxy": "Via le proxy {url}"
     }
+  },
+  "fileName": {
+    "taken": "Ce nom est déjà pris dans le dossier, ce fichier reçoit donc un numéro.",
+    "cleaned": "Un nom de fichier ne peut pas contenir tout ce que vous avez saisi.",
+    "shortened": "Votre saisie était trop longue pour un nom de fichier."
   },
   "format": {
     "kbps": "{n} kbit/s",

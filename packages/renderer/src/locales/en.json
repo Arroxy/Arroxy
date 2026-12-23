@@ -1131,6 +1131,11 @@
     "find": "Find by title",
     "lookingUp": "Looking it up…",
     "download": "Download",
+    "fileName": {
+      "saves": "Saves as {name}",
+      "back": "Back to Arroxy's name",
+      "ending": "File ending {ending}"
+    },
     "addEntries": "{count, plural, =0 {Download} one {Download # {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}}} other {Download # {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}}}}",
     "discard": "Don't download",
     "discardHint": "Downloads nothing this question asks about",

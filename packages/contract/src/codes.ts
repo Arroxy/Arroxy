@@ -2639,6 +2639,7 @@ export const problems = {
   inherit_needs_built_in_value: e("inherit gives way only to a value the built-in profile sets"),
   // `none` is one download's own: an add of several links has none.
   none_one_link: e("none turns a choice off for one link's download, not an add of several"),
+  file_name_one_link: e("A file name is for one link's download, not an add of several"),
   ...whys,
   // Keys the contract takes for a global shortcut that the core's own OS
   // keeps, refused for the core's own device.
@@ -2738,6 +2739,10 @@ export const inactive = {
   no_cut: e("Used only to cut a part or SponsorBlock's segments"),
   // Convert, and its quality and speed, under a codec it never makes.
   no_convert_codec: e("Used only with AV1, H.264 or H.265 as the video codec"),
+  // A file name, which one file takes.
+  list_has_files: e("Not used for a list, whose files each need a name of their own"),
+  // A file name, where the file made is named after the one it goes beside.
+  named_beside: e("Not used here: the file is named after the one it goes beside"),
 };
 
 export const suggestions = {

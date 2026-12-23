@@ -5493,12 +5493,13 @@
       "meaning": "0f9c65141e848926"
     },
     "value.ChoiceKey.names.item": {
-      "hash": "cd47c48b650f6f92",
+      "hash": "dd7e2c67166dba31",
+      "meaning": "9a2b3a73758b2455",
       "terms": {
         "file name": "nome file"
       },
       "review": "ok",
-      "meaning": "34c43c40d61fc523"
+      "back": "File name template"
     },
     "value.ChoiceKey.names.list": {
       "hash": "1a507016e7346cdc",
@@ -12629,6 +12630,70 @@
       "back": "Completed: {count, number} out of {of, number}",
       "notes": "Use «Download completati» so the heading reads naturally as a tally of finished downloads.",
       "polished": true
+    },
+    "problem.file_name_one_link": {
+      "hash": "a1316b12c62ae690",
+      "meaning": "c74d0c223f807ee8",
+      "terms": {
+        "download": "download",
+        "link": "link",
+        "file name": "nome file"
+      },
+      "review": "ok",
+      "back": "A file name applies to the download of a single link, not when you add multiple links"
+    },
+    "inactive.list_has_files": {
+      "hash": "25418117e8198e95",
+      "meaning": "054ada4510f7db14",
+      "terms": {
+        "list": "elenco"
+      },
+      "review": "ok",
+      "back": "Unused for a list, because each of its files must have a different name",
+      "notes": "Use «ogni file dell’elenco» in place of the stiff «ogni suo file»."
+    },
+    "inactive.named_beside": {
+      "hash": "e3d9c08f7d281096",
+      "meaning": "6d12a4c9e4364cad",
+      "review": "ok",
+      "back": "Unused here: the file takes the name of the file it goes alongside"
+    },
+    "value.ChoiceKey.fileName": {
+      "hash": "2442970c01064be9",
+      "meaning": "34c43c40d61fc523",
+      "terms": {
+        "file name": "nome file"
+      },
+      "review": "ok",
+      "back": "File name"
+    },
+    "fileName.taken": {
+      "hash": "95d752f16e3f4c4b",
+      "meaning": "1f226226222d00e5",
+      "terms": {
+        "folder": "cartella"
+      },
+      "review": "ok",
+      "back": "This name is already in use in the folder, so a number is added to this file."
+    },
+    "fileName.cleaned": {
+      "hash": "632806a11ad630b6",
+      "meaning": "1bf1df3ce0475f94",
+      "terms": {
+        "file name": "nome file"
+      },
+      "review": "ok",
+      "back": "A file name can’t contain everything you typed."
+    },
+    "fileName.shortened": {
+      "hash": "063bb42951e5ae10",
+      "meaning": "2671db97f8443d8c",
+      "terms": {
+        "file name": "nome file"
+      },
+      "review": "ok",
+      "back": "It was too long for a file name.",
+      "notes": "Name the subject with «Il nome che hai digitato» so the sentence reads naturally on its own."
     },
     "action.report_download": {
       "hash": "cb16e58a49fd77c4",
@@ -26060,6 +26125,24 @@
       },
       "review": "ok",
       "back": "Your cookies from Explore were transferred."
+    },
+    "question.fileName.saves": {
+      "hash": "e817c2e0b41741d9",
+      "meaning": "66a5bb2f27e83ee0",
+      "review": "ok",
+      "back": "It will be saved as {name}"
+    },
+    "question.fileName.back": {
+      "hash": "fd1cf31e463b6937",
+      "meaning": "e37c61da66064c8f",
+      "review": "ok",
+      "back": "Go back to the name chosen by Arroxy"
+    },
+    "question.fileName.ending": {
+      "hash": "3557ef08e3176651",
+      "meaning": "e27b8561ed2c5428",
+      "review": "ok",
+      "back": "The file’s extension {ending}"
     },
     "feedback.placeholderAbout": {
       "hash": "b1fc96af2e1ec433",

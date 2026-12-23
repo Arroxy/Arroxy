@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { parseTemplate } from "@arroxy/contract/values";
-import { fit, type FitTo, SUFFIX_ROOM, titleOnly } from "../src/names.ts";
+import { fit, type FitTo, SUFFIX_ROOM, titleOnly, typedName } from "../src/names.ts";
 import { renderName } from "../src/planner.ts";
 
 const bytes = (s: string) => Buffer.byteLength(s);
@@ -27,6 +27,19 @@ describe("templates", () => {
     ["{track:2} {title}", false],
   ])("%s parses: %s", (t, ok) => {
     expect(parseTemplate(t)._tag).toBe(ok ? "ok" : "invalid");
+  });
+});
+
+describe("a typed name", () => {
+  it.each([
+    ["Grandma's birthday", { text: "Grandma's birthday", cleaned: false }],
+    // The file has its own ending, whichever a person writes.
+    ["Talk.mp4", { text: "Talk", cleaned: false }],
+    ["Dr. Strange 1.5", { text: "Dr. Strange 1.5", cleaned: false }],
+    // Nothing left: the pattern's name.
+    ["...", undefined],
+  ])("%j gives %j", (typed, gives) => {
+    expect(typedName(typed)).toEqual(gives);
   });
 });
 

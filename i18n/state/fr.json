@@ -7318,12 +7318,13 @@
       "meaning": "0f9c65141e848926"
     },
     "value.ChoiceKey.names.item": {
-      "hash": "cd47c48b650f6f92",
+      "hash": "dd7e2c67166dba31",
+      "meaning": "9a2b3a73758b2455",
       "terms": {
         "file name": "nom de fichier"
       },
       "review": "ok",
-      "meaning": "34c43c40d61fc523"
+      "back": "File name template"
     },
     "value.ChoiceKey.names.list": {
       "hash": "1a507016e7346cdc",
@@ -12311,6 +12312,69 @@
       "review": "ok",
       "back": "Finished downloads: {count, number} out of {of, number}",
       "polished": true
+    },
+    "problem.file_name_one_link": {
+      "hash": "a1316b12c62ae690",
+      "meaning": "c74d0c223f807ee8",
+      "terms": {
+        "download": "téléchargement",
+        "link": "lien",
+        "file name": "nom de fichier"
+      },
+      "review": "ok",
+      "back": "A file name applies to downloading just one link, not to adding in bulk"
+    },
+    "inactive.list_has_files": {
+      "hash": "25418117e8198e95",
+      "meaning": "054ada4510f7db14",
+      "terms": {
+        "list": "liste"
+      },
+      "review": "ok",
+      "back": "Unused for a list, since each of its files needs its own name"
+    },
+    "inactive.named_beside": {
+      "hash": "e3d9c08f7d281096",
+      "meaning": "6d12a4c9e4364cad",
+      "review": "ok",
+      "back": "Unused here: the file takes the name of the file it goes with"
+    },
+    "value.ChoiceKey.fileName": {
+      "hash": "2442970c01064be9",
+      "meaning": "34c43c40d61fc523",
+      "terms": {
+        "file name": "nom de fichier"
+      },
+      "review": "ok",
+      "back": "File name"
+    },
+    "fileName.taken": {
+      "hash": "95d752f16e3f4c4b",
+      "meaning": "1f226226222d00e5",
+      "terms": {
+        "folder": "dossier"
+      },
+      "review": "ok",
+      "back": "This name is already taken in the folder, so this file gets a number.",
+      "notes": "Use « un numéro est donc ajouté au nom du fichier » for a more idiomatic explanation of the suffix."
+    },
+    "fileName.cleaned": {
+      "hash": "632806a11ad630b6",
+      "meaning": "1bf1df3ce0475f94",
+      "terms": {
+        "file name": "nom de fichier"
+      },
+      "review": "ok",
+      "back": "A file name can’t contain everything you entered."
+    },
+    "fileName.shortened": {
+      "hash": "063bb42951e5ae10",
+      "meaning": "2671db97f8443d8c",
+      "terms": {
+        "file name": "nom de fichier"
+      },
+      "review": "ok",
+      "back": "What you entered was too long for a file name."
     },
     "action.report_download": {
       "hash": "cb16e58a49fd77c4",
@@ -26022,6 +26086,24 @@
       "back": "Your cookies from Explore were imported.",
       "notes": "Use «Vos cookies de l’onglet “Explorer”» to smooth the elision before the screen name.",
       "polished": true
+    },
+    "question.fileName.saves": {
+      "hash": "e817c2e0b41741d9",
+      "meaning": "66a5bb2f27e83ee0",
+      "review": "ok",
+      "back": "Will be saved under the name {name}"
+    },
+    "question.fileName.back": {
+      "hash": "fd1cf31e463b6937",
+      "meaning": "e37c61da66064c8f",
+      "review": "ok",
+      "back": "Return to the name given by Arroxy"
+    },
+    "question.fileName.ending": {
+      "hash": "3557ef08e3176651",
+      "meaning": "e27b8561ed2c5428",
+      "review": "ok",
+      "back": "The file’s extension {ending}"
     },
     "feedback.placeholderAbout": {
       "hash": "b1fc96af2e1ec433",

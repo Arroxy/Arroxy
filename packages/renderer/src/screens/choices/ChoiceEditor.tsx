@@ -68,6 +68,7 @@ import {
   legendLayers,
   perInput as aboutOneInput,
   shownFor,
+  typedValue,
 } from "@/view/choices";
 
 /** One layer's own values, keyed by choice, as the contract writes them. */
@@ -1140,15 +1141,7 @@ function ChoiceLine({
                 ? show.bare(def.key, below.value)
                 : x.t("choices.automatic")
             }
-            onChange={(e) =>
-              set(
-                e.target.value
-                  ? def.key === "filter.title"
-                    ? { matches: [e.target.value] }
-                    : e.target.value
-                  : undefined,
-              )
-            }
+            onChange={(e) => set(typedValue(def.key, e.target.value))}
           />
         ) : def.control === "name" ||
           def.control === "buttons" ||
@@ -1500,15 +1493,7 @@ function AskedLine({
             aria-label={label}
             aria-describedby={describedBy}
             value={value === undefined ? "" : show(def.key, value)}
-            onChange={(e) =>
-              set(
-                e.target.value
-                  ? def.key === "filter.title"
-                    ? { matches: [e.target.value] }
-                    : e.target.value
-                  : undefined,
-              )
-            }
+            onChange={(e) => set(typedValue(def.key, e.target.value))}
           />
         ) : def.control === "name" ||
           def.control === "several" ||

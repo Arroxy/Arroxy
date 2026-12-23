@@ -59,6 +59,7 @@ const things = [
   "list",
   "clip",
   "subtitles",
+  "file_name",
   "audio_only",
   "convert",
   "sponsorblock",
@@ -136,7 +137,8 @@ export const marks: ReadonlySet<string> = new Set([
     return name === undefined ? [] : [`setting.${name}`];
   }),
   ...Object.values(deviceNames).map((n) => `setting.${n}`),
-  ...Object.keys(choiceMessages).map((c) => `default.${c}`),
+  // A file name is one download's own, so no default holds it.
+  ...Object.keys(choiceMessages).flatMap((c) => (c === "fileName" ? [] : [`default.${c}`])),
 ]);
 
 /** One contract call the front answered, or one watch it opened. */
@@ -254,6 +256,8 @@ export const usesOfDownload = (d: Downloaded): ReadonlyArray<string> => {
       (d.choices["extras.subtitles"]?.value === true &&
         d.choices["extras.subtitles"].reason?.code === "subtitle_languages") ||
       set("kind", (v) => v === "subtitles"),
+    // That one was given, never the name.
+    file_name: set("fileName", (v) => String(objOf(v)["text"] ?? "").trim() !== ""),
     audio_only: set("kind", (v) => v === "audio"),
     convert: set("convert.missing", yes),
     sponsorblock: set("sponsorBlock.mode", (v) => v !== undefined && v !== "off"),

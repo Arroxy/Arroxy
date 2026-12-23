@@ -8797,6 +8797,48 @@ it.effect.each([["takes it as its own"], ["follows its add's again"]] as const)(
     }),
 );
 
+// ---- A file name of a download's own.
+
+it.effect(
+  "a typed file name is the file's, made safe and numbered past one already there as its plan forecast, and changes while the download runs",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      fs.mkdirSync(folder);
+      fs.writeFileSync(path.join(folder, "Mi_ne.mp4"), "another file");
+      const { id } = yield* h.add({
+        choices: { folder, "embed.cover": false, fileName: { text: "Ours" } },
+      });
+      yield* h.probe(separate);
+      const fetch = yield* Queue.take(h.fetches);
+      const names = Effect.map(
+        h.call("plan", {
+          of: { _tag: "edit", batch: [{ ref: { _tag: "task", id }, patch: {} }] },
+        }),
+        (p) => p["planned"][0]["names"][0],
+      );
+      expect(yield* names).toMatchObject({ path: path.join(folder, "Ours.mp4") });
+      // A name of its own can still change while it downloads.
+      expect(yield* h.write(id, { choices: { fileName: { text: "Mi?ne.mp4" } } })).toMatchObject({
+        changed: [id],
+      });
+      const planned = yield* names;
+      expect(planned).toMatchObject({
+        stem: "Mi_ne (2)",
+        ending: "mp4",
+        path: path.join(folder, "Mi_ne (2).mp4"),
+        cleaned: true,
+        taken: true,
+      });
+      expect(planned["shortened"]).toBeUndefined();
+      yield* h.fetched(fetch);
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      expect(tree(folder)).toEqual(["Mi_ne (2).mp4", "Mi_ne.mp4"]);
+      expect(fs.readFileSync(path.join(folder, "Mi_ne.mp4"), "utf8")).toBe("another file");
+    }),
+);
+
 // ---- Extras, embedding, SponsorBlock, sections and rework.
 
 // A video with everything beside its media: subtitles uploaded in English

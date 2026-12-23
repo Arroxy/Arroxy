@@ -547,6 +547,18 @@ export const ItemNameTemplate = OwnText.check(
   ),
 );
 
+/**
+ * One download's own file name, as a person types it: `text` is never read as
+ * a template, so `{title}` is those seven characters, nor as a word a choice
+ * takes, so a file may be called `ask`. It replaces what the pattern gives
+ * after its last `/`, so the folders the pattern makes stay. The core makes
+ * it safe and short as it does any name, drops an ending the file has anyway,
+ * and numbers it past a file already there; the plan's `names` say what
+ * became of it. Text with nothing left, such as an empty one, means the
+ * pattern's name, so none is refused.
+ */
+export const FileName = vstruct({ text: OwnText });
+
 // ---- Entry filters (ARCHITECTURE.md, Lists, "Each entry filter is an
 // ordinary choice").  The key is the choice's name in every layer, patch
 // and question.
@@ -1162,6 +1174,7 @@ export const choiceMessages = {
   "sponsorBlock.categories": "Which SponsorBlock categories",
   cut: "How a section or SponsorBlock's segments are cut: on keyframes or exactly",
   ...namesMessages,
+  fileName: "One download's own file name, in place of the name the pattern gives",
   folder: "Where results go, on the core's machine",
   itemOrList: "For a link that names both: the item or its list",
   entries: "Which of a list's entries: all, or ask",

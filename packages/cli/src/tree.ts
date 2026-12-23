@@ -490,6 +490,8 @@ const valueText = (v: unknown, nested = false): string => {
       : JSON.stringify(v);
   const { _tag, ...fields } = v as Obj;
   if (nested || (_tag !== undefined && typeof _tag !== "string")) return JSON.stringify(v);
+  // A text of its own, such as a file's name, whose flag takes it as it is.
+  if (_tag === undefined && Object.keys(fields).join() === "text") return String(fields["text"]);
   return joined(
     [
       ...(_tag === undefined ? [] : [String(_tag)]),

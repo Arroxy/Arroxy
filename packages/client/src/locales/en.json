@@ -557,6 +557,7 @@
     "built_in_profile_key": "Keys that start with {prefix} are Arroxy's built-in profiles",
     "inherit_needs_built_in_value": "inherit gives way only to a value the built-in profile sets",
     "none_one_link": "none turns a choice off for one link's download, not an add of several",
+    "file_name_one_link": "a file name is for one link's download, not an add of several",
     "template_unmatched_close": "An unmatched '}'",
     "template_unmatched_open": "An unmatched '{'",
     "template_illegal_character": "{character}, which no file name holds",
@@ -618,7 +619,9 @@
     "not_covered": "SponsorBlock doesn't cover this site",
     "on_a_part": "Not used for a part of the video",
     "no_cut": "Used only to cut a part or SponsorBlock's segments",
-    "no_convert_codec": "Used only with AV1, H.264 or H.265 as the video codec"
+    "no_convert_codec": "Used only with AV1, H.264 or H.265 as the video codec",
+    "list_has_files": "Not used for a list, whose files each need a name of their own",
+    "named_beside": "Not used here: the file is named after the one it goes beside"
   },
   "editable": {
     "changes_now": "Changes now",
@@ -1045,7 +1048,7 @@
       },
       "folder": "Folder",
       "names": {
-        "item": "File name",
+        "item": "File name pattern",
         "list": "List folder",
         "channel": "Channel folder",
         "album": "Album folder",
@@ -1055,6 +1058,7 @@
         "series": "Series folder",
         "uploader": "Uploader folder"
       },
+      "fileName": "File name",
       "entries": "Which items",
       "howMany": "How many",
       "order": "Order",
@@ -1484,6 +1488,11 @@
       "direct": "Directly",
       "proxy": "Through the proxy {url}"
     }
+  },
+  "fileName": {
+    "taken": "That name is taken in the folder, so this one gets a number.",
+    "cleaned": "A file name can't hold everything you typed.",
+    "shortened": "It was too long for a file name."
   },
   "format": {
     "kbps": "{n} kbit/s",

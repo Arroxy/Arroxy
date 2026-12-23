@@ -56,10 +56,10 @@ test("after an earlier Arroxy, What's new asks in place of Dismiss, its Choose o
   await expect(pane.getByRole("checkbox", { name: "Lectures" })).toBeChecked();
   // Settings bring the uploader's folder, while Lectures' downloads, as in
   // the earlier Arroxy, use its own file name, which its row says.
-  await expect(pane.getByText("File name: ‹uploader›/‹title› [‹site id›]")).toBeVisible();
+  await expect(pane.getByText("File name pattern: ‹uploader›/‹title› [‹site id›]")).toBeVisible();
   await expect(
     pane.getByText(
-      "Its downloads use its own File name: ‹place in the list› - ‹title› [‹site id›]",
+      "Its downloads use its own File name pattern: ‹place in the list› - ‹title› [‹site id›]",
     ),
   ).toBeVisible();
   await expect(pane.getByText(/^Speed limit: /)).toBeVisible();

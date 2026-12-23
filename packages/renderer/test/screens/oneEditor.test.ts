@@ -82,7 +82,7 @@ test("a download's question shows each choice it asks once, as an amber row of T
     "What to download",
     "Highest quality",
     "Sound tracks",
-    "File name",
+    "File name pattern",
     "Folder",
   ])
     await expect(rowOf(editor, label)).toHaveAttribute("data-asked");

@@ -67,6 +67,7 @@ import {
   filterFields,
   type NameLevel,
   nameLevels,
+  FileName,
   FrameRateCap,
   Hdr,
   HeightCap,
@@ -182,6 +183,7 @@ export const choiceFields = {
   "section.range": Section, // about one input: a part copy, like files
   cut: Cut,
   ...namesFields,
+  fileName: FileName, // about one input: one file's own name
   folder: Folder,
   itemOrList: ItemOrList,
   entries: WhichEntries,
@@ -288,12 +290,13 @@ export const PlainLayerPatch = plain.patch;
 
 // A profile and the defaults outlive any one input: no choice about one
 // input (some files, a section's range, exact formats or subtitle tracks,
-// a live end).
+// a file name, a live end).
 const {
   files: _files,
   "section.range": _range,
   "quality.formats": _formats,
   "subtitles.tracks": _tracks,
+  fileName: _fileName,
   liveEnd: _liveEnd,
   ...reusable
 } = choiceFields;

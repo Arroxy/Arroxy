@@ -5370,12 +5370,13 @@
       "meaning": "0f9c65141e848926"
     },
     "value.ChoiceKey.names.item": {
-      "hash": "cd47c48b650f6f92",
+      "hash": "dd7e2c67166dba31",
+      "meaning": "9a2b3a73758b2455",
       "terms": {
         "file name": "имя файла"
       },
       "review": "ok",
-      "meaning": "34c43c40d61fc523"
+      "back": "File name template"
     },
     "value.ChoiceKey.names.list": {
       "hash": "1a507016e7346cdc",
@@ -12311,6 +12312,69 @@
       "meaning": "f261446489977d1b",
       "review": "ok",
       "back": "Done: {count, number} out of {of, number}"
+    },
+    "problem.file_name_one_link": {
+      "hash": "a1316b12c62ae690",
+      "meaning": "c74d0c223f807ee8",
+      "terms": {
+        "download": "загрузка",
+        "link": "ссылка",
+        "file name": "имя файла"
+      },
+      "review": "ok",
+      "back": "The file name is set for a download from one link, not when adding several at once"
+    },
+    "inactive.list_has_files": {
+      "hash": "25418117e8198e95",
+      "meaning": "054ada4510f7db14",
+      "terms": {
+        "list": "список"
+      },
+      "review": "ok",
+      "back": "It isn’t used for a list: each of its files needs its own name",
+      "notes": "Use «каждому файлу в списке» in place of the stiff «каждому его файлу»."
+    },
+    "inactive.named_beside": {
+      "hash": "e3d9c08f7d281096",
+      "meaning": "6d12a4c9e4364cad",
+      "review": "ok",
+      "back": "It isn’t used here: the file takes the name of the file it is saved beside"
+    },
+    "value.ChoiceKey.fileName": {
+      "hash": "2442970c01064be9",
+      "meaning": "34c43c40d61fc523",
+      "terms": {
+        "file name": "имя файла"
+      },
+      "review": "ok",
+      "back": "File name"
+    },
+    "fileName.taken": {
+      "hash": "95d752f16e3f4c4b",
+      "meaning": "1f226226222d00e5",
+      "terms": {
+        "folder": "папка"
+      },
+      "review": "ok",
+      "back": "The name is already taken in the folder, so a number will be added to this file’s name."
+    },
+    "fileName.cleaned": {
+      "hash": "632806a11ad630b6",
+      "meaning": "1bf1df3ce0475f94",
+      "terms": {
+        "file name": "имя файла"
+      },
+      "review": "ok",
+      "back": "The file name can’t contain all of what you entered."
+    },
+    "fileName.shortened": {
+      "hash": "063bb42951e5ae10",
+      "meaning": "2671db97f8443d8c",
+      "terms": {
+        "file name": "имя файла"
+      },
+      "review": "ok",
+      "back": "The entered text is too long for a file name."
     },
     "action.report_download": {
       "hash": "cb16e58a49fd77c4",
@@ -25898,6 +25962,24 @@
       },
       "review": "ok",
       "back": "Your cookies from Explore were transferred."
+    },
+    "question.fileName.saves": {
+      "hash": "e817c2e0b41741d9",
+      "meaning": "66a5bb2f27e83ee0",
+      "review": "ok",
+      "back": "Will be saved as {name}"
+    },
+    "question.fileName.back": {
+      "hash": "fd1cf31e463b6937",
+      "meaning": "e37c61da66064c8f",
+      "review": "ok",
+      "back": "Restore the name that Arroxy gives it"
+    },
+    "question.fileName.ending": {
+      "hash": "3557ef08e3176651",
+      "meaning": "e27b8561ed2c5428",
+      "review": "ok",
+      "back": "The file’s extension {ending}"
     },
     "feedback.placeholderAbout": {
       "hash": "b1fc96af2e1ec433",

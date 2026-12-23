@@ -1125,6 +1125,11 @@
     "find": "Buscar por título",
     "lookingUp": "Consultando…",
     "download": "Baixar",
+    "fileName": {
+      "saves": "Será salvo como {name}",
+      "back": "Voltar ao nome dado pelo Arroxy",
+      "ending": "Extensão do arquivo {ending}"
+    },
     "addEntries": "{count, plural, =0 {Fazer download} one {Fazer download de # {entryWord, select, videos {vídeo} tracks {faixa} posts {publicação} items {item} other {item}}} many {Fazer download de # de {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}}} other {Fazer download de # {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}}}}",
     "discard": "Não baixar",
     "discardHint": "Não baixa nada do que esta pergunta abrange",

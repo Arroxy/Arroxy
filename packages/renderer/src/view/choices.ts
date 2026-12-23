@@ -81,7 +81,16 @@ export type ChoiceRow = {
 /** A titled group of choices; `common` ones show before "all options". */
 export type ChoiceGroup = Group & { readonly rows: ReadonlyArray<ChoiceRow> };
 
-const text = new Set<Key>(["folder", "filter.title"]);
+const text = new Set<Key>(["folder", "fileName", "filter.title"]);
+/** The value a text row's typed text gives its choice; none while it is empty. */
+export const typedValue = (key: Key, typed: string): unknown =>
+  typed === ""
+    ? undefined
+    : key === "filter.title"
+      ? { matches: [typed] }
+      : key === "fileName"
+        ? { text: typed }
+        : typed;
 // A filter's boxes while nothing gives it a value, so a tick can set it: a
 // media filter unset keeps every part, so each box is ticked; Automatic's
 // tabs depend on the list a link names, so none is, its row saying Automatic.

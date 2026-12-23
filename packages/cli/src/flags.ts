@@ -128,6 +128,8 @@ type Flagged = {
   readonly field: Field;
   readonly key: string;
   readonly name: string;
+  // What is typed is the value as it stands, `null` included (`soleText`).
+  readonly asText?: boolean;
 } & (
   | { readonly kind: "whole" }
   | {
@@ -135,6 +137,16 @@ type Flagged = {
       readonly of: { readonly whole: string; readonly part: string };
     }
 );
+// The one part of a field that is no more than a text in an object, such as
+// a file's name: the field's own flag types it, always as text, so a file
+// may be called `null`.
+const soleText = (f: Field): Field | undefined =>
+  f.tagged === undefined &&
+  f.parts?.length === 1 &&
+  !f.parts[0]!.list &&
+  f.parts[0]!.takes.every((t) => t === "string")
+    ? f.parts[0]
+    : undefined;
 // Whether the flag gives the field's whole value, its own or a tagged one's
 // word, which `ask` and `null` are.
 const typesWhole = (x: Flagged) => x.kind !== "part";
@@ -150,6 +162,7 @@ const isBare = (x: Flagged, ask: boolean) =>
 // "From this day" reads on after the whole's words; "RFC …" keeps its capitals.
 const readOn = (text: string) => text.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());
 const partFlag = (f: Field, p: Field, as: (key: string) => string, about?: string): Flagged => {
+  const asText = soleText(f) === p;
   const own = p.description ?? about;
   const joined =
     f.description !== undefined && own !== undefined
@@ -167,7 +180,8 @@ const partFlag = (f: Field, p: Field, as: (key: string) => string, about?: strin
   return {
     field: { ...p, ...(description === undefined ? {} : { description }) },
     key: `${as(f.key)}:${p.key}`,
-    name: `${flagName(f.key)}-${flagName(p.key)}`,
+    name: asText ? flagName(f.key) : `${flagName(f.key)}-${flagName(p.key)}`,
+    asText,
     kind: "part",
     of: { whole: f.key, part: p.key },
   };
@@ -258,7 +272,7 @@ export const fieldFlags = (
   });
   // A lone `none`, on a choice that takes it, is the choice off, whatever
   // kind of value the choice holds.
-  const read = (f: Field, v: unknown) =>
+  const read = (f: Field, v: unknown, asText: boolean) =>
     Array.isArray(v)
       ? v.length === 1 && v[0] === "none" && f.off === true
         ? "none"
@@ -270,7 +284,9 @@ export const fieldFlags = (
           ? v.value
           : v.value === "none" && f.off === true
             ? "none"
-            : valueOf(f, v.value as string)
+            : asText
+              ? v.value
+              : valueOf(f, v.value as string)
         : undefined;
   return {
     flags: Object.fromEntries(
@@ -337,7 +353,7 @@ export const fieldFlags = (
     values: (input) => {
       const out: { [key: string]: unknown } = {};
       for (const x of kept) {
-        const v = read(x.field, input[x.key]);
+        const v = read(x.field, input[x.key], x.asText === true);
         if (v === undefined) continue;
         if (x.kind === "whole") out[x.field.key] = v;
         else out[x.of.whole] = { ...(out[x.of.whole] as Obj | undefined), [x.of.part]: v };
@@ -397,6 +413,7 @@ export const flagHint = (fields: ReadonlyArray<Field>, key: string) => {
   )
     return `--${flagName(key)}`;
   if (f.parts === undefined) return `--set ${flagName(key)}=<JSON>`;
+  if (soleText(f) !== undefined) return `--${flagName(key)}`;
   return f.parts.map((p) => `--${flagName(key)}-${flagName(p.key)}`).join(", ");
 };
 

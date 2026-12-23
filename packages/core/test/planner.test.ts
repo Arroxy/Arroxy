@@ -279,6 +279,35 @@ describe("a picture's size", () => {
   });
 });
 
+describe("a file name of a download's own", () => {
+  const one = offer([picture, en], [f("18", ["picture", "sound:en"], { container: "mp4" })], {
+    title: "One",
+    year: 2020,
+  });
+  it.each([
+    ["as text, never a template", "{title}/{title}", "{title} 100%", "One/{title} 100%"],
+    [
+      "in the folders the pattern makes",
+      "Films/{title} ({year})/{title}",
+      "Mine",
+      "Films/One (2020)/Mine",
+    ],
+  ])("names the file %s", (_how, pattern, text, name) => {
+    const add = { fileName: { text }, "names.item": pattern };
+    const of = known({ item: { site: "fixture", id: "v1" } });
+    expect(
+      resolve(layers({ add }), one, of)
+        .name.map((g) => g.text)
+        .join(""),
+    ).toBe(name);
+  });
+
+  it("is no entry's of a list, whose files would all be called that", () => {
+    const own = layers({ add: { fileName: { text: "Mine" }, "quality.height": 720 } });
+    expect(forEntry(own, "tlist").add).toEqual({ "quality.height": 720 });
+  });
+});
+
 describe("Convert", () => {
   // As the fixture video serves it: AV1 from 1080p down, with an HDR copy
   // at 1080p, and only VP9 and H.264 at 480p and 240p.

@@ -2055,6 +2055,10 @@
       "text": "none turns a choice off for one link's download, not an add of several",
       "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. Short, without a final period. \"none\" is a value the user typed, kept as written; an add is one Add of several links at once."
     },
+    "file_name_one_link": {
+      "text": "a file name is for one link's download, not an add of several",
+      "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. Short, without a final period. An add is one Add of several links at once."
+    },
     "template_unmatched_close": {
       "text": "An unmatched '}'",
       "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. Short, without a final period. Quoted braces and angle brackets in the text are literal characters, kept as written."
@@ -2278,6 +2282,14 @@
     "no_convert_codec": {
       "text": "Used only with AV1, H.264 or H.265 as the video codec",
       "note": "Note beside a setting explaining it applies only when the video codec is AV1, H.264 or H.265 (video compression formats). Keep codec names."
+    },
+    "list_has_files": {
+      "text": "Not used for a list, whose files each need a name of their own",
+      "note": "Note beside the File name setting on a list (a playlist or channel): one name can't serve its many files."
+    },
+    "named_beside": {
+      "text": "Not used here: the file is named after the one it goes beside",
+      "note": "Note beside the File name setting when Arroxy adds a file next to one already downloaded, such as subtitles, which takes that file's name."
     }
   },
   "editable": {
@@ -3600,8 +3612,8 @@
       },
       "names": {
         "item": {
-          "text": "File name",
-          "note": "Name of a setting defining how a downloaded file is named, from a pattern. Row label. Means the name of the file, not a folder."
+          "text": "File name pattern",
+          "note": "Name of a setting: the pattern every downloaded file is named by, such as title and date. Row label. Not the name of one file, which is the setting File name."
         },
         "list": {
           "text": "List folder",
@@ -3635,6 +3647,10 @@
           "text": "Uploader folder",
           "note": "Name of a setting defining how the folder named after the person or account who uploaded the videos is named. Row label."
         }
+      },
+      "fileName": {
+        "text": "File name",
+        "note": "Name of a setting: the name of this one download's file, which the person types. Field label. Not the pattern all files are named by, which is the setting File name pattern."
       },
       "entries": {
         "text": "Which items",
@@ -4953,6 +4969,20 @@
         "text": "Through the proxy {url}",
         "note": "Value of the setting Connect: Arroxy goes out through a proxy. {url} is the proxy's address, kept as written."
       }
+    }
+  },
+  "fileName": {
+    "taken": {
+      "text": "That name is taken in the folder, so this one gets a number.",
+      "note": "Shown under the name a person typed for a download's file, after the name it will have, such as “Talk (2).mp4”."
+    },
+    "cleaned": {
+      "text": "A file name can't hold everything you typed.",
+      "note": "Shown under the name a person typed for a download's file, after the name it will have: characters such as ? or / were replaced or dropped, since no computer's file names can hold them."
+    },
+    "shortened": {
+      "text": "It was too long for a file name.",
+      "note": "Shown under the name a person typed for a download's file, after the shorter name it will have. “It” is the name typed."
     }
   },
   "format": {

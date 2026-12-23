@@ -553,7 +553,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A recorded result whose files weren't found isn't present, and the task downloads with a notice.
   Why: Arroxy never re-downloads behind the user's back nor refuses what the user asked for.
 - **A result has a kind when it holds that kind's main output, made from exactly the parts it needs that the site still serves and the plan judging it keeps:** the picture and sound for video, the sound for audio only or a transcript, the images for images, the documents for documents, every media part for as served, and for subtitles the tracks its languages pick.
-  A task that sets a choice about its one input, such as a section or some files, or whose plan picks a clip's stretch as its section, makes a part copy: it is never had, and `begin` never answers its task `had`.
+  A task that takes a part of its one input, a section or some files, or whose plan picks a clip's stretch as its section, makes a part copy: it is never had, and `begin` never answers its task `had`.
   A list is never had.
   An images-only task downloads a post's images again that an as-served result holds.
   Parts are what the item holds, never how its site packages them: each format says which parts it carries, a stream with both picture and sound carrying both, so a video is had alike whether it came as one stream, two, or over SABR.
@@ -635,6 +635,9 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **Library owns every file name:** the planner renders the names choice into fields, and one Library function makes them safe on every OS and fits them to the volume's limits, for `plan`, `begin`, later edits and delivery (`names.ts`, "Library's file names").
   `begin` fails `path_too_long` before any fetch when even the shortest name can't fit, and a names change that can't fit a task's fixed folder, through its add, Use current or a profile switch, leaves that task its old names, held as a started value until a restart, while a direct edit of that task's names is refused, both with the same code.
   Names apply at delivery: one stem per result, fixed when the main output is first delivered, which every later output of that result takes.
+  A file name typed for one download (`fileName`) takes the place of what the pattern gives after its last `/`, so it stays in the pattern's folders; it takes no part's range and no version's label, and is cleaned, shortened and numbered as any name.
+  A list's files never take it, no profile or default holds it, and an add of several links is refused with it.
+  `plan` forecasts whether the name is taken, looking only at the paths it would use, never at the folder's listing, which on a slow drive could mark the drive offline; delivery decides.
   Why: a finished download never fails on its name, a name can change during the download, and a subtitle or NFO made later pairs with its video.
 - **A result split into chapters is one result whose media files are its chapters' files,** made by a step after the pass from its file, one copy of a stretch each, cut as the cut choice says, and named `NN - title` in a folder named after the result's stem, which no other item's files may share; the whole file, when kept, and every extra keep the stem's own names beside that folder.
   Its state is its chapters' files' alone, since the whole file is a copy, and having ignores splitting, which is packaging like the container.

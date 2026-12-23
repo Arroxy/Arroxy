@@ -1125,6 +1125,11 @@
     "find": "Szukaj po tytule",
     "lookingUp": "Sprawdzanie…",
     "download": "Pobierz",
+    "fileName": {
+      "saves": "Plik zostanie zapisany jako {name}",
+      "back": "Wróć do nazwy nadanej przez Arroxy",
+      "ending": "Rozszerzenie pliku {ending}"
+    },
     "addEntries": "{count, plural, =0 {Pobierz} one {Pobierz # {entryWord, select, videos {film} tracks {utwór} posts {post} items {element} other {element}}} few {Pobierz # {entryWord, select, videos {filmy} tracks {utwory} posts {posty} items {elementy} other {elementy}}} many {Pobierz # {entryWord, select, videos {filmów} tracks {utworów} posts {postów} items {elementów} other {elementów}}} other {Pobierz # {entryWord, select, videos {filmu} tracks {utworu} posts {postu} items {elementu} other {elementu}}}}",
     "discard": "Nie pobieraj",
     "discardHint": "Nie pobiera niczego, czego dotyczy to pytanie",

@@ -550,6 +550,7 @@
     "built_in_profile_key": "Klucze zaczynające się od {prefix} to wbudowane profile Arroxy",
     "inherit_needs_built_in_value": "inherit ustępuje tylko wartości, którą ustawia wbudowany profil",
     "none_one_link": "none wyłącza opcję dla pobierania z jednego linku, a nie dla dodawania kilku linków naraz",
+    "file_name_one_link": "nazwa pliku dotyczy pobierania z jednego linku, a nie dodawania kilku linków naraz",
     "template_unmatched_close": "Niesparowany znak '}'",
     "template_unmatched_open": "Niesparowany znak '{'",
     "template_illegal_character": "{character}, którego nie może zawierać żadna nazwa pliku",
@@ -611,7 +612,9 @@
     "not_covered": "SponsorBlock nie obejmuje tej witryny",
     "on_a_part": "Nieużywane dla części filmu",
     "no_cut": "Używane tylko do wycinania części lub segmentów SponsorBlock",
-    "no_convert_codec": "Używane tylko z kodekiem AV1, H.264 lub H.265"
+    "no_convert_codec": "Używane tylko z kodekiem AV1, H.264 lub H.265",
+    "list_has_files": "Nieużywane w przypadku listy, bo każdy jej plik musi mieć własną nazwę",
+    "named_beside": "Tutaj nieużywane: plik otrzymuje nazwę pliku, obok którego zostanie zapisany"
   },
   "editable": {
     "changes_now": "Zmienia się od razu",
@@ -1024,7 +1027,7 @@
       },
       "folder": "Folder",
       "names": {
-        "item": "Nazwa pliku",
+        "item": "Szablon nazwy pliku",
         "list": "Folder listy",
         "channel": "Folder kanału",
         "album": "Folder albumu",
@@ -1034,6 +1037,7 @@
         "series": "Folder serii",
         "uploader": "Folder przesyłającego"
       },
+      "fileName": "Nazwa pliku",
       "entries": "Które elementy",
       "howMany": "Ile",
       "order": "Kolejność",
@@ -1438,6 +1442,11 @@
       "direct": "Bezpośrednio",
       "proxy": "Przez serwer proxy {url}"
     }
+  },
+  "fileName": {
+    "taken": "Ta nazwa jest już zajęta w folderze, więc ten plik otrzyma numer.",
+    "cleaned": "Nazwa pliku nie może zawierać wszystkiego, co wpisano.",
+    "shortened": "Wpisany tekst był za długi na nazwę pliku."
   },
   "format": {
     "kbps": "{n} kb/s",

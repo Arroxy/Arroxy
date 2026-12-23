@@ -1125,6 +1125,11 @@
     "find": "제목으로 찾기",
     "lookingUp": "조회 중…",
     "download": "다운로드",
+    "fileName": {
+      "saves": "저장될 이름: {name}",
+      "back": "Arroxy가 정한 이름으로 되돌리기",
+      "ending": "파일 확장자 {ending}"
+    },
     "addEntries": "{count, plural, =0 {다운로드} other {{entryWord, select, videos {동영상} tracks {트랙} posts {게시물} items {항목} other {항목}} #개 다운로드}}",
     "discard": "다운로드 안 함",
     "discardHint": "이 질문에 해당하는 항목을 다운로드하지 않습니다",

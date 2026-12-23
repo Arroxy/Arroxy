@@ -441,7 +441,29 @@ export const Planned = annotate(
     pin: Pin,
     choices: ResolvedChoices,
     // Each output's name in segments; `path` once every field is known.
-    names: arr(struct({ output: OutputCode, segments: arr(NameSegment), path: opt(SitePath) })),
+    // `stem`, the file's name without its ending, once the fields are known,
+    // and `ending`, without its dot, once the plan knows it, so no client
+    // splits a path of the core's OS.  Where `fileName` names the file,
+    // `pattern` is the stem the file would have without it, and why it isn't
+    // called what was typed: `cleaned`, a character no file name holds was
+    // replaced or dropped; `shortened`, it was too long; `taken`, a file has
+    // that name now or another delivery holds it, so `stem` and `path` carry
+    // a number.  `taken` is a forecast from the names the core can look up
+    // without listing the folder, absent when it gives no answer: the
+    // delivery decides, and may number a name this found free.
+    names: arr(
+      struct({
+        output: OutputCode,
+        segments: arr(NameSegment),
+        path: opt(SitePath),
+        stem: opt(SiteText),
+        pattern: opt(SiteText),
+        ending: opt(SiteText),
+        cleaned: opt(Yes),
+        shortened: opt(Yes),
+        taken: opt(Yes),
+      }),
+    ),
     folder: opt(FolderState),
     // What it still needs before it can make this: a probe, an answer, a
     // sign-in, a folder, a tool.

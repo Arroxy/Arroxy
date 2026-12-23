@@ -550,6 +550,7 @@
     "built_in_profile_key": "Las claves que empiezan por {prefix} son los perfiles integrados de Arroxy",
     "inherit_needs_built_in_value": "inherit solo cede ante un valor que establezca el perfil integrado",
     "none_one_link": "none desactiva una opción en la descarga de un solo enlace, no al agregar varios a la vez",
+    "file_name_one_link": "un nombre de archivo sirve para la descarga de un solo enlace, no al agregar varios a la vez",
     "template_unmatched_close": "Una '}' sin pareja",
     "template_unmatched_open": "Una '{' sin pareja",
     "template_illegal_character": "{character}, que ningún nombre de archivo admite",
@@ -611,7 +612,9 @@
     "not_covered": "SponsorBlock no cubre este sitio",
     "on_a_part": "No se usa para una parte del video",
     "no_cut": "Solo se usa al cortar una parte o los segmentos de SponsorBlock",
-    "no_convert_codec": "Se usa solo con AV1, H.264 o H.265 como códec de video"
+    "no_convert_codec": "Se usa solo con AV1, H.264 o H.265 como códec de video",
+    "list_has_files": "No se usa para una lista, porque cada archivo necesita su propio nombre",
+    "named_beside": "No se usa aquí: el archivo toma el nombre del archivo al que acompaña"
   },
   "editable": {
     "changes_now": "Se aplica al momento",
@@ -1024,7 +1027,7 @@
       },
       "folder": "Carpeta",
       "names": {
-        "item": "Nombre de archivo",
+        "item": "Plantilla de nombre de archivo",
         "list": "Carpeta de la lista",
         "channel": "Carpeta del canal",
         "album": "Carpeta del álbum",
@@ -1034,6 +1037,7 @@
         "series": "Carpeta de la serie",
         "uploader": "Carpeta de quien subió el video"
       },
+      "fileName": "Nombre de archivo",
       "entries": "Qué elementos",
       "howMany": "Cuántos",
       "order": "Orden",
@@ -1438,6 +1442,11 @@
       "direct": "Directamente",
       "proxy": "A través del proxy {url}"
     }
+  },
+  "fileName": {
+    "taken": "Ese nombre ya está en uso en la carpeta, así que a este archivo se le agrega un número.",
+    "cleaned": "Un nombre de archivo no admite todo lo que escribiste.",
+    "shortened": "Era demasiado largo para un nombre de archivo."
   },
   "format": {
     "kbps": "{n} kbit/s",
