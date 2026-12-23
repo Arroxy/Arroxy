@@ -12,17 +12,18 @@
 // mark, the name and the slogan beside two dark windows, as JPEG at
 // build/banners/en-<its hash>.jpg, listed in build/banners/manifest.json
 // ({ <language>: { image, slogan, sha256 } }), which the site imports; the
-// README's reference to it is updated here.
+// reference to it in the README of each language is updated here.
 //
-//   node packages/renderer/dev/readme.ts [--lang <language>,...] [<shot>...]
+//   node packages/renderer/dev/readme.ts [--lang <language>,...|all] [<shot>...]
 //   node packages/renderer/dev/readme.ts --card <file.png>
 //
 // It builds the renderer first, and replaces the files of every shot, or of
 // the shots named (`shots` below, and `banner`).  Run it again after a
 // change to what a shot shows, and commit the files.  `--lang` takes the
-// shots in other languages of the app's, each into a folder of its own
-// (docs/readme/<language>/): the window's words change, and the demo's titles
-// stay.  The shortcut's picture and the card have words of their own, so
+// shots in other languages of the app's, `all` for every one and English, each
+// into a folder of its own (docs/readme/<language>/), for the README in that
+// language beside it: the window's words change, and the demo's titles stay.  Those are dark alone, which halves what fifteen languages add to the
+// repository.  The shortcut's picture and the card have words of their own, so
 // they are made in English alone.  `--card` writes only the card, as a PNG at
 // twice its size, for a post of its own, and touches nothing of the README's.
 // GitHub's social preview, 1280×640, is its middle:
@@ -39,6 +40,7 @@ import { Effect } from "effect";
 import { connect } from "@arroxy/client/node/connect";
 import { buildRenderer } from "@arroxy/dev/app";
 import { readme, readmeAsked } from "@arroxy/dev/catalog";
+import { shippedLanguages } from "@arroxy/client/language";
 import { launch } from "../test/screens/window.ts";
 import {
   askedAt,
@@ -58,6 +60,7 @@ import {
   over,
   pointAway,
   row,
+  type Scheme,
   schemes,
   scrolledTo,
   sectionOf,
@@ -75,7 +78,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const checkout = path.join(root, "..", "..");
 const out = path.join(checkout, "docs", "readme");
 const banners = path.join(checkout, "build", "banners");
-// The card's words, English until the README has other languages.
+// The card's words, in English: it is the site's and every README's.
 const SLOGAN = ["Paste a link,", "or just browse."] as const;
 // Under 768 pixels a question or an open download has the whole window, and
 // at this width the README shows the window at nearly its own size.
@@ -349,21 +352,37 @@ const cardOf = async (b: Browser, up: Up) => {
 };
 
 // Writes the card under its hash, drops the one it replaces, lists it in the
-// manifest and points the README at it.
+// manifest and points the README of each language at it.
 const saveCard = (jpg: Buffer) => {
   const sha256 = createHash("sha256").update(jpg).digest("hex");
   const image = `build/banners/en-${sha256.slice(0, 10)}.jpg`;
-  const readmeFile = path.join(checkout, "README.md");
-  const text = fs.readFileSync(readmeFile, "utf8");
-  if (!/build\/banners\/en-[a-f0-9]{10}\.jpg/.test(text))
-    throw new Error("README.md shows no card (build/banners/en-<hash>.jpg) to update");
+  const readmes = [
+    path.join(checkout, "README.md"),
+    ...fs
+      .readdirSync(out)
+      .filter((f) => /^README\..+\.md$/.test(f))
+      .map((f) => path.join(out, f)),
+  ].map((file) => ({ file, text: fs.readFileSync(file, "utf8") }));
+  for (const { file, text } of readmes)
+    if (!/build\/banners\/en-[a-f0-9]{10}\.jpg/.test(text))
+      throw new Error(
+        `${path.relative(checkout, file)} shows no card (build/banners/en-<hash>.jpg) to update`,
+      );
   fs.mkdirSync(banners, { recursive: true });
   for (const f of fs.readdirSync(banners))
     if (/^en-.*\.jpg$/.test(f)) fs.rmSync(path.join(banners, f));
   fs.writeFileSync(path.join(checkout, image), jpg);
   const manifest = { en: { image, slogan: SLOGAN.join("<br>"), sha256 } };
   fs.writeFileSync(path.join(banners, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-  fs.writeFileSync(readmeFile, text.replace(/build\/banners\/en-[a-f0-9]{10}\.jpg/g, image));
+  // A translation names the README.md it was made from by its git blob
+  // (scripts/readme-check.ts); a new card leaves it nothing to translate.
+  const blob = (text: string) =>
+    createHash("sha1")
+      .update(`blob ${Buffer.byteLength(text)}\0${text}`)
+      .digest("hex");
+  const pointed = (text: string) => text.replace(/build\/banners\/en-[a-f0-9]{10}\.jpg/g, image);
+  const [was, is] = [blob(readmes[0]!.text), blob(pointed(readmes[0]!.text))];
+  for (const { file, text } of readmes) fs.writeFileSync(file, pointed(text).replace(was, is));
   console.log(`${image}  ${Math.round(jpg.length / 1024)} kB`);
 };
 
@@ -371,7 +390,9 @@ const { values, positionals: only } = parseArgs({
   options: { lang: { type: "string", default: "" }, card: { type: "string" } },
   allowPositionals: true,
 });
-const languages = languagesNamed(values.lang.split(",").filter((l) => l !== ""));
+const languages = languagesNamed(
+  values.lang === "all" ? shippedLanguages : values.lang.split(",").filter((l) => l !== ""),
+);
 const unknown = only.filter((n) => !(n in shots) && n !== "banner");
 if (unknown.length > 0)
   throw new Error(
@@ -382,6 +403,7 @@ if (card !== undefined && (only.length > 0 || values.lang !== ""))
   throw new Error("--card writes the card alone, in English: name no shot or language with it");
 const wanted = (n: string) => only.length === 0 || only.includes(n);
 const english = languages.includes("en");
+const others = languages.filter((l) => l !== "en");
 const inEnglish = only.filter((n) => n === "banner" || shots[n]?.english);
 if (!english && inEnglish.length > 0)
   throw new Error(`${inEnglish.join(" and ")}: made in English alone`);
@@ -392,27 +414,33 @@ try {
     await withWindow(browser, "readme", async (up) =>
       fs.writeFileSync(card, (await cardOf(browser, up)).big),
     );
-  else
-    await takeAll(
-      browser,
-      Object.entries(shots).filter(([n, s]) => wanted(n) && (english || !s.english)),
-      {
+  else {
+    const taken = Object.entries(shots).filter(([n]) => wanted(n));
+    const save = async (name: string, scheme: Scheme, language: string, png: Buffer) => {
+      const folder = language === "en" ? out : path.join(out, language);
+      const file = path.join(folder, `${name}-${scheme}.webp`);
+      fs.mkdirSync(folder, { recursive: true });
+      fs.writeFileSync(file, await webp(browser, png, QUALITY));
+      const kB = Math.round(fs.statSync(file).size / 1024);
+      console.log(`${path.relative(process.cwd(), file)}  ${kB} kB`);
+    };
+    const look = { size: windowSize, save };
+    if (english)
+      await takeAll(browser, taken, {
+        ...look,
         themes: schemes,
-        languages,
-        size: windowSize,
-        save: async (name, scheme, language, png) => {
-          const folder = language === "en" ? out : path.join(out, language);
-          const file = path.join(folder, `${name}-${scheme}.webp`);
-          fs.mkdirSync(folder, { recursive: true });
-          fs.writeFileSync(file, await webp(browser, png, QUALITY));
-          const kB = Math.round(fs.statSync(file).size / 1024);
-          console.log(`${path.relative(process.cwd(), file)}  ${kB} kB`);
-        },
-        ...(wanted("banner") && english
+        languages: ["en"],
+        ...(wanted("banner")
           ? { last: async (up: Up) => saveCard((await cardOf(browser, up)).jpg) }
           : {}),
-      },
-    );
+      });
+    if (others.length > 0)
+      await takeAll(
+        browser,
+        taken.filter(([, s]) => !s.english),
+        { ...look, themes: ["dark"], languages: others },
+      );
+  }
 } finally {
   await browser.close();
 }
