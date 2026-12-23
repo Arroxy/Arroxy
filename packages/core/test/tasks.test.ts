@@ -14895,7 +14895,7 @@ it.effect(
       yield* h.probe(separate);
       yield* (yield* Queue.take(h.fetches)).end({
         _tag: "failed",
-        failure: { code: "unavailable", params: { site: "fake" } },
+        failure: { code: "gone", params: { site: "fake" } },
       } as never);
       yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
       expect(codesOf(yield* h.record(id))).not.toContain("report_download");
@@ -14940,7 +14940,7 @@ it.effect(
       yield* h.probe({ ...offer, link: url("b") }, "moewalls.com", "secret-b");
       yield* (yield* Queue.take(h.fetches)).end({
         _tag: "failed",
-        failure: { code: "unavailable", params: { site: "secret.example.org" } },
+        failure: { code: "gone", params: { site: "secret.example.org" } },
       } as never);
       yield* h.until(failed.id, (r) => r["state"]["_tag"] === "failed");
       yield* TestClock.adjust("1 minute");
@@ -14963,7 +14963,7 @@ it.effect(
       const rows = yield* recentIn(h);
       expect(rows.map((r) => [r["state"], r["code"], r["site"]])).toEqual([
         ["held", "sign_in", undefined],
-        ["failed", "unavailable", "moewalls.com"],
+        ["failed", "gone", "moewalls.com"],
         ["done", undefined, "youtube"],
       ]);
       const chosen = rows[2]!["choices"] as ReadonlyArray<Rec>;
@@ -14979,7 +14979,7 @@ it.effect(
 );
 
 it.effect(
-  "the diagnostics tell of the last ten downloads of the last week, and say a file name pattern whole when the defaults set it",
+  "the diagnostics tell of no download that ended over a week ago, and say a file name pattern whole when the defaults set it",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -14987,16 +14987,9 @@ it.effect(
       yield* TestClock.adjust("8 days");
       expect(yield* recentIn(h)).toEqual([]);
       yield* h.defaults({ "names.item": "Clips {title}" });
-      for (let n = 0; n < 11; n++) {
-        yield* downloadDone(h, `n${n}`);
-        yield* TestClock.adjust("1 minute");
-      }
+      yield* downloadDone(h, "new");
       const rows = yield* recentIn(h);
-      expect(rows.length).toBe(10);
-      const at = rows.map((r) => r["at"] as string);
-      expect(at).toEqual([...at].sort().reverse());
-      // The oldest of the eleven is the one left out.
-      expect(Date.parse(at[9]!) - 8 * 86_400_000).toBe(60_000);
+      expect(rows.length).toBe(1);
       expect(rows[0]!["names"]).toEqual({ pattern: "Clips {title}", layer: "defaults" });
     }),
 );

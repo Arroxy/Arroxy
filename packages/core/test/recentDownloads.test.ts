@@ -40,7 +40,7 @@ it("a report tells languages only as languages, never a word typed in their plac
 
 // The tasks stubbed: which one comes first is this module's own rule.
 it.effect(
-  "the download a report is about comes first however old it is, once, and one that is gone changes nothing",
+  "the ten newest go, the download a report is about first however old it is, once, and one that is gone changes nothing",
   () =>
     Effect.gen(function* () {
       const task = (n: number) => ({
@@ -53,13 +53,16 @@ it.effect(
         notices: [],
       });
       const tasks: Record<string, unknown> = { old: task(1), b: task(3), c: task(4) };
+      for (let n = 0; n < 9; n++) tasks[`more-${n}`] = task(5);
+      const ended = { ids: ["c", "b"] };
       const recent = makeRecentDownloads({
         tasks: {
           page: (where: { readonly listTask?: boolean }) =>
             Effect.succeed({
-              rows: where.listTask === false ? [{ t: { id: "c" } }, { t: { id: "b" } }] : [],
+              rows: where.listTask === false ? ended.ids.map((id) => ({ t: { id } })) : [],
             }),
           taskRecord: (id: string) => Effect.succeed(tasks[id]),
+          givenTo: () => Effect.succeed({}),
         } as never,
         rules,
         fetchedBy: () => Effect.succeed(undefined),
@@ -70,5 +73,9 @@ it.effect(
       expect(yield* days("old")).toEqual(["01", "04", "03"]);
       expect(yield* days("b")).toEqual(["03", "04"]);
       expect(yield* days("gone")).toEqual(["04", "03"]);
+      ended.ids = [...Array.from({ length: 9 }, (_, n) => `more-${n}`), "c", "b"];
+      const nine = Array.from({ length: 9 }, () => "05");
+      expect(yield* days()).toEqual([...nine, "04"]);
+      expect(yield* days("old")).toEqual(["01", ...nine]);
     }),
 );

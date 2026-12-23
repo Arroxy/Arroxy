@@ -3008,7 +3008,7 @@ it("diagnostics show prints the versions, the machine, the tools, the core's not
         site: "youtube",
         kind: "video",
         state: "failed",
-        code: "unavailable",
+        code: "gone",
         downloader: "yt-dlp",
         choices: [
           { choice: "quality.height", layer: "defaults", value: 720 },
@@ -3045,7 +3045,7 @@ it("diagnostics show prints the versions, the machine, the tools, the core's not
     "  2026-11-12T10:00:02.000000Z yt-dlp 2026.11.01 (first): failed, 2 downloads, 2.5 s; last error: EPERM: operation not permitted, rename '~/Library/Arroxy/tools/.partial/x'",
     "  import: 0 settings, 0 profiles, sign-in source no, folder no; failed: unparsable",
     "  import left: queue, history",
-    "  download: failed (unavailable), youtube, video, by yt-dlp, 2026-11-12T10:00:04.000000Z",
+    "  download: failed (gone), youtube, video, by yt-dlp, 2026-11-12T10:00:04.000000Z",
     '    choices: quality.height 720 (defaults), folder (add), names "… {title}" (add)',
     "  download: done, another site, 2026-11-12T10:00:03.000000Z",
     "  crash: renderer done, times 2, last 2026-11-12T10:00:05.000000Z: Cannot read properties of undefined (reading <text>)",

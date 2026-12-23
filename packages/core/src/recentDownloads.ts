@@ -13,6 +13,7 @@ import { Effect } from "effect";
 import type { DiagnosticsRecord } from "@arroxy/contract/records";
 import { parseTemplate } from "@arroxy/contract/values";
 import knownSites from "./known-sites.json" with { type: "json" };
+import { type Choice, same } from "./planner.ts";
 import { siteLabel } from "./reports.ts";
 import type { SiteRules } from "./sites.ts";
 import type { Tasks } from "./tasks.ts";
@@ -122,13 +123,15 @@ const patternSaid = (pattern: string, layer: string): string | undefined => {
 };
 
 // The layer that set a choice.  A step fixes the values it started with,
-// which reads as a layer over all: the one beneath still says whose it is.
-const setIn = (r: Obj): string =>
-  r["layer"] === "started" &&
-  r["beneath"] !== undefined &&
-  JSON.stringify(r["beneath"]["value"]) === JSON.stringify(r["value"])
-    ? r["beneath"]["layer"]
+// which reads as a layer over all: what the layers beneath give says whose
+// it is, unless they changed since.
+type Given = { readonly [choice: string]: Pick<Choice, "layer" | "value" | "none"> };
+const setIn = (choice: string, r: Obj, given: Given): string => {
+  const from = r["layer"] === "started" ? given[choice] : undefined;
+  return from !== undefined && same(from.none === true ? "none" : from.value, r["value"])
+    ? from.layer
     : r["layer"];
+};
 
 const stateOf = (t: Obj): RecentDownload["state"] => {
   const tag = t["state"]["_tag"];
@@ -137,7 +140,12 @@ const stateOf = (t: Obj): RecentDownload["state"] => {
   return t["trouble"]?.["of"] === "hold" ? "held" : "unfinished";
 };
 
-const rowOf = (t: Obj, site: string | undefined, engine: string | undefined): RecentDownload => {
+const rowOf = (
+  t: Obj,
+  given: Given,
+  site: string | undefined,
+  engine: string | undefined,
+): RecentDownload => {
   const state = stateOf(t);
   const steps = t["steps"] as ReadonlyArray<Obj>;
   // What served it stands on its result; else the last turn a step tells of.
@@ -159,7 +167,7 @@ const rowOf = (t: Obj, site: string | undefined, engine: string | undefined): Re
         : undefined;
   const resolved = Object.entries(t["resolved"] as { readonly [k: string]: Obj });
   const pattern = t["resolved"]["names.item"] as Obj | undefined;
-  const patternLayer = pattern === undefined ? undefined : setIn(pattern);
+  const patternLayer = pattern === undefined ? undefined : setIn("names.item", pattern, given);
   const said =
     typeof pattern?.["value"] === "string"
       ? patternSaid(pattern["value"], patternLayer!)
@@ -177,7 +185,7 @@ const rowOf = (t: Obj, site: string | undefined, engine: string | undefined): Re
       ? {}
       : { tried: tried.map((x) => ({ downloader: x["engine"], answer: x["answer"] })) }),
     choices: resolved.flatMap(([choice, r]) => {
-      const layer = setIn(r);
+      const layer = setIn(choice, r, given);
       if (layer === "shipped" || r["source"] === "automatic" || choice === "names.item") return [];
       const value = r["value"];
       return [
@@ -193,7 +201,7 @@ const rowOf = (t: Obj, site: string | undefined, engine: string | undefined): Re
 
 /** Where the rows come from. */
 export interface RecentDeps {
-  readonly tasks: Pick<Tasks, "page" | "taskRecord">;
+  readonly tasks: Pick<Tasks, "page" | "taskRecord" | "givenTo">;
   readonly rules: Pick<SiteRules, "recognize" | "ruled">;
   // The downloader a result's record says fetched it.
   readonly fetchedBy: (result: string) => Effect.Effect<string | undefined, unknown>;
@@ -234,6 +242,7 @@ export const makeRecentDownloads =
             id,
             row: rowOf(
               t,
+              yield* deps.tasks.givenTo(id),
               key === undefined ? undefined : siteSaid(key, deps.rules.ruled(key)),
               result === undefined ? undefined : yield* deps.fetchedBy(result),
             ),

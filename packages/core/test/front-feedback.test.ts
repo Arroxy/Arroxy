@@ -121,6 +121,7 @@ const harness = (opts: { feedback?: boolean; languages?: ReadonlyArray<string> }
             rows:
               where.listTask === false ? state.sites.map((_, n) => ({ t: { id: `${n}` } })) : [],
           }),
+        givenTo: () => Effect.succeed({}),
         taskRecord: (id: string) =>
           Effect.succeed(
             state.sites[Number(id)] === undefined
@@ -302,7 +303,13 @@ describe("a feedback send", () => {
         const send = (revision: unknown, patch: Obj) =>
           Effect.map(
             call("edit", {
-              batch: [{ ref: { _tag: "feedback" }, revision, patch: { message: "x", ...patch } }],
+              batch: [
+                {
+                  ref: { _tag: "feedback" },
+                  ...(revision === undefined ? {} : { revision }),
+                  patch: { message: "x", ...patch },
+                },
+              ],
             }),
             (r) => r["results"][0] as Obj,
           );
