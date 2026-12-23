@@ -303,7 +303,7 @@ export function DoneScreen({
                   : x.t("done.findInLabel", { site: name })
             }
             className="max-w-96 min-w-56 flex-1"
-            cover="@max-lg/bar:inset-y-0 @max-lg/bar:inset-x-2"
+            cover="@max-lg/bar:inset-y-0 @max-lg/bar:start-[calc(0.5rem+var(--clear-start,0px))] @max-lg/bar:end-[calc(0.5rem+var(--clear-end,0px))]"
           />
           <Select
             value={span.span}

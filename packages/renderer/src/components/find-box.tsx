@@ -30,7 +30,10 @@ export function FindBox({
   label: string;
   /** Its size where the bar has room. */
   className?: string;
-  /** Where it lies open over a narrow bar: inset classes, each `@max-lg/bar:`. */
+  /**
+   * Where it lies open over a narrow bar: inset classes, each `@max-lg/bar:`;
+   * over a top row, `--clear-start` and `--clear-end` added (index.css).
+   */
   cover: string;
 }) {
   const x = useText();

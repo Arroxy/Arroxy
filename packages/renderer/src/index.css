@@ -202,13 +202,16 @@
   min-height: var(--top-row-height, 3rem);
   margin-bottom: var(--under-top, 0px);
 }
+/* `--clear-start` and `--clear-end`: the room the row leaves the window's buttons at that end.
+   It is padding, which an absolutely placed box ignores, so what is laid over the row insets
+   itself by them too. */
 .top-row-start {
-  padding-inline-start: calc(
-    var(--row-pad, 0px) + max(0px, var(--buttons-start) - var(--sidebar-now, 0px))
-  );
+  --clear-start: max(0px, var(--buttons-start) - var(--sidebar-now, 0px));
+  padding-inline-start: calc(var(--row-pad, 0px) + var(--clear-start));
 }
 .top-row-end {
-  padding-inline-end: calc(var(--row-pad, 0px) + var(--buttons-end));
+  --clear-end: var(--buttons-end);
+  padding-inline-end: calc(var(--row-pad, 0px) + var(--clear-end));
 }
 .top-row-sidebar {
   padding-inline-start: calc(var(--row-pad, 0px) + var(--buttons-start));
