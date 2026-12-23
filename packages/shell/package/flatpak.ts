@@ -96,11 +96,20 @@ export const stageFlatpak = (
   // Electron's single-instance lock lives in TMPDIR, and each run of a
   // Flatpak has a /tmp of its own: the app's runtime folder is the one
   // its runs share, so a second start hands over to the first.
+  // Chromium draws on Wayland only where XDG_SESSION_TYPE says so, else on
+  // X11, which the sandbox isn't given beside Wayland (`fallback-x11`): the
+  // app would end for want of a display wherever its starter names no type,
+  // as an agent app's MCP server may, or says `tty`, as a compositor started
+  // from a console does.  Flatpak binds the socket at its usual name even
+  // when no variable names it.
   fs.writeFileSync(
     inApp(FLATPAK_COMMAND),
     [
       "#!/bin/sh",
       'export TMPDIR="${XDG_RUNTIME_DIR}/app/${FLATPAK_ID}"',
+      'if [ -z "$DISPLAY" ] && [ -S "${XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY:-wayland-0}" ]; then',
+      "  export XDG_SESSION_TYPE=wayland",
+      "fi",
       `exec zypak-wrapper.sh ${install.app} "$@"`,
       "",
     ].join("\n"),
