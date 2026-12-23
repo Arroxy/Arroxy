@@ -13346,6 +13346,20 @@ it.effect(
       expect((failed["notices"] as ReadonlyArray<Rec>).map((n) => n["code"])).toEqual([
         "update_not_downloaded",
       ]);
+      // It stands in for the offer's, so it carries that one's Dismiss, until a client dismissed it.
+      const [retry, dismiss] = (failed["notices"] as ReadonlyArray<Rec>)[0]!["actions"];
+      expect([retry["code"], dismiss["code"]]).toEqual(["update", "dismiss"]);
+      expect(dismiss["call"]["batch"][0]["patch"]).toEqual({
+        dismiss: ["update_available:1.2.0"],
+      });
+      h.toolNotices.length = 0;
+      const dismissed = yield* get();
+      expect(
+        (dismissed["notices"] as ReadonlyArray<Rec>).map((n) => [
+          n["code"],
+          n["actions"].map((a: Rec) => a["code"]),
+        ]),
+      ).toEqual([["update_not_downloaded", ["update"]]]);
     }),
 );
 

@@ -1522,8 +1522,9 @@ export const notices = {
     current: OwnText,
   }),
   // The core's record: the last Install's download of `version` ended
-  // without a checked copy, until the next Install (see docs/adr/0011-every-request-on-the-users-route.md); the queue's
-  // `update` action tries again.
+  // without a checked copy, until the next Install, a newer version or the core's next start (see docs/adr/0011-every-request-on-the-users-route.md); the queue's
+  // `update` action tries again.  It stands in for `update_available`, whose
+  // dismiss it carries while no client has dismissed that one.
   update_not_downloaded: c("update", "Arroxy {version} didn't download: {why}", {
     version: OwnText,
     why: enumOf("UpdateNotDownloaded", updateNotDownloaded).strict,

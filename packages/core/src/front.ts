@@ -695,11 +695,14 @@ export const makeFront = (deps: {
   });
   const offeredState: UpdateState = { phase: "offered" };
   // The last Install's download ended without a checked copy: every client
-  // says so, until the next Install; the queue's `update` tries again.
+  // says so, until the next Install, a newer version or the core's next start; the queue's `update` tries again.
+  // It stands in for the offer's notice, so while that one isn't dismissed it
+  // carries its Dismiss (`offer`, its id); what failed stays said after it.
   const updateNotDownloaded = (
     version: string,
     failed: { readonly why: NotDownloaded; readonly at: number },
     retry: ReadonlyArray<unknown>,
+    offer: string | undefined,
   ) => {
     const params = { version, why: failed.why };
     return {
@@ -712,7 +715,12 @@ export const makeFront = (deps: {
       }),
       cause: notices.update_not_downloaded.cause,
       at: rfc3339(failed.at),
-      actions: retry,
+      actions: [
+        ...retry,
+        ...(offer === undefined
+          ? []
+          : [{ code: "dismiss", message: actions.dismiss.message, call: dismissCall(offer) }]),
+      ],
     };
   };
   // A folder only the person's own computer can show, so it has no call.
@@ -943,7 +951,14 @@ export const makeFront = (deps: {
               }),
             ...((u, st) =>
               u !== undefined && st?.phase === "offered" && st.failed !== undefined
-                ? [updateNotDownloaded(u.version, st.failed, updateActions(u, st, q.revision))]
+                ? [
+                    updateNotDownloaded(
+                      u.version,
+                      st.failed,
+                      updateActions(u, st, q.revision),
+                      told.find((n) => n.code === "update_available")?.id,
+                    ),
+                  ]
                 : [])(deps.update(), deps.updateState?.()),
           ],
           // The queue's own actions, the running version's What's new, the

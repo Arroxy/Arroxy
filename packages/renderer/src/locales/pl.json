@@ -304,6 +304,16 @@
     "cancel": "Anuluj",
     "apply": "Zastosuj"
   },
+  "update": {
+    "label": "Aktualizacja",
+    "how": "Jak zaktualizować",
+    "item": {
+      "offered": "Zaktualizuj do {version}",
+      "downloading": "Aktualizowanie · {percent}",
+      "ready": "Wersja {version} gotowa",
+      "failed": "Błąd aktualizacji"
+    }
+  },
   "queue": {
     "label": "Pobieranie",
     "pausedBanner": "Pobierania są wstrzymane. Nic się nie rozpocznie, dopóki ich nie wznowisz.",

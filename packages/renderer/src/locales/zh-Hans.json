@@ -304,6 +304,16 @@
     "cancel": "取消",
     "apply": "应用"
   },
+  "update": {
+    "label": "更新",
+    "how": "如何更新",
+    "item": {
+      "offered": "更新到 {version}",
+      "downloading": "正在更新 · {percent}",
+      "ready": "{version} 已就绪",
+      "failed": "更新失败"
+    }
+  },
   "queue": {
     "label": "下载",
     "pausedBanner": "下载已暂停。在你继续之前，不会开始任何下载。",

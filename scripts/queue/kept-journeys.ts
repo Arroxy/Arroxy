@@ -62,7 +62,6 @@ export const KEPT: Readonly<Record<string, ReadonlyArray<string>>> = {
     "Cmd+F goes to Downloads' Find from anywhere",
     "with its troubles unfolded into over 150 rows, the queue draws",
     "a download the queue pauses says so on its row",
-    "an available update offers on Downloads what this install can do",
   ],
   done: [
     "Done lists every download that finished or was cancelled",
@@ -85,6 +84,7 @@ export const KEPT: Readonly<Record<string, ReadonlyArray<string>>> = {
     "in the app, a newer Arroxy downloads on Update",
     "Settings, picking a language whose words can't be fetched",
   ],
+  updateBar: ["an update shows in a bar on every screen"],
   firstStart: [
     "a new user's first start walks language and look",
     "after an earlier Arroxy, the import comes first",

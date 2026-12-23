@@ -306,6 +306,16 @@
     "cancel": "Cancel",
     "apply": "Apply"
   },
+  "update": {
+    "label": "Update",
+    "how": "How to update",
+    "item": {
+      "offered": "Update to {version}",
+      "downloading": "Updating · {percent}",
+      "ready": "{version} is ready",
+      "failed": "Update failed"
+    }
+  },
   "queue": {
     "label": "Downloads",
     "pausedBanner": "Downloads are paused. Nothing starts until you resume them.",

@@ -550,47 +550,6 @@ test("Downloads' Find matches a download by its link as well as its title, as Do
   await expect(row).toHaveCount(0);
 });
 
-// An offered update is the core's notice for every client, shown on Downloads
-// with how this install takes it, and one Dismiss ends it for that version.
-test("an available update shows on Downloads with how to update, and Dismiss ends it there while Settings still shows it", async () => {
-  const { page: p, a11y } = await journey(browser, "update-command");
-  const banner = p.getByText(/^Arroxy 99\.0\.0 is available; you have /).locator("xpath=../..");
-  await expect(banner).toBeVisible();
-  await expect(banner).toContainText("Quit Arroxy, then run this in a terminal");
-  await expect(banner.locator("code")).toHaveText("scoop update arroxy");
-  await a11y("Downloads with an available update");
-  await banner.getByRole("button", { name: "Dismiss" }).click();
-  await expect(p.getByText(/^Arroxy 99\.0\.0 is available/)).toHaveCount(0);
-  // The core remembers it for that version: a window opened afresh doesn't show it again.
-  await p.reload();
-  await expect(p.getByText("Paste a link above to download it.")).toBeVisible();
-  await expect(p.getByText(/^Arroxy 99\.0\.0 is available/)).toHaveCount(0);
-  // Settings still says there is one.
-  await p.getByRole("button", { name: "Settings" }).first().click();
-  await p
-    .getByRole("listbox", { name: "Settings sections" })
-    .getByRole("option", { name: "Updates and tools" })
-    .click();
-  await expect(p.locator('[data-found^="Version "]')).toContainText("Version 99.0.0 is out.");
-});
-
-// What the install can do about it differs by OS: a Mac build without a Developer ID signature, as a
-// dev one is, updates by hand, the others from the app.
-test("an available update offers on Downloads what this install can do about it: the link where it updates by hand, Download the update where it updates from the app", async () => {
-  const { page: p } = await journey(browser, "update-offer");
-  const banner = p.getByText(/^Arroxy 99\.0\.0 is available; you have /).locator("xpath=../..");
-  await expect(banner).toBeVisible();
-  if (process.platform === "darwin") {
-    await expect(
-      banner.getByRole("link", { name: "https://github.com/Arroxy/arroxy/releases" }),
-    ).toBeVisible();
-    await expect(banner.getByRole("button", { name: "Download the update" })).toHaveCount(0);
-    return;
-  }
-  await expect(banner.getByRole("button", { name: "Download the update" })).toBeVisible();
-  await expect(banner.getByRole("button", { name: "Restart to update" })).toHaveCount(0);
-});
-
 test("a second download held for the same trouble as another folds with it into the trouble's row at once, before the window has read which downloads that trouble holds", async () => {
   const { page, scenario } = await journey(browser, "fresh", { everything: true });
   const core = await routeCore(page);

@@ -304,6 +304,16 @@
     "cancel": "取消",
     "apply": "套用"
   },
+  "update": {
+    "label": "更新",
+    "how": "如何更新",
+    "item": {
+      "offered": "更新至 {version}",
+      "downloading": "正在更新 · {percent}",
+      "ready": "{version} 已就緒",
+      "failed": "更新失敗"
+    }
+  },
   "queue": {
     "label": "下載",
     "pausedBanner": "下載已暫停。在您繼續之前，不會開始任何下載。",

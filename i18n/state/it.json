@@ -25925,6 +25925,55 @@
       "review": "ok",
       "back": "Your cookies from Explore were transferred."
     },
+    "update.label": {
+      "hash": "60a8c6bf2aecbd94",
+      "meaning": "d292d89dbd8eb834",
+      "terms": {
+        "update": "aggiornamento"
+      },
+      "review": "ok",
+      "back": "Update"
+    },
+    "update.how": {
+      "hash": "416c489aef376252",
+      "meaning": "54acda088af2a360",
+      "terms": {
+        "update": "aggiornamento"
+      },
+      "review": "ok",
+      "back": "How to update"
+    },
+    "update.item.offered": {
+      "hash": "f073c719da8c3a74",
+      "meaning": "8e5da6f1c1eba68a",
+      "terms": {
+        "update": "aggiornamento"
+      },
+      "review": "ok",
+      "back": "Update to {version}"
+    },
+    "update.item.downloading": {
+      "hash": "97759a5c55a4e574",
+      "meaning": "f7d59f228c9a54d1",
+      "review": "ok",
+      "back": "Update · {percent}"
+    },
+    "update.item.ready": {
+      "hash": "940b80622d616f68",
+      "meaning": "7f1191c2bed6ffb3",
+      "review": "ok",
+      "back": "Version {version} is ready",
+      "polished": true
+    },
+    "update.item.failed": {
+      "hash": "ad536f3d729cbc69",
+      "meaning": "b5dd8aa3dccb00b0",
+      "terms": {
+        "update": "aggiornamento"
+      },
+      "review": "ok",
+      "back": "Update failed"
+    },
     "coming.textSearch.name": {
       "hash": "1ed530cd9f65b53e",
       "meaning": "3233d30639ee17fe",

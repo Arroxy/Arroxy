@@ -304,6 +304,16 @@
     "cancel": "Annuleren",
     "apply": "Toepassen"
   },
+  "update": {
+    "label": "Update",
+    "how": "Zo werk je Arroxy bij",
+    "item": {
+      "offered": "Bijwerken naar {version}",
+      "downloading": "Update loopt · {percent}",
+      "ready": "{version} staat klaar",
+      "failed": "Update mislukt"
+    }
+  },
   "queue": {
     "label": "Downloads",
     "pausedBanner": "Downloads zijn gepauzeerd. Er start niets totdat je ze hervat.",

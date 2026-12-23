@@ -43,6 +43,7 @@ colors:
   sidebar-accent-foreground: "oklch(0.205 0 0)"
   sidebar-border: "oklch(0.922 0 0)"
   sidebar-ring: "oklch(0.52 0.17 262)"
+  update: "oklch(0.923 0.027 262)"
   background-dark: "oklch(0.145 0 0)"
   foreground-dark: "oklch(0.985 0 0)"
   card-dark: "oklch(0.205 0 0)"
@@ -78,6 +79,7 @@ colors:
   sidebar-accent-foreground-dark: "oklch(0.985 0 0)"
   sidebar-border-dark: "oklch(1 0 0 / 10%)"
   sidebar-ring-dark: "oklch(0.68 0.15 262)"
+  update-dark: "oklch(0.316 0.048 262)"
 typography:
   title-lg:
     fontFamily: Inter Variable
@@ -229,6 +231,12 @@ components:
   sidebar-item-active:
     backgroundColor: "{colors.sidebar-accent}"
     textColor: "{colors.sidebar-accent-foreground}"
+  update-bar:
+    backgroundColor: "{colors.update}"
+    textColor: "{colors.foreground}"
+  update-item-failed:
+    backgroundColor: "{colors.sidebar}"
+    textColor: "{colors.destructive}"
   page-dark:
     backgroundColor: "{colors.background-dark}"
     textColor: "{colors.foreground-dark}"
@@ -295,6 +303,12 @@ components:
   sidebar-item-active-dark:
     backgroundColor: "{colors.sidebar-accent-dark}"
     textColor: "{colors.sidebar-accent-foreground-dark}"
+  update-bar-dark:
+    backgroundColor: "{colors.update-dark}"
+    textColor: "{colors.foreground-dark}"
+  update-item-failed-dark:
+    backgroundColor: "{colors.sidebar-dark}"
+    textColor: "{colors.destructive-dark}"
   button-primary-dark:
     backgroundColor: "{colors.primary-dark}"
     textColor: "{colors.primary-foreground-dark}"
@@ -367,6 +381,9 @@ A hovered filled button goes darker in light and lighter in dark (`primary-hover
 - The sidebar's selected item uses the same blue: one meaning, one colour.
 - The focus ring is primary blue in both themes, so a focused control is easy to find in dark too, as on macOS, where focus takes the accent colour.
   It stays at 3:1 or more against the page in both themes.
+
+**The update's bar** has a ground of its own (`update`), the page tinted with primary blue, so it reads as Arroxy's own news and not as one more grey line of a list.
+It is the one tinted surface of that size: it shows once per version and goes when closed.
 
 **Download states.**
 Each state of a task has one colour and one icon, the same in every view that draws a task (its queue row, its details).
@@ -512,6 +529,14 @@ A language Arroxy has no words for gets the same vote as a small outline button,
 First start offers it once, as a line of its own, "Want Arroxy in {language}?", with Dismiss, while its Language row says the rest.
 Either way: the same first question and "Don't ask again", "Noted" for a few seconds in its place, then "Asked", with no count.
 Why: products that promise nothing look dead, and the entry is shown to excite users, so it stays below what works and never competes with it.
+
+**An update shows twice: a bar to act on, an item that stays.**
+A newer Arroxy shows as a bar under the top row on every screen, over the whole main area, a side pane included, never over the sidebar: what it is, its one next step (Download the update, Stop downloading the update, Restart to update) and ×.
+× closes it for that version on every client, whatever the update does next; the sidebar's item goes on saying it.
+An item in the sidebar's foot, above Settings, stays while there is an update and says where it stands ("Update to 1.2.0", "Updating · 54%", "1.2.0 is ready", in red "Update failed"); it opens Settings, Updates and tools, where the update can always be taken.
+An install that updates by hand, such as by a package manager's command, has How to update in the bar, which opens Settings too, where the steps are.
+Downloads doesn't say it again.
+Why: as a grey line on Downloads nobody on another screen saw it, and once dismissed nothing outside Settings said there was an update.
 
 **The sidebar's figure says what it counts.**
 While downloads are under way, the sidebar's foot shows how far they are, as words above a bar, and the words start with what is happening: "Downloading · 1 kB of 1.1 MB", or "Paused · …" while the downloads are paused.

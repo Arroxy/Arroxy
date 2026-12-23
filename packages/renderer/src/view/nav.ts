@@ -15,7 +15,7 @@ export type Screen =
   // A checkout's app's contact sheet (dev/Scenarios.tsx), never in a package's.
   | "scenarios";
 /** Where on a screen to land, such as the profile a pencil edits. */
-/** `settings`: `defaults` opens the user's defaults; `route`, the proxy's row; `about`, About; `encoders`, Converting video; `site_key.<site>`, that site's own key's row. */
+/** `settings`: `defaults` opens the user's defaults; `route`, the proxy's row; `about`, About; `encoders`, Converting video; `updates`, Updates and tools; `site_key.<site>`, that site's own key's row. */
 /** `coming`: the id of the coming entry (view/coming.ts) whose page shows. */
 export type At = {
   readonly profile?: string;
@@ -31,7 +31,13 @@ export type At = {
   readonly search?: boolean;
 };
 /** Where Settings opens: see `At.settings`. */
-export type SettingsAt = "defaults" | "route" | "about" | "encoders" | `site_key.${string}`;
+export type SettingsAt =
+  | "defaults"
+  | "route"
+  | "about"
+  | "encoders"
+  | "updates"
+  | `site_key.${string}`;
 export const GoCtx = createContext<(s: Screen, at?: At) => void>(() => {});
 /** Shows another of the window's screens, at `at` when given. */
 export const useGo = () => useContext(GoCtx);

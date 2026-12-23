@@ -22,6 +22,7 @@ import {
   Undo2,
 } from "lucide-react";
 import { type SettingsAt, useGoBackPane } from "@/view/nav";
+import { useUpdate } from "@/view/update";
 import { FindCtx, FindScope, hideWhenEmpty, useFind } from "@/components/find";
 import { SignInOptions } from "@/screens/signins/SignInsScreen";
 import { AppMark } from "@/components/app-mark";
@@ -132,7 +133,7 @@ const placed = new Set([
 const systemLanguage = "system";
 const zooms = ZOOMS;
 
-/** `at`: `defaults` opens the Downloads section, which shows the user's defaults; `route`, the proxy's row; `about`, its section; `site_key.<site>`, that key's row. */
+/** `at`: `defaults` opens the Downloads section, which shows the user's defaults; `route`, the proxy's row; `about` and `updates`, their sections; `site_key.<site>`, that key's row. */
 export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
   const x = useText();
   const s = useStore();
@@ -143,7 +144,7 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
         ? "network"
         : open === "about"
           ? "about"
-          : open?.startsWith("site_key.")
+          : open === "updates" || open?.startsWith("site_key.")
             ? "updates"
             : "general",
   );
@@ -959,30 +960,16 @@ function Network() {
   );
 }
 
-// The update's actions as the core offers them (see docs/adr/0011-every-request-on-the-users-route.md): Install has the
-// core download it, Stop ends that download, and Restart to update, which
-// only the desktop app carries out, installs the downloaded copy.
-const updateCodes = new Set(["update", "cancel_update", "restart_to_update"]);
-
 function Updates() {
   const s = useStore();
   const x = useText();
   const label = useActionText();
   const act = useAct();
   const q = s.queue;
-  const u = q.update;
-  // A browser window can't restart the app: it says where to.
-  const offered = q.actions.filter(
-    (a) => updateCodes.has(a.code) && (s.shell || a.code !== "restart_to_update"),
-  );
-  // Why the last Install's download ended without a copy, with its Retry.
-  const failed = q.notices.filter((n) => n.code === "update_not_downloaded");
+  const u = useUpdate();
+  const next = u?.next;
   // The running version's release notes, also once What's new's line is dismissed.
   const notes = q.actions.find((a) => a.code === "release_notes");
-  // One filled button: Restart to update once the copy is down, else Update.
-  const primary = offered.some((a) => a.code === "restart_to_update")
-    ? "restart_to_update"
-    : "update";
   // Whether an action is under way, such as a Restart to update whose download runs first.
   const [busy, setBusy] = useState(false);
   return (
@@ -994,16 +981,21 @@ function Updates() {
             u ? (
               <>
                 <span className="block">
-                  {x.t(`settings.update.${u.how.code === "steps" ? "steps" : u.state}`, {
-                    version: u.version,
-                    // A state a newer core sends: that a newer version is out.
-                    defaultValue: x.t("settings.update.offered", { version: u.version }),
-                  })}
+                  {x.t(
+                    `settings.update.${u.byHand ? "steps" : u.state === "failed" ? "offered" : u.state}`,
+                    {
+                      version: u.version,
+                    },
+                  )}
                 </span>
                 <UpdateDetails />
-                {failed.map((n) => (
-                  <NoticeLine key={n.id} n={n} className="mt-1 text-xs text-foreground" />
-                ))}
+                {u.failure ? (
+                  // It stays here once dismissed, and the row's button tries again.
+                  <NoticeLine
+                    n={{ ...u.failure, actions: [] }}
+                    className="mt-1 text-xs text-foreground"
+                  />
+                ) : null}
               </>
             ) : q.updateCheck !== undefined ? (
               x.t(codeKey("value", `UpdateCheck.${q.updateCheck}`), { defaultValue: "" })
@@ -1016,20 +1008,19 @@ function Updates() {
                 {label(notes)}
               </Button>
             ) : null}
-            {offered.map((a) => (
+            {next ? (
               <Button
-                key={a.code}
                 size="sm"
-                variant={a.code === primary ? "default" : "outline"}
+                variant={u?.state === "downloading" ? "outline" : "default"}
                 disabled={busy}
                 onClick={() => {
                   setBusy(true);
-                  void act(a).finally(() => setBusy(false));
+                  void act(next).finally(() => setBusy(false));
                 }}
               >
-                {label(a)}
+                {label(next)}
               </Button>
-            ))}
+            ) : null}
           </span>
         </Row>
       </Group>

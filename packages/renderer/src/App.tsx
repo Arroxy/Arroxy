@@ -87,6 +87,7 @@ import { useMenu } from "@/useMenu";
 import { useZoomKeys } from "@/zoomKeys";
 import { paintTheme, rememberShown } from "@/view/theme";
 import { paintZoom } from "@/view/zoom";
+import { UpdateBar, UpdateItem } from "@/components/update-bar";
 import { TopArea, TopStrip } from "@/view/topRow";
 import { useFinishedUnseen } from "@/view/seen";
 import { useCommandKeys } from "@/commands/dispatch";
@@ -638,6 +639,7 @@ function Frame({
                             />
                           </Suspense>
                         )}
+                        <UpdateItem />
                         <SettingsEntry
                           active={screen === "settings"}
                           onClick={() => setScreen("settings")}
@@ -649,6 +651,7 @@ function Frame({
               sidebar button and its shortcut already do. */}
                   </Sidebar>
                   <SidebarInset className="flex min-h-0 min-w-0 flex-row overflow-hidden">
+                    {s.connection._tag === "ready" ? <UpdateBar /> : null}
                     <TopArea whole>
                       {s.connection._tag !== "ready" ? (
                         <div className="flex min-w-0 flex-1 flex-col">
@@ -730,7 +733,11 @@ function Frame({
                                     <DevScenariosScreen />
                                   </Suspense>
                                 ) : (
-                                  <SettingsScreen key={at.settings} at={at.settings} />
+                                  <SettingsScreen
+                                    // Asked for a place in it again, it opens there again.
+                                    key={at.settings && `${at.settings} ${visit}`}
+                                    at={at.settings}
+                                  />
                                 )}
                               </CrashGuard>
                             }

@@ -304,6 +304,16 @@
     "cancel": "취소",
     "apply": "적용"
   },
+  "update": {
+    "label": "업데이트",
+    "how": "업데이트 방법",
+    "item": {
+      "offered": "{version} 업데이트",
+      "downloading": "업데이트 중 · {percent}",
+      "ready": "{version} 준비 완료",
+      "failed": "업데이트 실패"
+    }
+  },
   "queue": {
     "label": "다운로드",
     "pausedBanner": "다운로드가 일시 중지되었습니다. 재개할 때까지 대기 중인 다운로드는 시작되지 않습니다.",

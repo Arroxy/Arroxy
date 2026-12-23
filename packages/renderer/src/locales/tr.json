@@ -304,6 +304,16 @@
     "cancel": "İptal",
     "apply": "Uygula"
   },
+  "update": {
+    "label": "Güncelleme",
+    "how": "Nasıl güncellenir",
+    "item": {
+      "offered": "Güncelle: {version}",
+      "downloading": "Güncelleniyor · {percent}",
+      "ready": "{version} sürümü hazır",
+      "failed": "Güncelleme başarısız"
+    }
+  },
   "queue": {
     "label": "İndirmeler",
     "pausedBanner": "İndirmeler duraklatıldı. Siz devam ettirene kadar hiçbir şey başlamaz.",

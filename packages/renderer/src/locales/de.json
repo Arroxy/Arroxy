@@ -304,6 +304,16 @@
     "cancel": "Abbrechen",
     "apply": "Übernehmen"
   },
+  "update": {
+    "label": "Update",
+    "how": "Update-Anleitung",
+    "item": {
+      "offered": "Auf {version} updaten",
+      "downloading": "Update läuft · {percent}",
+      "ready": "{version} ist bereit",
+      "failed": "Update fehlgeschlagen"
+    }
+  },
   "queue": {
     "label": "Downloads",
     "pausedBanner": "Downloads sind pausiert. Nichts startet, bis Sie sie fortsetzen.",

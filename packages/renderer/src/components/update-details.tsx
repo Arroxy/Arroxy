@@ -2,20 +2,11 @@
 // install with no updater of its own updates (the command its package
 // manager runs, else moving Arroxy into Applications, else the link, one of
 // them, as the contract's `updateHow` says), the download's progress and
-// hold, and where only the app restarts.  One place for Settings and the
-// notice on Downloads.
+// hold, and where only the app restarts.  The bar on every screen
+// (update-bar.tsx) says less and leads here.
 import { DownloadProgress } from "@/components/download-progress";
 import { useText } from "@/i18n";
 import { useStore } from "@/store";
-
-type Offer = NonNullable<ReturnType<typeof useStore>["queue"]["update"]>;
-
-/** Whether the offer has anything to say beside its version line. */
-export const hasUpdateDetails = (u: Offer, shell: boolean) =>
-  u.how.code === "steps" ||
-  u.state === "downloading" ||
-  u.hold !== undefined ||
-  (!shell && u.state === "ready");
 
 export function UpdateDetails() {
   const s = useStore();

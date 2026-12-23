@@ -1128,6 +1128,35 @@
       "note": "Button that applies the chosen options in a dialog."
     }
   },
+  "update": {
+    "label": {
+      "text": "Update",
+      "note": "Screen-reader name of the bar over every screen that says a newer version of the app is available, downloading or ready. A noun."
+    },
+    "how": {
+      "text": "How to update",
+      "note": "Button on that bar where the app can't update itself: opens the Settings page with the steps, such as a command to run."
+    },
+    "item": {
+      "offered": {
+        "text": "Update to {version}",
+        "note": "Sidebar item, while a newer version of the app is available: opens Settings, where it can be taken. {version} is the new version number, such as 1.2.0. The sidebar is narrow: about 22 characters fit."
+      },
+      "downloading": {
+        "text": "Updating · {percent}",
+        "note": "The same sidebar item while the new version downloads. {percent} is how much has come, such as 54%. The sidebar is narrow: about 22 characters fit."
+      },
+      "ready": {
+        "text": "{version} is ready",
+        "note": "The same sidebar item once the new version of the app is downloaded and only a restart is left. {version} is the version number. The sidebar is narrow: about 22 characters fit."
+      },
+      "failed": {
+        "text": "Update failed",
+        "note": "The same sidebar item, in red, when the new version of the app didn't download. The sidebar is narrow.",
+        "limit": 22
+      }
+    }
+  },
   "queue": {
     "label": {
       "text": "Downloads",

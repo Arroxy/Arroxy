@@ -39,8 +39,8 @@ import {
 import { questionOf, sections, troubleFixes, troubleStatus } from "@/view/task";
 import { useStatusText } from "@/components/task-bits";
 import { NoticeLine } from "@/components/notice";
-import { hasUpdateDetails, UpdateDetails } from "@/components/update-details";
 import { isAsk, useAskPlace } from "@/view/asks";
+import { isUpdateNotice } from "@/view/update";
 import { PasteBar } from "./PasteBar";
 
 // Whether a task is in the trouble a count of the queue's `troubles` keys:
@@ -178,14 +178,17 @@ export function QueueScreen({
   // The core's own notices, such as a tool that can't be set up: those that
   // need a person show with Needs you, all of them with everything. The asks
   // for feedback and a star show here only where the sidebar's card doesn't
-  // (collapsed), and never while the feedback form is open.
+  // (collapsed), and never while the feedback form is open. The update's
+  // are the bar's over every screen.
   const asks = useAskPlace();
-  const told = s.queue.notices.filter((n) =>
-    isAsk(n)
-      ? asks === "line"
-      : filter === "all"
-        ? true
-        : filter === "needsYou" && n.needsPerson === true,
+  const told = s.queue.notices.filter(
+    (n) =>
+      !isUpdateNotice(n) &&
+      (isAsk(n)
+        ? asks === "line"
+        : filter === "all"
+          ? true
+          : filter === "needsYou" && n.needsPerson === true),
   );
   // Each section's tasks as shown, in order.
   const wholes = wholeListsOf(visible, known, (id) => !complete && !gone.has(id));
@@ -366,14 +369,7 @@ export function QueueScreen({
             </Button>
           </div>
         ) : null}
-        {told.map((shown) => {
-          // A browser window can't restart the app, so the offered update's
-          // notice leaves that action out.
-          const n =
-            shown.code === "update_available" && !s.shell
-              ? { ...shown, actions: shown.actions.filter((a) => a.code !== "restart_to_update") }
-              : shown;
-          const offer = n.code === "update_available" ? s.queue.update : undefined;
+        {told.map((n) => {
           const imported =
             n.code === "updated" || n.code === "old_data_came"
               ? (n.params as { readonly imported?: Imported } | undefined)?.imported
@@ -383,16 +379,7 @@ export function QueueScreen({
             return (
               <CameOverNotice key={n.id} n={n} imported={imported} run={list.run} className={row} />
             );
-          return (
-            <NoticeLine key={n.id} n={n} run={list.run} className={row}>
-              {/* One child or none: NoticeLine gives a row to any children it has. */}
-              {offer && hasUpdateDetails(offer, !!s.shell) ? (
-                <div className="text-sm text-muted-foreground">
-                  <UpdateDetails />
-                </div>
-              ) : null}
-            </NoticeLine>
-          );
+          return <NoticeLine key={n.id} n={n} run={list.run} className={row} />;
         })}
         <FilterLine
           filter={filter}

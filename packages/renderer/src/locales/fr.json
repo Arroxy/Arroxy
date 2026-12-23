@@ -304,6 +304,16 @@
     "cancel": "Annuler",
     "apply": "Appliquer"
   },
+  "update": {
+    "label": "Mise à jour",
+    "how": "Comment mettre à jour",
+    "item": {
+      "offered": "Passer à {version}",
+      "downloading": "Mise à jour · {percent}",
+      "ready": "Version {version} prête",
+      "failed": "Échec de mise à jour"
+    }
+  },
   "queue": {
     "label": "Téléchargements",
     "pausedBanner": "Les téléchargements sont en pause. Rien ne démarre tant que vous ne les reprenez pas.",

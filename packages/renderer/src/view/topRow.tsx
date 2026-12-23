@@ -5,7 +5,14 @@
 // reaches; how far the buttons come in is the browser's to say
 // (`titlebar-area-*`, in index.css), nothing where the window has a title
 // bar of its own: on macOS and in a browser.
-import { createContext, type ReactNode, useContext, useMemo, useSyncExternalStore } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useMemo,
+  useSyncExternalStore,
+} from "react";
 import { cn } from "@/lib/utils";
 
 /** The window's top corners, by the reading direction, an area's first row reaches; undefined, it isn't at the window's top. */
@@ -95,4 +102,21 @@ export const markOverlay = () => {
 };
 
 /** Room for the window's buttons over what has no row of its own at the top, such as first start: it moves the window, and is nothing where the window has a title bar. */
-export const TopStrip = () => <div className="top-row h-(--buttons-height) shrink-0" />;
+export const TopStrip = () => (
+  <div className="top-row h-(--buttons-height) shrink-0 [--top-row-height:0px]" />
+);
+
+/** Gives a row that can wrap taller than the rest a ref: while it does, every row at the window's top is as tall, and what lies under them starts there. */
+export const useTallRow = () =>
+  useCallback((el: HTMLElement | null) => {
+    const around = el?.closest<HTMLElement>("[data-slot=sidebar-inset]");
+    if (!el || !around) return;
+    const seen = new ResizeObserver(() =>
+      around.style.setProperty("--top-row-height", `${el.offsetHeight}px`),
+    );
+    seen.observe(el);
+    return () => {
+      seen.disconnect();
+      around.style.removeProperty("--top-row-height");
+    };
+  }, []);

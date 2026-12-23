@@ -304,6 +304,16 @@
     "cancel": "キャンセル",
     "apply": "適用"
   },
+  "update": {
+    "label": "アップデート",
+    "how": "アップデート方法",
+    "item": {
+      "offered": "{version} にアップデート",
+      "downloading": "アップデート中 · {percent}",
+      "ready": "{version} の準備完了",
+      "failed": "アップデート失敗"
+    }
+  },
   "queue": {
     "label": "ダウンロード",
     "pausedBanner": "ダウンロードは一時停止中です。再開するまで何も開始されません。",

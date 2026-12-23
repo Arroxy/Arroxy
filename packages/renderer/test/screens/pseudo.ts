@@ -426,11 +426,13 @@ const closePane = async (page: Page) => {
 /** At most this many downloads' panes per scenario: the first ones the list shows. */
 const PANES = 4;
 
-/** The window's sidebar and its screens' buttons, Coming soon's left out, once they are drawn. */
+/** The window's sidebar and its screens' buttons once they are drawn, without Coming soon's and the update's, which opens Settings. */
 const sidebarOf = async (page: Page) => {
   await page.locator("#main").waitFor();
   const sidebar = page.locator("[data-slot=sidebar]").first();
-  const buttons = sidebar.locator("[data-sidebar=menu-button]:not([data-coming-menu])");
+  const buttons = sidebar.locator(
+    "[data-sidebar=menu-button]:not([data-coming-menu], [data-update-item])",
+  );
   await buttons.first().waitFor();
   return { sidebar, buttons };
 };
