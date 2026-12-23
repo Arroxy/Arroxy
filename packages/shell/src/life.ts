@@ -3,9 +3,10 @@
 // (ARCHITECTURE.md, Daemon, "Lifetime": a stop from any client ends the
 // app; and "A core that sends nothing for a start's time ends the
 // session").  After the app's first start (main.ts), no core starts
-// until the user answers Restart or Force stop.
+// until the user answers Restart or Force stop, but in place of an older
+// app's that hung and then answered again.
 
-import { Cause, Effect, Exit } from "effect";
+import { Cause, Effect, Exit, Schedule } from "effect";
 import type { AppAnswer } from "@arroxy/client/bridge";
 import { offersFor, type Standing } from "@arroxy/client/node/connect";
 import { ConnectError, connectFailureText } from "@arroxy/client/session";
@@ -42,8 +43,26 @@ export interface LifeHost {
    * couldn't open (connect.ts `ended`).
    */
   readonly ended: (startId: string) => Effect.Effect<Standing, unknown>;
-  /** The user's answer to a question about the core (question.ts `ask`). */
-  readonly ask: (box: CoreBox, answers: ReadonlyArray<AppAnswer>) => Promise<"restart" | "quit">;
+  /**
+   * The user's answer to a question about the core (question.ts `ask`),
+   * which closes as `again` once `answered` settles.
+   */
+  readonly ask: (
+    box: CoreBox,
+    answers: ReadonlyArray<AppAnswer>,
+    answered?: Promise<unknown>,
+  ) => Promise<"restart" | "quit" | "again">;
+  /**
+   * Settles once the app's core serves again (`servesAgain`); it keeps
+   * looking until `signal` aborts.
+   */
+  readonly answersAgain: (signal: AbortSignal) => Promise<unknown>;
+  /**
+   * Once a hung core answered again, makes sure it is the right one: an
+   * older app's is replaced, as at the app's start, one whose boot failed
+   * is left, and none is started where none runs, as after a client's stop.
+   */
+  readonly again: () => Promise<Started>;
   /** Shows an error that offers nothing. */
   readonly errorBox: (title: string, text: string) => void;
   /** Whether the app is quitting, by its own Quit or to install an update. */
@@ -59,6 +78,23 @@ export interface LifeHost {
  */
 export type End = "stopped" | "quitting" | "gave_up";
 
+/**
+ * Succeeds once `hello`, asked again a second after each answer, finds a
+ * core that serves, as one that was only slow does.  One that says it is
+ * stopping doesn't: a core stuck in its drain goes on saying so, and only
+ * Force stop ends it.
+ */
+export const servesAgain = <E>(
+  hello: Effect.Effect<{ readonly state: { readonly code: string } }, E>,
+) =>
+  hello.pipe(
+    Effect.filterOrFail(
+      (h) => h.state.code !== "stopping",
+      () => "stopping" as const,
+    ),
+    Effect.retry({ schedule: Schedule.spaced("1 second") }),
+  );
+
 /** Lives from `state`, the first start's, until the app should end. */
 export const live = async (state: Started, host: LifeHost): Promise<End> => {
   for (;;) {
@@ -73,7 +109,10 @@ export const live = async (state: Started, host: LifeHost): Promise<End> => {
             ? await stoppedUnexpectedly(host)
             : await restartAfter(why.failure, host);
         if (!restart) return "gave_up";
-        state = await host.restart();
+        // A hung core that answers again is no user's Restart: how it
+        // stands then decides, as for any core.
+        state = restart === "again" ? await host.again() : await host.restart();
+        if (host.quitting()) return "quitting";
         continue;
       }
     }
@@ -113,7 +152,8 @@ const stoppedUnexpectedly = async (host: LifeHost) =>
 
 // What the user is asked when no session could be had or a core hung:
 // whether to start one again, by their Restart or by Force stop once it
-// ended the hung core.
+// ended the hung core.  A hung core that answers again closes it as
+// `again`, so the question never outstays the stall.
 const restartAfter = async (e: unknown, host: LifeHost) => {
   console.error("No session with the core:", e);
   if (!(e instanceof ConnectError)) {
@@ -121,28 +161,32 @@ const restartAfter = async (e: unknown, host: LifeHost) => {
     return false;
   }
   const offers = offersFor(e);
-  const answer = await host.ask(
-    {
-      type: "error",
-      message:
-        offers === "newer"
-          ? e.failure === undefined
-            ? say("core.newerRunning")
-            : say("core.newerFailed")
-          : offers === "hung"
-            ? say("core.notAnswering")
-            : say("core.couldNotStart"),
-      // Without a failed boot's own words, the core's log says what happened.
-      detail:
-        e.failure === undefined
-          ? `${connectFailureText(translate(), e)}\n${say("core.log", { file: host.log })}`
-          : connectFailureText(translate(), e),
-    },
-    offers === "hung"
-      ? ["force_stop", "quit"]
-      : offers === "restart"
-        ? ["restart", "quit"]
-        : ["quit"],
-  );
-  return answer === "restart";
+  const looking = new AbortController();
+  const answer = await host
+    .ask(
+      {
+        type: "error",
+        message:
+          offers === "newer"
+            ? e.failure === undefined
+              ? say("core.newerRunning")
+              : say("core.newerFailed")
+            : offers === "hung"
+              ? say("core.notAnswering")
+              : say("core.couldNotStart"),
+        // Without a failed boot's own words, the core's log says what happened.
+        detail:
+          e.failure === undefined
+            ? `${connectFailureText(translate(), e)}\n${say("core.log", { file: host.log })}`
+            : connectFailureText(translate(), e),
+      },
+      offers === "hung"
+        ? ["force_stop", "quit"]
+        : offers === "restart"
+          ? ["restart", "quit"]
+          : ["quit"],
+      offers === "hung" ? host.answersAgain(looking.signal) : undefined,
+    )
+    .finally(() => looking.abort());
+  return answer === "quit" ? false : answer;
 };

@@ -16,6 +16,11 @@
 //
 // Force stop runs once however many ask for it: the dialog's and the
 // window's at once share the one kill and its result.
+//
+// A question closes by itself once its caller says the core answers again
+// (`answered`), as a hung core that was only slow does: it needs no answer,
+// and none is taken for the user's.  A Force stop under way when it does
+// decides: one that ended the core is answered as Restart.
 
 import type { AppAnswer, AppQuestion, AppResult, NotKilled } from "@arroxy/client/bridge";
 import type { ForceStopped } from "@arroxy/client/node/connect";
@@ -72,7 +77,10 @@ export const questions = <Box>(deps: {
   let numbered = 0;
   // The question being asked, and how the window answers it.
   let asking:
-    | { readonly q: AppQuestion; readonly answer: (a: "restart" | "quit" | NotKilled) => void }
+    | {
+        readonly q: AppQuestion;
+        readonly answer: (a: "restart" | "quit" | "again" | NotKilled) => void;
+      }
     | undefined;
   // The Force stop under way.
   let killing: Promise<ForceStopped> | undefined;
@@ -87,17 +95,39 @@ export const questions = <Box>(deps: {
     return k;
   };
 
+  // Answers `a` with Restart, once the Force stop under way, if any, ended.
+  const restartOf = (a: NonNullable<typeof asking>) => {
+    if (killing === undefined) a.answer("restart");
+    else
+      killing.then(
+        (r) => asking === a && a.answer(restartOr(r)),
+        () => {},
+      );
+  };
+  // Answers `a` as the core answering again, once the Force stop under way,
+  // if any, ended: one that ended the core answers it as Restart.
+  const againOf = (a: NonNullable<typeof asking>) => {
+    if (killing === undefined) a.answer("again");
+    else
+      killing.then(
+        (r) => asking === a && a.answer(r._tag === "killed" ? "restart" : "again"),
+        () => {},
+      );
+  };
+
   // One asking: Restart, Quit, or why a Force stop couldn't end the core.
+  // `back`: whether the core already answers again, which answers it at once.
   const once = async (
     box: Box,
     asked: ReadonlyArray<AppAnswer>,
     why: NotKilled | undefined,
-  ): Promise<"restart" | "quit" | NotKilled> => {
+    back: () => boolean,
+  ): Promise<"restart" | "quit" | "again" | NotKilled> => {
     const closed = new AbortController();
     const answers = after(asked, why);
     const q: AppQuestion =
       why === undefined ? { id: ++numbered, answers } : { id: ++numbered, answers, notKilled: why };
-    const fromWindow = new Promise<"restart" | "quit" | NotKilled>((settle) => {
+    const fromWindow = new Promise<"restart" | "quit" | "again" | NotKilled>((settle) => {
       asking = {
         q,
         answer: (a) => {
@@ -107,6 +137,7 @@ export const questions = <Box>(deps: {
       };
     });
     deps.changed(q);
+    if (back()) againOf(asking!);
     try {
       const picked = await Promise.race([
         fromWindow,
@@ -122,7 +153,10 @@ export const questions = <Box>(deps: {
       if (picked !== "force_stop") return picked;
       const k = kill();
       const r = await Promise.race([k, fromWindow]);
-      return r === "quit" ? r : restartOr(await k);
+      if (r === "quit") return r;
+      const ended = await k;
+      // The core answered again meanwhile: a kill that failed needs no asking again.
+      return (r === "again" || back()) && ended._tag !== "killed" ? "again" : restartOr(ended);
     } finally {
       asking = undefined;
       deps.changed(undefined);
@@ -148,12 +182,33 @@ export const questions = <Box>(deps: {
      * The user's answer to `box`, offering `answers`, one of them Quit; the
      * window may also Restart or Quit.  Force stop, from either, has
      * already run: its success is answered as Restart, and its failure
-     * asks again, saying why, until the user restarts or quits.
+     * asks again, saying why, until the user restarts or quits.  Once
+     * `answered` settles, as when a hung core answers again, the question
+     * closes as `again`, which no user gave, unless a Force stop under way
+     * then ends the core, which answers Restart.
      */
-    ask: async (box: Box, answers: ReadonlyArray<AppAnswer>): Promise<"restart" | "quit"> => {
-      let r = await once(box, answers, undefined);
-      while (typeof r !== "string") r = await once(box, answers, r);
-      return r;
+    ask: async (
+      box: Box,
+      answers: ReadonlyArray<AppAnswer>,
+      answered?: Promise<unknown>,
+    ): Promise<"restart" | "quit" | "again"> => {
+      let done = false;
+      let back = false;
+      answered?.then(
+        () => {
+          if (done) return;
+          back = true;
+          if (asking !== undefined) againOf(asking);
+        },
+        () => {},
+      );
+      try {
+        let r = await once(box, answers, undefined, () => back);
+        while (typeof r !== "string") r = await once(box, answers, r, () => back);
+        return r;
+      } finally {
+        done = true;
+      }
     },
     /**
      * The window's Restart, of question `id`, or of the one open now; one
@@ -162,12 +217,7 @@ export const questions = <Box>(deps: {
     restart: (id?: number): AppResult => {
       const a = answering(id);
       if (a === undefined) return sessionOpen ? { _tag: "running" } : restarting;
-      if (killing === undefined) a.answer("restart");
-      else
-        killing.then(
-          (r) => asking === a && a.answer(restartOr(r)),
-          () => {},
-        );
+      restartOf(a);
       return restarting;
     },
     /**

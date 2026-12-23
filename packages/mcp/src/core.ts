@@ -58,7 +58,7 @@ const noSession = (e: ConnectError, canStart: boolean, flatpak: boolean): string
         return "Arroxy hasn't opened: macOS asks whether to open it the first time, as for any app downloaded from the internet. Ask the person to choose Open in that question, or to open Arroxy themselves, then call again.";
       return `Arroxy's core started and ended without proving itself: ${e.message}. Open Arroxy to see why, then call again.${entry}`;
     case "not_answering":
-      return `Arroxy's core isn't answering: ${e.message}. Force stop it (\`arroxy daemon force-stop\`), then call again.`;
+      return `Arroxy's core isn't answering: ${e.message}. A slow computer may only need longer, so call again in a minute. If it still isn't answering then, Force stop it (\`arroxy daemon force-stop\`), then call again.`;
     case "closed":
       return "Arroxy stopped. Call again to start it.";
     default:

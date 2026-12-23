@@ -7,11 +7,12 @@
 // a start a newer app's core refuses, which a journey's core, built at this
 // app's version, can't report: the journeys' failed boot takes the same path.
 
-import { Effect } from "effect";
-import { expect, it } from "vitest";
+import { Effect, Fiber } from "effect";
+import { TestClock } from "effect/testing";
+import { expect, it } from "@effect/vitest";
 import type { Standing } from "@arroxy/client/node/connect";
 import { ConnectError } from "@arroxy/client/session";
-import { type CoreBox, type LifeHost, live } from "../src/life.ts";
+import { type CoreBox, type LifeHost, live, servesAgain, type Started } from "../src/life.ts";
 
 // Hand-written, modeled on connect.ts `ended` for a core that still holds
 // its folder but no longer answers.
@@ -25,16 +26,26 @@ const hung = new ConnectError({
 const host = (o: {
   sessions: Array<string>;
   ends: Array<Standing | ConnectError>;
-  answers?: Array<"restart" | "quit">;
+  answers?: Array<"restart" | "quit" | "again">;
   quitAfter?: number;
+  // Whether the hung core answers again, which settles the question.
+  answersAgain?: boolean;
+  // How making sure of the core that answered again went.
+  again?: Started;
 }) => {
   const asked: Array<{ box: CoreBox; answers: ReadonlyArray<string> }> = [];
+  const looks: Array<AbortSignal> = [];
   let restarts = 0;
+  let agains = 0;
   let opened = 0;
   const h: LifeHost = {
     restart: async () => {
       restarts++;
       return { started: true, replaced: false };
+    },
+    again: async () => {
+      agains++;
+      return o.again ?? { started: false, replaced: false };
     },
     session: Effect.sync(() => {
       opened++;
@@ -44,9 +55,16 @@ const host = (o: {
       const e = o.ends.shift()!;
       return typeof e === "string" ? Effect.succeed(e) : Effect.fail(e);
     },
-    ask: async (box, answers) => {
+    ask: async (box, answers, answered) => {
       asked.push({ box, answers });
-      return o.answers!.shift()!;
+      // A core that answers again answers the question, as question.ts closes it.
+      return answered !== undefined && o.answersAgain === true
+        ? answered.then(() => "again" as const)
+        : o.answers!.shift()!;
+    },
+    answersAgain: (signal) => {
+      looks.push(signal);
+      return o.answersAgain === true ? Promise.resolve() : new Promise(() => {});
     },
     errorBox: () => {
       throw new Error("No error box expected");
@@ -54,7 +72,7 @@ const host = (o: {
     quitting: () => opened === o.quitAfter,
     log: "/data/daemon.log",
   };
-  return { h, asked, restarts: () => restarts, opened: () => opened };
+  return { h, asked, looks, restarts: () => restarts, agains: () => agains, opened: () => opened };
 };
 
 it("a session whose core stops answering asks Force stop or Quit, saying the core doesn't answer; once Force stop ends it, a new core's session follows, and Quit from that question ends the app", async () => {
@@ -94,6 +112,68 @@ it("a session whose core stops answering asks Force stop or Quit, saying the cor
     opened: 2,
   });
 });
+
+// Bug: the box about a core that doesn't answer stayed after the core
+// answered again, and the app opened no session with it meanwhile, so a
+// setting made then, such as opening at login, never reached the system.
+it("a core that stops answering and then answers again closes its question by itself, and a session opens once the app made sure of that core, with no Restart; one a client stopped meanwhile ends the app; only a hung core's question is looked after so", async () => {
+  const t = host({
+    sessions: ["start-1", "start-1"],
+    ends: [hung],
+    answersAgain: true,
+    quitAfter: 2,
+  });
+  const end = await live({ started: true, replaced: false }, t.h);
+  expect({
+    end,
+    answers: t.asked.map((a) => a.answers),
+    opened: t.opened(),
+    restarts: t.restarts(),
+    agains: t.agains(),
+    lookEnded: t.looks.map((s) => s.aborted),
+  }).toEqual({
+    end: "quitting",
+    answers: [["force_stop", "quit"]],
+    opened: 2,
+    restarts: 0,
+    agains: 1,
+    lookEnded: [true],
+  });
+  const stopped = host({
+    sessions: ["start-1"],
+    ends: [hung],
+    answersAgain: true,
+    again: { failure: new ConnectError({ code: "none_running", message: "No daemon" }) },
+  });
+  expect(await live({ started: true, replaced: false }, stopped.h)).toBe("stopped");
+  const crash = host({ sessions: [], ends: ["crashed"], answers: ["quit"] });
+  await live({ failure: unreachable }, crash.h);
+  expect(crash.looks).toEqual([]);
+});
+
+// Bug: any answer closed the question, so a core stuck in its drain, which
+// still says it is stopping, took Force stop away and the app quit.
+it.effect(
+  "a hung core that answers only that it is stopping isn't back, and one that serves is",
+  () =>
+    Effect.gen(function* () {
+      let answers = 0;
+      const looks = yield* Effect.forkChild(
+        servesAgain(
+          Effect.suspend(() => {
+            answers++;
+            return answers === 1
+              ? Effect.fail(hung)
+              : Effect.succeed({ state: { code: answers < 5 ? "stopping" : "ready" } });
+          }),
+        ),
+      );
+      yield* TestClock.adjust("3 seconds");
+      expect(looks.pollUnsafe()).toBeUndefined();
+      yield* TestClock.adjust("1 second");
+      expect((yield* Fiber.join(looks)).state.code).toBe("ready");
+    }),
+);
 
 // Hand-written, modeled on connect.ts `local`: a connect whose endpoint,
 // named by the discovery file of start "start-1", didn't answer.

@@ -33,6 +33,7 @@ import {
   ensure,
   forceStop,
   HIDDEN,
+  hello,
   loopbackEndpoint,
   stop,
 } from "@arroxy/client/node/connect";
@@ -54,7 +55,7 @@ import { installOnceDrained, stopHeld } from "./drain.ts";
 import { askedMemory, ozoneOf } from "./hotkey.ts";
 import { openNotificationSettings } from "./notifications.ts";
 import { sweepLeftovers } from "./leftovers.ts";
-import { live, type Started } from "./life.ts";
+import { live, servesAgain, type Started } from "./life.ts";
 import { answerDialogs } from "./dialogs.ts";
 import { displayThere } from "./display.ts";
 import { installCommandOf, openInstallTerminal, thisComputer } from "./installTerminal.ts";
@@ -663,24 +664,39 @@ const session = Effect.scoped(
   }),
 );
 
-// Makes sure the right daemon runs; why not, when it doesn't.  `restart`
-// is the user's Restart, which also replaces a daemon whose boot failed.
-const ensured = async (restart = false) => {
-  const exit = await Effect.runPromiseExit(
-    ensure(dataFolder, "shell", start, { replaceFailed: restart }),
-  );
+// Makes sure the right daemon runs; why not, when it doesn't.  `how` is
+// `ensure`'s: the user's Restart also replaces a daemon whose boot failed,
+// and a hung one that answers again starts none where none runs.
+const ensured = async (
+  how: { readonly replaceFailed?: boolean; readonly startIfNone?: boolean } = {},
+) => {
+  const exit = await Effect.runPromiseExit(ensure(dataFolder, "shell", start, how));
   return Exit.isSuccess(exit)
     ? { started: exit.value.started, replaced: exit.value.replaced }
     : { failure: Cause.squash(exit.cause) };
 };
 
-// The start the user's Restart runs, while it runs.
+// The start that follows a question about the core, while it runs: the
+// user's Restart, or none's, once the core answered again.
 let restarting: Promise<unknown> | undefined;
-const restart = async () => {
-  const start = ensured(true);
+const startAgain = (how: Parameters<typeof ensured>[0]) => async () => {
+  const start = ensured(how);
   restarting = start;
   return start.finally(() => (restarting = undefined));
 };
+// A hello of the core, and once it is ready its answer to a session too: a
+// core that hangs there would close the question about it and have it asked
+// again, over and over.  A refusal is an answer, as an older app's core gives.
+const answers = Effect.tap(hello(dataFolder, "shell"), (h) =>
+  h.state.code === "ready"
+    ? Effect.scoped(connect(dataFolder, "shell")).pipe(
+        Effect.catchIf(
+          (e) => e.code === "refused",
+          () => Effect.void,
+        ),
+      )
+    : Effect.void,
+);
 
 // The question about the core that the native dialog and the window both
 // answer (question.ts).  On macOS a box on no window blocks the app until
@@ -883,10 +899,14 @@ const main = async () => {
   // when the person opened Arroxy while `lsappinfo` was asked.
   else if (process.platform === "darwin" && window === undefined) app.hide();
   const end = await live(state, {
-    restart,
+    restart: startAgain({ replaceFailed: true }),
+    again: startAgain({ startIfNone: false }),
     session,
     ended: (startId) => daemonEnded(dataFolder, startId),
-    ask: (box, answers) => question.ask(box, answers),
+    ask: (box, answers, answered) => question.ask(box, answers, answered),
+    // A hello waits a handshake's time on a core that doesn't answer, so
+    // the looks are that far apart.
+    answersAgain: (signal) => Effect.runPromise(servesAgain(answers), { signal }),
     errorBox: (title, text) => dialog.showErrorBox(title, text),
     quitting: () => quitting,
     log: daemonLog(dataFolder),

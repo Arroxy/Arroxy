@@ -153,3 +153,46 @@ it("the dialog's and the window's Force stop at once end the core once, both ans
   void q.ask("died", crashed);
   expect(boxes).toHaveLength(7);
 });
+
+// Bug: the box about a core that doesn't answer stayed on screen after the
+// core answered again.
+it("a question asked until its core answers again closes its dialog once it does, also when it already did, as no user's answer; a Force stop under way decides, Restart once it ended the core; one already answered keeps its answer", async () => {
+  const { q, boxes, kills, killAsked, heard } = app();
+  const back = later<void>();
+  const asked = q.ask("hung", hung, back.promise);
+  back.settle();
+  expect(await asked).toBe("again");
+  expect(boxes[0]?.signal.aborted).toBe(true);
+  expect(heard.at(-1)).toBeUndefined();
+  expect(await q.ask("hung", hung, Promise.resolve())).toBe("again");
+  // The window's Force stop under way when the core answers: its end decides.
+  const late = later<void>();
+  let settled = false;
+  const killing = q.ask("hung", hung, late.promise).then((r) => ((settled = true), r));
+  void q.forceStop();
+  await killAsked();
+  late.settle();
+  await late.promise;
+  expect(settled).toBe(false);
+  kills[0]?.(killed);
+  expect(await killing).toBe("restart");
+  // A kill that fails as the core answers asks nothing again.
+  const failing = later<void>();
+  const notKilled = q.ask("hung", hung, failing.promise);
+  boxes[3]?.click("Force stop");
+  await killAsked();
+  failing.settle();
+  kills[1]?.(refused);
+  expect(await notKilled).toBe("again");
+  expect(boxes).toHaveLength(4);
+  // Answered before the core answers: Quit stands, and the next question stays open.
+  const gone = later<void>();
+  const quitting = q.ask("hung", hung, gone.promise);
+  boxes[4]?.click("Quit");
+  expect(await quitting).toBe("quit");
+  gone.settle();
+  void q.ask("died", crashed);
+  await gone.promise;
+  expect(boxes[5]?.signal.aborted).toBe(false);
+  expect(q.open()).toBeDefined();
+});

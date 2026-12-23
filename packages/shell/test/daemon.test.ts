@@ -233,10 +233,16 @@ it("a daemon from an older app version is stopped and replaced; a newer one is l
   expect(fromNewerApp.replaced).toBe(true);
   expect(fromNewerApp.hello.daemon.startId).not.toBe(first);
   expect(await startIdOf(f.data)).toBe(fromNewerApp.hello.daemon.startId);
+  // One that hung and then answered again too, though none is started where none runs.
+  const again = await Effect.runPromise(
+    ensure(f.data, "test", start, { version: "999999.0.0", startIfNone: false }),
+  );
+  expect(again.replaced).toBe(true);
+  expect(again.hello.daemon.startId).not.toBe(fromNewerApp.hello.daemon.startId);
   const restarted = await Effect.runPromise(ensure(f.data, "test", start, { replaceFailed: true }));
   // The same daemon: its first hello may still have said starting.
   expect(restarted).toMatchObject({
-    hello: { daemon: { startId: fromNewerApp.hello.daemon.startId } },
+    hello: { daemon: { startId: again.hello.daemon.startId } },
     started: false,
     replaced: false,
   });

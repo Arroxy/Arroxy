@@ -1691,6 +1691,25 @@ it.skipIf(process.platform === "win32")(
   },
 );
 
+it.skipIf(process.platform === "win32")(
+  "a core that was only slow, not hung, closes the app's question about it once it answers, and the window shows its download, with nothing asked of the person",
+  async () => {
+    const r = await build("held-step");
+    const slow = await forceStoppable(r);
+    process.kill(slow.pid, "SIGSTOP");
+    const { app, dialog, openDialogs } = await launch(r, { env: hungAfter });
+    expect((await dialog()).message).toBe("Arroxy's core doesn't answer.");
+    process.kill(slow.pid, "SIGCONT");
+    const page = await rendererPage(app);
+    await page
+      .getByText(shown(fixture.link("file")))
+      .first()
+      .waitFor();
+    expect(await openDialogs()).toBe(0);
+    expect(await startId(r.scenario)).toBe(slow.startId);
+  },
+);
+
 // No portable way to hold a Windows process still from Node.
 it.skipIf(process.platform === "win32")(
   "a Quit while the app's start waits for its core is held until the core answers, then stops the core and ends the app",

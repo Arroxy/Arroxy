@@ -961,6 +961,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **A core that sends nothing for a start's time ends the session,** failing its calls `not_answering` (`session.ts`, `rpcOver`).
   A translated client waits `startSeconds`' minute for it, since a translated core's first calls can stall as its start can.
   Each client then takes its path for a session that ended: the app says hello again and, once that hello's own wait passes, asks Force stop or Quit, 20 to 25 s into the hang (more than a minute more translated); the window shows its startup screen with that question's answers and has no Force stop of its own, and the CLI says the core doesn't answer.
+  From outside, a core that is only slow, as at a first start while antivirus reads each new file, looks the same as a hung one: so the app's question closes by itself once that core answers again, unless it says it is stopping, as one stuck in its drain does, which only Force stop ends.
+  The app then goes on as at its start, replacing only an older app's core, but starts none where none runs: a core that was only slow needs no answer, and none is taken for the user's.
   Why: one owner of "is the core hung?", and no client waits forever on a hung core.
   A core stalled over that time by something slow but not stuck reads as hung, as a slow start does; so does a link that takes over that time to carry one whole frame, since only a whole frame counts, which a remote transport must weigh.
 - **Lifetime:** on a computer, only the app starts the daemon: a client that finds none, and start at login, open the app as a user would, starting in the tray where the OS shows one.
