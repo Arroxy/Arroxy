@@ -238,9 +238,11 @@ const readable = Schema.is(HotkeyKeys.strict);
 export const devicePrefs = (d: DeviceSeen) => {
   const on = d.spec?.hotkeyOn ?? d.shipped?.hotkeyOn ?? false;
   const hotkey = d.spec?.hotkey ?? d.shipped?.hotkey;
+  const theme = d.spec?.theme ?? d.shipped?.theme;
   return {
     language: d.spec?.language,
-    theme: d.spec?.theme ?? d.shipped?.theme ?? "system",
+    // One a newer core may allow, which the system can't draw, follows the system.
+    theme: theme === "light" || theme === "dark" ? theme : ("system" as const),
     lightTheme: knownTheme(d.spec?.lightTheme ?? d.shipped?.lightTheme),
     darkTheme: knownTheme(d.spec?.darkTheme ?? d.shipped?.darkTheme),
     zoom: d.spec?.zoom ?? d.shipped?.zoom ?? 100,
