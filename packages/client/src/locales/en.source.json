@@ -5054,11 +5054,11 @@
     },
     "passing": {
       "text": "{what} · {percent}",
-      "note": "Status line joining a processing step with its progress. {what} is one of the processing phrases (merging, cutting...); {percent} is a percentage such as '45%'."
+      "note": "Status line joining what a download is doing with its progress. {what} is one of the processing phrases (merging, cutting...), or 'Downloading' or 'Paused' for a post's images; {percent} is a percentage such as '45%'."
     },
     "passingLeft": {
       "text": "{what} · {percent} · about {left} left",
-      "note": "Same as the processing progress line, with time left. {what} is a processing phrase, {percent} a percentage, {left} a duration such as '2 min'."
+      "note": "Same as the line before it, with time left. {what} is a processing phrase or 'Downloading', {percent} a percentage, {left} a duration such as '2 min'."
     },
     "timeLeft": {
       "text": "about {left} left",

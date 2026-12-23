@@ -47,6 +47,13 @@ const passOps = new Set([
   "split",
   "inspect",
 ]);
+/**
+ * Whether a download's progress counts bytes, so its figures read as sizes;
+ * an image post's counts its files, as a percent. One that names no unit
+ * counts bytes.
+ */
+export const inBytes = (p: { readonly unit?: string }) =>
+  p.unit === undefined || p.unit === "bytes";
 const fetchProgress = (t: Task) =>
   t.steps.find((s) => s.kind === "fetch" && s.progress?.total)?.progress;
 
@@ -182,10 +189,7 @@ export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
     };
   const w = waitOf(t);
   const p = fetchProgress(t);
-  const sized = p?.total
-    ? { done: p.done ?? 0, total: p.total, ...(p.estimate ? { estimate: true } : {}) }
-    : undefined;
-  const ratio = sized ? sized.done / sized.total : undefined;
+  const ratio = p?.total ? (p.done ?? 0) / p.total : undefined;
   if (w?._tag === "question") {
     const prompt = questionOf(t)?.prompts[0];
     const key =
@@ -220,20 +224,26 @@ export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
     w?._tag === "paused" && w.by === "add"
       ? (t.actions.find((a) => a.code === "resume_add")?.reach?.count ?? 1) - 1
       : 0;
-  if (w?._tag === "paused")
-    return {
-      tone: "paused",
-      key:
-        w.by === "queue"
-          ? "status.pausedAll"
-          : others > 0
-            ? "status.pausedWithOthers"
-            : sized
-              ? "status.pausedAt"
-              : "status.paused",
-      ...(others > 0 ? { values: { others } } : sized ? { values: sized } : {}),
-      ...(ratio !== undefined ? { ratio } : {}),
-    };
+  if (w?._tag === "paused") {
+    const line =
+      w.by === "queue"
+        ? { key: "status.pausedAll" }
+        : others > 0
+          ? { key: "status.pausedWithOthers", values: { others } }
+          : p === undefined || ratio === undefined
+            ? { key: "status.paused" }
+            : inBytes(p)
+              ? {
+                  key: "status.pausedAt",
+                  values: {
+                    done: p.done ?? 0,
+                    total: p.total,
+                    ...(p.estimate ? { estimate: true } : {}),
+                  },
+                }
+              : { key: "status.passing", values: { what: "status.paused", percent: ratio } };
+    return { tone: "paused", ...line, ...(ratio !== undefined ? { ratio } : {}) };
+  }
   // A list whose first downloads are done while its later entries are looked
   // up at the site's pace: how far it is.
   if (t.downloads?.done && goesOn(t, Date.now())) {
@@ -284,6 +294,16 @@ export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
   const run = t.steps.find((x) => x.state === "running");
   if (run?.kind === "fetch") {
     const r = run.progress;
+    if (r !== undefined && !inBytes(r)) {
+      if (!r.total) return { tone: "running", key: "status.downloading" };
+      const percent = Math.min(1, (r.done ?? 0) / r.total);
+      return {
+        tone: "running",
+        key: r.eta ? "status.passingLeft" : "status.passing",
+        values: { what: "status.downloading", percent, ...(r.eta ? { left: r.eta } : {}) },
+        ratio: percent,
+      };
+    }
     // A stalled download says no speed rather than "0 bytes/s".
     const rate = r?.rate ? { rate: r.rate } : undefined;
     if (r?.total)

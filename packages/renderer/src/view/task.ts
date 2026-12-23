@@ -6,6 +6,7 @@ import type { Task } from "../store";
 import { codecWords } from "./formats.ts";
 import {
   bytesText,
+  inBytes,
   type Status,
   statusOf,
   type Words as StatusWords,
@@ -178,11 +179,12 @@ export const fetchParts = (
 };
 
 /**
- * A step's line under its words: how far a running pass is, else its state;
- * a download's bytes; for a conversion, whether HDR was made SDR, where it
- * ran and for how long, the sizes before and after, and that the graphics
- * card failed; where a failed conversion stopped; and a running step's time
- * left. `failure`: the task's, which says where a failed conversion stopped.
+ * A step's line under its words: how far a running pass is, or a running
+ * download that counts no bytes, else its state; a download's bytes; for a
+ * conversion, whether HDR was made SDR, where it ran and for how long, the
+ * sizes before and after, and that the graphics card failed; where a failed
+ * conversion stopped; and a running step's time left. `failure`: the task's,
+ * which says where a failed conversion stopped.
  */
 export const stepLine = (
   x: Words,
@@ -199,10 +201,10 @@ export const stepLine = (
   const where = s.encoder ? encoderText(x.t, s.encoder) : undefined;
   const took = c?.took === undefined ? undefined : tookText(x.t, c.took);
   return [
-    running && s.kind === "pass" && p?.total
+    running && p?.total && (s.kind === "pass" || (s.kind === "fetch" && !inBytes(p)))
       ? x.percent(Math.min(1, (p.done ?? 0) / p.total))
       : stepStateText(x.t, s.state),
-    ...(p?.total && s.kind === "fetch"
+    ...(p?.total && s.kind === "fetch" && inBytes(p)
       ? [
           x.t("details.bytesOf", {
             done: x.bytes(p.done ?? 0),

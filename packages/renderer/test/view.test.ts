@@ -696,6 +696,40 @@ it("a download's row, pane and step say a total that is an estimate is about tha
   ]);
 });
 
+// Bug: an image post 40% in read "40 bytes of 100 bytes".  gallery-dl's
+// adapter counts the post's files and reports them as a percent.
+it("an image post's download says what percent of it is in, running, paused and in its details, never a size", () => {
+  const t = i18n.t.bind(i18n);
+  const now = Date.parse(at);
+  const x: Words = {
+    t,
+    has: (key) => i18n.exists(key),
+    bytes: (n) => formatBytes("en", n),
+    relative: (iso) => formatRelative("en", iso, now),
+    due: (iso) => formatDue("en", iso, now),
+    left: (iso) => formatLeft("en", iso, now),
+    percent: (r) => formatPercent("en", r),
+    timeOfDay: (iso) => formatTime("en", iso, Date.parse(iso)),
+    dateTime: (iso) => formatDateTime("en", iso),
+    code: (kind, c) => text(t, kind, c),
+  };
+  const step = (state: string) =>
+    ({ ...fetching, state, progress: { done: 40, total: 100, unit: "percent" } }) as never;
+  const paused = {
+    _tag: "paused",
+    message: "Paused",
+    movedBy: "person",
+    cause: "want",
+    by: "task",
+    stamp,
+  };
+  expect([
+    statusText(x, statusOf(task({ _tag: "active" }, [step("running")]))),
+    statusText(x, statusOf(task({ _tag: "queued", wait: paused }, [step("waiting")]))),
+    stepLine(x, step("running")).join(" · "),
+  ]).toEqual(["Downloading · 40%", "Paused · 40%", "40%"]);
+});
+
 // Each of Media's files of their own is a step of its own, so the steps' list
 // names the one it makes, not the same words for every one.
 it("a pass that makes one of a download's own files is named by that file, its other passes by what they do", () => {
