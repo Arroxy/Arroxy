@@ -26,6 +26,8 @@
       "site-messages": "Clearer messages when a site won't work.",
       "window-size": "The window remembers its size. On Windows, a click on the tray icon opens it.",
       "pasted-links": "Pasted links are found in quotes and lists too.",
+      "long-lists": "Long playlists and channels start downloading sooner.",
+      "list-row": "Playlists and channels are now one row each, showing how many videos are done.",
       "tool-updates_lead": "yt-dlp updates by itself.",
       "tool-updates": "Broken sites get fixed sooner.",
       "wait-exit-code": "In scripts, exit code 6 means a download will go on by itself later."

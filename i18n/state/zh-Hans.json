@@ -25864,6 +25864,28 @@
       },
       "review": "ok",
       "back": "In pasted text, links inside quotation marks and lists can be recognized too."
+    },
+    "notes.v1_0_1.long-lists": {
+      "hash": "8d39e15c84782bbe",
+      "meaning": "cca11ba019f7be10",
+      "terms": {
+        "playlist": "播放列表",
+        "channel": "频道"
+      },
+      "review": "ok",
+      "back": "Playlists and channels with many videos now start downloading earlier."
+    },
+    "notes.v1_0_1.list-row": {
+      "hash": "fe731034ffc8aa9c",
+      "meaning": "b8ac4b2fd85be0a4",
+      "terms": {
+        "playlist": "播放列表",
+        "channel": "频道",
+        "video": "视频"
+      },
+      "review": "ok",
+      "back": "Each playlist and channel now takes up just one row and displays the number of videos already downloaded.",
+      "polished": true
     }
   },
   "models": {

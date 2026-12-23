@@ -26,6 +26,8 @@
       "site-messages": "Bardziej zrozumiałe komunikaty, gdy z witryny nie da się nic pobrać.",
       "window-size": "Okno pamięta swój rozmiar. W systemie Windows otwiera je kliknięcie ikony w zasobniku systemowym.",
       "pasted-links": "Wklejone linki są wykrywane także w cudzysłowach i na listach.",
+      "long-lists": "Pobieranie playlist i kanałów z wieloma filmami zaczyna się teraz wcześniej.",
+      "list-row": "Każda playlista i każdy kanał zajmuje teraz jeden wiersz, który pokazuje, ile filmów pobrano.",
       "tool-updates_lead": "yt-dlp aktualizuje się samo.",
       "tool-updates": "Niedziałające witryny są szybciej naprawiane.",
       "wait-exit-code": "W skryptach kod wyjścia 6 oznacza, że pobieranie będzie później kontynuowane automatycznie."

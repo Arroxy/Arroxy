@@ -26,6 +26,8 @@
       "site-messages": "Messaggi più chiari quando non è possibile scaricare da un sito.",
       "window-size": "La finestra ricorda le sue dimensioni. Su Windows si apre con un clic sull'icona nell'area di notifica.",
       "pasted-links": "I link incollati vengono rilevati anche tra virgolette e negli elenchi.",
+      "long-lists": "Il download di playlist e canali con molti video ora inizia prima.",
+      "list-row": "Ogni playlist e ogni canale occupa ora una sola riga, che mostra quanti video sono stati scaricati.",
       "tool-updates_lead": "yt-dlp si aggiorna da solo.",
       "tool-updates": "I siti che smettono di funzionare vengono sistemati più in fretta.",
       "wait-exit-code": "Negli script, il codice di uscita 6 significa che un download riprenderà da solo più tardi."

@@ -26151,6 +26151,27 @@
       },
       "review": "ok",
       "back": "Pasted links are also found between quotation marks and in lists."
+    },
+    "notes.v1_0_1.long-lists": {
+      "hash": "8d39e15c84782bbe",
+      "meaning": "cca11ba019f7be10",
+      "terms": {
+        "playlist": "playlist",
+        "channel": "canal"
+      },
+      "review": "ok",
+      "back": "Downloading playlists and channels with lots of videos now starts earlier."
+    },
+    "notes.v1_0_1.list-row": {
+      "hash": "fe731034ffc8aa9c",
+      "meaning": "b8ac4b2fd85be0a4",
+      "terms": {
+        "playlist": "playlist",
+        "channel": "canal",
+        "video": "vídeo"
+      },
+      "review": "ok",
+      "back": "Each playlist and each channel now takes up a single line, which shows how many videos have already been downloaded."
     }
   },
   "models": {

@@ -26,6 +26,8 @@
       "site-messages": "Mensagens mais claras quando não é possível baixar de um site.",
       "window-size": "A janela lembra o tamanho que tinha. No Windows, ela abre com um clique no ícone da área de notificação.",
       "pasted-links": "Links colados também são encontrados entre aspas e em listas.",
+      "long-lists": "O download de playlists e canais com muitos vídeos agora começa mais cedo.",
+      "list-row": "Cada playlist e cada canal agora ocupa uma única linha, que mostra quantos vídeos já foram baixados.",
       "tool-updates_lead": "O yt-dlp se atualiza sozinho.",
       "tool-updates": "Sites com problema são corrigidos mais rápido.",
       "wait-exit-code": "Em scripts, o código de saída 6 indica que um download vai continuar sozinho mais tarde."

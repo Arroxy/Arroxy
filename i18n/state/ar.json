@@ -22949,6 +22949,28 @@
       "review": "ok",
       "back": "Arroxy recognizes links in pasted text even inside quotation marks and lists.",
       "polished": true
+    },
+    "notes.v1_0_1.long-lists": {
+      "hash": "8d39e15c84782bbe",
+      "meaning": "cca11ba019f7be10",
+      "terms": {
+        "playlist": "قائمة تشغيل",
+        "channel": "قناة"
+      },
+      "review": "ok",
+      "back": "Downloading playlists and channels that contain many videos begins earlier than before.",
+      "polished": true
+    },
+    "notes.v1_0_1.list-row": {
+      "hash": "fe731034ffc8aa9c",
+      "meaning": "b8ac4b2fd85be0a4",
+      "terms": {
+        "playlist": "قائمة تشغيل",
+        "channel": "قناة",
+        "video": "فيديو"
+      },
+      "review": "ok",
+      "back": "Each playlist and each channel now appears in a single row that shows the number of videos whose downloads have finished."
     }
   },
   "models": {

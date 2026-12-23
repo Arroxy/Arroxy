@@ -25474,6 +25474,27 @@
       },
       "review": "ok",
       "back": "Links inside quotation marks or lists in pasted text are now detected too."
+    },
+    "notes.v1_0_1.long-lists": {
+      "hash": "8d39e15c84782bbe",
+      "meaning": "cca11ba019f7be10",
+      "terms": {
+        "playlist": "再生リスト",
+        "channel": "チャンネル"
+      },
+      "review": "ok",
+      "back": "We shortened the wait before downloads begin for playlists and channels with many videos."
+    },
+    "notes.v1_0_1.list-row": {
+      "hash": "fe731034ffc8aa9c",
+      "meaning": "b8ac4b2fd85be0a4",
+      "terms": {
+        "playlist": "再生リスト",
+        "channel": "チャンネル",
+        "video": "動画"
+      },
+      "review": "ok",
+      "back": "Playlists and channels are now displayed on one line each, and you can see how many videos have finished downloading."
     }
   },
   "models": {

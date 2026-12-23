@@ -25961,6 +25961,28 @@
       "review": "ok",
       "back": "Links in pasted text are recognized even in quotation marks and lists.",
       "polished": true
+    },
+    "notes.v1_0_1.long-lists": {
+      "hash": "8d39e15c84782bbe",
+      "meaning": "cca11ba019f7be10",
+      "terms": {
+        "playlist": "плейлист",
+        "channel": "канал"
+      },
+      "review": "ok",
+      "back": "Downloading playlists and channels with a large number of videos now starts earlier.",
+      "polished": true
+    },
+    "notes.v1_0_1.list-row": {
+      "hash": "fe731034ffc8aa9c",
+      "meaning": "b8ac4b2fd85be0a4",
+      "terms": {
+        "playlist": "плейлист",
+        "channel": "канал",
+        "video": "видео"
+      },
+      "review": "ok",
+      "back": "Each playlist and channel now takes up a single line where you can see how many videos have been downloaded."
     }
   },
   "models": {

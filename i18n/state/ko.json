@@ -25628,6 +25628,27 @@
       },
       "review": "ok",
       "back": "Also finds links that are inside quotation marks or lists in pasted text."
+    },
+    "notes.v1_0_1.long-lists": {
+      "hash": "8d39e15c84782bbe",
+      "meaning": "cca11ba019f7be10",
+      "terms": {
+        "playlist": "재생목록",
+        "channel": "채널"
+      },
+      "review": "ok",
+      "back": "Downloads of playlists and channels with many videos now get started sooner."
+    },
+    "notes.v1_0_1.list-row": {
+      "hash": "fe731034ffc8aa9c",
+      "meaning": "b8ac4b2fd85be0a4",
+      "terms": {
+        "playlist": "재생목록",
+        "channel": "채널",
+        "video": "동영상"
+      },
+      "review": "ok",
+      "back": "Playlists and channels are now each displayed on one line, along with the number of videos whose downloads have finished."
     }
   },
   "models": {

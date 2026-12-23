@@ -26,6 +26,8 @@
       "site-messages": "Bir siteden indirme yapılamadığında daha anlaşılır mesajlar.",
       "window-size": "Pencere, boyutunu hatırlar. Windows'ta bildirim alanındaki simgeye tıklayınca pencere açılır.",
       "pasted-links": "Yapıştırılan bağlantılar tırnak içinde veya listede olsa da bulunur.",
+      "long-lists": "Çok sayıda video içeren oynatma listelerinin ve kanalların indirilmesi artık daha erken başlıyor.",
+      "list-row": "Her oynatma listesi ve kanal artık indirilen video sayısıyla birlikte tek satırda görünüyor.",
       "tool-updates_lead": "yt-dlp kendiliğinden güncellenir.",
       "tool-updates": "Bozulan siteler daha çabuk düzelir.",
       "wait-exit-code": "Betiklerde 6 çıkış kodu, indirmenin daha sonra kendiliğinden devam edeceği anlamına gelir."

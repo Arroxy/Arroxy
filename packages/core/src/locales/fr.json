@@ -26,6 +26,8 @@
       "site-messages": "Messages plus clairs quand le téléchargement depuis un site est impossible.",
       "window-size": "La fenêtre garde sa taille en mémoire. Sous Windows, elle s'ouvre d'un clic sur l'icône de la zone de notification.",
       "pasted-links": "Les liens collés sont aussi détectés entre guillemets et dans les listes.",
+      "long-lists": "Le téléchargement des playlists et des chaînes contenant de nombreuses vidéos commence désormais plus tôt.",
+      "list-row": "Chaque playlist et chaque chaîne s’affiche désormais sur une seule ligne, qui indique le nombre de vidéos téléchargées.",
       "tool-updates_lead": "yt-dlp se met à jour tout seul.",
       "tool-updates": "Les sites qui ne fonctionnent plus sont réparés plus vite.",
       "wait-exit-code": "Dans les scripts, le code de sortie 6 signifie qu'un téléchargement reprendra tout seul plus tard."

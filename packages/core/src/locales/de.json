@@ -26,6 +26,8 @@
       "site-messages": "Klarere Meldungen, wenn der Download von einer Website nicht möglich ist.",
       "window-size": "Das Fenster merkt sich seine Größe. Unter Windows öffnet es sich per Klick auf das Symbol im Infobereich.",
       "pasted-links": "Eingefügte Links werden auch in Anführungszeichen und Listen erkannt.",
+      "long-lists": "Bei Playlists und Kanälen mit vielen Videos beginnt der Download jetzt früher.",
+      "list-row": "Playlists und Kanäle belegen jetzt jeweils nur eine Zeile, die zeigt, wie viele Videos bereits heruntergeladen wurden.",
       "tool-updates_lead": "yt-dlp aktualisiert sich von selbst.",
       "tool-updates": "Probleme mit Websites werden schneller behoben.",
       "wait-exit-code": "In Skripten bedeutet Exit-Code 6, dass ein Download später von selbst weitergeht."

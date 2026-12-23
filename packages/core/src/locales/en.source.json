@@ -95,6 +95,14 @@
         "text": "Pasted links are found in quotes and lists too.",
         "note": "A fix in Arroxy 1.0.1's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
       },
+      "long-lists": {
+        "text": "Long playlists and channels start downloading sooner.",
+        "note": "A fix in Arroxy 1.0.1's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "list-row": {
+        "text": "Playlists and channels are now one row each, showing how many videos are done.",
+        "note": "A fix in Arroxy 1.0.1's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
       "tool-updates_lead": {
         "text": "yt-dlp updates by itself.",
         "note": "The lead-in of a highlight in Arroxy 1.0.1's release notes, shown in medium weight before its sentences in What's new: a short phrase."

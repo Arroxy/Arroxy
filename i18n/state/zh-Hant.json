@@ -27839,6 +27839,28 @@
       },
       "review": "ok",
       "back": "In pasted content, links inside quotation marks and lists can now be found too."
+    },
+    "notes.v1_0_1.long-lists": {
+      "hash": "8d39e15c84782bbe",
+      "meaning": "cca11ba019f7be10",
+      "terms": {
+        "playlist": "播放清單",
+        "channel": "頻道"
+      },
+      "review": "ok",
+      "back": "Playlists and channels with a lot of videos now begin downloading earlier."
+    },
+    "notes.v1_0_1.list-row": {
+      "hash": "fe731034ffc8aa9c",
+      "meaning": "b8ac4b2fd85be0a4",
+      "terms": {
+        "playlist": "播放清單",
+        "channel": "頻道",
+        "video": "影片"
+      },
+      "review": "ok",
+      "back": "Each playlist and channel now occupies only one row and shows how many videos have been downloaded.",
+      "polished": true
     }
   },
   "models": {

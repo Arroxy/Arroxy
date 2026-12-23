@@ -25490,6 +25490,28 @@
       },
       "review": "ok",
       "back": "Pasted links are found even if they are in quotation marks or in a list."
+    },
+    "notes.v1_0_1.long-lists": {
+      "hash": "8d39e15c84782bbe",
+      "meaning": "cca11ba019f7be10",
+      "terms": {
+        "playlist": "Oynatma listesi",
+        "channel": "Kanal"
+      },
+      "review": "ok",
+      "back": "Downloading playlists and channels that contain many videos now starts earlier."
+    },
+    "notes.v1_0_1.list-row": {
+      "hash": "fe731034ffc8aa9c",
+      "meaning": "b8ac4b2fd85be0a4",
+      "terms": {
+        "playlist": "Oynatma listesi",
+        "channel": "Kanal",
+        "video": "Video"
+      },
+      "review": "ok",
+      "back": "Each playlist and channel now appears on a single row alongside its count of downloaded videos.",
+      "polished": true
     }
   },
   "models": {

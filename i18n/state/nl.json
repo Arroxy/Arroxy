@@ -26273,6 +26273,27 @@
       },
       "review": "ok",
       "back": "Pasted links are also recognized between quotation marks and in lists."
+    },
+    "notes.v1_0_1.long-lists": {
+      "hash": "8d39e15c84782bbe",
+      "meaning": "cca11ba019f7be10",
+      "terms": {
+        "playlist": "afspeellijst",
+        "channel": "kanaal"
+      },
+      "review": "ok",
+      "back": "Downloading playlists and channels with lots of videos now begins earlier."
+    },
+    "notes.v1_0_1.list-row": {
+      "hash": "fe731034ffc8aa9c",
+      "meaning": "b8ac4b2fd85be0a4",
+      "terms": {
+        "playlist": "afspeellijst",
+        "channel": "kanaal",
+        "video": "video"
+      },
+      "review": "ok",
+      "back": "Every playlist and every channel is now on one line that shows how many videos have been downloaded."
     }
   },
   "models": {

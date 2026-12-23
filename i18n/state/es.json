@@ -26111,6 +26111,27 @@
       },
       "review": "ok",
       "back": "Pasted links are also detected between quotation marks and in lists."
+    },
+    "notes.v1_0_1.long-lists": {
+      "hash": "8d39e15c84782bbe",
+      "meaning": "cca11ba019f7be10",
+      "terms": {
+        "playlist": "lista de reproducción",
+        "channel": "canal"
+      },
+      "review": "ok",
+      "back": "Playlists and channels with lots of videos now start being downloaded earlier."
+    },
+    "notes.v1_0_1.list-row": {
+      "hash": "fe731034ffc8aa9c",
+      "meaning": "b8ac4b2fd85be0a4",
+      "terms": {
+        "playlist": "lista de reproducción",
+        "channel": "canal",
+        "video": "video"
+      },
+      "review": "ok",
+      "back": "Each playlist and each channel now takes up a single row, which shows how many videos were downloaded."
     }
   },
   "models": {

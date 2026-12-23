@@ -27,6 +27,14 @@
         "kind": "fix"
       },
       {
+        "slug": "long-lists",
+        "kind": "fix"
+      },
+      {
+        "slug": "list-row",
+        "kind": "fix"
+      },
+      {
         "slug": "old-downloads-again",
         "kind": "note"
       },

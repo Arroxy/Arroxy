@@ -26,6 +26,8 @@
       "site-messages": "Duidelijkere uitleg als downloaden van een site niet lukt.",
       "window-size": "Het venster onthoudt zijn grootte. In Windows open je het met een klik op het pictogram in het systeemvak.",
       "pasted-links": "Geplakte links worden ook herkend tussen aanhalingstekens en in lijsten.",
+      "long-lists": "Het downloaden van afspeellijsten en kanalen met veel video's begint nu eerder.",
+      "list-row": "Elke afspeellijst en elk kanaal staat nu op één regel, die laat zien hoeveel video's er gedownload zijn.",
       "tool-updates_lead": "yt-dlp werkt zichzelf bij.",
       "tool-updates": "Sites die niet meer werken, worden sneller gerepareerd.",
       "wait-exit-code": "In scripts betekent afsluitcode 6 dat een download later vanzelf verdergaat."

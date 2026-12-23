@@ -27829,6 +27829,27 @@
       },
       "review": "ok",
       "back": "Pasted links are also detected in quotation marks and on lists."
+    },
+    "notes.v1_0_1.long-lists": {
+      "hash": "8d39e15c84782bbe",
+      "meaning": "cca11ba019f7be10",
+      "terms": {
+        "playlist": "playlista",
+        "channel": "kanał"
+      },
+      "review": "ok",
+      "back": "Downloading playlists and channels with many videos now begins earlier."
+    },
+    "notes.v1_0_1.list-row": {
+      "hash": "fe731034ffc8aa9c",
+      "meaning": "b8ac4b2fd85be0a4",
+      "terms": {
+        "playlist": "playlista",
+        "channel": "kanał",
+        "video": "film"
+      },
+      "review": "ok",
+      "back": "Each playlist and each channel now takes up one row, which shows how many videos have been downloaded."
     }
   },
   "models": {
