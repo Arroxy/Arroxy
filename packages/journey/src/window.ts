@@ -24,16 +24,21 @@ const pageTargets = (targets: unknown, at: string): ReadonlyArray<string> =>
       )
     : [];
 
-/** Runs `expression` in the page at `url`, waiting for its promise up to `limit` real ms, and says how it ended. */
-export const evaluate = (url: string, expression: string, limit: number): Promise<Evaluated> =>
+/** Runs `expression` in the page at `url`, waiting for its promise up to `limit` ms by `clock`'s timer, and says how it ended. */
+export const evaluate = (
+  url: string,
+  expression: string,
+  limit: number,
+  clock: Pick<Clock, "timer"> = realClock,
+): Promise<Evaluated> =>
   new Promise((resolve) => {
     const socket = new WebSocket(url);
     let settled = false;
-    const timer = setTimeout(() => done({ _tag: "late" }), Math.max(limit, 1));
+    const cancel = clock.timer(Math.max(limit, 1), () => done({ _tag: "late" }));
     const done = (e: Evaluated) => {
       if (settled) return;
       settled = true;
-      clearTimeout(timer);
+      cancel();
       resolve(e);
       try {
         socket.close();
@@ -92,20 +97,29 @@ export const pagesAt = async (port: number, at = ""): Promise<ReadonlyArray<stri
 export interface Clock {
   readonly now: () => number;
   readonly sleep: (ms: number) => Promise<void>;
+  /**
+   * Calls `late` once an answer has been waited for `ms`, unless what it
+   * returns is called first.  A test's fires when its window never answers,
+   * not by the time a loaded computer took over one that does.
+   */
+  readonly timer: (ms: number, late: () => void) => () => void;
 }
 
 /** The machine's own clock. */
 export const realClock: Clock = {
   now: () => performance.now(),
   sleep: (ms) => new Promise<void>((r) => setTimeout(r, ms)),
+  timer: (ms, late) => {
+    const t = setTimeout(late, ms);
+    return () => clearTimeout(t);
+  },
 };
 
 /**
  * Looks every `poll` ms until `look` answers something, or `limit` ms pass:
  * `undefined`.  A look that waits on the window may wait the step's whole
- * `limit` in real time, never the time left on `clock`: a look begun just
- * before the limit still gets its answer, and a test's clock, which moves
- * only as it polls, gives it none.
+ * `limit` by `clock`'s timer, never the time left until it: a look begun just
+ * before the limit still gets its answer.
  */
 export const until = async <T>(
   clock: Clock,

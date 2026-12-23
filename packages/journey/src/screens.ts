@@ -128,7 +128,7 @@ export const readScreens = async (
       // Its toasts are a page of their own; only its window has the screens.
       for (const page of pages) {
         const each = Math.min(SCREEN, wait / 4);
-        const e = await evaluate(page, reading(expected, each), 4 * each);
+        const e = await evaluate(page, reading(expected, each), 4 * each, clock);
         if (e._tag !== "value") {
           if (last.rows === undefined)
             last = { wrong: [e._tag === "thrown" ? e.message : `the window's answer: ${e._tag}`] };

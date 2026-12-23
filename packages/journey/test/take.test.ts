@@ -17,14 +17,26 @@ import { takeUpdate } from "../src/take.ts";
 import type { Clock } from "../src/window.ts";
 import { accept, frame, unframe } from "./devtools.fake.ts";
 
-/** A clock the test sets: a wait moves it on at once, so no limit takes real time. */
-const virtual = (): Clock => {
+/**
+ * A clock the test sets: a wait moves it on at once, so no limit takes real
+ * time, and an answer is late only when the test says so (`expire`), never
+ * because the computer was slow to give it.
+ */
+const virtual = (): Clock & { readonly expire: () => void } => {
   let at = 0;
+  const waiting = new Set<() => void>();
   return {
     now: () => at,
     sleep: (ms) => {
       at += ms;
       return Promise.resolve();
+    },
+    timer: (_, late) => {
+      waiting.add(late);
+      return () => void waiting.delete(late);
+    },
+    expire: () => {
+      for (const late of waiting) late();
     },
   };
 };
@@ -35,14 +47,13 @@ const virtual = (): Clock => {
  * order, each naming the bridge its preload gives it, the new app's or old
  * Arroxy's, or none; a page asked whether it offers Install says so only for
  * an expression that names its own bridge, and one without a bridge throws
- * on Install as a real one does, counting it in `elsewhere`.  `slow`: real
- * ms each Install's answer takes, as a loaded computer's window may; an
- * answer `hang` is never given.
+ * on Install as a real one does, counting it in `elsewhere`.  An answer
+ * `hang` is never given: `hung` is called instead.
  */
 const fakeApp = async (
   answers: ReadonlyArray<string | "handed" | "reset" | "hang">,
   pages: ReadonlyArray<"new" | "old" | undefined> = ["new"],
-  slow = 0,
+  hung: () => void = () => {},
 ) => {
   let asked = 0;
   let elsewhere = 0;
@@ -88,19 +99,15 @@ const fakeApp = async (
       }
       expressions.push(expression);
       const answer = answers[asked++] ?? "handed";
-      if (answer === "hang") return;
+      if (answer === "hang") return hung();
       // The app quits as it hands the update over, as a real one does.
       if (answer === "handed" || answer === "reset") app.emit("exit", 0, null);
       // An app that is killed as it installs drops the connection with no close.
       if (answer === "reset") return void socket.destroy();
-      setTimeout(
-        () =>
-          reply(
-            answer === "handed"
-              ? { result: { type: "string", value: "handed" } }
-              : { exceptionDetails: { text: "Uncaught", exception: { description: answer } } },
-          ),
-        slow,
+      reply(
+        answer === "handed"
+          ? { result: { type: "string", value: "handed" } }
+          : { exceptionDetails: { text: "Uncaught", exception: { description: answer } } },
       );
     });
   });
@@ -204,7 +211,7 @@ describe("taking the update through the window", () => {
       data: "data",
       port: f.port,
       clock: {
-        now: time.now,
+        ...time,
         sleep: async (ms) => {
           await time.sleep(ms);
           if (handed === undefined || quit !== undefined) return;
@@ -232,13 +239,14 @@ describe("taking the update through the window", () => {
       "Install never took: the window didn't answer in time",
     ],
   ] as const)("fails Install saying so when the window %s", async (_, answers, said) => {
-    const f = await fakeApp(answers);
+    const clock = virtual();
+    const f = await fakeApp(answers, ["new"], clock.expire);
     open = f.server;
     const report = await takeUpdate({
       app: "app",
       data: "data",
       port: f.port,
-      clock: virtual(),
+      clock,
       limit: 100,
       poll: 40,
       launch: () => ({ process: f.app as never }),

@@ -210,7 +210,7 @@ const take = async (o: TakeOptions): Promise<TakeReport> => {
         why = `none of its ${String(pages.length)} pages offers Install`;
         return Promise.any(
           pages.map(async (page) => {
-            const e = await evaluate(page, OFFERS_INSTALL[o.of ?? "new"], wait);
+            const e = await evaluate(page, OFFERS_INSTALL[o.of ?? "new"], wait, clock);
             if (e._tag === "value" && e.value === true) return page;
             throw new Error("no Install here");
           }),
@@ -239,7 +239,7 @@ const take = async (o: TakeOptions): Promise<TakeReport> => {
     const taken = await until(
       clock,
       async (wait) => {
-        const e = await evaluate(socket!, INSTALL[o.of ?? "new"], wait);
+        const e = await evaluate(socket!, INSTALL[o.of ?? "new"], wait, clock);
         if (e._tag === "value") return { by: "answer" };
         if (e._tag === "closed") return { by: "window closed" };
         if (e._tag === "thrown") last = e.message;
