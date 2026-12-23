@@ -466,8 +466,9 @@ export const downloadingCount = (q: Pick<Queue, "sections">) =>
   q.sections.find((g) => g.key.section === "downloading")?.count ?? 0;
 
 /**
- * Whether the queue's downloads are all in and only work on their files is
- * left, such as a merge, a conversion or the move into their folder: the core
+ * Whether every byte the queue's figure counts is in, so what is left is work
+ * on the files, such as a merge, a conversion or the move into their folder,
+ * or something the figure counts no bytes of, such as subtitles.  The core
  * sends a figure only while a download is unended, and one of unknown size
  * that still runs leaves it without its total (contract `Progress`).  So a
  * client says they are finishing, not that they download the whole of their

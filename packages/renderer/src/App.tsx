@@ -171,7 +171,7 @@ function FirstStartWindow({ children }: { children: ReactNode }) {
  * Paused while the queue is paused or all that is left is, by Pause
  * downloads or by its own button, the sizes alone while all that is left
  * waits and some of it on you, Finishing with their size alone once the
- * downloads are all in and only work on their files is left
+ * bytes it counts are all in and only the rest is left
  * (`isFinishing`), and Downloading otherwise; then the downloads' sizes,
  * and how many it leaves out for theirs.  How long is left has a line of
  * its own, as the sidebar is too narrow for both.  Its bar says

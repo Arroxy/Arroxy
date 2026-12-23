@@ -92,7 +92,7 @@
     },
     "figureFinishing": {
       "text": "Finishing · {size}",
-      "note": "Overall progress line under the sidebar once every download has all its data and is only being put together or converted, in place of 'Downloading · {figure}'. {size} is the size of all the downloads, such as 64 MB."
+      "note": "Overall progress line under the sidebar once every download has all its data and is only being put together, converted or moved into its folder, in place of 'Downloading · {figure}'. {size} is the size of all the downloads, such as 64 MB."
     },
     "figurePaused": {
       "text": "Paused · {figure}",

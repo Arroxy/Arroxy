@@ -29,7 +29,7 @@
     "tray": {
       "lineFinishing": {
         "text": "{count, number} finishing{need, plural, =0 {} one { · # needs you} other { · # need you}}",
-        "note": "First line of the tray or menu-bar menu, and the end of its tooltip, in place of the usual line, while every download has all its data and is only being put together or converted. {count} is how many downloads, at least one. {need} is how many tasks need the person to act; with none, the part is left out. Parts are joined by a middle dot."
+        "note": "First line of the tray or menu-bar menu, and the end of its tooltip, in place of the usual line, while every download has all its data and is only being put together, converted or moved into its folder. {count} is how many downloads, at least one. {need} is how many tasks need the person to act; with none, the part is left out. Parts are joined by a middle dot."
       },
       "line": {
         "text": "{mode, select, paused {Downloads paused} idle {Nothing downloading} other {{count, number} downloading{progress, select, none {} estimate { · about {percent, number}%} other { · {percent, number}%}}}}{need, plural, =0 {} one { · # needs you} other { · # need you}}",
@@ -5161,7 +5161,7 @@
       },
       "finishing": {
         "text": "{count, plural, other {# finishing}}",
-        "note": "Line saying how many downloads have all their data and are only being put together or converted now, in the tray menu's status line and the command line's `queue show`, in place of the line saying how many are downloading. {count} is at least one."
+        "note": "Line saying how many downloads have all their data and are only being put together, converted or moved into their folder now, in the tray menu's status line and the command line's `queue show`, in place of the line saying how many are downloading. {count} is at least one."
       },
       "needYou": {
         "text": "{count, plural, one {# needs you} other {# need you}}",
