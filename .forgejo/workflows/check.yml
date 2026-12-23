@@ -90,7 +90,7 @@ jobs:
           SYSTEM: ${{ inputs.system }}
           SHORT: ${{ steps.short.outputs.short }}
         run: |
-          case "$GITHUB_REF_NAME" in queue) lx=queue ;; *) lx=docker ;; esac
+          case "$GITHUB_REF_NAME:$SYSTEM" in queue:* | *:"as on queue") lx=queue ;; *) lx=docker ;; esac
           # A step's limits, `within`, and its job's, ten more, stop a hung run; none is a budget.
           # The Linux suite took 29 minutes on a loaded host and ran out of 30: 40.
           linux='{"job":"linux suite","runner":"'$lx'","part":"checks, suite","checks":2,"timeout":50,"within":40}'
