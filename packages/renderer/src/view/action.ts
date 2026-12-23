@@ -2,6 +2,7 @@
 // out, whatever the action is.
 import { type Action, type Fill, type Task, type WriteReport, useRefSets, useStore } from "@/store";
 import { fixAfterText } from "@arroxy/client/text";
+import { oncePressed } from "@/live/onePress";
 import { useText } from "@/i18n";
 import { useFeedbackPane, useGo, useImportPane, useNotesPane } from "./nav";
 import { usePick } from "./pick";
@@ -235,9 +236,18 @@ export function useAct() {
       // Where the shell opens no terminal, or refuses as its own read of
       // the queue lags this window's, the person still gets the command.
       if (s.installTool && typeof tool === "string") {
-        const opened = await s.installTool(tool).catch(() => false);
-        if (opened)
-          return void s.toast({ key: "action.installing", values: { tool: x.name.tool(tool) } });
+        const install = s.installTool;
+        // Pressed twice, it opens one terminal, and says so once.
+        const opened = await oncePressed(
+          `install ${tool}`,
+          async () => {
+            const started = await install(tool).catch(() => false);
+            if (started) s.toast({ key: "action.installing", values: { tool: x.name.tool(tool) } });
+            return started;
+          },
+          (started) => started,
+        );
+        if (opened) return;
       }
       const copied = await navigator.clipboard?.writeText(command).then(
         () => true,

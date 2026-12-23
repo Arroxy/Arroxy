@@ -57,6 +57,7 @@ import { useCountsOnce, useOff, usePopular, useStore } from "@/store";
 import { cn } from "@/lib/utils";
 import { useTallRow, useTopRow } from "@/view/topRow";
 import { useText } from "@/i18n";
+import { repeatedClick } from "@/live/onePress";
 import { addressOf, engineOf, finishedDownloads, homeMenuOf, homeOf } from "@/view/explore";
 import {
   type Action,
@@ -796,6 +797,12 @@ export function ExploreScreen() {
       setAdding(false);
     }
   };
+  // A toolbar button's press. A double click's second click counts for none: once the first is
+  // answered the button may send another call (the picks cleared, or the Watch screen's Download
+  // gone), which would make another copy.
+  const onPress = (run: () => Promise<void>) => () => {
+    if (!repeatedClick()) void run();
+  };
   // Where an address typed or picked opens: in the Arroxy view where the person
   // chose it and the core has a view of it; else the shell's page goes there.
   // Only the newest of the addresses asked for opens, and what the person chose when the answer
@@ -961,7 +968,7 @@ export function ExploreScreen() {
                     size="sm"
                     variant="outline"
                     disabled={adding}
-                    onClick={() => void add(again ?? item)}
+                    onClick={onPress(() => add(again ?? item))}
                   />
                 }
               >
@@ -973,7 +980,7 @@ export function ExploreScreen() {
                   action: x.action(list),
                   profile: profile ? profileName(x.t, profile) : "",
                 })}
-                render={<Button size="sm" disabled={adding} onClick={() => void add(list)} />}
+                render={<Button size="sm" disabled={adding} onClick={onPress(() => add(list))} />}
               >
                 <ListVideo aria-hidden />
                 <span className="@max-[38rem]/bar:sr-only">{x.action(list)}</span>
@@ -994,7 +1001,7 @@ export function ExploreScreen() {
                   ref={downloadButton}
                   size="sm"
                   disabled={adding || !(watched ?? plain)}
-                  onClick={() => void (watched ? pressWatched(watched) : add(plain))}
+                  onClick={onPress(() => (watched ? pressWatched(watched) : add(plain)))}
                 />
               }
             >
@@ -1044,7 +1051,7 @@ export function ExploreScreen() {
                   size="sm"
                   variant="outline"
                   disabled={adding || !paused}
-                  onClick={() => void add(paused)}
+                  onClick={onPress(() => add(paused))}
                 >
                   <ListPlus aria-hidden />
                   {againPaused ? x.action(againPaused) : x.t("add.paused")}
@@ -1063,7 +1070,7 @@ export function ExploreScreen() {
               className="shrink-0 rounded-full"
               aria-label={x.t("add.choose")}
               disabled={adding || !ask}
-              onClick={() => void add(ask)}
+              onClick={onPress(() => add(ask))}
             />
           }
         >

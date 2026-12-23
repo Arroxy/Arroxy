@@ -84,10 +84,13 @@ const yes = () => true;
 const typing = (t: Element | null) =>
   !!t?.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])");
 
-/** Runs the command a key press asks for, if any; answers whether one ran. */
+/** Runs the command a key press asks for, if any; answers whether one ran. Keeps a held Enter one press of its button. */
 export function dispatch(e: KeyboardEvent): boolean {
-  if (e.defaultPrevented || e.repeat) return false;
   const target = e.target instanceof Element ? e.target : null;
+  // Enter held on a button would press it again at each repeat, or press the button its press
+  // moved focus to, such as a question's yes; Space presses as it is let go.
+  if (e.repeat && e.key === "Enter" && target?.closest("button")) e.preventDefault();
+  if (e.defaultPrevented || e.repeat) return false;
   const inField = typing(target);
   const places: Array<[string, Element | null]> = [];
   for (
@@ -113,7 +116,7 @@ export function dispatch(e: KeyboardEvent): boolean {
   return false;
 }
 
-/** Listens for the window's command keys; the app calls it once. */
+/** Listens for the window's keys, for `dispatch`; the app calls it once. */
 export function useCommandKeys() {
   useEffect(() => {
     window.addEventListener("keydown", dispatch);

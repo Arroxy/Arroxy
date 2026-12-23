@@ -504,7 +504,7 @@ const writes =
 const write: Tool = {
   name: "write",
   description:
-    "Do what a record offers or change what you may change: pause, resume, retry, a fix or a question's answer, settings, profiles, your defaults, a download's choices, a vote to Arroxy's makers for a coming feature or a language Arroxy has no words for (the vote ref). Never deletes: use delete for that.",
+    "Do what a record offers or change what you may change: pause, resume, retry, a fix or a question's answer, settings, profiles, your defaults, a download's choices, a vote to Arroxy's makers for a coming feature or a language Arroxy has no words for (the vote ref). To make a profile or a profile group, give its ref a key of your own and its patch new: true, so a retried call never makes a second. Never deletes: use delete for that.",
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,

@@ -128,8 +128,6 @@ function WantThis({
       aria-label={x.t("coming.vote.want")}
       className="flex flex-col gap-3"
       onKeyDown={(e) => {
-        // A held Enter that opened the question repeats on the button it moved focus to: never the yes.
-        if (e.key === "Enter" && e.repeat) e.preventDefault();
         // Escape steps back: nothing was sent, and nothing is.
         if (e.key !== "Escape") return;
         e.stopPropagation();

@@ -65,25 +65,11 @@ export function AskLanguage({
         else void send(false);
       }}
     >
-      <PopoverTrigger
-        // A held Enter's repeat that comes before focus reaches the yes would
-        // press the button again and close the question it opened.
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && e.repeat) e.preventDefault();
-        }}
-        render={<Button variant="outline" size="xs" disabled={busy} />}
-      >
+      <PopoverTrigger render={<Button variant="outline" size="xs" disabled={busy} />}>
         {busy ? <Spinner aria-hidden /> : null}
         {label}
       </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        aria-label={label}
-        initialFocus={yes}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && e.repeat) e.preventDefault();
-        }}
-      >
+      <PopoverContent align="start" aria-label={label} initialFocus={yes}>
         <PopoverDescription className="text-sm text-popover-foreground">
           {x.t("askLanguage.ask", { language: name })}
         </PopoverDescription>
