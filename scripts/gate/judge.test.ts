@@ -23,6 +23,7 @@ const run = (
   html_url: `https://forgejo.example/owner/arroxy/actions/runs/${n}`,
   prettyref,
   trigger_event,
+  created: "2026-11-18T05:00:00Z",
 });
 const task = (run_number: number, name: string): Job => ({ run_number, name, status: "success" });
 // Jobs' names: the matrix values in their keys' alphabetical order

@@ -46,6 +46,7 @@ const setup = (
                 workflow_id: "manual.yml",
                 prettyref: branch,
                 trigger_event: "workflow_dispatch",
+                created: "2026-11-18T05:00:00Z",
                 html_url: link,
               } satisfies Run,
             ];

@@ -8,10 +8,10 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream } from "node:stream/web";
 import { type ForgejoCall, forgejoCall, type Job, type Run, type Status } from "../ci-wait.ts";
+import { type Dated, runTasks } from "../forgejo-pages.ts";
 
 /** A run as `actions/runs` lists it, with when it was made. */
 export interface GateRun extends Run {
-  readonly created: string;
   readonly commit_sha: string;
 }
 
@@ -63,24 +63,12 @@ export const gateForgejo = (cwd: string, call: ForgejoCall = forgejoCall(cwd)): 
         `/actions/runs?head_sha=${sha}&limit=${PAGE}`,
       )
     )?.workflow_runs ?? [],
-  // The task list is read back, newest first, until a page reaches past
-  // the oldest run's start: no task of a run predates it.
-  tasks: async (runs) => {
-    if (runs.length === 0) return [];
-    const numbers = new Set(runs.map((r) => r.index_in_repo));
-    const oldest = Math.min(...runs.map((r) => Date.parse(r.created)));
-    const found: Array<Job> = [];
-    for (let page = 1; ; page++) {
-      const tasks =
-        (
-          await call<{
-            workflow_runs: ReadonlyArray<Job & { readonly created_at: string }> | null;
-          }>(`/actions/tasks?limit=${PAGE}&page=${page}`)
-        )?.workflow_runs ?? [];
-      found.push(...tasks.filter((t) => numbers.has(t.run_number)));
-      if (tasks.length < PAGE || tasks.some((t) => Date.parse(t.created_at) < oldest)) return found;
-    }
-  },
+  tasks: (runs) =>
+    runTasks(
+      runs,
+      async (path) =>
+        (await call<{ workflow_runs: ReadonlyArray<Job & Dated> | null }>(path))?.workflow_runs,
+    ),
   statuses: async (sha) =>
     (await call<{ statuses: ReadonlyArray<Status> | null }>(`/commits/${sha}/status?limit=100`))
       ?.statuses ?? [],

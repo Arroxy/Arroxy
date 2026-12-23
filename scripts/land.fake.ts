@@ -511,6 +511,7 @@ export const fake = (): Fake => {
     html_url: link(r.id),
     prettyref: r.branch,
     trigger_event: r.workflow === undefined ? "push" : "workflow_dispatch",
+    created: new Date(r.created).toISOString(),
     // Each fake run's first job starts as it is created, and Forgejo keeps
     // this set while later jobs wait.
     started: new Date(r.created).toISOString(),

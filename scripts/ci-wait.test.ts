@@ -8,14 +8,18 @@ import { failureSummary, reportCommand, stackFiles } from "./ci-gate.ts";
 import { decodeSeen } from "./headroom.ts";
 import {
   type Deps,
-  forgejoDeps,
+  type Job,
   type Run,
   type Status,
-  waitForVerdict,
   forgejoApi,
+  forgejoRun,
+  type OpenJob,
+  Refused,
+  waitForVerdict,
   type ForgejoCall,
 } from "./ci-wait.ts";
 import { git } from "./git.ts";
+import { ghError, gitHubRun, gitHubRunAt } from "./github-run.ts";
 import { verdictContext } from "./screens-run.ts";
 
 // Run fields and the statuses success, failure, cancelled and running as
@@ -43,6 +47,7 @@ const run = (
   trigger_event,
   // Forgejo reports the epoch for a run no job has started.
   started: status === "waiting" ? "1970-01-01T00:00:00Z" : "2026-11-18T05:05:56Z",
+  created: "2026-11-18T05:00:00Z",
 });
 
 const MINUTE = 60_000;
@@ -50,17 +55,19 @@ const MINUTE = 60_000;
 /** A wait on a fake clock that each sleep moves on; `poll` answers each poll. */
 const waitOn = async (
   poll: (n: number) => ReadonlyArray<Run> | null,
-  statuses: ReadonlyArray<Status> | ((read: number) => ReadonlyArray<Status>) = [],
+  o: {
+    readonly statuses?: ReadonlyArray<Status>;
+    readonly jobs?: (n: number) => ReadonlyArray<Job>;
+    /** Throws when Forgejo can't say. */
+    readonly openJobs?: (n: number) => ReadonlyArray<OpenJob>;
+    readonly all?: boolean;
+  } = {},
 ) => {
   let t = 0;
   let polls = 0;
-  let reads = 0;
   const errors: Array<string> = [];
   const lines: Array<string> = [];
   const deps: Deps = {
-    runs: async () => poll(polls++),
-    jobs: async () => [],
-    statuses: async () => (typeof statuses === "function" ? statuses(reads++) : statuses),
     now: () => t,
     sleep: async (ms) => {
       t += ms;
@@ -68,7 +75,16 @@ const waitOn = async (
     out: (line) => lines.push(line),
     err: (line) => errors.push(line),
   };
-  const code = await waitForVerdict("check.yml", "f4a85824838e0d0a39d88e1e70717f976f22a54a", deps);
+  const code = await waitForVerdict(
+    forgejoRun("check.yml", "f4a85824838e0d0a39d88e1e70717f976f22a54a", {
+      runs: async () => poll(polls++) ?? [],
+      jobs: async () => (o.jobs?.(polls - 1) ?? []).filter((j) => j.run_number === 313),
+      openJobs: async () => o.openJobs?.(polls - 1) ?? [],
+      statuses: async () => o.statuses ?? [],
+    }),
+    deps,
+    { all: o.all === true },
+  );
   return { code, minutes: t / MINUTE, polls, errors, out: lines.join("\n") };
 };
 
@@ -110,8 +126,7 @@ describe("ci-wait", () => {
       if (remote !== undefined) git(["remote", "add", "forgejo", remote], dir);
       const sha = "f4a85824838e0d0a39d88e1e70717f976f22a54a";
       let t = 0;
-      const code = await waitForVerdict("check.yml", sha, {
-        ...forgejoDeps(sha, dir),
+      const code = await waitForVerdict(forgejoRun("check.yml", sha, forgejoApi(dir)), {
         now: () => t,
         sleep: async (ms) => {
           t += ms;
@@ -125,6 +140,110 @@ describe("ci-wait", () => {
     }
   });
 
+  // Bug: a wait asked for the latest 50 jobs with no page, which Forgejo
+  // answers with every job the repository ever ran; eleven waits at once ran
+  // it out of memory.  And a job past the newest 50 was lost.
+  it("a run's jobs are read a named page of 50 at a time, back to the run's start and no further", async () => {
+    const asked: Array<string> = [];
+    // 200 jobs, newest first, one a minute: every tenth is the run's, made
+    // after the 80th newest.
+    const at = (n: number) => new Date(Date.UTC(2026, 11, 23, 12) - n * MINUTE).toISOString();
+    const tasks = Array.from({ length: 200 }, (_, n) => ({
+      name: `job ${n}`,
+      status: "success",
+      run_number: n % 10 === 0 && n < 80 ? 313 : 1,
+      created_at: at(n),
+    }));
+    const api = forgejoApi(".", (async (path: string) => {
+      asked.push(path);
+      const query = new URL(path, "http://x").searchParams;
+      if (!query.has("page")) return { workflow_runs: tasks };
+      const [limit, page] = [Number(query.get("limit")), Number(query.get("page"))];
+      return { workflow_runs: tasks.slice((page - 1) * limit, page * limit) };
+    }) as ForgejoCall);
+    const jobs = await api.jobs({ ...run(315, "running"), created: at(80) });
+    expect(jobs.map((j) => j.name)).toEqual([0, 10, 20, 30, 40, 50, 60, 70].map((n) => `job ${n}`));
+    expect(asked).toEqual([1, 2].map((page) => `/actions/tasks?limit=50&page=${page}`));
+  });
+
+  // Forgejo says "failure" of a run from its first failed job on.  Names and
+  // statuses are shaped as its API returned them on 2026-12-23.
+  const LINUX = "check (2, linux suite, checks, suite, queue, a, 50, 40)";
+  const WINDOWS = "check (1, windows suite, suite, windows-suite, none, 40, 30)";
+  const PACKAGED = "check (2, windows packaged, package, windows-screens, 30, 20)";
+  const job = (name: string, status: string, run_number = 313): Job => ({
+    name,
+    status,
+    run_number,
+  });
+  const waiting = (name: string): OpenJob => ({ name, status: "waiting", runs_on: ["queue"] });
+  const recorded: Status = {
+    context: "failures / linux suite",
+    status: "failure",
+    target_url: "https://forgejo.example/antonio/arroxy/actions/runs/313",
+    description: "FAIL  a.test.ts > adds",
+  };
+  // Linux fails at the third look; Windows ends at the fifth, and the
+  // packaged job, waiting for a runner until then, at the seventh.
+  const failing = {
+    statuses: [recorded],
+    jobs: (n: number) => [
+      ...(n < 4 ? [] : [job(PACKAGED, n < 6 ? "running" : "success")]),
+      job(WINDOWS, n < 4 ? "running" : "success"),
+      job(LINUX, n < 2 ? "running" : "failure"),
+      job("plan", "success"),
+      job(PACKAGED, "failure", 200),
+    ],
+    openJobs: (n: number) => [
+      ...(n < 4 ? [waiting(PACKAGED)] : []),
+      // Other runs' jobs.
+      waiting(LINUX),
+      waiting("manual"),
+    ],
+  };
+  const states = (n: number) => [run(315, n < 2 ? "running" : "failure")];
+
+  it("a wait ends with 1 at the run's first failed job, with that job's failures, the jobs that haven't ended and the run's link", async () => {
+    const r = await waitOn(states, failing);
+    expect({ code: r.code, polls: r.polls }).toEqual({ code: 1, polls: 3 });
+    expect(r.out.split("\n").slice(-4)).toEqual([
+      "linux suite failed:",
+      "  FAIL  a.test.ts > adds",
+      `not ended yet (--all waits for them too): ${WINDOWS}; ${PACKAGED}, waiting for a runner (unless it is another run's)`,
+      "CI failed: https://forgejo.example/antonio/arroxy/actions/runs/313",
+    ]);
+  });
+
+  it("with --all a wait goes on past a failed job until every job of the run has ended, one that waited for a runner too", async () => {
+    const r = await waitOn(states, { ...failing, all: true });
+    expect({ code: r.code, polls: r.polls }).toEqual({ code: 1, polls: 7 });
+    expect(r.out).toContain(`  ${PACKAGED}: success\nlinux suite failed:`);
+    expect(r.out).not.toContain("not ended yet");
+  });
+
+  it("a wait whose run failed a job ends with 1 and that job's failures even when it can't wait for the others: one running past 80 minutes, or Forgejo refusing or not saying which are open", async () => {
+    const hung = {
+      statuses: [recorded],
+      jobs: () => [job(WINDOWS, "running"), job(LINUX, "failure")],
+    };
+    const refuses = () => {
+      throw new Refused("Forgejo answered 403 for /actions/runners/jobs");
+    };
+    const failed = () => [run(315, "failure")];
+    const late = await waitOn(failed, { ...hung, all: true });
+    expect(late.minutes).toBeGreaterThan(80);
+    expect(late.errors.join("\n")).toMatch(/a job running for 80 minutes/);
+    const ends = [
+      late,
+      await waitOn(failed, { ...hung, all: true, openJobs: refuses }),
+      await waitOn(failed, { ...hung, openJobs: refuses }),
+    ];
+    for (const r of ends) {
+      expect(r.code).toBe(1);
+      expect(r.out).toContain("linux suite failed:\n  FAIL  a.test.ts > adds");
+    }
+  });
+
   it("a failed run no job recorded says to read the log; a cancelled one doesn't", async () => {
     const r = await waitOn(() => [run(315, "failure")]);
     expect(r.code).toBe(1);
@@ -133,6 +252,164 @@ describe("ci-wait", () => {
     expect(cancelled.code).toBe(1);
     expect(cancelled.out).not.toContain("read the run's log");
   });
+});
+
+// Answers shaped as GitHub's API returned them for a run on 2026-12-23; the
+// ids, names and the log's lines are hand-written.
+describe("ci-wait on GitHub", () => {
+  const ADDRESS = "https://github.com/someone/arroxy/actions/runs/77";
+  interface Answer {
+    readonly jobs: ReadonlyArray<readonly [name: string, status: string, conclusion?: string]>;
+    readonly run?: readonly [status: string, conclusion?: string] | "refused";
+  }
+  const LOG = [
+    "2026-12-23T18:29:35.2307782Z ##[group]Run the suite",
+    "2026-12-23T18:30:35.2307782Z  FAIL  a.test.ts > adds",
+    "2026-12-23T18:30:35.2307782Z Error: expected 1 to be 2",
+    "2026-12-23T18:30:35.2307782Z ",
+    "2026-12-23T18:30:36.2307782Z ##[error]Process completed with exit code 1.",
+    "2026-12-23T18:30:37.2307782Z Cleaning up orphan processes",
+  ].join("\n");
+  /** A wait on a run that answers `looks` in turn. */
+  const waitOnGitHub = async (looks: ReadonlyArray<Answer>, all = false) => {
+    let t = 0;
+    let look = -1;
+    const calls: Array<string> = [];
+    const out: Array<string> = [];
+    const call = async (path: string) => {
+      calls.push(path);
+      if (path.endsWith("/logs")) return LOG;
+      if (path.includes("/jobs")) look++;
+      const at = looks[Math.min(look, looks.length - 1)]!;
+      if (at.run === "refused" && !path.includes("/jobs")) throw new Refused("no");
+      const [status, conclusion = null] = at.run ?? ["in_progress"];
+      return JSON.stringify(
+        path.includes("/jobs")
+          ? {
+              jobs: at.jobs.map(([name, s, c = null], id) => ({
+                id,
+                name,
+                status: s,
+                conclusion: c,
+              })),
+            }
+          : { status, conclusion },
+      );
+    };
+    const code = await waitForVerdict(
+      gitHubRun(gitHubRunAt(ADDRESS)!, call),
+      {
+        now: () => t,
+        sleep: async (ms) => {
+          t += ms;
+        },
+        out: (line) => out.push(line),
+        err: (line) => out.push(line),
+      },
+      { all },
+    );
+    return { code, minutes: t / MINUTE, calls, out };
+  };
+  const GOING: Answer = {
+    jobs: [
+      ["linux", "in_progress"],
+      ["windows", "queued"],
+    ],
+  };
+  const RED: Answer = {
+    jobs: [
+      ["linux", "completed", "failure"],
+      ["windows", "in_progress"],
+    ],
+  };
+  const ENDED: Answer = {
+    jobs: [
+      ["linux", "completed", "failure"],
+      ["windows", "completed", "success"],
+    ],
+    run: ["completed", "failure"],
+  };
+
+  it("ends with 1 at the run's first failed job, with its failing tests from its log, the jobs that haven't ended and the link, after one call a minute", async () => {
+    const r = await waitOnGitHub([GOING, GOING, RED, ENDED]);
+    expect({ code: r.code, minutes: r.minutes, calls: r.calls.length }).toEqual({
+      code: 1,
+      minutes: 2,
+      calls: 4,
+    });
+    expect(r.out.slice(-5)).toEqual([
+      "linux failed:",
+      "  FAIL  a.test.ts > adds",
+      "    Error: expected 1 to be 2",
+      "not ended yet (--all waits for them too): windows",
+      `CI failed: ${ADDRESS}`,
+    ]);
+  });
+
+  it("ends with 1 and what failed when GitHub refuses to say whether the run has ended", async () => {
+    const { code, out } = await waitOnGitHub([
+      { jobs: [["linux", "completed", "failure"]], run: "refused" },
+    ]);
+    expect(code).toBe(1);
+    expect(out).toContain("  FAIL  a.test.ts > adds");
+  });
+
+  it("with --all waits past a failed job for jobs GitHub lists only once those they need have ended", async () => {
+    const red = ["test", "completed", "failure"] as const;
+    const r = await waitOnGitHub(
+      [
+        { jobs: [red] },
+        { jobs: [red, ["place", "in_progress"]] },
+        { jobs: [red, ["place", "completed", "success"]], run: ["completed", "failure"] },
+      ],
+      true,
+    );
+    expect({ code: r.code, minutes: r.minutes }).toEqual({ code: 1, minutes: 2 });
+    expect(r.out).toContain("  place: success");
+  });
+
+  it("passes only once GitHub says the run ended, not in the gap before jobs that need the listed ones show", async () => {
+    const done = ["linux", "completed", "success"] as const;
+    const r = await waitOnGitHub([
+      { jobs: [done] },
+      { jobs: [done, ["publish", "in_progress"]] },
+      { jobs: [done, ["publish", "completed", "success"]], run: ["completed", "success"] },
+    ]);
+    expect({ code: r.code, minutes: r.minutes, last: r.out.at(-1) }).toEqual({
+      code: 0,
+      minutes: 2,
+      last: `CI passed: ${ADDRESS}`,
+    });
+  });
+
+  // What gh 2.104 said and exited with on 2026-12-23 for the missing run; the
+  // other rows are modeled on it and on gh's documented exit codes.
+  it.each([
+    ["a run that isn't there", 1, "gh: Not Found (HTTP 404)", 0],
+    ["no login", 4, "To get started with GitHub CLI, please run:  gh auth login", 0],
+    ["a spent hourly allowance", 1, "gh: API rate limit exceeded for user ID 1. (HTTP 403)", 30],
+  ])(
+    "with %s ends with 2, at once unless it can pass: exit %s, %s: after %i minutes",
+    async (_n, code, stderr, minutes) => {
+      let t = 0;
+      const errors: Array<string> = [];
+      const exit = await waitForVerdict(
+        gitHubRun({ repo: "someone/arroxy", id: 1 }, async () => {
+          throw ghError(code, stderr);
+        }),
+        {
+          now: () => t,
+          sleep: async (ms) => {
+            t += ms;
+          },
+          out: () => {},
+          err: (line) => errors.push(line),
+        },
+      );
+      expect({ exit, minutes: t / MINUTE }).toEqual({ exit: 2, minutes });
+      expect(errors).toEqual([expect.stringMatching(/^no verdict: GitHub, through gh: ./)]);
+    },
+  );
 });
 
 describe("ci-gate", () => {
@@ -438,6 +715,7 @@ describe("ci-wait's Forgejo client", () => {
       html_url: `https://forgejo.example/run/${n}`,
       prettyref: "next",
       trigger_event: "push",
+      created: "2026-11-18T05:00:00Z",
     });
     const older = Array.from({ length: 120 }, (_, i) => run(1000 - i));
     const another = Array.from({ length: 120 }, (_, i) => run(5000 - i));
