@@ -5,7 +5,8 @@
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { choiceFields } from "@arroxy/contract/choices";
-import { makeRecentDownloads, SAID, siteSaid } from "../src/recentDownloads.ts";
+import { siteSaid } from "../src/knownSites.ts";
+import { makeRecentDownloads, SAID } from "../src/recentDownloads.ts";
 import { rules } from "./rules.ts";
 
 it.each([

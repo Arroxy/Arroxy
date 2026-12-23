@@ -12,9 +12,8 @@
 import { Effect } from "effect";
 import type { DiagnosticsRecord } from "@arroxy/contract/records";
 import { parseTemplate } from "@arroxy/contract/values";
-import knownSites from "./known-sites.json" with { type: "json" };
 import { type Choice, same } from "./planner.ts";
-import { siteLabel } from "./reports.ts";
+import { siteSaid } from "./knownSites.ts";
 import type { SiteRules } from "./sites.ts";
 import type { Tasks } from "./tasks.ts";
 import { type Micros, now, rfc3339 } from "./time.ts";
@@ -26,23 +25,6 @@ type Obj = { readonly [k: string]: any };
 
 const MOST = 10;
 const WEEK: Micros = 7 * 86_400_000_000;
-
-// The domains a downloader names in an extractor of its own and a few public
-// sites added by hand, made by scripts/tools/known-sites.py, which leaves out
-// the programs anyone runs on a server of their own.
-const known: ReadonlySet<string> = new Set(knownSites.sites);
-
-/**
- * The name a report may give a site by itself: a ruled site's key, or the
- * main domain on the list of known sites; none for any other host, which may be
- * someone's own server.  Asked of the downloaders' own claims instead, a
- * plain image link would name any host at all.
- */
-export const siteSaid = (site: string, ruled: boolean): string | undefined => {
-  if (ruled) return site;
-  const domain = siteLabel(site, false);
-  return known.has(domain) ? domain : undefined;
-};
 
 const languages = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
 const isLanguage = (tag: unknown): boolean => {

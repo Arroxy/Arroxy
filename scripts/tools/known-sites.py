@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes packages/core/src/known-sites.json: the domains yt-dlp or gallery-dl names
 in an extractor of its own, the only sites without a rule that a feedback report
-names by itself (packages/core/src/recentDownloads.ts). The collector of the usage
+names by itself (packages/core/src/knownSites.ts). The collector of the usage
 reports names sites from a copy of the same list, so a site reads the same in both.
 After a change here, copy the list to the collector too, no later than the release
 that ships it.
