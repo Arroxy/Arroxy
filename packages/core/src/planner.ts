@@ -4014,11 +4014,11 @@ export const entryMaker = (layers: Layers, known: Known) => {
 export type EntryMaker = ReturnType<typeof entryMaker>;
 
 // Whether a newest-first list's walk stops at the date filter's lower
-// bound once `row`, the next row screened in listing order, joins
-// `trail`, the rows that came before it, as the last call returned them,
-// with `catalog`, its offer's, once its entry probe or its listing gave one:
-// once five item entries in a row are dated before the bound, every later
-// one is older still.  Five, so a pinned old trailer at the top never
+// bound once `row`, the next row screened, joins `trail`, the rows screened
+// before it, as the last call returned them, with `catalog`, its offer's,
+// once its entry probe or its listing gave one: once five item entries in a
+// row are dated before the bound, every one listed after them is older
+// still, in whichever order their probes ended.  Five, so a pinned old trailer at the top never
 // stops it; an entry dated on the bound or after it, or one its offer
 // still leaves undated, breaks the run.  A nested list neither counts nor
 // breaks it, nor does an undated entry still waiting on its entry probe,

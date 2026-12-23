@@ -626,18 +626,19 @@ interface TaskRow {
 // start in the order its links were pasted; a list's entry at its list's
 // link, after it, by its place in the listing (`entry`, negated under
 // `order: reversed`), each `ENTRY` apart; an entry of a list an entry
-// turned out to be, right after that entry, by its own place, of which the
-// first `ENTRY / 2` stay in order.  Why: a later link of one paste never
-// starts before an earlier one because its look-up ended first, a list's
-// entries start where its link was pasted, and all of it stays an exact
-// integer for up to a million inputs and a million entries each.
+// turned out to be, after that entry and, one level down, before the next,
+// by its own place, of which the first `ENTRY / 2` stay in order.  Why: a
+// later link of one paste never starts before an earlier one because its
+// look-up ended first, a list's entries start where its link was pasted,
+// and all of it stays an exact integer for up to a million inputs and a
+// million entries each.
 const LINK = 2 ** 32;
 const ENTRY = 2 ** 11;
 const turnOrderOf = (input: number | null, listOrder = 0, entry?: number): number =>
   entry === undefined
     ? (input ?? 0) * LINK
     : input === null
-      ? listOrder + Math.max(-(ENTRY / 2 - 1), Math.min(ENTRY / 2 - 1, entry))
+      ? listOrder + ENTRY / 2 + Math.max(-(ENTRY / 2 - 1), Math.min(ENTRY / 2 - 1, entry))
       : input * LINK + LINK / 2 + entry * ENTRY;
 
 // A task with what its state is worked out from, and the folder and the
@@ -4725,7 +4726,7 @@ export const makeTasks = (
         n++;
         const as = lanes.get(stepId(s))!;
         if (d.isReady(s) && d.laneOf(s) === as.lane) continue;
-        yield* d.ready(s, { turn: t.add_key, ...as, order: t.turn_order });
+        yield* d.ready(s, { turn: t.add_key, ...as });
       }
     });
 
@@ -5116,7 +5117,9 @@ export const makeTasks = (
   // open; for its first probe while that runs, in the lane an unprobed
   // task's takes; else in its turn.  `walk`: the walk's steps, when the
   // caller has them.
-  type Readied = { readonly lane: Lane; readonly fills: boolean };
+  // `order`: an entry probe's is its entry's place, any other step's its
+  // task's.
+  type Readied = { readonly lane: Lane; readonly fills: boolean; readonly order: number };
   const walkReadied = (
     t: TaskFacts,
     a: AddRow,
@@ -5124,13 +5127,20 @@ export const makeTasks = (
     walk?: ReadonlyArray<WalkStep>,
   ): Effect.Effect<Readied, unknown> =>
     Effect.gen(function* () {
-      if (t.want === "now") return { lane: "now", fills: false };
+      const own = { fills: false, order: t.turn_order };
+      if (t.want === "now") return { ...own, lane: "now" };
       const steps = walk ?? (yield* walkStepsOf(t));
       const found = steps.find((x) => stepId(x.step) === stepId(step));
       const question = found?.question;
-      if (question !== undefined) return { lane: askingLane, fills: question === "fills" };
-      if (firstProbe(t, step)) return { lane: yield* laneOf(t, a, "probe"), fills: false };
-      return { lane: "turn", fills: false };
+      if (question !== undefined) return { ...own, lane: askingLane, fills: question === "fills" };
+      if (firstProbe(t, step)) return { ...own, lane: yield* laneOf(t, a, "probe") };
+      return found?.turnOrder === undefined
+        ? { ...own, lane: "turn" }
+        : {
+            ...own,
+            lane: "turn",
+            order: turnOrderOf(t.input_index, t.turn_order, found.turnOrder),
+          };
     });
   const walkStepsOf = (t: TaskFacts) =>
     Effect.gen(function* () {
@@ -5163,7 +5173,11 @@ export const makeTasks = (
   ): Effect.Effect<Readied, unknown> =>
     walkProbe(t, step)
       ? walkReadied(t, a, step, walk)
-      : Effect.map(laneOf(t, a, nameOf(step)), (lane) => ({ lane, fills: false }));
+      : Effect.map(laneOf(t, a, nameOf(step)), (lane) => ({
+          lane,
+          fills: false,
+          order: t.turn_order,
+        }));
   // A step that ended held is readied with its hold, unless its task was
   // paused meanwhile: then `advance` has withdrawn it, and readying it would
   // keep Host fetching a tool for a paused task.
@@ -5174,7 +5188,7 @@ export const makeTasks = (
       const as = yield* readiedAs(t, a, step);
       if (pausedOf(t, a, yield* queueRow, as.lane, yield* walkRestOf(t, a, step)) !== undefined)
         return;
-      yield* dispatcher().ready(step, { turn: t.add_key, ...as, hold, order: t.turn_order });
+      yield* dispatcher().ready(step, { turn: t.add_key, ...as, hold });
     });
 
   // ---- Lists (lists.ts): a list task's walk, and the tasks it adds.
@@ -9605,7 +9619,6 @@ export const makeTasks = (
           yield* dispatcher().ready(step, {
             turn: t.add_key,
             ...(yield* readiedAs(t, a, step, walk)),
-            order: t.turn_order,
           });
       yield* hub.publish({ type: "task", key: id });
     });

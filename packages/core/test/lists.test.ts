@@ -7,6 +7,7 @@ import { AnyRecord, strayActions } from "@arroxy/contract/records";
 import { EntryWhere, ItemWhere } from "@arroxy/contract/refs";
 import { expect, it } from "@effect/vitest";
 import {
+  Clock,
   Context,
   Deferred,
   Effect,
@@ -27,7 +28,7 @@ import { type Change, makeHub } from "../src/hub.ts";
 import { type ItemKey, makeLibrary } from "../src/library.ts";
 import type { Media } from "../src/media.ts";
 import type { OutputInput } from "../src/media-outputs.ts";
-import { type Ended, type Failed, type StepRef, stepId } from "../src/model.ts";
+import { type Ended, type Failed, type Hold, type StepRef, stepId } from "../src/model.ts";
 import { titleOnly } from "../src/names.ts";
 import { makeSettings } from "../src/settings.ts";
 import {
@@ -210,6 +211,27 @@ const setup = Effect.gen(function* () {
   // does, held while every slot (and the `extra` its lane may run past
   // them) is taken; off, every probe starts.
   const slotted = { on: false };
+  // `spaced.on`: each request, a probe or a fetch, starts 6 s or more after
+  // the last one, as a site's spacing has it, and joins `requests` as it
+  // starts.
+  const spaced: { on: boolean; last?: Micros } = { on: false };
+  const requests = yield* Queue.unbounded<ProbeCall | FetchCall>();
+  const spacing = Effect.map(now, (at): Hold | undefined => {
+    const until = (spaced.last ?? at - 6_000_000) + 6_000_000;
+    if (!spaced.on || until <= at) {
+      spaced.last = at;
+      return undefined;
+    }
+    return {
+      code: "pacing",
+      params: { site: "fixture", cap: false },
+      since: at,
+      keys: ["spacing"],
+      until,
+      startNow: false,
+      tryNow: false,
+    };
+  });
   // Each running probe's slot, by its step's id: its end, a stop or a
   // restart gives it back.
   const leases = new Map<string, Effect.Effect<void>>();
@@ -259,9 +281,11 @@ const setup = Effect.gen(function* () {
         const lease = slotted.on ? yield* host.lease("probe", yield* now, extra) : undefined;
         if (lease !== undefined && !("release" in lease))
           return { _tag: "hold", hold: lease } as const;
+        const hold = yield* spacing;
+        if (hold !== undefined) return { _tag: "hold", hold } as const;
         if (lease !== undefined) leases.set(stepId(step), lease.release);
         running.add(stepId(step));
-        yield* Queue.offer(calls, {
+        const call: ProbeCall = {
           step,
           seq: hub.current(),
           link,
@@ -274,7 +298,9 @@ const setup = Effect.gen(function* () {
               running.delete(stepId(step));
               return Effect.andThen(release(stepId(step)), end(e));
             }),
-        });
+        };
+        yield* Queue.offer(calls, call);
+        if (spaced.on) yield* Queue.offer(requests, call);
         return { _tag: "started" } as const;
       }),
     // A list's own picture: each fetch waits until the test ends it.
@@ -286,9 +312,11 @@ const setup = Effect.gen(function* () {
       work: string,
       end: (e: SiteEnded<ReadonlyArray<Fetched>>) => Effect.Effect<void>,
     ) =>
-      Effect.sync(() => {
+      Effect.gen(function* () {
+        const hold = yield* spacing;
+        if (hold !== undefined) return { _tag: "hold", hold } as const;
         running.add(stepId(step));
-        fetches.push({
+        const call: FetchCall = {
           step,
           picks,
           work,
@@ -297,7 +325,9 @@ const setup = Effect.gen(function* () {
               running.delete(stepId(step));
               return end(e);
             }),
-        });
+        };
+        fetches.push(call);
+        if (spaced.on) yield* Queue.offer(requests, call);
         return { _tag: "started" } as const;
       }),
     segments: () => Effect.succeed({ _tag: "started" } as const),
@@ -588,6 +618,8 @@ const setup = Effect.gen(function* () {
     played,
     refusing,
     slotted,
+    spaced,
+    requests,
     offline,
     slow,
     cut,
@@ -6671,5 +6703,276 @@ it.effect(
       yield* h.until(solo.id, () => h.fetches.some((f) => f.step.task === solo.id));
       expect((yield* h.record(solo.id))["state"]["_tag"]).toBe("active");
       yield* c.end(listed("PL", pl));
+    }),
+);
+
+// ---- A list's look-ups and its downloads share its site's requests.
+// Expected values from ARCHITECTURE.md, Waits, "A list's entry is looked up
+// at its own place", and Library's numbering comment.
+
+// The task an entry's link got, once its list's walk added it.
+const taskOf = (h: Effect.Success<typeof setup>, link: string) =>
+  Effect.map(
+    h.sql<{ id: string }>`SELECT id FROM tasks_tasks WHERE json_extract(input, '$.url') = ${link}`,
+    (r) => r[0]?.id,
+  );
+// Whether a step of `kind` waits for the site's spacing.
+const spacedOut = (r: Rec, kind: string) =>
+  (r["steps"] as ReadonlyArray<Rec>).some(
+    (x) => x["kind"] === kind && x["hold"]?.["code"] === "pacing",
+  );
+// The site's next request, once its spacing lets one go.  The clock moves
+// only when every look-up a list has ready (at most five: the probe slots
+// and Start now's three) runs or waits for a spacing still to end: one not
+// offered yet would find it over, and go before the earlier ones.
+const nextRequest = (h: Effect.Success<typeof setup>, lists: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const at = yield* Clock.currentTimeMillis;
+    for (const id of lists)
+      yield* h.until(id, (r) => {
+        const looks = (r["steps"] as ReadonlyArray<Rec>).filter((x) => x["kind"] === "entry_probe");
+        const offered = looks.filter(
+          (x) =>
+            x["state"] === "running" ||
+            (x["hold"]?.["code"] === "pacing" && Date.parse(x["hold"]["until"]) > at),
+        );
+        return offered.length >= Math.min(5, looks.length);
+      });
+    yield* TestClock.adjust("6 seconds");
+    return yield* Queue.take(h.requests);
+  });
+// Ends an entry's look-up with an image, and answers its task once its
+// download waits for the site's spacing.
+const lookedUp = (h: Effect.Success<typeof setup>, c: ProbeCall, date?: string) =>
+  Effect.gen(function* () {
+    const v = linksOf([c])[0]!;
+    yield* c.end(imageProbed(v, v, date));
+    yield* h.until(c.step.task, () => Effect.map(taskOf(h, c.link), (t) => t !== undefined));
+    const task = (yield* taskOf(h, c.link))!;
+    yield* h.until(task, (x) => spacedOut(x, "fetch"));
+    return task;
+  });
+const downloaded = (c: FetchCall) =>
+  Effect.suspend(() => {
+    const file = path.join(c.work, "i1.jpg");
+    fs.writeFileSync(file, "image");
+    return c.end({ _tag: "done", value: [{ format: "i1", parts: ["image:1"], path: file }] });
+  });
+// Adds `lists`, each of `count` entries its listing can't judge, whose
+// first look-ups then wait for their site's spacing.
+const spacedLists = (
+  h: Effect.Success<typeof setup>,
+  lists: ReadonlyArray<string>,
+  count: number,
+  choices: Obj = {},
+  head: Partial<ListHeader> = {},
+) =>
+  Effect.gen(function* () {
+    const listing: Array<{ l: string; id: string; c: ProbeCall }> = [];
+    for (const l of lists) {
+      const { id } = yield* h.add(linkOf(l), { choices: { kind: "images", ...choices } });
+      listing.push({ l, id, c: yield* h.probeOf(id) });
+    }
+    h.spaced.on = true;
+    h.spaced.last = yield* now;
+    for (const { l, id, c } of listing) {
+      // Listed to its end, unless its how many is met first.
+      const rows = items(1, count, (n) => `${l.toLowerCase()}${n}`);
+      yield* walk(c, l, header(l, head), [rows], choices["howMany"] === undefined);
+      yield* c.end(listed(l, header(l, head)));
+      yield* h.until(id, (r) => spacedOut(r, "entry_probe"));
+    }
+    return listing.map((x) => x.id);
+  });
+
+// Bug: a list's look-ups took every turn of its site's spacing before any of
+// its downloads, so 60 YouTube videos had one file after five minutes and
+// four after ten, while the rest were still looked up.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  {
+    name: "in list order",
+    choices: {},
+    lists: ["A"],
+    goes: ["look a1", "file a1", "look a2", "file a2", "look a3", "file a3"],
+  },
+  {
+    name: "Reversed, from the list's end",
+    choices: { order: "reversed" },
+    lists: ["A"],
+    goes: ["look a12", "file a12", "look a11", "file a11", "look a10", "file a10"],
+  },
+  {
+    name: "two lists taking turns",
+    choices: {},
+    lists: ["A", "B"],
+    goes: ["look a1", "look b1", "file a1", "file b1", "look a2", "look b2", "file a2", "file b2"],
+  },
+])(
+  "a list's early entries download while its later ones are still looked up, on a site that spaces its requests: $name",
+  ({ choices, lists, goes }) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const ids = yield* spacedLists(h, lists, 12, choices);
+      // Each request ends before the site takes the next one.
+      const went: Array<string> = [];
+      while (went.length < goes.length) {
+        const r = yield* nextRequest(h, ids);
+        if ("link" in r) {
+          went.push(`look ${linksOf([r])[0]}`);
+          yield* lookedUp(h, r);
+        } else {
+          went.push(`file ${(yield* h.record(r.step.task))["item"]["id"]}`);
+          yield* downloaded(r);
+          yield* h.until(r.step.task, (x) => x["state"]["_tag"] === "done");
+        }
+      }
+      expect(went).toEqual(goes);
+    }),
+);
+
+// A look-up its site cut off is readied on its own, not by its walk.
+it.effect(
+  "a list's look-up that its site held after it started goes on at its entry's place, behind an earlier entry's download",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const ids = yield* spacedLists(h, ["A"], 12);
+      const [one, two] = [yield* nextRequest(h, ids), yield* nextRequest(h, ids)];
+      if (!("link" in one && "link" in two)) throw new Error("expected two look-ups");
+      const first = yield* lookedUp(h, one);
+      const at = yield* now;
+      yield* two.end({
+        _tag: "hold",
+        hold: {
+          code: "pacing",
+          params: { site: "fixture", cap: false },
+          since: at,
+          keys: ["spacing"],
+          until: (at + 6_000_000) as Micros,
+          startNow: false,
+          tryNow: false,
+        },
+      });
+      expect((yield* nextRequest(h, ids)).step.task).toBe(first);
+      expect((yield* nextRequest(h, ids)).step).toEqual(two.step);
+    }),
+);
+
+it.effect(
+  "a Reversed list's kept entry waits only for the look-ups of entries listed after it, and one its how many takes in place of an entry turned away joins those already added",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id, key } = yield* h.add(linkOf("PL"), {
+        choices: { kind: "images", order: "reversed", howMany: 3 },
+      });
+      const c = yield* h.probeOf(id);
+      yield* walk(c, "PL", header("PL"), [items(1, 5)], true);
+      yield* c.end(listed("PL", header("PL")));
+      const entries = yield* h.library.entriesOf({ site: SITE, id: "PL" });
+      // Ends an entry's look-up, and waits until its walk took it.
+      const look = (v: string, end: SiteEnded<Probed>) =>
+        Effect.gen(function* () {
+          const entry = entries.find((e) => e.leadsTo.id === v)!.id;
+          yield* (yield* h.probeOf(id, entry)).end(end);
+          yield* h.until(id, (x) =>
+            (x["steps"] as ReadonlyArray<Rec>).every((st) => !`${st["id"]}`.endsWith(entry)),
+          );
+        });
+      const added = Effect.map(h.entryTasks(key, id), linksOf);
+      yield* look("v2", imageProbed("v2", "v2"));
+      expect(yield* added).toEqual([]);
+      yield* look("v3", imageProbed("v3", "v3"));
+      expect((yield* added).toSorted()).toEqual(["v2", "v3"]);
+      // No image: the fourth takes its place, and the fifth is left.
+      yield* look("v1", itemProbed("v1"));
+      yield* look("v4", imageProbed("v4", "v4"));
+      const r = yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      expect((yield* added).toSorted()).toEqual(["v2", "v3", "v4"]);
+      expect(notice(r, "kept_first")?.["params"]).toMatchObject({ count: 3 });
+    }),
+);
+
+// Where its listing dates no row, as YouTube's tabs don't, only the look-ups
+// tell that a day is past.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  { name: "in list order", choices: {}, first: "a1", file: "20260104.2 a1.jpg" },
+  { name: "Reversed", choices: { order: "reversed" }, first: "a8", file: "20260101 a8.jpg" },
+  {
+    name: "Reversed, stopped at its how many",
+    choices: { order: "reversed", howMany: 6 },
+    first: "a6",
+    file: "20260102 a6.jpg",
+  },
+])(
+  "an entry named by its day's number on a newest-first list is delivered once the look-ups passed its day, the rest of the list still to look up: $name",
+  ({ choices, first, file }) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "courses");
+      const ids = yield* spacedLists(
+        h,
+        ["A"],
+        8,
+        { libraryType: "courses", folder, "names.item": "{place} {title}", ...choices },
+        { newestFirst: true, title: "Course" },
+      );
+      // Two a day: a1 and a2 of the 4th, a7 and a8 of the 1st.
+      const dayOf = (v: string) => `2026-01-0${4 - Math.floor((Number(v.slice(1)) - 1) / 2)}`;
+      let task: string | undefined;
+      let looked = 0;
+      const files = () =>
+        fs.readdirSync(folder, { recursive: true }).map((f) => path.basename(`${f}`));
+      while (looked < 3) {
+        const r = yield* nextRequest(h, ids);
+        if ("link" in r) {
+          const t = yield* lookedUp(h, r, dayOf(linksOf([r])[0]!));
+          if (linksOf([r])[0] === first) task = t;
+          looked++;
+        } else {
+          yield* downloaded(r);
+          yield* h.until(r.step.task, (x) => x["state"]["wait"]?.["hold"]?.["code"] === "day_open");
+          expect(files()).not.toContain(file);
+        }
+      }
+      yield* h.until(task!, (x) => x["state"]["_tag"] === "done");
+      expect(files()).toContain(file);
+    }),
+);
+
+// A number stays for good, so a day counted while the page still looks up
+// one of its entries would keep them in the wrong order.
+it.effect(
+  "a day's entries on a question's page are numbered oldest first, though the older one's look-up ends last",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add(linkOf("CL"), { choices: { kind: "images", entries: "ask" } });
+      const c = yield* h.probeOf(id);
+      const cl = header("CL", { newestFirst: true });
+      yield* walk(c, "CL", cl, [items(1, 3)], true);
+      yield* c.end(listed("CL", cl));
+      const list = { site: SITE, id: "CL" };
+      const entryOf = (v: string) =>
+        Effect.map(h.library.entriesOf(list), (es) => es.find((e) => e.leadsTo.id === v)!);
+      for (const [v, date] of [
+        ["v1", "2026-01-03"],
+        ["v3", "2026-01-01"],
+        ["v2", "2026-01-03"],
+      ] as const) {
+        const { id: entry } = yield* entryOf(v);
+        yield* (yield* h.probeOf(id, entry)).end(imageProbed(v, v, date));
+        yield* h.until(id, (x) =>
+          (x["steps"] as ReadonlyArray<Rec>).every((st) => !`${st["id"]}`.endsWith(entry)),
+        );
+      }
+      yield* send(h, answering(yield* openQuestion(h, id), {}));
+      yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      expect([(yield* entryOf("v1")).numbers.date, (yield* entryOf("v2")).numbers.date]).toEqual([
+        { day: "2026-01-03", count: 2 },
+        { day: "2026-01-03", count: 1 },
+      ]);
     }),
 );

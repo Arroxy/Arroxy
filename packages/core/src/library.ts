@@ -856,7 +856,8 @@ const shownRevision = (v: Pick<ResultView, "revision" | "files">): string =>
 //     so an entry found on a day already counted takes the next count.  A
 //     day is counted by `fixDays`, which a walk calls when it ends; on a
 //     newest-first list, by the listing itself once it lists an older day
-//     after that day's last row; and by `fixDay` once an entry its listing
+//     after that day's last row, or, where entry probes date the rows, by
+//     `fixPassedDays` once they have; and by `fixDay` once an entry its listing
 //     gave no date is dated by its own task's look-up (lists.ts,
 //     `entryLookedUp`), so on a listing that dates no row a day counts in
 //     the order its look-ups end.
@@ -1390,6 +1391,40 @@ const makeLists = (
     // has none.
     fixDays: (list: ItemKey, through?: string) =>
       Effect.tap(fixDays(list, through), () => onKey(daysKey(list))),
+    // Counts a newest-first list's open days that its look-ups have passed,
+    // so no entry's delivery waits for the rest of the list's: `known` says
+    // which of its latest listing's positions no entry probe is still to
+    // date, every one before `before` or every one after `after`.  Such a day is past once
+    // an older day stands after its last entry there, or a newer one before
+    // its first.  A pinned old entry at the top passes no day.
+    fixPassedDays: (
+      list: ItemKey,
+      known: { readonly before: number } | { readonly after: number },
+    ) =>
+      Effect.gen(function* () {
+        const beyond =
+          "before" in known
+            ? sql`d.last < ${known.before} AND o.date_day < d.day AND o.last_position > d.last AND o.last_position < ${known.before}`
+            : sql`d.first > ${known.after} AND o.date_day > d.day AND o.last_position < d.first AND o.last_position > ${known.after}`;
+        const past = yield* sql.withTransaction(
+          Effect.gen(function* () {
+            const l = yield* listRow(list);
+            if (l?.newest_first !== 1) return 0;
+            const days = yield* sql<{ day: string }>`SELECT d.day FROM (
+                SELECT date_day AS day, min(last_position) AS first, max(last_position) AS last
+                FROM library_entries e
+                WHERE list_site = ${list.site} AND list_id = ${list.id} AND date_day IN (
+                  SELECT date_day FROM library_entries
+                  WHERE list_site = ${list.site} AND list_id = ${list.id} AND date_count IS NULL)
+                GROUP BY date_day) d
+              WHERE EXISTS (SELECT 1 FROM library_entries o
+                WHERE o.list_site = ${list.site} AND o.list_id = ${list.id} AND ${beyond})`;
+            for (const { day } of days) yield* countDay(list, day, true);
+            return days.length;
+          }),
+        );
+        if (past > 0) yield* onKey(daysKey(list));
+      }),
     // Counts that one day of the list, if open, as `fixDays` counts each.
     fixDay: (list: ItemKey, day: string) =>
       Effect.tap(

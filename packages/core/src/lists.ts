@@ -55,9 +55,10 @@
 //    (Download the rest, a reopened budget, a restart).  An entry probe
 //    that turns its entry away reopens the budget.
 //  * A date bound stops a list once `stopsWalk` says so, with no notice.
-//  * Under `order: reversed` a kept item row waits, counted, and the list's
-//    waiting rows are decided, with their tasks, once the list is listed to
-//    its budget or its end, so its oldest entries take their turns first.
+//  * Under `order: reversed` a kept item row waits, counted, until the list
+//    is listed to its budget or its end and no row after it is still probed,
+//    then is decided, with its task, so its last entries take their turns
+//    first and none waits for the look-ups of entries that go after it.
 //  * An entry probe that ends without an offer, failed or gone, or gets a
 //    hold that doesn't pass by itself soon whatever the item (`waitedOut`),
 //    keeps its entry, whose task then ends or waits the same way: the
@@ -498,6 +499,16 @@ export type EntryOutcome =
   | { readonly _tag: "failed"; readonly failure: Failed }
   | { readonly _tag: "hold"; readonly hold: Hold };
 
+// Whether a list is listed to its end, a stop or its budget, so its last
+// entries are known, as `order: reversed` needs.  `left`: what its budget
+// leaves (`leftOf`).
+const listedEnough = (state: ListState, left: number): boolean => state !== "open" || left <= 0;
+
+// Where an entry's look-up and its task take their turn among their add's
+// steps (tasks.ts, `turnOrderOf`).
+const turnOrderIn = (c: WalkContext, r: { readonly position: number }): number =>
+  reversed(c.plan.choices) ? -r.position : r.position;
+
 // A task the walk adds, in the walk's transaction: it reads its list
 // task's layers, pin, library type pick and a copy of its want record.
 // `self`: the task for the list's own parts, which probes its link as an
@@ -530,6 +541,10 @@ export interface WalkStep {
   // When Download the rest was last asked of its list (`rest`), which passes
   // its add's pause asked before (tasks.ts, `pausedOf`).
   readonly restAt?: number;
+  // An entry probe's place among its add's steps, its entry's own
+  // (`NewEntryTask.turnOrder`); none for a list's own listing, or for one
+  // that fills in a question, whose entry has no download yet.
+  readonly turnOrder?: number;
 }
 
 // A task the walk added, with the hold its probe is readied with when its
@@ -1385,12 +1400,35 @@ export const makeLists = (deps: ListsDeps) => {
   const listRowsOf = (task: string, epoch: number) =>
     sql<WalkedDb>`SELECT * FROM tasks_walked
       WHERE task = ${task} AND epoch = ${epoch} AND row = 'list' ORDER BY seq`;
-  const entryRowsOf = (task: string, epoch: number, list?: ItemKey, state?: RowState) =>
+  // `after`: only those listed after that `seq`.
+  const entryRowsOf = (
+    task: string,
+    epoch: number,
+    list?: ItemKey,
+    state?: RowState,
+    after?: number,
+  ) =>
     sql<WalkedDb>`SELECT * FROM tasks_walked
       WHERE task = ${task} AND epoch = ${epoch} AND row = 'entry'
         AND (${list?.site ?? null} IS NULL OR (list_site = ${list?.site ?? null} AND list_id = ${list?.id ?? null}))
         AND (${state ?? null} IS NULL OR state = ${state ?? null})
+        AND seq > ${after ?? -1}
       ORDER BY seq`;
+  // Where the rows of `list` whose look-up is still to come stand, those
+  // an open question shows included, since its answer may ask for one: their
+  // first and last position and their last `seq`, none when no row does.
+  const toProbeOf = (task: string, epoch: number, list: ItemKey) =>
+    Effect.map(
+      sql<{ first: number | null; last: number | null; seq: number | null }>`
+        SELECT min(position) AS first, max(position) AS last, max(seq) AS seq FROM tasks_walked
+        WHERE task = ${task} AND epoch = ${epoch} AND row = 'entry' AND state IN ('probing', 'shown')
+          AND list_site = ${list.site} AND list_id = ${list.id}`,
+      ([r]) => ({
+        first: r?.first ?? undefined,
+        last: r?.last ?? undefined,
+        lastSeq: r?.seq ?? undefined,
+      }),
+    );
   const nextSeq = (task: string, epoch: number) =>
     Effect.map(
       sql<{ n: number }>`SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM tasks_walked
@@ -1969,7 +2007,7 @@ export const makeLists = (deps: ListsDeps) => {
         list: c.task,
         link: d.link,
         item: d.row.leadsTo,
-        turnOrder: reversed(c.plan.choices) ? -r.position : r.position,
+        turnOrder: turnOrderIn(c, r),
         ...(decision.probe === undefined ? {} : { probe: decision.probe }),
         ...(d.profile === undefined ? {} : { profile: d.profile }),
         ...(d.again === true ? { again: true as const } : {}),
@@ -2588,11 +2626,11 @@ export const makeLists = (deps: ListsDeps) => {
 
   // Brings one list's walk in line: screens its unscreened rows in listing
   // order while its budget leaves room, stops it at its budget once a row
-  // past it is known, and under `reversed` decides its waiting rows once it
-  // is listed to its budget or its end.  A list that asks fills its page
-  // instead, or, paused, only follows its choices, and one waiting for
-  // another list's question does nothing.  A list under other site
-  // filters is first listed again (`currentOf`).
+  // past it is known, and under `reversed` decides its waiting rows, once it
+  // is listed to its budget or its end, down to the last it still probes.
+  // A list that asks fills its page instead, or, paused, only follows its
+  // choices, and one waiting for another list's question does nothing.  A
+  // list under other site filters is first listed again (`currentOf`).
   // `near`: `nearOf`, when the caller has it.
   const settle = (c: WalkContext, row: WalkedDb, added: Array<Added>, near?: Near) =>
     Effect.gen(function* () {
@@ -2681,9 +2719,9 @@ export const makeLists = (deps: ListsDeps) => {
       // Listed to its end, with nothing left to screen: the list is done.
       if (state === "open" && data.toEnd === true && unscreened === 0 && pending === 0)
         state = "ended";
-      const probing = yield* countRows(c.task, c.epoch, list, ["probing"]);
-      if (reversed(c.plan.choices) && probing === 0 && (state !== "open" || left <= 0))
-        for (const r of yield* entryRowsOf(c.task, c.epoch, list, "waiting")) {
+      if (reversed(c.plan.choices) && listedEnough(state, left)) {
+        const { lastSeq } = yield* toProbeOf(c.task, c.epoch, list);
+        for (const r of yield* entryRowsOf(c.task, c.epoch, list, "waiting", lastSeq)) {
           const d = rowDataOf(r);
           const probe = yield* outcomeOf(r, d);
           yield* decide(
@@ -2694,6 +2732,7 @@ export const makeLists = (deps: ListsDeps) => {
             added,
           );
         }
+      }
       yield* setListData(l, yield* noticeRefused(c, l, data), state);
     });
   // The asking list's page: its unscreened rows shown in listing order
@@ -2962,9 +3001,10 @@ export const makeLists = (deps: ListsDeps) => {
 
   // ---- Steps.
 
-  // The walk's probe steps that may run now, in listing order: each list's
-  // listing that lists on, then each entry probe, and whether the walk is
-  // complete.  `question`: a step that opens the list's question (its
+  // The walk's probe steps that may run now: each list's listing that lists
+  // on, then each entry probe that fills in a question, in listing order,
+  // then each other one in the order the entries download, since Tasks
+  // readies only the first few; and whether the walk is complete.  `question`: a step that opens the list's question (its
   // page's listing) or fills one in (a shown entry's probe), which runs in
   // the question lane.
   const listSteps = (c: WalkContext) =>
@@ -3005,11 +3045,17 @@ export const makeLists = (deps: ListsDeps) => {
       // A row that leads to a list of the walk probes as that list, as
       // `stepOf` reads it: its own list's Download the rest, not its parent's.
       const listed = new Map(lists.map((l) => [l.entry, l]));
-      for (const r of yield* probedRows(c.task, c.epoch)) {
+      const rows = yield* probedRows(c.task, c.epoch);
+      const shown = rows.filter((r) => r.state === "shown");
+      const probing = rows.filter((r) => r.state === "probing");
+      if (reversed(c.plan.choices)) probing.reverse();
+      for (const r of [...shown, ...probing]) {
         const own = listed.get(r.entry) ?? r;
         steps.push({
           step: ref(r.entry),
-          ...(r.state === "shown" ? { question: "fills" as const } : {}),
+          ...(r.state === "shown"
+            ? { question: "fills" as const }
+            : { turnOrder: turnOrderIn(c, r) }),
           ...(r.state === "probing" && rowDataOf(r).answered === true
             ? { answered: true as const }
             : {}),
@@ -3253,6 +3299,7 @@ export const makeLists = (deps: ListsDeps) => {
           yield* settleAll(c, added);
         }),
       );
+      yield* passDays(step, keyOf(what.row.list_site, what.row.list_id));
       return { _tag: "advanced" } as const;
     });
 
@@ -3341,6 +3388,24 @@ export const makeLists = (deps: ListsDeps) => {
         SELECT DISTINCT list_site, list_id FROM tasks_decisions WHERE walk_task = ${task}`)
         lists.set(`${d.list_site}\u0000${d.list_id}`, keyOf(d.list_site, d.list_id));
       for (const l of lists.values()) yield* library.fixDays(l);
+    });
+
+  // An entry probe of `list` ended: the days its look-ups have now passed
+  // are counted (`fixPassedDays`), so an entry named by its date number is
+  // delivered while the rest of the list is still looked up.  They pass from
+  // the list's end under `order: reversed`, once it is listed that far.  A
+  // paused walk counts none, since it leaves rows unscreened.
+  const passDays = (step: StepRef, list: ItemKey) =>
+    Effect.gen(function* () {
+      const c = yield* deps.context(step.task);
+      if (c === undefined || c.epoch !== step.epoch || c.paused) return;
+      const l = yield* listByKey(c, list);
+      if (l === undefined || listDataOf(l).header?.newestFirst !== true) return;
+      const toProbe = yield* toProbeOf(c.task, c.epoch, list);
+      if (!reversed(c.plan.choices))
+        yield* library.fixPassedDays(list, { before: toProbe.first ?? Number.MAX_SAFE_INTEGER });
+      else if (listedEnough(l.state as ListState, (yield* leftOf(c, list)).left))
+        yield* library.fixPassedDays(list, { after: toProbe.last ?? 0 });
     });
 
   // ---- The Dispatcher's two events for a walk step.
