@@ -932,7 +932,16 @@
       "download": "이 다운로드",
       "downloads": "이 다운로드들"
     },
-    "any": "모두"
+    "any": "모두",
+    "search": {
+      "name": "옵션 검색",
+      "hint": "옵션 검색: MP3, Shorts, H.265…",
+      "clear": "검색어 지우기",
+      "none": "“{query}”에 일치하는 옵션이 없습니다.",
+      "closest": "“{query}”에 가장 가까운 옵션:",
+      "found": "{count, plural, other {옵션 #개를 찾았습니다}}",
+      "foundBy": "{section} · “{value}” 포함"
+    }
   },
   "details": {
     "stepOf": "{count}개 중 {n}번째",

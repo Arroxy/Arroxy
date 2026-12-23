@@ -12497,6 +12497,273 @@
       "review": "ok",
       "back": "Only used when audio is converted to MP3, M4A or Opus."
     },
+    "value.ChoiceAlso.quality.height": {
+      "hash": "d296e58b528db560",
+      "meaning": "5ffe769f43d6ebc3",
+      "review": "ok",
+      "back": "resolution, sharpness, picture quality, HD, ultra-clear, Blu-ray, size, 4k, 8k, uhd, 1080p, 720p"
+    },
+    "value.ChoiceAlso.quality.codec": {
+      "hash": "d9d3d23efc71d747",
+      "meaning": "8ef4e1b6a3566f16",
+      "terms": {
+        "format": "格式"
+      },
+      "review": "ok",
+      "back": "format, compression, encoding, hevc, h265, h264, avc, x264, x265, av1"
+    },
+    "value.ChoiceAlso.quality.frameRate": {
+      "hash": "485ff83238a539ed",
+      "meaning": "46251e474595e8aa",
+      "review": "ok",
+      "back": "fps, 60 frames, high frame rate, smoothness, frame count"
+    },
+    "value.ChoiceAlso.quality.hdr": {
+      "hash": "27351c1a2fddc904",
+      "meaning": "0215ff5d7537ea79",
+      "review": "ok",
+      "back": "Dolby Vision (Chinese and English), high dynamic range, color, brightness"
+    },
+    "value.ChoiceAlso.quality.sound": {
+      "hash": "a4fc912e29c9eed0",
+      "meaning": "8c10e96a8bbcca8a",
+      "terms": {
+        "audio": "音频"
+      },
+      "review": "ok",
+      "back": "sound quality, sound, audio, lossless, high-quality audio, kbps"
+    },
+    "value.ChoiceAlso.quality.channels": {
+      "hash": "3d4d7bf5ebbd5f76",
+      "meaning": "7b24de640f375705",
+      "review": "ok",
+      "back": "surround sound, stereo, mono, Dolby, 5.1"
+    },
+    "value.ChoiceAlso.soundTracks": {
+      "hash": "c111ddfbc3bf75f6",
+      "meaning": "411db9408f327aa8",
+      "terms": {
+        "language": "语言",
+        "audio": "音频"
+      },
+      "review": "ok",
+      "back": "audio, language, dubbing, Mandarin, original audio, bilingual, sound"
+    },
+    "value.ChoiceAlso.container.video": {
+      "hash": "415b610d630ec31d",
+      "meaning": "3714480af3e7d4f0",
+      "terms": {
+        "format": "格式"
+      },
+      "review": "ok",
+      "back": "format, suffix, extension, container, mp4, mkv, webm"
+    },
+    "value.ChoiceAlso.container.audio": {
+      "hash": "8deb0390aeb67ade",
+      "meaning": "a11970ec6be1d4bd",
+      "terms": {
+        "format": "格式"
+      },
+      "review": "ok",
+      "back": "format, suffix, extension, music, mp3, m4a, aac, flac, wav, opus, ogg"
+    },
+    "value.ChoiceAlso.container.images": {
+      "hash": "cf73934738fdbee3",
+      "meaning": "09779a63e1625fdf",
+      "terms": {
+        "format": "格式"
+      },
+      "review": "ok",
+      "back": "format, suffix, photo, picture, jpg, jpeg, png, webp"
+    },
+    "value.ChoiceAlso.audioBitrate": {
+      "hash": "b014dd8b1fe8bdf5",
+      "meaning": "ec6d5588f878ec0b",
+      "review": "ok",
+      "back": "kbps, sound quality, size, bulk, 320k"
+    },
+    "value.ChoiceAlso.subtitles.languages": {
+      "hash": "99852608a04c3c5c",
+      "meaning": "9d5a73d6e95d2e1f",
+      "review": "ok",
+      "back": "cc srt translation Chinese subtitles bilingual auto-generated"
+    },
+    "value.ChoiceAlso.embed.subtitles": {
+      "hash": "89b0845217abd198",
+      "meaning": "ea054d2d51e3dc16",
+      "review": "ok",
+      "back": "embedded subtitles, muxed subtitles, soft subtitles, cc, embed"
+    },
+    "value.ChoiceAlso.embed.cover": {
+      "hash": "2f42f1091dcb8ed2",
+      "meaning": "d0421dfe385adfb2",
+      "terms": {
+        "picture": "画面",
+        "thumbnail": "缩略图"
+      },
+      "review": "ok",
+      "back": "album cover, cover picture, thumbnail, picture, illustration"
+    },
+    "value.ChoiceAlso.embed.tags": {
+      "hash": "9a48d44c9d1b9a9c",
+      "meaning": "fad0b2ca2d175339",
+      "review": "ok",
+      "back": "metadata, singer, artist, album, song title, id3"
+    },
+    "value.ChoiceAlso.embed.chapters": {
+      "hash": "8b2eebbcacacc2f3",
+      "meaning": "d833121b53c69816",
+      "review": "ok",
+      "back": "segments, timestamp, time points, table of contents"
+    },
+    "value.ChoiceAlso.extras.subtitles": {
+      "hash": "c527f01f80a35909",
+      "meaning": "f72885d82cbc3f97",
+      "review": "ok",
+      "back": "external subtitles, subtitle file, srt, vtt, cc"
+    },
+    "value.ChoiceAlso.extras.thumbnail": {
+      "hash": "9cbf1b4d02e0f7e1",
+      "meaning": "28cad365d593a5e2",
+      "terms": {
+        "picture": "画面",
+        "image": "图片"
+      },
+      "review": "ok",
+      "back": "cover, cover image, picture, preview image"
+    },
+    "value.ChoiceAlso.extras.description": {
+      "hash": "a889c26535a5cdea",
+      "meaning": "2e7c3470409c0f96",
+      "review": "ok",
+      "back": "text, information, description, video introduction, copy"
+    },
+    "value.ChoiceAlso.extras.transcript": {
+      "hash": "35ba3ae5aa836856",
+      "meaning": "67b20d133618b75e",
+      "review": "ok",
+      "back": "text, speech to text, written transcript, verbatim transcript, dictation, speech recognition"
+    },
+    "value.ChoiceAlso.folder": {
+      "hash": "ff9c37cbd0ad8e74",
+      "meaning": "ff94cef39a9e0487",
+      "review": "ok",
+      "back": "location, path, directory, save to, where to save, download location"
+    },
+    "value.ChoiceAlso.names.item": {
+      "hash": "2b785874be9cff9a",
+      "meaning": "61073daf70231421",
+      "review": "ok",
+      "back": "rename, change name, naming, title, template"
+    },
+    "value.ChoiceAlso.howMany": {
+      "hash": "55b132079a3a03c7",
+      "meaning": "eff5114091ed5070",
+      "terms": {
+        "limit": "限制"
+      },
+      "review": "ok",
+      "back": "limit, how many, number of items, first few, latest, count"
+    },
+    "value.ChoiceAlso.order": {
+      "hash": "5f743983bd019b1b",
+      "meaning": "3a4b9bfb40bc67b0",
+      "review": "ok",
+      "back": "sort, newest, earliest, reverse order, forward order, reverse"
+    },
+    "value.ChoiceAlso.duplicates": {
+      "hash": "70281da8481b0462",
+      "meaning": "081da2e352dc4d08",
+      "review": "ok",
+      "back": "duplicate, download again, redownload, skip, already exists"
+    },
+    "value.ChoiceAlso.filter.tab": {
+      "hash": "f90cff62a0459f91",
+      "meaning": "007e7870ae16970e",
+      "review": "ok",
+      "back": "short video, shorts, live stream, skip, exclude, leave out"
+    },
+    "value.ChoiceAlso.filter.live": {
+      "hash": "6a503919e1f6dde7",
+      "meaning": "caf0238be050d464",
+      "review": "ok",
+      "back": "live replay, live stream, live coverage, recorded broadcast"
+    },
+    "value.ChoiceAlso.filter.duration": {
+      "hash": "32fb45e08e93120f",
+      "meaning": "6922446ac009ea9f",
+      "review": "ok",
+      "back": "length, time, minutes, short videos, long videos"
+    },
+    "value.ChoiceAlso.filter.date": {
+      "hash": "23bc96c99a9bbbc3",
+      "meaning": "275492f3b1e178c5",
+      "review": "ok",
+      "back": "upload time, publication time, publication date, year, after, recent"
+    },
+    "value.ChoiceAlso.filter.title": {
+      "hash": "29c88409d6dc10ea",
+      "meaning": "a7d6f3c23e018236",
+      "review": "ok",
+      "back": "name, keyword (two forms), search, name (colloquial)"
+    },
+    "value.ChoiceAlso.convert.missing": {
+      "hash": "d8a18fed6c90cb3b",
+      "meaning": "3ab8953d6d4eda8c",
+      "review": "ok",
+      "back": "transcode, re-encode, encode, change format, encode a release"
+    },
+    "value.ChoiceAlso.loudness": {
+      "hash": "825b92ec325c4079",
+      "meaning": "8e8a24dded94c67b",
+      "review": "ok",
+      "back": "volume, standardize, balance, sound too quiet, sound too loud, jumps between loud and quiet"
+    },
+    "value.ChoiceAlso.split.chapters": {
+      "hash": "62054da5cbaa6575",
+      "meaning": "72759eaf18520e4a",
+      "terms": {
+        "part": "部分"
+      },
+      "review": "ok",
+      "back": "split, cut, break into segments, split into episodes, separate"
+    },
+    "value.ChoiceAlso.sponsorBlock.mode": {
+      "hash": "c53cca415b7271ab",
+      "meaning": "259fe14b3d779275",
+      "review": "ok",
+      "back": "advertising, remove ads, skip, sponsor, getting paid, opening, promotion"
+    },
+    "value.ChoiceAlso.sponsorBlock.categories": {
+      "hash": "ef8987bd93d58a6d",
+      "meaning": "7971fe7efc36c414",
+      "review": "ok",
+      "back": "advertising, skip, sponsor, getting paid, opening, closing, promotion"
+    },
+    "value.ChoiceAlso.libraryType": {
+      "hash": "f50f69e72eab5298",
+      "meaning": "e31bb88c7b05f28d",
+      "review": "ok",
+      "back": "music, movies, TV series, shows, animation, plex, jellyfin"
+    },
+    "value.ChoiceAlso.section.range": {
+      "hash": "646ea2500b763eca",
+      "meaning": "aa8a3ccd1a06e71e",
+      "review": "ok",
+      "back": "edit, trim, extract, segment, start, end, time range"
+    },
+    "value.ChoiceAlso.cut": {
+      "hash": "5df1630e9f24f757",
+      "meaning": "c1d6b81028c4c75c",
+      "review": "ok",
+      "back": "edit, trim, precise, quick, keyframe"
+    },
+    "value.ChoiceAlso.seedLimit": {
+      "hash": "bdf591cfd7f12a13",
+      "meaning": "ecb40fe66157f4f7",
+      "review": "ok",
+      "back": "seed, keep seeding, torrent, bt, upload, share ratio, torrent (English)"
+    },
     "value.DevicePref.lightTheme": {
       "hash": "56351a9f48f5344e",
       "meaning": "61b99f640ff48917",
@@ -26493,6 +26760,60 @@
       "meaning": "fa182014c184bfd0",
       "review": "ok",
       "back": "Unrestricted"
+    },
+    "choices.search.name": {
+      "hash": "1e447c66d5a8a09b",
+      "meaning": "c93b1da15cfcfead",
+      "terms": {
+        "choice": "选项"
+      },
+      "review": "ok",
+      "back": "Search choices"
+    },
+    "choices.search.hint": {
+      "hash": "1cfdac41b0308504",
+      "meaning": "5ec0b2b73f357dc5",
+      "terms": {
+        "choice": "选项"
+      },
+      "review": "ok",
+      "back": "Search choices: MP3, Shorts, H.265…"
+    },
+    "choices.search.clear": {
+      "hash": "23e1548e6da056cd",
+      "meaning": "79f7199f60847b13",
+      "review": "ok",
+      "back": "Clear the search text"
+    },
+    "choices.search.none": {
+      "hash": "ee7bc729e3835e7d",
+      "meaning": "23978e09c5292365",
+      "terms": {
+        "choice": "选项"
+      },
+      "review": "ok",
+      "back": "No choices match “{query}.”"
+    },
+    "choices.search.closest": {
+      "hash": "1f616d0bc171c1e6",
+      "meaning": "2d6d672a65b2f655",
+      "review": "ok",
+      "back": "Choices most similar to “{query}”:"
+    },
+    "choices.search.found": {
+      "hash": "ca569420f4213869",
+      "meaning": "857aafd546fb3ba3",
+      "terms": {
+        "choice": "选项"
+      },
+      "review": "ok",
+      "back": "{count, plural, other {Found # choices}}"
+    },
+    "choices.search.foundBy": {
+      "hash": "9033e220dd943c80",
+      "meaning": "50f399452df20fde",
+      "review": "ok",
+      "back": "{section} · contains “{value}”"
     },
     "settings.section.appearance": {
       "hash": "b2b7b9b386c179c6",

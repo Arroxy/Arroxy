@@ -162,8 +162,9 @@ export const givenOf = <R extends { readonly inactive?: unknown; readonly source
  * codec Convert never makes, or, for its quality and speed, with Convert off.
  * Planned: acting, or keeping a value someone set that doesn't act.
  */
-export const shownWherePlanned = (k: Key) =>
-  (isNamesKey(k) && k !== "names.item") || k.startsWith("convert.");
+export const shownWherePlanned = (k: Key) => namesFolder(k) || k.startsWith("convert.");
+/** Whether a choice names a folder level, which only its own library type has. */
+export const namesFolder = (k: Key) => isNamesKey(k) && k !== "names.item";
 
 /** The editor's groups, as every client lists them (`@arroxy/client/choices`), each row with its control. */
 export const choiceGroups: ReadonlyArray<ChoiceGroup> = groups.map((g) => ({

@@ -1075,6 +1075,69 @@
       "liveEnd": "何時停止錄製直播",
       "seedLimit": "分享多久"
     },
+    "ChoiceAlso": {
+      "quality": {
+        "height": "解析度 畫質 高畫質 高清 藍光 大小 4k 8k uhd 1080p 720p",
+        "codec": "格式 壓縮 編碼 hevc h265 h264 avc x264 x265 av1",
+        "frameRate": "fps 60fps 幀率 幀數 張數 流暢 順暢",
+        "hdr": "杜比視界 dolby vision 高動態範圍 色彩 亮度",
+        "sound": "音質 聲音 音訊 無損 高音質 kbps",
+        "channels": "環繞音效 環繞聲 立體聲 單聲道 杜比 5.1"
+      },
+      "soundTracks": "音訊 語言 配音 中文配音 原音 雙語 聲音",
+      "container": {
+        "video": "格式 副檔名 影片格式 mp4 mkv webm",
+        "audio": "格式 副檔名 音樂 mp3 m4a aac flac wav opus ogg",
+        "images": "格式 副檔名 照片 相片 jpg jpeg png webp"
+      },
+      "audioBitrate": "kbps 音質 大小 320k",
+      "subtitles": {
+        "languages": "cc srt 翻譯 中文字幕 雙語 自動產生"
+      },
+      "embed": {
+        "subtitles": "內嵌字幕 內封字幕 軟字幕 cc 嵌入",
+        "cover": "專輯封面 封面圖 縮圖 圖片 插圖",
+        "tags": "中繼資料 metadata 歌手 演出者 專輯 歌名 id3",
+        "chapters": "分段 時間戳 時間軸 目錄"
+      },
+      "extras": {
+        "subtitles": "外掛字幕 字幕檔 srt vtt cc",
+        "thumbnail": "封面 封面圖 圖片 預覽圖",
+        "description": "文字 資訊 描述 資訊欄 影片介紹",
+        "transcript": "文字 語音轉文字 逐字稿 文字稿 聽打 語音辨識"
+      },
+      "folder": "位置 路徑 目錄 儲存到 存哪 下載位置",
+      "names": {
+        "item": "重新命名 改名 命名 檔名 標題 範本"
+      },
+      "howMany": "限制 幾個 幾部 前幾個 最新 數目",
+      "order": "排序 最新 最舊 倒序 反向",
+      "duplicates": "重複 再次下載 重新下載 跳過 略過 已存在",
+      "filter": {
+        "tab": "短影片 短影音 shorts 直播 略過 排除 不要",
+        "live": "直播存檔 實況 串流 開台 直播回放",
+        "duration": "時長 時間 片長 分鐘 短片 長片",
+        "date": "上傳日期 發布日期 發佈時間 年份 之後 最近",
+        "title": "名稱 關鍵字 搜尋 片名"
+      },
+      "convert": {
+        "missing": "轉檔 轉碼 重新編碼 編碼 壓片"
+      },
+      "loudness": "音量 標準化 正規化 聲音太小 聲音太大 忽大忽小",
+      "split": {
+        "chapters": "分割 切割 分段 分開 剪開"
+      },
+      "sponsorBlock": {
+        "mode": "廣告 去廣告 跳過 略過 贊助商 業配 工商 片頭",
+        "categories": "廣告 跳過 略過 贊助商 業配 工商 片頭 片尾"
+      },
+      "libraryType": "音樂 電影 影集 電視劇 動畫 plex jellyfin",
+      "section": {
+        "range": "剪輯 裁剪 擷取 片段 開始 結束 時間範圍"
+      },
+      "cut": "剪輯 裁剪 精確 快速 關鍵影格 關鍵幀",
+      "seedLimit": "做種 種子 bt 上傳 分享率 torrent seed"
+    },
     "UpdateCheck": {
       "current": "已是最新版本",
       "unanswered": "無法檢查更新：沒有任何更新伺服器回應。如果您已連上網路，可能需要使用 VPN 或 Proxy；Arroxy 會自動重試。"

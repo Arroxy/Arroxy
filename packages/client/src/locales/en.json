@@ -1096,6 +1096,69 @@
       "liveEnd": "When the live recording ends",
       "seedLimit": "How long to share"
     },
+    "ChoiceAlso": {
+      "quality": {
+        "height": "resolution size max best 4k 8k uhd full hd",
+        "codec": "format compression hevc h265 h264 avc x264 x265",
+        "frameRate": "fps smooth",
+        "hdr": "dolby vision colors",
+        "sound": "audio kbps",
+        "channels": "surround stereo 5.1"
+      },
+      "soundTracks": "audio language dub dubbing",
+      "container": {
+        "video": "format extension mp4 mkv webm",
+        "audio": "format extension mp3 m4a aac flac wav opus ogg",
+        "images": "format photos jpg png webp"
+      },
+      "audioBitrate": "kbps size",
+      "subtitles": {
+        "languages": "captions cc srt translation"
+      },
+      "embed": {
+        "subtitles": "captions embed",
+        "cover": "artwork thumbnail picture album art",
+        "tags": "metadata artist album",
+        "chapters": "sections timestamps"
+      },
+      "extras": {
+        "subtitles": "captions srt",
+        "thumbnail": "cover picture image",
+        "description": "text info",
+        "transcript": "text speech"
+      },
+      "folder": "location path directory save where",
+      "names": {
+        "item": "rename title template"
+      },
+      "howMany": "limit number first latest",
+      "order": "sort newest oldest reverse",
+      "duplicates": "again twice skip already",
+      "filter": {
+        "tab": "shorts streams skip exclude without",
+        "live": "streams broadcasts",
+        "duration": "duration time minutes short long",
+        "date": "upload published since year",
+        "title": "name words search"
+      },
+      "convert": {
+        "missing": "encode reencode transcode"
+      },
+      "loudness": "volume normalize quiet loud",
+      "split": {
+        "chapters": "parts cut separate"
+      },
+      "sponsorBlock": {
+        "mode": "ads sponsors skip intro advertising",
+        "categories": "ads sponsors skip intro outro"
+      },
+      "libraryType": "music movies shows plex jellyfin",
+      "section": {
+        "range": "trim cut clip start end"
+      },
+      "cut": "trim precise keyframe",
+      "seedLimit": "seed seeding ratio torrent upload"
+    },
     "UpdateCheck": {
       "current": "Up to date",
       "unanswered": "Couldn't check for updates: no update server answered. If you're online, a VPN or proxy may be needed; Arroxy tries again by itself."

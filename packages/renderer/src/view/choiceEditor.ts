@@ -3,6 +3,7 @@
 // download, a profile, your defaults, or the answer to a download's question);
 // `screens/choices` draws what this returns and decides nothing.
 import { everydayChoices } from "@arroxy/client/choices";
+import { type Fit, findIn } from "@arroxy/client/find";
 import { codeKey } from "@arroxy/client/text";
 import type { useText } from "../i18n";
 import {
@@ -18,6 +19,7 @@ import {
   layerPatch,
   perInput as aboutOneInput,
   shownFor,
+  namesFolder,
   shownWherePlanned,
   withSubtitles,
 } from "./choices";
@@ -66,6 +68,8 @@ export type EditorInput = {
   readonly skip?: ReadonlySet<Key> | undefined;
   /** Show the values a profile keeps for other kinds of download (`Editor.kept`). */
   readonly showKept?: boolean | undefined;
+  /** What a person typed to find a choice (`Editor.found`). */
+  readonly query?: string | undefined;
   /** The choice a link leads to, whose row shows even where it does nothing now. */
   readonly led?: string | undefined;
   /**
@@ -151,6 +155,10 @@ export type Line = {
   readonly inactiveText: string | undefined;
   readonly unapplied: string | undefined;
   readonly note: string | undefined;
+  /** Found by a search: its section, and the value it was found by. */
+  readonly foundAs: string | undefined;
+  /** Found only by forgiving a slip. */
+  readonly guessed: Fit["guessed"];
   readonly invalid: Below["invalid"];
   readonly asked: boolean;
   /** Writes `v` as this layer's value, or the answer's; `undefined` unsets it. */
@@ -172,6 +180,12 @@ export type Editor = {
   readonly asksMore: boolean;
   /** The names of the choices a profile holds values of for other kinds of download, hidden until `showKept`. */
   readonly kept: ReadonlyArray<string>;
+  /**
+   * What `query` finds, best first, among every choice here, one that does
+   * nothing now included, saying why; undefined while nothing is typed.
+   * `guessed`: nothing fits as typed, and these are the closest.
+   */
+  readonly found: { readonly lines: ReadonlyArray<Line>; readonly guessed: boolean } | undefined;
 };
 
 const subtitles: Key = "subtitles.languages";
@@ -318,6 +332,8 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
       inactiveText: inactive && x.code("inactive", inactive),
       note: input.notes?.[d.key],
       invalid: below[d.key]?.invalid,
+      foundAs: undefined,
+      guessed: undefined,
     };
   };
 
@@ -544,6 +560,30 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
     return lines.length ? [{ id: g.id, title: x.t(`choices.group.${g.id}`), lines }] : [];
   });
   const rest = sections.flatMap((s) => s.lines);
+  const query = input.query?.trim() ?? "";
+  const hits =
+    query === ""
+      ? undefined
+      : findIn(
+          query,
+          choiceGroups.flatMap((g) =>
+            g.rows
+              // A choice the question asks and that has no row now isn't this layer's to set; a
+              // folder level's name is only its own library type's.
+              .filter(
+                (d) => shows(d) || (canShow(d) && !unasked?.has(d.key) && !namesFolder(d.key)),
+              )
+              .map((d) => ({ d, section: x.t(`choices.group.${g.id}`) })),
+          ),
+          ({ d, section }) => ({
+            name: label(d.key),
+            section,
+            also: x.t(codeKey("value", `ChoiceAlso.${d.key}`), { defaultValue: "" }),
+            values: d.values.map((v) =>
+              valueText(bareWords(x), d.key, d.control === "several" ? [v] : v),
+            ),
+          }),
+        );
   return {
     lead,
     sections,
@@ -557,5 +597,18 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
     ),
     asksMore: rest.some((l) => l.asked),
     kept: [...rows.keys()].filter((k) => keeps(k) && own(k) !== undefined).map(label),
+    found: hits && {
+      guessed: hits[0]?.guessed !== undefined,
+      lines: hits.map(({ row: { d, section }, value, guessed }) => ({
+        ...line(d),
+        guessed,
+        foundAs:
+          value !== undefined
+            ? x.t("choices.search.foundBy", { section, value })
+            : section === label(d.key)
+              ? undefined
+              : section,
+      })),
+    },
   };
 };

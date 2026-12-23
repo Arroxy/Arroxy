@@ -1075,6 +1075,69 @@
       "liveEnd": "라이브 녹화 종료 시점",
       "seedLimit": "공유 기간"
     },
+    "ChoiceAlso": {
+      "quality": {
+        "height": "해상도 화질 고화질 최대 크기 4k 8k uhd fhd 풀hd 1080p",
+        "codec": "압축 인코딩 포맷 형식 hevc h265 h264 avc x264 x265",
+        "frameRate": "fps 프레임 프레임레이트 부드럽게 60프레임",
+        "hdr": "돌비비전 dolby vision 색감 밝기",
+        "sound": "음질 고음질 소리 사운드 kbps",
+        "channels": "서라운드 스테레오 모노 입체음향 5.1"
+      },
+      "soundTracks": "더빙 음성 언어 원어 소리",
+      "container": {
+        "video": "확장자 포맷 영상 mp4 mkv webm",
+        "audio": "확장자 포맷 음원 음악 소리 mp3 m4a aac flac wav opus ogg",
+        "images": "확장자 포맷 사진 그림 jpg jpeg png webp"
+      },
+      "audioBitrate": "음질 용량 비트전송률 kbps",
+      "subtitles": {
+        "languages": "cc srt 캡션 번역 언어"
+      },
+      "embed": {
+        "subtitles": "내장 삽입 넣기 캡션 cc",
+        "cover": "앨범아트 커버 썸네일 이미지 사진",
+        "tags": "메타데이터 가수 아티스트 앨범 제목 id3",
+        "chapters": "구간 타임스탬프 목차"
+      },
+      "extras": {
+        "subtitles": "srt cc 캡션 따로",
+        "thumbnail": "섬네일 커버 표지 이미지 사진",
+        "description": "설명란 더보기 텍스트 정보 txt",
+        "transcript": "텍스트 받아쓰기 음성인식 대본 녹취"
+      },
+      "folder": "저장 위치 경로 디렉터리 어디",
+      "names": {
+        "item": "이름 바꾸기 제목 템플릿 양식"
+      },
+      "howMany": "제한 갯수 몇 개 처음 최신 최근",
+      "order": "정렬 최신순 오래된순 역순 거꾸로",
+      "duplicates": "중복 또 다시 두 번 건너뛰기",
+      "filter": {
+        "tab": "쇼츠 shorts 라이브 제외 빼기 건너뛰기",
+        "live": "생방송 라이브방송 생중계 실시간 스트리밍",
+        "duration": "시간 재생시간 분 짧은 긴",
+        "date": "업로드 게시 올린 이후 연도 기간",
+        "title": "이름 단어 키워드 검색"
+      },
+      "convert": {
+        "missing": "인코딩 재인코딩 트랜스코딩 형식"
+      },
+      "loudness": "볼륨 소리 크기 노멀라이즈 평준화 작은 큰",
+      "split": {
+        "chapters": "나누기 자르기 쪼개기 따로"
+      },
+      "sponsorBlock": {
+        "mode": "광고 협찬 ppl 스킵 건너뛰기 인트로",
+        "categories": "광고 협찬 ppl 스킵 건너뛰기 인트로 아웃트로"
+      },
+      "libraryType": "음악 영화 드라마 예능 plex jellyfin",
+      "section": {
+        "range": "자르기 구간 일부 클립 시작 끝"
+      },
+      "cut": "컷 편집 정확 빠르게 키프레임",
+      "seedLimit": "시드 시딩 배포 공유비율 토렌트 업로드"
+    },
     "UpdateCheck": {
       "current": "최신 상태입니다",
       "unanswered": "업데이트를 확인하지 못했습니다. 응답한 업데이트 서버가 없습니다. 온라인 상태라면 VPN 또는 프록시가 필요할 수 있습니다. Arroxy가 자동으로 다시 시도합니다."

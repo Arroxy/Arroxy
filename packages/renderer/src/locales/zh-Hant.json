@@ -932,7 +932,16 @@
       "download": "此下載",
       "downloads": "這些下載"
     },
-    "any": "不限"
+    "any": "不限",
+    "search": {
+      "name": "搜尋選項",
+      "hint": "搜尋選項：MP3、Shorts、H.265…",
+      "clear": "清除搜尋內容",
+      "none": "沒有與「{query}」相符的選項。",
+      "closest": "與「{query}」最接近的選項：",
+      "found": "{count, plural, other {找到 # 個選項}}",
+      "foundBy": "{section} · 包含「{value}」"
+    }
   },
   "details": {
     "stepOf": "第 {n} 題，共 {count} 題",

@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { type SettingsAt, useGoBackPane } from "@/view/nav";
 import { useUpdate } from "@/view/update";
-import { FindCtx, FindScope, hideWhenEmpty, useFind } from "@/components/find";
+import { FindCtx, FindScope, firstFound, hideWhenEmpty, useFind } from "@/components/find";
 import { SignInOptions } from "@/screens/signins/SignInsScreen";
 import { AppMark } from "@/components/app-mark";
 import { DiscordMark, GitHubMark } from "@/components/brand-icons";
@@ -154,7 +154,7 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
     setAt(k);
     setOpened(true);
   };
-  const q = find.trim().toLocaleLowerCase();
+  const q = find.trim();
   // Library's section shows while the core serves its setting, which a core
   // that turns the library off doesn't.
   const libraryServed = s.settings.some(
@@ -216,7 +216,7 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
   // While Settings shows.
   useCommand("find", () => input.current?.focus());
   const toFirst = () => {
-    const row = body.current?.querySelector<HTMLElement>("[data-found]:not([hidden])");
+    const row = firstFound(body.current);
     const section = row?.closest<HTMLElement>("[data-section]")?.dataset.section as
       | Section
       | undefined;
@@ -257,6 +257,8 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
                   setJump(undefined);
                 }}
                 onKeyDown={(e) => {
+                  // An Enter that ends a word written in Japanese, Chinese or Korean isn't one to go.
+                  if (e.nativeEvent.isComposing) return;
                   if (e.key === "Enter") toFirst();
                   if (e.key === "Escape") setFind("");
                 }}
@@ -324,6 +326,7 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
         >
           <FindCtx.Provider value={q}>
             <div
+              data-finding={q === "" ? undefined : true}
               className={cn(
                 "mx-auto flex max-w-2xl flex-col gap-8",
                 // With no row shown, the "nothing matches" line shows instead.
@@ -332,7 +335,12 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
             >
               {q !== "" ? (
                 <p data-none className="hidden text-sm text-muted-foreground" role="status">
-                  {x.t("settings.findNone", { find: find.trim() })}
+                  {x.t("settings.findNone", { find: q })}
+                </p>
+              ) : null}
+              {q !== "" ? (
+                <p data-closest className="hidden text-sm text-muted-foreground" role="status">
+                  {x.t("choices.search.closest", { query: q })}
                 </p>
               ) : null}
               {shown.map((k) => (
@@ -604,7 +612,7 @@ function Downloads() {
             path: place === undefined,
           },
         ];
-  const editors = <DefaultsEditors />;
+  const editors = <DefaultsEditors search={false} />;
   return (
     <>
       <Group title={x.t("settings.newDownloads")}>

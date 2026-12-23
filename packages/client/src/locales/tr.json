@@ -1075,6 +1075,69 @@
       "liveEnd": "Canlı kaydın bitiş zamanı",
       "seedLimit": "Paylaşım süresi"
     },
+    "ChoiceAlso": {
+      "quality": {
+        "height": "çözünürlük boyut maks en iyi 4k 8k uhd full hd",
+        "codec": "format sıkıştırma hevc h265 h264 avc x264 x265",
+        "frameRate": "fps akıcı akıcılık",
+        "hdr": "dolby vision renk renkler parlaklık",
+        "sound": "audio kbps bitrate",
+        "channels": "stereo mono surround çevresel 5.1"
+      },
+      "soundTracks": "audio dil dublaj seslendirme",
+      "container": {
+        "video": "format uzantı mp4 mkv webm",
+        "audio": "format uzantı müzik mp3 m4a aac flac wav opus ogg",
+        "images": "format fotoğraf resim jpg png webp"
+      },
+      "audioBitrate": "bitrate kbps boyut",
+      "subtitles": {
+        "languages": "alt yazı cc srt çeviri"
+      },
+      "embed": {
+        "subtitles": "alt yazı cc göm ekle",
+        "cover": "küçük resim fotoğraf albüm kapağı",
+        "tags": "metadata meta veri sanatçı albüm",
+        "chapters": "kısımlar zaman damgası"
+      },
+      "extras": {
+        "subtitles": "alt yazı srt",
+        "thumbnail": "kapak fotoğrafı görsel thumbnail",
+        "description": "metin yazı bilgi",
+        "transcript": "metin konuşma yazıya dök deşifre"
+      },
+      "folder": "konum yol dizin nereye kaydet",
+      "names": {
+        "item": "yeniden adlandır başlık isim kalıp"
+      },
+      "howMany": "limit sayı adet ilk son",
+      "order": "sırala sıralama en yeni en eski ters",
+      "duplicates": "tekrar yeniden iki kez mükerrer atla",
+      "filter": {
+        "tab": "shorts canlı yayın atla hariç olmasın",
+        "live": "stream livestream naklen",
+        "duration": "uzunluk zaman dakika kısa uzun",
+        "date": "yüklenme yayınlanma yıl",
+        "title": "isim ad kelime ara"
+      },
+      "convert": {
+        "missing": "encode yeniden kodla transcode çevir"
+      },
+      "loudness": "volume normalize kısık yüksek",
+      "split": {
+        "chapters": "parçala böl kes ayrı"
+      },
+      "sponsorBlock": {
+        "mode": "reklam sponsorlar atla intro tanıtım",
+        "categories": "reklam sponsorlar atla intro outro"
+      },
+      "libraryType": "müzik film dizi plex jellyfin",
+      "section": {
+        "range": "kırp kes klip kesit başlangıç bitiş"
+      },
+      "cut": "kırp hassas tam hızlı anahtar kare",
+      "seedLimit": "seed seeding ratio oran torrent gönderme"
+    },
     "UpdateCheck": {
       "current": "Güncel",
       "unanswered": "Güncellemeler denetlenemedi: hiçbir güncelleme sunucusu yanıt vermedi. Çevrimiçiyseniz VPN veya proxy gerekebilir; Arroxy kendiliğinden yeniden dener."

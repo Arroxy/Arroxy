@@ -1,13 +1,16 @@
 // The one editor of choices: a profile's, an add's options, a task's, a
-// question's and the user's defaults all show it. It leads with the everyday
-// choices, then the line of the layers its colours name, then All choices, a
+// question's and the user's defaults all show it. A search on top finds any
+// choice; under it the editor leads with the everyday choices, then the line of the layers its colours name, then All choices, a
 // row that opens to every other one under its section's heading. Which rows
 // those are and what each says is `editorOf`'s (view/choiceEditor.ts).
-import { ChevronRight, Info, SlidersHorizontal } from "lucide-react";
+import { ChevronRight, Info, Search, SlidersHorizontal, X } from "lucide-react";
 import { type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
 import { Hinted } from "@/components/hint";
-import { FindScope, hideWhenEmpty, useFind } from "@/components/find";
+import { useFind } from "@/components/find";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Input } from "@/components/ui/input";
+import { useFittingPlaceholder } from "@/hooks/use-fitting-placeholder";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/store";
@@ -23,7 +26,7 @@ import { kindDot, kindText } from "./layerColors";
 import { SectionIcon, isSection } from "./SectionIcon";
 import type { NamePiece } from "./words";
 
-type Props = Omit<EditorInput, "below" | "edit" | "profile" | "showKept" | "led"> & {
+type Props = Omit<EditorInput, "below" | "edit" | "profile" | "showKept" | "led" | "query"> & {
   /**
    * What the layers beneath give each choice, from `plan` (`beneathFrom`).
    * While `plan` is on its way the editor shows the wait, not rows
@@ -37,6 +40,8 @@ type Props = Omit<EditorInput, "below" | "edit" | "profile" | "showKept" | "led"
   name?: ReadonlyArray<NamePiece> | undefined;
   /** The languages the link's tracks have, which a list of languages puts after the window's own. */
   site?: ReadonlyArray<string> | undefined;
+  /** False where the place has a search of its own, which finds these rows too. */
+  search?: boolean;
   /** What the place says between the everyday choices and All choices. */
   between?: ReactNode;
   /** The level of All choices' heading, one below the heading the editor sits under; its sections' are one below it. */
@@ -49,6 +54,7 @@ export function ChoiceEditor({
   name,
   site,
   between,
+  search = true,
   level = 3,
   ...input
 }: Props) {
@@ -66,6 +72,10 @@ export function ChoiceEditor({
     setLed(at);
   }
   useReveal(setLed);
+  const [typed, setQuery] = useState("");
+  // The screen's own search, where it has one, such as Settings', finds the rows here too.
+  const screen = useFind();
+  const query = screen || typed;
   // Its row has the focus once, when it first shows: one that shows again, as after a change that
   // moves it, takes none from what the person does now.
   const root = useRef<HTMLDivElement>(null);
@@ -115,13 +125,29 @@ export function ChoiceEditor({
     edit,
     showKept,
     led,
+    query,
     profile:
       profileKey === undefined
         ? undefined
         : { key: profileKey, name: profileNameOf(x.t, s.profiles, profileKey) },
   });
+  const layers = (
+    <Layers
+      here={input.here ?? "download"}
+      below={below}
+      givesWay={input.givesWay === true}
+      downloads={input.downloads}
+      asking={input.asked !== undefined && Object.keys(input.asked).length > 0}
+    />
+  );
   const lines = (ls: ReadonlyArray<Line>) =>
     ls.map((l) => <ChoiceLine key={l.key} line={l} name={name} site={site} />);
+  if (screen !== "")
+    return editor.found?.lines.length ? (
+      <div className="@container/choices">
+        <Card>{lines(editor.found.lines)}</Card>
+      </div>
+    ) : null;
   return (
     // A container, so its rows' controls narrow where it is narrow (`choices-narrow`).
     <div
@@ -147,39 +173,136 @@ export function ChoiceEditor({
           </Button>
         </div>
       ) : null}
-      {editor.lead.length ? <Card className={hideWhenEmpty}>{lines(editor.lead)}</Card> : null}
-      <AllChoices
-        editor={editor}
-        level={level}
-        led={led !== undefined && !editor.lead.some((l) => l.key === rowOf(led))}
-        onLeave={() => setLed(undefined)}
-        lines={lines}
-        layers={
-          <Layers
-            here={input.here ?? "download"}
-            below={below}
-            givesWay={input.givesWay === true}
-            downloads={input.downloads}
-            asking={input.asked !== undefined && Object.keys(input.asked).length > 0}
+      {search ? (
+        <SearchBox
+          query={query}
+          onQuery={setQuery}
+          enter={() =>
+            root.current?.querySelector<HTMLElement>("[data-results] [data-control]")?.focus()
+          }
+        />
+      ) : null}
+      {editor.found ? (
+        <>
+          {layers}
+          <Results query={query.trim()} found={editor.found} lines={lines} />
+        </>
+      ) : (
+        <>
+          {editor.lead.length ? <Card>{lines(editor.lead)}</Card> : null}
+          <AllChoices
+            editor={editor}
+            level={level}
+            led={led !== undefined && !editor.lead.some((l) => l.key === rowOf(led))}
+            onLeave={() => setLed(undefined)}
+            lines={lines}
+            layers={layers}
+            between={
+              <>
+                {editor.kept.length ? (
+                  <Kept names={editor.kept} shown={showKept} show={setShowKept} />
+                ) : null}
+                {between}
+              </>
+            }
           />
-        }
-        between={
-          <>
-            {editor.kept.length ? (
-              <Kept names={editor.kept} shown={showKept} show={setShowKept} />
-            ) : null}
-            {between}
-          </>
-        }
-      />
+        </>
+      )}
     </div>
   );
 }
 
-const Card = ({ className, children }: { className?: string; children: ReactNode }) => (
-  <div className={cn("divide-y overflow-hidden rounded-lg border bg-background", className)}>
-    {children}
-  </div>
+/** Finds a choice by its name, a value or another word for it; Escape clears it, Enter goes to the first found. */
+function SearchBox({
+  query,
+  onQuery,
+  enter,
+}: {
+  query: string;
+  onQuery: (to: string) => void;
+  enter: () => void;
+}) {
+  const x = useText();
+  const input = useRef<HTMLInputElement>(null);
+  const name = x.t("choices.search.name");
+  const hint = useFittingPlaceholder(input, x.t("choices.search.hint"), name);
+  return (
+    <div className="relative">
+      <Search
+        className="pointer-events-none absolute inset-y-0 inset-s-2.5 my-auto size-4 text-muted-foreground"
+        aria-hidden
+      />
+      <Input
+        ref={input}
+        type="search"
+        className="h-8 ps-8 pe-8 text-sm [&::-webkit-search-cancel-button]:hidden"
+        aria-label={name}
+        placeholder={hint}
+        value={query}
+        onChange={(e) => onQuery(e.target.value)}
+        onKeyDown={(e) => {
+          // Keys that write a word in Japanese, Chinese or Korean, and shortcuts such as Download's.
+          if (e.nativeEvent.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
+          if (e.key === "Escape" && query !== "") {
+            // Escape steps back once: this clears the search, the next closes the pane.
+            e.stopPropagation();
+            e.preventDefault();
+            onQuery("");
+          } else if ((e.key === "Enter" || e.key === "ArrowDown") && query !== "") {
+            e.preventDefault();
+            enter();
+          }
+        }}
+      />
+      {query === "" ? null : (
+        <Button
+          size="icon-xs"
+          variant="ghost"
+          className="absolute inset-y-0 inset-e-1 my-auto"
+          aria-label={x.t("choices.search.clear")}
+          onClick={() => {
+            onQuery("");
+            // The button goes with the text.
+            input.current?.focus();
+          }}
+        >
+          <X aria-hidden />
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function Results({
+  query,
+  found,
+  lines,
+}: {
+  query: string;
+  found: NonNullable<Editor["found"]>;
+  lines: (ls: ReadonlyArray<Line>) => ReactNode;
+}) {
+  const x = useText();
+  const count = found.lines.length;
+  return (
+    <div data-results className="flex flex-col gap-2">
+      <p
+        role="status"
+        className={cn("text-xs text-muted-foreground", count > 0 && !found.guessed && "sr-only")}
+      >
+        {count === 0
+          ? x.t("choices.search.none", { query })
+          : found.guessed
+            ? x.t("choices.search.closest", { query })
+            : x.t("choices.search.found", { count })}
+      </p>
+      {count ? <Card>{lines(found.lines)}</Card> : null}
+    </div>
+  );
+}
+
+const Card = ({ children }: { children: ReactNode }) => (
+  <div className="divide-y overflow-hidden rounded-lg border bg-background">{children}</div>
 );
 
 /**
@@ -207,96 +330,88 @@ function AllChoices({
 }) {
   const x = useText();
   const id = useId();
-  const finding = useFind() !== "";
   const [left, leave] = useAllOpen();
   const { sections, alsoSet } = editor;
-  const open = left || led || finding;
+  const open = left || led;
   const Heading = level === 4 ? "h4" : "h3";
   const Section = level === 4 ? "h5" : "h4";
   const named = alsoSet.slice(0, 5);
   if (!sections.length)
     return (
       <>
-        {finding ? null : layers}
-        {finding ? null : between}
+        {layers}
+        {between}
       </>
     );
   return (
     <>
-      {finding ? null : (
-        <>
-          <div
-            className={cn(
-              // At the very top of a page that scrolls inside its own padding (`--page-pad`).
-              open && "sticky top-[calc(var(--page-pad,0px)*-1)] z-10 -my-1.5 bg-background py-1.5",
-            )}
-          >
-            {layers}
-          </div>
-          {between}
-          {/* The button is its name alone, with the whole card to click: what the card says of the
+      <div
+        className={cn(
+          // At the very top of a page that scrolls inside its own padding (`--page-pad`).
+          open && "sticky top-[calc(var(--page-pad,0px)*-1)] z-10 -my-1.5 bg-background py-1.5",
+        )}
+      >
+        {layers}
+      </div>
+      {between}
+      {/* The button is its name alone, with the whole card to click: what the card says of the
               list describes it. */}
-          <div className="relative flex items-center gap-2.5 rounded-lg border bg-background px-3 py-2.5 text-sm hover:bg-accent">
-            <SlidersHorizontal className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-            <div className="min-w-0 flex-1">
-              <Heading>
-                <button
-                  type="button"
-                  data-all
-                  aria-expanded={open}
-                  aria-describedby={open ? undefined : `${id}-inside`}
-                  onClick={() => {
-                    onLeave();
-                    leave(!open);
-                  }}
-                  className="block font-medium outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
-                >
-                  {x.t("choices.allChoices")}
-                </button>
-              </Heading>
-              {open ? null : (
-                <div id={`${id}-inside`} className="text-xs text-muted-foreground">
-                  {alsoSet.length ? (
-                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
-                      <span>{x.t("choices.alsoSet")}</span>
-                      {named.map((l) => (
-                        <SourceTag key={l.key} tone={l.tone}>
-                          {l.label}
-                        </SourceTag>
-                      ))}
-                      {alsoSet.length > named.length ? (
-                        <span>
-                          {x.t("choices.alsoMore", { count: alsoSet.length - named.length })}
-                        </span>
-                      ) : null}
-                    </span>
+      <Collapsible
+        open={open}
+        onOpenChange={(to) => {
+          onLeave();
+          leave(to);
+        }}
+        className="relative flex items-center gap-2.5 rounded-lg border bg-background px-3 py-2.5 text-sm hover:bg-accent"
+      >
+        <SlidersHorizontal className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <Heading>
+            <CollapsibleTrigger
+              data-all
+              // The sections it opens follow the card, each under its own heading: no one panel to name.
+              aria-controls={undefined}
+              aria-describedby={open ? undefined : `${id}-inside`}
+              className="block font-medium outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
+            >
+              {x.t("choices.allChoices")}
+            </CollapsibleTrigger>
+          </Heading>
+          {open ? null : (
+            <div id={`${id}-inside`} className="text-xs text-muted-foreground">
+              {alsoSet.length ? (
+                <span className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                  <span>{x.t("choices.alsoSet")}</span>
+                  {named.map((l) => (
+                    <SourceTag key={l.key} tone={l.tone}>
+                      {l.label}
+                    </SourceTag>
+                  ))}
+                  {alsoSet.length > named.length ? (
+                    <span>{x.t("choices.alsoMore", { count: alsoSet.length - named.length })}</span>
                   ) : null}
-                  <span className="mt-0.5 block">
-                    {editor.asksMore ? (
-                      <span className="text-warning">{x.t("choices.asksMore")} </span>
-                    ) : null}
-                    {sectionNames(x, sections)}
-                  </span>
-                </div>
-              )}
+                </span>
+              ) : null}
+              <span className="mt-0.5 block">
+                {editor.asksMore ? (
+                  <span className="text-warning">{x.t("choices.asksMore")} </span>
+                ) : null}
+                {sectionNames(x, sections)}
+              </span>
             </div>
-            <ChevronRight
-              className={cn(
-                "size-4 shrink-0 text-muted-foreground transition-transform rtl:-scale-x-100",
-                open && "rotate-90 rtl:-rotate-90",
-              )}
-              aria-hidden
-            />
-          </div>
-        </>
-      )}
+          )}
+        </div>
+        <ChevronRight
+          className={cn(
+            "size-4 shrink-0 text-muted-foreground transition-transform rtl:-scale-x-100",
+            open && "rotate-90 rtl:-rotate-90",
+          )}
+          aria-hidden
+        />
+      </Collapsible>
       {open
         ? sections.map((s) => (
-            <section
-              key={s.id}
-              aria-labelledby={`${id}-${s.id}`}
-              className={cn("flex flex-col gap-1.5", finding && hideWhenEmpty)}
-            >
+            <section key={s.id} aria-labelledby={`${id}-${s.id}`} className="flex flex-col gap-1.5">
               <Section
                 id={`${id}-${s.id}`}
                 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
@@ -304,9 +419,7 @@ function AllChoices({
                 {isSection(s.id) ? <SectionIcon id={s.id} /> : null}
                 {s.title}
               </Section>
-              <Card>
-                <FindScope title={s.title}>{lines(s.lines)}</FindScope>
-              </Card>
+              <Card>{lines(s.lines)}</Card>
             </section>
           ))
         : null}

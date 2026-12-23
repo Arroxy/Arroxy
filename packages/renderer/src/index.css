@@ -4,7 +4,7 @@
 @import "@fontsource-variable/inter/wght.css";
 
 @custom-variant dark (&:is(.dark *));
-/* A choice editor narrower than this stacks each row's label over its control (`ChoiceEditor`). */
+/* A choice editor narrower than this narrows each row's control (`ChoiceControl`). */
 @custom-variant choices-narrow (@container choices (width < 500px));
 
 @theme inline {
@@ -249,4 +249,27 @@
   --font-ui:
     "Inter Variable", "SF Arabic", "Geeza Pro", "Segoe UI", "Noto Sans Arabic", "Noto Naskh Arabic",
     system-ui, sans-serif;
+}
+
+/* Find on a screen (components/find.tsx): a row that fits only as a guess shows where no row on the
+   screen fits without one, and then a line says these are the closest; one that only some of the
+   words fit shows where none fits with a slip forgiven either. */
+[data-finding]:has([data-found]:not([hidden], [data-guessed]))
+  :is(
+    [data-guessed],
+    [data-closest],
+    .find-group:not(:has([data-found]:not([hidden], [data-guessed])))
+  ) {
+  display: none;
+}
+[data-finding]:has([data-guessed="slip"]:not([hidden]))
+  :is(
+    [data-guessed="part"],
+    .find-group:not(:has([data-found]:not([hidden], [data-guessed="part"])))
+  ) {
+  display: none;
+}
+[data-finding]:not(:has([data-found]:not([hidden], [data-guessed]))):has([data-found]:not([hidden]))
+  > [data-closest] {
+  display: block;
 }

@@ -932,7 +932,16 @@
       "download": "このダウンロード",
       "downloads": "これらのダウンロード"
     },
-    "any": "指定なし"
+    "any": "指定なし",
+    "search": {
+      "name": "設定項目を検索",
+      "hint": "設定項目を検索：MP3、Shorts、H.265…",
+      "clear": "検索をクリア",
+      "none": "「{query}」に一致する設定項目はありません。",
+      "closest": "「{query}」に近い設定項目：",
+      "found": "{count, plural, other {# 件の設定項目が見つかりました}}",
+      "foundBy": "{section} · 「{value}」を含む"
+    }
   },
   "details": {
     "stepOf": "{count} 問中 {n} 問目",

@@ -11,7 +11,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useHidden } from "@/components/find";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { Line, RowAct } from "@/view/choiceEditor";
@@ -58,6 +57,7 @@ export function ChoiceLine({
       ["inactive", line.inactiveText],
       ["unapplied", line.unapplied],
       ["note", line.note],
+      ["found", line.foundAs],
       ["invalid", line.invalid && lineText(line.invalid)],
     ] as const
   ).flatMap(([what, text]) => (text ? [{ what, id: `${what}-${key}`, text }] : []));
@@ -69,7 +69,7 @@ export function ChoiceLine({
       data-choice={key}
       data-asked={line.asked ? key : undefined}
       data-inactive={line.inactive?.code}
-      hidden={useHidden(label)}
+      data-guessed={line.guessed}
       className={cn(
         // Positioned, so its hidden source line scrolls with it rather than stretch the page.
         // The control goes under a name whose longest word leaves it no room.

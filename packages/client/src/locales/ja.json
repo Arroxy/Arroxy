@@ -1075,6 +1075,69 @@
       "liveEnd": "ライブ録画の終了タイミング",
       "seedLimit": "共有を続ける期間"
     },
+    "ChoiceAlso": {
+      "quality": {
+        "height": "解像度 画質 高画質 最高画質 サイズ 4k 8k uhd フルhd 1080p 720p",
+        "codec": "フォーマット 形式 圧縮 コーデック hevc h265 h264 avc x264 x265 av1",
+        "frameRate": "fps 60fps コマ数 なめらか 滑らか ヌルヌル",
+        "hdr": "ドルビービジョン dolby vision ハイダイナミックレンジ 色 明るさ",
+        "sound": "音質 高音質 オーディオ kbps ビットレート",
+        "channels": "サラウンド ステレオ モノラル 5.1 5.1ch"
+      },
+      "soundTracks": "音声 言語 吹き替え 吹替 日本語音声 多言語 オーディオ",
+      "container": {
+        "video": "フォーマット 形式 拡張子 mp4 mkv webm",
+        "audio": "フォーマット 形式 拡張子 音楽 mp3 m4a aac flac wav opus ogg",
+        "images": "フォーマット 形式 拡張子 写真 jpg jpeg png webp"
+      },
+      "audioBitrate": "kbps 音質 サイズ 容量 320k",
+      "subtitles": {
+        "languages": "キャプション cc srt 翻訳 日本語字幕 自動生成 テロップ"
+      },
+      "embed": {
+        "subtitles": "キャプション 字幕 埋め込み cc ソフトサブ",
+        "cover": "ジャケット アートワーク サムネイル サムネ 画像 アルバムアート",
+        "tags": "メタデータ アーティスト アルバム 曲名 id3",
+        "chapters": "チャプター 目次 タイムスタンプ 区切り"
+      },
+      "extras": {
+        "subtitles": "キャプション srt vtt 字幕ファイル",
+        "thumbnail": "サムネ カバー 画像 表紙",
+        "description": "概要欄 テキスト 情報 説明文",
+        "transcript": "テキスト 書き起こし 文字化 音声認識 スピーチ"
+      },
+      "folder": "保存先 場所 パス ディレクトリ フォルダ どこ",
+      "names": {
+        "item": "リネーム 名前 名前変更 タイトル テンプレート 命名"
+      },
+      "howMany": "上限 数 件数 本数 最初 最新 何件",
+      "order": "並び替え 並べ替え ソート 新しい順 古い順 逆順",
+      "duplicates": "重複 再ダウンロード 二重 スキップ 既存 もう一度",
+      "filter": {
+        "tab": "ショート shorts ライブ 配信 除外 スキップ なし",
+        "live": "生放送 生配信 ライブ ストリーム 配信 アーカイブ",
+        "duration": "時間 再生時間 分 短い 長い 尺",
+        "date": "アップロード日 公開日 投稿日 期間 以降 年",
+        "title": "名前 キーワード 単語 検索 題名"
+      },
+      "convert": {
+        "missing": "エンコード 再エンコード トランスコード 変換"
+      },
+      "loudness": "ボリューム ノーマライズ 正規化 音が小さい 音が大きい 音量",
+      "split": {
+        "chapters": "分ける 切り分け カット 別々 パート"
+      },
+      "sponsorBlock": {
+        "mode": "広告 cm スポンサー スキップ イントロ プロモーション 案件",
+        "categories": "広告 cm スポンサー スキップ イントロ オープニング エンディング アウトロ"
+      },
+      "libraryType": "音楽 映画 ドラマ アニメ 番組 plex jellyfin",
+      "section": {
+        "range": "トリミング 切り抜き カット クリップ 範囲 一部 開始 終了"
+      },
+      "cut": "トリミング 正確 高速 切り方 キーフレーム",
+      "seedLimit": "シード シード比 シーディング 共有比 トレント torrent seed アップロード"
+    },
     "UpdateCheck": {
       "current": "最新の状態です",
       "unanswered": "アップデートを確認できませんでした：応答したアップデートサーバーはありません。オンラインの場合は、VPN またはプロキシが必要になる場合があります。Arroxy は自動で再試行します。"

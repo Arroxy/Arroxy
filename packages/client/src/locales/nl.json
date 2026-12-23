@@ -1075,6 +1075,69 @@
       "liveEnd": "Wanneer de live-opname stopt",
       "seedLimit": "Hoelang delen"
     },
+    "ChoiceAlso": {
+      "quality": {
+        "height": "resolutie grootte maximaal beste 4k 8k uhd full hd 1080p",
+        "codec": "formaat compressie hevc h265 h264 avc x264 x265",
+        "frameRate": "fps beelden per seconde vloeiend framerate",
+        "hdr": "dolby vision kleuren helderheid contrast",
+        "sound": "geluid geluidskwaliteit kbps muziek",
+        "channels": "surround stereo 5.1 mono geluid"
+      },
+      "soundTracks": "taal gesproken nagesynchroniseerd nasynchronisatie dub geluid",
+      "container": {
+        "video": "formaat extensie mp4 mkv webm",
+        "audio": "formaat extensie mp3 m4a aac flac wav opus ogg muziek geluid",
+        "images": "formaat foto's plaatjes jpg png webp"
+      },
+      "audioBitrate": "kbps grootte geluid",
+      "subtitles": {
+        "languages": "ondertitels subs cc srt vertaling captions"
+      },
+      "embed": {
+        "subtitles": "ondertitels subs insluiten embedden",
+        "cover": "hoes albumhoes artwork thumbnail plaatje",
+        "tags": "metadata metagegevens artiest album id3",
+        "chapters": "secties tijdstempels timestamps"
+      },
+      "extras": {
+        "subtitles": "ondertitels subs srt captions",
+        "thumbnail": "thumbnail cover plaatje afbeelding voorbeeld",
+        "description": "tekst info omschrijving",
+        "transcript": "tekst spraak uitschrijven transcriptie"
+      },
+      "folder": "locatie pad directory opslaan waar folder",
+      "names": {
+        "item": "hernoemen naam titel template patroon"
+      },
+      "howMany": "aantal limiet maximum eerste nieuwste laatste",
+      "order": "sorteren nieuwste oudste omgekeerd",
+      "duplicates": "opnieuw dubbel duplicaten overslaan al",
+      "filter": {
+        "tab": "shorts streams overslaan uitsluiten zonder tabs",
+        "live": "streams uitzendingen live",
+        "duration": "duur tijd minuten kort lang",
+        "date": "upload geüpload gepubliceerd sinds jaar periode",
+        "title": "naam woorden zoeken trefwoord"
+      },
+      "convert": {
+        "missing": "omzetten encoderen hercoderen transcoderen"
+      },
+      "loudness": "volume normaliseren zacht hard geluid",
+      "split": {
+        "chapters": "delen knippen opdelen apart"
+      },
+      "sponsorBlock": {
+        "mode": "reclame advertenties sponsors overslaan intro",
+        "categories": "reclame advertenties sponsors overslaan intro outro"
+      },
+      "libraryType": "muziek films series plex jellyfin",
+      "section": {
+        "range": "fragment knippen inkorten bijsnijden clip begin einde"
+      },
+      "cut": "knippen trimmen precies nauwkeurig keyframe",
+      "seedLimit": "seed seeden ratio torrent upload uploaden"
+    },
     "UpdateCheck": {
       "current": "Up-to-date",
       "unanswered": "Kon niet op updates controleren: geen enkele updateserver heeft gereageerd. Als je online bent, is mogelijk een VPN of proxy nodig; Arroxy probeert het zelf opnieuw."

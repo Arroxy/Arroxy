@@ -1075,6 +1075,69 @@
       "liveEnd": "Fin de l'enregistrement en direct",
       "seedLimit": "Durée de partage"
     },
+    "ChoiceAlso": {
+      "quality": {
+        "height": "résolution définition taille max meilleure 4k 8k uhd full hd 1080p",
+        "codec": "format compression hevc h265 h264 avc x264 x265",
+        "frameRate": "fps ips images par seconde fluide fluidité",
+        "hdr": "dolby vision couleurs luminosité contraste",
+        "sound": "son kbps musique",
+        "channels": "surround stéréo 5.1 mono son"
+      },
+      "soundTracks": "langue doublage doublé vf vo version originale son audio",
+      "container": {
+        "video": "format extension mp4 mkv webm",
+        "audio": "format extension mp3 m4a aac flac wav opus ogg son musique",
+        "images": "format photos jpg png webp"
+      },
+      "audioBitrate": "bitrate kbps taille poids son",
+      "subtitles": {
+        "languages": "subs st cc srt traduction vostfr"
+      },
+      "embed": {
+        "subtitles": "subs st intégrer intégrés incorporer",
+        "cover": "cover jaquette artwork vignette image album",
+        "tags": "métadonnées artiste album id3",
+        "chapters": "sections horodatage timestamps minutage"
+      },
+      "extras": {
+        "subtitles": "subs srt st",
+        "thumbnail": "vignette cover image aperçu thumbnail",
+        "description": "texte infos descriptif",
+        "transcript": "texte parole retranscription transcrire"
+      },
+      "folder": "emplacement chemin répertoire enregistrer où destination",
+      "names": {
+        "item": "renommer titre nommage format"
+      },
+      "howMany": "limite nombre maximum premiers derniers",
+      "order": "trier tri récent ancien inverser",
+      "duplicates": "encore deux fois doublons ignorer déjà",
+      "filter": {
+        "tab": "shorts streams lives ignorer exclure sans",
+        "live": "live lives stream streaming directs",
+        "duration": "longueur temps minutes court long",
+        "date": "upload mise en ligne publié depuis année période",
+        "title": "nom mots recherche mot-clé"
+      },
+      "convert": {
+        "missing": "encoder réencoder transcoder conversion"
+      },
+      "loudness": "son normaliser faible fort normalisation",
+      "split": {
+        "chapters": "parties couper séparer diviser"
+      },
+      "sponsorBlock": {
+        "mode": "pub pubs publicité sponsors passer intro",
+        "categories": "pub pubs publicité sponsors passer intro outro"
+      },
+      "libraryType": "musique films séries plex jellyfin",
+      "section": {
+        "range": "extrait couper rogner clip début fin"
+      },
+      "cut": "couper rogner précis exact keyframe image clé",
+      "seedLimit": "seed seeder ratio torrent upload partager"
+    },
     "UpdateCheck": {
       "current": "À jour",
       "unanswered": "Impossible de rechercher des mises à jour : aucun serveur de mise à jour n’a répondu. Si vous êtes en ligne, un VPN ou un proxy peut être nécessaire ; Arroxy réessaie de lui-même."

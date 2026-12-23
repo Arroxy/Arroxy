@@ -1075,6 +1075,69 @@
       "liveEnd": "Koniec nagrania transmisji na żywo",
       "seedLimit": "Jak długo udostępniać"
     },
+    "ChoiceAlso": {
+      "quality": {
+        "height": "rozdzielczość rozmiar maks najlepsza 4k 8k uhd full hd",
+        "codec": "format kompresja hevc h265 h264 avc x264 x265",
+        "frameRate": "fps klatki płynność płynny",
+        "hdr": "dolby vision kolory jasność",
+        "sound": "audio kbps bitrate",
+        "channels": "stereo mono surround przestrzenny 5.1"
+      },
+      "soundTracks": "audio język dubbing lektor",
+      "container": {
+        "video": "format rozszerzenie wideo mp4 mkv webm",
+        "audio": "format rozszerzenie muzyka mp3 m4a aac flac wav opus ogg",
+        "images": "format zdjęcia obrazki jpg png webp"
+      },
+      "audioBitrate": "bitrate przepływność kbps rozmiar",
+      "subtitles": {
+        "languages": "suby cc srt tłumaczenie"
+      },
+      "embed": {
+        "subtitles": "suby cc osadź osadzone wbudowane",
+        "cover": "miniatura obrazek grafika album",
+        "tags": "metadane wykonawca artysta album",
+        "chapters": "sekcje znaczniki czasu timestampy"
+      },
+      "extras": {
+        "subtitles": "suby srt",
+        "thumbnail": "okładka obrazek zdjęcie",
+        "description": "tekst informacje info",
+        "transcript": "tekst mowa transkrypt rozpoznawanie"
+      },
+      "folder": "lokalizacja ścieżka miejsce gdzie zapisać",
+      "names": {
+        "item": "zmień nazwę tytuł wzór wzorzec"
+      },
+      "howMany": "limit liczba pierwsze ostatnie najnowsze",
+      "order": "sortuj sortowanie najnowsze najstarsze odwrotnie",
+      "duplicates": "ponownie znowu drugi raz duplikaty powtórki pomiń",
+      "filter": {
+        "tab": "shorts shortsy streamy pomiń wyklucz bez",
+        "live": "streamy stream live relacje",
+        "duration": "czas minuty krótkie długie",
+        "date": "rok opublikowano przesłano okres",
+        "title": "nazwa słowa szukaj"
+      },
+      "convert": {
+        "missing": "przekoduj kodowanie transkodowanie"
+      },
+      "loudness": "normalizacja ciche głośne",
+      "split": {
+        "chapters": "części potnij tnij osobno"
+      },
+      "sponsorBlock": {
+        "mode": "reklamy sponsorzy pomiń wytnij intro",
+        "categories": "reklamy sponsorzy pomiń intro outro czołówka"
+      },
+      "libraryType": "muzyka filmy seriale plex jellyfin",
+      "section": {
+        "range": "przytnij wytnij fragment klip początek koniec"
+      },
+      "cut": "przytnij dokładnie szybko klatka kluczowa",
+      "seedLimit": "seed seedowanie seedowania ratio torrent wysyłanie"
+    },
     "UpdateCheck": {
       "current": "Wersja jest aktualna",
       "unanswered": "Nie udało się sprawdzić aktualizacji: żaden serwer aktualizacji nie odpowiedział. Jeśli masz połączenie z internetem, może być potrzebny VPN lub serwer proxy; Arroxy ponawia próbę automatycznie."

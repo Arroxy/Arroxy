@@ -14,7 +14,7 @@ import {
   themeIds,
   type Tuning,
 } from "@arroxy/client/themes";
-import { useHidden } from "@/components/find";
+import { useFound } from "@/components/find";
 import { Hinted } from "@/components/hint";
 import { useLanguageHint } from "@/components/language-hint";
 import { Group, ResetMark, Row } from "@/components/page";
@@ -87,9 +87,9 @@ function Drawings({
   reset: ReturnType<typeof usePrefReset>;
   children: ReactNode;
 }) {
-  const hidden = useHidden(title, `${hint ?? ""} ${also}`);
+  const found = useFound(title, `${hint ?? ""} ${also}`);
   return (
-    <section data-found={title} hidden={hidden} className="rounded-lg transition-colors">
+    <section data-found={title} {...found} className="rounded-lg transition-colors">
       <h2 className="flex min-h-6 items-center gap-1 px-1 text-base font-semibold">
         {title}
         {reset ? <ResetMark {...reset} /> : null}

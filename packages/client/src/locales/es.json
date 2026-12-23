@@ -1075,6 +1075,69 @@
       "liveEnd": "Cuándo termina la grabación en vivo",
       "seedLimit": "Cuánto tiempo compartir"
     },
+    "ChoiceAlso": {
+      "quality": {
+        "height": "resolución tamaño definición máxima mejor 4k 8k uhd full hd 1080p",
+        "codec": "formato compresión codificación hevc h265 h264 avc x264 x265",
+        "frameRate": "fps cuadros por segundo frames fluido fluidez 60fps",
+        "hdr": "dolby vision colores brillo",
+        "sound": "sonido música kbps",
+        "channels": "surround envolvente estéreo mono sonido 5.1"
+      },
+      "soundTracks": "idioma doblaje doblado latino voz sonido",
+      "container": {
+        "video": "formato extensión mp4 mkv webm",
+        "audio": "formato extensión sonido música mp3 m4a aac flac wav opus ogg",
+        "images": "formato fotos jpg jpeg png webp"
+      },
+      "audioBitrate": "bitrate kbps tamaño peso",
+      "subtitles": {
+        "languages": "subs cc srt captions traducción idioma"
+      },
+      "embed": {
+        "subtitles": "subs cc captions incrustar incrustados integrar",
+        "cover": "carátula tapa miniatura imagen foto álbum artwork",
+        "tags": "metadatos artista álbum título id3 tags",
+        "chapters": "secciones marcas de tiempo timestamps"
+      },
+      "extras": {
+        "subtitles": "subs srt cc captions",
+        "thumbnail": "portada carátula imagen foto thumbnail",
+        "description": "texto info información txt",
+        "transcript": "texto voz transcribir pasar a texto"
+      },
+      "folder": "ubicación ruta directorio destino guardar dónde",
+      "names": {
+        "item": "renombrar título plantilla"
+      },
+      "howMany": "límite cantidad número primeros últimos",
+      "order": "ordenar recientes nuevos antiguos viejos invertir",
+      "duplicates": "repetidos duplicados otra vez de nuevo omitir saltar",
+      "filter": {
+        "tab": "shorts en vivo streams omitir excluir quitar sin",
+        "live": "streams lives streaming",
+        "duration": "tiempo minutos horas corto largo",
+        "date": "subido publicado desde año recientes",
+        "title": "nombre palabras buscar"
+      },
+      "convert": {
+        "missing": "codificar recodificar transcodificar formato"
+      },
+      "loudness": "normalizar nivelar sonido bajo alto fuerte",
+      "split": {
+        "chapters": "partes cortar separar"
+      },
+      "sponsorBlock": {
+        "mode": "anuncios publicidad propaganda sponsors patrocinadores saltar intro",
+        "categories": "anuncios publicidad propaganda sponsors saltar intro outro"
+      },
+      "libraryType": "música películas series plex jellyfin",
+      "section": {
+        "range": "recortar cortar fragmento clip inicio fin"
+      },
+      "cut": "recortar preciso exacto rápido keyframe",
+      "seedLimit": "seed seeding semilla sembrar ratio torrent subida"
+    },
     "UpdateCheck": {
       "current": "Actualizado",
       "unanswered": "No se pudieron buscar actualizaciones: ningún servidor de actualizaciones respondió. Si estás en línea, quizá necesites una VPN o un proxy; Arroxy vuelve a intentarlo por sí solo."

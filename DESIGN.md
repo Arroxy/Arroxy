@@ -449,6 +449,7 @@ It leads with the three or four choices most people change, by what the download
 Under them stand the line of the layers, lowest first, and All choices, which names what is set inside it.
 It opens to every other choice as one list under its sections' headings; no section folds by itself, so nothing is two doors away.
 All choices stays open or closed as the person left it, in every editor at once.
+A search stands on top, but where the screen has one of its own, such as Settings: it finds a choice by its name, a value or another word people use for it, one that does nothing now too, and shows the live row.
 A value that takes more than a menu (a range, a name pattern, languages) opens from the value, so every row stays one line high, and every control has one width, so their edges make one column.
 Why: a person who came to change the quality met sixty rows, each with a sentence and links of its own, and couldn't tell which mattered.
 
@@ -789,7 +790,8 @@ Keys are matched behind one module over TanStack Hotkeys' pure functions, so let
 Keys a widget handles inside itself, such as a grid's arrows, stay the widget's.
 
 **A screen with more rows than fit has a search.**
-Settings' search matches every row's label and hint in the user's language.
+Settings' search matches every row's label and hint in the user's language, and your defaults by their values and other words for them.
+A search over rows forgives a typing slip, but shows a guess only where nothing fits as typed, and says so ("Closest to …"); a word with a digit is never guessed, since H.264 is not H.265.
 
 **Menus, popovers and tooltips render outside their container** (a portal), so a scrolling list never clips them.
 

@@ -13077,6 +13077,273 @@
       "review": "ok",
       "back": "Only used if the audio is converted to MP3, M4A or Opus"
     },
+    "value.ChoiceAlso.quality.height": {
+      "hash": "d296e58b528db560",
+      "meaning": "5ffe769f43d6ebc3",
+      "review": "ok",
+      "back": "resolution size maximum best 4k 8k uhd full hd 1080p"
+    },
+    "value.ChoiceAlso.quality.codec": {
+      "hash": "d9d3d23efc71d747",
+      "meaning": "8ef4e1b6a3566f16",
+      "terms": {
+        "format": "Format"
+      },
+      "review": "ok",
+      "back": "format compression compression hevc h265 h264 avc x264 x265"
+    },
+    "value.ChoiceAlso.quality.frameRate": {
+      "hash": "485ff83238a539ed",
+      "meaning": "46251e474595e8aa",
+      "review": "ok",
+      "back": "fps frames per second smooth frame rate"
+    },
+    "value.ChoiceAlso.quality.hdr": {
+      "hash": "27351c1a2fddc904",
+      "meaning": "0215ff5d7537ea79",
+      "review": "ok",
+      "back": "dolby vision colors brightness contrast"
+    },
+    "value.ChoiceAlso.quality.sound": {
+      "hash": "a4fc912e29c9eed0",
+      "meaning": "8c10e96a8bbcca8a",
+      "terms": {
+        "audio": "Audio"
+      },
+      "review": "ok",
+      "back": "sound sound quality kbps music"
+    },
+    "value.ChoiceAlso.quality.channels": {
+      "hash": "3d4d7bf5ebbd5f76",
+      "meaning": "7b24de640f375705",
+      "review": "ok",
+      "back": "surround stereo 5.1 surround sound mono"
+    },
+    "value.ChoiceAlso.soundTracks": {
+      "hash": "c111ddfbc3bf75f6",
+      "meaning": "411db9408f327aa8",
+      "terms": {
+        "language": "Sprache",
+        "audio": "Audio"
+      },
+      "review": "ok",
+      "back": "language dubbing dub original language German dub"
+    },
+    "value.ChoiceAlso.container.video": {
+      "hash": "415b610d630ec31d",
+      "meaning": "3714480af3e7d4f0",
+      "terms": {
+        "format": "Format"
+      },
+      "review": "ok",
+      "back": "format filename extension extension mp4 mkv webm"
+    },
+    "value.ChoiceAlso.container.audio": {
+      "hash": "8deb0390aeb67ade",
+      "meaning": "a11970ec6be1d4bd",
+      "terms": {
+        "format": "Format"
+      },
+      "review": "ok",
+      "back": "format filename extension extension mp3 m4a aac flac wav opus ogg music"
+    },
+    "value.ChoiceAlso.container.images": {
+      "hash": "cf73934738fdbee3",
+      "meaning": "09779a63e1625fdf",
+      "terms": {
+        "format": "Format"
+      },
+      "review": "ok",
+      "back": "format photos jpg png webp"
+    },
+    "value.ChoiceAlso.audioBitrate": {
+      "hash": "b014dd8b1fe8bdf5",
+      "meaning": "ec6d5588f878ec0b",
+      "review": "ok",
+      "back": "kbps kbit size sound"
+    },
+    "value.ChoiceAlso.subtitles.languages": {
+      "hash": "99852608a04c3c5c",
+      "meaning": "9d5a73d6e95d2e1f",
+      "review": "ok",
+      "back": "subs subtitles cc srt translation captions"
+    },
+    "value.ChoiceAlso.embed.subtitles": {
+      "hash": "89b0845217abd198",
+      "meaning": "ea054d2d51e3dc16",
+      "review": "ok",
+      "back": "subs embed include softsubs"
+    },
+    "value.ChoiceAlso.embed.cover": {
+      "hash": "2f42f1091dcb8ed2",
+      "meaning": "d0421dfe385adfb2",
+      "terms": {
+        "picture": "Bild",
+        "thumbnail": "Vorschaubild"
+      },
+      "review": "ok",
+      "back": "album cover artwork thumbnail thumbnail picture"
+    },
+    "value.ChoiceAlso.embed.tags": {
+      "hash": "9a48d44c9d1b9a9c",
+      "meaning": "fad0b2ca2d175339",
+      "review": "ok",
+      "back": "metadata performer artist album id3"
+    },
+    "value.ChoiceAlso.embed.chapters": {
+      "hash": "8b2eebbcacacc2f3",
+      "meaning": "d833121b53c69816",
+      "review": "ok",
+      "back": "sections timestamps chapter markers timestamps"
+    },
+    "value.ChoiceAlso.extras.subtitles": {
+      "hash": "c527f01f80a35909",
+      "meaning": "f72885d82cbc3f97",
+      "review": "ok",
+      "back": "subs srt subtitles captions"
+    },
+    "value.ChoiceAlso.extras.thumbnail": {
+      "hash": "9cbf1b4d02e0f7e1",
+      "meaning": "28cad365d593a5e2",
+      "terms": {
+        "picture": "Bild",
+        "image": "Bild"
+      },
+      "review": "ok",
+      "back": "cover image thumbnail thumb"
+    },
+    "value.ChoiceAlso.extras.description": {
+      "hash": "a889c26535a5cdea",
+      "meaning": "2e7c3470409c0f96",
+      "review": "ok",
+      "back": "text info details video description"
+    },
+    "value.ChoiceAlso.extras.transcript": {
+      "hash": "35ba3ae5aa836856",
+      "meaning": "67b20d133618b75e",
+      "review": "ok",
+      "back": "text transcript transcription speech transcription"
+    },
+    "value.ChoiceAlso.folder": {
+      "hash": "ff9c37cbd0ad8e74",
+      "meaning": "ff94cef39a9e0487",
+      "review": "ok",
+      "back": "save location path directory save where destination"
+    },
+    "value.ChoiceAlso.names.item": {
+      "hash": "2b785874be9cff9a",
+      "meaning": "61073daf70231421",
+      "review": "ok",
+      "back": "rename title template naming pattern"
+    },
+    "value.ChoiceAlso.howMany": {
+      "hash": "55b132079a3a03c7",
+      "meaning": "eff5114091ed5070",
+      "terms": {
+        "limit": "Limit"
+      },
+      "review": "ok",
+      "back": "number limit restrict first newest last"
+    },
+    "value.ChoiceAlso.order": {
+      "hash": "5f743983bd019b1b",
+      "meaning": "3a4b9bfb40bc67b0",
+      "review": "ok",
+      "back": "sort sorting newest oldest reversed"
+    },
+    "value.ChoiceAlso.duplicates": {
+      "hash": "70281da8481b0462",
+      "meaning": "081da2e352dc4d08",
+      "review": "ok",
+      "back": "again again double duplicates skip already exists"
+    },
+    "value.ChoiceAlso.filter.tab": {
+      "hash": "f90cff62a0459f91",
+      "meaning": "007e7870ae16970e",
+      "review": "ok",
+      "back": "shorts streams skip exclude without only videos"
+    },
+    "value.ChoiceAlso.filter.live": {
+      "hash": "6a503919e1f6dde7",
+      "meaning": "caf0238be050d464",
+      "review": "ok",
+      "back": "streams broadcast live"
+    },
+    "value.ChoiceAlso.filter.duration": {
+      "hash": "32fb45e08e93120f",
+      "meaning": "6922446ac009ea9f",
+      "review": "ok",
+      "back": "duration running time time minutes short long"
+    },
+    "value.ChoiceAlso.filter.date": {
+      "hash": "23bc96c99a9bbbc3",
+      "meaning": "275492f3b1e178c5",
+      "review": "ok",
+      "back": "upload uploaded published since year period"
+    },
+    "value.ChoiceAlso.filter.title": {
+      "hash": "29c88409d6dc10ea",
+      "meaning": "a7d6f3c23e018236",
+      "review": "ok",
+      "back": "name words search keyword"
+    },
+    "value.ChoiceAlso.convert.missing": {
+      "hash": "d8a18fed6c90cb3b",
+      "meaning": "3ab8953d6d4eda8c",
+      "review": "ok",
+      "back": "convert encode re-encode transcode"
+    },
+    "value.ChoiceAlso.loudness": {
+      "hash": "825b92ec325c4079",
+      "meaning": "8e8a24dded94c67b",
+      "review": "ok",
+      "back": "volume normalize quiet loud louder"
+    },
+    "value.ChoiceAlso.split.chapters": {
+      "hash": "62054da5cbaa6575",
+      "meaning": "72759eaf18520e4a",
+      "terms": {
+        "part": "Teil"
+      },
+      "review": "ok",
+      "back": "parts cut separate individually split"
+    },
+    "value.ChoiceAlso.sponsorBlock.mode": {
+      "hash": "c53cca415b7271ab",
+      "meaning": "259fe14b3d779275",
+      "review": "ok",
+      "back": "advertising sponsors skip intro ads"
+    },
+    "value.ChoiceAlso.sponsorBlock.categories": {
+      "hash": "ef8987bd93d58a6d",
+      "meaning": "7971fe7efc36c414",
+      "review": "ok",
+      "back": "advertising sponsors skip intro outro"
+    },
+    "value.ChoiceAlso.libraryType": {
+      "hash": "f50f69e72eab5298",
+      "meaning": "e31bb88c7b05f28d",
+      "review": "ok",
+      "back": "music films series Plex Jellyfin media library"
+    },
+    "value.ChoiceAlso.section.range": {
+      "hash": "646ea2500b763eca",
+      "meaning": "aa8a3ccd1a06e71e",
+      "review": "ok",
+      "back": "excerpt cut trim shorten clip start end"
+    },
+    "value.ChoiceAlso.cut": {
+      "hash": "5df1630e9f24f757",
+      "meaning": "c1d6b81028c4c75c",
+      "review": "ok",
+      "back": "cut trim exact precise keyframe"
+    },
+    "value.ChoiceAlso.seedLimit": {
+      "hash": "bdf591cfd7f12a13",
+      "meaning": "ecb40fe66157f4f7",
+      "review": "ok",
+      "back": "seed seed seeding ratio torrent upload upload"
+    },
     "value.DevicePref.lightTheme": {
       "hash": "56351a9f48f5344e",
       "meaning": "61b99f640ff48917",
@@ -27518,6 +27785,62 @@
       "meaning": "fa182014c184bfd0",
       "review": "ok",
       "back": "Any"
+    },
+    "choices.search.name": {
+      "hash": "1e447c66d5a8a09b",
+      "meaning": "c93b1da15cfcfead",
+      "terms": {
+        "choice": "Option"
+      },
+      "review": "ok",
+      "back": "Search options"
+    },
+    "choices.search.hint": {
+      "hash": "1cfdac41b0308504",
+      "meaning": "5ec0b2b73f357dc5",
+      "terms": {
+        "choice": "Option"
+      },
+      "review": "ok",
+      "back": "Search options: MP3, Shorts, H.265…"
+    },
+    "choices.search.clear": {
+      "hash": "23e1548e6da056cd",
+      "meaning": "79f7199f60847b13",
+      "review": "ok",
+      "back": "Clear search",
+      "notes": "Use „Suche löschen“ as the more familiar label for clearing the search field."
+    },
+    "choices.search.none": {
+      "hash": "ee7bc729e3835e7d",
+      "meaning": "23978e09c5292365",
+      "terms": {
+        "choice": "Option"
+      },
+      "review": "ok",
+      "back": "No option matches “{query}.”"
+    },
+    "choices.search.closest": {
+      "hash": "1f616d0bc171c1e6",
+      "meaning": "2d6d672a65b2f655",
+      "review": "ok",
+      "back": "Results most similar to “{query}”:",
+      "notes": "Use „Ähnlichste Treffer zu …“ to make the search heading read naturally."
+    },
+    "choices.search.found": {
+      "hash": "ca569420f4213869",
+      "meaning": "857aafd546fb3ba3",
+      "terms": {
+        "choice": "Option"
+      },
+      "review": "ok",
+      "back": "{count, plural, one {# option found} other {# options found}}"
+    },
+    "choices.search.foundBy": {
+      "hash": "9033e220dd943c80",
+      "meaning": "50f399452df20fde",
+      "review": "ok",
+      "back": "{section} · contains “{value}”"
     },
     "settings.section.appearance": {
       "hash": "b2b7b9b386c179c6",

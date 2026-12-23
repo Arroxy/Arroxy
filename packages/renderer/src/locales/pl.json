@@ -932,7 +932,16 @@
       "download": "To pobieranie",
       "downloads": "Te pobierania"
     },
-    "any": "Bez ograniczeń"
+    "any": "Bez ograniczeń",
+    "search": {
+      "name": "Szukaj opcji",
+      "hint": "Szukaj opcji: MP3, Shorts, H.265…",
+      "clear": "Wyczyść wyszukiwanie",
+      "none": "Żadna opcja nie pasuje do „{query}”.",
+      "closest": "Podobne do „{query}”:",
+      "found": "{count, plural, one {Znaleziono # opcję} few {Znaleziono # opcje} many {Znaleziono # opcji} other {Znaleziono # opcji}}",
+      "foundBy": "{section} · zawiera „{value}”"
+    }
   },
   "details": {
     "stepOf": "{n} z {count}",

@@ -932,7 +932,16 @@
       "download": "Deze download",
       "downloads": "Deze downloads"
     },
-    "any": "Alle"
+    "any": "Alle",
+    "search": {
+      "name": "Keuzes zoeken",
+      "hint": "Keuzes zoeken: MP3, Shorts, H.265…",
+      "clear": "Zoekopdracht wissen",
+      "none": "Geen keuze komt overeen met “{query}”.",
+      "closest": "Lijkt het meest op “{query}”:",
+      "found": "{count, plural, one {# keuze gevonden} other {# keuzes gevonden}}",
+      "foundBy": "{section} · bevat “{value}”"
+    }
   },
   "details": {
     "stepOf": "{n} van {count}",

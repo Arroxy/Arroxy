@@ -1075,6 +1075,69 @@
       "liveEnd": "直播录制何时结束",
       "seedLimit": "持续分享多久"
     },
+    "ChoiceAlso": {
+      "quality": {
+        "height": "分辨率 清晰度 画质 高清 超清 蓝光 大小 4k 8k uhd 1080p 720p",
+        "codec": "格式 压缩 编码 hevc h265 h264 avc x264 x265 av1",
+        "frameRate": "fps 60帧 高帧率 流畅 帧数",
+        "hdr": "杜比视界 dolby vision 高动态范围 色彩 亮度",
+        "sound": "音质 声音 音频 无损 高音质 kbps",
+        "channels": "环绕声 立体声 单声道 杜比 5.1"
+      },
+      "soundTracks": "音频 语言 配音 国语 原声 双语 声音",
+      "container": {
+        "video": "格式 后缀 扩展名 封装 mp4 mkv webm",
+        "audio": "格式 后缀 扩展名 音乐 mp3 m4a aac flac wav opus ogg",
+        "images": "格式 后缀 照片 图片 jpg jpeg png webp"
+      },
+      "audioBitrate": "kbps 音质 大小 体积 320k",
+      "subtitles": {
+        "languages": "cc srt 翻译 中文字幕 双语 自动生成"
+      },
+      "embed": {
+        "subtitles": "内嵌字幕 内封字幕 软字幕 cc 嵌入",
+        "cover": "专辑封面 封面图 缩略图 图片 插图",
+        "tags": "元数据 歌手 艺术家 专辑 歌名 id3",
+        "chapters": "分段 时间戳 时间点 目录"
+      },
+      "extras": {
+        "subtitles": "外挂字幕 字幕文件 srt vtt cc",
+        "thumbnail": "封面 封面图 图片 预览图",
+        "description": "文字 信息 描述 视频介绍 文案",
+        "transcript": "文字 语音转文字 文字稿 逐字稿 听写 语音识别"
+      },
+      "folder": "位置 路径 目录 保存到 存哪 下载位置",
+      "names": {
+        "item": "重命名 改名 命名 标题 模板"
+      },
+      "howMany": "限制 多少个 个数 前几个 最新 数目",
+      "order": "排序 最新 最早 倒序 正序 反向",
+      "duplicates": "重复 再次下载 重新下载 跳过 已存在",
+      "filter": {
+        "tab": "短视频 shorts 直播 跳过 排除 不要",
+        "live": "直播回放 直播流 实况 录播",
+        "duration": "长度 时间 分钟 短视频 长视频",
+        "date": "上传时间 发布时间 发布日期 年份 之后 最近",
+        "title": "名称 关键词 关键字 搜索 名字"
+      },
+      "convert": {
+        "missing": "转码 重新编码 编码 转格式 压制"
+      },
+      "loudness": "音量 标准化 均衡 声音太小 声音太大 忽大忽小",
+      "split": {
+        "chapters": "分割 切割 分段 分集 分开"
+      },
+      "sponsorBlock": {
+        "mode": "广告 去广告 跳过 赞助商 恰饭 片头 推广",
+        "categories": "广告 跳过 赞助商 恰饭 片头 片尾 推广"
+      },
+      "libraryType": "音乐 电影 电视剧 剧集 动漫 plex jellyfin",
+      "section": {
+        "range": "剪辑 裁剪 截取 片段 开始 结束 时间段"
+      },
+      "cut": "剪辑 裁剪 精确 快速 关键帧",
+      "seedLimit": "做种 保种 种子 bt 上传 分享率 torrent"
+    },
     "UpdateCheck": {
       "current": "已是最新版本",
       "unanswered": "无法检查更新：没有更新服务器响应。如果你已联网，可能需要使用 VPN 或代理；Arroxy 会自动重试。"

@@ -16,8 +16,8 @@ import { useGo } from "@/view/nav";
 import { profileName, profileNameOf } from "@/view/profile";
 import { EditAtCtx, type EditTarget } from "@/view/editLayer";
 
-/** The user's defaults in the choices editor. */
-export function DefaultsEditors() {
+/** The user's defaults in the choices editor. `search`: false in Settings, whose own search finds these rows. */
+export function DefaultsEditors({ search }: { search?: boolean }) {
   const s = useStore();
   const layerName = useLayerName();
   const own = (s.defaults.spec.choices ?? {}) as Draft;
@@ -64,6 +64,7 @@ export function DefaultsEditors() {
       beneath={beneathFrom(layer.answer, layer.plan?.choices, "defaults", layerName)}
       onChange={layer.onChange}
       here="defaults"
+      {...(search === undefined ? {} : { search })}
     />
   );
 }

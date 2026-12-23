@@ -3348,6 +3348,36 @@
     "any": {
       "text": "Any",
       "note": "Value of a filter option that is not set, such as Length, Date, Views or Live streams of a playlist's videos: every one is taken, whatever it is."
+    },
+    "search": {
+      "name": {
+        "text": "Search choices",
+        "note": "Accessible name of the search box over the options of a download, a profile or the person's defaults."
+      },
+      "hint": {
+        "text": "Search choices: MP3, Shorts, H.265…",
+        "note": "Placeholder of that search box, with examples of what people type: a file type, a kind of video, a codec. Keep the three examples as they are."
+      },
+      "clear": {
+        "text": "Clear the search",
+        "note": "Accessible name of the × button that empties the search box."
+      },
+      "none": {
+        "text": "No choice matches “{query}”.",
+        "note": "Line under the search box when nothing is found. {query} is what the person typed."
+      },
+      "closest": {
+        "text": "Closest to “{query}”:",
+        "note": "Line over the results when nothing matches exactly what was typed, so similar names are shown. {query} is what the person typed."
+      },
+      "found": {
+        "text": "{count, plural, one {# choice found} other {# choices found}}",
+        "note": "Read out by a screen reader when the search finds options. {count} is how many are listed."
+      },
+      "foundBy": {
+        "text": "{section} · has “{value}”",
+        "note": "Small line under a found option: the section it is in, and the value of it that matched the search, such as Playlists and channels · has “Shorts”."
+      }
     }
   },
   "details": {

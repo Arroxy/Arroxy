@@ -9,7 +9,7 @@ import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
 import { journey, openDetails, routeCore } from "./journey.ts";
 import { act, openAll, pick, rowOf } from "./rows.ts";
-import { expect, launch } from "./window.ts";
+import { expect, expectFocus, launch } from "./window.ts";
 
 let browser: Browser;
 beforeAll(async () => {
@@ -86,6 +86,26 @@ test("a download's question shows each choice it asks once, as an amber row of T
   await expect(details.getByText("Pick a quality, then Download.", { exact: true })).toBeVisible();
   await expect(details.getByText(/choices?\b.*\bchanged|asks \d+ choices/)).toHaveCount(0);
   await a11y("a download's question in the one editor");
+});
+
+test("the editor's search finds a choice inside All choices by another word for it, mistyped; Enter goes to its row, and Escape clears the search and stays in the download", async () => {
+  const { page, a11y } = await journey(browser, "item-question");
+  const editor = editorOf(await openDetails(page));
+  const search = editor.getByRole("searchbox", { name: "Search choices" });
+  // Nothing the row shows says dubbing.
+  await search.fill("dubbign");
+  await expect(editor.getByRole("status")).toHaveText("Closest to “dubbign”:");
+  await expect(editor.locator("[data-choice]")).toHaveCount(1);
+  await a11y("the choices a search found");
+  await search.press("Enter");
+  await expectFocus(
+    page,
+    rowOf(editor, "Sound tracks").locator("[data-control]"),
+    "Sound tracks, after Enter",
+  );
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+  await expect(rowOf(editor, "What to download")).toBeVisible();
 });
 
 test("an asked row reads the core's suggestion and says where it comes from", async () => {

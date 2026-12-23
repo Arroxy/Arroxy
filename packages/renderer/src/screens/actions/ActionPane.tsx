@@ -164,6 +164,8 @@ export function ActionPane({
           beneath={beneath}
           lead={first}
           perInput
+          // The choices the action is for lead the pane, so no search stands above them.
+          search={false}
           skip={part ? partKeys : undefined}
           between={
             also.length ? (

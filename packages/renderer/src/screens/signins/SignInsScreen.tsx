@@ -41,7 +41,7 @@ import { GlobalSignInMode, SignInUse } from "@arroxy/contract/values";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Group, Page } from "@/components/page";
-import { useHidden } from "@/components/find";
+import { useFound } from "@/components/find";
 import { Hinted } from "@/components/hint";
 import { Mascot } from "@/components/mascot";
 import {
@@ -625,10 +625,10 @@ function UseRadios() {
   const r = s.settings.find((q) => q.ref.key === "sign_in_use");
   const value = useEverySite(s);
   const title = x.t("signIns.useTitle");
-  const hidden = useHidden(title, x.t("signIns.use.risk"));
+  const found = useFound(title, x.t("signIns.use.risk"));
   if (!r) return null;
   return (
-    <div className="flex flex-col gap-3 py-2" data-found={title} hidden={hidden}>
+    <div className="flex flex-col gap-3 py-2" data-found={title} {...found}>
       <p className="text-sm font-medium" id="sign-in-use">
         {x.t("signIns.useTitle")}
       </p>

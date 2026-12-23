@@ -3,7 +3,7 @@
 // settings-like screens are made of.
 import { type ReactNode, useState } from "react";
 import { RotateCcw } from "lucide-react";
-import { FindScope, hideWhenEmpty, useFind, useHidden } from "@/components/find";
+import { FindScope, hideWhenEmpty, useFind, useFound } from "@/components/find";
 import { Button } from "@/components/ui/button";
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -198,11 +198,11 @@ export function Row({
   reset?: { readonly label: string; readonly onReset: () => void } | undefined;
   children?: ReactNode;
 }) {
-  const hidden = useHidden(label, hint);
+  const found = useFound(label, hint);
   return (
     <div
       data-found={typeof label === "string" ? label : ""}
-      hidden={hidden}
+      {...found}
       className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 transition-colors"
     >
       <div className="flex min-w-0 flex-1 basis-56 items-center gap-3">

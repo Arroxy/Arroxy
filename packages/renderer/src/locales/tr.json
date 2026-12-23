@@ -932,7 +932,16 @@
       "download": "Bu indirme",
       "downloads": "Bu indirmeler"
     },
-    "any": "Tümü"
+    "any": "Tümü",
+    "search": {
+      "name": "Seçenek ara",
+      "hint": "Seçenek ara: MP3, Shorts, H.265…",
+      "clear": "Aramayı temizle",
+      "none": "“{query}” ile eşleşen seçenek yok.",
+      "closest": "“{query}” için en yakın sonuçlar:",
+      "found": "{count, plural, one {# seçenek bulundu} other {# seçenek bulundu}}",
+      "foundBy": "{section} · “{value}” içeriyor"
+    }
   },
   "details": {
     "stepOf": "{n} / {count}",

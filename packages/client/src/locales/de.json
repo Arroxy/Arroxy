@@ -1075,6 +1075,69 @@
       "liveEnd": "Wann die Livestream-Aufnahme endet",
       "seedLimit": "Wie lange geteilt wird"
     },
+    "ChoiceAlso": {
+      "quality": {
+        "height": "auflösung größe maximal beste 4k 8k uhd full hd 1080p",
+        "codec": "format komprimierung kompression hevc h265 h264 avc x264 x265",
+        "frameRate": "fps bilder pro sekunde flüssig framerate",
+        "hdr": "dolby vision farben helligkeit kontrast",
+        "sound": "sound klang kbps musik",
+        "channels": "surround stereo 5.1 raumklang mono"
+      },
+      "soundTracks": "sprache synchronisation synchro originalsprache deutsch dub",
+      "container": {
+        "video": "format dateiendung endung mp4 mkv webm",
+        "audio": "format dateiendung endung mp3 m4a aac flac wav opus ogg musik",
+        "images": "format fotos jpg png webp"
+      },
+      "audioBitrate": "kbps kbit größe klang",
+      "subtitles": {
+        "languages": "subs ut cc srt übersetzung captions"
+      },
+      "embed": {
+        "subtitles": "subs einbetten einbinden softsubs",
+        "cover": "albumcover artwork vorschaubild thumbnail bild",
+        "tags": "metadaten interpret künstler album id3",
+        "chapters": "abschnitte zeitstempel sprungmarken timestamps"
+      },
+      "extras": {
+        "subtitles": "subs srt ut captions",
+        "thumbnail": "cover bild thumbnail thumb",
+        "description": "text info infos videobeschreibung",
+        "transcript": "text mitschrift abschrift sprache transkription"
+      },
+      "folder": "speicherort pfad verzeichnis speichern wo ziel",
+      "names": {
+        "item": "umbenennen titel vorlage benennung schema"
+      },
+      "howMany": "anzahl limit begrenzen erste neueste letzte",
+      "order": "sortieren sortierung neueste älteste umgekehrt",
+      "duplicates": "nochmal erneut doppelt duplikate überspringen schon vorhanden",
+      "filter": {
+        "tab": "shorts streams überspringen ausschließen ohne nur videos",
+        "live": "streams übertragung live",
+        "duration": "dauer laufzeit zeit minuten kurz lang",
+        "date": "upload hochgeladen veröffentlicht seit jahr zeitraum",
+        "title": "name wörter suche stichwort"
+      },
+      "convert": {
+        "missing": "umwandeln encodieren neu kodieren transkodieren"
+      },
+      "loudness": "volume normalisieren leise laut lauter",
+      "split": {
+        "chapters": "teile schneiden trennen einzeln splitten"
+      },
+      "sponsorBlock": {
+        "mode": "werbung sponsoren überspringen intro reklame",
+        "categories": "werbung sponsoren überspringen intro outro"
+      },
+      "libraryType": "musik filme serien plex jellyfin mediathek",
+      "section": {
+        "range": "ausschnitt schneiden zuschneiden kürzen clip start ende"
+      },
+      "cut": "schneiden trimmen genau präzise keyframe",
+      "seedLimit": "seed seeden seeding ratio torrent upload hochladen"
+    },
     "UpdateCheck": {
       "current": "Auf dem neuesten Stand",
       "unanswered": "Es konnte nicht nach Updates gesucht werden: Kein Update-Server hat geantwortet. Falls Sie online sind, ist eventuell ein VPN oder Proxy nötig; Arroxy versucht es selbstständig erneut."

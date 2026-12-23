@@ -3773,6 +3773,186 @@
         "note": "Name of a setting for torrents: how long to keep uploading (seeding) to others after the download finishes. Row label."
       }
     },
+    "ChoiceAlso": {
+      "quality": {
+        "height": {
+          "text": "resolution size max best 4k 8k uhd full hd",
+          "note": "Never shown: words people type in the search to find the option “Highest quality” (the highest picture resolution to download) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        },
+        "codec": {
+          "text": "format compression hevc h265 h264 avc x264 x265",
+          "note": "Never shown: words people type in the search to find the option “Video codec” (how the picture is compressed, such as H.264 or AV1) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        },
+        "frameRate": {
+          "text": "fps smooth",
+          "note": "Never shown: words people type in the search to find the option “Highest frame rate” (the most frames per second to download) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        },
+        "hdr": {
+          "text": "dolby vision colors",
+          "note": "Never shown: words people type in the search to find the option “HDR” (video with richer brightness and color) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        },
+        "sound": {
+          "text": "audio kbps",
+          "note": "Never shown: words people type in the search to find the option “Sound quality” (how good the sound is) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        },
+        "channels": {
+          "text": "surround stereo 5.1",
+          "note": "Never shown: words people type in the search to find the option “Sound channels” (stereo or surround sound) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        }
+      },
+      "soundTracks": {
+        "text": "audio language dub dubbing",
+        "note": "Never shown: words people type in the search to find the option “Sound tracks” (which spoken languages to keep when a video has several) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+      },
+      "container": {
+        "video": {
+          "text": "format extension mp4 mkv webm",
+          "note": "Never shown: words people type in the search to find the option “Video file type” (the type of file a video is saved as) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        },
+        "audio": {
+          "text": "format extension mp3 m4a aac flac wav opus ogg",
+          "note": "Never shown: words people type in the search to find the option “Audio file type” (the type of file sound is saved as) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        },
+        "images": {
+          "text": "format photos jpg png webp",
+          "note": "Never shown: words people type in the search to find the option “Image file type” (the type of file pictures are saved as) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        }
+      },
+      "audioBitrate": {
+        "text": "kbps size",
+        "note": "Never shown: words people type in the search to find the option “Bitrate when converting” (how many kilobits a second sound takes once converted, so how good and how big it is) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+      },
+      "subtitles": {
+        "languages": {
+          "text": "captions cc srt translation",
+          "note": "Never shown: words people type in the search to find the option “Subtitles” (whether subtitles are downloaded, and in which languages) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        }
+      },
+      "embed": {
+        "subtitles": {
+          "text": "captions embed",
+          "note": "Never shown: words people type in the search to find the option “Subtitles inside the video file” (puts subtitles into the video file, where the player turns them on or off) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        },
+        "cover": {
+          "text": "artwork thumbnail picture album art",
+          "note": "Never shown: words people type in the search to find the option “Cover in the file” (puts a cover picture into the saved file) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        },
+        "tags": {
+          "text": "metadata artist album",
+          "note": "Never shown: words people type in the search to find the option “Tags in the file” (writes the title, artist and so on into the saved file) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        },
+        "chapters": {
+          "text": "sections timestamps",
+          "note": "Never shown: words people type in the search to find the option “Chapters in the file” (keeps the chapter marks in the saved file) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        }
+      },
+      "extras": {
+        "subtitles": {
+          "text": "captions srt",
+          "note": "Never shown: words people type in the search to find the option “Subtitles as separate files” (saves subtitles as files of their own beside the video) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        },
+        "thumbnail": {
+          "text": "cover picture image",
+          "note": "Never shown: words people type in the search to find the option “Thumbnail as a file” (saves the preview picture as a file beside the video) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        },
+        "description": {
+          "text": "text info",
+          "note": "Never shown: words people type in the search to find the option “Description as a file” (saves the description under the video as a text file) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        },
+        "transcript": {
+          "text": "text speech",
+          "note": "Never shown: words people type in the search to find the option “Transcript made from the sound” (writes down what is said, as a text file) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        }
+      },
+      "folder": {
+        "text": "location path directory save where",
+        "note": "Never shown: words people type in the search to find the option “Folder” (where downloads are saved) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+      },
+      "names": {
+        "item": {
+          "text": "rename title template",
+          "note": "Never shown: words people type in the search to find the option “File name pattern” (the pattern every file is named by) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        }
+      },
+      "howMany": {
+        "text": "limit number first latest",
+        "note": "Never shown: words people type in the search to find the option “How many” (how many entries of a playlist or channel to download) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+      },
+      "order": {
+        "text": "sort newest oldest reverse",
+        "note": "Never shown: words people type in the search to find the option “Order” (which entries of a playlist or channel come first: the newest, the oldest) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+      },
+      "duplicates": {
+        "text": "again twice skip already",
+        "note": "Never shown: words people type in the search to find the option “Already downloaded” (what to do with a video that was downloaded before) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+      },
+      "filter": {
+        "tab": {
+          "text": "shorts streams skip exclude without",
+          "note": "Never shown: words people type in the search to find the option “Channel tabs” (which kinds of a channel's videos to take, such as leaving out its Shorts) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        },
+        "live": {
+          "text": "streams broadcasts",
+          "note": "Never shown: words people type in the search to find the option “Live streams” (whether live broadcasts in a list are taken) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        },
+        "duration": {
+          "text": "duration time minutes short long",
+          "note": "Never shown: words people type in the search to find the option “Length” (takes only videos that play at least or at most so long) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        },
+        "date": {
+          "text": "upload published since year",
+          "note": "Never shown: words people type in the search to find the option “Date” (takes only videos published in a span of time) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        },
+        "title": {
+          "text": "name words search",
+          "note": "Never shown: words people type in the search to find the option “Title contains” (takes only videos whose title has certain words) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        }
+      },
+      "convert": {
+        "missing": {
+          "text": "encode reencode transcode",
+          "note": "Never shown: words people type in the search to find the option “Convert when the site doesn't have it” (makes the file itself in the format wanted when the site doesn't have it) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        }
+      },
+      "loudness": {
+        "text": "volume normalize quiet loud",
+        "note": "Never shown: words people type in the search to find the option “Even loudness” (makes quiet and loud files play equally loud) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+      },
+      "split": {
+        "chapters": {
+          "text": "parts cut separate",
+          "note": "Never shown: words people type in the search to find the option “Split into chapters” (saves each chapter as a file of its own) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        }
+      },
+      "sponsorBlock": {
+        "mode": {
+          "text": "ads sponsors skip intro advertising",
+          "note": "Never shown: words people type in the search to find the option “Sponsor segments” (what to do with the paid promotion inside a video, such as cutting it out) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        },
+        "categories": {
+          "text": "ads sponsors skip intro outro",
+          "note": "Never shown: words people type in the search to find the option “Sponsor segment types” (which parts of a video count as promotion, such as intros and sponsors) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        }
+      },
+      "libraryType": {
+        "text": "music movies shows plex jellyfin",
+        "note": "Never shown: words people type in the search to find the option “Library type” (what the download is, such as music or a show, which decides its folders and tags) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+      },
+      "section": {
+        "range": {
+          "text": "trim cut clip start end",
+          "note": "Never shown: words people type in the search to find the option “Part to download” (downloads only a stretch of the video, from one time to another) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        }
+      },
+      "cut": {
+        "text": "trim precise keyframe",
+        "note": "Never shown: words people type in the search to find the option “How to cut” (whether a stretch is cut exactly or quickly) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+      },
+      "seedLimit": {
+        "text": "seed seeding ratio torrent upload",
+        "note": "Never shown: words people type in the search to find the option “How long to share” (how long a torrent goes on being shared after it is downloaded) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+      }
+    },
     "UpdateCheck": {
       "current": {
         "text": "Up to date",

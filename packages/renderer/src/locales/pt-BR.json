@@ -932,7 +932,16 @@
       "download": "Este download",
       "downloads": "Estes downloads"
     },
-    "any": "Qualquer"
+    "any": "Qualquer",
+    "search": {
+      "name": "Pesquisar opções",
+      "hint": "Pesquisar opções: MP3, Shorts, H.265…",
+      "clear": "Limpar a pesquisa",
+      "none": "Nenhuma opção corresponde a “{query}”.",
+      "closest": "Opções mais próximas de “{query}”:",
+      "found": "{count, plural, =1 {# opção encontrada} one {# opções encontradas} many {# de opções encontradas} other {# opções encontradas}}",
+      "foundBy": "{section} · inclui “{value}”"
+    }
   },
   "details": {
     "stepOf": "{n} de {count}",

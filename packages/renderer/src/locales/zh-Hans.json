@@ -932,7 +932,16 @@
       "download": "这项下载",
       "downloads": "这些下载"
     },
-    "any": "不限"
+    "any": "不限",
+    "search": {
+      "name": "搜索选项",
+      "hint": "搜索选项：MP3、Shorts、H.265…",
+      "clear": "清除搜索内容",
+      "none": "没有与“{query}”匹配的选项。",
+      "closest": "与“{query}”最接近的选项：",
+      "found": "{count, plural, other {找到 # 个选项}}",
+      "foundBy": "{section} · 包含“{value}”"
+    }
   },
   "details": {
     "stepOf": "第 {n} 个，共 {count} 个",
