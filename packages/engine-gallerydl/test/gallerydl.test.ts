@@ -2405,6 +2405,73 @@ describe("a walk", () => {
       }),
   );
 
+  // Hand-written from extractor/common.py's `request` at the pinned commit:
+  // the site's status shows only in the verbose log, and `DataJob` ends the
+  // JSON lines as at a list's end.
+  it.effect(
+    "a list whose later page the site refuses fails with the rows before it given, and one that ends on a refusal of no matter is listed to its end",
+    () =>
+      Effect.gen(function* () {
+        const profile = "https://www.tumblr.com/jo";
+        const post = (id: string) => {
+          const of = { category: "tumblr", subcategory: "user", blog_name: "jo", id };
+          return [
+            [2, of],
+            [3, `https://64.media.tumblr.com/${id}.jpg`, { ...of, filename: id, extension: "jpg" }],
+          ];
+        };
+        const listed = [...post("11"), ...post("12"), ...post("13")];
+        const refusal = {
+          stderr: [
+            '[urllib3.connectionpool][debug] https://api.tumblr.com:443 "GET /v2/blog/jo/posts?offset=0 HTTP/1.1" 200 None',
+            '[urllib3.connectionpool][debug] https://api.tumblr.com:443 "GET /v2/blog/jo/posts?offset=3 HTTP/1.1" 503 None',
+          ],
+        };
+        const run = (after: ReadonlyArray<ReadonlyArray<unknown>>) => {
+          const kept: Array<string> = [];
+          const asked: Array<ReadonlyArray<string>> = [];
+          const out = (_: string, args: ReadonlyArray<string>) => {
+            asked.push(args);
+            return jsonl(args) ? dataJob(listed)(args) : dataJob(after)(args);
+          };
+          return { kept, asked, out };
+        };
+        const cut = run([
+          [-1, { error: "HttpError", message: "'503 Service Unavailable' for 'https://x/'" }],
+        ]);
+        let batches = 0;
+        const failed = yield* Effect.flip(
+          walked(profile, cut.out, (n) => ((batches = n), "more"), undefined, undefined, refusal),
+        );
+        expect(failed).toMatchObject({ code: "unavailable", class: { _tag: "backoff" } });
+        expect(batches).toBe(1);
+        // It asked for the one post after the three it had.
+        expect(cut.asked[1]!.join(" ")).toContain("--post-range 4-4 --child-range 1-1");
+        const whole = yield* walked(profile, run([]).out, undefined, undefined, undefined, refusal);
+        expect(whole.batches.flat().map((e) => e.position)).toEqual([1, 2, 3]);
+      }),
+  );
+
+  it.effect("a list whose site's posts have no link gives each as a row that leads nowhere", () =>
+    Effect.gen(function* () {
+      const post = (id: number) => {
+        const of = { category: "danbooru", subcategory: "tag", id };
+        return [
+          [2, of],
+          [3, `https://cdn.example/${id}.jpg`, { ...of, filename: `${id}`, extension: "jpg" }],
+        ];
+      };
+      const w = yield* walked("https://danbooru.donmai.us/posts?tags=sky", [
+        ...post(11),
+        ...post(12),
+      ]);
+      expect(w.batches.flat()).toEqual([
+        { link: "", isList: false, position: 1 },
+        { link: "", isList: false, position: 2 },
+      ]);
+    }),
+  );
+
   it.effect("lists a manga's chapters, in order, as entries their own probes read", () =>
     Effect.gen(function* () {
       const manga = "https://mangadex.org/title/0b7e1c5e-1111-2222-3333-444455556666";

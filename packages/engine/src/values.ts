@@ -490,7 +490,9 @@ export interface Probed {
 // the listing gave the item's whole offer, as a gallery's does, so its
 // entry probe and its task's probe need no request.
 export interface Entry {
-  readonly link: string; // Sites recognizes it into an item or a list key
+  // Sites recognizes it into an item or a list key; empty where the listing
+  // gives none, so the row leads nowhere, which Sites counts.
+  readonly link: string;
   // The list's own id for the row's item, where the listing gives one its
   // link doesn't carry, as a feed gives each item's GUID: the entry is
   // known by it within its list, so a link that changes, as a tracking

@@ -1,0 +1,1 @@
+A gallery or a profile that a site stops showing partway is tried again from there, instead of counting as listed to its end, and one whose posts Arroxy has no link for says so.

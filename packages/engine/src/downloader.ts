@@ -246,7 +246,8 @@ export interface Downloader extends Declared {
 }
 
 // A probe call's running total for `ProbeReport.requests`: `one` reports
-// one more request the tool's output showed; `reach` notes how far its
+// one more request the tool's output showed, `again` one that reads what
+// this call has read already, which raises no total; `reach` notes how far its
 // listing has gone, which every later report carries; `wait` passes on a
 // wait the tool announced (`ProbeReport.waiting`).
 export const requestCount = (report: ProbeReport) => {
@@ -254,6 +255,7 @@ export const requestCount = (report: ProbeReport) => {
   let reached: number | undefined;
   return {
     one: Effect.suspend(() => report.requests(++n, reached)),
+    again: Effect.suspend(() => report.requests(n, reached)),
     wait: (ms: number) => report.waiting(ms),
     reach: (position: number) => {
       reached = Math.max(reached ?? 0, position);

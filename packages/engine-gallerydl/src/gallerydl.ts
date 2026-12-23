@@ -942,8 +942,18 @@ export const waitOf = (line: string): number | undefined => {
   const sleep = /^\[[^\]]+\]\[debug\] Sleeping (\d+(?:\.\d+)?) seconds \(/.exec(line)?.[1];
   return sleep === undefined ? undefined : Math.ceil(Number(sleep) * 1000);
 };
-// A response the requests library got, as `-v` logs it (the header's facts).
-const RESPONSE = /^\[urllib3\.connectionpool\]\[debug\] \S+ "[A-Z]+ \S+ HTTP\/[\d.]+" \d{3}\b/;
+// A response the requests library got, as `-v` logs it (the header's facts),
+// and its status.
+const RESPONSE = /^\[urllib3\.connectionpool\]\[debug\] \S+ "[A-Z]+ \S+ HTTP\/[\d.]+" (\d{3})\b/;
+// A request that got no answer, as `-v` logs it: its error, then which try
+// it was of how many (extractor/common.py, `request`).
+const UNANSWERED = /^\[(?!urllib3\.)[^\]]+\]\[debug\] .+ \(\d+\/\d+\)$/;
+// The page a site sends a request to instead of its answer, which answers
+// 200: Instagram's, DeviantArt's and VK's (their extractors, 1.32.19).
+const AT_A_WALL = /"GET \/(?:accounts\/login\/|users\/login|challenge(?:\/|\.html))/;
+// Whether a status refuses the request, where a page past a list's last one
+// may well be not found.
+const refuses = (status: number) => status >= 400 && status !== 404 && status !== 410;
 // Whether a line is what `-v` adds that is no one's error: a debug line, or
 // a traceback's, the last of which names the exception again.  Kept out of
 // a run's stderr, so its error reads as without `-v` and no request's URL,
@@ -963,7 +973,9 @@ const verboseOnly = () => {
 // challenge's, which it holds back, and answers whether anything else was
 // printed.  `whole`: stdout is one JSON array, whose messages go on as
 // lines once the process ends.  `requests`: a probe's, raised by each
-// response its verbose log shows, and told each wait it announces.
+// response its verbose log shows, and told each wait it announces; with it,
+// `refused` says whether the last request of the run was refused or got no
+// answer.
 const runOnce = <E>(
   spawner: Spawner["Service"],
   command: Command,
@@ -978,6 +990,7 @@ const runOnce = <E>(
     const held: Array<string> = [];
     const out: Array<string> = [];
     let printed = false;
+    let refused = false;
     const take = (l: string) =>
       Effect.suspend(() => {
         if (isChallenge(l)) return Effect.sync(() => void held.push(l));
@@ -988,7 +1001,12 @@ const runOnce = <E>(
       [
         Stream.runForEach(p.stdout, (l) => (whole ? Effect.sync(() => void out.push(l)) : take(l))),
         Stream.runForEach(p.stderr, (l) => {
-          if (requests !== undefined && RESPONSE.test(l)) return requests.one;
+          const response = requests === undefined ? null : RESPONSE.exec(l);
+          if (response !== null) {
+            refused = refuses(Number(response[1])) || AT_A_WALL.test(l);
+            return requests!.one;
+          }
+          if (UNANSWERED.test(l)) refused = true;
           const wait = waitOf(l);
           return Effect.andThen(
             requests === undefined || wait === undefined ? Effect.void : requests.wait(wait),
@@ -1000,7 +1018,7 @@ const runOnce = <E>(
       { concurrency: "unbounded" },
     );
     for (const l of arrayLines(out)) yield* take(l);
-    return { exit, stderr, held, printed };
+    return { exit, stderr, held, printed, refused };
   });
 // How gallery-dl goes out as a browser: Firefox's headers and TLS ciphers.
 const AS_BROWSER = ["-o", "browser=firefox"];
@@ -1010,6 +1028,7 @@ type Ran = {
   readonly stderr: ReadonlyArray<string>;
   readonly held: ReadonlyArray<string>;
   readonly printed: boolean;
+  readonly refused: boolean;
 };
 const pause = (run: Run) =>
   Effect.gen(function* () {
@@ -1062,9 +1081,11 @@ const runGalleryDl = <E = never>(
 // it failed to extract (TikTok's post reader, when its page comes back
 // without its data, exits 0 having printed nothing; its words for a profile
 // with no posts are no failure); a post it finds makes
-// the empty answer trouble that may pass; else the answer was empty.  An error after
-// the run printed something still goes unseen, such as a walk's later page
-// refused: the walk then ends there.
+// the empty answer trouble that may pass; else the answer was empty.  A
+// run of a list (`listing`) that ended on a refused request is asked the
+// same for the post after its last, since the refusal may have cut the list
+// short.  An error after the run printed something, with every request
+// answered, still goes unseen: the walk then ends there.
 const runJsonRaw = <E>(
   spawner: Spawner["Service"],
   run: Run,
@@ -1073,12 +1094,18 @@ const runJsonRaw = <E>(
   target: ReadonlyArray<string>,
   onMessage: (m: Message) => Effect.Effect<void, E>,
   from = 0,
+  listing: () => boolean = () => false,
 ) =>
   Effect.gen(function* () {
     const tool = yield* toolOf(run);
     const spacing = yield* run.spacing.get;
     const config = yield* keyConfig(run);
-    const posts = (range: string) => ["--post-range", range, "--child-range", range];
+    const posts = (range: string, children = range) => [
+      "--post-range",
+      range,
+      "--child-range",
+      children,
+    ];
     const command = (more: ReadonlyArray<string>): Command =>
       commandOf(
         tool,
@@ -1096,6 +1123,10 @@ const runJsonRaw = <E>(
         found = false;
         emptied = false;
         const album = albumHeaders();
+        // The posts and the links handed on so far, which gallery-dl's two
+        // ranges count each on its own.
+        let post = from;
+        let child = from;
         const ran = yield* runOnce(
           spawner,
           command([
@@ -1108,6 +1139,8 @@ const runJsonRaw = <E>(
             const m = messageOf(line);
             if (m === undefined) return Effect.void;
             if (m.type !== -1) {
+              if (m.type === 2) post++;
+              else if (m.type === 6) child++;
               const kept = album(m);
               return kept === undefined ? Effect.void : onMessage(kept);
             }
@@ -1117,12 +1150,14 @@ const runJsonRaw = <E>(
           false,
           requests,
         );
-        if (ran.printed || ran.held.length > 0 || ran.exit !== 0) return ran;
-        emptied = true;
+        if (ran.held.length > 0 || ran.exit !== 0) return ran;
+        if (ran.printed && !(ran.refused && listing())) return ran;
+        // Past posts it printed, the log tells of each of them again.
+        emptied = !ran.printed;
         yield* pause(run);
-        return yield* runOnce(
+        const next = yield* runOnce(
           spawner,
-          command([...extra, ...posts(`${from + 1}-${from + 1}`)]),
+          command([...extra, ...posts(`${post + 1}-${post + 1}`, `${child + 1}-${child + 1}`)]),
           (line) =>
             Effect.sync(() => {
               const m = messageOf(line);
@@ -1130,8 +1165,12 @@ const runJsonRaw = <E>(
               else if (m !== undefined) found = true;
             }),
           true,
-          requests,
+          // Past posts it printed, it reads each of them again.
+          ran.printed ? { ...requests, one: requests.again } : requests,
         );
+        // What the first run printed is the caller's already, so no run may
+        // print it again (`withBrowserRetry`).
+        return { ...next, printed: next.printed || ran.printed };
       });
     const ran = yield* withBrowserRetry(run, once);
     failed ??= ran.held.map(messageOf).find((m) => m?.type === -1);
@@ -1154,7 +1193,7 @@ const runJsonRaw = <E>(
     }
     if (found)
       return yield* Effect.fail(
-        engineError("unavailable", backoff, "printed nothing, then found a post at once"),
+        engineError("unavailable", backoff, "stopped short, then found a post at once"),
       );
   });
 
@@ -1169,8 +1208,9 @@ const runJson = <E>(
   target: ReadonlyArray<string>,
   onMessage: (m: Message) => Effect.Effect<void, E>,
   from = 0,
+  listing?: () => boolean,
 ) =>
-  runJsonRaw(spawner, run, route, requests, target, onMessage, from).pipe(
+  runJsonRaw(spawner, run, route, requests, target, onMessage, from, listing).pipe(
     Effect.catch((error: E | DownloaderError) =>
       Effect.gen(function* () {
         const e = error as DownloaderError;
@@ -1687,16 +1727,16 @@ const probeList = (
         ...(title === undefined ? {} : { title }),
       };
     };
-    const send = (force: boolean) =>
+    const send = (force: boolean, last = force) =>
       Effect.gen(function* () {
         // A full batch waits for the row after it, so the last is known.
         if (rows.length === 0 || (!force && rows.length <= BATCH)) return;
         const batch = rows.splice(0, force ? rows.length : BATCH);
-        // Forced once the tool has ended: no row follows the batch.
+        // `last`: the tool has listed all, so no row follows the batch.
         const answer = yield* report.entries(
           batch,
           { position: batch.at(-1)!.position, ...(listing === undefined ? {} : { listing }) },
-          force,
+          last,
         );
         if (answer === "enough") return yield* Effect.fail(new Enough());
       });
@@ -1729,7 +1769,13 @@ const probeList = (
       const own = postLinkOf(meta);
       position++;
       requests.reach(position);
-      if (own === undefined) return;
+      // A post its site's extractor gives no link of has nothing an entry
+      // could be read by again: its row leads nowhere, which Sites counts.
+      if (own === undefined) {
+        rows.push({ link: "", isList: false, position });
+        yield* send(false);
+        return;
+      }
       const messages: ReadonlyArray<Message> = [{ type: 2, kwdict: p.meta }, ...p.files];
       const shape = shapeOf(messages);
       const made =
@@ -1833,6 +1879,12 @@ const probeList = (
         ["-o", "extractor.bluesky.metadata=user", target],
         onMessage,
         from,
+        () => listed,
+      ).pipe(
+        // The rows read before it failed are kept, but the post it was
+        // reading, whose files may not all be there.
+        // Where they are all the walk wants, it has ended well.
+        Effect.tapError((e) => (e instanceof Enough ? Effect.void : send(true, false))),
       );
     // A user's page that listed no post: its account, from the profile
     // data `info` prints, which its header needs (see docs/adr/0010-items-keyed-by-site-id.md); nothing for any
