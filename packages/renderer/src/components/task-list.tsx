@@ -221,9 +221,9 @@ export type Group = {
 };
 
 /**
- * A list Downloads shows as one row: its task's id, the section the core
- * gives its row, and its downloads that haven't ended, its own task among
- * them until it ends.
+ * A list Downloads shows as one row: its task's id, the section its row
+ * stands in, and its downloads that haven't ended, its own task among them
+ * until it ends.
  */
 export type WholeList = {
   readonly id: string;
@@ -261,6 +261,7 @@ type QRow = ListRowKey &
         readonly from?: Task;
         readonly nested?: boolean;
         readonly listTask?: undefined;
+        readonly section?: undefined;
         readonly trouble?: undefined;
       }
     | {
@@ -273,11 +274,14 @@ type QRow = ListRowKey &
          * what of it needs the user, which stands for itself in Needs you.
          */
         readonly whole?: ReadonlyArray<Task>;
+        /** The section that one row stands in. */
+        readonly section?: string;
         readonly trouble?: undefined;
       }
     | {
         readonly task?: undefined;
         readonly listTask?: undefined;
+        readonly section?: undefined;
         readonly trouble: Trouble;
         /** The one list all its tasks came from, where its row names it. */
         readonly from?: Task;
@@ -357,6 +361,7 @@ function rowsOf(
         ids: whole.tasks.map((k) => k.ref.id),
         kids,
         listTask: whole.id,
+        section: whole.section,
         whole: all.filter(
           (k) =>
             k.section === "needsYou" && (k.origin[0]?.task === whole.id || k.ref.id === whole.id),
@@ -1099,7 +1104,7 @@ function ListRow({
   const button =
     past ??
     (whole
-      ? (head?.downloads?.section === "paused" ? ["resume", "pause"] : ["pause", "resume"])
+      ? (p.row.section === "paused" ? ["resume", "pause"] : ["pause", "resume"])
           .map((code) => set.find((a) => a.code === code))
           .find((a) => a !== undefined)
       : startNow);

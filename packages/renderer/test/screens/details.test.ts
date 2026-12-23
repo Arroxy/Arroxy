@@ -1457,14 +1457,38 @@ test("a video's row under its open list stays that row as the video finishes, it
   expect(await row.evaluate((e, was) => e === was, shown)).toBe(true);
 });
 
-test("a list's downloads still share one row once the list itself is removed", async () => {
-  const { page, scenario } = await journey(browser, "list-downloading");
+// Bug: until a list's own record was read, its downloads had a row under
+// another name, so a list clicked as Downloads opened lost its highlight and
+// the focus went to the row beside it.
+test("a list's row clicked before the list's own record is read stays picked, open and focused as the record comes", async () => {
+  const { page } = await journey(browser, "list-downloading");
+  const core = await routeCore(page);
+  const nav = page.getByRole("navigation");
   const row = page.locator("[role=row][data-key^='list:']");
   await expect(row).toContainText("Fixture playlist");
-  await Effect.runPromise(
+  await nav.getByRole("button", { name: "Profiles" }).click();
+  await expect(row).toHaveCount(0);
+  // Downloads reads the record of a list that ended before the window opened by its id.
+  const record = core.hold((p) => p.includes('"where":{"ids":['));
+  await nav.getByRole("button", { name: /^Downloads/ }).click();
+  await expect(row).toContainText("A list");
+  await row.getByRole("button", { name: "Show its downloads" }).click();
+  await row.click();
+  await expect(row).toHaveAttribute("aria-selected", "true");
+  await expect.poll(() => record.asked, { message: record.describe() }).toBeGreaterThan(0);
+  record.release();
+  await expect(row).toContainText("4 of 5 videos · Downloading");
+  await expect(row).toHaveAttribute("aria-selected", "true");
+  await expect(row).toBeFocused();
+  await expect(row.getByRole("button", { name: "Hide its downloads" })).toBeVisible();
+});
+
+/** Removes each list's own task, its downloads going on. */
+const removeLists = (data: string) =>
+  Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
-        const c = yield* connect(scenario.data, "cli");
+        const c = yield* connect(data, "cli");
         const { records }: any = yield* c.call("find", {
           of: { _tag: "task", where: {} },
         } as never);
@@ -1474,8 +1498,63 @@ test("a list's downloads still share one row once the list itself is removed", a
       }),
     ),
   );
+
+test("a list's downloads still share one row once the list itself is removed", async () => {
+  const { page, scenario } = await journey(browser, "list-downloading");
+  const row = page.locator("[role=row][data-key^='list:']");
+  await expect(row).toContainText("Fixture playlist");
+  await removeLists(scenario.data);
   await expect(row).toContainText("A list");
   await expect(row).toContainText("1 download");
+});
+
+// A removed list has no record to wait for, though the lists' records are read
+// again as another list comes and as Downloads is shown.
+test("a removed list's row stays picked and focused as another list is added, and when clicked as Downloads is shown again", async () => {
+  const { page, scenario } = await journey(browser, "list-downloading");
+  const core = await routeCore(page);
+  const nav = page.getByRole("navigation");
+  const row = page.locator("[role=row][data-key^='list:']");
+  await expect(row).toContainText("Fixture playlist");
+  await removeLists(scenario.data);
+  // Its own row in each section, unlike a list's one row.
+  const removed = page.locator("[role=row][data-key^='list:downloading:']");
+  await expect(removed).toHaveCount(1);
+  await removed.click();
+  const added = core.hold((p) => p.includes('"where":{"ids":['));
+  await scenario.pull("stall", "b001");
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const c = yield* connect(scenario.data, "cli");
+        yield* c.call("add", {
+          inputs: [{ _tag: "link", url: "http://fixture.test/list/uncounted" }],
+          profile: "builtin.everything",
+          choices: { entries: "all" },
+        } as never);
+      }),
+    ),
+  );
+  await expect(row).toHaveCount(2);
+  const ids = await row.evaluateAll((rows) =>
+    rows.map((r) => (r as HTMLElement).dataset["key"]!.split(":").at(-1)!),
+  );
+  await expect
+    .poll(() => core.requests().some((p) => ids.every((id) => p.includes(id))))
+    .toBe(true);
+  await expect(removed).toHaveAttribute("aria-selected", "true");
+  await expect(removed).toBeFocused();
+  added.release();
+  await nav.getByRole("button", { name: "Profiles" }).click();
+  await expect(row).toHaveCount(0);
+  const shown = core.holdWatch((p) => p.includes('"where":{"ids":['));
+  await nav.getByRole("button", { name: /^Downloads/ }).click();
+  await removed.click();
+  await expect.poll(() => shown.asked, { message: shown.describe() }).toBeGreaterThan(0);
+  shown.release();
+  await core.answered();
+  await expect(removed).toHaveAttribute("aria-selected", "true");
+  await expect(removed).toBeFocused();
 });
 
 test("a download from a list names that list and its place in it in its details", async () => {

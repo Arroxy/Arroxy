@@ -5,7 +5,7 @@
 import { CrashGuard } from "@/components/crash-guard";
 import { CameOverNotice } from "@/screens/upgrade/CameOver";
 import type { Imported } from "@/screens/upgrade/oldData";
-import { type ReactNode, useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { CircleCheck, Pause, Play } from "lucide-react";
 import { Hinted } from "@/components/hint";
 import { Button } from "@/components/ui/button";
@@ -55,26 +55,33 @@ const inTrouble = (t: Task, key: { readonly [k: string]: unknown }) =>
  * downloads and its own task that haven't ended and don't need the user,
  * those of a list in it too, the outermost being the link that was added.
  * `known`: where a list's own record is, which says the row's section.
+ * `reading`: whether a list's record is still on its way: its row stands
+ * already, in the first section that holds one of its downloads until the
+ * record says the core's, so a pick, the focus and an open list stay on it.
  */
 const wholeListsOf = (
   tasks: ReadonlyArray<Task>,
   known: ReadonlyArray<Task>,
+  reading: (list: string) => boolean,
 ): ReadonlyArray<WholeList> => {
   const by = new Map<string, Array<Task>>();
   const heads = new Map<string, Task>(known.map((t) => [t.ref.id, t]));
   for (const t of tasks) {
     const id = t.origin[0]?.task ?? (t.downloads === undefined ? undefined : t.ref.id);
     if (id === undefined || t.section === "needsYou") continue;
-    if (heads.get(id)?.downloads?.section === undefined) continue;
+    if (heads.has(id) ? heads.get(id)!.downloads?.section === undefined : !reading(id)) continue;
     by.set(id, [...(by.get(id) ?? []), t]);
   }
   return [...by].map(([id, of]) => ({
     id,
-    section: heads.get(id)!.downloads!.section!,
+    section:
+      heads.get(id)?.downloads?.section ??
+      sections.find((g) => of.some((t) => t.section === g)) ??
+      of[0]!.section!,
     tasks: of,
   }));
 };
-/** The tasks of `shown` whose row stands in a section: a list's all in the one the core gives its row. */
+/** The tasks of `shown` whose row stands in a section: a list's all in its row's. */
 const placedIn = (shown: ReadonlyArray<Task>, wholes: ReadonlyArray<WholeList>) => {
   const at = new Map(wholes.flatMap((l) => l.tasks.map((t) => [t.ref.id, l.section] as const)));
   return (g: string) => shown.filter((t) => (at.get(t.ref.id) ?? t.section) === g);
@@ -84,6 +91,12 @@ const countOf = (here: ReadonlyArray<Task>, wholes: ReadonlyArray<WholeList>) =>
   const inList = new Map(wholes.flatMap((l) => l.tasks.map((t) => [t.ref.id, l.id] as const)));
   return new Set(here.map((t) => inList.get(t.ref.id) ?? t.ref.id)).size;
 };
+
+// The lists the core had no record of when last asked, such as one whose task
+// was removed. Downloads reads every list's record again as another list comes
+// or goes and each time it is shown: kept for the window's life, so these
+// aren't waited for again.
+const gone = new Set<string>();
 
 export type Filter = "all" | "needsYou" | "inProgress";
 // A section a newer core added shows under none of them.
@@ -120,13 +133,17 @@ export function QueueScreen({
   const tasks = useMemo(() => s.tasks.filter((t) => t.section !== "done"), [s.tasks]);
   // A list's row heads with its list's task, which may have ended and left
   // the queue before its entries: read by id, so the row can head with it.
-  const named = useNamedTasks({
-    ids: [...new Set(tasks.flatMap((t) => t.origin[0]?.task ?? []))],
-  }).tasks;
+  const heads = [...new Set(tasks.flatMap((t) => t.origin[0]?.task ?? []))];
+  const { tasks: named, complete } = useNamedTasks({ ids: heads });
   const known = useMemo(() => {
     const here = new Set(tasks.map((t) => t.ref.id));
     return [...tasks, ...named.filter((t) => !here.has(t.ref.id))];
   }, [named, tasks]);
+  useEffect(() => {
+    if (!complete) return;
+    const read = new Set(known.map((t) => t.ref.id));
+    for (const id of heads) if (!read.has(id)) gone.add(id);
+  });
   // The paused queue's way back, which the banner holds, and what the going
   // queue offers of every download, in the core's order, on the filters' line.
   const resume = s.queue.actions.find((a) => a.code === "resume_downloads");
@@ -171,7 +188,7 @@ export function QueueScreen({
         : filter === "needsYou" && n.needsPerson === true,
   );
   // Each section's tasks as shown, in order.
-  const wholes = wholeListsOf(visible, known);
+  const wholes = wholeListsOf(visible, known, (id) => !complete && !gone.has(id));
   const placed = placedIn(shown, wholes);
   const bySection = sections.flatMap((g) => {
     const list = placed(g).sort((a, b) =>
