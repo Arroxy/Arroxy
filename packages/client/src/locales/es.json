@@ -1434,6 +1434,7 @@
   },
   "status": {
     "done": "Terminada {ended}",
+    "listDone": "Completado: {count, number} de {of, number}",
     "listGoing": "{count, plural, one {Queda # descarga} many {Quedan # de descargas} other {Quedan # descargas}}",
     "conversionFailed": "Falló la conversión de la imagen",
     "doneMade": "Terminada {ended} · {height}p {to}, {size}",

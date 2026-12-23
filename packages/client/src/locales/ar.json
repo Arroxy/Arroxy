@@ -1434,6 +1434,7 @@
   },
   "status": {
     "done": "اكتمل {ended}",
+    "listDone": "اكتمل {count, number} من أصل {of, number}",
     "listGoing": "{count, plural, zero {لم يتبقَّ أي تنزيل} one {يتبقى تنزيل واحد} two {يتبقى تنزيلان} few {يتبقى # تنزيلات} many {يتبقى # تنزيلًا} other {يتبقى # تنزيل}}",
     "conversionFailed": "فشل تحويل الصورة",
     "doneMade": "اكتمل {ended} · {height}p {to}، {size}",

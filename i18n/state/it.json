@@ -12428,8 +12428,8 @@
       "hash": "2e46247f4525d772",
       "meaning": "ab380e304773869a",
       "review": "ok",
-      "back": "{identity, select, signed_in {With login completed, {site} told {engine} that this content is reserved for Premium subscribers.} other {Without having logged in, {site} told {engine} that this content is reserved for Premium subscribers.}}",
-      "notes": "Use short status labels such as «Accesso eseguito» and «Accesso non eseguito» because «Con l'accesso effettuato» sounds cumbersome in a diagnostic."
+      "back": "{identity, select, signed_in {Signed in: {site} told {engine} that this content is reserved for Premium subscribers.} other {Not signed in: {site} told {engine} that this content is reserved for Premium subscribers.}}",
+      "polished": true
     },
     "notice.old_data_asks": {
       "hash": "2aa184584bf66182",
@@ -12645,6 +12645,14 @@
       },
       "review": "ok",
       "back": "the site's address in file names (now its short name is there, for example youtube)"
+    },
+    "status.listDone": {
+      "hash": "8e1c36d6d79aa7de",
+      "meaning": "f261446489977d1b",
+      "review": "ok",
+      "back": "Completed: {count, number} out of {of, number}",
+      "notes": "Use «Download completati» so the heading reads naturally as a tally of finished downloads.",
+      "polished": true
     }
   },
   "renderer": {
@@ -26144,7 +26152,7 @@
     }
   },
   "models": {
-    "review": "opus",
+    "review": "gpt-6.2-sol",
     "translate": "default"
   },
   "glossary": {

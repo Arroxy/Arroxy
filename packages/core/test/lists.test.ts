@@ -6976,3 +6976,156 @@ it.effect(
       ]);
     }),
 );
+
+// Bug: a list's downloads stood in up to three sections of Downloads, one
+// row in each, and none said how far the list was.
+it.effect(
+  "a list says how many downloads it has done of those it keeps: one that ended having its video already is done, a failed one is still counted in, and one cancelled, removed before it made anything or left out by a filter is in neither",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id, tasks } = yield* playlistOf(
+        h,
+        [
+          ["v1", "had"],
+          ["v2", "fetching"],
+          ["v3", "gone"],
+          ["v4", "removed"],
+          ["trailer", "away"],
+          ["v6", "fetching"],
+        ],
+        { "filter.title": { excludes: ["trailer"] } },
+      );
+      yield* h.write(tasks.find((t) => t.link === linkOf("v6"))!.id, { want: "cancelled" });
+      const r = yield* h.until(id, (x) => x["downloads"]?.["total"] === 3);
+      expect(r["downloads"]).toEqual({ done: 1, total: 3, section: "downloading" });
+    }),
+);
+
+it.effect(
+  "a list still looked up counts in what it is still to add, as far as its site says how many it has and up to its how many, and says no total while its site doesn't, until it is listed to its end",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const started = (l: string, total: number | undefined, choices: Obj = {}) =>
+        Effect.gen(function* () {
+          const { id } = yield* h.add(linkOf(l), { choices });
+          const c = yield* h.probeOf(id);
+          const head = header(l, total === undefined ? {} : { total });
+          const rows = items(1, 3, (n) => `${l.toLowerCase()}${n}`);
+          yield* walk(c, l, head, [rows.map((r) => ({ ...r, title: `T${r.position}` }))]);
+          return { id, end: c.end(listed(l, head)) };
+        });
+      const downloads = (id: string) => Effect.map(h.record(id), (r) => r!["downloads"]);
+      const ten = yield* started("TEN", 10);
+      expect(yield* downloads(ten.id)).toMatchObject({ done: 0, total: 10 });
+      const five = yield* started("FIVE", 10, { howMany: 5 });
+      expect(yield* downloads(five.id)).toMatchObject({ done: 0, total: 5 });
+      const some = yield* started("SOME", undefined);
+      expect(yield* downloads(some.id)).toMatchObject({ done: 0 });
+      expect(yield* downloads(some.id)).not.toHaveProperty("total");
+      yield* some.end;
+      const ended = yield* h.until(some.id, (r) => r["state"]["_tag"] === "done");
+      expect(ended["downloads"]).toMatchObject({ done: 0, total: 3 });
+    }),
+);
+
+it.effect(
+  "a list stands in one section, and its watchers hear it move: In line until any of it starts, Downloading from then on, though between two downloads none runs, and Paused once all that is to come is; downloads that need the user alone leave it in none",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const standing = (id: string) => (section: string | undefined) =>
+        h.until(id, (r) => r["downloads"]?.["section"] === section);
+      {
+        // The first ends as had once looked up, so one request finishes it.
+        yield* deliveredBefore(h, "s1");
+        const { id, key } = yield* h.add(linkOf("SP"));
+        const c = yield* h.probeOf(id);
+        h.spaced.on = true;
+        h.spaced.last = yield* now;
+        yield* walk(c, "SP", header("SP"), [
+          items(1, 2, (n) => `s${n}`).map((r) => ({ ...r, title: `T${r.position}` })),
+        ]);
+        yield* c.end(listed("SP", header("SP")));
+        yield* standing(id)("inLine");
+        const [s1, s2] = yield* h.entryTasks(key, id);
+        for (const s of [s1!, s2!]) yield* h.until(s.id, (r) => spacedOut(r, "probe"));
+        yield* TestClock.adjust("6 seconds");
+        yield* (yield* h.probeOf(s1!.id)).end(avProbed("s1"));
+        yield* h.until(s1!.id, (r) => r["state"]["_tag"] === "done");
+        expect((yield* h.record(s2!.id))!["section"]).toBe("inLine");
+        yield* standing(id)("downloading");
+        h.spaced.on = false;
+      }
+      const { id, tasks } = yield* playlistOf(h, [
+        ["v1", "fetching"],
+        ["v2", "fetching"],
+        ["v3", "gone"],
+      ]);
+      const standsIn = standing(id);
+      const [v1, v2] = tasks.map((t) => t.id);
+      yield* standsIn("downloading");
+      yield* h.write(v1!, { want: "paused" });
+      expect((yield* h.record(id))!["downloads"]["section"]).toBe("downloading");
+      yield* h.write(v2!, { want: "paused" });
+      yield* standsIn("paused");
+      yield* h.write(v1!, { want: "go" });
+      yield* standsIn("downloading");
+      // Both cancelled, only the failed one is left, which stands for itself.
+      for (const t of [v1!, v2!]) yield* h.write(t, { want: "cancelled" });
+      yield* standsIn(undefined);
+    }),
+);
+
+it.effect(
+  "a list paused while it is still looked up pauses the downloads it added, but one paused before keeps its own pause past the list's Resume; cancelled, it cancels them all, and removed, it leaves them going",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const started = (l: string) =>
+        Effect.gen(function* () {
+          const { id, key } = yield* h.add(linkOf(l));
+          const c = yield* h.probeOf(id);
+          const rows = items(1, 3, (n) => `${l.toLowerCase()}${n}`);
+          yield* walk(c, l, header(l), [rows.map((r) => ({ ...r, title: `T${r.position}` }))]);
+          const wants = Effect.map(h.entryTasks(key, id), (ts) => ts.map((t) => t.want));
+          return { id, wants, tasks: yield* h.entryTasks(key, id) };
+        });
+      const one = yield* started("ONE");
+      yield* h.write(one.tasks[0]!.id, { want: "paused" });
+      yield* h.write(one.id, { want: "paused" });
+      expect(yield* one.wants).toEqual(["paused", "paused", "paused"]);
+      // Paused again with one of them let go since, it holds that one too.
+      yield* h.write(one.tasks[1]!.id, { want: "go" });
+      yield* h.write(one.id, { want: "paused" });
+      expect(yield* one.wants).toEqual(["paused", "paused", "paused"]);
+      yield* h.write(one.id, { want: "go" });
+      expect(yield* one.wants).toEqual(["paused", "go", "go"]);
+      yield* h.write(one.id, { want: "cancelled" });
+      expect(yield* one.wants).toEqual(["cancelled", "cancelled", "cancelled"]);
+      const two = yield* started("TWO");
+      const before = yield* two.wants;
+      yield* h.write(two.id, { remove: true });
+      expect(yield* two.wants).toEqual(before);
+    }),
+);
+
+it.effect(
+  "a list whose look-up fails, or is tried again, still says how many of its downloads are done and where its row stands, with no total while which it keeps is open",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add(linkOf("PL"));
+      const c = yield* h.probeOf(id);
+      const l = header("PL", { total: 10 });
+      yield* walk(c, "PL", l, [items(1, 3).map((r) => ({ ...r, title: `T${r.position}` }))]);
+      expect((yield* h.record(id))!["downloads"]).toMatchObject({ done: 0, total: 10 });
+      yield* c.end({ _tag: "gone" });
+      const failed = yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+      expect(failed["downloads"]).toEqual({ done: 0, section: "inLine" });
+      yield* h.write(id, { retry: true });
+      const again = yield* h.until(id, (r) => r["state"]["_tag"] !== "failed");
+      expect(again["downloads"]).toMatchObject({ done: 0, section: expect.any(String) });
+    }),
+);

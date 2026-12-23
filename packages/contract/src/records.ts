@@ -608,11 +608,25 @@ export const TaskRecord = record("task", SiteText, TaskOne, {
   // On a list's task that ended done, its entries' tasks standing for it:
   // the downloads under it, at any depth, that haven't ended, the lists
   // under it left out, with the ref that lists them; and `own`, how many
-  // downloads its own entries have, ended ones too, which its rows in
-  // Downloads, one per section, hold between them.  Absent once no download
-  // is left.  A client says the list goes on while it is present, never
-  // Finished, and each row how many of `own` it holds.
+  // downloads its own entries have, ended ones too.  Absent once no
+  // download is left.  A client says the list goes on while it is present,
+  // never Finished, and its row in Done how many of `own` it holds.
   going: opt(struct({ count: Tallied, own: Tallied, of: CoreRef })),
+  // On a list's task from the first download it adds, whatever became of
+  // the task since, and before that while its walk asks nothing: how many
+  // downloads it has done, at any depth, of how many it keeps, those it
+  // still has to look up counted in, so
+  // every client says how far the list is ("14 of 60").  A download that
+  // ended having the item already is done; one that failed stays in
+  // `total` alone; one cancelled, turned away by a filter or as had, or
+  // removed with nothing made is in neither.  No `total` while the entries
+  // can't be counted, as a channel's whose site gives no number, or while a
+  // question or its task's failure leaves open which it keeps.
+  // `section`: where Downloads shows the list as one row: Paused, Downloading
+  // or In line (ARCHITECTURE.md, Waits, "A list is one row in Downloads");
+  // absent where it has none, each download that needs a person standing
+  // for itself.
+  downloads: opt(struct({ done: Tallied, total: opt(Tallied), section: opt(TaskSection) })),
   // Its trouble (GLOSSARY.md, trouble): on a held task, the hold it waits
   // on, and on a failed one, the failure it ended with, each with the one
   // thing it is about, as `TaskWhere.trouble` matches it and the queue's

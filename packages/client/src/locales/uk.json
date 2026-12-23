@@ -1434,6 +1434,7 @@
   },
   "status": {
     "done": "Завершено {ended}",
+    "listDone": "Завершено {count, number} з {of, number}",
     "listGoing": "{count, plural, one {Залишилося # завантаження} few {Залишилося # завантаження} many {Залишилося # завантажень} other {Залишилося # завантаження}}",
     "conversionFailed": "Не вдалося перетворити зображення",
     "doneMade": "Завершено {ended} · {height}p {to}, {size}",

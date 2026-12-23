@@ -1,6 +1,6 @@
 // Actions as every screen runs them: one label, and one way to carry each
 // out, whatever the action is.
-import { type Action, type Fill, type Task, type WriteReport, useStore } from "@/store";
+import { type Action, type Fill, type Task, type WriteReport, useRefSets, useStore } from "@/store";
 import { fixAfterText } from "@arroxy/client/text";
 import { useText } from "@/i18n";
 import { useFeedbackPane, useGo, useImportPane, useNotesPane } from "./nav";
@@ -35,6 +35,32 @@ export function useActionText() {
     // One that asks the person first says so.
     return a.confirm ? x.t("common.asksFirst", { label: text }) : text;
   };
+}
+
+/**
+ * A whole list's actions from its downloads' `set`: its Pause, Resume,
+ * Start now and Cancel say no number, as those of the list's own task, which
+ * stand in their place until its look-up ends.
+ */
+const ofList = (set: ReadonlyArray<Action>): ReadonlyArray<Action> =>
+  set.map((a) => {
+    if (a.confirm || !["pause", "resume", "start_now", "cancel"].includes(a.code)) return a;
+    const { reach: _, ...plain } = a;
+    return plain;
+  });
+
+/**
+ * The actions on all that is still to come of the list `id`, once read,
+ * followed by the list, so a download that ends leaves them as they are;
+ * none without one.
+ */
+export function useListActions(id: string | undefined): ReadonlyArray<Action> {
+  const [set] = useRefSets(
+    id === undefined
+      ? []
+      : [{ _tag: "task", where: { origin: [id], state: ["queued", "active"] } }],
+  );
+  return ofList(set?.actions ?? []);
 }
 
 /**

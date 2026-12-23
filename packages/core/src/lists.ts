@@ -3894,13 +3894,13 @@ export const makeLists = (deps: ListsDeps) => {
   // bounds; any row of the list ever listed as a list, decided or not, means
   // one not listed yet may be one too.  Counted in one query, never by
   // reading the rows.  `skipped`: how many of the rows it takes, in listing
-  // order, Library has (`hadBeyond`); none for the entries not listed yet,
-  // which no one has judged.
+  // order, Library has (`hadBeyond`), 0 without `judging`; none for the
+  // entries not listed yet, which no one has judged.
   const beyond = (
     c: WalkContext,
     l: WalkedDb,
     room: number,
-    judging: Judging,
+    judging?: Judging,
   ): Effect.Effect<{ count?: number; known: boolean; skipped: number }, unknown> =>
     Effect.gen(function* () {
       if (room <= 0) return { count: 0, known: true, skipped: 0 };
@@ -3933,7 +3933,8 @@ export const makeLists = (deps: ListsDeps) => {
       return {
         count: take,
         known: !past,
-        skipped: yield* hadBeyond(c, l, Math.min(take, n!.listed), judging),
+        skipped:
+          judging === undefined ? 0 : yield* hadBeyond(c, l, Math.min(take, n!.listed), judging),
       };
     });
   // How Library judges the rows past a page: the profile an answer gives all
@@ -4592,6 +4593,60 @@ export const makeLists = (deps: ListsDeps) => {
         WHERE k.key NOT IN ('tabs', 'screen'))) DESC, t.added, t.id`,
         [task],
       ),
+    // The unended tasks under a list's task, at any depth, those started first.
+    unendedUnder: (task: string) =>
+      sql<{ id: string; epoch: number }>`
+        WITH RECURSIVE sub(id) AS (
+          SELECT d.task FROM tasks_decisions d WHERE d.walk_task = ${task} AND d.task IS NOT NULL
+          UNION
+          SELECT d.task FROM tasks_decisions d JOIN sub ON d.walk_task = sub.id
+          WHERE d.task IS NOT NULL)
+        SELECT id, epoch FROM tasks_tasks
+        WHERE id IN (SELECT id FROM sub) AND ended IS NULL ORDER BY started IS NULL`,
+    // How many downloads a list's task has done, at any depth, of how many it
+    // keeps (contract `TaskRecord.downloads`): those its walks kept, less
+    // the cancelled, the removed that left no result and the lists among
+    // them, which are no downloads; and, while `c`, the unended walk's, has
+    // entries to decide, those it still takes.  `total` is absent while a
+    // list's entries can't be counted: one its site gives no number for and
+    // that isn't listed to its end, or a list under it still walked by a
+    // task of its own.
+    downloadsUnder: (task: string, c?: WalkContext) =>
+      Effect.gen(function* () {
+        const [n] = yield* sql<{ done: number; kept: number; walking: number }>`
+          WITH RECURSIVE sub(id) AS (
+            SELECT ${task}
+            UNION
+            SELECT d.task FROM tasks_decisions d JOIN sub ON d.walk_task = sub.id
+            WHERE d.task IS NOT NULL),
+          own AS (SELECT t.end_state AS state, d.removed, d.removed_with_result AS made,
+              t.id IS NOT NULL AND (json_extract(t.offer, '$.list') IS NOT NULL
+                OR EXISTS (SELECT 1 FROM tasks_decisions k WHERE k.walk_task = t.id)) AS list
+            FROM tasks_decisions d JOIN sub ON d.walk_task = sub.id
+            LEFT JOIN tasks_tasks t ON t.id = d.task
+            WHERE d.decision = 'kept' AND d.is_list = 0)
+          SELECT
+            COALESCE(SUM(NOT list AND (state = 'done' OR (removed IS NOT NULL AND made = 1))), 0) AS done,
+            COALESCE(SUM(NOT list AND state IS NOT 'cancelled'
+              AND (removed IS NULL OR made = 1)), 0) AS kept,
+            COALESCE(SUM(list AND state IS NULL), 0) AS walking
+          FROM own`;
+        const { done, kept, walking } = n!;
+        if (walking > 0) return { done };
+        let toCome = 0;
+        for (const l of c === undefined ? [] : yield* listRowsOf(c.task, c.epoch)) {
+          const { left, pending } = yield* leftOf(c!, keyOf(l.list_site, l.list_id));
+          const more = yield* beyond(c!, l, Math.max(0, left) + pending);
+          // A how many alone is a most, not a count.
+          if (
+            more.count === undefined ||
+            (!more.known && listDataOf(l).header?.total === undefined)
+          )
+            return { done };
+          toCome += more.count;
+        }
+        return { done, total: kept + toCome };
+      }),
     // When the last task under a list's task ended, at any depth, the lists
     // under it included; none while none has ended.
     lastEndUnder: (task: string) =>

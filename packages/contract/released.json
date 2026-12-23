@@ -75574,6 +75574,7 @@
           "needsPerson",
           "section",
           "going",
+          "downloads",
           "trouble",
           "quietLookUp",
           "unticked",
@@ -75611,6 +75612,7 @@
           "needsPerson": "Its needsPerson field",
           "section": "Its section field",
           "going": "Its going field",
+          "downloads": "Its downloads field",
           "trouble": "Its trouble field",
           "quietLookUp": "Its quietLookUp field",
           "unticked": "Its unticked field",
@@ -90684,6 +90686,26 @@
                   }
                 },
                 "required": ["count", "own", "of"],
+                "additionalProperties": false
+              },
+              "downloads": {
+                "type": "object",
+                "properties": {
+                  "done": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "section": {
+                    "$ref": "#/$defs/TaskSection"
+                  }
+                },
+                "required": ["done"],
                 "additionalProperties": false
               },
               "trouble": {

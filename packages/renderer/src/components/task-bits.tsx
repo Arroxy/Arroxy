@@ -121,6 +121,37 @@ export function Thumb({ t, className }: { t: Task; className?: string }) {
 }
 
 /**
+ * A list's line: `n` of its downloads, by what its site calls its entries
+ * once its record says, out of `of` where that is known and more, then what
+ * `status` says ("14 of 60 videos · Downloading").
+ */
+export function useCountLine() {
+  const x = useText();
+  return (head: Task | undefined, n: number, of: number | undefined, status: string): string => {
+    const part = of !== undefined && of > n;
+    const values = { count: n, status, ...(part ? { total: of } : {}) };
+    return head?.summary?.list
+      ? x.t(part ? "queue.listRowPartOf" : "queue.listRowOf", {
+          ...values,
+          entryWord: head.summary.list.entryWord,
+        })
+      : x.t(part ? "queue.listRowPart" : "queue.listRow", values);
+  };
+}
+
+/** How far the whole list `head` is, and what it does now (`listStatusOf`): the one line its row and its details say. */
+export function useListLine() {
+  const line = useCountLine();
+  const status = useStatusText();
+  return (head: Task | undefined, doing: Status): string => {
+    const { done = 0, total } = head?.downloads ?? {};
+    return done === 0 && total === undefined
+      ? status(doing)
+      : line(head, done, total, status(doing));
+  };
+}
+
+/**
  * How far a task's status says it has come, as every view of the task draws
  * it under its status: nothing when the status says nothing of it.
  */

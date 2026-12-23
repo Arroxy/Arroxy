@@ -1434,6 +1434,7 @@
   },
   "status": {
     "done": "{ended} tamamlandı",
+    "listDone": "{count, number}/{of, number} tamamlandı",
     "listGoing": "{count, plural, one {# indirme kaldı} other {# indirme kaldı}}",
     "conversionFailed": "Görüntü dönüştürülemedi",
     "doneMade": "{ended} tamamlandı · {height}p {to}, {size}",

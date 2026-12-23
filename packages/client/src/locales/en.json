@@ -1475,6 +1475,7 @@
   },
   "status": {
     "done": "Finished {ended}",
+    "listDone": "{count, number} of {of, number} done",
     "listGoing": "{count, plural, one {# download left} other {# downloads left}}",
     "conversionFailed": "Converting the picture failed",
     "doneMade": "Finished {ended} · {height}p {to}, {size}",

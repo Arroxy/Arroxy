@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Hinted } from "@/components/hint";
 import { type More, Pane, type PaneFoot, SplitButton } from "@/components/pane";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Bar, StatusBar, ToneIcon, useStatusText } from "@/components/task-bits";
+import { Bar, StatusBar, ToneIcon, useListLine, useStatusText } from "@/components/task-bits";
 import type { Task } from "@/store";
 import { pasteFigures, pasteLinkOf } from "@/view/paste";
 import { usePastePane } from "@/screens/queue/pastePane";
@@ -40,6 +40,8 @@ import {
   byOf,
   filesGone,
   holdAsks,
+  listStatusOf,
+  type Status,
   outputStateText,
   outputText,
   questionOf,
@@ -52,7 +54,14 @@ import {
 } from "@/view/task";
 import { siteWaitOf } from "@/view/siteWait";
 import { SiteWaitCard } from "./SiteWaitCard";
-import { useAct, useActionText, useOpenFile, useReveal, useTellReport } from "@/view/action";
+import {
+  useListActions,
+  useAct,
+  useActionText,
+  useOpenFile,
+  useReveal,
+  useTellReport,
+} from "@/view/action";
 import { useDoubleClick } from "@/components/list-grid";
 import { unsavedBy, unsavedToast, useUnsavedText } from "@/view/refused";
 import { describedByHeld, heldWhy, heldWhyId, isHeld } from "@/view/held";
@@ -110,7 +119,20 @@ export function TaskDetails({
   const paste = usePaste();
   const label = useActionText();
   const statusText = useStatusText();
-  const st = statusOf(t, "pane");
+  // A list's own line, as its row in Downloads says it, with its downloads
+  // that haven't ended or need the user.
+  const s = useStore();
+  const listLine = useListLine();
+  const counted = t.downloads !== undefined;
+  const under = counted
+    ? s.tasks.filter((k) => k.section !== "done" && k.origin.some((o) => o.task === t.ref.id))
+    : [];
+  const st = counted ? listStatusOf(t, under) : statusOf(t, "pane");
+  // Its look-up over, its task has nothing of its own left to pause or
+  // cancel: its downloads do.
+  const ofUnder = useListActions(counted && "ended" in t.state ? t.ref.id : undefined).filter(
+    (a) => a.code === "pause" || a.code === "resume" || a.code === "cancel",
+  );
   const q = questionOf(t);
   const by = byOf(t);
   const run = useAct();
@@ -138,7 +160,10 @@ export function TaskDetails({
   const origin = t.origin.at(-1);
   // The record's own actions, less those its failure already offers and the
   // Choices tab's profile row, which holds the way back to its list's, else its add's profile.
-  const own = t.actions.filter(
+  // A failed list leads with what mends it.
+  const own = (
+    t.state._tag === "failed" ? [...t.actions, ...ofUnder] : [...ofUnder, ...t.actions]
+  ).filter(
     (a) =>
       !isFollow(a) &&
       (t.state._tag !== "failed" || !t.state.failure.actions.some((f) => f.code === a.code)),
@@ -159,9 +184,24 @@ export function TaskDetails({
   const held = w?._tag === "held" ? w.hold : undefined;
   // A wait for its site keeps its card through each try, which leaves the hold.
   const siteWait = siteWaitOf(t);
+  // A list that goes on past its own task's wait has no card for one that asks nothing.
+  const goesPast = counted && st.coded === undefined;
   const hold =
-    siteWait?.hold ?? (held && (asking || x.holdHelp(held) !== undefined) ? held : undefined);
+    siteWait?.hold ??
+    (held && (asking || (!goesPast && x.holdHelp(held) !== undefined)) ? held : undefined);
   const holdActions = hold?.actions ?? [];
+  // The card says the task's own wait, with how far a list is where the
+  // list says that wait too; else that stands above the card.
+  const cardSt = counted && st.coded?.code !== hold?.code ? statusOf(t, "pane") : st;
+  const stateLine = (s: Status) => (
+    <>
+      <p className="flex items-center gap-2 text-sm">
+        <ToneIcon tone={s.tone} />
+        <bdi className="font-medium">{counted && s === st ? listLine(t, st) : statusText(s)}</bdi>
+      </p>
+      <StatusBar s={s} />
+    </>
+  );
   const past = own.find((a) => a.code === "resume_add" || a.code === "resume_downloads");
   const lead = [
     ...(t.state._tag === "failed" ? t.state.failure.actions : []),
@@ -414,6 +454,7 @@ export function TaskDetails({
     >
       {/* Not drawn when it says nothing, so the body meets the header. */}
       <div className="flex flex-col gap-3 p-3 empty:hidden">
+        {hold && !siteWait && cardSt !== st ? stateLine(st) : null}
         {t.state._tag === "failed" && failureCard ? (
           <div className="flex flex-col gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm">
             <p className="flex items-center gap-2 font-medium" role="alert">
@@ -459,11 +500,7 @@ export function TaskDetails({
           />
         ) : hold ? (
           <div className="flex flex-col gap-2 rounded-lg border p-3 text-sm">
-            <p className="flex items-center gap-2">
-              <ToneIcon tone={st.tone} />
-              <bdi className="font-medium">{statusText(st)}</bdi>
-            </p>
-            <StatusBar s={st} />
+            {stateLine(cardSt)}
             {help ? <p className="text-muted-foreground">{help}</p> : null}
             {triedList}
             {fix ? (
@@ -487,13 +524,7 @@ export function TaskDetails({
         ) : st.tone === "lookedUp" || q ? null : (
           // A pasted link's look-up is said on its row in the paste, beside the pane;
           // an open question is the pane itself, and its footer says when it was asked.
-          <>
-            <p className="flex items-center gap-2 text-sm">
-              <ToneIcon tone={st.tone} />
-              <bdi className="font-medium">{statusText(st)}</bdi>
-            </p>
-            <StatusBar s={st} />
-          </>
+          stateLine(st)
         )}
         {origin ? (
           <p className="text-xs text-muted-foreground">

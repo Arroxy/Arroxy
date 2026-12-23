@@ -28,7 +28,14 @@ import { pasteIsOne } from "@/view/paste";
 import { usePasteTasks } from "@/view/pasteTasks";
 import { useText } from "@/i18n";
 import { useActionText } from "@/view/action";
-import { BulkBar, TaskGrid, type Trouble, unreached, useTaskList } from "@/components/task-list";
+import {
+  BulkBar,
+  TaskGrid,
+  type Trouble,
+  unreached,
+  useTaskList,
+  type WholeList,
+} from "@/components/task-list";
 import { questionOf, sections, troubleFixes, troubleStatus } from "@/view/task";
 import { useStatusText } from "@/components/task-bits";
 import { NoticeLine } from "@/components/notice";
@@ -42,6 +49,41 @@ const inTrouble = (t: Task, key: { readonly [k: string]: unknown }) =>
   t.section === key["section"] &&
   t.trouble !== undefined &&
   refKey(t.trouble) === refKey(key["trouble"]);
+
+/**
+ * The lists `tasks` hold, each with what its one row stands for: its
+ * downloads and its own task that haven't ended and don't need the user,
+ * those of a list in it too, the outermost being the link that was added.
+ * `known`: where a list's own record is, which says the row's section.
+ */
+const wholeListsOf = (
+  tasks: ReadonlyArray<Task>,
+  known: ReadonlyArray<Task>,
+): ReadonlyArray<WholeList> => {
+  const by = new Map<string, Array<Task>>();
+  const heads = new Map<string, Task>(known.map((t) => [t.ref.id, t]));
+  for (const t of tasks) {
+    const id = t.origin[0]?.task ?? (t.downloads === undefined ? undefined : t.ref.id);
+    if (id === undefined || t.section === "needsYou") continue;
+    if (heads.get(id)?.downloads?.section === undefined) continue;
+    by.set(id, [...(by.get(id) ?? []), t]);
+  }
+  return [...by].map(([id, of]) => ({
+    id,
+    section: heads.get(id)!.downloads!.section!,
+    tasks: of,
+  }));
+};
+/** The tasks of `shown` whose row stands in a section: a list's all in the one the core gives its row. */
+const placedIn = (shown: ReadonlyArray<Task>, wholes: ReadonlyArray<WholeList>) => {
+  const at = new Map(wholes.flatMap((l) => l.tasks.map((t) => [t.ref.id, l.section] as const)));
+  return (g: string) => shown.filter((t) => (at.get(t.ref.id) ?? t.section) === g);
+};
+/** How many rows and folded downloads a section holds, a list counted once. */
+const countOf = (here: ReadonlyArray<Task>, wholes: ReadonlyArray<WholeList>) => {
+  const inList = new Map(wholes.flatMap((l) => l.tasks.map((t) => [t.ref.id, l.id] as const)));
+  return new Set(here.map((t) => inList.get(t.ref.id) ?? t.ref.id)).size;
+};
 
 export type Filter = "all" | "needsYou" | "inProgress";
 // A section a newer core added shows under none of them.
@@ -76,12 +118,15 @@ export function QueueScreen({
   const [find, setFind] = useState("");
   // Find from anywhere in the window, as Done's and Settings' are.
   const tasks = useMemo(() => s.tasks.filter((t) => t.section !== "done"), [s.tasks]);
-  // A list row's head is its list's task, which may have ended and left the
-  // queue before its entries: read by id, so the row can head with it.
+  // A list's row heads with its list's task, which may have ended and left
+  // the queue before its entries: read by id, so the row can head with it.
   const named = useNamedTasks({
-    ids: [...new Set(tasks.flatMap((t) => t.origin.at(-1)?.task ?? []))],
+    ids: [...new Set(tasks.flatMap((t) => t.origin[0]?.task ?? []))],
   }).tasks;
-  const known = useMemo(() => [...named, ...tasks], [named, tasks]);
+  const known = useMemo(() => {
+    const here = new Set(tasks.map((t) => t.ref.id));
+    return [...tasks, ...named.filter((t) => !here.has(t.ref.id))];
+  }, [named, tasks]);
   // The paused queue's way back, which the banner holds, and what the going
   // queue offers of every download, in the core's order, on the filters' line.
   const resume = s.queue.actions.find((a) => a.code === "resume_downloads");
@@ -126,14 +171,12 @@ export function QueueScreen({
         : filter === "needsYou" && n.needsPerson === true,
   );
   // Each section's tasks as shown, in order.
+  const wholes = wholeListsOf(visible, known);
+  const placed = placedIn(shown, wholes);
   const bySection = sections.flatMap((g) => {
-    const list = shown
-      .filter((t) => t.section === g)
-      .sort((a, b) =>
-        g === "needsYou"
-          ? Number(b.state._tag === "failed") - Number(a.state._tag === "failed")
-          : 0,
-      );
+    const list = placed(g).sort((a, b) =>
+      g === "needsYou" ? Number(b.state._tag === "failed") - Number(a.state._tag === "failed") : 0,
+    );
     return list.length ? [{ g, list }] : [];
   });
   // The troubles the core counts 2 or more of in the sections the filter
@@ -143,7 +186,19 @@ export function QueueScreen({
   const folding = (s.queue.troubles ?? []).filter(
     (c) => c.count >= 2 && inFilter[filter].includes(String(c.key["section"])),
   );
-  const followed = useRefSets(folding.map((c) => c.of));
+  // A list's row stands for its own downloads, so where a trouble holds some
+  // of them its row's set is the rest, never more than it says.
+  const inWhole = new Set(wholes.flatMap((l) => l.tasks.map((t) => t.ref.id)));
+  const setOf = (c: (typeof folding)[number]) => {
+    const of = visible.filter((t) => t.section === c.key["section"] && inTrouble(t, c.key));
+    return of.some((t) => inWhole.has(t.ref.id))
+      ? {
+          _tag: "task" as const,
+          where: { ids: of.flatMap((t) => (inWhole.has(t.ref.id) ? [] : [t.ref.id])) },
+        }
+      : c.of;
+  };
+  const followed = useRefSets(folding.map(setOf));
   const troublesOf = (g: string, here: ReadonlyArray<Task>): ReadonlyArray<Trouble> =>
     folding.flatMap((c, i) =>
       c.key["section"] !== g
@@ -212,8 +267,9 @@ export function QueueScreen({
       label: x.t(`queue.group.${g}`),
       tasks: here,
       warn: g === "needsYou",
-      // The core's count of the section; a Find's, its matches.
-      count: find ? undefined : s.queue.sections?.find((c) => c.key.section === g)?.count,
+      // A list is one of them, however many downloads it holds.
+      count: countOf(here, wholes),
+      lists: wholes,
       // A Find wants rows, so troubles unfold to the rows it matches.
       troubles: find ? undefined : troublesOf(g, here),
       extra:
@@ -248,8 +304,8 @@ export function QueueScreen({
     // Every row, shown or not: a filter or find hiding a row picked whole
     // keeps its pick, which only a row that's gone drops.
     every: sections.map((g) => {
-      const here = visible.filter((t) => t.section === g);
-      return { key: g, tasks: here, troubles: troublesOf(g, here) };
+      const here = placedIn(visible, wholes)(g);
+      return { key: g, tasks: here, troubles: troublesOf(g, here), lists: wholes };
     }),
     all: known,
     selected,

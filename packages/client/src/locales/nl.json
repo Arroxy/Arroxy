@@ -1434,6 +1434,7 @@
   },
   "status": {
     "done": "Voltooid {ended}",
+    "listDone": "{count, number} van {of, number} voltooid",
     "listGoing": "{count, plural, one {Nog # download} other {Nog # downloads}}",
     "conversionFailed": "Converteren van het beeld mislukt",
     "doneMade": "Voltooid {ended} · {height}p {to}, {size}",

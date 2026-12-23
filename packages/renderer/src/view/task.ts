@@ -11,6 +11,7 @@ export type Words = Omit<StatusWords, "t"> & { readonly t: TFunction };
 export {
   bytesText,
   listRowStatusOf,
+  listStatusOf,
   questionOf,
   type Status,
   statusOf,

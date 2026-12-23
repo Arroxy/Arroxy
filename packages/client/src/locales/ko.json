@@ -1434,6 +1434,7 @@
   },
   "status": {
     "done": "{ended}에 완료됨",
+    "listDone": "{of, number}개 중 {count, number}개 완료",
     "listGoing": "{count, plural, other {다운로드 #개 남음}}",
     "conversionFailed": "영상 변환에 실패했습니다",
     "doneMade": "{ended}에 완료됨 · {height}p {to}, {size}",

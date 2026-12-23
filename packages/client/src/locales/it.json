@@ -883,7 +883,7 @@
     "sign_in": "{identity, select, signed_in {Con l'accesso effettuato, {site} ha comunque chiesto a {engine} di effettuare l'accesso.} other {Senza aver effettuato l'accesso, {site} ha chiesto a {engine} di effettuare l'accesso.}}",
     "age": "{identity, select, signed_in {Con l'accesso effettuato, {site} ha detto a {engine} che questo contenuto è soggetto a limiti di età.} other {Senza aver effettuato l'accesso, {site} ha detto a {engine} che questo contenuto è soggetto a limiti di età.}}",
     "members": "{identity, select, signed_in {Con l'accesso effettuato, {site} ha detto a {engine} che questo contenuto è riservato agli account autorizzati dal proprietario.} other {Senza aver effettuato l'accesso, {site} ha detto a {engine} che questo contenuto è riservato agli account autorizzati dal proprietario.}}",
-    "premium": "{identity, select, signed_in {Con l'accesso effettuato, {site} ha detto a {engine} che questo contenuto è riservato agli abbonati Premium.} other {Senza aver effettuato l'accesso, {site} ha detto a {engine} che questo contenuto è riservato agli abbonati Premium.}}",
+    "premium": "{identity, select, signed_in {Accesso eseguito: {site} ha detto a {engine} che questo contenuto è riservato agli abbonati Premium.} other {Accesso non eseguito: {site} ha detto a {engine} che questo contenuto è riservato agli abbonati Premium.}}",
     "private": "{identity, select, signed_in {Con l'accesso effettuato, {site} ha detto a {engine} che questo contenuto è riservato agli account autorizzati dal proprietario.} other {Senza aver effettuato l'accesso, {site} ha detto a {engine} che questo contenuto è riservato agli account autorizzati dal proprietario.}}"
   },
   "failure_said": "{tool} ha segnalato: «{said}»",
@@ -1434,6 +1434,7 @@
   },
   "status": {
     "done": "Completato {ended}",
+    "listDone": "Completato: {count, number} su {of, number}",
     "listGoing": "{count, plural, one {# download rimanente} many {# di download rimanenti} other {# download rimanenti}}",
     "conversionFailed": "Conversione dell'immagine non riuscita",
     "doneMade": "Completato {ended} · {height}p {to}, {size}",

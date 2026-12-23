@@ -609,12 +609,12 @@ test("a list added without starting leads its row's menu with its add's Resume, 
   await expect(row).toContainText(/5 videos · Paused/);
   await row.getByRole("button", { name: "More for this list" }).click();
   await expect(page.getByRole("menuitem").first()).toHaveText("Resume the 5 added together");
-  await expect(page.getByRole("menuitem").nth(1)).toHaveText("Start 5 now");
+  await expect(page.getByRole("menuitem").nth(1)).toHaveText("Start now");
   await expect(
-    page.getByRole("menuitem", { name: "Pause 5: Keeps them paused when you resume" }),
+    page.getByRole("menuitem", { name: "Pause: Keeps them paused when you resume" }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await row.getByRole("button", { name: "Resume the 5 added together" }).click();
   // Let go, none of them waits in Paused any more.
-  await expect(page.locator("[role=row][data-key^='list:paused:']")).toHaveCount(0);
+  await expect(page.getByRole("rowgroup", { name: /^Paused/ })).toHaveCount(0);
 });

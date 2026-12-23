@@ -4,7 +4,7 @@
 // Shows: choices, details, done, settings.
 import path from "node:path";
 import type { Browser, Locator, Page } from "playwright";
-import { Effect, Stream } from "effect";
+import { Effect } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
 import { deep } from "@arroxy/dev/scenarios/failedDownload";
@@ -1232,45 +1232,20 @@ test("a list's Download the rest under its add's pause asks to add them paused, 
   await expect(ask).toHaveCount(0);
   // Its downloads go past the ones it kept, waiting paused.
   await page.getByRole("navigation").getByRole("button", { name: "Downloads" }).click();
-  const rows = page.locator("[role=row][data-key^='list:paused:']");
+  const row = page.locator("[role=row][data-key^='list:']");
+  await expect(row).toContainText(/videos · Paused/);
   await expect
     .poll(async () =>
-      (await rows.allInnerTexts())
-        .map((t) => Number(/(\d+) videos?/.exec(t)?.[1] ?? 0))
-        .reduce((a, b) => a + b, 0),
+      Number(/of ([\d,]+) videos/.exec(await row.innerText())?.[1]?.replace(",", "") ?? 0),
     )
     .toBeGreaterThan(KEPT);
 });
 
-/**
- * Waits until a download a list brought is in Downloading, as the core's
- * watch reports it: a list's look-ups go before its downloads, so one still
- * being listed may bring dozens before the first starts, for longer than a
- * click waits.
- */
-const untilOneOfAListStarts = (data: string) =>
-  Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const s = yield* connect(data, "cli");
-        yield* s.watch({ of: { _tag: "task", where: { section: ["downloading"] } } } as never).pipe(
-          Stream.filter(
-            (e: any) =>
-              e._tag === "record" &&
-              e.record.section === "downloading" &&
-              e.record.origin.length > 0,
-          ),
-          Stream.runHead,
-        );
-      }),
-    ),
-  );
-
-// quarantine: on Windows, where a loaded runner failed it again after the drive check's fix: its last click gave the list's first download, which starts behind the list's look-ups, Playwright's 10 s; it now waits for the core to say one started, not yet tried on Windows; the flaky-test item for it names this test.
+// quarantine: on Windows, where a loaded runner failed it again after the drive check's fix: its last click gave the list's first download, which started behind the list's look-ups, Playwright's 10 s; it now waits for no download to start, not yet tried on Windows; the flaky-test item for it names this test.
 test.skipIf(process.platform === "win32")(
   "a list's Download the rest, said yes to, lists on; its row picked alone stays picked whole as its downloads come and go, until a pick of another makes a bulk selection",
   async () => {
-    const { page, scenario } = await journey(browser, "kept-first");
+    const { page } = await journey(browser, "kept-first");
     const { details } = await openKeptList(page);
     const bar = selectedBar(page);
     await details.getByRole("button", { name: "Download the rest" }).click();
@@ -1278,49 +1253,45 @@ test.skipIf(process.platform === "win32")(
       .getByRole("group", { name: "Start an unknown number of downloads?" })
       .getByRole("button", { name: "Start them" })
       .click();
-    // Its downloads go past the ones it kept: more than that not done yet, across
-    // the sections of Downloads they are in. The scenario holds this one list;
-    // its rows are found by their kind, as its title shows as its link while it
-    // looks the list up again.
+    // The scenario holds this one list; its row is found by its kind, as its
+    // title shows as its link while it looks the list up again.
     await page.getByRole("navigation").getByRole("button", { name: "Downloads" }).click();
-    const rows = page.locator("[role=row][data-key^='list:']");
+    const row = page.locator("[role=row][data-key^='list:']");
+    // A row picked alone stays picked whole as its downloads come and go: more
+    // than the ones it kept are done as the list is listed and they start.
+    await row.click();
     await expect
       .poll(async () =>
-        (await rows.allInnerTexts())
-          .map((t) => Number(/(\d+) videos?/.exec(t)?.[1] ?? 0))
-          .reduce((a, b) => a + b, 0),
+        Number(
+          /([\d,]+)(?: of [\d,]+)? videos/.exec(await row.innerText())?.[1]?.replace(",", "") ?? 0,
+        ),
       )
       .toBeGreaterThan(KEPT);
-    // A row picked alone stays picked whole as its downloads come and go:
-    // In line changes as the list is listed and its downloads start.
-    const waiting = page.locator("[role=row][data-key^='list:inLine:']");
-    await waiting.click();
-    const was = /\d+ videos?/.exec(await waiting.innerText())?.[0] ?? "";
-    await expect(waiting).not.toContainText(new RegExp(`(?<!\\d)${was}`));
-    await expect(waiting).toHaveAttribute("aria-selected", "true");
+    await expect(row).toHaveAttribute("aria-selected", "true");
     await expect(bar).toHaveCount(0);
-    // A Cmd/Ctrl pick of another row makes it a bulk selection.
-    await untilOneOfAListStarts(scenario.data);
+    // A Cmd/Ctrl pick of one of its downloads makes it a bulk selection.
+    await row.getByRole("button", { name: "Show its downloads" }).click();
     await page
-      .locator("[role=row][data-key^='list:downloading:']")
+      .locator("[role=row][data-key]:not([data-key^='list:'])")
+      .first()
       .click({ modifiers: ["ControlOrMeta"] });
     await expect(bar).toBeVisible();
   },
 );
 
-test("a list's row whose list task ended, which left Downloads, names its list and, picked alone, opens its details with no bulk bar, which say how many of its downloads are left, and Find finds it by its list's name; once its last download is done the row is gone with no bulk bar, and its details stay open, saying Finished", async () => {
+test("a list's row whose list task ended, which left Downloads, names its list and, picked alone, opens its details with no bulk bar, which say how many of its downloads are done, and Find finds it by its list's name; once its last download is done the row is gone with no bulk bar, and its details stay open, saying Finished", async () => {
   const { page, scenario } = await journey(browser, "list-downloading");
   const bar = page.getByRole("toolbar", { name: "Selected downloads" });
   const details = page.getByRole("complementary", {
     name: /^(Download details|Choose from the |Download this video)/,
   });
   const find = page.getByRole("textbox", { name: "Find a download" });
-  const downloading = page.locator("[role=row][data-key^='list:downloading:']");
+  const downloading = page.locator("[role=row][data-key^='list:']");
   await expect(downloading).toContainText("Fixture playlist");
   await downloading.click();
   await expect(details.getByRole("heading", { name: "Fixture playlist" })).toBeVisible();
   // Its task ended once it listed them, but one of its downloads still runs.
-  await expect(details.getByText("1 download left")).toBeVisible();
+  await expect(details.getByText("4 of 5 videos · Downloading")).toBeVisible();
   await expect(bar).toHaveCount(0);
   await find.fill("Fixture playlist");
   await expect(downloading).toBeVisible();
@@ -1330,19 +1301,17 @@ test("a list's row whose list task ended, which left Downloads, names its list a
   await expect(downloading).toHaveCount(0);
   await expect(bar).toHaveCount(0);
   await expect(details.getByRole("heading", { name: "Fixture playlist" })).toBeVisible();
-  await expect(details.getByText(/^Finished /)).toBeVisible();
+  await expect(details.getByText(/^5 videos · Finished /)).toBeVisible();
 });
 
 // Bug: one link's downloads split across Downloading and In line showed
 // as two rows each saying "1 item", as if each were the whole list.
-test("each section's row of a list says how many of the list's downloads it holds, out of all the list has, while one still goes", async () => {
+test("a list's one row in Downloads says how many of its downloads are done, and its row in Done how many it holds, out of all the list has, while one still goes", async () => {
   const { page, scenario } = await journey(browser, "list-downloading");
   const rows = page
     .locator("[role=row][data-key^='list:']")
     .filter({ hasText: "Fixture playlist" });
-  await expect(rows.and(page.locator("[data-key^='list:downloading:']"))).toContainText(
-    /1 of 5 videos · /,
-  );
+  await expect(rows).toContainText("4 of 5 videos · Downloading");
   await page.getByRole("navigation").getByRole("button", { name: /^Done/ }).click();
   await expect(rows).toContainText(/4 of 5 videos · Finished/);
   // Once the last is done, its row in Done holds them all.
@@ -1376,30 +1345,92 @@ test("in Done, a list's row picked alone shows no bulk bar while a search hides 
   await expect(done).toHaveAttribute("aria-selected", "true");
 });
 
-test("a list's row picked alone, gone while its download is paused, comes back unpicked once its details closed", async () => {
+test("a list's row says how many of its downloads need the user, which stand for themselves in Needs you under its name, and once no other is left its details say what they wait for and its row comes back when they go on", async () => {
+  const { page, scenario } = await journey(browser, "fresh", { everything: true });
+  // Two of the playlist's videos only an account sees.
+  await scenario.pull("edit-list", "playlist", "insert", "s001", "s002");
+  await scenario.pull("stall", "p001");
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const c = yield* connect(scenario.data, "cli");
+        yield* c.call("add", {
+          inputs: [{ _tag: "link", url: "http://fixture.test/list/playlist" }],
+          profile: "builtin.everything",
+          choices: { entries: "all" },
+        } as never);
+      }),
+    ),
+  );
+  const row = page.locator("[role=row][data-key^='list:']");
+  await expect(row).toContainText("4 of 7 videos · Downloading · 2 need you");
+  const needsYou = page.getByRole("rowgroup", { name: /^Needs you/ });
+  await expect(needsYou).toContainText("2 downloads");
+  await row.click();
+  const details = page.getByRole("complementary", { name: /^Download details/ });
+  await scenario.pull("unstall", "p001");
+  await expect(row).toHaveCount(0);
+  await expect(needsYou).toContainText("2 downloads · Fixture playlist");
+  await expect(details.getByText(/^5 of 7 videos · Waiting for a sign-in/)).toBeVisible();
+  await needsYou.getByRole("button", { name: "Show these downloads" }).click();
+  await expect(
+    needsYou
+      .locator("[data-key]:not([data-key^='trouble:'])")
+      .filter({ hasText: /Waiting for a sign-in.*· Fixture playlist/ }),
+  ).toHaveCount(2);
+  await scenario.pull("stall", "s001");
+  await scenario.pull("sign-in", "someone");
+  await expect(row).toContainText("6 of 7 videos · Downloading");
+  await expect(needsYou).toHaveCount(0);
+});
+
+// Bug: a list's downloads stood in a row for each section, so none of them
+// paused or cancelled the whole list.
+test("a list's row pauses the whole list by its button, moving to Paused still picked, and resumes it; Cancel in its details cancels what is left of it and keeps what is done", async () => {
   const { page, scenario } = await journey(browser, "list-downloading");
-  const bar = page.getByRole("toolbar", { name: "Selected downloads" });
   const details = page.getByRole("complementary", {
     name: /^(Download details|Choose from the |Download this video)/,
   });
-  const downloading = page.locator("[role=row][data-key^='list:downloading:']");
-  const paused = page.locator("[role=row][data-key^='list:paused:']");
-  await downloading.click();
-  await expect(details.getByRole("heading", { name: "Fixture playlist" })).toBeVisible();
-  await downloading.getByRole("button", { name: "More for this list" }).click();
-  await page.getByRole("menuitem", { name: /^Pause/ }).click();
-  await expect(paused).toBeVisible();
-  await expect(downloading).toHaveCount(0);
-  await details.getByRole("button", { name: "Close details" }).click();
-  await expect(details).toHaveCount(0);
+  const inSection = (name: string) =>
+    page.getByRole("rowgroup", { name: new RegExp(`^${name}`) }).locator("[data-key^='list:']");
+  const row = page.locator("[role=row][data-key^='list:']");
+  await row.click();
+  await expect(inSection("Downloading")).toBeVisible();
+  await row.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(inSection("Paused")).toContainText("4 of 5 videos · Paused");
+  await expect(row).toHaveAttribute("aria-selected", "true");
+  await expect(details.getByText("4 of 5 videos · Paused")).toBeVisible();
   // The resumed request starts at or before the scenario's stall at 1024
   // bytes, which meets only a request sending past it: stall it further on.
   await scenario.pull("stall", "p001", "2048");
-  await paused.getByRole("button", { name: "More for this list" }).click();
-  await page.getByRole("menuitem", { name: /^Resume/ }).click();
-  await expect(downloading).toBeVisible();
-  await expect(downloading).toHaveAttribute("aria-selected", "false");
-  await expect(bar).toHaveCount(0);
+  await row.getByRole("button", { name: "Resume", exact: true }).click();
+  await expect(row).toContainText("4 of 5 videos · Downloading");
+  await details.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: /^Cancel/ }).click();
+  await expect(row).toHaveCount(0);
+  await page.getByRole("navigation").getByRole("button", { name: /^Done/ }).click();
+  await expect(row).toContainText("4 videos · Finished");
+});
+
+test("a list's downloads still share one row once the list itself is removed", async () => {
+  const { page, scenario } = await journey(browser, "list-downloading");
+  const row = page.locator("[role=row][data-key^='list:']");
+  await expect(row).toContainText("Fixture playlist");
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const c = yield* connect(scenario.data, "cli");
+        const { records }: any = yield* c.call("find", {
+          of: { _tag: "task", where: {} },
+        } as never);
+        yield* c.call("remove", {
+          batch: records.flatMap((r: any) => (r.downloads ? [{ ref: r.ref }] : [])),
+        } as never);
+      }),
+    ),
+  );
+  await expect(row).toContainText("A list");
+  await expect(row).toContainText("1 download");
 });
 
 test("a download from a list names that list and its place in it in its details", async () => {

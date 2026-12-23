@@ -12332,6 +12332,12 @@
       },
       "review": "ok",
       "back": "the site's address in file names (its short name now appears there, as in youtube)"
+    },
+    "status.listDone": {
+      "hash": "8e1c36d6d79aa7de",
+      "meaning": "f261446489977d1b",
+      "review": "ok",
+      "back": "Completed: {count, number} out of {of, number}"
     }
   },
   "renderer": {
@@ -26108,7 +26114,7 @@
     }
   },
   "models": {
-    "review": "opus",
+    "review": "gpt-6.2-sol",
     "translate": "default"
   },
   "glossary": {

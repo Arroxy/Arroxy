@@ -35,7 +35,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { StatusBar, Thumb, ToneIcon, useStatusText } from "@/components/task-bits";
+import {
+  StatusBar,
+  Thumb,
+  ToneIcon,
+  useCountLine,
+  useListLine,
+  useStatusText,
+} from "@/components/task-bits";
 import { Hinted, isCut } from "@/components/hint";
 import { keysText } from "@/components/shortcut";
 import { keysOf, useArea, useCommand } from "@/commands/dispatch";
@@ -50,11 +57,12 @@ import {
   type Task,
   type WriteReport,
   useNamedTasks,
+  usePaged,
   useSetActions,
   useStore,
 } from "@/store";
 import { useText } from "@/i18n";
-import { useAct, useActionText, useOpenFile } from "@/view/action";
+import { useAct, useActionText, useListActions, useOpenFile } from "@/view/action";
 import { placeActions, type Placing, shownActions } from "@/view/bar";
 import { heldWhy, isHeld } from "@/view/held";
 import { cn } from "@/lib/utils";
@@ -75,6 +83,7 @@ import {
   filesGone,
   hasTitle,
   listRowStatusOf,
+  listStatusOf,
   questionOf,
   rowNoticeOf,
   statusOf,
@@ -203,6 +212,23 @@ export type Group = {
   readonly omitSite?: boolean;
   /** The troubles the core counts among its tasks, each folding its tasks into one row. */
   readonly troubles?: ReadonlyArray<Trouble> | undefined;
+  /**
+   * The lists whose one row stands in the group, each for all of its
+   * downloads still to come, whatever their sections; without it, a list
+   * has a row in each group its downloads are in.
+   */
+  readonly lists?: ReadonlyArray<WholeList> | undefined;
+};
+
+/**
+ * A list Downloads shows as one row: its task's id, the section the core
+ * gives its row, and its downloads that haven't ended, its own task among
+ * them until it ends.
+ */
+export type WholeList = {
+  readonly id: string;
+  readonly section: string;
+  readonly tasks: ReadonlyArray<Task>;
 };
 
 /**
@@ -231,6 +257,8 @@ type QRow = ListRowKey &
   (
     | {
         readonly task: Task;
+        /** The list it came from, where its row names it. */
+        readonly from?: Task;
         readonly nested?: boolean;
         readonly listTask?: undefined;
         readonly trouble?: undefined;
@@ -240,12 +268,19 @@ type QRow = ListRowKey &
         readonly listTask: string;
         readonly head?: Task;
         readonly kids: ReadonlyArray<Task>;
+        /**
+         * One row for the whole list, not for its downloads in one group;
+         * what of it needs the user, which stands for itself in Needs you.
+         */
+        readonly whole?: ReadonlyArray<Task>;
         readonly trouble?: undefined;
       }
     | {
         readonly task?: undefined;
         readonly listTask?: undefined;
         readonly trouble: Trouble;
+        /** The one list all its tasks came from, where its row names it. */
+        readonly from?: Task;
         readonly kids: ReadonlyArray<Task>;
       }
   );
@@ -261,26 +296,92 @@ function rowsOf(
   all: ReadonlyArray<Task>,
   expanded: ReadonlySet<string>,
   troubles: ReadonlyArray<Trouble> = [],
+  lists?: ReadonlyArray<WholeList>,
+  finished: ReadonlyArray<Task> = [],
 ): QRow[] {
   const out: QRow[] = [];
+  // Each list's one row stands where its first task in the group would.
+  const wholes = new Map((lists ?? []).flatMap((l) => l.tasks.map((t) => [t.ref.id, l] as const)));
+  const placed = new Set<string>();
+  // The one list `of` all came from, where a list's one row leaves them out:
+  // their rows name it, so a person looking for the list finds them.
+  const listNamed = (of: ReadonlyArray<Task>): { readonly from?: Task } => {
+    const id = lists === undefined ? undefined : of[0]?.origin[0]?.task;
+    const from =
+      id !== undefined && of.every((k) => k.origin[0]?.task === id)
+        ? all.find((k) => k.ref.id === id)
+        : undefined;
+    return from === undefined ? {} : { from };
+  };
   // Each trouble 2 or more of whose tasks show folds them, first in the
   // group, in the core's order; one shown alone stays its own row.
   const folded = new Set<string>();
   for (const tr of troubles) {
     const ids = new Set(tr.tasks.map((t) => t.ref.id));
-    const kids = list.filter((t) => ids.has(t.ref.id) && !folded.has(t.ref.id));
+    const kids = list.filter(
+      (t) => ids.has(t.ref.id) && !folded.has(t.ref.id) && !wholes.has(t.ref.id),
+    );
     if (tr.count < 2 || kids.length < 2) continue;
     for (const k of kids) folded.add(k.ref.id);
-    out.push({ key: tr.key, ids: kids.map((k) => k.ref.id), trouble: tr, kids });
+    // A list's row says its own trouble, so the trouble's counts the rest.
+    const trouble = lists === undefined ? tr : { ...tr, count: kids.length };
+    out.push({
+      key: tr.key,
+      ids: kids.map((k) => k.ref.id),
+      trouble,
+      kids,
+      ...listNamed(kids),
+    });
     if (expanded.has(tr.key))
-      for (const k of kids) out.push({ key: k.ref.id, ids: [k.ref.id], task: k, nested: true });
+      for (const k of kids)
+        out.push({
+          key: k.ref.id,
+          ids: [k.ref.id],
+          task: k,
+          nested: true,
+          ...listNamed([k]),
+        });
   }
   const seen = new Set<string>();
   for (const t of list) {
     if (folded.has(t.ref.id)) continue;
-    const from = t.origin.at(-1)?.task;
+    const whole = wholes.get(t.ref.id);
+    if (whole !== undefined) {
+      if (placed.has(whole.id)) continue;
+      placed.add(whole.id);
+      const key = `list:${whole.id}`;
+      const head = all.find((k) => k.ref.id === whole.id);
+      const kids = whole.tasks.filter((k) => k.ref.id !== whole.id);
+      out.push({
+        key,
+        ids: whole.tasks.map((k) => k.ref.id),
+        kids,
+        listTask: whole.id,
+        whole: all.filter(
+          (k) =>
+            k.section === "needsYou" && (k.origin[0]?.task === whole.id || k.ref.id === whole.id),
+        ),
+        ...(head ? { head } : {}),
+      });
+      // Open: what is still to come, those that run first, then as the list
+      // orders them, and what finished after it, the latest first.
+      if (expanded.has(key))
+        for (const k of [
+          ...kids.toSorted(byComing),
+          ...finished
+            .filter((f) => f.origin[0]?.task === whole.id)
+            .toSorted((a, b) => endOf(b).localeCompare(endOf(a))),
+        ])
+          out.push({ key: k.ref.id, ids: [k.ref.id], task: k, nested: true });
+      continue;
+    }
+    // In Downloads a video of a list that needs the user stands for itself,
+    // naming its list.  The rest of a list with no row of its own, as one
+    // whose task was removed, share a row in each group.
+    const from =
+      lists === undefined || t.section !== "needsYou" ? t.origin.at(-1)?.task : undefined;
     if (!from) {
-      out.push({ key: t.ref.id, ids: [t.ref.id], task: t });
+      out.push({ key: t.ref.id, ids: [t.ref.id], task: t, ...listNamed([t]) });
       continue;
     }
     if (seen.has(from)) continue;
@@ -301,6 +402,20 @@ function rowsOf(
   }
   return out;
 }
+
+const comingOrder = ["downloading", "inLine", "paused"];
+/** Orders a list's downloads still to come: by section, then by their places in it, a nested list's within that list's own. */
+const byComing = (a: Task, b: Task) => {
+  const placed = (t: Task) => t.origin.map((o) => o.numbers.place ?? Number.MAX_SAFE_INTEGER);
+  const [x, y] = [placed(a), placed(b)];
+  const at = x.findIndex((n, i) => n !== y[i]);
+  return (
+    comingOrder.indexOf(a.section ?? "") - comingOrder.indexOf(b.section ?? "") ||
+    (at < 0 ? x.length - y.length : x[at]! - (y[at] ?? 0))
+  );
+};
+
+const endOf = (t: Task) => ("ended" in t.state ? t.state.ended : "");
 
 const same = (ids: ReadonlyArray<string>, set: ReadonlySet<string>) =>
   ids.length === set.size && ids.every((id) => set.has(id));
@@ -332,6 +447,7 @@ export function useTaskList({
     readonly key: string;
     readonly tasks: ReadonlyArray<Task>;
     readonly troubles?: ReadonlyArray<Trouble> | undefined;
+    readonly lists?: ReadonlyArray<WholeList> | undefined;
   }>;
   all: ReadonlyArray<Task>;
   selected: string | undefined;
@@ -351,13 +467,32 @@ export function useTaskList({
       }),
     ],
   });
-  const known = [...all, ...elsewhere.tasks.filter((t) => !read.has(t.ref.id))];
+  // What each open list's one row has finished, which left Downloads.
+  const openLists = groups.flatMap((g) =>
+    (g.lists ?? []).flatMap((l) => (expanded.has(`list:${l.id}`) ? [l.id] : [])),
+  );
+  const finished = usePaged<Task>(
+    openLists.length > 0
+      ? { _tag: "task", where: { origin: openLists.sort(), state: ["done"], listTask: false } }
+      : undefined,
+    "added",
+    1000,
+  )?.records.filter((t) => !read.has(t.ref.id));
+  const known = [
+    ...all,
+    ...(finished ?? []),
+    ...elsewhere.tasks.filter(
+      (t) => !read.has(t.ref.id) && !finished?.some((f) => f.ref.id === t.ref.id),
+    ),
+  ];
   const shown = groups.map((g) => ({
     ...g,
-    rows: rowsOf(g.key, g.tasks, known, expanded, g.troubles),
+    rows: rowsOf(g.key, g.tasks, known, expanded, g.troubles, g.lists, finished),
   }));
   const rows = shown.flatMap((g) => g.rows);
-  const everyRow = every.flatMap((g) => rowsOf(g.key, g.tasks, known, expanded, g.troubles));
+  const everyRow = every.flatMap((g) =>
+    rowsOf(g.key, g.tasks, known, expanded, g.troubles, g.lists, finished),
+  );
   const kept = prune(chosen, (id) => !elsewhere.complete || known.some((t) => t.ref.id === id));
   // A pick the core no longer has goes for good, so a later read can't bring it back.
   useEffect(() => {
@@ -614,6 +749,7 @@ export function TaskGrid({
                             index={index}
                             row={r}
                             trouble={r.trouble}
+                            from={r.from}
                             open={list.expanded.has(r.key)}
                             picked={isPicked(sel, r)}
                             whole={same(r.ids, sel.picked)}
@@ -627,6 +763,7 @@ export function TaskGrid({
                             index={index}
                             row={r}
                             t={r.task}
+                            from={r.from}
                             nested={r.nested}
                             on={selected === r.task.ref.id}
                             byDay={!!g.byDay}
@@ -648,6 +785,7 @@ export function TaskGrid({
                             row={r}
                             head={r.head}
                             kids={r.kids}
+                            whole={r.whole}
                             open={list.expanded.has(r.key)}
                             on={
                               selected === r.listTask &&
@@ -876,6 +1014,7 @@ function RowFrame({
 function ListRow({
   head,
   kids,
+  whole,
   open,
   on,
   onToggle,
@@ -883,15 +1022,28 @@ function ListRow({
 }: RowProps & {
   head: Task | undefined;
   kids: ReadonlyArray<Task>;
+  whole: ReadonlyArray<Task> | undefined;
   open: boolean;
   on: boolean;
   onToggle: () => void;
 }) {
   const x = useText();
   const status = useStatusText();
+  const line = useCountLine();
+  const listLine = useListLine();
   const label = useActionText();
   const run = useRun();
-  const set = useSetActions(kids.map((k) => k.ref.id));
+  const ofKids = useSetActions(whole ? [] : kids.map((k) => k.ref.id));
+  // The whole list's takes its downloads that wait for the user too.
+  const ofWhole = useListActions(whole ? p.row.listTask : undefined);
+  // Until its look-up ends, the whole list's actions are its own task's,
+  // which reach what it added and what it still adds; then its downloads'.
+  const goes =
+    whole !== undefined &&
+    head !== undefined &&
+    !("ended" in head.state) &&
+    head.section !== "needsYou";
+  const set = goes ? head.actions : whole ? ofWhole : ofKids;
   // Entries one pause holds, their add's or the queue's: as each entry's row
   // does, the button is the way past it, the menu leads with that and then
   // Start now, and the set's Pause says it keeps them paused past it, since
@@ -904,7 +1056,7 @@ function ListRow({
       a.code,
       (a.call as { batch?: ReadonlyArray<{ ref?: unknown }> }).batch?.[0]?.ref,
     ]);
-  const pasts = kids.map(pastOf);
+  const pasts = (goes ? [head] : kids).map(pastOf);
   const past =
     pasts[0] !== undefined && pasts.every((a) => a !== undefined && refOf(a) === refOf(pasts[0]!))
       ? pasts[0]
@@ -913,8 +1065,25 @@ function ListRow({
   const actions = past
     ? [past, ...(startNow ? [startNow] : []), ...set.filter((a) => a !== startNow)]
     : set;
-  const button = past ?? startNow;
-  const ButtonIcon = past ? (actionIcons[past.code] ?? Zap) : Zap;
+  // The whole list's row leads with its pause, which holds what the list
+  // still adds too, or, all of it paused, with its resume; either where it
+  // offers only that one.
+  // A row of what finished speaks for the downloads done, not for the
+  // cancelled beside them, and says of how many while some still go, or
+  // once some failed.
+  const done = kids.filter((k) => k.state._tag === "done");
+  const said = done.length > 0 ? done : kids;
+  const { total = 0, done: allDone = 0 } = head?.downloads ?? {};
+  const of = head?.going?.own ?? (total > allDone ? total : undefined);
+  const doing = whole ? listStatusOf(head, [...kids, ...whole]) : listRowStatusOf(head, said[0]!);
+  const button =
+    past ??
+    (whole
+      ? (head?.downloads?.section === "paused" ? ["resume", "pause"] : ["pause", "resume"])
+          .map((code) => set.find((a) => a.code === code))
+          .find((a) => a !== undefined)
+      : startNow);
+  const ButtonIcon = button ? (actionIcons[button.code] ?? Zap) : Zap;
   const title = head ? titleOf(head) : x.t("queue.aList");
   return (
     <RowFrame
@@ -947,24 +1116,16 @@ function ListRow({
           </span>
         </span>
         <span className="block truncate text-xs text-muted-foreground">
-          {/* Its downloads in this section, by what its site calls its entries once its record says,
-              out of all its own when some are in another section. */}
-          {(() => {
-            const going = head?.going?.own;
-            const part = going !== undefined && going > kids.length;
-            const values = {
-              count: kids.length,
-              status: status(listRowStatusOf(head, kids[0]!)),
-              ...(part ? { total: going } : {}),
-            };
-            return head?.summary?.list
-              ? x.t(part ? "queue.listRowPartOf" : "queue.listRowOf", {
-                  ...values,
-                  entryWord: head.summary.list.entryWord,
-                })
-              : x.t(part ? "queue.listRowPart" : "queue.listRow", values);
-          })()}
+          {/* The whole list: how far it is.  In Done: how many it holds, of how many. */}
+          {whole ? listLine(head, doing) : line(head, said.length, of, status(doing))}
+          {whole !== undefined && whole.length > 0 ? (
+            <span className="text-warning">
+              {" "}
+              {x.t("done.also", { what: x.t("nav.needYou", { count: whole.length }) })}
+            </span>
+          ) : null}
         </span>
+        {whole ? <StatusBar s={doing} className="mt-1 pe-8" /> : null}
       </span>
       {/* While several are selected, the selection's bar holds the actions. */}
       {button && !p.bulk ? (
@@ -1010,12 +1171,14 @@ function ListRow({
  */
 function TroubleRow({
   trouble,
+  from,
   open,
   whole,
   onToggle,
   ...p
 }: RowProps & {
   trouble: Trouble;
+  from: Task | undefined;
   open: boolean;
   whole: boolean;
   onToggle: () => void;
@@ -1093,6 +1256,7 @@ function TroubleRow({
           {until
             ? x.t("queue.troubleCountUntil", { count: trouble.count, until: x.due(until) })
             : x.t("queue.troubleCount", { count: trouble.count })}
+          <FromList from={from} />
         </span>
       </span>
       {buttons
@@ -1123,6 +1287,17 @@ function TroubleRow({
   );
 }
 
+/** The list a row's downloads came from, by its name, after what the row says. */
+function FromList({ from }: { from: Task | undefined }) {
+  const x = useText();
+  return from === undefined ? null : (
+    <span className="min-w-0 truncate">
+      {" "}
+      <bdi>{x.t("done.also", { what: titleOf(from) })}</bdi>
+    </span>
+  );
+}
+
 // A download row's actions the list's keys run on the row focus is on, with those keys.
 const rowKeys = { open_file: keysOf("row.open"), show_folder: keysOf("row.reveal") };
 
@@ -1140,6 +1315,7 @@ const quick = new Set([
 
 export function TaskRow({
   t,
+  from,
   on,
   nested,
   byDay,
@@ -1149,6 +1325,7 @@ export function TaskRow({
   ...p
 }: RowProps & {
   t: Task;
+  from: Task | undefined;
   on: boolean;
   nested: boolean | undefined;
   byDay: boolean;
@@ -1239,6 +1416,7 @@ export function TaskRow({
             // Cut where the row is narrow, as beside the details: whole under the pointer.
             title={inDone ? undefined : statusText(s, "relative")}
           />
+          <FromList from={from} />
           {/* The uploader and the site, each a whole field: one line high and clipped, so a
               field that doesn't fit wraps out of sight, the site first, rather than shrinking
               to its dot and an ellipsis.  The empty first item is the line's, which lets the

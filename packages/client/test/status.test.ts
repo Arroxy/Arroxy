@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   listRowStatusOf,
+  listStatusOf,
   statusOf,
   statusText,
   type Task,
@@ -97,6 +98,110 @@ it("a list's row says when the list finished, as its details do, once the list a
   // A list still walking has no `going` yet: its row says its download's end.
   const walking = entry({ _tag: "active" });
   expect(statusText(x, listRowStatusOf(walking, done))).toBe("Finished at 2026-11-30T10:10:00Z");
+});
+
+// Bug: a list's downloads moved between waiting, looking up and downloading
+// every few seconds, and its rows said each in turn, never how far it was.
+it("a list's one row says Downloading while any of it goes or only waits for its site's pace, else why it stands still, a pause or what holds it, whatever needs the user beside it, and its look-up before its first download", () => {
+  const x = words(en);
+  const task = (state: object, more: object = {}) =>
+    ({ state, notices: [], steps: [], actions: [], ...more }) as unknown as Task;
+  const held = (
+    code: string,
+    message: string,
+    movedBy = "arroxy",
+    section = "inLine",
+    more: object = {},
+  ) =>
+    task(
+      {
+        _tag: "queued",
+        wait: { _tag: "held", hold: { code, message, movedBy, params: {}, ...more } },
+      },
+      { section },
+    );
+  const now = Date.parse("2026-11-30T10:00:00Z");
+  const spaced = (until?: string) =>
+    held("pacing", "Spacing requests", "arroxy", "inLine", {
+      params: { site: "fake.test", cap: until === undefined },
+      ...(until === undefined ? {} : { until }),
+    });
+  const fetching = task(
+    { _tag: "active" },
+    {
+      section: "downloading",
+      steps: [{ id: "f", kind: "fetch", state: "running", progress: { done: 1, total: 2 } }],
+    },
+  );
+  const paced = spaced("2026-11-30T10:00:06Z");
+  const cooling = held("cooldown", "fake.test asked to slow down");
+  const signIn = held("sign_in", "Needs a sign-in", "person", "needsYou");
+  const paused = task(
+    { _tag: "queued", wait: { _tag: "paused", by: "task" } },
+    { section: "paused" },
+  );
+  const failed = task(
+    { _tag: "failed", ended: "2026-11-30T10:00:00Z", failure: { code: "gone", message: "Gone" } },
+    { section: "needsYou" },
+  );
+  const walking = (done: number, total?: number) =>
+    task(
+      { _tag: "active" },
+      { downloads: { done, ...(total === undefined ? {} : { total }) }, section: "downloading" },
+    );
+  const says = (head: Task, of: ReadonlyArray<Task>) => {
+    const s = listStatusOf(head, of, now);
+    return [statusText(x, s), s.tone, s.ratio];
+  };
+  expect(says(walking(0, 60), [])).toEqual(["Looking up the link", "lookingUp", 0]);
+  // Its bar moves with the video that downloads, half of it in here.
+  expect(says(walking(14, 60), [fetching, paced, paused, signIn])).toEqual([
+    "Downloading",
+    "running",
+    14.5 / 60,
+  ]);
+  expect(says(walking(14, 60), [paced, cooling])).toEqual(["Downloading", "running", 14 / 60]);
+  expect(says(walking(14), [])).toEqual(["Downloading", "running", undefined]);
+  // Its look-up goes on, its own requests filling the site's cap, or beside
+  // those that need the user.
+  expect(says(walking(14, 60), [spaced()])[0]).toBe("Downloading");
+  expect(says(walking(14, 60), [signIn])[0]).toBe("Downloading");
+  expect(says(walking(0, 60), [signIn])[0]).toBe("Looking up the link");
+  const done = task(
+    { _tag: "done", ended: "2026-11-30T10:00:00Z" },
+    { downloads: { done: 1, total: 3 }, going: { count: 2, own: 3, of: {} } },
+  );
+  expect(says(done, [paused, paused])).toEqual(["Paused", "paused", 1 / 3]);
+  expect(says(done, [paused, cooling])[1]).toBe("waiting");
+  expect(says(done, [paused, signIn])[1]).toBe("person");
+  // Waits that hold it for longer say so: another list's downloads at the
+  // site's cap, a signed-in account's hour, its turn behind other downloads.
+  expect(says(done, [spaced()])[1]).toBe("waiting");
+  expect(says(done, [spaced("2026-11-30T10:40:00Z")])[1]).toBe("waiting");
+  const turn = task({ _tag: "queued", wait: { _tag: "turn" } }, { section: "inLine" });
+  expect(says(done, [turn])[0]).not.toBe("Downloading");
+  // Nothing left to come, a failed one still in its total: it ended, and
+  // no bar stands short of its end.
+  expect(says(done, [failed])[2]).toBeUndefined();
+});
+
+it("in the command line a list says how many of its downloads are done, of how many", () => {
+  const x = words(en);
+  const list = (state: object, done: number, total?: number) =>
+    ({
+      state,
+      downloads: { done, ...(total === undefined ? {} : { total }) },
+      ...("ended" in state ? { going: { count: 2, own: 3, of: {} } } : {}),
+      notices: [],
+      steps: [],
+      actions: [],
+    }) as unknown as Task;
+  const ended = { _tag: "done", ended: "2026-11-30T10:00:00Z" };
+  expect(statusText(x, statusOf(list(ended, 14, 60)))).toBe("14 of 60 done");
+  expect(statusText(x, statusOf(list({ _tag: "active" }, 14, 60)))).toBe("14 of 60 done");
+  expect(statusText(x, statusOf(list({ _tag: "active" }, 0, 60)))).toBe("Looking up the link");
+  // Its downloads can't be counted: how many are left.
+  expect(statusText(x, statusOf(list(ended, 1)))).toBe("2 downloads left");
 });
 
 it("a looked-up live stream says it is live to watch, not ready to download, which a video or premiere that isn't live says", () => {

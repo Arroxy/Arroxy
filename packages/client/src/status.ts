@@ -82,6 +82,79 @@ export const listRowStatusOf = (head: Task | undefined, first: Task): Status =>
     ? statusOf(head)
     : statusOf(first);
 
+// A wait between two of a site's requests this short is no news: a list
+// goes on through it.
+const SHORT_SPACING = 2 * 60_000;
+// Whether a list's download goes on as it is: it runs, or waits only for a
+// moment, its next step's turn or its site's spacing; not for the site's cap,
+// which other downloads hold, or for an account's hour to pass.
+const goesOn = (t: Task, now: number): boolean => {
+  const w = waitOf(t);
+  if (w === undefined) return true;
+  if (w._tag === "turn") return t.section === "downloading";
+  return (
+    w._tag === "held" &&
+    w.hold.code === "pacing" &&
+    w.hold.until !== undefined &&
+    Date.parse(w.hold.until) - now < SHORT_SPACING
+  );
+};
+
+/**
+ * What a list does now, as its one row in Downloads and its details say:
+ * of its own task `head` and its unended or failed downloads, the first of
+ * these that holds.  Downloading, while one goes on (`goesOn`); Paused, once
+ * all that is to come is; that its look-up goes on, whose own requests may be
+ * what its downloads wait for; what holds those that wait for no person; else
+ * what the user must do, so a list that stands still says why.
+ * With how far it is, for its bar: the downloads done, and of those that
+ * run now the part that is in.
+ */
+export const listStatusOf = (
+  head: Task | undefined,
+  downloads: ReadonlyArray<Task>,
+  now = Date.now(),
+): Status => {
+  const going = downloads.filter((t) => unended(t) !== undefined);
+  const own = head !== undefined && unended(head) !== undefined ? [head] : [];
+  const { done = 0, total } = head?.downloads ?? {};
+  const part = going.reduce((n, t) => n + Math.min(1, statusOf(t).ratio ?? 0), 0);
+  const far =
+    total && going.length + own.length > 0 ? { ratio: Math.min(1, (done + part) / total) } : {};
+  const moves = (t: Task) => goesOn(t, now);
+  const paused = (t: Task) => waitOf(t)?._tag === "paused";
+  const { ratio: _, ...said } = ((): Status => {
+    const toGo = going.filter((t) => t.section !== "needsYou");
+    if (toGo.some(moves)) return { tone: "running", key: "status.downloading" };
+    const all = [...going, ...own];
+    if (all.length > 0 && all.every(paused))
+      return all.every((t) => (waitOf(t) as { readonly by?: unknown }).by === "queue")
+        ? statusOf(all[0]!)
+        : { tone: "paused", key: "status.paused" };
+    if (own.some(moves))
+      return done > 0
+        ? { tone: "running", key: "status.downloading" }
+        : { tone: "lookingUp", key: "status.lookingUp" };
+    const waits = toGo.find((t) => !paused(t));
+    if (waits !== undefined) return statusOf(waits);
+    const stuck = own.find((t) => !paused(t)) ?? going.find((t) => !paused(t)) ?? head;
+    return stuck === undefined ? { tone: "running", key: "status.downloading" } : statusOf(stuck);
+  })();
+  return { ...said, ...far };
+};
+
+// How far a list's task is by its own record alone, once the core counts
+// what it keeps.
+const listDone = ({ downloads: d }: Task): Status | undefined =>
+  d?.total
+    ? {
+        tone: "running",
+        key: "status.listDone",
+        values: { count: d.done, of: d.total },
+        ratio: Math.min(1, d.done / d.total),
+      }
+    : undefined;
+
 /**
  * The task's status line: `row` for its row in a list, `pane` for the top of
  * its pane, which also names what a conversion makes.
@@ -91,7 +164,9 @@ export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
   // A list done with its entries' tasks still going reads as going, never
   // Finished, as the core counts them.
   if (s._tag === "done" && t.going !== undefined)
-    return { tone: "running", key: "status.listGoing", values: { count: t.going.count } };
+    return (
+      listDone(t) ?? { tone: "running", key: "status.listGoing", values: { count: t.going.count } }
+    );
   if (s._tag === "done") return doneOf(t, s.ended, where);
   if (s._tag === "cancelled")
     return { tone: "cancelled", key: "status.cancelled", values: { ended: s.ended } };
@@ -159,6 +234,12 @@ export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
       ...(others > 0 ? { values: { others } } : sized ? { values: sized } : {}),
       ...(ratio !== undefined ? { ratio } : {}),
     };
+  // A list whose first downloads are done while its later entries are looked
+  // up at the site's pace: how far it is.
+  if (t.downloads?.done && goesOn(t, Date.now())) {
+    const far = listDone(t);
+    if (far !== undefined) return far;
+  }
   // Waiting for the processor's or the graphics card's slot: in line behind
   // the conversions the core counts ahead.
   if (w?._tag === "held" && w.ahead !== undefined)

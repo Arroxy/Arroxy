@@ -1434,6 +1434,7 @@
   },
   "status": {
     "done": "完成於 {ended}",
+    "listDone": "已完成 {count, number} 個，共 {of, number} 個",
     "listGoing": "{count, plural, other {還剩 # 項下載}}",
     "conversionFailed": "畫面轉換失敗",
     "doneMade": "完成於 {ended} · {height}p {to}，{size}",

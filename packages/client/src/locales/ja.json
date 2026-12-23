@@ -1434,6 +1434,7 @@
   },
   "status": {
     "done": "{ended}に完了",
+    "listDone": "{of, number}件中{count, number}件完了",
     "listGoing": "{count, plural, other {残り # 件のダウンロード}}",
     "conversionFailed": "映像の変換に失敗しました",
     "doneMade": "{ended}に完了・{height}p {to}、{size}",

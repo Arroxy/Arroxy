@@ -954,7 +954,7 @@ test("Add without starting, on Download's arrow, asks the yes to an unknown numb
   await ask.getByRole("button", { name: "Add them paused" }).click();
   await showsDetails(details);
   await expect(
-    started(page, "Fixture uncounted playlist").getByText(/^\d+ videos · Paused/),
+    page.getByRole("rowgroup", { name: /^Paused/ }).getByText("Fixture uncounted playlist"),
   ).toBeVisible();
 });
 
@@ -1040,16 +1040,13 @@ test("a list's Download that would start an unknown number of downloads, said ye
   const { page } = await journey(browser, "uncounted-question");
   const details = await openDetails(page);
   const ask = details.getByRole("group", { name: "Start an unknown number of downloads?" });
-  // The list's row in line: it shows in each section its downloads are in.
-  const inLine = page
-    .locator("[role=row][data-key^='list:inLine:']")
-    .filter({ hasText: "Fixture uncounted playlist" })
-    .filter({ hasText: /\d+ videos/ });
-  await expect(inLine).toHaveCount(0);
+  // How many of its videos are done: its site says no count to be out of.
+  const going = started(page, "Fixture uncounted playlist").getByText(/\d+ videos? · Downloading/);
+  await expect(going).toHaveCount(0);
   await details.getByRole("button", { name: "Download", exact: true }).click();
   await ask.getByRole("button", { name: "Start them" }).click();
   await showsDetails(details);
-  await expect(inLine).toBeVisible();
+  await expect(going).toBeVisible();
 });
 
 test("a pick made while a list's answer asks the yes to its size drops the ask, which was of the picks before it", async () => {

@@ -1434,6 +1434,7 @@
   },
   "status": {
     "done": "完成于 {ended}",
+    "listDone": "已完成 {count, number} 个，共 {of, number} 个",
     "listGoing": "{count, plural, other {还剩 # 个下载}}",
     "conversionFailed": "画面转换失败",
     "doneMade": "完成于 {ended} · {height}p {to}，{size}",

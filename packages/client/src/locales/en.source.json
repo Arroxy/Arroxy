@@ -4906,6 +4906,10 @@
       "text": "Finished {ended}",
       "note": "Status line of a finished download. {ended} is when it finished, a relative time or date such as 'today at 14:05'."
     },
+    "listDone": {
+      "text": "{count, number} of {of, number} done",
+      "note": "Status line of a playlist, channel or other list in the command line while its videos are downloaded: {count} is how many of them have finished downloading, {of} how many it downloads in all, such as '14 of 60 done'."
+    },
     "listGoing": {
       "text": "{count, plural, one {# download left} other {# downloads left}}",
       "note": "Status line of a playlist, channel or other list whose videos were all added as downloads of their own, while some of them haven't finished yet (they may be downloading, waiting or paused). {count} is how many haven't finished, at least one. Shown instead of 'Finished' until the last one ends."

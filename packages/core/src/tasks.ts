@@ -1561,9 +1561,9 @@ const askingLane: Lane = "question";
 // work folder, or has its waiting step withdrawn from the Dispatcher, and is
 // readied when nothing pauses it.  An entry's task copies its list's task's
 // want record, stamp included (`addEntryTask`); a list's task paused by its
-// own want doesn't end until it is resumed, and its Resume or Start now also
-// writes that want on every task under it still holding the pause it copied
-// (`writeWant`).  A paused list still finishes looking up what its answer
+// own want doesn't end until it is resumed.  Its Pause and Cancel go to the
+// tasks under it too, and its Resume or Start now to each still holding the
+// pause it copied (`writeWant`).  A paused list still finishes looking up what its answer
 // kept: the entry probes of the rows the answer kept run through the pause,
 // or start after it, and decide their entries when they end, since deciding
 // is not downloading; every other probe of the walk stays held until Resume.
@@ -2015,6 +2015,8 @@ export const makeTasks = (
         yield* tell(w, next);
       }
     }).pipe(Effect.orDie);
+  // Set below, with the sections it reads.
+  let listsTold: (id: string) => Effect.Effect<void> = () => Effect.void;
   const lookUpAddOf = (task: string) =>
     Effect.map(
       sql.unsafe<{ key: string }>(
@@ -2077,7 +2079,10 @@ export const makeTasks = (
         Effect.gen(function* () {
           for (const k of counted) changes.set(k, yield* mark);
           yield* events.publishAll(all);
-          for (const k of counted) yield* tell(k, new Set());
+          for (const k of counted) {
+            yield* tell(k, new Set());
+            yield* listsTold(k);
+          }
         }),
       );
       return true;
@@ -9487,25 +9492,31 @@ export const makeTasks = (
   // ---- Writes: choices, versions, restarts, wants and removal, on one
   // task, a set or an add.
 
-  // A want lifting a task's pause also lifts the pause each task under it
-  // copied (`pausedOf`).
+  // A want written on a list's task also goes to the unended downloads under
+  // it: Pause to each not paused already, Cancel to all, and a want lifting
+  // its pause to those that copied that pause (`pausedOf`).
   const writeWant = (id: string, want: TaskWant, session: Session) =>
     Effect.gen(function* () {
       const was = yield* taskRow(id);
       const at = yield* stamp;
       yield* setWant(id, want, at, session);
-      if (was?.want !== "paused" || (want !== "go" && want !== "now")) return;
+      // One paused by itself stays paused past the list's Resume; one the
+      // list paused takes each new pause of the list's, stamp included.
+      const copied = (t: TaskRow) =>
+        t.want === "paused" &&
+        t.want_at === was?.want_at &&
+        t.want_device === was.want_device &&
+        t.want_client === was.want_client;
+      const reaches = (t: TaskRow) =>
+        want === "cancelled"
+          ? t.want !== "cancelled"
+          : want === "paused"
+            ? t.want !== "cancelled" && (t.want !== "paused" || copied(t))
+            : was?.want === "paused" && copied(t);
       for (const u of yield* lists.under([id])) {
         if (u === id) continue;
         const t = yield* taskRow(u);
-        if (
-          t !== undefined &&
-          t.ended === null &&
-          t.want === "paused" &&
-          t.want_at === was.want_at &&
-          t.want_device === was.want_device &&
-          t.want_client === was.want_client
-        )
+        if (t !== undefined && t.ended === null && reaches(t))
           yield* locked(u)(setWant(u, want, at, session));
       }
     });
@@ -9776,7 +9787,8 @@ export const makeTasks = (
       if (t === undefined) return;
       if (t.ended !== null || !finishingMove(t)) return yield* removeNow(id);
       removing.add(id);
-      yield* writeWant(id, "cancelled", session);
+      // It alone: what a removed list added goes on by itself.
+      yield* setWant(id, "cancelled", yield* stamp, session);
     });
   // A task its cancel leaves unended, its move to finish, goes once it ends.
   const removeNow = (id: string): Effect.Effect<void, unknown> =>
@@ -14341,6 +14353,28 @@ export const makeTasks = (
               WHERE d.walk_task = ${t.id} AND NOT (x.end_state = 'done' AND EXISTS (
                 SELECT 1 FROM tasks_decisions k
                 WHERE k.walk_task = x.id AND k.decision = 'kept' AND k.task IS NOT NULL))`)[0]!.n;
+      // How far a list is and where its row stands (contract
+      // `TaskRecord.downloads`), from the first download it adds, whatever
+      // became of its own task since; before that, once nothing is asked of
+      // it.  Its total is what its walk keeps, so none while a question or a
+      // failure leaves that open.  Not on a record read for a
+      // hold on it, as an entry's waiting for its day, which shows only its
+      // moves: that section reads the entry's own hold.
+      const walked =
+        via.size === 0 && t.ended === null && !quiet && question === undefined && isListTask(t)
+          ? yield* walkContext(t.id)
+          : undefined;
+      const settled = walked !== undefined || (via.size === 0 && t.headed === 1);
+      const adds =
+        settled ||
+        (via.size === 0 &&
+          (yield* sql`SELECT 1 FROM tasks_decisions
+            WHERE walk_task = ${t.id} AND decision = 'kept' AND task IS NOT NULL LIMIT 1`).length >
+            0);
+      const counts = adds ? yield* lists.downloadsUnder(t.id, walked) : undefined;
+      const far = settled || counts === undefined ? counts : { done: counts.done };
+      const rowIn = far && (yield* listSection(t.id, section, far.done));
+      const downloads = far && { ...far, ...(rowIn === undefined ? {} : { section: rowIn }) };
       const ns = yield* sql<{ id: string; code: string; params: string; at: number }>`
         SELECT id, code, params, at FROM tasks_notices
         WHERE task = ${t.id} AND epoch = ${t.epoch} AND dismissed IS NULL`;
@@ -14512,6 +14546,7 @@ export const makeTasks = (
                 },
               },
             }),
+        ...(downloads === undefined ? {} : { downloads }),
         ...(quiet ? { quietLookUp: true as const } : {}),
         ...(quiet && t.unticked === 1 ? { unticked: true as const } : {}),
         added: stampOf(t.added, a.device, a.client),
@@ -14984,20 +15019,24 @@ export const makeTasks = (
   const inHistory = (t: TaskFacts) => endedSection(t) === "done" || t.headed === 1;
   // An unended task's section and trouble, or a failed one's, read from
   // its record, again only when it changed.
+  const placed = (id: string, epoch: number) => {
+    const p = sectioned.get(id);
+    return p !== undefined && p.at === (changes.get(id) ?? 0) && p.epoch === epoch ? p : undefined;
+  };
   const placeOfFacts = (t: TaskFacts) =>
     Effect.gen(function* () {
       const at = changes.get(t.id) ?? 0;
-      const cached = sectioned.get(t.id);
-      if (cached !== undefined && cached.at === at && cached.epoch === t.epoch) return cached;
+      const cached = placed(t.id, t.epoch);
+      if (cached !== undefined) return cached;
       const r = yield* taskRecord(t.id, false);
-      const placed = {
+      const place = {
         at,
         epoch: t.epoch,
         v: t.ended === null ? r?.section : endedSection(t),
         trouble: r === undefined ? undefined : troubleOf(r.state as Obj),
       };
-      if (yield* keeps(at)) sectioned.set(t.id, placed);
-      return placed;
+      if (yield* keeps(at)) sectioned.set(t.id, place);
+      return place;
     });
   const sectionOfFacts = (t: TaskFacts) =>
     Effect.gen(function* () {
@@ -15013,6 +15052,43 @@ export const makeTasks = (
       ? Effect.succeed(undefined)
       : Effect.map(placeOfFacts(t), (p) => p.trouble);
   const needsPersonOf = (t: TaskFacts) => Effect.map(sectionOfFacts(t), (s) => s === "needsYou");
+  // Where the one row of a list whose own task is in `own` stands, `done`
+  // of its downloads done (ARCHITECTURE.md, Waits, "A list is one row in
+  // Downloads").
+  const listSection = (
+    id: string,
+    own: TaskSection | undefined,
+    done: number,
+  ): Effect.Effect<TaskSection | undefined, unknown> =>
+    Effect.gen(function* () {
+      if (own === "downloading") return own;
+      const toCome = new Set<TaskSection | undefined>(own === "done" ? [] : [own]);
+      for (const u of yield* lists.unendedUnder(id)) {
+        // Its facts are read only where its section isn't known: a list may
+        // hold thousands, and changes with each of them.
+        const known = placed(u.id, u.epoch);
+        const [f] =
+          known === undefined ? yield* readFacts(`${withFacts} WHERE t.id = ?`, [u.id]) : [];
+        const s = known !== undefined ? known.v : f && (yield* sectionOfFacts(f));
+        if (s === "downloading") return s;
+        toCome.add(s);
+      }
+      if (toCome.has("inLine")) return done > 0 ? "downloading" : "inLine";
+      return toCome.has("paused") ? "paused" : undefined;
+    });
+  // Each unended task a list added, by the section the lists above it were
+  // last told, and tells them where a change moves it to another.
+  const toldIn = new Map<string, TaskSection | undefined>();
+  listsTold = (id) =>
+    Effect.gen(function* () {
+      const up = yield* ancestorsOf(id);
+      const t = up.length === 0 ? undefined : yield* taskRow(id);
+      const now_ = t === undefined ? undefined : yield* sectionOfFacts(t);
+      if (now_ === toldIn.get(id)) return;
+      if (t === undefined || t.ended !== null) toldIn.delete(id);
+      else toldIn.set(id, now_);
+      yield* publishTasks(up);
+    }).pipe(Effect.orDie);
 
   // What the queue's record takes from Tasks: its want, its actions, the
   // tasks' counts by state and by section, quiet look-ups left out as the
