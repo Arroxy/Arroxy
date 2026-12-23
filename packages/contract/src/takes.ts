@@ -61,6 +61,7 @@ export const takes = {
     "a letter, digit or named key with primary and shift or alt, but not keys other apps use, such as redo; F1–F24 may stand alone; the core refuses more on its own OS",
   ),
   zoom_percent: e("a zoom in percent, {min} to {max}", { min: Schema.Int, max: Schema.Int }),
+  text_size: e("a text size in pixels, {min} to {max}", { min: Schema.Int, max: Schema.Int }),
   // Degrees on OKLCH's wheel.
   accent_hue: e("a colour's hue in degrees, {min} (teal) to {max} (rose)", {
     min: Schema.Int,

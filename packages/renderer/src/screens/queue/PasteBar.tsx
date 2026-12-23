@@ -560,7 +560,10 @@ export function AddFrame({
       <div className="@container/paste flex flex-col gap-2 rounded-[10px] border bg-card p-2 pt-1">
         {/* The field pads itself, so what follows comes 4 px closer. */}
         <div className="-mb-1 flex items-start gap-2 ps-1.5">
-          <LinkIcon className="mt-1.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <LinkIcon
+            className="mt-[calc(0.625rem*var(--text-scale,1)-0.25rem)] size-4 shrink-0 text-muted-foreground"
+            aria-hidden
+          />
           {field}
           {trailing}
         </div>
@@ -584,7 +587,7 @@ export function LinkField({
       ref={ref}
       aria-label={x.t("add.label")}
       dir="auto"
-      className="max-h-17 min-h-0 resize-none rounded-none border-0 bg-transparent px-0 py-1 text-[15px] leading-5 break-all shadow-none placeholder:indent-0.5 focus-visible:ring-0 dark:bg-transparent"
+      className="max-h-[calc(3lh+0.5rem)] min-h-0 resize-none rounded-none border-0 bg-transparent px-0 py-1 text-md leading-[calc(4/3)] break-all shadow-none placeholder:indent-0.5 focus-visible:ring-0 dark:bg-transparent"
       {...props}
     />
   );
@@ -670,7 +673,7 @@ export function AddFoot({
   const wide = empty && !says;
   return (
     <div className="flex flex-col gap-x-3 gap-y-1 @2xl/paste:min-h-8 @2xl/paste:flex-row @2xl/paste:items-center">
-      {wide ? null : <div className="min-h-4 min-w-0 flex-1">{says}</div>}
+      {wide ? null : <div className="min-h-[calc(1rem*var(--words))] min-w-0 flex-1">{says}</div>}
       <div className={cn("grid min-w-0 gap-2 @sm/paste:grid-cols-2", wide && "flex-1")}>
         {children}
       </div>

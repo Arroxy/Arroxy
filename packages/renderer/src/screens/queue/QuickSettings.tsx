@@ -444,7 +444,7 @@ function ValueLink({
         render={
           <Button
             variant="link"
-            className="h-auto rounded-sm p-0 text-sm font-normal whitespace-nowrap decoration-primary/50 decoration-dotted underline underline-offset-4 hover:bg-primary/10 hover:decoration-solid focus-visible:bg-primary/15 focus-visible:ring-0"
+            className="h-auto min-h-0 rounded-sm p-0 text-sm font-normal whitespace-nowrap decoration-primary/50 decoration-dotted underline underline-offset-4 hover:bg-primary/10 hover:decoration-solid focus-visible:bg-primary/15 focus-visible:ring-0"
             aria-label={x.t("add.line.changed", { name: r.name, value: r.text })}
           />
         }

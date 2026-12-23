@@ -523,7 +523,7 @@ export function Feedback({ form, onClose }: { form: FeedbackForm; onClose: () =>
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <Button
               variant="link"
-              className="h-auto p-0 text-xs font-normal text-inherit underline underline-offset-2"
+              className="h-auto min-h-0 p-0 text-xs font-normal text-inherit underline underline-offset-2"
               aria-expanded={contents}
               onClick={() => setContents(!contents)}
             >

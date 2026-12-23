@@ -164,7 +164,7 @@ export function PathText({ path, copy: copyable = true }: { path: string; copy?:
           <code
             tabIndex={0}
             dir="ltr"
-            className="inline-flex max-w-full min-w-0 rounded-sm align-bottom font-mono text-xs leading-5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="inline-flex max-w-full min-w-0 rounded-sm align-bottom font-mono text-xs leading-[calc(5/3)] outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           />
         }
       >

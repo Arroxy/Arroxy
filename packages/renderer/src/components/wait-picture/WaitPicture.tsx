@@ -177,7 +177,7 @@ export function WaitPicture({
       {says ? (
         <span
           title={says.whole}
-          className="absolute inset-x-0 -bottom-2 mx-auto w-fit max-w-full truncate rounded-full border bg-card px-3 py-0.5 text-[13px] leading-5 font-semibold tabular-nums"
+          className="absolute inset-x-0 -bottom-2 mx-auto w-fit max-w-full truncate rounded-full border bg-card px-3 py-0.5 text-[calc(0.8125rem*var(--text-scale,1))] leading-[calc(20/13)] font-semibold tabular-nums"
         >
           {says.whole ? (
             <>

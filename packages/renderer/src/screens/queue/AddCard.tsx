@@ -261,7 +261,7 @@ export function AddCard({
       aria-label={x.t("add.card.label")}
       aria-busy={looking}
       aria-describedby={statusId}
-      className="relative flex h-17 items-center gap-3 overflow-hidden rounded-md bg-muted/40 px-2 py-1 @2xl/paste:h-13"
+      className="relative flex h-[calc(0.5rem+3.75rem*var(--words))] items-center gap-3 overflow-hidden rounded-md bg-muted/40 px-2 py-1 @2xl/paste:h-[calc(0.5rem+2.75rem*var(--words))]"
     >
       {picture || (t && !looking) ? (
         picture ? (
@@ -293,19 +293,26 @@ export function AddCard({
         {untitled ? (
           <>
             {had?.title === undefined ? (
-              <bdi dir="ltr" className="block h-5 truncate font-mono leading-5">
+              <bdi
+                dir="ltr"
+                className="block h-[1lh] shrink-0 truncate font-mono leading-[calc(5/3)]"
+              >
                 {link}
               </bdi>
             ) : (
-              <span className="block h-5 truncate text-sm leading-5 font-medium text-foreground">
+              <span className="block h-[1lh] shrink-0 truncate text-sm font-medium text-foreground">
                 <bdi>{had.title}</bdi>
               </span>
             )}
             {idle && verdict ? (
               <>
                 {/* The looked-up card's line of facts, so the title keeps its place. */}
-                <span className="h-4 @2xl/paste:hidden" aria-hidden />
-                <span id={statusId} role="status" className="flex h-6 items-center">
+                <span className="h-[1lh] shrink-0 @2xl/paste:hidden" aria-hidden />
+                <span
+                  id={statusId}
+                  role="status"
+                  className="flex h-[calc(1.5rem*var(--words))] items-center"
+                >
                   <VerdictNote v={verdict} show={show} />
                 </span>
               </>
@@ -313,8 +320,8 @@ export function AddCard({
               <span
                 id={statusId}
                 className={cn(
-                  "block leading-4",
-                  quiet ? "line-clamp-2 h-8" : "h-4 truncate @2xl/paste:h-6 @2xl/paste:leading-6",
+                  "block shrink-0",
+                  quiet ? "line-clamp-2 h-[2lh]" : "h-[1lh] truncate @2xl/paste:leading-[2]",
                   !cue && !quiet && "invisible",
                 )}
               >
@@ -326,12 +333,18 @@ export function AddCard({
               </span>
             )}
             {idle ? null : (
-              <span className={cn("@2xl/paste:hidden", quiet ? "h-2" : "h-6")} aria-hidden />
+              <span
+                className={cn(
+                  "@2xl/paste:hidden",
+                  quiet ? "h-[calc(0.5rem*var(--words))]" : "h-[calc(1.5rem*var(--words))]",
+                )}
+                aria-hidden
+              />
             )}
           </>
         ) : (
           <>
-            <span className="block h-5 truncate text-sm leading-5 font-medium text-foreground">
+            <span className="block h-[1lh] shrink-0 truncate text-sm font-medium text-foreground">
               {named?.title !== undefined ? (
                 <bdi>{named.title}</bdi>
               ) : stands && had.title !== undefined ? (
@@ -342,10 +355,10 @@ export function AddCard({
             </span>
             {/* The facts and the note: a line each where the card is narrow, else one line, whose
                 note keeps its words first. */}
-            <div className="flex min-w-0 flex-col @2xl/paste:h-6 @2xl/paste:flex-row @2xl/paste:items-center @2xl/paste:gap-6">
+            <div className="flex min-w-0 flex-col @2xl/paste:h-[calc(1.5rem*var(--words))] @2xl/paste:flex-row @2xl/paste:items-center @2xl/paste:gap-6">
               <span
                 className={cn(
-                  "block h-4 min-w-0 truncate leading-4 @2xl/paste:empty:hidden",
+                  "block h-[1lh] min-w-0 truncate @2xl/paste:empty:hidden",
                   quiet && "@max-2xl/paste:hidden",
                 )}
               >
@@ -353,9 +366,10 @@ export function AddCard({
               </span>
               <span
                 className={cn(
-                  "flex h-6 min-w-0 items-center gap-1.5 whitespace-nowrap @2xl/paste:shrink-0",
+                  "flex h-[calc(1.5rem*var(--words))] min-w-0 items-center gap-1.5 whitespace-nowrap @2xl/paste:shrink-0",
                   facts ? "@2xl/paste:max-w-3/4" : "@2xl/paste:max-w-full",
-                  quiet && "@max-2xl/paste:h-10 @max-2xl/paste:items-start @max-2xl/paste:pt-1",
+                  quiet &&
+                    "@max-2xl/paste:h-[calc(2.5rem*var(--words))] @max-2xl/paste:items-start @max-2xl/paste:pt-1",
                 )}
               >
                 {note}

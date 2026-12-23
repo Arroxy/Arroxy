@@ -105,6 +105,8 @@ const deviceNames = {
   darkTheme: "dark_theme",
   contrast: "contrast",
   accent: "accent",
+  font: "font",
+  textSize: "text_size",
   language: "language",
   zoom: "zoom",
   clipboardWatch: "clipboard_watch",

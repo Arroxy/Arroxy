@@ -351,7 +351,7 @@ export function ProfileSwitcher({
               <span
                 aria-hidden
                 className={cn(
-                  "shrink-0 truncate rounded-full border px-1.5 text-xs leading-5",
+                  "shrink-0 truncate rounded-full border px-1.5 text-xs leading-[calc(5/3)]",
                   own.chip.site
                     ? "border-site/50 text-site"
                     : "border-border text-muted-foreground",
@@ -411,7 +411,7 @@ export function ProfileSwitcher({
                   {" "}
                   <Button
                     variant="link"
-                    className="h-auto p-0 text-xs"
+                    className="h-auto min-h-0 p-0 text-xs"
                     onClick={() => {
                       setOpen(false);
                       edit("defaults");
@@ -465,7 +465,7 @@ export function ProfileSwitcher({
                 ))}
               </div>
             ) : (
-              <ul className="grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-2">
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,calc(11.5rem*var(--words))),1fr))] gap-2">
                 {shown.map((q) => item(q))}
               </ul>
             )}

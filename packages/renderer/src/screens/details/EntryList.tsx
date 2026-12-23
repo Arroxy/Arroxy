@@ -192,9 +192,12 @@ const columnsOf = (
   { id: "title", accessorFn: (e) => e.title ?? "" },
   { id: "profile", accessorFn: profileOf, filterFn: "equals", enableGlobalFilter: false },
 ];
-const rowHeight = 44;
-/** The least the list keeps of its pane, whatever else the pane holds: a few rows and the rest row. */
-const leastRoom = rowHeight * 5;
+/** A row's height in px: 44, or what its two lines need in larger words. */
+const useRowHeight = () => {
+  const { textSize, zoom } = useStore().prefs;
+  // The lines are 1.25 and 1 rem of words at 14 px, with a quarter rem over and under them.
+  return Math.ceil(0.16 * zoom * Math.max(2.75, 0.5 + 2.25 * (textSize / 14)));
+};
 
 // A joined toggle's half that shrinks with its track, its words wrapping.
 const shrinks = "h-auto min-h-7 min-w-0 shrink py-1 whitespace-normal";
@@ -541,6 +544,9 @@ export function EntryList({
   const listRef = useRef<HTMLDivElement>(null);
   const findRef = useRef<HTMLInputElement>(null);
   const tickRef = useRef<HTMLButtonElement>(null);
+  const rowHeight = useRowHeight();
+  // The least the list keeps of its pane, whatever else the pane holds: a few rows and the rest row.
+  const leastRoom = rowHeight * 5;
   const v = useVirtualizer({
     count: shown.length,
     getScrollElement: () => scroller.current,
@@ -553,6 +559,7 @@ export function EntryList({
       return at < 0 || drawn.includes(at) ? drawn : [...drawn, at].sort((a, b) => a - b);
     },
   });
+  useLayoutEffect(() => v.measure(), [v, rowHeight]);
   // The list takes the room its pane leaves after everything else in it, and
   // scrolls inside it; a shorter list takes only its rows, so what is spare
   // lies after it, never between it and the choices below.
@@ -573,7 +580,7 @@ export function EntryList({
     watch.observe(host);
     for (const child of host.children) watch.observe(child);
     return () => watch.disconnect();
-  }, [drawn]);
+  }, [drawn, leastRoom]);
   const of = p.total ?? (restOf ? undefined : listedCount);
   const tickedWords =
     count.total === undefined
@@ -923,6 +930,7 @@ export function EntryList({
                             }
                           : undefined
                       }
+                      height={it.size}
                       top={it.start}
                       index={it.index}
                       pick={pick}
@@ -1021,7 +1029,7 @@ function EntryThumb({ e }: { e: Entry }) {
     >
       {url ? <img src={url} alt="" className="absolute inset-0 size-full object-cover" /> : null}
       {e.duration ? (
-        <span className="absolute end-0.5 bottom-0.5 rounded-sm bg-black/70 px-0.5 text-[11px] leading-3.5 text-white tabular-nums">
+        <span className="absolute end-0.5 bottom-0.5 rounded-sm bg-black/70 px-0.5 text-2xs leading-[calc(14/11)] text-white tabular-nums">
           {x.length(e.duration)}
         </span>
       ) : null}
@@ -1035,6 +1043,7 @@ function EntryRow({
   byYou,
   positions,
   profile,
+  height,
   top,
   index,
   pick,
@@ -1052,6 +1061,7 @@ function EntryRow({
         readonly onPick: (key: ProfileKey) => void;
       }
     | undefined;
+  height: number;
   top: number;
   /** Its place among the list's rows, drawn or not, from 0. */
   index: number;
@@ -1097,7 +1107,7 @@ function EntryRow({
       })}
       // Not while it offers a profile, which may keep it: a disabled row's menu would be too.
       aria-disabled={e.out && !profile ? true : undefined}
-      style={{ position: "absolute", top, insetInline: 0, height: rowHeight }}
+      style={{ position: "absolute", top, insetInline: 0, height }}
       onClick={(ev) => pick(e.id, ev.shiftKey ? "range" : "toggle")}
       className={cn(
         "flex cursor-default items-center gap-3 border-b px-3 text-sm select-none hover:bg-muted/50 focus-visible:-outline-offset-1 focus-visible:outline-1 focus-visible:outline-ring focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:ring-inset",
@@ -1108,7 +1118,7 @@ function EntryRow({
       <div role="gridcell" className="flex min-w-0 flex-1 items-center gap-3 @max-sm/rows:gap-2">
         <CheckMark checked={ticked} className={cn(e.out && "opacity-40")} />
         {positions ? (
-          <span className="w-7 shrink-0 text-end text-xs text-muted-foreground tabular-nums @min-[34rem]/rows:w-10">
+          <span className="w-[calc(1.75rem*var(--words))] shrink-0 text-end text-xs text-muted-foreground tabular-nums @min-[34rem]/rows:w-[calc(2.5rem*var(--words))]">
             {x.number(e.position)}
           </span>
         ) : null}
@@ -1202,7 +1212,7 @@ function EntryRow({
             ) : null}
           </span>
         ) : date && !e.out ? (
-          <span className="w-24 shrink-0 text-end text-xs text-muted-foreground @max-[34rem]/rows:hidden">
+          <span className="w-[calc(6rem*var(--words))] shrink-0 text-end text-xs text-muted-foreground @max-[34rem]/rows:hidden">
             {x.age(date)}
           </span>
         ) : null}
@@ -1259,7 +1269,7 @@ function TickStrip({
       onClose();
     }
   };
-  const field = "h-7 w-16 text-center text-xs";
+  const field = "h-7 w-[calc(4rem*var(--words))] text-center text-xs";
   return (
     <div className="flex flex-col gap-1 text-xs">
       <div className="flex flex-wrap items-center gap-1.5">

@@ -273,7 +273,7 @@ export function PartPicker({
       </Label>
       <Input
         id={`${id}-${end}`}
-        className="h-8 w-28 font-mono tabular-nums"
+        className="h-8 w-[calc(7rem*var(--words))] font-mono tabular-nums"
         dir="ltr"
         inputMode="decimal"
         autoComplete="off"
@@ -403,7 +403,7 @@ export function PartPicker({
                   <span className="truncate" title={c.title}>
                     {names[i]!.title}
                   </span>
-                  <span className="w-16 text-end text-muted-foreground tabular-nums">
+                  <span className="w-[calc(4rem*var(--words))] text-end text-muted-foreground tabular-nums">
                     {show(c.start)}
                   </span>
                   <span className="w-14 text-end text-muted-foreground tabular-nums">
@@ -621,7 +621,7 @@ function Timeline({
               {chapters.length &&
               (c.end - c.start) / L > 0.03 &&
               ((c.end - c.start) / L) * room >= 24 ? (
-                <span className="pointer-events-none absolute start-1 top-1 text-[11px] text-foreground/80 tabular-nums">
+                <span className="pointer-events-none absolute start-1 top-1 text-2xs text-foreground/80 tabular-nums">
                   {labels[i]!.slice(0, 3)}
                 </span>
               ) : null}

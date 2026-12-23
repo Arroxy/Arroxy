@@ -31,9 +31,9 @@ export function Hinted({
         side={side}
         className="flex items-center gap-2"
         style={{
-          maxWidth: hintBox.width,
+          maxWidth: `calc(${hintBox.width}px * var(--text-scale))`,
           paddingInline: hintBox.padding / 2,
-          fontSize: hintBox.fontSize,
+          fontSize: `max(10px, calc(${hintBox.fontSize}px * var(--text-scale)))`,
         }}
       >
         {/* A long path or link breaks anywhere rather than overflowing. */}

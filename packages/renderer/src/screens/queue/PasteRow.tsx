@@ -53,7 +53,7 @@ export function VerdictNote({
           <Button
             variant="link"
             size="xs"
-            className="h-auto p-0 text-xs"
+            className="h-auto min-h-0 p-0 text-xs"
             aria-label={x.t("add.showInDownloads")}
             onClick={() => show(v.task)}
           >
@@ -64,7 +64,7 @@ export function VerdictNote({
       {again ? (
         <>
           <span aria-hidden>·</span>
-          <Button variant="link" size="xs" className="h-auto p-0 text-xs" onClick={again}>
+          <Button variant="link" size="xs" className="h-auto min-h-0 p-0 text-xs" onClick={again}>
             {againText ?? x.t("add.addAgain", { count })}
           </Button>
         </>
@@ -199,7 +199,7 @@ export function PasteRow({
           >
             <ListVideo className="size-5 text-muted-foreground" />
             {total ? (
-              <span className="absolute end-0.5 bottom-0.5 rounded-sm bg-black/70 px-1 text-[11px] leading-4 text-white tabular-nums">
+              <span className="absolute end-0.5 bottom-0.5 rounded-sm bg-black/70 px-1 text-2xs text-white tabular-nums">
                 {x.number(total)}
               </span>
             ) : null}

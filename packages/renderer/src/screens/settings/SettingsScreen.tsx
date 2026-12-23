@@ -299,14 +299,18 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
           </div>
         )}
       >
-        <TopRow className="@container/header flex h-12 shrink-0 items-center gap-2 border-b px-(--row-pad) [--row-pad:1rem]">
+        <TopRow className="@container/header flex h-12 shrink-0 items-center gap-2 border-b px-(--row-pad) text-sm [--row-pad:1rem]">
           {/* Where room runs short, "Settings" gives way first, and in a narrow header the
-              trail is the section's own name alone. */}
+              trail is the section's own name alone. Narrow is counted in the header's words (em),
+              so larger ones come to it sooner. */}
           <p className="flex min-w-0 flex-1 text-sm whitespace-nowrap">
-            <span className="min-w-0 truncate text-muted-foreground @max-md/header:hidden">
+            <span className="min-w-0 truncate text-muted-foreground @max-[32em]/header:hidden">
               {x.t("settings.title")}
             </span>
-            <span className="mx-2 shrink-0 text-muted-foreground @max-md/header:hidden" aria-hidden>
+            <span
+              className="mx-2 shrink-0 text-muted-foreground @max-[32em]/header:hidden"
+              aria-hidden
+            >
               /
             </span>
             <span className="max-w-full shrink-0 truncate font-medium">{where}</span>
@@ -388,11 +392,14 @@ function SectionRow({ k, shown, onPick }: { k: Section; shown: boolean; onPick: 
       {...useListRow(k, shown)}
       onClick={onPick}
       className={cn(
-        "h-auto min-h-8 w-full items-start justify-start gap-2 rounded-md px-2 py-1.5 text-start font-normal whitespace-normal [&_svg]:mt-0.5",
+        "h-auto min-h-8 w-full items-start justify-start gap-2 rounded-md px-2 py-1.5 text-start font-normal whitespace-normal",
         shown && "bg-muted font-medium text-primary hover:text-primary",
       )}
     >
-      <Icon aria-hidden />
+      {/* On the middle of the name's first line. */}
+      <span className="flex h-[1lh] shrink-0 items-center">
+        <Icon aria-hidden />
+      </span>
       <span className="min-w-0">{x.t(`settings.section.${k}`)}</span>
     </Button>
   );
@@ -427,7 +434,7 @@ function RestoreDevice({ after }: { after: () => void }) {
         }
       >
         <RotateCcw aria-hidden />
-        <span className="hidden @lg/header:inline">{x.t("settings.restoreDevice")}</span>
+        <span className="hidden @min-[36.57em]/header:inline">{x.t("settings.restoreDevice")}</span>
       </Hinted>
       <PopoverContent align="end" className="w-80">
         <PopoverHeader>
@@ -770,7 +777,7 @@ function EncoderWords({
         <span className="min-w-0 flex-1 basis-56">{x.t("settings.encoders.encoder")}</span>
         <span className="flex gap-2">
           {words.map((w) => (
-            <span key={w} className="w-24 text-center">
+            <span key={w} className="w-[calc(6rem*var(--words))] text-center">
               {heading(w)}
             </span>
           ))}
@@ -820,7 +827,7 @@ function EncoderWords({
               ) : null
             }
           >
-            <span className="flex items-center gap-2">
+            <span className="flex items-center gap-2 *:w-[calc(6rem*var(--words))]">
               {words.map((w) => {
                 const id = `${scale}-${e.encoder}-${w}`;
                 return (
@@ -1500,6 +1507,8 @@ function RouteControl({
         variant="outline"
         disabled={disabled}
         aria-label={name}
+        // In a card too narrow for its three, their words wrap.
+        className="max-w-full items-stretch *:h-auto *:min-h-7 *:min-w-0 *:shrink *:whitespace-normal"
       >
         <ToggleGroupItem value="system">{x.t("settings.system")}</ToggleGroupItem>
         <ToggleGroupItem value="direct">{x.t("settings.direct")}</ToggleGroupItem>

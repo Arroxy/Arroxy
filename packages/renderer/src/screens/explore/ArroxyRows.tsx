@@ -71,12 +71,12 @@ function Thumb({ row }: { row: PageRow }) {
       {Icon ? <Icon className="size-5 text-white/85" /> : null}
       {url ? <img src={url} alt="" className="absolute inset-0 size-full object-cover" /> : null}
       {row.kind === "live" ? (
-        <span className="absolute end-0.5 bottom-0.5 flex items-center gap-0.5 rounded-sm bg-black/70 px-1 text-[11px] leading-4 text-white">
+        <span className="absolute end-0.5 bottom-0.5 flex items-center gap-0.5 rounded-sm bg-black/70 px-1 text-2xs text-white">
           <Radio className="size-3" />
           {x.t("explore.view.live")}
         </span>
       ) : row.length !== undefined ? (
-        <span className="absolute end-0.5 bottom-0.5 rounded-sm bg-black/70 px-1 text-[11px] leading-4 text-white tabular-nums">
+        <span className="absolute end-0.5 bottom-0.5 rounded-sm bg-black/70 px-1 text-2xs text-white tabular-nums">
           {x.length(row.length * 1000)}
         </span>
       ) : null}

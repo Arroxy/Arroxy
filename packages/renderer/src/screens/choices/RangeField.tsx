@@ -105,7 +105,10 @@ function EndField({
     <Label className="flex-col items-start gap-1 text-xs font-normal text-muted-foreground">
       {word}
       <Input
-        className={cn("h-8 w-32 text-sm text-foreground", unit === "day" && "w-40")}
+        className={cn(
+          "h-8 w-[calc(8rem*var(--words))] text-sm text-foreground",
+          unit === "day" && "w-[calc(10rem*var(--words))]",
+        )}
         type={unit === "day" ? "date" : "text"}
         inputMode={unit === "count" || unit === "place" ? "numeric" : undefined}
         dir="ltr"

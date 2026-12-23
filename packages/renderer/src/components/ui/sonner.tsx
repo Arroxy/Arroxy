@@ -26,12 +26,14 @@ const Toaster = ({ theme = "system", toastOptions, ...props }: ToasterProps) => 
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
           "--border-radius": "var(--radius)",
+          // Sonner names a font and a size of its own; the window's reach its toasts too.
+          fontFamily: "inherit",
         } as React.CSSProperties
       }
       toastOptions={{
         ...toastOptions,
         classNames: {
-          toast: "cn-toast !pe-10",
+          toast: "cn-toast !pe-10 !text-[length:max(0.625rem,calc(0.8125rem*var(--text-scale,1)))]",
           // Inside the toast's end corner, not astride it.
           closeButton:
             "!start-auto !end-2 !top-1/2 !-translate-y-1/2 !transform-none !border-0 !bg-transparent hover:!bg-muted",

@@ -4776,13 +4776,41 @@
         "note": "One of the five steps of the Contrast slider, from Softest to Strongest, shown beside it."
       }
     },
-    "sizeAndLanguage": {
-      "text": "Size and language",
-      "note": "Heading of a group in Settings holding two options: the size of text and controls, and the language."
+    "text": {
+      "text": "Text",
+      "note": "Heading of a group in Settings holding the font, the text size and the zoom."
+    },
+    "fontArroxy": {
+      "text": "Arroxy's own (Inter)",
+      "note": "Choice in the font list: the font that comes with the app. Inter is the font's name; keep it."
+    },
+    "fontSystem": {
+      "text": "The system's",
+      "note": "Choice in the font list: the operating system's own interface font."
+    },
+    "fontFind": {
+      "text": "Find in {count, plural, one {# font} other {# fonts}} on this computer",
+      "note": "Placeholder of the search box over the list of installed fonts. {count} is how many there are."
+    },
+    "fontHintBrowser": {
+      "text": "Only the desktop app can use the fonts installed on a computer.",
+      "note": "Line under the Font option when the window is open in a web browser or on a phone, where the list offers only two fonts: the app's own and the system's."
+    },
+    "fontNone": {
+      "text": "No font called that",
+      "note": "Shown in the font list when the search matches nothing."
+    },
+    "textSizeHint": {
+      "text": "Only the words. Zoom changes everything.",
+      "note": "Line under the Text size slider, telling it from the Zoom option below it. 'Zoom' is that option's name."
+    },
+    "textSizeAt": {
+      "text": "{size, number} px",
+      "note": "The value beside the Text size slider: a number of pixels."
     },
     "zoomHint": {
-      "text": "{primary} with + and − changes it anywhere in Arroxy.",
-      "note": "Explanatory line under the text-size option. It says keyboard zoom keys work in every screen. {primary} is the main modifier key as this computer names it: Ctrl, or ⌘ (Command) on a Mac; hold it and press the plus or minus key."
+      "text": "Everything in the window, buttons and icons too. {primary} with + and − does the same.",
+      "note": "Explanatory line under the Zoom option. {primary} is the main modifier key as this computer names it: Ctrl, or ⌘ (Command) on a Mac; hold it and press the plus or minus key."
     },
     "languageSystem": {
       "text": "Like the system",

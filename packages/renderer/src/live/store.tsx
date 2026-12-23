@@ -140,6 +140,8 @@ const devicePrefs = [
   "darkTheme",
   "contrast",
   "accent",
+  "font",
+  "textSize",
   "zoom",
   "language",
   "clipboardWatch",
@@ -157,6 +159,8 @@ const prefsOf = (d: Device | undefined, engine: string | null): Prefs => {
     darkTheme: string;
     contrast: string;
     accent: number;
+    font: string;
+    textSize: number;
     language: string;
     clipboardWatch: boolean;
     notifications: boolean;
@@ -165,7 +169,7 @@ const prefsOf = (d: Device | undefined, engine: string | null): Prefs => {
     hotkey: NonNullable<Prefs["hotkey"]>;
     zoom: number;
   }>;
-  // Until the core answers, the colours, language and zoom it last gave.
+  // Until the core answers, the colours, text, language and zoom it last gave.
   const kept = d === undefined ? lastShown() : undefined;
   return {
     activeProfile: d === undefined ? undefined : spec.activeProfile,
@@ -174,6 +178,8 @@ const prefsOf = (d: Device | undefined, engine: string | null): Prefs => {
     darkTheme: knownTheme(spec.darkTheme ?? d?.shipped.darkTheme ?? kept?.darkTheme),
     contrast: knownContrast(spec.contrast ?? d?.shipped.contrast ?? kept?.contrast),
     accent: knownAccent(spec.accent ?? kept?.accent),
+    font: spec.font ?? kept?.font,
+    textSize: spec.textSize ?? d?.shipped.textSize ?? kept?.textSize ?? 14,
     zoom: spec.zoom ?? d?.shipped.zoom ?? kept?.zoom ?? 100,
     language: spec.language ?? kept?.language ?? "",
     clipboardWatch: spec.clipboardWatch ?? d?.shipped.clipboardWatch ?? true,

@@ -217,7 +217,7 @@ export function ComingPage({
                   <Button
                     key={part}
                     variant="link"
-                    className="h-auto p-0 text-xs font-normal text-inherit underline"
+                    className="h-auto min-h-0 p-0 text-xs font-normal text-inherit underline"
                     onClick={() => go("coming", { coming: others[part]!.id })}
                   >
                     {x.t(`coming.${others[part]!.id}.name`)}

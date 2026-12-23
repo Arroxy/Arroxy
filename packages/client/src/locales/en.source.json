@@ -4264,9 +4264,17 @@
         "text": "Contrast",
         "note": "Label of the Settings slider for how strongly gray text and lines stand out from the background."
       },
+      "font": {
+        "text": "Font",
+        "note": "Label of the Settings option that picks the font of the app's words."
+      },
+      "textSize": {
+        "text": "Text size",
+        "note": "Label of the Settings slider that makes only the words larger or smaller, unlike Zoom, which changes everything."
+      },
       "zoom": {
-        "text": "Size of text and controls",
-        "note": "Label of the Settings option that makes all text and controls in the window larger or smaller."
+        "text": "Zoom",
+        "note": "Label of the Settings option that makes everything in the window larger or smaller, buttons and icons too, as a browser's zoom does."
       },
       "language": {
         "text": "Language",
@@ -7187,6 +7195,10 @@
     "hotkey": {
       "text": "a letter, digit or named key with primary and shift or alt, but not keys other apps use, such as redo; F1–F24 may stand alone; the core refuses more on its own OS",
       "note": "What a field takes, said after the word takes in a refusal that lists the field (for example a flag that got a wrong value). A phrase, no capital, no final period; several can be joined as alternatives."
+    },
+    "text_size": {
+      "text": "a text size in pixels, {min} to {max}",
+      "note": "What the text size setting takes on the command line, after words like 'expected'. {min} and {max} are numbers."
     },
     "accent_hue": {
       "text": "a colour's hue in degrees, {min} (teal) to {max} (rose)",

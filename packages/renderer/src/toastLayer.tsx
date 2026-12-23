@@ -12,6 +12,7 @@ import { toast as showToast } from "sonner";
 import type { ExploreToast, ExploreToasts, ToastLayerBridge } from "@arroxy/client/explore";
 import { LAYER_PAD, ToastButtonRow, ToastLines } from "@/components/toast-parts";
 import { Toaster } from "@/components/ui/sonner";
+import { paintText } from "./view/text";
 import { paintColours } from "./view/theme";
 import { paintZoom } from "./view/zoom";
 import "./index.css";
@@ -46,6 +47,7 @@ function Layer({ bridge }: { bridge: ToastLayerBridge }) {
   useEffect(() => {
     if (look === undefined) return;
     document.documentElement.dir = look.dir;
+    paintText({ font: look.font, textSize: look.textSize });
     paintZoom(look.zoom);
     return paintColours({ ...look, accent: look.accent });
   }, [look]);

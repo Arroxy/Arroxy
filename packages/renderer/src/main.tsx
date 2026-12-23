@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import "./index.css";
 import { App } from "./App";
 import { showLanguage } from "./lib/i18n";
+import { paintText } from "./view/text";
 import { lastShown, paintColours } from "./view/theme";
 import { markOverlay } from "./view/topRow";
 import { paintZoom } from "./view/zoom";
@@ -14,6 +15,7 @@ import { paintZoom } from "./view/zoom";
 // follows the core's.
 const shown = lastShown();
 paintColours(shown)();
+paintText(shown);
 paintZoom(shown.zoom);
 markOverlay();
 

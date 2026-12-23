@@ -642,7 +642,7 @@ function SoundSection({
                         {tagsOf(q).map((t) => (
                           <span
                             key={t}
-                            className="rounded-full border px-1.5 text-[11px] text-muted-foreground"
+                            className="rounded-full border px-1.5 text-2xs text-muted-foreground"
                           >
                             {t}
                           </span>
@@ -768,7 +768,7 @@ function SubtitlesSection({
       />
       <span>{nameOf(t.language)}</span>
       {t.automatic ? (
-        <span className="rounded-full border px-1.5 text-[11px] text-muted-foreground">
+        <span className="rounded-full border px-1.5 text-2xs text-muted-foreground">
           {x.t("picker.subtitles.automaticTag")}
         </span>
       ) : null}
@@ -781,7 +781,7 @@ function SubtitlesSection({
         <div
           role="group"
           aria-label={heading}
-          className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-x-2"
+          className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,calc(9rem*var(--words))),1fr))] gap-x-2"
         >
           {of.filter(match).map(row)}
         </div>

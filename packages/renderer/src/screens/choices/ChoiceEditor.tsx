@@ -229,7 +229,7 @@ function SourceLink({ className, ...props }: React.ComponentProps<typeof Button>
       variant="link"
       data-source-link
       className={cn(
-        "h-auto p-0 text-start text-xs leading-4 font-normal whitespace-normal underline-offset-2",
+        "h-auto min-h-0 p-0 text-start text-xs font-normal whitespace-normal underline-offset-2",
         className,
       )}
       {...props}
@@ -1629,7 +1629,7 @@ export function SeveralField({
   return (
     <fieldset aria-describedby={describedBy || undefined}>
       <legend className={cn("mb-2 text-sm font-semibold", hideLabel && "sr-only")}>{label}</legend>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-x-4 gap-y-3 py-1">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,calc(10rem*var(--words))),1fr))] gap-x-4 gap-y-3 py-1">
         {values.map((v) => (
           <Label key={v} row className="cursor-pointer gap-2 text-sm">
             <Checkbox

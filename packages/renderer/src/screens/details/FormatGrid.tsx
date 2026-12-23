@@ -323,12 +323,12 @@ function ConvertedGrid({
           render={<table />}
           className="table table-fixed border-separate border-spacing-1.5"
           style={{
-            width: `min(100%, ${4 + 9.5 * ranges.length}rem)`,
-            minWidth: `${4 + 4 * ranges.length}rem`,
+            width: `min(100%, calc(${4 + 9.5 * ranges.length}rem * var(--words)))`,
+            minWidth: `calc(${4 + 4 * ranges.length}rem * var(--words))`,
           }}
         >
           <colgroup>
-            <col className="w-16" />
+            <col className="w-[calc(4rem*var(--words))]" />
           </colgroup>
           <thead>
             <tr>
@@ -417,12 +417,12 @@ function PictureGrid({
           // shrinks to what holds its longest word, such as WEBM, and the
           // grid scrolls rather than cut a word at the pane's edge.
           style={{
-            width: `min(100%, ${4 + 9.5 * columns}rem)`,
-            minWidth: `${4 + 4 * columns}rem`,
+            width: `min(100%, calc(${4 + 9.5 * columns}rem * var(--words)))`,
+            minWidth: `calc(${4 + 4 * columns}rem * var(--words))`,
           }}
         >
           <colgroup>
-            <col className="w-16" />
+            <col className="w-[calc(4rem*var(--words))]" />
           </colgroup>
           <thead>
             {ranges.length > 1 ? (

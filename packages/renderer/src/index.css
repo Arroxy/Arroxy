@@ -9,7 +9,7 @@
 
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-sans: var(--font-ui);
+  --font-sans: var(--font-pick, "Inter Variable"), var(--font-ui);
   --font-mono:
     ui-monospace, "SF Mono", Menlo, "Cascadia Mono", "Segoe UI Mono", Consolas, "Noto Sans Mono",
     "DejaVu Sans Mono", monospace;
@@ -58,12 +58,27 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* The type scale, each size body text's share of it: the user's text size
+   (view/text.ts) moves them all, and nothing goes under 10px. */
+@theme {
+  --text-2xs: max(0.625rem, calc(0.6875rem * var(--text-scale, 1)));
+  --text-2xs--line-height: calc(1 / 0.6875);
+  --text-xs: max(0.625rem, calc(0.75rem * var(--text-scale, 1)));
+  --text-md: calc(0.9375rem * var(--text-scale, 1));
+  --text-md--line-height: 1.5;
+  --text-sm: calc(0.875rem * var(--text-scale, 1));
+  --text-base: calc(1rem * var(--text-scale, 1));
+  --text-lg: calc(1.125rem * var(--text-scale, 1));
+}
+
 /* Type, spacing and motion are decided in DESIGN.md at the repo root, which
    gives each token its reason; change them there first. The colours are the
    themes' (packages/client/src/themes.ts), which the window sets (view/theme.ts). */
 :root {
   color-scheme: light;
   --radius: 0.625rem;
+  /* What a column or field as wide as its words is multiplied by: larger words widen it, smaller ones don't narrow it. */
+  --words: max(1, var(--text-scale, 1));
 }
 
 .dark {

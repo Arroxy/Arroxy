@@ -21,6 +21,13 @@ import { Group, ResetMark, Row } from "@/components/page";
 import { keysText } from "@/components/shortcut";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
+  Combobox,
+  ComboboxContent,
+  ComboboxItem,
+  ComboboxTrigger,
+  ComboboxValue,
+} from "@/components/ui/combobox";
+import {
   Popover,
   PopoverContent,
   PopoverDescription,
@@ -42,6 +49,7 @@ import { languages, wordsFor } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { type Prefs, useStore } from "@/store";
 import { languageName } from "@/view/language";
+import { fontFamily, installedFonts, paintText } from "@/view/text";
 import { paintColours, useDark } from "@/view/theme";
 import { ZOOMS } from "@/view/zoom";
 import { usePrefReset } from "./device";
@@ -56,7 +64,8 @@ export function Appearance() {
       <LightOrDark />
       <Themes />
       <Colours />
-      <SizeAndLanguage />
+      <TextGroup />
+      <Language />
     </>
   );
 }
@@ -315,7 +324,7 @@ function Themes() {
  * and not a hundred, and `drop` to forget one never let go, as when what holds
  * the slider closes under the drag.
  */
-function useMoved<K extends "accent" | "contrast">(key: K) {
+function useMoved<K extends "accent" | "contrast" | "textSize">(key: K) {
   const s = useStore();
   const held = s.prefs[key];
   // The moved value shows until the core has it. `sent`: what was let go on the
@@ -331,9 +340,11 @@ function useMoved<K extends "accent" | "contrast">(key: K) {
     if (moved !== undefined && (held === moved.value || !moved.sent.includes(held)))
       setMoved(undefined);
   }
-  const paint = useEffectEvent((look: Partial<Pick<Prefs, K>>) =>
-    paintColours({ ...s.prefs, ...look })(),
-  );
+  const paint = useEffectEvent((moved: Partial<Pick<Prefs, K>>) => {
+    const look = { ...s.prefs, ...moved };
+    if (key === "textSize") paintText(look);
+    else paintColours(look)();
+  });
   useEffect(() => {
     if (moved !== undefined) paint({ [key]: moved.value } as Pick<Prefs, K>);
   }, [key, moved]);
@@ -518,7 +529,7 @@ function Colours() {
         <Accent />
       </Row>
       <Row label={contrastName} hint={x.t("settings.contrastHint")} reset={resets.contrast}>
-        <span className="flex w-64 max-w-full items-center gap-3">
+        <span className="flex w-[calc(16rem*var(--words))] max-w-full items-center gap-3">
           <Slider
             label={contrastName}
             valueText={step}
@@ -536,20 +547,125 @@ function Colours() {
   );
 }
 
-function SizeAndLanguage() {
+interface FontItem {
+  /** What the preference holds; null: Arroxy's own, nothing set. */
+  readonly font: string | null;
+  readonly label: string;
+}
+
+function Font({ label }: { label: string }) {
   const s = useStore();
   const x = useText();
-  const zoom = x.pref("zoom");
-  const language = x.pref("language");
-  // A language set elsewhere, such as by old Arroxy, that the window has no
-  // catalog for is still listed, by its name, so the box can show it.
-  const current = s.prefs.language;
-  const languageHint = useLanguageHint(current);
-  const words = current === "" ? undefined : wordsFor(current);
-  const options = current === "" || words !== undefined ? languages : [...languages, current];
-  const resets = { zoom: usePrefReset("zoom"), language: usePrefReset("language") };
+  const { font } = s.prefs;
+  const [installed, setInstalled] = useState<ReadonlyArray<string>>([]);
+  // A browser would ask before it lists the computer's fonts, or can't, as on
+  // a phone, so only the app offers them.
+  const app = s.shell !== undefined;
+  const sample = x.t("settings.title");
+  useEffect(() => {
+    if (!app) return;
+    let shown = true;
+    installedFonts(sample).then(
+      (names) => shown && setInstalled(names),
+      () => {},
+    );
+    return () => void (shown = false);
+  }, [app, sample]);
+  const own: FontItem = { font: null, label: x.t("settings.fontArroxy") };
+  const items: ReadonlyArray<FontItem> = [
+    own,
+    { font: "system", label: x.t("settings.fontSystem") },
+    // One picked but not listed, as before the list arrives, still shows in the box.
+    ...(font === undefined || font === "system" || installed.includes(font) ? [] : [font])
+      .concat(installed)
+      .map((name) => ({ font: name, label: name })),
+  ];
+  const picked = items.find((i) => i.font === (font ?? null)) ?? own;
+  const pick = (i: FontItem | null) => i !== null && s.setPrefs({ font: i.font });
+  if (!app)
+    return (
+      <Select
+        value={picked}
+        onValueChange={pick}
+        isItemEqualToValue={(a, b) => a.font === b.font}
+        items={items.map((i) => ({ value: i, label: i.label }))}
+      >
+        <SelectTrigger size="sm" className="min-w-52" aria-label={label}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map((i) => (
+            <SelectItem key={i.font} value={i}>
+              {i.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    );
   return (
-    <Group title={x.t("settings.sizeAndLanguage")}>
+    <Combobox
+      items={items}
+      value={picked}
+      onValueChange={pick}
+      isItemEqualToValue={(a, b) => a.font === b.font}
+    >
+      <ComboboxTrigger aria-label={label} className="w-52">
+        <ComboboxValue />
+      </ComboboxTrigger>
+      <ComboboxContent
+        search={x.t("settings.fontFind", { count: installed.length })}
+        empty={x.t("settings.fontNone")}
+      >
+        {(i: FontItem) => (
+          <ComboboxItem key={i.font} value={i}>
+            <span style={{ fontFamily: `${fontFamily(i.font ?? undefined)}, var(--font-ui)` }}>
+              {i.label}
+            </span>
+          </ComboboxItem>
+        )}
+      </ComboboxContent>
+    </Combobox>
+  );
+}
+
+function TextGroup() {
+  const s = useStore();
+  const x = useText();
+  const font = x.pref("font");
+  const textSize = x.pref("textSize");
+  const zoom = x.pref("zoom");
+  const size = useMoved("textSize");
+  const px = (n: number) => x.t("settings.textSizeAt", { size: n });
+  const resets = {
+    font: usePrefReset("font"),
+    textSize: usePrefReset("textSize"),
+    zoom: usePrefReset("zoom"),
+  };
+  return (
+    <Group title={x.t("settings.text")}>
+      <Row
+        label={font}
+        // Where the box offers two fonts, why it offers no more.
+        hint={s.shell === undefined ? x.t("settings.fontHintBrowser") : undefined}
+        reset={resets.font}
+      >
+        <Font label={font} />
+      </Row>
+      <Row label={textSize} hint={x.t("settings.textSizeHint")} reset={resets.textSize}>
+        <span className="flex w-[calc(16rem*var(--words))] max-w-full items-center gap-3">
+          <Slider
+            label={textSize}
+            valueText={px}
+            value={size.value}
+            min={11}
+            max={24}
+            step={1}
+            onValueChange={(v) => size.move(v as number)}
+            onValueCommitted={(v) => size.keep(v as number)}
+          />
+          <SliderValue>{px(size.value)}</SliderValue>
+        </span>
+      </Row>
       <Row
         label={zoom}
         hint={x.t("settings.zoomHint", { primary: keysText("Mod") })}
@@ -560,7 +676,7 @@ function SizeAndLanguage() {
           onValueChange={(v) => s.setPrefs({ zoom: Number(v) })}
           items={ZOOMS.map((z) => ({ value: String(z), label: x.percent(z / 100) }))}
         >
-          <SelectTrigger size="sm" className="w-24" aria-label={zoom}>
+          <SelectTrigger size="sm" className="w-[calc(6rem*var(--words))]" aria-label={zoom}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -572,7 +688,24 @@ function SizeAndLanguage() {
           </SelectContent>
         </Select>
       </Row>
-      <Row label={language} hint={languageHint} reset={resets.language}>
+    </Group>
+  );
+}
+
+function Language() {
+  const s = useStore();
+  const x = useText();
+  const language = x.pref("language");
+  // A language set elsewhere, such as by old Arroxy, that the window has no
+  // catalog for is still listed, by its name, so the box can show it.
+  const current = s.prefs.language;
+  const languageHint = useLanguageHint(current);
+  const words = current === "" ? undefined : wordsFor(current);
+  const options = current === "" || words !== undefined ? languages : [...languages, current];
+  const reset = usePrefReset("language");
+  return (
+    <Group title={language}>
+      <Row label={language} hint={languageHint} reset={reset}>
         {/* System is a value of its own: Base UI reads "" as none, which
             would draw System in the placeholder's grey. */}
         <Select

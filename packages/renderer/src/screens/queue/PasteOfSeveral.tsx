@@ -608,7 +608,7 @@ export function PasteSummary({
         aria-hidden
       >
         <ListVideo className="size-5 text-muted-foreground" />
-        <span className="absolute end-0.5 bottom-0.5 rounded-sm bg-black/70 px-1 text-[11px] leading-4 text-white tabular-nums">
+        <span className="absolute end-0.5 bottom-0.5 rounded-sm bg-black/70 px-1 text-2xs text-white tabular-nums">
           {x.number(links)}
         </span>
       </div>

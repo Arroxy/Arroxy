@@ -59,7 +59,7 @@ export function MissingPicker({
       {icon}
       <bdi className="flex-1 truncate">{name}</bdi>
       {value === p.preselected ? (
-        <Badge variant="secondary" className="text-[11px]">
+        <Badge variant="secondary" className="text-2xs">
           {x.t("question.suggested")}
         </Badge>
       ) : null}

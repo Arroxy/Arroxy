@@ -51,7 +51,13 @@ export function useLanguageHint(setting: string, ask = true): ReactNode | undefi
           shown: windowName(x.lang, x.lang),
         })}
       </span>{" "}
-      <Button variant="link" size="xs" className="h-auto px-0" disabled={trying} onClick={retry}>
+      <Button
+        variant="link"
+        size="xs"
+        className="h-auto min-h-0 px-0"
+        disabled={trying}
+        onClick={retry}
+      >
         {x.t("settings.languageRetry")}
       </Button>
       {asking === null ? null : <> {asking}</>}

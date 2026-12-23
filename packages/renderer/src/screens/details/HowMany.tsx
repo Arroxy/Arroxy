@@ -105,7 +105,7 @@ export function HowMany({
           <Input
             value={shownTyped}
             inputMode="numeric"
-            className="h-8 w-20 text-center tabular-nums"
+            className="h-8 w-[calc(5rem*var(--words))] text-center tabular-nums"
             aria-label={x.t("question.howManyLabel")}
             aria-describedby={lists ? hintId : undefined}
             aria-invalid={shownMode === "first" && firstOf(shownTyped).count === 0}

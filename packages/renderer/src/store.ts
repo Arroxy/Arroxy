@@ -176,6 +176,10 @@ export type Prefs = {
   readonly contrast: Contrast;
   /** The hue of an accent of the user's own; undefined: the theme's. */
   readonly accent: number | undefined;
+  /** `system`, or an installed font's name; undefined: Arroxy's own. */
+  readonly font: string | undefined;
+  /** What body text measures, in pixels at 100% zoom. */
+  readonly textSize: number;
   readonly zoom: number;
   readonly language: string;
   readonly clipboardWatch: boolean;

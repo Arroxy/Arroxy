@@ -750,6 +750,8 @@ interface DeviceRow {
   readonly dark_theme: string | null;
   readonly contrast: string | null;
   readonly accent: number | null;
+  readonly font: string | null;
+  readonly text_size: number | null;
   readonly language: string | null;
   readonly locale: string | null;
   readonly clipboard_watch: number | null;
@@ -783,6 +785,8 @@ const devicePrefs = [
   ["darkTheme", "dark_theme", "text", "restore"],
   ["contrast", "contrast", "text", "restore"],
   ["accent", "accent", "int", "restore"],
+  ["font", "font", "text", "restore"],
+  ["textSize", "text_size", "int", "restore"],
   ["language", "language", "text", "restore"],
   ["locale", "locale", "text", "keep"],
   ["clipboardWatch", "clipboard_watch", "bool", "restore"],
@@ -836,6 +840,7 @@ export const shippedDevice = {
   lightTheme: "arroxy",
   darkTheme: "arroxy",
   contrast: "standard",
+  textSize: 14,
   clipboardWatch: true,
   closeToTray: true,
   hotkeyOn: true,

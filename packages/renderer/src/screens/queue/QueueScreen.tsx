@@ -304,7 +304,7 @@ export function QueueScreen({
                 <Button
                   size="xs"
                   variant="outline"
-                  className="ms-auto"
+                  className="ms-auto h-auto min-h-6 max-w-full whitespace-normal"
                   aria-describedby={retryWhy}
                   onClick={() => list.run(retry)}
                 />
@@ -316,7 +316,12 @@ export function QueueScreen({
               </span>
             </Hinted>
           ) : (
-            <Button size="xs" variant="outline" className="ms-auto" onClick={() => list.run(retry)}>
+            <Button
+              size="xs"
+              variant="outline"
+              className="ms-auto h-auto min-h-6 max-w-full whitespace-normal"
+              onClick={() => list.run(retry)}
+            >
               {x.t("queue.retryFailed", { count: retries })}
             </Button>
           )

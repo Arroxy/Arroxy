@@ -748,7 +748,7 @@ export function TaskGrid({
                     >
                       <div
                         role="gridcell"
-                        className={cn("flex items-center gap-2", g.dated && "sr-only")}
+                        className={cn("flex flex-wrap items-center gap-x-2", g.dated && "sr-only")}
                       >
                         <span
                           id={id}
@@ -1483,8 +1483,8 @@ export function TaskRow({
               so it gives way before the state's words do: a shrink weighted against their
               width still cut them. */}
           {parts || by || site ? (
-            <span className="hidden h-4 max-w-max grow basis-0 flex-wrap overflow-hidden sm:flex">
-              <span aria-hidden className="h-4 w-0" />
+            <span className="hidden h-[1lh] max-w-max grow basis-0 flex-wrap overflow-hidden sm:flex">
+              <span aria-hidden className="h-[1lh] w-0" />
               {parts ? (
                 <span className="min-w-[11ch] whitespace-nowrap">
                   <bdi>{x.t("done.also", { what: parts.speed })}</bdi>

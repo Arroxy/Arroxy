@@ -380,8 +380,8 @@ test("a changed look or size offers Reset beside its name, and Restore this devi
     .click();
   const restore = p.getByRole("button", { name: "Restore this device's settings" });
   const resetTheme = p.getByRole("button", { name: "Reset Light or dark" });
-  const resetZoom = p.getByRole("button", { name: "Reset Size of text and controls" });
-  const zoom = p.getByRole("combobox", { name: "Size of text and controls" });
+  const resetZoom = p.getByRole("button", { name: "Reset Zoom" });
+  const zoom = p.getByRole("combobox", { name: "Zoom" });
   // As shipped: nothing to put back.
   await expect(restore).toBeDisabled();
   await expect(resetTheme).toHaveCount(0);
@@ -402,7 +402,7 @@ test("a changed look or size offers Reset beside its name, and Restore this devi
   await restore.click();
   const asks = p.getByRole("dialog");
   await expect(asks).toContainText("Light or dark");
-  await expect(asks).toContainText("Size of text and controls");
+  await expect(asks).toContainText("Zoom");
   await p.getByRole("button", { name: "Restore", exact: true }).click();
   await expect(p.locator("html")).not.toHaveClass(/\bdark\b/);
   await expect(zoom).toContainText("100%");
@@ -415,7 +415,7 @@ test("a changed look or size offers Reset beside its name, and Restore this devi
   await expect(await downloads(p)).toHaveValue("5");
 });
 
-test("a theme picked for light and one for dark each colour the window in their own, a theme's name picks it for both, an accent and a contrast tune it, and each one's Reset puts it back", async () => {
+test("a theme picked for light and one for dark each colour the window in their own, a theme's name picks it for both, an accent, a contrast and a text size tune it, and each one's Reset puts it back", async () => {
   const { page: p, a11y } = await journey(browser, "fresh");
   await p.getByRole("button", { name: "Settings" }).first().click();
   const wears = async (id: ThemeId, mode: Mode, tuning: Tuning = {}) => {
@@ -465,6 +465,13 @@ test("a theme picked for light and one for dark each colour the window in their 
     "aria-valuetext",
     "Standard",
   );
+  const words = p.getByRole("option", { name: "Appearance" });
+  await expect(words).toHaveCSS("font-size", "14px");
+  await p.getByRole("slider", { name: "Text size" }).press("End");
+  await expect(words).toHaveCSS("font-size", "24px");
+  await a11y("Settings' Appearance with the largest words");
+  await p.getByRole("button", { name: "Reset Text size" }).click();
+  await expect(words).toHaveCSS("font-size", "14px");
   await reset.click();
   await wears("arroxy", "light");
   await p.emulateMedia({ colorScheme: "dark" });

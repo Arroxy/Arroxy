@@ -158,6 +158,10 @@ export const Contrast = enumOf("Contrast", {
   strongest: "Strongest",
 });
 export type Contrast = In<typeof Contrast>;
+// What body text measures, in pixels at 100% zoom; every other size keeps its share of it.
+export const TextSize = Schema.Int.check(
+  Schema.isBetween({ minimum: 11, maximum: 24 }, takesNote("text_size", { min: 11, max: 24 })),
+);
 // An accent of the user's own, by its hue on OKLCH's wheel, from teal through
 // blue and violet to rose.  Red, amber and green aren't on it: they mean
 // failed, needs you and done.

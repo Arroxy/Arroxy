@@ -86,6 +86,7 @@ import {
 import { MainFeet, useMainFootHeight } from "@/components/main-foot";
 import { useMenu } from "@/useMenu";
 import { useZoomKeys } from "@/zoomKeys";
+import { paintText, sidebarWidth } from "@/view/text";
 import { paintColours, rememberShown } from "@/view/theme";
 import { paintZoom } from "@/view/zoom";
 import { UpdateBar, UpdateItem } from "@/components/update-bar";
@@ -123,16 +124,29 @@ function Directed({ children }: { children: ReactNode }) {
 function usePrefs() {
   const s = useStore();
   useZoomKeys();
-  const { theme, lightTheme, darkTheme, contrast, accent, zoom, language } = s.prefs;
+  const { theme, lightTheme, darkTheme, contrast, accent, font, textSize, zoom, language } =
+    s.prefs;
   // Only the core's own answer is kept; before it, the store gives the kept one.
   const ready = s.connection._tag === "ready";
   useEffect(() => {
-    if (ready) rememberShown({ theme, lightTheme, darkTheme, contrast, accent, language, zoom });
-  }, [theme, lightTheme, darkTheme, contrast, accent, language, zoom, ready]);
+    if (ready)
+      rememberShown({
+        theme,
+        lightTheme,
+        darkTheme,
+        contrast,
+        accent,
+        font,
+        textSize,
+        language,
+        zoom,
+      });
+  }, [theme, lightTheme, darkTheme, contrast, accent, font, textSize, language, zoom, ready]);
   useEffect(
     () => paintColours({ theme, lightTheme, darkTheme, contrast, accent }),
     [theme, lightTheme, darkTheme, contrast, accent],
   );
+  useEffect(() => paintText({ font, textSize }), [font, textSize]);
   useEffect(() => paintZoom(zoom), [zoom]);
   useEffect(() => void showLanguage(language), [language]);
 }
@@ -622,7 +636,9 @@ function Frame({
                     setOpen(o);
                     keepSidebar(o);
                   }}
-                  style={{ "--sidebar-width": "12.5rem" } as React.CSSProperties}
+                  style={
+                    { "--sidebar-width": sidebarWidth(s.prefs.textSize) } as React.CSSProperties
+                  }
                 >
                   <Sidebar
                     side={x.dir === "rtl" ? "right" : "left"}
@@ -1099,6 +1115,8 @@ function LayerToasts({
     darkTheme: s.prefs.darkTheme,
     contrast: s.prefs.contrast,
     ...(s.prefs.accent === undefined ? {} : { accent: s.prefs.accent }),
+    ...(s.prefs.font === undefined ? {} : { font: s.prefs.font }),
+    textSize: s.prefs.textSize,
     dir: x.dir,
     zoom: s.prefs.zoom,
     label: x.t("common.notifications"),

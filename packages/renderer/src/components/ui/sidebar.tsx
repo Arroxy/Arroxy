@@ -471,8 +471,8 @@ const sidebarMenuButtonVariants = cva(
           "bg-background shadow-[0_0_0_1px_hsl(var(--sidebar-border))] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:shadow-[0_0_0_1px_hsl(var(--sidebar-accent))]",
       },
       size: {
-        default: "h-8 text-sm",
-        sm: "h-7 text-xs",
+        default: "h-8 min-h-[calc(1lh+0.75rem)] text-sm group-data-[collapsible=icon]:min-h-0",
+        sm: "h-7 min-h-[calc(1lh+0.75rem)] text-xs group-data-[collapsible=icon]:min-h-0",
         lg: "h-12 px-3 text-sm group-data-[collapsible=icon]:p-0!",
       },
     },

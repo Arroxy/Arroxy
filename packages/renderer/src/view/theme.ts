@@ -1,7 +1,7 @@
 // The window's colours: light or dark, and a theme for each, as the device's
 // preferences say.  The colours are the themes' own (`themeColours`), set as
 // the variables the styles read, so no stylesheet holds one. The core's
-// last answer for them, the language and the zoom is kept in this
+// last answer for them, the text (view/text.ts), the language and the zoom is kept in this
 // window's storage, so what the window shows before the core answers (its
 // first paint, the startup screens) is already in them: controls that
 // animate their colours would otherwise fade from light into dark on every
@@ -17,15 +17,16 @@ import {
   type Tuning,
 } from "@arroxy/client/themes";
 import { useSyncExternalStore } from "react";
+import type { Text } from "./text";
 import { platform } from "../commands/keys";
 import type { Prefs } from "@/store";
 
 const key = "arroxy.shown";
 /** The preferences that say which colours the window takes. */
 export type Colours = Pick<Prefs, "theme" | "lightTheme" | "darkTheme" | "contrast" | "accent">;
-type Shown = Colours & Pick<Prefs, "language" | "zoom">;
+type Shown = Colours & Text & Pick<Prefs, "language" | "zoom">;
 
-/** The colours, language and zoom the core last gave this window; Arroxy's own as the system and 100% when none was kept. */
+/** The look, language and zoom the core last gave this window; Arroxy's own as the system and 100% when none was kept. */
 export const lastShown = (): Shown => {
   try {
     // Before the language was kept too, the theme alone was, under its own key.
@@ -38,6 +39,8 @@ export const lastShown = (): Shown => {
       darkTheme: knownTheme(v.darkTheme),
       contrast: knownContrast(v.contrast),
       accent: knownAccent(typeof v.accent === "number" ? v.accent : undefined),
+      font: typeof v.font === "string" ? v.font : undefined,
+      textSize: typeof v.textSize === "number" ? v.textSize : 14,
       language: typeof v.language === "string" ? v.language : "",
       zoom: typeof v.zoom === "number" && v.zoom > 0 ? v.zoom : 100,
     };
@@ -48,6 +51,8 @@ export const lastShown = (): Shown => {
       darkTheme: "arroxy",
       contrast: "standard",
       accent: undefined,
+      font: undefined,
+      textSize: 14,
       language: "",
       zoom: 100,
     };

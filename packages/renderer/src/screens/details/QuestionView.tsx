@@ -1567,7 +1567,7 @@ function ChoicePicker({
               <RadioGroupItem value={key} />
               <span className="flex-1">{known ? show(p.choice as never, o.value) : o.message}</span>
               {key === JSON.stringify(p.preselected) ? (
-                <Badge variant="secondary" className="text-[11px]">
+                <Badge variant="secondary" className="text-2xs">
                   {x.t("question.suggested")}
                 </Badge>
               ) : null}

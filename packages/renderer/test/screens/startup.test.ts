@@ -39,7 +39,7 @@ test("once its core is stopped, the window in a browser says Arroxy was stopped 
   await page.keyboard.press("ArrowDown");
   await expect(pick("Graphite when dark")).toBeChecked();
   await expect(pick("Arroxy when light")).toBeChecked();
-  await page.getByRole("combobox", { name: "Size of text and controls" }).click();
+  await page.getByRole("combobox", { name: "Zoom" }).click();
   await page.getByRole("option", { name: "125%" }).click();
   // 125% of the browser's 16px.
   await expect(html).toHaveCSS("font-size", "20px");

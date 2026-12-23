@@ -72,7 +72,7 @@ export function DownloadTile({
             disabled={disabled}
             onClick={onClick}
             className={cn(
-              "h-12 min-w-0 flex-1 justify-start gap-2.5 rounded-md px-3 text-start",
+              "h-12 min-h-[calc(2lh+0.5rem)] min-w-0 flex-1 justify-start gap-2.5 rounded-md px-3 text-start",
               menu && "rounded-e-none",
             )}
           />
@@ -90,7 +90,7 @@ export function DownloadTile({
                 disabled={disabled}
                 aria-label={more}
                 className={cn(
-                  "h-12 w-10 rounded-s-none rounded-e-md border-s-0 px-0",
+                  "h-12 min-h-[calc(2lh+0.5rem)] w-10 rounded-s-none rounded-e-md border-s-0 px-0",
                   main && "border-s! border-primary-foreground/25",
                 )}
               />

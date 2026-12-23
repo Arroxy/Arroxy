@@ -304,7 +304,7 @@ export function PerSitePicker({
       >
         <Layers aria-hidden className="size-4 shrink-0 text-site" />
         <span className="font-medium">{x.t("add.site.perSite")}</span>
-        <span className="shrink-0 rounded-full border border-site/50 px-1.5 text-xs leading-5 text-site">
+        <span className="shrink-0 rounded-full border border-site/50 px-1.5 text-xs leading-[calc(5/3)] text-site">
           {x.t("add.site.keptCount", { count: kept })}
         </span>
         <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />

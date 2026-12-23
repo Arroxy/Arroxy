@@ -43,6 +43,7 @@ import { FilterLine, QueueEmpty } from "@/screens/queue/QueueScreen";
 import { ScreensNav, SettingsEntry } from "@/screens/nav/ScreensNav";
 import { type Action, type Task, useStore } from "@/store";
 import { profileLine } from "@/view/siteProfile";
+import { sidebarWidth } from "@/view/text";
 
 const LINK = "https://www.youtube.com/watch?v=0e3GPea1Tyg";
 const LOOP = 10_000;
@@ -207,7 +208,7 @@ export function DoneDemo() {
               noSheet
               open
               className="h-full min-h-0"
-              style={{ "--sidebar-width": "12.5rem" } as React.CSSProperties}
+              style={{ "--sidebar-width": sidebarWidth(s.prefs.textSize) } as React.CSSProperties}
             >
               <Sidebar
                 side={x.dir === "rtl" ? "right" : "left"}

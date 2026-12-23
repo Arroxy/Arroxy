@@ -57,7 +57,7 @@ export function LanguageField({
       {options.length === 0 ? (
         <p className="text-xs text-muted-foreground">{x.t("choices.languages.noMatch")}</p>
       ) : (
-        <div className="grid max-h-48 grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-x-4 gap-y-3 overflow-y-auto py-1">
+        <div className="grid max-h-48 grid-cols-[repeat(auto-fill,minmax(min(100%,calc(10rem*var(--words))),1fr))] gap-x-4 gap-y-3 overflow-y-auto py-1">
           {options.map((l) => (
             <Label key={l.tag} row className="cursor-pointer gap-2 text-sm">
               <Checkbox

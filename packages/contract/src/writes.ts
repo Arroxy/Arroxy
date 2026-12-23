@@ -110,6 +110,7 @@ import {
   ThemeId,
   AccentHue,
   Contrast,
+  TextSize,
 } from "./values.ts";
 
 // ---- Rows and writables.
@@ -718,6 +719,7 @@ export const DeviceShipped = struct({
   lightTheme: opt(ThemeId),
   darkTheme: opt(ThemeId),
   contrast: opt(Contrast),
+  textSize: opt(TextSize),
   clipboardWatch: opt(Schema.Boolean),
   closeToTray: opt(Schema.Boolean),
   hotkeyOn: opt(Schema.Boolean),
@@ -741,6 +743,14 @@ export const DeviceW = writable(
     contrast: unsettable(Contrast, "How far words and lines stand out"),
     // Unset, the theme's own accent, so nothing is shipped for it.
     accent: unsettable(AccentHue, "The hue of its own accent colour, in place of the theme's"),
+    // Unset, Arroxy's own, Inter, so nothing is shipped for it; a letter the
+    // font lacks is drawn in Arroxy's own fonts, as is all text where the
+    // device has no such font.
+    font: unsettable(OwnText, "Its font: system, or the name of one installed on the device"),
+    textSize: unsettable(
+      TextSize,
+      "The size of its text, in pixels, without its buttons and icons",
+    ),
     // BCP 47; the user's own pick.
     language: unsettable(OwnText, "Its language, such as en or uk"),
     // The OS locale the device's own app reports at session start, which an

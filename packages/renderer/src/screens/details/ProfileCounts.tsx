@@ -76,7 +76,7 @@ export function ProfileCounts({
             render={
               <Button
                 variant="link"
-                className="h-auto rounded-sm p-0 text-xs font-normal text-muted-foreground underline decoration-dotted hover:text-foreground"
+                className="h-auto min-h-0 rounded-sm p-0 text-xs font-normal text-muted-foreground underline decoration-dotted hover:text-foreground"
               />
             }
           >

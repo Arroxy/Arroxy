@@ -487,7 +487,9 @@ A screen that draws text in a new pair adds it there; the lint checks the file, 
 
 ## Typography
 
-**One family for the interface: Inter**, the variable font, bundled with the window (`@fontsource-variable/inter`, under the SIL Open Font Licence 1.1).
+**One family for the interface: Inter**, the variable font, bundled with the window (`@fontsource-variable/inter`, under the SIL Open Font Licence 1.1), until the user picks another in Settings, Appearance: the system's or, in the desktop app, any installed one.
+The picked font goes in front of the language's own stack, so a letter it lacks is drawn as it would be without it.
+A screen never names a font of its own: it would be the one part the user's pick doesn't reach.
 It covers Latin, Cyrillic, Greek and Vietnamese, so eleven of release 1's sixteen languages look the same on every OS, for a few hundred KB.
 The phone web app is the same renderer and gets the same font.
 **Chinese, Japanese, Korean and Arabic use the system's own fonts**, through one stack per language on `:lang()` (`index.css`): Inter first for any Latin in the text, then that OS's named fonts for the script, before `system-ui`.
@@ -497,7 +499,7 @@ Every target OS ships fonts for those scripts; Noto for every script would cost 
 A language added later whose script Inter lacks adds its own `:lang()` stack in `index.css`, and a Traditional Chinese one its own stack apart from Simplified's.
 
 **Numbers that change use tabular figures**, digits that all take the same width (`data`, `font-variant-numeric: tabular-nums`): sizes, speeds, times left, counts and percentages keep their width as they tick, so a column of speeds doesn't jitter.
-Inter has tabular figures, and Latin digits are Inter's in every language.
+Inter has tabular figures, and Latin digits are Inter's in every language; a picked font without them jitters, which is its user's choice.
 
 **Monospace (`code`) only for text the user copies or compares character by character**: links, ids, file paths and format codes in a task's details, and commands.
 Sizes and speeds stay in the interface font, which is narrower and quieter in a dense row.
@@ -509,10 +511,14 @@ Where only the file or last folder matters, as in a coded line, the folders give
 A field the user types a path in shows its end as it opens.
 
 **A small fixed scale**: 11, 12, 14, 16 and 18 px, each step about 1.1 to 1.2 times the last, never fluid.
+Those are its sizes at the shipped text size, 14 px; the user moves it from 11 to 24, and every step keeps its share of it (`--text-scale` in `index.css`), but nothing goes under 10 px.
+So a size is always a step of the scale (`text-2xs` to `text-lg`), never a number of pixels, and what holds words has a least height, never a height they must fit in: buttons, rows and the sidebar grow once their words need the room, and stay as they are until then.
+A column or field as wide as its words takes its width times `--words` (`index.css`), and a bar that folds when it is narrow counts its width in its words (a container query in `em`), so larger words fold it sooner.
+Text size is apart from the zoom because they answer two wishes: words that are easier to read, and a window that is larger as a whole.
 
 - 14 px is the default for rows, controls and body text (`body-md`, `label-md` for controls);
 - 12 px for a row's second line, hints and data (`body-sm`, `data`);
-- 11 px only for counts in badges and on thumbnails (`label-sm`); nothing is smaller;
+- 11 px only for counts in badges and on thumbnails (`label-sm`); nothing is smaller at the shipped size;
 - 16 and 18 px for headings (`title-md` for a section or screen, `title-lg` for a task's or profile's name at the top of its view).
 
 Weights: 400 for text, 500 for controls and labels, 600 for headings.
