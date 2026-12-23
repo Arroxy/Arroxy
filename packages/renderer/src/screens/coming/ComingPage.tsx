@@ -20,6 +20,27 @@ import { setAskBefore, useSendVote, useVotes, useVoting, voteKey } from "@/view/
 
 type Vote = "idle" | "asking" | "sending" | "failed";
 
+/**
+ * `names` joined as `lang` joins a list, each name by its place, in the pieces
+ * a line may break between: a comma stays with the name before it, an "and"
+ * with the name after it.  Where only a comma stands before the last name, as
+ * in Japanese, the last two stay together, so the last never stands alone.
+ */
+const joined = (lang: string, names: ReadonlyArray<string>) => {
+  const pieces: Array<Array<string | number>> = [[0]];
+  const between = new Intl.ListFormat(lang)
+    .formatToParts(names)
+    .filter((p) => p.type === "literal");
+  for (const [i, { value }] of between.entries()) {
+    const [, comma = "", gap = "", and = ""] = /^(\p{P}*)(\s*)(.*)$/su.exec(value)!;
+    const before = pieces.at(-1)!;
+    if (comma !== "") before.push(comma);
+    if (and === "" && i === between.length - 1) before.push(gap, i + 1);
+    else pieces.push([gap], and === "" ? [i + 1] : [and, i + 1]);
+  }
+  return pieces;
+};
+
 /** "I want this": a click asks, the yes sends, and a sent vote is noted; with asking off, a click sends. */
 function WantThis({
   id,
@@ -162,8 +183,6 @@ export function ComingPage({
   const entry = (id === undefined ? undefined : comingOf(id)) ?? COMING[0];
   const others = inStage(entry.stage).filter((c) => c.id !== entry.id);
   const name = x.t(`coming.${entry.id}.name`);
-  // The other entries of the stage, joined as the language joins a list.
-  const joined = new Intl.ListFormat(x.lang).formatToParts(others.map((c) => c.id));
   return (
     <Page title={name}>
       {/* Keyed by the entry, so the vote of one never stands on another. */}
@@ -183,20 +202,32 @@ export function ComingPage({
         {others.length === 0 ? null : (
           <p className="text-xs text-muted-foreground">
             <span>{x.t(`coming.also.${entry.stage}`)}</span>{" "}
-            {joined.map((part, i) =>
-              part.type === "literal" ? (
-                <Fragment key={i}>{part.value}</Fragment>
+            {joined(
+              x.lang,
+              others.map((c) => x.t(`coming.${c.id}.name`)),
+            ).map((piece, i) => {
+              const said = piece.map((part) =>
+                typeof part === "string" ? (
+                  part
+                ) : (
+                  <Button
+                    key={part}
+                    variant="link"
+                    className="h-auto p-0 text-xs font-normal text-inherit underline"
+                    onClick={() => go("coming", { coming: others[part]!.id })}
+                  >
+                    {x.t(`coming.${others[part]!.id}.name`)}
+                  </Button>
+                ),
+              );
+              return piece.length === 1 ? (
+                <Fragment key={i}>{said}</Fragment>
               ) : (
-                <Button
-                  key={i}
-                  variant="link"
-                  className="h-auto p-0 text-xs font-normal text-inherit underline"
-                  onClick={() => go("coming", { coming: part.value })}
-                >
-                  {x.t(`coming.${part.value}.name`)}
-                </Button>
-              ),
-            )}
+                <span key={i} className="whitespace-nowrap">
+                  {said}
+                </span>
+              );
+            })}
           </p>
         )}
       </div>

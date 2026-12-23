@@ -1017,6 +1017,11 @@ export const ComingFeature = enumOf("ComingFeature", {
   plugins: "Plugins",
   vocalSeparation: "Vocal separation",
   songIdentification: "Song identification",
+  textSearch: "Search",
+  scheduler: "Scheduled downloads",
+  aiSummary: "Summaries",
+  musicServices: "Music services",
+  themes: "Your own themes",
 });
 
 // A vote to Arroxy's maintainers: for a coming feature, by its id, or for a

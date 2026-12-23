@@ -7633,6 +7633,121 @@
         "text": "The track's tags are kept in your library",
         "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: song identification: finding a track's title and artist from its sound. A fact the person can rely on, not a sentence of promotion."
       }
+    },
+    "textSearch": {
+      "name": {
+        "text": "Search",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: search: finding things to download by typing words, not by pasting a link, on YouTube, YouTube Music and other sites; not the Find box that filters what Arroxy already holds. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Search YouTube, YouTube Music and more",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: search: finding things to download by typing words, not by pasting a link, on YouTube, YouTube Music and other sites; not the Find box that filters what Arroxy already holds. Says what it will do for the person; never the feature's own name. The README's list of what's coming shows it after the name."
+      },
+      "body": {
+        "text": "Type what you're looking for instead of a link, or paste names one per line, and Arroxy searches the site you pick and lists what it found to download.",
+        "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: search: finding things to download by typing words, not by pasting a link, on YouTube, YouTube Music and other sites; not the Find box that filters what Arroxy already holds. Written to the person, saying what it will do."
+      },
+      "point1": {
+        "text": "A list of song names becomes a list of downloads",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: search: finding things to download by typing words, not by pasting a link, on YouTube, YouTube Music and other sites; not the Find box that filters what Arroxy already holds. A fact the person can rely on, not a sentence of promotion."
+      },
+      "point2": {
+        "text": "Each result shows its length and channel, and a wrong match is one click to swap",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: search: finding things to download by typing words, not by pasting a link, on YouTube, YouTube Music and other sites; not the Find box that filters what Arroxy already holds. A fact the person can rely on, not a sentence of promotion."
+      }
+    },
+    "scheduler": {
+      "name": {
+        "text": "Scheduled downloads",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: scheduled downloads: a download that starts at a time the person sets. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Start downloads at a time you pick",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: scheduled downloads: a download that starts at a time the person sets. Says what it will do for the person; never the feature's own name. The README's list of what's coming shows it after the name."
+      },
+      "body": {
+        "text": "Give a download a start time, such as at night, and it waits in the queue until then.",
+        "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: scheduled downloads: a download that starts at a time the person sets. Written to the person, saying what it will do."
+      },
+      "point1": {
+        "text": "Slow down only the downloads you choose",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: scheduled downloads: a download that starts at a time the person sets. A fact the person can rely on, not a sentence of promotion."
+      },
+      "point2": {
+        "text": "The computer sleeps when everything is done",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: scheduled downloads: a download that starts at a time the person sets. A fact the person can rely on, not a sentence of promotion."
+      }
+    },
+    "aiSummary": {
+      "name": {
+        "text": "Summaries",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: summaries: a short text saying what a video is about, written by an AI model from the video's transcript. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Know what a video says before you watch it",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: summaries: a short text saying what a video is about, written by an AI model from the video's transcript. Says what it will do for the person; never the feature's own name. The README's list of what's coming shows it after the name."
+      },
+      "body": {
+        "text": "Arroxy writes a short summary of a video from its transcript, with the AI provider you choose.",
+        "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: summaries: a short text saying what a video is about, written by an AI model from the video's transcript. Written to the person, saying what it will do."
+      },
+      "point1": {
+        "text": "Use a model on your computer, or your own key for an online one",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: summaries: a short text saying what a video is about, written by an AI model from the video's transcript. A fact the person can rely on, not a sentence of promotion."
+      },
+      "point2": {
+        "text": "The summary is kept with the download",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: summaries: a short text saying what a video is about, written by an AI model from the video's transcript. A fact the person can rely on, not a sentence of promotion."
+      }
+    },
+    "musicServices": {
+      "name": {
+        "text": "Music services",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: music services: the person pastes a link from Spotify, Apple Music or Deezer, and Arroxy finds the same songs on YouTube and downloads those. Nothing is ever downloaded from the music service itself, and the words must not read as if it were. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Get your Spotify playlists from YouTube",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: music services: the person pastes a link from Spotify, Apple Music or Deezer, and Arroxy finds the same songs on YouTube and downloads those. Nothing is ever downloaded from the music service itself, and the words must not read as if it were. Says what it will do for the person; never the feature's own name. The README's list of what's coming shows it after the name."
+      },
+      "body": {
+        "text": "Paste a track, album or playlist from Spotify, Apple Music or Deezer, and Arroxy finds each song on YouTube and saves it with the service's tags.",
+        "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: music services: the person pastes a link from Spotify, Apple Music or Deezer, and Arroxy finds the same songs on YouTube and downloads those. Nothing is ever downloaded from the music service itself, and the words must not read as if it were. Written to the person, saying what it will do."
+      },
+      "point1": {
+        "text": "Title, artist, cover and track numbers come from the service",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: music services: the person pastes a link from Spotify, Apple Music or Deezer, and Arroxy finds the same songs on YouTube and downloads those. Nothing is ever downloaded from the music service itself, and the words must not read as if it were. A fact the person can rely on, not a sentence of promotion."
+      },
+      "point2": {
+        "text": "Each song shows what it was matched with, so you can fix a wrong match",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: music services: the person pastes a link from Spotify, Apple Music or Deezer, and Arroxy finds the same songs on YouTube and downloads those. Nothing is ever downloaded from the music service itself, and the words must not read as if it were. A fact the person can rely on, not a sentence of promotion."
+      }
+    },
+    "themes": {
+      "name": {
+        "text": "Your own themes",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: your own themes: making a colour theme for Arroxy's own window, or adding one from a file. Ready-made themes are a separate thing that comes earlier. Shown in the Coming group; a short name, not a sentence. It must say the themes are the person's own, not themes in general.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Ready themes come first, then ones you make",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: your own themes: making a colour theme for Arroxy's own window, or adding one from a file. Ready-made themes are a separate thing that comes earlier. Must stay true both before and after the ready-made themes ship, so it says the order, never that they are here or still missing. The README's list of what's coming shows it after the name."
+      },
+      "body": {
+        "text": "Choose your theme's colours for light and for dark, or add a theme from a file.",
+        "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: your own themes: making a colour theme for Arroxy's own window, or adding one from a file. Ready-made themes are a separate thing that comes earlier. Written to the person, saying what it will do. The theme is the one the person makes; light and dark are the two looks the window has."
+      },
+      "point1": {
+        "text": "Themes are one small file, easy to share",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: your own themes: making a colour theme for Arroxy's own window, or adding one from a file. Ready-made themes are a separate thing that comes earlier. A fact the person can rely on, not a sentence of promotion."
+      },
+      "point2": {
+        "text": "A theme can't load anything from the internet, and one click turns it off",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: your own themes: making a colour theme for Arroxy's own window, or adding one from a file. Ready-made themes are a separate thing that comes earlier. A fact the person can rely on, not a sentence of promotion."
+      }
     }
   },
   "crash": {

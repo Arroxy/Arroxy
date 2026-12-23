@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 42ce063763f357f722c1ecc4c72e34db5d2b873e. -->
+<!-- Translated from README.md at f8875571041b7f1b1503dd8eaf6c2935f6c4e024. -->
 
 <div align="center">
 
@@ -567,6 +567,8 @@ Plany Arroxy, w kolejności, w jakiej prawdopodobnie się pojawią. Tę samą li
 - **Dostęp zdalny**: Korzystaj z Arroxy na telefonie lub innym komputerze
 - **Własny serwer**: Uruchom Arroxy na serwerze NAS lub serwerze domowym
 - **Rozszerzenie**: Wyślij otwartą stronę do Arroxy
+- **Wyszukiwanie**: Szukaj w YouTube, YouTube Music i innych witrynach
+- **Harmonogram pobierań**: Rozpoczynaj pobieranie o wybranej godzinie
 
 ### Później
 
@@ -577,6 +579,9 @@ Na razie bez dat.
 - **Wtyczki**: Rozszerz możliwości Arroxy
 - **Oddzielanie wokalu**: Rozdziel piosenkę na głos i muzykę
 - **Rozpoznawanie muzyki**: Sprawdź, co to za piosenka
+- **Streszczenia**: Dowiedz się, o czym jest film, zanim go obejrzysz
+- **Serwisy muzyczne**: Pobieraj z YouTube utwory ze swoich playlist Spotify
+- **Własne motywy**: Najpierw gotowe motywy, potem te stworzone przez Ciebie
 
 ## <a id="privacy"></a>🔒 Prywatność
 

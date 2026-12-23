@@ -480,7 +480,7 @@ export async function walkScreens(
       await walkSections(page, step, `screen ${i + 1}`);
   }
   // Coming soon's pages are walked only where `coming` says (they read the same
-  // in every scenario), so no scenario pays for eleven more screens.
+  // in every scenario), so no other scenario pays for a screen a feature.
   if (coming) {
     await closePane(page);
     const menu = sidebar.locator("[data-coming-menu]");

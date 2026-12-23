@@ -2145,6 +2145,41 @@
       "body": "Arroxy listens to a track and fills in its title and artist.",
       "point1": "The sound is analysed on your computer; only a short fingerprint goes out to look it up",
       "point2": "The track's tags are kept in your library"
+    },
+    "textSearch": {
+      "name": "Search",
+      "heading": "Search YouTube, YouTube Music and more",
+      "body": "Type what you're looking for instead of a link, or paste names one per line, and Arroxy searches the site you pick and lists what it found to download.",
+      "point1": "A list of song names becomes a list of downloads",
+      "point2": "Each result shows its length and channel, and a wrong match is one click to swap"
+    },
+    "scheduler": {
+      "name": "Scheduled downloads",
+      "heading": "Start downloads at a time you pick",
+      "body": "Give a download a start time, such as at night, and it waits in the queue until then.",
+      "point1": "Slow down only the downloads you choose",
+      "point2": "The computer sleeps when everything is done"
+    },
+    "aiSummary": {
+      "name": "Summaries",
+      "heading": "Know what a video says before you watch it",
+      "body": "Arroxy writes a short summary of a video from its transcript, with the AI provider you choose.",
+      "point1": "Use a model on your computer, or your own key for an online one",
+      "point2": "The summary is kept with the download"
+    },
+    "musicServices": {
+      "name": "Music services",
+      "heading": "Get your Spotify playlists from YouTube",
+      "body": "Paste a track, album or playlist from Spotify, Apple Music or Deezer, and Arroxy finds each song on YouTube and saves it with the service's tags.",
+      "point1": "Title, artist, cover and track numbers come from the service",
+      "point2": "Each song shows what it was matched with, so you can fix a wrong match"
+    },
+    "themes": {
+      "name": "Your own themes",
+      "heading": "Ready themes come first, then ones you make",
+      "body": "Choose your theme's colours for light and for dark, or add a theme from a file.",
+      "point1": "Themes are one small file, easy to share",
+      "point2": "A theme can't load anything from the internet, and one click turns it off"
     }
   },
   "crash": {

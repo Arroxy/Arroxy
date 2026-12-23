@@ -2122,6 +2122,41 @@
       "body": "Arroxy ascolta un brano e ne inserisce il titolo e l'artista.",
       "point1": "L'audio viene elaborato sul tuo computer: per analizzare il brano viene inviata all'esterno solo una breve impronta acustica",
       "point2": "I tag del brano restano nella tua libreria"
+    },
+    "textSearch": {
+      "name": "Ricerca online",
+      "heading": "Cerca su YouTube, YouTube Music e altri siti",
+      "body": "Al posto di un link, scrivi cosa cerchi o incolla più nomi, uno per riga. Arroxy cerca sul sito che scegli ed elenca i risultati da scaricare.",
+      "point1": "Un elenco di brani diventa un elenco di download",
+      "point2": "Ogni risultato mostra durata e canale, e se è sbagliato ne scegli un altro con un clic"
+    },
+    "scheduler": {
+      "name": "Download programmati",
+      "heading": "Avvia i download all'ora che scegli tu",
+      "body": "Imposta un'ora di inizio per un download, ad esempio di notte, e fino ad allora resta in coda.",
+      "point1": "Rallenta solo i download che scegli",
+      "point2": "Quando tutto è finito, il computer va in sospensione"
+    },
+    "aiSummary": {
+      "name": "Riassunti",
+      "heading": "Scopri cosa dice un video prima di guardarlo",
+      "body": "Arroxy scrive un breve riassunto di un video a partire dalla sua trascrizione, con il fornitore di IA che scegli.",
+      "point1": "Usa un modello sul tuo computer, o uno online con la tua chiave API",
+      "point2": "Il riassunto viene conservato insieme al download"
+    },
+    "musicServices": {
+      "name": "Servizi musicali",
+      "heading": "Scarica da YouTube i brani delle tue playlist di Spotify",
+      "body": "Incolla il link di un brano, un album o una playlist di Spotify, Apple Music o Deezer. Arroxy trova ogni brano su YouTube e lo salva con i tag del servizio musicale.",
+      "point1": "Titolo, artista, copertina e numero di traccia arrivano dal servizio musicale",
+      "point2": "Per ogni brano vedi il risultato di YouTube abbinato, così puoi correggere un abbinamento sbagliato"
+    },
+    "themes": {
+      "name": "I tuoi temi",
+      "heading": "Prima i temi già pronti, poi quelli che crei tu",
+      "body": "Scegli i colori del tuo tema per l'aspetto chiaro e per quello scuro, o aggiungi un tema da un file.",
+      "point1": "Un tema è un unico piccolo file, facile da condividere",
+      "point2": "Un tema non può caricare nulla da Internet e si disattiva con un clic"
     }
   },
   "crash": {

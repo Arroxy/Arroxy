@@ -2122,6 +2122,41 @@
       "body": "Arroxy luistert naar een nummer en vult de titel en artiest in.",
       "point1": "De audio wordt op je computer geanalyseerd; alleen een korte vingerafdruk wordt verstuurd om het nummer op te zoeken",
       "point2": "De tags van het nummer worden in je bibliotheek bewaard"
+    },
+    "textSearch": {
+      "name": "Online zoeken",
+      "heading": "Doorzoek YouTube, YouTube Music en meer",
+      "body": "Typ in plaats van een link wat je zoekt, of plak een aantal namen, één per regel. Arroxy doorzoekt de site die je kiest en toont een lijst met resultaten die je kunt downloaden.",
+      "point1": "Een lijst met songtitels wordt een lijst met downloads",
+      "point2": "Bij elk resultaat zie je de duur en het kanaal, en een verkeerd resultaat vervang je met één klik door een ander"
+    },
+    "scheduler": {
+      "name": "Downloads plannen",
+      "heading": "Start downloads op het tijdstip dat jij kiest",
+      "body": "Stel voor een download een starttijd in, bijvoorbeeld 's nachts, en hij blijft tot dan in de wachtrij staan.",
+      "point1": "Vertraag alleen de downloads die je kiest",
+      "point2": "De computer gaat in de slaapstand als alles klaar is"
+    },
+    "aiSummary": {
+      "name": "Samenvattingen",
+      "heading": "Ontdek waar een video over gaat voordat je hem bekijkt",
+      "body": "Arroxy schrijft een korte samenvatting van een video op basis van het transcript, met de AI-aanbieder die je kiest.",
+      "point1": "Gebruik een model op je computer, of een online model met je eigen API-sleutel",
+      "point2": "De samenvatting wordt bij de download bewaard"
+    },
+    "musicServices": {
+      "name": "Muziekdiensten",
+      "heading": "Download de nummers van je Spotify-afspeellijsten vanaf YouTube",
+      "body": "Plak de link van een nummer, album of afspeellijst op Spotify, Apple Music of Deezer. Arroxy vindt elk nummer op YouTube en slaat het op met de tags van de muziekdienst.",
+      "point1": "Titel, artiest, hoes en tracknummer komen van de muziekdienst",
+      "point2": "Bij elk nummer zie je welk YouTube-resultaat is gekozen, zodat je een verkeerde keuze kunt herstellen"
+    },
+    "themes": {
+      "name": "Je eigen thema's",
+      "heading": "Eerst kant-en-klare thema's, daarna de thema's die je zelf maakt",
+      "body": "Kies de kleuren van je thema voor de lichte en de donkere weergave, of voeg een thema toe vanuit een bestand.",
+      "point1": "Een thema is één klein bestand, dat je makkelijk kunt delen",
+      "point2": "Een thema kan niets van internet laden, en je zet het met één klik uit"
     }
   },
   "crash": {

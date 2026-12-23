@@ -2122,6 +2122,41 @@
       "body": "Arroxy escucha una pista y rellena los campos de título y artista.",
       "point1": "El audio se analiza en tu equipo; solo se envía una breve huella acústica para consultar de qué canción se trata",
       "point2": "Las etiquetas de la pista se guardan en tu biblioteca"
+    },
+    "textSearch": {
+      "name": "Búsqueda en línea",
+      "heading": "Busca en YouTube, YouTube Music y otros sitios",
+      "body": "En lugar de un enlace, escribe lo que buscas o pega varios nombres, uno por línea. Arroxy busca en el sitio que elijas y muestra la lista de resultados para descargar.",
+      "point1": "Una lista de nombres de canciones se convierte en una lista de descargas",
+      "point2": "Cada resultado muestra su duración y su canal, y si no es el correcto, lo cambias por otro con un clic"
+    },
+    "scheduler": {
+      "name": "Programar descargas",
+      "heading": "Inicia las descargas a la hora que elijas",
+      "body": "Asigna una hora de inicio a una descarga, por ejemplo de noche, y esperará en la cola hasta entonces.",
+      "point1": "Reduce la velocidad solo de las descargas que elijas",
+      "point2": "El equipo entra en suspensión cuando todo termina"
+    },
+    "aiSummary": {
+      "name": "Resúmenes",
+      "heading": "Entérate de lo que dice un video antes de verlo",
+      "body": "Arroxy escribe un resumen breve de un video a partir de su transcripción, con el proveedor de IA que elijas.",
+      "point1": "Usa un modelo en tu equipo, o uno en línea con tu propia clave de API",
+      "point2": "El resumen se guarda junto con la descarga"
+    },
+    "musicServices": {
+      "name": "Servicios de música",
+      "heading": "Descarga desde YouTube las canciones de tus listas de Spotify",
+      "body": "Pega el enlace de una pista, un álbum o una lista de reproducción de Spotify, Apple Music o Deezer. Arroxy encuentra cada canción en YouTube y la guarda con las etiquetas del servicio de música.",
+      "point1": "El título, el artista, la portada y el número de pista vienen del servicio de música",
+      "point2": "Para cada canción ves qué resultado de YouTube se eligió, y puedes cambiarlo si no es el correcto"
+    },
+    "themes": {
+      "name": "Tus temas de color",
+      "heading": "Primero llegan los temas listos para usar y luego los que hagas tú",
+      "body": "Elige los colores de tu tema para el modo claro y el oscuro, o agrega un tema desde un archivo.",
+      "point1": "Cada tema es un solo archivo pequeño, fácil de compartir",
+      "point2": "Un tema no puede cargar nada de internet y se desactiva con un clic"
     }
   },
   "crash": {

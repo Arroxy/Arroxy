@@ -101,7 +101,7 @@ test("a crash reaches the diagnostics a feedback report would carry: which part,
 
 test("Send feedback on a screen's crash opens the form with the crash already in what a report contains", async () => {
   const { page } = await journey(browser, "feedback-intake");
-  // Only a Coming page lists its siblings in parts.
+  // Only a Coming page whose stage has other entries lists them in parts.
   await page.evaluate(() => {
     Intl.ListFormat.prototype.formatToParts = () => {
       throw new Error("drawing failed");
@@ -110,7 +110,7 @@ test("Send feedback on a screen's crash opens the form with the crash already in
   await page.getByRole("navigation").getByRole("button", { name: "Coming soon" }).click();
   await page
     .getByRole("menu")
-    .getByRole("menuitem", { name: /^Library/ })
+    .getByRole("menuitem", { name: /^Subscriptions/ })
     .click();
   const alert = page.locator("#main").getByRole("alert").filter({ hasText: stopped });
   await alert.getByRole("button", { name: "Send feedback" }).click();

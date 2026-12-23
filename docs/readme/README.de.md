@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 42ce063763f357f722c1ecc4c72e34db5d2b873e. -->
+<!-- Translated from README.md at f8875571041b7f1b1503dd8eaf6c2935f6c4e024. -->
 
 <div align="center">
 
@@ -567,6 +567,8 @@ Was für Arroxy geplant ist, in der voraussichtlichen Reihenfolge. Dieselbe List
 - **Fernzugriff**: Arroxy von Ihrem Smartphone oder einem anderen Computer aus nutzen
 - **Self-Hosting**: Arroxy auf einem NAS oder Heimserver betreiben
 - **Browsererweiterung**: Die geöffnete Seite an Arroxy senden
+- **Online-Suche**: YouTube, YouTube Music und weitere Websites durchsuchen
+- **Download-Zeitplan**: Downloads zur gewünschten Uhrzeit starten
 
 ### Später
 
@@ -577,6 +579,9 @@ Termine gibt es noch keine.
 - **Plugins**: Arroxy um neue Fähigkeiten erweitern
 - **Gesangstrennung**: Einen Song in Gesang und Musik aufteilen
 - **Songerkennung**: Herausfinden, welcher Song das ist
+- **Zusammenfassungen**: Schon vor dem Ansehen wissen, worum es in einem Video geht
+- **Musikdienste**: Die Songs Ihrer Spotify-Playlists von YouTube herunterladen
+- **Eigene Designs**: Zuerst kommen fertige Designs, dann Ihre eigenen
 
 ## <a id="privacy"></a>🔒 Datenschutz
 

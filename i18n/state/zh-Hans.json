@@ -25642,6 +25642,210 @@
       },
       "review": "ok",
       "back": "Your cookies in Explore have been imported."
+    },
+    "coming.textSearch.name": {
+      "hash": "1ed530cd9f65b53e",
+      "meaning": "3233d30639ee17fe",
+      "review": "ok",
+      "back": "Online search",
+      "polished": true
+    },
+    "coming.textSearch.heading": {
+      "hash": "e99787bedf0dcc7b",
+      "meaning": "85147ac69510c563",
+      "review": "ok",
+      "back": "Find videos and music on YouTube, YouTube Music and other sites",
+      "polished": true
+    },
+    "coming.textSearch.body": {
+      "hash": "0d6c12a1914e893a",
+      "meaning": "22457526f7ec1745",
+      "terms": {
+        "download": "下载",
+        "list": "列表",
+        "link": "链接"
+      },
+      "review": "ok",
+      "back": "No link needed: type what you want to find, or paste several names (one per line), and Arroxy searches the site you choose and lists the results that can be downloaded."
+    },
+    "coming.textSearch.point1": {
+      "hash": "734bb05d4237f77c",
+      "meaning": "b0af1125b58be2c7",
+      "terms": {
+        "download": "下载",
+        "list": "列表"
+      },
+      "review": "ok",
+      "back": "A list of song titles can become a list of downloads"
+    },
+    "coming.textSearch.point2": {
+      "hash": "c3bcd1e9dfad2280",
+      "meaning": "8e7a150284c96db6",
+      "terms": {
+        "channel": "频道"
+      },
+      "review": "ok",
+      "back": "Each result shows its length and channel, and if the match is wrong, one click changes it to another result"
+    },
+    "coming.scheduler.name": {
+      "hash": "d6741f0bf05488a9",
+      "meaning": "c357621e77fe8665",
+      "terms": {
+        "download": "下载"
+      },
+      "review": "ok",
+      "back": "Scheduled downloads"
+    },
+    "coming.scheduler.heading": {
+      "hash": "f75a764cd22391de",
+      "meaning": "87d1dbd4d41c1de0",
+      "terms": {
+        "download": "下载"
+      },
+      "review": "ok",
+      "back": "Start downloads at the time you choose"
+    },
+    "coming.scheduler.body": {
+      "hash": "810df020f5e83e84",
+      "meaning": "95e6cfbe8ba6c205",
+      "terms": {
+        "download": "下载",
+        "queue": "队列"
+      },
+      "review": "ok",
+      "back": "Set a start time for a download, such as night-time, and it waits in the queue until then before starting."
+    },
+    "coming.scheduler.point1": {
+      "hash": "debe8d6ed192c0c8",
+      "meaning": "a23e5b252755d443",
+      "terms": {
+        "download": "下载"
+      },
+      "review": "ok",
+      "back": "You can lower the speed of only the downloads you select"
+    },
+    "coming.scheduler.point2": {
+      "hash": "a00d3f0d2cc1a6dd",
+      "meaning": "9eebd4dcc3712efa",
+      "terms": {
+        "computer": "电脑"
+      },
+      "review": "ok",
+      "back": "When everything is complete, the computer goes to sleep automatically"
+    },
+    "coming.aiSummary.name": {
+      "hash": "53f6a8206f6df899",
+      "meaning": "16b5b29ff8eaa145",
+      "review": "ok",
+      "back": "Video summaries"
+    },
+    "coming.aiSummary.heading": {
+      "hash": "b9463bbfc0d472c1",
+      "meaning": "881090161397fbf6",
+      "terms": {
+        "video": "视频"
+      },
+      "review": "ok",
+      "back": "Before watching, learn what the video says"
+    },
+    "coming.aiSummary.body": {
+      "hash": "69551e4211062e14",
+      "meaning": "648cfad6dfa238d4",
+      "terms": {
+        "video": "视频",
+        "transcript": "转写文稿"
+      },
+      "review": "ok",
+      "back": "Arroxy generates a short summary from the video's transcript, through the AI provider you choose."
+    },
+    "coming.aiSummary.point1": {
+      "hash": "0d5f83d88f41f973",
+      "meaning": "4fa0b0361400c235",
+      "terms": {
+        "computer": "电脑"
+      },
+      "review": "ok",
+      "back": "You can use a model on your computer, or use an online model with your own API key",
+      "polished": true
+    },
+    "coming.aiSummary.point2": {
+      "hash": "c6ce955ff149aa19",
+      "meaning": "453654da86494a53",
+      "terms": {
+        "download": "下载"
+      },
+      "review": "ok",
+      "back": "The summary is saved together with the download"
+    },
+    "coming.musicServices.name": {
+      "hash": "0378cb7bec91f6b4",
+      "meaning": "baaed2dc51a53f70",
+      "review": "ok",
+      "back": "Music services"
+    },
+    "coming.musicServices.heading": {
+      "hash": "d14fcb7b57abbfd5",
+      "meaning": "7e3052a2d7d7cb84",
+      "terms": {
+        "playlist": "播放列表"
+      },
+      "review": "ok",
+      "back": "Get from YouTube the songs in your Spotify playlists"
+    },
+    "coming.musicServices.body": {
+      "hash": "100dfa395b6e3bba",
+      "meaning": "22e3776175b0c810",
+      "terms": {
+        "playlist": "播放列表",
+        "track": "曲目"
+      },
+      "review": "ok",
+      "back": "Paste a link to a track, album or playlist from Spotify, Apple Music or Deezer, and Arroxy finds each song on YouTube and saves it together with the tags the music service provides."
+    },
+    "coming.musicServices.point1": {
+      "hash": "d4186dbf402ca6c1",
+      "meaning": "6e7dd464a2cf44a3",
+      "terms": {
+        "track": "曲目"
+      },
+      "review": "ok",
+      "back": "Title, artist, cover and track number all come from the music service"
+    },
+    "coming.musicServices.point2": {
+      "hash": "939bb9216f92aa01",
+      "meaning": "cacf121f0eb11cc9",
+      "review": "ok",
+      "back": "Each song lists its match on YouTube, and if it is wrong you can correct it"
+    },
+    "coming.themes.name": {
+      "hash": "d4a0023364bceaf2",
+      "meaning": "dbe930fb6cc65f07",
+      "review": "ok",
+      "back": "Custom themes"
+    },
+    "coming.themes.heading": {
+      "hash": "611367dfa3b09992",
+      "meaning": "1a5bd93541ed6178",
+      "review": "ok",
+      "back": "First ready-made themes, then themes you make yourself"
+    },
+    "coming.themes.body": {
+      "hash": "b55a76f0203d709f",
+      "meaning": "3fb6243d5163dd95",
+      "review": "ok",
+      "back": "Choose colours for your theme in light and dark mode separately, or add a theme from a file."
+    },
+    "coming.themes.point1": {
+      "hash": "20f98ae6f8d84622",
+      "meaning": "cdc2e3903df62825",
+      "review": "ok",
+      "back": "Each theme is just one small file, easy to share"
+    },
+    "coming.themes.point2": {
+      "hash": "2b2a714d7ca42bd9",
+      "meaning": "3721dc2004109eb8",
+      "review": "ok",
+      "back": "A theme cannot load any content from the internet, and one click turns it off"
     }
   },
   "core": {

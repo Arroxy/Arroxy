@@ -622,6 +622,8 @@ What Arroxy plans, in the order it is likely to arrive. The same list is in the 
 - **Remote access**: Use Arroxy from your phone or another computer
 - **Self-hosting**: Run Arroxy on a NAS or a home server
 - **Browser extension**: Send the page you're on to Arroxy
+- **Search**: Search YouTube, YouTube Music and more
+- **Scheduled downloads**: Start downloads at a time you pick
 
 ### Later
 
@@ -632,6 +634,9 @@ No dates yet.
 - **Plugins**: Add what Arroxy can do
 - **Vocal separation**: Split a song into voice and music
 - **Song identification**: Find out what song it is
+- **Summaries**: Know what a video says before you watch it
+- **Music services**: Get your Spotify playlists from YouTube
+- **Your own themes**: Ready themes come first, then ones you make
 
 ## <a id="privacy"></a>🔒 Privacy
 

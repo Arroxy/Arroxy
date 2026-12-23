@@ -2122,6 +2122,41 @@
       "body": "Arroxy odsłuchuje utwór i uzupełnia jego tytuł oraz wykonawcę.",
       "point1": "Dźwięk jest analizowany na Twoim komputerze; do sprawdzenia wysyłany jest tylko krótki odcisk dźwięku",
       "point2": "Tagi utworu pozostają w Twojej bibliotece"
+    },
+    "textSearch": {
+      "name": "Wyszukiwanie",
+      "heading": "Szukaj w YouTube, YouTube Music i innych witrynach",
+      "body": "Zamiast wklejać link, wpisz, czego szukasz, albo wklej listę nazw, po jednej w wierszu. Arroxy przeszukuje wybraną witrynę i wyświetla listę znalezionych pozycji do pobrania.",
+      "point1": "Lista tytułów piosenek zamienia się w listę pobierań",
+      "point2": "Przy każdym wyniku widać czas trwania i kanał, a nietrafiony wynik zmienisz na inny jednym kliknięciem"
+    },
+    "scheduler": {
+      "name": "Harmonogram pobierań",
+      "heading": "Rozpoczynaj pobieranie o wybranej godzinie",
+      "body": "Ustaw godzinę rozpoczęcia, na przykład w nocy, a pobieranie poczeka do tego czasu w kolejce.",
+      "point1": "Ogranicz szybkość tylko wybranych pobierań",
+      "point2": "Komputer przechodzi w stan uśpienia, gdy wszystko się zakończy"
+    },
+    "aiSummary": {
+      "name": "Streszczenia",
+      "heading": "Dowiedz się, o czym jest film, zanim go obejrzysz",
+      "body": "Arroxy tworzy krótkie streszczenie filmu na podstawie transkrypcji, korzystając z wybranego przez Ciebie dostawcy AI.",
+      "point1": "Użyj modelu na swoim komputerze albo modelu online z własnym kluczem",
+      "point2": "Streszczenie jest przechowywane razem z pobranym plikiem"
+    },
+    "musicServices": {
+      "name": "Serwisy muzyczne",
+      "heading": "Pobieraj z YouTube utwory ze swoich playlist Spotify",
+      "body": "Wklej link do utworu, albumu lub playlisty z serwisu Spotify, Apple Music lub Deezer, a Arroxy znajdzie każdy utwór w YouTube i zapisze go z tagami z serwisu muzycznego.",
+      "point1": "Tytuł, wykonawca, okładka i numery utworów pochodzą z serwisu muzycznego",
+      "point2": "Przy każdym utworze widać, co do niego dopasowano, więc błędne dopasowanie możesz poprawić"
+    },
+    "themes": {
+      "name": "Własne motywy",
+      "heading": "Najpierw gotowe motywy, potem te stworzone przez Ciebie",
+      "body": "Wybierz kolory swojego motywu dla trybu jasnego i ciemnego albo dodaj motyw z pliku.",
+      "point1": "Motyw to jeden mały plik, który łatwo udostępnić",
+      "point2": "Motyw nie może wczytać niczego z internetu, a wyłączysz go jednym kliknięciem"
     }
   },
   "crash": {

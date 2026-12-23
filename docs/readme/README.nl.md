@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 42ce063763f357f722c1ecc4c72e34db5d2b873e. -->
+<!-- Translated from README.md at f8875571041b7f1b1503dd8eaf6c2935f6c4e024. -->
 
 <div align="center">
 
@@ -567,6 +567,8 @@ Wat er voor Arroxy gepland staat, in de volgorde waarin het er waarschijnlijk ko
 - **Externe toegang**: Gebruik Arroxy vanaf je telefoon of een andere computer
 - **Zelf hosten**: Draai Arroxy op een NAS of een thuisserver
 - **Browserextensie**: Stuur de pagina waarop je bent naar Arroxy
+- **Online zoeken**: Doorzoek YouTube, YouTube Music en meer
+- **Downloads plannen**: Start downloads op het tijdstip dat jij kiest
 
 ### Later
 
@@ -577,6 +579,9 @@ Er zijn nog geen datums bekend.
 - **Plug-ins**: Geef Arroxy meer mogelijkheden
 - **Stemscheiding**: Splits een nummer in stem en muziek
 - **Nummerherkenning**: Ontdek welk nummer het is
+- **Samenvattingen**: Ontdek waar een video over gaat voordat je hem bekijkt
+- **Muziekdiensten**: Download de nummers van je Spotify-afspeellijsten vanaf YouTube
+- **Je eigen thema's**: Eerst kant-en-klare thema's, daarna de thema's die je zelf maakt
 
 ## <a id="privacy"></a>🔒 Privacy
 

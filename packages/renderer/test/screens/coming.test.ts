@@ -35,7 +35,7 @@ const reports = async (scenario: { pull: (l: string) => Promise<unknown> }) =>
 
 test("Coming soon is one sidebar entry with the count, whose menu lists each stage's entries, and an entry opens its page by pointer", async () => {
   const { page: p, a11y } = await journey(browser, "feedback-intake");
-  await expect(coming(p)).toContainText("11");
+  await expect(coming(p)).toContainText("16");
   // No entry of its own in the sidebar: the features are in the menu.
   await expect(sidebar(p).locator("[data-coming]")).toHaveCount(0);
   await coming(p).click();
@@ -49,6 +49,8 @@ test("Coming soon is one sidebar entry with the count, whose menu lists each sta
     "Remote access",
     "Self-hosting",
     "Browser extension",
+    "Search",
+    "Scheduled downloads",
   ]);
   await expect(names("Later")).toHaveText([
     "Studio",
@@ -56,6 +58,9 @@ test("Coming soon is one sidebar entry with the count, whose menu lists each sta
     "Plugins",
     "Vocal separation",
     "Song identification",
+    "Summaries",
+    "Music services",
+    "Your own themes",
   ]);
   await a11y("the Coming soon menu");
   // Self-hosting is a Planned entry, as its stage line says.

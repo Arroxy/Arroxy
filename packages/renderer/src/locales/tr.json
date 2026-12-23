@@ -2122,6 +2122,41 @@
       "body": "Arroxy bir şarkıyı dinler, adını ve sanatçısını doldurur.",
       "point1": "Ses bilgisayarınızda analiz edilir; sorgulamak için yalnızca kısa bir parmak izi dışarı gönderilir",
       "point2": "Şarkının etiketleri kitaplığınızda korunur"
+    },
+    "textSearch": {
+      "name": "Arama",
+      "heading": "YouTube, YouTube Music ve diğer sitelerde arama yapın",
+      "body": "Bağlantı yapıştırmak yerine aradığınızı yazın veya her satıra bir ad gelecek şekilde bir liste yapıştırın. Arroxy seçtiğiniz sitede arama yapar ve indirebileceğiniz sonuçları listeler.",
+      "point1": "Şarkı adlarından oluşan bir liste, indirme listesine dönüşür",
+      "point2": "Her sonuçta süre ve kanal görünür; yanlış sonucu tek tıklamayla başka bir sonuçla değiştirebilirsiniz"
+    },
+    "scheduler": {
+      "name": "Planlı indirmeler",
+      "heading": "İndirmeleri seçtiğiniz saatte başlatın",
+      "body": "Bir indirmenin başlayacağı saati seçin, örneğin gece geç bir saati; indirme o saate kadar kuyrukta bekler.",
+      "point1": "Yalnızca seçtiğiniz indirmeleri yavaşlatın",
+      "point2": "Her şey bittiğinde bilgisayar uyku moduna geçer"
+    },
+    "aiSummary": {
+      "name": "Özetler",
+      "heading": "Bir videonun ne anlattığını izlemeden önce öğrenin",
+      "body": "Arroxy, seçtiğiniz yapay zekâ sağlayıcısını kullanarak videonun transkriptinden kısa bir özet çıkarır.",
+      "point1": "Bilgisayarınızdaki bir modeli veya kendi anahtarınızla çevrimiçi bir modeli kullanın",
+      "point2": "Özet, indirmeyle birlikte saklanır"
+    },
+    "musicServices": {
+      "name": "Müzik servisleri",
+      "heading": "Spotify oynatma listelerinizdeki şarkıları YouTube'dan indirin",
+      "body": "Spotify, Apple Music veya Deezer'dan bir şarkı, albüm ya da oynatma listesi bağlantısı yapıştırın; Arroxy her şarkıyı YouTube'da bulur ve müzik servisindeki etiketlerle kaydeder.",
+      "point1": "Şarkı adı, sanatçı, kapak ve şarkı numarası müzik servisinden alınır",
+      "point2": "Her şarkının neyle eşleştirildiği görünür; yanlış eşleşmeyi düzeltebilirsiniz"
+    },
+    "themes": {
+      "name": "Kendi temalarınız",
+      "heading": "Önce hazır temalar, sonra sizin oluşturduklarınız",
+      "body": "Temanızın renklerini açık ve koyu görünüm için ayrı ayrı seçin veya bir dosyadan tema ekleyin.",
+      "point1": "Her tema tek bir küçük dosyadır ve kolayca paylaşılır",
+      "point2": "Temalar internetten hiçbir şey yükleyemez ve tek tıklamayla kapatılır"
     }
   },
   "crash": {

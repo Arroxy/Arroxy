@@ -2122,6 +2122,41 @@
       "body": "Arroxy hört sich einen Track an und trägt Titel und Interpret ein.",
       "point1": "Das Audio wird auf Ihrem Computer analysiert; nur ein kurzer Audio-Fingerabdruck wird zur Erkennung gesendet",
       "point2": "Die Tags des Titels bleiben in Ihrer Bibliothek erhalten"
+    },
+    "textSearch": {
+      "name": "Online-Suche",
+      "heading": "YouTube, YouTube Music und weitere Websites durchsuchen",
+      "body": "Geben Sie statt eines Links ein, wonach Sie suchen, oder fügen Sie mehrere Namen ein, einen pro Zeile. Arroxy durchsucht die Website Ihrer Wahl und listet die Treffer auf, die Sie herunterladen können.",
+      "point1": "Aus einer Liste mit Songtiteln wird eine Liste mit Downloads",
+      "point2": "Jedes Ergebnis zeigt Länge und Kanal, und ein falscher Treffer lässt sich mit einem Klick durch einen anderen ersetzen"
+    },
+    "scheduler": {
+      "name": "Download-Zeitplan",
+      "heading": "Downloads zur gewünschten Uhrzeit starten",
+      "body": "Legen Sie für einen Download eine Startzeit fest, etwa nachts, und er bleibt bis dahin in der Warteschlange.",
+      "point1": "Sie drosseln nur die Downloads, die Sie auswählen",
+      "point2": "Wenn alles fertig ist, wird der Computer in den Schlafmodus versetzt"
+    },
+    "aiSummary": {
+      "name": "Zusammenfassungen",
+      "heading": "Schon vor dem Ansehen wissen, worum es in einem Video geht",
+      "body": "Arroxy fasst ein Video anhand seines Transkripts kurz zusammen, mit dem KI-Anbieter Ihrer Wahl.",
+      "point1": "Nutzen Sie ein Modell auf Ihrem Computer oder ein Online-Modell mit Ihrem eigenen API-Schlüssel",
+      "point2": "Die Zusammenfassung wird zusammen mit dem Download gespeichert"
+    },
+    "musicServices": {
+      "name": "Musikdienste",
+      "heading": "Die Songs Ihrer Spotify-Playlists von YouTube herunterladen",
+      "body": "Fügen Sie den Link zu einem Titel, einem Album oder einer Playlist bei Spotify, Apple Music oder Deezer ein. Arroxy findet jeden Song auf YouTube und speichert ihn mit den Tags des Musikdienstes.",
+      "point1": "Songtitel, Interpret, Cover und Titelnummer kommen vom Musikdienst",
+      "point2": "Bei jedem Song sehen Sie, welcher YouTube-Treffer ihm zugeordnet wurde, und können eine falsche Zuordnung korrigieren"
+    },
+    "themes": {
+      "name": "Eigene Designs",
+      "heading": "Zuerst kommen fertige Designs, dann Ihre eigenen",
+      "body": "Wählen Sie die Farben Ihres Designs für die helle und die dunkle Darstellung, oder fügen Sie ein Design aus einer Datei hinzu.",
+      "point1": "Ein Design ist eine einzige kleine Datei, die sich leicht weitergeben lässt",
+      "point2": "Ein Design kann nichts aus dem Internet laden und lässt sich mit einem Klick ausschalten"
     }
   },
   "crash": {

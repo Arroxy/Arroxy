@@ -25736,6 +25736,210 @@
       },
       "review": "ok",
       "back": "Your cookies from Explore were transferred."
+    },
+    "coming.textSearch.name": {
+      "hash": "1ed530cd9f65b53e",
+      "meaning": "3233d30639ee17fe",
+      "review": "ok",
+      "back": "Search"
+    },
+    "coming.textSearch.heading": {
+      "hash": "e99787bedf0dcc7b",
+      "meaning": "85147ac69510c563",
+      "review": "ok",
+      "back": "Search on YouTube, in YouTube Music and on other sites"
+    },
+    "coming.textSearch.body": {
+      "hash": "0d6c12a1914e893a",
+      "meaning": "22457526f7ec1745",
+      "terms": {
+        "download": "загрузка",
+        "list": "список",
+        "link": "ссылка"
+      },
+      "review": "ok",
+      "back": "Instead of a link, enter what you're looking for, or paste names, one per line. Arroxy will search the chosen site and show what can be downloaded.",
+      "polished": true
+    },
+    "coming.textSearch.point1": {
+      "hash": "734bb05d4237f77c",
+      "meaning": "b0af1125b58be2c7",
+      "terms": {
+        "download": "загрузка",
+        "list": "список"
+      },
+      "review": "ok",
+      "back": "A list of song names turns into a list of downloads"
+    },
+    "coming.textSearch.point2": {
+      "hash": "c3bcd1e9dfad2280",
+      "meaning": "8e7a150284c96db6",
+      "terms": {
+        "channel": "канал"
+      },
+      "review": "ok",
+      "back": "Each result shows its length and channel, and an unsuitable one can be replaced with another in one click",
+      "polished": true
+    },
+    "coming.scheduler.name": {
+      "hash": "d6741f0bf05488a9",
+      "meaning": "c357621e77fe8665",
+      "terms": {
+        "download": "загрузка"
+      },
+      "review": "ok",
+      "back": "Deferred downloads"
+    },
+    "coming.scheduler.heading": {
+      "hash": "f75a764cd22391de",
+      "meaning": "87d1dbd4d41c1de0",
+      "terms": {
+        "download": "загрузка"
+      },
+      "review": "ok",
+      "back": "Start a download at the chosen time"
+    },
+    "coming.scheduler.body": {
+      "hash": "810df020f5e83e84",
+      "meaning": "95e6cfbe8ba6c205",
+      "terms": {
+        "download": "загрузка",
+        "queue": "очередь"
+      },
+      "review": "ok",
+      "back": "Say when to start a download, for example at night, and until that time it will wait in the queue."
+    },
+    "coming.scheduler.point1": {
+      "hash": "debe8d6ed192c0c8",
+      "meaning": "a23e5b252755d443",
+      "terms": {
+        "download": "загрузка"
+      },
+      "review": "ok",
+      "back": "Limit the speed of only the chosen downloads"
+    },
+    "coming.scheduler.point2": {
+      "hash": "a00d3f0d2cc1a6dd",
+      "meaning": "9eebd4dcc3712efa",
+      "terms": {
+        "computer": "компьютер"
+      },
+      "review": "ok",
+      "back": "When everything is done, the computer goes into sleep mode"
+    },
+    "coming.aiSummary.name": {
+      "hash": "53f6a8206f6df899",
+      "meaning": "16b5b29ff8eaa145",
+      "review": "ok",
+      "back": "Short summary"
+    },
+    "coming.aiSummary.heading": {
+      "hash": "b9463bbfc0d472c1",
+      "meaning": "881090161397fbf6",
+      "terms": {
+        "video": "видео"
+      },
+      "review": "ok",
+      "back": "Find out what a video is about before watching"
+    },
+    "coming.aiSummary.body": {
+      "hash": "69551e4211062e14",
+      "meaning": "648cfad6dfa238d4",
+      "terms": {
+        "video": "видео",
+        "transcript": "расшифровка"
+      },
+      "review": "ok",
+      "back": "Arroxy makes a short summary of a video from its transcript with the AI service you chose."
+    },
+    "coming.aiSummary.point1": {
+      "hash": "0d5f83d88f41f973",
+      "meaning": "4fa0b0361400c235",
+      "terms": {
+        "computer": "компьютер"
+      },
+      "review": "ok",
+      "back": "Use a model on your computer or an online model with your own key"
+    },
+    "coming.aiSummary.point2": {
+      "hash": "c6ce955ff149aa19",
+      "meaning": "453654da86494a53",
+      "terms": {
+        "download": "загрузка"
+      },
+      "review": "ok",
+      "back": "The summary is kept together with the download"
+    },
+    "coming.musicServices.name": {
+      "hash": "0378cb7bec91f6b4",
+      "meaning": "baaed2dc51a53f70",
+      "review": "ok",
+      "back": "Music services"
+    },
+    "coming.musicServices.heading": {
+      "hash": "d14fcb7b57abbfd5",
+      "meaning": "7e3052a2d7d7cb84",
+      "terms": {
+        "playlist": "плейлист"
+      },
+      "review": "ok",
+      "back": "Download from YouTube the songs from your Spotify playlists"
+    },
+    "coming.musicServices.body": {
+      "hash": "100dfa395b6e3bba",
+      "meaning": "22e3776175b0c810",
+      "terms": {
+        "playlist": "плейлист",
+        "track": "трек"
+      },
+      "review": "ok",
+      "back": "Paste a link to a track, album or playlist from Spotify, Apple Music or Deezer, and Arroxy will find each song on YouTube and save it with tags from the music service.",
+      "refused": "read as a different meaning: «из этого сервиса» follows «на YouTube», the nearest service named, so the tags can be read as YouTube's instead of the music service's. (read back as: Paste a link to a track, album or playlist from Spotify, Apple Music or Deezer, and Arroxy will fi / «из этого сервиса» follows «на YouTube», the nearest service named, so the tags can be read as YouTube's instead of the music service's. (read back as: Paste a link to a track, album or playlist from Spotify, Apple Music or Deezer, and Arroxy will fi"
+    },
+    "coming.musicServices.point1": {
+      "hash": "d4186dbf402ca6c1",
+      "meaning": "6e7dd464a2cf44a3",
+      "terms": {
+        "track": "трек"
+      },
+      "review": "ok",
+      "back": "Title, artist, cover and track numbers are taken from the music service"
+    },
+    "coming.musicServices.point2": {
+      "hash": "939bb9216f92aa01",
+      "meaning": "cacf121f0eb11cc9",
+      "review": "ok",
+      "back": "For each song you see what was picked on YouTube, and a wrong option can be replaced"
+    },
+    "coming.themes.name": {
+      "hash": "d4a0023364bceaf2",
+      "meaning": "dbe930fb6cc65f07",
+      "review": "ok",
+      "back": "One's own appearance themes"
+    },
+    "coming.themes.heading": {
+      "hash": "611367dfa3b09992",
+      "meaning": "1a5bd93541ed6178",
+      "review": "ok",
+      "back": "First ready-made themes, then those you create yourself"
+    },
+    "coming.themes.body": {
+      "hash": "b55a76f0203d709f",
+      "meaning": "3fb6243d5163dd95",
+      "review": "ok",
+      "back": "Choose your theme's colours for light and dark mode, or add a theme from a file."
+    },
+    "coming.themes.point1": {
+      "hash": "20f98ae6f8d84622",
+      "meaning": "cdc2e3903df62825",
+      "review": "ok",
+      "back": "A theme is one small file that is easy to share"
+    },
+    "coming.themes.point2": {
+      "hash": "2b2a714d7ca42bd9",
+      "meaning": "3721dc2004109eb8",
+      "review": "ok",
+      "back": "A theme can't load anything from the internet, and it can be turned off with one click"
     }
   },
   "core": {

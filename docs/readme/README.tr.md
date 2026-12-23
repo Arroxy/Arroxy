@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 42ce063763f357f722c1ecc4c72e34db5d2b873e. -->
+<!-- Translated from README.md at f8875571041b7f1b1503dd8eaf6c2935f6c4e024. -->
 
 <div align="center">
 
@@ -567,6 +567,8 @@ Arroxy'nin planları, büyük olasılıkla gelecekleri sırayla. Aynı liste uyg
 - **Uzaktan erişim**: Arroxy'yi telefonunuzdan veya başka bir bilgisayardan kullanın
 - **Kendi sunucunuzda**: Arroxy'yi bir NAS'ta veya ev sunucusunda çalıştırın
 - **Tarayıcı uzantısı**: Bulunduğunuz sayfayı Arroxy'ye gönderin
+- **Arama**: YouTube, YouTube Music ve diğer sitelerde arama yapın
+- **Planlı indirmeler**: İndirmeleri seçtiğiniz saatte başlatın
 
 ### Daha sonra
 
@@ -577,6 +579,9 @@ Henüz tarih yok.
 - **Eklentiler**: Arroxy'nin yapabileceklerini genişletin
 - **Vokal ayırma**: Bir şarkıyı vokal ve müzik olarak ayırın
 - **Şarkı tanıma**: Hangi şarkı olduğunu öğrenin
+- **Özetler**: Bir videonun ne anlattığını izlemeden önce öğrenin
+- **Müzik servisleri**: Spotify oynatma listelerinizdeki şarkıları YouTube'dan indirin
+- **Kendi temalarınız**: Önce hazır temalar, sonra sizin oluşturduklarınız
 
 ## <a id="privacy"></a>🔒 Gizlilik
 

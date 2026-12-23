@@ -6,14 +6,19 @@
 import {
   AudioLines,
   Blocks,
+  CalendarClock,
   Library,
+  ListMusic,
   Music,
+  Palette,
   Puzzle,
   Radio,
   Rss,
   Scissors,
+  Search,
   Server,
   Smartphone,
+  Sparkles,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
@@ -41,11 +46,16 @@ export const COMING = [
   { id: "remoteAccess", stage: "planned", icon: Smartphone },
   { id: "selfHosting", stage: "planned", icon: Server },
   { id: "browserExtension", stage: "planned", icon: Puzzle },
+  { id: "textSearch", stage: "planned", icon: Search },
+  { id: "scheduler", stage: "planned", icon: CalendarClock },
   { id: "studio", stage: "later", icon: Scissors },
   { id: "automations", stage: "later", icon: Workflow },
   { id: "plugins", stage: "later", icon: Blocks },
   { id: "vocalSeparation", stage: "later", icon: AudioLines },
   { id: "songIdentification", stage: "later", icon: Music },
+  { id: "aiSummary", stage: "later", icon: Sparkles },
+  { id: "musicServices", stage: "later", icon: ListMusic },
+  { id: "themes", stage: "later", icon: Palette },
 ] as const satisfies ReadonlyArray<Coming>;
 
 export type ComingId = (typeof COMING)[number]["id"];

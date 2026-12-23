@@ -2122,6 +2122,41 @@
       "body": "O Arroxy escuta uma faixa e preenche o título e o artista.",
       "point1": "O áudio é analisado no seu computador; apenas uma pequena impressão digital acústica é enviada para identificá-lo",
       "point2": "As tags da faixa ficam guardadas na sua biblioteca"
+    },
+    "textSearch": {
+      "name": "Pesquisa",
+      "heading": "Pesquise no YouTube, no YouTube Music e em outros sites",
+      "body": "Em vez de colar um link, digite o que você procura ou cole vários nomes, um por linha. O Arroxy pesquisa no site que você escolher e lista o que encontrou para baixar.",
+      "point1": "Uma lista de nomes de músicas vira uma lista de downloads",
+      "point2": "Cada resultado mostra a duração e o canal, e basta um clique para trocar um resultado errado por outro"
+    },
+    "scheduler": {
+      "name": "Downloads agendados",
+      "heading": "Inicie downloads no horário que você escolher",
+      "body": "Defina quando um download deve começar, por exemplo de madrugada, e ele esperará na fila até lá.",
+      "point1": "Reduza a velocidade só dos downloads que você escolher",
+      "point2": "O computador entra em repouso quando tudo termina"
+    },
+    "aiSummary": {
+      "name": "Resumos",
+      "heading": "Saiba do que um vídeo trata antes de assistir a ele",
+      "body": "O Arroxy escreve um resumo curto do vídeo a partir da transcrição, com o provedor de IA que você escolher.",
+      "point1": "Use um modelo no seu computador ou um modelo on-line com sua própria chave",
+      "point2": "O resumo fica guardado junto com o download"
+    },
+    "musicServices": {
+      "name": "Serviços de música",
+      "heading": "Baixe do YouTube as músicas das suas playlists do Spotify",
+      "body": "Cole o link de uma faixa, um álbum ou uma playlist do Spotify, do Apple Music ou do Deezer, e o Arroxy encontra cada música no YouTube e a salva com as tags do serviço de música.",
+      "point1": "Título, artista, capa e números das faixas vêm do serviço de música",
+      "point2": "Cada música mostra o que foi encontrado para ela no YouTube, e você pode corrigir uma correspondência errada"
+    },
+    "themes": {
+      "name": "Seus próprios temas",
+      "heading": "Primeiro vêm os temas prontos, depois os que você criar",
+      "body": "Escolha as cores do seu tema para o modo claro e o escuro, ou adicione um tema a partir de um arquivo.",
+      "point1": "Cada tema é um único arquivo pequeno, fácil de compartilhar",
+      "point2": "Um tema não pode carregar nada da internet, e basta um clique para desativá-lo"
     }
   },
   "crash": {

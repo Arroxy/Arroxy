@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 42ce063763f357f722c1ecc4c72e34db5d2b873e. -->
+<!-- Translated from README.md at f8875571041b7f1b1503dd8eaf6c2935f6c4e024. -->
 
 <div align="center">
 
@@ -567,6 +567,8 @@ Lo que Arroxy tiene planeado, en el orden en que probablemente llegará. La mism
 - **Acceso remoto**: Usa Arroxy desde tu celular u otro equipo
 - **Autoalojamiento**: Ejecuta Arroxy en un NAS o un servidor doméstico
 - **Ext. de navegador**: Envía a Arroxy la página en la que estás
+- **Búsqueda en línea**: Busca en YouTube, YouTube Music y otros sitios
+- **Programar descargas**: Inicia las descargas a la hora que elijas
 
 ### Más adelante
 
@@ -577,6 +579,9 @@ Todavía no hay fechas.
 - **Complementos**: Amplía lo que Arroxy puede hacer
 - **Separación de voz**: Separa una canción en voz y música
 - **Reconocer canciones**: Descubre qué canción es
+- **Resúmenes**: Entérate de lo que dice un video antes de verlo
+- **Servicios de música**: Descarga desde YouTube las canciones de tus listas de Spotify
+- **Tus temas de color**: Primero llegan los temas listos para usar y luego los que hagas tú
 
 ## <a id="privacy"></a>🔒 Privacidad
 

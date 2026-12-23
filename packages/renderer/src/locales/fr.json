@@ -2122,6 +2122,41 @@
       "body": "Arroxy écoute une piste et renseigne son titre et son artiste.",
       "point1": "L'audio est analysé sur votre ordinateur ; seule une courte empreinte est envoyée pour l'identifier",
       "point2": "Les tags de la piste sont conservés dans votre bibliothèque"
+    },
+    "textSearch": {
+      "name": "Recherche en ligne",
+      "heading": "Cherchez sur YouTube, YouTube Music et d'autres sites",
+      "body": "Au lieu d'un lien, tapez ce que vous cherchez ou collez des noms, un par ligne. Arroxy cherche sur le site de votre choix et affiche la liste des résultats à télécharger.",
+      "point1": "Une liste de titres de chansons devient une liste de téléchargements",
+      "point2": "Chaque résultat indique sa durée et sa chaîne, et un clic suffit pour en changer s'il ne correspond pas"
+    },
+    "scheduler": {
+      "name": "Planification",
+      "heading": "Lancez vos téléchargements à l'heure de votre choix",
+      "body": "Donnez une heure de début à un téléchargement, par exemple la nuit, et il reste dans la file d'attente jusque-là.",
+      "point1": "Ralentissez uniquement les téléchargements que vous choisissez",
+      "point2": "L'ordinateur se met en veille quand tout est terminé"
+    },
+    "aiSummary": {
+      "name": "Résumés",
+      "heading": "Découvrez ce que dit une vidéo avant de la regarder",
+      "body": "Arroxy rédige un court résumé d'une vidéo à partir de sa transcription, avec le fournisseur d'IA de votre choix.",
+      "point1": "Utilisez un modèle sur votre ordinateur, ou un modèle en ligne avec votre propre clé API",
+      "point2": "Le résumé est conservé avec le téléchargement"
+    },
+    "musicServices": {
+      "name": "Services de musique",
+      "heading": "Téléchargez depuis YouTube les chansons de vos playlists Spotify",
+      "body": "Collez le lien d'une piste, d'un album ou d'une playlist Spotify, Apple Music ou Deezer. Arroxy trouve chaque chanson sur YouTube et l'enregistre avec les tags du service de musique.",
+      "point1": "Le titre, l'artiste, la pochette et le numéro de piste viennent du service de musique",
+      "point2": "Pour chaque chanson, vous voyez le résultat YouTube retenu et pouvez en choisir un autre s'il ne correspond pas"
+    },
+    "themes": {
+      "name": "Vos propres thèmes",
+      "heading": "D'abord des thèmes prêts à l'emploi, puis ceux que vous créez",
+      "body": "Choisissez les couleurs de votre thème pour le mode clair et le mode sombre, ou ajoutez un thème à partir d'un fichier.",
+      "point1": "Un thème tient en un seul petit fichier, facile à partager",
+      "point2": "Un thème ne peut rien charger depuis Internet et se désactive en un clic"
     }
   },
   "crash": {
