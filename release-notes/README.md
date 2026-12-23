@@ -21,7 +21,9 @@ Explore remembers your zoom after a restart.
 
 A branch that reworks a change not released yet edits that change's file instead of adding another; once its version's notes are assembled and before it is tagged, it edits their words in the core's catalog source instead. A change with nothing a person would notice adds none.
 
-An earlier release's notes live on: someone who comes from old Arroxy to a later release gets them below its own. So once a release is out, cut from its notes in the core's catalog what a later one made untrue, and what only its first users needed, such as its `intro`. That changes nothing in the published release.
+An earlier release's notes live on: someone who updates past several releases gets them all, and someone who comes from old Arroxy gets every release's highlights in one list, above the running version's own fixes and notes. So once a release is out, cut from its notes in the core's catalog what a later one made untrue, and what only its first users needed, such as its `intro`. That changes nothing in the published release.
+
+A highlight that is news only to people of an earlier release, because old Arroxy did it too, takes `"oldArroxyHad": true` beside its kind in `packages/core/src/release-notes.json`, and someone who comes from old Arroxy isn't told it.
 
 ## Releasing
 

@@ -1,7 +1,7 @@
-// `arroxy notes show`: what changed in the running version and in each
-// release since the one last seen, as the core ships it: plain text, each
-// release under its version, each kind under the catalog's heading, a
-// highlight's lead-in before its sentences.
+// `arroxy notes show`: what changed since the version last seen, as the
+// core's record lists it: plain text, each release under its version, each
+// kind under the catalog's heading, a highlight's lead-in before its
+// sentences.
 
 import { codeKey } from "@arroxy/client/text";
 import { matchLanguage } from "@arroxy/contract/language";

@@ -380,7 +380,7 @@ The core lists a device's steps in its `welcome` notice; finishing or skipping d
 Something a user should know that didn't stop anything, such as a choice the result couldn't honor, an extra that wasn't made, a fallback that was used or a duplicate: a code with parameters and the actions that apply.
 
 **release notes**:
-What changed in a release, written for the people who use Arroxy: one plain-text note per change in `release-notes/next/`, assembled at a release into the structure and the catalog the core ships, and shown by What's new, the `notes` record, for the running version and each release a person missed.
+What changed in a release, written for the people who use Arroxy: one plain-text note per change in `release-notes/next/`, assembled at a release into the structure and the catalog the core ships, and shown by What's new, the `notes` record, for the running version and each release a person missed; to someone who comes from old Arroxy, as one list of what is new since it.
 
 ## Working on Arroxy
 

@@ -12,7 +12,8 @@
       },
       {
         "slug": "tool-updates",
-        "kind": "highlight"
+        "kind": "highlight",
+        "oldArroxyHad": true
       },
       {
         "slug": "site-messages",

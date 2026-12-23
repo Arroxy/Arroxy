@@ -407,7 +407,7 @@ export type Store = {
   importQuestion: () => Promise<ImportRead | undefined>;
   /** How to go back to old Arroxy from this install; undefined where this core found no old Arroxy. */
   goBack: () => Promise<GoBackRead | undefined>;
-  /** What's new in `language`, as the window shows it: the running version's notes and those of the releases since the one last seen. */
+  /** What's new in `language`, as the window shows it: what changed since the version last seen. */
   notes: (language: string) => Promise<NotesRead>;
   /** An item's picture as the core serves it, as a URL; undefined while it has none. */
   thumbnail: (item: { readonly site: string; readonly id: string }) => Promise<string | undefined>;

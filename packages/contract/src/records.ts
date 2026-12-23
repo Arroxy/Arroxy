@@ -1746,10 +1746,12 @@ export const GoBackRecord = record("rollback", OwnText, GoBackOne, {
 
 // What changed in the running version and in every release since the one
 // the person last saw, as the core ships it: plain text, newest release
-// first, the running version's own first.  Once What's new is dismissed
-// only the running version's stay, the way back to them.  `page`: the
-// running version's release page.  A client words each kind and shows the
-// text as it is.
+// first, the running version's own first.  To a person who comes from old
+// Arroxy it is one release, the running version's, whose highlights are
+// every release's so far but those old Arroxy had.  Once What's new is
+// dismissed only the running version's stay, the way back to them.
+// `page`: the running version's release page.  A client words each kind and
+// shows the text as it is.
 export const NoteKind = enumOf("NoteKind", {
   highlight: "Highlights",
   fix: "Fixes",

@@ -39,12 +39,21 @@ export type ReleaseNotes = typeof NotesRelease.strict.Type;
 /** The kinds in the order a release lists them. */
 export const noteKinds = NoteKind.strict.literals;
 
-/** A note's place in a release, before its words: `intro` is news above the kinds. */
+/**
+ * A note's place in a release, before its words: `intro` is news above the
+ * kinds.  `oldArroxyHad` marks one that is news only to people of an earlier
+ * release, such as a thing old Arroxy did and 1.0.0 didn't: a person new
+ * from old Arroxy isn't told it (`notesSince`).
+ */
 export const NotesStructure = Schema.Array(
   Schema.Struct({
     version: Schema.String,
     notes: Schema.Array(
-      Schema.Struct({ slug: Schema.String, kind: Schema.Literals([...noteKinds, "intro"]) }),
+      Schema.Struct({
+        slug: Schema.String,
+        kind: Schema.Literals([...noteKinds, "intro"]),
+        oldArroxyHad: Schema.optional(Schema.Literal(true)),
+      }),
     ),
   }),
 );
@@ -188,17 +197,18 @@ export const plainNotes = (releases: ReadonlyArray<ReleaseNotes>): NotesData => 
  * the running version's own, always (a build that ships none for itself
  * gives none), and every release after `told` and before it, so a jump of
  * several versions misses none.  None `told` is a person new from old
- * Arroxy, to whom every release so far is news: they get them all, so what
- * an earlier release's notes say stays true and short for them
- * (release-notes/README.md).  A release is stable: the notes of a
- * pre-release's changes are its stable release's.
+ * Arroxy: to them each earlier release holds its highlights alone, since
+ * its fixes mend what they never met and whether its notes still hold
+ * nobody records; and no release holds a highlight old Arroxy had.  A
+ * release is stable: the notes of a pre-release's changes are its stable
+ * release's.
  */
 export const notesSince = (
   all: ReadonlyArray<ReleaseStructure>,
   running: string,
   told: string | undefined,
-): ReadonlyArray<ReleaseStructure> =>
-  all
+): ReadonlyArray<ReleaseStructure> => {
+  const since = all
     .filter(
       (r) =>
         r.version === running ||
@@ -208,3 +218,38 @@ export const notesSince = (
     .toSorted((a, b) =>
       a.version === b.version ? 0 : isNewerVersion(a.version, b.version) ? -1 : 1,
     );
+  if (told !== undefined) return since;
+  const isNews = (r: ReleaseStructure, n: ReleaseStructure["notes"][number]) =>
+    n.oldArroxyHad !== true && (r.version === running || n.kind === "highlight");
+  return since
+    .map((r) => ({ ...r, notes: r.notes.filter((n) => isNews(r, n)) }))
+    .filter((r) => r.notes.length > 0);
+};
+
+/**
+ * What What's new shows that person: `notesSince`'s releases worded in
+ * `language`, for a person new from old Arroxy as one list under the running
+ * version, each kind's entries in the releases' order, since which release
+ * brought a thing means nothing to someone who had none of them.
+ */
+export const unreadNotes = (
+  data: NotesData,
+  running: string,
+  told: string | undefined,
+  language?: string,
+): ReadonlyArray<ReleaseNotes> => {
+  const releases = worded(data, notesSince(data.structure, running, told), language);
+  if (told !== undefined || releases.length === 0) return releases;
+  return [
+    {
+      version: running,
+      intro: releases.flatMap((r) => r.intro),
+      sections: noteKinds.flatMap((kind) => {
+        const entries = releases.flatMap((r) =>
+          r.sections.filter((s) => s.kind === kind).flatMap((s) => s.entries),
+        );
+        return entries.length === 0 ? [] : [{ kind, entries }];
+      }),
+    },
+  ];
+};

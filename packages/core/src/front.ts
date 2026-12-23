@@ -441,7 +441,7 @@ export const makeFront = (deps: {
   readonly notices: (audience: Audience) => Effect.Effect<ReadonlyArray<HostNotice>>;
   // The running version's release notes, the way back to What's new.
   readonly releaseNotes: { readonly version: string; readonly page: string };
-  // The notes a person has not been told, newest first (release-notes.ts),
+  // The notes a person has not been told (release-notes.ts, `unreadNotes`),
   // worded in the language whose catalog fits the one asked, which the
   // `notes` record carries with the name of that language.
   readonly notes: (language?: string) => Effect.Effect<{

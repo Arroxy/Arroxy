@@ -1678,7 +1678,7 @@ describe("What's new", () => {
   );
 
   it.effect(
-    "carries the notes of every release since the version told while What's new stands, after an upgrade from old Arroxy those of every release up to the running one, past the end of first start, and only the running version's after a dismiss or on a new install",
+    "carries the notes of every release since the version told while What's new stands, and only the running version's after a dismiss or on a new install",
     () =>
       Effect.gen(function* () {
         const changes = { n: 0 };
@@ -1692,11 +1692,10 @@ describe("What's new", () => {
           dir: string,
           version: string,
           f: (h: Effect.Success<ReturnType<typeof hostOn>>) => Effect.Effect<A>,
-          upgrade?: Upgrade,
         ) =>
           Effect.scoped(
             Effect.flatMap(
-              hostOn(dir, version, changes, upgrade, undefined, undefined, plainNotes(notes)),
+              hostOn(dir, version, changes, undefined, undefined, undefined, plainNotes(notes)),
               (h) => Effect.andThen(h.start, f(h)),
             ),
           );
@@ -1704,21 +1703,6 @@ describe("What's new", () => {
           Effect.map(h.notes(), (n) => n.releases.map((r) => r.version));
         // A new install has missed nothing.
         expect(yield* start(tmp(), "1.2.0", shown)).toEqual(["1.2.0"]);
-        // An upgrade from old Arroxy: every release so far is news.
-        yield* start(
-          tmp(),
-          "1.2.0",
-          (h) =>
-            Effect.gen(function* () {
-              const all = [release("1.2.0"), release("1.1.0"), release("1.0.0")];
-              expect((yield* h.notes()).releases).toEqual(all);
-              yield* h.firstStartDone;
-              expect((yield* h.notes()).releases).toEqual(all);
-              yield* h.dismiss(["updated:1.2.0"]);
-              expect(yield* shown(h)).toEqual(["1.2.0"]);
-            }),
-          { days: { first: "2026-01-01", last: "2026-01-02" }, folders: [] },
-        );
         // A database 1.0.0 started on: 1.2.0's start shows what it missed, until a dismiss.
         const dir = tmp();
         yield* start(dir, "1.0.0", () => Effect.void);
@@ -1730,6 +1714,77 @@ describe("What's new", () => {
           }),
         );
         expect(yield* start(dir, "1.2.0", shown)).toEqual(["1.2.0"]);
+      }),
+  );
+
+  it.effect(
+    "tells a person from old Arroxy what is new since it in one list under the running version, every release's highlights newest first, less those old Arroxy had, then the running version's own fixes and notes, past the end of first start and the next update, until a dismiss leaves the running version's alone",
+    () =>
+      Effect.gen(function* () {
+        const changes = { n: 0 };
+        const news = (text: string) => ({ lead: "New.", text });
+        const release = (version: string, highlights: ReadonlyArray<string>) => ({
+          version,
+          intro: [`Welcome to ${version}.`],
+          sections: [
+            { kind: "highlight" as const, entries: highlights.map(news) },
+            { kind: "fix" as const, entries: [{ text: `Mended in ${version}.` }] },
+            { kind: "note" as const, entries: [{ text: `Know this of ${version}.` }] },
+          ],
+        });
+        const plain = plainNotes([
+          release("1.3.0", ["Later."]),
+          release("1.2.0", ["Zoom.", "Themes."]),
+          release("1.1.0", ["Had before.", "Shows."]),
+          release("1.0.0", ["Pictures."]),
+        ]);
+        const notes = {
+          ...plain,
+          structure: plain.structure.map((r) => ({
+            ...r,
+            notes: r.notes.map((n) =>
+              r.version === "1.1.0" && n.slug === "highlight-0"
+                ? { ...n, oldArroxyHad: true as const }
+                : n,
+            ),
+          })),
+        };
+        const dir = tmp();
+        const start = <A>(
+          version: string,
+          f: (h: Effect.Success<ReturnType<typeof hostOn>>) => Effect.Effect<A>,
+        ) =>
+          Effect.scoped(
+            Effect.flatMap(
+              hostOn(
+                dir,
+                version,
+                changes,
+                { days: { first: "2026-01-01", last: "2026-01-02" }, folders: [] },
+                undefined,
+                undefined,
+                notes,
+              ),
+              (h) => Effect.andThen(h.start, f(h)),
+            ),
+          );
+        yield* start("1.1.0", (h) =>
+          Effect.gen(function* () {
+            const list = [release("1.1.0", ["Shows.", "Pictures."])];
+            expect((yield* h.notes()).releases).toEqual(list);
+            yield* h.firstStartDone;
+            expect((yield* h.notes()).releases).toEqual(list);
+          }),
+        );
+        yield* start("1.2.0", (h) =>
+          Effect.gen(function* () {
+            expect((yield* h.notes()).releases).toEqual([
+              release("1.2.0", ["Zoom.", "Themes.", "Shows.", "Pictures."]),
+            ]);
+            yield* h.dismiss(["updated:1.2.0"]);
+            expect((yield* h.notes()).releases).toEqual([release("1.2.0", ["Zoom.", "Themes."])]);
+          }),
+        );
       }),
   );
 

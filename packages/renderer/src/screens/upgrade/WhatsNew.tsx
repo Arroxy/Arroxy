@@ -1,8 +1,7 @@
-// What's new, in the side pane beside any screen: the running version's notes
-// and those of every release since the one the person last saw, newest first,
-// as the core ships them, with the running version's page for the whole of
-// it.  The text is the core's plain text, shown as it is; each kind's heading
-// is the catalog's.
+// What's new, in the side pane beside any screen: what changed since the
+// version the person last saw, as the core's record lists it, with the
+// running version's page for the whole of it.  The text is the core's plain
+// text, shown as it is; each kind's heading is the catalog's.
 
 import { useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
