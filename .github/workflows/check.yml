@@ -3,16 +3,18 @@
 # fresh machine.  It gates nothing: it shows how long they take here, and
 # whether they pass.
 #
-# It tests any commit `main` holds, with this file's own scripts beside it
-# (`ci`, the run's commit; `src`, the tested one).  The jobs are an input, so a
-# run can take some of them, share the window tests out differently, or ask for
-# another machine, with no change to this file.
+# On a landing stack's own branch (scripts/hosted-check.ts) it tests that
+# branch's commit, and stops at the first failed job.  On `main` it tests any
+# commit `main` holds, with this file's own scripts beside it (`ci`, the run's
+# commit; `src`, the tested one).  The jobs are an input, so a run can take
+# some of them, share the window tests out differently, or ask for another
+# machine, with no change to this file.
 #
 # The tests reach no network: each step that runs them is cut off from it
 # (scripts/ci-hosted.sh), as the project's own runners are by their gateway.
 # Nothing here runs a real-site test, and the jobs hold no secret, no cookie
 # and a token that only reads the code.  The removed-test guard doesn't run: a
-# commit on `main` passed it before it landed.  No outside actions and no cache.
+# branch passes it before it may wait to land.  No outside actions and no cache.
 name: check
 run-name: "check: ${{ inputs.commit || github.sha }}${{ inputs.plant && ', with planted failures' || '' }}"
 on:
@@ -42,7 +44,9 @@ permissions:
 jobs:
   check:
     strategy:
-      fail-fast: false
+      # A stack that waits to land needs its first failure and the machines
+      # back; a run on main is there to be read whole.
+      fail-fast: ${{ github.ref != 'refs/heads/main' }}
       matrix:
         include: ${{ fromJSON(inputs.jobs) }}
     name: ${{ matrix.job }}
@@ -66,12 +70,15 @@ jobs:
         run: |
           [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "commit must be a full SHA" >&2; exit 1; }
           repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
-          # main's commits alone, no files: main must hold the commit before
-          # any of its code runs, since GitHub also serves a fork's by hash.
-          git init -q --bare main.git
-          git -C main.git fetch -q --filter=tree:0 "$repo" main
-          git -C main.git merge-base --is-ancestor "$COMMIT" FETCH_HEAD ||
-            { echo "main doesn't hold $COMMIT" >&2; exit 1; }
+          # The run's own commit is on a branch of this repository.  For any
+          # other, main's commits alone, no files: main must hold it before any
+          # of its code runs, since GitHub also serves a fork's by hash.
+          if [ "$COMMIT" != "$GITHUB_SHA" ]; then
+            git init -q --bare main.git
+            git -C main.git fetch -q --filter=tree:0 "$repo" main
+            git -C main.git merge-base --is-ancestor "$COMMIT" FETCH_HEAD ||
+              { echo "main doesn't hold $COMMIT" >&2; exit 1; }
+          fi
           take() {
             git init -q "$1"
             git -C "$1" config core.autocrlf false

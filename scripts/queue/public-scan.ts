@@ -1,5 +1,5 @@
-// What a stack may not publish.  `pnpm land` scans each commit of a stack
-// before any push to GitHub, where a pushed commit counts as disclosed (a
+// What a stack may not publish.  Each commit of a stack is scanned (by
+// `pnpm land` and hosted-check.ts) before any push to GitHub, where a pushed commit counts as disclosed (a
 // `queue/*` branch is public while it lives, and GitHub keeps unreachable
 // commits).  A commit's message, the paths it adds or renames to, the lines
 // it adds and the bytes of each binary file it adds or changes must hold
