@@ -11,13 +11,29 @@ import { connect } from "@arroxy/client/node/connect";
 import { holdOf, troubleRow, untilEach } from "./atScale.ts";
 import { journey, pasteLinks, routeCore, tabTo } from "./journey.ts";
 import { bringEverythingOver, openAccount } from "./oldArroxy.ts";
-import { expect, expectFocus, launch } from "./window.ts";
+import { doubleClickAt, expect, expectFocus, launch, middleOf } from "./window.ts";
 
 let browser: Browser;
 beforeAll(async () => {
   browser = await launch();
 });
 afterAll(() => browser?.close());
+
+test("the second click of a double-click on a row of Downloads presses nothing else, though the first moved the rows: that row stays the one picked, not the one now under the pointer", async () => {
+  const { page: p } = await journey(browser, "busy-queue");
+  const row = p
+    .getByRole("grid", { name: "Downloads" })
+    .getByRole("row")
+    .filter({ hasText: "Fixture p001" });
+  const { x, y } = await middleOf(row);
+  // On its title, over the part of the list the details leave in sight.
+  await doubleClickAt(p, { x: x - 300, y }, async () => {
+    await expect.poll(async () => (await middleOf(row)).y).toBeGreaterThan(y + 48);
+  });
+  // A key's round trip, so what the click did shows.
+  await p.keyboard.press("Shift");
+  await expect(p.locator("#main [data-key][aria-selected=true]")).toHaveText([/Fixture p001/]);
+});
 
 test("a selection's bar takes the filters' line at 800×600: ✕ and the count, two actions, the first taking fewer rows than are selected, saying how many and naming them in a hint, More, Cancel last; rows hide their own buttons, and one Escape, a hint open or not, gives the filters and the buttons back, but in More closes only More", async () => {
   const { page: p, a11y } = await journey(browser, "busy-queue", { width: 800, height: 600 });

@@ -31,6 +31,63 @@ export const selectedRowOf = (root: ParentNode | null | undefined) =>
 export const howOf = (e: React.MouseEvent | React.KeyboardEvent): How =>
   e.shiftKey ? "range" : e.metaKey || e.ctrlKey ? "toggle" : "plain";
 
+/** What in a row takes a click for itself. */
+const CONTROL = "button, a, [role=menuitem], [role=checkbox]";
+/** Whether `on` is a row's own to answer for: on it, and on none of its controls. A row may be a button itself. */
+const isRows = (row: Element, on: EventTarget | null) => {
+  if (!(on instanceof Element) || !row.contains(on)) return false;
+  const control = on.closest(CONTROL);
+  return control === null || control === row || !row.contains(control);
+};
+
+// How far a hand moves the mouse within a click, in px.
+const STILL = 4;
+// Ends the hold the last row's first click began.
+let held: AbortController | undefined;
+
+/**
+ * Keeps a double-click for the row of `list` its first click was on, at
+ * `at`.  That click may open the details over the list's side or change the
+ * lines above it, which puts something else under the pointer: that must not
+ * take the second click, and the row must not miss it.  The browser counts
+ * the clicks (`detail`): by the system's double-click time where it has one,
+ * and only while the pointer stays put, so a click on another row, however
+ * quick, is a first one there.  Only mouse events are held from what lies
+ * there: a pointer event has no count to know the second press by.
+ */
+const holdDoubleClick = (list: HTMLElement, first: HTMLElement, at: HTMLElement) => {
+  held?.abort();
+  const hold = (held = new AbortController());
+  const key = first.dataset["key"]!;
+  // A row that moved section may be drawn anew.
+  const row = () => (first.isConnected ? first : rowOf(list, key));
+  // The last press, by its pointer event: the details' border hides its mouse event.
+  let press: { readonly rows: boolean; readonly x: number; readonly y: number } | undefined;
+  const pressed = (e: PointerEvent) => {
+    const to = row();
+    press = { rows: to !== null && isRows(to, e.target), x: e.clientX, y: e.clientY };
+  };
+  const second = (e: MouseEvent) => {
+    // Any first click is another's, a border's that hides its press too.
+    if (e.detail === 1) return hold.abort();
+    // Not one with no count, as a key's, nor one sent on below.
+    if (e.detail < 2 || !e.isTrusted) return;
+    // Pressed on the row, it is the browser's to finish, let go there or not.
+    if (press === undefined || press.rows) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    // A third click has nowhere to go: it isn't what lies there now either.
+    if (e.detail > 2 || (e.type !== "click" && e.type !== "dblclick")) return;
+    if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > STILL) return;
+    const to = row();
+    (to?.contains(at) ? at : to)?.dispatchEvent(new MouseEvent(e.type, e));
+  };
+  const until = { capture: true, signal: hold.signal };
+  window.addEventListener("pointerdown", pressed, until);
+  for (const type of ["mousedown", "mouseup", "click", "dblclick"] as const)
+    window.addEventListener(type, second, until);
+};
+
 /**
  * A row's double-click from a mouse or pen: `then`, told whether Cmd or Ctrl
  * was held and the element it was on, for a list that takes its rows' as one.
@@ -48,7 +105,7 @@ export function useDoubleClick(then: (mod: boolean, at: HTMLElement) => void) {
       if (touch.current) return;
       const at = e.target as HTMLElement;
       if (!e.currentTarget.contains(at)) return;
-      if (at.closest("button, a, [role=menuitem], [role=checkbox]")) return;
+      if (at.closest(CONTROL)) return;
       then(e.metaKey || e.ctrlKey, at);
     },
   };
@@ -151,6 +208,7 @@ export function ListGrid({
   const [focus, setFocus] = useState<string>();
   // What was typed to find a row, and when its last key came.
   const typed = useRef({ text: "", at: -Infinity });
+  const touch = useRef(false);
   // The row the last move went to: a row shown a frame later takes focus only
   // if no move has gone elsewhere since.
   const going = useRef<string>(undefined);
@@ -222,6 +280,14 @@ export function ListGrid({
       onScroll={(e) =>
         e.currentTarget.toggleAttribute("data-scrolled", e.currentTarget.scrollTop > 0)
       }
+      onPointerDownCapture={(e) => void (touch.current = e.pointerType === "touch")}
+      onClickCapture={(e) => {
+        const at = e.target as HTMLElement;
+        const row = at.closest<HTMLElement>("[data-key]");
+        // A menu the row opened sends its clicks here too, through its portal.
+        if (e.detail !== 1 || touch.current || !row || !e.currentTarget.contains(row)) return;
+        if (isRows(row, at)) holdDoubleClick(e.currentTarget, row, at);
+      }}
       onFocus={(e) => {
         inside.current = true;
         const k = (e.target as HTMLElement).closest<HTMLElement>("[data-key]")?.dataset["key"];

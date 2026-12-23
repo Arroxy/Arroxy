@@ -1,0 +1,1 @@
+Double-clicking a finished download opens it, even when its details open under the pointer. In Downloads and Done, the second click no longer picks another row.

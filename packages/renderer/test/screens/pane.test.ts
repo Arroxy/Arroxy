@@ -85,7 +85,8 @@ test("the details' border moves with the arrow keys, is remembered, and a double
   }, usual);
   const moved = await width();
   await p.reload();
-  await open(p);
+  // By a click: the border's double-click is its own, not the row's.
+  await p.locator("[role=row][data-key]").first().click();
   await beside(p).waitFor();
   expect(Math.round(await width())).toBe(Math.round(moved));
   await border.dblclick();

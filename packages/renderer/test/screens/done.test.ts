@@ -11,7 +11,7 @@ import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
 import { journey, openDetails, routeCore, pasteLinks } from "./journey.ts";
 import { answer, revealed } from "./shell.ts";
-import { expect, launch } from "./window.ts";
+import { doubleClickAt, expect, launch, middleOf } from "./window.ts";
 
 let browser: Browser;
 beforeAll(async () => {
@@ -417,7 +417,9 @@ test("a finished download opens on a double-click and shows in its folder on Cmd
   const details = page.getByRole("complementary", { name: /^Download details/ });
 
   // The first click shows its details, as a click does, and the second picks it again.
-  await opened("Fixture q002", () => row("Fixture q002").dblclick());
+  await opened("Fixture q002", async () =>
+    doubleClickAt(page, await middleOf(row("Fixture q002")), () => expect(details).toBeVisible()),
+  );
   await expect(picked).toHaveText([/Fixture q002/]);
   await expect(details).toContainText("Fixture q002");
   await details.getByRole("tab", { name: "Files" }).click();
@@ -428,7 +430,11 @@ test("a finished download opens on a double-click and shows in its folder on Cmd
   await expect.poll(() => revealed(page)).toEqual([file]);
 
   // Another row's: its two Cmd/Ctrl-clicks add it and take it back.
-  await row("Fixture q001").dblclick({ modifiers: ["ControlOrMeta"] });
+  await page.keyboard.down("ControlOrMeta");
+  await doubleClickAt(page, await middleOf(row("Fixture q001")), () =>
+    expect(picked).toHaveCount(2),
+  );
+  await page.keyboard.up("ControlOrMeta");
   await expect.poll(() => revealed(page)).toHaveLength(2);
   const other = (await revealed(page))[1]!;
   expect(other).not.toBe(file);
@@ -465,6 +471,82 @@ test("a finished download opens on a double-click and shows in its folder on Cmd
   await row("Fixture q001").focus();
   await page.keyboard.press("ControlOrMeta+Enter");
   await expect.poll(() => revealed(page)).toEqual([...before, other, other, other]);
+});
+
+// In German the filters wrap once the details narrow the list, and the
+// selection's bar takes one line in their place, so the rows move both ways.
+test("a double-click on a row of Done acts on that row though its first click moved the rows, plain or with Cmd/Ctrl, while a click on another row, however quick, and a second press let go off its row open nothing", async () => {
+  const { page } = await journeyOnOneDay(browser, "ended-downloads", { shell: true, locale: "de" });
+  const core = await routeCore(page);
+  await page.locator("[data-slot=sidebar] [data-sidebar=menu-button]").nth(1).click();
+  const row = (name: string) => page.locator("#main [data-key]").filter({ hasText: name });
+  const picked = page.locator("#main [data-key][aria-selected=true]");
+  const top = async (name: string) => (await row(name).boundingBox())!.y;
+  const moved = (name: string, from: number) => expect.poll(() => top(name)).not.toBe(from);
+  await row("Fixture q001").waitFor();
+
+  // The core opens a file by the task's open edit; refused, it is seen to have been sent.
+  const opens = (sent: string) => /"open":true/.test(sent);
+  const open = core.refuse(opens, {
+    _tag: "stale",
+    message: "Changed since it was read",
+    changed: [],
+  });
+  let from = await top("Fixture q002");
+  await doubleClickAt(page, await middleOf(row("Fixture q002")), () => moved("Fixture q002", from));
+  await open.refused;
+  await expect(picked).toHaveText([/Fixture q002/]);
+
+  from = await top("Fixture q001");
+  await page.keyboard.down("ControlOrMeta");
+  await doubleClickAt(page, await middleOf(row("Fixture q001")), () => moved("Fixture q001", from));
+  await page.keyboard.up("ControlOrMeta");
+  await expect.poll(() => revealed(page)).toEqual([expect.stringContaining("q001")]);
+  await expect(picked).toHaveText([/Fixture q002/]);
+
+  // Playwright sends the click on the other row as a first one, as the system counts it.
+  const before = core.requests().filter(opens).length;
+  for (const name of ["Fixture q002", "Fixture q001"]) {
+    const at = await middleOf(row(name));
+    await page.mouse.click(at.x, at.y);
+  }
+  await expect(picked).toHaveText([/Fixture q001/]);
+  await expect(page.locator("[data-pane]")).toContainText("Fixture q001");
+  // Pressed again on its title, then dragged off.
+  const title = row("Fixture q001").getByText("Fixture q001");
+  await title.click();
+  const on = await middleOf(title);
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.move(on.x, on.y + 200, { steps: 4 });
+  await page.mouse.up({ clickCount: 2 });
+  await page.keyboard.press("Shift");
+  expect(core.requests().filter(opens)).toHaveLength(before);
+  expect(await revealed(page)).toHaveLength(1);
+
+  // Where the details open with their border under the pointer, which hides its press.
+  const pane = page.locator("[data-pane]");
+  const border = await middleOf(page.locator("[role=separator][tabindex]"));
+  const closed = async () => {
+    await page.keyboard.press("Escape");
+    await expect(pane).toHaveCount(0);
+    return { x: border.x, y: (await middleOf(row("Fixture q001"))).y };
+  };
+  const again = core.refuse(opens, {
+    _tag: "stale",
+    message: "Changed since it was read",
+    changed: [],
+  });
+  await doubleClickAt(page, await closed(), () => expect(pane).toBeVisible());
+  await again.refused;
+  const sent = core.requests().filter(opens).length;
+  const start = await closed();
+  await page.mouse.click(start.x, start.y);
+  await expect(pane).toBeVisible();
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.move(start.x - 6, start.y);
+  await page.mouse.up({ clickCount: 2 });
+  await page.keyboard.press("Shift");
+  expect(core.requests().filter(opens)).toHaveLength(sent);
 });
 
 test("on a touch screen Done's rows show no checkboxes until a long-press picks one; then a tap adds or removes a row instead of opening it, and deselecting the last hides them again", async () => {

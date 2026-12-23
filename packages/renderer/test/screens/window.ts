@@ -33,6 +33,31 @@ export async function launch(more: ReadonlyArray<string> = []): Promise<Browser>
   );
 }
 
+/**
+ * A person's double-click at one point of the page: the pointer stays where
+ * it is, and the second click comes once `shown`, what the first one changed,
+ * is there.  `dblclick` sends both before the window has drawn anything, so
+ * it can't see a second click land on something else.
+ */
+export async function doubleClickAt(
+  page: Page,
+  at: { readonly x: number; readonly y: number },
+  shown: () => Promise<void>,
+) {
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down({ clickCount: 1 });
+  await page.mouse.up({ clickCount: 1 });
+  await shown();
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+}
+
+/** The middle of an element, as the window draws it now. */
+export const middleOf = async (el: Locator) => {
+  const b = (await el.boundingBox())!;
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+};
+
 /** Describes the focused element, for a check's message. */
 export const focused = (page: Page) =>
   page.evaluate(() => {

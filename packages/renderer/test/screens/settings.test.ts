@@ -9,7 +9,7 @@ import { afterAll, beforeAll, onTestFinished, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
 import { editPane, journey, routeCore } from "./journey.ts";
 import { answer, hotkeyAsked, hotkeyPaused, installs, restartedToUpdate } from "./shell.ts";
-import { expect, expectFocus, launch } from "./window.ts";
+import { doubleClickAt, expect, expectFocus, launch, middleOf } from "./window.ts";
 
 let browser: Browser;
 beforeAll(async () => {
@@ -1368,6 +1368,27 @@ test("where no package manager can install a tool, its row says so and offers no
   );
   await expect(row.getByRole("button", { name: /^Install / })).toHaveCount(0);
   await a11y("a tool with nothing to install it with");
+});
+
+test("in a window that shows Settings one level at a time, a double-click on a section opens its page and presses nothing there", async () => {
+  const { page: p } = await journey(browser, "fresh");
+  await p.getByRole("button", { name: "Settings", exact: true }).click();
+  await p.setViewportSize({ width: 480, height: 700 });
+  const back = p.getByRole("button", { name: "Back to Settings" });
+  await expect(back).toHaveCount(0);
+  const general = p.getByRole("option", { name: "General" });
+  await general.click();
+  const { x } = await middleOf(back);
+  await back.click();
+  // The page covers the list, its Back over the section's own start.
+  const at = { x, y: (await middleOf(general)).y };
+  await doubleClickAt(p, at, async () => {
+    await back.waitFor();
+    const b = (await back.boundingBox())!;
+    expect(at.y > b.y && at.y < b.y + b.height).toBe(true);
+  });
+  await p.keyboard.press("Shift");
+  await expect(back).toBeVisible();
 });
 
 test("in less room, Settings lists its sections alone; a section opens as a page with Back, and a find shows what it found as one while the find keeps the typing, Escape in the find closes it and keeps focus there, and Back clears the find", async () => {
