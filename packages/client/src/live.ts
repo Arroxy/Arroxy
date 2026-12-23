@@ -600,10 +600,21 @@ export const liveOn = (
     p.reading = reading;
     const limit = first ? Math.max(p.paging.limit, p.pages.size) : p.paging.limit;
     const page = { limit, ...(after === undefined ? {} : { after }) };
+    // Replaced by a newer read, or followed no more: this one's answer is dropped.
+    const dropped = () => p.reading !== reading || follows.get(name) !== f;
+    // One that fails in the core while its session lasts is tried again, as a watch is.
+    const asked = Effect.gen(function* () {
+      for (let tries = 0; ; tries++) {
+        const r = yield* Effect.exit(s.call("find", { of: f.of, sort: p.paging.sort, page }));
+        if (Exit.isSuccess(r) || !Cause.hasDies(r.cause)) return r;
+        yield* Effect.sleep(retryMs[Math.min(tries, retryMs.length - 1)]!);
+        if (dropped()) return r;
+      }
+    });
     Effect.runFork(
-      Effect.flatMap(Effect.exit(s.call("find", { of: f.of, sort: p.paging.sort, page })), (r) =>
+      Effect.flatMap(asked, (r) =>
         Effect.sync(() => {
-          if (p.reading !== reading || follows.get(name) !== f) return;
+          if (dropped()) return;
           if (Exit.isFailure(r)) {
             const e = Option.getOrUndefined(Cause.findErrorOption(r.cause));
             if (!(e instanceof Refused)) return; // its session ended: the next reads it again

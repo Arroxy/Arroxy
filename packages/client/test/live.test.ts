@@ -356,9 +356,14 @@ it("a call made with no session rejects with why there is none: no core running 
 });
 
 // A session whose `find` of `of` answers each page as the test settles it,
-// in the order asked; it records each page asked for.
+// in the order asked, or fails it as a bug in the core does; it records each page asked for.
 const pagedSession = () => {
-  const pages: Array<{ page: unknown; answer: (v: unknown) => void; refuse: () => void }> = [];
+  const pages: Array<{
+    page: unknown;
+    answer: (v: unknown) => void;
+    refuse: () => void;
+    fail: () => void;
+  }> = [];
   let asked: () => void = () => {};
   const s = fakeSession((method, payload) => {
     const p = payload as { readonly of: { readonly _tag: string }; readonly page?: unknown };
@@ -369,6 +374,7 @@ const pagedSession = () => {
         answer: (v) => resume(Effect.succeed(v)),
         refuse: () =>
           resume(Effect.fail(new Refused({ refusal: { _tag: "not_built", message: "no sort" } }))),
+        fail: () => resume(Effect.die(new Error("disk I/O error"))),
       });
       asked();
     });
@@ -417,6 +423,27 @@ it("a paged watch that starts over reads its pages again from the first, as deep
   expect(r.sets["history"]?.refused).toEqual({ code: "not_built", message: "no sort" });
   await a.push({ _tag: "record", view: 1, cursor: "u:3", record: setting("gentle") });
   expect(l.get().sets["history"]?.refused).toEqual({ code: "not_built", message: "no sort" });
+});
+
+it("a page of a paged watch that fails in the core, its first or its next, is read again while the session lasts", async () => {
+  const a = pagedSession();
+  const l = start([{ _tag: "session", session: a.session }]);
+  l.follow("history", { _tag: "setting", where: {} }, { sort: "ended", limit: 2 });
+  await ready(l);
+  await a.push({ _tag: "reset", cursor: "s:1" }, { _tag: "live", cursor: "s:2" });
+  await a.askedFor(1);
+  a.pages[0]!.fail();
+  await a.askedFor(2);
+  a.pages[1]!.answer(page(["speed_limit"], "p2"));
+  await until(l, (x) => x.sets["history"]?.more === true);
+
+  l.more("history");
+  await a.askedFor(3);
+  a.pages[2]!.fail();
+  await a.askedFor(4);
+  a.pages[3]!.answer(page(["route"]));
+  await until(l, (x) => x.sets["history"]?.more === false);
+  expect(keys(l.get(), "history")).toEqual(["speed_limit", "route"]);
 });
 
 it("a paged watch whose session dropped while it read a page, its first or its next, or which was asked for its next with no session, reads it from the next session, which resumes the watch without starting over", async () => {
