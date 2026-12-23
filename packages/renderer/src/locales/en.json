@@ -1321,6 +1321,28 @@
       "dark": "{theme} when dark"
     },
     "themeBoth": "{theme} in light and dark",
+    "colours": "Colours",
+    "accentHint": "Buttons, links, what is selected and what is downloading.",
+    "accentTheme": "The theme's",
+    "accents": {
+      "teal": "Teal",
+      "sky": "Sky blue",
+      "blue": "Blue",
+      "violet": "Violet",
+      "pink": "Pink",
+      "rose": "Rose"
+    },
+    "accentOwn": "Your own…",
+    "accentOwnTitle": "Your own accent colour",
+    "accentOwnHint": "Red, amber and green aren't here: they mark what failed, what needs you and what worked.",
+    "contrastHint": "How much grey text and lines stand out. Every step stays readable.",
+    "contrasts": {
+      "softest": "Softest",
+      "softer": "Softer",
+      "standard": "Standard",
+      "stronger": "Stronger",
+      "strongest": "Strongest"
+    },
     "sizeAndLanguage": "Size and language",
     "zoomHint": "{primary} with + and − changes it anywhere in Arroxy.",
     "languageSystem": "Like the system",

@@ -7,7 +7,7 @@ import type { Browser, Page } from "playwright";
 import { Effect } from "effect";
 import { afterAll, beforeAll, onTestFinished, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
-import { type Mode, themeColours } from "@arroxy/client/themes";
+import { type Mode, themeColours, type Tuning } from "@arroxy/client/themes";
 import type { ThemeId } from "@arroxy/contract/values";
 import { editPane, journey, routeCore } from "./journey.ts";
 import { openSettings } from "./settingsPage.ts";
@@ -415,11 +415,19 @@ test("a changed look or size offers Reset beside its name, and Restore this devi
   await expect(await downloads(p)).toHaveValue("5");
 });
 
-test("a theme picked for light and one for dark each colour the window in their own, a theme's name picks it for both, and one Reset puts both back", async () => {
+test("a theme picked for light and one for dark each colour the window in their own, a theme's name picks it for both, an accent and a contrast tune it, and each one's Reset puts it back", async () => {
   const { page: p, a11y } = await journey(browser, "fresh");
   await p.getByRole("button", { name: "Settings" }).first().click();
-  const wears = (id: ThemeId, mode: Mode) =>
-    expect(p.locator("body")).toHaveCSS("background-color", themeColours(id, mode)["background"]!);
+  const wears = async (id: ThemeId, mode: Mode, tuning: Tuning = {}) => {
+    const colours = themeColours(id, mode, tuning);
+    await expect(p.locator("body")).toHaveCSS("background-color", colours["background"]!);
+    await expect(p.locator("body")).toHaveCSS("color", colours["foreground"]!);
+    // The section shown wears the accent.
+    await expect(p.getByRole("option", { name: "Appearance" })).toHaveCSS(
+      "color",
+      colours["primary"]!,
+    );
+  };
   const reset = p.getByRole("button", { name: "Reset Themes" });
   await p.emulateMedia({ colorScheme: "light" });
   await wears("arroxy", "light");
@@ -437,6 +445,26 @@ test("a theme picked for light and one for dark each colour the window in their 
   await wears("rose", "dark");
   await p.emulateMedia({ colorScheme: "light" });
   await wears("rose", "light");
+  await p.getByRole("radio", { name: "Violet" }).click();
+  await wears("rose", "light", { accent: 293 });
+  await p.getByRole("button", { name: "Your own…" }).click();
+  await p.getByRole("slider", { name: "Accent colour" }).press("End");
+  await wears("rose", "light", { accent: 345 });
+  await p.keyboard.press("Escape");
+  await p.getByRole("slider", { name: "Contrast" }).press("End");
+  await expect(p.getByRole("slider", { name: "Contrast" })).toHaveAttribute(
+    "aria-valuetext",
+    "Strongest",
+  );
+  await wears("rose", "light", { accent: 345, contrast: "strongest" });
+  await a11y("Settings' Appearance at the strongest contrast with an accent of the user's own");
+  await p.getByRole("button", { name: "Reset Accent colour" }).click();
+  await p.getByRole("button", { name: "Reset Contrast" }).click();
+  await wears("rose", "light");
+  await expect(p.getByRole("slider", { name: "Contrast" })).toHaveAttribute(
+    "aria-valuetext",
+    "Standard",
+  );
   await reset.click();
   await wears("arroxy", "light");
   await p.emulateMedia({ colorScheme: "dark" });

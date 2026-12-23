@@ -1,19 +1,25 @@
 import { Slider as SliderPrimitive } from "@base-ui/react/slider";
 import { cn } from "@/lib/utils";
 
+/**
+ * `label`: the slider's name, which its thumb speaks; `valueText`: the
+ * value in words, where the number alone says nothing.
+ */
 function Slider({
+  label,
+  valueText,
   className,
   defaultValue,
   value,
   min = 0,
   max = 100,
   ...props
-}: SliderPrimitive.Root.Props) {
-  const _values = Array.isArray(value)
-    ? value
-    : Array.isArray(defaultValue)
-      ? defaultValue
-      : [min, max];
+}: SliderPrimitive.Root.Props & {
+  label: string;
+  valueText?: (value: number) => string;
+}) {
+  const held = value ?? defaultValue;
+  const _values = Array.isArray(held) ? held : [held ?? min];
 
   return (
     <SliderPrimitive.Root
@@ -40,7 +46,9 @@ function Slider({
           <SliderPrimitive.Thumb
             data-slot="slider-thumb"
             key={index}
-            className="block size-4 shrink-0 rounded-2xl bg-white shadow-md ring-1 ring-black/10 transition-[color,box-shadow] duration-200 select-none not-dark:bg-clip-padding hover:ring-4 hover:ring-ring/30 focus-visible:ring-4 focus-visible:ring-ring/30 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
+            getAriaLabel={() => label}
+            getAriaValueText={valueText ? (_, v) => valueText(v) : undefined}
+            className="block size-4 shrink-0 rounded-2xl border border-field bg-white shadow-md transition-[color,box-shadow] duration-200 select-none not-dark:bg-clip-padding hover:ring-4 hover:ring-ring/30 focus-visible:ring-4 focus-visible:ring-ring/30 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
           />
         ))}
       </SliderPrimitive.Control>

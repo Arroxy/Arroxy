@@ -673,6 +673,7 @@ test("the layer's page over Explore shows the toasts it is handed with their lin
             theme: "light",
             lightTheme: "arroxy",
             darkTheme: "arroxy",
+            contrast: "standard",
             dir: "ltr",
             zoom: 100,
             label: "Notifications",

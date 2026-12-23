@@ -1243,6 +1243,8 @@
     "DevicePref": {
       "theme": "Light or dark",
       "lightTheme": "Themes",
+      "accent": "Accent colour",
+      "contrast": "Contrast",
       "zoom": "Size of text and controls",
       "language": "Language",
       "searchEngine": "Search engine",
@@ -2093,6 +2095,7 @@
     "cause_of_code": "the cause of the code it reports",
     "hotkey_key": "A–Z, 0–9, F1–F24 or one of {keys}",
     "hotkey": "a letter, digit or named key with primary and shift or alt, but not keys other apps use, such as redo; F1–F24 may stand alone; the core refuses more on its own OS",
+    "accent_hue": "a colour's hue in degrees, {min} (teal) to {max} (rose)",
     "zoom_percent": "a zoom in percent, {min} to {max}",
     "name_with_text": "a name with some text in it",
     "saved_layer": "profile:'<key>' or defaults",

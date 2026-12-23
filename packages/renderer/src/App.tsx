@@ -123,13 +123,16 @@ function Directed({ children }: { children: ReactNode }) {
 function usePrefs() {
   const s = useStore();
   useZoomKeys();
-  const { theme, lightTheme, darkTheme, zoom, language } = s.prefs;
+  const { theme, lightTheme, darkTheme, contrast, accent, zoom, language } = s.prefs;
   // Only the core's own answer is kept; before it, the store gives the kept one.
   const ready = s.connection._tag === "ready";
   useEffect(() => {
-    if (ready) rememberShown({ theme, lightTheme, darkTheme, language, zoom });
-  }, [theme, lightTheme, darkTheme, language, zoom, ready]);
-  useEffect(() => paintColours({ theme, lightTheme, darkTheme }), [theme, lightTheme, darkTheme]);
+    if (ready) rememberShown({ theme, lightTheme, darkTheme, contrast, accent, language, zoom });
+  }, [theme, lightTheme, darkTheme, contrast, accent, language, zoom, ready]);
+  useEffect(
+    () => paintColours({ theme, lightTheme, darkTheme, contrast, accent }),
+    [theme, lightTheme, darkTheme, contrast, accent],
+  );
   useEffect(() => paintZoom(zoom), [zoom]);
   useEffect(() => void showLanguage(language), [language]);
 }
@@ -1094,6 +1097,8 @@ function LayerToasts({
     theme: s.prefs.theme,
     lightTheme: s.prefs.lightTheme,
     darkTheme: s.prefs.darkTheme,
+    contrast: s.prefs.contrast,
+    ...(s.prefs.accent === undefined ? {} : { accent: s.prefs.accent }),
     dir: x.dir,
     zoom: s.prefs.zoom,
     label: x.t("common.notifications"),

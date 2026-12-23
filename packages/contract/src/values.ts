@@ -149,6 +149,21 @@ export const ThemeId = enumOf("ThemeId", {
   sand: "Sand",
 });
 export type ThemeId = In<typeof ThemeId>;
+// How far words and lines stand out from the page.
+export const Contrast = enumOf("Contrast", {
+  softest: "Softest",
+  softer: "Softer",
+  standard: "Standard",
+  stronger: "Stronger",
+  strongest: "Strongest",
+});
+export type Contrast = In<typeof Contrast>;
+// An accent of the user's own, by its hue on OKLCH's wheel, from teal through
+// blue and violet to rose.  Red, amber and green aren't on it: they mean
+// failed, needs you and done.
+export const AccentHue = Schema.Int.check(
+  Schema.isBetween({ minimum: 195, maximum: 345 }, takesNote("accent_hue", { min: 195, max: 345 })),
+);
 // Which codec to pick from what the site serves, a preference that never
 // converts by itself; `convert.missing` converts the picture to it where
 // the site serves another.

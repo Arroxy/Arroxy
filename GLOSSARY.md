@@ -294,6 +294,12 @@ Something the core or a device keeps between tasks, such as the download speed l
 **theme**:
 The colours a device's windows take, by a name such as Ocean; a device has one for while they are light and one for while they are dark. Whether they are light or dark is a preference of its own, called Light or dark, never the theme.
 
+**accent colour**:
+The one colour that marks what is active, such as the main button, a link or a selected row: the theme's, or one the user picks in its place for every theme.
+
+**contrast**:
+How strongly a device's words and borders stand out from the page, in five steps from Softest to Strongest; every step stays readable.
+
 **profile**:
 A saved, named set of typed choices describing the result the user wants, in Arroxy's terms rather than any engine's, holding only the choices it sets, kept as versions.
 

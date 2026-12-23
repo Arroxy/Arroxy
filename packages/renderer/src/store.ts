@@ -39,7 +39,7 @@ import type {
   HotkeyState,
   ShellBridge,
 } from "@arroxy/client/bridge";
-import type { ThemeId } from "@arroxy/contract/values";
+import type { Contrast, ThemeId } from "@arroxy/contract/values";
 import type { Hotkey } from "@/commands/keys";
 import type { AddPayload as AddDef, EditItem as EditDef } from "@arroxy/contract/writes";
 import type {
@@ -173,6 +173,9 @@ export type Prefs = {
   /** The theme the window takes while light, and while dark; Arroxy's own for one this window doesn't know. */
   readonly lightTheme: ThemeId;
   readonly darkTheme: ThemeId;
+  readonly contrast: Contrast;
+  /** The hue of an accent of the user's own; undefined: the theme's. */
+  readonly accent: number | undefined;
   readonly zoom: number;
   readonly language: string;
   readonly clipboardWatch: boolean;

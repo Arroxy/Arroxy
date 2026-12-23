@@ -1,15 +1,33 @@
 // Settings' Appearance: how this device's windows look.  Light or dark and
 // the themes are picked from small drawings in their own colours, since a
 // theme's name alone doesn't say what it looks like.
-import { Check, Moon, Sun } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
-import { type Mode, themeColours, themeIds } from "@arroxy/client/themes";
+import { Slider as SliderPrimitive } from "@base-ui/react/slider";
+import { Check, Moon, Palette, Sun } from "lucide-react";
+import { type CSSProperties, type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import {
+  accents,
+  contrasts,
+  type Mode,
+  ownHues,
+  themeColours,
+  themeHue,
+  themeIds,
+  type Tuning,
+} from "@arroxy/client/themes";
 import { useHidden } from "@/components/find";
 import { Hinted } from "@/components/hint";
 import { useLanguageHint } from "@/components/language-hint";
 import { Group, ResetMark, Row } from "@/components/page";
 import { keysText } from "@/components/shortcut";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { RadioApart, RadioGroup, RadioGroupCard } from "@/components/ui/radio-group";
 import {
   Select,
@@ -18,11 +36,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Slider } from "@/components/ui/slider";
 import { useText } from "@/i18n";
 import { languages, wordsFor } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { type Prefs, useStore } from "@/store";
 import { languageName } from "@/view/language";
+import { paintColours, useDark } from "@/view/theme";
 import { ZOOMS } from "@/view/zoom";
 import { usePrefReset } from "./device";
 
@@ -35,6 +55,7 @@ export function Appearance() {
     <>
       <LightOrDark />
       <Themes />
+      <Colours />
       <SizeAndLanguage />
     </>
   );
@@ -72,14 +93,15 @@ function Drawings({
   );
 }
 
-/** A theme's colours as the variables the styles read, for a drawing inside a window of another theme. */
-const inTheme = (id: ThemeId, mode: Mode) =>
+/** A theme's colours, with the user's contrast and accent, as the variables the styles read, for a drawing inside a window of another theme. */
+const inTheme = (id: ThemeId, mode: Mode, tuning: Tuning) =>
   Object.fromEntries(
-    Object.entries(themeColours(id, mode)).map(([name, colour]) => [`--${name}`, colour]),
+    Object.entries(themeColours(id, mode, tuning)).map(([name, colour]) => [`--${name}`, colour]),
   ) as CSSProperties;
 
 /** Arroxy's window drawn small in a theme's colours: its sidebar, the add bar, and rows in their states. */
 function SmallWindow({ id, mode, className }: { id: ThemeId; mode: Mode; className?: string }) {
+  const { prefs } = useStore();
   const line = (x: number, y: number, width: number, colour: string, opacity = 1) => (
     <rect
       x={x}
@@ -108,7 +130,7 @@ function SmallWindow({ id, mode, className }: { id: ThemeId; mode: Mode; classNa
   return (
     <span
       aria-hidden
-      style={inTheme(id, mode)}
+      style={inTheme(id, mode, prefs)}
       className={cn(
         "absolute inset-0 bg-background forced-color-adjust-none rtl:-scale-x-100",
         className,
@@ -200,7 +222,8 @@ const pickOf = { light: "lightTheme", dark: "darkTheme" } as const;
 function Side({ id, mode }: { id: ThemeId; mode: Mode }) {
   const s = useStore();
   const x = useText();
-  const on = s.prefs[pickOf[mode]] === id;
+  const { prefs } = s;
+  const on = prefs[pickOf[mode]] === id;
   const name = x.t(`settings.themeSide.${mode}`, { theme: x.t(`settings.theme.${id}`) });
   const Icon = mode === "light" ? Sun : Moon;
   return (
@@ -221,7 +244,7 @@ function Side({ id, mode }: { id: ThemeId; mode: Mode }) {
     >
       <span
         aria-hidden
-        style={inTheme(id, mode)}
+        style={inTheme(id, mode, prefs)}
         className="pointer-events-none relative block size-full overflow-hidden rounded-full border border-field bg-background forced-color-adjust-none"
       >
         <span className="absolute inset-y-0 start-0 w-[30%] border-e bg-sidebar" />
@@ -283,6 +306,233 @@ function Themes() {
         ))}
       </ul>
     </Drawings>
+  );
+}
+
+/**
+ * A preference moved by a slider: the value shown, `move` to paint one
+ * meanwhile, `keep` to write the one it is let go at, so a drag is one change
+ * and not a hundred, and `drop` to forget one never let go, as when what holds
+ * the slider closes under the drag.
+ */
+function useMoved<K extends "accent" | "contrast">(key: K) {
+  const s = useStore();
+  const held = s.prefs[key];
+  // The moved value shows until the core has it. `sent`: what was let go on the
+  // way there, as by keys pressed faster than the core answers.
+  const [moved, setMoved] = useState<{
+    readonly value: Prefs[K];
+    readonly sent: ReadonlyArray<Prefs[K]>;
+  }>();
+  const [last, setLast] = useState(held);
+  if (last !== held) {
+    setLast(held);
+    // An answer to an earlier key leaves the later one's value; any other change, such as a Reset, shows.
+    if (moved !== undefined && (held === moved.value || !moved.sent.includes(held)))
+      setMoved(undefined);
+  }
+  const paint = useEffectEvent((look: Partial<Pick<Prefs, K>>) =>
+    paintColours({ ...s.prefs, ...look })(),
+  );
+  useEffect(() => {
+    if (moved !== undefined) paint({ [key]: moved.value } as Pick<Prefs, K>);
+  }, [key, moved]);
+  // Once nothing is moved, the window wears what is held again.
+  const moving = moved !== undefined;
+  useEffect(() => (moving ? () => paint({}) : undefined), [moving]);
+  return {
+    value: moved === undefined ? held : moved.value,
+    move: (value: Prefs[K]) => setMoved((m) => ({ value, sent: m?.sent ?? [] })),
+    keep: (value: Prefs[K]) => {
+      setMoved((m) => ({ value, sent: [...(m?.sent ?? []), value] }));
+      s.setPrefs(
+        { [key]: value },
+        {
+          refused: () => {
+            setMoved(undefined);
+            return false;
+          },
+        },
+      );
+    },
+    drop: () => setMoved((m) => (m?.sent.includes(m.value) ? m : undefined)),
+  };
+}
+
+const dot =
+  "flex size-7 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+
+/** The offered accent nearest `hue`. */
+const nearestTo = (hue: number) =>
+  (Object.keys(accents) as Array<keyof typeof accents>).reduce((a, b) =>
+    Math.abs(accents[b] - hue) < Math.abs(accents[a] - hue) ? b : a,
+  );
+
+function Accent() {
+  const s = useStore();
+  const x = useText();
+  const mode: Mode = useDark() ? "dark" : "light";
+  const id = s.prefs[pickOf[mode]];
+  const { contrast } = s.prefs;
+  const own = useMoved("accent");
+  const colour = (accent: number | undefined) =>
+    themeColours(id, mode, { contrast, accent })["primary"];
+  const ready = Object.entries(accents) as ReadonlyArray<[keyof typeof accents, number]>;
+  const picked = own.value;
+  const isOwn = picked !== undefined && !ready.some(([, hue]) => hue === picked);
+  const chosen = "border-primary bg-primary/10 text-primary ring-1 ring-primary dark:bg-primary/10";
+  const name = x.pref("accent");
+  // The strip shows the colours themselves; between two stops the browser mixes them.
+  const strip = Array.from({ length: 11 }, (_, i) => ownHues[0] + i * 15).map(colour);
+  return (
+    <div className="flex flex-wrap items-center gap-2.5">
+      <RadioGroup
+        value={isOwn ? "own" : String(picked ?? "theme")}
+        onValueChange={(v) => s.setPrefs({ accent: v === "theme" ? null : Number(v) })}
+        aria-label={name}
+        className="flex w-auto flex-wrap items-center gap-2.5"
+      >
+        <RadioGroupCard
+          value="theme"
+          className={cn(
+            buttonVariants({ size: "sm", variant: "outline" }),
+            picked === undefined && chosen,
+          )}
+        >
+          <span
+            aria-hidden
+            className="size-3.5 rounded-full"
+            style={{ background: colour(undefined) }}
+          />
+          {x.t("settings.accentTheme")}
+        </RadioGroupCard>
+        {ready.map(([k, hue]) => (
+          <Hinted
+            key={k}
+            hint={x.t(`settings.accents.${k}`)}
+            render={
+              <RadioGroupCard
+                value={String(hue)}
+                aria-label={x.t(`settings.accents.${k}`)}
+                style={{ background: colour(hue) }}
+                className={cn(
+                  dot,
+                  picked === hue && "ring-2 ring-foreground ring-offset-2 ring-offset-background",
+                )}
+              />
+            }
+          >
+            {picked === hue ? (
+              <Check className="size-4 text-primary-foreground" aria-hidden />
+            ) : null}
+          </Hinted>
+        ))}
+      </RadioGroup>
+      <Popover onOpenChange={(open) => open || own.drop()}>
+        <PopoverTrigger
+          render={
+            <Button
+              size="sm"
+              variant="outline"
+              aria-pressed={isOwn}
+              className={cn(isOwn && chosen)}
+            />
+          }
+        >
+          {isOwn ? (
+            <span className="size-3.5 rounded-full bg-primary" aria-hidden />
+          ) : (
+            <Palette aria-hidden />
+          )}
+          {x.t("settings.accentOwn")}
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-80">
+          <PopoverHeader>
+            <PopoverTitle>{x.t("settings.accentOwnTitle")}</PopoverTitle>
+            <PopoverDescription>{x.t("settings.accentOwnHint")}</PopoverDescription>
+          </PopoverHeader>
+          <SliderPrimitive.Root
+            value={picked ?? themeHue(id, mode)}
+            min={ownHues[0]}
+            max={ownHues[1]}
+            onValueChange={(v) => own.move(v as number)}
+            onValueCommitted={(v) => own.keep(v as number)}
+            thumbAlignment="edge"
+          >
+            <SliderPrimitive.Control className="flex h-8 w-full touch-none items-center select-none">
+              <SliderPrimitive.Track
+                className="h-4 w-full rounded-full"
+                style={{
+                  background: `linear-gradient(to ${x.dir === "rtl" ? "left" : "right"} in oklch, ${strip.join(", ")})`,
+                }}
+              >
+                <SliderPrimitive.Thumb
+                  getAriaLabel={() => name}
+                  getAriaValueText={(_, hue) =>
+                    `${x.t(`settings.accents.${nearestTo(hue)}`)} ${hue}`
+                  }
+                  className="size-6 rounded-full border-2 border-background bg-primary shadow-md ring-1 ring-foreground/40 outline-none has-focus-visible:ring-3 has-focus-visible:ring-ring"
+                />
+              </SliderPrimitive.Track>
+            </SliderPrimitive.Control>
+          </SliderPrimitive.Root>
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
+}
+
+/**
+ * What a slider stands at, beside its track: as wide as the longest of
+ * Contrast's words in the window's language, so the track keeps its length as
+ * the value changes, and the page's sliders line up.
+ */
+function SliderValue({ children }: { children: string }) {
+  const x = useText();
+  return (
+    <span
+      aria-hidden
+      className="grid shrink-0 text-end text-sm whitespace-nowrap tabular-nums *:col-start-1 *:row-start-1"
+    >
+      {contrasts.map((c) => (
+        <span key={c} className="invisible">
+          {x.t(`settings.contrasts.${c}`)}
+        </span>
+      ))}
+      <span>{children}</span>
+    </span>
+  );
+}
+
+function Colours() {
+  const x = useText();
+  const contrast = useMoved("contrast");
+  const accentName = x.pref("accent");
+  const contrastName = x.pref("contrast");
+  const resets = { accent: usePrefReset("accent"), contrast: usePrefReset("contrast") };
+  const step = (n: number) => x.t(`settings.contrasts.${contrasts[n] ?? "standard"}`);
+  const at = contrasts.indexOf(contrast.value);
+  return (
+    <Group title={x.t("settings.colours")}>
+      <Row label={accentName} hint={x.t("settings.accentHint")} reset={resets.accent}>
+        <Accent />
+      </Row>
+      <Row label={contrastName} hint={x.t("settings.contrastHint")} reset={resets.contrast}>
+        <span className="flex w-64 max-w-full items-center gap-3">
+          <Slider
+            label={contrastName}
+            valueText={step}
+            value={at}
+            min={0}
+            max={contrasts.length - 1}
+            step={1}
+            onValueChange={(v) => contrast.move(contrasts[v as number] ?? "standard")}
+            onValueCommitted={(v) => contrast.keep(contrasts[v as number] ?? "standard")}
+          />
+          <SliderValue>{step(at)}</SliderValue>
+        </span>
+      </Row>
+    </Group>
   );
 }
 

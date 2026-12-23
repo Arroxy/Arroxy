@@ -4256,6 +4256,14 @@
         "text": "Themes",
         "note": "Heading of the Settings option that picks the color themes (such as Ocean) the window takes: one while it is light and one while it is dark."
       },
+      "accent": {
+        "text": "Accent colour",
+        "note": "Label of the Settings option that picks the color of buttons, links, what is selected and progress bars."
+      },
+      "contrast": {
+        "text": "Contrast",
+        "note": "Label of the Settings slider for how strongly gray text and lines stand out from the background."
+      },
       "zoom": {
         "text": "Size of text and controls",
         "note": "Label of the Settings option that makes all text and controls in the window larger or smaller."
@@ -7179,6 +7187,10 @@
     "hotkey": {
       "text": "a letter, digit or named key with primary and shift or alt, but not keys other apps use, such as redo; F1–F24 may stand alone; the core refuses more on its own OS",
       "note": "What a field takes, said after the word takes in a refusal that lists the field (for example a flag that got a wrong value). A phrase, no capital, no final period; several can be joined as alternatives."
+    },
+    "accent_hue": {
+      "text": "a colour's hue in degrees, {min} (teal) to {max} (rose)",
+      "note": "What the accent color setting takes on the command line, after words like 'expected'. {min} and {max} are numbers on a color wheel; 195 is teal and 345 is rose pink."
     },
     "zoom_percent": {
       "text": "a zoom in percent, {min} to {max}",

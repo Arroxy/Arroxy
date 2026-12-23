@@ -383,8 +383,12 @@ Every other token follows from them by one rule (`packages/client/src/themes.ts`
 - Arroxy's own theme is the values above and what a new install opens in. This file describes it: where it says primary blue, another theme has its accent, and where it says white or near-black, its page.
 - Grounds, borders and text take the page's hue at fixed steps of lightness, so every surface keeps its place; light's quiet text alone stays a plain grey, which reads best there.
 - Red, amber and green keep their hue in every theme, so failed, needs you and done never change colour.
-- A layer's colour (teal, violet, fuchsia) gives way where the accent takes its hue: it becomes the blue the accent left.
+- A layer's colour (teal, violet, fuchsia) gives way where the accent takes its hue: it takes the blue the accent left, or, for an accent of the user's own, the first of a short list of blues, violets and teals, then rose, that can still be told from the rest.
 - A coloured word gets darker, or lighter in dark, until it reaches 4.5:1 on every ground the screens draw it on, a selected row's tint included; that is why light green (0.515) and light amber (0.54) are a little darker than their fills would need.
+- **Contrast** has five steps, Softest to Strongest, and moves words, borders and what counts as readable, never a hue.
+  Every step keeps the floor below, since a step that broke it would be a setting that makes Arroxy hard to read; Strongest takes quiet words to 7:1.
+- **An accent of the user's own** takes the theme's place in light and in dark, by its hue alone: how light and strong it is belongs to the mode, so any hue reads.
+  Red, amber and green aren't offered: they mean failed, needs you and done.
 - A screen names tokens, never a colour of its own: a fixed colour is right in one theme of seven.
 
 **Primary blue** marks what to do, what is chosen and what is running now: the main button in an area, the selected item in the sidebar or a list, checked boxes, links, the focus ring, a resize line about to be grabbed, a running download's arrow and progress bar, and the ring that fills until Arroxy tries a site again.
@@ -465,6 +469,7 @@ Grey words rather than lowered opacity, so the row still reaches 4.5:1.
 **Fields** (a text field, a select) sit on the page's own background inside a `field` border, never on a grey fill: a grey field reads as disabled.
 The border is 3:1 against the page in both themes (lightness 0.65 on white, 0.5 on the dark page), the floor for control borders; the lighter `input` grey is never the only thing that shows a control.
 An unchecked switch, and a slider's track, is filled `field` too: the fill is the whole control, and `input` grey on white (1.2:1) made it read as disabled.
+A slider's white handle has a `field` edge, since on a white page only its shadow would show it.
 An unchecked checkbox is an empty box, a `field` border with no fill, and an unchecked radio an empty ring, a 2 px `field` border: an empty mark reads as a choice not yet made, where a filled grey box or dot read as one already made, or as disabled; a checked one fills `primary` with its mark.
 
 **Secondary text.**

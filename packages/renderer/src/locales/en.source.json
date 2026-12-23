@@ -4700,6 +4700,82 @@
       "text": "{theme} in light and dark",
       "note": "Tooltip of a theme's name, a button that picks this color theme both for light and for dark. {theme} is its name, such as Ocean."
     },
+    "colours": {
+      "text": "Colours",
+      "note": "Heading of a group in Settings holding the accent color and the contrast."
+    },
+    "accentHint": {
+      "text": "Buttons, links, what is selected and what is downloading.",
+      "note": "Line under Accent colour in Settings: what takes that color."
+    },
+    "accentTheme": {
+      "text": "The theme's",
+      "note": "Button that makes the accent color the color theme's own instead of one the person picked. Short for: the theme's own accent color."
+    },
+    "accents": {
+      "teal": {
+        "text": "Teal",
+        "note": "Name of a ready accent color, on a round color swatch's tooltip and spoken name."
+      },
+      "sky": {
+        "text": "Sky blue",
+        "note": "Name of a ready accent color, on a round color swatch's tooltip and spoken name."
+      },
+      "blue": {
+        "text": "Blue",
+        "note": "Name of a ready accent color, on a round color swatch's tooltip and spoken name."
+      },
+      "violet": {
+        "text": "Violet",
+        "note": "Name of a ready accent color, on a round color swatch's tooltip and spoken name."
+      },
+      "pink": {
+        "text": "Pink",
+        "note": "Name of a ready accent color, on a round color swatch's tooltip and spoken name."
+      },
+      "rose": {
+        "text": "Rose",
+        "note": "Name of a ready accent color, on a round color swatch's tooltip and spoken name."
+      }
+    },
+    "accentOwn": {
+      "text": "Your own…",
+      "note": "Button that opens a color strip to pick an accent color of the person's own."
+    },
+    "accentOwnTitle": {
+      "text": "Your own accent colour",
+      "note": "Title of the small panel with the color strip."
+    },
+    "accentOwnHint": {
+      "text": "Red, amber and green aren't here: they mark what failed, what needs you and what worked.",
+      "note": "Line in the panel with the color strip, explaining why it doesn't offer every color."
+    },
+    "contrastHint": {
+      "text": "How much grey text and lines stand out. Every step stays readable.",
+      "note": "Line under the Contrast slider in Settings."
+    },
+    "contrasts": {
+      "softest": {
+        "text": "Softest",
+        "note": "One of the five steps of the Contrast slider, from Softest to Strongest, shown beside it."
+      },
+      "softer": {
+        "text": "Softer",
+        "note": "One of the five steps of the Contrast slider, from Softest to Strongest, shown beside it."
+      },
+      "standard": {
+        "text": "Standard",
+        "note": "One of the five steps of the Contrast slider, from Softest to Strongest, shown beside it."
+      },
+      "stronger": {
+        "text": "Stronger",
+        "note": "One of the five steps of the Contrast slider, from Softest to Strongest, shown beside it."
+      },
+      "strongest": {
+        "text": "Strongest",
+        "note": "One of the five steps of the Contrast slider, from Softest to Strongest, shown beside it."
+      }
+    },
     "sizeAndLanguage": {
       "text": "Size and language",
       "note": "Heading of a group in Settings holding two options: the size of text and controls, and the language."

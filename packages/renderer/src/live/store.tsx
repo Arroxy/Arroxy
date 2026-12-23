@@ -24,7 +24,7 @@ import {
   ResultRecord,
   TaskRecord,
 } from "@arroxy/contract/records";
-import { knownTheme } from "@arroxy/client/themes";
+import { knownAccent, knownContrast, knownTheme } from "@arroxy/client/themes";
 import { live, type Live, type LiveState, refKey } from "@arroxy/client/live";
 import {
   enumMessages,
@@ -138,6 +138,8 @@ const devicePrefs = [
   "theme",
   "lightTheme",
   "darkTheme",
+  "contrast",
+  "accent",
   "zoom",
   "language",
   "clipboardWatch",
@@ -153,6 +155,8 @@ const prefsOf = (d: Device | undefined, engine: string | null): Prefs => {
     theme: Prefs["theme"];
     lightTheme: string;
     darkTheme: string;
+    contrast: string;
+    accent: number;
     language: string;
     clipboardWatch: boolean;
     notifications: boolean;
@@ -168,6 +172,8 @@ const prefsOf = (d: Device | undefined, engine: string | null): Prefs => {
     theme: spec.theme ?? kept?.theme ?? "system",
     lightTheme: knownTheme(spec.lightTheme ?? d?.shipped.lightTheme ?? kept?.lightTheme),
     darkTheme: knownTheme(spec.darkTheme ?? d?.shipped.darkTheme ?? kept?.darkTheme),
+    contrast: knownContrast(spec.contrast ?? d?.shipped.contrast ?? kept?.contrast),
+    accent: knownAccent(spec.accent ?? kept?.accent),
     zoom: spec.zoom ?? d?.shipped.zoom ?? kept?.zoom ?? 100,
     language: spec.language ?? kept?.language ?? "",
     clipboardWatch: spec.clipboardWatch ?? d?.shipped.clipboardWatch ?? true,

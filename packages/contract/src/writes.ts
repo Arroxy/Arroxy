@@ -108,6 +108,8 @@ import {
   EncoderId,
   Kind,
   ThemeId,
+  AccentHue,
+  Contrast,
 } from "./values.ts";
 
 // ---- Rows and writables.
@@ -715,6 +717,7 @@ export const DeviceShipped = struct({
   theme: opt(Theme),
   lightTheme: opt(ThemeId),
   darkTheme: opt(ThemeId),
+  contrast: opt(Contrast),
   clipboardWatch: opt(Schema.Boolean),
   closeToTray: opt(Schema.Boolean),
   hotkeyOn: opt(Schema.Boolean),
@@ -735,6 +738,9 @@ export const DeviceW = writable(
     theme: unsettable(Theme, "Light, dark or as the system"),
     lightTheme: unsettable(ThemeId, "The theme its windows take while light"),
     darkTheme: unsettable(ThemeId, "The theme its windows take while dark"),
+    contrast: unsettable(Contrast, "How far words and lines stand out"),
+    // Unset, the theme's own accent, so nothing is shipped for it.
+    accent: unsettable(AccentHue, "The hue of its own accent colour, in place of the theme's"),
     // BCP 47; the user's own pick.
     language: unsettable(OwnText, "Its language, such as en or uk"),
     // The OS locale the device's own app reports at session start, which an

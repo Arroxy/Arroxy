@@ -7,13 +7,22 @@
 // animate their colours would otherwise fade from light into dark on every
 // start, the whole window would jump from 100% to the user's size, and a
 // failed start would speak the system's language, not the user's.
-import { knownTheme, type Mode, pageColours, themeColours } from "@arroxy/client/themes";
+import {
+  knownAccent,
+  knownContrast,
+  knownTheme,
+  type Mode,
+  pageColours,
+  themeColours,
+  type Tuning,
+} from "@arroxy/client/themes";
+import { useSyncExternalStore } from "react";
 import { platform } from "../commands/keys";
 import type { Prefs } from "@/store";
 
 const key = "arroxy.shown";
 /** The preferences that say which colours the window takes. */
-export type Colours = Pick<Prefs, "theme" | "lightTheme" | "darkTheme">;
+export type Colours = Pick<Prefs, "theme" | "lightTheme" | "darkTheme" | "contrast" | "accent">;
 type Shown = Colours & Pick<Prefs, "language" | "zoom">;
 
 /** The colours, language and zoom the core last gave this window; Arroxy's own as the system and 100% when none was kept. */
@@ -27,6 +36,8 @@ export const lastShown = (): Shown => {
       theme: v.theme === "light" || v.theme === "dark" ? v.theme : "system",
       lightTheme: knownTheme(v.lightTheme),
       darkTheme: knownTheme(v.darkTheme),
+      contrast: knownContrast(v.contrast),
+      accent: knownAccent(typeof v.accent === "number" ? v.accent : undefined),
       language: typeof v.language === "string" ? v.language : "",
       zoom: typeof v.zoom === "number" && v.zoom > 0 ? v.zoom : 100,
     };
@@ -35,6 +46,8 @@ export const lastShown = (): Shown => {
       theme: "system",
       lightTheme: "arroxy",
       darkTheme: "arroxy",
+      contrast: "standard",
+      accent: undefined,
       language: "",
       zoom: 100,
     };
@@ -53,8 +66,8 @@ export const rememberShown = (shown: Shown) => {
 // A scrollbar takes the theme's colours; macOS's floats over the page and stays its own.
 const scrollbars = platform === "mac" ? "" : ":root{scrollbar-color:var(--field) transparent}";
 
-const variables = (id: Prefs["lightTheme"], mode: Mode) =>
-  Object.entries(themeColours(id, mode))
+const variables = (id: Prefs["lightTheme"], mode: Mode, tuning: Tuning) =>
+  Object.entries(themeColours(id, mode, tuning))
     .map(([name, colour]) => `--${name}:${colour};`)
     .join("");
 
@@ -65,14 +78,15 @@ let sheet: CSSStyleSheet | undefined;
  * class, following the system while "system", and the colour a phone's
  * browser gives its own bars. Returns the unfollow.
  */
-export const paintColours = ({ theme, lightTheme, darkTheme }: Colours): (() => void) => {
+export const paintColours = (colours: Colours): (() => void) => {
+  const { theme, lightTheme, darkTheme } = colours;
   const root = document.documentElement;
   if (sheet === undefined) {
     sheet = new CSSStyleSheet();
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   }
   sheet.replaceSync(
-    `:root{${variables(lightTheme, "light")}}.dark{${variables(darkTheme, "dark")}}${scrollbars}`,
+    `:root{${variables(lightTheme, "light", colours)}}.dark{${variables(darkTheme, "dark", colours)}}${scrollbars}`,
   );
   const media = matchMedia("(prefers-color-scheme: dark)");
   const apply = () => {
@@ -91,3 +105,13 @@ export const paintColours = ({ theme, lightTheme, darkTheme }: Colours): (() => 
   media.addEventListener("change", apply);
   return () => media.removeEventListener("change", apply);
 };
+
+const watchDark = (changed: () => void) => {
+  const seen = new MutationObserver(changed);
+  seen.observe(document.documentElement, { attributeFilter: ["class"] });
+  return () => seen.disconnect();
+};
+
+/** Whether the window is dark now, by its preference or the system's. */
+export const useDark = () =>
+  useSyncExternalStore(watchDark, () => document.documentElement.classList.contains("dark"));
