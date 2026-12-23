@@ -89,6 +89,28 @@ export function ScreenBar({
   );
 }
 
+/**
+ * The side padding that keeps a screen's list, and each row of controls over
+ * it, in one centred column of at most 60rem (DESIGN.md, Layout), 1rem from
+ * the edges in less room. On the full-width element itself, so its border, its
+ * ground and its scrollbar still reach the edges.
+ */
+export const column = "px-[max(1rem,calc((100%-60rem)/2))]";
+/**
+ * `column` for a list that scrolls itself and whose rows pad their own ends by
+ * 0.5rem. Its rows are held to the column's width rather than padded at their
+ * end, so a scrollbar that takes room (Windows, Linux) takes it from beside the
+ * column where there is some; in less room it shortens the rows.
+ */
+export const columnOfRows = "ps-[max(0.5rem,calc((100%-61rem)/2))] pe-2 *:max-w-[61rem]";
+/**
+ * For a `ScreenBar` whose controls act on the list in `column`: they end where
+ * the column does, or before the window's own buttons where those come in
+ * further: important there, since `.top-row-end` (index.css) lies in no layer.
+ */
+export const columnEnd =
+  "pe-[max(1rem,calc((100%-60rem)/2))] [&.top-row-end]:pe-[max(calc(1rem+var(--buttons-end)),calc((100%-60rem)/2))]!";
+
 export function Page({
   title,
   actions,

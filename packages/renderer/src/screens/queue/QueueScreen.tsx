@@ -12,7 +12,8 @@ import { Button } from "@/components/ui/button";
 import { FindBox } from "@/components/find-box";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Mascot } from "@/components/mascot";
-import { ScreenBar } from "@/components/page";
+import { column, ScreenBar } from "@/components/page";
+import { cn } from "@/lib/utils";
 import { refKey } from "@arroxy/client/live";
 import {
   type Action,
@@ -353,7 +354,7 @@ export function QueueScreen({
           />
         </CrashGuard>
         {resume ? (
-          <div className="flex items-center gap-2 border-b bg-muted/60 px-4 py-2 text-sm">
+          <div className={cn("flex items-center gap-2 border-b bg-muted/60 py-2 text-sm", column)}>
             <Pause className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             <span>
               {x.t("queue.pausedBanner")}
@@ -374,7 +375,7 @@ export function QueueScreen({
             n.code === "updated" || n.code === "old_data_came"
               ? (n.params as { readonly imported?: Imported } | undefined)?.imported
               : undefined;
-          const row = "border-b bg-muted/60 px-4 py-2";
+          const row = cn("border-b bg-muted/60 py-2", column);
           if (imported !== undefined)
             return (
               <CameOverNotice key={n.id} n={n} imported={imported} run={list.run} className={row} />
@@ -458,7 +459,12 @@ export function FilterLine({
   const x = useText();
   const label = useActionText();
   return (
-    <div className="@container/bar relative flex min-h-9 flex-wrap items-center gap-2 px-4 pt-2 pb-3 @max-lg/bar:has-data-open:[&>:not(:has([data-slot=find-box]))]:hidden">
+    <div
+      className={cn(
+        "@container/bar relative flex min-h-9 flex-wrap items-center gap-2 pt-2 pb-3 @max-lg/bar:has-data-open:[&>:not(:has([data-slot=find-box]))]:hidden",
+        column,
+      )}
+    >
       {bulk ?? (
         <ToggleGroup
           value={[filter]}

@@ -88,6 +88,7 @@ import { activeProfileOf, downloadHint, profileNameOf } from "@/view/profile";
 import { type PasteSite, profileLine, shownProfileOf } from "@/view/siteProfile";
 import { SaidLines } from "@/view/said";
 import { unsavedBy, unsavedToast } from "@/view/refused";
+import { column } from "@/components/page";
 import { cn } from "@/lib/utils";
 import { isListRow, looksUp, type Verdict, VerdictNote } from "./PasteRow";
 import { AddCard, missingOf } from "./AddCard";
@@ -562,9 +563,9 @@ export function AddFrame({
   children?: ReactNode;
 }) {
   return (
-    <div {...root} data-add-bar className="shrink-0 border-b px-4 py-2">
+    <div {...root} data-add-bar className={cn("shrink-0 border-b py-2", column)}>
       {/* A container, so where the bar is narrow its tiles stack. */}
-      <div className="@container/paste mx-auto flex w-full max-w-3xl flex-col gap-2 rounded-[10px] border bg-card p-2 pt-1">
+      <div className="@container/paste flex flex-col gap-2 rounded-[10px] border bg-card p-2 pt-1">
         {/* The field pads itself, so what follows comes 4 px closer. */}
         <div className="-mb-1 flex items-start gap-2 ps-1.5">
           <LinkIcon className="mt-1.5 size-4 shrink-0 text-muted-foreground" aria-hidden />

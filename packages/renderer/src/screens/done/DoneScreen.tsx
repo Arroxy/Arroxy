@@ -20,7 +20,8 @@ import {
 } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Mascot } from "@/components/mascot";
-import { ScreenBar } from "@/components/page";
+import { column, columnEnd, ScreenBar } from "@/components/page";
+import { cn } from "@/lib/utils";
 import { escapeIsFree } from "@/components/pane";
 import { BulkBar, TaskGrid, useTaskList } from "@/components/task-list";
 import { type Paged, type Task, usePaged, useCounts, useTally } from "@/store";
@@ -295,8 +296,8 @@ export function DoneScreen({
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <ScreenBar title={x.t("nav.done")}>
-        <div className="ms-auto flex flex-1 items-center justify-end gap-2 pe-2">
+      <ScreenBar title={x.t("nav.done")} className={columnEnd}>
+        <div className="ms-auto flex flex-1 items-center justify-end gap-2">
           <FindBox
             value={find}
             onChange={setFind}
@@ -376,7 +377,9 @@ export function DoneScreen({
       {/* A bulk selection's bar takes the filters' place on their line (DESIGN.md, Lists). */}
       {/* In a phone's room the filters tighten, then wrap within their group, and
           Browse by site goes under them. */}
-      <div className="@container/bar flex min-h-9 flex-wrap items-center gap-2 px-4 pt-2 pb-3">
+      <div
+        className={cn("@container/bar flex min-h-9 flex-wrap items-center gap-2 pt-2 pb-3", column)}
+      >
         {list.bulk ? (
           <BulkBar
             list={list}

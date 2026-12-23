@@ -516,6 +516,13 @@ In a toolbar, the address or the search field grows; the rest shrinks to icons w
 The address keeps at least 350 px, the least that reads an address whole.
 Where the rest still doesn't fit beside it, the rest wraps to a second line, in the order it is read, so Tab follows the eye.
 
+**A list keeps to one column, however wide the window.**
+In Downloads and Done the rows, the line of filters over them and Downloads' add panel share one centred column of at most 960 px, with the same edges wherever a scrollbar fits beside it.
+Done's search and the controls beside it, in the top row, end where the column does, or before the window's own buttons where those come in further.
+Beside an open pane the column takes the room that is left, up to the same width.
+Why: across a big screen a title stood at one end of its row and its buttons at the other, under an add panel half as wide, and nothing told the eye they belonged together.
+Ruled out: the details always open beside the list, nearly empty for a download that is just running, and the row's facts as columns across the window, which still left a title far from its status.
+
 **Coming is quiet, and never disabled.**
 Below the screens the sidebar has one entry, Coming soon, smaller and dimmer than the screens, with the features' count at its end; it opens a menu of the features Arroxy plans, and collapsed to icons it is one icon that opens the same menu.
 Bare stage labels (Soon, Planned, Later) divide the menu's entries, which are ordinary items: a disabled item can't take focus and reads as broken.

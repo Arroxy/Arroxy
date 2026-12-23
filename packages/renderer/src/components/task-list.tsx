@@ -65,6 +65,7 @@ import { useText } from "@/i18n";
 import { useAct, useActionText, useListActions, useOpenFile } from "@/view/action";
 import { placeActions, type Placing, shownActions } from "@/view/bar";
 import { heldWhy, isHeld } from "@/view/held";
+import { columnOfRows } from "@/components/page";
 import { cn } from "@/lib/utils";
 import {
   type Row as ListRowKey,
@@ -699,7 +700,10 @@ export function TaskGrid({
         <MenuCtx.Provider value={menu}>
           <MeasureCtx.Provider value={v.measureElement}>
             <ListGrid
-              className="min-h-0 flex-1 overflow-y-auto border-t border-transparent px-2 pb-6 transition-colors data-scrolled:border-border"
+              className={cn(
+                "min-h-0 flex-1 overflow-y-auto border-t border-transparent pb-6 transition-colors data-scrolled:border-border",
+                columnOfRows,
+              )}
               label={label}
               elementRef={list.grid}
               rows={list.rows}

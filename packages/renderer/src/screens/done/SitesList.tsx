@@ -2,8 +2,10 @@
 // its count and when its latest ended, and above them the places last opened.
 // A click opens a site's downloads.
 import { ChevronRight } from "lucide-react";
+import { columnOfRows } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { useText } from "@/i18n";
+import { cn } from "@/lib/utils";
 import type { SiteRow } from "@/view/sites";
 
 /** The first letter of a name in a neutral tile, drawn from an attribute so it is no text: every site's own, never coloured. */
@@ -43,7 +45,7 @@ export function SitesList({
       </p>
     );
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-6">
+    <div className={cn("min-h-0 flex-1 overflow-y-auto pb-6", columnOfRows)}>
       {recent.length > 0 && find === "" ? (
         <section aria-label={x.t("done.recent")} className="px-2 pb-3">
           <h3 className="pb-1.5 text-xs font-medium text-muted-foreground">{x.t("done.recent")}</h3>
