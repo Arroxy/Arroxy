@@ -1,3 +1,4 @@
+import { ConnectError } from "@arroxy/client/session";
 import { Effect, Fiber } from "effect";
 import { TestClock } from "effect/testing";
 import { expect, it } from "vitest";
@@ -18,13 +19,25 @@ const by = (
     }).pipe(Effect.provide(TestClock.layer())),
   );
 
-it("a core that can't be reached has nothing a drain would lose, and one too busy to answer in 2 seconds may be cut short", async () => {
-  expect(await Effect.runPromise(quitLosses(undefined, Effect.fail("unreachable"), false))).toEqual(
-    [],
-  );
-  expect(await by(Effect.never, Effect.never, "2 seconds")).toEqual([
-    "Downloads may stop and resume at the next start",
-  ]);
+it("a core that can't be reached, or whose boot failed, has nothing a drain would lose; one too busy to answer in 2 seconds, or whose record can't be read, may be cut short", async () => {
+  const mayStop = ["Downloads may stop and resume at the next start"];
+  const gone = Effect.fail(new ConnectError({ code: "unreachable", message: "ECONNREFUSED" }));
+  expect(await Effect.runPromise(quitLosses(undefined, gone, false))).toEqual([]);
+  const refused = { _tag: "refused", code: "not_ready", params: { state: "failed" } };
+  const failed = new ConnectError({
+    code: "refused",
+    message: "Not ready: failed",
+    refused: refused as never,
+  });
+  expect(await Effect.runPromise(quitLosses(undefined, Effect.fail(failed), false))).toEqual([]);
+  // The session it held died with its core.
+  expect(await Effect.runPromise(quitLosses(Effect.fail("closed"), gone, false))).toEqual([]);
+  expect(await by(Effect.never, Effect.never, "2 seconds")).toEqual(mayStop);
+  // A record it can't decode throws where it is read.
+  const unreadable = Effect.sync((): never => {
+    throw new Error("Expected string, got undefined");
+  });
+  expect(await Effect.runPromise(quitLosses(unreadable, unreadable, false))).toEqual(mayStop);
 });
 
 // A loss as the core sends it: its code and count, and the contract's

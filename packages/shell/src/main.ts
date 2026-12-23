@@ -50,7 +50,7 @@ import { windowButtons } from "./buttons.ts";
 import { captureWindow } from "./capture.ts";
 import { chromiumLook } from "./chromiumLook.ts";
 import { daemonLog, startDaemon } from "./daemon.ts";
-import { installOnceDrained } from "./drain.ts";
+import { installOnceDrained, stopHeld } from "./drain.ts";
 import { askedMemory, ozoneOf } from "./hotkey.ts";
 import { openNotificationSettings } from "./notifications.ts";
 import { sweepLeftovers } from "./leftovers.ts";
@@ -278,23 +278,39 @@ const show = () => {
   gone?.shown();
 };
 
+// Stops the core for good, however the app ends (drain.ts, `stopHeld`).
+const stopCore = () =>
+  Effect.runPromiseExit(stopHeld(stop(dataFolder, "shell"), () => lockHeld(dataFolder)));
+// While a Quit has yet to stop the core: the app stays until it has.
+let stopping = false;
+
 // Quit drains the daemon, whose session then closes and ends the app.
 // The OS ending the session asks nothing: `ask` is false.
 let asking = false;
 // `install`: the Quit of a downloaded update, which relaunches the app.
 const quit = async (ask = true, install = false) => {
   if (quitting || (ask && asking)) return;
+  // With the question about the core open there is no session whose end
+  // would end the app: a Quit from anywhere is the question's own.
+  if (question.quit()) return;
   if (ask) {
     asking = true;
     const go = await quitAnyway(install).finally(() => (asking = false));
     if (!go || quitting) return;
+    // The core may have died while Quit asked, with its own question open since.
+    if (question.quit()) return;
   }
-  quitting = true;
+  quitting = stopping = true;
   // Explore's last cookies reach the core before it drains.
   await browser?.flush();
   installing = install;
-  const stopped = await Effect.runPromiseExit(stop(dataFolder, "shell"));
-  if (Exit.isFailure(stopped) || !install) return Exit.isFailure(stopped) ? app.exit(0) : undefined;
+  // A Restart's core may not be there to stop yet.
+  await restarting;
+  const stopped = await stopCore();
+  stopping = false;
+  // With no session, as when a boot failed while Quit asked, none ends the app.
+  if (Exit.isFailure(stopped) || (!install && coreCall === undefined)) return app.exit(0);
+  if (!install) return;
   // `stop` answers once the drain has begun: the installer waits for the
   // daemon to let go of the data folder, so nothing runs on the binary it replaces.
   let failed: Promise<Error> | undefined;
@@ -651,6 +667,14 @@ const ensured = async (restart = false) => {
     : { failure: Cause.squash(exit.cause) };
 };
 
+// The start the user's Restart runs, while it runs.
+let restarting: Promise<unknown> | undefined;
+const restart = async () => {
+  const start = ensured(true);
+  restarting = start;
+  return start.finally(() => (restarting = undefined));
+};
+
 // The question about the core that the native dialog and the window both
 // answer (question.ts).  On macOS a box on no window blocks the app until
 // answered, and only a box on a window, its sheet, closes through `signal`:
@@ -673,7 +697,8 @@ const question = questions<Omit<MessageBoxOptions, "buttons" | "signal">>({
 // Quit from a failure's dialog, with no session: a daemon another launch
 // or client started meanwhile is stopped, never left without an app.
 const giveUp = async () => {
-  await Effect.runPromiseExit(stop(dataFolder, "shell"));
+  quitting = stopping = true;
+  await stopCore();
   app.exit(1);
 };
 
@@ -736,7 +761,7 @@ const main = async () => {
   const quitAsked = held.settled();
   // Quit during the start: its core, if any, stops, as a failure's Quit does.
   if (quitAsked) {
-    await Effect.runPromiseExit(stop(dataFolder, "shell"));
+    await stopCore();
     return app.exit(0);
   }
   if (app.isPackaged)
@@ -750,7 +775,7 @@ const main = async () => {
     // SIGTERM does, waits for the drain; the app exits when its session
     // closes.  macOS's own quit never reaches here: Electron drops it once
     // `shutdown` was prevented.
-    if (sessionEnding.holdsQuit(installing)) return e.preventDefault();
+    if (sessionEnding.holdsQuit(installing) || stopping) return e.preventDefault();
     if (quitting) return;
     e.preventDefault();
     void quit();
@@ -848,7 +873,7 @@ const main = async () => {
   // when the person opened Arroxy while `lsappinfo` was asked.
   else if (process.platform === "darwin" && window === undefined) app.hide();
   const end = await live(state, {
-    restart: () => ensured(true),
+    restart,
     session,
     ended: (startId) => daemonEnded(dataFolder, startId),
     ask: (box, answers) => question.ask(box, answers),
@@ -857,8 +882,9 @@ const main = async () => {
     log: daemonLog(dataFolder),
   });
   if (end === "gave_up") return giveUp();
-  // A Quit that installs an update keeps the app up until its installer runs (`quit`).
-  if (end === "quitting" && installing) return;
+  // The app stays until its Quit has stopped the core, and one that installs
+  // an update until its installer runs: `quit` ends the app then.
+  if (end === "quitting" && (installing || stopping)) return;
   app.exit(0);
 };
 

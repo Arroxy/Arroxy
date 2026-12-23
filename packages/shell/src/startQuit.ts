@@ -3,8 +3,10 @@
 // held, so the app doesn't end while the daemon its start may be bringing
 // up runs on without an app, or stays stuck where no Force stop finds it.
 // The wait is a handshake's time, or a minute when the OS translates the
-// app (`startSeconds`, contract/handshake.ts).  `settled` stops holding and says whether a
-// Quit was asked, which the caller then carries out.
+// app (`startSeconds`, contract/handshake.ts).  `settled` says whether a
+// Quit was asked, which the caller then carries out, ending the app with
+// `app.exit`: further Quits stay held meanwhile.  With none asked, it stops
+// holding.
 
 /** The part of Electron's `app` this needs. */
 export interface QuitSource {
@@ -15,7 +17,7 @@ export interface QuitSource {
   ) => unknown;
 }
 
-/** Holds every Quit from now until `settled`, which says whether one came. */
+/** Holds every Quit from now until `settled` says none came; after one, for good. */
 export const holdQuitDuringStart = (app: QuitSource): { readonly settled: () => boolean } => {
   let asked = false;
   const hold = (e: { preventDefault: () => void }) => {
@@ -25,7 +27,7 @@ export const holdQuitDuringStart = (app: QuitSource): { readonly settled: () => 
   app.on("before-quit", hold);
   return {
     settled: () => {
-      app.removeListener("before-quit", hold);
+      if (!asked) app.removeListener("before-quit", hold);
       return asked;
     },
   };

@@ -1,4 +1,21 @@
 import { Duration, Effect, Exit, Schedule } from "effect";
+import type { ConnectError } from "@arroxy/client/session";
+
+/**
+ * `stop`, the app's Quit of its daemon, sent again while it fails with the
+ * data folder still held, 10 seconds at most: a discovery file another
+ * program reads that moment, or a daemon busy with other connections, would
+ * otherwise leave the daemon running with no app.  A daemon that doesn't
+ * answer is hung, and is left for Force stop at once.
+ */
+export const stopHeld = <A>(
+  stop: Effect.Effect<A, ConnectError>,
+  held: () => boolean | undefined,
+): Effect.Effect<A, ConnectError> =>
+  Effect.retry(stop, {
+    while: (e) => e.code !== "not_answering" && held() !== false,
+    schedule: Schedule.upTo(Schedule.spaced("250 millis"), { duration: "10 seconds" }),
+  });
 
 /**
  * Waits for a draining daemon to let go of the data folder: true once `held`

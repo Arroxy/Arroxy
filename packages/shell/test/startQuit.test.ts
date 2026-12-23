@@ -10,7 +10,7 @@ const quitEvent = () => {
   return { e: { preventDefault: () => void (prevented = true) }, prevented: () => prevented };
 };
 
-it("a Quit asked while the start waits for its core is held until the start settles, which says it was asked; after that the app's own Quit handling decides", () => {
+it("a Quit asked while the start waits for its core is held until the start settles, which says it was asked, and further ones stay held while it is carried out; with none asked, the app's own Quit handling decides from then on", () => {
   const app = new EventEmitter();
   const held = holdQuitDuringStart(app);
   const during = quitEvent();
@@ -19,6 +19,10 @@ it("a Quit asked while the start waits for its core is held until the start sett
   expect(held.settled()).toBe(true);
   const after = quitEvent();
   app.emit("before-quit", after.e);
-  expect(after.prevented()).toBe(false);
-  expect(app.listenerCount("before-quit")).toBe(0);
+  expect(after.prevented()).toBe(true);
+  const unasked = new EventEmitter();
+  expect(holdQuitDuringStart(unasked).settled()).toBe(false);
+  const later = quitEvent();
+  unasked.emit("before-quit", later.e);
+  expect(later.prevented()).toBe(false);
 });

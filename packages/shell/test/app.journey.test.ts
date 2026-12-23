@@ -1569,7 +1569,7 @@ it("a core that dies is shown with its log, and the app asks before it restarts 
 
 // A core whose boot failed stays up saying why, and no other starts
 // until the user asks (ARCHITECTURE.md, Daemon, "Startup state").
-it("a core whose boot failed is shown with why, and the app's Restart starts another in its place", async () => {
+it("a core whose boot failed is shown with why, and the app's Restart starts another in its place; the app's own Quit, as the tray's, ends the app while it asks", async () => {
   const r = await build("held-step");
   await r.scenario.stop();
   for (const f of ["arroxy.db", "arroxy.db-wal", "arroxy.db-shm"])
@@ -1577,7 +1577,7 @@ it("a core whose boot failed is shown with why, and the app's Restart starts ano
   // Hand-written: a file of something else where the database goes, which
   // SQLite reads as not a database.
   fs.writeFileSync(path.join(r.scenario.data, "arroxy.db"), "not a database");
-  const { dialog, answer } = await launch(r);
+  const { app, proc, dialog, answer } = await launch(r);
   expect(await dialog()).toMatchObject({
     message: "Arroxy couldn't start.",
     detail: expect.stringContaining(path.join(r.scenario.data, "arroxy.db")),
@@ -1587,7 +1587,12 @@ it("a core whose boot failed is shown with why, and the app's Restart starts ano
   await answer("Restart");
   expect((await dialog()).message).toBe("Arroxy couldn't start.");
   expect(await startId(r.scenario)).not.toBe(failed);
-  await answer("Quit");
+  const gone = ended(proc);
+  await app.evaluate(({ app: a }) => a.quit()).catch(() => {});
+  await gone;
+  expect(await Effect.runPromise(Effect.exit(hello(r.scenario.data, "test")))).toMatchObject({
+    _tag: "Failure",
+  });
 });
 
 it("the window offers the Restart and Quit of the app's question about a core that died, as its dialog does, and its Restart answers it, closing the dialog and the question, and starts a core whose download the window shows", async () => {
