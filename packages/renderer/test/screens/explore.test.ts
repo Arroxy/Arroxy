@@ -5,10 +5,18 @@ import type { Browser, Locator, Page } from "playwright";
 import { Effect } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
-import { editPane, journey, openInProfiles, pasteLinks, routeCore } from "./journey.ts";
+import {
+  editPane,
+  journey,
+  openInProfiles,
+  pasteLinks,
+  routeCore,
+  setDeviceLanguage,
+} from "./journey.ts";
 import {
   asked,
   hold,
+  lastShown,
   noToastsOver,
   placedLast,
   release,
@@ -235,6 +243,17 @@ test("a menu over the page hides it, sound on, with its picture in its place, un
   await placedLast(p, "show");
   await picture.waitFor({ state: "detached" });
   expect((await asked(p)).places.slice(before.length)).not.toContain("leave");
+});
+
+test("switching the app to Arabic and back lays the page over its area again, on the other side of the sidebar and back, with the window's size as it was", async () => {
+  const { page: p, scenario } = await journey(browser, "fresh", { shell: true });
+  await openExplore(p);
+  const left = await lastShown(p);
+  await setDeviceLanguage(scenario.data, "ar");
+  await expect.poll(() => lastShown(p)).toMatchObject({ x: 0, width: left?.width });
+  await setDeviceLanguage(scenario.data, "en");
+  await expect.poll(() => lastShown(p)).toEqual(left);
+  expect(left?.x).toBeGreaterThan(0);
 });
 
 test("Download waits until Explore's sign-ins reach the core, adds the page once however often it is pressed, and says what it added in a toast over the page, never in the window beneath it or the toolbar", async () => {

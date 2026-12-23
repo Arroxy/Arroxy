@@ -487,6 +487,12 @@ export const revealed = (p: Page) =>
 /** Waits until the window last placed Explore's page as `tag`. */
 export const placedLast = (p: Page, tag: string) =>
   p.waitForFunction((t) => (globalThis as unknown as G).standIn.places.at(-1)?._tag === t, tag);
+/** Where the window last laid Explore's page, in CSS pixels; none when it last hid it. */
+export const lastShown = (p: Page) =>
+  p.evaluate(() => {
+    const last = (globalThis as unknown as G).standIn.places.at(-1);
+    return last?._tag === "show" ? last.bounds : undefined;
+  });
 /** The tools the window asked the shell to install, in order. */
 export const installs = (p: Page) =>
   p.evaluate(() => [...(globalThis as unknown as G).standIn.installs]);

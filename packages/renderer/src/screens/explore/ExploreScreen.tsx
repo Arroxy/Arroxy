@@ -200,7 +200,7 @@ const meets = (a: DOMRect, b: DOMRect) =>
 
 /**
  * Lays Explore's page over `area` while the screen is shown, following its
- * size, and hides it when the screen goes. While anything the window draws
+ * size and its side, and hides it when the screen goes. While anything the window draws
  * is over the area, the page hides with its sound playing on, and the area
  * shows the picture this answers in its place, so nothing blinks. Not
  * `active`, as while the Arroxy view shows, the page is placed nowhere.
@@ -276,6 +276,9 @@ function usePage(
     sized.observe(el);
     const drawn = new MutationObserver(update);
     drawn.observe(document.body, { childList: true, subtree: true });
+    // A language written the other way mirrors the window: the area moves and
+    // keeps its size.
+    drawn.observe(document.documentElement, { attributeFilter: ["dir"] });
     window.addEventListener("resize", update);
     return () => {
       gone = true;
