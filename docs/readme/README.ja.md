@@ -1,4 +1,4 @@
-<!-- Translated from README.md at f8875571041b7f1b1503dd8eaf6c2935f6c4e024. -->
+<!-- Translated from README.md at fa836f79e8fedab2ecdf7ba10147efc01945f565. -->
 
 <div align="center">
 
@@ -8,7 +8,17 @@
 
 YouTube をはじめ数千のサイトに対応した、無料でオープンソースのダウンローダーです。ブラウザーを内蔵し、コマンドラインからも使えます。Windows、macOS、Linux 対応。
 
+**リンクを貼り付けるか、AI エージェントに頼むだけ：** Claude、Codex、VS Code、LM Studio などに対応しています。[1 分で接続する →](#agent)
+
+[**↓ Arroxy をインストール**](#install) &nbsp;·&nbsp; [**ウェブサイト**](https://arroxy.com)
+
 <p>
+<a href="#use"><img src="ja/way-paste-dark.webp" alt="リンクを貼り付ける：再生リスト内の動画のリンクを Arroxy に貼り付けたところ。この動画だけか、再生リスト全体かを選べる" width="415"></a>
+<a href="#agent"><img src="ja/way-ask-dark.webp" alt="エージェントに頼む：映画 3 本のダウンロードを頼むメッセージと、Arroxy でのダウンロードが終わったあとのエージェントの返事" width="415"></a>
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/AI%20エージェント対応-30363d?style=flat" alt="AI エージェント対応" height="22">
   <img src="https://img.shields.io/badge/ブラウザー内蔵-30363d?style=flat" alt="ブラウザー内蔵" height="22">
   <img src="https://img.shields.io/badge/自分のアカウントでログイン-30363d?style=flat" alt="自分のアカウントでログイン" height="22">
   <img src="https://img.shields.io/badge/最大%208K-30363d?style=flat" alt="最大 8K" height="22">
@@ -26,8 +36,6 @@ YouTube をはじめ数千のサイトに対応した、無料でオープンソ
 </p>
 
 **言語：** [Deutsch](README.de.md) · [English](../../README.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [简体中文](README.zh.md) · [繁體中文](README.zh-Hant.md) · **日本語** · [한국어](README.ko.md)
-
-[**↓ Arroxy をインストール**](#install) &nbsp;·&nbsp; [**ウェブサイト**](https://arroxy.com)
 
 [Windows での初回起動](#windows-first-launch) · [Linux での初回起動](#linux-first-launch) · [ダウンロードしたファイルの確認](#check)
 
@@ -48,6 +56,7 @@ Arroxy が時間の節約に役立ったら、⭐ を付けていただけると
 - [✨ できること](#features)
 - [📥 インストール](#install)
 - [🚀 使い方](#use)
+- [🤖 AI エージェントに頼む](#agent)
 - [🗺 今後の予定](#coming)
 - [🔒 プライバシー](#privacy)
 - [💬 ヘルプとフィードバック](#help)
@@ -110,7 +119,7 @@ Arroxy が時間の節約に役立ったら、⭐ を付けていただけると
   </p>
 
 - **コマンドラインからも使えます。** スクリプトや AI エージェントのターミナルからでも、アプリと同じダウンロードと同じ設定項目を扱えます。
-- **AI エージェントに任せられます。** VS Code、LM Studio、Grok Build や、Windows と macOS で使える Claude Desktop など、MCP に対応したエージェントアプリには、「エージェント」から 1 クリックで Arroxy を追加できます。コーディングエージェントには、「エージェント」に表示されるプロンプトを渡してください。エージェントは、リンクや再生リストをダウンロードし、ファイルになるまで見届け、一時停止や再試行もできます。何かを削除する前には、必ずあなたに確認します。
+- **AI エージェントに任せられます。** Claude や Codex などのエージェントに普段の言葉で頼めば、リンク先のコンテンツや再生リストを Arroxy でダウンロードし、ファイルが保存されるまで進み具合を確認してくれます。一時停止や再試行も頼めます。詳しくは「[AI エージェントに頼む](#agent)」をご覧ください。
 
 ### 全機能
 
@@ -174,7 +183,7 @@ Arroxy が時間の節約に役立ったら、⭐ を付けていただけると
   </p>
 
 - **`arroxy` コマンドライン**：[使い方](#use)をご覧ください。
-- **MCP で AI エージェントから**：VS Code、LM Studio や、Windows と macOS で使える Claude Desktop などのエージェントアプリに、**エージェント** から 1 クリックで Arroxy を追加できます。エージェントがダウンロードの開始から経過の確認、問題の解決まで行い、何かを削除する前にはエージェントアプリがあなたに確認します。
+- **MCP で AI エージェントを接続**：**エージェント** で Claude、Codex、VS Code、LM Studio などを接続すれば、ダウンロードの開始から進み具合の確認、ダウンロードの問題への対処まで頼めます。詳しくは「[AI エージェントに頼む](#agent)」をご覧ください。
 - **Arroxy 0.7 をお使いでしたか？** 設定とプロファイルは、どれを引き継ぐかを選んで移せます。以前のデータは読み取るだけで、変更しません。元のバージョンに戻す方法も案内します。
 
 </details>
@@ -462,9 +471,26 @@ Linux 版は x64 専用のため、Raspberry Pi などの ARM コンピュータ
 
 `arroxy` コマンドは、Windows のインストーラー、Linux 用インストールスクリプト、Homebrew Cask ではインストール時に、Mac アプリと `tar.gz` では初回起動時に追加されます。その後、ターミナルを開き直してください。Linux でコマンドがまだ見つからない場合は、いったんログアウトしてからログインし直してください。インストール不要版、Flatpak、自分でダウンロードした AppImage では追加されません。
 
-**AI エージェント** から使う場合、コマンドの入力は不要です。アプリの **エージェント** を開き、1 クリックでエージェントアプリに Arroxy を追加するか、表示されるプロンプトをコピーしてコーディングエージェントに貼り付けてください。Arroxy を開いたままにする必要はありません。エージェントが最初に呼び出したときに起動します。
+## <a id="agent"></a>🤖 AI エージェントに頼む
 
-手動で追加する場合は、エージェントアプリの設定にある MCP サーバーに次の内容を追加してください。`you` と書かれている部分には、自分のユーザー名を入れます。お使いの環境に合った正確な設定は、**エージェント** に表示されます。
+Windows、macOS、Linux のどれでも、エージェントから Arroxy を使えます。接続するには、Arroxy で **エージェント** を開きます：
+
+- **Claude Desktop**（Windows と macOS）、**VS Code**、**LM Studio**、**Grok Build**、**Kiro**：使うアプリのボタンをクリックします。アプリが開き、Arroxy を追加する前に確認を求めます。
+- **Claude Code**、**Codex** などのコーディングエージェント：**プロンプトをコピー** をクリックし、エージェントに貼り付けます。エージェントが自動で Arroxy を追加するので、そのあとエージェントを再起動してください。
+
+<p>
+<img src="ja/agents-dark.webp" alt="「エージェント」画面。Claude Desktop、Grok Build、VS Code、LM Studio、Kiro のボタンが 1 つずつあり、Claude Code や Codex などのコーディングエージェント用に「プロンプトをコピー」がある">
+</p>
+
+あとは普段の言葉で頼むだけです。たとえば：
+
+- 「この再生リストを MP3 でダウンロードして。新しいものから 10 件だけ：`<link>`」
+- 「失敗したダウンロードはどれ？ 原因は？ 今ならできそうなものは再試行して。」
+- 「再開していいと言うまで、ダウンロードを全部一時停止しておいて。」
+
+Arroxy を開いておく必要はありません。エージェントの初回リクエストで、ウィンドウを表示せずに起動します（Flatpak の場合は、先に Arroxy を開いてください）。Windows のインストール不要版は接続できないため、インストーラー版を使ってください。削除は別の操作なので、エージェントのアプリは毎回、削除してよいか事前に確認できます。
+
+**手動で追加する場合**：MCP に対応したほかのアプリでは、アプリの設定にある MCP サーバーに次の内容を追加してください。`you` と書かれている部分には、自分のユーザー名を入れます。インストール方法に合った正確な設定項目は、**エージェント** に表示されます。
 
 <details>
 <summary><strong>Windows</strong></summary>
@@ -604,6 +630,8 @@ Arroxy は、あなたが指定したものをダウンロードします。ダ�
 ## <a id="licence"></a>⚖ ライセンス
 
 [GNU AGPL v3 以降](../../LICENSE)。
+
+<sub>[Singularity © Blender Studio, CC BY-SA](https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0) · [Spring © Blender Foundation, CC BY](https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95) · [Cosmos Laundromat © Blender Foundation, CC BY](https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96)</sub>
 
 ## <a id="star-history"></a>⭐ スター数の推移
 

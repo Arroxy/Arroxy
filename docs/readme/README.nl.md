@@ -1,4 +1,4 @@
-<!-- Translated from README.md at f8875571041b7f1b1503dd8eaf6c2935f6c4e024. -->
+<!-- Translated from README.md at fa836f79e8fedab2ecdf7ba10147efc01945f565. -->
 
 <div align="center">
 
@@ -8,7 +8,17 @@
 
 Gratis opensource-downloader voor YouTube en duizenden andere sites, met een ingebouwde browser en een opdrachtregel. Voor Windows, macOS en Linux.
 
+**Plak een link of vraag het je AI-agent:** Claude, Codex, VS Code, LM Studio en andere. [Koppel in een minuut →](#agent)
+
+[**↓ Arroxy installeren**](#install) &nbsp;·&nbsp; [**Website**](https://arroxy.com)
+
 <p>
+<a href="#use"><img src="nl/way-paste-dark.webp" alt="Plak een link: in Arroxy staat een link naar een video uit een afspeellijst. Je kunt deze video of de hele afspeellijst kiezen." width="415"></a>
+<a href="#agent"><img src="nl/way-ask-dark.webp" alt="Vraag het je agent: een verzoek om drie films te downloaden en het antwoord van de agent zodra Arroxy ze heeft gedownload" width="415"></a>
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Werkt%20met%20AI--agents-30363d?style=flat" alt="Werkt met AI-agents" height="22">
   <img src="https://img.shields.io/badge/Ingebouwde%20browser-30363d?style=flat" alt="Ingebouwde browser" height="22">
   <img src="https://img.shields.io/badge/Aanmelden%20met%20je%20accounts-30363d?style=flat" alt="Aanmelden met je accounts" height="22">
   <img src="https://img.shields.io/badge/Tot%208K-30363d?style=flat" alt="Tot 8K" height="22">
@@ -26,8 +36,6 @@ Gratis opensource-downloader voor YouTube en duizenden andere sites, met een ing
 </p>
 
 **Talen:** [Deutsch](README.de.md) · [English](../../README.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · **Nederlands** · [Polski](README.pl.md) · [Português (Brasil)](README.pt.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [简体中文](README.zh.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
-
-[**↓ Arroxy installeren**](#install) &nbsp;·&nbsp; [**Website**](https://arroxy.com)
 
 [Eerste keer starten op Windows](#windows-first-launch) · [Eerste keer starten op Linux](#linux-first-launch) · [Je download controleren](#check)
 
@@ -48,6 +56,7 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 - [✨ Wat je ermee kunt](#features)
 - [📥 Installeren](#install)
 - [🚀 Gebruiken](#use)
+- [🤖 Vraag het je AI-agent](#agent)
 - [🗺 Op komst](#coming)
 - [🔒 Privacy](#privacy)
 - [💬 Hulp en feedback](#help)
@@ -110,7 +119,7 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
   </p>
 
 - **Gebruik het vanaf de opdrachtregel**, in een script of in de terminal van een AI-agent, met dezelfde downloads en dezelfde keuzes als in de app.
-- **Laat je AI-agent ermee werken.** Voeg Arroxy vanuit Agents met één klik toe aan een agent-app die MCP ondersteunt, zoals VS Code, LM Studio, Grok Build of, op Windows en macOS, Claude Desktop, of geef je codeeragent de prompt die daar staat. Je agent kan dan links en afspeellijsten downloaden, ze volgen tot de bestanden er zijn en ze pauzeren of opnieuw proberen. Voordat er iets wordt verwijderd, krijg jij de vraag of dat mag.
+- **Laat je AI-agent ermee werken.** Vertel Claude, Codex of een andere agent in je eigen woorden wat je wilt. Met Arroxy downloadt je agent via links en afspeellijsten. Hij volgt de downloads tot de bestanden er zijn en kan ze pauzeren of opnieuw proberen. Zie [Vraag het je AI-agent](#agent).
 
 ### Alles wat het kan
 
@@ -174,7 +183,7 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
   </p>
 
 - **De opdracht `arroxy`**: zie [Gebruiken](#use).
-- **Je AI-agent, via MCP**: voeg Arroxy vanuit **Agents** met één klik toe aan een agent-app zoals VS Code, LM Studio of, op Windows en macOS, Claude Desktop. Je agent downloadt dan voor je, volgt downloads en lost problemen op; je agent-app vraagt het je voordat hij iets verwijdert.
+- **Je AI-agent, via MCP**: koppel Claude, Codex, VS Code, LM Studio of een andere agent vanuit **Agents** en vraag hem daarna om voor je te downloaden, downloads te volgen of problemen op te lossen: zie [Vraag het je AI-agent](#agent).
 - **Kom je van Arroxy 0.7?** Arroxy neemt je instellingen en profielen over, en jij kiest wat er meekomt. De oude gegevens worden alleen gelezen. Arroxy vertelt ook hoe je weer teruggaat.
 
 </details>
@@ -462,9 +471,26 @@ Laat de aanhalingstekens staan: veel links bevatten een `&`, en dat teken heeft 
 
 Het Windows-installatieprogramma, het Linux-installatiescript en de Homebrew-cask voegen de opdracht `arroxy` toe; de Mac-app en de `tar.gz` doen dat bij de eerste start. Open daarna een nieuwe terminal. Wordt de opdracht op Linux nog steeds niet gevonden, meld je dan af en weer aan. De versie zonder installatie, de Flatpak en een AppImage die je zelf hebt gedownload, voegen de opdracht niet toe.
 
-**Je AI-agent**, zonder iets te typen: open **Agents** in de app en voeg Arroxy met één klik toe aan de app van je agent, of kopieer de prompt die daar staat naar een codeeragent. Arroxy hoeft niet open te blijven: de eerste aanroep van de agent start het.
+## <a id="agent"></a>🤖 Vraag het je AI-agent
 
-Handmatig: voeg dit toe aan de MCP-servers in de instellingen van de agent-app. Waar `you` staat, vul je je eigen gebruikersnaam in. **Agents** toont de exacte vermelding voor jouw installatie.
+Je agent kan Arroxy gebruiken op Windows, macOS en Linux. Open **Agents** in Arroxy om hem te koppelen:
+
+- **Claude Desktop** (Windows en macOS), **VS Code**, **LM Studio**, **Grok Build** of **Kiro**: klik op de knop van die app. De app gaat open en vraagt je eerst of Arroxy mag worden toegevoegd.
+- **Claude Code**, **Codex** of een andere codeeragent: klik op **Prompt kopiëren** en plak de prompt in de agent, die Arroxy dan zelf toevoegt. Start de agent daarna opnieuw.
+
+<p>
+<img src="nl/agents-dark.webp" alt="Agents: aparte knoppen voor Claude Desktop, Grok Build, VS Code, LM Studio en Kiro, en Prompt kopiëren voor codeeragents zoals Claude Code en Codex">
+</p>
+
+Vraag daarna in je eigen woorden wat je wilt, bijvoorbeeld:
+
+- “Download deze afspeellijst als MP3, alleen de 10 nieuwste: `<link>`”
+- “Welke downloads zijn mislukt en waarom? Probeer opnieuw wat nu wel kan lukken.”
+- “Pauzeer alle downloads tot ik zeg dat ze verder mogen.”
+
+Arroxy hoeft niet open te zijn: het eerste verzoek van je agent start Arroxy zonder venster (gebruik je de Flatpak, open Arroxy dan eerst zelf). De Windows-versie zonder installatie kun je niet koppelen: gebruik het installatieprogramma. Verwijderen is een aparte stap, zodat de app van je agent elke keer vooraf om toestemming kan vragen.
+
+**Handmatig**, voor elke andere app die MCP ondersteunt: voeg dit toe aan de MCP-servers in de instellingen van die app. Waar `you` staat, vul je je eigen gebruikersnaam in. **Agents** toont de exacte vermelding voor jouw installatie.
 
 <details>
 <summary><strong>Windows</strong></summary>
@@ -604,6 +630,8 @@ Arroxy downloadt wat jij opgeeft. Je bent zelf verantwoordelijk voor wat je down
 ## <a id="licence"></a>⚖ Licentie
 
 [GNU AGPL v3 of nieuwer](../../LICENSE).
+
+<sub>[Singularity © Blender Studio, CC BY-SA](https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0) · [Spring © Blender Foundation, CC BY](https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95) · [Cosmos Laundromat © Blender Foundation, CC BY](https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96)</sub>
 
 ## <a id="star-history"></a>⭐ Sterren door de tijd
 

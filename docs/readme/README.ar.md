@@ -1,4 +1,4 @@
-<!-- Translated from README.md at f8875571041b7f1b1503dd8eaf6c2935f6c4e024. -->
+<!-- Translated from README.md at fa836f79e8fedab2ecdf7ba10147efc01945f565. -->
 
 <div align="center" dir="rtl">
 
@@ -8,7 +8,17 @@
 
 برنامج مجاني ومفتوح المصدر للتنزيل من YouTube وآلاف المواقع الأخرى، مع متصفح مدمج وسطر أوامر. يعمل على Windows وmacOS وLinux.
 
+**الصق رابطًا، أو اطلب من وكيل الذكاء الاصطناعي:** Claude أو Codex أو VS Code أو LM Studio أو غيرها. [اربط وكيلك في دقيقة ←](#agent)
+
+[**↓ تثبيت Arroxy**](#install) &nbsp;·&nbsp; [**الموقع الإلكتروني**](https://arroxy.com)
+
 <p>
+<a href="#use"><img src="ar/way-paste-dark.webp" alt="الصق رابطًا: رابط فيديو من قائمة تشغيل في Arroxy، مع خيار تنزيل الفيديو وحده أو قائمة التشغيل كاملة" width="415"></a>
+<a href="#agent"><img src="ar/way-ask-dark.webp" alt="اطلب من وكيلك: طلب لتنزيل ثلاثة أفلام، وردّ الوكيل بعد أن نزّلها Arroxy" width="415"></a>
+</p>
+
+<p>
+  <kbd>يعمل مع وكلاء الذكاء الاصطناعي</kbd>
   <kbd>متصفح مدمج</kbd>
   <kbd>تسجيل الدخول إلى حساباتك</kbd>
   <kbd>حتى 8K</kbd>
@@ -26,8 +36,6 @@
 </p>
 
 **اقرأ بلغة أخرى:** <span dir="ltr">[Deutsch](README.de.md)</span> · <span dir="ltr">[English](../../README.md)</span> · <span dir="ltr">[Español](README.es.md)</span> · <span dir="ltr">[Français](README.fr.md)</span> · <span dir="ltr">[Italiano](README.it.md)</span> · <span dir="ltr">[Nederlands](README.nl.md)</span> · <span dir="ltr">[Polski](README.pl.md)</span> · <span dir="ltr">[Português (Brasil)](README.pt.md)</span> · <span dir="ltr">[Türkçe](README.tr.md)</span> · <span dir="ltr">**العربية**</span> · <span dir="ltr">[Русский](README.ru.md)</span> · <span dir="ltr">[Українська](README.uk.md)</span> · <span dir="ltr">[简体中文](README.zh.md)</span> · <span dir="ltr">[繁體中文](README.zh-Hant.md)</span> · <span dir="ltr">[日本語](README.ja.md)</span> · <span dir="ltr">[한국어](README.ko.md)</span>
-
-[**↓ تثبيت Arroxy**](#install) &nbsp;·&nbsp; [**الموقع الإلكتروني**](https://arroxy.com)
 
 [التشغيل الأول على Windows](#windows-first-launch) · [التشغيل الأول على Linux](#linux-first-launch) · [التحقق من الملف](#check)
 
@@ -50,6 +58,7 @@
 - [✨ ما يمكنك فعله](#features)
 - [📥 التثبيت](#install)
 - [🚀 الاستخدام](#use)
+- [🤖 اطلب من وكيل الذكاء الاصطناعي](#agent)
 - [🗺 ميزات قادمة](#coming)
 - [🔒 الخصوصية](#privacy)
 - [💬 المساعدة والملاحظات](#help)
@@ -143,7 +152,7 @@
 </li>
 <li>
 
-**دع وكيل الذكاء الاصطناعي يستخدمه.** أضف Arroxy بنقرة واحدة من «الوكلاء» إلى تطبيق وكيل يدعم MCP، مثل VS Code أو LM Studio أو Grok Build، أو Claude Desktop على Windows وmacOS، أو أعطِ وكيل البرمجة الطلب الذي تعرضه شاشة «الوكلاء». عندها يستطيع وكيلك تنزيل الروابط وقوائم التشغيل، ومتابعتها حتى تصبح ملفات، وإيقافها مؤقتًا أو إعادة محاولتها، ولا يُحذف شيء قبل سؤالك.
+**دع وكيل الذكاء الاصطناعي يستخدم Arroxy.** اطلب ما تريد بكلماتك من Claude أو Codex أو وكيل آخر، فينزّل محتوى الروابط وقوائم التشغيل عبر Arroxy، ويتابع التنزيلات حتى تُحفظ الملفات. ويمكنه إيقاف التنزيلات مؤقتًا أو إعادة محاولتها: راجع [اطلب من وكيل الذكاء الاصطناعي](#agent).
 
 </li>
 </ul>
@@ -265,7 +274,7 @@
 </li>
 <li>
 
-**وكيل الذكاء الاصطناعي، عبر MCP**: أضف Arroxy إلى تطبيق وكيل مثل VS Code أو LM Studio، أو Claude Desktop على Windows وmacOS، بنقرة واحدة من **الوكلاء**، فيتولى وكيلك التنزيل والمتابعة وحل المشكلات نيابةً عنك؛ ويسألك تطبيق الوكيل قبل أن يحذف أي شيء.
+**وكيل الذكاء الاصطناعي عبر MCP**: اربط Claude أو Codex أو VS Code أو LM Studio أو وكيلًا آخر من شاشة **الوكلاء**، ثم اطلب منه التنزيل أو متابعة التنزيلات أو حل مشكلاتها نيابةً عنك: راجع [اطلب من وكيل الذكاء الاصطناعي](#agent).
 
 </li>
 <li>
@@ -620,9 +629,50 @@ tar xzf Arroxy-linux-x64.tar.gz
 
 يضيف مثبّت Windows ونص التثبيت البرمجي على Linux وحزمة Homebrew (cask) الأمر <code dir="ltr">arroxy</code>، ويضيفه تطبيق Mac و<code dir="ltr">tar.gz</code> عند التشغيل لأول مرة. افتح بعدها نافذة طرفية جديدة، وعلى Linux سجّل الخروج ثم الدخول من جديد إن ظلّ الأمر غير موجود. أما النسخة بدون تثبيت وFlatpak وملف AppImage الذي نزّلته بنفسك فلا تضيفه.
 
-**وكيل الذكاء الاصطناعي**، دون كتابة أي شيء: افتح **الوكلاء** في التطبيق وأضف Arroxy إلى تطبيق وكيلك بنقرة واحدة، أو انسخ الطلب المعروض هناك إلى وكيل البرمجة. ولا يلزم أن يبقى Arroxy مفتوحًا: فهو يبدأ عندما يستخدمه الوكيل لأول مرة.
+## <a id="agent"></a>🤖 اطلب من وكيل الذكاء الاصطناعي
 
-للإضافة يدويًا، ضع ما يلي ضمن خوادم MCP في إعدادات تطبيق الوكيل. وحيثما ورد <code dir="ltr">you</code>، اكتب اسم المستخدم لديك. وستجد في **الوكلاء** العنصر المطابق لنسختك تمامًا.
+يستطيع وكيلك استخدام Arroxy على Windows وmacOS وLinux. لربطه، افتح **الوكلاء** في Arroxy:
+
+<ul dir="rtl">
+<li>
+
+**Claude Desktop** (على Windows وmacOS) أو **VS Code** أو **LM Studio** أو **Grok Build** أو **Kiro**: انقر على الزر الخاص به، فيفتح التطبيق ويسألك قبل أن يضيف Arroxy.
+
+</li>
+<li>
+
+**Claude Code** أو **Codex** أو وكيل برمجة آخر: انقر على **نسخ الطلب** والصقه في الوكيل، فيضيف Arroxy بنفسه. ثم أعد تشغيل الوكيل.
+
+</li>
+</ul>
+
+<p>
+<img src="ar/agents-dark.webp" alt="«الوكلاء»: زر لكل من Claude Desktop وGrok Build وVS Code وLM Studio وKiro، و«نسخ الطلب» لوكلاء البرمجة مثل Claude Code وCodex">
+</p>
+
+ثم اطلب ما تريد بكلماتك، مثلًا:
+
+<ul dir="rtl">
+<li>
+
+«نزّل قائمة التشغيل هذه بصيغة MP3، أحدث 10 فقط: `<link>`»
+
+</li>
+<li>
+
+«ما التنزيلات التي فشلت، ولماذا؟ أعد محاولة ما يمكن أن ينجح منها الآن.»
+
+</li>
+<li>
+
+«أوقف كل التنزيلات مؤقتًا إلى أن أطلب منك استئنافها.»
+
+</li>
+</ul>
+
+لا يلزم أن يكون Arroxy مفتوحًا: فأول طلب من وكيلك يشغّله دون نافذة (مع Flatpak، افتح Arroxy أولًا). ولا يمكن ربط النسخة بدون تثبيت على Windows: استخدم المثبّت بدلًا منها. والحذف خطوة مستقلة، كي يتمكن تطبيق وكيلك من طلب موافقتك قبل الحذف في كل مرة.
+
+**للإضافة يدويًا** إلى أي تطبيق آخر يدعم MCP، ضع ما يلي ضمن خوادم MCP في إعداداته. وحيثما ورد <code dir="ltr">you</code>، اكتب اسم المستخدم لديك. وستجد في **الوكلاء** العنصر المطابق لنسختك تمامًا.
 
 <details>
 <summary><strong>Windows</strong></summary>
@@ -782,6 +832,8 @@ tar xzf Arroxy-linux-x64.tar.gz
 ## <a id="licence"></a>⚖ الترخيص
 
 رخصة [GNU AGPL الإصدار 3 أو أي إصدار لاحق](../../LICENSE).
+
+<sub>[Singularity © Blender Studio, CC BY-SA](https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0) · [Spring © Blender Foundation, CC BY](https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95) · [Cosmos Laundromat © Blender Foundation, CC BY](https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96)</sub>
 
 ## <a id="star-history"></a>⭐ تطوّر عدد النجوم
 

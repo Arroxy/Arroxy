@@ -1,4 +1,4 @@
-<!-- Translated from README.md at f8875571041b7f1b1503dd8eaf6c2935f6c4e024. -->
+<!-- Translated from README.md at fa836f79e8fedab2ecdf7ba10147efc01945f565. -->
 
 <div align="center">
 
@@ -8,7 +8,17 @@
 
 Programa gratuito e de código aberto para baixar do YouTube e de milhares de outros sites, com navegador integrado e linha de comando. Para Windows, macOS e Linux.
 
+**Cole um link ou peça ao seu agente de IA:** Claude, Codex, VS Code, LM Studio e outros. [Conecte o seu em um minuto →](#agent)
+
+[**↓ Instalar o Arroxy**](#install) &nbsp;·&nbsp; [**Site**](https://arroxy.com)
+
 <p>
+<a href="#use"><img src="pt-BR/way-paste-dark.webp" alt="Cole um link: no Arroxy, o link colado é de um vídeo de uma playlist. Dá para baixar só esse vídeo ou a playlist inteira." width="415"></a>
+<a href="#agent"><img src="pt-BR/way-ask-dark.webp" alt="Peça ao seu agente: um pedido para baixar três filmes e a resposta do agente quando o Arroxy termina de baixar" width="415"></a>
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Funciona%20com%20agentes%20de%20IA-30363d?style=flat" alt="Funciona com agentes de IA" height="22">
   <img src="https://img.shields.io/badge/Navegador%20integrado-30363d?style=flat" alt="Navegador integrado" height="22">
   <img src="https://img.shields.io/badge/Login%20nas%20suas%20contas-30363d?style=flat" alt="Login nas suas contas" height="22">
   <img src="https://img.shields.io/badge/Até%208K-30363d?style=flat" alt="Até 8K" height="22">
@@ -26,8 +36,6 @@ Programa gratuito e de código aberto para baixar do YouTube e de milhares de ou
 </p>
 
 **Leia em:** [Deutsch](README.de.md) · [English](../../README.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · **Português (Brasil)** · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [简体中文](README.zh.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
-
-[**↓ Instalar o Arroxy**](#install) &nbsp;·&nbsp; [**Site**](https://arroxy.com)
 
 [Primeira execução no Windows](#windows-first-launch) · [Primeira execução no Linux](#linux-first-launch) · [Verifique o seu download](#check)
 
@@ -48,6 +56,7 @@ Vídeos, música e mais, de todos os sites das listas do [yt-dlp](https://github
 - [✨ O que você pode fazer](#features)
 - [📥 Instalação](#install)
 - [🚀 Como usar](#use)
+- [🤖 Peça ao seu agente de IA](#agent)
 - [🗺 O que vem por aí](#coming)
 - [🔒 Privacidade](#privacy)
 - [💬 Ajuda e feedback](#help)
@@ -110,7 +119,7 @@ Vídeos, música e mais, de todos os sites das listas do [yt-dlp](https://github
   </p>
 
 - **Use pela linha de comando**, em um script ou no terminal de um agente de IA, com os mesmos downloads e as mesmas opções do aplicativo.
-- **Deixe o seu agente de IA usar.** Em Agentes, adicione o Arroxy com um clique a um aplicativo de agentes compatível com MCP, como VS Code, LM Studio, Grok Build ou Claude Desktop (no Windows e no macOS), ou passe ao seu agente de programação o prompt que aparece ali. O agente pode então baixar links e playlists, acompanhá-los até os arquivos ficarem prontos, pausar downloads e tentar de novo os que falharam, e você é consultado antes que qualquer coisa seja excluída.
+- **Deixe o seu agente de IA usar o Arroxy.** Peça ao Claude, ao Codex ou a outro agente, com as suas palavras, e ele baixa o conteúdo de links e playlists com o Arroxy, acompanha tudo até os arquivos ficarem prontos, pausa downloads e tenta de novo os que falharam. Veja [Peça ao seu agente de IA](#agent).
 
 ### Tudo o que ele faz
 
@@ -174,7 +183,7 @@ Vídeos, música e mais, de todos os sites das listas do [yt-dlp](https://github
   </p>
 
 - **A linha de comando `arroxy`**: veja [Como usar](#use).
-- **O seu agente de IA, via MCP**: em **Agentes**, adicione o Arroxy com um clique a um aplicativo de agentes, como VS Code, LM Studio ou Claude Desktop (no Windows e no macOS), e o seu agente baixa, acompanha e conserta downloads para você; o aplicativo do agente pergunta antes de excluir qualquer coisa.
+- **O seu agente de IA, via MCP**: em **Agentes**, conecte o Claude, o Codex, o VS Code, o LM Studio ou outro agente e peça que ele faça downloads, acompanhe o progresso ou resolva problemas com os downloads. Veja [Peça ao seu agente de IA](#agent).
 - **Vem do Arroxy 0.7?** O Arroxy traz as suas configurações e os seus perfis: você escolhe o que vem, e os dados antigos são apenas lidos. Ele também explica como voltar à versão antiga.
 
 </details>
@@ -462,9 +471,26 @@ Mantenha as aspas: muitos links contêm `&`, um caractere com significado própr
 
 O instalador para Windows, o script de instalação para Linux e o cask do Homebrew adicionam o comando `arroxy`; o aplicativo para Mac e o `tar.gz` fazem isso na primeira vez que são abertos. Depois, abra um novo terminal; no Linux, saia da sessão e entre de novo se o comando ainda não for encontrado. A versão sem instalação, o Flatpak e um AppImage que você mesmo baixou não o adicionam.
 
-**O seu agente de IA**, sem digitar nada: abra **Agentes** no aplicativo e adicione o Arroxy ao aplicativo do seu agente com um clique, ou copie o prompt que aparece ali para um agente de programação. O Arroxy não precisa ficar aberto: a primeira chamada do agente o inicia.
+## <a id="agent"></a>🤖 Peça ao seu agente de IA
 
-Para configurar à mão, adicione isto aos servidores MCP nas configurações do aplicativo do agente. Onde aparece `you`, coloque o seu nome de usuário. **Agentes** mostra a entrada exata para a sua instalação.
+O seu agente pode usar o Arroxy no Windows, no macOS e no Linux. Para conectá-lo, abra **Agentes** no Arroxy:
+
+- **Claude Desktop** (Windows e macOS), **VS Code**, **LM Studio**, **Grok Build** ou **Kiro**: clique no botão correspondente. O aplicativo abre e pede sua confirmação antes de adicionar o Arroxy.
+- **Claude Code**, **Codex** ou outro agente de programação: clique em **Copiar prompt** e cole no agente, que adiciona o Arroxy por conta própria. Depois, reinicie o agente.
+
+<p>
+<img src="pt-BR/agents-dark.webp" alt="Agentes: um botão para cada aplicativo (Claude Desktop, Grok Build, VS Code, LM Studio e Kiro) e Copiar prompt para agentes de programação como Claude Code e Codex">
+</p>
+
+Depois, é só pedir com as suas palavras, por exemplo:
+
+- “Baixe esta playlist em MP3, só os 10 mais recentes: `<link>`”
+- “Quais downloads falharam e por quê? Tente de novo os que já podem dar certo.”
+- “Pause todos os downloads até eu avisar.”
+
+O Arroxy não precisa estar aberto: o primeiro pedido do seu agente inicia o Arroxy sem abrir uma janela (com o Flatpak, abra o Arroxy antes). A versão sem instalação para Windows não pode ser conectada ao agente: use o instalador. Excluir é uma etapa à parte, então o aplicativo do seu agente pode pedir a sua confirmação todas as vezes.
+
+**À mão**, para qualquer outro aplicativo compatível com MCP: adicione isto aos servidores MCP nas configurações dele. Onde aparece `you`, coloque o seu nome de usuário. **Agentes** mostra a entrada exata para a sua instalação.
 
 <details>
 <summary><strong>Windows</strong></summary>
@@ -604,6 +630,8 @@ O Arroxy baixa o que você indicar. Você é responsável pelo que baixa, por se
 ## <a id="licence"></a>⚖ Licença
 
 [GNU AGPL v3 ou posterior](../../LICENSE).
+
+<sub>[Singularity © Blender Studio, CC BY-SA](https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0) · [Spring © Blender Foundation, CC BY](https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95) · [Cosmos Laundromat © Blender Foundation, CC BY](https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96)</sub>
 
 ## <a id="star-history"></a>⭐ Histórico de estrelas
 

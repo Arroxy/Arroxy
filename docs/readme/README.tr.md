@@ -1,4 +1,4 @@
-<!-- Translated from README.md at f8875571041b7f1b1503dd8eaf6c2935f6c4e024. -->
+<!-- Translated from README.md at fa836f79e8fedab2ecdf7ba10147efc01945f565. -->
 
 <div align="center">
 
@@ -8,7 +8,17 @@
 
 YouTube ve binlerce başka site için ücretsiz ve açık kaynaklı indirici. Yerleşik tarayıcısı ve komut satırı var. Windows, macOS ve Linux için.
 
+**Bağlantı yapıştırın ya da yapay zekâ ajanınızdan isteyin:** Claude, Codex, VS Code, LM Studio ve diğerleri. [Ajanınızı bir dakikada bağlayın →](#agent)
+
+[**↓ Arroxy'yi yükleyin**](#install) &nbsp;·&nbsp; [**Web sitesi**](https://arroxy.com)
+
 <p>
+<a href="#use"><img src="tr/way-paste-dark.webp" alt="Bağlantı yapıştırın: oynatma listesindeki bir videonun bağlantısı Arroxy'ye yapıştırılmış. Arroxy bu videoyu ya da listenin tamamını indirme seçeneği sunuyor." width="415"></a>
+<a href="#agent"><img src="tr/way-ask-dark.webp" alt="Ajanınızdan isteyin: üç filmi indirme isteği ve Arroxy filmleri indirince ajanın verdiği yanıt" width="415"></a>
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Yapay%20zekâ%20ajanlarıyla%20çalışır-30363d?style=flat" alt="Yapay zekâ ajanlarıyla çalışır" height="22">
   <img src="https://img.shields.io/badge/Yerleşik%20tarayıcı-30363d?style=flat" alt="Yerleşik tarayıcı" height="22">
   <img src="https://img.shields.io/badge/Hesaplarınızla%20oturum%20açma-30363d?style=flat" alt="Hesaplarınızla oturum açma" height="22">
   <img src="https://img.shields.io/badge/8K'ya%20kadar-30363d?style=flat" alt="8K'ya kadar" height="22">
@@ -26,8 +36,6 @@ YouTube ve binlerce başka site için ücretsiz ve açık kaynaklı indirici. Ye
 </p>
 
 **Diğer diller:** [Deutsch](README.de.md) · [English](../../README.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt.md) · **Türkçe** · [العربية](README.ar.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [简体中文](README.zh.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
-
-[**↓ Arroxy'yi yükleyin**](#install) &nbsp;·&nbsp; [**Web sitesi**](https://arroxy.com)
 
 [Windows'ta ilk açılış](#windows-first-launch) · [Linux'ta ilk açılış](#linux-first-launch) · [İndirdiğiniz dosyayı doğrulayın](#check)
 
@@ -48,6 +56,7 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 - [✨ Neler yapabilirsiniz?](#features)
 - [📥 Yükleme](#install)
 - [🚀 Kullanım](#use)
+- [🤖 Yapay zekâ ajanınızdan isteyin](#agent)
 - [🗺 Sırada ne var?](#coming)
 - [🔒 Gizlilik](#privacy)
 - [💬 Yardım ve geri bildirim](#help)
@@ -110,7 +119,7 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
   </p>
 
 - **Komut satırından kullanın**: bir betikten veya yapay zekâ ajanının terminalinden, uygulamadakiyle aynı indirmeler ve aynı seçeneklerle.
-- **Yapay zekâ ajanınız da kullansın.** Arroxy'yi VS Code, LM Studio, Grok Build veya (Windows ve macOS'ta) Claude Desktop gibi MCP destekleyen bir ajan uygulamasına Ajanlar ekranından tek tıkla ekleyin ya da orada gösterilen istemi kodlama ajanınıza verin. Ajanınız artık bağlantıları ve oynatma listelerini indirebilir, dosyaları hazır olana kadar takip edebilir, indirmeleri duraklatabilir veya yeniden deneyebilir. Herhangi bir şey silinmeden önce size sorulur.
+- **Yapay zekâ ajanınız da kullansın.** Ne istediğinizi Claude, Codex veya başka bir ajana kendi sözlerinizle söyleyin. Ajanınız bağlantılardaki ve oynatma listelerindeki içerikleri Arroxy ile indirir, dosyalar hazır olana kadar indirmeleri takip eder ve indirmeleri duraklatabilir veya yeniden deneyebilir. Bkz. [Yapay zekâ ajanınızdan isteyin](#agent).
 
 ### Yapabildiği her şey
 
@@ -174,7 +183,7 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
   </p>
 
 - **`arroxy` komut satırı**: bkz. [Kullanım](#use).
-- **MCP ile yapay zekâ ajanınız**: Arroxy'yi **Ajanlar** ekranından VS Code, LM Studio veya (Windows ve macOS'ta) Claude Desktop gibi bir ajan uygulamasına tek tıkla ekleyin; ajanınız sizin için indirsin, indirmeleri takip etsin ve sorunları gidersin. Ajan uygulamanız herhangi bir şeyi silmeden önce size sorar.
+- **MCP ile yapay zekâ ajanınız**: Claude, Codex, VS Code, LM Studio veya başka bir ajanı **Ajanlar** ekranından bağlayın. Ardından ajanınızdan sizin için indirme yapmasını, indirmeleri takip etmesini veya indirme sorunlarını gidermesini isteyin. Bkz. [Yapay zekâ ajanınızdan isteyin](#agent).
 - **Arroxy 0.7'den mi geliyorsunuz?** Arroxy ayarlarınızı ve profillerinizi aktarır, nelerin aktarılacağını siz seçersiniz. Eski verileri yalnızca okur, değiştirmez; eski sürüme nasıl döneceğinizi de anlatır.
 
 </details>
@@ -462,9 +471,26 @@ Tırnakları kaldırmayın: birçok bağlantıda, terminal için ayrı bir anlam
 
 Windows yükleyicisi, Linux yükleme betiği ve Homebrew cask'ı `arroxy` komutunu ekler; Mac uygulaması ve `tar.gz` ise bunu ilk açılışta yapar. Ardından yeni bir terminal açın; Linux'ta komut hâlâ bulunamıyorsa oturumu kapatıp yeniden açın. Kurulumsuz sürümde, Flatpak'ta ve kendiniz indirdiğiniz bir AppImage'da bu komut eklenmez.
 
-**Yapay zekâ ajanınız** için bir şey yazmanız gerekmez: uygulamada **Ajanlar** ekranını açıp Arroxy'yi ajanınızın uygulamasına tek tıkla ekleyin ya da oradaki istemi kopyalayıp bir kodlama ajanına verin. Arroxy'nin açık kalması gerekmez: ajanın ilk çağrısı onu başlatır.
+## <a id="agent"></a>🤖 Yapay zekâ ajanınızdan isteyin
 
-Elle eklemek için ajan uygulamasının ayarlarındaki MCP sunucularına şunu ekleyin. `you` yazan yere kendi kullanıcı adınızı girin. Kurulumunuz için gereken girdinin tam hâlini **Ajanlar** ekranında bulabilirsiniz.
+Ajanınız Arroxy'yi Windows, macOS ve Linux'ta kullanabilir. Bağlamak için Arroxy'de **Ajanlar** ekranını açın:
+
+- **Claude Desktop** (Windows ve macOS), **VS Code**, **LM Studio**, **Grok Build** veya **Kiro**: uygulamanın düğmesine tıklayın. Uygulama açılır ve Arroxy'yi eklemeden önce onayınızı ister.
+- **Claude Code**, **Codex** veya başka bir kodlama ajanı: **İstemi kopyala** düğmesine tıklayıp istemi ajanınıza yapıştırın. Ajanınız Arroxy'yi kendisi ekler. Ardından ajanı yeniden başlatın.
+
+<p>
+<img src="tr/agents-dark.webp" alt="Ajanlar ekranı: Claude Desktop, Grok Build, VS Code, LM Studio ve Kiro için birer düğme, Claude Code ve Codex gibi kodlama ajanları için de “İstemi kopyala” düğmesi">
+</p>
+
+Sonra kendi cümlelerinizle isteyin, örneğin:
+
+- “Bu oynatma listesinden yalnızca en yeni 10 öğeyi MP3 olarak indir: `<link>`”
+- “Hangi indirmeler başarısız oldu, neden? Şu an indirilebilecek olanları yeniden dene.”
+- “Ben söyleyene kadar tüm indirmeleri duraklat.”
+
+Arroxy'nin açık olması gerekmez: ajanınızın ilk isteği Arroxy'yi pencere açmadan başlatır (Flatpak'ta önce Arroxy'yi açın). Windows için kurulumsuz sürümü ajana bağlayamazsınız: yükleyiciyi kullanın. Silme ayrı bir adımdır. Böylece ajanınızın uygulaması her seferinde önceden onayınızı isteyebilir.
+
+**Elle**, MCP destekleyen başka herhangi bir uygulama için: uygulamanın ayarlarındaki MCP sunucularına şunu ekleyin. `you` yazan yere kendi kullanıcı adınızı girin. Kurulumunuz için gereken girdinin tam hâlini **Ajanlar** ekranında bulabilirsiniz.
 
 <details>
 <summary><strong>Windows</strong></summary>
@@ -604,6 +630,8 @@ Arroxy, ona gösterdiğiniz şeyi indirir. İndirdiklerinizden, her sitenin koş
 ## <a id="licence"></a>⚖ Lisans
 
 [GNU AGPL v3 veya üstü](../../LICENSE).
+
+<sub>[Singularity © Blender Studio, CC BY-SA](https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0) · [Spring © Blender Foundation, CC BY](https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95) · [Cosmos Laundromat © Blender Foundation, CC BY](https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96)</sub>
 
 ## <a id="star-history"></a>⭐ Yıldız geçmişi
 

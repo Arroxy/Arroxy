@@ -1,4 +1,4 @@
-<!-- Translated from README.md at f8875571041b7f1b1503dd8eaf6c2935f6c4e024. -->
+<!-- Translated from README.md at fa836f79e8fedab2ecdf7ba10147efc01945f565. -->
 
 <div align="center">
 
@@ -8,7 +8,17 @@
 
 免費的開源下載器，支援 YouTube 和其他數千個網站，內建瀏覽器，也有命令列。適用於 Windows、macOS 和 Linux。
 
+**貼上連結，或交給您的 AI 代理程式**：支援 Claude、Codex、VS Code、LM Studio 等。[一分鐘完成連接 →](#agent)
+
+[**↓ 安裝 Arroxy**](#install) &nbsp;·&nbsp; [**網站**](https://arroxy.com)
+
 <p>
+<a href="#use"><img src="zh-Hant/way-paste-dark.webp" alt="貼上連結：把播放清單中一部影片的連結貼到 Arroxy，可以選擇下載這部影片或整份播放清單" width="415"></a>
+<a href="#agent"><img src="zh-Hant/way-ask-dark.webp" alt="交給代理程式：一則下載三部電影的請求，以及 Arroxy 下載完畢後代理程式的回覆" width="415"></a>
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/支援%20AI%20代理程式-30363d?style=flat" alt="支援 AI 代理程式" height="22">
   <img src="https://img.shields.io/badge/內建瀏覽器-30363d?style=flat" alt="內建瀏覽器" height="22">
   <img src="https://img.shields.io/badge/登入您的帳戶-30363d?style=flat" alt="登入您的帳戶" height="22">
   <img src="https://img.shields.io/badge/最高%208K-30363d?style=flat" alt="最高 8K" height="22">
@@ -26,8 +36,6 @@
 </p>
 
 **閱讀語言：** [Deutsch](README.de.md) · [English](../../README.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [简体中文](README.zh.md) · **繁體中文** · [日本語](README.ja.md) · [한국어](README.ko.md)
-
-[**↓ 安裝 Arroxy**](#install) &nbsp;·&nbsp; [**網站**](https://arroxy.com)
 
 [Windows 首次啟動](#windows-first-launch) · [Linux 首次啟動](#linux-first-launch) · [驗證下載的檔案](#check)
 
@@ -48,6 +56,7 @@
 - [✨ 能做什麼](#features)
 - [📥 安裝](#install)
 - [🚀 使用方式](#use)
+- [🤖 交給您的 AI 代理程式](#agent)
 - [🗺 即將推出](#coming)
 - [🔒 隱私權](#privacy)
 - [💬 說明與意見回饋](#help)
@@ -110,7 +119,7 @@
   </p>
 
 - **從命令列使用**，也可以寫進指令碼，或在 AI 代理程式的終端機中執行，下載和選項都與應用程式相同。
-- **交給您的 AI 代理程式使用**。在「代理程式」中按一下，就能把 Arroxy 新增到支援 MCP 的應用程式，例如 VS Code、LM Studio、Grok Build，或 Windows 和 macOS 上的 Claude Desktop；如果用的是程式設計代理程式，把「代理程式」中顯示的提示詞交給它即可。接著，代理程式就能下載連結和播放清單，一路追蹤到檔案下載完成，也能暫停或重試；刪除任何內容之前，都會先詢問您。
+- **讓您的 AI 代理程式使用 Arroxy**。用平常說話的方式告訴 Claude、Codex 或其他代理程式您要下載什麼。它會用 Arroxy 下載連結中的內容和播放清單，一路追蹤到檔案存好，也能暫停或重試下載。詳情請參閱[交給您的 AI 代理程式](#agent)。
 
 ### 完整功能
 
@@ -174,7 +183,7 @@
   </p>
 
 - **`arroxy` 命令列**：請參閱[使用方式](#use)。
-- **透過 MCP 連接您的 AI 代理程式**：在**代理程式**中按一下，就能把 Arroxy 新增到 VS Code、LM Studio，或 Windows 和 macOS 上的 Claude Desktop 等應用程式，讓代理程式替您下載、追蹤進度並處理出錯的下載；刪除任何內容之前，該應用程式都會先詢問您。
+- **透過 MCP 連接您的 AI 代理程式**：在**代理程式**中連接 Claude、Codex、VS Code、LM Studio 或其他代理程式，再請它替您下載、追蹤進度或處理出錯的下載。詳情請參閱[交給您的 AI 代理程式](#agent)。
 - **從 Arroxy 0.7 升級嗎？** Arroxy 會移轉您的設定和預設集，要移轉哪些由您選擇；舊版的資料只會讀取，不會更動。它也會說明如何回到舊版。
 
 </details>
@@ -462,9 +471,26 @@ Linux 版本僅支援 x64，因此無法在 Raspberry Pi 等 ARM 電腦上執行
 
 Windows 安裝程式、Linux 安裝指令碼和 Homebrew cask 會加入 `arroxy` 命令；Mac 應用程式和 `tar.gz` 則在第一次啟動時加入。之後請開啟新的終端機視窗；在 Linux 上，如果仍然找不到此命令，請登出後再重新登入。免安裝版、Flatpak 和自行下載的 AppImage 不會加入此命令。
 
-交給**您的 AI 代理程式**使用，不必輸入任何命令：在應用程式中開啟**代理程式**，按一下就能把 Arroxy 新增到執行代理程式的應用程式，或把那裡的提示詞複製到程式設計代理程式。Arroxy 不必一直開著：代理程式第一次呼叫時，它就會啟動。
+## <a id="agent"></a>🤖 交給您的 AI 代理程式
 
-若要手動新增，請在執行代理程式的應用程式設定中，把以下內容加到 MCP 伺服器。出現 `you` 的地方，請填入您自己的使用者名稱。**代理程式**會顯示與您的安裝方式完全對應的設定項目。
+在 Windows、macOS 和 Linux 上，您的代理程式都能使用 Arroxy。若要連接，請在 Arroxy 中開啟**代理程式**：
+
+- **Claude Desktop**（Windows 和 macOS）、**VS Code**、**LM Studio**、**Grok Build** 或 **Kiro**：按一下對應的按鈕。該應用程式會開啟，並在新增 Arroxy 前先徵求您的同意。
+- **Claude Code**、**Codex** 或其他程式設計代理程式：按一下**複製提示詞**，再貼到代理程式中，它會自行新增 Arroxy。之後請重新啟動代理程式。
+
+<p>
+<img src="zh-Hant/agents-dark.webp" alt="「代理程式」畫面：Claude Desktop、Grok Build、VS Code、LM Studio 和 Kiro 各有一個按鈕，另有「複製提示詞」，供 Claude Code、Codex 等程式設計代理程式使用">
+</p>
+
+接著用平常說話的方式告訴它要做什麼，例如：
+
+- 「把這份播放清單裡最新的 10 個項目下載成 MP3：`<link>`」
+- 「哪些下載失敗了？為什麼？現在可以下載的就再試一次。」
+- 「先暫停所有下載，等我說可以再繼續。」
+
+Arroxy 不必一直開著：收到代理程式的第一個請求就會啟動，不會開啟視窗（用 Flatpak 安裝的，請先開啟 Arroxy）。Windows 免安裝版無法連接，請改用安裝程式。刪除是獨立的步驟，這樣代理程式所在的應用程式每次都能先徵求您的同意。
+
+**手動新增**，適用於其他支援 MCP 的應用程式：請在應用程式的設定中，把以下內容加到 MCP 伺服器。出現 `you` 的地方，請填入您自己的使用者名稱。**代理程式**會顯示與您的安裝方式完全對應的設定項目。
 
 <details>
 <summary><strong>Windows</strong></summary>
@@ -604,6 +630,8 @@ Arroxy 只下載您指定的內容。您須為自己下載的內容負責，並�
 ## <a id="licence"></a>⚖ 授權條款
 
 [GNU AGPL v3 或更新版本](../../LICENSE)。
+
+<sub>[Singularity © Blender Studio, CC BY-SA](https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0) · [Spring © Blender Foundation, CC BY](https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95) · [Cosmos Laundromat © Blender Foundation, CC BY](https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96)</sub>
 
 ## <a id="star-history"></a>⭐ Star 歷史
 

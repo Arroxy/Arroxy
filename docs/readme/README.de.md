@@ -1,4 +1,4 @@
-<!-- Translated from README.md at f8875571041b7f1b1503dd8eaf6c2935f6c4e024. -->
+<!-- Translated from README.md at fa836f79e8fedab2ecdf7ba10147efc01945f565. -->
 
 <div align="center">
 
@@ -8,7 +8,17 @@
 
 Kostenloser Open-Source-Downloader für YouTube und Tausende weitere Websites, mit eingebautem Browser und Befehlszeile. Für Windows, macOS und Linux.
 
+**Link einfügen oder den KI-Agenten beauftragen:** Claude, Codex, VS Code, LM Studio und andere. [In einer Minute verbinden →](#agent)
+
+[**↓ Arroxy installieren**](#install) &nbsp;·&nbsp; [**Website**](https://arroxy.com)
+
 <p>
+<a href="#use"><img src="de/way-paste-dark.webp" alt="Link einfügen: In Arroxy ist ein Link zu einem Video aus einer Playlist eingefügt. Zur Wahl stehen das Video und die ganze Playlist." width="415"></a>
+<a href="#agent"><img src="de/way-ask-dark.webp" alt="Agenten beauftragen: die Bitte, drei Filme herunterzuladen, und die Antwort des Agenten, sobald Arroxy sie heruntergeladen hat" width="415"></a>
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Funktioniert%20mit%20KI--Agenten-30363d?style=flat" alt="Funktioniert mit KI-Agenten" height="22">
   <img src="https://img.shields.io/badge/Eingebauter%20Browser-30363d?style=flat" alt="Eingebauter Browser" height="22">
   <img src="https://img.shields.io/badge/Anmeldung%20mit%20Ihren%20Konten-30363d?style=flat" alt="Anmeldung mit Ihren Konten" height="22">
   <img src="https://img.shields.io/badge/Bis%20zu%208K-30363d?style=flat" alt="Bis zu 8K" height="22">
@@ -26,8 +36,6 @@ Kostenloser Open-Source-Downloader für YouTube und Tausende weitere Websites, m
 </p>
 
 **Sprachen:** **Deutsch** · [English](../../README.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [简体中文](README.zh.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
-
-[**↓ Arroxy installieren**](#install) &nbsp;·&nbsp; [**Website**](https://arroxy.com)
 
 [Erster Start unter Windows](#windows-first-launch) · [Erster Start unter Linux](#linux-first-launch) · [Download prüfen](#check)
 
@@ -48,6 +56,7 @@ Videos, Musik und mehr von jeder Website, die [yt-dlp](https://github.com/yt-dlp
 - [✨ Was Sie damit tun können](#features)
 - [📥 Installieren](#install)
 - [🚀 Verwenden](#use)
+- [🤖 KI-Agenten beauftragen](#agent)
 - [🗺 Ausblick](#coming)
 - [🔒 Datenschutz](#privacy)
 - [💬 Hilfe und Feedback](#help)
@@ -110,7 +119,7 @@ Videos, Musik und mehr von jeder Website, die [yt-dlp](https://github.com/yt-dlp
   </p>
 
 - **Über die Befehlszeile verwenden**, in einem Skript oder im Terminal eines KI-Agenten, mit denselben Downloads und denselben Optionen wie in der App.
-- **Ihren KI-Agenten damit arbeiten lassen.** Fügen Sie Arroxy unter „Agenten“ mit einem Klick zu einer Agenten-App hinzu, die MCP unterstützt, etwa VS Code, LM Studio, Grok Build oder, unter Windows und macOS, Claude Desktop. Oder geben Sie Ihrem Coding-Agenten den Prompt, der dort steht. Ihr Agent kann dann Links und Playlists herunterladen, die Downloads bis zur fertigen Datei verfolgen und sie pausieren oder wiederholen. Bevor etwas gelöscht wird, werden Sie gefragt.
+- **Ihren KI-Agenten damit arbeiten lassen.** Sagen Sie Claude, Codex oder einem anderen Agenten in eigenen Worten, was Sie möchten. Er lädt Inhalte aus Links und Playlists mit Arroxy herunter, verfolgt die Downloads bis zur fertigen Datei und pausiert oder wiederholt sie. Siehe [KI-Agenten beauftragen](#agent).
 
 ### Alle Funktionen
 
@@ -174,7 +183,7 @@ Videos, Musik und mehr von jeder Website, die [yt-dlp](https://github.com/yt-dlp
   </p>
 
 - **Der Befehl `arroxy` für die Befehlszeile**: siehe [Verwenden](#use).
-- **Ihr KI-Agent, über MCP**: Fügen Sie Arroxy unter **Agenten** mit einem Klick zu einer Agenten-App wie VS Code, LM Studio oder, unter Windows und macOS, Claude Desktop hinzu. Ihr Agent lädt dann für Sie herunter, verfolgt Downloads und behebt Probleme; bevor er etwas löscht, fragt Ihre Agenten-App Sie.
+- **Ihr KI-Agent, über MCP**: Verbinden Sie Claude, Codex, VS Code, LM Studio oder einen anderen Agenten unter **Agenten**. Bitten Sie ihn dann, etwas für Sie herunterzuladen, den Fortschritt zu verfolgen oder Downloadprobleme zu beheben. Siehe [KI-Agenten beauftragen](#agent).
 - **Sie kommen von Arroxy 0.7?** Arroxy übernimmt Ihre Einstellungen und Profile, und Sie wählen aus, was mitkommt. Die alten Daten werden dabei nur gelesen. Arroxy erklärt auch, wie Sie zurückwechseln.
 
 </details>
@@ -462,9 +471,26 @@ Lassen Sie die Anführungszeichen stehen: Viele Links enthalten ein `&`, das fü
 
 Das Windows-Installationsprogramm, das Linux-Installationsskript und der Homebrew-Cask richten den Befehl `arroxy` ein; die Mac-App und das `tar.gz` tun das beim ersten Start. Öffnen Sie danach ein neues Terminal; wird der Befehl unter Linux immer noch nicht gefunden, melden Sie sich ab und wieder an. Die Version ohne Installation, das Flatpak und ein selbst heruntergeladenes AppImage richten ihn nicht ein.
 
-**Ihr KI-Agent**, ganz ohne Tippen: Öffnen Sie in der App **Agenten** und fügen Sie Arroxy mit einem Klick zur App Ihres Agenten hinzu, oder kopieren Sie den Prompt von dort in einen Coding-Agenten. Arroxy muss nicht geöffnet bleiben: Der erste Aufruf des Agenten startet es.
+## <a id="agent"></a>🤖 KI-Agenten beauftragen
 
-Von Hand: Fügen Sie dies in den Einstellungen der Agenten-App zu den MCP-Servern hinzu. Wo `you` steht, tragen Sie Ihren eigenen Benutzernamen ein. Den genauen Eintrag für Ihre Installation zeigt **Agenten**.
+Ihr Agent kann Arroxy unter Windows, macOS und Linux verwenden. Um ihn zu verbinden, öffnen Sie in Arroxy **Agenten**:
+
+- **Claude Desktop** (Windows und macOS), **VS Code**, **LM Studio**, **Grok Build** oder **Kiro**: Klicken Sie auf die jeweilige Schaltfläche. Die App öffnet sich und bittet um Bestätigung, bevor sie Arroxy hinzufügt.
+- **Claude Code**, **Codex** oder ein anderer Coding-Agent: Klicken Sie auf **Prompt kopieren** und fügen Sie den Prompt in den Agenten ein, der Arroxy dann selbst hinzufügt. Starten Sie den Agenten danach neu.
+
+<p>
+<img src="de/agents-dark.webp" alt="„Agenten“: je eine Schaltfläche für Claude Desktop, Grok Build, VS Code, LM Studio und Kiro sowie „Prompt kopieren“ für Coding-Agenten wie Claude Code und Codex">
+</p>
+
+Sagen Sie dann in eigenen Worten, was Sie möchten, zum Beispiel:
+
+- „Lade diese Playlist als MP3 herunter, nur die 10 neuesten: `<link>`“
+- „Welche Downloads sind fehlgeschlagen und warum? Wiederhole die, die jetzt klappen können.“
+- „Pausiere alle Downloads, bis ich Bescheid gebe.“
+
+Arroxy muss nicht geöffnet sein: Die erste Anfrage Ihres Agenten startet Arroxy ohne Fenster (beim Flatpak öffnen Sie Arroxy vorher selbst). Die Windows-Version ohne Installation lässt sich nicht mit dem Agenten verbinden. Verwenden Sie das Installationsprogramm. Löschen ist ein eigener Schritt, damit die App Ihres Agenten Sie jedes Mal vorher um Erlaubnis fragen kann.
+
+**Von Hand**, für jede andere App, die MCP unterstützt: Fügen Sie dies in den Einstellungen der App zu den MCP-Servern hinzu. Wo `you` steht, tragen Sie Ihren eigenen Benutzernamen ein. Den genauen Eintrag für Ihre Installation zeigt **Agenten**.
 
 <details>
 <summary><strong>Windows</strong></summary>
@@ -604,6 +630,8 @@ Arroxy lädt herunter, was Sie ihm vorgeben. Sie sind selbst dafür verantwortli
 ## <a id="licence"></a>⚖ Lizenz
 
 [GNU AGPL v3 oder neuer](../../LICENSE).
+
+<sub>[Singularity © Blender Studio, CC BY-SA](https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0) · [Spring © Blender Foundation, CC BY](https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95) · [Cosmos Laundromat © Blender Foundation, CC BY](https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96)</sub>
 
 ## <a id="star-history"></a>⭐ Sterne im Zeitverlauf
 

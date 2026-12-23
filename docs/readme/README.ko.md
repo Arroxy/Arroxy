@@ -1,4 +1,4 @@
-<!-- Translated from README.md at f8875571041b7f1b1503dd8eaf6c2935f6c4e024. -->
+<!-- Translated from README.md at fa836f79e8fedab2ecdf7ba10147efc01945f565. -->
 
 <div align="center">
 
@@ -8,7 +8,17 @@
 
 YouTube를 비롯한 수천 개 사이트를 지원하는 무료 오픈 소스 다운로더입니다. 브라우저가 내장되어 있고 명령줄에서도 쓸 수 있습니다. Windows, macOS, Linux를 지원합니다.
 
+**링크를 붙여 넣거나 AI 에이전트에게 부탁하세요:** Claude, Codex, VS Code, LM Studio 등을 지원합니다. [1분 만에 연결하기 →](#agent)
+
+[**↓ Arroxy 설치**](#install) &nbsp;·&nbsp; [**웹사이트**](https://arroxy.com)
+
 <p>
+<a href="#use"><img src="ko/way-paste-dark.webp" alt="링크 붙여 넣기: 재생목록에 있는 동영상의 링크를 Arroxy에 붙여 넣은 모습. 이 동영상만 받거나 재생목록 전체를 받을 수 있다" width="415"></a>
+<a href="#agent"><img src="ko/way-ask-dark.webp" alt="에이전트에게 부탁하기: 영화 세 편을 다운로드해 달라는 요청과, Arroxy가 다운로드를 마친 뒤 에이전트가 한 답변" width="415"></a>
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/AI%20에이전트%20지원-30363d?style=flat" alt="AI 에이전트 지원" height="22">
   <img src="https://img.shields.io/badge/내장%20브라우저-30363d?style=flat" alt="내장 브라우저" height="22">
   <img src="https://img.shields.io/badge/내%20계정으로%20로그인-30363d?style=flat" alt="내 계정으로 로그인" height="22">
   <img src="https://img.shields.io/badge/최대%208K-30363d?style=flat" alt="최대 8K" height="22">
@@ -26,8 +36,6 @@ YouTube를 비롯한 수천 개 사이트를 지원하는 무료 오픈 소스 �
 </p>
 
 **언어:** [Deutsch](README.de.md) · [English](../../README.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [简体中文](README.zh.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · **한국어**
-
-[**↓ Arroxy 설치**](#install) &nbsp;·&nbsp; [**웹사이트**](https://arroxy.com)
 
 [Windows에서 처음 실행하기](#windows-first-launch) · [Linux에서 처음 실행하기](#linux-first-launch) · [다운로드한 파일 확인](#check)
 
@@ -48,6 +56,7 @@ Arroxy 덕분에 시간을 아꼈다면 ⭐를 눌러 주세요. 다른 사람�
 - [✨ 주요 기능](#features)
 - [📥 설치](#install)
 - [🚀 사용 방법](#use)
+- [🤖 AI 에이전트에게 부탁하기](#agent)
 - [🗺 앞으로 나올 기능](#coming)
 - [🔒 개인정보 보호](#privacy)
 - [💬 도움말 및 피드백](#help)
@@ -110,7 +119,7 @@ Arroxy 덕분에 시간을 아꼈다면 ⭐를 눌러 주세요. 다른 사람�
   </p>
 
 - **명령줄에서도 쓸 수 있습니다.** 스크립트나 AI 에이전트의 터미널에서도 앱과 똑같은 다운로드와 옵션을 그대로 사용합니다.
-- **AI 에이전트에게 맡기세요.** VS Code, LM Studio, Grok Build나 Windows와 macOS용 Claude Desktop처럼 MCP를 지원하는 에이전트 앱에는 ‘에이전트’에서 클릭 한 번으로 Arroxy를 추가할 수 있습니다. 코딩 에이전트에는 ‘에이전트’에 표시되는 프롬프트를 전달하세요. 그러면 에이전트가 링크와 재생목록을 다운로드하고, 파일이 완성될 때까지 지켜보고, 일시 중지하거나 다시 시도할 수 있습니다. 무엇이든 삭제하기 전에는 먼저 확인을 받습니다.
+- **AI 에이전트에게 다운로드를 맡기세요.** Claude, Codex 같은 에이전트에게 평소 말하듯 부탁하면, Arroxy로 링크의 콘텐츠와 재생목록을 다운로드하고 파일이 저장될 때까지 진행 상황을 확인해 줍니다. 일시 중지하거나 다시 시도해 달라고 부탁할 수도 있습니다. [AI 에이전트에게 부탁하기](#agent)를 참고하세요.
 
 ### 전체 기능
 
@@ -174,7 +183,7 @@ Arroxy 덕분에 시간을 아꼈다면 ⭐를 눌러 주세요. 다른 사람�
   </p>
 
 - **`arroxy` 명령줄**: [사용 방법](#use)을 참고하세요.
-- **MCP로 연결하는 AI 에이전트**: **에이전트**에서 클릭 한 번으로 VS Code, LM Studio나 Windows와 macOS용 Claude Desktop 같은 에이전트 앱에 Arroxy를 추가하세요. 에이전트가 대신 다운로드하고, 진행 상황을 지켜보고, 문제를 해결합니다. 무엇이든 삭제하기 전에는 에이전트 앱이 먼저 묻습니다.
+- **MCP로 연결하는 AI 에이전트**: **에이전트**에서 Claude, Codex, VS Code, LM Studio 등을 연결한 다음, 다운로드를 시작하거나 진행 상황을 지켜보거나 문제를 해결해 달라고 부탁하세요. [AI 에이전트에게 부탁하기](#agent)를 참고하세요.
 - **Arroxy 0.7을 쓰고 계셨나요?** 설정과 프로필 중 무엇을 가져올지 골라 옮길 수 있습니다. 이전 데이터는 읽기만 하고 바꾸지 않으며, 이전 버전으로 돌아가는 방법도 알려 줍니다.
 
 </details>
@@ -462,9 +471,26 @@ Linux 빌드는 x64 전용이므로 Raspberry Pi 같은 ARM 컴퓨터에서는 �
 
 `arroxy` 명령은 Windows 설치 프로그램, Linux 설치 스크립트, Homebrew Cask로 설치할 때 추가되고, Mac 앱과 `tar.gz`에서는 처음 실행할 때 추가됩니다. 그런 다음 터미널을 새로 여세요. Linux에서 그래도 명령을 찾을 수 없으면 로그아웃했다가 다시 로그인하세요. 무설치 버전, Flatpak, 직접 다운로드한 AppImage에서는 추가되지 않습니다.
 
-**AI 에이전트**에서 쓸 때는 아무것도 입력할 필요가 없습니다. 앱에서 **에이전트**를 열고 클릭 한 번으로 에이전트 앱에 Arroxy를 추가하거나, 그곳의 프롬프트를 복사해 코딩 에이전트에 붙여 넣으세요. Arroxy를 계속 열어 둘 필요도 없습니다. 에이전트가 처음 호출하면 시작됩니다.
+## <a id="agent"></a>🤖 AI 에이전트에게 부탁하기
 
-직접 추가하려면 에이전트 앱 설정의 MCP 서버에 다음 내용을 넣으세요. `you`라고 된 곳에는 내 사용자 이름을 적으세요. 내 설치 환경에 맞는 정확한 항목은 **에이전트**에 표시됩니다.
+에이전트는 Windows, macOS, Linux에서 Arroxy를 사용할 수 있습니다. 연결하려면 Arroxy에서 **에이전트**를 여세요:
+
+- **Claude Desktop**(Windows, macOS), **VS Code**, **LM Studio**, **Grok Build**, **Kiro**: 해당 앱의 버튼을 클릭하세요. 앱이 열리고, Arroxy를 추가하기 전에 먼저 확인을 요청합니다.
+- **Claude Code**, **Codex** 등 코딩 에이전트: **프롬프트 복사**를 클릭하고 에이전트에 붙여 넣으세요. 에이전트가 알아서 Arroxy를 추가합니다. 그런 다음 에이전트를 다시 시작하세요.
+
+<p>
+<img src="ko/agents-dark.webp" alt="‘에이전트’ 화면. Claude Desktop, Grok Build, VS Code, LM Studio, Kiro 버튼이 하나씩 있고, Claude Code나 Codex 같은 코딩 에이전트를 위한 ‘프롬프트 복사’가 있다">
+</p>
+
+이제 평소 말하듯 부탁하면 됩니다. 예를 들면:
+
+- “이 재생목록을 MP3로 다운로드해 줘. 최신 10개만: `<link>`”
+- “어떤 다운로드가 실패했어? 이유는? 지금 하면 될 만한 건 다시 시도해 줘.”
+- “내가 다시 시작하라고 할 때까지 다운로드를 모두 일시 중지해 줘.”
+
+Arroxy를 열어 둘 필요는 없습니다. 에이전트가 처음 요청하면 창을 띄우지 않고 시작됩니다(Flatpak에서는 Arroxy를 먼저 열어 두세요). Windows 무설치 버전은 연결할 수 없으니 설치 프로그램을 사용하세요. 삭제는 별도 단계라 에이전트 앱이 매번 삭제할지 먼저 물어볼 수 있습니다.
+
+**직접 추가하기**: MCP를 지원하는 다른 앱에서는 앱 설정의 MCP 서버에 다음 내용을 넣으세요. `you`라고 된 곳에는 내 사용자 이름을 적으세요. 내 설치 환경에 맞는 정확한 항목은 **에이전트**에 표시됩니다.
 
 <details>
 <summary><strong>Windows</strong></summary>
@@ -604,6 +630,8 @@ Arroxy는 사용자가 지정한 것을 다운로드합니다. 다운로드하�
 ## <a id="licence"></a>⚖ 라이선스
 
 [GNU AGPL v3 이상](../../LICENSE).
+
+<sub>[Singularity © Blender Studio, CC BY-SA](https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0) · [Spring © Blender Foundation, CC BY](https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95) · [Cosmos Laundromat © Blender Foundation, CC BY](https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96)</sub>
 
 ## <a id="star-history"></a>⭐ 스타 수 추이
 

@@ -6,7 +6,17 @@
 
 Free and open-source downloader for YouTube and thousands of other sites, with a built-in browser and a command line. For Windows, macOS and Linux.
 
+**Paste a link, or ask your AI agent:** Claude, Codex, VS Code, LM Studio and others. [Connect yours in a minute →](#agent)
+
+[**↓ Install Arroxy**](#install) &nbsp;·&nbsp; [**Website**](https://arroxy.com)
+
 <p>
+<a href="#use"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/way-paste-light.webp"><img src="docs/readme/way-paste-dark.webp" alt="Paste a link: a video from a playlist pasted into Arroxy, which offers the video or the whole playlist" width="415"></picture></a>
+<a href="#agent"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/way-ask-light.webp"><img src="docs/readme/way-ask-dark.webp" alt="Ask your agent: a request to download three films, and the agent's answer once Arroxy has them" width="415"></picture></a>
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Works%20with%20AI%20agents-30363d?style=flat" alt="Works with AI agents" height="22">
   <img src="https://img.shields.io/badge/Built--in%20browser-30363d?style=flat" alt="Built-in browser" height="22">
   <img src="https://img.shields.io/badge/Sign%20in%20to%20your%20accounts-30363d?style=flat" alt="Sign in to your accounts" height="22">
   <img src="https://img.shields.io/badge/Up%20to%208K-30363d?style=flat" alt="Up to 8K" height="22">
@@ -24,8 +34,6 @@ Free and open-source downloader for YouTube and thousands of other sites, with a
 </p>
 
 **Read in:** [Deutsch](docs/readme/README.de.md) · **English** · [Español](docs/readme/README.es.md) · [Français](docs/readme/README.fr.md) · [Italiano](docs/readme/README.it.md) · [Nederlands](docs/readme/README.nl.md) · [Polski](docs/readme/README.pl.md) · [Português (Brasil)](docs/readme/README.pt.md) · [Türkçe](docs/readme/README.tr.md) · [العربية](docs/readme/README.ar.md) · [Русский](docs/readme/README.ru.md) · [Українська](docs/readme/README.uk.md) · [简体中文](docs/readme/README.zh.md) · [繁體中文](docs/readme/README.zh-Hant.md) · [日本語](docs/readme/README.ja.md) · [한국어](docs/readme/README.ko.md)
-
-[**↓ Install Arroxy**](#install) &nbsp;·&nbsp; [**Website**](https://arroxy.com)
 
 [Windows first launch](#windows-first-launch) · [Linux first launch](#linux-first-launch) · [Check your download](#check)
 
@@ -46,6 +54,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 - [✨ What you can do](#features)
 - [📥 Install](#install)
 - [🚀 Use it](#use)
+- [🤖 Ask your AI agent](#agent)
 - [🗺 What's coming](#coming)
 - [🔒 Privacy](#privacy)
 - [💬 Help and feedback](#help)
@@ -138,7 +147,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
   </p>
 
 - **Use it from the command line**, from a script or from an AI agent's terminal, with the same downloads and the same choices as the app.
-- **Let your AI agent use it.** Add Arroxy to an agent app that speaks MCP, such as VS Code, LM Studio, Grok Build or, on Windows and macOS, Claude Desktop, in one click from Agents, or give your coding agent the prompt Agents shows. Your agent can then download links and playlists, follow them to their files and pause or retry them, and you are asked before anything is deleted.
+- **Let your AI agent use it.** Ask Claude, Codex or another agent in your own words, and it downloads links and playlists with Arroxy, follows them to their files, and pauses or retries them: see [Ask your AI agent](#agent).
 
 ### Everything it does
 
@@ -223,7 +232,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
   </p>
 
 - **The `arroxy` command line**: see [Use it](#use).
-- **Your AI agent, through MCP**: add Arroxy to an agent app such as VS Code, LM Studio or, on Windows and macOS, Claude Desktop in one click from **Agents**, and your agent downloads, follows and fixes downloads for you; your agent app asks you before it deletes anything.
+- **Your AI agent, through MCP**: connect Claude, Codex, VS Code, LM Studio or another agent from **Agents**, then ask it to download, follow or fix downloads for you: see [Ask your AI agent](#agent).
 - **Coming from Arroxy 0.7?** Arroxy brings your settings and profiles over, choosing what comes, and only reads the old ones; it also says how to go back.
 
 </details>
@@ -517,9 +526,29 @@ Keep the quotes: many links hold an `&`, which a terminal takes for its own.
 
 The Windows installer, the Linux install script and the Homebrew cask add the `arroxy` command; the Mac app and the `tar.gz` add it the first time they start. Open a new terminal afterwards; on Linux, log out and back in if it still isn't found. The no-install version, the Flatpak and an AppImage you downloaded yourself don't add it.
 
-**Your AI agent**, with nothing to type: open **Agents** in the app and add Arroxy to your agent's app in one click, or copy the prompt there into a coding agent. Arroxy needn't stay open: the agent's first call starts it.
+## <a id="agent"></a>🤖 Ask your AI agent
 
-By hand, add this to the MCP servers in the agent app's settings. Where it says `you`, put your own user name. **Agents** shows the exact entry for your install.
+Your agent can use Arroxy on Windows, macOS and Linux. To connect it, open **Agents** in Arroxy:
+
+- **Claude Desktop** (Windows and macOS), **VS Code**, **LM Studio**, **Grok Build** or **Kiro**: click its button. The app opens and asks you before it adds Arroxy.
+- **Claude Code**, **Codex** or another coding agent: click **Copy prompt** and paste it into the agent, which adds Arroxy by itself. Then restart the agent.
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/readme/agents-light.webp">
+  <img src="docs/readme/agents-dark.webp" alt="Agents: a button each for Claude Desktop, Grok Build, VS Code, LM Studio and Kiro, and Copy prompt for coding agents such as Claude Code and Codex">
+</picture>
+</p>
+
+Then ask in your own words, for example:
+
+- "Download this playlist as MP3, only the 10 newest: `<link>`"
+- "Which downloads failed, and why? Retry the ones that can work now."
+- "Pause all downloads until I say so."
+
+Arroxy needn't be open: your agent's first request starts it, with no window (with the Flatpak, open Arroxy first). The no-install Windows version can't be connected: use the installer. Deleting is a step of its own, so your agent's app can ask you first each time.
+
+**By hand**, for any other app that speaks MCP: add this to the MCP servers in its settings. Where it says `you`, put your own user name. **Agents** shows the exact entry for your install.
 
 <details>
 <summary><strong>Windows</strong></summary>
@@ -659,6 +688,8 @@ Arroxy downloads what you point it at. You are responsible for what you download
 ## <a id="licence"></a>⚖ Licence
 
 [GNU AGPL v3 or later](LICENSE).
+
+<sub>[Singularity © Blender Studio, CC BY-SA](https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0) · [Spring © Blender Foundation, CC BY](https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95) · [Cosmos Laundromat © Blender Foundation, CC BY](https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96)</sub>
 
 ## <a id="star-history"></a>⭐ Star history
 

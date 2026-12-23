@@ -1,4 +1,4 @@
-<!-- Translated from README.md at f8875571041b7f1b1503dd8eaf6c2935f6c4e024. -->
+<!-- Translated from README.md at fa836f79e8fedab2ecdf7ba10147efc01945f565. -->
 
 <div align="center">
 
@@ -8,7 +8,17 @@
 
 免费开源的下载器，支持 YouTube 和其他数千个网站，自带浏览器和命令行。适用于 Windows、macOS 和 Linux。
 
+**粘贴链接，或者交给你的 AI 智能体**：支持 Claude、Codex、VS Code、LM Studio 等。[一分钟完成连接 →](#agent)
+
+[**↓ 安装 Arroxy**](#install) &nbsp;·&nbsp; [**网站**](https://arroxy.com)
+
 <p>
+<a href="#use"><img src="zh-Hans/way-paste-dark.webp" alt="粘贴链接：把播放列表中一个视频的链接粘贴到 Arroxy，可以选择下载这个视频或整个播放列表" width="415"></a>
+<a href="#agent"><img src="zh-Hans/way-ask-dark.webp" alt="交给智能体：一条下载三部影片的请求，以及 Arroxy 下载完成后智能体的答复" width="415"></a>
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/支持%20AI%20智能体-30363d?style=flat" alt="支持 AI 智能体" height="22">
   <img src="https://img.shields.io/badge/内置浏览器-30363d?style=flat" alt="内置浏览器" height="22">
   <img src="https://img.shields.io/badge/登录你的账号-30363d?style=flat" alt="登录你的账号" height="22">
   <img src="https://img.shields.io/badge/最高%208K-30363d?style=flat" alt="最高 8K" height="22">
@@ -26,8 +36,6 @@
 </p>
 
 **阅读语言：** [Deutsch](README.de.md) · [English](../../README.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Português (Brasil)](README.pt.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · **简体中文** · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
-
-[**↓ 安装 Arroxy**](#install) &nbsp;·&nbsp; [**网站**](https://arroxy.com)
 
 [Windows 首次启动](#windows-first-launch) · [Linux 首次启动](#linux-first-launch) · [校验下载的文件](#check)
 
@@ -48,6 +56,7 @@
 - [✨ 能做什么](#features)
 - [📥 安装](#install)
 - [🚀 使用方法](#use)
+- [🤖 交给你的 AI 智能体](#agent)
 - [🗺 未来功能](#coming)
 - [🔒 隐私](#privacy)
 - [💬 帮助和反馈](#help)
@@ -110,7 +119,7 @@
   </p>
 
 - **在命令行中使用**，也可以写进脚本，或在 AI 智能体的终端里运行，下载和选项都与应用中的一样。
-- **让你的 AI 智能体来用**。在“智能体”中点一下，就能把 Arroxy 添加到支持 MCP 的智能体应用，例如 VS Code、LM Studio、Grok Build，或 Windows 和 macOS 上的 Claude Desktop；如果用的是编程智能体，把“智能体”中显示的提示词交给它即可。之后，智能体就能下载链接和播放列表，一直跟进到文件下载完成，也能暂停或重试；删除任何内容之前，都会先征求你的同意。
+- **让你的 AI 智能体用 Arroxy**。像平时说话一样，告诉 Claude、Codex 或其他智能体你想下载什么。它会用 Arroxy 下载链接里的内容和播放列表，一直跟进到文件保存好，也能暂停或重试下载。详见[交给你的 AI 智能体](#agent)。
 
 ### 全部功能
 
@@ -174,7 +183,7 @@
   </p>
 
 - **`arroxy` 命令行**：见[使用方法](#use)。
-- **通过 MCP 接入你的 AI 智能体**：在**智能体**中点一下，就能把 Arroxy 添加到 VS Code、LM Studio，或 Windows 和 macOS 上的 Claude Desktop 等智能体应用，让智能体替你下载、跟进进度并处理出错的下载；删除任何内容之前，智能体应用都会先询问你。
+- **通过 MCP 接入你的 AI 智能体**：在**智能体**中连接 Claude、Codex、VS Code、LM Studio 或其他智能体，然后让它替你下载、跟进进度或处理出错的下载。详见[交给你的 AI 智能体](#agent)。
 - **从 Arroxy 0.7 升级？** Arroxy 可以导入你的设置和预设，导入哪些由你选择；旧版的数据只会读取，不会改动。它也会告诉你如何回到旧版。
 
 </details>
@@ -462,9 +471,26 @@ Linux 版本仅支持 x64，因此无法在树莓派等 ARM 电脑上运行。
 
 Windows 安装程序、Linux 安装脚本和 Homebrew cask 会添加 `arroxy` 命令；Mac 应用和 `tar.gz` 会在首次启动时添加。之后请打开新的终端窗口；在 Linux 上，如果仍然找不到该命令，请注销后重新登录。免安装版、Flatpak 和自行下载的 AppImage 不会添加该命令。
 
-交给**你的 AI 智能体**使用，无需输入任何命令：在应用中打开**智能体**，点一下就能把 Arroxy 添加到你的智能体应用，或者把那里的提示词复制给编程智能体。Arroxy 不必一直开着：智能体第一次调用时，它就会启动。
+## <a id="agent"></a>🤖 交给你的 AI 智能体
 
-如需手动添加，请把下面的内容加到智能体应用设置中的 MCP 服务器里。出现 `you` 的地方，请填写你自己的用户名。**智能体**会显示与你的安装方式完全对应的条目。
+在 Windows、macOS 和 Linux 上，你的智能体都能使用 Arroxy。要连接智能体，请在 Arroxy 中打开**智能体**：
+
+- **Claude Desktop**（Windows 和 macOS）、**VS Code**、**LM Studio**、**Grok Build** 或 **Kiro**：点击对应的按钮。应用会随即打开，并在添加 Arroxy 前征求你的同意。
+- **Claude Code**、**Codex** 或其他编程智能体：点击**复制提示词**，再粘贴到智能体中，它会自行添加 Arroxy。之后请重启智能体。
+
+<p>
+<img src="zh-Hans/agents-dark.webp" alt="“智能体”页面：Claude Desktop、Grok Build、VS Code、LM Studio 和 Kiro 各有一个按钮，另有“复制提示词”，供 Claude Code、Codex 等编程智能体使用">
+</p>
+
+然后用平常说话的方式告诉它要做什么，例如：
+
+- “从这个播放列表里挑最新的 10 个，下载成 MP3：`<link>`”
+- “哪些下载失败了？为什么？现在能下载的就重试一下。”
+- “先暂停所有下载，等我说一声再继续。”
+
+Arroxy 不必一直开着：收到智能体的第一个请求就会启动，不会弹出窗口（用 Flatpak 安装的，请先打开 Arroxy）。Windows 免安装版无法连接，请改用安装程序。删除是单独的一步，这样智能体应用每次都能先征求你的同意。
+
+**手动添加**，适用于其他支持 MCP 的应用：请把下面的内容加到应用设置中的 MCP 服务器里。出现 `you` 的地方，请填写你自己的用户名。**智能体**会显示与你的安装方式完全对应的条目。
 
 <details>
 <summary><strong>Windows</strong></summary>
@@ -604,6 +630,8 @@ Arroxy 只下载你指定的内容。你需要对自己下载的内容负责，�
 ## <a id="licence"></a>⚖ 许可证
 
 [GNU AGPL v3 或更高版本](../../LICENSE)。
+
+<sub>[Singularity © Blender Studio, CC BY-SA](https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0) · [Spring © Blender Foundation, CC BY](https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95) · [Cosmos Laundromat © Blender Foundation, CC BY](https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96)</sub>
 
 ## <a id="star-history"></a>⭐ Star 历史
 
