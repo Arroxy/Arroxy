@@ -21,6 +21,9 @@
 // signs, from the keys the environment gives it, or fails (signing.ts), and
 // carries the tools list `--tools` names and, on Windows, the shell's
 // native module `--session` names (packages/shell/native/), or refuses.
+// A release that names the shipping feed also carries the report and
+// feedback addresses the environment gives it (config.ts, `reportingFor`),
+// and its log says which; given none it still builds, as a fork's does.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -31,7 +34,13 @@ import { APP_VERSION } from "@arroxy/contract/handshake";
 import { writeTools } from "../../../scripts/tools/shipped.ts";
 import { buildLauncher } from "../launcher/build.ts";
 import { bundle } from "./bundle.ts";
-import { configuration, RELEASE_FEED, UNPUBLISHED_FEED, unpackedFolder } from "./config.ts";
+import {
+  configuration,
+  RELEASE_FEED,
+  reportingFor,
+  UNPUBLISHED_FEED,
+  unpackedFolder,
+} from "./config.ts";
 import { buildFlatpak, buildRedirect, FLATPAK_REDIRECT, FLATPAK_REPO, repoUrl } from "./flatpak.ts";
 import { type Os, packagesOf } from "./packages.ts";
 import { releaseRefusal, withReleaseSigning } from "./signing.ts";
@@ -96,11 +105,20 @@ if (refusal !== undefined) {
   process.exit(2);
 }
 const packages = perArch.flat();
+const reporting = reportingFor(values.release, feed, process.env);
+if (values.release)
+  for (const [what, address] of [
+    ["usage reports", reporting.reportsUrl],
+    ["feedback", reporting.feedbackUrl],
+  ])
+    console.log(
+      `build: the packages naming ${feed} ${address === undefined ? `carry no address for ${what}, so their app sends none` : `send ${what} to ${address}`}`,
+    );
 const staged = path.join(root, "out", "app");
 const out = path.resolve(values.out);
 // The build itself, its Flatpaks signed with flatpak's options `flatpakSigning`.
 const make = async (flatpakSigning: ReadonlyArray<string>) => {
-  await bundle(staged, values.version, { release: values.release, feed });
+  await bundle(staged, values.version, reporting);
   const tools = values.tools === undefined ? path.join(out, "tools") : path.resolve(values.tools);
   if (values.tools === undefined) writeTools(tools);
   const launcher = platform === "win" ? path.join(out, "arroxy.exe") : undefined;

@@ -153,9 +153,8 @@ const start = startDaemon({
   // tools list its package carries (scripts/tools/shipped.ts).
   // A test's app passes `--no-tool-search` on, so its core finds none of
   // the computer's own tools.  A user's app on the user's own data folder
-  // asks its core to import old Arroxy's settings.  A release's app
-  // names Arroxy's report and feedback addresses; no other
-  // build's core has any.
+  // asks its core to import old Arroxy's settings.  The app names the
+  // report and feedback addresses its build was given (`reporting.ts`).
   args: [
     ...oldArroxyArgs({ checkout, ownDataFolder: isUserDataFolder(dataFolder) }),
     ...reportingArgs(builtReporting),

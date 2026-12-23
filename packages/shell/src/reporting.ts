@@ -2,21 +2,21 @@
 // Arroxy's own initiative: usage reports and feedback.
 
 /**
- * The addresses a release's package is built with; a release without a
- * collector chosen has no `reportsUrl`.
+ * The addresses a package is built with, each only when its build was given
+ * it (`reportingFor` in packages/shell/package/config.ts).
  */
 export interface Reporting {
   readonly reportsUrl?: string;
-  readonly feedbackUrl: string;
+  readonly feedbackUrl?: string;
 }
 
-// Defined by the build of a release's package (packages/shell/package/bundle.ts);
-// code run from source and every other package leave it out.
+// Defined by a package's build (packages/shell/package/bundle.ts); code run
+// from source has none.
 declare const __ARROXY_REPORTING__: Reporting | undefined;
 
-/** The addresses this app was built with: none for a dev, test or unpublished build. */
-export const builtReporting: Reporting | undefined =
-  typeof __ARROXY_REPORTING__ === "object" ? __ARROXY_REPORTING__ : undefined;
+/** The addresses this app was built with: none for a dev, test or unpublished build, or a fork's. */
+export const builtReporting: Reporting =
+  typeof __ARROXY_REPORTING__ === "object" ? __ARROXY_REPORTING__ : {};
 
 /**
  * The core's arguments that name those addresses.  A core given none, as a
@@ -25,11 +25,7 @@ export const builtReporting: Reporting | undefined =
  * core reach Arroxy's collector.  No `--channel`: the core takes the
  * channel from the package it runs from.
  */
-export const reportingArgs = (r: Reporting | undefined): ReadonlyArray<string> =>
-  r === undefined
-    ? []
-    : [
-        ...(r.reportsUrl === undefined ? [] : ["--reports-url", r.reportsUrl]),
-        "--feedback-url",
-        r.feedbackUrl,
-      ];
+export const reportingArgs = (r: Reporting): ReadonlyArray<string> => [
+  ...(r.reportsUrl === undefined ? [] : ["--reports-url", r.reportsUrl]),
+  ...(r.feedbackUrl === undefined ? [] : ["--feedback-url", r.feedbackUrl]),
+];

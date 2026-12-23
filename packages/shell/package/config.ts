@@ -101,29 +101,36 @@ export const UNPUBLISHED_FEED = "https://updates.arroxy.invalid/";
 export { RELEASE_FEED } from "../../core/src/feeds.ts";
 
 /**
- * Where a release's app sends usage reports: the stats collector's
- * route, which counts a hit and keeps nothing of its sender.
+ * The addresses a build carries, from its environment: `ARROXY_REPORTS_URL`,
+ * the collector its app sends usage reports to, and `ARROXY_FEEDBACK_URL`,
+ * the intake its feedback goes to.  `release.yml` passes them from the
+ * repository's Actions variables of the same names, never from the source:
+ * a fork inherits the source but no variable, so its app sends Arroxy's
+ * makers nothing.  Only a release that names the shipping feed takes them,
+ * each on its own, one unset or empty left out; every other build carries
+ * none, so a dry run's release, a CI package and a dev app never reach
+ * either.  Throws on an address that isn't https.
  */
-export const RELEASE_REPORTS_URL: string | undefined = "https://stats.arroxy.com/collect";
-
-/**
- * Where a release's app sends feedback: the feedback intake's report route,
- * on a host of its own so the intake moves without the website.
- */
-export const RELEASE_FEEDBACK_URL = "https://feedback.arroxy.com/api/feedback";
-
-/**
- * The addresses a build carries: a release that names the shipping feed
- * gets Arroxy's, and every other build none, so a dry run's release, a CI
- * package and a dev app never reach the collector or the feedback intake.
- */
-export const reportingFor = (release: boolean, feed: string): Reporting | undefined =>
-  release && feed === RELEASE_FEED
-    ? {
-        ...(RELEASE_REPORTS_URL === undefined ? {} : { reportsUrl: RELEASE_REPORTS_URL }),
-        feedbackUrl: RELEASE_FEEDBACK_URL,
-      }
-    : undefined;
+export const reportingFor = (
+  release: boolean,
+  feed: string,
+  env: Readonly<Record<string, string | undefined>>,
+): Reporting => {
+  if (!release || feed !== RELEASE_FEED) return {};
+  const address = (name: string) => {
+    const value = env[name]?.trim();
+    if (value === undefined || value === "") return undefined;
+    if (!URL.canParse(value) || new URL(value).protocol !== "https:")
+      throw new Error(`${name} isn't an https address: ${value}`);
+    return value;
+  };
+  const reportsUrl = address("ARROXY_REPORTS_URL");
+  const feedbackUrl = address("ARROXY_FEEDBACK_URL");
+  return {
+    ...(reportsUrl === undefined ? {} : { reportsUrl }),
+    ...(feedbackUrl === undefined ? {} : { feedbackUrl }),
+  };
+};
 
 /**
  * The packager's configuration for the app staged in `app`, writing

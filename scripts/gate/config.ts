@@ -8,6 +8,10 @@
 //     "store": "<a local folder for builds, bundles and reports>",
 //     "serve": { "port": 8790 },
 //     "link": "<the link a release's journey downloads>",
+//     "reporting": {
+//       "reports": "<where a release's app sends usage reports>",
+//       "feedback": "<where it sends feedback>"
+//     },
 //     "machines": {
 //       "win-x64": {
 //         "ssh": ["ssh", "-o", "BatchMode=yes", "-o", "ServerAliveInterval=15", "gate@win-x64"],
@@ -25,6 +29,10 @@
 // link's site and the tools hosts the published list names.  It carries
 // no `%` (a Windows machine's command line can't), so no percent-encoding.
 // Its address stays here: the repo never names it.
+//
+// `reporting` is the addresses a release's packages must hold
+// (`carried.ts`), as its build's repository variables give them; a dry
+// run's packages hold none, so it needs none.
 //
 // `records` lies inside `vault.workTree`, whose history `vault.gitDir`
 // keeps, so every append is a commit and a hand edit shows.
@@ -64,6 +72,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import type { Carried } from "./carried.ts";
 
 export interface Config {
   readonly records: string;
@@ -72,6 +81,8 @@ export interface Config {
   readonly serve: { readonly port: number };
   /** The link a real candidate's journey downloads; none when the config names none. */
   readonly link?: string;
+  /** The addresses a release's packages must hold; none when the config names none. */
+  readonly reporting?: Carried;
   /** The clean machines, by `<os>-<arch>`; none when the config names none. */
   readonly machines: Readonly<Record<string, MachineConfig>>;
 }
@@ -115,6 +126,7 @@ export const readConfig = (file = configPath()): Config => {
     serve: { port: Number(at("serve.port")) },
     machines: machines(file, at("machines")),
     ...link(file, at("link")),
+    ...reporting(file, at("reporting")),
   };
   if (path.relative(config.vault.workTree, config.records).startsWith(".."))
     throw new Error(`the gate's config ${file}: records must lie inside vault.workTree`);
@@ -134,6 +146,18 @@ const link = (file: string, raw: unknown): { readonly link?: string } => {
       `the gate's config ${file}: link must be an http or https address without spaces, quotes, $, %, a backtick or a final backslash`,
     );
   return { link: raw };
+};
+
+/** The `reporting` addresses, as a field to spread; both, or it is refused. */
+const reporting = (file: string, raw: unknown): { readonly reporting?: Carried } => {
+  if (raw === undefined) return {};
+  const { reports, feedback } = (raw ?? {}) as { readonly [k: string]: unknown };
+  const https = (v: unknown): v is string => typeof v === "string" && /^https:\/\/\S+$/.test(v);
+  if (!https(reports) || !https(feedback))
+    throw new Error(
+      `the gate's config ${file}: reporting must name reports and feedback, each an https address`,
+    );
+  return { reporting: { reports, feedback } };
 };
 
 const machines = (file: string, raw: unknown): Readonly<Record<string, MachineConfig>> => {

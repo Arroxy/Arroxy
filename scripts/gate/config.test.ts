@@ -42,6 +42,15 @@ it("refuses a machine whose act isn't an argv, naming it", () => {
 });
 
 it.each([
+  ["one address alone", { reports: "https://reports.test/c" }],
+  ["an empty one", { reports: "https://reports.test/c", feedback: "" }],
+])("refuses reporting with %s, which would leave the other unchecked", (_, reporting) => {
+  expect(() => readConfig(written({ ...base, reporting }))).toThrow(
+    /reporting must name reports and feedback/,
+  );
+});
+
+it.each([
   ["not an address", "clip.mp4"],
   ["a space", "https://example.com/a b"],
   ["a quote, which a Windows machine's command line can't carry", 'https://example.com/a"b'],

@@ -39,6 +39,7 @@ beforeEach(() => {
     vault: { workTree, gitDir: path.join(root, "notes.git") },
     store: path.join(root, "store"),
     serve: { port: 8790 },
+    reporting: { reports: "https://reports.test/c", feedback: "https://feedback.test/f" },
     machines: { "linux-x64": ARGV, "win-x64": ARGV, "mac-x64": ARGV, "mac-arm64": ARGV },
   };
   log = vi.spyOn(console, "log").mockImplementation(() => {});
@@ -283,6 +284,7 @@ const gate = async (
     publishCheck = () => {
       throw new Error("this test runs no publish-check");
     },
+    carriedProblems = () => [],
     runner = HEADER.runner,
     clean = true,
     landed = true,
@@ -303,6 +305,7 @@ const gate = async (
       checkout: string,
     ) => number;
     publishCheck?: (tag: string, commit: string, folder: string) => { ok: boolean; said: string };
+    carriedProblems?: Reach["carriedProblems"];
     /** The commit the gate runs from. */
     runner?: string;
     clean?: boolean;
@@ -320,6 +323,7 @@ const gate = async (
       return github.github;
     },
     publishCheck,
+    carriedProblems,
     queueBusy: () => queueBusy,
     isAncestor: ancestor,
     saved: () => saved,
@@ -645,6 +649,18 @@ describe("the gate's commands", () => {
     );
   });
 
+  it("a dry run's build is green though its packages hold no report or feedback address, which only a release's must", async () => {
+    create(c, HEADER);
+    const fake = fakeForgejo();
+    await gate("build", fake);
+    for (const { number } of fake.dispatched) {
+      fake.end(number, "success");
+      fake.draft(`${DRAFT}${number}`, buildFiles());
+    }
+    await gate("build", fake, { carriedProblems: () => ["a.deb sends no reports"] });
+    expect(rowsOf().find((r) => r.key === "build/candidate")).toMatchObject({ verdict: "green" });
+  });
+
   it("build refuses --without-mac once the dry run's builds started with the Mac, writing no row", async () => {
     create(c, HEADER);
     const fake = fakeForgejo();
@@ -869,6 +885,33 @@ describe("a release's candidate, built on GitHub", () => {
           ?.files.keys() ?? []),
       ].sort(),
     ).toEqual(["SHA256SUMS", "a.deb"]);
+  });
+
+  it("a release's build whose packages lack an address the config names is red and its draft deleted whole; the parent's, which carries none, isn't asked", async () => {
+    const { fake, gh } = await built();
+    const asked: Array<unknown> = [];
+    await gate("build", fake, {
+      github: gh,
+      carriedProblems: (folder, packages, want) => {
+        asked.push([path.basename(folder), packages.map((p) => p.file), want]);
+        return ["a.deb sends no reports to https://reports.test/c"];
+      },
+    });
+    expect(asked).toEqual([["candidate", ["a.deb"], c.reporting]]);
+    expect(buildRows()).toMatchObject([
+      { key: "build/candidate", verdict: "red", note: expect.stringMatching(/a\.deb sends no/) },
+      { key: "build/parent", verdict: "green" },
+    ]);
+    expect(gh.releases().map((r) => r.tag)).not.toContain("v0.8.0");
+  });
+
+  it("build refuses a release whose config names no report and feedback addresses, before starting anything", async () => {
+    const { reporting: _, ...without } = c;
+    c = without;
+    create(c, RELEASE);
+    const gh = fakeGitHub();
+    await expect(gate("build", fakeForgejo(), { github: gh })).rejects.toThrow(/"reporting"/);
+    expect(gh.runs()).toEqual([]);
   });
 
   it("build refuses a release's record that names no cut, before starting anything", async () => {
@@ -2268,6 +2311,7 @@ describe("step 3, an update from the commit's parent", () => {
             throw new Error("this test reaches no GitHub");
           },
           publishCheck: () => ({ ok: true, said: "" }),
+          carriedProblems: () => [],
           queueBusy: () => false,
           saved: () => [],
           writeSaved,

@@ -35,6 +35,9 @@
 //                         candidate naming the shipping feed (no --feed),
 //                         whose draft `v<version>` keeps the files a
 //                         release publishes; a dry run's on Forgejo.  A
+//                         release's build is red unless each OS's app holds
+//                         the config's `reporting` addresses (`carried.ts`),
+//                         and a config with none refuses before any build.  A
 //                         build GitHub found no runner for, with no other
 //                         job failed, doesn't count: the next `build`
 //                         starts a new run in its place.
@@ -301,6 +304,7 @@ import { repoUrl } from "../../packages/shell/package/flatpak.ts";
 import type { Scripts } from "../../packages/shell/package/install.ts";
 import type { ColdReport } from "../../packages/journey/src/cold.ts";
 import type { Report } from "../../packages/journey/src/journey.ts";
+import { carriedProblems } from "./carried.ts";
 import { SIGNED_IN } from "../../packages/journey/src/oldFolder.ts";
 import type { TakeReport } from "../../packages/journey/src/take.ts";
 import { oldStore } from "../../packages/os/test/oldStore.ts";
@@ -518,6 +522,8 @@ export interface Reach {
     commit: string,
     folder: string,
   ) => { readonly ok: boolean; readonly said: string };
+  /** What keeps a release's packages from holding both addresses (`carried.ts`). */
+  readonly carriedProblems: typeof carriedProblems;
   /** Whether `commit` is an ancestor of `of`, or `of` itself. */
   readonly isAncestor: (commit: string, of: string) => boolean;
   /** The commit this gate runs from, and whether its checkout is that commit. */
@@ -586,6 +592,7 @@ const reach = (): Reach => {
       );
       return { ok: out.status === 0, said: `${out.stdout ?? ""}${out.stderr ?? ""}`.trim() };
     },
+    carriedProblems,
     isAncestor: (commit, of) => gitOk(["merge-base", "--is-ancestor", commit, of], ROOT),
     runner: () => ({
       commit: git(["rev-parse", "HEAD"], ROOT).trim(),
@@ -1866,6 +1873,10 @@ export const commands: globalThis.Record<
       throw new Error(
         `${title(header)} is a release's: it publishes the Mac's packages, so --without-mac is only for dry runs`,
       );
+    if (!header.dryRun && c.reporting === undefined)
+      throw new Error(
+        `${title(header)} is a release's: its app must send usage reports and feedback to the maintainers, and the gate's config doesn't say where ("reporting")`,
+      );
     // A dry run built without the Mac, while its runner is down, says so in
     // a row that never passes, which every later build of it follows.
     const rows = current(c).rows;
@@ -1967,12 +1978,19 @@ export const commands: globalThis.Record<
       }
       await draft.download(folder);
       const table = path.join(folder, TABLE);
-      const files = fs.existsSync(table)
-        ? (JSON.parse(fs.readFileSync(table, "utf8")) as ReadonlyArray<PackageRow>)
-            .filter((p) => !(withoutMac && p.os === "mac"))
-            .map((p) => p.file)
-        : [TABLE];
+      const packages = fs.existsSync(table)
+        ? (JSON.parse(fs.readFileSync(table, "utf8")) as ReadonlyArray<PackageRow>).filter(
+            (p) => !(withoutMac && p.os === "mac"),
+          )
+        : undefined;
+      const files = packages?.map((p) => p.file) ?? [TABLE];
       const bad = [...checkSums(folder, SUMS, files), ...checkSums(folder, GATE_SUMS)];
+      // Only the candidate is published: the parent names the gate's feed, so it holds none.
+      const silent =
+        bad.length === 0 && b.label === "candidate" && !header.dryRun && c.reporting !== undefined
+          ? reach.carriedProblems(folder, packages ?? [], c.reporting)
+          : [];
+      const green = bad.length === 0 && silent.length === 0;
       const also: Array<string> = [];
       if (b.label === "candidate" && fs.existsSync(path.join(folder, SUMS))) {
         const sums = path.join(c.records, `${title(r.header)} ${SUMS}.txt`);
@@ -1989,15 +2007,16 @@ export const commands: globalThis.Record<
           run: String(run.number),
           start: judged.start,
           end: now(),
-          verdict: bad.length === 0 ? "green" : "red",
-          note:
-            bad.length === 0
-              ? `${SUMS} sha256 ${sha256(path.join(folder, SUMS))}`
-              : `fails its sums: ${bad.join(", ")}`,
+          verdict: green ? "green" : "red",
+          note: green
+            ? `${SUMS} sha256 ${sha256(path.join(folder, SUMS))}`
+            : bad.length > 0
+              ? `fails its sums: ${bad.join(", ")}`
+              : silent.join("; "),
         },
         also,
       );
-      await draft.drop(folder, bad.length === 0);
+      await draft.drop(folder, green);
       console.log(`${key}: release build ${run.number} recorded from ${folder}`);
     }
   },

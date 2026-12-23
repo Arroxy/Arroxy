@@ -18,7 +18,7 @@ import { createRequire } from "node:module";
 import { build, type Plugin } from "vite";
 import { APP_VERSION } from "@arroxy/contract/handshake";
 import { APP_ID, APP_NAME } from "../src/identity.ts";
-import { reportingFor } from "./config.ts";
+import type { Reporting } from "../src/reporting.ts";
 import { readFiles, thirdPartyNotices } from "./notices.ts";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -53,17 +53,11 @@ const builtAs = (version: string) => ({
 });
 
 /**
- * Stages the app into `out`, as version `version`.  `kind` says whether the
- * build is a release's and the feed it names: only a release that names
- * the shipping feed has the app name Arroxy's report and feedback
- * addresses to its daemon (config.ts, `reportingFor`).
+ * Stages the app into `out`, as version `version`.  The app names the
+ * addresses in `reporting` to its daemon, none unless given (config.ts,
+ * `reportingFor`, says which build has any).
  */
-export const bundle = async (
-  out: string,
-  version: string,
-  kind: { readonly release: boolean; readonly feed: string } = { release: false, feed: "" },
-) => {
-  const reporting = reportingFor(kind.release, kind.feed);
+export const bundle = async (out: string, version: string, reporting: Reporting = {}) => {
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(path.join(out, "dist"), { recursive: true });
   // Every file the builds read, for the notices of the packages they bundle.
@@ -75,7 +69,7 @@ export const bundle = async (
     plugins: [adblockerPreload(), readFiles(read)],
     define: {
       ...builtAs(version),
-      ...(reporting === undefined ? {} : { __ARROXY_REPORTING__: JSON.stringify(reporting) }),
+      __ARROXY_REPORTING__: JSON.stringify(reporting),
     },
     build: {
       ssr: true,

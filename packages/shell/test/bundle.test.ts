@@ -13,15 +13,16 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { ensure, stop } from "@arroxy/client/node/connect";
 import { reaped } from "@arroxy/dev/reaper";
 import { bundle } from "../package/bundle.ts";
-import { RELEASE_FEED } from "../package/config.ts";
 import { startDaemon } from "../src/daemon.ts";
+import { lacking } from "../../../scripts/gate/carried.ts";
 
 const run = promisify(execFile);
 let dir = "";
 let app = "";
 let released = "";
+const REPORTING = { reportsUrl: "https://reports.test/c", feedbackUrl: "https://feedback.test/f" };
 // Staged as `bundle.ts` stages by default, in `out/app` inside a checkout;
-// `released` is staged as a release that names the shipping feed.
+// `released` is staged with the addresses a release's build is given.
 beforeAll(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-bundle-"));
   // The daemon a test starts here ends with this process however it ends.
@@ -35,7 +36,7 @@ beforeAll(async () => {
   }
   released = path.join(checkout, "out", "release");
   await bundle(app, "1.2.3");
-  await bundle(released, "1.2.3", { release: true, feed: RELEASE_FEED });
+  await bundle(released, "1.2.3", REPORTING);
 });
 // Windows lets go of a stopped daemon's files, such as its log, a moment
 // after its drain lets go of the folder.
@@ -68,12 +69,14 @@ it("the bundled command and daemon report the version the package is built as", 
 
 // The packaged app started its daemon with no `--reports-url`, so a
 // release sent no usage reports, and nothing built the feedback address in.
-it("only a release that names the shipping feed carries Arroxy's feedback address in the app's main process", () => {
+// Read as the release gate reads a package, so a change to how the bundler
+// writes them fails here rather than on a release.
+it("the app's main process holds the report and feedback addresses its build was given, as the release gate reads them, and a build given none holds neither these nor Arroxy's own", () => {
   const main = (staged: string) => fs.readFileSync(path.join(staged, "dist", "main.js"), "utf8");
-  // The address the maintainer chose, for a release's core.
-  const feedback = "https://feedback.arroxy.com/api/feedback";
-  expect(main(released)).toContain(feedback);
-  expect(main(app)).not.toContain(feedback);
+  const want = { reports: REPORTING.reportsUrl, feedback: REPORTING.feedbackUrl };
+  expect(lacking(main(released), want)).toEqual([]);
+  expect(lacking(main(app), want)).toEqual(["reports", "feedback"]);
+  expect(main(app)).not.toMatch(/\b(stats|feedback)\.arroxy\.com|(reports|feedback)\.test/);
 });
 
 it("the staged app holds no dev scenario, no Scenarios menu and no Scenarios screen in its window, which only a checkout's app has", async () => {

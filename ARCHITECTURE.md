@@ -962,8 +962,12 @@ A few rules describe features designed but not built yet, such as subscriptions,
   on macOS it prints a code-signing error when its parent process has already exited, so the runtime is always started by a live parent, as yt-dlp starts it.
   Why: the app ships no second runtime, `utilityProcess` dies with the app, and the daemon behaves the same whatever started the app.
 - **Usage reports go only where the daemon is told:**
-  the app and the server image pass `--reports-url` (and `--feedback-url`), the app only as a build that carries them (`config.ts`, `reportingFor`), and the server image `--channel` (how this install came, `server` for the image), which a daemon given none takes from which package it is (`reports.ts`, `installChannel`);
-  a daemon given no URL, as in development, tests and source runs, sends nothing.
+  the app and the server image pass `--reports-url` (and `--feedback-url`), the app only as a build that was given them, and the server image `--channel` (how this install came, `server` for the image), which a daemon given none takes from which package it is (`reports.ts`, `installChannel`);
+  a daemon given no URL, as in development, tests, source runs and a fork's build, sends nothing and asks nothing.
+  The source names no address: a release's build takes both from its repository's Actions variables, which a fork doesn't inherit (`config.ts`, `reportingFor`), and one given none builds all the same;
+  the release gate refuses this repository's own packages without them (`scripts/gate/carried.ts`).
+  Why: addresses in the source sent the reports and feedback of a fork's users to Arroxy's makers.
+  Ruled out: telling a fork by its update feed, since a fork that puts its own address in `RELEASE_FEED` still passes as the shipping one.
   The `usage_reports` setting is the user's answer to one question and ships unset;
   what unset means comes from the places the OS names (`consent.ts`, "Three verdicts"):
   where reports wait for the answer, the queue's record asks it as one notice (`usage_reports_unanswered`, its Allow and Don't allow each a write of the setting, so every client answers it alike);
@@ -981,7 +985,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   and keeps of a stack's frames their function, path and position, without the address before the path.
   Every window's Copy diagnostics copies it; the desktop app's adds its own lines when no core answers.
   Why: the setup log old Arroxy kept in a file is the core's to tell every client, and a stored log would be a table only support reads.
-- **Feedback is one ref, `feedback`, which the core writes to its own address:** the daemon's `--feedback-url` names the maintainers' intake, as `--reports-url` names the collector, and a core given none, as in development, tests and source runs, has no feedback: `get` on the ref answers absent and `edit` skips it as `not_found`.
+- **Feedback is one ref, `feedback`, which the core writes to its own address:** the daemon's `--feedback-url` names the maintainers' intake, as `--reports-url` names the collector, and a core given none, as in development, tests, source runs and a fork's build, has no feedback: `get` on the ref answers absent and `edit` skips it as `not_found`.
   `get` is what a report carries beside the person's words (the contract's `FeedbackRecord`, whose comment says what it holds), its diagnostics less each tool's download progress; `edit`'s patch is the send (the contract's `FeedbackSend`, whose comment says what each field means).
   The record offers the send as its one action, `send_report`, whose slots take the words, the contact, `false` for no diagnostics and the screenshots, so the window, the CLI and an agent all send its call filled and none composes the patch or picks its revision.
   The send (`feedback.ts`) runs once `edit`'s lock is released: a slow route holds no other write.

@@ -24,6 +24,12 @@
 # nowhere.  A matrix's jobs share their `needs`, so all three builds wait
 # for it and one approval still starts them; a module that doesn't build
 # fails only the Windows build, which can't get it, and the others go on.
+#
+# The build step also passes the repository's variables ARROXY_REPORTS_URL
+# and ARROXY_FEEDBACK_URL, where the release's app sends usage reports and
+# feedback (packages/shell/package/config.ts, `reportingFor`).  A fork has
+# neither, so its app sends none; the release gate refuses this
+# repository's own packages without them.
 name: release
 on:
   workflow_dispatch:
@@ -201,6 +207,8 @@ jobs:
           VERSION: ${{ inputs.version }}
           FEED: ${{ inputs.feed }}
           TEST_FEED: ${{ inputs.test_feed }}
+          ARROXY_REPORTS_URL: ${{ vars.ARROXY_REPORTS_URL }}
+          ARROXY_FEEDBACK_URL: ${{ vars.ARROXY_FEEDBACK_URL }}
           CSC_LINK: ${{ runner.os == 'macOS' && secrets.CSC_LINK || '' }}
           CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.CSC_KEY_PASSWORD || '' }}
           APPLE_API_KEY: ${{ runner.os == 'macOS' && secrets.APPLE_API_KEY || '' }}
