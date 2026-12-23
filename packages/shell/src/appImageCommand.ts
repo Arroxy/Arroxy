@@ -2,12 +2,16 @@
 // `~/.local/bin` to its AppImage, which its updater replaces in place, so
 // after the update to this app the link starts it with the CLI's
 // arguments.  An AppImage gets no command of its own (`command.ts`), so a
-// start under that name runs the CLI, as the shim does elsewhere.
+// start under that name can run the CLI, as the shim does elsewhere:
+// `commandArgs` says which starts do.
 
 import { spawnSync } from "node:child_process";
 import * as os from "node:os";
 import * as path from "node:path";
+import { HIDDEN } from "@arroxy/client/node/connect";
 import { appImageFile } from "@arroxy/os/appImage";
+
+const COMMAND = "arroxy";
 
 /**
  * The CLI's arguments when this start, of the binary at `execPath`, is the
@@ -16,6 +20,15 @@ import { appImageFile } from "@arroxy/os/appImage";
  * name).  The AppImage's
  * launcher puts `--no-sandbox` first where the system gives Chromium no
  * sandbox; the CLI takes no such flag.
+ *
+ * The name alone can't decide.  Where the file itself is called `arroxy`,
+ * every start has it, the one the CLI makes to open the app too, which would
+ * run the CLI again without end.  So a start as Arroxy itself opens the app
+ * (`HIDDEN` first) is the app.  So is any start of a file of that name with
+ * no arguments, through a link too, as a file manager, a menu entry (AM, an
+ * AppImage manager, names its files so) or an update's restart makes it.
+ * Only a link `arroxy` to a file of another name is the command with none,
+ * and prints its help.
  */
 export const commandArgs = (
   env: NodeJS.ProcessEnv,
@@ -23,10 +36,13 @@ export const commandArgs = (
   execPath: string,
 ): ReadonlyArray<string> | undefined => {
   const argv0 = env["ARGV0"];
-  if (appImageFile(env, execPath) === undefined || argv0 === undefined) return undefined;
-  if (path.basename(argv0) !== "arroxy") return undefined;
-  const args = argv.slice(1);
-  return args[0] === "--no-sandbox" ? args.slice(1) : args;
+  const file = appImageFile(env, execPath);
+  if (file === undefined || argv0 === undefined) return undefined;
+  if (path.basename(argv0) !== COMMAND) return undefined;
+  const given = argv.slice(1);
+  const args = given[0] === "--no-sandbox" ? given.slice(1) : given;
+  if (args[0] === HIDDEN) return undefined;
+  return args.length === 0 && path.basename(file) === COMMAND ? undefined : args;
 };
 
 /**
@@ -43,8 +59,8 @@ export const runCommand = (o: {
   readonly args: ReadonlyArray<string>;
   readonly env: NodeJS.ProcessEnv;
 }): number => {
-  // Without the name, so the app the CLI opens from the AppImage is the app
-  // even where its runtime leaves an inherited `ARGV0`.
+  // Without the name, so a start from this run is judged by its own, even
+  // where the AppImage's runtime leaves an inherited `ARGV0`.
   const { ARGV0: _, ...env } = o.env;
   const run = spawnSync(o.runtime, [o.entry, ...o.args], {
     stdio: "inherit",

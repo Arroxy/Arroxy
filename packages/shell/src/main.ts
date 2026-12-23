@@ -32,6 +32,7 @@ import {
   ended as daemonEnded,
   ensure,
   forceStop,
+  HIDDEN,
   loopbackEndpoint,
   stop,
 } from "@arroxy/client/node/connect";
@@ -100,8 +101,8 @@ const flag = (name: string) => {
 const here = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
 const entryOf = (bundled: string, source: string) =>
   checkout === undefined ? here(`./${bundled}.js`) : fileURLToPath(import.meta.resolve(source));
-// Started as old Arroxy's `arroxy` link to the AppImage, it is the CLI,
-// which runs before anything of the app's.
+// An AppImage started as the `arroxy` command (`commandArgs` says when) is
+// the CLI, which runs before anything of the app's.
 const asCommand = commandArgs(process.env, process.argv, process.execPath);
 if (asCommand !== undefined)
   process.exit(
@@ -131,7 +132,7 @@ const inDock = (shows: boolean) => {
 // Whether this start is hidden: asked so, or on macOS, whose login items
 // take no arguments, opened by the OS at login.
 const startsHidden = (async () =>
-  process.argv.includes("--hidden") ||
+  process.argv.includes(HIDDEN) ||
   (process.platform === "darwin" &&
     ((await app.whenReady().then(() => app.getLoginItemSettings().wasOpenedAtLogin)) ||
       (await launchedByLoginWindow(process.pid)))))();
@@ -316,7 +317,7 @@ const quit = async (ask = true, install = false) => {
   // On macOS nothing touched the app: it opens again, its window too, and
   // offers the update again.
   if (process.platform === "darwin")
-    app.relaunch({ args: process.argv.slice(1).filter((a) => a !== "--hidden") });
+    app.relaunch({ args: process.argv.slice(1).filter((a) => a !== HIDDEN) });
   app.exit(0);
 };
 
@@ -734,7 +735,7 @@ const main = async () => {
     cacheCleared = clearUpdaterCache(path.join(process.resourcesPath, "app-update.yml"));
   app.on("second-instance", (_e, argv, _cwd, data) => {
     const retry = (data as { readonly retry?: boolean } | null)?.retry === true;
-    if (!quitting && !retry && !argv.includes("--hidden")) show();
+    if (!quitting && !retry && !argv.includes(HIDDEN)) show();
   });
   app.on("before-quit", (e) => {
     // A quit that follows the OS's word the session ends, as Linux's

@@ -147,6 +147,14 @@ export const appExecutable: string | undefined =
 const OPEN_WAIT = "2 minutes";
 
 /**
+ * The app's flag to start in the tray, first among the arguments whenever a
+ * client or a login opens it.  An AppImage started with it is always the app,
+ * never the `arroxy` command, whatever its file is called
+ * (packages/shell/src/appImageCommand.ts).
+ */
+export const HIDDEN = "--hidden";
+
+/**
  * The `Start` of a client other than the app, on a computer: opens the app
  * hidden in the tray on `dataFolder`, as a user would (ARCHITECTURE.md,
  * Daemon, "Lifetime"), and succeeds once a daemon holds the folder, for
@@ -172,7 +180,7 @@ export const openApp =
       // A lock that stays unreadable says nothing, so a holder is assumed:
       // `ensure()` starts again if it was a drain's.
       const whose = before === false ? ("own" as const) : ("other" as const);
-      const opened = launch(["--hidden", "--data", dataFolder]);
+      const opened = launch([HIDDEN, "--data", dataFolder]);
       // Why the app may not have started, which the person can act on.
       const marks = {
         ...(opened.noDisplay === true ? { noDisplay: true as const } : {}),

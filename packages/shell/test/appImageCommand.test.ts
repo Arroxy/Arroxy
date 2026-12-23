@@ -41,3 +41,26 @@ it("an AppImage started as old Arroxy's `arroxy` link runs the CLI with the user
     notAnAppImage: undefined,
   });
 });
+
+it("an AppImage whose file is itself called `arroxy` runs the CLI only with a user's arguments, and one a client or a login opens hidden is the app under any name", () => {
+  const mount = "/tmp/.mount_arroxyAbC";
+  const bin = `${mount}/arroxy-app`;
+  const file = "/opt/arroxy/arroxy";
+  const started = (argv0: string, args: ReadonlyArray<string>, appImage = file) =>
+    commandArgs({ APPIMAGE: appImage, APPDIR: mount, ARGV0: argv0 }, [bin, ...args], bin);
+  expect({
+    withArguments: started("arroxy", ["task", "list"]),
+    fromAFileManager: started(file, ["--no-sandbox"]),
+    fromAMenuThroughItsLink: started("arroxy", []),
+    hidden: started(file, ["--hidden", "--data", "/d"]),
+    hiddenWithNoSandbox: started(file, ["--no-sandbox", "--hidden"]),
+    linkHidden: started("arroxy", ["--hidden"], "/home/u/Applications/Arroxy.AppImage"),
+  }).toEqual({
+    withArguments: ["task", "list"],
+    fromAFileManager: undefined,
+    fromAMenuThroughItsLink: undefined,
+    hidden: undefined,
+    hiddenWithNoSandbox: undefined,
+    linkHidden: undefined,
+  });
+});

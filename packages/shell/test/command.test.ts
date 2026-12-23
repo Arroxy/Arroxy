@@ -1007,3 +1007,54 @@ it.runIf(windows)(
     });
   },
 );
+
+// An AppImage stood in for by a script: like the runtime, it tells the app
+// its own file, its mount and the name it was started by, then runs the app
+// from the mount, here `main.ts`'s first step on Node, with a CLI that only
+// opens the app.  Each start leaves a line, and none past `MOST` runs
+// anything, so a start that repeats itself ends there.
+const MOST = 4;
+it.skipIf(windows).each([
+  { file: "arroxy", link: undefined },
+  { file: "arroxy", link: "arroxy" },
+  { file: "Arroxy.AppImage", link: "arroxy" },
+])(
+  "the command an AppImage runs opens the app once, whatever its file is called: file $file, link $link",
+  async ({ file, link }) => {
+    const dir = tempDir("arroxy-appimage");
+    const src = (rel: string) => JSON.stringify(new URL(rel, import.meta.url).href);
+    const starts = path.join(dir, "starts");
+    const cli = path.join(dir, "cli.ts");
+    fs.writeFileSync(
+      cli,
+      `import { Effect } from ${JSON.stringify(import.meta.resolve("effect"))};
+import { openApp } from ${src("../../client/src/node/connect.ts")};
+await Effect.runPromiseExit(openApp(process.env.APPIMAGE)(${JSON.stringify(path.join(dir, "data"))}));`,
+    );
+    const main = path.join(dir, "main.ts");
+    fs.writeFileSync(
+      main,
+      `import { appendFileSync } from "node:fs";
+import { commandArgs, runCommand } from ${src("../src/appImageCommand.ts")};
+const args = commandArgs(process.env, [process.argv[0], ...process.argv.slice(2)], process.execPath);
+appendFileSync(${JSON.stringify(starts)}, args === undefined ? "app\\n" : "command\\n");
+if (args !== undefined)
+  process.exit(runCommand({ runtime: process.execPath, entry: ${JSON.stringify(cli)}, args, env: process.env }));`,
+    );
+    const appImage = path.join(dir, "files", file);
+    fs.mkdirSync(path.dirname(appImage));
+    const word = (w: string) => `'${w.replaceAll("'", "'\\''")}'`;
+    fs.writeFileSync(
+      appImage,
+      `#!/bin/sh
+[ "$(cat ${word(starts)} 2>/dev/null | wc -l)" -lt ${MOST} ] || exit 1
+ARGV0="$0" APPIMAGE=${word(appImage)} APPDIR=${word(path.dirname(fs.realpathSync(process.execPath)))} exec ${word(process.execPath)} ${word(main)} "$@"
+`,
+      { mode: 0o755 },
+    );
+    const started = link === undefined ? appImage : path.join(dir, link);
+    if (link !== undefined) fs.symlinkSync(appImage, started);
+    await new Promise((done) => execFile(started, ["task", "list"], done));
+    expect(fs.readFileSync(starts, "utf8").trim().split("\n")).toEqual(["command", "app"]);
+  },
+);

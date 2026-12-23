@@ -8,6 +8,7 @@
 import { execFile } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { HIDDEN } from "@arroxy/client/node/connect";
 import {
   installKind,
   type LoginUnsupported,
@@ -53,8 +54,8 @@ export const loginItem = (h: {
   // A portable build and an AppImage start as the file the user has, never
   // the copy that runs.
   const exe = "file" in install ? install.file : h.execPath;
-  if (h.platform === "win32") return { _tag: "item", path: `"${exe}"`, args: ["--hidden"] };
-  return { _tag: "autostart", exec: [exe, "--hidden"].map(execWord).join(" ") };
+  if (h.platform === "win32") return { _tag: "item", path: `"${exe}"`, args: [HIDDEN] };
+  return { _tag: "autostart", exec: [exe, HIDDEN].map(execWord).join(" ") };
 };
 
 // A word of a desktop entry's Exec line: quoted, with `"`, `` ` ``, `$` and
