@@ -1,0 +1,1 @@
+After a change of Wi-Fi or VPN, pictures, lists and a playing video go on within seconds instead of waiting for minutes on a connection that is gone.

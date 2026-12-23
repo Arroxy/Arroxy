@@ -54,6 +54,7 @@ import {
   Layer,
   Option,
   Random,
+  Schedule,
   Scope,
   Semaphore,
   Stream,
@@ -152,6 +153,8 @@ import {
   routeKind,
   toolsRoute,
 } from "./routes.ts";
+import { diedUnder, type Looks } from "./connections.ts";
+import { unanswered } from "./http.ts";
 import { endsAt } from "./progress.ts";
 import { now, rfc3339, type Micros } from "./time.ts";
 import { type Browser, decodedBody, decodedText, makeBrowser } from "./browsers.ts";
@@ -4004,6 +4007,14 @@ const PAGE_TOKENS = 2000;
 const EMPTY_WAIT = 2_000_000;
 /** How long one page read may take before it counts as an empty answer. */
 const PAGE_STALL = "30 seconds";
+/**
+ * How long a site may send nothing, while asked for an answer or for more of
+ * one, before a request of the core's own fails, in ms.  Long, since a dead
+ * connection is found sooner (connections.ts): this ends only a request whose
+ * host stays silent, or whose HTTP/1.1 connection died, which would hold its
+ * place among the site's requests for good.
+ */
+const SITE_SILENCE = 60_000;
 // The region of the OS's locale, which YouTube.js sends as `gl`.
 const regionOfLocale = (locale: string) =>
   /[-_]([A-Za-z]{2})\b/.exec(locale)?.[1]?.toUpperCase() ?? "US";
@@ -4017,8 +4028,9 @@ const STANDS_LIMIT = Duration.seconds(10);
 // stamp clock (Tasks' `stamp`), which Try now's `tryAt` is read on.
 // `rules`, the site rules this core goes by; `engines`, downloaders that
 // replace the rules' own, which tests set; `freshBudget`, what fresh offers may hold
-// (`FRESH_BUDGET`), and `thumbnailBudget`, what the thumbnail cache may
-// (`THUMBNAIL_BUDGET`), which tests replace.
+// (`FRESH_BUDGET`), `thumbnailBudget`, what the thumbnail cache may
+// (`THUMBNAIL_BUDGET`), and `looks`, how its connections are looked at
+// (connections.ts), which tests replace.
 export const makeSites = Effect.fn(function* (deps: {
   readonly host: Host;
   readonly settings: SitesSettings;
@@ -4041,6 +4053,7 @@ export const makeSites = Effect.fn(function* (deps: {
   readonly engines?: ReadonlyArray<Downloader>;
   readonly freshBudget?: number;
   readonly thumbnailBudget?: number;
+  readonly looks?: Looks;
   // The readers of sites' pages, which tests replace.
   readonly pageReaders?: ReadonlyArray<Reader>;
   // Told when a read changed what an item's record shows (a followed
@@ -5318,6 +5331,10 @@ export const makeSites = Effect.fn(function* (deps: {
   // One client per route; every request a downloader makes goes out on it.
   // `thumbnails`: the direct route's client for thumbnails, which refuses a
   // name that resolves to a private address (`guardedLookup`).
+  // A request whose connection died before its answer is sent again on a new
+  // one, for another 10 s when that gets no answer either, as while another
+  // network comes up: each only reads, a POST too, so asking twice changes
+  // nothing.
   const clients = new Map<string, HttpClient.HttpClient>();
   const clientFor = (route: Route, thumbnails = false) =>
     Effect.gen(function* () {
@@ -5327,26 +5344,44 @@ export const makeSites = Effect.fn(function* (deps: {
       const dispatcher = dispatcherFor(
         route,
         thumbnails ? { connect: { lookup: guardedLookup } } : {},
+        false,
+        deps.looks,
       );
       // Destroyed, not closed: a drain aborts what is in flight, which resumes.
       yield* Scope.addFinalizer(
         scope,
         Effect.promise(() => dispatcher.destroy()),
       );
+      // Set on each request, where Effect's client sets its own: an hour for
+      // an answer, no limit between its bytes.
+      const limited = dispatcher.compose(
+        (dispatch) => (opts, handler) =>
+          dispatch({ ...opts, headersTimeout: SITE_SILENCE, bodyTimeout: SITE_SILENCE }, handler),
+      );
       const client = yield* Effect.gen(function* () {
         return yield* HttpClient.HttpClient;
       }).pipe(
         Effect.provide(
           NodeHttpClient.layerUndiciNoDispatcher.pipe(
-            Layer.provide(Layer.succeed(NodeHttpClient.Dispatcher, dispatcher)),
+            Layer.provide(Layer.succeed(NodeHttpClient.Dispatcher, limited)),
           ),
         ),
       );
       // Without the tracing headers Effect's client adds to every request
       // (`b3`, `traceparent`), which no browser sends.
-      const untraced = HttpClient.transform(client, (sent) =>
-        Effect.provideService(sent, HttpClient.TracerPropagationEnabled, false),
-      );
+      const untraced = HttpClient.transform(client, (sent) => {
+        const plain = Effect.provideService(sent, HttpClient.TracerPropagationEnabled, false);
+        return Effect.catch(plain, (e) =>
+          diedUnder(e)
+            ? Effect.retry(plain, {
+                while: (again) => unanswered(again.cause),
+                schedule: Schedule.spaced("2 seconds").pipe(
+                  Schedule.upTo({ duration: "10 seconds" }),
+                ),
+              })
+            : Effect.fail(e),
+        );
+      });
       clients.set(key, untraced);
       return untraced;
     });

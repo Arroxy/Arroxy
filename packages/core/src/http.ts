@@ -13,6 +13,7 @@
 
 import Undici from "@effect/platform-node/Undici";
 import { Duration, Effect } from "effect";
+import { diedUnder } from "./connections.ts";
 import { dataFolderFiles as files } from "./files.ts";
 import { type CurrentRoute, dispatcherFor, routeKey } from "./routes.ts";
 import type { Route } from "./settings.ts";
@@ -30,7 +31,16 @@ export interface RequestFailure {
 // timed out.  Any other, such as a certificate a proxy swapped, is no sign
 // of being offline.
 const NO_ANSWER =
-  /\b(ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|ECONNREFUSED|ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT)\b|ConnectTimeoutError/;
+  /\b(ENOTFOUND|EAI_AGAIN|ENETUNREACH|ENETDOWN|EHOSTUNREACH|EADDRNOTAVAIL|ECONNREFUSED|ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT)\b|ConnectTimeoutError/;
+// An error in words, with its code, which one for several addresses tried in
+// turn (`AggregateError`) carries only there.
+const reasonOf = (e: unknown) => {
+  const code = (e as { readonly code?: unknown } | null)?.code;
+  const text = String(e);
+  return typeof code === "string" && !text.includes(code) ? `${text} (${code})` : text;
+};
+/** Whether a request undici failed with `e` got no answer from anything. */
+export const unanswered = (e: unknown) => diedUnder(e) || NO_ANSWER.test(reasonOf(e));
 
 /**
  * How long a host may send nothing, while asked for an answer or for more
@@ -132,15 +142,7 @@ export const makeAgents = (to: CurrentRoute["to"]) => {
   const ask = (route: Route, url: string, headers: Record<string, string>) =>
     Effect.tryPromise({
       try: (signal) => Undici.request(url, { dispatcher: agentFor(route), signal, headers }),
-      // With its code, which an error for several addresses tried in
-      // turn (`AggregateError`) carries only there.
-      catch: (e): RequestFailure => {
-        const code = (e as { readonly code?: unknown } | null)?.code;
-        const text = String(e);
-        const reason =
-          typeof code === "string" && !text.includes(code) ? `${text} (${code})` : text;
-        return { reason, answered: !NO_ANSWER.test(reason) };
-      },
+      catch: (e): RequestFailure => ({ reason: reasonOf(e), answered: !unanswered(e) }),
     });
   return {
     request: (url: string, headers: Record<string, string> = {}) =>

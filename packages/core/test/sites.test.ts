@@ -3,9 +3,12 @@ import * as fs from "node:fs";
 import { messageOf, postLinkOf } from "@arroxy/engine-gallerydl/gallerydl";
 import { refuses } from "@arroxy/manifest/manifest";
 import * as http from "node:http";
+import * as http2 from "node:http2";
 import * as net from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
+import * as tls from "node:tls";
+import { selfSigned } from "@arroxy/dev/selfSigned";
 import { tempFolder } from "@arroxy/dev/temp";
 import type {
   Downloader,
@@ -63,6 +66,7 @@ import type { Gentle, Route } from "../src/settings.ts";
 import { now, rfc3339 } from "../src/time.ts";
 import type { ItemKey } from "../src/library.ts";
 import { makeHub } from "../src/hub.ts";
+import type { Looks } from "../src/connections.ts";
 import {
   type BrowserSetting,
   type Cookie,
@@ -253,7 +257,8 @@ const dataFolder = Effect.gen(function* () {
 
 // `engines`: the downloaders Sites gets in place of the fake; `budget`,
 // what its fresh offers may hold in place of the shipped budget;
-// `thumbnailBudget`, what its thumbnail cache may.
+// `thumbnailBudget`, what its thumbnail cache may; `looks`, how its
+// connections are looked at.
 // `restart` drains Sites and makes another over the same data folder, as
 // the next daemon would; `sites` is the one made last.
 const setupWith = (
@@ -275,6 +280,7 @@ const setupWith = (
   >,
   thumbnailBudget?: number,
   pageReaders?: ReadonlyArray<Reader>,
+  looks?: Looks,
 ) =>
   Effect.gen(function* () {
     const { dir, sql, stamp } = yield* dataFolder;
@@ -459,6 +465,7 @@ const setupWith = (
       ...(budget === undefined ? {} : { freshBudget: budget }),
       ...(thumbnailBudget === undefined ? {} : { thumbnailBudget }),
       ...(pageReaders === undefined ? {} : { pageReaders }),
+      ...(looks === undefined ? {} : { looks }),
     });
     let sites = yield* make;
     const restart = Effect.gen(function* () {
@@ -6986,4 +6993,118 @@ it.effect(
       expect(yield* h.offered("a", { tryAt: 9_000 * S })).toEqual({ _tag: "started" });
       expect(h.looks.n).toBe(2);
     }),
+);
+
+// Bug: over HTTP/2 all requests to a host share one connection, and after a
+// VPN was switched each new one waited on the dead one too, for as long as the
+// OS kept it.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects in it.effect.each
+it.effect.each([
+  {
+    name: "whose connection goes dead before it answers is answered over a new one",
+    host: "dies unanswered",
+    reads: ["whole"],
+    connections: 2,
+  },
+  {
+    name: "whose connection goes dead partway through the answer fails, and the next is answered over a new one",
+    host: "dies partway",
+    reads: ["failed", "whole"],
+    connections: 2,
+  },
+  {
+    name: "whose connection's own address has left the computer is answered over a new one",
+    host: "is another network's",
+    reads: ["whole"],
+    connections: 2,
+  },
+  {
+    name: "that thinks for longer than a dead connection is kept is waited for",
+    host: "is slow",
+    reads: ["whole"],
+    connections: 1,
+  },
+  {
+    name: "that thinks as long after saying it takes no more requests is waited for",
+    host: "is slow and closing",
+    reads: ["whole"],
+    connections: 1,
+  },
+])("a request to a site $name", ({ host, reads, connections }) =>
+  Effect.gen(function* () {
+    const trusted = tls.getCACertificates("default");
+    yield* Effect.acquireRelease(
+      Effect.sync(() => tls.setDefaultCACertificates([...trusted, selfSigned.cert])),
+      () => Effect.sync(() => tls.setDefaultCACertificates(trusted)),
+    );
+    const opened = new Set<net.Socket>();
+    const portOf = (s: net.Server) =>
+      Effect.acquireRelease(
+        Effect.callback<number>((resume) => {
+          s.listen(0, "127.0.0.1", () =>
+            resume(Effect.succeed((s.address() as net.AddressInfo).port)),
+          );
+        }),
+        () =>
+          Effect.sync(() => {
+            for (const c of opened) c.destroy();
+            s.close();
+          }),
+      );
+    // The line to the site: `goDead` stops its bytes, and it stays open.
+    let made = 0;
+    let goDead = () => {};
+    // Ten pings take longer than a connection may bring nothing.
+    let addresses = new Set(["127.0.0.1"]);
+    const looks: Looks = { every: 20, ping: 50, silent: 300, addresses: () => addresses };
+    const site = http2.createSecureServer(selfSigned, (req, res) => {
+      if (made > 1) return void res.end("whole");
+      if (host === "dies unanswered") goDead();
+      else if (host === "dies partway") res.write("part");
+      else if (host === "is another network's") addresses = new Set();
+      else if (host === "is slow and closing") {
+        // Such a session is pinged no more, so only time tells it is slow.
+        setTimeout(() => res.end("whole"), 2 * looks.silent);
+        req.stream.session!.close();
+      } else {
+        let pings = 0;
+        req.stream.session!.on("ping", () => void (++pings === 10 && res.end("whole")));
+      }
+    });
+    const sitePort = yield* portOf(site);
+    const line = yield* portOf(
+      net.createServer((near) => {
+        made++;
+        const far = net.connect(sitePort, "127.0.0.1");
+        for (const s of [near, far]) opened.add(s.on("error", () => {}));
+        near.pipe(far).pipe(near);
+        goDead = () => void [near, far].map((s) => s.unpipe().resume());
+      }),
+    );
+    const h = yield* setupWith(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      looks,
+    );
+    yield* h.probe("a", "https://example.org/a");
+    const { run } = yield* h.call;
+    const read = Effect.gen(function* () {
+      let text = "";
+      const res = yield* run.http.get(`https://127.0.0.1:${line}/`);
+      yield* Stream.runForEach(res.stream, (chunk) =>
+        Effect.sync(() => {
+          text += Buffer.from(chunk).toString();
+          if (text === "part") goDead();
+        }),
+      );
+      return text;
+    });
+    const got: Array<string> = [];
+    for (const _ of reads) got.push(yield* Effect.orElseSucceed(read, () => "failed"));
+    expect({ got, made }).toEqual({ got: reads, made: connections });
+  }),
 );

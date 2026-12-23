@@ -39,6 +39,7 @@
 import * as net from "node:net";
 import Undici from "@effect/platform-node/Undici";
 import { Effect } from "effect";
+import { closingDead, type Looks } from "./connections.ts";
 import { linkHostMissing, type Unresolved } from "./hostNames.ts";
 import { readProxyAddress } from "./proxyAddress.ts";
 import type { Route } from "./settings.ts";
@@ -64,7 +65,9 @@ const CLOSED = "http://127.0.0.1:9";
 // What sends requests on `route`: none, a SOCKS proxy or an HTTP one.
 // `direct` are the direct route's own options, such as a guarded lookup;
 // `apart` gives each request under way a connection of its own (HTTP/1.1),
-// where HTTP/2 would share one, on every route.  The connection to an HTTPS
+// where HTTP/2 would share one, on every route.  A dead connection is closed
+// (connections.ts; `looks`), except through a SOCKS proxy, where undici gives
+// each request one of its own.  The connection to an HTTPS
 // proxy is never HTTP/2: the client asks for its tunnels in HTTP/1.1 alone, and
 // with a proxy that picks HTTP/2 it connects again and again without end.
 // An address no request can go out on gets one that fails every request
@@ -73,8 +76,9 @@ export const dispatcherFor = (
   route: Route,
   direct: Undici.Agent.Options = {},
   apart = false,
+  looks?: Looks,
 ): Undici.Dispatcher => {
-  const shared = apart ? { allowH2: false } : {};
+  const shared = { ...closingDead(looks), ...(apart ? { allowH2: false } : {}) };
   if (route._tag === "direct") return new Undici.Agent({ ...direct, ...shared });
   const read = readProxyAddress(route.url);
   if (read._tag === "unusable")
