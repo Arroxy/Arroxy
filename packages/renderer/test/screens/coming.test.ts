@@ -9,7 +9,7 @@
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
 import { journey, routeCore, tabTo } from "./journey.ts";
-import { expect, launch } from "./window.ts";
+import { expect, launch, SOON_MS } from "./window.ts";
 
 let browser: Browser;
 beforeAll(async () => {
@@ -292,7 +292,7 @@ test("the menu has a thumb beside each entry: it opens the entry's page with the
   // The menu stays open to say Noted beside the entry, never in a toast, and the entries keep their marks.
   await expect(menu(p).getByRole("img", { name: "Vote for Live sent" })).toBeVisible();
   await expect(menu(p).getByText("Noted", { exact: true })).toBeVisible();
-  await expect(p.locator("[data-sonner-toast]")).toHaveCount(0);
+  await expect(p.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: SOON_MS });
   await expect(menu(p).getByRole("menuitem", { name: /^Live/ })).toBeFocused();
   await expect(menu(p).getByRole("img", { name: "Vote for Subscriptions sent" })).toBeVisible();
   // The page sends at once too, and says where asking comes back.

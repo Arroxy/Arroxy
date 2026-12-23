@@ -216,9 +216,7 @@ test("in the app, a core that takes the connection but never answers offers noth
   );
   await answer(page, { endpoint: `ws://127.0.0.1:${port}` });
   // The window calls a core hung only once a handshake's time (10 s) passed.
-  await expect(page.getByRole("heading", { name: "Arroxy isn't answering" })).toBeVisible({
-    timeout: 20_000,
-  });
+  await expect(page.getByRole("heading", { name: "Arroxy isn't answering" })).toBeVisible();
   // Only the app asks about its core.
   await expect(page.getByRole("button", { name: "Force stop" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Quit" })).toHaveCount(0);

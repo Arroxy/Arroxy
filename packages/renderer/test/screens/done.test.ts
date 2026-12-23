@@ -11,7 +11,7 @@ import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
 import { journey, openDetails, routeCore, pasteLinks } from "./journey.ts";
 import { answer, revealed } from "./shell.ts";
-import { doubleClickAt, expect, launch, middleOf } from "./window.ts";
+import { doubleClickAt, expect, launch, middleOf, SOON_MS } from "./window.ts";
 
 let browser: Browser;
 beforeAll(async () => {
@@ -977,8 +977,8 @@ test("a finished download's ⋯ menu and its details' footer lead with Open, whi
   await row.getByRole("button", { name: "More for Fixture q002" }).click();
   await page.getByRole("menuitem", { name: "Open", exact: true }).click();
   expect(await revealed(page)).toEqual([]);
-  await expect(page.getByText(/isn't there anymore\.$/)).toHaveCount(0);
-  await expect(page.getByText("Not opened")).toHaveCount(0);
+  await expect(page.getByText(/isn't there anymore\.$/)).toHaveCount(0, { timeout: SOON_MS });
+  await expect(page.getByText("Not opened")).toHaveCount(0, { timeout: SOON_MS });
 
   await row.click();
   const details = page.getByRole("complementary", { name: /^Download details/ });
@@ -994,8 +994,10 @@ test("a finished download's ⋯ menu and its details' footer lead with Open, whi
     .click();
   await browserOnly.page.getByRole("menuitem", { name: "Open", exact: true }).click();
   // Open is the core's, so a window with no desktop app opens a file on the core's computer too.
-  await expect(browserOnly.page.getByText(/open from the desktop app/)).toHaveCount(0);
-  await expect(browserOnly.page.getByText("Not opened")).toHaveCount(0);
+  await expect(browserOnly.page.getByText(/open from the desktop app/)).toHaveCount(0, {
+    timeout: SOON_MS,
+  });
+  await expect(browserOnly.page.getByText("Not opened")).toHaveCount(0, { timeout: SOON_MS });
 });
 
 // Hand-written, modeled on the core's report of an Open no app on its

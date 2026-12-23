@@ -21,7 +21,7 @@ import {
   pasteLinks,
 } from "./journey.ts";
 import { answer, picks, revealed } from "./shell.ts";
-import { expect, launch } from "./window.ts";
+import { expect, launch, SOON_MS } from "./window.ts";
 
 let browser: Browser;
 beforeAll(async () => {
@@ -1730,7 +1730,7 @@ test("a change in a download's Choices that would download again a video another
   expect(await takesVideo()).toBe(0);
   // Show closes it, with a fade-out. Until it is off the page, Tab out of it goes back to what had
   // the focus before it, so the next walk by keys would go round and round.
-  await expect(toast).toHaveCount(0);
+  await expect(toast).toHaveCount(0, { timeout: SOON_MS });
   await (await changed()).getByRole("button", { name: "Download again" }).click();
   await expect.poll(takesVideo).toBe(1);
 });

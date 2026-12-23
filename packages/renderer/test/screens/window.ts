@@ -7,14 +7,27 @@ import { type Browser, chromium, type Locator, type Page } from "playwright";
 import { expect as playwrightExpect } from "playwright/test";
 
 /**
- * Playwright's `expect` for every screen check, its waits up to 10 s, a
- * third of a screen test's limit (vitest.config.ts, `screens`), as a
- * journey's actions wait (journey.ts): long enough for a loaded runner's
- * slow redraw, short enough to fail saying what the window showed before
- * the test's limit ends it without a word.  Only a check of a speed
- * users are promised sets a `timeout` of its own.
+ * How long a screen check, a journey's action (journey.ts) and a wait on the
+ * core (atScale.ts) may take, in ms.  It guards against a hang, as a test's
+ * own limit does (vitest.config.ts, `screens`): a check ends as soon as it
+ * holds, and a slow machine needs the time.  It is a third of the test's
+ * limit, so a check that never holds fails saying what the window showed
+ * before that limit ends the test without a word.  A check of what would
+ * also come or go by itself in that time takes a shorter one, as `SOON_MS`.
  */
-export const expect = playwrightExpect.configure({ timeout: 10_000 });
+export const WAIT_MS = 40_000;
+
+/** Playwright's `expect` for every screen check, its waits up to `WAIT_MS`. */
+export const expect = playwrightExpect.configure({ timeout: WAIT_MS });
+
+/**
+ * The wait of a check that a message is not there, or not any more, because
+ * of what the window did.  A message that gives reasons or has a button
+ * leaves by itself after 12 s or more (`toastDuration`), so in `WAIT_MS` the
+ * check would hold for a window that never took it away.  One without
+ * leaves after 4 s, which no wait this long tells apart.
+ */
+export const SOON_MS = 10_000;
 
 // Playwright's own Chromium where it is installed (`pnpm exec playwright
 // install chromium`); else the system's: CI's runners reach no Playwright

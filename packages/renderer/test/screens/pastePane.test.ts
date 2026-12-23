@@ -7,7 +7,7 @@ import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
 import { journey, pasteRow, routeCore, pasteLinks } from "./journey.ts";
-import { expect, expectFocus, launch } from "./window.ts";
+import { expect, expectFocus, launch, SOON_MS } from "./window.ts";
 
 let browser: Browser;
 beforeAll(async () => {
@@ -171,7 +171,7 @@ test("a new paste over a paste with a link unticked replaces it, its toast offer
   await expect(page.getByText("2 of 2 links ticked")).toBeVisible();
   await pasteLinks(page, "http://fixture.test/item/q003\nhttp://fixture.test/item/q004");
   await expect(pasteRow(page, "Fixture q004")).toContainText("Looked up, ready to download");
-  await expect(toast("Replaced")).toHaveCount(0);
+  await expect(toast("Replaced")).toHaveCount(0, { timeout: SOON_MS });
 });
 
 /** Looks up a paste of two links and unticks the second: a paste the person changed. */
@@ -216,7 +216,7 @@ test("Clear, pressed while a link pasted over a paste with a link unticked is lo
     pasteRow(page, "Fixture q002").getByRole("checkbox", { name: "Tick Fixture q002" }),
   ).not.toBeChecked();
   await expect(pasteRow(page, "Fixture q003")).toHaveCount(0);
-  await expect(replacedToast(page)).toHaveCount(0);
+  await expect(replacedToast(page)).toHaveCount(0, { timeout: SOON_MS });
   await expect(page.getByRole("textbox", { name: "Links to download" })).toHaveValue("");
 });
 
@@ -320,7 +320,7 @@ test("a paste's Download sent from a second window after the first window's star
   await otherDownload.click();
   const toasts = other.locator("[data-sonner-toast]");
   await expect(toasts.filter({ hasText: "Not saved" })).toContainText("No question is open");
-  await expect(toasts.filter({ hasText: "Downloading" })).toHaveCount(0);
+  await expect(toasts.filter({ hasText: "Downloading" })).toHaveCount(0, { timeout: SOON_MS });
   // Once it hears the core, its paste closes too: the downloads started.
   events.release();
   await expect(other.getByText(/links you pasted/)).toHaveCount(0);

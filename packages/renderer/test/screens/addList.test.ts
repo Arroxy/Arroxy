@@ -18,7 +18,7 @@ import {
   linkBox,
 } from "./journey.ts";
 import { toastDid, toastOver } from "./shell.ts";
-import { expect, launch } from "./window.ts";
+import { expect, launch, SOON_MS } from "./window.ts";
 
 let browser: Browser;
 beforeAll(async () => {
@@ -322,7 +322,7 @@ test("a link pasted twice, the first time with a tracker the core strips, is one
   await expect(rows).toHaveText([/Fixture q001/, /Fixture video/]);
   // The look-up has answered once the box empties, so no toast is still to come.
   await expect(box).toHaveValue("");
-  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: SOON_MS });
   const notAdded = page.getByRole("region", { name: "Not added · 1" });
   await expect(notAdded.getByRole("listitem")).toHaveText([
     /^3http:\/\/fixture\.test\/item\/q001Same as link 1$/,
@@ -464,7 +464,7 @@ test("How many's All, pressed while an uncounted list is looked up, asks its siz
     .getByRole("button", { name: "Downloads", exact: true })
     .click();
   await expect(uncountedAsks(page)).toBeVisible();
-  await expect(toast).toHaveCount(0);
+  await expect(toast).toHaveCount(0, { timeout: SOON_MS });
 });
 
 test("How many's All, pressed while an uncounted list is looked up, asks its size once the person is in Explore by a toast over its page whose Show opens Downloads at the question", async () => {
@@ -483,7 +483,7 @@ test("How many's All, pressed while an uncounted list is looked up on Downloads,
   // The toast after the question's: one before it would still show beside it.
   const toasts = page.locator("[data-sonner-toast]");
   await expect(toasts.filter({ hasText: "Downloading" })).toBeVisible();
-  await expect(toasts.filter({ hasText: nothingYet })).toHaveCount(0);
+  await expect(toasts.filter({ hasText: nothingYet })).toHaveCount(0, { timeout: SOON_MS });
 });
 
 test("a list pasted while a paste's size question asks replaces that paste, the question closing, and is asked about on its own, named", async () => {

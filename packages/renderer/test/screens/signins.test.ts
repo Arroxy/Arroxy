@@ -10,7 +10,7 @@ import { endScenario } from "@arroxy/dev/journey";
 import { connect } from "@arroxy/client/node/connect";
 import { journey, openDetails } from "./journey.ts";
 import { answer, picks } from "./shell.ts";
-import { expect, launch } from "./window.ts";
+import { expect, launch, SOON_MS } from "./window.ts";
 
 let browser: Browser;
 beforeAll(async () => {
@@ -197,7 +197,7 @@ test("a cookies.txt path the core refuses stays in its field, which says why und
     /^Not saved\s*Not a value this core accepts \(takes an absolute path, or one under ~\/\)$/,
   );
   await expect(field).toHaveValue("cookies.txt");
-  await expect(p.locator("[data-sonner-toast]")).toHaveCount(0);
+  await expect(p.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: SOON_MS });
   const file = path.join(path.dirname(scenario.data), "cookies.txt");
   writeFileSync(file, "# Netscape HTTP Cookie File\n");
   await field.fill(file);

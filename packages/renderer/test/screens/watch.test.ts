@@ -17,7 +17,7 @@ import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
 import { journey, routeCore } from "./journey.ts";
 import { placedLast } from "./shell.ts";
-import { expect, launch } from "./window.ts";
+import { expect, launch, SOON_MS } from "./window.ts";
 
 let browser: Browser;
 beforeAll(async () => {
@@ -374,7 +374,7 @@ test("a video already in Downloads, downloaded again from its Watch screen or th
   await expect(bar.getByRole("button", { name: /^Profile: .*Switch profile$/ })).toHaveCount(0);
   await bar.getByRole("button", { name: "Download", exact: true }).click();
   await expect(said).toBeVisible();
-  await expect(p.locator("[data-sonner-toast]")).toHaveCount(0);
+  await expect(p.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: SOON_MS });
   await said.getByRole("button", { name: "Add it again" }).click();
   await expect.poll(copies).toBe(2);
   await expect(said).toHaveCount(0);

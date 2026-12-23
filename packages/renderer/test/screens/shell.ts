@@ -46,6 +46,7 @@ import type {
   ExploreVerb,
 } from "@arroxy/client/explore";
 import type { Page } from "playwright";
+import { SOON_MS } from "./window.ts";
 
 /** What the stand-in's file dialog picks (none: a cancel), and how its Install answers. */
 export type Answer = {
@@ -463,7 +464,9 @@ export const toastOver = async (p: Page, text: string) => {
 };
 /** Waits until the window shows no toast over Explore's page. */
 export const noToastsOver = (p: Page) =>
-  p.waitForFunction(() => (globalThis as unknown as G).standIn.over().length === 0);
+  p.waitForFunction(() => (globalThis as unknown as G).standIn.over().length === 0, undefined, {
+    timeout: SOON_MS,
+  });
 /** Tells the window what became of a toast over Explore's page, as the layer there does. */
 export const toastDid = (p: Page, e: ExploreToastEvent) =>
   p.evaluate((x) => (globalThis as unknown as G).standIn.toast(x), e);

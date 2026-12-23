@@ -12,7 +12,7 @@ import {
   pasteLinks,
 } from "./journey.ts";
 import { answer } from "./shell.ts";
-import { expect, launch } from "./window.ts";
+import { expect, launch, SOON_MS } from "./window.ts";
 
 let browser: Browser;
 beforeAll(async () => {
@@ -32,7 +32,7 @@ test("in the app, a link the clipboard watch offers goes into a link box with no
   await a11y("a copied link added to the link box, with Undo");
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(box).toHaveValue("for the trip");
-  await expect(toast).toHaveCount(0);
+  await expect(toast).toHaveCount(0, { timeout: SOON_MS });
   // Offered while another screen shows, it waits.
   await box.fill("");
   await page.getByRole("button", { name: "Settings" }).first().click();
@@ -42,8 +42,8 @@ test("in the app, a link the clipboard watch offers goes into a link box with no
   await expect(toast).toBeVisible();
   // Typing leaves the toast's Undo with nothing to undo, so the toast goes.
   await box.fill(`${await box.inputValue()}x`);
-  await expect(toast).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
+  await expect(toast).toHaveCount(0, { timeout: SOON_MS });
+  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0, { timeout: SOON_MS });
   // Leaving and coming back doesn't fill the box again.
   await page.getByRole("button", { name: "Settings" }).first().click();
   await page.getByRole("button", { name: "Downloads" }).first().click();

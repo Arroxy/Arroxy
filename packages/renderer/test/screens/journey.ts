@@ -22,7 +22,7 @@ import { finishFirstStart, scenarios } from "@arroxy/dev/scenarios";
 import { corePath } from "../../dev/core.ts";
 import { bareTextButtons } from "./bareText.ts";
 import { standInScript } from "./shell.ts";
-import { expect } from "./window.ts";
+import { expect, WAIT_MS } from "./window.ts";
 import { unformattable } from "../../src/lib/unformattable.ts";
 
 // WCAG 2.2 AA, every level up to it, and axe's best practices.
@@ -283,7 +283,7 @@ export async function journey(
     if (shell) await context.addInitScript({ content: standInScript() });
     await context.addInitScript({ content: listMoreLog });
     const page = await context.newPage();
-    page.setDefaultTimeout(10_000);
+    page.setDefaultTimeout(WAIT_MS);
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => {
       if (m.type() !== "error") return;

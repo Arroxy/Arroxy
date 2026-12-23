@@ -4,7 +4,7 @@
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
 import { journey, openDetails } from "./journey.ts";
-import { expect, launch } from "./window.ts";
+import { expect, launch, WAIT_MS } from "./window.ts";
 
 let browser: Browser;
 beforeAll(async () => {
@@ -70,6 +70,6 @@ test("in the picture grid the codec columns are equally wide and inside the pane
       expect(Math.max(...m.widths) - Math.min(...m.widths)).toBeLessThan(1.5);
       expect(Math.abs(m.labelMid - m.sizeMid)).toBeLessThan(2);
       expect(m.beyondPane).toBeLessThanOrEqual(0.5);
-    }).toPass({ timeout: 10_000 });
+    }).toPass({ timeout: WAIT_MS });
   }
 });

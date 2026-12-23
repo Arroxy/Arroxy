@@ -15,7 +15,7 @@ import {
   usePlainProfile,
   pasteLinks,
 } from "./journey.ts";
-import { expect, launch } from "./window.ts";
+import { expect, launch, SOON_MS } from "./window.ts";
 
 let browser: Browser;
 beforeAll(async () => {
@@ -203,7 +203,9 @@ test("a download's toast offers Pause only while something of it can be paused: 
   await expect(toast).toBeVisible();
   await expect(page.getByText("1 download finished.")).toBeVisible();
   await expect(toast).toBeVisible();
-  await expect(toast.getByRole("button", { name: /^(Pause|Resume)/ })).toHaveCount(0);
+  await expect(toast.getByRole("button", { name: /^(Pause|Resume)/ })).toHaveCount(0, {
+    timeout: SOON_MS,
+  });
 });
 
 test("Make this your default's toast offers Undo, which puts your defaults back as they were", async () => {

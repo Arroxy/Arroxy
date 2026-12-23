@@ -16,7 +16,7 @@ import {
   pasteLinks,
   linkBox,
 } from "./journey.ts";
-import { expect, launch } from "./window.ts";
+import { expect, launch, SOON_MS } from "./window.ts";
 
 let browser: Browser;
 beforeAll(async () => {
@@ -73,7 +73,7 @@ test("Remember for the site keeps the bar's profile for the site's next links an
   const forgot = page.getByRole("listitem").filter({ hasText: "fixture.test forgot its profile" });
   await forgot.getByRole("button", { name: "Undo" }).click();
   await expect(remembered).toBeChecked();
-  await expect(forgot).toHaveCount(0);
+  await expect(forgot).toHaveCount(0, { timeout: SOON_MS });
   await a11y("a site's profile remembered from the bar");
 
   // The next paste of the site gets its profile, and the box says so.
@@ -236,7 +236,7 @@ test("a profile picked while a link is being looked up is the one its paste gets
   await expect(picker(page)).toHaveAccessibleName(
     "Profile: Audio only, this download. Switch profile",
   );
-  await expect(page.getByText("Not saved")).toHaveCount(0);
+  await expect(page.getByText("Not saved")).toHaveCount(0, { timeout: SOON_MS });
 });
 
 // Bug: the bar kept a cleared paste's one-time profile on the next link while it was looked up.

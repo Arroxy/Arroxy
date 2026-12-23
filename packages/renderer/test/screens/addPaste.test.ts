@@ -13,7 +13,7 @@ import {
   settingsLine,
   tabTo,
 } from "./journey.ts";
-import { expect, launch } from "./window.ts";
+import { expect, launch, SOON_MS } from "./window.ts";
 
 let browser: Browser;
 beforeAll(async () => {
@@ -155,7 +155,9 @@ test("after a reload the paste is the same and the one the site removed is left 
   await expect(said).toHaveText(/Arroxy doesn't open magnet links.*magnet:\?xt=/s);
   await expect(said).toContainText(magnet);
   await a11y("a look-up that left a link out");
-  await expect(page.locator("[data-sonner-toast]").filter({ hasText: magnet })).toHaveCount(0);
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: magnet })).toHaveCount(0, {
+    timeout: SOON_MS,
+  });
   const download = page.getByRole("button", { name: "Download 2", disabled: false });
   await download.waitFor();
   const held = core.hold();
@@ -322,7 +324,7 @@ test("This video, pressed for a video and its playlist before another link was p
   await expect(
     page.getByText("Nothing started: these links don't offer that. Try another button."),
   ).toBeVisible();
-  await expect(page.getByText(/^(Started|Downloading) /)).toHaveCount(0);
+  await expect(page.getByText(/^(Started|Downloading) /)).toHaveCount(0, { timeout: SOON_MS });
 });
 
 test("a Download pressed while its link is looked up starts it though the person went to Done, where it shows once finished", async () => {

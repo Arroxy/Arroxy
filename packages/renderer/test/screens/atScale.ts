@@ -4,6 +4,7 @@
 import type { Page } from "playwright";
 import { Effect, Stream } from "effect";
 import { connect } from "@arroxy/client/node/connect";
+import { WAIT_MS } from "./window.ts";
 
 // oxlint-disable-next-line typescript/no-explicit-any -- the contract's records, read as JSON
 type Rec = any;
@@ -61,7 +62,7 @@ export const troubleIds = async (data: string, code: string): Promise<ReadonlyAr
 
 /**
  * The records of tasks `ids` once `ok` holds of each of them, as a watch of
- * them reports them; rejects after 10 s, as the window's waits do
+ * them reports them; rejects after `WAIT_MS`, as the window's waits do
  * (window.ts), naming each task `ok` doesn't hold of yet and its state.
  */
 export const untilEach = (
@@ -79,7 +80,7 @@ export const untilEach = (
       Stream.runHead,
       Effect.map((m) => [...(m._tag === "Some" ? m.value : latest).values()]),
       Effect.timeoutOrElse({
-        duration: "10 seconds",
+        duration: WAIT_MS,
         orElse: () => {
           const not = ids.filter((id) => !latest.has(id) || !ok(latest.get(id)));
           return Effect.fail(

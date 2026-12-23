@@ -7,7 +7,7 @@ import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
 import { journey, linkBox, openDetails, pasteLinks, pasteRow, routeCore } from "./journey.ts";
 import { answer } from "./shell.ts";
-import { expect, launch } from "./window.ts";
+import { expect, launch, SOON_MS } from "./window.ts";
 
 let browser: Browser;
 beforeAll(async () => {
@@ -60,7 +60,7 @@ test("links copied one at a time join one row: the first fills an empty box, the
   await expect(row(page)).toHaveAccessibleName("2 copied links, from Fixture site");
   await expect(linkBox(page)).toHaveValue("");
   // The toast's Undo has nothing left to undo.
-  await expect(page.getByText("Link added from clipboard")).toHaveCount(0);
+  await expect(page.getByText("Link added from clipboard")).toHaveCount(0, { timeout: SOON_MS });
   await page.getByRole("button", { name: "Settings" }).first().click();
   await copy(page, c);
   await copy(page, unknown);

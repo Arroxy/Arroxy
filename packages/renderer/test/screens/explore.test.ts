@@ -18,7 +18,7 @@ import {
   toastOver,
   toastsOver,
 } from "./shell.ts";
-import { expect, expectFocus, launch } from "./window.ts";
+import { expect, expectFocus, launch, SOON_MS } from "./window.ts";
 
 let browser: Browser;
 beforeAll(async () => {
@@ -498,7 +498,7 @@ test("a toast raised while Explore's page doesn't show moves over the page once 
   await windowToasts.getByText("Added 1 download").waitFor();
   await original(p);
   const first = await toastOver(p, "Added 1 download");
-  await expect(windowToasts).toHaveCount(0);
+  await expect(windowToasts).toHaveCount(0, { timeout: SOON_MS });
   await toastDid(p, { _tag: "dismissed", toast: first.id });
   await noToastsOver(p);
   // Answered while the profile picker covers the page.
@@ -516,7 +516,7 @@ test("a toast raised while Explore's page doesn't show moves over the page once 
   await p.keyboard.press("Escape");
   await placedLast(p, "show");
   await toastOver(p, "Added 1 download");
-  await expect(windowToasts).toHaveCount(0);
+  await expect(windowToasts).toHaveCount(0, { timeout: SOON_MS });
 });
 
 test("a toast raised on another screen moves over Explore's page once Explore shows it, never left beneath it", async () => {
@@ -527,7 +527,7 @@ test("a toast raised on another screen moves over Explore's page once Explore sh
   await windowToasts.getByText("Started 1 download").waitFor();
   await openExplore(p);
   await toastOver(p, "Started 1 download");
-  await expect(windowToasts).toHaveCount(0);
+  await expect(windowToasts).toHaveCount(0, { timeout: SOON_MS });
 });
 
 test("an add made with Download's tooltip open says what it added over the page: a tooltip over the toolbar alone leaves the page showing", async () => {
@@ -590,9 +590,9 @@ test("the layer's page over Explore shows the toasts it is handed with their lin
   // Its buttons change as the window's do.
   await show([failed, { ...added, buttons: [{ id: "resume0", label: "Resume" }] }]);
   await toast("Added 1 download").getByRole("button", { name: "Resume" }).click();
-  await expect(toast("Added 1 download")).toHaveCount(0);
+  await expect(toast("Added 1 download")).toHaveCount(0, { timeout: SOON_MS });
   await toast("Not saved").getByRole("button", { name: "Dismiss" }).click();
-  await expect(toast("Not saved")).toHaveCount(0);
+  await expect(toast("Not saved")).toHaveCount(0, { timeout: SOON_MS });
   expect(await told()).toEqual([
     { _tag: "press", toast: 1, button: "resume0" },
     { _tag: "dismissed", toast: 1 },
@@ -602,7 +602,7 @@ test("the layer's page over Explore shows the toasts it is handed with their lin
   await show([{ id: 3, text: "Moved" }]);
   await toast("Moved").waitFor();
   await show([]);
-  await expect(toast("Moved")).toHaveCount(0);
+  await expect(toast("Moved")).toHaveCount(0, { timeout: SOON_MS });
   expect((await told()).length).toBe(3);
   // The shell gives it the keyboard: the toasts take the focus; Escape gives it back.
   await show([{ id: 4, text: "Focused" }]);
