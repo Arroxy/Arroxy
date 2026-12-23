@@ -35,6 +35,10 @@ it.runIf(process.platform === "linux")(
     // `--no-sandbox` first, as the launcher puts it where the system gives
     // Chromium no sandbox, and as CI's root needs.
     const root = path.join(dir, "squashfs-root");
+    // The app the command opens only ends: the real one, where the system can
+    // mount it, starts and makes the very profile looked for below.
+    const opened = path.join(dir, "stand-in");
+    fs.writeFileSync(opened, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
     const command = (args: ReadonlyArray<string>) =>
       run(path.join(root, "AppRun"), ["--no-sandbox", ...args], {
         cwd: dir,
@@ -42,7 +46,7 @@ it.runIf(process.platform === "linux")(
           ...env,
           HOME: home,
           ARROXY_DATA: path.join(dir, "data"),
-          APPIMAGE: appImage,
+          APPIMAGE: opened,
           APPDIR: root,
           ARGV0: "arroxy",
         },
@@ -61,9 +65,8 @@ it.runIf(process.platform === "linux")(
       // D-Bus, but never sets up its display platform.
       stderr: expect.not.stringMatching(/platform failed to initialize|Missing X server/i),
     });
-    // No core, and no display for the app the command opens from the
-    // AppImage: the CLI's own answer, to open Arroxy, and its exit code reach
-    // the caller.
+    // No core, and no display for the app the command opens: the CLI's own
+    // answer, to open Arroxy, and its exit code reach the caller.
     expect(await command(["task", "list"])).toEqual({
       code: 4,
       stdout: "",

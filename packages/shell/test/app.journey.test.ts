@@ -880,8 +880,15 @@ it.skipIf(process.platform === "linux")(
     // Playwright's launch shows every page a light `prefers-color-scheme`,
     // which the page reports, while Explore's hint reads Electron's look,
     // which follows the computer's: the app's look is set to the same light.
-    await app.evaluate(({ nativeTheme }) => {
+    // The page is also shown a computer that keeps its animations, which this
+    // one may not, as a Windows server doesn't.
+    await app.evaluate(({ nativeTheme, systemPreferences }) => {
       nativeTheme.themeSource = "light";
+      const animations = systemPreferences.getAnimationSettings();
+      systemPreferences.getAnimationSettings = () => ({
+        ...animations,
+        prefersReducedMotion: false,
+      });
     });
     const captured = chromium("chromium-hints.json") as Captured;
     const bounds = { x: 0, y: 0, width: 400, height: 300 };
@@ -1347,9 +1354,15 @@ it("Explore answers permission queries and Notification.permission as Chromium d
   const ready = new Promise<void>((r) => (loaded = r));
   const server = http.createServer((req, res) => {
     if (req.url === "/ready") loaded();
-    res
-      .writeHead(200, { "content-type": "text/html" })
-      .end(`<!doctype html><title>surface</title><script>fetch("/ready")</script>`);
+    res.writeHead(200, { "content-type": "text/html" })
+      .end(`<!doctype html><title>surface</title><script>
+        // Before the page has loaded: Playwright's trace then reads its title
+        // as a person's own act, and the page counts as clicked for seconds.
+        globalThis.ungestured = navigator
+          .share?.({ title: "t" })
+          .then(() => "resolved", (e) => "rejects " + e.name + ": " + e.message);
+        fetch("/ready");
+      </script>`);
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   onTestFinished(() => {
@@ -1363,27 +1376,21 @@ it("Explore answers permission queries and Notification.permission as Chromium d
     home: url,
   });
   await ready;
-  // Runs in the page, as a click would unless told not to.
-  const inPage = (code: string, gesture = true) =>
+  // Runs in the page, as a click would.
+  const inPage = (code: string) =>
     app.evaluate(
-      ({ webContents }, { at, source, activate }) =>
+      ({ webContents }, { at, source }) =>
         webContents
           .getAllWebContents()
           .find((w) => w.getURL().startsWith(at))!
-          .executeJavaScript(source, activate),
-      { at: url, source: code, activate: gesture },
+          .executeJavaScript(source, true),
+      { at: url, source: code },
     );
   const outcome = `(call) => Promise.resolve().then(call).then(() => "resolved", (e) => "rejects " + e.name + ": " + e.message)`;
 
   // Chromium has them on macOS and Windows only.
   const shares = process.platform !== "linux";
-  // Without a user gesture first: an activation lasts a few seconds.
-  const ungestured = shares
-    ? await inPage(
-        `navigator.share({ title: "t" }).then(() => "resolved", (e) => "rejects " + e.name + ": " + e.message)`,
-        false,
-      )
-    : undefined;
+  const ungestured = shares ? await inPage(`globalThis.ungestured`) : undefined;
   expect(ungestured).toBe(shares ? stockLook.shareWithoutGesture["title"] : undefined);
 
   expect(await inPage(`Notification.permission`)).toBe(stockLook.notificationPermission);
