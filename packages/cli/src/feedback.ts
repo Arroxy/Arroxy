@@ -18,7 +18,7 @@ import { fillSlots } from "@arroxy/client/slots";
 import { WriteReport } from "@arroxy/contract/calls";
 import { Core, refused } from "./fixed.ts";
 import { emit, exitCodes, Exit } from "./out.ts";
-import { noticesText, reportWrite } from "./report.ts";
+import { absentText, noticesText, reportWrite } from "./report.ts";
 import { language, say } from "./say.ts";
 import { usageSay } from "./values.ts";
 import { Wording } from "./words.ts";
@@ -140,7 +140,7 @@ export const feedbackSend = Command.make(
           ref: { _tag: "task", id: input.about.value },
         })) as Obj;
         if (task["_tag"] === "absent") {
-          yield* emit("record", task, () => String(task["message"]));
+          yield* emit("record", task, () => absentText("task", task, true));
           return yield* new Exit({ code: exitCodes.failed });
         }
       }

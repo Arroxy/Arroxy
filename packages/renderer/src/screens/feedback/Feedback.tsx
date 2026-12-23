@@ -764,7 +764,6 @@ function Sites({ sites }: { sites: FeedbackRead["sites"] }) {
 interface Row {
   readonly at: string;
   readonly state: string;
-  readonly file?: true;
   readonly site?: string;
   readonly downloader?: string;
 }
@@ -792,11 +791,7 @@ function Recent({ diagnostics }: { diagnostics: string }) {
           <li key={i} className="flex flex-wrap gap-x-3 px-3 py-1.5">
             <span className="grow">
               {[
-                r.file === true
-                  ? x.t("feedback.ownFile")
-                  : r.site === undefined
-                    ? x.t("feedback.anotherSite")
-                    : x.name.site(r.site),
+                r.site === undefined ? x.t("feedback.anotherSite") : x.name.site(r.site),
                 ...(r.downloader === undefined ? [] : [x.name.tool(r.downloader)]),
                 x.t("feedback.recentState", { state: r.state }),
               ].join(" · ")}

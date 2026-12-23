@@ -159,7 +159,6 @@ const rowOf = (
   return {
     at: t["state"]["ended"] ?? since ?? t["added"]["at"],
     ...(site === undefined ? {} : { site }),
-    ...(t["input"]["_tag"] === "file" ? { file: true } : {}),
     ...(t["summary"]?.["list"] === undefined ? {} : { list: true }),
     ...(kind === undefined ? {} : { kind }),
     state,

@@ -1582,7 +1582,6 @@ const RecentDownload = struct({
   // Only a site Arroxy or a downloader names itself; none for any other,
   // which may be someone's own server.
   site: opt(OwnText),
-  file: opt(Yes), // made from a file on this computer, so from no site
   list: opt(Yes), // a whole list or channel, not a download of its own
   kind: opt(Kind),
   state: enumOf("RecentState", {
@@ -1681,7 +1680,7 @@ export const DiagnosticsRecord = record("diagnostics", OwnText, DiagnosticsOne, 
 // `sites`: the sites the diagnostics name, which every client shows where the
 // person sends, since a site beside a contact can say what they'd rather
 // not: each once, the newest download's first, and `others` when a download
-// is from a site it doesn't name; absent when it tells of no download from a site.
+// is from a site it doesn't name; absent when it tells of no download.
 // `contact`: the contact the last report carried, which a form opens with;
 // absent when that report had none or none was sent.  Neither it nor `images`
 // is part of the revision.

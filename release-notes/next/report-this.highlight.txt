@@ -1,2 +1,2 @@
 Report a download that went wrong
-A failed download now has Report this, which opens the feedback form about it. With diagnostics on, a report says how your last downloads went, and names their sites but never their titles or links; the form lists those sites before you send.
+A failed download now has Report this, which opens the feedback form about it. With diagnostics on, a report says how your last downloads went, and names the sites it knows, but never their titles or links; the form lists those sites before you send.
