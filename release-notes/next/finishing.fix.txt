@@ -1,0 +1,1 @@
+While the last downloads are only being put together or converted, the sidebar, the tray and the queue command say Finishing, not that they are downloading at 99%.
