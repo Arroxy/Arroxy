@@ -1297,8 +1297,10 @@ test("a profile's Video codec is a row of buttons after what the layers beneath 
   ).toHaveCount(0);
 });
 
-test("the profile picker has no pencil beside it, shows a profile as its icon and name, on Settings' cards with a summary only where the name lacks it, marks a changed built-in with a dot, and gives classes and archive icons of their own", async () => {
+test("the profile picker has no pencil beside it, shows a built-in profile as its icon and name alone and one of your own with what neither its name nor its group says, its name uncut, marks a changed built-in with a dot, and gives classes and archive icons of their own", async () => {
   const { page: p, scenario, a11y } = await journey(browser, "fresh");
+  const ownVideo = { kind: "video", "quality.height": 720 };
+  const longName = "Lectures to watch on the train";
   const patch = (builtIn: string, change: Record<string, unknown>) =>
     Effect.runPromise(
       Effect.scoped(
@@ -1322,7 +1324,17 @@ test("the profile picker has no pencil beside it, shows a profile as its icon an
       Effect.gen(function* () {
         const s = yield* connect(scenario.data, "cli");
         yield* s.call("edit", {
-          batch: [{ ref: { _tag: "profile" }, patch: { name: "Plain", choices: {} } }],
+          batch: [
+            { ref: { _tag: "profile" }, patch: { name: "Plain", choices: {} } },
+            {
+              ref: { _tag: "profile" },
+              patch: { name: "Trips", group: "builtin.video", choices: ownVideo },
+            },
+            {
+              ref: { _tag: "profile" },
+              patch: { name: longName, choices: ownVideo },
+            },
+          ],
         } as never);
       }),
     ),
@@ -1346,17 +1358,25 @@ test("the profile picker has no pencil beside it, shows a profile as its icon an
       .first()
       .evaluate((el) => el.getAttribute("class"));
   expect(await iconOf(/^720p/)).not.toBe(await iconOf(/^480p/));
-  // The paste bar's picker, beside the one-time changes, reads each card as Settings' does: its
-  // name, and of the kind and height it sets what the name doesn't already say.
+  // A built-in's name and group say it, so its row is its name alone; one of your own adds what
+  // neither its name nor the group it is listed under says, and is never cut for it.
   await expect(card(/^Audio only/)).toHaveText("Audio only");
-  await expect(card(/^Best quality/)).toHaveText(/^Best quality\s*Video · No limit$/);
+  await expect(card(/^Best quality/)).toHaveText("Best quality");
+  await expect(card(/^1080p for TVs/)).toHaveText("1080p for TVs");
+  await expect(card(/^Trips/)).toHaveText(/^Trips\s*720p$/);
+  await expect(card(new RegExp(`^${longName}`))).toHaveText(/Video · 720p$/);
+  expect(
+    await card(new RegExp(`^${longName}`))
+      .getByText(longName, { exact: true })
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
   await expect(p.getByText("Built-in", { exact: true })).toHaveCount(0);
   // A built-in the user changed carries a dot; an untouched one doesn't.
   await expect(card(/^1440p/).getByRole("img", { name: "Modified" })).toHaveCount(1);
   await expect(card(/^1080p video/).getByRole("img")).toHaveCount(0);
   await a11y("the profile picker");
   await p.keyboard.press("Escape");
-  // Settings' cards: a card is its name; a summary part shows only where the name doesn't say it.
+  // Settings' cards have no group headings, so one of your own says its kind too.
   await p.getByRole("button", { name: "Settings" }).first().click();
   await p
     .getByRole("listbox", { name: "Settings sections" })
@@ -1364,7 +1384,8 @@ test("the profile picker has no pencil beside it, shows a profile as its icon an
     .click();
   await p.getByRole("button", { name: /^Profile: 1080p video/ }).click();
   await expect(card(/^Audio only/)).toHaveText("Audio only");
-  await expect(card(/^Best quality/)).toContainText("No limit");
+  await expect(card(/^Best quality/)).toHaveText("Best quality");
+  await expect(card(/^Trips/)).toHaveText(/^Trips\s*Video · 720p$/);
   await expect(card(/^1440p/).getByRole("img", { name: "Modified" })).toHaveCount(1);
 });
 

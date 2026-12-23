@@ -902,7 +902,7 @@ test("Choose…, the wand beside Download, adds the page asking everything first
 
 test("the paste bar's picker and Explore's list the profiles in Profiles' groups, in the same order, an empty group left out", async () => {
   const p = await open();
-  // Each group by its name, with its profiles' names and the kind each sets, as a picker lists them.
+  // Each group by its name, with what its profiles' rows say, as a picker lists them.
   const listed = async () => {
     const picker = p.getByRole("dialog", { name: "Profile for this download" });
     await picker.waitFor();
@@ -920,7 +920,7 @@ test("the paste bar's picker and Explore's list the profiles in Profiles' groups
   await p.getByRole("button", { name: /^Profile: .*Switch profile$/ }).click();
   const bar = await listed();
   expect(bar.map(([name]) => name)).toEqual(["Video", "For TVs", "Other"]);
-  expect(bar[1]![1]).toEqual(["1080p for TVsVideo", "720p for TVsVideo", "480p for TVsVideo"]);
+  expect(bar[1]![1]).toEqual(["1080p for TVs", "720p for TVs", "480p for TVs"]);
   const toolbar = await openExplore(p);
   await visit(p, "https://www.youtube.com/watch?v=ele00000011");
   await at(p, "https://www.youtube.com/watch?v=ele00000011");

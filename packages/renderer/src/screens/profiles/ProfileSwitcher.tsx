@@ -40,7 +40,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { type Profile, useStore } from "@/store";
+import { type Profile, type ProfileGroup, useStore } from "@/store";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { codeKey } from "@arroxy/client/text";
@@ -93,14 +93,31 @@ const setsOf = (p: Profile) =>
     l?.value === undefined || l.value === "inherit" ? [] : [[k, l] as const],
   );
 
-/** What a profile makes, in a few words: its kind and its height, where it sets them. */
+/**
+ * What a profile of the user's own makes, in a few words: its kind and its
+ * height, where it sets them, less what its name or `heading`, the group it
+ * is listed under, already says.  Nothing of a built-in one, whose name says it.
+ */
 function useSummary() {
+  const x = useText();
   const show = useValueText();
-  return (p: Profile) => {
+  return (p: Profile, heading: ProfileGroup | undefined) => {
+    if (p.builtIn) return "";
     const sets = new Map(setsOf(p));
-    return (["kind", "quality.height"] as const).flatMap((k) =>
-      sets.has(k) ? [show(k, sets.get(k)?.value)] : [],
+    const said = [profileName(x.t, p), ...(heading ? [groupName(x.t, heading)] : [])].map((w) =>
+      w.toLocaleLowerCase(x.lang),
     );
+    return (["kind", "quality.height"] as const)
+      .flatMap((k) => {
+        const value = sets.get(k)?.value;
+        // A group as Arroxy ships it is a kind by its code, whose words may differ from the
+        // kind's own, as Polish's do.
+        const isGroup =
+          k === "kind" && heading?.spec.name === undefined && heading?.starting === value;
+        return value === undefined || isGroup ? [] : [show(k, value)];
+      })
+      .filter((part) => !said.some((w) => w.includes(part.toLocaleLowerCase(x.lang))))
+      .join(" · ");
   };
 }
 
@@ -199,23 +216,20 @@ export function ProfileSwitcher({
   const card = (on: boolean) =>
     once
       ? cn(
-          "h-9 w-full justify-start gap-2.5 px-2 font-normal",
+          "h-auto min-h-9 w-full justify-start gap-2.5 px-2 py-1 font-normal whitespace-normal",
           on && "bg-primary/10 hover:bg-primary/15",
         )
       : cn(
           "h-full w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start",
           on && "border-primary bg-primary/5",
         );
-  const item = (q: Profile) => {
+  // `heading`: the group named over it, where the list has headings.
+  const item = (q: Profile, heading?: ProfileGroup) => {
     const QIcon = profileIcon(q);
     const on = q === p;
     const qName = profileName(x.t, q);
     const sets = setsOf(q);
-    // Each part of the summary the name doesn't already say, so "4K video" adds "2160p" and
-    // "Audio only" adds nothing; the same on every card, with one-time changes or without.
-    const adds = summary(q)
-      .filter((part) => !qName.toLocaleLowerCase().includes(part.toLocaleLowerCase()))
-      .join(" · ");
+    const adds = summary(q, heading);
     return (
       <li key={q.ref.key}>
         <Tooltip disableHoverablePopup>
@@ -232,8 +246,14 @@ export function ProfileSwitcher({
           >
             <QIcon className="size-4 shrink-0 text-primary" aria-hidden />
             <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
-              <bdi className="truncate font-medium">{qName}</bdi>
-              {adds ? <span className="shrink-0 text-xs text-muted-foreground">{adds}</span> : null}
+              {/* The name takes its room first, on lines of its own where it needs them: what it
+                  adds is what gets cut. */}
+              <bdi className="max-w-full shrink-0 font-medium [overflow-wrap:anywhere]">
+                {qName}
+              </bdi>
+              {adds ? (
+                <span className="min-w-0 truncate text-xs text-muted-foreground">{adds}</span>
+              ) : null}
             </span>
             {q.builtIn && q.modified ? <ChangedDot label={changed} /> : null}
             {on ? <Check className="size-4 shrink-0 text-primary" aria-hidden /> : null}
@@ -437,14 +457,14 @@ export function ProfileSwitcher({
                       </p>
                     ) : null}
                     <ul className="grid grid-cols-2 gap-0.5 @xl/pick:grid-cols-1">
-                      {g.profiles.map(item)}
+                      {g.profiles.map((q) => item(q, g.group))}
                     </ul>
                   </section>
                 ))}
               </div>
             ) : (
               <ul className="grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-2">
-                {shown.map(item)}
+                {shown.map((q) => item(q))}
               </ul>
             )}
             {once ? (
