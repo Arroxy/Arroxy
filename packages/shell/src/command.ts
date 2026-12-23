@@ -194,6 +194,7 @@ const agentCommand = (h: CommandHost, state: CommandState) =>
     node: false,
     install: installOf(h),
     data: ownDataFolder(h) ? undefined : h.dataFolder,
+    env: h.env,
   });
 
 const agentHost = (h: CommandHost, state: CommandState): AgentHost => {

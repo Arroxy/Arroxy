@@ -13,6 +13,7 @@ import { connect, ensure, offersFor, type Start } from "@arroxy/client/node/conn
 import { catalogs } from "@arroxy/client/catalogs";
 import { ConnectError, connectFailureText, Refused, type Session } from "@arroxy/client/session";
 import { translator } from "@arroxy/client/text";
+import { thisInstall } from "@arroxy/os/installKind";
 import { answerOf, wrap } from "./untrusted.ts";
 
 /** The client catalog's English, which an agent reads. */
@@ -37,7 +38,13 @@ export class CallFailed extends Error {
 }
 
 /** The core's English words for why no session opened, in one sentence a host shows. */
-const noSession = (e: ConnectError, canStart: boolean): string => {
+const noSession = (e: ConnectError, canStart: boolean, flatpak: boolean): string => {
+  // The Flatpak's entry names the desktop session it was copied in
+  // (`hostCommand`): one from an earlier version names none, and in another
+  // kind of session the app finds no display and ends.
+  const entry = flatpak
+    ? " If Arroxy opens by hand, copy its entry again from Agents in Arroxy into this agent app's settings, so it can open by itself: an entry works in the kind of desktop session it was copied in."
+    : "";
   switch (e.code) {
     case "none_running":
     case "unreachable":
@@ -46,10 +53,10 @@ const noSession = (e: ConnectError, canStart: boolean): string => {
         : "No Arroxy core is running here. Start it (the app, or on a server its own start), then call again.";
     case "not_started":
       if (e.noDisplay === true)
-        return "Arroxy couldn't open here: no desktop session was found to show it in. Open Arroxy yourself, then call again.";
+        return `Arroxy couldn't open here: no desktop session was found to show it in. Open Arroxy yourself, then call again.${entry}`;
       if (e.quarantined === true)
         return "Arroxy hasn't opened: macOS asks whether to open it the first time, as for any app downloaded from the internet. Ask the person to choose Open in that question, or to open Arroxy themselves, then call again.";
-      return `Arroxy's core started and ended without proving itself: ${e.message}. Open Arroxy to see why, then call again.`;
+      return `Arroxy's core started and ended without proving itself: ${e.message}. Open Arroxy to see why, then call again.${entry}`;
     case "not_answering":
       return `Arroxy's core isn't answering: ${e.message}. Force stop it (\`arroxy daemon force-stop\`), then call again.`;
     case "closed":
@@ -62,9 +69,15 @@ const noSession = (e: ConnectError, canStart: boolean): string => {
 /**
  * What a failed connection says to the agent: this adapter's being older
  * than the core, which `replaces` says a newer one takes over from in this
- * process, else the host must restart; or why no session opened.
+ * process, else the host must restart; or why no session opened, `flatpak`
+ * saying whether this install is one.
  */
-export const failed = (e: ConnectError, canStart: boolean, replaces = false): CallFailed =>
+export const failed = (
+  e: ConnectError,
+  canStart: boolean,
+  replaces = false,
+  flatpak = thisInstall().kind === "flatpak",
+): CallFailed =>
   offersFor(e) === "newer"
     ? new CallFailed(
         {
@@ -77,7 +90,7 @@ export const failed = (e: ConnectError, canStart: boolean, replaces = false): Ca
       )
     : new CallFailed({
         code: e.code,
-        message: noSession(e, canStart),
+        message: noSession(e, canStart, flatpak),
         ...(e.refused === undefined ? {} : { refused: e.refused }),
       });
 

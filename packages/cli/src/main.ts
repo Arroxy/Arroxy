@@ -388,6 +388,7 @@ const mcpHelp = (command: string) => {
     install: thisInstall(),
     // A host starts in a folder of its own, so a relative one is resolved here.
     data: process.env["ARROXY_DATA"] ? path.resolve(process.env["ARROXY_DATA"]) : undefined,
+    env: process.env,
   });
   if (host._tag === "unsupported")
     return `${say("mcp.about")}.\n\n${say(`mcp.unsupported.${host.reason}`)}`;

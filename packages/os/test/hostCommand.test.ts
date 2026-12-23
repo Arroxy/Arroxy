@@ -61,6 +61,7 @@ it("the host's entry runs the CLI's mcp on the app's binary in Node mode, from a
     entry,
     node: false,
     install: { kind: "tarball", file: process.execPath },
+    env: {},
   };
   const elsewhere = path.join(dir, "data");
   const start = (f: HostFacts) => startAsHost(hostConfig(runs(hostCommand(f))), os.tmpdir());
@@ -102,6 +103,7 @@ it.skipIf(process.platform === "win32")(
           entry: "/tmp/.mount_Arroxy/resources/app/dist/cli.js",
           node: false,
           install: { kind: "appimage", file: appImage },
+          env: {},
         }),
       ),
     );
@@ -115,12 +117,46 @@ it.skipIf(process.platform === "win32")(
   },
 );
 
+// What the Flatpak sees inside its sandbox, from `env` there on GNOME 50 with
+// Flatpak 1.16 and, for `:99.0`, from the source of Flatpak 1.12
+// (flatpak-run.c); its session bus reads as /run/flatpak/bus there.
+it("a Flatpak's entry names the desktop session it was copied in, Wayland's display or X11's, for an agent app that passes its servers almost no variables", () => {
+  const session = (env: Record<string, string>) =>
+    runs(
+      hostCommand({
+        runtime: "/app/main/arroxy",
+        entry: "/app/main/resources/app/dist/cli.js",
+        node: false,
+        install: { kind: "flatpak" },
+        env: {
+          XDG_RUNTIME_DIR: "/run/user/1000",
+          DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/flatpak/bus",
+          ...env,
+        },
+      }),
+    ).env;
+  const user = {
+    XDG_RUNTIME_DIR: "/run/user/1000",
+    DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/1000/bus",
+  };
+  expect({
+    wayland: session({ WAYLAND_DISPLAY: "wayland-0" }),
+    x11: session({ DISPLAY: ":1", XAUTHORITY: "/run/flatpak/Xauthority" }),
+    "x11, an older Flatpak": session({ DISPLAY: ":99.0" }),
+  }).toEqual({
+    wayland: { ...user, WAYLAND_DISPLAY: "wayland-0" },
+    x11: { ...user, DISPLAY: ":1" },
+    "x11, an older Flatpak": { ...user, DISPLAY: ":0" },
+  });
+});
+
 it("an install with an arroxy command runs it by its path; a Flatpak runs the CLI in its sandbox through flatpak run; the portable build and an app on its disk image have none, saying why", () => {
   const facts: HostFacts = {
     runtime: "/app/main/arroxy",
     entry: "/app/main/resources/app/dist/cli.js",
     node: false,
     install: { kind: "flatpak" },
+    env: {},
   };
   expect({
     shim: hostCommand({ ...facts, shim: "/home/jo/.local/bin/arroxy", install: { kind: "none" } }),
@@ -168,6 +204,7 @@ const odd = runs(
     node: false,
     install: { kind: "mac_app", homebrew: false },
     data: "/Users/jo/Arroxy & #data %41 ~?>ü ü?>",
+    env: {},
   }),
 );
 const entryOf = (c: HostCommand) =>
@@ -256,6 +293,7 @@ it("Claude Desktop's install file is an MCPB bundle with the app's icon, whose s
       node: false,
       install: { kind: "tarball", file: process.execPath },
       data: path.join(dir, "data"),
+      env: {},
     }),
   );
   const icon = Buffer.from("a PNG's bytes");

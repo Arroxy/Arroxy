@@ -500,8 +500,19 @@ describe("a failed connection", () => {
     );
     expect(noDisplay.body).toMatchObject({ code: "not_started" });
     expect(noDisplay.body["message"]).toMatch(
-      /no desktop session.*Open Arroxy yourself, then call again/,
+      /no desktop session.*Open Arroxy yourself, then call again\.$/,
     );
+    // An entry that names no display, and one that names another session's,
+    // where the app ends for want of it.
+    for (const mark of [{ noDisplay: true as const }, {}])
+      expect(
+        failed(
+          new ConnectError({ code: "not_started", message: "closed", ...mark }),
+          true,
+          false,
+          true,
+        ).body["message"],
+      ).toMatch(/Open Arroxy.*then call again.*copy its entry again from Agents in Arroxy/);
     const quarantined = failed(
       new ConnectError({ code: "not_started", message: "timed out", quarantined: true }),
       true,

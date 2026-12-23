@@ -25,6 +25,9 @@ export interface HostFacts {
   // The data folder the adapter is to reach when it isn't the one a run
   // with no `ARROXY_DATA` reaches, such as a checkout's or a test's.
   readonly data?: string | undefined;
+  // The variables this run has, by which the Flatpak's entry names the
+  // desktop session.
+  readonly env: { readonly [name: string]: string | undefined };
 }
 
 /**
@@ -42,10 +45,43 @@ export type HostCommand =
     }
   | { readonly _tag: "unsupported"; readonly reason: "portable" | "not_moved" };
 
+// The variables `flatpak run` finds the user's desktop session by: it gives
+// the sandbox only the session bus and the display its own environment names,
+// and a host may hand its server little more than HOME and PATH, as Codex and
+// the MCP SDK's default do.  Inside the sandbox the display's name reads as
+// outside it, but X11's before Flatpak 1.14 (always `:99.0`) and its cookie
+// don't, nor does the bus; the runtime folder always reads as the one systemd
+// and elogind make, `/run/user/<uid>`.  So the folder and the bus are theirs,
+// X11's unknown name its usual one, and no cookie is named: X11 desktops
+// commonly let their own user in without it.  A display of another computer,
+// as `ssh -X` lends one, is none to keep.  Each stayed the same from login to
+// login on GNOME, KDE and Xfce.  Two limits:
+// - The entry is for this user on this kind of desktop.  Another user's, or
+//   one after a change between X11 and Wayland, must be copied again, which
+//   the adapter's answer says (packages/mcp/src/core.ts).
+// - Where the session bus isn't in that folder, as when `dbus-launch` starts
+//   it, the entry names one that isn't there, even to a host that passes the
+//   right one.
+const sessionOf = ({
+  XDG_RUNTIME_DIR: folder,
+  WAYLAND_DISPLAY: wayland,
+  DISPLAY: x11,
+}: HostFacts["env"]): Record<string, string> => ({
+  ...(folder
+    ? { XDG_RUNTIME_DIR: folder, DBUS_SESSION_BUS_ADDRESS: `unix:path=${folder}/bus` }
+    : {}),
+  ...(wayland
+    ? { WAYLAND_DISPLAY: wayland }
+    : x11?.startsWith(":")
+      ? { DISPLAY: x11 === ":99.0" ? ":0" : x11 }
+      : {}),
+});
+
 /**
  * The shim where there is one, which an update or a moved app keeps
  * pointing at the app.  Without one: the Flatpak's binary inside its
- * sandbox, through `flatpak run` (flatpak-run(1)); the AppImage started
+ * sandbox, through `flatpak run` (flatpak-run(1)), in this run's desktop
+ * session (`sessionOf`); the AppImage started
  * under the name `arroxy`, which runs the CLI rather than the app
  * (packages/shell/src/appImageCommand.ts), since the binary inside it
  * lies in a mount that ends with each run; else the CLI's entry on the
@@ -76,7 +112,7 @@ export const hostCommand = (f: HostFacts): HostCommand => {
         f.entry,
         "mcp",
       ],
-      {},
+      sessionOf(f.env),
     );
   if (kind === "appimage")
     // The AppImage's runtime tells the app the name it was started by in
