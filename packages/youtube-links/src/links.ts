@@ -5,8 +5,10 @@
 //
 // Shapes: a video by its id (`/watch?v=`, `/shorts/`, `/live/`, `/embed/`,
 // youtu.be's); a list by its id (`list=`, which a video's link may carry
-// too, `/playlist`, `/embed/videoseries`, YouTube Music's `/browse/VL<id>`
-// and `/show/`); a search (`/results`, `/search`); a channel by its id
+// too, `/playlist`, `/embed/videoseries`, YouTube Music's `/browse/VL<id>`,
+// and its podcast's pages: a show by its playlist's id, `/browse/MPSP<id>`
+// or `/show/VL<id>`, an episode by its video's, `/podcast/<id>` or
+// `/browse/MPED<id>`); a search (`/results`, `/search`); a channel by its id
 // (`/channel/UC…`), its handle (`/@…`) or its old names (`/c/…`, `/user/…`),
 // with the tab after it; a hashtag's page (`/hashtag/<tag>`, its Shorts
 // `/hashtag/<tag>/shorts`); a clip by its
@@ -63,7 +65,10 @@ export type YoutubePage =
   | { readonly page: "playlist" }
   /** `/results` or `/search`: `query` is empty when the link gives none. */
   | { readonly page: "search"; readonly query: string; readonly filter?: string }
-  /** `/browse/<id>` or `/show/<id>`, the id without its `VL`. */
+  /**
+   * `/browse/<id>` or `/show/<id>`, the id without its `VL` or `MPSP`;
+   * `show`: a TV show's page, never a podcast's.
+   */
   | { readonly page: "browse"; readonly id: string; readonly show: boolean }
   /** `/clip/<id>`: a stretch of a video the link doesn't name. */
   | { readonly page: "clip"; readonly id: string }
@@ -92,6 +97,12 @@ export interface YoutubeLink {
   readonly music: boolean;
   /** The link's `list=`, when it has one. */
   readonly list?: string;
+  /**
+   * The link says its page is a podcast's: YouTube Music's page of a show or
+   * of an episode, or a channel's Podcasts tab.  Absent for a podcast's
+   * plain playlist or an episode's plain video, whose links don't say.
+   */
+  readonly podcast?: true;
   readonly page: YoutubePage;
 }
 
@@ -134,6 +145,19 @@ export const parseYoutubeLink = (link: string | URL): YoutubeLink | undefined =>
       ...(sp === null ? {} : { filter: sp }),
     });
   }
+  const podcast = (page: YoutubePage): YoutubeLink => ({ ...done(page), podcast: true });
+  if (base.music && second !== undefined) {
+    if (first === "podcast") return podcast(video(second));
+    if (first === "browse" && second.startsWith("MPED")) return podcast(video(second.slice(4)));
+    const show =
+      first === "browse" && second.startsWith("MPSP")
+        ? second.slice(4)
+        : first === "show"
+          ? second.replace(/^VL/, "")
+          : undefined;
+    if (show !== undefined && show !== "")
+      return podcast({ page: "browse", id: show, show: false });
+  }
   if ((first === "browse" || first === "show") && second !== undefined)
     return done({
       page: "browse",
@@ -160,7 +184,7 @@ export const parseYoutubeLink = (link: string | URL): YoutubeLink | undefined =>
   if (via === undefined) return done({ page: "other" });
   const depth = via === "handle" ? 1 : 2;
   const tab = parts[depth]?.toLowerCase();
-  return done({
+  return (tab === "podcasts" ? podcast : done)({
     page: "channel",
     via,
     name: via === "handle" ? first : second!,

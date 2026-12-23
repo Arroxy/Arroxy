@@ -3012,6 +3012,23 @@ const youtubeListOf = (link: string): YoutubeList | undefined => {
   }
   return undefined;
 };
+// The link yt-dlp is asked for: YouTube Music's page of a podcast or an
+// episode as the playlist or the video it shows.  yt-dlp (2026.12.12) reads
+// `/podcast/<id>` as an empty list and fails on `/browse/MPED<id>` and
+// `/show/VL<id>`; it does read `/browse/MPSP<id>`, as that same playlist.
+const askedLink = (link: string): string => {
+  const parsed = parseYoutubeLink(link);
+  if (parsed?.podcast !== true) return link;
+  const { page, list } = parsed;
+  if (page.page === "video" && page.video !== undefined)
+    return `https://www.youtube.com/watch?${new URLSearchParams({
+      v: page.video,
+      ...(list === undefined ? {} : { list }),
+    }).toString()}`;
+  return page.page === "browse"
+    ? `https://www.youtube.com/playlist?${new URLSearchParams({ list: page.id }).toString()}`
+    : link;
+};
 const newestFirstOf = (kind: ListKind) =>
   kind === "tab" || kind === "uploads" || kind === "feed" || kind === "liked";
 // A creator's own uploads at a site other than YouTube, which yt-dlp lists
@@ -4056,8 +4073,9 @@ const instance = (
 ): Instance => ({
   // The probe writes nothing; it runs in the call's scratch folder.  Given
   // a walk, it lists the link (see Listing).
-  probe: ({ link, walk, own, watching, run, report }) =>
+  probe: ({ link: given, walk, own, watching, run, report }) =>
     Effect.gen(function* () {
+      const link = askedLink(given);
       const tools = yield* toolsOf(run, false);
       const dump = dumpBy(tools.ytdlp, run);
       if (walk !== undefined && !INSTAGRAM_POST.test(link))

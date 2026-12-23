@@ -1824,7 +1824,7 @@ const unmarked = (saved: Saved | undefined, keys: Iterable<string>): Saved | und
 // The keys a patch writes, `null` unsetting the whole layer.
 const writtenKeys = (before: Obj, write: Obj | null) =>
   write === null ? Object.keys(before) : Object.keys(write);
-const inputUrl = (t: TaskRow) => parse<{ url?: string }>(t.input)?.url ?? "";
+const inputUrl = (t: Pick<TaskRow, "input">) => parse<{ url?: string }>(t.input)?.url ?? "";
 // The result an action's task acts on, when its input is one.
 // Whether a call edits a task to run again: a Retry or a Start over.
 const restartsTask = (call: { readonly [k: string]: unknown }): boolean =>
@@ -5465,12 +5465,28 @@ export const makeTasks = (
         false,
       ),
     );
+  // The library type a list's task picks, and its entries with it: the type
+  // the list was first delivered under, else what the site says, by the
+  // task's link, a list Library holds it in or a page of the site's, else
+  // its kind's.
+  const pickOfList = (
+    t: { readonly input: string },
+    list: ItemKey,
+    facts: Parameters<typeof listTypeOf>[0],
+  ) =>
+    Effect.gen(function* () {
+      const delivered = yield* library.listType(list);
+      const siteType = sites().rules.typeOfList(list, inputUrl(t), yield* library.holdersOf(list));
+      return listTypeOf(facts, {
+        ...(delivered === undefined ? {} : { delivered }),
+        ...(siteType === undefined ? {} : { siteType }),
+      });
+    });
   // A task's first probe found a list: it is active from its walk's start
   // (a look-up's from its answer; `STATE`), its own layer
   // moves to its one home in
   // lists.ts, and its library type pick is stored before any entry's task
-  // takes it: the type the list was first delivered under, else the site
-  // rules', else its kind's.
+  // takes it (`pickOfList`).
   const becameList = (t: TaskFacts, list: ItemKey, header: ListHeader) =>
     Effect.gen(function* () {
       // A look-up's stays queued until answered, though its walk lists.
@@ -5479,12 +5495,7 @@ export const makeTasks = (
       yield* sql`UPDATE tasks_tasks SET choices = NULL, choices_at = NULL, saved = NULL
         WHERE id = ${t.id}`;
       yield* lists.noteWalks(t.id, list);
-      const delivered = yield* library.listType(list);
-      const r = sites().rules.recognize(inputUrl(t));
-      const picked = listTypeOf(header, {
-        ...(delivered === undefined ? {} : { delivered }),
-        ...(r._tag === "link" && r.libraryType !== undefined ? { siteType: r.libraryType } : {}),
-      });
+      const picked = yield* pickOfList(t, list, header);
       yield* sql`UPDATE tasks_tasks SET library_type = coalesce(library_type, ${picked})
         WHERE id = ${t.id}`;
     });
@@ -10213,8 +10224,6 @@ export const makeTasks = (
       );
       if (!dry) {
         yield* writeLayer(layer === "add" ? { add: a.key } : { task: t.id }, after, w.saved);
-        if (keys.includes("libraryType"))
-          yield* sql`UPDATE tasks_tasks SET library_type = NULL WHERE id = ${t.id}`;
       }
       return { applied: true, layer, keys, moved, own, notMade, readers: under?.keeps ?? [] };
     });
@@ -12123,8 +12132,6 @@ export const makeTasks = (
               }
           if (!dry) {
             yield* writeLayer({ add: key }, after, saved);
-            if (keys.includes("libraryType"))
-              yield* sql`UPDATE tasks_tasks SET library_type = NULL WHERE add_key = ${key}`;
           }
           paths.push(...keys.map((k): Path => ["choices", k]));
         }

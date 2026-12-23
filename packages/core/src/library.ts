@@ -1566,6 +1566,15 @@ const makeLists = (
         (r) => r[0]?.library_type ?? undefined,
       ),
 
+    // The links of the lists that hold the list as an entry.
+    holdersOf: (list: ItemKey): Effect.Effect<ReadonlyArray<string>, unknown> =>
+      Effect.map(
+        sql<{ link: string }>`SELECT DISTINCT i.link FROM library_entries e
+          JOIN library_items i ON i.site = e.list_site AND i.id = e.list_id
+          WHERE e.leads_site = ${list.site} AND e.leads_id = ${list.id} AND e.is_list = 1`,
+        (rows) => rows.map((r) => r.link),
+      ),
+
     // Records that something of the list was delivered under `libraryType`;
     // only the first such call sets the list's type, and says so.
     setType: (list: ItemKey, libraryType: string): Effect.Effect<boolean, unknown> =>

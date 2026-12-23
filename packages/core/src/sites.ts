@@ -109,7 +109,12 @@ import type {
 } from "@arroxy/pages/reader";
 import { fixturePages } from "@arroxy/pages/fixture";
 import { youtubeReader } from "@arroxy/pages-youtube/reader";
-import { isYoutubeListId, parseYoutubeLink, youtubeListKind } from "@arroxy/youtube-links/links";
+import {
+  isYoutubeListId,
+  parseYoutubeLink,
+  type YoutubeLink,
+  youtubeListKind,
+} from "@arroxy/youtube-links/links";
 import { slotKey, type Host, type Lease, type Resource, type ToolFailure } from "./host.ts";
 import { type OrderFor, readOrders, type Shape } from "./orders.ts";
 import { makeMinters, MINTER_TOOLS, type Minters, type MinterTools } from "./minter.ts";
@@ -190,6 +195,8 @@ interface Named {
     readonly mine?: true;
   };
   readonly share?: { readonly list?: ListKind };
+  // The library type the link itself says, before its host's (`SiteRule.types`).
+  readonly libraryType?: string;
   // A fallback's reading, since the link doesn't say whether it names an
   // item or a list: a path its site's rule doesn't know, or a host no rule
   // claims.  A rule that names nothing, `NONE` aside, guesses alike.
@@ -421,9 +428,9 @@ const fixtureNames = (u: URL): Named => {
 // video, and keyed so, never as its video; a channel's `/live` names the
 // video it streams now, which it doesn't say.  A list by its id (`list=`,
 // which a video link may carry too, a Mix included; `/playlist`,
-// `/embed/videoseries`, YouTube Music's `/browse/VL<id>` and `/show/VL<id>`):
-// its kind from its id.  A channel by its id (`/channel/UC…`,
-// `/browse/UC…`), its handle (`/@…`, which YouTube matches in any case) or
+// `/embed/videoseries`, YouTube Music's `/browse/VL<id>` and its page of a
+// podcast): its kind from its id; an episode's page there names its video.
+// A channel by its id (`/channel/UC…`, `/browse/UC…`), its handle (`/@…`, which YouTube matches in any case) or
 // its old names (`/c/…`, `/user/…`), with a tab after it naming that tab,
 // whose id is the channel's with the tab's segment, or a search of the
 // channel's, with its query; a channel's listing keys it by the channel's id,
@@ -431,10 +438,15 @@ const fixtureNames = (u: URL): Named => {
 // filter (`/results`, `/search`; YouTube Music's apart), and a hashtag's
 // page, which YouTube matches in any case, as a search.  YouTube Music's
 // album page (`/browse/MPRE…`) by that page's id, which may not be the id of
-// the playlist it lists.
+// the playlist it lists.  A link that says it is a podcast's is Podcasts,
+// which goes before YouTube Music's own Music.
 const youtubeNames = (u: URL): Named => {
   const link = parseYoutubeLink(u);
   if (link === undefined) return {};
+  const named = youtubePageNames(link);
+  return link.podcast === true ? { ...named, libraryType: "podcasts" } : named;
+};
+const youtubePageNames = (link: YoutubeLink): Named => {
   const { page } = link;
   // A list by its id, the account's own where it is Watch later or liked
   // videos.
@@ -2076,6 +2088,30 @@ const readerOf = (o: { readonly fixture: boolean }) => {
     recognized.set(link, r);
     return r;
   };
+  // The lists a page of their site's called podcasts, by their keys, since
+  // this core started; the latest, as many as `recognized` keeps.
+  const podcasts = new Set<string>();
+  const notePodcast = (link: string) => {
+    const key = listKeyOf(link);
+    if (key === undefined) return;
+    if (podcasts.size >= 10_000) podcasts.delete(podcasts.values().next().value!);
+    podcasts.add(`${key.site}\0${key.id}`);
+  };
+  const typeOfList = (
+    list: ItemKey,
+    link: string,
+    holders: ReadonlyArray<string>,
+  ): string | undefined => {
+    const typeOf = (l: string) => {
+      const r = recognize(l);
+      return r._tag === "link" ? r.libraryType : undefined;
+    };
+    // What a podcast's plain link doesn't say, a list of podcasts that
+    // holds it or a page that showed it does.
+    return podcasts.has(`${list.site}\0${list.id}`) || holders.some((l) => typeOf(l) === "podcasts")
+      ? "podcasts"
+      : typeOf(link);
+  };
   const recognizeOnce = (link: string): Recognized => {
     const read = readLink(link);
     if ("_tag" in read) return read;
@@ -2083,6 +2119,7 @@ const readerOf = (o: { readonly fixture: boolean }) => {
     // A subdomain's links, on a site whose subdomains are its own, are
     // typed as its rule's host's, as a Bandcamp artist's are.
     const libraryType =
+      named.libraryType ??
       rule?.types?.[host] ??
       (rule?.subdomains === true
         ? rule.types?.[rule.hosts.find((h) => host.endsWith(`.${h}`)) ?? ""]
@@ -2205,6 +2242,8 @@ const readerOf = (o: { readonly fixture: boolean }) => {
     keyOf,
     readLink,
     recognize,
+    typeOfList,
+    notePodcast,
     shapeOf: shapeOfLink,
     listKeyOf,
     ofAnAccount,
@@ -2292,6 +2331,14 @@ export interface SiteRules {
   // in order, each keyed as a link at its host is, with its name and home.
   readonly popular: ReadonlyArray<Required<SiteName>>;
   readonly recognize: (link: string) => Recognized;
+  // The library type the site gives a list, by the link it was added by,
+  // the links of the lists that hold it (`holders`) and what the site's
+  // pages said of it; nothing where it gives none.
+  readonly typeOfList: (
+    list: ItemKey,
+    link: string,
+    holders: ReadonlyArray<string>,
+  ) => string | undefined;
   // What a link names, as the order of its site's downloaders is kept by
   // (`orders.ts`); nothing for a link Sites can't read.
   readonly shapeOf: (link: string) => Shape | undefined;
@@ -2360,6 +2407,7 @@ export const siteRules = (o: { readonly fixture: boolean }): SiteRules => {
     names: r.names,
     popular: r.popular,
     recognize: r.recognize,
+    typeOfList: r.typeOfList,
     shapeOf: r.shapeOf,
     listKeyOf: r.listKeyOf,
     hostsOf: r.hostsOf,
@@ -7472,6 +7520,7 @@ export const makeSites = Effect.fn(function* (deps: {
         yield* Effect.logDebug(
           `${site}: page nodes not mapped: ${[...new Set(read.unknown)].join(", ")}`,
         );
+      for (const r of read.rows) if (r.podcast === true) reader.notePodcast(r.link);
       const rows = read.rows.map(rowOf);
       yield* noteThumbnails(
         rows.flatMap((r) =>

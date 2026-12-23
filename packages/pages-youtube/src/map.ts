@@ -237,6 +237,7 @@ const ofLockup = (n: unknown, channelOf?: Named): Made => {
       kind: "playlist",
       link: playlistLink(id),
       title,
+      ...(type === "PODCAST" ? { podcast: true as const } : {}),
       ...(from === undefined ? {} : { channel: from }),
       ...(n2 === undefined ? {} : { count: n2 }),
       ...(thumbnail === undefined ? {} : { thumbnail }),

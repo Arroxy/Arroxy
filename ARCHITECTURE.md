@@ -635,8 +635,10 @@ A few rules describe features designed but not built yet, such as subscriptions,
   It ships as data, shipped values with its naming, numbering, packaging and grouping, steering kind, extras, names, folders, numbers, the list's own files, the tab filter and an audio file's cover shape (square for Music and Podcasts, as their players show a cover) where no layer above sets them.
   Why: music, shows and manga are built differently, and a podcast subscription whose library type the user set never fills with image posts.
 - **When Automatic, the library type is the site rules' for the link, which `recognize` names, such as Music for YouTube Music, and otherwise the planner's pick from the offer's catalog fields,** such as Podcasts for an episode of a show with no picture, or General for an official music video; either is a shipped value every user layer beats.
-  Tasks stores the pick once per top-level task, even while a set type beats it, keeps it through restarts and clears it only on an edit to the library type.
+  Tasks stores the pick once per top-level task, even while a set type beats it, keeps it through restarts and edits, so a type set and unset again gives the first pick back.
   Every entry takes it, and for a list Library already keeps, the pick is the type it was first delivered under.
+  At YouTube, a podcast's or an episode's page on YouTube Music and a channel's Podcasts tab are Podcasts, and so is a playlist that Library has seen in such a tab, or that a page of the site's has called a podcast since the core started;
+  any other playlist or video is typed as if there were no podcasts, since neither its link nor yt-dlp says it is one, and a title is no proof.
   Why: re-adding a channel builds the same library, a Retry for a failed thumbnail never turns a video into audio after an update changed the site rules, and Arroxy turns nothing away for a choice nobody made.
 - **A list's own files, such as a show's `tvshow.nfo` or an album's cover, are extras of the list's task** when the library type asks for them, made once its walk is complete, its walk standing in for a main output, and delivered into the folder Library keeps for the list's own level (see Lists), which the library type's naming gives the first time, such as `Artist/Album/`,
   and recorded like a result's files.

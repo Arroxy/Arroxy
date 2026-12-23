@@ -606,6 +606,32 @@ it.each([
   ),
 );
 
+// What yt-dlp 2026.12.12 gives for the pages' own links: an empty list for
+// `/podcast/<id>`, the playlist for `/browse/MPSP<id>`, an error for the
+// other two (run on 2026-12-23).
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["https://music.youtube.com/show/VLPLfixture", PLAYLIST],
+  ["https://music.youtube.com/browse/MPSPPLfixture", PLAYLIST],
+  ["https://music.youtube.com/podcast/aBcDeFgHiJk", "https://www.youtube.com/watch?v=aBcDeFgHiJk"],
+  [
+    "https://music.youtube.com/browse/MPEDaBcDeFgHiJk",
+    "https://www.youtube.com/watch?v=aBcDeFgHiJk",
+  ],
+] as const)(
+  "asks yt-dlp for the playlist or video a podcast's page at YouTube Music shows: %s",
+  ([page, asked]) =>
+    Effect.gen(function* () {
+      const { commands, headers } = yield* list(page, [
+        { stdout: asked === PLAYLIST ? lines(playlistRows) : [JSON.stringify(youtubeVideo)] },
+      ]);
+      expect(commands[0]?.args.at(-1)).toBe(asked);
+      expect(headers.map((h) => [h.link, h.kind])).toEqual(
+        asked === PLAYLIST ? [[PLAYLIST, "playlist"]] : [],
+      );
+    }),
+);
+
 it.effect("probes the item when the walked link turns out to be one", () =>
   Effect.gen(function* () {
     const { headers, rows, result } = yield* list("https://www.youtube.com/watch?v=aBcDeFgHiJk", [

@@ -3812,11 +3812,11 @@ it.each([
     true,
   ],
   ["https://www.youtube.com/@fixturewood/search?query=desk", "list", undefined, "search", false],
-  // YouTube Music's browse and show pages.
+  // YouTube Music's browse and show pages, a podcast's by its playlist's id.
   ["https://music.youtube.com/browse/VLPLxyz", "list", undefined, "playlist", true],
   ["https://music.youtube.com/browse/MPREb_album", "list", undefined, "album", true],
   ["https://music.youtube.com/browse/UCfixturewoodAAAAAAAAAAA", "list", undefined, "channel", true],
-  ["https://music.youtube.com/show/VLPLpodcast", "list", undefined, "show", true],
+  ["https://music.youtube.com/show/VLPLpodcast", "list", undefined, "playlist", true],
   // A video link with `list=` names both, a Mix included.
   [
     "https://www.youtube.com/watch?v=aBcDeFgHiJk&list=PLxyz",
@@ -3853,6 +3853,19 @@ it.each([
   // A list is keyed at its link's site, as its items are.
   const site = new URL(link).hostname === "fixture.test" ? "fixture" : "youtube";
   expect(r.list?.key?.site).toBe(keyed ? site : undefined);
+});
+
+// A podcast's playlist and an episode's video look like any other in their
+// plain links and in what yt-dlp reports of them, so those guess nothing.
+it.each([
+  ["https://music.youtube.com/browse/MPSPPLpodcast", "podcasts"],
+  ["https://music.youtube.com/podcast/aBcDeFgHiJk", "podcasts"],
+  ["https://www.youtube.com/@fixturewood/podcasts", "podcasts"],
+  ["https://www.youtube.com/playlist?list=PLpodcast", undefined],
+  ["https://music.youtube.com/playlist?list=PLpodcast", "music"],
+] as const)("%s gets the library type %s from its link", (link, type) => {
+  const r = rules.recognize(link);
+  expect(r._tag === "link" ? r.libraryType : "ignored").toBe(type);
 });
 
 // yt-dlp reports a hashtag's page under the link it was given, which keys

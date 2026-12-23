@@ -65,6 +65,8 @@ export interface Row {
   /** A playlist's videos, a channel's subscribers. */
   readonly count?: number;
   readonly description?: string;
+  /** The site calls the list a podcast. */
+  readonly podcast?: true;
 }
 
 export interface Chapter {
