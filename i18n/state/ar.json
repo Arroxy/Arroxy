@@ -11119,8 +11119,8 @@
         "subtitles": "ترجمة"
       },
       "review": "ok",
-      "back": "because subtitles have been selected",
-      "notes": "“لأن الترجمة اختيرت” gives the same reason without the bureaucratic “تم اختيار”."
+      "back": "because subtitles were selected",
+      "polished": true
     },
     "inactive.no_subtitle_languages": {
       "hash": "b882da019c7ba301",
@@ -11139,8 +11139,8 @@
         "profile": "ملف التعريف"
       },
       "review": "ok",
-      "back": "(Zero or another numbered count: # profiles set their own values: {profiles}. One: profile {profiles} sets its own value. Two: the two profiles {profiles} set their own values.)",
-      "notes": "Use “لا يعيّن أي ملف تعريف قيمته الخاصة” to express the zero count more idiomatically."
+      "back": "({count, plural, zero {No profile sets its own value} one {The profile {profiles} sets its own value} two {The two profiles {profiles} set their own two values} few {# profiles set their own values: {profiles}} many {# profiles set their own value: {profiles}} other {# profiles set their own value: ",
+      "polished": true
     },
     "notice.usage_reports_uses_unanswered": {
       "hash": "b392e965f7b3dae0",
@@ -11181,6 +11181,15 @@
       "meaning": "7bf27762c3d9af85",
       "review": "ok",
       "back": "{left} remains, approximately"
+    },
+    "inactive.no_sound_bitrate": {
+      "hash": "7faed8c6cc56a325",
+      "meaning": "c73ce92ff0e83a25",
+      "terms": {
+        "sound": "صوت"
+      },
+      "review": "ok",
+      "back": "Used only when audio is converted to MP3, M4A or Opus"
     },
     "value.DevicePref.lightTheme": {
       "hash": "56351a9f48f5344e",
@@ -23121,8 +23130,8 @@
         "profile": "ملف التعريف"
       },
       "review": "ok",
-      "back": "One other profile sets its own value / two other profiles set their own values / # other profiles set their own values, with {names} among those profiles",
-      "notes": "Use “لا يعيّن أي ملف تعريف آخر قيمته الخاصة” for a more idiomatic zero-count branch."
+      "back": "{count, plural, zero {No other profile sets its own value} one {One other profile sets its own value} two {Two other profiles set their own two values} few {# other profiles set their own values} many {# other profiles set their own value} other {# other profiles set their own value}}, and among the",
+      "polished": true
     },
     "choices.stays.subtitles": {
       "hash": "534bf9f28417b7d6",
@@ -23136,12 +23145,14 @@
     "choices.makeTheseDefaults": {
       "hash": "05bfd64e87efcf8a",
       "meaning": "902a4fd8b068b401",
+      "review": "ok",
+      "back": "{count, plural, zero {Set # options as defaults} one {Set this option as a default} two {Set these two options as defaults} few {Set these # options as defaults} many {Set these # options as defaults} other {Set these # options as defaults}}",
+      "notes": "Use «كإعدادين افتراضيين» in the dual branch so both parts of the label use the dual.",
+      "polished": true,
       "terms": {
         "choice": "خيار"
       },
-      "review": "ok",
-      "back": "{count, plural, zero {Set # options as defaults} one {Set this option as a default} two {Set these two options as defaults} few {Set these # options as defaults} many {Set these # options as defaults} other {Set these # options as defaults}}",
-      "notes": "Use «كإعدادين افتراضيين» in the dual branch so both parts of the label use the dual."
+      "objection": "It omits that the defaults are the person’s own, leaving their scope unclear on a profile page. (read back as: {count, plural, zero {Set # choices as defaults} one {Set this choice as a default} two {Set these two choices as two defaults} few {Set th"
     },
     "choices.makeTheseDefaultsHint": {
       "hash": "4408b0814e397cc3",

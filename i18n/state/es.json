@@ -12326,8 +12326,8 @@
         "file name": "nombre de archivo"
       },
       "review": "ok",
-      "back": "A file name is for downloading a single link, not for when you add several at once",
-      "notes": "Use parallel phrasing such as «se aplica al descargar un solo enlace» and «al agregar varios a la vez»."
+      "back": "A file name applies when downloading one link, not when adding several at once.",
+      "polished": true
     },
     "inactive.list_has_files": {
       "hash": "25418117e8198e95",
@@ -12522,8 +12522,8 @@
         "language": "idioma"
       },
       "review": "ok",
-      "back": "Used only with a subtitle language selected",
-      "notes": "“Solo se usa si se elige un idioma para los subtítulos” sounds more natural."
+      "back": "Used only if a subtitle language is picked.",
+      "polished": true
     },
     "cli.tree.othersSet": {
       "hash": "7fa82aefe95d0a11",
@@ -12573,6 +12573,15 @@
       "meaning": "7bf27762c3d9af85",
       "review": "ok",
       "back": "Time remaining: approx. {left}"
+    },
+    "inactive.no_sound_bitrate": {
+      "hash": "7faed8c6cc56a325",
+      "meaning": "c73ce92ff0e83a25",
+      "terms": {
+        "sound": "audio"
+      },
+      "review": "ok",
+      "back": "Used only when audio is converted to MP3, M4A or Opus."
     },
     "value.DevicePref.lightTheme": {
       "hash": "56351a9f48f5344e",
@@ -26268,8 +26277,8 @@
         "subtitles": "subtítulos"
       },
       "review": "ok",
-      "back": "It remains fixed here too: without this value, subtitles would be enabled or disabled",
-      "notes": "“Este valor también se conserva aquí” sounds more natural than “se queda fijado aquí”."
+      "back": "This value is also kept here: otherwise subtitles would turn on or off",
+      "polished": true
     },
     "choices.makeTheseDefaults": {
       "hash": "05bfd64e87efcf8a",

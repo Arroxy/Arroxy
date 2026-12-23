@@ -12322,8 +12322,8 @@
         "file name": "nome do arquivo"
       },
       "review": "ok",
-      "back": "The file name applies to downloading one link, not to when several are added at once",
-      "notes": "Use parallel phrasing such as «ao baixar por um único link» and «ao adicionar vários de uma vez»."
+      "back": "the file name applies when downloading through one link, not when adding several at once",
+      "polished": true
     },
     "inactive.list_has_files": {
       "hash": "25418117e8198e95",
@@ -12332,8 +12332,8 @@
         "list": "lista"
       },
       "review": "ok",
-      "back": "Unused for a list because every file in it needs its own name",
-      "notes": "Use «cada arquivo da lista precisa de um nome próprio» to smooth out «cada arquivo dela precisa ter seu próprio nome»."
+      "back": "Not used for a list because each file in the list needs its own name",
+      "polished": true
     },
     "inactive.named_beside": {
       "hash": "e3d9c08f7d281096",
@@ -12517,8 +12517,8 @@
         "language": "idioma"
       },
       "review": "ok",
-      "back": "Used only with a subtitle language selected",
-      "notes": "“Usado apenas quando um idioma de legenda é selecionado” is more natural than “com um idioma de legenda escolhido”."
+      "back": "Only used when a subtitle language is selected",
+      "polished": true
     },
     "cli.tree.othersSet": {
       "hash": "7fa82aefe95d0a11",
@@ -12527,8 +12527,8 @@
         "profile": "perfil"
       },
       "review": "ok",
-      "back": "(Profile {profiles} sets its own value / # profiles set their own values: {profiles})",
-      "notes": "Reserve singular agreement for the explicit =1 branch so zero can take plural agreement."
+      "back": "({count, plural, =1 {the profile {profiles} sets its own value} one {# profiles set their own values: {profiles}} many {# profiles set their own values: {profiles}} other {# profiles set their own values: {profiles}}})",
+      "polished": true
     },
     "notice.usage_reports_uses_unanswered": {
       "hash": "b392e965f7b3dae0",
@@ -12571,6 +12571,15 @@
       "review": "ok",
       "back": "Around {left} remains",
       "notes": "Use “cerca de {left} para terminar” so the wording works with singular and plural durations."
+    },
+    "inactive.no_sound_bitrate": {
+      "hash": "7faed8c6cc56a325",
+      "meaning": "c73ce92ff0e83a25",
+      "terms": {
+        "sound": "áudio"
+      },
+      "review": "ok",
+      "back": "Only used when audio is converted to MP3, M4A or Opus"
     },
     "value.DevicePref.lightTheme": {
       "hash": "56351a9f48f5344e",
@@ -26300,8 +26309,8 @@
         "profile": "perfil"
       },
       "review": "ok",
-      "back": "One other profile sets its own value / # other profiles set their own values, among them {names}",
-      "notes": "Use singular agreement only for =1 so zero can take plural agreement."
+      "back": "{count, plural, =1 {# other profile sets its own value} one {# other profiles set their own values} many {# other profiles set their own values} other {# other profiles set their own values}}, including {names}",
+      "polished": true
     },
     "choices.stays.subtitles": {
       "hash": "534bf9f28417b7d6",
@@ -26328,15 +26337,16 @@
         "profile": "perfil"
       },
       "review": "ok",
-      "back": "{choices}. Profiles that set no values of their own will use these.",
-      "notes": "Use «vão usar esses valores» for a more natural reference to the values just mentioned."
+      "back": "{choices}. Profiles that do not set their own values will use these values.",
+      "polished": true
     },
     "choices.madeTheseDefaults": {
       "hash": "4ba630e9c143edb3",
       "meaning": "b54443abad37bc34",
       "review": "ok",
-      "back": "Saved in your defaults: {choices}",
-      "notes": "Use «Salvo como seus padrões» for a more natural confirmation."
+      "back": "Saved as your defaults: {choices}",
+      "notes": "Use «Salvo nos seus padrões» for a more idiomatic confirmation.",
+      "polished": true
     },
     "done.sortLabel": {
       "hash": "bbb5b3d22d5d261b",

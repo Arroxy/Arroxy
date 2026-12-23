@@ -608,12 +608,13 @@
     "subtitles_off": "Używane tylko przy włączonych napisach",
     "no_subtitles": "Film nie ma napisów",
     "no_subtitle_languages": "Używane tylko, gdy wybrano język napisów",
+    "no_sound_bitrate": "Używane tylko przy konwersji dźwięku do MP3, M4A lub Opus",
     "no_chapters": "Film nie ma rozdziałów",
     "not_covered": "SponsorBlock nie obejmuje tej witryny",
     "on_a_part": "Nieużywane dla części filmu",
     "no_cut": "Używane tylko do wycinania części lub segmentów SponsorBlock",
     "no_convert_codec": "Używane tylko z kodekiem AV1, H.264 lub H.265",
-    "list_has_files": "Nieużywane w przypadku listy, bo każdy jej plik musi mieć własną nazwę",
+    "list_has_files": "Nie dotyczy listy, bo każdy plik na liście musi mieć własną nazwę",
     "named_beside": "Tutaj nieużywane: plik otrzymuje nazwę pliku, obok którego zostanie zapisany"
   },
   "editable": {
@@ -1445,7 +1446,7 @@
   },
   "fileName": {
     "taken": "Ta nazwa jest już zajęta w folderze, więc ten plik otrzyma numer.",
-    "cleaned": "Nazwa pliku nie może zawierać wszystkiego, co wpisano.",
+    "cleaned": "Nazwa pliku nie może zawierać wszystkich wpisanych przez Ciebie znaków.",
     "shortened": "Wpisany tekst był za długi na nazwę pliku."
   },
   "format": {

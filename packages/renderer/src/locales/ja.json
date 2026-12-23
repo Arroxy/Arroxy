@@ -839,7 +839,7 @@
     "makeValueDefault": "{value}を既定値にする",
     "makeDefaultHint": "この値を既定値に保存し、すべてのダウンロードで使用します",
     "makeDefaults": "これらを既定値にする",
-    "makeTheseDefaults": "{count, plural, other {この # 個の設定項目を既定値にする}}",
+    "makeTheseDefaults": "{count, plural, other {この # 個の設定項目を既定値に設定}}",
     "makeTheseDefaultsHint": "{choices}。独自の値を設定していないプロファイルでは、これらの値が使用されます。",
     "madeTheseDefaults": "既定値に保存しました：{choices}",
     "madeDefault": "既定値に保存しました",
@@ -852,10 +852,10 @@
     "profileSets": "{profile}が独自の値を設定しています：{value}",
     "profileSetsRow": "{profile}が独自の値を設定しています",
     "othersSet": "{count, plural, other {{names}が独自の値を設定しています}}",
-    "manySet": "{count, plural, other {ほかの # 件のプロファイルが独自の値を設定しています}}（{names}など）",
+    "manySet": "{count, plural, other {ほかに # 件のプロファイルが独自の値を設定しています}}（{names}など）",
     "stays": {
       "type_defaults": "ここでの設定が維持されます：ライブラリの種類の既定値では別の値になります",
-      "subtitles": "ここでの設定も維持されます：外すと、字幕のオンとオフが切り替わってしまいます"
+      "subtitles": "ここでの設定も維持されます：この値を保持しないと、字幕のオンとオフが切り替わってしまいます"
     },
     "asked": {
       "all": "すべて質問",

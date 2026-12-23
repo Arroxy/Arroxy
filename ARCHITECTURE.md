@@ -113,6 +113,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   One that sets a switch leaves the switches as set, and one that only names them turns subtitles on, where a switch already on says, else as files (`planner.ts`, `subtitlesNamedIn`).
   An answer that sets one switch and leaves files as suggested (`accepted`) keeps the files the question showed.
   A save to your defaults leaves a subtitle choice where it was set when a download would get other subtitles without it there, which the planner judges by resolving both ways (`subtitlesHeld`).
+  An edit that names languages, none included, also clears what its layer held against them: its switches set to off and its exact tracks (`subtitlesWrite`), so languages picked always come.
+  What all these choices come to is one fact, `subtitles` on the resolved languages, with the layer that decides and what taking the languages back gives: a client that read it from the switches would say Off where a newer core says German.
   An empty list of languages is none: nothing is made, whatever a switch says.
   The switch stays Automatic, its reason naming the layer, and a save writes it as a row of its own where the layer it goes to sets a switch that would otherwise hold over the languages.
   Why: a person who picks German wants German subtitles, whichever client they pick it in; a client that wrote the switch beside the languages would leave every other client, and every agent, with languages that do nothing.

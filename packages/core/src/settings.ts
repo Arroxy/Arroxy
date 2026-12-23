@@ -74,7 +74,7 @@ import { type OwnToolName, ownToolNames } from "./tools.ts";
 import { distance } from "./nearest.ts";
 import { clashKey } from "./names.ts";
 import type { EncoderNumbers } from "./media.ts";
-import { subtitlesHeld } from "./planner.ts";
+import { subtitleSays, subtitlesHeld, subtitlesWrite } from "./planner.ts";
 import { libraryTypes, shippedFor, shippedPlaces, STARTING_PROFILE } from "./shipped.ts";
 import { between, neighbours, type Ordered, placeIn, shippedOrder } from "./order.ts";
 import { bypasses } from "@arroxy/os/systemProxy";
@@ -372,7 +372,7 @@ const canon = (v: unknown): string =>
 const same = (a: unknown, b: unknown) => canon(a) === canon(b);
 
 // `null` clears the whole layer; inside, `null` unsets one choice.
-export const applyPatch = (base: Obj, patch: Obj | null): Obj => {
+const applyPatch = (base: Obj, patch: Obj | null): Obj => {
   if (patch === null) return {};
   const out: Record<string, unknown> = { ...base };
   for (const [k, v] of Object.entries(patch)) {
@@ -382,11 +382,17 @@ export const applyPatch = (base: Obj, patch: Obj | null): Obj => {
   }
   return out;
 };
-// The patch that takes `from` back to `to`.
+// The same, for a patch a person's edit or draft gives (`subtitlesWrite`).
+const applyEdit = (base: Obj, patch: Obj | null): Obj =>
+  applyPatch(base, patch === null ? null : subtitlesWrite(base, patch));
+// The patch that takes `from` back to `to`, said whole about subtitles, so
+// none of what `to` holds of them is cleared as it lands.
 const inverse = (from: Obj, to: Obj): Obj => {
   const out: Record<string, unknown> = {};
   for (const k of Object.keys(from)) if (!(k in to)) out[k] = null;
-  for (const [k, v] of Object.entries(to)) if (!same(from[k], v)) out[k] = v;
+  const subtitles = subtitleSays.some((k) => !same(from[k], to[k]));
+  for (const [k, v] of Object.entries(to))
+    if (!same(from[k], v) || (subtitles && subtitleSays.includes(k))) out[k] = v;
   return out;
 };
 
@@ -1148,15 +1154,15 @@ export const makeSettings = (
       let invalid: Array<string> = [];
       if (draft?.layer === "profile") {
         invalid = badInherit(now?.builtIn, draft.patch);
-        user = applyPatch(
+        user = applyEdit(
           user,
           draft.patch === null
             ? null
             : Object.fromEntries(Object.entries(draft.patch).filter(([k]) => !invalid.includes(k))),
         );
-      } else if (draft?.layer === "defaults") defaults = applyPatch(defaults, draft.patch);
+      } else if (draft?.layer === "defaults") defaults = applyEdit(defaults, draft.patch);
       else if (draft?.layer === "type_defaults")
-        types[draft.libraryType] = applyPatch(types[draft.libraryType] ?? {}, draft.patch);
+        types[draft.libraryType] = applyEdit(types[draft.libraryType] ?? {}, draft.patch);
       return {
         ...(now !== undefined || draft?.layer === "profile"
           ? { profile: resolveProfile(now?.builtIn, user) }
@@ -1467,7 +1473,7 @@ export const makeSettings = (
               Object.fromEntries(Object.entries(kept).filter(([k, v]) => !same(resolved[k], v))),
             );
       }
-      if (p["choices"] !== undefined) user = applyPatch(user, p["choices"] as Obj | null);
+      if (p["choices"] !== undefined) user = applyEdit(user, p["choices"] as Obj | null);
       const field = (f: "name" | "icon") =>
         reset ? undefined : p[f] === undefined ? before[f] : ((p[f] as string | null) ?? undefined);
       // A user's new profile its patch names none for is named by the core.
@@ -1634,7 +1640,7 @@ export const makeSettings = (
       const before = yield* choicesNow(key);
       const taken = copied === undefined ? before : applyPatch(before, copied);
       const after =
-        p["choices"] === undefined ? taken : applyPatch(taken, p["choices"] as Obj | null);
+        p["choices"] === undefined ? taken : applyEdit(taken, p["choices"] as Obj | null);
       const changed: Array<Path> = [];
       for (const k of new Set([...Object.keys(before), ...Object.keys(after)]))
         if (!same(before[k], after[k])) changed.push(["choices", k]);

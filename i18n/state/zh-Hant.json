@@ -13258,8 +13258,8 @@
         "file name": "檔案名稱"
       },
       "review": "ok",
-      "back": "The file name is for downloading from a single link and can’t be used to add several links at once",
-      "notes": "Use 「只能在下載單一連結時指定檔案名稱」 for a more natural opening."
+      "back": "A file name can be specified only when downloading a single link and cannot be used when adding several links at once.",
+      "polished": true
     },
     "inactive.list_has_files": {
       "hash": "25418117e8198e95",
@@ -13274,8 +13274,8 @@
       "hash": "e3d9c08f7d281096",
       "meaning": "6d12a4c9e4364cad",
       "review": "ok",
-      "back": "It doesn’t apply here: the file name matches that of the file it is paired with",
-      "notes": "Use 「檔案會沿用搭配檔案的名稱」 to make the comparison between the names explicit."
+      "back": "Doesn't apply here: the file will take the name of the file it goes with.",
+      "polished": true
     },
     "value.ChoiceKey.fileName": {
       "hash": "2442970c01064be9",
@@ -13293,8 +13293,8 @@
         "folder": "資料夾"
       },
       "review": "ok",
-      "back": "This name is already in use in the folder, so this file will get a number.",
-      "notes": "Use 「會在檔案名稱後加上編號」 for a more idiomatic description of the suffix."
+      "back": "That name is already used in the folder, so a number will be appended to the file name.",
+      "polished": true
     },
     "fileName.cleaned": {
       "hash": "632806a11ad630b6",
@@ -13504,6 +13504,15 @@
       "meaning": "7bf27762c3d9af85",
       "review": "ok",
       "back": "Approximately {left} remaining"
+    },
+    "inactive.no_sound_bitrate": {
+      "hash": "7faed8c6cc56a325",
+      "meaning": "c73ce92ff0e83a25",
+      "terms": {
+        "sound": "音訊"
+      },
+      "review": "ok",
+      "back": "Only used when audio is converted to MP3, M4A or Opus."
     },
     "value.DevicePref.lightTheme": {
       "hash": "56351a9f48f5344e",
@@ -27978,8 +27987,8 @@
         "profile": "預設集"
       },
       "review": "ok",
-      "back": "Another # profiles have their own settings, such as {names}",
-      "notes": "“另有 # 個預設集” is smoother when introducing the additional profiles."
+      "back": "{count, plural, other {# other profiles have their own setting}}, for example {names}.",
+      "polished": true
     },
     "choices.stays.subtitles": {
       "hash": "534bf9f28417b7d6",

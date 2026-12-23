@@ -12249,15 +12249,15 @@
         "list": "列表"
       },
       "review": "ok",
-      "back": "It isn’t used for lists because every file in one needs its own name",
-      "notes": "Use “不适用于列表” for a more idiomatic setting hint."
+      "back": "Doesn't apply to lists, since every file in a list needs its own name.",
+      "polished": true
     },
     "inactive.named_beside": {
       "hash": "e3d9c08f7d281096",
       "meaning": "6d12a4c9e4364cad",
       "review": "ok",
-      "back": "It isn’t used here: the file name matches that of its companion file",
-      "notes": "Use “此处不适用：文件会沿用配套文件的名称” to make the relationship read naturally."
+      "back": "Doesn't apply here: the file will use the name of the file it goes with.",
+      "polished": true
     },
     "value.ChoiceKey.fileName": {
       "hash": "2442970c01064be9",
@@ -12275,8 +12275,8 @@
         "folder": "文件夹"
       },
       "review": "ok",
-      "back": "This name is already taken in this folder, so this file gets a number.",
-      "notes": "Use “文件名会加上编号” to make the suffix explanation more idiomatic."
+      "back": "That name is already in use in this folder, so a number will be added to this file name.",
+      "polished": true
     },
     "fileName.cleaned": {
       "hash": "632806a11ad630b6",
@@ -12487,6 +12487,15 @@
       "review": "ok",
       "back": "Around {left} still to go",
       "notes": "Use “还剩约 {left}” for a more natural progress label."
+    },
+    "inactive.no_sound_bitrate": {
+      "hash": "7faed8c6cc56a325",
+      "meaning": "c73ce92ff0e83a25",
+      "terms": {
+        "sound": "音频"
+      },
+      "review": "ok",
+      "back": "Only used when audio is converted to MP3, M4A or Opus."
     },
     "value.DevicePref.lightTheme": {
       "hash": "56351a9f48f5344e",
@@ -26037,8 +26046,8 @@
         "subtitles": "字幕"
       },
       "review": "ok",
-      "back": "This value is kept here too: without it, subtitles would be turned on or off",
-      "notes": "“如果不保留该值，字幕就会开启或关闭” reads more smoothly than “没有它，字幕就会被开启或关闭”."
+      "back": "This value is retained here too: without it, subtitles would be enabled or disabled.",
+      "polished": true
     },
     "choices.makeTheseDefaults": {
       "hash": "05bfd64e87efcf8a",

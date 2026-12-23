@@ -2263,6 +2263,10 @@
       "text": "Used only with a subtitle language picked",
       "note": "Note beside a setting that turns subtitles on, explaining it does nothing because the list of subtitle languages is empty."
     },
+    "no_sound_bitrate": {
+      "text": "Used only where the sound is converted to MP3, M4A or Opus",
+      "note": "Note beside the audio bitrate setting explaining it does nothing because the audio file type picked keeps the sound as the site serves it, or has no bitrate, as FLAC and WAV."
+    },
     "no_chapters": {
       "text": "The video has no chapters",
       "note": "Note beside a setting explaining it does nothing because the video being downloaded has no chapters (named sections)."

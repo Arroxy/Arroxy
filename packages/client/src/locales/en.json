@@ -615,6 +615,7 @@
     "subtitles_off": "Used only when subtitles are on",
     "no_subtitles": "The video has no subtitles",
     "no_subtitle_languages": "Used only with a subtitle language picked",
+    "no_sound_bitrate": "Used only where the sound is converted to MP3, M4A or Opus",
     "no_chapters": "The video has no chapters",
     "not_covered": "SponsorBlock doesn't cover this site",
     "on_a_part": "Not used for a part of the video",

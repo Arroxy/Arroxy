@@ -608,12 +608,13 @@
     "subtitles_off": "Vale solo con i sottotitoli attivi",
     "no_subtitles": "Il video non ha sottotitoli",
     "no_subtitle_languages": "Usato solo se è stata scelta una lingua dei sottotitoli",
+    "no_sound_bitrate": "Usato solo se l'audio viene convertito in MP3, M4A o Opus",
     "no_chapters": "Il video non ha capitoli",
     "not_covered": "SponsorBlock non copre questo sito",
     "on_a_part": "Non usato se scarichi solo una parte del video",
     "no_cut": "Usato solo per tagliare una parte o i segmenti di SponsorBlock",
     "no_convert_codec": "Usato solo con AV1, H.264 o H.265 come codec video",
-    "list_has_files": "Non usato per un elenco, perché ogni suo file deve avere un nome diverso",
+    "list_has_files": "Non usato per un elenco, perché ogni file dell'elenco deve avere un nome diverso",
     "named_beside": "Non usato qui: il file prende il nome di quello a cui si affianca"
   },
   "editable": {
@@ -1446,7 +1447,7 @@
   "fileName": {
     "taken": "Questo nome è già in uso nella cartella, quindi a questo file viene aggiunto un numero.",
     "cleaned": "Un nome file non può contenere tutto ciò che hai digitato.",
-    "shortened": "Era troppo lungo per un nome file."
+    "shortened": "Il nome che hai digitato era troppo lungo per un file."
   },
   "format": {
     "kbps": "{n} kbit/s",

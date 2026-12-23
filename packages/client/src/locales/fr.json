@@ -608,6 +608,7 @@
     "subtitles_off": "Utilisé seulement si les sous-titres sont activés",
     "no_subtitles": "La vidéo n'a pas de sous-titres",
     "no_subtitle_languages": "Utilisé seulement si une langue de sous-titres est choisie",
+    "no_sound_bitrate": "Utilisé seulement si l'audio est converti en MP3, M4A ou Opus",
     "no_chapters": "La vidéo n'a pas de chapitres",
     "not_covered": "SponsorBlock ne couvre pas ce site",
     "on_a_part": "Non utilisé pour une partie de la vidéo",
@@ -1444,7 +1445,7 @@
     }
   },
   "fileName": {
-    "taken": "Ce nom est déjà pris dans le dossier, ce fichier reçoit donc un numéro.",
+    "taken": "Ce nom est déjà pris dans le dossier, un numéro est donc ajouté au nom du fichier.",
     "cleaned": "Un nom de fichier ne peut pas contenir tout ce que vous avez saisi.",
     "shortened": "Votre saisie était trop longue pour un nom de fichier."
   },

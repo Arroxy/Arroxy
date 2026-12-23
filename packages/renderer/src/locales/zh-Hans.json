@@ -855,7 +855,7 @@
     "manySet": "{count, plural, other {另有 # 个预设自行设定}}，例如 {names}",
     "stays": {
       "type_defaults": "此值仍保留在这里：你的媒体库类型的默认值与此不同",
-      "subtitles": "此值也保留在这里：没有它，字幕就会被开启或关闭"
+      "subtitles": "此值也保留在这里：如果不保留该值，字幕就会开启或关闭"
     },
     "asked": {
       "all": "全部待提问",

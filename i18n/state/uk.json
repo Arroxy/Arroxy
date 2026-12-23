@@ -10987,8 +10987,8 @@
         "list": "список"
       },
       "review": "ok",
-      "back": "Unused for a list: every file in it needs its own name",
-      "notes": "Use «кожному файлу в списку потрібне власне ім’я» to avoid the stiff «кожному його файлу»."
+      "back": "Unused for the list: each file in it needs its own name.",
+      "polished": true
     },
     "inactive.named_beside": {
       "hash": "e3d9c08f7d281096",
@@ -11223,6 +11223,15 @@
       "meaning": "7bf27762c3d9af85",
       "review": "ok",
       "back": "Close to {left} remains"
+    },
+    "inactive.no_sound_bitrate": {
+      "hash": "7faed8c6cc56a325",
+      "meaning": "c73ce92ff0e83a25",
+      "terms": {
+        "sound": "звук"
+      },
+      "review": "ok",
+      "back": "Used only when the audio is converted to MP3, M4A or Opus."
     },
     "value.DevicePref.lightTheme": {
       "hash": "56351a9f48f5344e",
@@ -23198,8 +23207,8 @@
         "subtitles": "субтитри"
       },
       "review": "ok",
-      "back": "It stays set here too: without this value, subtitles would turn on or off",
-      "notes": "“Це значення зберігається й тут” is a more natural way to say the value is kept here."
+      "back": "This value also stays here: without it, subtitles would turn on or off.",
+      "polished": true
     },
     "choices.makeTheseDefaults": {
       "hash": "05bfd64e87efcf8a",
@@ -23208,8 +23217,8 @@
         "choice": "параметр"
       },
       "review": "ok",
-      "back": "{count, plural, =1 {Make this setting the default} one {Make these # settings the defaults} few {Make these # settings the defaults} many {Make these # settings the defaults} other {Make these # settings the defaults}}",
-      "notes": "Avoid the agreement clash in «ці 21 параметр» by using «Зробити вибрані параметри (#) типовими» in the counted branches."
+      "back": "{count, plural, =1 {Make this choice the default} one {Make these choices (#) the defaults} few {Make these choices (#) the defaults} many {Make these choices (#) the defaults} other {Make these choices (#) the defaults}}",
+      "polished": true
     },
     "choices.makeTheseDefaultsHint": {
       "hash": "4408b0814e397cc3",

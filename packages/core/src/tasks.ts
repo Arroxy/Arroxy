@@ -240,6 +240,7 @@ import {
   sampleItem,
   sampleOffer,
   subtitleLanguages,
+  subtitlesWrite,
   walkKeys,
   strip,
   subtitlesHeld,
@@ -1188,6 +1189,9 @@ const applyPatch = (base: Obj, patch: Obj | null): Obj => {
   }
   return out;
 };
+// A person's patch of a layer holding `base`, whole (`subtitlesWrite`).
+const edited = (base: Obj, patch: Obj | null) =>
+  patch === null ? null : subtitlesWrite(base, patch);
 const changedKeys = (a: Obj, b: Obj) =>
   [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => !same(a[k], b[k]));
 
@@ -2545,8 +2549,8 @@ export const makeTasks = (
       const drafted = (l: OwnLayer, here: boolean): OwnLayer =>
         here && draft !== undefined
           ? {
-              values: nonEmpty(applyPatch(l.values ?? {}, draft)),
-              saved: unmarked(l.saved, writtenKeys(l.values ?? {}, draft)),
+              values: nonEmpty(applyPatch(l.values ?? {}, edited(l.values ?? {}, draft))),
+              saved: unmarked(l.saved, writtenKeys(l.values ?? {}, edited(l.values ?? {}, draft))),
             }
           : l;
       return {
@@ -10342,7 +10346,8 @@ export const makeTasks = (
   // changes, and those whose marker it drops, which are the
   // download's own again.  `readingFor(r)`: the subset whose value changes
   // for a task reading as `r`, as its started steps judge them.
-  const writeOf = (before: Obj, write: Obj | null, saved: Saved | undefined) => {
+  const writeOf = (before: Obj, given: Obj | null, saved: Saved | undefined) => {
+    const write = edited(before, given);
     const after = applyPatch(before, write);
     const left = unmarked(saved, writtenKeys(before, write));
     const freed = Object.keys(saved ?? {}).filter((k) => left?.[k] === undefined);
@@ -13381,6 +13386,7 @@ export const makeTasks = (
             ...(s === undefined ? {} : { step: s }),
             ...(r.asked === undefined ? {} : { asked: { layer: r.asked.layer } }),
             ...(r.pending === undefined ? {} : { pending: r.pending }),
+            ...(r.subtitles === undefined ? {} : { subtitles: r.subtitles }),
             ...(r.beneath === undefined
               ? {}
               : {
@@ -15764,6 +15770,13 @@ export const makeTasks = (
         blind.choices[k]?.pending === true ? { ...c, pending: true as const } : c,
       ]),
     );
+    // Over no item, what is planned is the layers themselves, which a list reads too: what its
+    // walk would read stands beside the sample's own choices.
+    if (known.item === undefined)
+      for (const k of walkKeys) {
+        const walks = blind.choices[k];
+        if (walks !== undefined) choices[k] = walks;
+      }
     return { plan: { ...plan, choices }, offer, type };
   };
 

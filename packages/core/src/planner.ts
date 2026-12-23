@@ -51,7 +51,7 @@ import {
   type Pick,
   type Range,
 } from "@arroxy/engine/values";
-import { kindActs, moving, partKindsOf, timed } from "./kindUses.ts";
+import { kindActs, madeKinds, moving, partKindsOf, timed } from "./kindUses.ts";
 import { containerFor, fits, mp4First, soundCodecFor, type VideoContainer } from "./containers.ts";
 import { filledChapters, mapSpan } from "./media-cuts.ts";
 import { codecLabels, nameAs, type Segment, typedName } from "./names.ts";
@@ -387,6 +387,18 @@ const notBuiltValues: { readonly [key: string]: ReadonlyArray<unknown> } = {
 export const isBuilt = (choice: string, value?: unknown) =>
   builtChoices.has(choice) && notBuiltValues[choice]?.includes(value) !== true;
 
+// What every choice about subtitles comes to: `off`, or their languages.
+// `tracks`: exact tracks stand in for the languages.  `layer`: the first,
+// from the download down, that says whether subtitles come or in which
+// languages; `shipped` where none does.
+export interface SubtitlesGot {
+  readonly value: unknown;
+  readonly tracks?: true;
+  readonly layer: LayerCode;
+  readonly listTask?: string;
+  readonly source: Source;
+}
+
 // One resolved choice, as `plan` and `get` report it.  `value` is absent
 // when this core doesn't act on the choice yet (`not_built`).  `beneath` is
 // what the next layer down gives, for a value a layer above the shipped
@@ -403,6 +415,8 @@ export interface Choice {
   // The highest layer naming it holds `none`: no value, whatever the
   // layers below give (`beneath`, what unsetting it gives).
   readonly none?: true;
+  // On `subtitles.languages` alone: what the subtitles come to.
+  readonly subtitles?: SubtitlesGot & { readonly beneath?: SubtitlesGot };
   readonly beneath?: Resolved<unknown>;
   // A question asks it; the value, layer and source above are then its
   // preselection.  `layer`: the one that set `ask` or `"*": "ask"`; `why`,
@@ -621,6 +635,8 @@ const giversOf = (
 // hide the ones a layer below names.
 const subtitleSwitches: ReadonlyArray<string> = ["extras.subtitles", "embed.subtitles"];
 const subtitleNames: ReadonlyArray<string> = ["subtitles.languages", "subtitles.tracks"];
+/** The choices that say whether subtitles come, where, and in which languages. */
+export const subtitleSays: ReadonlyArray<string> = [...subtitleNames, ...subtitleSwitches];
 const subtitlesNamedIn = (levels: ReadonlyArray<Level>): Level | undefined => {
   const speaks = (keys: ReadonlyArray<string>, l: Level) =>
     keys.some((k) => gives(k, l.values?.[k]));
@@ -643,6 +659,69 @@ const subtitlesNamedIn = (levels: ReadonlyArray<Level>): Level | undefined => {
     return undefined;
   // Where a switch is on already, the subtitles go where it says.
   return subtitleSwitches.some((k) => giversOf(levels, k)[0]?.value === true) ? undefined : top;
+};
+// What the choices about subtitles come to in `levels`, and `beneath`, what
+// unsetting the languages and exact tracks gives where the layer that decides
+// names either.  `kind`: what the download makes, where a layer says it: an
+// audio file has none, and a download of subtitles alone always some.
+const subtitlesIn = (
+  levels: ReadonlyArray<Level>,
+  kind: unknown,
+): NonNullable<Choice["subtitles"]> => {
+  const read = (ls: ReadonlyArray<Level>): SubtitlesGot & { readonly at: number } => {
+    const top = (key: string) => giversOf(ls, key)[0]?.value;
+    const at = ls.findIndex(
+      (l) =>
+        l.layer !== "started" &&
+        l.layer !== "shipped" &&
+        subtitleSays.some((k) => gives(k, l.values?.[k])),
+    );
+    const by = ls[at];
+    const tracks = top("subtitles.tracks") !== undefined;
+    const languages = top("subtitles.languages") ?? "auto";
+    const come =
+      (kind === "subtitles" ||
+        subtitleSwitches.some((k) => top(k) === true) ||
+        subtitlesNamedIn(ls) !== undefined) &&
+      (tracks || !same(languages, [])) &&
+      !(madeKinds.includes(kind as Made) && !kindActs("subtitles.languages", kind as Made));
+    return {
+      at,
+      value: come ? languages : "off",
+      ...(come && tracks ? { tracks: true as const } : {}),
+      layer: by?.layer ?? "shipped",
+      ...(by?.listTask === undefined ? {} : { listTask: by.listTask }),
+      source:
+        by?.source(subtitleSays.find((k) => gives(k, by.values?.[k])) ?? "subtitles.languages") ??
+        "automatic",
+    };
+  };
+  const { at, ...now } = read(levels);
+  const by = levels[at];
+  if (by === undefined) return now;
+  if (!subtitleNames.some((k) => gives(k, by.values?.[k]))) return now;
+  const values = Object.fromEntries(
+    Object.entries(by.values ?? {}).filter(([k]) => !subtitleNames.includes(k)),
+  );
+  const { at: _, ...beneath } = read(levels.with(at, { ...by, values }));
+  return { ...now, beneath };
+};
+/**
+ * `patch`, an edit of a layer holding `base`, with what naming subtitles
+ * takes back: languages named, none included, clear the layer's own exact
+ * tracks, and languages or exact tracks its switches set to off, each unless
+ * the patch says it.  So languages picked always come, over a profile whose
+ * switches are off too.  Unsetting them clears nothing else.
+ */
+export const subtitlesWrite = (base: Obj, patch: Obj): Obj => {
+  const names = (k: string) => patch[k] !== null && gives(k, patch[k]);
+  const cleared = [
+    ...(subtitleNames.some(names) ? subtitleSwitches.filter((k) => base[k] === false) : []),
+    ...(names("subtitles.languages") ? ["subtitles.tracks"] : []),
+  ].filter((k) => base[k] !== undefined && patch[k] === undefined);
+  return cleared.length === 0
+    ? patch
+    : { ...patch, ...Object.fromEntries(cleared.map((k) => [k, null])) };
 };
 /**
  * The choices among `rows` that stay where they are set though your defaults
@@ -900,6 +979,7 @@ export type InactiveWhy =
         | "subtitles_off"
         | "no_subtitles"
         | "no_subtitle_languages"
+        | "no_sound_bitrate"
         | "not_covered"
         | "on_a_part"
         | "no_cut"
@@ -1933,6 +2013,9 @@ export interface Acts {
   readonly convertible: boolean; // quality.codec names a codec Convert makes
   readonly converting: boolean; // convert.missing is on, or asked
   readonly embedCover: boolean; // embed.cover is on, or asked
+  // An audio file's type is one its sound is encoded for at a bitrate, or
+  // asked.  A video's sound follows its picture's file, so there it may be.
+  readonly soundBitrate: boolean;
   readonly chapters: boolean; // the item has two chapters or more, which Split splits it into
   readonly splitting: boolean; // split.chapters is on, or asked
   // The part kinds the output takes (`under`): a container choice acts on
@@ -1974,6 +2057,8 @@ export const actsOn = (key: string, made: Made, on: Acts): boolean => {
     // file stay as served.
     case "cover.shape":
       return on.embedCover;
+    case "audioBitrate":
+      return made !== "audio" || on.soundBitrate;
     case "split.chapters":
       return on.chapters;
     case "split.keepWhole":
@@ -2021,6 +2106,7 @@ const inactiveWhy = (key: string, made: Made, on: Acts): InactiveWhy => {
       ? { code: "no_convert_codec" }
       : { code: "needs_choice", params: { choice: "convert.missing" } };
   if (key === "cover.shape") return { code: "needs_choice", params: { choice: "embed.cover" } };
+  if (key === "audioBitrate") return { code: "no_sound_bitrate" };
   if (key.startsWith("split."))
     return !on.chapters
       ? { code: "no_chapters" }
@@ -2049,6 +2135,8 @@ type Switched = Omit<Acts, "sponsorBlock" | "subtitles" | "noLanguages" | "chapt
 };
 // The codecs Convert makes, by `quality.codec`'s values.
 export const convertTargets = { h264: "h264", h265: "hevc", av1: "av1" } as const;
+// Whether an audio file of this type (`container.audio`) has its sound encoded at a bitrate.
+const hasBitrate = (type: unknown) => type === "m4a" || type === "mp3" || type === "opus";
 const convertible = (v: unknown) => typeof v === "string" && Object.hasOwn(convertTargets, v);
 /**
  * The codec Convert makes the picture of an output `made` in, under these
@@ -2124,6 +2212,10 @@ const switches: {
     sets: (v) => ({ converting: v === true }),
     affects: (k) => k === "convert.quality" || k === "convert.speed",
   },
+  "container.audio": {
+    sets: (v) => ({ soundBitrate: hasBitrate(v) }),
+    affects: (k) => k === "audioBitrate",
+  },
   "embed.cover": { sets: (v) => ({ embedCover: v === true }), affects: (k) => k === "cover.shape" },
   "split.chapters": {
     sets: (v) => ({ splitting: v === true }),
@@ -2138,6 +2230,7 @@ const switchedBy = (value: (key: string) => unknown): Switched =>
     section: false,
     sponsorBlockOn: false,
     sponsorBlockCuts: false,
+    soundBitrate: false,
     subtitleFiles: false,
     embedSubtitles: false,
     exactTracks: false,
@@ -2609,6 +2702,12 @@ const resolveAll = (layers: Layers, offer: Offer | undefined, known: Known): Pla
       step: readerOf("extras.subtitles")!,
       ...(pending && typeBound.has(namer.layer) ? { pending: true as const } : {}),
     };
+  const languages = choices["subtitles.languages"];
+  if (languages !== undefined)
+    choices["subtitles.languages"] = {
+      ...languages,
+      subtitles: subtitlesIn(levels, choices["kind"]?.value),
+    };
   // Item or list acts only on a link that names both.
   const both = known.names === undefined || known.names === "both";
   if (!both) delete choices["itemOrList"];
@@ -3046,6 +3145,8 @@ const resolveAll = (layers: Layers, offer: Offer | undefined, known: Known): Pla
     converting:
       value("convert.missing") === true || choices["convert.missing"]?.asked !== undefined,
     embedCover: value("embed.cover") === true || choices["embed.cover"]?.asked !== undefined,
+    soundBitrate:
+      hasBitrate(value("container.audio")) || choices["container.audio"]?.asked !== undefined,
     chapters: hasChapters(kept, range),
     splitting: value("split.chapters") === true || choices["split.chapters"]?.asked !== undefined,
   };

@@ -13224,8 +13224,8 @@
         "list": "lista"
       },
       "review": "ok",
-      "back": "Unused for a list, because each of its files must have its own name",
-      "notes": "Use „Nie dotyczy listy, bo każdy plik na liście musi mieć własną nazwę” for a smoother hint."
+      "back": "Does not apply to a list because every file on the list needs its own name.",
+      "polished": true
     },
     "inactive.named_beside": {
       "hash": "e3d9c08f7d281096",
@@ -13258,8 +13258,8 @@
         "file name": "nazwa pliku"
       },
       "review": "ok",
-      "back": "A file name can’t contain everything that was entered.",
-      "notes": "Address the user directly in the informal singular, keeping the reference to what they entered."
+      "back": "The file name cannot contain all of the characters you entered.",
+      "polished": true
     },
     "fileName.shortened": {
       "hash": "063bb42951e5ae10",
@@ -13459,6 +13459,15 @@
       "meaning": "7bf27762c3d9af85",
       "review": "ok",
       "back": "Around {left} until completion"
+    },
+    "inactive.no_sound_bitrate": {
+      "hash": "7faed8c6cc56a325",
+      "meaning": "c73ce92ff0e83a25",
+      "terms": {
+        "sound": "dźwięk"
+      },
+      "review": "ok",
+      "back": "Only used when converting the audio to MP3, M4A or Opus."
     },
     "value.DevicePref.lightTheme": {
       "hash": "56351a9f48f5344e",
@@ -27998,8 +28007,8 @@
       "hash": "4ba630e9c143edb3",
       "meaning": "b54443abad37bc34",
       "review": "ok",
-      "back": "Saved in the default settings: {choices}",
-      "notes": "Use «w twoich ustawieniach domyślnych» to keep the direct address in the confirmation."
+      "back": "Saved to your default settings: {choices}",
+      "polished": true
     },
     "done.sortLabel": {
       "hash": "bbb5b3d22d5d261b",

@@ -550,7 +550,7 @@
     "built_in_profile_key": "{prefix} ile başlayan anahtarlar Arroxy'nin yerleşik profilleridir",
     "inherit_needs_built_in_value": "inherit yalnızca yerleşik profilin belirlediği bir değere yerini bırakır",
     "none_one_link": "none, birden çok bağlantı eklenirken değil, tek bir bağlantı indirilirken bir seçeneği kapatır",
-    "file_name_one_link": "dosya adı tek bir bağlantının indirmesi içindir, birden çok bağlantı eklenirken kullanılamaz",
+    "file_name_one_link": "dosya adı tek bir bağlantıdan yapılan indirme içindir, birden çok bağlantı eklenirken kullanılamaz",
     "template_unmatched_close": "Eşi olmayan bir '}'",
     "template_unmatched_open": "Eşi olmayan bir '{'",
     "template_illegal_character": "{character}, hiçbir dosya adında bulunamaz",
@@ -608,6 +608,7 @@
     "subtitles_off": "Yalnızca altyazı açıkken kullanılır",
     "no_subtitles": "Videoda altyazı yok",
     "no_subtitle_languages": "Yalnızca bir altyazı dili seçildiğinde kullanılır",
+    "no_sound_bitrate": "Yalnızca ses MP3, M4A veya Opus biçimine dönüştürüldüğünde kullanılır",
     "no_chapters": "Videoda bölüm yok",
     "not_covered": "SponsorBlock bu siteyi kapsamıyor",
     "on_a_part": "Videonun bir parçası için kullanılmaz",
@@ -1444,7 +1445,7 @@
     }
   },
   "fileName": {
-    "taken": "Bu ad klasörde zaten kullanılıyor, bu yüzden bu dosyaya bir numara eklenir.",
+    "taken": "Bu ad klasörde zaten kullanılıyor, bu yüzden bu dosyanın adına bir numara eklenir.",
     "cleaned": "Yazdığınız bazı karakterler dosya adında kullanılamaz.",
     "shortened": "Yazdığınız ad, dosya adı için çok uzundu."
   },

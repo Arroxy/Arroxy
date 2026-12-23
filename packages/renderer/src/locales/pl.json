@@ -841,7 +841,7 @@
     "makeDefaults": "Ustaw je jako domyślne",
     "makeTheseDefaults": "{count, plural, one {Ustaw tę opcję jako domyślną} few {Ustaw te # opcje jako domyślne} many {Ustaw te # opcji jako domyślne} other {Ustaw te # opcji jako domyślne}}",
     "makeTheseDefaultsHint": "{choices}. Profile, które nie mają własnych wartości, będą używać tych.",
-    "madeTheseDefaults": "Zapisano w ustawieniach domyślnych: {choices}",
+    "madeTheseDefaults": "Zapisano w Twoich ustawieniach domyślnych: {choices}",
     "madeDefault": "Zapisano w ustawieniach domyślnych",
     "useMyDefault": "Użyj ustawień domyślnych",
     "useMyDefaultHint": "Zastąp wartość wbudowaną w ten profil Twoimi ustawieniami domyślnymi",

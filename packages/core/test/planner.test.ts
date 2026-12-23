@@ -862,6 +862,34 @@ describe("naming subtitle languages turns subtitles on", () => {
     expect(placesOf(l)).toBe(where);
   });
 
+  // What every client's Subtitles row reads: never worked out from the switches.
+  it.each<[string, Draft, Record<string, unknown>]>([
+    [
+      "a profile that only wants them inside",
+      { profile: profileOf({ "embed.subtitles": true }) },
+      { value: "auto", layer: "profile" },
+    ],
+    [
+      "German named over nothing",
+      { add: german },
+      { value: ["de"], layer: "add", beneath: { value: "off", layer: "shipped" } },
+    ],
+    [
+      "none, over a profile that names German",
+      { profile: profileOf(german), add: { "subtitles.languages": [] } },
+      { value: "off", layer: "add", beneath: { value: ["de"], layer: "profile" } },
+    ],
+    [
+      "a download that switches off its profile's German",
+      { profile: profileOf(german), add: off },
+      { value: "off", layer: "add" },
+    ],
+  ])("the languages say what the subtitles come to: %s", (_, l, got) => {
+    const { choices, inactive } = extra({ ...l, add: { kind: "video", ...l.add } });
+    const languages = choices["subtitles.languages"] ?? inactive?.["subtitles.languages"]?.choice;
+    expect(languages?.subtitles).toMatchObject(got);
+  });
+
   // A save writes the rows into one layer, where a switch the profile holds
   // would beat the languages the download named over it.
   it("a save of German named over a profile with subtitles off gives subtitles where it is saved", () => {

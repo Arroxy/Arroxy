@@ -837,6 +837,17 @@ it.effect(
     }),
 );
 
+// As a profile brought over from old Arroxy holds it.
+it.effect("a language picked in a profile whose subtitles are switched off turns them on", () =>
+  Effect.gen(function* () {
+    const { profile, record } = yield* setup;
+    const off = { "extras.subtitles": false, "embed.subtitles": false };
+    yield* profile("mine", { new: true, name: "Mine", choices: off });
+    yield* profile("mine", { choices: { "subtitles.languages": ["de"] } });
+    expect((yield* record("mine")).spec.choices).toEqual({ "subtitles.languages": ["de"] });
+  }),
+);
+
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
 it.effect.each<
   readonly [

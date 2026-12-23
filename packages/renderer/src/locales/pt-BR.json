@@ -840,8 +840,8 @@
     "makeDefaultHint": "Usar este valor em todos os downloads, salvando-o nos seus padrões",
     "makeDefaults": "Definir como seus padrões",
     "makeTheseDefaults": "{count, plural, =1 {Definir esta opção como padrão} one {Definir # opção como padrão} many {Definir # de opções como padrão} other {Definir estas # opções como padrão}}",
-    "makeTheseDefaultsHint": "{choices}. Os perfis que não definem valores próprios vão usar estes.",
-    "madeTheseDefaults": "Salvo nos seus padrões: {choices}",
+    "makeTheseDefaultsHint": "{choices}. Os perfis que não definem valores próprios vão usar esses valores.",
+    "madeTheseDefaults": "Salvo como seus padrões: {choices}",
     "madeDefault": "Salvo nos seus padrões",
     "useMyDefault": "Seguir seus padrões",
     "useMyDefaultHint": "Usar seus padrões no lugar do valor definido neste perfil",
@@ -852,7 +852,7 @@
     "profileSets": "{profile} define seu próprio valor: {value}",
     "profileSetsRow": "{profile} define seu próprio valor",
     "othersSet": "{count, plural, =1 {{names} define seu próprio valor} one {{names} definem seus próprios valores} many {{names} definem seus próprios valores} other {{names} definem seus próprios valores}}",
-    "manySet": "{count, plural, one {# outro perfil define seu próprio valor} many {# de outros perfis definem seus próprios valores} other {# outros perfis definem seus próprios valores}}, entre eles {names}",
+    "manySet": "{count, plural, =1 {# outro perfil define seu próprio valor} one {# outros perfis definem seus próprios valores} many {# de outros perfis definem seus próprios valores} other {# outros perfis definem seus próprios valores}}, entre eles {names}",
     "stays": {
       "type_defaults": "Continua definido aqui: os padrões do seu tipo de biblioteca definem outro valor",
       "subtitles": "Continua definido aqui também: sem este valor, as legendas seriam ativadas ou desativadas"

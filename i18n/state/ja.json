@@ -12147,8 +12147,8 @@
         "file name": "ファイル名"
       },
       "review": "ok",
-      "back": "A file name is given to the download from one link and can’t be used to add multiple links",
-      "notes": "Use 「リンクが1つのときだけファイル名を指定できます」 as the opening for a more natural explanation."
+      "back": "A file name can be specified only when there is a single link and cannot be used when adding several links.",
+      "polished": true
     },
     "inactive.list_has_files": {
       "hash": "25418117e8198e95",
@@ -12163,8 +12163,9 @@
       "hash": "e3d9c08f7d281096",
       "meaning": "6d12a4c9e4364cad",
       "review": "ok",
-      "back": "This is not used here. The new file is saved in the same folder as the existing file, with a name that matches it.",
-      "notes": "Add a Japanese full stop at the end."
+      "back": "This is unused here. The new file is saved in the same folder as the existing file, with its name based on that file's name.",
+      "notes": "Shorten the second sentence to 「既存のファイル名に合わせて名前を付け、同じフォルダーに保存します。」",
+      "polished": true
     },
     "value.ChoiceKey.fileName": {
       "hash": "2442970c01064be9",
@@ -12390,6 +12391,15 @@
       "meaning": "7bf27762c3d9af85",
       "review": "ok",
       "back": "Roughly {left} remaining"
+    },
+    "inactive.no_sound_bitrate": {
+      "hash": "7faed8c6cc56a325",
+      "meaning": "c73ce92ff0e83a25",
+      "terms": {
+        "sound": "音声"
+      },
+      "review": "ok",
+      "back": "Used only when the audio is converted to MP3, M4A or Opus."
     },
     "value.DevicePref.lightTheme": {
       "hash": "56351a9f48f5344e",
@@ -25631,8 +25641,8 @@
         "profile": "プロファイル"
       },
       "review": "ok",
-      "back": "Another # profiles set their own values (such as {names})",
-      "notes": "「ほかに # 件のプロファイルが」 flows more naturally in this sentence."
+      "back": "{count, plural, other {# other profiles have set their own values}} (such as {names})",
+      "polished": true
     },
     "choices.stays.subtitles": {
       "hash": "534bf9f28417b7d6",
@@ -25641,8 +25651,9 @@
         "subtitles": "字幕"
       },
       "review": "ok",
-      "back": "The setting here is kept as well: removing it would end up toggling subtitles on or off",
-      "notes": "Use 「この値を保持しないと」 for 「外すと」 so the reader immediately knows what would be dropped."
+      "back": "The setting here will stay too: if this value is dropped, subtitles would switch on or off.",
+      "notes": "Use a full stop after 「維持されます」 to break up the explanation.",
+      "polished": true
     },
     "choices.makeTheseDefaults": {
       "hash": "05bfd64e87efcf8a",
@@ -25651,8 +25662,8 @@
         "choice": "設定項目"
       },
       "review": "ok",
-      "back": "{count, plural, other {Make these # setting items the default values}}",
-      "notes": "Use 「この#個の設定項目を既定値に設定」 for the compact button style."
+      "back": "{count, plural, other {Set these # choices as defaults}}",
+      "polished": true
     },
     "choices.makeTheseDefaultsHint": {
       "hash": "4408b0814e397cc3",

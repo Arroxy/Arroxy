@@ -12299,8 +12299,8 @@
         "file name": "bestandsnaam"
       },
       "review": "ok",
-      "back": "A file name applies to downloading one link, not to adding multiple links",
-      "notes": "Use ‘een download via één link’ to make the relationship read naturally."
+      "back": "a filename applies to a download via one link, not to adding several links",
+      "polished": true
     },
     "inactive.list_has_files": {
       "hash": "25418117e8198e95",
@@ -12309,8 +12309,8 @@
         "list": "lijst"
       },
       "review": "ok",
-      "back": "Unused for a list because each file needs a name of its own",
-      "notes": "Use ‘Geldt niet voor een lijst’ for a more idiomatic settings hint."
+      "back": "Doesn't apply to a list because each file needs its own name",
+      "polished": true
     },
     "inactive.named_beside": {
       "hash": "e3d9c08f7d281096",
@@ -12495,8 +12495,8 @@
         "language": "taal"
       },
       "review": "ok",
-      "back": "Only used if a subtitle language has been chosen",
-      "notes": "“Alleen van toepassing als er een taal voor de ondertiteling is gekozen” reads more naturally."
+      "back": "Only applies if a subtitle language has been chosen",
+      "polished": true
     },
     "cli.tree.othersSet": {
       "hash": "7fa82aefe95d0a11",
@@ -12546,6 +12546,15 @@
       "meaning": "7bf27762c3d9af85",
       "review": "ok",
       "back": "Still about {left} to go"
+    },
+    "inactive.no_sound_bitrate": {
+      "hash": "7faed8c6cc56a325",
+      "meaning": "c73ce92ff0e83a25",
+      "terms": {
+        "sound": "audio"
+      },
+      "review": "ok",
+      "back": "Used only if the audio is converted to MP3, M4A or Opus"
     },
     "value.DevicePref.lightTheme": {
       "hash": "56351a9f48f5344e",

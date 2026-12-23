@@ -25,6 +25,7 @@ import {
   annotate,
   checked,
   anyOf,
+  literal,
   arr,
   type Field,
   OwnJson,
@@ -387,6 +388,29 @@ const InvalidChoice = annotate(
 );
 // `value` is `none` where the highest layer naming the choice holds
 // `none`; so may `beneath`'s be, under a value a started step read.
+// What every choice about subtitles comes to, on `subtitles.languages`, so
+// no client works it out from the switches: `off`, or their languages as that
+// choice says them (`auto`, the add's language).  `tracks`: exact tracks
+// stand in for the languages.  `layer`, `source`: the first layer, from the
+// download down, that says whether subtitles come or in which languages.
+const subtitlesFields = {
+  value: anyOf([
+    literal("SubtitlesOff", "off", "No subtitles come with the download"),
+    choiceFields["subtitles.languages"],
+  ] as const),
+  tracks: opt(Yes),
+  layer: LayerCode,
+  listTask: opt(TaskId),
+  source: ChoiceSource,
+};
+const Subtitles = annotate(
+  struct({
+    ...subtitlesFields,
+    // What unsetting the languages and exact tracks gives, where that layer names either.
+    beneath: opt(struct(subtitlesFields)),
+  }),
+  { identifier: "Subtitles" },
+);
 const resolvedOf = <F extends Field>(f: F, none: boolean) => {
   const v = none ? anyOf([f, None]) : f;
   return struct({
@@ -407,6 +431,7 @@ const resolvedOf = <F extends Field>(f: F, none: boolean) => {
       }),
     ),
     pending: opt(Yes),
+    subtitles: opt(Subtitles), // on `subtitles.languages` alone
     own: opt(struct({ later: opt(v) })),
     editable: opt(Editable),
     inactive: opt(Inactive),

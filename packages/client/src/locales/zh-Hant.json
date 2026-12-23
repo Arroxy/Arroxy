@@ -550,7 +550,7 @@
     "built_in_profile_key": "以 {prefix} 開頭的鍵保留給 Arroxy 的內建預設集",
     "inherit_needs_built_in_value": "inherit 只會沿用內建預設集所設定的值",
     "none_one_link": "none 只能為單一連結的下載關閉選項，不能用於一次新增多個連結",
-    "file_name_one_link": "檔案名稱用於單一連結的下載，不能用於一次新增多個連結",
+    "file_name_one_link": "只能在下載單一連結時指定檔案名稱，不能用於一次新增多個連結",
     "template_unmatched_close": "不成對的 '}'",
     "template_unmatched_open": "不成對的 '{'",
     "template_illegal_character": "{character}，檔案名稱不能包含此字元",
@@ -608,13 +608,14 @@
     "subtitles_off": "僅在開啟字幕時使用",
     "no_subtitles": "此影片沒有字幕",
     "no_subtitle_languages": "僅在已選擇字幕語言時使用",
+    "no_sound_bitrate": "僅在音訊轉換為 MP3、M4A 或 Opus 時使用",
     "no_chapters": "此影片沒有章節",
     "not_covered": "SponsorBlock 未涵蓋此網站",
     "on_a_part": "只下載影片的一部分時不適用",
     "no_cut": "僅在剪出部分內容或剪除 SponsorBlock 片段時使用",
     "no_convert_codec": "僅在影片編解碼器為 AV1、H.264 或 H.265 時使用",
     "list_has_files": "不適用於清單，因為其中每個檔案都需要有自己的名稱",
-    "named_beside": "此處不適用：檔案名稱與其搭配的檔案一致"
+    "named_beside": "此處不適用：檔案會沿用搭配檔案的名稱"
   },
   "editable": {
     "changes_now": "立即變更",
@@ -1444,7 +1445,7 @@
     }
   },
   "fileName": {
-    "taken": "這個名稱在資料夾中已被使用，因此這個檔案會加上編號。",
+    "taken": "這個名稱在資料夾中已被使用，因此會在檔案名稱後加上編號。",
     "cleaned": "檔案名稱無法包含您輸入的所有內容。",
     "shortened": "輸入的名稱太長，無法作為檔案名稱。"
   },

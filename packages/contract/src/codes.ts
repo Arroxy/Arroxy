@@ -2733,6 +2733,7 @@ export const inactive = {
   subtitles_off: e("Used only while subtitles are embedded or saved as files"),
   no_subtitles: e("The item has no subtitles"),
   no_subtitle_languages: e("Used only with a subtitle language picked"),
+  no_sound_bitrate: e("Used only where the sound is converted to MP3, M4A or Opus"),
   no_chapters: e("The item has no chapters"),
   not_covered: e("SponsorBlock doesn't cover this site"),
   on_a_part: e("Not used for a part of the item"),

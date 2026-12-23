@@ -12127,8 +12127,8 @@
         "file name": "Dosya adı"
       },
       "review": "ok",
-      "back": "A file name is for the download of a single link and cannot be used when more than one link is being added",
-      "notes": "Use “tek bir bağlantıdan yapılan indirme” for an idiomatic description of the download."
+      "back": "A file name is for a download from one link and cannot be used while adding multiple links.",
+      "polished": true
     },
     "inactive.list_has_files": {
       "hash": "25418117e8198e95",
@@ -12161,8 +12161,8 @@
         "folder": "Klasör"
       },
       "review": "ok",
-      "back": "This name is already in use in the folder, so a number is added to this file.",
-      "notes": "Use “bu dosyanın adına bir numara eklenir” to make the wording natural for a file name suffix."
+      "back": "That name is already used in the folder, so a number is added to this file's name.",
+      "polished": true
     },
     "fileName.cleaned": {
       "hash": "632806a11ad630b6",
@@ -12249,6 +12249,15 @@
       "meaning": "7bf27762c3d9af85",
       "review": "ok",
       "back": "Approximately {left} remains"
+    },
+    "inactive.no_sound_bitrate": {
+      "hash": "7faed8c6cc56a325",
+      "meaning": "c73ce92ff0e83a25",
+      "terms": {
+        "sound": "Ses"
+      },
+      "review": "ok",
+      "back": "Only used when audio is converted to MP3, M4A or Opus."
     },
     "action.report_download": {
       "hash": "cb16e58a49fd77c4",
@@ -25520,8 +25529,8 @@
         "profile": "Profil"
       },
       "review": "ok",
-      "back": "Including {names}, # more profiles set their own values",
-      "notes": "Put the profile count first and keep the examples together at the end, for example “# profil daha kendi değerini belirler (ör. {names})”."
+      "back": "{count, plural, one {# more profile sets its own value} other {# more profiles set their own values}} (e.g. {names})",
+      "polished": true
     },
     "choices.stays.subtitles": {
       "hash": "534bf9f28417b7d6",
@@ -25530,8 +25539,8 @@
         "subtitles": "Altyazı"
       },
       "review": "ok",
-      "back": "It stays set here too: without this value, subtitles turn on or off",
-      "notes": "Use “Bu değer burada da korunur” for the more natural UI wording."
+      "back": "This value is kept here too: if it is dropped, subtitles will turn on or off.",
+      "polished": true
     },
     "done.sortLabel": {
       "hash": "bbb5b3d22d5d261b",

@@ -55,9 +55,11 @@ type Resolved = {
   readonly layer?: string;
   readonly source?: string;
   readonly inactive?: unknown;
-  readonly reason?: { readonly code: string };
   readonly beneath?: { readonly value?: unknown };
+  readonly subtitles?: Got & { readonly beneath?: Got };
 };
+/** What the subtitles come to, as the core says it: `off`, or their languages. */
+type Got = { readonly value: unknown; readonly layer: string };
 
 const icons: { readonly [k: string]: LucideIcon } = {
   kind: Clapperboard,
@@ -120,20 +122,17 @@ function useSettings(values: Draft, resolved: Choices | undefined, folders: numb
     const r = givenOf(choices[key]);
     // Arroxy's own value that doesn't act reads as the core's reason, where it gives one.
     const inactive = r === undefined ? choices[key]?.inactive : undefined;
-    // No subtitle languages resolved means none are downloaded.
-    const read = (v: unknown) =>
-      v === undefined && resolved && key === "subtitles.languages" ? [] : v;
+    // The subtitles read what the core says comes of every choice about them,
+    // none as the empty list that turns them off.
+    const got = key === "subtitles.languages" ? choices[key]?.subtitles : undefined;
+    const read = (v: unknown) => (v === "off" ? [] : v);
     // What the profile gives it: beneath the paste's own value, where the plan has it.
-    const profiles = read(r?.layer === "add" ? r.beneath?.value : r?.value);
+    const given = got ?? r;
+    const profiles = read(given?.layer === "add" ? given.beneath?.value : given?.value);
     const mine = (values as { readonly [k: string]: unknown })[key];
-    // Subtitle languages turn subtitles on, so the profile's own are a change where it has them off.
-    const turnsOn =
-      key === "subtitles.languages" &&
-      (r?.inactive !== undefined ||
-        (r?.layer === "add" && choices["extras.subtitles"]?.reason?.code === "subtitle_languages"));
     // The profile's own value is no change, as after an Update made it the profile's.
-    const own = sets(values, key) && (turnsOn || !(r !== undefined && same(mine, profiles)));
-    const value = own ? mine : read(r?.value);
+    const own = sets(values, key) && !(given !== undefined && same(mine, profiles));
+    const value = own ? mine : read(given?.value);
     const offered = key === "folder" ? places : offeredValues(key);
     const all = [...offered, "ask"];
     const options = value === undefined || all.some((o) => same(o, value)) ? all : [value, ...all];
@@ -155,8 +154,7 @@ function useSettings(values: Draft, resolved: Choices | undefined, folders: numb
           : standalone(key, value, bare(value), name),
       options,
       optionText: bare,
-      pick: (v) =>
-        !turnsOn && same(v, profiles) ? without(values, key) : ({ ...values, [key]: v } as Draft),
+      pick: (v) => (same(v, profiles) ? without(values, key) : ({ ...values, [key]: v } as Draft)),
       reset: () => without(values, key),
     };
   };

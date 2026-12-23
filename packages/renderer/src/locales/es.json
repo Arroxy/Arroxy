@@ -855,7 +855,7 @@
     "manySet": "{count, plural, one {# perfil más fija su propio valor} many {# de perfiles más fijan su propio valor} other {# perfiles más fijan su propio valor}}, entre ellos {names}",
     "stays": {
       "type_defaults": "Se queda fijado aquí: los valores predeterminados de tu tipo de biblioteca dan otro valor",
-      "subtitles": "También se queda fijado aquí: sin este valor, los subtítulos se activarían o se desactivarían"
+      "subtitles": "Este valor también se conserva aquí: sin él, los subtítulos se activarían o se desactivarían"
     },
     "asked": {
       "all": "todas por preguntar",

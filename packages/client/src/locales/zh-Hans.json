@@ -608,13 +608,14 @@
     "subtitles_off": "仅在开启字幕时使用",
     "no_subtitles": "此视频没有字幕",
     "no_subtitle_languages": "仅在选择了字幕语言时使用",
+    "no_sound_bitrate": "仅在音频转换为 MP3、M4A 或 Opus 时使用",
     "no_chapters": "此视频没有章节",
     "not_covered": "SponsorBlock 不覆盖此网站",
     "on_a_part": "只下载视频的一部分时不使用",
     "no_cut": "仅在按时间范围剪出某个部分，或剪去 SponsorBlock 片段时使用",
     "no_convert_codec": "仅在视频编码为 AV1、H.264 或 H.265 时使用",
-    "list_has_files": "不用于列表，因为其中每个文件都需要有自己的名称",
-    "named_beside": "此处不使用：文件名与它所搭配的文件一致"
+    "list_has_files": "不适用于列表，因为其中每个文件都需要有自己的名称",
+    "named_beside": "此处不适用：文件会沿用所搭配文件的名称"
   },
   "editable": {
     "changes_now": "立即生效",
@@ -1444,7 +1445,7 @@
     }
   },
   "fileName": {
-    "taken": "该名称在此文件夹中已被占用，因此此文件会加上编号。",
+    "taken": "该名称在此文件夹中已被占用，因此此文件名会加上编号。",
     "cleaned": "文件名无法包含你输入的所有内容。",
     "shortened": "输入的名称太长，不能用作文件名。"
   },

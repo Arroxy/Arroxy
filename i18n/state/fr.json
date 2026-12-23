@@ -12355,8 +12355,9 @@
         "folder": "dossier"
       },
       "review": "ok",
-      "back": "This name is already taken in the folder, so this file gets a number.",
-      "notes": "Use « un numéro est donc ajouté au nom du fichier » for a more idiomatic explanation of the suffix."
+      "back": "This name is already taken in the folder, so a number is added to the filename.",
+      "notes": "Split the two clauses into short sentences or join them with clearer punctuation.",
+      "polished": true
     },
     "fileName.cleaned": {
       "hash": "632806a11ad630b6",
@@ -12565,6 +12566,15 @@
       "meaning": "7bf27762c3d9af85",
       "review": "ok",
       "back": "Roughly another {left}"
+    },
+    "inactive.no_sound_bitrate": {
+      "hash": "7faed8c6cc56a325",
+      "meaning": "c73ce92ff0e83a25",
+      "terms": {
+        "sound": "audio"
+      },
+      "review": "ok",
+      "back": "Only used if the audio is converted to MP3, M4A or Opus"
     },
     "value.DevicePref.lightTheme": {
       "hash": "56351a9f48f5344e",

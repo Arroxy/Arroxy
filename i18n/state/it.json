@@ -12649,8 +12649,8 @@
         "list": "elenco"
       },
       "review": "ok",
-      "back": "Unused for a list, because each of its files must have a different name",
-      "notes": "Use «ogni file dell’elenco» in place of the stiff «ogni suo file»."
+      "back": "Not used for a list because each file in the list needs a different name",
+      "polished": true
     },
     "inactive.named_beside": {
       "hash": "e3d9c08f7d281096",
@@ -12692,8 +12692,9 @@
         "file name": "nome file"
       },
       "review": "ok",
-      "back": "It was too long for a file name.",
-      "notes": "Name the subject with «Il nome che hai digitato» so the sentence reads naturally on its own."
+      "back": "The name you typed was too long for a file.",
+      "notes": "Use « un nome file » for a more natural way to refer to the filename limit.",
+      "polished": true
     },
     "action.report_download": {
       "hash": "cb16e58a49fd77c4",
@@ -12887,6 +12888,15 @@
       "meaning": "7bf27762c3d9af85",
       "review": "ok",
       "back": "Time left: about {left}"
+    },
+    "inactive.no_sound_bitrate": {
+      "hash": "7faed8c6cc56a325",
+      "meaning": "c73ce92ff0e83a25",
+      "terms": {
+        "sound": "audio"
+      },
+      "review": "ok",
+      "back": "Only used if the audio is converted to MP3, M4A or Opus"
     },
     "value.DevicePref.lightTheme": {
       "hash": "56351a9f48f5344e",

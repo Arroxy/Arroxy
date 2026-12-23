@@ -12819,8 +12819,9 @@
         "file name": "Dateiname"
       },
       "review": "ok",
-      "back": "A file name applies to the download of a single link, not to adding more than one link",
-      "notes": "Use „Download über einen einzelnen Link“ for the download made through the link."
+      "back": "a filename applies to a download via a single link, not to adding several links",
+      "notes": "Shorten the phrasing for adding several links at once.",
+      "polished": true
     },
     "inactive.list_has_files": {
       "hash": "25418117e8198e95",
@@ -12829,8 +12830,8 @@
         "list": "Liste"
       },
       "review": "ok",
-      "back": "Unused for a list because each of its files needs its own name",
-      "notes": "Use „Für Listen nicht verwendet, da jede Datei einen eigenen Namen braucht“ to avoid the stiff „jede ihrer Dateien“."
+      "back": "Not used for lists because each file needs its own name",
+      "polished": true
     },
     "inactive.named_beside": {
       "hash": "e3d9c08f7d281096",
@@ -13014,8 +13015,8 @@
         "language": "Sprache"
       },
       "review": "ok",
-      "back": "Used only when a subtitle language is selected",
-      "notes": "Start with “Wird nur verwendet” for a natural German UI note."
+      "back": "Only used if a subtitle language is selected",
+      "polished": true
     },
     "cli.tree.othersSet": {
       "hash": "7fa82aefe95d0a11",
@@ -13066,6 +13067,15 @@
       "meaning": "7bf27762c3d9af85",
       "review": "ok",
       "back": "Roughly {left} still to go"
+    },
+    "inactive.no_sound_bitrate": {
+      "hash": "7faed8c6cc56a325",
+      "meaning": "c73ce92ff0e83a25",
+      "terms": {
+        "sound": "Audio"
+      },
+      "review": "ok",
+      "back": "Only used if the audio is converted to MP3, M4A or Opus"
     },
     "value.DevicePref.lightTheme": {
       "hash": "56351a9f48f5344e",
@@ -27060,8 +27070,8 @@
         "subtitles": "Untertitel"
       },
       "review": "ok",
-      "back": "Remains set here too: Without this value, subtitles would be turned on or off",
-      "notes": "“Der Wert bleibt auch hier erhalten” reads more naturally than “Bleibt auch hier festgelegt”."
+      "back": "The value stays here too: without it subtitles would be turned on or off",
+      "polished": true
     },
     "choices.makeTheseDefaults": {
       "hash": "05bfd64e87efcf8a",

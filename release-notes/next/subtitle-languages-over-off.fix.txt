@@ -1,0 +1,1 @@
+Picking a subtitle language in a profile whose subtitles were switched off now turns them on.
