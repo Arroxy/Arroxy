@@ -66,7 +66,7 @@ export function ScreensNav({
       {/* Under window buttons at this side, the name gives way, and in the icon rail the mascot too. */}
       <SidebarHeader
         className={cn(
-          "@container/brand flex-row items-center gap-2 overflow-hidden px-(--row-pad) py-3 [--row-pad:0.75rem]",
+          "@container/brand flex-row items-center gap-2 overflow-hidden px-(--row-pad) py-2.5 [--row-pad:0.75rem]",
           top,
         )}
       >

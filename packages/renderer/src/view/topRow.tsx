@@ -1,10 +1,9 @@
-// The row along the window's top (DESIGN.md, One bar).  On Windows and Linux
-// the app has no title bar: the system lays the window's buttons over this
-// row, at one end or, on some Linux desktops, at both, and the row moves the
-// window.  Each area knows which of the window's top corners its own row
-// reaches; how far the buttons come in is the browser's to say
-// (`titlebar-area-*`, in index.css), nothing where the window has a title
-// bar of its own: on macOS and in a browser.
+// The row along the window's top (DESIGN.md, One bar).  The app has no title
+// bar: the system lays the window's buttons over this row, at one end or, on
+// some Linux desktops, at both, and the row moves the window.  Each area
+// knows which of the window's top corners its own row reaches; how far the
+// buttons come in is the browser's to say (`titlebar-area-*`, in index.css),
+// nothing where none lie there: in a browser, and in full screen on macOS.
 import {
   createContext,
   type ReactNode,
@@ -93,20 +92,32 @@ export const useButtonsAtEnd = () => {
   return there && at?.end === true;
 };
 
-/** Marks the page while the system lays the window's buttons over it, which the top row's rules in index.css act on. */
+/** Marks the page while the system lays the window's buttons over it, with the sides they are on, which the top row's rules in index.css act on. */
 export const markOverlay = () => {
-  const mark = () =>
-    document.documentElement.toggleAttribute("data-one-bar", overlay()?.visible === true);
+  const mark = () => {
+    const o = overlay();
+    if (!o?.visible) return document.documentElement.removeAttribute("data-one-bar");
+    const r = o.getTitlebarAreaRect();
+    document.documentElement.dataset["oneBar"] = [
+      ...(r.x > 0 ? ["left"] : []),
+      ...(r.right < window.innerWidth ? ["right"] : []),
+    ].join(" ");
+  };
   mark();
   subscribe(mark);
 };
 
-/** Room for the window's buttons over what has no row of its own at the top, such as first start: it moves the window, and is nothing where the window has a title bar. */
+/** Room for the window's buttons over what has no row of its own at the top, such as first start: it moves the window, and is nothing in a browser. */
 export const TopStrip = () => (
-  <div className="top-row h-(--buttons-height) shrink-0 [--top-row-height:0px]" />
+  <div
+    className={cn(
+      "top-row top-strip h-(--buttons-height) shrink-0 [--top-row-height:0px]",
+      useContext(Top)?.start && "top-row-start",
+    )}
+  />
 );
 
-/** Gives a row that can wrap taller than the rest a ref: while it does, every row at the window's top is as tall, and what lies under them starts there. */
+/** Gives a row that can wrap taller than the rest a ref: while it does, every row at the main area's top is as tall, and what lies under them starts there. */
 export const useTallRow = () =>
   useCallback((el: HTMLElement | null) => {
     const around = el?.closest<HTMLElement>("[data-slot=sidebar-inset]");

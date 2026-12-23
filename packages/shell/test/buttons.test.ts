@@ -22,16 +22,24 @@ const { PAGE, windowButtons } = await import("../src/buttons.ts");
 beforeEach(() => Object.assign(system, { shouldUseDarkColors: false, inForcedColorsMode: false }));
 
 /** A window that keeps what it was last told to draw. */
-const opened = (platform: NodeJS.Platform) => {
-  const buttons = windowButtons(platform);
-  const drawn: { ground?: string; buttons?: Electron.TitleBarOverlayOptions } = {};
+const opened = (platform: NodeJS.Platform, version = "") => {
+  const buttons = windowButtons(platform, version);
+  const drawn: {
+    ground?: string;
+    buttons?: Electron.TitleBarOverlayOptions;
+    at?: Electron.Point;
+  } = {};
+  const full = { screen: false, left: () => {} };
   buttons.over({
     isDestroyed: () => false,
+    isFullScreen: () => full.screen,
+    on: (_: "leave-full-screen", f: () => void) => (full.left = f),
     once: () => {},
     setBackgroundColor: (c: string) => (drawn.ground = c),
+    setWindowButtonPosition: (at: Electron.Point) => (drawn.at = at),
     setTitleBarOverlay: (o: Electron.TitleBarOverlayOptions) => (drawn.buttons = o),
   } as unknown as Electron.BrowserWindow);
-  return { buttons, drawn };
+  return { buttons, drawn, full };
 };
 
 it("the colours the system is given for the page are DESIGN.md's background and foreground, in light and dark", () => {
@@ -64,10 +72,24 @@ it("the buttons follow the app's look and zoom while the window is open, and on 
   expect(drawn.buttons).toMatchObject({ symbolColor: "#ffff00" });
 });
 
-it("on macOS the window keeps its own title bar, whatever the look and zoom become", () => {
-  const { buttons, drawn } = opened("darwin");
-  expect(buttons.options()).toEqual({ backgroundColor: PAGE.light.background });
-  buttons.zoom(150);
-  system.updated();
-  expect(drawn.buttons).toBeUndefined();
-});
+it.each([
+  { version: "27.0", tall: 14 },
+  { version: "15.6.1", tall: 16 },
+])(
+  "on macOS $version the buttons stay in the middle of the row at every zoom, one set in full screen too once it ends, and macOS colours them",
+  ({ version, tall }) => {
+    const { buttons, drawn, full } = opened("darwin", version);
+    // The room macOS says they take is their height and as much again over as under them.
+    const room = (y: number) => tall + 2 * y;
+    expect(room(buttons.options().trafficLightPosition!.y)).toBe(48);
+    buttons.zoom(150);
+    expect(room(drawn.at!.y)).toBe(72);
+    full.screen = true;
+    buttons.zoom(100);
+    expect(room(drawn.at!.y)).toBe(72);
+    full.screen = false;
+    full.left();
+    expect(room(drawn.at!.y)).toBe(48);
+    expect(drawn.buttons).toBeUndefined();
+  },
+);

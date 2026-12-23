@@ -210,7 +210,7 @@ let quitting = false;
 let installing = false;
 // The device's Close to tray, as its record says.
 let closeToTray = true;
-const buttons = windowButtons(process.platform);
+const buttons = windowButtons(process.platform, process.getSystemVersion());
 // Has what the system draws of the app follow the device's Theme and zoom, once the app is ready.
 let followLook: ((look: { readonly theme: Theme; readonly zoom: number }) => void) | undefined;
 // The clipboard watch, on while the device's record has it on.

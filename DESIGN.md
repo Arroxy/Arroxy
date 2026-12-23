@@ -361,7 +361,7 @@ Everyday controls show on the screen; the rest is one click away, in a popover, 
 
 **It follows the computer.**
 Light or dark follows the system setting until the user picks one as Arroxy's Theme.
-What the system draws of the app (on macOS its title bar, everywhere its menus and dialogs) follows the Theme too, and so does the look a site in Explore is told: a white title bar on a dark window read as a fault.
+What the system draws of the app (its menus, its dialogs, the window's buttons) follows the Theme too, and so does the look a site in Explore is told: a white title bar on a dark window read as a fault.
 What the browser draws itself (scrollbars, native selects, date and colour pickers, autofill) stays native and follows the theme through `color-scheme`: `light` on `:root`, `dark` under `.dark`.
 
 ## Colors
@@ -581,15 +581,17 @@ A list beside what it shows (Profiles, Settings' sections) does the same: where 
 Why: a sheet over a dimmed list hid the list anyway, and one level at a time works as the phone web app will.
 
 **One bar.**
-On Windows and Linux the window has no title bar: Arroxy's top row is it, with the window's own buttons at its end, or at its start or both ends where a Linux desktop puts them.
-On macOS the window keeps the system's title bar, which follows the Theme.
+The window has no title bar: Arroxy's top row is it, with the window's own buttons where the system puts them: at its start on macOS, at its end on Windows, at either or both on Linux.
 Why: a title bar over a row that names the same screen spent two rows on one, and Windows draws it in its own colour, white over a dark window.
 
 - The system draws the buttons, on the row's own ground, so their shapes, their order, their names in a screen reader and Windows' snap layouts stay what the user knows; Arroxy never draws its own.
-- The top row is 48 px at 100% and the buttons are as tall, at any zoom. Whatever row is at the window's top, a screen's bar, a pane's header, a page's, leaves them their room, and what is in it gives way as in a narrower window.
-- Its empty parts and its title move the window and a double-click there maximises it; its controls stay controls.
+- The top row is 48 px at 100%, and at any zoom the buttons are as tall as it is, or on macOS, which keeps their size, in its middle. Whatever row is at the window's top, a screen's bar, a pane's header, a page's, leaves them their room, and what is in it gives way as in a narrower window.
+- Its empty parts and its title move the window and a double-click there maximises it, or on macOS does what the system's settings say; its controls stay controls.
 - Where the buttons are at a side pane's end, the pane's close is at its start: beside the window's own × one would be pressed for the other.
-- With the buttons at the sidebar's side, Arroxy's name gives way to them, and in the icon rail its picture too.
+- With the buttons at the sidebar's side, the mascot and Arroxy's name follow them, and the name gives way first where all three don't fit.
+  The icon rail is narrower than the buttons, so with it the mascot goes and the top row runs over the rail to the window's edge, one bar under all the buttons.
+  Where that row wraps, as Explore's in a narrow window, its second line stays beside the rail, so the rail's icons don't move from under the pointer that just pressed one.
+- In full screen on macOS the buttons go, and the row takes their room back.
 - What has no row of its own at the top, such as first start, keeps an empty one.
 
 **A toast shows at the bottom of the main area's start**, beside the sidebar, over the list, and it rises above a footer at the main area's foot, such as a page's or the Profiles list's.

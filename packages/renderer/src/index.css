@@ -173,8 +173,8 @@
 }
 
 /* The row along the window's top (view/topRow.tsx; DESIGN.md, One bar): how far the window's
-   buttons, which the system lays over it, come in from each side and down; nothing where the
-   window has a title bar of its own. */
+   buttons, which the system lays over it, come in from each side and down; nothing where none
+   lie there, as in a browser. */
 :root {
   --buttons-left: env(titlebar-area-x, 0px);
   --buttons-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
@@ -212,6 +212,26 @@
 }
 .top-row-sidebar {
   padding-inline-start: calc(var(--row-pad, 0px) + var(--buttons-start));
+}
+/* The buttons at the sidebar's side are wider than its icon rail: the rail's first row then
+   belongs to the row beside it, one bar under all three, and not to the rail. */
+:is([data-one-bar~="left"]:not([dir="rtl"]), [data-one-bar~="right"][dir="rtl"])
+  [data-slot="sidebar"][data-collapsible="icon"]
+  .top-row-sidebar {
+  /* One line, beside a row that wraps too: the rail's icons stay where they are pressed. */
+  height: 3rem;
+  /* Over the rail's own edge. */
+  margin-inline-end: -1px;
+  padding-inline: 0;
+  background: var(--background);
+  border-bottom: 1px solid var(--border);
+  > * {
+    visibility: hidden;
+  }
+  /* What stands in for a row has no line. */
+  [data-slot="sidebar-wrapper"]:has(.top-row-start.top-strip) & {
+    border-bottom: 0;
+  }
 }
 /* The row moves the window, but for what in it takes a click. `app-region` is inherited and
    knows no stacking: a child left to inherit it would add its own box over what is in it, and
