@@ -14892,7 +14892,10 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      yield* h.defaults({ "quality.height": 720 });
+      yield* h.defaults({
+        "quality.height": 720,
+        "names.item": "Secret person/{title}",
+      });
       // Every word a person or a site wrote here holds "secret".
       const url = (n: string) => `https://fake.test/secret-${n}?token=secret`;
       const offer = { ...separate, link: url("a"), catalog: { title: "Secret title" } };
@@ -14946,6 +14949,7 @@ it.effect(
       // Set, and by which layer, but not to what.
       expect(chosen).toContainEqual({ choice: "folder", layer: "add" });
       expect(rows[2]!["names"]).toEqual({ pattern: "… {title} - …", layer: "add" });
+      expect(rows[1]!["names"]).toEqual({ pattern: "…/{title}", layer: "defaults" });
       expect(JSON.stringify(rows)).not.toMatch(/secret/i);
       for (const task of [done.id, failed.id, id]) expect(JSON.stringify(rows)).not.toContain(task);
     }),

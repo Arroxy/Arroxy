@@ -50,8 +50,8 @@ type Phase =
   | { readonly _tag: "sending" }
   // `without`: the notice that some screenshots weren't stored, if it came.
   | { readonly _tag: "sent"; readonly report: string; readonly without?: Coded }
-  // `why`: the core's skip, when it gave one; `changed`: the diagnostics the
-  // person was shown are no longer what the core would send.
+  // `why`: the core's skip, when it gave one; `changed`: the core no longer
+  // has the record the person was shown, so it read another.
   | { readonly _tag: "not_sent"; readonly why?: Coded; readonly changed?: true };
 
 /** A screenshot attached to the draft: its WebP and an address for its thumbnail. */
@@ -74,6 +74,10 @@ export function useFeedbackForm() {
   const [about, setAbout] = useState<string | undefined>();
   const [readFor, setReadFor] = useState<string | undefined>();
   const reads = useRef(0);
+  // While a report goes, the download asked for next waits here: the words
+  // on their way are about the one before.
+  const busy = useRef(false);
+  const next = useRef<string | undefined>(undefined);
   const [contact, setContactText] = useState("");
   // The contact the person wrote or cleared stands over the one the core
   // remembers, until a report goes with it.
@@ -164,8 +168,8 @@ export function useFeedbackForm() {
   };
 
   // Reads what a report would carry now; the core's revision of it is what
-  // every send names: the line's alone when the diagnostics don't go.  The form opens with the contact the core
-  // remembers from the last report, unless the person has changed it since.
+  // every send names.  The form opens with the contact the core remembers
+  // from the last report, unless the person has changed it since.
   // The store's identity changes with every record it holds, so a read that
   // followed it asked again at each change; the form asks when it opens, when
   // the language changes, on Try again, and when a send finds the report
@@ -214,6 +218,8 @@ export function useFeedbackForm() {
     const action = loaded.record.actions.find((a) => a.code === "send_report");
     if (action === undefined) return setPhase({ _tag: "not_sent" });
     setPhase({ _tag: "sending" });
+    busy.current = true;
+    next.current = undefined;
     Promise.all(shotsRef.current.map((shot) => toBase64(shot.blob)))
       .then((images) => {
         const filled = fillSlots(
@@ -231,7 +237,7 @@ export function useFeedbackForm() {
           if (result?.outcome === "sent" && sent !== undefined) {
             const without = result.notices.find((n) => n.code === "feedback_sent_without_images");
             setMessage("");
-            setAbout(undefined);
+            setAbout(next.current);
             contactTouched.current = false;
             clearShots();
             setNote(undefined);
@@ -245,11 +251,15 @@ export function useFeedbackForm() {
           const why = result?.skipped[0];
           if (why?.code === "changed_since") {
             // Said once the record shown is the new one, which Try again names.
-            void refresh().then(() => setPhase({ _tag: "not_sent", changed: true }));
-          } else setPhase(why === undefined ? { _tag: "not_sent" } : { _tag: "not_sent", why });
+            return refresh().then(() => setPhase({ _tag: "not_sent", changed: true }));
+          }
+          setPhase(why === undefined ? { _tag: "not_sent" } : { _tag: "not_sent", why });
         },
         () => setPhase({ _tag: "not_sent" }),
-      );
+      )
+      .finally(() => {
+        busy.current = false;
+      });
   };
 
   return {
@@ -271,12 +281,17 @@ export function useFeedbackForm() {
     reading: readFor !== about,
     /**
      * The form opening about the download `task`, or about none: a draft
-     * already written keeps the download it is about until another is named.
+     * already written keeps the download it is about until another is named,
+     * and one on its way until it is sent.
      */
     aim: useCallback((task: string | undefined) => {
+      if (busy.current) {
+        next.current = task ?? next.current;
+        return;
+      }
       if (task === undefined && !blank.current) return;
       setAbout(task);
-      if (task !== undefined) setPhase((p) => (p._tag === "sending" ? p : { _tag: "writing" }));
+      if (task !== undefined) setPhase({ _tag: "writing" });
     }, []),
     /** The report isn't about the download after all. */
     notAbout: () => setAbout(undefined),
@@ -749,6 +764,7 @@ function Sites({ sites }: { sites: FeedbackRead["sites"] }) {
 interface Row {
   readonly at: string;
   readonly state: string;
+  readonly file?: true;
   readonly site?: string;
   readonly downloader?: string;
 }
@@ -776,7 +792,11 @@ function Recent({ diagnostics }: { diagnostics: string }) {
           <li key={i} className="flex flex-wrap gap-x-3 px-3 py-1.5">
             <span className="grow">
               {[
-                r.site === undefined ? x.t("feedback.anotherSite") : x.name.site(r.site),
+                r.file === true
+                  ? x.t("feedback.ownFile")
+                  : r.site === undefined
+                    ? x.t("feedback.anotherSite")
+                    : x.name.site(r.site),
                 ...(r.downloader === undefined ? [] : [x.name.tool(r.downloader)]),
                 x.t("feedback.recentState", { state: r.state }),
               ].join(" · ")}

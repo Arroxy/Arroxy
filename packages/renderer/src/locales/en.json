@@ -95,6 +95,7 @@
     "diagnosticsNotSent": "Include diagnostics is off, so none of this is sent. It is what would go if you turned it on:",
     "recent": "Your last downloads, without their titles or links:",
     "recentState": "{state, select, done {Finished} failed {Failed} cancelled {Cancelled} held {Waiting} asking {Waiting for your answer} other {In progress}}",
+    "ownFile": "a file on this computer",
     "diagnosticsText": "The diagnostics a report would carry",
     "send": "Send",
     "sending": "Sending…",

@@ -12,6 +12,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
+import { TestClock } from "effect/testing";
 import { openDatabase } from "../src/db.ts";
 import { type FeedbackBody, makeFeedback } from "../src/feedback.ts";
 import { makeRoutes } from "../src/routes.ts";
@@ -108,7 +109,7 @@ it.effect("sends the report the intake's example shows, field for field", () =>
 const REPORT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 it.effect(
-  "a report whose answer was lost goes again under its id, though the diagnostics moved, and one that was changed, or answered as sent, goes under another",
+  "a report whose answer was lost goes again under its id, though the diagnostics moved, and one that was changed, is about another download, comes an hour later or was answered as sent goes under another",
   () =>
     Effect.gen(function* () {
       const stored: Array<string> = [];
@@ -119,20 +120,24 @@ it.effect(
         req.on("end", () => {
           stored.push(JSON.parse(Buffer.concat(chunks).toString()).report_id);
           if (stored.length === 1) res.destroy();
-          else if (stored.length === 2) res.writeHead(500).end();
+          else if (stored.length < 5) res.writeHead(500).end();
           else res.writeHead(201).end();
         });
       });
       const feedback = makeFeedback({ url }, { route: direct });
-      const send = (more: Partial<FeedbackBody> = {}) =>
-        Effect.map(feedback.send({ ...body, ...more }), (sent) => sent._tag);
+      const send = (more: Partial<FeedbackBody> = {}, about?: string) =>
+        Effect.map(feedback.send({ ...body, ...more }, [], about), (sent) => sent._tag);
       expect(yield* send()).toBe("not_sent");
-      expect(yield* send({ message: "Another" })).toBe("not_sent");
+      yield* send({ message: "Another" });
+      yield* send({}, "t-1");
+      yield* send({}, "t-2");
       expect(yield* send({ diagnostics: "moved" })).toBe("sent");
       expect(yield* send()).toBe("sent");
-      const [first, edited, again, later] = stored;
+      yield* TestClock.adjust("1 hour");
+      expect(yield* send({}, "t-1")).toBe("sent");
+      const [first, edited, about, other, again, later, muchLater] = stored;
       expect(again).toBe(first);
-      expect(new Set([first, edited, later]).size).toBe(3);
+      expect(new Set([first, edited, about, other, later, muchLater]).size).toBe(6);
     }),
 );
 

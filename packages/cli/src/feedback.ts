@@ -133,6 +133,17 @@ export const feedbackSend = Command.make(
         yield* emit("error", { code: "no_feedback" }, () => noAddress);
         return yield* new Exit({ code: exitCodes.failed });
       }
+      // The core takes a download that is gone for a report about none, which
+      // a mistyped id would pass as too.
+      if (Option.isSome(input.about)) {
+        const task = (yield* core.call("get", {
+          ref: { _tag: "task", id: input.about.value },
+        })) as Obj;
+        if (task["_tag"] === "absent") {
+          yield* emit("record", task, () => String(task["message"]));
+          return yield* new Exit({ code: exitCodes.failed });
+        }
+      }
       const contact = Option.isSome(input.contact)
         ? input.contact.value.trim()
         : (record["contact"] as string | undefined);

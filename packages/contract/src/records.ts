@@ -1582,6 +1582,7 @@ const RecentDownload = struct({
   // Only a site Arroxy or a downloader names itself; none for any other,
   // which may be someone's own server.
   site: opt(OwnText),
+  file: opt(Yes), // made from a file on this computer, so from no site
   list: opt(Yes), // a whole list or channel, not a download of its own
   kind: opt(Kind),
   state: enumOf("RecentState", {
@@ -1594,12 +1595,12 @@ const RecentDownload = struct({
   }),
   code: opt(OwnText), // its failure's or its hold's, without the params, which name folders and sites
   downloader: opt(OwnText), // the one that served it, or the last that tried; forgotten by a restart unless it finished
-  tried: opt(arr(struct({ downloader: OwnText, answer: TryAnswer }))), // the turns before it
+  tried: opt(arr(struct({ downloader: OwnText, answer: TryAnswer }))), // each downloader's turn, in order, where more than one was needed or none served it
   // The choices that are not Arroxy's own, each with the layer that set it.
   // `value` is absent where it could hold the person's words, an id or a folder.
   choices: arr(struct({ choice: OwnText, layer: LayerCode, value: opt(OwnJson) })),
-  // The file name pattern in force.  One set for this download or its add
-  // reads with "…" for the words typed into it, since it can be the file's name.
+  // The file name pattern in force, "…" for any words typed into it, which
+  // can be the file's name, a folder's or a person's.
   names: opt(struct({ pattern: OwnText, layer: LayerCode })),
   renamed: opt(Yes), // delivered under another name, its own being taken
 });
@@ -1680,7 +1681,7 @@ export const DiagnosticsRecord = record("diagnostics", OwnText, DiagnosticsOne, 
 // `sites`: the sites the diagnostics name, which every client shows where the
 // person sends, since a site beside a contact can say what they'd rather
 // not: each once, the newest download's first, and `others` when a download
-// is from a site it doesn't name; absent when it tells of no download.
+// is from a site it doesn't name; absent when it tells of no download from a site.
 // `contact`: the contact the last report carried, which a form opens with;
 // absent when that report had none or none was sent.  Neither it nor `images`
 // is part of the revision.

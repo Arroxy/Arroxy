@@ -1929,7 +1929,12 @@ export const actions = {
   // ref's `about` is this one, and the person writes and sends it there.
   report_download: a(
     "Report this",
-    { about: OwnText.annotateKey({ description: "The download's id" }) },
+    {
+      about: OwnText.annotateKey({
+        description:
+          'The download\'s id. `get` {"ref": {"_tag": "feedback", "about": <it>}} gives what a report about it carries, and the action that sends one once the person has said what went wrong',
+      }),
+    },
     "none",
   ),
   // The asks' actions (packages/core/src/asks.ts): the form a client opens,

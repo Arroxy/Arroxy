@@ -459,7 +459,9 @@ export const DiagnosticsOne = tagged("diagnostics", {});
 // `about`: a report about that download, whose row leads the record's
 // `recent`, however old it is; one that is gone leaves the ordinary record.
 // Never found or removed.
-export const FeedbackOne = tagged("feedback", { about: opt(TaskId) });
+export const FeedbackOne = tagged("feedback", {
+  about: optDescribed(TaskId, "A failed download the report is about, whose row then comes first"),
+});
 // The votes this core sent to Arroxy's maintainers through its feedback
 // address, and the one write that sends another (writes.ts, `VoteSend`).
 // `get` shows what went, from any client, absent where this core has no

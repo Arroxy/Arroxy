@@ -592,7 +592,11 @@ const recentLines = (d: Obj): ReadonlyArray<string> => {
   const names = d["names"] as Obj | undefined;
   const went = [
     `${String(d["state"])}${d["code"] === undefined ? "" : ` (${String(d["code"])})`}`,
-    d["site"] === undefined ? "another site" : String(d["site"]),
+    d["file"] === true
+      ? "a file on this computer"
+      : d["site"] === undefined
+        ? "another site"
+        : String(d["site"]),
     ...(d["list"] === true ? ["a list"] : []),
     ...(d["kind"] === undefined ? [] : [String(d["kind"])]),
     ...(d["downloader"] === undefined ? [] : [`by ${String(d["downloader"])}`]),

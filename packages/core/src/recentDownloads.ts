@@ -87,12 +87,11 @@ export const SAID: { readonly [choice: string]: (value: any) => boolean } = {
   seedLimit: always,
 };
 
-// A pattern as it may be said: as typed from a layer that outlives one
-// download; else its fields and separators, each run of words typed into it
-// as "…", since a pattern typed for one download can be that file's name.
-const LASTING: ReadonlySet<string> = new Set(["shipped", "defaults", "type_defaults", "profile"]);
+// A pattern as it may be said: Arroxy's own whole; any other as its fields
+// and separators, each run of words typed into it as "…", since they can be
+// that file's name, a folder's or a person's.
 const patternSaid = (pattern: string, layer: string): string | undefined => {
-  if (LASTING.has(layer)) return pattern;
+  if (layer === "shipped") return pattern;
   const parsed = parseTemplate(pattern);
   if (parsed._tag !== "ok") return undefined;
   return parsed.pieces
@@ -132,10 +131,12 @@ const rowOf = (
   const steps = t["steps"] as ReadonlyArray<Obj>;
   // What served it stands on its result; else the last turn a step tells of.
   const reads = steps.filter((s) => s["kind"] === "probe" || s["kind"] === "fetch");
-  const tried = [
-    ...reads.flatMap((s) => (s["tried"] ?? []) as ReadonlyArray<Obj>),
-    ...((t["state"]["failure"]?.["params"]?.["tried"] ?? []) as ReadonlyArray<Obj>),
-  ];
+  // A failure repeats its step's turns, which a restart forgets.
+  const turns = reads.flatMap((s) => (s["tried"] ?? []) as ReadonlyArray<Obj>);
+  const tried =
+    turns.length > 0
+      ? turns
+      : ((t["state"]["failure"]?.["params"]?.["tried"] ?? []) as ReadonlyArray<Obj>);
   const downloader =
     engine ??
     reads.findLast((s) => s["attempt"] !== undefined)?.["attempt"]["engine"] ??
@@ -158,6 +159,7 @@ const rowOf = (
   return {
     at: t["state"]["ended"] ?? since ?? t["added"]["at"],
     ...(site === undefined ? {} : { site }),
+    ...(t["input"]["_tag"] === "file" ? { file: true } : {}),
     ...(t["summary"]?.["list"] === undefined ? {} : { list: true }),
     ...(kind === undefined ? {} : { kind }),
     state,

@@ -1172,9 +1172,10 @@ export const makeFront = (deps: {
         ),
       };
       const rows = body.recent ?? [];
+      const fetched = rows.filter((r) => r.file !== true);
       const sites = {
-        named: [...new Set(rows.flatMap((r) => (r.site === undefined ? [] : [r.site])))],
-        ...(rows.some((r) => r.site === undefined) ? { others: true as const } : {}),
+        named: [...new Set(fetched.flatMap((r) => (r.site === undefined ? [] : [r.site])))],
+        ...(fetched.some((r) => r.site === undefined) ? { others: true as const } : {}),
       };
       // What a send's screenshots may be and the contact the last report
       // carried: part of the record, but not of its revision, which only the
@@ -1226,7 +1227,7 @@ export const makeFront = (deps: {
         notices: [],
         actions: [sendReport],
         ...shown,
-        ...(rows.length === 0 ? {} : { sites }),
+        ...(fetched.length === 0 ? {} : { sites }),
         ...(contact === undefined ? {} : { contact }),
         images,
       };
@@ -2664,6 +2665,7 @@ export const makeFront = (deps: {
             ...(wrote.diagnostics === false ? {} : { diagnostics: shown.diagnostics }),
           },
           images,
+          about,
         );
         if (sent._tag === "not_sent") {
           const params = { minutes: Math.ceil((sent.seconds ?? 0) / 60) };

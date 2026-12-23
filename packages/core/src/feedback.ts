@@ -13,8 +13,10 @@
 // An answer that never came may be of a report that was stored, which the
 // person, told it wasn't sent, sends again.  So one report keeps one id until
 // it is answered as sent, and the address stores an id once.  One report is
-// what the person sent (`sameReport`); an edit makes another, since the
-// address never changes one it has.  In memory, as the text itself is.
+// what the person sent (`sameReport`), within the hour: the address drops
+// what it takes for a report it has, so another report under its id would be
+// lost, which is worse than one stored twice.  In memory, as the text itself
+// is.
 //
 // The body is JSON.  `message`, `contact` and `diagnostics` (the redacted
 // diagnostics record as text) are what the person saw; the rest is the
@@ -31,7 +33,7 @@ import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 import { FEEDBACK_IMAGE_SIDE } from "@arroxy/contract/base";
 import { type CurrentRoute, dispatcherFor } from "./routes.ts";
-import { now } from "./time.ts";
+import { type Micros, now } from "./time.ts";
 import { stripWebp } from "./webp.ts";
 
 /** The address of the maintainers' feedback intake, from `--feedback-url`. */
@@ -73,12 +75,22 @@ export type Sent =
 
 // The reports sent with no answer yet whose ids are kept.
 const UNANSWERED_KEPT = 50;
+// How long one stays the report to send again: the same few words later are
+// more likely a new one.
+const UNANSWERED_FOR: Micros = 3_600_000_000;
 // What the person sent, which tells one report from another: their words and
-// contact, whether the diagnostics go, and the screenshots.  Not the text of
-// the diagnostics, which moves while they press Send again.
-const sameReport = (body: FeedbackBody, images: ReadonlyArray<Uint8Array>): string => {
+// contact, the download it is about, whether the diagnostics go, and the
+// screenshots.  Not the text of the diagnostics, which moves while they press
+// Send again.
+const sameReport = (
+  body: FeedbackBody,
+  images: ReadonlyArray<Uint8Array>,
+  about: string | undefined,
+): string => {
   const { diagnostics, app: _app, platform: _platform, language: _language, ...said } = body;
-  const hash = createHash("sha256").update(JSON.stringify([said, diagnostics !== undefined]));
+  const hash = createHash("sha256").update(
+    JSON.stringify([said, about ?? null, diagnostics !== undefined]),
+  );
   for (const image of images) hash.update(createHash("sha256").update(image).digest());
   return hash.digest("hex");
 };
@@ -120,11 +132,12 @@ export const makeFeedback = (
   // The votes kept where there is no database, as in a test core.
   const kept: Array<Vote> = [];
   // The id of each report not answered as sent, the oldest first.
-  const unanswered = new Map<string, string>();
-  const idOf = (key: string): string => {
-    const id = unanswered.get(key) ?? randomUUID();
+  const unanswered = new Map<string, { readonly id: string; readonly at: Micros }>();
+  const idOf = (key: string, at: Micros): string => {
+    const last = unanswered.get(key);
+    const id = last !== undefined && at - last.at < UNANSWERED_FOR ? last.id : randomUUID();
     unanswered.delete(key);
-    unanswered.set(key, id);
+    unanswered.set(key, { id, at });
     if (unanswered.size > UNANSWERED_KEPT) unanswered.delete(unanswered.keys().next().value!);
     return id;
   };
@@ -248,15 +261,21 @@ export const makeFeedback = (
               VALUES (${vote.kind}, ${vote.id}, ${at})`.pipe(Effect.asVoid, Effect.orDie),
           ),
     /**
-     * Sends one report, under a new id unless it is one sent before that got
-     * no answer, after its screenshots (stripped WebP
-     * files, at most three; the report says how many were posted); never
-     * fails, and keeps nothing: the caller keeps the contact (`remember`).
+     * Sends one report, under a new id unless it is one sent within the hour
+     * that got no answer, after its screenshots (stripped WebP files, at most
+     * three; the report says how many were posted).  `about`: the download it
+     * is about, which tells two reports of the same words apart and isn't
+     * sent.  Never fails, and keeps nothing: the caller keeps the contact
+     * (`remember`).
      */
-    send: (body: FeedbackBody, images: ReadonlyArray<Uint8Array> = []): Effect.Effect<Sent> =>
-      Effect.suspend(() => {
-        const key = sameReport(body, images);
-        return Effect.tap(post(idOf(key), body, images), (sent) => {
+    send: (
+      body: FeedbackBody,
+      images: ReadonlyArray<Uint8Array> = [],
+      about?: string,
+    ): Effect.Effect<Sent> =>
+      Effect.flatMap(now, (at) => {
+        const key = sameReport(body, images, about);
+        return Effect.tap(post(idOf(key, at), body, images), (sent) => {
           if (sent._tag !== "sent") return Effect.void;
           unanswered.delete(key);
           return deps.onSent?.() ?? Effect.void;

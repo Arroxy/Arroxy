@@ -13870,10 +13870,6 @@ export const makeTasks = (
     notice: noticeOf,
   });
 
-  // What a hold on a task shows of it: its moves (`movesOf`) and who moves
-  // it next, as its record's wait says, Arroxy when it has none.  Kept in
-  // `shown` while tasks wait on it.  `via`: the tasks whose holds led here,
-  // so it never loops.
   // What a task's layers give each choice beneath the values its started
   // steps read, which say no layer of their own: whose such a value is, as
   // long as the layer that gave it still does.
@@ -13889,6 +13885,10 @@ export const makeTasks = (
         ...Object.fromEntries(Object.entries(plan.inactive ?? {}).map(([k, x]) => [k, x.choice])),
       };
     });
+  // What a hold on a task shows of it: its moves (`movesOf`) and who moves
+  // it next, as its record's wait says, Arroxy when it has none.  Kept in
+  // `shown` while tasks wait on it.  `via`: the tasks whose holds led here,
+  // so it never loops.
   let movesShown: (id: string, via: ReadonlySet<string>) => Effect.Effect<Moves, unknown>;
   // The results of the main outputs each task's epochs delivered that it
   // made itself, not one it had; a remake's is the one its own task first
