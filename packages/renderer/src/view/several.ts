@@ -23,9 +23,14 @@ export type SeveralDraft = {
 
 export const emptyDraft: SeveralDraft = { text: "", files: [], turned: {} };
 
-/** Each file's links, as `linksFoundIn` reads a text file, a CSV, a page or a bookmarks export. */
+/**
+ * Each file's links, as `linksFoundIn` reads a text file, a CSV, a page or a bookmarks export;
+ * none for one that can't be read, such as a dropped folder, so it never costs the others theirs.
+ */
 export const readFiles = (files: ReadonlyArray<File>): Promise<ReadonlyArray<SeveralFile>> =>
-  Promise.all(files.map(async (f) => ({ name: f.name, links: linksFoundIn(await f.text()) })));
+  Promise.all(
+    files.map(async (f) => ({ name: f.name, links: linksFoundIn(await f.text().catch(() => "")) })),
+  );
 
 /** The draft with these files opened; a file opened again under its name takes its place. */
 export const withFiles = (d: SeveralDraft, read: ReadonlyArray<SeveralFile>): SeveralDraft => {

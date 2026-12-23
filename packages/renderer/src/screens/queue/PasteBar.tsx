@@ -57,7 +57,7 @@ import { SaveOffer } from "@/screens/choices/SaveOffer";
 import { useMakeDefault } from "@/view/makeDefault";
 import { usePastePane } from "@/screens/queue/pastePane";
 import { SeveralLinksPane } from "@/screens/queue/SeveralLinks";
-import { emptyDraft, readFiles, withFiles } from "@/view/several";
+import { readFiles, withFiles } from "@/view/several";
 import { QuickSettings } from "@/screens/queue/QuickSettings";
 import type { Covers } from "@/screens/queue/SiteProfile";
 import { useForget } from "@/screens/signins/SiteProfiles";
@@ -67,7 +67,7 @@ import { useText } from "@/i18n";
 import { type PlanWait, usePlanWait } from "@/view/plan";
 import { resolvedNow } from "@/view/question";
 import { beneathFrom } from "@/view/choices";
-import { inputText, titleOf } from "@/view/task";
+import { titleOf } from "@/view/task";
 import { TaskTitle } from "@/components/coded";
 import {
   pasteActions,
@@ -87,7 +87,7 @@ import { useValueText } from "@/screens/choices/ChoiceEditor";
 import { activeProfileOf, downloadHint, profileNameOf } from "@/view/profile";
 import { type PasteSite, profileLine, shownProfileOf } from "@/view/siteProfile";
 import { SaidLines } from "@/view/said";
-import { unsavedBy, unsavedToast } from "@/view/refused";
+import { unsaved, unsavedToast } from "@/view/refused";
 import { column } from "@/components/page";
 import { cn } from "@/lib/utils";
 import { isListRow, looksUp, type Verdict, VerdictNote } from "./PasteRow";
@@ -313,7 +313,7 @@ export function PasteBar({
   // The box and the Per site popover write the paste's adds and its sites,
   // each in one call, so neither half-applies.
   const edit = (items: ReadonlyArray<unknown>) =>
-    void s.edit(items as never).catch((e: unknown) => s.toast(unsavedToast(unsavedBy(e))));
+    void unsaved(s.edit(items as never)).then((why) => why && s.toast(unsavedToast(why)));
   // Forgetting offers the core's Undo, as Sites does.
   const forget = useForget();
   const siteProfile = {
@@ -473,15 +473,7 @@ export function PasteBar({
           if (flow.copied.length) flow.copiedToSeveral();
           else side.show(side.shows === "several" ? undefined : "several");
         }}
-        onEdit={() => {
-          setSeveral({
-            ...emptyDraft,
-            text: paste
-              .flatMap((a) => a.spec.inputs.map((i) => inputText(i as Task["input"])))
-              .join("\n"),
-          });
-          side.show("several");
-        }}
+        onEdit={flow.editPaste}
         shown={shown}
         profileCard={
           <QuickSettings

@@ -35,7 +35,7 @@ import { Pane } from "@/components/pane";
 import { type Action, type Add, type Plan, type PlanPayload, type Task, useStore } from "@/store";
 import { useText } from "@/i18n";
 import { useAct } from "@/view/action";
-import { type Unsaved, unsavedBy, unsavedToast, unsavedToastAll } from "@/view/refused";
+import { type Unsaved, unsavedBy, unsavedIn, unsavedToastAll } from "@/view/refused";
 import { usePlan } from "@/view/plan";
 import { questionOf, titleOf, waitOf, triesFirst } from "@/view/task";
 import { listKindOf } from "@/screens/details/paneName";
@@ -139,7 +139,15 @@ export function PastePane({
   const [chosenPerRow, setPerRow] = useState<boolean>();
   const perRow = chosenPerRow ?? rows.some((t) => t.spec.profile !== undefined);
   const edit = (items: Parameters<typeof s.edit>[0]) =>
-    void s.edit(items).catch((e: unknown) => s.toast(unsavedToast(unsavedBy(e))));
+    void s
+      .edit(items)
+      .then(
+        (r) => r.results.flatMap((k) => unsavedIn({ results: [k] }) ?? []),
+        (e: unknown) => [unsavedBy(e)],
+      )
+      .then((no) => {
+        if (no.length > 0) s.toast(unsavedToastAll(no));
+      });
   const oneForAll = () => {
     setPerRow(false);
     // Each row given a profile of its own goes back to what a link with no

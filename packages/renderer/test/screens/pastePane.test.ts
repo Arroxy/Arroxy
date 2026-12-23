@@ -72,7 +72,7 @@ test("a paste of several links looked up from the window shows in the side pane:
   await expect(pane.getByText("1 of 2 links ticked")).toBeVisible();
 });
 
-test("closing the paste's pane leaves one row in the bar saying how many links and what Download takes, with Choose… and Download; Choose… opens the pane again as it was left, and Edit links opens Several links with the paste's links", async () => {
+test("closing the paste's pane leaves one row in the bar saying how many links and what Download takes, with Choose… and Download; Choose… opens the pane again as it was left, and Edit links opens Several links with the paste's links after what its draft holds, each once", async () => {
   const { page } = await journey(browser, "fresh");
   await pasteLinks(page, "http://fixture.test/item/q001\nhttp://fixture.test/item/q002");
   const pane = page.getByRole("complementary", { name: "Your paste" });
@@ -91,12 +91,17 @@ test("closing the paste's pane leaves one row in the bar saying how many links a
     pasteRow(page, "Fixture q002").getByRole("checkbox", { name: "Tick Fixture q002" }),
   ).not.toBeChecked();
 
+  const several = page.getByRole("complementary", { name: "Add several links" });
+  const draft = several.getByRole("textbox", { name: "Links, or any text with links in it" });
   await pane.getByRole("button", { name: "Edit links" }).click();
-  await expect(
-    page
-      .getByRole("complementary", { name: "Add several links" })
-      .getByRole("textbox", { name: "Links, or any text with links in it" }),
-  ).toHaveValue("http://fixture.test/item/q001\nhttp://fixture.test/item/q002");
+  await expect(draft).toHaveValue("http://fixture.test/item/q001\nhttp://fixture.test/item/q002");
+  await draft.fill("http://fixture.test/item/q003\nhttp://fixture.test/item/q001");
+  await several.getByRole("button", { name: "Close Several links" }).click();
+  await page.getByRole("button", { name: "Choose…" }).click();
+  await pane.getByRole("button", { name: "Edit links" }).click();
+  await expect(draft).toHaveValue(
+    [3, 1, 2].map((n) => `http://fixture.test/item/q00${n}`).join("\n"),
+  );
 });
 
 test("Untick every link over links the core refuses as stale says so once, with how many, not once for each", async () => {

@@ -203,6 +203,12 @@ export type AddFlow = {
   readonly openCopied: () => void;
   /** Several links' own button, opening it with the copied links after its draft. */
   readonly copiedToSeveral: () => void;
+  /**
+   * Edit links: opens Several links with the paste's links after its draft, each once, but for
+   * those the draft's text already has. While the text is still as an earlier Edit links left it,
+   * they take the place of the links that one added. The paste stays as it is.
+   */
+  readonly editPaste: () => void;
   readonly dropCopied: () => void;
   /**
    * Several links' Look up: the ticked links, as one paste. The draft empties at once; when the
@@ -858,6 +864,20 @@ export function AddFlowProvider({
     if (all) setCaret(intoSeveral(all) + all.length);
     pane({ open: "several" });
   };
+  // The draft's text around the last Edit links: while it is still that `after`, another Edit
+  // links starts from `before`. None once Look up took the draft, whose links are then asked for.
+  const edited = useRef<{ before: string; after: string } | undefined>(undefined);
+  const editPaste = () => {
+    const { text: now } = severalNow.current;
+    const before = edited.current?.after === now ? edited.current.before : now;
+    const held = new Set(linksIn(before));
+    const links = paste.flatMap((a) => a.spec.inputs.map((i) => inputText(i as Task["input"])));
+    const more = [...new Set(links)].filter((l) => !held.has(l));
+    const after = [before.trimEnd(), ...more].filter(Boolean).join("\n");
+    edited.current = { before, after };
+    setSeveral((d) => ({ ...d, text: after }));
+    pane({ open: "several" });
+  };
   const openCopied = async (): Promise<boolean> => {
     if (!copiedNow.current.length || onWay.current) return false;
     if (paneShown.current !== "several") return take(copiedNow.current.join("\n"), true);
@@ -939,6 +959,7 @@ export function AddFlowProvider({
     if (onWay.current) return;
     const asked = severalNow.current;
     setSeveral(emptyDraft);
+    edited.current = undefined;
     await lookUp(links, { asked });
   };
   const typed = text.trim().length > 0;
@@ -1273,12 +1294,14 @@ export function AddFlowProvider({
       for (const reason of new Set(refusals.flatMap((w) => ("reason" in w ? [w.reason] : []))))
         s.toast(unsavedToast({ reason }));
       if (!done.length) return;
-      // The choices were the paste's: once it is downloaded, they go, and the box empties.
+      // The choices were the paste's: once it is downloaded, they go, and the box empties, unless
+      // the person changed it while it was sent.
       for (const d of done) gone.current.add(d.add.ref.key);
       pane({ hide: "choices" });
-      if (mine) {
-        setText("");
-        setBoxPaste(undefined);
+      const box = boxPasteNow.current;
+      if (box !== undefined && done.some((d) => d.add.ref.key === box.add)) {
+        if (textNow.current === box.text) setText("");
+        setBoxPaste((b) => (b?.add === box.add ? undefined : b));
       }
       // The confirmation offers each add's Pause as it stands after its Download.
       const pauses = await Promise.all(
@@ -1490,6 +1513,7 @@ export function AddFlowProvider({
     offer,
     openCopied: () => void openCopied(),
     copiedToSeveral,
+    editPaste,
     dropCopied: () => setCopied([]),
     lookUpSeveral,
     press,
