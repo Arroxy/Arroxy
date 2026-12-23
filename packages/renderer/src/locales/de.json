@@ -17,7 +17,6 @@
     "hideSidebar": "Seitenleiste ausblenden",
     "showSidebar": "Seitenleiste einblenden",
     "figure": "{done} von {total}",
-    "figureEta": "{done} von {total} · fertig {eta}",
     "figureUnknown": "Größen werden ermittelt…",
     "figureUnsized": "{figure} · {count, plural, one {# weiterer, Größe noch unbekannt} other {# weitere, Größen noch unbekannt}}",
     "figureLabel": "Alle Downloads",
@@ -316,6 +315,7 @@
   },
   "queue": {
     "label": "Downloads",
+    "speed": "{speed}/s",
     "pausedBanner": "Downloads sind pausiert. Nichts startet, bis Sie sie fortsetzen.",
     "pausedBannerStay": "{count, plural, one {# ist einzeln pausiert und bleibt pausiert.} other {# sind einzeln pausiert und bleiben pausiert.}}",
     "find": "Suchen",
@@ -924,7 +924,6 @@
     "clear": "{choice} zurücksetzen",
     "now": "Jetzt",
     "bytesOf": "{done} von {total}",
-    "left": "etwa {left} verbleibend",
     "attempt": "Versuch {n}, mit {engine} · {signedIn, select, yes {angemeldet} other {nicht angemeldet}} · {route, select, proxy {über Ihren Proxy} other {direkte Verbindung}}",
     "convertItFoot": "„Konvertieren“ erstellt aus der vorhandenen Datei eine neue Version; es wird nichts erneut heruntergeladen.",
     "took": {

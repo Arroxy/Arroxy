@@ -18,7 +18,6 @@
     "hideSidebar": "Hide the sidebar",
     "showSidebar": "Show the sidebar",
     "figure": "{done} of {total}",
-    "figureEta": "{done} of {total} · done {eta}",
     "figureUnknown": "Finding out the sizes…",
     "figureUnsized": "{figure} · {count, plural, one {# more, size not known yet} other {# more, sizes not known yet}}",
     "figureLabel": "All downloads",
@@ -318,6 +317,7 @@
   },
   "queue": {
     "label": "Downloads",
+    "speed": "{speed}/s",
     "pausedBanner": "Downloads are paused. Nothing starts until you resume them.",
     "pausedBannerStay": "{count, plural, one {# is paused separately and stays paused.} other {# are paused separately and stay paused.}}",
     "find": "Find",
@@ -927,7 +927,6 @@
     "clear": "Clear {choice}",
     "now": "Now",
     "bytesOf": "{done} of {total}",
-    "left": "about {left} left",
     "attempt": "Try {n}, with {engine} · {signedIn, select, yes {signed in} other {not signed in}} · {route, select, proxy {through your proxy} other {direct connection}}",
     "convertItFoot": "Convert it remakes the file from the one you have; nothing downloads again.",
     "took": {

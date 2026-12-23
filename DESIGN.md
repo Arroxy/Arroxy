@@ -540,6 +540,7 @@ Why: as a grey line on Downloads nobody on another screen saw it, and once dismi
 
 **The sidebar's figure says what it counts.**
 While downloads are under way, the sidebar's foot shows how far they are, as words above a bar, and the words start with what is happening: "Downloading · 1 kB of 1.1 MB", or "Paused · …" while the downloads are paused.
+How long is left is a line of its own under them, in a row's words ("about 10 min left"), once every size is known.
 Why: a bare "1 kB of 1.1 MB" with a bar read as disk space.
 
 **Responsive by structure, not by shrinking type.**
@@ -694,6 +695,8 @@ Nothing is reachable only by hover or drag: a row's actions take focus, a border
   It says Downloading while any of it goes on, a moment's wait between its site's requests included, so the line stays still; when nothing moves, it says why in a download's own status words.
   Its button pauses or resumes the whole list, and ⋯ cancels it.
   Why: one link reads as one thing with one place to stop it, and a line that changed with every step said nothing of how far it was.
+- _A running download_ says its sizes, how long is left and its speed ("2.9 MB of 7.8 MB · about 10 min left · 1.2 MB/s"), each whole or not at all.
+  In little room the speed goes first, then the sizes, which the bar under the line shows too; the time left stays.
 - _Keys._
   The list is one Tab stop.
   The arrow keys, Home, End, Page Up and Page Down move focus;

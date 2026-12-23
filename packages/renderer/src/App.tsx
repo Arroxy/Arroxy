@@ -170,7 +170,8 @@ function FirstStartWindow({ children }: { children: ReactNode }) {
  * Paused while the queue is paused or all that is left is, by Pause
  * downloads or by its own button, the sizes alone while all that is left
  * waits and some of it on you, and Downloading otherwise; then the
- * downloads' sizes, and how many it leaves out for theirs.  Its bar says
+ * downloads' sizes, and how many it leaves out for theirs.  How long is left
+ * has a line of its own, as the sidebar is too narrow for both.  Its bar says
  * how far the work is (`share`), which follows them.
  */
 function QueueFigure() {
@@ -185,13 +186,16 @@ function QueueFigure() {
         ? undefined
         : "downloading";
   const known = p.done !== undefined && p.total !== undefined && p.total > 0;
+  // A size stays in one piece where the narrow sidebar breaks the line.
+  const whole = (size: string) => size.replaceAll(" ", "\u00a0");
   const figure = known
-    ? x.t(p.eta ? "nav.figureEta" : "nav.figure", {
-        done: x.bytes(p.done!),
-        total: bytesText(x, p.total!, p.estimate === true),
-        eta: p.eta ? x.due(p.eta) : "",
+    ? x.t("nav.figure", {
+        done: whole(x.bytes(p.done!)),
+        total: whole(bytesText(x, p.total!, p.estimate === true)),
       })
     : "";
+  const until = p.eta ? x.left(p.eta) : undefined;
+  const left = until === undefined ? undefined : x.t("code.status.timeLeft", { left: until });
   const said = !known
     ? x.t("nav.figureUnknown")
     : doing === undefined
@@ -213,11 +217,14 @@ function QueueFigure() {
     <>
       <div className="flex flex-col gap-1.5 px-2 pb-1 group-data-[collapsible=icon]:hidden">
         <span className="text-xs text-pretty text-muted-foreground tabular-nums">{text}</span>
+        {left ? (
+          <span className="text-xs text-pretty text-muted-foreground tabular-nums">{left}</span>
+        ) : null}
         {bar}
       </div>
       {/* Collapsed, the bar alone, its words in its hint. */}
       <Mark
-        hint={text}
+        hint={left ? `${text} · ${left}` : text}
         side="inline-end"
         className="hidden px-1 py-2 group-data-[collapsible=icon]:block"
       >

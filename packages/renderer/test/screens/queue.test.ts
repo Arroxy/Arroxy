@@ -594,3 +594,70 @@ test("a second download held for the same trouble as another folds with it into 
   await expect(troubleRow(page, /slow down/)).toContainText("2 downloads");
   unread.release();
 });
+
+/** Each running download's progress in a frame of the core's, as one of known size and speed that ends in ten minutes. */
+const tenMinutesLeft = (frame: string) => {
+  const eta = new Date(Date.now() + 10 * 60_000).toISOString();
+  const progress = { done: 2_900_000, total: 7_800_000, unit: "bytes", rate: 1_200_000, eta };
+  const walk = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (v === null || typeof v !== "object") return v;
+    const o = v as Record<string, unknown>;
+    if (o["kind"] === "fetch" && o["state"] === "running") return { ...o, progress };
+    return Object.fromEntries(Object.entries(o).map(([k, x]) => [k, walk(x)]));
+  };
+  if (!frame.includes('"kind":"fetch"')) return frame;
+  return `${JSON.stringify(walk(JSON.parse(frame)))}${frame.endsWith("\n") ? "\n" : ""}`;
+};
+
+// Italian's words for the time left are the longest: on a phone they take two lines.
+test.each([
+  ["en", "2.9 MB of 7.8 MB", "about 10 min left", "· 1.2 MB/s"],
+  ["it", "2,9 MB di 7,8 MB", "tempo rimanente: circa 10 min", "· 1,2 MB/s"],
+])(
+  "in %s, a running download's row says how long is left, whole from a wide window to a phone's, and its sizes and speed, each whole or not at all, where there is room, while a paused one says neither",
+  async (locale, sizesText, leftText, speedText) => {
+    const { page } = await journey(browser, "busy-queue", { locale });
+    await routeCore(page, undefined, tenMinutesLeft);
+    const sizes = page.getByText(sizesText, { exact: true });
+    const left = page.getByText(leftText, { exact: true });
+    const speed = page.getByText(speedText, { exact: true });
+    await expect(sizes).toBeVisible();
+    // One row for the three that wait for its slot, and two paused.
+    const rows = page.locator("[role=row][data-key]");
+    await expect(rows).toHaveCount(4);
+    const pauses = rows.filter({ has: left }).getByRole("button").first();
+    await expect(page.getByText(/10 min/)).toHaveCount(1);
+    await expect(page.getByText(/MB\/s/)).toHaveCount(1);
+    // What the row's line draws of the three, rather than wrapping it out of sight.
+    const drawn = async () => {
+      const line = (await left.boundingBox())!;
+      const pause = (await pauses.boundingBox())!;
+      const out: Array<string> = [];
+      for (const [name, el] of Object.entries({ sizes, left, speed })) {
+        const at = await el.boundingBox();
+        // Its words within its own box, and that box within the line that clips it.
+        const whole = await el.evaluate((e) => {
+          const box = e.getBoundingClientRect();
+          const clip = e.closest(".overflow-hidden")!.getBoundingClientRect();
+          return (
+            e.scrollWidth <= Math.ceil(box.width) &&
+            box.left >= clip.left - 1 &&
+            box.right <= clip.right + 1
+          );
+        });
+        if (at === null || Math.abs(at.y - line.y) > line.height / 2) continue;
+        out.push(whole && at.x + at.width <= pause.x ? name : `${name}, cut`);
+      }
+      return out;
+    };
+    for (const [width, fits] of [
+      [1100, ["sizes", "left", "speed"]],
+      [640, ["sizes", "left", "speed"]],
+      [360, ["left"]],
+    ] as const) {
+      await page.setViewportSize({ width, height: 760 });
+      await expect.poll(drawn, { message: `${width} px` }).toEqual(fits);
+    }
+  },
+);

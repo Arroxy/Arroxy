@@ -80,6 +80,7 @@ import {
 } from "@/view/selection";
 import {
   byOf,
+  fetchParts,
   filesGone,
   hasTitle,
   listRowStatusOf,
@@ -1384,6 +1385,7 @@ export function TaskRow({
   const folder = typeof revealed === "string" ? folderOf(revealed) : undefined;
   const shownIn = folder === undefined ? undefined : (x.name?.homeShort(folder) ?? folder);
   const by = byOf(t);
+  const parts = fetchParts(x, s);
   // In Done, whether under a day's heading or with its own day: the site it came from, unless the path names it.
   const inDone = byDay || dated;
   const site = inDone && !omitSite && t.item ? x.name.site(t.item.site) : undefined;
@@ -1427,34 +1429,57 @@ export function TaskRow({
         >
           <TaskTitle t={t} />
         </span>
-        <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+        <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
           <ToneIcon tone={s.tone} className="size-3.5" />
-          <StatusLine
-            s={s}
-            ended={byDay ? "timeOfDay" : dated ? "dateTime" : "relative"}
-            className={cn(
-              // Under a day's heading it is short, so the uploader and the site give way first.
-              inDone && "shrink-0",
-              s.tone === "failed" && "text-destructive",
-              s.tone === "person" && "text-foreground",
-            )}
-            // Cut where the row is narrow, as beside the details: whole under the pointer.
-            title={inDone ? undefined : statusText(s, "relative")}
-          />
+          {parts?.left ? (
+            // The time left leads in the markup and ends the line, so in little room the sizes
+            // before it, which the bar shows too, are what wraps out of sight, whole: they have
+            // no height, so the box is as tall as the time left, which takes a second line where
+            // its words alone are too long for one, as in Italian on a phone.
+            <span
+              className="flex min-w-0 flex-row-reverse flex-wrap justify-end gap-x-1 overflow-hidden"
+              title={statusText(s, "relative")}
+            >
+              <bdi className="max-w-full">{parts.left}</bdi>
+              <span className="flex h-0 items-start gap-x-1 whitespace-nowrap">
+                <bdi>{statusText(parts.sizes, "relative")}</bdi>
+                <span aria-hidden>·</span>
+              </span>
+            </span>
+          ) : (
+            <StatusLine
+              s={parts?.sizes ?? s}
+              ended={byDay ? "timeOfDay" : dated ? "dateTime" : "relative"}
+              className={cn(
+                // Under a day's heading it is short, so the uploader and the site give way first.
+                inDone && "shrink-0",
+                s.tone === "failed" && "text-destructive",
+                s.tone === "person" && "text-foreground",
+              )}
+              // Cut where the row is narrow, as beside the details: whole under the pointer.
+              title={inDone ? undefined : statusText(s, "relative")}
+            />
+          )}
           <FromList from={from} />
-          {/* The uploader and the site, each a whole field: one line high and clipped, so a
+          {/* The speed, the uploader and the site, each a whole field: one line high and clipped, so a
               field that doesn't fit wraps out of sight, the site first, rather than shrinking
               to its dot and an ellipsis.  The empty first item is the line's, which lets the
               uploader be the one that wraps out when nothing fits; it is a line high, or the
               first line would have no height and the wrapped field would show in its place, cut.
+              The speed keeps the width of most speeds, so the uploader stays still as it changes.
               The group takes only the room the rest of the line leaves, up to its whole width,
               so it gives way before the state's words do: a shrink weighted against their
               width still cut them. */}
-          {by || site ? (
+          {parts || by || site ? (
             <span className="hidden h-4 max-w-max grow basis-0 flex-wrap overflow-hidden sm:flex">
               <span aria-hidden className="h-4 w-0" />
+              {parts ? (
+                <span className="min-w-[11ch] whitespace-nowrap">
+                  <bdi>{x.t("done.also", { what: parts.speed })}</bdi>
+                </span>
+              ) : null}
               {by ? (
-                <span className="whitespace-nowrap">
+                <span className={cn("whitespace-nowrap", parts && "ms-1.5")}>
                   <bdi>{x.t("queue.by", { by })}</bdi>
                 </span>
               ) : null}

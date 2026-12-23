@@ -17,7 +17,6 @@
     "hideSidebar": "隐藏侧边栏",
     "showSidebar": "显示侧边栏",
     "figure": "{done}，共 {total}",
-    "figureEta": "{done}，共 {total} · 预计{eta}完成",
     "figureUnknown": "正在查询大小…",
     "figureUnsized": "{figure} · {count, plural, other {另有 # 个下载的大小暂未知}}",
     "figureLabel": "全部下载",
@@ -316,6 +315,7 @@
   },
   "queue": {
     "label": "下载",
+    "speed": "{speed}/秒",
     "pausedBanner": "下载已暂停。在你继续之前，不会开始任何下载。",
     "pausedBannerStay": "{count, plural, other {# 个下载是单独暂停的，将保持暂停。}}",
     "find": "查找",
@@ -924,7 +924,6 @@
     "clear": "清除{choice}",
     "now": "当前",
     "bytesOf": "{done}，共 {total}",
-    "left": "大约剩余 {left}",
     "attempt": "第 {n} 次尝试，使用 {engine} · {signedIn, select, yes {已登录} other {未登录}} · {route, select, proxy {通过你的代理} other {直接连接}}",
     "convertItFoot": "“转换”会用你已有的文件重新制作，无需再次下载。",
     "took": {

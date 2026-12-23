@@ -4,7 +4,13 @@ import { TaskSection } from "@arroxy/contract/base";
 import type { TFunction } from "i18next";
 import type { Task } from "../store";
 import { codecWords } from "./formats.ts";
-import { bytesText, statusOf, type Words as StatusWords, waitOf } from "@arroxy/client/status";
+import {
+  bytesText,
+  type Status,
+  statusOf,
+  type Words as StatusWords,
+  waitOf,
+} from "@arroxy/client/status";
 
 /** The window's formatters a status line or a step's line words its values with (`useText`). */
 export type Words = Omit<StatusWords, "t"> & { readonly t: TFunction };
@@ -148,6 +154,30 @@ const clockText = (seconds: number) => {
 };
 
 /**
+ * A running download's status for its row, in parts, so that where the row is
+ * narrow its sizes, which the bar shows too, give way before the time left
+ * does; undefined for a status with no speed, which is said whole.
+ */
+export const fetchParts = (
+  x: Words,
+  s: Status,
+): { readonly sizes: Status; readonly left?: string; readonly speed: string } | undefined => {
+  const { rate, left: until, ...sizes } = s.values ?? {};
+  if (typeof rate !== "number") return undefined;
+  // Nothing once that time has come, as of a download that stalled.
+  const left = typeof until === "string" ? x.left(until) : undefined;
+  return {
+    sizes: {
+      ...s,
+      key: "total" in sizes ? "status.fetchingNoRate" : "status.fetchingSoFarNoRate",
+      values: sizes,
+    },
+    ...(left === undefined ? {} : { left: x.t("code.status.timeLeft", { left }) }),
+    speed: x.t("queue.speed", { speed: x.bytes(rate) }),
+  };
+};
+
+/**
  * A step's line under its words: how far a running pass is, else its state;
  * a download's bytes; for a conversion, whether HDR was made SDR, where it
  * ran and for how long, the sizes before and after, and that the graphics
@@ -201,7 +231,7 @@ export const stepLine = (
               }),
         ]),
     ...(running && p?.eta && x.left(p.eta) !== undefined
-      ? [x.t("details.left", { left: x.left(p.eta) })]
+      ? [x.t("code.status.timeLeft", { left: x.left(p.eta) })]
       : []),
   ];
 };

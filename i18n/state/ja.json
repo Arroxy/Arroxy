@@ -6851,11 +6851,6 @@
         "in line": "順番待ち"
       }
     },
-    "status.fetchingEta": {
-      "hash": "0fc56949db26d25d",
-      "review": "ok",
-      "meaning": "e2ca766502cb3358"
-    },
     "status.fetchingSoFar": {
       "hash": "f33c9b790082074d",
       "review": "ok",
@@ -9804,12 +9799,6 @@
       "review": "ok",
       "back": "Task {id} \"{title}\": {words}"
     },
-    "cli.tree.figureEta": {
-      "hash": "937123f477b39192",
-      "meaning": "54e920b6914a495b",
-      "review": "ok",
-      "back": "Finishes {eta}"
-    },
     "cli.tree.figureUnknown": {
       "hash": "4a069fadc67ac11d",
       "meaning": "bd4ebb58c48ef636",
@@ -12155,6 +12144,18 @@
       "meaning": "f261446489977d1b",
       "review": "ok",
       "back": "Of {of, number} items, {count, number} are complete"
+    },
+    "status.fetchingLeft": {
+      "hash": "7c2be580267ff5d1",
+      "meaning": "8d7ac0a7014ae941",
+      "review": "ok",
+      "back": "{done} / {total} · {rate} per second · roughly {left} remaining"
+    },
+    "status.timeLeft": {
+      "hash": "c3d60d05e1ca0562",
+      "meaning": "7bf27762c3d9af85",
+      "review": "ok",
+      "back": "Roughly {left} remaining"
     }
   },
   "renderer": {
@@ -12221,11 +12222,6 @@
       "hash": "e2e0d6f28fbe1614",
       "review": "ok",
       "meaning": "d88a660d1141a8cf"
-    },
-    "nav.figureEta": {
-      "hash": "305b91b0845510f6",
-      "review": "ok",
-      "meaning": "b71b807ec393c70a"
     },
     "nav.figureUnknown": {
       "hash": "6970fd6acab5d7f5",
@@ -16276,11 +16272,6 @@
       "hash": "579a0b7bacf74db7",
       "review": "ok",
       "meaning": "6b05e61589d14f4e"
-    },
-    "details.left": {
-      "hash": "939464ac5a97f8f7",
-      "review": "ok",
-      "meaning": "7bf27762c3d9af85"
     },
     "details.attempt": {
       "hash": "261f27070d6f4540",
@@ -24798,13 +24789,13 @@
       "polished": true
     },
     "nav.figureDownloading": {
-      "hash": "6f034f1c2d74ea4c",
+      "hash": "9785cc57e64eac36",
       "meaning": "de72dc4b6ec39ae1",
       "review": "ok",
       "back": "Downloading · {figure}"
     },
     "nav.figurePaused": {
-      "hash": "1686900e1b018f9a",
+      "hash": "7c31fd0391a1f92d",
       "meaning": "909665ba8147b3ab",
       "terms": {
         "paused": "一時停止中"
@@ -24930,7 +24921,7 @@
       "back": "The audio is downloaded together with the picture."
     },
     "nav.figureUnsized": {
-      "hash": "94c69eb1eaa45261",
+      "hash": "481a444fc5f54924",
       "meaning": "1edc6b5eb2393934",
       "review": "ok",
       "back": "{figure} · # others (size not yet known)"
@@ -25251,6 +25242,12 @@
       },
       "review": "ok",
       "back": "Explore cookies were carried over."
+    },
+    "queue.speed": {
+      "hash": "3d3d41cccbfb01e3",
+      "meaning": "006c3e6728466b64",
+      "review": "ok",
+      "back": "{speed} per second"
     },
     "update.label": {
       "hash": "60a8c6bf2aecbd94",

@@ -147,6 +147,7 @@ import {
   routeKind,
   toolsRoute,
 } from "./routes.ts";
+import { endsAt } from "./progress.ts";
 import { now, rfc3339, type Micros } from "./time.ts";
 import { type Browser, decodedBody, decodedText, makeBrowser } from "./browsers.ts";
 import { SpawnScope } from "./spawner.ts";
@@ -5302,7 +5303,7 @@ export const makeSites = Effect.fn(function* (deps: {
   // while the core runs: after a restart a step's first progress answers.
   const report = (step: StepRef, answered: Effect.Effect<void>): ProbeReport => ({
     progress: (p) =>
-      Effect.suspend(() => {
+      Effect.flatMap(now, (at) => {
         const id = stepId(step);
         const most = reached.get(id);
         const done = p.done ?? 0;
@@ -5310,7 +5311,7 @@ export const makeSites = Effect.fn(function* (deps: {
         if (further) reached.set(id, { unit: p.unit, done });
         const { estimated, ...shown } = p;
         const estimate = estimated === true ? ({ estimate: true } as const) : {};
-        progress.set(id, { ...shown, ...estimate });
+        progress.set(id, { ...shown, ...estimate, ...endsAt(shown, at) });
         if (shown.unit === "bytes")
           if (shown.total !== undefined) sized.set(id, { bytes: shown.total, ...estimate });
           else sized.delete(id);

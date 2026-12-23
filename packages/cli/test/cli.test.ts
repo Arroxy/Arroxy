@@ -530,7 +530,7 @@ it("words the queue's line as the window's tray does, from its want and the coun
   );
 });
 
-it("shows the queue's one figure as the window does: the downloads' sizes, how far the work is (its share, else its sizes' ratio), when it ends and how many downloads it leaves out for their sizes, or that the sizes are not known yet", async () => {
+it("shows the queue's one figure as the window does: the downloads' sizes, how far the work is (its share, else its sizes' ratio), how long is left and how many downloads it leaves out for their sizes, or that the sizes are not known yet", async () => {
   // Hand-written, modeled on the queue record's `progress` (records.ts, base.ts
   // `Progress`): absent while idle.
   const queue = (progress?: object, unsized?: number) => ({
@@ -556,7 +556,7 @@ it("shows the queue's one figure as the window does: the downloads' sizes, how f
   // The share is how far the work is where a merge or conversion counts; the
   // words stay the downloads' sizes.
   expect(await printed({ ...sizes, share: 0.625, eta: inFiveMinutes })).toContain(
-    "  progress: 12 MB of 40 MB · 62% · done in 5 minutes\n",
+    "  progress: 12 MB of 40 MB · 62% · about 5 min left\n",
   );
   // Without a share, the sizes' ratio; an estimated total says it is one.
   expect(await printed({ ...sizes, estimate: true })).toContain(

@@ -72,3 +72,17 @@ it("names what a translation breaks", () => {
 it("counts the share of English a translation has", () => {
   expect(completeness(en, { plain: "Annuler" })).toBe(0.25);
 });
+
+// The windows show the time left alone, and the CLI and a task's details at a line's end.
+it("in every language a line's time left is worded as it is alone, as a length", () => {
+  const locales = new URL("../src/locales/", import.meta.url);
+  for (const file of readdirSync(locales).filter((f) => f !== "en.source.json")) {
+    const { status } = JSON.parse(readFileSync(new URL(file, locales), "utf8")) as {
+      status: Record<string, string>;
+    };
+    const alone = status["timeLeft"]!;
+    expect(alone, file).toContain("{left}");
+    for (const line of ["fetchingLeft", "passingLeft"])
+      expect(status[line]!.endsWith(alone), `${file}, ${line}`).toBe(true);
+  }
+});

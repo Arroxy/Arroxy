@@ -17,7 +17,6 @@
     "hideSidebar": "隱藏側邊欄",
     "showSidebar": "顯示側邊欄",
     "figure": "{done}，共 {total}",
-    "figureEta": "{done} / {total} · {eta}完成",
     "figureUnknown": "正在確認大小…",
     "figureUnsized": "{figure} · {count, plural, other {另有 # 項下載，尚無法得知大小}}",
     "figureLabel": "所有下載",
@@ -316,6 +315,7 @@
   },
   "queue": {
     "label": "下載",
+    "speed": "{speed}/秒",
     "pausedBanner": "下載已暫停。在您繼續之前，不會開始任何下載。",
     "pausedBannerStay": "{count, plural, other {# 項下載是個別暫停的，會維持暫停。}}",
     "find": "尋找",
@@ -924,7 +924,6 @@
     "clear": "清除「{choice}」",
     "now": "目前",
     "bytesOf": "{done}，共 {total}",
-    "left": "約剩 {left}",
     "attempt": "第 {n} 次嘗試，使用 {engine} · {signedIn, select, yes {已登入} other {未登入}} · {route, select, proxy {透過您的 Proxy} other {直接連線}}",
     "convertItFoot": "「轉換」會以現有檔案產生新檔；不會重新下載任何內容。",
     "took": {

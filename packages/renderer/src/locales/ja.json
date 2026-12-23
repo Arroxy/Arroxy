@@ -17,7 +17,6 @@
     "hideSidebar": "サイドバーを非表示",
     "showSidebar": "サイドバーを表示",
     "figure": "{done}（合計 {total}）",
-    "figureEta": "{total} 中 {done}・{eta}に完了",
     "figureUnknown": "サイズを確認しています…",
     "figureUnsized": "{figure} · {count, plural, other {ほか # 件（サイズはまだ不明）}}",
     "figureLabel": "すべてのダウンロード",
@@ -316,6 +315,7 @@
   },
   "queue": {
     "label": "ダウンロード",
+    "speed": "{speed}/秒",
     "pausedBanner": "ダウンロードは一時停止中です。再開するまで何も開始されません。",
     "pausedBannerStay": "{count, plural, other {# 件は個別に一時停止されているため、一時停止したままになります。}}",
     "find": "検索",
@@ -924,7 +924,6 @@
     "clear": "{choice}をクリア",
     "now": "現在",
     "bytesOf": "{total} 中 {done}",
-    "left": "残り約{left}",
     "attempt": "{n}回目の試行（{engine}を使用）・{signedIn, select, yes {ログイン済み} other {未ログイン}}・{route, select, proxy {プロキシ経由} other {直接接続}}",
     "convertItFoot": "変換では、手元にあるファイルから作り直すため、再ダウンロードは行いません。",
     "took": {

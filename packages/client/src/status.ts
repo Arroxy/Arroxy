@@ -289,13 +289,13 @@ export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
     if (r?.total)
       return {
         tone: "running",
-        key: !rate ? "status.fetchingNoRate" : r.eta ? "status.fetchingEta" : "status.fetching",
+        key: !rate ? "status.fetchingNoRate" : r.eta ? "status.fetchingLeft" : "status.fetching",
         values: {
           done: r.done ?? 0,
           total: r.total,
           ...(r.estimate ? { estimate: true } : {}),
           ...rate,
-          eta: r.eta ?? "",
+          ...(r.eta ? { left: r.eta } : {}),
         },
         ratio: (r.done ?? 0) / r.total,
       };
@@ -487,6 +487,12 @@ export const bytesText = (x: Pick<Words, "t" | "bytes">, n: number, estimate: bo
     ? x.t("code.format.aboutSize", { size: x.bytes(n), defaultValue: `~${x.bytes(n)}` })
     : x.bytes(n);
 
+// Each line that says a time left, and the one that says the rest of it.
+const withoutLeft: { readonly [key: string]: string } = {
+  "status.fetchingLeft": "status.fetching",
+  "status.passingLeft": "status.passing",
+};
+
 /**
  * The status's sentence, its sizes, speeds and times formatted for the
  * window's language. `ended`: how it says when a download ended, relative
@@ -505,8 +511,8 @@ export const statusText = (
   if (typeof v["done"] === "number") f["done"] = x.bytes(v["done"]);
   if (typeof v["total"] === "number") f["total"] = bytesText(x, v["total"], v["estimate"] === true);
   if (typeof v["rate"] === "number") f["rate"] = x.bytes(v["rate"]);
-  // When it ends or tries again is ahead, even once that time has come.
-  for (const k of ["eta", "until"]) if (typeof v[k] === "string" && v[k]) f[k] = x.due(v[k]);
+  // When it tries again is ahead, even once that time has come.
+  if (typeof v["until"] === "string" && v["until"]) f["until"] = x.due(v["until"]);
   if (typeof v["since"] === "string" && v["since"]) f["since"] = x.relative(v["since"]);
   if (typeof v["ended"] === "string" && v["ended"])
     f["ended"] =
@@ -515,7 +521,7 @@ export const statusText = (
         : ended === "timeOfDay"
           ? x.timeOfDay(v["ended"])
           : x.dateTime(v["ended"]);
-  // A time left that has passed, as of a conversion that stalled, is no longer said.
+  // A time left that has passed, as of work that stalled, is no longer said.
   const left = typeof v["left"] === "string" ? x.left(v["left"]) : undefined;
   if (left !== undefined) f["left"] = left;
   if (typeof v["percent"] === "number") f["percent"] = x.percent(v["percent"]);
@@ -526,7 +532,7 @@ export const statusText = (
     f["what"] = x.t(`code.${v["what"]}`, { to: f["to"], defaultValue: "" });
   if (s.coded) f["reason"] = x.code(s.coded.kind, s.coded);
   // A question about a choice this catalog has no line for reads as a general one.
-  const key = s.key === "status.passingLeft" && left === undefined ? "status.passing" : s.key;
+  const key = left === undefined ? (withoutLeft[s.key] ?? s.key) : s.key;
   const words = `code.${key}`;
   return x.t(x.has(words, f) || !key.startsWith("status.ask.") ? words : "code.status.ask.other", {
     ...f,

@@ -24,7 +24,8 @@
 // so it counts in nothing but this: while any task has a pass still to
 // run, the share stops at 99%, so a queue whose downloads are in never
 // reads finished while their merges run.  `share` is sent only then.
-// The time left is the bytes left over the downloads' speed.  While
+// The time left is the bytes left over the downloads' speed, and absent
+// while a download is left out for its size (`unsized`).  While
 // any unended task has no size, as before its probe answers or while a
 // download the site gave no size for runs, the figure is
 // unknown, never a guess: so it steps back once, when the last size is
@@ -145,6 +146,20 @@ export const unsizedOf = (
   return n === 0 ? undefined : n;
 };
 
+/**
+ * When work with this much of it done ends at its rate, which clients show as
+ * its time left; none while how much is left or its rate isn't known.
+ */
+export const endsAt = (
+  p: { readonly done?: number; readonly total?: number; readonly rate?: number },
+  at: Micros,
+): { readonly eta?: string } => {
+  const left = p.total === undefined || p.done === undefined ? 0 : p.total - p.done;
+  return p.rate !== undefined && p.rate > 0 && left > 0
+    ? { eta: rfc3339(at + Math.round((left / p.rate) * 1e6)) }
+    : {};
+};
+
 // The share while a pass is left, however far the downloads are.
 const PASS_LEFT_SHARE = 0.99;
 
@@ -207,7 +222,7 @@ export const makeBatch = () => {
         }
       }
       if (unknown) return { unit: "bytes" };
-      const left = total - done;
+      const whole = [...unended.values()].every((w) => w._tag !== "unsized");
       return {
         done,
         total,
@@ -216,7 +231,8 @@ export const makeBatch = () => {
         unit: "bytes",
         ...(estimate ? { estimate: true as const } : {}),
         ...(rate > 0 ? { rate } : {}),
-        ...(rate > 0 && left > 0 ? { eta: rfc3339(at + Math.round((left / rate) * 1e6)) } : {}),
+        // With downloads left out for their sizes, when all of it ends would be a guess.
+        ...(whole ? endsAt({ done, total, rate }, at) : {}),
       };
     },
   };

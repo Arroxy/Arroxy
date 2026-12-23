@@ -17,7 +17,6 @@
     "hideSidebar": "Kenar çubuğunu gizle",
     "showSidebar": "Kenar çubuğunu göster",
     "figure": "{done} / {total}",
-    "figureEta": "{done} / {total} · {eta} bitecek",
     "figureUnknown": "Boyutlar belirleniyor…",
     "figureUnsized": "{figure} · {count, plural, one {# indirme daha, boyutu henüz bilinmiyor} other {# indirme daha, boyutları henüz bilinmiyor}}",
     "figureLabel": "Tüm indirmeler",
@@ -316,6 +315,7 @@
   },
   "queue": {
     "label": "İndirmeler",
+    "speed": "{speed}/sn",
     "pausedBanner": "İndirmeler duraklatıldı. Siz devam ettirene kadar hiçbir şey başlamaz.",
     "pausedBannerStay": "{count, plural, one {# indirme ayrıca duraklatıldı ve öyle kalacak.} other {# indirme ayrı ayrı duraklatıldı ve öyle kalacak.}}",
     "find": "Bul",
@@ -924,7 +924,6 @@
     "clear": "{choice} seçeneğini temizle",
     "now": "Şimdi",
     "bytesOf": "{done} / {total}",
-    "left": "yaklaşık {left} kaldı",
     "attempt": "Deneme {n}, {engine} ile · {signedIn, select, yes {oturum açık} other {oturum kapalı}} · {route, select, proxy {proxyniz üzerinden} other {doğrudan ağ bağlantısı}}",
     "convertItFoot": "“Dönüştür”, dosyayı elinizdeki dosyadan yeniden oluşturur; hiçbir şey yeniden indirilmez.",
     "took": {

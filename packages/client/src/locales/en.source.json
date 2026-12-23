@@ -4974,9 +4974,9 @@
       "text": "{done} of {total} · {rate}/s",
       "note": "Progress line while a download is fetching. {done} and {total} are data amounts, {rate} is a speed such as '2.4 MB'; the '/s' means per second."
     },
-    "fetchingEta": {
-      "text": "{done} of {total} · {rate}/s · done {eta}",
-      "note": "Progress line while fetching, with time remaining. {done} and {total} are data amounts, {rate} a speed per second, {eta} the estimated time left, such as '3 min'."
+    "fetchingLeft": {
+      "text": "{done} of {total} · {rate}/s · about {left} left",
+      "note": "Progress line while fetching, with time left. {done} and {total} are data amounts, {rate} a speed per second, {left} a duration such as '2 min'. Word the time left as in the processing line that ends with it (passingLeft)."
     },
     "fetchingNoRate": {
       "text": "{done} of {total}",
@@ -5043,6 +5043,10 @@
     "passingLeft": {
       "text": "{what} · {percent} · about {left} left",
       "note": "Same as the processing progress line, with time left. {what} is a processing phrase, {percent} a percentage, {left} a duration such as '2 min'."
+    },
+    "timeLeft": {
+      "text": "about {left} left",
+      "note": "How long is left of a running download or conversion, or of the whole queue: a line of its own, or the last part of a progress line. {left} is a duration such as '3 min'. Word it as the time left in the processing line that ends with it (code.status.passingLeft)."
     },
     "delivering": {
       "text": "Moving to its folder",
@@ -5440,10 +5444,6 @@
       "figureUnsized": {
         "text": "{count, plural, one {# more, size not known yet} other {# more, sizes not known yet}}",
         "note": "Last part of the progress line of the whole queue on the command line, after the sizes: how many more downloads the sizes leave out because their size can't be known yet, as they wait (held by a site, waiting for a sign-in, paused). {count} is at least one."
-      },
-      "figureEta": {
-        "text": "done {eta}",
-        "note": "Last part of the progress line of the whole queue on the command line, after the sizes and the percentage: when everything should be finished. {eta} is a relative time such as in 5 minutes."
       },
       "figureUnknown": {
         "text": "Finding out the sizes…",

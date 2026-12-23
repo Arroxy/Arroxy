@@ -12503,7 +12503,7 @@ it.effect.each([
 // refused this network, left the queue's figure unknown for as long as the
 // hold lasted, hiding the progress of the downloads going on.
 it.effect(
-  "the queue's figure leaves out a download with no size while it is held for what may last or waits on a person, saying how many it leaves out, but waits for the size of one held for its turn or its tool's setup, and counts one once it goes on",
+  "the queue's figure leaves out a download with no size while it is held for what may last or waits on a person, saying how many it leaves out and no time left, but waits for the size of one held for its turn or its tool's setup, and counts one once it goes on",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -12528,8 +12528,8 @@ it.effect(
         share: 5 / 20,
         unit: "bytes",
         rate: 5,
-        eta: "1970-01-01T00:00:03.000000Z",
       };
+      expect(yield* shown).toEqual([{ ...going, eta: "1970-01-01T00:00:03.000000Z" }, undefined]);
       // Refused this network before its look-up answered.
       yield* heldOnProbe(
         "https://fake.test/two",
@@ -12566,7 +12566,6 @@ it.effect(
           share: 5 / 40,
           unit: "bytes",
           rate: 5,
-          eta: "1970-01-01T00:00:07.000000Z",
         },
         1,
       ]);

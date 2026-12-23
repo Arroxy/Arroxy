@@ -17,7 +17,6 @@
     "hideSidebar": "Zijbalk verbergen",
     "showSidebar": "Zijbalk weergeven",
     "figure": "{done} van {total}",
-    "figureEta": "{done} van {total} · klaar {eta}",
     "figureUnknown": "Groottes bepalen…",
     "figureUnsized": "{figure} · {count, plural, one {# meer, grootte nog onbekend} other {# meer, groottes nog onbekend}}",
     "figureLabel": "Alle downloads",
@@ -316,6 +315,7 @@
   },
   "queue": {
     "label": "Downloads",
+    "speed": "{speed}/s",
     "pausedBanner": "Downloads zijn gepauzeerd. Er start niets totdat je ze hervat.",
     "pausedBannerStay": "{count, plural, one {# is apart gepauzeerd en blijft gepauzeerd.} other {# zijn apart gepauzeerd en blijven gepauzeerd.}}",
     "find": "Zoeken",
@@ -924,7 +924,6 @@
     "clear": "{choice} wissen",
     "now": "Nu",
     "bytesOf": "{done} van {total}",
-    "left": "ongeveer {left} resterend",
     "attempt": "Poging {n}, met {engine} · {signedIn, select, yes {aangemeld} other {niet aangemeld}} · {route, select, proxy {via je proxy} other {directe verbinding}}",
     "convertItFoot": "“Converteren” maakt het bestand opnieuw op basis van het bestand dat je al hebt; er wordt niets opnieuw gedownload.",
     "took": {

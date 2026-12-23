@@ -127,3 +127,45 @@ test("with downloads left out of the queue's figure for their sizes, as the core
   const figure = page.locator("[data-slot=sidebar]").first().getByText(/ of /);
   await expect(figure).toHaveText(/^Downloading · .+ of .+ · 2 more, sizes not known yet$/);
 });
+
+// Hand-written, modeled on the core's figure while downloads of known size run at a known speed
+// (progress.ts): the scenario's running download is stalled, so the core sends it no speed.
+const timed = (frame: string) => {
+  if (!frame.includes('"needsPerson"')) return frame;
+  const eta = new Date(Date.now() + 10 * 60_000).toISOString();
+  const progress = { done: 1.2e9, total: 4e9, unit: "bytes", rate: 4.7e6, eta };
+  const walk = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (v === null || typeof v !== "object") return v;
+    const o = v as Record<string, unknown>;
+    const next = Object.fromEntries(Object.entries(o).map(([k, x]) => [k, walk(x)]));
+    return "sections" in o && "needsPerson" in o ? { ...next, progress } : next;
+  };
+  return `${JSON.stringify(walk(JSON.parse(frame)))}${frame.endsWith("\n") ? "\n" : ""}`;
+};
+
+test.each([
+  ["en", "Downloading · 1.2 GB of 4 GB", "about 10 min left"],
+  ["pt-BR", "Baixando · 1,2 GB de 4 GB", "faltam cerca de 10 min"],
+  ["es", undefined, "tiempo restante: aprox. 10 min"],
+])(
+  "in %s, how long is left stands on a line of its own under the queue's figure, in a row's words, no word of either cut and no size broken in two, and the collapsed sidebar's hint says both",
+  async (locale, sizes, left) => {
+    const { page } = await journey(browser, "full-queue", { locale });
+    await routeCore(page, undefined, timed);
+    const foot = page.locator("[data-slot=sidebar]").first();
+    const line = foot.getByText(left, { exact: true });
+    await expect(line).toBeVisible();
+    const above = line.locator("xpath=preceding-sibling::*[1]");
+    if (sizes !== undefined) await expect(above).toHaveText(sizes);
+    for (const el of [above, line])
+      expect(await el.evaluate((e) => e.scrollWidth <= e.parentElement!.clientWidth)).toBe(true);
+    expect((await above.boundingBox())!.y).toBeLessThan((await line.boundingBox())!.y);
+    expect(await above.evaluate((e) => e.textContent)).toMatch(/4\u00a0GB$/);
+    await page.keyboard.press("ControlOrMeta+b");
+    await page.getByRole("progressbar").filter({ visible: true }).first().hover();
+    await expect(page.locator("[data-slot=tooltip-content][data-open]")).toContainText(
+      `4 GB · ${left}`,
+    );
+  },
+);

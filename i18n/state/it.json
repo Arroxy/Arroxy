@@ -7234,13 +7234,6 @@
       "review": "ok",
       "meaning": "b00bc7e0af7d287f"
     },
-    "status.fetchingEta": {
-      "hash": "0fc56949db26d25d",
-      "meaning": "e2ca766502cb3358",
-      "review": "ok",
-      "back": "{done} out of {total} · {rate}/s · estimated time remaining {eta}",
-      "polished": true
-    },
     "status.fetchingNoRate": {
       "hash": "a972c3786d858adb",
       "review": "ok",
@@ -10309,12 +10302,6 @@
       "review": "ok",
       "back": "task {id} \"{title}\": {words}"
     },
-    "cli.tree.figureEta": {
-      "hash": "937123f477b39192",
-      "meaning": "54e920b6914a495b",
-      "review": "ok",
-      "back": "end {eta}"
-    },
     "cli.tree.figureUnknown": {
       "hash": "4a069fadc67ac11d",
       "meaning": "bd4ebb58c48ef636",
@@ -12653,6 +12640,18 @@
       "back": "Completed: {count, number} out of {of, number}",
       "notes": "Use «Download completati» so the heading reads naturally as a tally of finished downloads.",
       "polished": true
+    },
+    "status.fetchingLeft": {
+      "hash": "7c2be580267ff5d1",
+      "meaning": "8d7ac0a7014ae941",
+      "review": "ok",
+      "back": "{done} out of {total} · {rate} per second · time left: about {left}"
+    },
+    "status.timeLeft": {
+      "hash": "c3d60d05e1ca0562",
+      "meaning": "7bf27762c3d9af85",
+      "review": "ok",
+      "back": "Time left: about {left}"
     }
   },
   "renderer": {
@@ -12729,11 +12728,6 @@
       "hash": "81c4030cca360603",
       "review": "ok",
       "meaning": "c16b8c205906d114"
-    },
-    "nav.figureEta": {
-      "hash": "305b91b0845510f6",
-      "review": "ok",
-      "meaning": "b71b807ec393c70a"
     },
     "nav.figureUnknown": {
       "hash": "6970fd6acab5d7f5",
@@ -16989,13 +16983,6 @@
       "hash": "b7ad700b680c48a4",
       "review": "ok",
       "meaning": "c16b8c205906d114"
-    },
-    "details.left": {
-      "hash": "939464ac5a97f8f7",
-      "meaning": "7bf27762c3d9af85",
-      "review": "ok",
-      "back": "About {left} until it finishes.",
-      "polished": true
     },
     "details.attempt": {
       "hash": "261f27070d6f4540",
@@ -25467,13 +25454,13 @@
       "polished": true
     },
     "nav.figureDownloading": {
-      "hash": "6f034f1c2d74ea4c",
+      "hash": "9785cc57e64eac36",
       "meaning": "de72dc4b6ec39ae1",
       "review": "ok",
       "back": "Download in progress · {figure}"
     },
     "nav.figurePaused": {
-      "hash": "1686900e1b018f9a",
+      "hash": "7c31fd0391a1f92d",
       "meaning": "909665ba8147b3ab",
       "terms": {
         "paused": "in pausa"
@@ -25601,7 +25588,7 @@
       "polished": true
     },
     "nav.figureUnsized": {
-      "hash": "94c69eb1eaa45261",
+      "hash": "481a444fc5f54924",
       "meaning": "1edc6b5eb2393934",
       "review": "ok",
       "back": "{figure} · # other download, size not yet known / # other downloads, sizes not yet known"
@@ -25924,6 +25911,12 @@
       },
       "review": "ok",
       "back": "Your cookies from Explore were transferred."
+    },
+    "queue.speed": {
+      "hash": "3d3d41cccbfb01e3",
+      "meaning": "006c3e6728466b64",
+      "review": "ok",
+      "back": "{speed} per second"
     },
     "update.label": {
       "hash": "60a8c6bf2aecbd94",

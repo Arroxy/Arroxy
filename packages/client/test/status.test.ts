@@ -318,7 +318,7 @@ it("a look-up whose site has stopped answering says so, naming the site, with wh
   expect(statusText(x, s)).toBe("No answer from example.com yet (last heard 45 seconds ago)");
 });
 
-it("when a download tries again or ends reads as now once that time has come or passed, never as past, on its own line and on its trouble's", () => {
+it("when a download tries again reads as now once that time has come or passed, never as past, on its own line and on its trouble's, and the time left of one that runs is said until it passes", () => {
   const t = translator("en", { en });
   const now = Date.parse("2026-12-09T18:00:00Z");
   const x: Words = {
@@ -359,8 +359,9 @@ it("when a download tries again or ends reads as now once that time has come or 
     expect(statusText(x, troubleStatus(cooling(at(600)), at(passed), 40))).toBe(
       `${slow} (tries again now)`,
     );
-    expect(statusText(x, statusOf(fetching(at(passed))))).toBe("1 B of 4 B · 2 B/s · done now");
+    expect(statusText(x, statusOf(fetching(at(passed))))).toBe("1 B of 4 B · 2 B/s");
   }
+  expect(statusText(x, statusOf(fetching(at(600))))).toBe("1 B of 4 B · 2 B/s · about 10 min left");
 });
 
 it("a trouble's row words a site that didn't answer as the trouble, never as one download's Try now that didn't get through", () => {

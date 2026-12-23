@@ -92,7 +92,8 @@ import {
   stepId,
 } from "./model.ts";
 import type { Convert } from "./planner.ts";
-import { type Micros, now, rfc3339 } from "./time.ts";
+import { endsAt } from "./progress.ts";
+import { type Micros, now } from "./time.ts";
 import { SpawnScope } from "./spawner.ts";
 import { saidOf } from "./redaction.ts";
 
@@ -1629,18 +1630,11 @@ export const makeMedia = Effect.fn(function* (
   // pass, as a step of its own.
   const keyOf = stepId;
 
-  // A pass's progress, with when it should end at its rate, which clients
-  // show as its time left.
+  // A pass's progress, with when it should end.
   const report = (step: StepRef, key: string) => ({
     progress: (p: Progress) =>
       Effect.flatMap(now, (at) => {
-        const left = p.total === undefined || p.done === undefined ? 0 : p.total - p.done;
-        progress.set(
-          key,
-          p.rate !== undefined && p.rate > 0 && left > 0
-            ? { ...p, eta: rfc3339(at + Math.round((left / p.rate) * 1e6)) }
-            : p,
-        );
+        progress.set(key, { ...p, ...endsAt(p, at) });
         return onProgress(step);
       }),
     notice: () => Effect.void,

@@ -17,7 +17,6 @@
     "hideSidebar": "Ocultar la barra lateral",
     "showSidebar": "Mostrar la barra lateral",
     "figure": "{done} de {total}",
-    "figureEta": "{done} de {total} · terminará {eta}",
     "figureUnknown": "Averiguando los tamaños…",
     "figureUnsized": "{figure} · {count, plural, one {# más, con tamaño aún desconocido} many {# más, con tamaños aún desconocidos} other {# más, con tamaños aún desconocidos}}",
     "figureLabel": "Todas las descargas",
@@ -316,6 +315,7 @@
   },
   "queue": {
     "label": "Descargas",
+    "speed": "{speed}/s",
     "pausedBanner": "Las descargas están en pausa. Nada se inicia hasta que las reanudes.",
     "pausedBannerStay": "{count, plural, one {# está en pausa por separado y sigue en pausa.} many {# están en pausa por separado y siguen en pausa.} other {# están en pausa por separado y siguen en pausa.}}",
     "find": "Buscar",
@@ -924,7 +924,6 @@
     "clear": "Quitar {choice}",
     "now": "Ahora",
     "bytesOf": "{done} de {total}",
-    "left": "aproximadamente {left} para terminar",
     "attempt": "Intento {n}, con {engine} · {signedIn, select, yes {con sesión iniciada} other {sin sesión iniciada}} · {route, select, proxy {a través de tu proxy} other {conexión directa}}",
     "convertItFoot": "«Convertir» rehace el archivo a partir del que ya tienes; no se vuelve a descargar nada.",
     "took": {

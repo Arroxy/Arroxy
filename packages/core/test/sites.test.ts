@@ -1993,6 +1993,35 @@ it.effect("forgets a fetch's size until its next run says one", () =>
   }),
 );
 
+// Bug: a download never said how long was left, in its row, its details or the CLI: only a
+// conversion's progress said when it should end.
+it.effect(
+  "a running fetch says when it should end at its speed, and nothing of it while its size or its speed isn't known, or once it is stopped",
+  () =>
+    Effect.gen(function* () {
+      const { sites, set, probe, fetch, call, finish, step } = yield* setup;
+      set.gentle = "off";
+      yield* probe("a", "https://example.org/a");
+      const a = yield* call;
+      const data = ((yield* finish(a, { ok: probed(a.link) })).e as { value: Probed }).value
+        .fetchData;
+      const fetchStep = step("f", "fetch");
+      yield* TestClock.adjust("1 second");
+      yield* fetch("f", "example.org", data);
+      const { report } = yield* call;
+      const eta = () => sites.progressOf(fetchStep)?.eta;
+      yield* report.progress({ done: 10, unit: "bytes", rate: 5 });
+      expect(eta()).toBeUndefined();
+      yield* report.progress({ done: 10, total: 110, unit: "bytes" });
+      expect(eta()).toBeUndefined();
+      yield* report.progress({ done: 10, total: 110, unit: "bytes", rate: 5 });
+      const at = yield* Clock.currentTimeMillis;
+      expect(Date.parse(eta()!)).toBe(at + 20_000);
+      yield* sites.stop(fetchStep);
+      expect(eta()).toBeUndefined();
+    }),
+);
+
 // Bug: a paused download showed no bytes, in its row and in the queue's
 // figure, though its partial file held them: its attempt's progress went
 // with the attempt.
@@ -2018,7 +2047,8 @@ it.effect(
       const second = yield* call;
       expect(sites.progressOf(fetchStep)).toEqual({ done: 17, total: 57, unit: "bytes" });
       yield* second.report.progress({ done: 20, total: 57, unit: "bytes", rate: 4 });
-      expect(sites.progressOf(fetchStep)).toEqual({ done: 20, total: 57, unit: "bytes", rate: 4 });
+      const { eta: _, ...said } = sites.progressOf(fetchStep)!;
+      expect(said).toEqual({ done: 20, total: 57, unit: "bytes", rate: 4 });
       yield* finish(second, { ok: [] });
       expect(sites.progressOf(fetchStep)).toBeUndefined();
       // A task that ends stopped, as one cancelled while paused, leaves none.

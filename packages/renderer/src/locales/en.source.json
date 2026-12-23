@@ -69,17 +69,13 @@
       "text": "{done} of {total}",
       "note": "The figure of the overall progress line under the sidebar, after a status word: 'Downloading · {figure}' or 'Paused · {figure}' (nav.figureDownloading, nav.figurePaused). Amount downloaded so far out of the total size of all downloads; both {done} and {total} are sizes such as 1.2 GB, and {total} may read as an estimate. Lowercase start unless the language needs otherwise."
     },
-    "figureEta": {
-      "text": "{done} of {total} · done {eta}",
-      "note": "The figure of the overall progress line under the sidebar, after a status word: 'Downloading · {figure}' or 'Paused · {figure}' (nav.figureDownloading, nav.figurePaused). Sizes downloaded out of total, then when everything should be finished. {done} and {total} are sizes; {eta} is a relative time such as in 5 minutes."
-    },
     "figureUnknown": {
       "text": "Finding out the sizes…",
       "note": "Overall progress line under the sidebar while the total size of the downloads is not yet known, because the sizes are still being looked up."
     },
     "figureUnsized": {
       "text": "{figure} · {count, plural, one {# more, size not known yet} other {# more, sizes not known yet}}",
-      "note": "Overall progress line under the sidebar when some downloads aren't counted in it because their size can't be known yet while they wait (held by a site, waiting for a sign-in, paused). {figure} is the line before it, such as 'Downloading · 91 MB of 1.6 GB · done in 3 hours'; {count} is how many more downloads it leaves out, at least one."
+      "note": "Overall progress line under the sidebar when some downloads aren't counted in it because their size can't be known yet while they wait (held by a site, waiting for a sign-in, paused). {figure} is the line before it, such as 'Downloading · 91 MB of 1.6 GB'; {count} is how many more downloads it leaves out, at least one."
     },
     "figureLabel": {
       "text": "All downloads",
@@ -92,11 +88,11 @@
     },
     "figureDownloading": {
       "text": "Downloading · {figure}",
-      "note": "Overall progress line under the sidebar while downloads run: says what the figure counts, then the figure itself. {figure} is the amount done out of the total, such as '1 kB of 1.1 MB', possibly followed by when all should be done."
+      "note": "Overall progress line under the sidebar while downloads run: says what the figure counts, then the figure itself. {figure} is the amount done out of the total, such as '1 kB of 1.1 MB'."
     },
     "figurePaused": {
       "text": "Paused · {figure}",
-      "note": "Overall progress line under the sidebar while the downloads are paused: says they are paused, then how far they got. {figure} is the amount done out of the total, such as '1 kB of 1.1 MB', possibly followed by when all should be done."
+      "note": "Overall progress line under the sidebar while the downloads are paused: says they are paused, then how far they got. {figure} is the amount done out of the total, such as '1 kB of 1.1 MB'."
     }
   },
   "agents": {
@@ -1161,6 +1157,10 @@
     "label": {
       "text": "Downloads",
       "note": "Heading and accessible name of the screen listing current downloads. Same word as the sidebar item."
+    },
+    "speed": {
+      "text": "{speed}/s",
+      "note": "A running download's speed in its row, after how long is left. {speed} is a data amount such as '2.4 MB'; the '/s' means per second."
     },
     "pausedBanner": {
       "text": "Downloads are paused. Nothing starts until you resume them.",
@@ -3312,10 +3312,6 @@
     "bytesOf": {
       "text": "{done} of {total}",
       "note": "Progress of a download in size: how much is done of the whole. {done} and {total} are file sizes with units, such as 12 MB."
-    },
-    "left": {
-      "text": "about {left} left",
-      "note": "Estimate of the remaining time. {left} is a duration, such as 3 minutes. It starts with the word for approximately."
     },
     "attempt": {
       "text": "Try {n}, with {engine} · {signedIn, select, yes {signed in} other {not signed in}} · {route, select, proxy {through your proxy} other {direct connection}}",

@@ -877,7 +877,7 @@ export const QueueRecord = record("queue", OwnText, QueueOne, {
   // unfinished tasks went on, each paused or waiting on a person, finished
   // ones counting as done and cancelled or failed ones left out, a paused
   // one with the bytes it has.  Its `eta`, while a download runs, is the bytes left over the
-  // speed.  Its `share` stops at 0.99 while a pass, such as a merge or a
+  // speed, absent beside `unsized`.  Its `share` stops at 0.99 while a pass, such as a merge or a
   // conversion, is still to run, so it never reads finished before them.
   // Absent while idle, and while every unended download is left out of it
   // (progress.ts); `done` and `total` absent while it is unknown, which a

@@ -17,7 +17,6 @@
     "hideSidebar": "Ukryj pasek boczny",
     "showSidebar": "Pokaż pasek boczny",
     "figure": "{done} z {total}",
-    "figureEta": "{done} z {total} · zakończenie {eta}",
     "figureUnknown": "Ustalanie rozmiarów…",
     "figureUnsized": "{figure} · {count, plural, one {jeszcze # pobieranie, rozmiar na razie nieznany} few {jeszcze # pobierania, rozmiary na razie nieznane} many {jeszcze # pobierań, rozmiary na razie nieznane} other {jeszcze # pobierania, rozmiary na razie nieznane}}",
     "figureLabel": "Wszystkie pobierania",
@@ -316,6 +315,7 @@
   },
   "queue": {
     "label": "Pobieranie",
+    "speed": "{speed}/s",
     "pausedBanner": "Pobierania są wstrzymane. Nic się nie rozpocznie, dopóki ich nie wznowisz.",
     "pausedBannerStay": "{count, plural, one {# pobieranie jest wstrzymane osobno i pozostanie wstrzymane.} few {# pobierania są wstrzymane osobno i pozostaną wstrzymane.} many {# pobierań jest wstrzymanych osobno i pozostanie wstrzymanych.} other {# pobierania jest wstrzymane osobno i pozostanie wstrzymane.}}",
     "find": "Znajdź",
@@ -924,7 +924,6 @@
     "clear": "Wyczyść: {choice}",
     "now": "Teraz",
     "bytesOf": "{done} z {total}",
-    "left": "około {left} do końca",
     "attempt": "Próba {n}, silnik {engine} · {signedIn, select, yes {zalogowano} other {bez logowania}} · {route, select, proxy {przez Twój serwer proxy} other {połączenie bezpośrednie}}",
     "convertItFoot": "„Konwertuj” tworzy plik ponownie z tego, który masz; nic nie jest pobierane ponownie.",
     "took": {

@@ -92,7 +92,7 @@ export type Wording = {
   /**
    * The queue's one figure from its record's `progress`, as the window's
    * sidebar says it: the downloads' sizes, how far the work is (its `share`,
-   * else the sizes' ratio) and when it ends, then how many downloads it
+   * else the sizes' ratio) and how long is left, then how many downloads it
    * leaves out for their sizes (the record's `unsized`); or that the sizes
    * aren't known yet.
    */
@@ -192,6 +192,7 @@ export const wordingOf = (names: Names, choices: ReadonlyArray<Field> = []): Wor
     figure: (p, unsized) => {
       const lang = language();
       const { done, total, share, eta } = p;
+      const left = typeof eta === "string" ? formatLeft(lang, eta, Date.now()) : undefined;
       if (typeof done !== "number" || typeof total !== "number" || total <= 0)
         return say("tree.figureUnknown");
       // Floored, as the tray's percent is: a merge still running is never read as finished.
@@ -210,9 +211,7 @@ export const wordingOf = (names: Names, choices: ReadonlyArray<Field> = []): Wor
           defaultValue: "",
         }),
         formatPercent(lang, ratio),
-        typeof eta === "string"
-          ? say("tree.figureEta", { eta: formatDue(lang, eta, Date.now()) })
-          : "",
+        left === undefined ? "" : en("code.status.timeLeft", { left, defaultValue: "" }),
         unsized !== undefined && unsized > 0 ? say("tree.figureUnsized", { count: unsized }) : "",
       ]
         .filter((part) => part !== "")
