@@ -662,6 +662,10 @@ interface TaskFacts extends TaskRow {
   readonly state: TaskState; // `STATE`
   readonly quiet: number; // 1 while it waits quietly as a look-up's (`quietWhere`)
   readonly headed: number; // 1 once its entries' tasks stand for it (`headedWhere`)
+  // 1 once its probe found a list (`listOffer`), which every read of a set
+  // asks of each task: an offer is tens of KB, so parsing thousands to tell
+  // took most of such a read.
+  readonly found_list: number;
   readonly listed: boolean; // its walk listed its own list this epoch (lists.ts, `ownListed`)
   readonly follow: Follow | undefined; // the profile it reads in its add's place, when none is its own
 }
@@ -1931,7 +1935,7 @@ const walkProbe = (t: TaskFacts, step: StepRef) =>
 // until that probe ends, its walk has listed its own list this epoch.  It
 // is one from its first listing on, everywhere, not only to its question
 // (`walksList`).
-const isListTask = (t: TaskFacts) => listOffer(t) !== undefined || (!probed(t) && t.listed);
+const isListTask = (t: TaskFacts) => t.found_list === 1 || (!probed(t) && t.listed);
 // What download an input of an add leads to as far as `recognize` tells
 // before any probe: two inputs repeat when theirs are the same ("Two
 // inputs that turn out", below).  A link naming both an item and a list
@@ -2137,6 +2141,7 @@ export const makeTasks = (
       (SELECT count(*) FROM tasks_outputs o WHERE o.task = t.id AND o.epoch = t.epoch
         AND o.output = 'media' AND o.state = 'delivered') AS media_delivered,
       ${STATE} AS state, ${quietWhere} AS quiet, ${headedWhere} AS headed,
+      json_type(t.offer, '$.list') IS NOT NULL AS found_list,
       (
         WITH RECURSIVE up(task, depth) AS (
           SELECT (SELECT d.walk_task FROM tasks_decisions d WHERE d.task = t.id
@@ -2289,8 +2294,18 @@ export const makeTasks = (
     t.wf === null || t.wf_volume === null
       ? Effect.succeed(undefined)
       : workPathNow({ volume: t.wf_volume, path: t.wf });
+  // Its order read apart, for SQLite's sorter carries each row whole, tens
+  // of KB of offer with it, and one paste may add thousands.
   const tasksOfAdd = (key: string) =>
-    readFacts(`${withFacts} WHERE t.add_key = ? ORDER BY t.added, t.turn_order, t.rowid`, [key]);
+    Effect.gen(function* () {
+      const order = yield* sql<{ id: string }>`SELECT id FROM tasks_tasks
+        WHERE add_key = ${key} ORDER BY added, turn_order, rowid`;
+      const at = new Map(order.map((r, i) => [r.id, i]));
+      const found = yield* readFacts(`${withFacts} WHERE t.add_key = ?`, [key]);
+      // One added between the two reads comes last.
+      const place = (t: TaskFacts) => at.get(t.id) ?? order.length;
+      return found.toSorted((x, y) => place(x) - place(y));
+    });
   // An add of one input has no task layer on its task: that task's
   // answers, actions and edits write the add's layer, while its want stays
   // on the task (ARCHITECTURE.md, Choices, profiles and settings, "Each of
@@ -9309,13 +9324,18 @@ export const makeTasks = (
         ids?.size === 0
           ? []
           : yield* readFacts(
-              `${withFacts}${where.length === 0 ? "" : ` WHERE ${where.join(" AND ")}`} ORDER BY t.added, t.turn_order, t.id`,
+              `${withFacts}${where.length === 0 ? "" : ` WHERE ${where.join(" AND ")}`}`,
               params,
             );
+      // As added.  Sorted here, since SQLite's sorter would carry each row
+      // whole, its offer's tens of KB with it, most of a long queue's read.
+      const inOrder = found.toSorted(
+        (x, y) => x.added - y.added || x.turn_order - y.turn_order || (x.id < y.id ? -1 : 1),
+      );
       const adds = new Map<string, AddRow>();
       const newest = new Map<string, number>();
       const rows: Array<{ readonly t: TaskFacts; readonly a: AddRow; readonly f: Facts }> = [];
-      for (const t of found) {
+      for (const t of inOrder) {
         let a = adds.get(t.add_key);
         if (a === undefined) {
           a = yield* addRow(t.add_key);
@@ -11920,7 +11940,9 @@ export const makeTasks = (
           const written = dry ? as?.get(t.id) : undefined;
           const judged = restarted(t, Math.max(t.pin, current));
           const task = yield* copiesInDownloads(
-            written?.["itemOrList"] === undefined ? judged : { ...judged, offer: null },
+            written?.["itemOrList"] === undefined
+              ? judged
+              : { ...judged, offer: null, found_list: 0 },
             a,
             {
               decided: true,
