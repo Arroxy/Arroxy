@@ -12307,6 +12307,33 @@
       "review": "ok",
       "back": "{count, number} out of {of, number} completed"
     },
+    "action.report_download": {
+      "hash": "cb16e58a49fd77c4",
+      "meaning": "645a5cebc8802fe6",
+      "review": "ok",
+      "back": "Report this problem"
+    },
+    "cli.feedback.sites": {
+      "hash": "d3a734d69830ae00",
+      "meaning": "ac0169de52a81c64",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "Your most recent downloads: {sites}"
+    },
+    "cli.feedback.anotherSite": {
+      "hash": "1f70bbc1498d4dce",
+      "meaning": "ccf54d26fc74f3f3",
+      "review": "ok",
+      "back": "a different site"
+    },
+    "cli.report.reportWords": {
+      "hash": "e07ad8f3fdd35022",
+      "meaning": "c44b279fc6d68ae9",
+      "review": "ok",
+      "back": "What went wrong"
+    },
     "reason.subtitle_languages": {
       "hash": "8f3e01c227e1e11f",
       "meaning": "897be61ddd887735",
@@ -13171,9 +13198,11 @@
       "meaning": "26e242ecb1fe7f88"
     },
     "feedback.kept": {
-      "hash": "89bd82137c6fedac",
+      "hash": "a30cd81239789cc8",
+      "meaning": "3e5b8f7cba1258f9",
       "review": "ok",
-      "meaning": "f7dd6dc6da1e96ba"
+      "back": "A report cannot be withdrawn. It will be removed from our server after 30 days.",
+      "notes": "Use «ingetrokken» for a more idiomatic description of withdrawing a submitted report."
     },
     "feedback.copy": {
       "hash": "04e8ee299e981c01",
@@ -19511,15 +19540,17 @@
       "meaning": "3f575b5a57ba823e"
     },
     "settings.diagnosticsHint": {
-      "hash": "4872fe56dbea4bdd",
+      "hash": "8e186c04969e9abb",
+      "meaning": "eb39adf6608a8132",
       "terms": {
+        "download": "download",
         "sign-in": "aanmelding",
         "link": "link",
         "tool": "hulpprogramma",
         "computer": "computer"
       },
       "review": "ok",
-      "meaning": "560d176e6309e639"
+      "back": "Versions, this computer, the utilities, their recent errors, and how your latest downloads went, without titles, links, or sign-ins."
     },
     "settings.other": {
       "hash": "718eb6aaf38c6015",
@@ -26058,6 +26089,56 @@
       },
       "review": "ok",
       "back": "Your cookies from Explore have been transferred."
+    },
+    "feedback.placeholderAbout": {
+      "hash": "b1fc96af2e1ec433",
+      "meaning": "9d064cd3764e02f7",
+      "review": "ok",
+      "back": "What did you do and what had you expected?"
+    },
+    "feedback.notAbout": {
+      "hash": "da376cc4c432c77f",
+      "meaning": "8d05d07bc6668b34",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "Doesn't concern this download"
+    },
+    "feedback.sites": {
+      "hash": "54c947a9220265ef",
+      "meaning": "ac0169de52a81c64",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "Your most recent downloads: {sites}"
+    },
+    "feedback.anotherSite": {
+      "hash": "ae9b25e87a1c4dd3",
+      "meaning": "ccf54d26fc74f3f3",
+      "review": "ok",
+      "back": "a different site"
+    },
+    "feedback.recent": {
+      "hash": "b4a03ee4212be8d3",
+      "meaning": "e1cdf8aadbfb8c0f",
+      "terms": {
+        "download": "download",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Your latest downloads, with no titles or links:"
+    },
+    "feedback.recentState": {
+      "hash": "41958fb91a88256f",
+      "meaning": "6324c9012d6e17f9",
+      "terms": {
+        "answer": "antwoord"
+      },
+      "review": "ok",
+      "back": "{state, select, done {Completed} failed {Unsuccessful} cancelled {Cancelled} held {Waiting} asking {Waiting for your reply} other {Underway}}",
+      "notes": "Use «Wachtend» to make the held status read unambiguously as a label."
     },
     "choices.othersSet": {
       "hash": "a56837f550c278f6",

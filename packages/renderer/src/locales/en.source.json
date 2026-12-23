@@ -365,10 +365,6 @@
       "text": "{state, select, done {Finished} failed {Failed} cancelled {Cancelled} held {Waiting} asking {Waiting for your answer} other {In progress}}",
       "note": "How one of the last downloads went, at the end of its line in the list of what a report contains, such as: YouTube · yt-dlp · Failed."
     },
-    "ownFile": {
-      "text": "a file on this computer",
-      "note": "Start of a line in the list of the last downloads a report tells of, for one made from a file the person already had, such as: a file on this computer · Finished."
-    },
     "diagnosticsText": {
       "text": "The diagnostics a report would carry",
       "note": "Accessible label for the read-only text area showing the technical details a report would carry."

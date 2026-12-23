@@ -10985,6 +10985,34 @@
       "review": "ok",
       "back": "Completed {count, number} out of {of, number}"
     },
+    "action.report_download": {
+      "hash": "cb16e58a49fd77c4",
+      "meaning": "645a5cebc8802fe6",
+      "review": "ok",
+      "back": "Report this problem"
+    },
+    "cli.feedback.sites": {
+      "hash": "d3a734d69830ae00",
+      "meaning": "ac0169de52a81c64",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "Your latest downloads: {sites}"
+    },
+    "cli.feedback.anotherSite": {
+      "hash": "1f70bbc1498d4dce",
+      "meaning": "ccf54d26fc74f3f3",
+      "review": "ok",
+      "back": "a different site"
+    },
+    "cli.report.reportWords": {
+      "hash": "e07ad8f3fdd35022",
+      "meaning": "c44b279fc6d68ae9",
+      "review": "ok",
+      "back": "What didn't work",
+      "notes": "«Що пішло не так» is a more idiomatic open-ended prompt for a failure report."
+    },
     "reason.subtitle_languages": {
       "hash": "8f3e01c227e1e11f",
       "meaning": "897be61ddd887735",
@@ -11449,9 +11477,10 @@
       "meaning": "26e242ecb1fe7f88"
     },
     "feedback.kept": {
-      "hash": "89bd82137c6fedac",
+      "hash": "a30cd81239789cc8",
+      "meaning": "3e5b8f7cba1258f9",
       "review": "ok",
-      "meaning": "f7dd6dc6da1e96ba"
+      "back": "A report that has been sent cannot be withdrawn. It will be deleted from our server in 30 days."
     },
     "feedback.copy": {
       "hash": "04e8ee299e981c01",
@@ -16354,16 +16383,19 @@
       "meaning": "3f575b5a57ba823e"
     },
     "settings.diagnosticsHint": {
-      "hash": "4872fe56dbea4bdd",
-      "meaning": "560d176e6309e639",
+      "hash": "8e186c04969e9abb",
+      "meaning": "eb39adf6608a8132",
       "terms": {
+        "download": "завантаження",
         "sign-in": "вхід",
         "link": "посилання",
         "tool": "інструмент",
         "computer": "комп’ютер"
       },
       "review": "ok",
-      "back": "Versions, this computer, the tools and their recent errors, without your links or sign-in data."
+      "back": "Versions, this computer, the tools, their most recent errors, and the results of your latest downloads, without titles, links, or sign-in data.",
+      "notes": "«Даних для входу» звучить природніше за «даних входу».",
+      "objection": "The exclusion names sign-in details, leaving sign-in activity itself outside the stated exclusion. (read back as: Versions, this computer, the tools, their latest errors, and the outcomes of your latest downloads, without titles, links, or sign-in de"
     },
     "settings.other": {
       "hash": "718eb6aaf38c6015",
@@ -22818,6 +22850,55 @@
       },
       "review": "ok",
       "back": "Your cookies from Explore were transferred."
+    },
+    "feedback.placeholderAbout": {
+      "hash": "b1fc96af2e1ec433",
+      "meaning": "9d064cd3764e02f7",
+      "review": "ok",
+      "back": "What did you do and what were you expecting?"
+    },
+    "feedback.notAbout": {
+      "hash": "da376cc4c432c77f",
+      "meaning": "8d05d07bc6668b34",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "Doesn't concern this download"
+    },
+    "feedback.sites": {
+      "hash": "54c947a9220265ef",
+      "meaning": "ac0169de52a81c64",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "Your latest downloads: {sites}"
+    },
+    "feedback.anotherSite": {
+      "hash": "ae9b25e87a1c4dd3",
+      "meaning": "ccf54d26fc74f3f3",
+      "review": "ok",
+      "back": "a different site"
+    },
+    "feedback.recent": {
+      "hash": "b4a03ee4212be8d3",
+      "meaning": "e1cdf8aadbfb8c0f",
+      "terms": {
+        "download": "завантаження",
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "Your latest downloads, without titles and links:"
+    },
+    "feedback.recentState": {
+      "hash": "41958fb91a88256f",
+      "meaning": "6324c9012d6e17f9",
+      "terms": {
+        "answer": "відповідь"
+      },
+      "review": "ok",
+      "back": "{state, select, done {Completed} failed {Error} cancelled {Cancelled} held {Waiting} asking {Waiting for your reply} other {Running}}"
     },
     "choices.othersSet": {
       "hash": "a56837f550c278f6",

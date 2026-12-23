@@ -12330,6 +12330,33 @@
       "back": "Finished downloads: {count, number} out of {of, number}",
       "polished": true
     },
+    "action.report_download": {
+      "hash": "cb16e58a49fd77c4",
+      "meaning": "645a5cebc8802fe6",
+      "review": "ok",
+      "back": "Report this problem"
+    },
+    "cli.feedback.sites": {
+      "hash": "d3a734d69830ae00",
+      "meaning": "ac0169de52a81c64",
+      "terms": {
+        "download": "téléchargement"
+      },
+      "review": "ok",
+      "back": "Your most recent downloads: {sites}"
+    },
+    "cli.feedback.anotherSite": {
+      "hash": "1f70bbc1498d4dce",
+      "meaning": "ccf54d26fc74f3f3",
+      "review": "ok",
+      "back": "another site"
+    },
+    "cli.report.reportWords": {
+      "hash": "e07ad8f3fdd35022",
+      "meaning": "c44b279fc6d68ae9",
+      "review": "ok",
+      "back": "What the problem was"
+    },
     "reason.subtitle_languages": {
       "hash": "8f3e01c227e1e11f",
       "meaning": "897be61ddd887735",
@@ -12847,9 +12874,10 @@
       "meaning": "26e242ecb1fe7f88"
     },
     "feedback.kept": {
-      "hash": "89bd82137c6fedac",
+      "hash": "a30cd81239789cc8",
+      "meaning": "3e5b8f7cba1258f9",
       "review": "ok",
-      "meaning": "f7dd6dc6da1e96ba"
+      "back": "A report cannot be withdrawn. It is deleted from our server after 30 days."
     },
     "feedback.copy": {
       "hash": "04e8ee299e981c01",
@@ -15924,15 +15952,18 @@
       "meaning": "3f575b5a57ba823e"
     },
     "settings.diagnosticsHint": {
-      "hash": "4872fe56dbea4bdd",
+      "hash": "8e186c04969e9abb",
+      "meaning": "eb39adf6608a8132",
       "terms": {
+        "download": "téléchargement",
         "sign-in": "connexion",
         "link": "lien",
         "tool": "outil",
         "computer": "ordinateur"
       },
       "review": "ok",
-      "meaning": "560d176e6309e639"
+      "back": "The versions, this computer, the tools, their recent errors, and the outcome of your last downloads, without the titles, links, or sign-ins.",
+      "notes": "Use «les résultats de vos derniers téléchargements» for a smoother list item."
     },
     "settings.other": {
       "hash": "718eb6aaf38c6015",
@@ -25876,6 +25907,56 @@
       "back": "Your cookies from Explore were imported.",
       "notes": "Use «Vos cookies de l’onglet “Explorer”» to smooth the elision before the screen name.",
       "polished": true
+    },
+    "feedback.placeholderAbout": {
+      "hash": "b1fc96af2e1ec433",
+      "meaning": "9d064cd3764e02f7",
+      "review": "ok",
+      "back": "What did you do, and what were you expecting?",
+      "notes": "Drop the comma before «et» for a smoother question."
+    },
+    "feedback.notAbout": {
+      "hash": "da376cc4c432c77f",
+      "meaning": "8d05d07bc6668b34",
+      "terms": {
+        "download": "téléchargement"
+      },
+      "review": "ok",
+      "back": "Doesn't concern this download"
+    },
+    "feedback.sites": {
+      "hash": "54c947a9220265ef",
+      "meaning": "ac0169de52a81c64",
+      "terms": {
+        "download": "téléchargement"
+      },
+      "review": "ok",
+      "back": "Your most recent downloads: {sites}"
+    },
+    "feedback.anotherSite": {
+      "hash": "ae9b25e87a1c4dd3",
+      "meaning": "ccf54d26fc74f3f3",
+      "review": "ok",
+      "back": "another site"
+    },
+    "feedback.recent": {
+      "hash": "b4a03ee4212be8d3",
+      "meaning": "e1cdf8aadbfb8c0f",
+      "terms": {
+        "download": "téléchargement",
+        "link": "lien"
+      },
+      "review": "ok",
+      "back": "Your latest downloads, with neither their titles nor their links:"
+    },
+    "feedback.recentState": {
+      "hash": "41958fb91a88256f",
+      "meaning": "6324c9012d6e17f9",
+      "terms": {
+        "answer": "réponse"
+      },
+      "review": "ok",
+      "back": "{state, select, done {Complete} failed {Failure} cancelled {Cancelled} held {Waiting} asking {Awaiting your reply} other {Underway}}"
     },
     "choices.othersSet": {
       "hash": "a56837f550c278f6",
