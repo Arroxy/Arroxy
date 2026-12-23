@@ -108,6 +108,35 @@ it.effect("sends the report the intake's example shows, field for field", () =>
 const REPORT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 it.effect(
+  "a report whose answer was lost goes again under its id, though the diagnostics moved, and one that was changed, or answered as sent, goes under another",
+  () =>
+    Effect.gen(function* () {
+      const stored: Array<string> = [];
+      // Stores each report, and hangs up on the first instead of answering.
+      const { url } = yield* listen((req, res) => {
+        const chunks: Array<Buffer> = [];
+        req.on("data", (c: Buffer) => chunks.push(c));
+        req.on("end", () => {
+          stored.push(JSON.parse(Buffer.concat(chunks).toString()).report_id);
+          if (stored.length === 1) res.destroy();
+          else if (stored.length === 2) res.writeHead(500).end();
+          else res.writeHead(201).end();
+        });
+      });
+      const feedback = makeFeedback({ url }, { route: direct });
+      const send = (more: Partial<FeedbackBody> = {}) =>
+        Effect.map(feedback.send({ ...body, ...more }), (sent) => sent._tag);
+      expect(yield* send()).toBe("not_sent");
+      expect(yield* send({ message: "Another" })).toBe("not_sent");
+      expect(yield* send({ diagnostics: "moved" })).toBe("sent");
+      expect(yield* send()).toBe("sent");
+      const [first, edited, again, later] = stored;
+      expect(again).toBe(first);
+      expect(new Set([first, edited, later]).size).toBe(3);
+    }),
+);
+
+it.effect(
   "posts each screenshot to <address>/image in order, under the report's id, before the report",
   () =>
     Effect.gen(function* () {

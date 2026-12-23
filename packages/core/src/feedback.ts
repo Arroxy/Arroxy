@@ -10,6 +10,12 @@
 // person's text stays in their form to send again, and a hidden retry would
 // put words on the wire they didn't see go.
 //
+// An answer that never came may be of a report that was stored, which the
+// person, told it wasn't sent, sends again.  So one report keeps one id until
+// it is answered as sent, and the address stores an id once.  One report is
+// what the person sent (`sameReport`); an edit makes another, since the
+// address never changes one it has.  In memory, as the text itself is.
+//
 // The body is JSON.  `message`, `contact` and `diagnostics` (the redacted
 // diagnostics record as text) are what the person saw; the rest is the
 // machine they were shown too.  The address answers 2xx once the report is
@@ -19,7 +25,7 @@
 // when it is sent and a report never promises one that wasn't tried
 // (ARCHITECTURE.md, Daemon, "Feedback screenshots").
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import Undici from "@effect/platform-node/Undici";
 import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
@@ -65,6 +71,18 @@ export type Sent =
   | { readonly _tag: "sent"; readonly report: string; readonly unstored: number }
   | { readonly _tag: "not_sent"; readonly seconds?: number };
 
+// The reports sent with no answer yet whose ids are kept.
+const UNANSWERED_KEPT = 50;
+// What the person sent, which tells one report from another: their words and
+// contact, whether the diagnostics go, and the screenshots.  Not the text of
+// the diagnostics, which moves while they press Send again.
+const sameReport = (body: FeedbackBody, images: ReadonlyArray<Uint8Array>): string => {
+  const { diagnostics, app: _app, platform: _platform, language: _language, ...said } = body;
+  const hash = createHash("sha256").update(JSON.stringify([said, diagnostics !== undefined]));
+  for (const image of images) hash.update(createHash("sha256").update(image).digest());
+  return hash.digest("hex");
+};
+
 const REPORT_MS = 10_000;
 const IMAGE_MS = 20_000;
 // The longest wait a limit may ask for that a person is told of.
@@ -101,6 +119,15 @@ export const makeFeedback = (
   const { sql } = deps;
   // The votes kept where there is no database, as in a test core.
   const kept: Array<Vote> = [];
+  // The id of each report not answered as sent, the oldest first.
+  const unanswered = new Map<string, string>();
+  const idOf = (key: string): string => {
+    const id = unanswered.get(key) ?? randomUUID();
+    unanswered.delete(key);
+    unanswered.set(key, id);
+    if (unanswered.size > UNANSWERED_KEPT) unanswered.delete(unanswered.keys().next().value!);
+    return id;
+  };
   // One request to the address, on the route the user set for Host's own
   // requests.  A redirect is a refusal: a report goes to the address named,
   // no other.  Answers the status and `Retry-After`; fails when nothing
@@ -221,14 +248,20 @@ export const makeFeedback = (
               VALUES (${vote.kind}, ${vote.id}, ${at})`.pipe(Effect.asVoid, Effect.orDie),
           ),
     /**
-     * Sends one report under a new id, after its screenshots (stripped WebP
+     * Sends one report, under a new id unless it is one sent before that got
+     * no answer, after its screenshots (stripped WebP
      * files, at most three; the report says how many were posted); never
      * fails, and keeps nothing: the caller keeps the contact (`remember`).
      */
     send: (body: FeedbackBody, images: ReadonlyArray<Uint8Array> = []): Effect.Effect<Sent> =>
-      Effect.tap(post(randomUUID(), body, images), (sent) =>
-        sent._tag === "sent" ? (deps.onSent?.() ?? Effect.void) : Effect.void,
-      ),
+      Effect.suspend(() => {
+        const key = sameReport(body, images);
+        return Effect.tap(post(idOf(key), body, images), (sent) => {
+          if (sent._tag !== "sent") return Effect.void;
+          unanswered.delete(key);
+          return deps.onSent?.() ?? Effect.void;
+        });
+      }),
   };
 };
 export type Feedback = ReturnType<typeof makeFeedback>;
