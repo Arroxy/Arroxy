@@ -733,6 +733,91 @@ test("a profile's choices on the Profiles page are the everyday ones, then the r
   await expect(library).toHaveAttribute("aria-expanded", "true");
 });
 
+test("a section of choices a person opened or closed is so for every profile and in your defaults, over a restart too, while one never touched is open where the profile sets something in it", async () => {
+  const { page: p, scenario } = await journey(browser, "fresh");
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const c = yield* connect(scenario.data, "cli");
+        const choices = { "quality.codec": "h264", "container.video": "mp4" };
+        yield* c.call("edit", {
+          batch: [{ ref: { _tag: "profile" }, patch: { new: true, name: "Mine", choices } }],
+        } as never);
+      }),
+    ),
+  );
+  const section = (title: string) =>
+    p.locator("[data-slot=collapsible-trigger]", { hasText: new RegExp(`^${title}`) });
+  const expanded = (title: string, is: boolean) =>
+    expect(section(title)).toHaveAttribute("aria-expanded", String(is));
+  const pick = async (name: RegExp) => {
+    await (await profiles(p)).getByRole("option", { name }).click();
+    await section("Library").waitFor();
+  };
+  await pick(/^1080p video/);
+  await expanded("Picture", false);
+  await section("Picture").click();
+  // Mine sets the picture's codec and the file's type.
+  await pick(/^Mine/);
+  await expanded("Picture", true);
+  await expanded("File types", true);
+  await section("File types").click();
+  await pick(/^1080p video/);
+  await expanded("Picture", true);
+  await expanded("File types", false);
+
+  await p.reload();
+  await pick(/^Mine/);
+  await expanded("Picture", true);
+  await expanded("File types", false);
+  await p.getByRole("button", { name: "Settings", exact: true }).click();
+  await p.getByRole("option", { name: "Downloads" }).click();
+  await expanded("Picture", true);
+  await expanded("Library", false);
+});
+
+test("a link to a choice opens its section of your defaults, closed before, and the section stays closed in Settings and in every profile", async () => {
+  const { page: p, scenario } = await journey(browser, "fresh");
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const c = yield* connect(scenario.data, "cli");
+        yield* c.call("edit", {
+          batch: [{ ref: { _tag: "defaults" }, patch: { choices: { libraryType: "music" } } }],
+        } as never);
+      }),
+    ),
+  );
+  const library = (within: Locator | Page) =>
+    within.locator("[data-slot=collapsible-trigger]:visible", { hasText: /^Library/ });
+  const settings = async () => {
+    await p.getByRole("button", { name: "Settings", exact: true }).click();
+    await p.getByRole("option", { name: "Downloads" }).click();
+  };
+  await settings();
+  await expect(library(p)).toHaveAttribute("aria-expanded", "true");
+  await library(p).click();
+  await expect(library(p)).toHaveAttribute("aria-expanded", "false");
+
+  await p.getByRole("button", { name: "Downloads" }).first().click();
+  await p.getByRole("textbox", { name: "Links to download" }).fill("http://fixture.test/item/q001");
+  await allChoices(p);
+  const mine = p.locator("[data-pane]");
+  await library(mine).click();
+  await mine
+    .locator('[data-found="Library type"]')
+    .getByRole("button", { name: "Edit your defaults" })
+    .click();
+  const defaults = editPane(p);
+  await expect(library(defaults)).toHaveAttribute("aria-expanded", "true");
+  await expect(defaults.getByRole("combobox", { name: "Library type" })).toBeVisible();
+  await defaults.getByRole("button", { name: "Done" }).click();
+  await settings();
+  await expect(library(p)).toHaveAttribute("aria-expanded", "false");
+  await (await profiles(p)).getByRole("option", { name: /^1080p video/ }).click();
+  await expect(library(p)).toHaveAttribute("aria-expanded", "false");
+});
+
 // The two editors that write a layer of choices as each change is made.
 const editors = [
   {

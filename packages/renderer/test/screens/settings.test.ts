@@ -1591,7 +1591,7 @@ test("Settings' picker offers no second way to edit your defaults, and edits a p
   await expect(p.getByRole("heading", { name: "Your defaults" })).toBeVisible();
 });
 
-test("Settings' Downloads folds the rest of your defaults by group, each its title alone, never a list of its choices, saying how many it has changed only once it has, opens a group that sets one, and Find opens every group it searches", async () => {
+test("Settings' Downloads folds the rest of your defaults by group, each its title alone, never a list of its choices, saying how many it has changed only once it has, opens a group that sets one, and Find opens every group it searches, and by Enter the one it goes to, that once", async () => {
   const { page: p, a11y } = await journey(browser, "fresh");
   await downloads(p);
   const fold = (title: string) =>
@@ -1611,7 +1611,8 @@ test("Settings' Downloads folds the rest of your defaults by group, each its tit
     .getByRole("button", { name: "On" })
     .click();
   await expect(subtitles).toContainText("· 1 changed");
-  // A default set stays visible: its group is open when the page comes back.
+  // A default set stays visible: its group is open in a window where nobody opened it.
+  await p.evaluate(() => localStorage.removeItem("arroxy.choices.sections"));
   await p.reload();
   await downloads(p);
   await expect(fold("Subtitles")).toHaveAttribute("aria-expanded", "true");
@@ -1620,10 +1621,43 @@ test("Settings' Downloads folds the rest of your defaults by group, each its tit
   // Find reaches a row in a closed group.
   await p.getByRole("searchbox", { name: "Find a setting by its name or hint" }).fill("Frame rate");
   await expect(fold("Picture")).toHaveAttribute("aria-expanded", "true");
-  await expect(p.getByRole("combobox", { name: "Highest frame rate" })).toBeVisible();
+  const rate = p.getByRole("combobox", { name: "Highest frame rate" });
+  await expect(rate).toBeVisible();
+  // Enter goes to the row it found, in a group that is closed without the search.
+  await p.keyboard.press("Enter");
+  await expect(fold("Subtitles")).toBeVisible();
+  await expectFocus(p, rate, "Highest frame rate, after Enter");
+  await p.getByRole("button", { name: "Profiles" }).first().click();
+  await downloads(p);
+  await expect(fold("Picture")).toHaveAttribute("aria-expanded", "false");
 });
 
-test("on Settings' Downloads, a profile editor's From your defaults link closes the pane onto the page's own editor of your defaults, at that choice, never a second editor", async () => {
+test("Enter in Settings' search goes to what it found and brings it into view, however late the core says what your defaults read: a choice in a closed group, and a setting below them", async () => {
+  const { page: p } = await journey(browser, "fresh");
+  const core = await routeCore(p);
+  await downloads(p);
+  const find = p.getByRole("searchbox", { name: "Find a setting by its name or hint" });
+  for (const [role, name] of [
+    ["combobox", "Highest frame rate"],
+    ["textbox", "Speed limit"],
+  ] as const) {
+    const control = p.getByRole(role, { name });
+    await find.fill(name);
+    await expect(control).toBeVisible();
+    const held = core.hold();
+    await p.keyboard.press("Enter");
+    await expect(p.getByRole("region", { name: /^Loading/ })).toHaveCount(2);
+    // More frames than a window needs to draw what it has.
+    await p.evaluate(async () => {
+      for (let i = 0; i < 20; i++) await new Promise(requestAnimationFrame);
+    });
+    held.release();
+    await expectFocus(p, control, `${name}, after Enter`);
+    await expect(control).toBeInViewport();
+  }
+});
+
+test("on Settings' Downloads, a profile editor's From your defaults link closes the pane onto the page's own editor of your defaults, at that choice, its group closed or not, never a second editor", async () => {
   const { page: p, scenario } = await journey(browser, "fresh");
   await Effect.runPromise(
     Effect.scoped(
@@ -1631,7 +1665,10 @@ test("on Settings' Downloads, a profile editor's From your defaults link closes 
         const c = yield* connect(scenario.data, "cli");
         yield* c.call("edit", {
           batch: [
-            { ref: { _tag: "defaults" }, patch: { choices: { "quality.height": 720 } } },
+            {
+              ref: { _tag: "defaults" },
+              patch: { choices: { "quality.height": 720, libraryType: "music" } },
+            },
             { ref: { _tag: "profile" }, patch: { new: true, name: "Mine", choices: {} } },
           ],
         } as never);
@@ -1655,6 +1692,29 @@ test("on Settings' Downloads, a profile editor's From your defaults link closes 
     p.locator('[data-defaults] [data-found="Highest quality"]').getByRole("combobox"),
     "Highest quality in the page's own defaults",
   );
+  // Closed, a search opens Library in both editors; then it is closed again on the page alone.
+  const library = p.locator("[data-defaults] [data-slot=collapsible-trigger]", {
+    hasText: /^Library/,
+  });
+  await library.click();
+  await expect(library).toHaveAttribute("aria-expanded", "false");
+  await p.getByRole("button", { name: /^Profile: Mine/ }).click();
+  await p.getByRole("button", { name: "Edit Mine" }).click();
+  await mine.locator("[data-slot=collapsible-trigger]", { hasText: /^Library/ }).waitFor();
+  await p
+    .getByRole("searchbox", { name: "Find a setting by its name or hint" })
+    .fill("Library type");
+  await p.keyboard.press("Enter");
+  const type = p.locator('[data-defaults] [data-found="Library type"]').getByRole("combobox");
+  await expectFocus(p, type, "Library type, after Enter");
+  await library.click();
+  await expect(type).toHaveCount(0);
+  await mine
+    .locator('[data-found="Library type"]')
+    .getByRole("button", { name: "Edit your defaults" })
+    .click();
+  await expect(editPane(p)).toHaveCount(0);
+  await expectFocus(p, type, "Library type in the page's own defaults");
 });
 
 test("Network's Torrents group lists no setting of a feature this core doesn't build, such as the incoming port", async () => {

@@ -129,8 +129,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A group is where a profile sorts, not what it makes: it bumps only the profile's revision, Reset leaves it and Duplicate copies it.
   Removing a user's group sends its profiles back to where they start, with an Undo; a starting group always exists.
   Profile and group records offer Move up and Move down as the core resolves them, so no client works out a profile's neighbours within its group.
-  Which groups a client shows closed is that client's own view state, never stored in the core.
-  Why: every client shows the same groups and the same order, while closing a group decides nothing another client must agree with, and storing it on the device would bump the device's revision and stale a pending Undo of a profile removal.
+  Which groups a client shows closed, and which sections of a layer's choices, is that client's own view state, never stored in the core.
+  Why: every client shows the same groups and the same order, while closing a group or a section decides nothing another client must agree with, and storing it on the device would bump the device's revision and stale a pending Undo of a profile removal.
 - **Removing a profile hides it from pickers, never from `find`,** which shows it as removed with the action that restores it; its key stays taken, and what follows its key keeps following it.
   A device whose active profile it was moves to another in the same write, so a device always has one, and each site that remembered it forgets it, its links then getting the device's profile (`settings.ts`, "Removing a profile").
   An add naming a removed profile is accepted, its report naming it.

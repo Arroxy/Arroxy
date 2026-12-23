@@ -3,27 +3,26 @@
 // source line all open it through `useEditLayer`, and a source line inside it
 // switches what it edits instead of opening a second pane.
 import { useCallback, useRef, useState } from "react";
-import { codeKey } from "@arroxy/client/text";
-import { useText } from "@/i18n";
+import { showChoice } from "@/screens/choices/openSections";
 import type { EditTarget } from "@/view/editLayer";
 
 /** What the pane edits now, and the choice it opened at. */
 export type EditShown = { readonly target: EditTarget; readonly at: string | undefined };
 
 // Where the screen beside the pane edits your defaults itself, as
-// Settings' Downloads does (its `data-defaults` section): the control of
-// `label`'s row there, else the section's first.
-const defaultsInPlace = (label: string | undefined): HTMLElement | undefined => {
-  const section = document.querySelector<HTMLElement>("[data-defaults]");
-  if (section === null) return undefined;
+// Settings' Downloads does: its `data-defaults` section.
+const defaultsInPlace = () => document.querySelector<HTMLElement>("[data-defaults]");
+const rowOf = (choice: string | undefined) =>
+  choice === undefined
+    ? undefined
+    : defaultsInPlace()?.querySelector(`[data-choice="${CSS.escape(choice)}"]`);
+// Focuses the control of `choice`'s row there, else the section's first.
+const focusInPlace = (choice: string | undefined) => {
   const controls = "button:not(:disabled), input:not(:disabled), [role=combobox]";
-  const row =
-    label === undefined ? undefined : section.querySelector(`[data-found="${CSS.escape(label)}"]`);
-  return (
-    row?.querySelector<HTMLElement>(controls) ??
-    section.querySelector<HTMLElement>(controls) ??
-    undefined
-  );
+  (
+    rowOf(choice)?.querySelector<HTMLElement>(controls) ??
+    defaultsInPlace()?.querySelector<HTMLElement>(controls)
+  )?.focus();
 };
 
 const same = (a: EditTarget, b: EditTarget) =>
@@ -37,7 +36,6 @@ const same = (a: EditTarget, b: EditTarget) =>
  * would otherwise be lost.
  */
 export function useEditHost(onOpen: () => void) {
-  const x = useText();
   const [shown, setShown] = useState<EditShown>();
   const isOpen = useRef(false);
   const opener = useRef<HTMLElement | null>(null);
@@ -64,19 +62,11 @@ export function useEditHost(onOpen: () => void) {
     (next: EditTarget, choice?: string) => {
       // Your defaults on a screen that edits them already: no pane, and
       // that screen's row takes the focus, rather than a second editor.
-      const inPlace =
-        next === "defaults"
-          ? defaultsInPlace(
-              choice === undefined
-                ? undefined
-                : x.t(codeKey("value", `ChoiceKey.${choice}`), { defaultValue: choice }),
-            )
-          : undefined;
-      if (inPlace !== undefined) {
-        const was = isOpen.current;
-        if (was) close();
-        // After the pane's close hands focus back to where it was.
-        requestAnimationFrame(() => inPlace.focus());
+      if (next === "defaults" && defaultsInPlace() !== null) {
+        if (isOpen.current) close();
+        if (choice !== undefined && !rowOf(choice)) showChoice(choice);
+        // After the pane's close hands focus back to where it was, and the row's section opened.
+        requestAnimationFrame(() => focusInPlace(choice));
         return;
       }
       if (!isOpen.current) {
@@ -91,7 +81,7 @@ export function useEditHost(onOpen: () => void) {
         at: choice,
       }));
     },
-    [x, close],
+    [close],
   );
   return { shown, open, close, dismiss };
 }

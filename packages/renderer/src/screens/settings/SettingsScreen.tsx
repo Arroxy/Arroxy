@@ -75,6 +75,7 @@ import { useAct, useActionText } from "@/view/action";
 import { usePick } from "@/view/pick";
 import { unsaved, type Unsaved } from "@/view/refused";
 import { UnsavedLine } from "@/view/said";
+import { showChoice } from "@/screens/choices/openSections";
 import { DefaultsEditors } from "@/screens/profiles/EditPane";
 import { ProfileSwitcher } from "@/screens/profiles/ProfileSwitcher";
 import { activeProfileOf, profileName } from "@/view/profile";
@@ -166,31 +167,39 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
   const input = useRef<HTMLInputElement>(null);
   const body = useRef<HTMLDivElement>(null);
   // A row Enter jumped to, by its label: scrolled to and marked once it shows,
-  // then forgotten, which takes its mark away.
-  const [jump, setJump] = useState<{ label: string; defaults: boolean } | undefined>(() => {
-    const key =
-      open === "route"
-        ? "route"
-        : open === "encoders"
-          ? "encoder"
-          : open?.startsWith("site_key.")
-            ? open
-            : undefined;
-    const setting = key === undefined ? undefined : s.settings.find((q) => q.ref.key === key);
-    return key !== undefined && setting
-      ? { label: x.t(`code.setting.${key}`, { defaultValue: setting.message }), defaults: false }
-      : undefined;
-  });
+  // then forgotten, which takes its mark away. `choice`: it is a row of your
+  // defaults, for this choice.
+  const [jump, setJump] = useState<{ label: string; choice?: string | undefined } | undefined>(
+    () => {
+      const key =
+        open === "route"
+          ? "route"
+          : open === "encoders"
+            ? "encoder"
+            : open?.startsWith("site_key.")
+              ? open
+              : undefined;
+      const setting = key === undefined ? undefined : s.settings.find((q) => q.ref.key === key);
+      return key !== undefined && setting
+        ? { label: x.t(`code.setting.${key}`, { defaultValue: setting.message }) }
+        : undefined;
+    },
+  );
   useEffect(() => {
     if (!jump) return;
     let tries = 0;
     let t: ReturnType<typeof setTimeout> | undefined;
     let marked: HTMLElement | undefined;
     const look = () => {
-      const scope = jump.defaults ? document.querySelector("[data-defaults]") : body.current;
+      // Your defaults grow once the core says what they read: a row in them isn't there yet,
+      // and one below them would move after it was scrolled to.
+      if (body.current?.querySelector("[data-defaults] > section[aria-busy]"))
+        return void (f = requestAnimationFrame(look));
+      const scope = jump.choice ? document.querySelector("[data-defaults]") : body.current;
       const row = [...(scope?.querySelectorAll<HTMLElement>("[data-found]") ?? [])].find(
-        (r) => r.dataset.found === jump.label && (jump.defaults || !r.closest("[data-defaults]")),
+        (r) => r.dataset.found === jump.label && (jump.choice || !r.closest("[data-defaults]")),
       );
+      if (!row && jump.choice) showChoice(jump.choice);
       if (!row && tries++ < 10) return void (f = requestAnimationFrame(look));
       if (!row) return setJump(undefined);
       row.scrollIntoView({ block: "center" });
@@ -217,7 +226,7 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
     const label = row?.dataset.found;
     if (!row || !section || !label) return;
     pick(section);
-    setJump({ label, defaults: !!row.closest("[data-defaults]") });
+    setJump({ label, choice: row.closest("[data-defaults]") ? row.dataset.choice : undefined });
   };
   const shown = q !== "" ? listed.flat() : [at];
   const where = q !== "" ? x.t("settings.found") : x.t(`settings.section.${at}`);
@@ -246,7 +255,10 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
                 ref={input}
                 type="search"
                 value={find}
-                onChange={(e) => setFind(e.target.value)}
+                onChange={(e) => {
+                  setFind(e.target.value);
+                  setJump(undefined);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") toFirst();
                   if (e.key === "Escape") setFind("");

@@ -1,0 +1,1 @@
+Profiles and your defaults remember which sections you opened or closed, such as Picture or Library, from one profile to the next and after a restart.

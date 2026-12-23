@@ -52,7 +52,7 @@ export function DefaultsEditors() {
   return (
     <>
       <ChoiceEditor {...common} only={everyday} />
-      <ChoiceEditor {...common} rest={everyday} folded />
+      <ChoiceEditor {...common} rest={everyday} folded="kept" />
     </>
   );
 }
@@ -135,7 +135,7 @@ export function ProfileEditor({ p }: { p: Profile }) {
           </Button>
         </p>
       ) : null}
-      <ChoiceEditor {...common} rest={everyday} folded />
+      <ChoiceEditor {...common} rest={everyday} folded="kept" />
     </>
   );
 }

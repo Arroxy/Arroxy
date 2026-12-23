@@ -5,7 +5,7 @@
 // what it overrides), from the profile or the defaults beneath, built into a
 // profile, or Automatic, with what Automatic does for this link.
 import { codeKey } from "@arroxy/client/text";
-import { useContext, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { parsePlace } from "@arroxy/contract/base";
 import { takesNone } from "@arroxy/contract/choices";
 import {
@@ -50,6 +50,7 @@ import { FindScope, hideWhenEmpty, useFind, useHidden } from "@/components/find"
 import { cn } from "@/lib/utils";
 import { EditAtCtx, useEditLayer } from "@/view/editLayer";
 import { useWaited } from "@/view/plan";
+import { useSectionLeft, useShowChoice } from "./openSections";
 import { SectionIcon, isSection } from "./SectionIcon";
 import { useLineText, useUnsavedText } from "@/view/refused";
 import type { RowDefault } from "@/view/makeDefault";
@@ -372,11 +373,15 @@ type Props = {
    */
   rest?: ReadonlyArray<Key>;
   /**
-   * Each group is one folded row: its name, with the names of its choices
-   * on a line under it, and how many of them the layer sets, once it sets one. A group opens where the layer sets one,
-   * and while finding, so Find reaches every row. Needs `rest`.
+   * Each group is one folded row: its name, and how many of its choices the
+   * layer sets, once it sets one.
+   * A group nobody touched opens where the layer sets one, and every group
+   * while finding, so Find reaches every row. Needs `rest`.
+   * `kept`: a group a person opened or closed stays so in every `kept`
+   * editor (openSections.ts). A download's own choices aren't: what it sets
+   * shows there, whatever a person closed in a profile.
    */
-  folded?: boolean;
+  folded?: boolean | "kept";
   /** Show the choices about one input, which a profile can't hold. */
   perInput?: boolean;
   /** The file name these choices make, as `plan` renders it, shown under the template. */
@@ -596,6 +601,7 @@ export function ChoiceEditor({
               key={g.id}
               id={g.id}
               level={level}
+              kept={folded === "kept"}
               fold={
                 folded && !waiting
                   ? {
@@ -698,11 +704,14 @@ export function SetMark({ label, className }: { label?: string; className?: stri
 function ChoiceGroup({
   id,
   level,
+  kept,
   fold,
   children,
 }: {
   id: string;
   level: 3 | 4;
+  /** Set: it opens as the person last left it, in any editor that keeps it. */
+  kept: boolean;
   /**
    * Set: the group folds, saying how many of its `rows` the layer sets
    * (`set`) and how many the download's question asks (`asked`), never the
@@ -715,15 +724,31 @@ function ChoiceGroup({
   const finding = useFind() !== "";
   const title = x.t(`choices.group.${id}`);
   const Heading = level === 4 ? "h4" : "h3";
-  // Open where the layer sets one, or where the editor opened at one of its choices.
+  // Until a press here: open where a link or a search led to one of its choices, which keeps
+  // nothing. Then as the person left it, else where the layer set one as the editor opened.
+  const holds = useCallback(
+    (choice: string) =>
+      choiceGroups.some((g) => g.id === id && g.rows.some((r) => r.key === choice)),
+    [id],
+  );
   const at = useContext(EditAtCtx);
-  const holdsAt =
-    at !== undefined && choiceGroups.some((g) => g.id === id && g.rows.some((r) => r.key === at));
-  const [open, setOpen] = useState(fold !== undefined && (fold.set > 0 || holdsAt));
+  const [own, setOwn] = useState<boolean | undefined>(
+    () => (at !== undefined && holds(at)) || undefined,
+  );
+  useShowChoice(useCallback((choice) => holds(choice) && setOwn(true), [holds]));
+  const [setsOne] = useState(fold !== undefined && fold.set > 0);
+  const [left, leave] = useSectionLeft(id);
+  const open = own ?? (kept ? left : undefined) ?? setsOne;
   if (fold)
     return (
       <section aria-labelledby={`choices-${id}`} className={cn(finding && hideWhenEmpty)}>
-        <Collapsible open={open || finding} onOpenChange={setOpen}>
+        <Collapsible
+          open={open || finding}
+          onOpenChange={(to) => {
+            setOwn(kept ? undefined : to);
+            if (kept) leave(to);
+          }}
+        >
           <Heading className="text-sm font-medium">
             <CollapsibleTrigger
               disabled={finding}
@@ -964,6 +989,7 @@ function ChoiceLine({
     <div
       ref={row}
       data-found={label}
+      data-choice={def.key}
       data-inactive={inactive ? inactive.code : undefined}
       hidden={hidden}
       className={cn(
