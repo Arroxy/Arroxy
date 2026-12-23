@@ -24,6 +24,8 @@ import { rules } from "./rules.ts";
 type Obj = { readonly [k: string]: any };
 type Fill = { readonly at: any; readonly value: any };
 const session = { device: "d", client: "cli" };
+// A download no core has.
+const ABOUT = "01890000-0000-7000-8000-000000000001";
 
 // A front over stubs, with the feedback intake a test sets: `sent` records
 // each body, `answer` is what the intake said, `hold` stops a send until the
@@ -110,6 +112,9 @@ const harness = (opts: { feedback?: boolean; languages?: ReadonlyArray<string> }
         // An atomic call with no task in it narrows nothing.
         atomically: (_refs: unknown, run: (narrowed: Array<never>) => Effect.Effect<unknown>) =>
           run([]),
+        // No downloads: the rows a report tells of have tests of their own.
+        page: () => Effect.succeed({ rows: [] }),
+        taskRecord: () => Effect.succeed(undefined),
       } as unknown as Tasks,
       settings: {
         languageOf: () => Effect.sync(() => state.language),
@@ -125,6 +130,7 @@ const harness = (opts: { feedback?: boolean; languages?: ReadonlyArray<string> }
       sites: rules.names,
       popular: rules.popular,
       recognize: rules.recognize,
+      ruled: rules.ruled,
       tools: () => state.tools,
       retryTool: () => Effect.void,
       found: () => [],
@@ -245,60 +251,82 @@ describe("a feedback send", () => {
   );
 
   it.effect(
-    "gives the line that always leaves its own revision, which a send without the diagnostics names: the diagnostics moving doesn't refuse it, the line moving does",
+    "sends the record its revision names as it was shown, with the diagnostics or without, whatever moved while the person wrote",
     () =>
       Effect.gen(function* () {
         const { call, get, sent, state } = yield* harness();
         const shown = yield* get;
-        expect(shown["lineRevision"]).toEqual(expect.any(String));
-        expect(shown["lineRevision"]).not.toBe(shown["revision"]);
-        const send = (revision: unknown) =>
-          call("edit", {
-            batch: [
-              { ref: { _tag: "feedback" }, revision, patch: { message: "x", diagnostics: false } },
-            ],
-          });
-        // Only the diagnostics text moves: a notice, a tool row or a setup's outcome.
+        // A client of 1.0.1 names this one in a send without the diagnostics.
+        expect(shown["lineRevision"]).toBe(shown["revision"]);
         state.setupError = "ENOSPC: no space left on device";
-        const later = yield* get;
-        expect(later["revision"]).not.toBe(shown["revision"]);
-        expect(later["lineRevision"]).toBe(shown["lineRevision"]);
-        const went = yield* send(shown["lineRevision"]);
-        expect(went["results"][0]).toMatchObject({ outcome: "sent" });
-        expect(sent).toHaveLength(1);
-        // A send with the diagnostics names the record's whole revision, which the line's alone isn't.
-        const whole = yield* call("edit", {
-          batch: [
-            { ref: { _tag: "feedback" }, revision: shown["lineRevision"], patch: { message: "x" } },
-          ],
-        });
-        expect(whole["results"][0]).toMatchObject({
-          outcome: "refused",
-          skipped: [{ code: "changed_since", path: ["revision"] }],
-        });
-        expect(sent).toHaveLength(1);
-        // The machine moves, then the language: each is the line moving.
         state.release = "6.9";
-        const machine = yield* send(shown["lineRevision"]);
-        expect(machine["results"][0]).toMatchObject({
-          outcome: "refused",
-          skipped: [{ code: "changed_since", path: ["revision"] }],
-        });
-        state.release = "6.8";
         state.language = "de";
-        const refused = yield* send(shown["lineRevision"]);
-        expect(refused["results"][0]).toMatchObject({
-          outcome: "refused",
-          skipped: [{ code: "changed_since", path: ["revision"] }],
-        });
-        expect(sent).toHaveLength(1);
-        // What a refusal or a dry run answers with is the revision to send next: the line's, here.
-        expect(refused["results"][0]).toMatchObject({ revision: (yield* get)["lineRevision"] });
+        expect((yield* get)["revision"]).not.toBe(shown["revision"]);
+        const send = (revision: unknown, patch: Obj) =>
+          Effect.map(
+            call("edit", {
+              batch: [{ ref: { _tag: "feedback" }, revision, patch: { message: "x", ...patch } }],
+            }),
+            (r) => r["results"][0] as Obj,
+          );
+        const line = {
+          app: shown["app"],
+          platform: shown["platform"],
+          language: "uk-UA",
+        };
+        expect(yield* send(shown["revision"], {})).toMatchObject({ outcome: "sent" });
+        expect(sent.at(-1)).toEqual({ message: "x", ...line, diagnostics: shown["diagnostics"] });
+        yield* send(shown["revision"], { diagnostics: false });
+        expect(sent.at(-1)).toEqual({ message: "x", ...line });
+        // Named in the patch alone, as the record's own action does.
+        yield* send(undefined, { diagnostics: shown["revision"] });
+        expect(sent.at(-1)).toEqual({ message: "x", ...line, diagnostics: shown["diagnostics"] });
       }).pipe(Effect.scoped),
   );
 
   it.effect(
-    "is the record's one action, whose call with the person's words in its slots sends the diagnostics shown and the kept contact, or no diagnostics given false, is refused at its message slot when left empty, and skipped once the diagnostics shown have changed",
+    "is skipped as changed since, with the revision to send next, when it names a record the core never showed, two different ones, or one for another download",
+    () =>
+      Effect.gen(function* () {
+        const { call, get, sent, state } = yield* harness();
+        const first = (yield* get)["revision"];
+        state.language = "de";
+        const second = (yield* get)["revision"];
+        const send = (o: { about?: string; revision?: unknown; diagnostics?: unknown }) =>
+          Effect.map(
+            call("edit", {
+              batch: [
+                {
+                  ref: { _tag: "feedback", ...(o.about === undefined ? {} : { about: o.about }) },
+                  ...(o.revision === undefined ? {} : { revision: o.revision }),
+                  patch: {
+                    message: "x",
+                    ...(o.diagnostics === undefined ? {} : { diagnostics: o.diagnostics }),
+                  },
+                },
+              ],
+            }),
+            (r) => r["results"][0] as Obj,
+          );
+        const refused = (path: ReadonlyArray<string>) => ({
+          outcome: "refused",
+          revision: second,
+          skipped: [{ code: "changed_since", path }],
+        });
+        expect(yield* send({ revision: "0123456789abcdef" })).toMatchObject(refused(["revision"]));
+        expect(yield* send({ diagnostics: "0123456789abcdef" })).toMatchObject(
+          refused(["patch", "diagnostics"]),
+        );
+        expect(yield* send({ revision: first, diagnostics: second })).toMatchObject(
+          refused(["patch", "diagnostics"]),
+        );
+        expect(yield* send({ about: ABOUT, revision: first })).toMatchObject(refused(["revision"]));
+        expect(sent).toEqual([]);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "is the record's one action, whose call with the person's words in its slots sends the diagnostics shown and the kept contact, or no diagnostics given false, and is refused at its message slot when left empty",
     () =>
       Effect.gen(function* () {
         const { call, get, sent, posted, state } = yield* harness();
@@ -334,20 +362,7 @@ describe("a feedback send", () => {
         expect(empty["problems"]).toContainEqual(
           expect.objectContaining({ path: at("message"), code: "missing" }),
         );
-        // The diagnostics move after the person read them: the send that
-        // carries them is skipped, the one without them still goes.
-        state.setupError = "ENOSPC: no space left on device";
-        const stale = yield* send([{ at: at("message"), value: "x" }]);
-        expect(stale["results"][0]).toMatchObject({
-          outcome: "refused",
-          skipped: [{ code: "changed_since", path: ["patch", "diagnostics"] }],
-        });
-        const without = yield* send([
-          { at: at("message"), value: "x" },
-          { at: at("diagnostics"), value: false },
-        ]);
-        expect(without["results"][0]).toMatchObject({ outcome: "sent" });
-        expect(sent).toHaveLength(3);
+        expect(sent).toHaveLength(2);
       }).pipe(Effect.scoped),
   );
 });

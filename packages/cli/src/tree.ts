@@ -1000,9 +1000,11 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
     Argument.withDescription(
       takesLanguage(t)
         ? `The language to read the ${words} in, a tag such as de or pt-BR (the one this terminal shows by default)`
-        : n.own.has("list")
-          ? `Which ${words}, as arroxy ${noun} list shows it`
-          : `Which ${words}`,
+        : t.type === "feedback"
+          ? "A download the report is about, as arroxy task list shows it: its row comes first"
+          : n.own.has("list")
+            ? `Which ${words}, as arroxy ${noun} list shows it`
+            : `Which ${words}`,
     ),
     Argument.optional,
   );

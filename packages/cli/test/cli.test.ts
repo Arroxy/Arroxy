@@ -3554,8 +3554,9 @@ describe("vote", () => {
   });
 });
 
-// `--attach` takes WebP files and says how to make one otherwise.
-describe("feedback send --attach", () => {
+// `--attach` takes WebP files and says how to make one otherwise; `--about`
+// names a download.
+describe("feedback send", () => {
   // Hand-written: the container's first twelve bytes and a body, which is
   // all the command reads; the core checks and strips the rest.
   const webp = Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WEBPVP8L")]);
@@ -3618,6 +3619,23 @@ describe("feedback send --attach", () => {
       webp.toString("base64"),
       Buffer.concat([webp, Buffer.from("x")]).toString("base64"),
     ]);
+  });
+
+  it("--about sends the report the core shows for that download", async () => {
+    const ref = { _tag: "feedback", about: "t-1" };
+    const [action] = record.actions;
+    const edit = {
+      _tag: "edit",
+      batch: [{ ref, revision: "l1", patch: { diagnostics: "r1" } }],
+    };
+    const r = await run(["feedback", "send", "It stops at 99%", "--about", "t-1"], (m) =>
+      m === "get" ? { ...record, ref, actions: [{ ...action, call: edit }] } : sentReport,
+    );
+    expect(r.code).toBe(0);
+    expect(r.calls.find((c) => c.method === "get")?.payload).toMatchObject({ ref });
+    expect(r.calls.find((c) => c.method === "edit")?.payload).toMatchObject({
+      batch: [{ ref, patch: { message: "It stops at 99%" } }],
+    });
   });
 
   it("refuses a fourth file, and one the core's limit says is too big", async () => {

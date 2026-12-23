@@ -869,6 +869,7 @@ export const runDaemon = (
         popular: rules.popular,
         off: allAreas === true ? [] : offInRelease,
         recognize: rules.recognize,
+        ruled: rules.ruled,
         tools: () => host.tools(),
         retryTool: (tool) => host.retryTool(tool as never),
         open: host.open,

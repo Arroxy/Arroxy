@@ -747,17 +747,17 @@ export const usePlainProfile = (data: string) =>
     ),
   );
 
-/** The feedback record's two revisions as the core holds them now. */
-export const feedbackRevisions = (data: string) =>
+/**
+ * Reads the feedback record for as many other reports as the core keeps, so
+ * a send that names one shown before is refused if anything in it changed.
+ */
+export const showOtherReports = (data: string) =>
   Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
         const c = yield* connect(data, "cli");
-        const r = (yield* c.call("get", { ref: { _tag: "feedback" } } as never)) as {
-          readonly revision: string;
-          readonly lineRevision: string;
-        };
-        return { revision: r.revision, lineRevision: r.lineRevision };
+        for (let n = 0; n < 16; n++)
+          yield* c.call("get", { ref: { _tag: "feedback", about: `gone-${n}` } } as never);
       }),
     ),
   );

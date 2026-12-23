@@ -146,6 +146,7 @@ import { SIGN_INS } from "./old-data.ts";
 import { placeOfToken, tokenOf } from "./page-token.ts";
 import type { GoBackStep } from "./go-back.ts";
 import type { ReleaseNotes } from "./release-notes.ts";
+import { makeRecentDownloads } from "./recentDownloads.ts";
 import { makeVotes, type Votes } from "./votes.ts";
 import type { Feedback } from "./feedback.ts";
 import { randomId } from "./ids.ts";
@@ -378,6 +379,16 @@ const noReach = {
   adds: { count: 0, of: { _tag: "add", where: { ids: [] } } },
 };
 
+// The answers of `feedback` a send may still name (`keptReports`).
+const REPORTS_KEPT = 16;
+// What of a report a person is shown and a send carries, beside their words.
+interface Shown {
+  readonly app: string;
+  readonly platform: { readonly os: string; readonly release: string; readonly arch: string };
+  readonly language: string;
+  readonly diagnostics: string;
+}
+
 export const makeFront = (deps: {
   readonly tasks: Tasks;
   readonly settings: Settings;
@@ -405,6 +416,8 @@ export const makeFront = (deps: {
   // What a link is, as the site rules read it: which key and list a follow
   // may name.
   readonly recognize: SiteRules["recognize"];
+  // Whether a site key is one a rule names, which the diagnostics may say.
+  readonly ruled: SiteRules["ruled"];
   // Host's tools, as the queue's record lists them, and the way past one
   // that keeps failing.
   readonly tools: () => ReadonlyArray<ToolRow>;
@@ -1052,48 +1065,60 @@ export const makeFront = (deps: {
   const crashes = makeCrashes();
   // What a person sends to get help, redacted whole.  Its revision
   // is its content's hash, so two answers with one revision say the same.
-  const diagnosticsBody = Effect.map(
-    Effect.all([deps.notices("none"), deps.diagnostics]),
-    ([told, host]) => ({
-      host,
-      body: deps.redact({
-        app: deps.app,
-        contract: deps.contract,
-        platform: host.platform,
-        tools: deps.tools(),
-        told: told.map((n) => ({
-          code: n.code,
-          message: english(notices[n.code].message, n.params),
-          at: rfc3339(n.at),
-        })),
-        setups: host.setups.map((l) => ({
-          at: rfc3339(l.at),
-          tool: l.tool,
-          version: l.version,
-          kind: l.kind,
-          outcome: l.outcome,
-          tries: l.tries,
-          seconds: l.elapsed / 1_000_000,
-          ...(l.error === undefined ? {} : { error: l.error }),
-        })),
-        ...(host.imported === undefined ? {} : { imported: host.imported }),
-        ...(crashes.recent().length === 0
-          ? {}
-          : {
-              crashes: crashes.recent().map((c) => ({
-                at: rfc3339(c.at),
-                client: c.client,
-                ...(c.part === undefined ? {} : { part: c.part }),
-                message: c.message,
-                ...(c.stack === undefined ? {} : { stack: c.stack }),
-                ...(c.componentStack === undefined ? {} : { componentStack: c.componentStack }),
-                times: c.times,
-              })),
-            }),
+  const recentDownloads = makeRecentDownloads({
+    tasks,
+    rules: deps,
+    fetchedBy: (result) =>
+      Effect.map(
+        deps.results.resultRecord(result),
+        (r) =>
+          (r as { readonly fetched?: { readonly engine: string } } | undefined)?.fetched?.engine,
+      ),
+  });
+  const diagnosticsBody = (about?: string) =>
+    Effect.map(
+      Effect.all([deps.notices("none"), deps.diagnostics, recentDownloads(about)]),
+      ([told, host, recent]) => ({
+        host,
+        body: deps.redact({
+          app: deps.app,
+          contract: deps.contract,
+          platform: host.platform,
+          tools: deps.tools(),
+          told: told.map((n) => ({
+            code: n.code,
+            message: english(notices[n.code].message, n.params),
+            at: rfc3339(n.at),
+          })),
+          setups: host.setups.map((l) => ({
+            at: rfc3339(l.at),
+            tool: l.tool,
+            version: l.version,
+            kind: l.kind,
+            outcome: l.outcome,
+            tries: l.tries,
+            seconds: l.elapsed / 1_000_000,
+            ...(l.error === undefined ? {} : { error: l.error }),
+          })),
+          ...(recent.length === 0 ? {} : { recent }),
+          ...(host.imported === undefined ? {} : { imported: host.imported }),
+          ...(crashes.recent().length === 0
+            ? {}
+            : {
+                crashes: crashes.recent().map((c) => ({
+                  at: rfc3339(c.at),
+                  client: c.client,
+                  ...(c.part === undefined ? {} : { part: c.part }),
+                  message: c.message,
+                  ...(c.stack === undefined ? {} : { stack: c.stack }),
+                  ...(c.componentStack === undefined ? {} : { componentStack: c.componentStack }),
+                  times: c.times,
+                })),
+              }),
+        }),
       }),
-    }),
-  );
-  const diagnosticsRecord = Effect.map(diagnosticsBody, ({ host, body }) => ({
+    );
+  const diagnosticsRecord = Effect.map(diagnosticsBody(), ({ host, body }) => ({
     _tag: "diagnostics",
     ref: { _tag: "diagnostics" },
     revision: createHash("sha256").update(JSON.stringify(body)).digest("hex").slice(0, 16),
@@ -1107,16 +1132,32 @@ export const makeFront = (deps: {
   // `get` shows it and a send builds its body from the same record,
   // so what leaves is what was shown.  The diagnostics are the record above
   // as text, less each tool's download progress, which moves every second
-  // while a tool sets up and would change the revision under a person who
-  // is writing.  Absent where the core has no address for feedback.
-  const feedbackRecord = (session: Session) =>
+  // while a tool sets up.  Absent where the core has no address for feedback.
+  //
+  // **What was shown is what goes:** the last answers are kept, by the ref
+  // and the revision a send names them by, and that one is sent, whatever
+  // changed since.  Why: a download that ends moves the text, so on a busy
+  // queue a send held to the current one would be refused again and again
+  // while the person wrote.  In memory: after a restart a send that names a
+  // text since changed is `changed_since`, as is one past the last
+  // `REPORTS_KEPT`, and the client shows the current one.
+  const keptReports = new Map<string, Shown>();
+  const reportKey = (about: string | undefined, revision: string) => `${revision} ${about ?? ""}`;
+  const keep = (about: string | undefined, revision: string, shown: Shown) => {
+    const key = reportKey(about, revision);
+    keptReports.delete(key); // the newest last
+    keptReports.set(key, shown);
+    if (keptReports.size > REPORTS_KEPT) keptReports.delete(keptReports.keys().next().value!);
+  };
+  const feedbackRecord = (session: Session, about?: string) =>
     Effect.gen(function* () {
       if (deps.feedback === undefined) return undefined;
-      const { host, body } = yield* diagnosticsBody;
+      const ref = { _tag: "feedback", ...(about === undefined ? {} : { about }) };
+      const { host, body } = yield* diagnosticsBody(about);
       const language =
         (yield* settings.languageOf(session.device)) ??
         Intl.DateTimeFormat().resolvedOptions().locale;
-      const shown = {
+      const shown: Shown = {
         app: deps.app,
         platform: {
           os: host.platform.os,
@@ -1143,13 +1184,10 @@ export const makeFront = (deps: {
         .update(JSON.stringify(shown))
         .digest("hex")
         .slice(0, 16);
-      const lineRevision = createHash("sha256")
-        .update(JSON.stringify([shown.app, shown.platform, shown.language]))
-        .digest("hex")
-        .slice(0, 16);
-      // The send, as every client makes it: the line's revision on the item
-      // and the diagnostics' in `diagnostics`, so one call sends with them or,
-      // given `false`, without, and the kept contact unless another is given.
+      keep(about, revision, shown);
+      // The send, as every client makes it: one call sends with the
+      // diagnostics or, given `false`, without, and the kept contact unless
+      // another is given.
       const patch = ["batch", 0, "patch"];
       const sendReport = {
         code: "send_report",
@@ -1158,8 +1196,8 @@ export const makeFront = (deps: {
           _tag: "edit",
           batch: [
             {
-              ref: { _tag: "feedback" },
-              revision: lineRevision,
+              ref,
+              revision,
               patch: {
                 ...(contact === undefined ? {} : { contact }),
                 diagnostics: revision,
@@ -1176,9 +1214,9 @@ export const makeFront = (deps: {
       };
       return {
         _tag: "feedback",
-        ref: { _tag: "feedback" },
+        ref,
         revision,
-        lineRevision,
+        lineRevision: revision,
         message: `Feedback from Arroxy ${deps.app} on ${host.platform.os}-${host.platform.arch}`,
         notices: [],
         actions: [sendReport],
@@ -1673,7 +1711,10 @@ export const makeFront = (deps: {
     if (tag === "search_suggestions") return suggestionsRecord(ref);
     if (tag === "diagnostics") return diagnosticsRecord;
     if (tag === "feedback")
-      return Effect.map(feedbackRecord(session), (r) => r ?? absent(ref, "feedback"));
+      return Effect.map(
+        feedbackRecord(session, ref["about"] as string | undefined),
+        (r) => r ?? absent(ref, "feedback"),
+      );
     if (tag === "vote") return Effect.map(voteRecord, (r) => r ?? absent(ref, "vote"));
     if (tag === "import") return importRecord(session);
     if (tag === "rollback") return goBackRecord;
@@ -2548,8 +2589,8 @@ export const makeFront = (deps: {
   // bad route takes up to ten seconds, and no other write waits for it.  The
   // report is the check's, until the send's takes its place.  A send that
   // names the revision the person was shown, as the item's or as
-  // `diagnostics`, goes only while it is current, so it never sends text
-  // they didn't see.
+  // `diagnostics`, sends that record (`keptReports`) or nothing, so it never
+  // sends text they didn't see.
   const feedbackItem = (item: Item, images: ReadonlyArray<Uint8Array>, session: Session) =>
     Effect.gen(function* () {
       const ref = item.ref;
@@ -2562,38 +2603,39 @@ export const makeFront = (deps: {
         reach: noReach,
         notices: [],
       });
-      const shown = yield* feedbackRecord(session);
-      const feedback = deps.feedback;
-      if (shown === undefined || feedback === undefined)
-        return { report: refused(skipEntry("not_found", {}, undefined, 1, ref)) };
+      // A vote's ref names no download.
+      const about = (ref as { readonly about?: string }).about;
       const wrote = item.patch as {
         readonly message: string;
         readonly contact?: string;
         readonly keepContact?: boolean;
         readonly diagnostics?: string | boolean;
       };
-      // The record a person was shown is named by the item's revision or, with
-      // the diagnostics, by `diagnostics`; either not current skips the send.
-      // A send without the diagnostics needs only the line that leaves with
-      // every report, so the diagnostics moving doesn't refuse it; so does one
-      // whose `diagnostics` names the revision they were shown at, checked
-      // below, which covers the line too.  Diagnostics sent as current
-      // (`true` or absent) need the whole revision, so none go unseen.
-      const current =
-        wrote.diagnostics === false || typeof wrote.diagnostics === "string"
-          ? [shown.lineRevision, shown.revision]
-          : [shown.revision];
+      // The two places a send names what the person was shown, which must be
+      // one record.  Found before the current one is read, which is kept too
+      // and may push the oldest out.
+      const inPatch = typeof wrote.diagnostics === "string" ? wrote.diagnostics : undefined;
+      const named = item.revision ?? inPatch;
+      const found = named === undefined ? undefined : keptReports.get(reportKey(about, named));
+      const current = yield* feedbackRecord(session, about);
+      const feedback = deps.feedback;
+      if (current === undefined || feedback === undefined)
+        return { report: refused(skipEntry("not_found", {}, undefined, 1, ref)) };
+      // A send that names none sends the current one.
+      const next = named ?? current.revision;
+      const shown = found ?? keptReports.get(reportKey(about, next));
       const stale =
-        item.revision !== undefined && !current.includes(item.revision)
-          ? ["revision"]
-          : typeof wrote.diagnostics === "string" && wrote.diagnostics !== shown.revision
+        shown === undefined
+          ? item.revision === undefined
+            ? ["patch", "diagnostics"]
+            : ["revision"]
+          : inPatch !== undefined && inPatch !== next
             ? ["patch", "diagnostics"]
             : undefined;
-      // The revision a client sends next, which a dry run and a refusal give.
-      const next = wrote.diagnostics === false ? shown.lineRevision : shown.revision;
-      if (stale !== undefined)
+      if (shown === undefined || stale !== undefined)
+        // With the revision a client sends next.
         return {
-          report: refused(skipEntry("changed_since", {}, stale, 1, ref), next),
+          report: refused(skipEntry("changed_since", {}, stale, 1, ref), current.revision),
         };
       const report = {
         ref,

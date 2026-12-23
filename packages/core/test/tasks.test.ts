@@ -1252,6 +1252,7 @@ const setup = Effect.gen(function* () {
       popular: rules.popular,
       off: areasOff,
       recognize: rules.recognize,
+      ruled: rules.ruled,
       tools: () => toolRows,
       retryTool: (tool) => Effect.sync(() => void toolsRetried.push(tool)),
       open: host.open,
@@ -14392,6 +14393,7 @@ const oldList = (
     tasks: { addEarlier: (r) => h.tasks.addEarlier(r) },
     noteThumbnails,
     recognize: rules.recognize,
+    ruled: rules.ruled,
   });
   return Effect.andThen(
     Effect.flatMap(now, (at) =>
@@ -14874,5 +14876,102 @@ it.effect(
       yield* TestClock.adjust("1 hour");
       expect(h.finishedCount.n).toBe(0);
       expect((yield* oldTasks(h)).of("one")["state"]["_tag"]).toBe("done");
+    }),
+);
+
+// ---- How the last downloads went, in the diagnostics.
+
+const recentIn = (h: Effect.Success<typeof setup>) =>
+  Effect.gen(function* () {
+    const r = yield* h.call("get", { ref: { _tag: "diagnostics" } });
+    expect(Result.isFailure(decodeStrict(AnyRecord, r))).toBe(false);
+    return (r["recent"] ?? []) as ReadonlyArray<Rec>;
+  });
+
+it.effect(
+  "the diagnostics say how each recent download went, its choices and the layer of each, and nothing of what was downloaded: no title, link, id, file name, folder or typed word",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.defaults({ "quality.height": 720 });
+      // Every word a person or a site wrote here holds "secret".
+      const url = (n: string) => `https://fake.test/secret-${n}?token=secret`;
+      const offer = { ...separate, link: url("a"), catalog: { title: "Secret title" } };
+      const done = yield* h.add({
+        inputs: [{ _tag: "link", url: url("a") }],
+        choices: {
+          folder: path.join(h.dir, "secret-folder"),
+          "names.item": "Secret {title} - my secret",
+          "filter.title": { matches: ["secret"] },
+          "container.video": "mkv",
+        },
+      });
+      yield* h.probe(offer, "youtube", "secret-id");
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(done.id, (r) => r["state"]["_tag"] === "done");
+      yield* TestClock.adjust("1 minute");
+
+      const failed = yield* h.add({ inputs: [{ _tag: "link", url: url("b") }] });
+      yield* h.probe({ ...offer, link: url("b") }, "moewalls.com", "secret-b");
+      yield* (yield* Queue.take(h.fetches)).end({
+        _tag: "failed",
+        failure: { code: "unavailable", params: { site: "secret.example.org" } },
+      } as never);
+      yield* h.until(failed.id, (r) => r["state"]["_tag"] === "failed");
+      yield* TestClock.adjust("1 minute");
+
+      const { id } = yield* h.add({ inputs: [{ _tag: "link", url: url("c") }] });
+      yield* heldAt(
+        h,
+        id,
+        {
+          code: "sign_in",
+          params: { site: "secret.example.org", why: "unknown", tried: [] },
+          since: 120_000_000,
+          keys: ["never"],
+          startNow: false,
+          tryNow: false,
+        },
+        "secret-c",
+      );
+
+      const rows = yield* recentIn(h);
+      expect(rows.map((r) => [r["state"], r["code"], r["site"]])).toEqual([
+        ["held", "sign_in", undefined],
+        ["failed", "unavailable", "moewalls.com"],
+        ["done", undefined, "youtube"],
+      ]);
+      const chosen = rows[2]!["choices"] as ReadonlyArray<Rec>;
+      expect(chosen).toContainEqual({ choice: "quality.height", layer: "defaults", value: 720 });
+      expect(chosen).toContainEqual({ choice: "container.video", layer: "add", value: "mkv" });
+      // Set, and by which layer, but not to what.
+      expect(chosen).toContainEqual({ choice: "folder", layer: "add" });
+      expect(chosen).toContainEqual({ choice: "filter.title", layer: "add" });
+      expect(rows[2]!["names"]).toEqual({ pattern: "… {title} - …", layer: "add" });
+      expect(JSON.stringify(rows)).not.toMatch(/secret/i);
+      for (const task of [done.id, failed.id, id]) expect(JSON.stringify(rows)).not.toContain(task);
+    }),
+);
+
+it.effect(
+  "the diagnostics tell of the last ten downloads of the last week, and say a file name pattern whole when the defaults set it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* downloadDone(h, "old");
+      yield* TestClock.adjust("8 days");
+      expect(yield* recentIn(h)).toEqual([]);
+      yield* h.defaults({ "names.item": "Clips {title}" });
+      for (let n = 0; n < 11; n++) {
+        yield* downloadDone(h, `n${n}`);
+        yield* TestClock.adjust("1 minute");
+      }
+      const rows = yield* recentIn(h);
+      expect(rows.length).toBe(10);
+      const at = rows.map((r) => r["at"] as string);
+      expect(at).toEqual([...at].sort().reverse());
+      // The oldest of the eleven is the one left out.
+      expect(Date.parse(at[9]!) - 8 * 86_400_000).toBe(60_000);
+      expect(rows[0]!["names"]).toEqual({ pattern: "Clips {title}", layer: "defaults" });
     }),
 );

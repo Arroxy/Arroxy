@@ -80,9 +80,15 @@ export const feedbackSend = Command.make(
     ),
     noDiagnostics: Flag.Boolean("no-diagnostics").pipe(
       Flag.withDescription(
-        "Leave out the diagnostics, which go as arroxy feedback show prints them, without your links or sign-ins",
+        "Leave out the diagnostics, which go as arroxy feedback show prints them, without titles, links or sign-ins",
       ),
       Flag.withDefault(false),
+    ),
+    about: Flag.String("about").pipe(
+      Flag.withDescription(
+        "The download the report is about, as arroxy task list shows it: the diagnostics say first how it went",
+      ),
+      Flag.optional,
     ),
     attach: Flag.String("attach").pipe(
       Flag.withDescription(
@@ -100,7 +106,12 @@ export const feedbackSend = Command.make(
       const core = yield* Core;
       const message = input.message === "-" ? fs.readFileSync(0, "utf8") : input.message;
       if (message.trim() === "") return yield* usageSay("feedback.writeSomething");
-      const record = (yield* core.call("get", { ref: { _tag: "feedback" } })) as Obj;
+      const record = (yield* core.call("get", {
+        ref: {
+          _tag: "feedback",
+          ...(Option.isSome(input.about) ? { about: input.about.value } : {}),
+        },
+      })) as Obj;
       if (record["_tag"] === "absent") {
         yield* emit("error", { code: "no_feedback" }, () => noAddress);
         return yield* new Exit({ code: exitCodes.failed });
@@ -179,6 +190,6 @@ export const feedbackSend = Command.make(
     }).pipe(Effect.catchTag("Refused", refused)),
 ).pipe(
   Command.withDescription(
-    "Send feedback to Arroxy's maintainers, with no account; this computer keeps only the contact you gave",
+    "Send feedback to Arroxy's maintainers, with no account; a report is deleted from our server after 30 days, and this computer keeps only the contact you gave",
   ),
 );

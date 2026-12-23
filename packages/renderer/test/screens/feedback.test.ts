@@ -9,10 +9,10 @@
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
 import {
-  feedbackRevisions,
   journey,
   routeCore,
   setDeviceLanguage,
+  showOtherReports,
   usePlainProfile,
 } from "./journey.ts";
 import { answer } from "./shell.ts";
@@ -110,7 +110,7 @@ test("Feedback sends the words written, the diagnostics shown unless unticked, a
   await send.click();
   const status = p.getByRole("status").filter({ hasText: "Thank you. Your report number is" });
   await expect(status).toBeVisible();
-  await expect(status).toContainText("kept for 30 days");
+  await expect(status).toContainText("deleted from our server after 30 days");
   const [first] = await reports(scenario);
   const wire = JSON.parse(first ?? "{}");
   expect(wire).toMatchObject({
@@ -152,7 +152,7 @@ test("Include diagnostics says in a tooltip what it carries", async () => {
   await entry(p).click();
   await p.locator("label").filter({ hasText: "Include diagnostics" }).hover();
   await expect(p.locator("[data-slot=tooltip-content][data-open]")).toContainText(
-    "without your links or sign-ins",
+    "without titles, links or sign-ins",
   );
 });
 
@@ -573,62 +573,37 @@ test("when the core can't give what a report carries, the form says so, and Try 
   await expect(pane(p).getByRole("button", { name: "Send", exact: true })).toBeVisible();
 });
 
-test("a report whose diagnostics changed while it was written isn't sent, says so, and goes on Try again with them read again", async () => {
+test("a report goes as the form showed it when what it carries changed while it was written", async () => {
   const j = await journey(browser, "feedback-intake");
   const p = j.page;
   await entry(p).click();
-  const message = p.getByRole("textbox", { name: "Your message" });
-  await message.fill("A report written while the diagnostics changed");
-  await setDeviceLanguage(j.scenario.data, "hu");
-  await pane(p).getByRole("button", { name: "Send", exact: true }).click();
-  await expect(
-    p.getByRole("alert").filter({ hasText: "What the report carries changed while you wrote" }),
-  ).toBeVisible();
-  await expect(message).toHaveValue("A report written while the diagnostics changed");
-  await p.getByRole("button", { name: "Try again" }).click();
-  await expect(p.getByText("Thank you. Your report number is")).toBeVisible();
-  expect(await reports(j.scenario)).toHaveLength(1);
-});
-
-test("a report with the diagnostics left out isn't sent either when the language it shows changed while it was written, and goes on Try again", async () => {
-  const j = await journey(browser, "feedback-intake");
-  const p = j.page;
-  await entry(p).click();
-  await pane(p)
-    .getByRole("checkbox", { name: /^Include diagnostics/ })
-    .uncheck();
   const message = p.getByRole("textbox", { name: "Your message" });
   await message.fill("A report written while the language changed");
   await setDeviceLanguage(j.scenario.data, "hu");
   await pane(p).getByRole("button", { name: "Send", exact: true }).click();
+  await expect(p.getByText("Thank you. Your report number is")).toBeVisible();
+  const [whole] = (await reports(j.scenario)).map((r) => JSON.parse(r) as object);
+  expect(whole).toHaveProperty("language");
+  expect(whole).not.toMatchObject({ language: "hu" });
+  expect(whole).toHaveProperty("diagnostics");
+});
+
+test("a report the core no longer knows the contents of isn't sent, says so, keeps the words, and goes on Try again with what it carries read again", async () => {
+  const j = await journey(browser, "feedback-intake");
+  const p = j.page;
+  await entry(p).click();
+  const message = p.getByRole("textbox", { name: "Your message" });
+  await message.fill("A report written while the language changed");
+  await setDeviceLanguage(j.scenario.data, "hu");
+  await showOtherReports(j.scenario.data);
+  await pane(p).getByRole("button", { name: "Send", exact: true }).click();
   await expect(
     p.getByRole("alert").filter({ hasText: "What the report carries changed while you wrote" }),
   ).toBeVisible();
+  await expect(message).toHaveValue("A report written while the language changed");
   await p.getByRole("button", { name: "Try again" }).click();
   await expect(p.getByText("Thank you. Your report number is")).toBeVisible();
   const sent = await reports(j.scenario);
   expect(sent).toHaveLength(1);
-  // What leaves is the line as it is now, read again.
   expect(JSON.parse(sent[0] ?? "{}")).toMatchObject({ language: "hu" });
-  expect(JSON.parse(sent[0] ?? "{}")).not.toHaveProperty("diagnostics");
-});
-
-test("a report with the diagnostics left out names the revision of the line that always leaves", async () => {
-  const j = await journey(browser, "feedback-intake");
-  const p = j.page;
-  const core = await routeCore(p);
-  await expect(entry(p)).toBeVisible();
-  await entry(p).click();
-  const diagnostics = pane(p).getByRole("checkbox", { name: "Include diagnostics" });
-  await expect(diagnostics).toBeChecked();
-  await p.getByRole("textbox", { name: "Your message" }).fill("Without the diagnostics");
-  await diagnostics.uncheck();
-  await pane(p).getByRole("button", { name: "Send", exact: true }).click();
-  await expect(p.getByText("Thank you. Your report number is")).toBeVisible();
-  const { revision, lineRevision } = await feedbackRevisions(j.scenario.data);
-  expect(revision).not.toBe(lineRevision);
-  const edits = () =>
-    core.requests().filter((r) => r.includes('"method":"edit"') && r.includes('"feedback"'));
-  expect(edits()).toHaveLength(1);
-  expect(edits()[0]).toContain(`"revision":"${lineRevision}"`);
 });

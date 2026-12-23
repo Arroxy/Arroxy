@@ -130,6 +130,7 @@ const harness = (state: {
       sites: rules.names,
       popular: rules.popular,
       recognize: rules.recognize,
+      ruled: rules.ruled,
       tools: () => [],
       retryTool: () => Effect.void,
       found: () => [],

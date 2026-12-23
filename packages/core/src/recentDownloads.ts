@@ -1,0 +1,253 @@
+// How the last downloads went, as the diagnostics tell it: enough to find
+// what went wrong, and nothing of what was downloaded.  A report's reader
+// can't ask back, so each row says the site, how it ended, what was chosen
+// and by which layer, and which downloaders tried.
+//
+// This module alone decides what of a download may leave by itself.  It lets
+// a thing out only where it is known to hold no title, link, id, file name,
+// folder or word the person typed; a choice added later says that it was
+// set, never its value, until it is put in `SAID` here.  What a person may
+// add, such as the links, isn't its business.
+
+import { Effect } from "effect";
+import type { DiagnosticsRecord } from "@arroxy/contract/records";
+import { parseTemplate } from "@arroxy/contract/values";
+import knownSites from "./known-sites.json" with { type: "json" };
+import { siteLabel } from "./reports.ts";
+import type { SiteRules } from "./sites.ts";
+import type { Tasks } from "./tasks.ts";
+import { type Micros, now, rfc3339 } from "./time.ts";
+
+/** One download's row, as the contract's `DiagnosticsRecord` words it. */
+export type RecentDownload = NonNullable<(typeof DiagnosticsRecord.strict.Type)["recent"]>[number];
+
+type Obj = { readonly [k: string]: any };
+
+const MOST = 10;
+const WEEK: Micros = 7 * 86_400_000_000;
+
+// The domains a downloader names in an extractor of its own and a few public
+// sites added by hand, made by scripts/tools/known-sites.py, which leaves out
+// the programs anyone runs on a server of their own.
+const known: ReadonlySet<string> = new Set(knownSites.sites);
+
+/**
+ * The name a report may give a site by itself: a ruled site's key, or the
+ * main domain on the list of known sites; none for any other host, which may be
+ * someone's own server.  Asked of the downloaders' own claims instead, a
+ * plain image link would name any host at all.
+ */
+export const siteSaid = (site: string, ruled: boolean): string | undefined => {
+  if (ruled) return site;
+  const domain = siteLabel(site, false);
+  return known.has(domain) ? domain : undefined;
+};
+
+const languages = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
+const isLanguage = (tag: unknown): boolean => {
+  try {
+    return typeof tag === "string" && languages.of(tag) !== undefined;
+  } catch {
+    return false;
+  }
+};
+const always = () => true;
+// The choices whose value may be said, each with when.  Every value `always`
+// is a fixed word, a number, a time or a yes or no.
+export const SAID: { readonly [choice: string]: (value: any) => boolean } = {
+  libraryType: always,
+  kind: always,
+  "quality.height": always,
+  "quality.frameRate": always,
+  "quality.hdr": always,
+  "quality.codec": always,
+  "convert.missing": always,
+  "convert.quality": always,
+  "convert.speed": always,
+  "quality.sound": always,
+  "quality.channels": always,
+  "quality.aiUpscaled": always,
+  "container.video": always,
+  "container.audio": always,
+  "container.images": always,
+  "container.documents": always,
+  soundTracks: (v) => v?._tag !== "selected" || v.languages.every(isLanguage),
+  audioBitrate: always,
+  "embed.subtitles": always,
+  "embed.chapters": always,
+  "embed.tags": always,
+  "embed.cover": always,
+  "cover.shape": always,
+  loudness: always,
+  "split.chapters": always,
+  "split.keepWhole": always,
+  "extras.subtitles": always,
+  "extras.thumbnail": always,
+  "extras.description": always,
+  "extras.nfo": always,
+  "extras.transcript": always,
+  "extras.listFiles": always,
+  "extras.playlist": always,
+  "subtitles.languages": (v) => v === "auto" || (Array.isArray(v) && v.every(isLanguage)),
+  "subtitles.sources": always,
+  "subtitles.format": always,
+  "subtitles.place": always,
+  "sponsorBlock.mode": always,
+  "sponsorBlock.categories": always,
+  "section.range": always,
+  cut: always,
+  itemOrList: always,
+  entries: always,
+  howMany: always,
+  order: always,
+  duplicates: always,
+  seedLimit: always,
+};
+
+// A pattern as it may be said: as typed from a layer that outlives one
+// download; else its fields and separators, each run of words typed into it
+// as "…", since a pattern typed for one download can be that file's name.
+const LASTING: ReadonlySet<string> = new Set(["shipped", "defaults", "type_defaults", "profile"]);
+const patternSaid = (pattern: string, layer: string): string | undefined => {
+  if (LASTING.has(layer)) return pattern;
+  const parsed = parseTemplate(pattern);
+  if (parsed._tag !== "ok") return undefined;
+  return parsed.pieces
+    .map((p) =>
+      "text" in p
+        ? p.text.replace(/[\p{L}\p{M}\p{N}](?:.*[\p{L}\p{M}\p{N}])?/gsu, "…")
+        : `{${p.fields.join("|")}${p.pad === undefined ? "" : `:0${p.pad}`}}`,
+    )
+    .join("");
+};
+
+// The layer that set a choice.  A step fixes the values it started with,
+// which reads as a layer over all: the one beneath still says whose it is.
+const setIn = (r: Obj): string =>
+  r["layer"] === "started" &&
+  r["beneath"] !== undefined &&
+  JSON.stringify(r["beneath"]["value"]) === JSON.stringify(r["value"])
+    ? r["beneath"]["layer"]
+    : r["layer"];
+
+const stateOf = (t: Obj): RecentDownload["state"] => {
+  const tag = t["state"]["_tag"];
+  if (tag === "done" || tag === "failed" || tag === "cancelled") return tag;
+  if (t["state"]["question"] !== undefined) return "asking";
+  return t["trouble"]?.["of"] === "hold" ? "held" : "unfinished";
+};
+
+const rowOf = (t: Obj, site: string | undefined, engine: string | undefined): RecentDownload => {
+  const state = stateOf(t);
+  const steps = t["steps"] as ReadonlyArray<Obj>;
+  // What served it stands on its result; else the last turn a step tells of.
+  const reads = steps.filter((s) => s["kind"] === "probe" || s["kind"] === "fetch");
+  const tried = [
+    ...reads.flatMap((s) => (s["tried"] ?? []) as ReadonlyArray<Obj>),
+    ...((t["state"]["failure"]?.["params"]?.["tried"] ?? []) as ReadonlyArray<Obj>),
+  ];
+  const downloader =
+    engine ??
+    reads.findLast((s) => s["attempt"] !== undefined)?.["attempt"]["engine"] ??
+    tried.at(-1)?.["engine"];
+  const since = steps.findLast((s) => s["hold"] !== undefined)?.["hold"]["since"];
+  const code =
+    state === "failed"
+      ? t["state"]["failure"]["code"]
+      : state === "held"
+        ? t["trouble"]["code"]
+        : undefined;
+  const resolved = Object.entries(t["resolved"] as { readonly [k: string]: Obj });
+  const pattern = t["resolved"]["names.item"] as Obj | undefined;
+  const patternLayer = pattern === undefined ? undefined : setIn(pattern);
+  const said =
+    typeof pattern?.["value"] === "string"
+      ? patternSaid(pattern["value"], patternLayer!)
+      : undefined;
+  const kind = t["resolved"]["kind"]?.["value"];
+  return {
+    at: t["state"]["ended"] ?? since ?? t["added"]["at"],
+    ...(site === undefined ? {} : { site }),
+    ...(t["summary"]?.["list"] === undefined ? {} : { list: true }),
+    ...(kind === undefined ? {} : { kind }),
+    state,
+    ...(code === undefined ? {} : { code }),
+    ...(downloader === undefined ? {} : { downloader }),
+    ...(tried.length === 0
+      ? {}
+      : { tried: tried.map((x) => ({ downloader: x["engine"], answer: x["answer"] })) }),
+    choices: resolved.flatMap(([choice, r]) => {
+      const layer = setIn(r);
+      if (layer === "shipped" || r["source"] === "automatic" || choice === "names.item") return [];
+      const value = r["value"];
+      return [
+        { choice, layer, ...(value !== undefined && SAID[choice]?.(value) ? { value } : {}) },
+      ];
+    }),
+    ...(said === undefined ? {} : { names: { pattern: said, layer: patternLayer } }),
+    ...((t["notices"] as ReadonlyArray<Obj>).some((n) => n["code"] === "name_taken")
+      ? { renamed: true }
+      : {}),
+  } as RecentDownload;
+};
+
+/** Where the rows come from. */
+export interface RecentDeps {
+  readonly tasks: Pick<Tasks, "page" | "taskRecord">;
+  readonly rules: Pick<SiteRules, "recognize" | "ruled">;
+  // The downloader a result's record says fetched it.
+  readonly fetchedBy: (result: string) => Effect.Effect<string | undefined, unknown>;
+}
+
+/**
+ * The rows of the last ten downloads that ended or wait for the person,
+ * within a week, newest first; `about`'s before them however old it is or
+ * wherever it stands, and never twice.  A list stands among them only where
+ * it failed itself: its downloads are rows of their own.
+ */
+export const makeRecentDownloads =
+  (deps: RecentDeps) =>
+  (about?: string): Effect.Effect<ReadonlyArray<RecentDownload>, unknown> =>
+    Effect.gen(function* () {
+      const since = { after: rfc3339((yield* now) - WEEK) };
+      const ids = (where: Obj, sort: "ended" | "added", most: number) =>
+        Effect.map(deps.tasks.page(where as never, sort, undefined, most), (p) =>
+          (p?.rows ?? []).map((r) => r.t.id),
+        );
+      const ended = yield* ids({ ended: since, listTask: false }, "ended", MOST);
+      const lists = yield* ids({ ended: since, listTask: true, state: ["failed"] }, "ended", MOST);
+      const waiting = yield* ids(
+        { needsPerson: true, state: ["queued", "active"], quietLookUp: false },
+        "added",
+        Infinity,
+      );
+      const read = (id: string) =>
+        Effect.gen(function* () {
+          const t = (yield* deps.tasks.taskRecord(id, false)) as Obj | undefined;
+          if (t === undefined) return undefined;
+          const input = t["input"] as Obj;
+          const key: string | undefined =
+            t["item"]?.["site"] ??
+            (input["_tag"] === "link" ? siteOf(deps.rules.recognize(input["url"])) : undefined);
+          const result = t["result"]?.["ref"]["id"] as string | undefined;
+          return {
+            id,
+            row: rowOf(
+              t,
+              key === undefined ? undefined : siteSaid(key, deps.rules.ruled(key)),
+              result === undefined ? undefined : yield* deps.fetchedBy(result),
+            ),
+          };
+        });
+      const others = new Set([...ended, ...lists, ...waiting.slice(-MOST)]);
+      if (about !== undefined) others.delete(about);
+      const first = about === undefined ? undefined : yield* read(about);
+      const rows = (yield* Effect.forEach([...others], read))
+        .filter((r) => r !== undefined)
+        .map((r) => r.row)
+        .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+      return [...(first === undefined ? [] : [first.row]), ...rows].slice(0, MOST);
+    });
+
+const siteOf = (r: ReturnType<SiteRules["recognize"]>): string | undefined =>
+  "site" in r ? (r as { readonly site: string }).site : undefined;

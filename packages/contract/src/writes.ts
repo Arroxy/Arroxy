@@ -954,18 +954,14 @@ const item = <R extends Field, P extends Field>(ref: R, patch: P) =>
 // stored record but one act, so `message` is required: the core refuses a
 // send without one as `missing` at its path.  The schema leaves it optional
 // only so the record's `send_report` can offer the call before the person
-// has written a word.  `diagnostics` is the
-// revision of the feedback record the person was shown, which sends its
-// redacted diagnostics beside the message, or `false`, which sends none, or
-// `true`, which sends the current ones; absent, the current diagnostics go,
-// as a report carries them unless the person says no.  The app, the machine
-// and the language leave with every report, so a client that showed them
-// names the revision it showed as the item's `revision`: the record's
-// `revision`, or its `lineRevision` for a send without the diagnostics or
-// one whose `diagnostics` names the revision they were shown at, as the
-// record's `send_report` action composes it.  A revision
-// that is no longer current skips the send as `changed_since`, so text the
-// person was shown is never sent changed, and `dryRun` checks the same.  `contact` is kept as the next form's contact;
+// has written a word.  The item's
+// `revision` is that of the feedback record the person was shown, and the
+// send carries the record as it was then: the app, the machine and the
+// language always, and its diagnostics unless `diagnostics` is `false`,
+// which may name the same revision or be `true`.  With no revision, the
+// current record goes.  One the core no longer has, as after a restart,
+// skips the send as `changed_since`, so text the person was shown is never
+// sent changed, and `dryRun` checks the same.  `contact` is kept as the next form's contact;
 // a send with none clears it, unless `keepContact` is true, which leaves the
 // kept contact as it is whatever `contact` says (a report that must carry
 // nothing of the person, such as a vote, sends none and keeps theirs).  A send is

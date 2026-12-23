@@ -1005,7 +1005,10 @@ A few rules describe features designed but not built yet, such as subscriptions,
   What a report carries and what the collector keeps are `reports.ts`'s.
   Why: no environment variable or default URL can make a test or a developer's daemon report, and the decision is the core's so every client shows the same question.
 - **The diagnostics record is what a person sends to get help,** served by `get` (the contract's `DiagnosticsRecord`, whose comment says what it holds); Host's recent tool setups (`host.ts`, `SETUP_LINES`) carry their raw text only here and never in a usage report.
-  The whole record leaves with who the person is and a tool's secrets left out (`host.ts`, `redact`), and never carries a task's link or a file's name.
+  The whole record leaves with who the person is and a tool's secrets left out (`host.ts`, `redact`), and never carries a task's title, link, file name or folder.
+  It says how the last downloads went (`recentDownloads.ts`): how each ended, which downloaders tried, and the choices set with the layer of each, a choice's value only where it can't hold a person's words.
+  A site is named there only by a rule's key or by its main domain on the list of sites the downloaders name themselves (`known-sites.json`); any other host may be someone's own server, so its row names none.
+  Why: a report says what went wrong in a sentence, its reader can't ask back, and without the rows can't tell which download it means.
   Clients' recent crashes reach it through its one write, `edit`'s `crash` (`crashes.ts`):
   an error's text is free, so the core replaces every quoted string, link and path-like word in it before keeping it,
   and keeps of a stack's frames their function, path and position, without the address before the path.
@@ -1016,9 +1019,10 @@ A few rules describe features designed but not built yet, such as subscriptions,
   The record offers the send as its one action, `send_report`, whose slots take the words, the contact, `false` for no diagnostics and the screenshots, so the window, the CLI and an agent all send its call filled and none composes the patch or picks its revision.
   The send (`feedback.ts`) runs once `edit`'s lock is released: a slow route holds no other write.
   A report carries the diagnostics unless its patch says `false`, so a client that names nothing sends them and the window's tick starts on.
-  The app, the machine and the language leave with every report, so any client that sends feedback names the revision of what it showed, as the item's `revision`.
-  That is the record's `revision`, or its `lineRevision` (the line alone) when the diagnostics don't go or `diagnostics` names the revision they were shown at, as `send_report`'s call does, so the diagnostics moving never refuses a send that doesn't carry them and never lets a changed text go unseen.
-  The core skips a send whose revision is no longer current as `changed_since`: an update restart or a change of language between the read and the send never sends a line the person didn't see.
+  The app, the machine and the language leave with every report, so any client that sends feedback names the revision of what it showed, as the item's `revision` or, as `send_report`'s call does, in `diagnostics`.
+  **What was shown is what goes:** the core keeps the last records it answered in memory and sends the one named, whatever changed since; one it no longer has, as after a restart, is skipped as `changed_since`, so no report sends what the person didn't see.
+  Why not hold a send to the current record: each download that ends changes it, so on a busy queue a person who takes a minute to write would be refused again and again.
+  `about` in the ref names the download a report is about, whose row then comes first however old it is; one that is gone gives the ordinary record.
   A client that shows nothing, such as a vote, names none and sends the current line.
   The core keeps the contact the last report that went carried, shows it in the record (`contact`) and clears it when a report goes with none unless the send says `keepContact` (a vote, which carries nothing of the person), so every client's form opens with it; a dry run and a send that didn't go change nothing.
   It ends `sent` with a `feedback_sent` notice carrying the report's id, a UUID the core made and shows once, or as one skip, `feedback_not_sent`, whatever the cause.
@@ -1402,7 +1406,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   At any other site Arroxy can't tell a sign-in from a visit, so the copy sets each cookie Explore lacks there (`exploreRules.ts`, `cookiesToTake`), since leaving out every site visited here would lose the sign-ins of most.
   Old Explore's ad blocker, zoom and last page come with the sign-ins, each only where nothing was set here, and the last page, which says where someone was, goes to no log or report.
   Once the copy is in, the core asks each site that can say whether its sign-in still stands, and the report names those that need a new one; it promises only that a sign-in came over, never that the site will keep it.
-  Site names go to the person's clients alone, never to a log, a report or the diagnostics.
+  The sites of old sign-ins go to the person's clients alone, never to a log, a report or the diagnostics.
   The question opens only where Host's upgrade record kept old Arroxy's folder, so wherever it is open the `rollback` record is too, and every client says beside it that old Arroxy's settings stay as they were, the CLI naming `arroxy rollback show` for going back; a change that narrows `rollback` narrows the question with it.
   Why: an old list can hold thousands of downloads, and no answer or start may wait for them; the new profiles differ enough from old Arroxy's that a user should see what each becomes before anything is written, and choose; a question kept in Host's record asks again after a restart and never twice once answered.
 - **First start is the core's: its own questions stand on the queue's record for every client until one answers each, and a `welcome` notice on a device's record lists the steps its window walks.**

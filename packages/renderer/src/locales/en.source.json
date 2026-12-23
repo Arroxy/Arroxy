@@ -374,8 +374,8 @@
       "note": "Sentence thanking the person after sending, ending right before the report number, which appears next to it. Ends without a number."
     },
     "kept": {
-      "text": "A report can't be taken back, and it is kept for 30 days.",
-      "note": "Note after sending: a sent report cannot be withdrawn, and the developers keep it for 30 days."
+      "text": "A report can't be taken back. It is deleted from our server after 30 days.",
+      "note": "Note after sending: a sent report cannot be withdrawn, and the developers' server deletes it after 30 days. Say \"deleted\", not \"kept\": a copy may already have been read."
     },
     "copy": {
       "text": "Copy report number",
@@ -4994,8 +4994,8 @@
       "note": "Button confirming the person wants to use their own copy of a tool, shown after a check. {tool} is the tool name."
     },
     "diagnosticsHint": {
-      "text": "Versions, this computer, the tools and their recent errors, without your links or sign-ins.",
-      "note": "Explanatory line next to a button that saves a diagnostics report. It lists what the report contains and says it excludes links and sign-ins."
+      "text": "Versions, this computer, the tools, their recent errors and how your last downloads went, without titles, links or sign-ins.",
+      "note": "Explanatory line next to a button that saves a diagnostics report. It lists what the report contains (\"how your last downloads went\": whether each finished or failed) and says it excludes the downloads' titles, links and sign-ins."
     },
     "other": {
       "text": "Other",

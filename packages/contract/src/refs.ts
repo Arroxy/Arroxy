@@ -456,8 +456,10 @@ export const DiagnosticsOne = tagged("diagnostics", {});
 // words, and the one write that sends it.  `get` shows it, absent
 // where this core has no feedback address; `edit` sends a report and stores
 // only the contact it carried.
+// `about`: a report about that download, whose row leads the record's
+// `recent`, however old it is; one that is gone leaves the ordinary record.
 // Never found or removed.
-export const FeedbackOne = tagged("feedback", {});
+export const FeedbackOne = tagged("feedback", { about: opt(TaskId) });
 // The votes this core sent to Arroxy's maintainers through its feedback
 // address, and the one write that sends another (writes.ts, `VoteSend`).
 // `get` shows what went, from any client, absent where this core has no

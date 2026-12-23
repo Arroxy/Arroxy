@@ -97,6 +97,7 @@ import {
   ImportLeftLine,
   ImportSignIns,
   Tried,
+  TryAnswer,
 } from "./codes.ts";
 import { Action, Failure, Hold, Notice, Wait } from "./outcomes.ts";
 import { EntryNumbers, Format, Offer, PartPick } from "./plan.ts";
@@ -1575,7 +1576,33 @@ export const SearchSuggestionsRecord = record("search_suggestions", OwnText, Sea
 // password is left out.  `told`: the core record's notices, in words.
 // `setups`: Host's recent tool setups, oldest first, each as it started and
 // as it ended, with the last error its downloads met; kept in memory, so a
-// restart starts them afresh.
+// restart starts them afresh.  `recent`: how the last downloads went.
+const RecentDownload = struct({
+  at: Instant, // when it ended, or began to wait for the person
+  // Only a site Arroxy or a downloader names itself; none for any other,
+  // which may be someone's own server.
+  site: opt(OwnText),
+  list: opt(Yes), // a whole list or channel, not a download of its own
+  kind: opt(Kind),
+  state: enumOf("RecentState", {
+    done: "Finished",
+    failed: "Failed",
+    cancelled: "Cancelled",
+    held: "Waits on what holds it",
+    asking: "Asks a question",
+    unfinished: "In line or running",
+  }),
+  code: opt(OwnText), // its failure's or its hold's, without the params, which name folders and sites
+  downloader: opt(OwnText), // the one that served it, or the last that tried; forgotten by a restart unless it finished
+  tried: opt(arr(struct({ downloader: OwnText, answer: TryAnswer }))), // the turns before it
+  // The choices that are not Arroxy's own, each with the layer that set it.
+  // `value` is absent where it could hold the person's words, an id or a folder.
+  choices: arr(struct({ choice: OwnText, layer: LayerCode, value: opt(OwnJson) })),
+  // The file name pattern in force.  One set for this download or its add
+  // reads with "…" for the words typed into it, since it can be the file's name.
+  names: opt(struct({ pattern: OwnText, layer: LayerCode })),
+  renamed: opt(Yes), // delivered under another name, its own being taken
+});
 export const DiagnosticsRecord = record("diagnostics", OwnText, DiagnosticsOne, {
   app: OwnText,
   contract: Schema.Int,
@@ -1624,6 +1651,9 @@ export const DiagnosticsRecord = record("diagnostics", OwnText, DiagnosticsOne, 
       }),
     ),
   ),
+  // The last ten downloads that ended or wait for the person, of the last
+  // week, newest first: never a title, a link, a file's name or a folder.
+  recent: opt(arr(RecentDownload)),
   // What the upgrade from old Arroxy brought over and left behind,
   // as codes and counts: no profile's name and no path.
   imported: opt(
@@ -1641,12 +1671,10 @@ export const DiagnosticsRecord = record("diagnostics", OwnText, DiagnosticsOne, 
 // What a report to Arroxy's maintainers carries beside the person's own
 // words: the app and the machine, the language of the device that
 // asks, and, when sent with the diagnostics, `diagnostics`, the redacted
-// diagnostics record as the exact text that leaves.  Its revision is the
-// hash of those, which a send carries back as the item's `revision`, or as
-// `diagnostics` when it includes them.  `lineRevision` is the hash of the
-// app, the machine and the language alone, which leave with every report: a
-// send without the diagnostics names it, so the diagnostics moving doesn't
-// refuse a send that doesn't carry them.
+// diagnostics record as the exact text that leaves.  A send names its
+// revision and sends the record as it was then, whatever changed since, so
+// what was shown is what goes (writes.ts, `FeedbackSend`).  `lineRevision`
+// is the same revision, which clients of 1.0.1 name.
 // `images`: what a send's screenshots may be: `count` of them at most, each
 // `bytes` at the most and `side` pixels on its long side at the most.
 // `contact`: the contact the last report carried, which a form opens with;
