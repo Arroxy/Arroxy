@@ -14393,7 +14393,6 @@ const oldList = (
     tasks: { addEarlier: (r) => h.tasks.addEarlier(r) },
     noteThumbnails,
     recognize: rules.recognize,
-    ruled: rules.ruled,
   });
   return Effect.andThen(
     Effect.flatMap(now, (at) =>
