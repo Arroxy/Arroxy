@@ -1,0 +1,206 @@
+# The gate's full suite on GitHub's hosted runners, started by hand: the jobs a
+# landing's run has (.forgejo/workflows/check.yml), all side by side, each on a
+# fresh machine.  It gates nothing: it shows how long they take here, and
+# whether they pass.
+#
+# It tests any commit `main` holds, with this file's own scripts beside it
+# (`ci`, the run's commit; `src`, the tested one).  The jobs are an input, so a
+# run can take some of them, share the window tests out differently, or ask for
+# another machine, with no change to this file.
+#
+# The tests reach no network: each step that runs them is cut off from it
+# (scripts/ci-hosted.sh), as the project's own runners are by their gateway.
+# Nothing here runs a real-site test, and the jobs hold no secret, no cookie
+# and a token that only reads the code.  The removed-test guard doesn't run: a
+# commit on `main` passed it before it landed.  No outside actions and no cache.
+name: check
+run-name: "check: ${{ inputs.commit || github.sha }}${{ inputs.plant && ', with planted failures' || '' }}"
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "The commit to test, in full (main must hold it); empty: this run's own"
+        required: false
+        default: ""
+      plant:
+        description: "Add a test that fails and one that tries to reach the network: both suites must list both as failed"
+        type: boolean
+        default: false
+      jobs:
+        description: "The jobs: name, machine, parts (checks, suite, screens, tools, package, app), how many checks must run, the window tests' share, and the minutes a step and the job may take"
+        required: false
+        default: >-
+          [{"job":"linux suite","runner":"ubuntu-24.04","part":"checks, suite","checks":2,"shard":"a","within":60,"timeout":80},
+          {"job":"linux screens","runner":"ubuntu-24.04","part":"screens","checks":1,"shard":"b","within":60,"timeout":80},
+          {"job":"linux screens 2","runner":"ubuntu-24.04","part":"screens","checks":1,"shard":"c","within":60,"timeout":80},
+          {"job":"linux journeys","runner":"ubuntu-24.04","part":"tools, package, app","checks":4,"within":40,"timeout":80},
+          {"job":"windows suite","runner":"windows-2025","part":"suite","checks":1,"shard":"none","within":60,"timeout":80},
+          {"job":"windows journeys","runner":"windows-2025","part":"tools, app","checks":2,"within":40,"timeout":80},
+          {"job":"windows packaged","runner":"windows-2025","part":"package","checks":2,"within":40,"timeout":80}]
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.jobs) }}
+    name: ${{ matrix.job }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.timeout }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      PART: ${{ matrix.part }}
+      JOB_NAME: ${{ matrix.job }}
+    steps:
+      - name: checkout
+        # Through the environment, never pasted into the script: the inputs
+        # are data, whatever they hold.
+        env:
+          COMMIT: ${{ inputs.commit || github.sha }}
+        run: |
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "commit must be a full SHA" >&2; exit 1; }
+          repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          # main's commits alone, no files: main must hold the commit before
+          # any of its code runs, since GitHub also serves a fork's by hash.
+          git init -q --bare main.git
+          git -C main.git fetch -q --filter=tree:0 "$repo" main
+          git -C main.git merge-base --is-ancestor "$COMMIT" FETCH_HEAD ||
+            { echo "main doesn't hold $COMMIT" >&2; exit 1; }
+          take() {
+            git init -q "$1"
+            git -C "$1" config core.autocrlf false
+            git -C "$1" fetch -q --depth 1 "$repo" "$2"
+            git -C "$1" checkout -q --detach FETCH_HEAD
+          }
+          take ci "$GITHUB_SHA"
+          take src "$COMMIT"
+          mkdir "$RUNNER_TEMP/logs"
+      - name: machine
+        working-directory: src
+        run: |
+          bash ../ci/scripts/ci-node.sh
+          bash ../ci/scripts/ci-hosted.sh setup
+      - name: install and tools cache
+        id: prepare
+        working-directory: src
+        run: |
+          bash scripts/ci-prepare.sh "$RUNNER_TEMP/arroxy-tools" 2>&1 | tee "$RUNNER_TEMP/logs/prepare.log"
+          [ "$RUNNER_OS" = Linux ] ||
+            echo "ARROXY_BLACKBOX_RUNTIME=$(cd packages/shell && node -p 'require("electron")')" >> "$GITHUB_ENV"
+      - name: screens to run
+        if: ${{ contains(matrix.part, 'suite') || contains(matrix.part, 'screens') }}
+        working-directory: src
+        env:
+          SCREENS_SHARD: ${{ matrix.shard }}
+        run: node scripts/ci-gate.ts screens
+      - name: planted failures
+        if: ${{ inputs.plant && contains(matrix.part, 'suite') }}
+        working-directory: src
+        run: cp ../ci/scripts/ci-hosted.planted.ts scripts/planted.test.ts
+      # The checks that read only the source, apart from the suite: a planted
+      # test isn't theirs to judge, and their time is seen on its own.
+      - name: static checks
+        if: ${{ contains(matrix.part, 'checks') }}
+        timeout-minutes: ${{ matrix.within }}
+        working-directory: src
+        run: |
+          echo "static" >> "$RUNNER_TEMP/checks-ran"
+          pnpm check:static 2>&1 | tee "$RUNNER_TEMP/logs/static.log"
+      - name: check
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && (contains(matrix.part, 'suite') || contains(matrix.part, 'screens')) }}
+        timeout-minutes: ${{ matrix.within }}
+        working-directory: src
+        run: |
+          echo "check.log" >> "$RUNNER_TEMP/checks-ran"
+          case "$PART" in
+            *suite) tests=(pnpm test:local) ;;
+            screens) tests=(pnpm exec vitest run --project screens) ;;
+            *) echo "check.yml has no part $PART" && exit 1 ;;
+          esac
+          bash ../ci/scripts/ci-hosted.sh run "${tests[@]}" 2>&1 | tee "$RUNNER_TEMP/logs/check.log"
+      - name: real tools
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && contains(matrix.part, 'tools') }}
+        timeout-minutes: ${{ matrix.within }}
+        working-directory: src
+        run: |
+          echo "tools.log" >> "$RUNNER_TEMP/checks-ran"
+          # The window's journeys on the real tools run on Linux alone.
+          only=()
+          [ "$RUNNER_OS" = Linux ] || only=("--project=!screens, real tools")
+          ARROXY_DEV_TOOLS="$RUNNER_TEMP/arroxy-tools" bash ../ci/scripts/ci-hosted.sh run \
+            pnpm exec vitest run .tools.test. "${only[@]}" 2>&1 | tee "$RUNNER_TEMP/logs/tools.log"
+      # Downloads Electron, the packager's tools and Flathub's runtimes, so it
+      # keeps the network.
+      - name: package
+        id: package
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && contains(matrix.part, 'package') }}
+        timeout-minutes: ${{ matrix.within }}
+        working-directory: src
+        run: |
+          echo "package" >> "$RUNNER_TEMP/checks-ran"
+          bash ../ci/scripts/ci-hosted.sh open
+          bash scripts/ci-package.sh "$RUNNER_TEMP/arroxy-package" 2>&1 | tee "$RUNNER_TEMP/logs/package-build.log"
+      - name: packaged journeys
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        timeout-minutes: ${{ matrix.within }}
+        working-directory: src
+        run: |
+          echo "package.log" >> "$RUNNER_TEMP/checks-ran"
+          display=()
+          [ "$RUNNER_OS" != Linux ] || display=(xvfb-run -a)
+          ARROXY_PACKAGE="$RUNNER_TEMP/arroxy-package" bash ../ci/scripts/ci-hosted.sh run \
+            "${display[@]}" pnpm exec vitest run .package.test. 2>&1 | tee "$RUNNER_TEMP/logs/package.log"
+      - name: shell journeys
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && contains(matrix.part, 'app') }}
+        timeout-minutes: ${{ matrix.within }}
+        working-directory: src
+        run: |
+          echo "shell.log" >> "$RUNNER_TEMP/checks-ran"
+          display=()
+          [ "$RUNNER_OS" != Linux ] || display=(xvfb-run -a)
+          bash ../ci/scripts/ci-hosted.sh run \
+            "${display[@]}" pnpm exec vitest run --project "shell journeys" 2>&1 | tee "$RUNNER_TEMP/logs/shell.log"
+      # A green step isn't enough: each check of the job must have started, and
+      # each of Vitest's logs must say that tests passed, since a run whose
+      # every test was skipped ends well too.
+      - name: every check ran
+        env:
+          CHECKS: ${{ matrix.checks }}
+        run: |
+          touch "$RUNNER_TEMP/checks-ran"
+          ran=$(wc -l < "$RUNNER_TEMP/checks-ran" | tr -d ' ')
+          [ "$ran" = "$CHECKS" ] ||
+            { echo "This job ran $ran checks, not $CHECKS:" && cat "$RUNNER_TEMP/checks-ran" && exit 1; }
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            import { pathToFileURL } from "node:url";
+            const { passingVerdict } = await import(pathToFileURL("ci/scripts/headroom.ts").href);
+            const dir = process.env.RUNNER_TEMP;
+            for (const name of readFileSync(`${dir}/checks-ran`, "utf8").split("\n")) {
+              if (!name.endsWith(".log")) continue;
+              if (passingVerdict(readFileSync(`${dir}/logs/${name}`, "utf8"))) continue;
+              console.error(`no passing verdict in ${name}`);
+              process.exitCode = 1;
+            }'
+      # Every job's logs, green ones too: each test's time is read from them.
+      # A red job adds its journeys' traces and their daemons' logs.
+      - name: keep
+        if: ${{ !cancelled() }}
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          [ ! -d ci/scripts ] || bash ci/scripts/ci-hosted.sh open
+          mkdir -p "$RUNNER_TEMP/logs"
+          echo "$JOB_NAME: $JOB_STATUS" > "$RUNNER_TEMP/logs/job.txt"
+          if [ "$JOB_STATUS" != success ] && [ -d src/reports ]; then
+            tar -czf reports.tgz -C src reports && mv reports.tgz "$RUNNER_TEMP/logs/"
+          fi
+      - name: logs
+        if: ${{ !cancelled() }}
+        uses: ./ci/.github/actions/run-files
+        with:
+          upload: ${{ runner.temp }}/logs
+          name: logs ${{ matrix.job }}

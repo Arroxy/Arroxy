@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+# A GitHub-hosted runner made to run the tests as the project's own runners
+# do.  Used by .github/workflows/check.yml, after ci-node.sh and from the
+# repository's root:
+#
+#   bash scripts/ci-hosted.sh setup            once, before ci-prepare.sh: what
+#                                              the image lacks
+#   bash scripts/ci-hosted.sh run <command>…   runs the command with no network
+#                                              but the machine's own
+#   bash scripts/ci-hosted.sh open             gives the network back after a
+#                                              `run` that was killed
+#
+# `run` is the backstop behind the fixture site's deny proxy: a test that goes
+# round the proxy fails here, as it does on the project's runners, whose
+# gateway lets nothing else out.  Before the command it tries to get out
+# itself, and fails if it can, so a block that stopped working is never taken
+# for one.  On Linux the command gets a network namespace with nothing but
+# loopback, which nothing it starts leaves without root.  Windows has none, so there the
+# firewall refuses every program that no rule lets out, and the runner's own
+# are let out, since a job whose runner goes quiet is lost.  Windows still
+# answers names, through its own DNS service; no connection follows.
+#
+# On Windows `run` also puts the console at code page 437, a user's, which the
+# tests need (ci-windows-paths.ts): GitHub's runner sets UTF-8 in every step.
+set -euo pipefail
+
+NS=offline
+
+# Exits 0 when Node, which runs the tests, gets out: by address, so an answer
+# to a name never decides, then by name.
+probe='
+  const net = require("node:net");
+  const out = (host) => new Promise((done) => {
+    const s = net.connect({ host, port: 443, timeout: 5000 });
+    const end = (r) => () => (s.destroy(), done(r));
+    s.on("connect", end(true)).on("error", end(false)).on("timeout", end(false));
+  });
+  (async () => process.exit((await out("1.1.1.1")) || (await out("github.com")) ? 0 : 1))();
+'
+
+inside() {
+  # sudo keeps none of this environment, so it crosses as arguments; the
+  # command stays this user's.
+  local -a vars
+  mapfile -d '' vars < <(env -0)
+  sudo nsenter --net="/run/netns/$NS" \
+    setpriv --reuid="$(id -u)" --regid="$(id -g)" --init-groups \
+    env -i "${vars[@]}" "$@"
+}
+
+# Runs a PowerShell script, encoded, so its quotes survive the command line.
+# An error stops it; without the `exit`, a silenced one would still fail it.
+powershell_run() {
+  local script="\$ErrorActionPreference = 'Stop'; \$ProgressPreference = 'SilentlyContinue'; $1
+    exit 0"
+  powershell.exe -NoProfile -NonInteractive -OutputFormat Text -EncodedCommand \
+    "$(printf '%s' "$script" | iconv -t UTF-16LE | base64 -w 0)"
+}
+
+open() {
+  case "$(uname -s)" in
+    MINGW* | MSYS*)
+      powershell_run '
+        Set-NetFirewallProfile -All -DefaultOutboundAction Allow
+        Remove-NetFirewallRule -Group ci-hosted -ErrorAction SilentlyContinue'
+      ;;
+  esac
+}
+
+close() {
+  case "$(uname -s)" in
+    Linux)
+      if [ ! -e "/run/netns/$NS" ]; then
+        sudo ip netns add "$NS"
+        sudo ip -n "$NS" link set lo up
+      fi
+      ;;
+    MINGW* | MSYS*)
+      # The runner and what else holds a connection now, but never a program
+      # the tests run; and Azure's own address, which the machine answers to.
+      powershell_run '
+        Remove-NetFirewallRule -Group ci-hosted -ErrorAction SilentlyContinue
+        $talking = Get-NetTCPConnection -State Established |
+          Where-Object { $_.RemoteAddress -notin "127.0.0.1", "::1" } |
+          ForEach-Object { Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue }
+        $programs = @($talking) + @(Get-Process -Name "Runner.*") |
+          Where-Object { $_.Path -and $_.Name -notin "node", "electron", "git", "curl", "bash", "cmd", "pwsh", "powershell", "msedge" } |
+          ForEach-Object Path | Sort-Object -Unique
+        foreach ($p in $programs) {
+          "let out: $p"
+          New-NetFirewallRule -Group ci-hosted -DisplayName "ci-hosted $p" -Direction Outbound -Action Allow -Program $p | Out-Null
+        }
+        New-NetFirewallRule -Group ci-hosted -DisplayName "ci-hosted Azure" -Direction Outbound -Action Allow -RemoteAddress 168.63.129.16 | Out-Null
+        Set-NetFirewallProfile -All -Enabled True -DefaultOutboundAction Block'
+      ;;
+    *)
+      echo "ci-hosted: no way to cut off $(uname -s)" >&2
+      exit 1
+      ;;
+  esac
+}
+
+case "${1:-}" in
+  setup)
+    case "$(uname -s)" in
+      Linux)
+        # ci-prepare.sh installs what is missing as root, which this user
+        # isn't, so nothing may be.  Chromium is the image's own.
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq --no-install-recommends \
+          zsh xvfb xauth subversion gpgv >/dev/null
+        # Ubuntu keeps user namespaces from programs with no profile of its
+        # own, and Chromium's, Electron's and Flatpak's sandboxes need them.
+        sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0
+        ;;
+      MINGW* | MSYS*)
+        # The image's TEMP is a short name (RUNNER~1), which Windows gives
+        # back long, so a path never equals the one a test made.
+        long=$(cygpath -w -l "$TEMP")
+        printf 'TEMP=%s\nTMP=%s\n' "$long" "$long" >>"$GITHUB_ENV"
+        echo "temp folder: $long"
+        # The tools' build unpacks zips with `bsdtar`, which is Windows' own
+        # tar under its other name; Git's, first on PATH, reads no zip.
+        mkdir -p "$RUNNER_TEMP/bin"
+        cp "$(cygpath -S)/tar.exe" "$RUNNER_TEMP/bin/bsdtar.exe"
+        # A test lists zips with `unzip`, which the image lacks: MSYS2's, from
+        # its signed packages, taken with its libraries, as the rest of MSYS2
+        # on PATH would stand before Git's own tools.
+        /c/msys64/usr/bin/bash.exe -lc 'pacman -Sy --noconfirm --needed unzip' >/dev/null
+        cp /c/msys64/usr/bin/{unzip.exe,msys-2.0.dll,msys-bz2-1.dll,msys-iconv-2.dll} "$RUNNER_TEMP/bin/"
+        "$RUNNER_TEMP/bin/unzip.exe" -v >/dev/null
+        cygpath -w "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+        ;;
+    esac
+    ;;
+  run)
+    shift
+    # A `run` that was killed may have left the network shut.
+    open
+    node -e "$probe" ||
+      { echo "ci-hosted: no network even before the block, so nothing would show that it works" >&2; exit 1; }
+    trap open EXIT
+    close
+    case "$(uname -s)" in
+      Linux) cut=inside ;;
+      *) cut="env" && chcp.com 437 >/dev/null ;;
+    esac
+    if "$cut" node -e "$probe"; then
+      echo "ci-hosted: a program still gets out: the block doesn't work" >&2
+      exit 1
+    fi
+    echo "ci-hosted: the network is cut off"
+    "$cut" "$@"
+    ;;
+  open) open ;;
+  *)
+    echo "usage: ci-hosted.sh setup | run <command>… | open" >&2
+    exit 2
+    ;;
+esac
