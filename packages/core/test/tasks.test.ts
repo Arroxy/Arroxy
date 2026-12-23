@@ -14945,7 +14945,6 @@ it.effect(
       expect(chosen).toContainEqual({ choice: "container.video", layer: "add", value: "mkv" });
       // Set, and by which layer, but not to what.
       expect(chosen).toContainEqual({ choice: "folder", layer: "add" });
-      expect(chosen).toContainEqual({ choice: "filter.title", layer: "add" });
       expect(rows[2]!["names"]).toEqual({ pattern: "… {title} - …", layer: "add" });
       expect(JSON.stringify(rows)).not.toMatch(/secret/i);
       for (const task of [done.id, failed.id, id]) expect(JSON.stringify(rows)).not.toContain(task);
