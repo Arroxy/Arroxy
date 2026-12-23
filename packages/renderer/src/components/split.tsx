@@ -20,6 +20,7 @@ import { Covered } from "@/components/cover";
 import { rowKeyOf, rowOf } from "@/components/list-grid";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { TopArea } from "@/view/topRow";
 
 // Sizes in rem, so they follow the window's zoom: the main area's minimum
 // beside the pane, the pane's minimum, and its usual width (DESIGN.md, One
@@ -212,7 +213,12 @@ export function Split({
         home.current = { el: e.target, key: rowKeyOf(e.target) };
       }}
     >
-      {createPortal(<PaneForm.Provider value={paneForm}>{side}</PaneForm.Provider>, node)}
+      {createPortal(
+        <TopArea start={form === "page"}>
+          <PaneForm.Provider value={paneForm}>{side}</PaneForm.Provider>
+        </TopArea>,
+        node,
+      )}
       <ResizablePanelGroup
         orientation="horizontal"
         onLayoutChanged={(layout, meta) => {
@@ -228,7 +234,9 @@ export function Split({
         >
           {/* Under a page, the main area waits as it was: laid out, scrolled, out of reach. */}
           <div {...mainProps} className={cn("flex min-w-0 flex-1", mainProps.className)}>
-            <Covered.Provider value={cover}>{main}</Covered.Provider>
+            <TopArea end={form !== "beside"}>
+              <Covered.Provider value={cover}>{main}</Covered.Provider>
+            </TopArea>
           </div>
         </ResizablePanel>
         {form === "beside" ? (

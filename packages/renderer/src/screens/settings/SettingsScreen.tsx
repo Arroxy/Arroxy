@@ -79,6 +79,7 @@ import { ProfileSwitcher } from "@/screens/profiles/ProfileSwitcher";
 import { activeProfileOf, profileName } from "@/view/profile";
 import { languages, wordsFor } from "@/lib/i18n";
 import { languageName } from "@/view/language";
+import { TopRow } from "@/view/topRow";
 import { usePrefReset, useRestorable } from "./device";
 import { ThisComputer, useHotkeyReading } from "./ThisComputer";
 import { APP_LINKS } from "@arroxy/client/appLinks";
@@ -233,7 +234,7 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
         back={x.t("pane.backTo", { screen: x.t("settings.title") })}
         label={where}
         head={
-          <div className="flex h-12 items-center gap-1 border-b px-2">
+          <TopRow className="flex h-12 items-center gap-1 border-b px-(--row-pad) [--row-pad:0.5rem]">
             <SidebarToggle />
             <div className="relative min-w-0 flex-1">
               <Search
@@ -263,7 +264,7 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
                 </span>
               ) : null}
             </div>
-          </div>
+          </TopRow>
         }
         list={(how) => (
           <div className="min-h-0 flex-1 overflow-y-auto p-2">
@@ -288,7 +289,7 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
           </div>
         )}
       >
-        <header className="@container/header flex h-12 shrink-0 items-center gap-2 border-b px-4">
+        <TopRow className="@container/header flex h-12 shrink-0 items-center gap-2 border-b px-(--row-pad) [--row-pad:1rem]">
           {/* Where room runs short, "Settings" gives way first, and in a narrow header the
               trail is the section's own name alone. */}
           <p className="flex min-w-0 flex-1 text-sm whitespace-nowrap">
@@ -301,7 +302,7 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
             <span className="max-w-full shrink-0 truncate font-medium">{where}</span>
           </p>
           <RestoreDevice after={() => body.current?.focus({ preventScroll: true })} />
-        </header>
+        </TopRow>
         <div
           ref={body}
           tabIndex={-1}

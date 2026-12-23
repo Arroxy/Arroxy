@@ -8,7 +8,15 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { BrowserWindow, ipcMain, net, protocol, shell, type WebFrameMain } from "electron";
+import {
+  BrowserWindow,
+  type BrowserWindowConstructorOptions,
+  ipcMain,
+  net,
+  protocol,
+  shell,
+  type WebFrameMain,
+} from "electron";
 import type { ShellBridge } from "@arroxy/client/bridge";
 import type { ExploreBridge, ExploreToastEvent } from "@arroxy/client/explore";
 import type { Endpoint } from "@arroxy/client/websocket";
@@ -224,10 +232,12 @@ const preload = fileURLToPath(new URL("./preload.cjs", import.meta.url));
  * was maximised, which Electron keeps under `name` in the profile's `Local
  * State` and fits to the screens there now.  Electron doesn't keep that it was
  * maximised when it ends full screen or minimised.  1100 by 760 until it was
- * left once, or when what was kept can't be read.
+ * left once, or when what was kept can't be read.  `look`: how the system
+ * draws it (buttons.ts).
  */
-export const rendererWindow = (icon: string) => {
+export const rendererWindow = (icon: string, look: BrowserWindowConstructorOptions) => {
   const window = new BrowserWindow({
+    ...look,
     icon,
     name: "main",
     windowStatePersistence: true,

@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { reportCrash } from "@/store";
 import { CallRefused } from "@arroxy/client/live";
 import { useFeedbackPane } from "@/view/nav";
+import { TopStrip, useTopRow } from "@/view/topRow";
 
 // What Tab stops at.
 const FOCUSABLE = [
@@ -114,6 +115,7 @@ export function CrashGuard({
 }) {
   const x = useText();
   const pane = useFeedbackPane();
+  const top = useTopRow();
   // Reload draws the part from scratch, its state gone with the error.
   const [round, setRound] = useState(0);
   // The last crash's report on its way to the core.
@@ -165,47 +167,57 @@ export function CrashGuard({
             ...(info.componentStack ? { componentStack: info.componentStack } : {}),
           });
         }}
-        failed={() => (
-          <Stopped
-            className={cn(
-              "flex items-center gap-3 text-sm outline-none",
-              row
-                ? "flex-wrap px-4 py-2"
-                : "min-h-0 flex-1 flex-col justify-center p-6 text-center",
-            )}
-          >
-            <p>{x.t("crash.stopped")}</p>
-            <div className="flex flex-wrap justify-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  reloaded.current = true;
-                  setRound((r) => r + 1);
-                }}
-              >
-                <RotateCw aria-hidden />
-                {x.t("crash.reload")}
-              </Button>
-              {feedback && pane.offered ? (
+        failed={() => {
+          const stopped = (
+            <Stopped
+              className={cn(
+                "flex items-center gap-3 text-sm outline-none",
+                row
+                  ? "flex-wrap px-4 py-2"
+                  : "min-h-0 flex-1 flex-col justify-center p-6 text-center",
+              )}
+            >
+              <p>{x.t("crash.stopped")}</p>
+              <div className="flex flex-wrap justify-center gap-2">
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => void told.current.then(pane.show)}
+                  onClick={() => {
+                    reloaded.current = true;
+                    setRound((r) => r + 1);
+                  }}
                 >
-                  <MessageSquare aria-hidden />
-                  {x.t("crash.feedback")}
+                  <RotateCw aria-hidden />
+                  {x.t("crash.reload")}
                 </Button>
-              ) : null}
-              {close ? (
-                <Button variant="outline" size="sm" onClick={close}>
-                  <X aria-hidden />
-                  {x.t("crash.close")}
-                </Button>
-              ) : null}
+                {feedback && pane.offered ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void told.current.then(pane.show)}
+                  >
+                    <MessageSquare aria-hidden />
+                    {x.t("crash.feedback")}
+                  </Button>
+                ) : null}
+                {close ? (
+                  <Button variant="outline" size="sm" onClick={close}>
+                    <X aria-hidden />
+                    {x.t("crash.close")}
+                  </Button>
+                ) : null}
+              </div>
+            </Stopped>
+          );
+          if (row) return stopped;
+          return (
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+              {/* In place of the top row that failed with the rest. */}
+              {top || part === "root" ? <TopStrip /> : null}
+              {stopped}
             </div>
-          </Stopped>
-        )}
+          );
+        }}
       >
         {children}
       </Guard>

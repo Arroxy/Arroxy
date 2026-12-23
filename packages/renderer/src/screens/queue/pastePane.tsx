@@ -5,7 +5,8 @@
 // one of them shows at a time, and a download's details take the pane's
 // place.
 import { createContext, useContext, useEffect } from "react";
-import { PaneForm } from "@/components/pane";
+import { PaneForm, type PaneShown } from "@/components/pane";
+import { useTopCorners } from "@/view/topRow";
 
 /** What the paste bar shows in the side pane. */
 export type PasteShows = "choices" | "several" | "paste";
@@ -20,7 +21,7 @@ export type PastePane = {
   /** The pane's slot, once it is drawn. */
   slot: HTMLElement | null;
   /** How the pane shows now, beside the queue or as a page over it, for what is drawn into the slot. */
-  form: { page: boolean; back: string };
+  form: PaneShown;
   /**
    * The bar's change to the paste's options is still on its way to the core:
    * a pasted link's own Download, in the pane, waits for it, or it would send
@@ -35,7 +36,7 @@ export const PastePaneContext = createContext<PastePane>({
   show: () => {},
   hide: () => {},
   slot: null,
-  form: { page: false, back: "" },
+  form: { page: false, back: "", top: undefined },
   writing: false,
   setWriting: () => {},
 });
@@ -51,10 +52,11 @@ export function PastePaneSlot({
   setForm,
 }: {
   setSlot: (el: HTMLElement | null) => void;
-  setForm: (form: { page: boolean; back: string }) => void;
+  setForm: (form: PaneShown) => void;
 }) {
   const form = useContext(PaneForm);
   const { page, back } = form;
-  useEffect(() => setForm({ page, back }), [setForm, page, back]);
+  const top = useTopCorners();
+  useEffect(() => setForm({ page, back, top }), [setForm, page, back, top]);
   return <div ref={setSlot} className="flex min-h-0 min-w-0 flex-1 flex-col" />;
 }

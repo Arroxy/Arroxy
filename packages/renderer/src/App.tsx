@@ -29,6 +29,7 @@ import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { Mark } from "@/components/hint";
 import { Spinner } from "@/components/ui/spinner";
 import { Toaster } from "@/components/ui/sonner";
+import type { PaneShown } from "@/components/pane";
 import { Split } from "@/components/split";
 import { Bar } from "@/components/task-bits";
 import { EditPane } from "@/screens/profiles/EditPane";
@@ -86,6 +87,7 @@ import { useMenu } from "@/useMenu";
 import { useZoomKeys } from "@/zoomKeys";
 import { paintTheme, rememberShown } from "@/view/theme";
 import { paintZoom } from "@/view/zoom";
+import { TopArea, TopStrip } from "@/view/topRow";
 import { useFinishedUnseen } from "@/view/seen";
 import { useCommandKeys } from "@/commands/dispatch";
 
@@ -153,8 +155,9 @@ function FirstStartWindow({ children }: { children: ReactNode }) {
   // Toasts show with no sidebar beside them, and rise above the footer, which says its height.
   const where = { "--toast-start": "1rem" } as CSSProperties;
   return (
-    <div className="h-screen" style={where}>
-      {children}
+    <div className="flex h-screen flex-col" style={where}>
+      <TopStrip />
+      <div className="min-h-0 flex-1">{children}</div>
       <Toasts over={false} />
     </div>
   );
@@ -322,7 +325,7 @@ function Frame({
   const [pasteShows, setPasteShows] = useState<PasteShows>();
   const [pasteWriting, setPasteWriting] = useState(false);
   const [thisSlot, setThisSlot] = useState<HTMLElement | null>(null);
-  const [thisForm, setThisForm] = useState({ page: false, back: "" });
+  const [thisForm, setThisForm] = useState<PaneShown>({ page: false, back: "", top: undefined });
   // The feedback form in the side pane, beside any screen and kept open
   // across them until closed; its draft lives here, so closing it unsent or
   // moving to another screen loses nothing.
@@ -600,13 +603,15 @@ function Frame({
                     role="navigation"
                     aria-label={x.t("app.name")}
                   >
-                    <ScreensNav
-                      screen={screen}
-                      at={at}
-                      go={setScreen}
-                      needs={s.queue.needsYou}
-                      unseen={unseen}
-                    />
+                    <TopArea whole>
+                      <ScreensNav
+                        screen={screen}
+                        at={at}
+                        go={setScreen}
+                        needs={s.queue.needsYou}
+                        unseen={unseen}
+                      />
+                    </TopArea>
                     <SidebarFooter>
                       <SidebarSeparator />
                       <QueueFigure />
@@ -644,179 +649,187 @@ function Frame({
               sidebar button and its shortcut already do. */}
                   </Sidebar>
                   <SidebarInset className="flex min-h-0 min-w-0 flex-row overflow-hidden">
-                    {s.connection._tag !== "ready" ? (
-                      <StartupScreen c={s.connection} />
-                    ) : (
-                      <PastePaneContext.Provider
-                        value={{
-                          shows: pasteShows,
-                          show: showPaste,
-                          hide: hidePaste,
-                          slot: thisSlot,
-                          form: thisForm,
-                          writing: pasteWriting,
-                          setWriting: setPasteWriting,
-                        }}
-                      >
-                        <Split
-                          label={
-                            edit.shown
-                              ? x.t("profiles.editLabel")
-                              : feedbackOpen
-                                ? x.t("feedback.title")
-                                : importOpen
-                                  ? x.t("upgradeImport.title")
-                                  : goBackOpen
-                                    ? x.t("goBack.title")
-                                    : notesOpen
-                                      ? x.t("whatsNew.title")
-                                      : actionShown
-                                        ? x.t("actionPane.label")
-                                        : !picked && pasteShows
-                                          ? x.t(
-                                              pasteShows === "several"
-                                                ? "several.title"
-                                                : pasteShows === "paste"
-                                                  ? "pastePane.label"
-                                                  : "add.choicesLabel",
-                                            )
-                                          : picked && paneName(picked)
-                                            ? x.t(paneName(picked)!.key, paneName(picked)!.values)
-                                            : x.t("details.label")
-                          }
-                          back={x.t("pane.backTo", {
-                            screen: x.t(`nav.${screen === "scenarios" ? "queue" : screen}`),
-                          })}
-                          main={
-                            <CrashGuard part={screen} at={JSON.stringify(at)}>
-                              {screen === "queue" ? (
-                                <QueueScreen
-                                  selected={selected}
-                                  onSelect={select}
-                                  finished={unseen}
-                                />
-                              ) : screen === "done" ? (
-                                <DoneScreen selected={selected} onSelect={select} />
-                              ) : screen === "profiles" ? (
-                                <ProfilesScreen key={at.profile} at={at.profile} />
-                              ) : screen === "signIns" ? (
-                                <SignInsScreen
-                                  key={`${at.site}:${at.search === true}`}
-                                  at={at.site}
-                                  search={at.search === true}
-                                />
-                              ) : screen === "explore" ? (
-                                <ExploreScreen />
-                              ) : screen === "agents" ? (
-                                <AgentsScreen />
-                              ) : screen === "coming" ? (
-                                <ComingPage
-                                  key={`${at.coming}${at.ask === true ? ` asking ${visit}` : ""}`}
-                                  id={at.coming}
-                                  ask={at.ask === true}
-                                  go={setScreen}
-                                />
-                              ) : screen === "scenarios" && DevScenariosScreen !== undefined ? (
-                                <Suspense fallback={null}>
-                                  <DevScenariosScreen />
-                                </Suspense>
-                              ) : (
-                                <SettingsScreen key={at.settings} at={at.settings} />
-                              )}
-                            </CrashGuard>
-                          }
-                          side={
-                            !edit.shown &&
-                            !feedbackOpen &&
-                            !importOpen &&
-                            !goBackOpen &&
-                            !notesOpen &&
-                            !actionShown &&
-                            !picked &&
-                            !(pasteShows && screen === "queue") ? null : (
-                              <>
-                                {/* Under the editor, the pane it covers stays as it is, out of reach. */}
-                                <div
-                                  className={edit.shown ? "hidden" : "contents"}
-                                  inert={edit.shown !== undefined}
-                                >
-                                  {/* A pane's own close is in what failed, so its message closes it. */}
-                                  <CrashGuard
-                                    part={
-                                      feedbackOpen
-                                        ? "pane:feedback"
-                                        : importOpen
-                                          ? "pane:import"
-                                          : goBackOpen
-                                            ? "pane:goBack"
-                                            : notesOpen
-                                              ? "pane:notes"
-                                              : actionShown
-                                                ? "pane:action"
-                                                : picked
-                                                  ? "pane:details"
-                                                  : "pane:paste"
-                                    }
-                                    {...(picked ? { at: picked.ref.id } : {})}
-                                    feedback={!feedbackOpen}
-                                    close={() => {
-                                      setFeedbackOpen(false);
-                                      setImportOpen(false);
-                                      setGoBackOpen(false);
-                                      setNotesOpen(false);
-                                      setActionShown(undefined);
-                                      setPasteShows(undefined);
-                                      select(undefined);
-                                    }}
+                    <TopArea whole>
+                      {s.connection._tag !== "ready" ? (
+                        <div className="flex min-w-0 flex-1 flex-col">
+                          <TopStrip />
+                          <StartupScreen c={s.connection} />
+                        </div>
+                      ) : (
+                        <PastePaneContext.Provider
+                          value={{
+                            shows: pasteShows,
+                            show: showPaste,
+                            hide: hidePaste,
+                            slot: thisSlot,
+                            form: thisForm,
+                            writing: pasteWriting,
+                            setWriting: setPasteWriting,
+                          }}
+                        >
+                          <Split
+                            label={
+                              edit.shown
+                                ? x.t("profiles.editLabel")
+                                : feedbackOpen
+                                  ? x.t("feedback.title")
+                                  : importOpen
+                                    ? x.t("upgradeImport.title")
+                                    : goBackOpen
+                                      ? x.t("goBack.title")
+                                      : notesOpen
+                                        ? x.t("whatsNew.title")
+                                        : actionShown
+                                          ? x.t("actionPane.label")
+                                          : !picked && pasteShows
+                                            ? x.t(
+                                                pasteShows === "several"
+                                                  ? "several.title"
+                                                  : pasteShows === "paste"
+                                                    ? "pastePane.label"
+                                                    : "add.choicesLabel",
+                                              )
+                                            : picked && paneName(picked)
+                                              ? x.t(paneName(picked)!.key, paneName(picked)!.values)
+                                              : x.t("details.label")
+                            }
+                            back={x.t("pane.backTo", {
+                              screen: x.t(`nav.${screen === "scenarios" ? "queue" : screen}`),
+                            })}
+                            main={
+                              <CrashGuard part={screen} at={JSON.stringify(at)}>
+                                {screen === "queue" ? (
+                                  <QueueScreen
+                                    selected={selected}
+                                    onSelect={select}
+                                    finished={unseen}
+                                  />
+                                ) : screen === "done" ? (
+                                  <DoneScreen selected={selected} onSelect={select} />
+                                ) : screen === "profiles" ? (
+                                  <ProfilesScreen key={at.profile} at={at.profile} />
+                                ) : screen === "signIns" ? (
+                                  <SignInsScreen
+                                    key={`${at.site}:${at.search === true}`}
+                                    at={at.site}
+                                    search={at.search === true}
+                                  />
+                                ) : screen === "explore" ? (
+                                  <ExploreScreen />
+                                ) : screen === "agents" ? (
+                                  <AgentsScreen />
+                                ) : screen === "coming" ? (
+                                  <ComingPage
+                                    key={`${at.coming}${at.ask === true ? ` asking ${visit}` : ""}`}
+                                    id={at.coming}
+                                    ask={at.ask === true}
+                                    go={setScreen}
+                                  />
+                                ) : screen === "scenarios" && DevScenariosScreen !== undefined ? (
+                                  <Suspense fallback={null}>
+                                    <DevScenariosScreen />
+                                  </Suspense>
+                                ) : (
+                                  <SettingsScreen key={at.settings} at={at.settings} />
+                                )}
+                              </CrashGuard>
+                            }
+                            side={
+                              !edit.shown &&
+                              !feedbackOpen &&
+                              !importOpen &&
+                              !goBackOpen &&
+                              !notesOpen &&
+                              !actionShown &&
+                              !picked &&
+                              !(pasteShows && screen === "queue") ? null : (
+                                <>
+                                  {/* Under the editor, the pane it covers stays as it is, out of reach. */}
+                                  <div
+                                    className={edit.shown ? "hidden" : "contents"}
+                                    inert={edit.shown !== undefined}
                                   >
-                                    {feedbackOpen ? (
-                                      <Feedback
-                                        form={form}
-                                        onClose={() => setFeedbackOpen(false)}
+                                    {/* A pane's own close is in what failed, so its message closes it. */}
+                                    <CrashGuard
+                                      part={
+                                        feedbackOpen
+                                          ? "pane:feedback"
+                                          : importOpen
+                                            ? "pane:import"
+                                            : goBackOpen
+                                              ? "pane:goBack"
+                                              : notesOpen
+                                                ? "pane:notes"
+                                                : actionShown
+                                                  ? "pane:action"
+                                                  : picked
+                                                    ? "pane:details"
+                                                    : "pane:paste"
+                                      }
+                                      {...(picked ? { at: picked.ref.id } : {})}
+                                      feedback={!feedbackOpen}
+                                      close={() => {
+                                        setFeedbackOpen(false);
+                                        setImportOpen(false);
+                                        setGoBackOpen(false);
+                                        setNotesOpen(false);
+                                        setActionShown(undefined);
+                                        setPasteShows(undefined);
+                                        select(undefined);
+                                      }}
+                                    >
+                                      {feedbackOpen ? (
+                                        <Feedback
+                                          form={form}
+                                          onClose={() => setFeedbackOpen(false)}
+                                        />
+                                      ) : importOpen ? (
+                                        <UpgradeImport onClose={() => setImportOpen(false)} />
+                                      ) : goBackOpen ? (
+                                        <GoBack onClose={() => setGoBackOpen(false)} />
+                                      ) : notesOpen ? (
+                                        <WhatsNew onClose={() => setNotesOpen(false)} />
+                                      ) : actionShown ? (
+                                        <ActionPane
+                                          key={`${actionShown.result.ref.id} ${actionShown.action.code}`}
+                                          action={actionShown.action}
+                                          result={actionShown.result}
+                                          onClose={() => setActionShown(undefined)}
+                                        />
+                                      ) : picked ? (
+                                        <TaskDetails
+                                          key={picked.ref.id}
+                                          t={picked}
+                                          onClose={() => select(undefined)}
+                                          step={step}
+                                          onAnswered={answered}
+                                          came={steps?.came}
+                                        />
+                                      ) : pasteShows && screen === "queue" ? (
+                                        <PastePaneSlot
+                                          setSlot={setThisSlot}
+                                          setForm={setThisForm}
+                                        />
+                                      ) : null}
+                                    </CrashGuard>
+                                  </div>
+                                  {edit.shown ? (
+                                    <CrashGuard part="pane:edit" close={edit.dismiss}>
+                                      <EditPane
+                                        target={edit.shown.target}
+                                        at={edit.shown.at}
+                                        onClose={edit.close}
+                                        onLeave={edit.dismiss}
                                       />
-                                    ) : importOpen ? (
-                                      <UpgradeImport onClose={() => setImportOpen(false)} />
-                                    ) : goBackOpen ? (
-                                      <GoBack onClose={() => setGoBackOpen(false)} />
-                                    ) : notesOpen ? (
-                                      <WhatsNew onClose={() => setNotesOpen(false)} />
-                                    ) : actionShown ? (
-                                      <ActionPane
-                                        key={`${actionShown.result.ref.id} ${actionShown.action.code}`}
-                                        action={actionShown.action}
-                                        result={actionShown.result}
-                                        onClose={() => setActionShown(undefined)}
-                                      />
-                                    ) : picked ? (
-                                      <TaskDetails
-                                        key={picked.ref.id}
-                                        t={picked}
-                                        onClose={() => select(undefined)}
-                                        step={step}
-                                        onAnswered={answered}
-                                        came={steps?.came}
-                                      />
-                                    ) : pasteShows && screen === "queue" ? (
-                                      <PastePaneSlot setSlot={setThisSlot} setForm={setThisForm} />
-                                    ) : null}
-                                  </CrashGuard>
-                                </div>
-                                {edit.shown ? (
-                                  <CrashGuard part="pane:edit" close={edit.dismiss}>
-                                    <EditPane
-                                      target={edit.shown.target}
-                                      at={edit.shown.at}
-                                      onClose={edit.close}
-                                      onLeave={edit.dismiss}
-                                    />
-                                  </CrashGuard>
-                                ) : null}
-                              </>
-                            )
-                          }
-                        />
-                      </PastePaneContext.Provider>
-                    )}
+                                    </CrashGuard>
+                                  ) : null}
+                                </>
+                              )
+                            }
+                          />
+                        </PastePaneContext.Provider>
+                      )}
+                    </TopArea>
                   </SidebarInset>
                   <Toasts over={over} />
                 </SidebarProvider>

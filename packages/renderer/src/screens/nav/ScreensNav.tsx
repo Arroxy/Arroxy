@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { useTopOfSidebar } from "@/view/topRow";
 import { ComingNav } from "@/screens/coming/ComingNav";
 import type { At, Screen } from "@/view/nav";
 
@@ -45,6 +46,7 @@ export function ScreensNav({
   needs: number;
   unseen: number;
 }) {
+  const top = useTopOfSidebar();
   const x = useText();
   const nav = [
     { id: "queue", icon: Download, badge: needs, says: "nav.needYou", warn: true },
@@ -61,9 +63,15 @@ export function ScreensNav({
       : x.t(`nav.${id}`);
   return (
     <>
-      <SidebarHeader className="flex-row items-center gap-2 px-3 py-3">
-        <Mascot pose="main" className="size-7" />
-        <span className="text-sm font-semibold group-data-[collapsible=icon]:hidden">
+      {/* Under window buttons at this side, the name gives way, and in the icon rail the mascot too. */}
+      <SidebarHeader
+        className={cn(
+          "@container/brand flex-row items-center gap-2 overflow-hidden px-(--row-pad) py-3 [--row-pad:0.75rem]",
+          top,
+        )}
+      >
+        <Mascot pose="main" className="size-7 @max-[1rem]/brand:invisible" />
+        <span className="text-sm font-semibold group-data-[collapsible=icon]:hidden @max-[5rem]/brand:hidden">
           {x.t("app.name")}
         </span>
       </SidebarHeader>

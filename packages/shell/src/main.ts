@@ -45,6 +45,7 @@ import { runsTranslated } from "@arroxy/os/translated";
 import { APP_ID, PRODUCT_NAME } from "./identity.ts";
 import { appFolder, serveCommand } from "./command.ts";
 import { holdQuitDuringStart } from "./startQuit.ts";
+import { windowButtons } from "./buttons.ts";
 import { captureWindow } from "./capture.ts";
 import { chromiumLook } from "./chromiumLook.ts";
 import { daemonLog, startDaemon } from "./daemon.ts";
@@ -70,6 +71,7 @@ import { names, namesQuery } from "@arroxy/client/names";
 import type { AgentApp } from "@arroxy/client/bridge";
 import { hostApps } from "@arroxy/os/hostCommand";
 import { addTo, type AppsHost } from "./agentApps.ts";
+import { kept } from "./kept.ts";
 import { systemTheme, type Theme } from "./theme.ts";
 import { linuxShowsTray, type Presence, presence } from "./tray.ts";
 import { preferSystemLibnotify } from "./systemLibnotify.ts";
@@ -208,8 +210,9 @@ let quitting = false;
 let installing = false;
 // The device's Close to tray, as its record says.
 let closeToTray = true;
-// Has what the system draws of the app follow the device's Theme, once the app is ready.
-let followTheme: ((theme: Theme) => void) | undefined;
+const buttons = windowButtons(process.platform);
+// Has what the system draws of the app follow the device's Theme and zoom, once the app is ready.
+let followLook: ((look: { readonly theme: Theme; readonly zoom: number }) => void) | undefined;
 // The clipboard watch, on while the device's record has it on.
 const watch = clipboardWatch({
   read: () => clipboard.readText(),
@@ -222,7 +225,8 @@ const show = () => {
   // hold for minutes.
   if (window?.isDestroyed() === true) return;
   if (window === undefined) {
-    window = rendererWindow(appIcon);
+    window = rendererWindow(appIcon, buttons.options());
+    buttons.over(window);
     windowMenus(window, app.isPackaged);
     devMenu?.scenarioWindow(window, dataFolder);
     shown?.window(window);
@@ -609,7 +613,7 @@ const session = Effect.scoped(
       const prefs = devicePrefs(d);
       if (speak(prefs.language, app.getPreferredSystemLanguages())) spoke();
       closeToTray = prefs.closeToTray;
-      followTheme?.(prefs.theme);
+      followLook?.(prefs);
       void watch.use(prefs.clipboardWatch);
       shown?.device(d);
     });
@@ -754,7 +758,13 @@ const main = async () => {
         )
       : Promise.resolve(undefined);
   speak(undefined, app.getPreferredSystemLanguages());
-  followTheme = systemTheme(path.join(app.getPath("userData"), "theme"), nativeTheme);
+  const keptIn = (name: string) => path.join(app.getPath("userData"), name);
+  const theme = systemTheme(keptIn("theme"), nativeTheme);
+  const zoom = kept(keptIn("zoom"), (z) => Number(z) || 100, buttons.zoom);
+  followLook = (look) => {
+    theme(look.theme);
+    zoom(look.zoom);
+  };
   await showsTray();
   app.dock?.setIcon(appIcon);
   // Once an update installs, the window never hears that no core is left,

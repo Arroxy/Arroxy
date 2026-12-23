@@ -9,6 +9,7 @@ import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Shortcut } from "@/components/shortcut";
 import { useText } from "@/i18n";
+import { useTopRow } from "@/view/topRow";
 import { cn } from "@/lib/utils";
 import { keysOf } from "@/commands/dispatch";
 
@@ -63,12 +64,14 @@ export function ScreenBar({
   className?: string;
 }) {
   const { state, isMobile } = useSidebar();
+  const top = useTopRow();
   return (
     // The `bar` container a screen's Find (components/find-box.tsx) sizes by
     // and opens over; the title gives way to the bar's controls.
     <header
       className={cn(
-        "@container/bar relative flex min-h-12 items-center gap-2 border-b px-2 py-1.5",
+        "@container/bar relative flex min-h-12 items-center gap-2 border-b px-(--row-pad) py-1.5 [--row-pad:0.5rem]",
+        top,
         className,
       )}
     >

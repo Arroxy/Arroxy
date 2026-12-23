@@ -211,6 +211,7 @@ export const keysText = (h: Hotkey, platform: NodeJS.Platform): string => {
 interface DevicePrefs {
   readonly language?: string;
   readonly theme?: Theme;
+  readonly zoom?: number;
   readonly notifications?: boolean;
   readonly hotkeyOn?: boolean;
   readonly hotkey?: Hotkey;
@@ -224,13 +225,14 @@ export interface DeviceSeen {
   readonly shipped?: DevicePrefs;
 }
 
-/** The device's preferences the shell applies: its language, theme, shortcut, Close to tray, notifications and the clipboard watch. */
+/** The device's preferences the shell applies: its language, theme, zoom, shortcut, Close to tray, notifications and the clipboard watch. */
 export const devicePrefs = (d: DeviceSeen) => {
   const on = d.spec?.hotkeyOn ?? d.shipped?.hotkeyOn ?? false;
   const key = d.spec?.hotkey ?? d.shipped?.hotkey;
   return {
     language: d.spec?.language ?? d.shipped?.language,
     theme: d.spec?.theme ?? d.shipped?.theme ?? "system",
+    zoom: d.spec?.zoom ?? d.shipped?.zoom ?? 100,
     hotkey: on ? key : undefined,
     closeToTray: d.spec?.closeToTray ?? d.shipped?.closeToTray ?? true,
     notifications: d.spec?.notifications ?? d.shipped?.notifications ?? true,

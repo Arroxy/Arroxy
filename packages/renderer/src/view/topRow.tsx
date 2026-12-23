@@ -1,0 +1,98 @@
+// The row along the window's top (DESIGN.md, One bar).  On Windows and Linux
+// the app has no title bar: the system lays the window's buttons over this
+// row, at one end or, on some Linux desktops, at both, and the row moves the
+// window.  Each area knows which of the window's top corners its own row
+// reaches; how far the buttons come in is the browser's to say
+// (`titlebar-area-*`, in index.css), nothing where the window has a title
+// bar of its own: on macOS and in a browser.
+import { createContext, type ReactNode, useContext, useMemo, useSyncExternalStore } from "react";
+import { cn } from "@/lib/utils";
+
+/** The window's top corners, by the reading direction, an area's first row reaches; undefined, it isn't at the window's top. */
+export type Corners = { readonly start: boolean; readonly end: boolean } | undefined;
+
+const Top = createContext<Corners>(undefined);
+/** The corners this area's first row reaches, for `TopPlace` to give to what is drawn here from elsewhere. */
+export const useTopCorners = () => useContext(Top);
+/** Gives `children`, drawn through a portal from another area, the corners of the place they show in. */
+export const TopPlace = Top.Provider;
+
+/**
+ * The area `children` fill, with its first row at the window's top.  Inside
+ * another, it reaches a corner only where the outer one does: `start` and
+ * `end` false say something stands between it and that side, and `below`
+ * that something stands above it.
+ */
+export function TopArea({
+  start = true,
+  end = true,
+  below = false,
+  whole = false,
+  children,
+}: {
+  start?: boolean;
+  end?: boolean;
+  below?: boolean;
+  /** The window's own area, inside no other. */
+  whole?: boolean;
+  children: ReactNode;
+}) {
+  const outer = useContext(Top);
+  const from = whole ? { start: true, end: true } : outer;
+  const s = from?.start === true && start;
+  const e = from?.end === true && end;
+  const none = below || from === undefined;
+  const value = useMemo(() => (none ? undefined : { start: s, end: e }), [none, s, e]);
+  return <Top.Provider value={value}>{children}</Top.Provider>;
+}
+
+/** The class of an area's first row, whose side padding is `--row-pad`: at the window's top it moves the window and leaves the buttons their room. */
+export const useTopRow = () => {
+  const at = useContext(Top);
+  return at && cn("top-row", at.start && "top-row-start", at.end && "top-row-end");
+};
+
+/** The class of the sidebar's own first row, which has nothing between it and the window's start; none in a drawing of the sidebar. */
+export const useTopOfSidebar = () => useContext(Top) && "top-row top-row-sidebar";
+
+/** A first row given as an element to an area that places it, such as a list page's head. */
+export const TopRow = ({ className, children }: { className: string; children: ReactNode }) => (
+  <header className={cn(className, useTopRow())}>{children}</header>
+);
+
+interface Overlay extends EventTarget {
+  readonly visible: boolean;
+  getTitlebarAreaRect(): DOMRect;
+}
+const overlay = () =>
+  (navigator as { readonly windowControlsOverlay?: Overlay }).windowControlsOverlay;
+
+const subscribe = (f: () => void) => {
+  const o = overlay();
+  o?.addEventListener("geometrychange", f);
+  return () => o?.removeEventListener("geometrychange", f);
+};
+const atEnd = () => {
+  const o = overlay();
+  if (!o?.visible) return false;
+  const r = o.getTitlebarAreaRect();
+  return document.documentElement.dir === "rtl" ? r.x > 0 : r.right < window.innerWidth;
+};
+
+/** Whether the window's buttons sit at the end of this area's row: a × of the area's own then goes to its start, away from the window's. */
+export const useButtonsAtEnd = () => {
+  const at = useContext(Top);
+  const there = useSyncExternalStore(subscribe, atEnd);
+  return there && at?.end === true;
+};
+
+/** Marks the page while the system lays the window's buttons over it, which the top row's rules in index.css act on. */
+export const markOverlay = () => {
+  const mark = () =>
+    document.documentElement.toggleAttribute("data-one-bar", overlay()?.visible === true);
+  mark();
+  subscribe(mark);
+};
+
+/** Room for the window's buttons over what has no row of its own at the top, such as first start: it moves the window, and is nothing where the window has a title bar. */
+export const TopStrip = () => <div className="top-row h-(--buttons-height) shrink-0" />;

@@ -6,6 +6,7 @@ import "./index.css";
 import { App } from "./App";
 import { showLanguage } from "./lib/i18n";
 import { lastShown, paintTheme } from "./view/theme";
+import { markOverlay } from "./view/topRow";
 import { paintZoom } from "./view/zoom";
 
 // Before the first paint, so nothing fades from light into dark or jumps to
@@ -14,6 +15,7 @@ import { paintZoom } from "./view/zoom";
 const shown = lastShown();
 paintTheme(shown.theme)();
 paintZoom(shown.zoom);
+markOverlay();
 
 // What fails outside drawing, in a handler or a promise no one awaited,
 // reaches the core's diagnostics too, as a guard's crash does.

@@ -15,6 +15,7 @@ import { useCover } from "@/components/split";
 import { Covered } from "@/components/cover";
 import { useCommand } from "@/commands/dispatch";
 import { cn } from "@/lib/utils";
+import { TopArea } from "@/view/topRow";
 
 export function ListPage({
   list,
@@ -77,7 +78,9 @@ export function ListPage({
       className="grid h-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)]"
     >
       {head === undefined ? null : (
-        <div className={cn("col-start-1 row-start-1 min-w-0", beside && "border-e")}>{head}</div>
+        <TopArea end={!beside}>
+          <div className={cn("col-start-1 row-start-1 min-w-0", beside && "border-e")}>{head}</div>
+        </TopArea>
       )}
       <div
         {...mainProps}
@@ -88,7 +91,9 @@ export function ListPage({
         )}
       >
         <Covered.Provider value={cover ?? outer}>
-          {list(beside ? "follows" : "one")}
+          <TopArea end={!beside} below={head !== undefined}>
+            {list(beside ? "follows" : "one")}
+          </TopArea>
         </Covered.Provider>
       </div>
       {/* Focus lands on the page itself, so its name is heard and Tab goes on to Back;
@@ -110,7 +115,9 @@ export function ListPage({
             <BackButton label={back} onClick={onBack} />
           </div>
         ) : null}
-        {children}
+        <TopArea start={false} below={!beside}>
+          {children}
+        </TopArea>
       </section>
     </div>
   );

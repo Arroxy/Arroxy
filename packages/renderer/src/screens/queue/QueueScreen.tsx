@@ -332,105 +332,108 @@ export function QueueScreen({
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <ScreenBar title={x.t("nav.queue")} />
-      <CrashGuard part="paste-bar" row>
-        <PasteBar
-          shown={selected}
-          onChoose={(ids, at) => {
-            // The one asked for, else the first that asks, else the first,
-            // which asks once looked up.
-            const first = ids.find((id) => {
-              const t = s.tasks.find((u) => u.ref.id === id);
-              return t !== undefined && questionOf(t) !== undefined;
-            });
-            const open = at ?? first ?? ids[0];
-            if (open !== undefined) list.openTask(open, ids);
-          }}
-        />
-      </CrashGuard>
-      {resume ? (
-        <div className="flex items-center gap-2 border-b bg-muted/60 px-4 py-2 text-sm">
-          <Pause className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          <span>
-            {x.t("queue.pausedBanner")}
-            {stay > 0 ? ` ${x.t("queue.pausedBannerStay", { count: stay })}` : null}
-          </span>
-          <Button
-            size="xs"
-            variant="outline"
-            className="ms-auto shrink-0"
-            onClick={() => list.run(resume)}
-          >
-            {label(resume)}
-          </Button>
-        </div>
-      ) : null}
-      {told.map((shown) => {
-        // A browser window can't restart the app, so the offered update's
-        // notice leaves that action out.
-        const n =
-          shown.code === "update_available" && !s.shell
-            ? { ...shown, actions: shown.actions.filter((a) => a.code !== "restart_to_update") }
-            : shown;
-        const offer = n.code === "update_available" ? s.queue.update : undefined;
-        const imported =
-          n.code === "updated" || n.code === "old_data_came"
-            ? (n.params as { readonly imported?: Imported } | undefined)?.imported
-            : undefined;
-        const row = "border-b bg-muted/60 px-4 py-2";
-        if (imported !== undefined)
-          return (
-            <CameOverNotice key={n.id} n={n} imported={imported} run={list.run} className={row} />
-          );
-        return (
-          <NoticeLine key={n.id} n={n} run={list.run} className={row}>
-            {/* One child or none: NoticeLine gives a row to any children it has. */}
-            {offer && hasUpdateDetails(offer, !!s.shell) ? (
-              <div className="text-sm text-muted-foreground">
-                <UpdateDetails />
-              </div>
-            ) : null}
-          </NoticeLine>
-        );
-      })}
-      <FilterLine
-        filter={filter}
-        onFilter={setFilter}
-        find={find}
-        onFind={setFind}
-        bulk={
-          list.bulk ? (
-            <BulkBar
-              list={list}
-              filter={filter === "all" ? undefined : x.t(`queue.filter.${filter}`)}
-            />
-          ) : undefined
-        }
-        actions={ofAll}
-        found={find ? (found?.actions ?? []) : undefined}
-        run={list.run}
-      />
-      {/* Notices aren't downloads, but one that needs the user is what Needs you shows. */}
-      {shown.length === 0 && answered && (find || filter !== "needsYou" || told.length === 0) ? (
-        <QueueEmpty
-          find={find}
-          filter={filter}
-          pasted={paste.length}
-          finished={finished}
-          quiet={buttonsComing}
-          onToDone={() => {
-            go("done");
-            // The button goes with the screen: focus stays where the
-            // sidebar's own pick of Done leaves it, on Done.
-            requestAnimationFrame(() =>
-              document
-                .querySelector<HTMLElement>("[data-sidebar=menu-button][data-active]")
-                ?.focus(),
+      {/* What doesn't fit, as under a pasted link beside a pane, scrolls here, so the top row stays. */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <CrashGuard part="paste-bar" row>
+          <PasteBar
+            shown={selected}
+            onChoose={(ids, at) => {
+              // The one asked for, else the first that asks, else the first,
+              // which asks once looked up.
+              const first = ids.find((id) => {
+                const t = s.tasks.find((u) => u.ref.id === id);
+                return t !== undefined && questionOf(t) !== undefined;
+              });
+              const open = at ?? first ?? ids[0];
+              if (open !== undefined) list.openTask(open, ids);
+            }}
+          />
+        </CrashGuard>
+        {resume ? (
+          <div className="flex items-center gap-2 border-b bg-muted/60 px-4 py-2 text-sm">
+            <Pause className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            <span>
+              {x.t("queue.pausedBanner")}
+              {stay > 0 ? ` ${x.t("queue.pausedBannerStay", { count: stay })}` : null}
+            </span>
+            <Button
+              size="xs"
+              variant="outline"
+              className="ms-auto shrink-0"
+              onClick={() => list.run(resume)}
+            >
+              {label(resume)}
+            </Button>
+          </div>
+        ) : null}
+        {told.map((shown) => {
+          // A browser window can't restart the app, so the offered update's
+          // notice leaves that action out.
+          const n =
+            shown.code === "update_available" && !s.shell
+              ? { ...shown, actions: shown.actions.filter((a) => a.code !== "restart_to_update") }
+              : shown;
+          const offer = n.code === "update_available" ? s.queue.update : undefined;
+          const imported =
+            n.code === "updated" || n.code === "old_data_came"
+              ? (n.params as { readonly imported?: Imported } | undefined)?.imported
+              : undefined;
+          const row = "border-b bg-muted/60 px-4 py-2";
+          if (imported !== undefined)
+            return (
+              <CameOverNotice key={n.id} n={n} imported={imported} run={list.run} className={row} />
             );
-          }}
+          return (
+            <NoticeLine key={n.id} n={n} run={list.run} className={row}>
+              {/* One child or none: NoticeLine gives a row to any children it has. */}
+              {offer && hasUpdateDetails(offer, !!s.shell) ? (
+                <div className="text-sm text-muted-foreground">
+                  <UpdateDetails />
+                </div>
+              ) : null}
+            </NoticeLine>
+          );
+        })}
+        <FilterLine
+          filter={filter}
+          onFilter={setFilter}
+          find={find}
+          onFind={setFind}
+          bulk={
+            list.bulk ? (
+              <BulkBar
+                list={list}
+                filter={filter === "all" ? undefined : x.t(`queue.filter.${filter}`)}
+              />
+            ) : undefined
+          }
+          actions={ofAll}
+          found={find ? (found?.actions ?? []) : undefined}
+          run={list.run}
         />
-      ) : shown.length === 0 ? null : (
-        <TaskGrid list={list} label={x.t("queue.label")} />
-      )}
+        {/* Notices aren't downloads, but one that needs the user is what Needs you shows. */}
+        {shown.length === 0 && answered && (find || filter !== "needsYou" || told.length === 0) ? (
+          <QueueEmpty
+            find={find}
+            filter={filter}
+            pasted={paste.length}
+            finished={finished}
+            quiet={buttonsComing}
+            onToDone={() => {
+              go("done");
+              // The button goes with the screen: focus stays where the
+              // sidebar's own pick of Done leaves it, on Done.
+              requestAnimationFrame(() =>
+                document
+                  .querySelector<HTMLElement>("[data-sidebar=menu-button][data-active]")
+                  ?.focus(),
+              );
+            }}
+          />
+        ) : shown.length === 0 ? null : (
+          <TaskGrid list={list} label={x.t("queue.label")} />
+        )}
+      </div>
       {list.dialog}
     </div>
   );

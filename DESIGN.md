@@ -531,7 +531,7 @@ Why: a new user's first download goes as they want with no trip to Settings, and
 
 Every pane is built the same, so it is learned once:
 
-- a header that names what it is about: its title, one line of context, and close, at the height of the screen's own bar, so the two borders meet in one line;
+- a header that names what it is about: its title, one line of context, and close at its end, at the height of the screen's own bar, so the two borders meet in one line;
 - one body that scrolls;
 - a footer pinned to the bottom: the main action at its end, the pane's other actions on that button's arrow, and at its start only what the pane says nowhere else, such as what a question's Download makes ("1080p VP9, 1 sound track (Opus) · 57 kB"), with a problem or a verdict on a line under it, or, where the question picks no formats, when it was asked.
 
@@ -554,6 +554,18 @@ What the pane holds fits its width: a grid shrinks its cells before it scrolls.
 The main area waits beneath it as it was, its scroll, filters and selection, and a pane moving between beside and page keeps what it holds and where focus was in it.
 A list beside what it shows (Profiles, Settings' sections) does the same: where the list and a 320 px page don't both fit, the list shows alone and a row opens its page with Back.
 Why: a sheet over a dimmed list hid the list anyway, and one level at a time works as the phone web app will.
+
+**One bar.**
+On Windows and Linux the window has no title bar: Arroxy's top row is it, with the window's own buttons at its end, or at its start or both ends where a Linux desktop puts them.
+On macOS the window keeps the system's title bar, which follows the Theme.
+Why: a title bar over a row that names the same screen spent two rows on one, and Windows draws it in its own colour, white over a dark window.
+
+- The system draws the buttons, on the row's own ground, so their shapes, their order, their names in a screen reader and Windows' snap layouts stay what the user knows; Arroxy never draws its own.
+- The top row is 48 px at 100% and the buttons are as tall, at any zoom. Whatever row is at the window's top, a screen's bar, a pane's header, a page's, leaves them their room, and what is in it gives way as in a narrower window.
+- Its empty parts and its title move the window and a double-click there maximises it; its controls stay controls.
+- Where the buttons are at a side pane's end, the pane's close is at its start: beside the window's own × one would be pressed for the other.
+- With the buttons at the sidebar's side, Arroxy's name gives way to them, and in the icon rail its picture too.
+- What has no row of its own at the top, such as first start, keeps an empty one.
 
 **A toast shows at the bottom of the main area's start**, beside the sidebar, over the list, and it rises above a footer at the main area's foot, such as a page's or the Profiles list's.
 Why: a pane's footer and a settings row put their action at the end, so a toast in the window's end corner covered Apply, Retry, More and Install until it went.

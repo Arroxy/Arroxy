@@ -22,15 +22,19 @@ import type { CommandId } from "@/commands/table";
 import { Hinted } from "@/components/hint";
 import type { Keys } from "@/commands/keys";
 import { cn } from "@/lib/utils";
+import { type Corners, TopPlace, useButtonsAtEnd, useTopRow } from "@/view/topRow";
 import { Covered } from "@/components/cover";
 import { useMainFoot } from "@/components/main-foot";
 
 /** Where `Split` shows the pane now: as a page, with `back` naming where Back leads. */
 export const PaneForm = createContext<{ page: boolean; back: string }>({ page: false, back: "" });
 
+/** How the pane shows, for what is drawn into it from elsewhere: its form, and which of the window's top corners it reaches. */
+export type PaneShown = { page: boolean; back: string; top: Corners };
+
 /**
  * Draws `children` into the pane's `slot` from a screen whose own area the
- * pane may cover: they take the form the pane shows in, and, being the
+ * pane may cover: they take the form and the place the pane shows in, and, being the
  * pane's, are never covered by its page, so a popup opened in them keeps
  * its focus when it closes, and stays open as the pane turns into a page.
  */
@@ -40,12 +44,14 @@ export function InPane({
   children,
 }: {
   slot: HTMLElement;
-  form: { page: boolean; back: string };
+  form: PaneShown;
   children: ReactNode;
 }) {
   return createPortal(
     <Covered.Provider value={undefined}>
-      <PaneForm.Provider value={form}>{children}</PaneForm.Provider>
+      <TopPlace value={form.top}>
+        <PaneForm.Provider value={form}>{children}</PaneForm.Provider>
+      </TopPlace>
     </Covered.Provider>,
     slot,
   );
@@ -154,10 +160,37 @@ export function Pane({
   const heading = useId();
   useCommand("pane.close", onEscape, { enabled: escapeIsFree });
   const area = useArea<HTMLDivElement>("pane");
+  const top = useTopRow();
+  // Beside the window's ×, the pane's own would be pressed for it.
+  const buttonsAtEnd = useButtonsAtEnd();
+  const close = (
+    // Escape's key only where Escape closes too, not where it steps back.
+    <Hinted
+      hint={closeLabel}
+      {...(onEscape === onClose ? { keys: keysOf("pane.close") } : {})}
+      render={
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={onClose}
+          aria-label={closeLabel}
+          data-slot="pane-close"
+        />
+      }
+    >
+      <X aria-hidden />
+    </Hinted>
+  );
   return (
     <div {...area} data-pane="" className="flex min-h-0 min-w-0 flex-1 flex-col">
       {/* The screen bar's height, so the two borders meet in one line. */}
-      <header className="flex min-h-12 shrink-0 items-center gap-2 border-b px-3 py-1.5">
+      <header
+        className={cn(
+          "flex min-h-12 shrink-0 items-center gap-2 border-b px-(--row-pad) py-1.5 [--row-pad:0.75rem]",
+          top,
+        )}
+      >
+        {page || !buttonsAtEnd ? null : close}
         {page ? (
           backTo ? (
             <BackButton
@@ -194,24 +227,7 @@ export function Pane({
           ) : null}
         </div>
         {extra}
-        {page ? null : (
-          // Escape's key only where Escape closes too, not where it steps back.
-          <Hinted
-            hint={closeLabel}
-            {...(onEscape === onClose ? { keys: keysOf("pane.close") } : {})}
-            render={
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={onClose}
-                aria-label={closeLabel}
-                data-slot="pane-close"
-              />
-            }
-          >
-            <X aria-hidden />
-          </Hinted>
-        )}
+        {page || buttonsAtEnd ? null : close}
       </header>
       <div
         className={cn(

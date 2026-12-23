@@ -54,6 +54,8 @@ import { Input } from "@/components/ui/input";
 import { SidebarToggle } from "@/components/page";
 import type { HomeSite } from "@arroxy/client/names";
 import { useCountsOnce, useOff, usePopular, useStore } from "@/store";
+import { cn } from "@/lib/utils";
+import { useTopRow } from "@/view/topRow";
 import { useText } from "@/i18n";
 import { addressOf, engineOf, finishedDownloads, homeMenuOf, homeOf } from "@/view/explore";
 import {
@@ -518,6 +520,7 @@ export function ExploreScreen() {
   const area = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const e = useExploreState(explore ?? noExplore);
+  const top = useTopRow();
   // Which view the person chose, and where the Arroxy view is: it moves over
   // its own places and never sends the shell's page anywhere, so browsing in it
   // makes no request of the site's the person didn't ask for. It shows while
@@ -834,7 +837,10 @@ export function ExploreScreen() {
       <h1 className="sr-only">{x.t("nav.explore")}</h1>
       {/* On a narrow toolbar the address keeps room to be read beside the navigation buttons, and the rest of the controls wrap to a second line, in the order they are read. */}
       <div
-        className="@container/bar flex flex-wrap items-center gap-1 border-b px-2 py-1.5"
+        className={cn(
+          "@container/bar flex min-h-12 flex-wrap items-center gap-1 border-b px-(--row-pad) py-1.5 [--row-pad:0.5rem]",
+          top,
+        )}
         role="toolbar"
       >
         <SidebarToggle />
@@ -877,7 +883,7 @@ export function ExploreScreen() {
           <RefreshCw className={!arroxy && e.loading ? "animate-spin" : ""} aria-hidden />
         </IconButton>
         <form
-          className="relative mx-1 min-w-[22rem] flex-1"
+          className="relative mx-1 min-w-[min(22rem,calc(100%-0.5rem))] flex-1"
           // An address reads left to right in every language, its lock beside its start.
           dir="ltr"
           onSubmit={(ev) => {
@@ -971,9 +977,9 @@ export function ExploreScreen() {
               }
             >
               {watched ? (
-                <Download className="@max-[38rem]/bar:hidden" aria-hidden />
+                <Download className="@max-[48rem]/bar:hidden" aria-hidden />
               ) : (
-                <ProfileIcon className="@max-[38rem]/bar:hidden" aria-hidden />
+                <ProfileIcon className="@max-[48rem]/bar:hidden" aria-hidden />
               )}
               {shownAgain ? x.action(shownAgain) : x.t("explore.download")}
               {watched ? null : changed}

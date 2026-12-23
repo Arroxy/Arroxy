@@ -1737,6 +1737,41 @@ it("what the system draws of the app, such as its title bar, takes the Theme set
   expect(await dark).toBe(true);
 });
 
+// macOS keeps its own title bar. That every screen leaves the buttons their
+// room is the renderer's oneBar.test.ts's to show.
+it.skipIf(process.platform === "darwin")(
+  "the window has no title bar: the system lays its buttons over Arroxy's top row, as tall as the row, and the row's own controls end before them",
+  async () => {
+    const { app } = await open("held-step");
+    const p = await rendererPage(app);
+    const bar = p.locator("[data-one-bar] header.top-row-end").first();
+    await bar.waitFor();
+    const { area, row, controls, width } = await bar.evaluate((el) => {
+      const page = globalThis as unknown as {
+        readonly innerWidth: number;
+        readonly navigator: {
+          readonly windowControlsOverlay: {
+            getTitlebarAreaRect(): { readonly right: number; readonly height: number };
+          };
+        };
+      };
+      const { right, height } = page.navigator.windowControlsOverlay.getTitlebarAreaRect();
+      return {
+        area: { right, height },
+        row: el.getBoundingClientRect().height,
+        controls: Math.max(
+          ...[...el.querySelectorAll("button, input")].map((c) => c.getBoundingClientRect().right),
+        ),
+        width: page.innerWidth,
+      };
+    });
+    expect(area.right).toBeLessThan(width);
+    // The row's line at its foot is its own.
+    expect(area.height).toBe(row - 1);
+    expect(controls).toBeLessThanOrEqual(area.right);
+  },
+);
+
 // Windows, as a runner's Linux display has no window manager to fill the screen.
 it.runIf(process.platform === "win32")(
   "an app that ended while a video filled the screen opens its window at the size it had, not full screen",

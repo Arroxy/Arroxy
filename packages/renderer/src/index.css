@@ -169,6 +169,57 @@
   }
 }
 
+/* The row along the window's top (view/topRow.tsx; DESIGN.md, One bar): how far the window's
+   buttons, which the system lays over it, come in from each side and down; nothing where the
+   window has a title bar of its own. */
+:root {
+  --buttons-left: env(titlebar-area-x, 0px);
+  --buttons-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+  --buttons-height: env(titlebar-area-height, 0px);
+}
+:root,
+:root[dir="ltr"] {
+  --buttons-start: var(--buttons-left);
+  --buttons-end: var(--buttons-right);
+}
+:root[dir="rtl"] {
+  --buttons-start: var(--buttons-right);
+  --buttons-end: var(--buttons-left);
+}
+/* The sidebar as it stands is between the main area's row and the window's start. */
+[data-slot="sidebar-wrapper"] {
+  --sidebar-now: var(--sidebar-width);
+}
+[data-slot="sidebar-wrapper"]:has([data-slot="sidebar"][data-collapsible="icon"]) {
+  --sidebar-now: var(--sidebar-width-icon);
+}
+.top-row-start {
+  padding-inline-start: calc(
+    var(--row-pad, 0px) + max(0px, var(--buttons-start) - var(--sidebar-now, 0px))
+  );
+}
+.top-row-end {
+  padding-inline-end: calc(var(--row-pad, 0px) + var(--buttons-end));
+}
+.top-row-sidebar {
+  padding-inline-start: calc(var(--row-pad, 0px) + var(--buttons-start));
+}
+/* The row moves the window, but for what in it takes a click. `app-region` is inherited and
+   knows no stacking: a child left to inherit it would add its own box over what is in it, and
+   a popup over the row would move the window instead of taking the click. */
+[data-one-bar] .top-row {
+  app-region: drag;
+  user-select: none;
+}
+[data-one-bar] .top-row * {
+  app-region: initial;
+}
+[data-one-bar] .top-row :is(a, button, input, form, [role="group"]),
+[data-one-bar]
+  :is([role="dialog"], [role="alertdialog"], [role="menu"], [data-slot="select-content"]) {
+  app-region: no-drag;
+}
+
 /* Where toasts show (DESIGN.md, Layout): the bottom of the main area's start, beside the
    sidebar as it stands (`Toasts` reads this), so a pane's footer, whose main action sits at
    its end, is never under one; how far they rise above a foot at the main area's foot, a

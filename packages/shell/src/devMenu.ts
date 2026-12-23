@@ -15,6 +15,7 @@ import {
   BrowserWindow,
   dialog,
   ipcMain,
+  Menu,
   type MenuItemConstructorOptions,
   nativeTheme,
   session,
@@ -224,8 +225,17 @@ export const scenariosMenu = (dataFolder: string): MenuItemConstructorOptions =>
   };
 };
 
-/** Names the scenario of the app on `dataFolder` in `window`'s title. */
+/**
+ * Names the scenario of the app on `dataFolder` in `window`'s title, and
+ * opens this menu on a right click on its top row: on Windows and Linux the
+ * window has no menu bar (buttons.ts).  An install keeps the system's own
+ * menu there.
+ */
 export const scenarioWindow = (window: BrowserWindow, dataFolder: string): void => {
+  window.on("system-context-menu", (e) => {
+    e.preventDefault();
+    Menu.buildFromTemplate([scenariosMenu(dataFolder)]).popup({ window });
+  });
   const current = scenarioOf(dataFolder);
   if (current === undefined) return;
   window.on("page-title-updated", (e, title) => {
