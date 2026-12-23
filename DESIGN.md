@@ -613,6 +613,10 @@ the page a centred column of titled groups, each a rounded card of rows divided 
 A row the user set, where Arroxy ships a value, has a reset mark beside its name.
 The header repeats the picked section on purpose: it is the page's place, and in less room the only one shown.
 
+**A profile stands right beside the list it was picked from**, one column of at most 768 px at every width, the room past it left empty.
+Why: centred, it drifted away from its list as the window grew.
+Ruled out: its choices in two columns, or in as many as fit, which put every choice in sight at once where one calm column was wanted.
+
 **A resize line shows where to grab it.**
 A line that drags, such as the side pane's border, is a 1 px border at rest and a 3 px primary-blue bar under the pointer, while dragged and on keyboard focus, where the bar is its focus ring.
 The sidebar's edge, which shows or hides the sidebar on a click, shows the same bar under the pointer.

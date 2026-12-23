@@ -357,7 +357,8 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
         )}
       >
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-6">
-          <div className="mx-auto flex max-w-2xl flex-col gap-5">
+          {/* Beside its list at every width, never centred away from it (DESIGN.md, Layout). */}
+          <div className="flex max-w-3xl flex-col gap-5">
             <div className="flex items-start gap-3">
               <IconPicker key={p.ref.key} p={p} />
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
