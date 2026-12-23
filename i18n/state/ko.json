@@ -12112,6 +12112,106 @@
       "review": "ok",
       "back": "The problem that occurred"
     },
+    "action.send_report_with_links": {
+      "hash": "fa1fa23e2cb5d53c",
+      "meaning": "e3a1a5e4161aebc5",
+      "terms": {
+        "link": "링크"
+      },
+      "review": "ok",
+      "back": "Send including the links",
+      "notes": "Add the dropped particle or rephrase, as in \"링크와 함께 보내기\", which reads more naturally than \"링크 포함하여 보내기\".",
+      "polished": true
+    },
+    "skip.links_unconfirmed": {
+      "hash": "9b68bf6b585fe385",
+      "meaning": "f54ba5b268a679e5",
+      "terms": {
+        "download": "다운로드",
+        "link": "링크"
+      },
+      "review": "ok",
+      "back": "It would send the links of # downloads. Ask the user first",
+      "polished": true
+    },
+    "cli.feedback.dryLinks": {
+      "hash": "5a55368cc3960ace",
+      "meaning": "4175d462e96a46e8",
+      "terms": {
+        "link": "링크"
+      },
+      "review": "ok",
+      "back": "Links:"
+    },
+    "cli.feedback.showLinks": {
+      "hash": "5cded05d2027b15b",
+      "meaning": "ff2eac1e473df5e1",
+      "terms": {
+        "link": "링크"
+      },
+      "review": "ok",
+      "back": "Links (sent only if you agree):"
+    },
+    "cli.feedback.linksHeading": {
+      "hash": "ffb20317120dc799",
+      "meaning": "5b232f6c8ab39bdf",
+      "terms": {
+        "download": "다운로드",
+        "link": "링크"
+      },
+      "review": "ok",
+      "back": "The links of the downloads below can be sent together with your report. The links help find what went wrong, and the report is deleted from our server after 30 days.",
+      "polished": true
+    },
+    "cli.feedback.linksAsk": {
+      "hash": "13aa97d788240dc2",
+      "meaning": "9da694cea14679d2",
+      "terms": {
+        "link": "링크"
+      },
+      "review": "ok",
+      "back": "Send the links too?"
+    },
+    "cli.feedback.linksNotAsked": {
+      "hash": "3afb726e304c0d18",
+      "meaning": "894a34072d97737b",
+      "terms": {
+        "download": "다운로드",
+        "link": "링크"
+      },
+      "review": "ok",
+      "back": "Sending without the links of recent downloads. To choose whether to send the links, run this command in a terminal.",
+      "polished": true
+    },
+    "cli.feedback.linksUnanswered": {
+      "hash": "19554e0c75ca2392",
+      "meaning": "255061374d96375a",
+      "terms": {
+        "link": "링크",
+        "answer": "답변"
+      },
+      "review": "ok",
+      "back": "Nothing was sent. Enter y to send the links too, or n to send the report without links."
+    },
+    "cli.feedback.linksEither": {
+      "hash": "987bdeaa7a5a3bbd",
+      "meaning": "eb51d3763e9c9c86",
+      "terms": {
+        "link": "링크"
+      },
+      "review": "ok",
+      "back": "--links and --no-links are options opposite to each other. Specify only one. Help: {help}"
+    },
+    "cli.feedback.noSuchLink": {
+      "hash": "3bd14ebb374d140d",
+      "meaning": "26fab3382ce420b7",
+      "terms": {
+        "list": "목록",
+        "link": "링크"
+      },
+      "review": "ok",
+      "back": "There is no link that can be sent for {id}. Check the links that can be sent with the `arroxy feedback show` command."
+    },
     "reason.subtitle_languages": {
       "hash": "8f3e01c227e1e11f",
       "meaning": "897be61ddd887735",
@@ -12493,8 +12593,8 @@
       "hash": "a30cd81239789cc8",
       "meaning": "3e5b8f7cba1258f9",
       "review": "ok",
-      "back": "A sent report cannot be withdrawn. The report is deleted from our server after 30 days.",
-      "notes": "Omit the repeated 「보고서는」 at the start of the second sentence."
+      "back": "A report that was sent cannot be withdrawn. It is deleted from our server after 30 days.",
+      "polished": true
     },
     "feedback.copy": {
       "hash": "04e8ee299e981c01",
@@ -18865,8 +18965,9 @@
         "computer": "컴퓨터"
       },
       "review": "ok",
-      "back": "Includes versions, information about this computer, tools and the tools’ recent errors, and recent download results, and excludes titles, links and login information.",
-      "notes": "Use 「도구 및 최근 오류」 to avoid repeating 「도구」."
+      "back": "Includes versions, information about this computer, the tools and recent errors, and the results of recent downloads; titles, links and sign-in information are not included.",
+      "notes": "\"도구와 도구의 최근 오류\" makes it plain that the errors are the tools' own.",
+      "polished": true
     },
     "settings.other": {
       "hash": "718eb6aaf38c6015",
@@ -25456,8 +25557,8 @@
         "download": "다운로드"
       },
       "review": "ok",
-      "back": "Not about this download",
-      "notes": "Use 「이 다운로드와 관련 없음」 for a shorter tooltip."
+      "back": "Not related to this download",
+      "polished": true
     },
     "feedback.sites": {
       "hash": "54c947a9220265ef",
@@ -25492,6 +25593,85 @@
       },
       "review": "ok",
       "back": "{state, select, done {Completed} failed {Failed} cancelled {Cancelled} held {Waiting} asking {Awaiting an answer} other {In progress}}"
+    },
+    "feedback.askLinks": {
+      "hash": "0a928f5ebb3f5dfa",
+      "meaning": "42ff0a67e80233f8",
+      "terms": {
+        "download": "다운로드",
+        "link": "링크"
+      },
+      "review": "ok",
+      "back": "1: Would you like to send this download's link too? other: Would you like to send the links of the downloads below too?",
+      "polished": true
+    },
+    "feedback.askLinksWhy": {
+      "hash": "f9662dff594f9b1c",
+      "meaning": "5b77b61bb1205a90",
+      "terms": {
+        "download": "다운로드"
+      },
+      "review": "ok",
+      "back": "=1: With the link, we can try the same download and check what went wrong. The link is deleted from our server together with the report after 30 days. other: With the links, we can try the same downloads and check what went wrong. The links are deleted from our server together with the report after "
+    },
+    "feedback.sendWithLinks": {
+      "hash": "e024df0f07378bac",
+      "meaning": "0079e34aaff30789",
+      "terms": {
+        "link": "링크"
+      },
+      "review": "ok",
+      "back": "=0 and =1: Send including the link(s); other: Send including # links"
+    },
+    "feedback.sendWithoutLinks": {
+      "hash": "b1ec1d9da19f8925",
+      "meaning": "a984095851c65e41",
+      "terms": {
+        "link": "링크"
+      },
+      "review": "ok",
+      "back": "Send leaving out the links"
+    },
+    "feedback.leaveOut": {
+      "hash": "d12c40070145deea",
+      "meaning": "a5b35ffc16d324d8",
+      "review": "ok",
+      "back": "Exclude this link"
+    },
+    "feedback.leaveOutNamed": {
+      "hash": "c1001f21fffcae9d",
+      "meaning": "baf44163398c8945",
+      "review": "ok",
+      "back": "Exclude the {title} link"
+    },
+    "feedback.linksOnly": {
+      "hash": "edce16ea79e2102f",
+      "meaning": "6cea4c64130fbc24",
+      "terms": {
+        "sign-in": "로그인",
+        "cookies": "쿠키",
+        "link": "링크"
+      },
+      "review": "ok",
+      "back": "Only the links are sent, exactly as written here, and the titles are never sent. Sign-in information and cookies are never sent either."
+    },
+    "feedback.backToMessage": {
+      "hash": "42c932b975c507e8",
+      "meaning": "bdd78efddac8c3b8",
+      "terms": {
+        "message": "메시지"
+      },
+      "review": "ok",
+      "back": "Return to the message"
+    },
+    "feedback.putBack": {
+      "hash": "39e647bfe2c8d3b2",
+      "meaning": "3e0dcd4d5ee9fa01",
+      "terms": {
+        "link": "링크"
+      },
+      "review": "ok",
+      "back": "Include # link(s) again"
     },
     "choices.othersSet": {
       "hash": "a56837f550c278f6",

@@ -92,7 +92,7 @@
     "always": "Todo relatório leva: Arroxy {app}, {os} {release} {arch}, idioma {language}.",
     "diagnosticsSent": "Estes dados de diagnóstico vão com sua mensagem:",
     "diagnosticsNotSent": "“Incluir dados de diagnóstico” está desativado, então nada disto é enviado. Isto é o que seria enviado se você ativasse a opção:",
-    "recent": "Seus últimos downloads, sem os títulos nem os links:",
+    "recent": "Seus últimos downloads, sem títulos nem links:",
     "recentState": "{state, select, done {Concluído} failed {Falhou} cancelled {Cancelado} held {Aguardando} asking {Aguardando sua resposta} other {Em andamento}}",
     "diagnosticsText": "Os diagnósticos que um relatório incluiria",
     "send": "Enviar",
@@ -113,7 +113,16 @@
     "loading": "Carregando…",
     "absent": "Esta cópia do Arroxy não consegue enviar feedback por conta própria. Em vez disso, você pode relatar o problema no GitHub.",
     "github": "Relatar um problema no GitHub",
-    "githubHint": "Requer uma conta do GitHub, e o que você escrever lá é público."
+    "githubHint": "Requer uma conta do GitHub, e o que você escrever lá é público.",
+    "askLinks": "{count, plural, =1 {Enviar também o link deste download?} one {Enviar também os links destes downloads?} many {Enviar também os links destes downloads?} other {Enviar também os links destes downloads?}}",
+    "askLinksWhy": "{count, plural, =1 {Com ele, podemos testar o mesmo download e ver o que deu errado. Ele é excluído do nosso servidor junto com o relatório após 30 dias.} one {Com eles, podemos testar os mesmos downloads e ver o que deu errado. Eles são excluídos do nosso servidor junto com o relatório após 30 dias. Retire os que preferir não compartilhar.} many {Com eles, podemos testar os mesmos downloads e ver o que deu errado. Eles são excluídos do nosso servidor junto com o relatório após 30 dias. Retire os que preferir não compartilhar.} other {Com eles, podemos testar os mesmos downloads e ver o que deu errado. Eles são excluídos do nosso servidor junto com o relatório após 30 dias. Retire os que preferir não compartilhar.}}",
+    "sendWithLinks": "{count, plural, =0 {Enviar com links} =1 {Enviar com o link} one {Enviar com # links} many {Enviar com # de links} other {Enviar com # links}}",
+    "sendWithoutLinks": "{count, plural, =1 {Enviar sem o link} one {Enviar sem links} many {Enviar sem links} other {Enviar sem links}}",
+    "leaveOut": "Deixar este link de fora",
+    "leaveOutNamed": "Deixar {title} de fora",
+    "putBack": "{count, plural, =1 {Incluir # link de novo} one {Incluir # links de novo} many {Incluir # de links de novo} other {Incluir # links de novo}}",
+    "linksOnly": "Só os links são enviados, exatamente como aparecem aqui, nunca os títulos. Logins e cookies nunca são enviados.",
+    "backToMessage": "Voltar para sua mensagem"
   },
   "upgradeImport": {
     "title": "Seu Arroxy anterior",

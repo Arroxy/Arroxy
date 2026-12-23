@@ -12339,7 +12339,7 @@
       "meaning": "645a5cebc8802fe6",
       "review": "ok",
       "back": "Report this problem",
-      "notes": "Use «Reportar este problema» for a more familiar Latin American button label."
+      "polished": true
     },
     "cli.feedback.sites": {
       "hash": "d3a734d69830ae00",
@@ -12361,6 +12361,103 @@
       "meaning": "c44b279fc6d68ae9",
       "review": "ok",
       "back": "What went wrong"
+    },
+    "action.send_report_with_links": {
+      "hash": "fa1fa23e2cb5d53c",
+      "meaning": "e3a1a5e4161aebc5",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Send with the links"
+    },
+    "skip.links_unconfirmed": {
+      "hash": "9b68bf6b585fe385",
+      "meaning": "f54ba5b268a679e5",
+      "terms": {
+        "download": "descarga",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "one: The link of # download would be sent; many/other: The links of # downloads would be sent; then: ask the person first"
+    },
+    "cli.feedback.dryLinks": {
+      "hash": "5a55368cc3960ace",
+      "meaning": "4175d462e96a46e8",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "links:"
+    },
+    "cli.feedback.showLinks": {
+      "hash": "5cded05d2027b15b",
+      "meaning": "ff2eac1e473df5e1",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "links, which are sent only if you accept:"
+    },
+    "cli.feedback.linksHeading": {
+      "hash": "ffb20317120dc799",
+      "meaning": "5b232f6c8ab39bdf",
+      "terms": {
+        "download": "descarga",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "The links of these downloads can be sent with your report. They help us discover what went wrong, and a report is deleted from our server after 30 days."
+    },
+    "cli.feedback.linksAsk": {
+      "hash": "13aa97d788240dc2",
+      "meaning": "9da694cea14679d2",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Send the links too?"
+    },
+    "cli.feedback.linksNotAsked": {
+      "hash": "3afb726e304c0d18",
+      "meaning": "894a34072d97737b",
+      "terms": {
+        "download": "descarga",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "It is being sent without the links of your latest downloads. For Arroxy to ask you about them, run this in a terminal.",
+      "polished": true
+    },
+    "cli.feedback.linksUnanswered": {
+      "hash": "19554e0c75ca2392",
+      "meaning": "255061374d96375a",
+      "terms": {
+        "link": "enlace",
+        "answer": "respuesta"
+      },
+      "review": "ok",
+      "back": "Nothing was sent. Answer \"y\" to send the links too, or \"n\" to send the report without them."
+    },
+    "cli.feedback.linksEither": {
+      "hash": "987bdeaa7a5a3bbd",
+      "meaning": "eb51d3763e9c9c86",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "--links and --no-links contradict each other: specify only one of the two. See {help}"
+    },
+    "cli.feedback.noSuchLink": {
+      "hash": "3bd14ebb374d140d",
+      "meaning": "26fab3382ce420b7",
+      "terms": {
+        "list": "lista",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "There is no link of {id} to send. `arroxy feedback show` shows the ones there are.",
+      "polished": true
     },
     "reason.subtitle_languages": {
       "hash": "8f3e01c227e1e11f",
@@ -19365,8 +19462,8 @@
         "computer": "equipo"
       },
       "review": "ok",
-      "back": "Versions, this computer, the tools, their recent errors, and the outcome of your latest downloads, without titles, links, or sign-ins.",
-      "notes": "Use the plural «los resultados» to read naturally with multiple downloads."
+      "back": "Versions, this computer, the tools, their recent errors and the results of your latest downloads, without titles, links or sign-ins.",
+      "polished": true
     },
     "settings.other": {
       "hash": "718eb6aaf38c6015",
@@ -25933,8 +26030,8 @@
         "download": "descarga"
       },
       "review": "ok",
-      "back": "It isn't about this download",
-      "notes": "«No se refiere a esta descarga» reads more naturally as a tooltip."
+      "back": "It does not refer to this download",
+      "polished": true
     },
     "feedback.sites": {
       "hash": "54c947a9220265ef",
@@ -25969,6 +26066,84 @@
       },
       "review": "ok",
       "back": "{state, select, done {Completed} failed {Unsuccessful} cancelled {Cancelled} held {Waiting} asking {Waiting for your reply} other {Underway}}"
+    },
+    "feedback.askLinks": {
+      "hash": "0a928f5ebb3f5dfa",
+      "meaning": "42ff0a67e80233f8",
+      "terms": {
+        "download": "descarga",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "one: Send this download's link too?; many/other: Send the links of these downloads too?"
+    },
+    "feedback.askLinksWhy": {
+      "hash": "f9662dff594f9b1c",
+      "meaning": "5b77b61bb1205a90",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "one: With it we can try the same download and see what went wrong. It is deleted from our server together with the report after 30 days. many/other: With them we can try the same downloads and see what went wrong. They are deleted from our server together with the report after 30 days. Take out the "
+    },
+    "feedback.sendWithLinks": {
+      "hash": "e024df0f07378bac",
+      "meaning": "0079e34aaff30789",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "0: Send with links; one: Send with the link; many/other: Send with # links"
+    },
+    "feedback.sendWithoutLinks": {
+      "hash": "b1ec1d9da19f8925",
+      "meaning": "a984095851c65e41",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "one: Send without the link; many/other: Send without links"
+    },
+    "feedback.leaveOut": {
+      "hash": "d12c40070145deea",
+      "meaning": "a5b35ffc16d324d8",
+      "review": "ok",
+      "back": "Exclude this link"
+    },
+    "feedback.leaveOutNamed": {
+      "hash": "c1001f21fffcae9d",
+      "meaning": "baf44163398c8945",
+      "review": "ok",
+      "back": "Exclude {title}"
+    },
+    "feedback.linksOnly": {
+      "hash": "edce16ea79e2102f",
+      "meaning": "6cea4c64130fbc24",
+      "terms": {
+        "sign-in": "inicio de sesión",
+        "cookies": "cookies",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Only the links are sent, just as they appear here, never the titles. Your sign-ins and cookies are never sent."
+    },
+    "feedback.backToMessage": {
+      "hash": "42c932b975c507e8",
+      "meaning": "bdd78efddac8c3b8",
+      "terms": {
+        "message": "mensaje"
+      },
+      "review": "ok",
+      "back": "Return to your message"
+    },
+    "feedback.putBack": {
+      "hash": "39e647bfe2c8d3b2",
+      "meaning": "3e0dcd4d5ee9fa01",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "one: Include # link again; many/other: Include # links again"
     },
     "choices.othersSet": {
       "hash": "a56837f550c278f6",

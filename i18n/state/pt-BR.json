@@ -12356,6 +12356,102 @@
       "review": "ok",
       "back": "What went wrong"
     },
+    "action.send_report_with_links": {
+      "hash": "fa1fa23e2cb5d53c",
+      "meaning": "e3a1a5e4161aebc5",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Send with the links"
+    },
+    "skip.links_unconfirmed": {
+      "hash": "9b68bf6b585fe385",
+      "meaning": "f54ba5b268a679e5",
+      "terms": {
+        "download": "download",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "exactly 1: That would send the link of # download; otherwise: That would send the links of # downloads; then: ask the person first"
+    },
+    "cli.feedback.dryLinks": {
+      "hash": "5a55368cc3960ace",
+      "meaning": "4175d462e96a46e8",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "links:"
+    },
+    "cli.feedback.showLinks": {
+      "hash": "5cded05d2027b15b",
+      "meaning": "ff2eac1e473df5e1",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "links, sent only if you accept:"
+    },
+    "cli.feedback.linksHeading": {
+      "hash": "ffb20317120dc799",
+      "meaning": "5b232f6c8ab39bdf",
+      "terms": {
+        "download": "download",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "The links of these downloads can go with your report. They help us discover what went wrong, and a report is deleted from our server after 30 days."
+    },
+    "cli.feedback.linksAsk": {
+      "hash": "13aa97d788240dc2",
+      "meaning": "9da694cea14679d2",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Send the links too?"
+    },
+    "cli.feedback.linksNotAsked": {
+      "hash": "3afb726e304c0d18",
+      "meaning": "894a34072d97737b",
+      "terms": {
+        "download": "download",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Sending without the links of your latest downloads. For the question about them to appear, run this in a terminal."
+    },
+    "cli.feedback.linksUnanswered": {
+      "hash": "19554e0c75ca2392",
+      "meaning": "255061374d96375a",
+      "terms": {
+        "link": "link",
+        "answer": "resposta"
+      },
+      "review": "ok",
+      "back": "Nothing was sent. Answer y to send the links too, or n to send the report without them."
+    },
+    "cli.feedback.linksEither": {
+      "hash": "987bdeaa7a5a3bbd",
+      "meaning": "eb51d3763e9c9c86",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "--links and --no-links contradict each other: give only one of the options. See {help}"
+    },
+    "cli.feedback.noSuchLink": {
+      "hash": "3bd14ebb374d140d",
+      "meaning": "26fab3382ce420b7",
+      "terms": {
+        "list": "lista",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "No link of {id} to send. `arroxy feedback show` shows the ones that exist.",
+      "polished": true
+    },
     "reason.subtitle_languages": {
       "hash": "8f3e01c227e1e11f",
       "meaning": "897be61ddd887735",
@@ -19394,7 +19490,8 @@
       },
       "review": "ok",
       "back": "Versions, this computer, the tools, their recent errors, and the outcome of your latest downloads, without titles, links, or logins.",
-      "notes": "Use «os erros recentes que essas ferramentas apresentaram» to smooth out «os erros recentes delas»."
+      "notes": "Use «os erros recentes que essas ferramentas apresentaram» to smooth out «os erros recentes delas».",
+      "polished": true
     },
     "settings.other": {
       "hash": "718eb6aaf38c6015",
@@ -25996,8 +26093,8 @@
         "link": "link"
       },
       "review": "ok",
-      "back": "Your latest downloads, without the titles or the links:",
-      "notes": "Use «sem títulos nem links» for a tighter lead-in."
+      "back": "Your latest downloads, without titles or links:",
+      "polished": true
     },
     "feedback.recentState": {
       "hash": "41958fb91a88256f",
@@ -26007,6 +26104,85 @@
       },
       "review": "ok",
       "back": "{state, select, done {Completed} failed {It failed} cancelled {Cancelled} held {Waiting} asking {Waiting for your reply} other {Underway}}"
+    },
+    "feedback.askLinks": {
+      "hash": "0a928f5ebb3f5dfa",
+      "meaning": "42ff0a67e80233f8",
+      "terms": {
+        "download": "download",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "exactly 1: Send this download's link too?; otherwise: Send the links of these downloads too?"
+    },
+    "feedback.askLinksWhy": {
+      "hash": "f9662dff594f9b1c",
+      "meaning": "5b77b61bb1205a90",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "1: With it, we can try the same download and see what went wrong. The link is deleted from our server together with the report after 30 days. one (0), many and other: With them, we can try the same downloads and see what went wrong. The links are deleted from our server together with the report afte",
+      "polished": true
+    },
+    "feedback.sendWithLinks": {
+      "hash": "e024df0f07378bac",
+      "meaning": "0079e34aaff30789",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "0: Send with links; exactly 1: Send with the link; otherwise: Send with # links"
+    },
+    "feedback.sendWithoutLinks": {
+      "hash": "b1ec1d9da19f8925",
+      "meaning": "a984095851c65e41",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "exactly 1: Send without the link; otherwise: Send without links"
+    },
+    "feedback.leaveOut": {
+      "hash": "d12c40070145deea",
+      "meaning": "a5b35ffc16d324d8",
+      "review": "ok",
+      "back": "Leave this link out"
+    },
+    "feedback.leaveOutNamed": {
+      "hash": "c1001f21fffcae9d",
+      "meaning": "baf44163398c8945",
+      "review": "ok",
+      "back": "Leave {title} out"
+    },
+    "feedback.linksOnly": {
+      "hash": "edce16ea79e2102f",
+      "meaning": "6cea4c64130fbc24",
+      "terms": {
+        "sign-in": "login",
+        "cookies": "cookies",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Only the links are sent, exactly as they appear here, never the titles. Sign-ins and cookies are never sent."
+    },
+    "feedback.backToMessage": {
+      "hash": "42c932b975c507e8",
+      "meaning": "bdd78efddac8c3b8",
+      "terms": {
+        "message": "mensagem"
+      },
+      "review": "ok",
+      "back": "Return to your message"
+    },
+    "feedback.putBack": {
+      "hash": "39e647bfe2c8d3b2",
+      "meaning": "3e0dcd4d5ee9fa01",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "exactly 1: Include # link again; otherwise: Include # links again"
     },
     "choices.othersSet": {
       "hash": "a56837f550c278f6",

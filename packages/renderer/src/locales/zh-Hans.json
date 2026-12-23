@@ -113,7 +113,16 @@
     "loading": "正在加载…",
     "absent": "此版本的 Arroxy 无法直接发送反馈。你可以改为到 GitHub 上报告问题。",
     "github": "在 GitHub 上报告问题",
-    "githubHint": "需要 GitHub 账号，且你在那里写的内容是公开的。"
+    "githubHint": "需要 GitHub 账号，且你在那里写的内容是公开的。",
+    "askLinks": "{count, plural, =1 {要一并发送这个下载的链接吗？} other {要一并发送这些下载的链接吗？}}",
+    "askLinksWhy": "{count, plural, =1 {有了链接，我们就能尝试同一个下载，看看哪里出了问题。30 天后，链接会随报告一起从我们的服务器上删除。} other {有了链接，我们就能尝试同样的下载，看看哪里出了问题。30 天后，链接会随报告一起从我们的服务器上删除。不想透露的链接可以移除。}}",
+    "sendWithLinks": "{count, plural, =0 {附带链接发送} =1 {附带链接发送} other {附带 # 个链接发送}}",
+    "sendWithoutLinks": "{count, plural, other {不附带链接发送}}",
+    "leaveOut": "不附带此链接",
+    "leaveOutNamed": "不附带“{title}”的链接",
+    "putBack": "{count, plural, other {重新附带 # 个链接}}",
+    "linksOnly": "只会发送链接，与此处显示的完全一致，绝不会发送标题。登录信息和 Cookie 也绝不会发送。",
+    "backToMessage": "返回你的留言"
   },
   "upgradeImport": {
     "title": "旧版 Arroxy",
@@ -1399,7 +1408,7 @@
     "toolChooseTitle": "选择你自己的 {tool}",
     "toolTrial": "使用你自己的 {tool} 之前",
     "toolUse": "使用你的 {tool}",
-    "diagnosticsHint": "版本、这台电脑、各工具及其最近的错误，以及你最近下载的结果，不含标题、链接和登录信息。",
+    "diagnosticsHint": "版本、这台电脑、各工具及其最近的错误，以及你最近的下载结果，不含标题、链接和登录信息。",
     "other": "其他",
     "movedFiles": "被移动的文件",
     "lookInHint": "Arroxy 生成的文件被移动或重命名后，Arroxy 会在这些文件夹以及用于保存下载文件的文件夹中查找该文件。对已移动的文件使用“指定文件位置”时，其所在文件夹会添加到这里。",

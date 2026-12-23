@@ -12225,8 +12225,104 @@
       "hash": "e07ad8f3fdd35022",
       "meaning": "c44b279fc6d68ae9",
       "review": "ok",
-      "back": "What went wrong",
-      "notes": "Use «Yaşadığınız sorun» as natural example text for the report."
+      "back": "The problem you had",
+      "polished": true
+    },
+    "action.send_report_with_links": {
+      "hash": "fa1fa23e2cb5d53c",
+      "meaning": "e3a1a5e4161aebc5",
+      "terms": {
+        "link": "Bağlantı"
+      },
+      "review": "ok",
+      "back": "Send with links"
+    },
+    "skip.links_unconfirmed": {
+      "hash": "9b68bf6b585fe385",
+      "meaning": "f54ba5b268a679e5",
+      "terms": {
+        "download": "İndirme",
+        "link": "Bağlantı"
+      },
+      "review": "ok",
+      "back": "one: This action would send the link of # download; other: This action would send the links of # downloads: ask the user first"
+    },
+    "cli.feedback.dryLinks": {
+      "hash": "5a55368cc3960ace",
+      "meaning": "4175d462e96a46e8",
+      "terms": {
+        "link": "Bağlantı"
+      },
+      "review": "ok",
+      "back": "links:"
+    },
+    "cli.feedback.showLinks": {
+      "hash": "5cded05d2027b15b",
+      "meaning": "ff2eac1e473df5e1",
+      "terms": {
+        "link": "Bağlantı"
+      },
+      "review": "ok",
+      "back": "links, sent only if you give approval:"
+    },
+    "cli.feedback.linksHeading": {
+      "hash": "ffb20317120dc799",
+      "meaning": "5b232f6c8ab39bdf",
+      "terms": {
+        "download": "İndirme",
+        "link": "Bağlantı"
+      },
+      "review": "ok",
+      "back": "The links of these downloads can be sent together with your report. The links help us find what went wrong; and the report is deleted from our server after 30 days."
+    },
+    "cli.feedback.linksAsk": {
+      "hash": "13aa97d788240dc2",
+      "meaning": "9da694cea14679d2",
+      "terms": {
+        "link": "Bağlantı"
+      },
+      "review": "ok",
+      "back": "Should the links be sent too?"
+    },
+    "cli.feedback.linksNotAsked": {
+      "hash": "3afb726e304c0d18",
+      "meaning": "894a34072d97737b",
+      "terms": {
+        "download": "İndirme",
+        "link": "Bağlantı"
+      },
+      "review": "ok",
+      "back": "Sending without the links of your latest downloads. To be asked whether you want to send the links, run this command in a terminal.",
+      "polished": true
+    },
+    "cli.feedback.linksUnanswered": {
+      "hash": "19554e0c75ca2392",
+      "meaning": "255061374d96375a",
+      "terms": {
+        "link": "Bağlantı",
+        "answer": "Yanıt"
+      },
+      "review": "ok",
+      "back": "Nothing was sent. Answer y to send the links too, n to send the report without links."
+    },
+    "cli.feedback.linksEither": {
+      "hash": "987bdeaa7a5a3bbd",
+      "meaning": "eb51d3763e9c9c86",
+      "terms": {
+        "link": "Bağlantı"
+      },
+      "review": "ok",
+      "back": "--links and --no-links contradict each other: specify only one. See {help}"
+    },
+    "cli.feedback.noSuchLink": {
+      "hash": "3bd14ebb374d140d",
+      "meaning": "26fab3382ce420b7",
+      "terms": {
+        "list": "Liste",
+        "link": "Bağlantı"
+      },
+      "review": "ok",
+      "back": "There is no link to send for {id}. `arroxy feedback show` lists the existing links."
     }
   },
   "renderer": {
@@ -18862,8 +18958,8 @@
         "computer": "Bilgisayar"
       },
       "review": "ok",
-      "back": "Versions, this computer, tools, the tools’ recent errors and how your latest downloads turned out. Titles, links and sign-in information are excluded.",
-      "notes": "Use «araçlar ve son hataları» to avoid repeating «araçlar»."
+      "back": "Versions, this computer, the tools and their recent errors, and how your last downloads turned out. Titles, links and sign-in information are not included.",
+      "polished": true
     },
     "settings.other": {
       "hash": "718eb6aaf38c6015",
@@ -25705,6 +25801,86 @@
       },
       "review": "ok",
       "back": "{state, select, done {Completed} failed {Unsuccessful} cancelled {Cancelled} held {Waiting} asking {Your reply is awaited} other {Ongoing}}"
+    },
+    "feedback.askLinks": {
+      "hash": "0a928f5ebb3f5dfa",
+      "meaning": "42ff0a67e80233f8",
+      "terms": {
+        "download": "İndirme",
+        "link": "Bağlantı"
+      },
+      "review": "ok",
+      "back": "one: Should this download's link be sent too?; other: Should the links of these downloads be sent too?"
+    },
+    "feedback.askLinksWhy": {
+      "hash": "f9662dff594f9b1c",
+      "meaning": "5b77b61bb1205a90",
+      "terms": {
+        "download": "İndirme"
+      },
+      "review": "ok",
+      "back": "one: With this link we can try the same download and see what went wrong. The link is deleted from our server together with the report after 30 days. other: With these links we can try the same downloads and see what went wrong. The links are deleted from our server together with the report after 30"
+    },
+    "feedback.sendWithLinks": {
+      "hash": "e024df0f07378bac",
+      "meaning": "0079e34aaff30789",
+      "terms": {
+        "link": "Bağlantı"
+      },
+      "review": "ok",
+      "back": "=0: Send with links; one: Send with the link; other: Send with # links"
+    },
+    "feedback.sendWithoutLinks": {
+      "hash": "b1ec1d9da19f8925",
+      "meaning": "a984095851c65e41",
+      "terms": {
+        "link": "Bağlantı"
+      },
+      "review": "ok",
+      "back": "one: Send without the link; other: Send without the links"
+    },
+    "feedback.leaveOut": {
+      "hash": "d12c40070145deea",
+      "meaning": "a5b35ffc16d324d8",
+      "review": "ok",
+      "back": "Exclude this link",
+      "polished": true
+    },
+    "feedback.leaveOutNamed": {
+      "hash": "c1001f21fffcae9d",
+      "meaning": "baf44163398c8945",
+      "review": "ok",
+      "back": "Exclude the {title} link",
+      "polished": true
+    },
+    "feedback.linksOnly": {
+      "hash": "edce16ea79e2102f",
+      "meaning": "6cea4c64130fbc24",
+      "terms": {
+        "sign-in": "Oturum",
+        "cookies": "Çerez",
+        "link": "Bağlantı"
+      },
+      "review": "ok",
+      "back": "Only the links are sent, exactly as they appear here; the titles are never sent. Sign-in information and cookies are never sent either."
+    },
+    "feedback.backToMessage": {
+      "hash": "42c932b975c507e8",
+      "meaning": "bdd78efddac8c3b8",
+      "terms": {
+        "message": "Mesaj"
+      },
+      "review": "ok",
+      "back": "Return to your message"
+    },
+    "feedback.putBack": {
+      "hash": "39e647bfe2c8d3b2",
+      "meaning": "3e0dcd4d5ee9fa01",
+      "terms": {
+        "link": "Bağlantı"
+      },
+      "review": "ok",
+      "back": "Add # link(s) back"
     },
     "choices.makeTheseDefaults": {
       "hash": "05bfd64e87efcf8a",

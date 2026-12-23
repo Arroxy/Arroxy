@@ -10965,8 +10965,105 @@
       "hash": "e07ad8f3fdd35022",
       "meaning": "c44b279fc6d68ae9",
       "review": "ok",
-      "back": "What error occurred",
-      "notes": "Use «وصف المشكلة» for a shorter, more natural example of what to write."
+      "back": "Description of the problem",
+      "polished": true
+    },
+    "action.send_report_with_links": {
+      "hash": "fa1fa23e2cb5d53c",
+      "meaning": "e3a1a5e4161aebc5",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "Send with the links"
+    },
+    "skip.links_unconfirmed": {
+      "hash": "9b68bf6b585fe385",
+      "meaning": "f54ba5b268a679e5",
+      "terms": {
+        "download": "تنزيل",
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "zero: This would send the links of # downloads; one: this would send the link of one download; two: this would send the links of two downloads; few/many/other: this would send the links of # downloads: the user must be asked first"
+    },
+    "cli.feedback.dryLinks": {
+      "hash": "5a55368cc3960ace",
+      "meaning": "4175d462e96a46e8",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "The links:"
+    },
+    "cli.feedback.showLinks": {
+      "hash": "5cded05d2027b15b",
+      "meaning": "ff2eac1e473df5e1",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "The links, sent only with your consent:"
+    },
+    "cli.feedback.linksHeading": {
+      "hash": "ffb20317120dc799",
+      "meaning": "5b232f6c8ab39bdf",
+      "terms": {
+        "download": "تنزيل",
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "The links of these downloads can be sent with your report. They help us find out what error happened, and the report is deleted from our server after 30 days."
+    },
+    "cli.feedback.linksAsk": {
+      "hash": "13aa97d788240dc2",
+      "meaning": "9da694cea14679d2",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "Do you want to send the links too?"
+    },
+    "cli.feedback.linksNotAsked": {
+      "hash": "3afb726e304c0d18",
+      "meaning": "894a34072d97737b",
+      "terms": {
+        "download": "تنزيل",
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "The sending is under way without the links of your latest downloads. For the question about them to appear to you, please run this command in a terminal window.",
+      "polished": true
+    },
+    "cli.feedback.linksUnanswered": {
+      "hash": "19554e0c75ca2392",
+      "meaning": "255061374d96375a",
+      "terms": {
+        "link": "رابط",
+        "answer": "إجابة"
+      },
+      "review": "ok",
+      "back": "Nothing was sent. Please answer with y to send the links as well, or with n to send the report without them.",
+      "polished": true
+    },
+    "cli.feedback.linksEither": {
+      "hash": "987bdeaa7a5a3bbd",
+      "meaning": "eb51d3763e9c9c86",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "The options --links and --no-links conflict: only one of them must be used. For details: {help}"
+    },
+    "cli.feedback.noSuchLink": {
+      "hash": "3bd14ebb374d140d",
+      "meaning": "26fab3382ce420b7",
+      "terms": {
+        "list": "قائمة",
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "There is no link that can be sent for the download {id}. `arroxy feedback show` shows the available links."
     },
     "reason.subtitle_languages": {
       "hash": "8f3e01c227e1e11f",
@@ -16372,8 +16469,8 @@
         "computer": "الكمبيوتر"
       },
       "review": "ok",
-      "back": "Versions, this computer, the tools and their recent errors, and the results of your latest downloads, without titles, links or sign-in data.",
-      "notes": "Use «معلومات عن هذا الكمبيوتر» to make the computer entry read naturally in the list."
+      "back": "Versions, information about this computer, the tools and their recent errors, and the results of your last downloads, without titles, links or sign-in data.",
+      "polished": true
     },
     "settings.other": {
       "hash": "718eb6aaf38c6015",
@@ -22827,6 +22924,84 @@
       },
       "review": "ok",
       "back": "{state, select, done {Completed} failed {Failed} cancelled {Cancelled} held {Waiting} asking {Waiting for your answer} other {In progress}}"
+    },
+    "feedback.askLinks": {
+      "hash": "0a928f5ebb3f5dfa",
+      "meaning": "42ff0a67e80233f8",
+      "terms": {
+        "download": "تنزيل",
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "one: Do you want to send this download's link too?; two: Do you want to send the two links of these two downloads too?; zero/few/many/other: Do you want to send the links of these downloads too?"
+    },
+    "feedback.askLinksWhy": {
+      "hash": "f9662dff594f9b1c",
+      "meaning": "5b77b61bb1205a90",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "one: With this link we can try the same download and find out what error happened. The link is deleted from our server with the report after 30 days. two: With these two links we can try the same two downloads and find out what error happened. The two links are deleted from our server with the repor"
+    },
+    "feedback.sendWithLinks": {
+      "hash": "e024df0f07378bac",
+      "meaning": "0079e34aaff30789",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "=0: Send with the links; one: Send with the link; two: Send with the two links; zero/few/many/other: Send with # links"
+    },
+    "feedback.sendWithoutLinks": {
+      "hash": "b1ec1d9da19f8925",
+      "meaning": "a984095851c65e41",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "one: Send without the link; two: Send without the two links; zero/few/many/other: Send without the links"
+    },
+    "feedback.leaveOut": {
+      "hash": "d12c40070145deea",
+      "meaning": "a5b35ffc16d324d8",
+      "review": "ok",
+      "back": "Exclude this link"
+    },
+    "feedback.leaveOutNamed": {
+      "hash": "c1001f21fffcae9d",
+      "meaning": "baf44163398c8945",
+      "review": "ok",
+      "back": "Exclude {title}"
+    },
+    "feedback.linksOnly": {
+      "hash": "edce16ea79e2102f",
+      "meaning": "6cea4c64130fbc24",
+      "terms": {
+        "sign-in": "تسجيل الدخول",
+        "cookies": "ملفات تعريف الارتباط",
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "Only the links are sent, exactly as they are written here, and the downloads' titles are never sent. Sign-in data and cookies are never sent either."
+    },
+    "feedback.backToMessage": {
+      "hash": "42c932b975c507e8",
+      "meaning": "bdd78efddac8c3b8",
+      "terms": {
+        "message": "رسالة"
+      },
+      "review": "ok",
+      "back": "Return to your message"
+    },
+    "feedback.putBack": {
+      "hash": "39e647bfe2c8d3b2",
+      "meaning": "3e0dcd4d5ee9fa01",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "one: Add one link back; two: Add two links back; zero/few/many/other: Add # links back"
     },
     "choices.othersSet": {
       "hash": "a56837f550c278f6",

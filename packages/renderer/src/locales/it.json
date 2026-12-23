@@ -113,7 +113,16 @@
     "loading": "Caricamento…",
     "absent": "Questa copia di Arroxy non può inviare feedback direttamente. Puoi invece fare una segnalazione su GitHub.",
     "github": "Segnala su GitHub",
-    "githubHint": "Richiede un account GitHub, e ciò che scrivi lì è pubblico."
+    "githubHint": "Richiede un account GitHub, e ciò che scrivi lì è pubblico.",
+    "askLinks": "{count, plural, one {Inviare anche il link di questo download?} many {Inviare anche i link di questi download?} other {Inviare anche i link di questi download?}}",
+    "askLinksWhy": "{count, plural, one {Con il link possiamo provare lo stesso download e vedere cosa è andato storto. Il link viene eliminato dal nostro server insieme alla segnalazione dopo 30 giorni.} many {Con i link possiamo provare gli stessi download e vedere cosa è andato storto. I link vengono eliminati dal nostro server insieme alla segnalazione dopo 30 giorni. Togli quelli che preferisci tenere per te.} other {Con i link possiamo provare gli stessi download e vedere cosa è andato storto. I link vengono eliminati dal nostro server insieme alla segnalazione dopo 30 giorni. Togli quelli che preferisci tenere per te.}}",
+    "sendWithLinks": "{count, plural, =0 {Invia con i link} one {Invia con il link} many {Invia con # di link} other {Invia con # link}}",
+    "sendWithoutLinks": "{count, plural, one {Invia senza il link} many {Invia senza i link} other {Invia senza i link}}",
+    "leaveOut": "Escludi questo link",
+    "leaveOutNamed": "Escludi {title}",
+    "putBack": "{count, plural, one {Includi di nuovo # link} many {Includi di nuovo # di link} other {Includi di nuovo # link}}",
+    "linksOnly": "Vengono inviati solo i link, così come sono scritti qui, mai i titoli. I tuoi accessi e i cookie non vengono mai inviati.",
+    "backToMessage": "Torna al tuo messaggio"
   },
   "upgradeImport": {
     "title": "Il tuo Arroxy di prima",

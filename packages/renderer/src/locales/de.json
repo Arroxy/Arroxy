@@ -66,7 +66,7 @@
     "close": "Schließen",
     "message": "Ihre Nachricht",
     "placeholder": "Was ist passiert, oder was wünschen Sie sich? Sie können hier auch einen Screenshot einfügen oder ablegen.",
-    "placeholderAbout": "Was haben Sie gemacht, und was haben Sie erwartet?",
+    "placeholderAbout": "Was haben Sie gemacht und was haben Sie erwartet?",
     "notAbout": "Es geht nicht um diesen Download",
     "left": "Noch {left} Zeichen",
     "shots": "Screenshots",
@@ -113,7 +113,16 @@
     "loading": "Wird geladen…",
     "absent": "Diese Arroxy-Version kann selbst kein Feedback senden. Sie können Ihr Feedback stattdessen auf GitHub einreichen.",
     "github": "Auf GitHub melden",
-    "githubHint": "Erfordert ein GitHub-Konto, und was Sie dort schreiben, ist öffentlich."
+    "githubHint": "Erfordert ein GitHub-Konto, und was Sie dort schreiben, ist öffentlich.",
+    "askLinks": "{count, plural, one {Auch den Link dieses Downloads senden?} other {Auch die Links dieser Downloads senden?}}",
+    "askLinksWhy": "{count, plural, one {Mit dem Link können wir denselben Download ausprobieren und sehen, was schiefgelaufen ist. Er wird nach 30 Tagen zusammen mit dem Bericht von unserem Server gelöscht.} other {Mit den Links können wir dieselben Downloads ausprobieren und sehen, was schiefgelaufen ist. Sie werden nach 30 Tagen zusammen mit dem Bericht von unserem Server gelöscht. Entfernen Sie die Links, die Sie lieber für sich behalten möchten.}}",
+    "sendWithLinks": "{count, plural, =0 {Mit Links senden} one {Mit dem Link senden} other {Mit # Links senden}}",
+    "sendWithoutLinks": "{count, plural, one {Ohne den Link senden} other {Ohne Links senden}}",
+    "leaveOut": "Diesen Link weglassen",
+    "leaveOutNamed": "{title} weglassen",
+    "putBack": "{count, plural, one {# Link wieder hinzufügen} other {# Links wieder hinzufügen}}",
+    "linksOnly": "Gesendet werden nur die Links, genau so, wie sie hier stehen, nie die Titel. Anmeldungen und Cookies werden nie gesendet.",
+    "backToMessage": "Zurück zu Ihrer Nachricht"
   },
   "upgradeImport": {
     "title": "Ihr früheres Arroxy",

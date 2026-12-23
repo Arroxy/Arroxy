@@ -13257,6 +13257,102 @@
       "review": "ok",
       "back": "What went wrong"
     },
+    "action.send_report_with_links": {
+      "hash": "fa1fa23e2cb5d53c",
+      "meaning": "e3a1a5e4161aebc5",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Send with links"
+    },
+    "skip.links_unconfirmed": {
+      "hash": "9b68bf6b585fe385",
+      "meaning": "f54ba5b268a679e5",
+      "terms": {
+        "download": "pobieranie",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "one: The link from # download would be sent; few/many/other: The links from # downloads would be sent; then: first ask the user"
+    },
+    "cli.feedback.dryLinks": {
+      "hash": "5a55368cc3960ace",
+      "meaning": "4175d462e96a46e8",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "links:"
+    },
+    "cli.feedback.showLinks": {
+      "hash": "5cded05d2027b15b",
+      "meaning": "ff2eac1e473df5e1",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "links, sent only with your consent:"
+    },
+    "cli.feedback.linksHeading": {
+      "hash": "ffb20317120dc799",
+      "meaning": "5b232f6c8ab39bdf",
+      "terms": {
+        "download": "pobieranie",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "The links from these downloads can be sent together with the report. They help us establish what went wrong, and the report is deleted from our server after 30 days.",
+      "polished": true
+    },
+    "cli.feedback.linksAsk": {
+      "hash": "13aa97d788240dc2",
+      "meaning": "9da694cea14679d2",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Send the links too?"
+    },
+    "cli.feedback.linksNotAsked": {
+      "hash": "3afb726e304c0d18",
+      "meaning": "894a34072d97737b",
+      "terms": {
+        "download": "pobieranie",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Sending without the links from your latest downloads. For the question about the links to appear, run this command in a terminal."
+    },
+    "cli.feedback.linksUnanswered": {
+      "hash": "19554e0c75ca2392",
+      "meaning": "255061374d96375a",
+      "terms": {
+        "link": "link",
+        "answer": "odpowiedź"
+      },
+      "review": "ok",
+      "back": "Nothing was sent. Answer y to send the links too, or n to send the report without them."
+    },
+    "cli.feedback.linksEither": {
+      "hash": "987bdeaa7a5a3bbd",
+      "meaning": "eb51d3763e9c9c86",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "--links and --no-links are mutually exclusive: give only one of these options. See {help}"
+    },
+    "cli.feedback.noSuchLink": {
+      "hash": "3bd14ebb374d140d",
+      "meaning": "26fab3382ce420b7",
+      "terms": {
+        "list": "lista",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "No link to send for {id}. `arroxy feedback show` shows the available links."
+    },
     "reason.subtitle_languages": {
       "hash": "8f3e01c227e1e11f",
       "meaning": "897be61ddd887735",
@@ -27676,6 +27772,86 @@
       },
       "review": "ok",
       "back": "{state, select, done {Finished} failed {Unsuccessful} cancelled {Cancelled} held {Pending} asking {Waiting for your reply} other {Underway}}"
+    },
+    "feedback.askLinks": {
+      "hash": "0a928f5ebb3f5dfa",
+      "meaning": "42ff0a67e80233f8",
+      "terms": {
+        "download": "pobieranie",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "one: Send the link from this download too?; few/many/other: Send the links from these downloads too?"
+    },
+    "feedback.askLinksWhy": {
+      "hash": "f9662dff594f9b1c",
+      "meaning": "5b77b61bb1205a90",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "one: Thanks to it we can try the same download and see what went wrong. The link will be deleted from our server along with the report after 30 days. few/many/other: Thanks to them we can try the same downloads and see what went wrong. The links will be deleted from our server along with the report ",
+      "notes": "Use one word for the report throughout: «zgłoszenie» here, «raport» in the command line's texts.",
+      "polished": true
+    },
+    "feedback.sendWithLinks": {
+      "hash": "e024df0f07378bac",
+      "meaning": "0079e34aaff30789",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "0: Send with links; one: Send with the link; few/many/other: Send with # links"
+    },
+    "feedback.sendWithoutLinks": {
+      "hash": "b1ec1d9da19f8925",
+      "meaning": "a984095851c65e41",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "one: Send without the link; few/many/other: Send without links"
+    },
+    "feedback.leaveOut": {
+      "hash": "d12c40070145deea",
+      "meaning": "a5b35ffc16d324d8",
+      "review": "ok",
+      "back": "Skip this link"
+    },
+    "feedback.leaveOutNamed": {
+      "hash": "c1001f21fffcae9d",
+      "meaning": "baf44163398c8945",
+      "review": "ok",
+      "back": "Skip {title}"
+    },
+    "feedback.linksOnly": {
+      "hash": "edce16ea79e2102f",
+      "meaning": "6cea4c64130fbc24",
+      "terms": {
+        "sign-in": "logowanie",
+        "cookies": "pliki cookie",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Only links are sent, in exactly the form they have here, never titles. Sign-in data and cookies are never sent."
+    },
+    "feedback.backToMessage": {
+      "hash": "42c932b975c507e8",
+      "meaning": "bdd78efddac8c3b8",
+      "terms": {
+        "message": "wiadomość"
+      },
+      "review": "ok",
+      "back": "Go back to your message"
+    },
+    "feedback.putBack": {
+      "hash": "39e647bfe2c8d3b2",
+      "meaning": "3e0dcd4d5ee9fa01",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "one: Restore # link; few/many/other: Restore # links"
     },
     "choices.othersSet": {
       "hash": "a56837f550c278f6",

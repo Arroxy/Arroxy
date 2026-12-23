@@ -12354,6 +12354,104 @@
       "review": "ok",
       "back": "What went wrong"
     },
+    "action.send_report_with_links": {
+      "hash": "fa1fa23e2cb5d53c",
+      "meaning": "e3a1a5e4161aebc5",
+      "terms": {
+        "link": "ссылка"
+      },
+      "review": "ok",
+      "back": "Send with links"
+    },
+    "skip.links_unconfirmed": {
+      "hash": "9b68bf6b585fe385",
+      "meaning": "f54ba5b268a679e5",
+      "terms": {
+        "download": "загрузка",
+        "link": "ссылка"
+      },
+      "review": "ok",
+      "back": "=1: The link of 1 download will be sent; one (21): the links of 21 downloads will be sent; few/many/other: the links of # downloads will be sent: first ask the user"
+    },
+    "cli.feedback.dryLinks": {
+      "hash": "5a55368cc3960ace",
+      "meaning": "4175d462e96a46e8",
+      "terms": {
+        "link": "ссылка"
+      },
+      "review": "ok",
+      "back": "links:"
+    },
+    "cli.feedback.showLinks": {
+      "hash": "5cded05d2027b15b",
+      "meaning": "ff2eac1e473df5e1",
+      "terms": {
+        "link": "ссылка"
+      },
+      "review": "ok",
+      "back": "links, which are sent only with your consent:"
+    },
+    "cli.feedback.linksHeading": {
+      "hash": "ffb20317120dc799",
+      "meaning": "5b232f6c8ab39bdf",
+      "terms": {
+        "download": "загрузка",
+        "link": "ссылка"
+      },
+      "review": "ok",
+      "back": "The links of these downloads can be sent together with the report. They help us find out what went wrong, and the report will be deleted from our server after 30 days."
+    },
+    "cli.feedback.linksAsk": {
+      "hash": "13aa97d788240dc2",
+      "meaning": "9da694cea14679d2",
+      "terms": {
+        "link": "ссылка"
+      },
+      "review": "ok",
+      "back": "Send the links as well?",
+      "polished": true
+    },
+    "cli.feedback.linksNotAsked": {
+      "hash": "3afb726e304c0d18",
+      "meaning": "894a34072d97737b",
+      "terms": {
+        "download": "загрузка",
+        "link": "ссылка"
+      },
+      "review": "ok",
+      "back": "The report is being sent without the links of your latest downloads. For Arroxy to ask about them, run this command in a terminal.",
+      "polished": true
+    },
+    "cli.feedback.linksUnanswered": {
+      "hash": "19554e0c75ca2392",
+      "meaning": "255061374d96375a",
+      "terms": {
+        "link": "ссылка",
+        "answer": "ответ"
+      },
+      "review": "ok",
+      "back": "Nothing was sent. Enter y to send the links as well, or n to send the report without them."
+    },
+    "cli.feedback.linksEither": {
+      "hash": "987bdeaa7a5a3bbd",
+      "meaning": "eb51d3763e9c9c86",
+      "terms": {
+        "link": "ссылка"
+      },
+      "review": "ok",
+      "back": "--links and --no-links contradict each other: specify just one of them. See {help}"
+    },
+    "cli.feedback.noSuchLink": {
+      "hash": "3bd14ebb374d140d",
+      "meaning": "26fab3382ce420b7",
+      "terms": {
+        "list": "список",
+        "link": "ссылка"
+      },
+      "review": "ok",
+      "back": "For {id} there is no link that can be sent. `arroxy feedback show` shows the available links.",
+      "polished": true
+    },
     "reason.subtitle_languages": {
       "hash": "8f3e01c227e1e11f",
       "meaning": "897be61ddd887735",
@@ -25817,8 +25915,8 @@
         "link": "ссылка"
       },
       "review": "ok",
-      "back": "Your latest downloads, without names or links:",
-      "notes": "Put «без названий и ссылок» in parentheses for a smoother lead-in."
+      "back": "Your last downloads (without titles and links):",
+      "polished": true
     },
     "feedback.recentState": {
       "hash": "41958fb91a88256f",
@@ -25828,6 +25926,88 @@
       },
       "review": "ok",
       "back": "{state, select, done {Completed} failed {Error} cancelled {Cancelled} held {Waiting} asking {Waiting for your reply} other {In progress}}"
+    },
+    "feedback.askLinks": {
+      "hash": "0a928f5ebb3f5dfa",
+      "meaning": "42ff0a67e80233f8",
+      "terms": {
+        "download": "загрузка",
+        "link": "ссылка"
+      },
+      "review": "ok",
+      "back": "1: Send this download's link as well? one (21, 31), few, many and other: Send the links of these downloads as well?",
+      "polished": true
+    },
+    "feedback.askLinksWhy": {
+      "hash": "f9662dff594f9b1c",
+      "meaning": "5b77b61bb1205a90",
+      "terms": {
+        "download": "загрузка"
+      },
+      "review": "ok",
+      "back": "=1: With it we will be able to try the same download and see what went wrong. After 30 days the link will be deleted from our server together with the report. All other numbers: With them we will be able to try the same downloads and see what went wrong. After 30 days the links will be deleted from "
+    },
+    "feedback.sendWithLinks": {
+      "hash": "e024df0f07378bac",
+      "meaning": "0079e34aaff30789",
+      "terms": {
+        "link": "ссылка"
+      },
+      "review": "ok",
+      "back": "=0: Send with links; =1: Send with the link; other numbers: Send with # links"
+    },
+    "feedback.sendWithoutLinks": {
+      "hash": "b1ec1d9da19f8925",
+      "meaning": "a984095851c65e41",
+      "terms": {
+        "link": "ссылка"
+      },
+      "review": "ok",
+      "back": "=1: Send without the link; all other numbers: Send without links"
+    },
+    "feedback.leaveOut": {
+      "hash": "d12c40070145deea",
+      "meaning": "a5b35ffc16d324d8",
+      "review": "ok",
+      "back": "Don't send this link",
+      "polished": true
+    },
+    "feedback.leaveOutNamed": {
+      "hash": "c1001f21fffcae9d",
+      "meaning": "baf44163398c8945",
+      "review": "ok",
+      "back": "Don't send the link: {title}",
+      "polished": true
+    },
+    "feedback.linksOnly": {
+      "hash": "edce16ea79e2102f",
+      "meaning": "6cea4c64130fbc24",
+      "terms": {
+        "sign-in": "вход",
+        "cookies": "файлы cookie",
+        "link": "ссылка"
+      },
+      "review": "ok",
+      "back": "Only the links are sent, exactly in the form they are shown here, but not the titles. Sign-in data and cookies are never sent."
+    },
+    "feedback.backToMessage": {
+      "hash": "42c932b975c507e8",
+      "meaning": "bdd78efddac8c3b8",
+      "terms": {
+        "message": "сообщение"
+      },
+      "review": "ok",
+      "back": "Back to the message",
+      "polished": true
+    },
+    "feedback.putBack": {
+      "hash": "39e647bfe2c8d3b2",
+      "meaning": "3e0dcd4d5ee9fa01",
+      "terms": {
+        "link": "ссылка"
+      },
+      "review": "ok",
+      "back": "Put # link(s) back"
     },
     "choices.othersSet": {
       "hash": "a56837f550c278f6",

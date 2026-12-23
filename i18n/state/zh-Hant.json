@@ -13297,6 +13297,103 @@
       "review": "ok",
       "back": "What problem occurred"
     },
+    "action.send_report_with_links": {
+      "hash": "fa1fa23e2cb5d53c",
+      "meaning": "e3a1a5e4161aebc5",
+      "terms": {
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "Send with links attached"
+    },
+    "skip.links_unconfirmed": {
+      "hash": "9b68bf6b585fe385",
+      "meaning": "f54ba5b268a679e5",
+      "terms": {
+        "download": "下載",
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "This would send the links of # download(s): please ask the user first"
+    },
+    "cli.feedback.dryLinks": {
+      "hash": "5a55368cc3960ace",
+      "meaning": "4175d462e96a46e8",
+      "terms": {
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "Links:"
+    },
+    "cli.feedback.showLinks": {
+      "hash": "5cded05d2027b15b",
+      "meaning": "ff2eac1e473df5e1",
+      "terms": {
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "Links (sent only after you agree):"
+    },
+    "cli.feedback.linksHeading": {
+      "hash": "ffb20317120dc799",
+      "meaning": "5b232f6c8ab39bdf",
+      "terms": {
+        "download": "下載",
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "The links of these downloads can be sent along with the report. The links can help us find where the problem is; after 30 days, the report is deleted from our server."
+    },
+    "cli.feedback.linksAsk": {
+      "hash": "13aa97d788240dc2",
+      "meaning": "9da694cea14679d2",
+      "terms": {
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "Send the links along too?"
+    },
+    "cli.feedback.linksNotAsked": {
+      "hash": "3afb726e304c0d18",
+      "meaning": "894a34072d97737b",
+      "terms": {
+        "download": "下載",
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "Sending, without attaching the links of your recent downloads. If you want Arroxy to ask you before sending whether to attach the links, run this command in a terminal.",
+      "polished": true
+    },
+    "cli.feedback.linksUnanswered": {
+      "hash": "19554e0c75ca2392",
+      "meaning": "255061374d96375a",
+      "terms": {
+        "link": "連結",
+        "answer": "回答"
+      },
+      "review": "ok",
+      "back": "Nothing was sent. Answering y sends the links along too; answering n sends only the report, without the links."
+    },
+    "cli.feedback.linksEither": {
+      "hash": "987bdeaa7a5a3bbd",
+      "meaning": "eb51d3763e9c9c86",
+      "terms": {
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "--links and --no-links mean opposite things: only one of them can be given. See {help}",
+      "polished": true
+    },
+    "cli.feedback.noSuchLink": {
+      "hash": "3bd14ebb374d140d",
+      "meaning": "26fab3382ce420b7",
+      "terms": {
+        "list": "清單",
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "{id} has no link that can be sent. Run `arroxy feedback show` to see the existing links."
+    },
     "reason.subtitle_languages": {
       "hash": "8f3e01c227e1e11f",
       "meaning": "897be61ddd887735",
@@ -21331,8 +21428,8 @@
         "computer": "電腦"
       },
       "review": "ok",
-      "back": "Versions, this computer, the tools and their recent errors, and the results of your recent downloads, without titles, links or sign-in information.",
-      "notes": "Use 「您最近的下載結果」 for smoother word order."
+      "back": "Versions, this computer, each tool and its recent errors, and the results of your recent downloads, not including titles, links or sign-in information.",
+      "polished": true
     },
     "settings.other": {
       "hash": "718eb6aaf38c6015",
@@ -27691,6 +27788,84 @@
       },
       "review": "ok",
       "back": "{state, select, done {Completed} failed {Failed} cancelled {Cancelled} held {Waiting} asking {Waiting for you to answer} other {In progress}}"
+    },
+    "feedback.askLinks": {
+      "hash": "0a928f5ebb3f5dfa",
+      "meaning": "42ff0a67e80233f8",
+      "terms": {
+        "download": "下載",
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "=1: Send this download's link along too?; other: Send the links of these downloads along too?"
+    },
+    "feedback.askLinksWhy": {
+      "hash": "f9662dff594f9b1c",
+      "meaning": "5b77b61bb1205a90",
+      "terms": {
+        "download": "下載"
+      },
+      "review": "ok",
+      "back": "=1: With the link, we can try the same download and see where the problem was. After 30 days, the link is deleted from our server together with the report. other: With the links, we can try the same downloads and see where the problem was. After 30 days, the links are deleted from our server togethe"
+    },
+    "feedback.sendWithLinks": {
+      "hash": "e024df0f07378bac",
+      "meaning": "0079e34aaff30789",
+      "terms": {
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "=0 and =1: Send with link(s) attached; other: Send with # links attached"
+    },
+    "feedback.sendWithoutLinks": {
+      "hash": "b1ec1d9da19f8925",
+      "meaning": "a984095851c65e41",
+      "terms": {
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "Send without attaching links"
+    },
+    "feedback.leaveOut": {
+      "hash": "d12c40070145deea",
+      "meaning": "a5b35ffc16d324d8",
+      "review": "ok",
+      "back": "Don't attach this link"
+    },
+    "feedback.leaveOutNamed": {
+      "hash": "c1001f21fffcae9d",
+      "meaning": "baf44163398c8945",
+      "review": "ok",
+      "back": "Don't attach the link of \"{title}\""
+    },
+    "feedback.linksOnly": {
+      "hash": "edce16ea79e2102f",
+      "meaning": "6cea4c64130fbc24",
+      "terms": {
+        "sign-in": "登入",
+        "cookies": "Cookie",
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "Only the links will be sent, exactly the same as shown here, and the titles will never be sent. Sign-in information and cookies will never be sent either."
+    },
+    "feedback.backToMessage": {
+      "hash": "42c932b975c507e8",
+      "meaning": "bdd78efddac8c3b8",
+      "terms": {
+        "message": "訊息"
+      },
+      "review": "ok",
+      "back": "Return to your message"
+    },
+    "feedback.putBack": {
+      "hash": "39e647bfe2c8d3b2",
+      "meaning": "3e0dcd4d5ee9fa01",
+      "terms": {
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "Attach # link(s) again"
     },
     "choices.othersSet": {
       "hash": "a56837f550c278f6",

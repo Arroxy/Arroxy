@@ -113,7 +113,16 @@
     "loading": "Wczytywanie…",
     "absent": "Ta wersja Arroxy nie może sama wysyłać opinii. Możesz zamiast tego zgłosić problem w serwisie GitHub.",
     "github": "Zgłoś w serwisie GitHub",
-    "githubHint": "Wymaga konta GitHub, a to, co tam napiszesz, jest publiczne."
+    "githubHint": "Wymaga konta GitHub, a to, co tam napiszesz, jest publiczne.",
+    "askLinks": "{count, plural, one {Wysłać też link z tego pobierania?} few {Wysłać też linki z tych pobierań?} many {Wysłać też linki z tych pobierań?} other {Wysłać też linki z tych pobierań?}}",
+    "askLinksWhy": "{count, plural, one {Dzięki niemu możemy wypróbować to samo pobieranie i zobaczyć, co poszło nie tak. Link zostanie usunięty z naszego serwera wraz ze zgłoszeniem po 30 dniach.} few {Dzięki nim możemy wypróbować te same pobierania i zobaczyć, co poszło nie tak. Linki zostaną usunięte z naszego serwera wraz ze zgłoszeniem po 30 dniach. Usuń z listy te, które wolisz zachować dla siebie.} many {Dzięki nim możemy wypróbować te same pobierania i zobaczyć, co poszło nie tak. Linki zostaną usunięte z naszego serwera wraz ze zgłoszeniem po 30 dniach. Usuń z listy te, które wolisz zachować dla siebie.} other {Dzięki nim możemy wypróbować te same pobierania i zobaczyć, co poszło nie tak. Linki zostaną usunięte z naszego serwera wraz ze zgłoszeniem po 30 dniach. Usuń z listy te, które wolisz zachować dla siebie.}}",
+    "sendWithLinks": "{count, plural, =0 {Wyślij z linkami} one {Wyślij z linkiem} few {Wyślij z # linkami} many {Wyślij z # linkami} other {Wyślij z # linku}}",
+    "sendWithoutLinks": "{count, plural, one {Wyślij bez linku} few {Wyślij bez linków} many {Wyślij bez linków} other {Wyślij bez linków}}",
+    "leaveOut": "Pomiń ten link",
+    "leaveOutNamed": "Pomiń {title}",
+    "putBack": "{count, plural, one {Przywróć # link} few {Przywróć # linki} many {Przywróć # linków} other {Przywróć # linku}}",
+    "linksOnly": "Wysyłane są tylko linki, dokładnie w takiej postaci jak tutaj, nigdy tytuły. Dane logowania i pliki cookie nigdy nie są wysyłane.",
+    "backToMessage": "Wróć do swojej wiadomości"
   },
   "upgradeImport": {
     "title": "Poprzednie Arroxy",

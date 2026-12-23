@@ -66,8 +66,8 @@
     "close": "閉じる",
     "message": "メッセージ",
     "placeholder": "何が起きたか、またはご要望をお書きください。スクリーンショットをここに貼り付けたりドロップしたりすることもできます。",
-    "placeholderAbout": "行った操作と、期待していた結果をお書きください。",
-    "notAbout": "このダウンロードの件ではない",
+    "placeholderAbout": "行った操作と期待していた結果をお書きください。",
+    "notAbout": "このダウンロードとは無関係",
     "left": "残り {left} 文字",
     "shots": "スクリーンショット",
     "takeShot": "スクリーンショットを撮影",
@@ -113,7 +113,16 @@
     "loading": "読み込み中…",
     "absent": "このビルドの Arroxy からはフィードバックを直接送信できません。代わりに GitHub で報告できます。",
     "github": "GitHub で報告",
-    "githubHint": "GitHub アカウントが必要です。また、書き込んだ内容は公開されます。"
+    "githubHint": "GitHub アカウントが必要です。また、書き込んだ内容は公開されます。",
+    "askLinks": "{count, plural, =1 {このダウンロードのリンクも送信しますか？} other {これらのダウンロードのリンクも送信しますか？}}",
+    "askLinksWhy": "{count, plural, =1 {リンクがあると、同じダウンロードを試して、何が問題だったのかを確認できます。リンクは 30 日後にレポートとともに開発元のサーバーから削除されます。} other {リンクがあると、同じダウンロードを試して、何が問題だったのかを確認できます。リンクは 30 日後にレポートとともに開発元のサーバーから削除されます。知られたくないリンクは外してください。}}",
+    "sendWithLinks": "{count, plural, =0 {リンク付きで送信} =1 {リンク付きで送信} other {# 件のリンク付きで送信}}",
+    "sendWithoutLinks": "{count, plural, other {リンクなしで送信}}",
+    "leaveOut": "このリンクを除外",
+    "leaveOutNamed": "「{title}」のリンクを除外",
+    "putBack": "{count, plural, other {# 件のリンクを元に戻す}}",
+    "linksOnly": "送信されるのはリンクだけです。ここに表示されているとおりに送信され、タイトルは一切送信されません。ログイン情報と Cookie も一切送信されません。",
+    "backToMessage": "メッセージに戻る"
   },
   "upgradeImport": {
     "title": "以前の Arroxy",

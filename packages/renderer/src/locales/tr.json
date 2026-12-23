@@ -113,7 +113,16 @@
     "loading": "Yükleniyor…",
     "absent": "Arroxy'nin bu sürümünde yerleşik bir geri bildirim gönderme özelliği yok. Bunun yerine GitHub'da geri bildirimde bulunabilirsiniz.",
     "github": "GitHub'da bildir",
-    "githubHint": "Bir GitHub hesabı gerektirir ve orada yazdıklarınız herkese açıktır."
+    "githubHint": "Bir GitHub hesabı gerektirir ve orada yazdıklarınız herkese açıktır.",
+    "askLinks": "{count, plural, one {Bu indirmenin bağlantısı da gönderilsin mi?} other {Bu indirmelerin bağlantıları da gönderilsin mi?}}",
+    "askLinksWhy": "{count, plural, one {Bu bağlantıyla aynı indirmeyi deneyip neyin ters gittiğini görebiliriz. Bağlantı, 30 gün sonra raporla birlikte sunucumuzdan silinir.} other {Bu bağlantılarla aynı indirmeleri deneyip neyin ters gittiğini görebiliriz. Bağlantılar, 30 gün sonra raporla birlikte sunucumuzdan silinir. Paylaşmak istemediklerinizi çıkarın.}}",
+    "sendWithLinks": "{count, plural, =0 {Bağlantılarla gönder} one {Bağlantıyla gönder} other {# bağlantıyla gönder}}",
+    "sendWithoutLinks": "{count, plural, one {Bağlantı olmadan gönder} other {Bağlantılar olmadan gönder}}",
+    "leaveOut": "Bu bağlantıyı hariç tut",
+    "leaveOutNamed": "{title} bağlantısını hariç tut",
+    "putBack": "{count, plural, one {# bağlantıyı geri ekle} other {# bağlantıyı geri ekle}}",
+    "linksOnly": "Yalnızca bağlantılar, tam olarak burada göründükleri gibi gönderilir; başlıklar asla gönderilmez. Oturum bilgileri ve çerezler de asla gönderilmez.",
+    "backToMessage": "Mesajınıza dön"
   },
   "upgradeImport": {
     "title": "Önceki Arroxy'niz",
@@ -1399,7 +1408,7 @@
     "toolChooseTitle": "Kendi {tool} dosyanızı seçin",
     "toolTrial": "Kendi {tool} dosyanızı kullanmadan önce",
     "toolUse": "Kendi {tool} aracımı kullan",
-    "diagnosticsHint": "Sürümler, bu bilgisayar, araçlar, araçların son hataları ve son indirmelerinizin nasıl sonuçlandığı. Başlıklar, bağlantılar ve oturum açma bilgileri dahil değildir.",
+    "diagnosticsHint": "Sürümler, bu bilgisayar, araçlar ve son hataları ile son indirmelerinizin nasıl sonuçlandığı. Başlıklar, bağlantılar ve oturum açma bilgileri dahil değildir.",
     "other": "Diğer",
     "movedFiles": "Taşınmış dosyalar",
     "lookInHint": "Arroxy'nin oluşturduğu bir dosya taşındığında veya yeniden adlandırıldığında Arroxy onu bu klasörlerde ve indirme yaptığı klasörlerde arar. Taşınmış bir dosyada \"Dosyanın yerini göster\" seçeneğini kullandığınızda dosyanın klasörü buraya eklenir.",

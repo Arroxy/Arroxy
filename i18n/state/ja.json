@@ -12180,6 +12180,101 @@
       "review": "ok",
       "back": "Details of the problem that occurred"
     },
+    "action.send_report_with_links": {
+      "hash": "fa1fa23e2cb5d53c",
+      "meaning": "e3a1a5e4161aebc5",
+      "terms": {
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "Send with links attached"
+    },
+    "skip.links_unconfirmed": {
+      "hash": "9b68bf6b585fe385",
+      "meaning": "f54ba5b268a679e5",
+      "terms": {
+        "download": "ダウンロード",
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "The links of # download(s) would end up being sent. Check with the user first"
+    },
+    "cli.feedback.dryLinks": {
+      "hash": "5a55368cc3960ace",
+      "meaning": "4175d462e96a46e8",
+      "terms": {
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "Links:"
+    },
+    "cli.feedback.showLinks": {
+      "hash": "5cded05d2027b15b",
+      "meaning": "ff2eac1e473df5e1",
+      "terms": {
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "Links (sent only if you agree):"
+    },
+    "cli.feedback.linksHeading": {
+      "hash": "ffb20317120dc799",
+      "meaning": "5b232f6c8ab39bdf",
+      "terms": {
+        "download": "ダウンロード",
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "You can send the links of these downloads attached to the report. The links help to pin down what the problem was. The report is deleted from the developer's server after 30 days."
+    },
+    "cli.feedback.linksAsk": {
+      "hash": "13aa97d788240dc2",
+      "meaning": "9da694cea14679d2",
+      "terms": {
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "Send the links too?"
+    },
+    "cli.feedback.linksNotAsked": {
+      "hash": "3afb726e304c0d18",
+      "meaning": "894a34072d97737b",
+      "terms": {
+        "download": "ダウンロード",
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "Sending without attaching the links of your recent downloads. To show the prompt asking whether to send the links, run this command in a terminal."
+    },
+    "cli.feedback.linksUnanswered": {
+      "hash": "19554e0c75ca2392",
+      "meaning": "255061374d96375a",
+      "terms": {
+        "link": "リンク",
+        "answer": "回答"
+      },
+      "review": "ok",
+      "back": "Nothing has been sent. Answer y to send the links too, or n to send the report without links."
+    },
+    "cli.feedback.linksEither": {
+      "hash": "987bdeaa7a5a3bbd",
+      "meaning": "eb51d3763e9c9c86",
+      "terms": {
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "--links and --no-links are exactly opposite settings. Specify one or the other. See {help}"
+    },
+    "cli.feedback.noSuchLink": {
+      "hash": "3bd14ebb374d140d",
+      "meaning": "26fab3382ce420b7",
+      "terms": {
+        "list": "リスト",
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "{id} has no link that can be sent. The links that can be sent can be checked with `arroxy feedback show`."
+    },
     "reason.subtitle_languages": {
       "hash": "8f3e01c227e1e11f",
       "meaning": "897be61ddd887735",
@@ -25296,8 +25391,8 @@
       "hash": "b1fc96af2e1ec433",
       "meaning": "9d064cd3764e02f7",
       "review": "ok",
-      "back": "Please write what you did and what result you were expecting.",
-      "notes": "Drop the comma after 「と」 for a smoother hint."
+      "back": "Please write what you did and the result you expected.",
+      "polished": true
     },
     "feedback.notAbout": {
       "hash": "da376cc4c432c77f",
@@ -25306,8 +25401,8 @@
         "download": "ダウンロード"
       },
       "review": "ok",
-      "back": "This isn’t about this download",
-      "notes": "Use the shorter label 「このダウンロードとは無関係」."
+      "back": "Unrelated to this download",
+      "polished": true
     },
     "feedback.sites": {
       "hash": "54c947a9220265ef",
@@ -25342,6 +25437,85 @@
       },
       "review": "ok",
       "back": "{state, select, done {Complete} failed {Failed} cancelled {Cancelled} held {Waiting} asking {Awaiting a response} other {In progress}}"
+    },
+    "feedback.askLinks": {
+      "hash": "0a928f5ebb3f5dfa",
+      "meaning": "42ff0a67e80233f8",
+      "terms": {
+        "download": "ダウンロード",
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "=1: Send this download's link too?; other: Send the links of these downloads too?"
+    },
+    "feedback.askLinksWhy": {
+      "hash": "f9662dff594f9b1c",
+      "meaning": "5b77b61bb1205a90",
+      "terms": {
+        "download": "ダウンロード"
+      },
+      "review": "ok",
+      "back": "=1: With the link, we can try the same download and check what the problem was. The link is deleted from the developer's server together with the report after 30 days. other: With the links, we can try the same downloads and check what the problem was. The links are deleted from the developer's serv"
+    },
+    "feedback.sendWithLinks": {
+      "hash": "e024df0f07378bac",
+      "meaning": "0079e34aaff30789",
+      "terms": {
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "0 and 1: Send with link(s). other: Send with # links.",
+      "polished": true
+    },
+    "feedback.sendWithoutLinks": {
+      "hash": "b1ec1d9da19f8925",
+      "meaning": "a984095851c65e41",
+      "terms": {
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "Send without links"
+    },
+    "feedback.leaveOut": {
+      "hash": "d12c40070145deea",
+      "meaning": "a5b35ffc16d324d8",
+      "review": "ok",
+      "back": "Exclude this link"
+    },
+    "feedback.leaveOutNamed": {
+      "hash": "c1001f21fffcae9d",
+      "meaning": "baf44163398c8945",
+      "review": "ok",
+      "back": "Exclude the link of \"{title}\""
+    },
+    "feedback.linksOnly": {
+      "hash": "edce16ea79e2102f",
+      "meaning": "6cea4c64130fbc24",
+      "terms": {
+        "sign-in": "ログイン",
+        "cookies": "Cookie",
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "Only the links are sent. They are sent as displayed here, and the titles are never sent at all. Sign-in information and cookies are never sent at all either."
+    },
+    "feedback.backToMessage": {
+      "hash": "42c932b975c507e8",
+      "meaning": "bdd78efddac8c3b8",
+      "terms": {
+        "message": "メッセージ"
+      },
+      "review": "ok",
+      "back": "Return to the message"
+    },
+    "feedback.putBack": {
+      "hash": "39e647bfe2c8d3b2",
+      "meaning": "3e0dcd4d5ee9fa01",
+      "terms": {
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "Put # link(s) back"
     },
     "choices.othersSet": {
       "hash": "a56837f550c278f6",
