@@ -1,0 +1,1 @@
+In Explore, when you open another page right after pressing Download, the answer no longer shows as if it were about the new page.

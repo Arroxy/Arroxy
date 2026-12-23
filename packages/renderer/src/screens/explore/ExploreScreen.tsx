@@ -78,7 +78,7 @@ import { AppMark } from "@/components/app-mark";
 import { ArroxyView } from "./ArroxyView";
 import { arroxyView, useArroxyView } from "./viewHistory";
 import { usePageKind } from "./reads";
-import { unsavedBy, unsavedIn, unsavedToast } from "@/view/refused";
+import { skipsOf, unsavedBy, unsavedToast } from "@/view/refused";
 import { type WatchDownload, useWatchDownload } from "./watchDownload";
 import { againFills, inDownloadsOf } from "@/view/again";
 import { VerdictNote } from "@/screens/queue/PasteRow";
@@ -659,11 +659,17 @@ export function ExploreScreen() {
     const now = document.activeElement;
     if (now === null || now === document.body) downloadButton.current?.focus();
   }, [adding]);
+  // The address on screen now; none once Explore is left.
+  const shows = useRef<string>(undefined);
   useEffect(() => {
+    shows.current = address;
     setOnce({});
     setPicked(undefined);
     setOwnDownload(pickerOpen.current);
     setRepeat(undefined);
+    return () => {
+      shows.current = undefined;
+    };
   }, [address]);
   // What the page's link names and the adds it offers, with the one-time changes, as the core
   // reads it without asking the site.
@@ -755,12 +761,19 @@ export function ExploreScreen() {
         shows: ["in_downloads"],
         from: "explore",
       });
+      // The toolbar and its changes are another page's by now, or gone: a toast says instead that
+      // the link is already in Downloads, which `shows` kept out of the add's own.
+      if (shows.current !== address) {
+        const kept = r?.skipped?.filter((k) => k.code === "in_downloads") ?? [];
+        const lines = skipsOf(kept).map((l) => ({ ...l, about: address }));
+        if (lines.length > 0) s.toast({ key: "toast.notAdded", lines });
+        return;
+      }
       // A link already in Downloads is said under the toolbar, with that copy and Add it again.
       const of = inDownloadsOf(r)[0];
       if (of !== undefined) setRepeat({ action: now, of });
-      // A Download the core refused, such as a live stream's, says why.
-      const no = of === undefined ? unsavedIn(r) : undefined;
-      if (no !== undefined) s.toast(unsavedToast(no));
+      // An add that made nothing, which its toast says why, leaves the changes for the next press.
+      else if (r?.added?.length === 0) return;
       setOnce({});
       setPicked(undefined);
     } catch (e) {

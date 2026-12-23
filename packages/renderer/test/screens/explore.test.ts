@@ -328,6 +328,57 @@ test("Download of a page already in Downloads says so under the toolbar, never i
   ).toHaveText(/720p.*Set for this download/);
 });
 
+test("a Download of a page already in Downloads, answered once another page shows, says so in a toast that names it, never under that page's toolbar, and leaves that page's one-time changes", async () => {
+  const { page: p, scenario } = await journey(browser, "fresh", { shell: true });
+  const link = "https://www.youtube.com/watch?v=one00000001";
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const c = yield* connect(scenario.data, "cli");
+        yield* c.call("add", { inputs: [{ _tag: "link", url: link }], want: "paused" } as never);
+      }),
+    ),
+  );
+  const core = await routeCore(p);
+  const bar = await openExplore(p);
+  await visit(p, link);
+  await at(p, link);
+  const added = core.hold((sent) => sent.startsWith('{"method":"add"'));
+  await bar.getByRole("button", { name: "Download", exact: true }).click();
+  await expect.poll(() => added.asked, { message: added.describe() }).toBeGreaterThan(0);
+  const next = "https://www.youtube.com/watch?v=two00000002";
+  await visit(p, next);
+  await at(p, next);
+  await pickOnce(p, bar, "Highest quality", "720p");
+  added.release();
+  await p
+    .locator("[data-sonner-toast]")
+    .filter({ hasText: /already in Downloads/i })
+    .filter({ hasText: link })
+    .waitFor();
+  expect(await p.getByRole("status").filter({ hasText: "Already in Downloads" }).count()).toBe(0);
+  await expect(bar.getByRole("button", { name: "Download with one-time changes" })).toBeVisible();
+});
+
+test("a Download with a one-time change that the core refuses says why and keeps the change for the next press", async () => {
+  const p = await open();
+  const core = await routeCore(p);
+  const bar = await openExplore(p);
+  await visit(p, "https://www.youtube.com/watch?v=two00000002");
+  await at(p, "https://www.youtube.com/watch?v=two00000002");
+  await pickOnce(p, bar, "Highest quality", "720p");
+  const refusal = core.refuse((sent) => sent.startsWith('{"method":"add"'), {
+    _tag: "invalid",
+    message: "Some values aren't ones this core accepts",
+    problems: [],
+  });
+  const download = bar.getByRole("button", { name: "Download with one-time changes" });
+  await download.click();
+  await refusal.refused;
+  await p.locator("[data-sonner-toast]").filter({ hasText: "Nothing added" }).waitFor();
+  await expect(download).toBeEnabled();
+});
+
 test("Already in Downloads under Explore's toolbar goes once another window removes the copy it names", async () => {
   const { page: p, scenario } = await journey(browser, "fresh", { shell: true });
   const link = "https://www.youtube.com/watch?v=one00000001";
