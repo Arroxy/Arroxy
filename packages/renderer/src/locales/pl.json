@@ -399,6 +399,13 @@
       "week": "Ostatnie 7 dni",
       "month": "Ostatnie 30 dni"
     },
+    "sortLabel": "Sortowanie",
+    "sort": {
+      "ended": "Od najnowszych",
+      "ended_oldest": "Od najstarszych",
+      "largest": "Od największych",
+      "name": "Według nazwy"
+    },
     "today": "Dzisiaj",
     "yesterday": "Wczoraj",
     "images": "{count, plural, one {# grafika} few {# grafiki} many {# grafik} other {# grafiki}} · {size}",
@@ -438,7 +445,7 @@
     "siteLine": "{count, plural, one {# pobieranie} few {# pobierania} many {# pobierań} other {# pobierania}} · ostatnie {when}",
     "siteCount": "{count, plural, one {# pobieranie} few {# pobierania} many {# pobierań} other {# pobierania}}",
     "latestOn": "{day}, {time}",
-    "footer": "Starsze pobierania wczytują się podczas przewijania · łącznie {count, number}",
+    "footer": "Kolejne pobierania pojawią się podczas przewijania · łącznie {count, number}",
     "footerAll": "Łącznie {count, number}",
     "goDownloads": "Przejdź do „Pobieranie”"
   },

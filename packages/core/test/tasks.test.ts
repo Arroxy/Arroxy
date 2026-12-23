@@ -4178,6 +4178,35 @@ it.effect(
     }),
 );
 
+// A client may print a page's token for a person to paste into a shell, as
+// the CLI's More line does.
+it.effect(
+  "a task set sorted by name pages on in that order, with tokens a shell takes as they are, whatever a site's title holds",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const titles = ["Part 10", "zebra", "$(touch x)`id`; 'a", "part 2"];
+      for (const title of titles) {
+        const { id } = yield* h.add({ choices: { folder: path.join(h.dir, "out") } });
+        yield* h.probe({ ...combined("v", 720), catalog: { title } }, "fake", title);
+        yield* h.until(id, (r) => r["name"] === title);
+      }
+      const names: Array<string> = [];
+      let after: unknown;
+      do {
+        const page = yield* h.call("find", {
+          of: { _tag: "task", where: {} },
+          sort: "name",
+          page: { limit: 1, ...(after === undefined ? {} : { after }) },
+        });
+        names.push(...(page["records"] as ReadonlyArray<Rec>).map((r) => r["name"] as string));
+        after = page["next"];
+        if (after !== undefined) expect(after).toMatch(/^[\w-]+$/);
+      } while (after !== undefined);
+      expect(names).toEqual(["$(touch x)`id`; 'a", "part 2", "Part 10", "zebra"]);
+    }),
+);
+
 // History counts its tasks by state under the same search and span
 // it lists them with, and each count leads to its tasks.
 it.effect(

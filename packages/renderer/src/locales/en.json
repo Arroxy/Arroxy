@@ -402,6 +402,13 @@
       "week": "Past 7 days",
       "month": "Past 30 days"
     },
+    "sortLabel": "Sort by",
+    "sort": {
+      "ended": "Newest first",
+      "ended_oldest": "Oldest first",
+      "largest": "Largest first",
+      "name": "Name"
+    },
     "today": "Today",
     "yesterday": "Yesterday",
     "also": "· {what}",
@@ -442,7 +449,7 @@
     "siteLine": "{count, plural, one {# download} other {# downloads}} · latest {when}",
     "siteCount": "{count, plural, one {# download} other {# downloads}}",
     "latestOn": "{day}, {time}",
-    "footer": "Older downloads load as you scroll · {count, number} in all",
+    "footer": "More downloads load as you scroll · {count, number} in all",
     "footerAll": "{count, number} in all",
     "goDownloads": "Go to Downloads"
   },

@@ -704,6 +704,11 @@ export type Paged<T> = {
   readonly records: ReadonlyArray<T>;
   /** Reads the next page; absent after the last. */
   readonly more: (() => void) | undefined;
+  /**
+   * While pages are left: the last record they gave, and those that joined
+   * since and no page gave, which may belong after it, among rows not read.
+   */
+  readonly ahead: { readonly last: T; readonly joined: ReadonlySet<T> } | undefined;
   /** The set's actions, over all of it, read or not, as the core offers them. */
   readonly actions: ReadonlyArray<Action>;
   /** Why the core refused it, such as a core too old to sort it so. */
@@ -743,6 +748,15 @@ export function usePaged<T>(
         : {
             records: [...set.records.values()] as unknown as ReadonlyArray<T>,
             more: set.more ? () => l.more(name) : undefined,
+            ahead:
+              set.ahead === undefined
+                ? undefined
+                : {
+                    last: set.ahead.last as unknown as T,
+                    joined: new Set(
+                      [...set.ahead.sent].map((k) => set.records.get(k) as unknown as T),
+                    ),
+                  },
             actions: (set.actions ?? []) as ReadonlyArray<Action>,
             refused: set.refused,
             total: set.total,

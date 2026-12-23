@@ -507,6 +507,7 @@ A task row's 6 px padding is the one exception, so a 36 px thumbnail fits 48 px.
 **Controls** are 32 px tall (28 px small, 24 px extra small inside a dense row, or for a support action under a screen's own, such as a failed start's Copy details); a target smaller than 24 px is spaced so a 24 px circle centred on it touches no other target (WCAG 2.5.8).
 
 **Each fact once per screen**, where it is acted on, plus the sidebar's badge that carries it to other screens.
+Done's rows say their own day only where no heading does, in an order that doesn't run by day (Largest first, Name) or among a site's few downloads; in a phone's room the row says the day without its time, so its size stays, which is what Largest first is read for.
 Done's rows name their site only while the downloads shown come from more than one: when every one shares a site, its name on each row is the same word over and over, and Browse by site says it once.
 A heading never repeats the item already highlighted in the sidebar or the list beside it; such a screen keeps its title as a heading only screen readers announce.
 

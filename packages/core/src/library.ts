@@ -6361,15 +6361,26 @@ export const makeLibrary = (
         (r) => (r[0] === undefined ? undefined : { site: r[0].item_site, id: r[0].item_id }),
       ),
 
-    // Of `results`, the newest that `task` made, with its state by
-    // `stateOf`'s rule, its files' recorded bytes and, from two up, how
-    // many of its media files are each one image (an `image:<n>` part
-    // alone, `partId`'s form); undefined when it made none of them.  A task's
-    // record names it (records.ts, TaskRecord's `result`).  It takes the
-    // results the task's outputs name rather than looking up the task's,
-    // as `library_results.task` has no index.
-    newestMadeBy: (
-      task: string,
+    // The bytes Library recorded of each result's files, extras included,
+    // the newest result first; null for one with no file recorded.
+    sizesOf: (
+      results: ReadonlyArray<string>,
+    ): Effect.Effect<ReadonlyMap<string, number | null>, unknown> =>
+      Effect.map(
+        sql<{ id: string; size: number | null }>`
+          SELECT id, (SELECT sum(size) FROM library_files f WHERE f.result = r.id) AS size
+          FROM library_results r
+          WHERE id IN (SELECT value FROM json_each(${JSON.stringify(results)}))
+          ORDER BY made DESC`,
+        (rows) => new Map(rows.map((r) => [r.id, r.size])),
+      ),
+
+    // The newest of `results`, with its state by `stateOf`'s rule, its
+    // files' recorded bytes and, from two up, how many of its media files
+    // are each one image (an `image:<n>` part alone, `partId`'s form);
+    // undefined for none.  A task's record names it (records.ts,
+    // TaskRecord's `result`).
+    newestOf: (
       results: ReadonlyArray<string>,
     ): Effect.Effect<
       | {
@@ -6406,7 +6417,7 @@ export const makeLibrary = (
             (SELECT sum(size) FROM library_files f WHERE f.result = r.id AND f.output = 'media'
               AND f.part GLOB 'image:*' AND f.part NOT GLOB '*,*') AS images_size
           FROM library_results r
-          WHERE id IN (SELECT value FROM json_each(${JSON.stringify(results)})) AND task = ${task}
+          WHERE id IN (SELECT value FROM json_each(${JSON.stringify(results)}))
           ORDER BY made DESC LIMIT 1`)[0];
         if (r === undefined) return undefined;
         yield* askCheck(r.id);

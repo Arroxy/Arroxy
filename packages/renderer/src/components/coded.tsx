@@ -72,7 +72,7 @@ export function StatusLine({
   ended = "relative",
   className,
   ...rest
-}: { s: Status; ended?: "relative" | "timeOfDay" | "dateTime" } & Omit<
+}: { s: Status; ended?: "relative" | "timeOfDay" | "dateTime" | "day" } & Omit<
   ComponentProps<"span">,
   "children"
 >) {
@@ -81,9 +81,13 @@ export function StatusLine({
   const paths = pathParams.filter((k) => typeof params[k] === "string");
   const marks = Object.fromEntries(paths.map((k) => [k, `${mark}${k}${mark}`]));
   const words = statusText(
-    paths.length ? { ...x, code: (kind: CodeKind, c: Coded) => x.code(kind, c, marks) } : x,
+    {
+      ...x,
+      ...(paths.length ? { code: (kind: CodeKind, c: Coded) => x.code(kind, c, marks) } : {}),
+      ...(ended === "day" ? { dateTime: x.day } : {}),
+    },
     s,
-    ended,
+    ended === "day" ? "dateTime" : ended,
   );
   // Odd pieces are the names of the params that stood there.
   const pieces = words.split(new RegExp(`${mark}(\\w+)${mark}`));

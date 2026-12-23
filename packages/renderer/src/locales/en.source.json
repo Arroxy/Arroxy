@@ -1457,6 +1457,32 @@
         "note": "Option in the when-ended dropdown: only downloads that ended within the last 30 days."
       }
     },
+    "sortLabel": {
+      "text": "Sort by",
+      "note": "Spoken label of the dropdown on the Done screen that picks the order of the list. The options follow it: Newest first, Oldest first, Largest first, Name."
+    },
+    "sort": {
+      "ended": {
+        "text": "Newest first",
+        "note": "Option in the Sort by dropdown, also shown on its button while picked: the download that ended last is at the top.",
+        "limit": 22
+      },
+      "ended_oldest": {
+        "text": "Oldest first",
+        "note": "Option in the Sort by dropdown, also shown on its button while picked: the download that ended first is at the top.",
+        "limit": 22
+      },
+      "largest": {
+        "text": "Largest first",
+        "note": "Option in the Sort by dropdown, also shown on its button while picked: the download with the biggest file size (MB, GB) is at the top. Size on disk, not the picture's size.",
+        "limit": 22
+      },
+      "name": {
+        "text": "Name",
+        "note": "Option in the Sort by dropdown, also shown on its button while picked: downloads by their title, A to Z.",
+        "limit": 22
+      }
+    },
     "today": {
       "text": "Today",
       "note": "Day heading above finished downloads that ended today. Same word as the dropdown option."
@@ -1607,8 +1633,8 @@
       "note": "When a site's latest download ended on the Done screen. {day} is Today or Yesterday; {time} is the time of day, such as 3:14 PM."
     },
     "footer": {
-      "text": "Older downloads load as you scroll · {count, number} in all",
-      "note": "Line under the last day of the Done list while older downloads are still to load. {count} is how many downloads the list holds in all, read or not."
+      "text": "More downloads load as you scroll · {count, number} in all",
+      "note": "Line under the Done list while more of its downloads are still to load. {count} is how many downloads the list holds in all, read or not."
     },
     "footerAll": {
       "text": "{count, number} in all",

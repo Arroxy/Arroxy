@@ -399,6 +399,13 @@
       "week": "Afgelopen 7 dagen",
       "month": "Afgelopen 30 dagen"
     },
+    "sortLabel": "Sorteren op",
+    "sort": {
+      "ended": "Nieuwste eerst",
+      "ended_oldest": "Oudste eerst",
+      "largest": "Grootste eerst",
+      "name": "Naam"
+    },
     "today": "Vandaag",
     "yesterday": "Gisteren",
     "images": "{count, plural, one {# afbeelding} other {# afbeeldingen}} · {size}",
@@ -438,7 +445,7 @@
     "siteLine": "{count, plural, one {# download} other {# downloads}} · laatste: {when}",
     "siteCount": "{count, plural, one {# download} other {# downloads}}",
     "latestOn": "{day}, {time}",
-    "footer": "Oudere downloads worden geladen terwijl je scrolt · {count, number} in totaal",
+    "footer": "Meer downloads verschijnen als je scrolt · {count, number} in totaal",
     "footerAll": "{count, number} in totaal",
     "goDownloads": "Naar Downloads"
   },

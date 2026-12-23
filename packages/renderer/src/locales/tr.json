@@ -399,6 +399,13 @@
       "week": "Son 7 gün",
       "month": "Son 30 gün"
     },
+    "sortLabel": "Sıralama ölçütü",
+    "sort": {
+      "ended": "Önce en yeni",
+      "ended_oldest": "Önce en eski",
+      "largest": "Önce en büyük",
+      "name": "Ad"
+    },
     "today": "Bugün",
     "yesterday": "Dün",
     "images": "{count, plural, one {# görsel} other {# görsel}} · {size}",
@@ -438,7 +445,7 @@
     "siteLine": "{count, plural, one {# indirme} other {# indirme}} · en son {when}",
     "siteCount": "{count, plural, one {# indirme} other {# indirme}}",
     "latestOn": "{day}, {time}",
-    "footer": "Eski indirmeler kaydırdıkça yüklenir · toplam {count, number}",
+    "footer": "Kaydırdıkça daha fazla indirme görünür · toplam {count, number}",
     "footerAll": "Toplam {count, number}",
     "goDownloads": "“İndirmeler” ekranına git"
   },

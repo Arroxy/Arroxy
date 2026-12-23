@@ -399,6 +399,13 @@
       "week": "지난 7일",
       "month": "지난 30일"
     },
+    "sortLabel": "정렬 기준",
+    "sort": {
+      "ended": "최신순",
+      "ended_oldest": "오래된 순",
+      "largest": "용량 큰 순",
+      "name": "이름순"
+    },
     "today": "오늘",
     "yesterday": "어제",
     "images": "{count, plural, other {이미지 #개}} · {size}",
@@ -438,7 +445,7 @@
     "siteLine": "{count, plural, other {다운로드 #개}} · 마지막: {when}",
     "siteCount": "{count, plural, other {다운로드 #개}}",
     "latestOn": "{day} {time}",
-    "footer": "스크롤하면 이전 다운로드를 불러옵니다 · 총 {count, number}개",
+    "footer": "스크롤하면 다운로드가 더 표시됩니다 · 총 {count, number}개",
     "footerAll": "총 {count, number}개",
     "goDownloads": "‘다운로드’로 이동"
   },

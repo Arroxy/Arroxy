@@ -143,6 +143,7 @@ import type { InstallCommand } from "./install-commands.ts";
 import { type Audience, isPersonsClient } from "./asks.ts";
 import type { HostNotice, ImportQuestion, ImportTicked, SetupLine } from "./host.ts";
 import { SIGN_INS } from "./old-data.ts";
+import { placeOfToken, tokenOf } from "./page-token.ts";
 import type { GoBackStep } from "./go-back.ts";
 import type { ReleaseNotes } from "./release-notes.ts";
 import { makeVotes, type Votes } from "./votes.ts";
@@ -369,19 +370,6 @@ const comparePlaces = (p: RowPlace, q: RowPlace) => {
   for (let i = 0; i < Math.min(p.length, q.length); i++)
     if (p[i] !== q[i]) return p[i]! < q[i]! ? -1 : 1;
   return p.length - q.length;
-};
-// The place a page token names, null for a token no page gave out.
-const placeOfToken = (token: string): RowPlace | null => {
-  try {
-    const at: unknown = JSON.parse(token);
-    return Array.isArray(at) &&
-      at.length > 0 &&
-      at.every((x) => typeof x === "string" || (typeof x === "number" && Number.isFinite(x)))
-      ? at
-      : null;
-  } catch {
-    return null;
-  }
 };
 // How often a watch of the queue sends a change that only moved progress.
 const QUEUE_PROGRESS_EVERY = 1_000_000;
@@ -4130,7 +4118,7 @@ export const makeFront = (deps: {
       ) =>
         Effect.gen(function* () {
           const from = after === undefined ? undefined : placeOfToken(after);
-          if (from === null) return yield* notAPage();
+          if (after !== undefined && from === undefined) return yield* notAPage();
           const at = from === undefined ? undefined : placeOf(from as P);
           const start = at === undefined ? 0 : rows.findIndex((r) => comparePlaces(r.at, at) > 0);
           const shown = start < 0 ? [] : rows.slice(start, start + limit);
@@ -4142,7 +4130,7 @@ export const makeFront = (deps: {
             records,
             after === undefined ? { total: rows.length } : {},
             start >= 0 && start + limit < rows.length && last !== undefined
-              ? JSON.stringify(last.at)
+              ? tokenOf(last.at)
               : undefined,
           );
         });
@@ -4226,7 +4214,7 @@ export const makeFront = (deps: {
         // Library pages results itself, reading only a page's rows.  A
         // search by text answers each result's hits beside it.
         const from = after === undefined ? undefined : placeOfToken(after);
-        if (from === null || (from !== undefined && !from.every((x) => typeof x === "number")))
+        if (after !== undefined && from?.every((x) => typeof x === "number") !== true)
           return yield* notAPage();
         const got = yield* deps.results.pageResults(
           where as ResultWhere,
@@ -4248,7 +4236,7 @@ export const makeFront = (deps: {
         return page(
           records,
           got.total === undefined ? {} : { total: got.total },
-          got.last === undefined ? undefined : JSON.stringify(got.last),
+          got.last === undefined ? undefined : tokenOf(got.last),
         );
       }
       if (of["_tag"] === "passage") {

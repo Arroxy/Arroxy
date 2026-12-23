@@ -399,6 +399,13 @@
       "week": "过去 7 天",
       "month": "过去 30 天"
     },
+    "sortLabel": "排序方式",
+    "sort": {
+      "ended": "最新的在前",
+      "ended_oldest": "最早的在前",
+      "largest": "最大的在前",
+      "name": "名称"
+    },
     "today": "今天",
     "yesterday": "昨天",
     "images": "{count, plural, other {# 张图片}} · {size}",
@@ -438,7 +445,7 @@
     "siteLine": "{count, plural, other {# 个下载任务}} · 最新下载于 {when}",
     "siteCount": "{count, plural, other {# 个下载任务}}",
     "latestOn": "{day} {time}",
-    "footer": "滚动时加载更早的下载 · 共 {count, number} 个",
+    "footer": "向下滚动可显示更多下载 · 共 {count, number} 个",
     "footerAll": "共 {count, number} 个",
     "goDownloads": "前往“下载”"
   },

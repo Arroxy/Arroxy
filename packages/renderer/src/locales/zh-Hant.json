@@ -399,6 +399,13 @@
       "week": "過去 7 天",
       "month": "過去 30 天"
     },
+    "sortLabel": "排序方式",
+    "sort": {
+      "ended": "由新到舊",
+      "ended_oldest": "由舊到新",
+      "largest": "檔案由大到小",
+      "name": "名稱"
+    },
     "today": "今天",
     "yesterday": "昨天",
     "images": "{count, plural, other {# 張圖片}} · {size}",
@@ -438,7 +445,7 @@
     "siteLine": "{count, plural, other {# 項下載}} · 最近：{when}",
     "siteCount": "{count, plural, other {# 項下載}}",
     "latestOn": "{day} {time}",
-    "footer": "捲動時會載入較舊的下載 · 共 {count, number} 項",
+    "footer": "向下捲動可顯示更多下載 · 共 {count, number} 項",
     "footerAll": "共 {count, number} 項",
     "goDownloads": "前往「下載」"
   },

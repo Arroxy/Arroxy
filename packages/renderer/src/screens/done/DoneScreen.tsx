@@ -1,13 +1,14 @@
 // Done: the downloads done with, the core's done section (finished or
 // cancelled; a failed one stays in Downloads' Needs you), the last
-// to end first, grouped by the day they ended and read from the core a
-// page at a time. Its filters, search and time span are the core's
+// to end first unless another order is picked, grouped by the day they
+// ended where the order runs by it, and read from the core a page at a
+// time. Its filters, search and time span are the core's
 // `where`, so every page read is already the set shown, and Clear removes
 // that whole set, read or not. Each filter shows its count under the
 // same search and span. "Browse by site" turns the list into the sites
 // that hold downloads, and a site into the list of its own.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, Trash2 } from "lucide-react";
+import { ArrowDownUp, CalendarDays, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FindBox } from "@/components/find-box";
 import {
@@ -28,6 +29,7 @@ import { Hinted } from "@/components/hint";
 import { useCommand } from "@/commands/dispatch";
 import { useGo } from "@/view/nav";
 import { finishedOf, inDone } from "@/view/done";
+import { type DoneSort, doneSorts, inOrder, keepSort, readSort, runsByDay } from "@/view/doneSort";
 import { type Span, spans, startOf } from "@/view/span";
 import { keepRecent, matching, opened, readRecent, sitesOf } from "@/view/sites";
 import { BrowsePath } from "./BrowsePath";
@@ -87,6 +89,12 @@ export function DoneScreen({
     const later = setTimeout(() => pickSpan(span.span), midnight.getTime() - now.getTime());
     return () => clearTimeout(later);
   }, [span]);
+  const [sort, setSort] = useState(readSort);
+  const pickSort = (to: DoneSort) => {
+    setSort(to);
+    keepSort(to);
+  };
+  const byDay = runsByDay(sort);
   // Where Done browses by site; the places last opened are this window's own.
   const [browse, setBrowse] = useState<Browse>();
   const [recent, setRecent] = useState(readRecent);
@@ -117,7 +125,7 @@ export function DoneScreen({
     ...(site === undefined ? {} : { site: [site] }),
   };
   const of = { _tag: "task", where: { ...where, ...(view === "all" ? {} : { state: [view] }) } };
-  const read = usePaged<Task>(atSites ? undefined : of, "ended");
+  const read = usePaged<Task>(atSites ? undefined : of, sort);
   // Each filter's count is read under the same search and span, refreshed
   // when the set they name changes: this watch's read of it moves with it.
   const whole = { _tag: "task", where };
@@ -152,14 +160,14 @@ export function DoneScreen({
   if (read) last.current = { level, paged: read };
   const paged = read ?? (last.current?.level === level ? last.current.paged : undefined);
   const records = useMemo(() => paged?.records ?? [], [paged]);
+  // A task whose copy isn't done or cancelled has left Done, though its set has not been told.
+  const ordered = useMemo(
+    () => (paged === undefined ? [] : inOrder(paged, sort).filter((t) => endedOf(t) !== undefined)),
+    [paged, sort],
+  );
   const days = useMemo(() => {
-    const shown = [...records].sort(
-      (a, b) => (endedOf(b)?.getTime() ?? 0) - (endedOf(a)?.getTime() ?? 0),
-    );
     const out = new Map<string, { at: Date; tasks: Task[] }>();
-    for (const t of shown) {
-      // A task whose copy isn't done or cancelled has left Done, though its set
-      // has not been told: it has no day to be under.
+    for (const t of byDay ? ordered : []) {
       const at = endedOf(t);
       if (at === undefined) continue;
       const k = dayKey(at);
@@ -168,7 +176,7 @@ export function DoneScreen({
       else out.set(k, { at, tasks: [t] });
     }
     return [...out].map(([key, d]) => ({ key, ...d }));
-  }, [records]);
+  }, [ordered, byDay]);
   const dayName = (at: Date) => {
     const now = new Date();
     if (dayKey(at) === dayKey(now)) return x.t("done.today");
@@ -210,19 +218,23 @@ export function DoneScreen({
   const severalSites = useRef(false);
   if (tally !== undefined) severalSites.current = Object.keys(tally).length > 1;
   const omitSite = site !== undefined || !severalSites.current;
-  // Few downloads of a site sit on nearly as many days: no heading then, each row says its day.
-  const sparse =
-    site !== undefined && read !== undefined && !read.more && days.length > records.length / 2;
+  // No day headings in an order that doesn't run by day, nor where a site's few downloads sit
+  // on nearly as many days: each row says its own day then.
+  const dated =
+    !byDay ||
+    (site !== undefined && read !== undefined && !read.more && days.length > records.length / 2);
   const list = useTaskList({
-    groups: sparse
+    groups: dated
       ? [
           {
             key: "dated",
             label: x.t("done.label"),
-            tasks: days.flatMap((d) => d.tasks),
+            tasks: ordered,
             dated: true,
+            bySize: sort === "largest",
             omitSite,
             count: null,
+            ...(read?.more ? { more: read.more } : {}),
           },
         ]
       : days.map((d, i) => ({
@@ -411,6 +423,45 @@ export function DoneScreen({
             {atSites || shown === "" ? null : (
               <span className="min-w-0 truncate text-xs text-muted-foreground">{shown}</span>
             )}
+            {atSites ? null : (
+              <Select
+                value={sort}
+                onValueChange={(v) => pickSort(v ?? "ended")}
+                items={doneSorts.map((v) => ({ value: v, label: x.t(`done.sort.${v}`) }))}
+              >
+                {/* In little room, the icon alone, the order in its hint, a dot when it isn't the usual one. */}
+                <Hinted
+                  hint={x.t(`done.sort.${sort}`)}
+                  render={
+                    <SelectTrigger
+                      size="sm"
+                      className="relative ms-auto w-fit @max-lg/bar:size-8! @max-lg/bar:justify-center @max-lg/bar:px-0 @max-lg/bar:[&>svg:last-child]:hidden"
+                      aria-label={x.t("done.sortLabel")}
+                    />
+                  }
+                >
+                  <ArrowDownUp aria-hidden />
+                  <SelectValue className="@max-lg/bar:sr-only" />
+                  {sort === "ended" ? null : (
+                    <span
+                      className="pointer-events-none absolute end-0.5 top-0.5 hidden size-1.5 rounded-full bg-primary @max-lg/bar:block"
+                      aria-hidden
+                    />
+                  )}
+                </Hinted>
+                <SelectContent
+                  alignItemWithTrigger={false}
+                  align="end"
+                  aria-label={x.t("done.sortLabel")}
+                >
+                  {doneSorts.map((v) => (
+                    <SelectItem key={v} value={v}>
+                      {x.t(`done.sort.${v}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
           </>
         )}
       </div>
@@ -425,7 +476,7 @@ export function DoneScreen({
             onOpen={openSite}
           />
         )
-      ) : paged === undefined ? null : days.length === 0 ? (
+      ) : paged === undefined ? null : ordered.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-20 text-center text-sm text-muted-foreground">
           {filtered || paged.refused ? null : <Mascot pose="hi" className="h-24" />}
           <p>
@@ -457,7 +508,7 @@ export function DoneScreen({
           ) : null}
         </div>
       ) : (
-        <TaskGrid list={list} label={x.t("done.label")} footer={footer} />
+        <TaskGrid key={sort} list={list} label={x.t("done.label")} footer={footer} />
       )}
       {list.dialog}
     </div>

@@ -399,6 +399,13 @@
       "week": "過去 7 日間",
       "month": "過去 30 日間"
     },
+    "sortLabel": "並べ替え",
+    "sort": {
+      "ended": "新しい順",
+      "ended_oldest": "古い順",
+      "largest": "サイズの大きい順",
+      "name": "名前順"
+    },
     "today": "今日",
     "yesterday": "昨日",
     "images": "{count, plural, other {画像 # 枚}} · {size}",
@@ -438,7 +445,7 @@
     "siteLine": "{count, plural, other {# 件のダウンロード}}・最新：{when}",
     "siteCount": "{count, plural, other {# 件のダウンロード}}",
     "latestOn": "{day} {time}",
-    "footer": "スクロールすると以前のダウンロードを読み込みます・全 {count, number} 件",
+    "footer": "スクロールすると残りのダウンロードが表示されます · 全 {count, number} 件",
     "footerAll": "全 {count, number} 件",
     "goDownloads": "「ダウンロード」へ移動"
   },

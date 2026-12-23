@@ -29,6 +29,7 @@ import {
   formatDue,
   formatRelative,
   formatDateTime,
+  formatDay,
   formatTime,
 } from "./lib/format";
 import { actionLabel, dirOf, i18n, paramWords, withProfiles } from "./lib/i18n";
@@ -114,6 +115,8 @@ export function useText() {
     timeOfDay: (iso: string) => formatTime(lang, iso, Date.parse(iso)),
     /** The day with the time, such as "Nov 14, 2026, 3:14 PM", for a time under no heading that names its day. */
     dateTime: (iso: string) => formatDateTime(lang, iso),
+    /** The day alone, such as "Nov 14", where the day with the time has no room. */
+    day: (iso: string) => formatDay(lang, iso, now),
     percent: (r: number) => formatPercent(lang, r),
     number: (n: number) => formatNumber(lang, n),
   };

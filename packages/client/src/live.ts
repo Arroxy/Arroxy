@@ -124,6 +124,12 @@ export type Watched = {
   readonly groups?: CountsEvent["groups"];
   /** On a paged watch: whether `find` has another page, which `more` reads. */
   readonly more?: boolean;
+  /**
+   * On a paged watch with pages left to read: the last record they gave so
+   * far, as it was then, and the keys of those only the watch sent, which
+   * may belong after it, among rows not read yet.
+   */
+  readonly ahead?: { readonly last: Held; readonly sent: ReadonlySet<string> };
 };
 /** How a paged watch reads `find`: its sort, and how many records a page holds. */
 export type Paging = { readonly sort: string; readonly limit: number };
@@ -286,7 +292,8 @@ const refusalOf = (e: Refused): Refusal => ({
 });
 // A paged watch's own state: the records `find`'s pages gave, less those
 // its watch said left; the next page's token, undefined until the first
-// page is in and null after the last; the page being read, with what left
+// page is in and null after the last; the last record the last page gave;
+// the page being read, with what left
 // meanwhile, which its answer may still hold (a newer read replaces it,
 // and its answer is dropped; one whose session ended is read again with
 // the next); and why the core refused the last read.
@@ -294,6 +301,7 @@ type Paged = {
   readonly paging: Paging;
   pages: Map<string, Held>;
   next: string | null | undefined;
+  last: Held | undefined;
   reading: { readonly first: boolean; readonly gone: Set<string> } | undefined;
   refused: Refusal | undefined;
 };
@@ -434,11 +442,19 @@ export const liveOn = (
     for (const [name, f] of dirty) {
       const p = f.paged;
       // A watch that sends again is no longer refused; a paged one, while its last read was.
-      const { refused: _answered, ...was } = f.set ?? {};
+      const { refused: _answered, ahead: _was, ...was } = f.set ?? {};
       f.set = {
         ...was,
         records: new Map(p === undefined ? f.held : [...p.pages, ...f.held]),
         ...(p === undefined ? {} : { more: typeof p.next === "string" }),
+        ...(p?.last === undefined || typeof p.next !== "string"
+          ? {}
+          : {
+              ahead: {
+                last: p.last,
+                sent: new Set([...f.held.keys()].filter((k) => !p.pages.has(k))),
+              },
+            }),
         ...(p?.refused === undefined ? {} : { refused: p.refused }),
       };
       sets[name] = f.set;
@@ -602,10 +618,12 @@ export const liveOn = (
               return;
             }
             const pages = new Map(first ? [] : p.pages);
+            if (first) p.last = undefined;
             if (got._tag === "records")
               for (const rec of got.records) {
                 if (rec._tag === "unknown") continue; // nothing a screen can show
                 const k = refKey(rec.ref);
+                p.last = rec as Held;
                 if (!reading.gone.has(k)) pages.set(k, rec as Held);
               }
             p.pages = pages;
@@ -718,6 +736,7 @@ export const liveOn = (
                       paging,
                       pages: new Map(),
                       next: undefined,
+                      last: undefined,
                       reading: undefined,
                       refused: undefined,
                     },

@@ -91,6 +91,7 @@ import { choiceMessages, isNamesKey, settingFields } from "@arroxy/contract/valu
 import type { FixSource } from "./signins.ts";
 import { BUILT_IN_PREFIX, TaskSection as TaskSectionSchema } from "@arroxy/contract/base";
 import { choiceOptions, profileHolds } from "@arroxy/contract/choices";
+import { compareNames } from "@arroxy/contract/order";
 import type { remakeNotBuilt } from "@arroxy/contract/plan";
 import type { Chapter, Container, Kept as KeptStretch } from "@arroxy/engine/processor";
 import {
@@ -187,6 +188,7 @@ import {
   stepId,
 } from "./model.ts";
 import type { Segment } from "./names.ts";
+import { placeOfToken, tokenOf } from "./page-token.ts";
 import {
   type Homes,
   isBuilt,
@@ -729,10 +731,44 @@ interface WorkFolder {
 
 // The orders a task set is listed in (contract `Sort`), the others refused
 // as not built.
-const taskSorts = ["added", "ended"] as const;
+const taskSorts = ["added", "ended", "ended_oldest", "largest", "name"] as const;
 export type TaskSort = (typeof taskSorts)[number];
 export const isTaskSort = (s: unknown): s is TaskSort =>
   (taskSorts as ReadonlyArray<unknown>).includes(s);
+// Where a task stands in a set listed in one of those orders, compared field
+// by field: whether the order leaves it last, what the order is by, then the
+// newest ended first where that is another thing, and what sets apart tasks
+// alike in both: when added, and one add's tasks added at once by their turns
+// (`turnOrderOf`).  A page's token is its last row's, under its order's name.
+type Place = readonly [
+  last: number,
+  by: number | string,
+  newest: number,
+  added: number,
+  turn: number,
+  id: string,
+];
+const comparePlaces = (p: Place, q: Place): number => {
+  const by =
+    p[0] - q[0] ||
+    (typeof p[1] === "string" || typeof q[1] === "string"
+      ? compareNames(String(p[1]), String(q[1]))
+      : p[1] - q[1]) ||
+    p[2] - q[2] ||
+    p[3] - q[3] ||
+    p[4] - q[4];
+  return by !== 0 ? by : p[5] < q[5] ? -1 : p[5] > q[5] ? 1 : 0;
+};
+const placeIn = (sort: TaskSort, token: string): Place | undefined => {
+  const given = placeOfToken(token);
+  if (given?.length !== 7 || given[0] !== sort) return undefined;
+  const [, last, by, newest, added, turn, id] = given;
+  return [last, newest, added, turn].every((n) => typeof n === "number") &&
+    typeof by === (sort === "name" ? "string" : "number") &&
+    typeof id === "string"
+    ? ([last, by, newest, added, turn, id] as Place)
+    : undefined;
+};
 // A task's trouble (contract refs.ts, `Trouble`; GLOSSARY.md, trouble):
 // the hold its waiting step met, or its failure, about the first of these
 // its params name, so tasks one site's cooldown holds, or one tool failed,
@@ -13826,6 +13862,42 @@ export const makeTasks = (
   // `shown` while tasks wait on it.  `via`: the tasks whose holds led here,
   // so it never loops.
   let movesShown: (id: string, via: ReadonlySet<string>) => Effect.Effect<Moves, unknown>;
+  // The results of the main outputs each task's epochs delivered that it
+  // made itself, not one it had; a remake's is the one its own task first
+  // made.  A task that made none is absent.
+  const resultsMade = (tasks: ReadonlyArray<string>) =>
+    Effect.map(
+      sql<{ task: string; result: string }>`
+        SELECT DISTINCT o.task, o.result FROM tasks_outputs o
+        JOIN tasks_tasks t ON t.id = o.task
+        JOIN library_results r ON r.id = o.result
+        WHERE o.task IN (SELECT value FROM json_each(${JSON.stringify(tasks)}))
+          AND o.output = 'media' AND r.task = coalesce(
+            (SELECT a.task FROM library_results a
+              WHERE json_extract(t.rework, '$.action') = 1 AND a.id = json_extract(t.input, '$.id')),
+            t.id)`,
+      (rows): ReadonlyMap<string, ReadonlyArray<string>> => {
+        const out = new Map<string, Array<string>>();
+        for (const r of rows)
+          if (out.get(r.task)?.push(r.result) === undefined) out.set(r.task, [r.result]);
+        return out;
+      },
+    );
+  // The size each finished task's record gives its result (`result.size`); one with none is absent.
+  const sizesMade = (tasks: ReadonlyArray<TaskFacts>) =>
+    Effect.gen(function* () {
+      const made = yield* resultsMade(tasks.filter((t) => t.state === "done").map((t) => t.id));
+      const sizes = yield* library.sizesOf([...made.values()].flat());
+      const out = new Map<string, number>();
+      // `sizesOf` gives them newest first.
+      const newest = new Map([...sizes.keys()].map((id, i) => [id, i]));
+      for (const [task, results] of made) {
+        const first = results.toSorted((a, b) => newest.get(a)! - newest.get(b)!)[0]!;
+        const size = sizes.get(first);
+        if (size != null) out.set(task, size);
+      }
+      return out as ReadonlyMap<string, number>;
+    });
   // `added`: as `add` reports the task, whose wait is its question as soon
   // as one exists, pending included, so an agent learns of it before it
   // reports the add done (ARCHITECTURE.md, Adds and subscriptions, "An add
@@ -13848,26 +13920,10 @@ export const makeTasks = (
       const outs = yield* delivered(t.id, t.epoch);
       const mediaOut = mediaRowOf(outs);
       const resultFiles = mediaOut?.result == null ? [] : yield* library.filesOf(mediaOut.result);
-      // Once ended, the newest result of the main outputs its epochs
-      // delivered that it made itself, not one it had.
-      // A remake's result is the one its own task first made.
-      const acting = remakes(t) ? resultOf(t) : undefined;
-      const maker =
-        acting === undefined
-          ? t.id
-          : ((yield* sql<{ task: string | null }>`
-              SELECT task FROM library_results WHERE id = ${acting}`)[0]?.task ?? t.id);
       const made =
         t.ended === null
           ? undefined
-          : yield* library.newestMadeBy(
-              maker,
-              (yield* sql<{ result: string }>`
-                SELECT DISTINCT result FROM tasks_outputs
-                WHERE task = ${t.id} AND output = 'media' AND result IS NOT NULL`).map(
-                (r) => r.result,
-              ),
-            );
+          : yield* library.newestOf((yield* resultsMade([t.id])).get(t.id) ?? []);
       const d = dispatcher();
       const w = yield* workOf(t);
       const next = yield* nextSteps(t, w);
@@ -17278,46 +17334,38 @@ export const makeTasks = (
       }),
     // A page of a set's tasks in the order `sort` names, after the place a
     // page's token names, so a task that left or joined the set since never
-    // shifts a page (a task whose end moves, as Retry's, may show twice or
-    // not at all); undefined for a token no page gave out, or one another
-    // sort gave out.
+    // shifts a page (a task whose own place moves, as a Retry moves its end
+    // and a look-up its name, may show twice or not at all); undefined for
+    // a token no page gave out, or one another sort gave out.
     page: (w: TaskWhere, sort: TaskSort, after: string | undefined, limit: number) =>
-      Effect.map(select(w), ({ rows }) => {
-        // A row's place, compared in order: by `ended`, the ended first,
-        // newest first, then the unended; each order then by when added, and
-        // one add's tasks added at once by their turns (`turnOrderOf`).
-        type Place = readonly [number, number, number, number, string];
-        const placeOf = (t: TaskFacts): Place =>
-          sort === "added" || t.ended === null
-            ? [sort === "added" ? 0 : 1, 0, t.added, t.turn_order, t.id]
-            : [0, -t.ended, t.added, t.turn_order, t.id];
-        const compare = (p: Place, q: Place) => {
-          for (const k of [0, 1, 2, 3] as const) if (p[k] !== q[k]) return p[k] - q[k];
-          return p[4] < q[4] ? -1 : p[4] > q[4] ? 1 : 0;
-        };
-        const sorted =
-          sort === "added" ? rows : [...rows].sort((x, y) => compare(placeOf(x.t), placeOf(y.t)));
-        const tokenOf = (p: Place) =>
-          sort === "added" ? `${p[2]}:${p[3]}:${p[4]}` : `e${p[0]}:${p[1]}:${p[2]}:${p[3]}:${p[4]}`;
-        const m =
-          after === undefined
-            ? null
-            : sort === "added"
-              ? /^()()(\d+):(-?\d+):(.+)$/.exec(after)
-              : /^e([01]):(-?\d+):(\d+):(-?\d+):(.+)$/.exec(after);
-        if (after !== undefined && m === null) return undefined;
-        const from: Place | undefined =
-          m === null
-            ? undefined
-            : [Number(m[1] || 0), Number(m[2] || 0), Number(m[3]), Number(m[4]), m[5]!];
+      Effect.gen(function* () {
+        const { rows } = yield* select(w);
+        const from = after === undefined ? undefined : placeIn(sort, after);
+        if (after !== undefined && from === undefined) return undefined;
+        const sizes = sort === "largest" ? yield* sizesMade(rows.map((r) => r.t)) : undefined;
+        const placed: Array<{ readonly r: (typeof rows)[number]; readonly at: Place }> = [];
+        for (const r of rows) {
+          const t = r.t;
+          const newest = t.ended === null ? 0 : -t.ended;
+          const by: readonly [0 | 1, number | string, number] =
+            sort === "added"
+              ? [0, 0, 0]
+              : sort === "name"
+                ? [0, taskNameOf(yield* summaryOfTask(t, parse<SiteOffer>(t.offer)), t), newest]
+                : sort === "largest"
+                  ? [sizes!.has(t.id) ? 0 : 1, -(sizes!.get(t.id) ?? 0), newest]
+                  : [t.ended === null ? 1 : 0, sort === "ended" ? newest : -newest, 0];
+          placed.push({ r, at: [...by, t.added, t.turn_order, t.id] });
+        }
+        placed.sort((x, y) => comparePlaces(x.at, y.at));
         const start =
-          from === undefined ? 0 : sorted.findIndex((r) => compare(placeOf(r.t), from) > 0);
-        const page = start < 0 ? [] : sorted.slice(start, start + limit);
+          from === undefined ? 0 : placed.findIndex((x) => comparePlaces(x.at, from) > 0);
+        const page = start < 0 ? [] : placed.slice(start, start + limit);
         const last = page.at(-1);
         return {
-          rows: page,
-          ...(start >= 0 && start + limit < sorted.length && last !== undefined
-            ? { next: tokenOf(placeOf(last.t)) }
+          rows: page.map((x) => x.r),
+          ...(start >= 0 && start + limit < placed.length && last !== undefined
+            ? { next: tokenOf([sort, ...last.at]) }
             : {}),
         };
       }),

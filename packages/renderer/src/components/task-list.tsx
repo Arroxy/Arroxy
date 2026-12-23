@@ -209,6 +209,8 @@ export type Group = {
   readonly byDay?: boolean;
   /** It has no heading, so each row says the day and time it ended. */
   readonly dated?: boolean;
+  /** Its tasks are in order of size, so each row says all its files' size, as the order counts it. */
+  readonly bySize?: boolean;
   /** The site its rows came from is named elsewhere, so they leave it out. */
   readonly omitSite?: boolean;
   /** The troubles the core counts among its tasks, each folding its tasks into one row. */
@@ -794,6 +796,7 @@ export function TaskGrid({
                             on={selected === r.task.ref.id}
                             byDay={!!g.byDay}
                             dated={!!g.dated}
+                            bySize={!!g.bySize}
                             omitSite={!!g.omitSite}
                             picked={isPicked(sel, r)}
                             bulk={bulk}
@@ -1346,6 +1349,7 @@ export function TaskRow({
   nested,
   byDay,
   dated,
+  bySize,
   omitSite,
   onOpen,
   ...p
@@ -1356,6 +1360,7 @@ export function TaskRow({
   nested: boolean | undefined;
   byDay: boolean;
   dated: boolean;
+  bySize: boolean;
   omitSite: boolean;
   onOpen: (id: string) => void;
 }) {
@@ -1401,7 +1406,7 @@ export function TaskRow({
   const got =
     size === undefined
       ? undefined
-      : images === undefined
+      : images === undefined || bySize
         ? x.bytes(size)
         : x.t("done.images", { count: images, size: x.bytes(imagesSize ?? size) });
   const told = rowNoticeOf(t);
@@ -1453,6 +1458,8 @@ export function TaskRow({
               className={cn(
                 // Under a day's heading it is short, so the uploader and the site give way first.
                 inDone && "shrink-0",
+                // In little room the day alone, below: a date cut short reads as another.
+                dated && "max-sm:hidden",
                 s.tone === "failed" && "text-destructive",
                 s.tone === "person" && "text-foreground",
               )}
@@ -1460,6 +1467,7 @@ export function TaskRow({
               title={inDone ? undefined : statusText(s, "relative")}
             />
           )}
+          {dated ? <StatusLine s={s} ended="day" className="shrink-0 sm:hidden" /> : null}
           <FromList from={from} />
           {/* The speed, the uploader and the site, each a whole field: one line high and clipped, so a
               field that doesn't fit wraps out of sight, the site first, rather than shrinking
@@ -1491,7 +1499,7 @@ export function TaskRow({
             </span>
           ) : null}
           {got ? (
-            <span className="hidden shrink-0 sm:inline">
+            <span className={cn("shrink-0", !dated && "hidden sm:inline")}>
               <bdi>{x.t("done.also", { what: got })}</bdi>
             </span>
           ) : null}

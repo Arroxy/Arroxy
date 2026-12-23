@@ -399,6 +399,13 @@
       "week": "За 7 дней",
       "month": "За 30 дней"
     },
+    "sortLabel": "Сортировка",
+    "sort": {
+      "ended": "Сначала новые",
+      "ended_oldest": "Сначала старые",
+      "largest": "Сначала большие",
+      "name": "По названию"
+    },
     "today": "Сегодня",
     "yesterday": "Вчера",
     "images": "{count, plural, one {# изображение} few {# изображения} many {# изображений} other {# изображения}} · {size}",
@@ -438,7 +445,7 @@
     "siteLine": "{count, plural, one {# загрузка} few {# загрузки} many {# загрузок} other {# загрузки}} · последняя: {when}",
     "siteCount": "{count, plural, one {# загрузка} few {# загрузки} many {# загрузок} other {# загрузки}}",
     "latestOn": "{day}, {time}",
-    "footer": "Более старые загрузки подгружаются при прокрутке · всего {count, number}",
+    "footer": "Остальные загрузки появятся при прокрутке · всего {count, number}",
     "footerAll": "Всего {count, number}",
     "goDownloads": "Перейти в «Загрузки»"
   },

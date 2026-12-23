@@ -12187,7 +12187,7 @@
       "back": "{done} / {total} · {rate} per second · roughly {left} remaining"
     },
     "status.timeLeft": {
-      "hash": "c3d60d05e1ca0562",
+      "hash": "e7a3665139f1b8c8",
       "meaning": "7bf27762c3d9af85",
       "review": "ok",
       "back": "Roughly {left} remaining"
@@ -14016,12 +14016,13 @@
       "meaning": "e5bc40aa48e79523"
     },
     "done.footer": {
-      "hash": "55aa6d5d3e21155c",
+      "hash": "2530c3a772195c6d",
+      "meaning": "8912c0e16830259a",
       "terms": {
         "download": "ダウンロード"
       },
       "review": "ok",
-      "meaning": "8bbcdfae4efa4416"
+      "back": "The remaining downloads are shown when you scroll · {count, number} items total"
     },
     "done.footerAll": {
       "hash": "f75bb2c75e6e68ed",
@@ -25240,6 +25241,36 @@
       },
       "review": "ok",
       "back": "Explore cookies were carried over."
+    },
+    "done.sortLabel": {
+      "hash": "bbb5b3d22d5d261b",
+      "meaning": "42332f5d9df91b33",
+      "review": "ok",
+      "back": "Sorting"
+    },
+    "done.sort.ended": {
+      "hash": "78f877f5d64b6252",
+      "meaning": "4df0b4bd05ec82f0",
+      "review": "ok",
+      "back": "In order from newest"
+    },
+    "done.sort.ended_oldest": {
+      "hash": "59c74dafcbb69cd1",
+      "meaning": "813c36ccfca803d3",
+      "review": "ok",
+      "back": "In order from oldest"
+    },
+    "done.sort.largest": {
+      "hash": "f1cdac295002122f",
+      "meaning": "1edfe7d0e90f3751",
+      "review": "ok",
+      "back": "In descending size order"
+    },
+    "done.sort.name": {
+      "hash": "110bc2494b4e36d1",
+      "meaning": "3b6576b62fb03802",
+      "review": "ok",
+      "back": "In name order"
     },
     "queue.speed": {
       "hash": "3d3d41cccbfb01e3",

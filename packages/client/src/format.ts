@@ -27,6 +27,16 @@ export const timeParams = (lang: string, now: number, params: unknown): Record<s
 export const formatDateTime = (lang: string, iso: string) =>
   new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
 
+/** A day alone, such as "Nov 14", with its year unless it is `now`'s. */
+export const formatDay = (lang: string, iso: string, now: number) => {
+  const at = new Date(iso);
+  return new Intl.DateTimeFormat(lang, {
+    month: "short",
+    day: "numeric",
+    ...(at.getFullYear() === new Date(now).getFullYear() ? {} : { year: "numeric" }),
+  }).format(at);
+};
+
 const relative = (lang: string, diff: number) => {
   const rtf = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
   // Each unit as long as its rounded count stays under the next unit's

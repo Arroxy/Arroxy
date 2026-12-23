@@ -399,6 +399,13 @@
       "week": "Últimos 7 días",
       "month": "Últimos 30 días"
     },
+    "sortLabel": "Ordenar por",
+    "sort": {
+      "ended": "Más recientes primero",
+      "ended_oldest": "Más antiguas primero",
+      "largest": "Más grandes primero",
+      "name": "Nombre"
+    },
     "today": "Hoy",
     "yesterday": "Ayer",
     "images": "{count, plural, one {# imagen} many {# de imágenes} other {# imágenes}} · {size}",
@@ -438,7 +445,7 @@
     "siteLine": "{count, plural, one {# descarga} many {# de descargas} other {# descargas}} · última: {when}",
     "siteCount": "{count, plural, one {# descarga} many {# de descargas} other {# descargas}}",
     "latestOn": "{day}, {time}",
-    "footer": "Las descargas más antiguas se cargan al desplazarte · {count, number} en total",
+    "footer": "Aparecen más descargas al desplazarte · {count, number} en total",
     "footerAll": "{count, number} en total",
     "goDownloads": "Ir a Descargas"
   },

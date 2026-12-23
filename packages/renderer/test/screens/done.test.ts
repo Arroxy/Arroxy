@@ -907,7 +907,7 @@ test("inside a site few downloads on nearly as many days drop their day headings
   await expect(grid.getByText("Yesterday")).toBeVisible();
 });
 
-test("each day's heading counts that day's downloads, and Done ends with how many it holds in all, saying older ones load as the list is scrolled until they are all read", async () => {
+test("each day's heading counts that day's downloads, and Done ends with how many it holds in all, saying more load as the list is scrolled until they are all read", async () => {
   const { page } = await journeyOnOneDay(browser, "done-days");
   const grid = await done(page);
   await expect(grid.getByRole("row")).toHaveText([
@@ -923,7 +923,7 @@ test("each day's heading counts that day's downloads, and Done ends with how man
   const big = await done(many.page);
   await expect(big.getByRole("row").first()).toHaveText(/^(Today|Yesterday)105$/);
   await expect(
-    many.page.getByText("Older downloads load as you scroll · 105 in all", { exact: true }),
+    many.page.getByText("More downloads load as you scroll · 105 in all", { exact: true }),
   ).toBeVisible();
   await big.evaluate((g) => {
     const scroller = [g, ...g.querySelectorAll("*")].find((e) => e.scrollHeight > e.clientHeight);
