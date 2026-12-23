@@ -3344,10 +3344,16 @@ const entryOf = (row: Obj, position: number, dump: Dump, route: Route): Entry | 
 interface Cursor {
   readonly position: number;
   readonly id: string;
+  // How many tries in a row YouTube cut short with no row after this one.
+  readonly cuts?: number;
 }
 const cursorOf = (j: Json | undefined): Cursor | undefined =>
   isObj(j) && typeof j["position"] === "number" && typeof j["id"] === "string"
-    ? { position: j["position"], id: j["id"] }
+    ? {
+        position: j["position"],
+        id: j["id"],
+        ...(typeof j["cuts"] === "number" ? { cuts: j["cuts"] } : {}),
+      }
     : undefined;
 
 // The position range the walk's filters keep, which `--playlist-items`
@@ -3566,6 +3572,14 @@ const bareTracksResolved = <R extends { readonly entry: Entry }>(
     });
   });
 
+// What yt-dlp says once a page of YouTube's came back without its data at
+// every try (youtube/_base.py, `_extract_response`): it then ends the list
+// there, as at its end, and exits 0.
+const CUT_SHORT = /^WARNING: .*Incomplete data received(?!.*Retrying)/;
+// The tries in a row that may be cut short at one row before the list is
+// taken to end there, since a list's last page may always come so.
+const CUTS = 4;
+
 // Lists a link through the report, or probes the item it turns out to be.
 const listProbe = (l: Listing) =>
   Effect.gen(function* () {
@@ -3603,25 +3617,27 @@ const listProbe = (l: Listing) =>
           target,
         ];
         const batch: Array<{ readonly entry: Entry; readonly id: string }> = [];
+        let further = false; // a row came, past the walk's cursor
         let checking = check;
         // yt-dlp pages through the rows before `from` to reach it.
         l.requests.reach(from - 1);
         // `ended`: yt-dlp has exited, so no row follows the batch.  Until
         // then a full batch waits for the row after it, so a list that
         // ends on a full batch still has its last batch marked.
-        const flush = (ended: boolean) =>
+        // `last`: no row follows in the list either.
+        const flush = (ended: boolean, last = ended) =>
           Effect.gen(function* () {
             const rows = yield* bareTracksResolved(
               l,
               spacing,
               batch.splice(0, ended ? batch.length : BATCH),
             );
-            const last = rows.at(-1);
-            if (last === undefined) return;
+            const end = rows.at(-1);
+            if (end === undefined) return;
             const answer = yield* l.report.entries(
               rows.map((r) => r.entry),
-              { position: last.entry.position, id: last.id },
-              ended,
+              { position: end.entry.position, id: end.id },
+              last,
             );
             if (answer === "enough") return yield* Effect.fail(stop("enough"));
           });
@@ -3662,6 +3678,7 @@ const listProbe = (l: Listing) =>
               return yield* Effect.fail(stop("moved"));
             }
             batch.push({ entry, id });
+            further ||= position > (cursor?.position ?? 0);
             if (batch.length > BATCH) yield* flush(false);
           });
         const ran = yield* Effect.scoped(
@@ -3676,10 +3693,27 @@ const listProbe = (l: Listing) =>
             return yield* Effect.fail(classify(ran.stderr, true));
           missingTab = true;
         }
+        const cut =
+          yt?.kind !== "mix" &&
+          header?.changes !== true &&
+          ran.stderr.some((line) => CUT_SHORT.test(line));
+        const cuts = (cursor?.cuts ?? 0) + 1;
+        // Cut short with no row further than the last try's, it goes on from
+        // there at the next one, which the cursor counts.
+        if (cut && !further && cursor !== undefined && cuts < CUTS) {
+          const at = { position: cursor.position, id: cursor.id, cuts };
+          if ((yield* l.report.entries([], at, false)) === "enough") return "enough" as const;
+          return yield* Effect.fail(engineError("unavailable", backoff));
+        }
         // A cursor whose row didn't come at all: the list ended before it.
         if (checking !== undefined) return "moved" as const;
-        return yield* flush(true).pipe(
-          Effect.as("ended" as const),
+        const goesOn = cut && further;
+        return yield* flush(true, !goesOn).pipe(
+          Effect.andThen(
+            goesOn
+              ? Effect.fail(engineError("unavailable", backoff))
+              : Effect.succeed("ended" as const),
+          ),
           Effect.catchTag("stop", () => Effect.succeed("enough" as const)),
         );
       });

@@ -98,7 +98,8 @@ const list = (
   link: string,
   scripts: ReadonlyArray<Script>,
   walk: Walk = { filters: [] },
-  answer: (n: number) => "more" | "enough" = () => "more",
+  answer: (n: number, entries: ReadonlyArray<Entry>, cursor: Json) => "more" | "enough" = () =>
+    "more",
 ) => {
   const { commands, layer } = playback(scripts);
   const headers: Array<ListHeader> = [];
@@ -125,7 +126,7 @@ const list = (
       Effect.sync(() => {
         batches.push({ entries, cursor, ...(last === undefined ? {} : { last }) });
         order.push("entries");
-        return answer(batches.length);
+        return answer(batches.length, entries, cursor);
       }),
   };
   return Effect.gen(function* () {
@@ -157,6 +158,46 @@ const firstCursor = (link: string, rows: ReadonlyArray<object>) =>
       last: r.batches[0]!.entries.at(-1)!.position,
     })),
   );
+
+// Bug: such a list was taken as listed to its end.  Hand-written from
+// yt-dlp's source (youtube/_base.py, `_extract_response`, and `RetryManager`).
+it.effect(
+  "a list YouTube cuts short with pages that lack their data is tried again from its last row, and one cut there four times in a row ends there",
+  () =>
+    Effect.gen(function* () {
+      const said = "[youtube:tab] Incomplete data received.";
+      const stderr = [
+        `WARNING: ${said} Retrying (1/3)...`,
+        `WARNING: ${said} Giving up after 3 retries`,
+      ];
+      const rows = tabRows(30);
+      const whole = yield* list(VIDEOS, [{ stdout: lines(rows), stderr: stderr.slice(0, 1) }]);
+      expect(whole.rows).toHaveLength(30);
+      let cursor = undefined as Json | undefined;
+      let given = 0;
+      const tries: Array<string> = [];
+      while (tries.at(-1) !== "ended" && tries.length < 9) {
+        const shown = cursor === undefined ? rows : fromPosition(rows, 30);
+        const exit = yield* Effect.exit(
+          list(
+            VIDEOS,
+            [{ stdout: lines(shown), stderr }],
+            { filters: [], ...(cursor === undefined ? {} : { cursor }) },
+            (_, entries, at) => {
+              given += entries.length;
+              cursor = at;
+              return "more";
+            },
+          ),
+        );
+        tries.push(exit._tag === "Success" ? "ended" : "again");
+      }
+      expect({ given, tries }).toEqual({
+        given: 30,
+        tries: ["again", "again", "again", "again", "ended"],
+      });
+    }),
+);
 
 it.effect("lists from the top when a cursor's row is no longer at its place", () =>
   Effect.gen(function* () {
