@@ -52,6 +52,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 - [🤝 Contributing](#contributing)
 - [📜 Terms](#terms)
 - [⚖ Licence](#licence)
+- [⭐ Star history](#star-history)
 
 ## <a id="features"></a>✨ What you can do
 
@@ -653,3 +654,12 @@ Arroxy downloads what you point it at. You are responsible for what you download
 ## <a id="licence"></a>⚖ Licence
 
 [GNU AGPL v3 or later](LICENSE).
+
+## <a id="star-history"></a>⭐ Star history
+
+<a href="https://www.star-history.com/?repos=Arroxy%2FArroxy&type=timeline&legend=top-left">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=Arroxy/Arroxy&type=timeline&legend=top-left">
+    <img src="https://api.star-history.com/chart?repos=Arroxy/Arroxy&type=timeline&theme=dark&legend=top-left" alt="Line chart of the stars Arroxy has on GitHub, from its first day to today">
+  </picture>
+</a>

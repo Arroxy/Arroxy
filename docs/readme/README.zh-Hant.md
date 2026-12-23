@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 183c7993c1603d9aec67d3bf8c70ae162a734023. -->
+<!-- Translated from README.md at 42ce063763f357f722c1ecc4c72e34db5d2b873e. -->
 
 <div align="center">
 
@@ -54,6 +54,7 @@
 - [🤝 參與貢獻](#contributing)
 - [📜 使用條款](#terms)
 - [⚖ 授權條款](#licence)
+- [⭐ Star 歷史](#star-history)
 
 ## <a id="features"></a>✨ 能做什麼
 
@@ -598,3 +599,12 @@ Arroxy 只下載您指定的內容。您須為自己下載的內容負責，並�
 ## <a id="licence"></a>⚖ 授權條款
 
 [GNU AGPL v3 或更新版本](../../LICENSE)。
+
+## <a id="star-history"></a>⭐ Star 歷史
+
+<a href="https://www.star-history.com/?repos=Arroxy%2FArroxy&type=timeline&legend=top-left">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=Arroxy/Arroxy&type=timeline&legend=top-left">
+    <img src="https://api.star-history.com/chart?repos=Arroxy/Arroxy&type=timeline&theme=dark&legend=top-left" alt="Arroxy 在 GitHub 上的 Star 數折線圖，從第一天到今天">
+  </picture>
+</a>

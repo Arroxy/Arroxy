@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 183c7993c1603d9aec67d3bf8c70ae162a734023. -->
+<!-- Translated from README.md at 42ce063763f357f722c1ecc4c72e34db5d2b873e. -->
 
 <div align="center">
 
@@ -54,6 +54,7 @@ Arroxy 덕분에 시간을 아꼈다면 ⭐를 눌러 주세요. 다른 사람�
 - [🤝 기여하기](#contributing)
 - [📜 이용 조건](#terms)
 - [⚖ 라이선스](#licence)
+- [⭐ 스타 수 추이](#star-history)
 
 ## <a id="features"></a>✨ 주요 기능
 
@@ -598,3 +599,12 @@ Arroxy는 사용자가 지정한 것을 다운로드합니다. 다운로드하�
 ## <a id="licence"></a>⚖ 라이선스
 
 [GNU AGPL v3 이상](../../LICENSE).
+
+## <a id="star-history"></a>⭐ 스타 수 추이
+
+<a href="https://www.star-history.com/?repos=Arroxy%2FArroxy&type=timeline&legend=top-left">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=Arroxy/Arroxy&type=timeline&legend=top-left">
+    <img src="https://api.star-history.com/chart?repos=Arroxy/Arroxy&type=timeline&theme=dark&legend=top-left" alt="첫날부터 오늘까지 Arroxy가 GitHub에서 받은 스타 수를 보여 주는 꺾은선 그래프">
+  </picture>
+</a>

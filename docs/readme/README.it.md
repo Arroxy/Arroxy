@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 183c7993c1603d9aec67d3bf8c70ae162a734023. -->
+<!-- Translated from README.md at 42ce063763f357f722c1ecc4c72e34db5d2b873e. -->
 
 <div align="center">
 
@@ -54,6 +54,7 @@ Video, musica e altro, da tutti i siti supportati da [yt-dlp](https://github.com
 - [🤝 Contribuire](#contributing)
 - [📜 Condizioni d'uso](#terms)
 - [⚖ Licenza](#licence)
+- [⭐ Storico delle stelle](#star-history)
 
 ## <a id="features"></a>✨ Cosa puoi fare
 
@@ -598,3 +599,12 @@ Arroxy scarica ciò che gli indichi. Sei responsabile di quello che scarichi, de
 ## <a id="licence"></a>⚖ Licenza
 
 [GNU AGPL v3 o successiva](../../LICENSE).
+
+## <a id="star-history"></a>⭐ Storico delle stelle
+
+<a href="https://www.star-history.com/?repos=Arroxy%2FArroxy&type=timeline&legend=top-left">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=Arroxy/Arroxy&type=timeline&legend=top-left">
+    <img src="https://api.star-history.com/chart?repos=Arroxy/Arroxy&type=timeline&theme=dark&legend=top-left" alt="Grafico a linee delle stelle di Arroxy su GitHub, dal primo giorno a oggi">
+  </picture>
+</a>

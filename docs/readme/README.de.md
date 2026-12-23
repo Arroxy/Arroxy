@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 183c7993c1603d9aec67d3bf8c70ae162a734023. -->
+<!-- Translated from README.md at 42ce063763f357f722c1ecc4c72e34db5d2b873e. -->
 
 <div align="center">
 
@@ -54,6 +54,7 @@ Videos, Musik und mehr von jeder Website, die [yt-dlp](https://github.com/yt-dlp
 - [🤝 Mitwirken](#contributing)
 - [📜 Nutzungsbedingungen](#terms)
 - [⚖ Lizenz](#licence)
+- [⭐ Sterne im Zeitverlauf](#star-history)
 
 ## <a id="features"></a>✨ Was Sie damit tun können
 
@@ -598,3 +599,12 @@ Arroxy lädt herunter, was Sie ihm vorgeben. Sie sind selbst dafür verantwortli
 ## <a id="licence"></a>⚖ Lizenz
 
 [GNU AGPL v3 oder neuer](../../LICENSE).
+
+## <a id="star-history"></a>⭐ Sterne im Zeitverlauf
+
+<a href="https://www.star-history.com/?repos=Arroxy%2FArroxy&type=timeline&legend=top-left">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=Arroxy/Arroxy&type=timeline&legend=top-left">
+    <img src="https://api.star-history.com/chart?repos=Arroxy/Arroxy&type=timeline&theme=dark&legend=top-left" alt="Liniendiagramm der Sterne von Arroxy auf GitHub, vom ersten Tag bis heute">
+  </picture>
+</a>

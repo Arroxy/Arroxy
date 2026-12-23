@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 183c7993c1603d9aec67d3bf8c70ae162a734023. -->
+<!-- Translated from README.md at 42ce063763f357f722c1ecc4c72e34db5d2b873e. -->
 
 <div align="center">
 
@@ -54,6 +54,7 @@
 - [🤝 Участь у розробці](#contributing)
 - [📜 Умови](#terms)
 - [⚖ Ліцензія](#licence)
+- [⭐ Історія зірок](#star-history)
 
 ## <a id="features"></a>✨ Можливості
 
@@ -598,3 +599,12 @@ Arroxy завантажує те, на що ви йому вкажете. Ви �
 ## <a id="licence"></a>⚖ Ліцензія
 
 [GNU AGPL версії 3 або новішої](../../LICENSE).
+
+## <a id="star-history"></a>⭐ Історія зірок
+
+<a href="https://www.star-history.com/?repos=Arroxy%2FArroxy&type=timeline&legend=top-left">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=Arroxy/Arroxy&type=timeline&legend=top-left">
+    <img src="https://api.star-history.com/chart?repos=Arroxy/Arroxy&type=timeline&theme=dark&legend=top-left" alt="Лінійний графік кількості зірок Arroxy на GitHub від першого дня до сьогодні">
+  </picture>
+</a>

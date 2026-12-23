@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 183c7993c1603d9aec67d3bf8c70ae162a734023. -->
+<!-- Translated from README.md at 42ce063763f357f722c1ecc4c72e34db5d2b873e. -->
 
 <div align="center">
 
@@ -54,6 +54,7 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 - [🤝 Katkıda bulunma](#contributing)
 - [📜 Koşullar](#terms)
 - [⚖ Lisans](#licence)
+- [⭐ Yıldız geçmişi](#star-history)
 
 ## <a id="features"></a>✨ Neler yapabilirsiniz?
 
@@ -598,3 +599,12 @@ Arroxy, ona gösterdiğiniz şeyi indirir. İndirdiklerinizden, her sitenin koş
 ## <a id="licence"></a>⚖ Lisans
 
 [GNU AGPL v3 veya üstü](../../LICENSE).
+
+## <a id="star-history"></a>⭐ Yıldız geçmişi
+
+<a href="https://www.star-history.com/?repos=Arroxy%2FArroxy&type=timeline&legend=top-left">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=Arroxy/Arroxy&type=timeline&legend=top-left">
+    <img src="https://api.star-history.com/chart?repos=Arroxy/Arroxy&type=timeline&theme=dark&legend=top-left" alt="Arroxy'nin GitHub'daki yıldız sayısını ilk günden bugüne gösteren çizgi grafik">
+  </picture>
+</a>
