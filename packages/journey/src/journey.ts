@@ -33,6 +33,7 @@ import {
   differing,
   fingerprint,
   type OldArroxy,
+  type OldDownloads,
   SIGNED_IN,
   type Staged,
   stage,
@@ -99,6 +100,14 @@ export interface Options {
   // waits until a new terminal finds it, as a user's terminal opened after
   // the first start does.  The report has that step only with this set.
   readonly command?: boolean;
+  // The machine emulates the package's processor, as Rosetta does.  The core
+  // is then silent for longer than its limit on a look at a file at its first
+  // start, so the import's own count may leave out the old download whose file
+  // is gone, which the core finds soon after.  Only with this set does the
+  // import step take a count of none; the `window` step demands as ever that
+  // Done says which download's files are missing.  It goes once the count
+  // waits for the look.
+  readonly emulated?: boolean;
 }
 
 export type StepName =
@@ -424,13 +433,35 @@ const tasksOf = (s: Session) =>
     (page) => (page as { records: ReadonlyArray<unknown> }).records.length,
   );
 
+/**
+ * Whether the import's own count `came` has all of `old`, whose one
+ * `missing` file it says is gone; on an `emulated` machine it may leave
+ * that one out (`Options`).
+ */
+export const allCounted = (
+  old: OldDownloads,
+  came:
+    | { readonly finished: number; readonly unfinished: number; readonly missing: number }
+    | undefined,
+  emulated: boolean,
+): boolean =>
+  came?.finished === old.finished.length &&
+  came.unfinished === old.unfinished.length &&
+  (came.missing === 1 || (emulated && came.missing === 0));
+
 // Answers the question about old Arroxy, with everything it offers or, to
 // `leave` it behind, with nothing, and says what came over and what stayed
 // behind.  Fails unless the notice asked, the answer was taken, something
 // came, and of `staged`'s downloads and sign-ins all did.  It is the second
 // question where the user had `had` downloads by then: before the answer
 // they still have those alone and no sign-in, or it came unasked.
-const importAll = (data: string, staged: Staged, had: number | undefined, leave: boolean) =>
+const importAll = (
+  data: string,
+  staged: Staged,
+  had: number | undefined,
+  leave: boolean,
+  emulated: boolean,
+) =>
   Effect.scoped(
     Effect.gen(function* () {
       const s = yield* connect(data, CLIENT);
@@ -551,10 +582,7 @@ const importAll = (data: string, staged: Staged, had: number | undefined, leave:
       const old = staged.downloads;
       const allCame =
         old === undefined ||
-        (downloads?.state === "done" &&
-          downloads.came?.finished === old.finished.length &&
-          downloads.came.unfinished === old.unfinished.length &&
-          downloads.came.missing === 1);
+        (downloads?.state === "done" && allCounted(old, downloads.came, emulated));
       const signedIn =
         !staged.signIns ||
         (signIns?.state === "done" &&
@@ -1011,7 +1039,10 @@ export const journey = (o: Options): Effect.Effect<Report> =>
           ? skipped("import", "ready failed")
           : saved?.verdict === "failed"
             ? skipped("import", "saved failed")
-            : yield* step("import", importAll(o.data, staged!, held?.tasks.length, leave));
+            : yield* step(
+                "import",
+                importAll(o.data, staged!, held?.tasks.length, leave, o.emulated === true),
+              );
 
     // The app a user next opens, now with its window: what came is there to
     // see, once, and nothing is asked again.

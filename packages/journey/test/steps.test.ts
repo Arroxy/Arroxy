@@ -1,7 +1,7 @@
 // A step's limit, on a clock the test sets: a step that never ends fails
 // rather than hang the journey.  Its limit is its own, or the run's step
 // limit when that is shorter, and the download's wait for the core fits
-// inside it.
+// inside it.  And the rule for what an import must count.
 
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -9,7 +9,7 @@ import * as path from "node:path";
 import { expect, it, onTestFinished } from "@effect/vitest";
 import { Duration, Effect, Fiber } from "effect";
 import { TestClock } from "effect/testing";
-import { deliveredOf, downloadStep, timed } from "../src/journey.ts";
+import { allCounted, deliveredOf, downloadStep, timed } from "../src/journey.ts";
 
 it.effect(
   "a step that never ends fails timed_out once its own limit, or the run's shorter step limit, has passed, and not before",
@@ -111,4 +111,20 @@ it.effect(
         yield* deliveredOf(done({ required: true, state: "delivered", files: [file] })),
       ).toEqual([{ path: file, size: 3 }]);
     }),
+);
+
+it.each([
+  ["all, with the gone file", { finished: 4, unfinished: 2, missing: 1 }, true, true],
+  ["all, but no gone file", { finished: 4, unfinished: 2, missing: 0 }, false, true],
+  ["all, with two gone files", { finished: 4, unfinished: 2, missing: 2 }, false, false],
+  ["one finished fewer", { finished: 3, unfinished: 2, missing: 1 }, false, false],
+  ["one unfinished fewer", { finished: 4, unfinished: 1, missing: 0 }, false, false],
+  ["nothing", undefined, false, false],
+])(
+  "an import that counts %s: whether that is all of 4 finished downloads, one of them gone, and 2 unfinished, and whether it is on an emulated machine",
+  (_, came, all, emulated) => {
+    const old = { finished: ["a", "b", "c", "d"], unfinished: ["e", "f"], missing: "d" };
+    expect(allCounted(old, came, false)).toBe(all);
+    expect(allCounted(old, came, true)).toBe(emulated);
+  },
 );

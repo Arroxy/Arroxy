@@ -1247,6 +1247,30 @@ describe("step 2 and the uninstall on a clean machine", () => {
     expect(m.holder()).toBeDefined();
   });
 
+  it("step 4 tells the journey it is emulated on the x64 Mac package alone, and its row says so when the import's count left the gone file out", async () => {
+    candidate();
+    // The same report with none counted, which only an emulated journey passes.
+    const late = JSON.parse(
+      JSON.stringify(passingOld).replace('"missing":1', '"missing":0'),
+    ) as object;
+    const run = async (file: string, machine: string, report: object) => {
+      const m = fakeMachine({ report });
+      await gate("step4", fakeForgejo(), { args: [file], machine: { [machine]: m.machine } });
+      return {
+        told: m.journeys.at(-1)?.includes("--emulated"),
+        note: ended(`4/${file}`)?.note ?? "",
+      };
+    };
+    const mac = await run("a.dmg", "mac-x64", late);
+    expect(mac.told).toBe(true);
+    expect(mac.note).toContain(
+      "(0 with no file, which an emulated core's look at a file can miss; Done says",
+    );
+    const linux = await run("a.AppImage", "linux-x64", passingOld);
+    expect(linux.told).toBe(false);
+    expect(linux.note).toContain("(1 with no file) and");
+  });
+
   it("on the x64 Mac package steps 2 and 4 wait while this Mac's load is 10 or more, at most an hour, run the app once in Node mode before the journey, and the row says both; other packages do neither", async () => {
     const file = candidate();
     const app = `/home/gate/${inWork("app")}/arroxy`;

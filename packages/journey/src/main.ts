@@ -3,6 +3,7 @@
 //
 //   ELECTRON_RUN_AS_NODE=1 <app binary> journey.mjs [--attach] [--data <folder>] [--link <url>]
 //     [--wait-update] [--step-limit <seconds>] [--app-log <file>] [--report <file>] [--leave-running]
+//     [--emulated]
 //     [--old-arroxy <settings.json> [--old-queue <queue.json>] [--old-cookies <Cookies>]]
 //     [--saved-database <version.db> [--answered everything|startFresh]] [--expect-command yes|no]
 //   ELECTRON_RUN_AS_NODE=1 <app binary> journey.mjs --cold without-core|with-core
@@ -45,6 +46,8 @@
 // `--expect-command yes` adds the `command` step, which waits after ready
 // until a new terminal finds the `arroxy` command the app's start puts on
 // the PATH.
+// `--emulated` says the machine emulates the package's processor, where the
+// import's count may leave out a gone file (`journey.ts`, `Options`).
 // `--cold` runs not the journey but the use-it-cold pass of what a newcomer
 // does with the `arroxy` command (`cold.ts`), whose report it prints or
 // writes the same way; with `with-core` the core must already run.
@@ -63,7 +66,7 @@ import { takeUpdate } from "./take.ts";
 
 const USAGE =
   "usage: ELECTRON_RUN_AS_NODE=1 <app binary> journey.mjs [--attach] [--data <folder>] [--link <url>]" +
-  " [--wait-update] [--step-limit <seconds>] [--app-log <file>] [--report <file>] [--leave-running]" +
+  " [--wait-update] [--step-limit <seconds>] [--app-log <file>] [--report <file>] [--leave-running] [--emulated]" +
   " [--old-arroxy <settings.json> [--old-queue <queue.json>] [--old-cookies <Cookies>]]" +
   " [--saved-database <version.db> [--answered everything|startFresh]] [--expect-command yes|no]\n" +
   "       journey.mjs --cold without-core|with-core --expect-command yes|no [--link <url>] [--report <file>]\n";
@@ -89,6 +92,7 @@ let values: {
   "saved-database"?: string;
   cold?: string;
   "expect-command"?: string;
+  emulated?: boolean;
   "take-update"?: boolean;
   "serve-feed"?: string;
   port?: string;
@@ -113,6 +117,7 @@ try {
       "saved-database": { type: "string" },
       cold: { type: "string" },
       "expect-command": { type: "string" },
+      emulated: { type: "boolean" },
       "take-update": { type: "boolean" },
       "serve-feed": { type: "string" },
       port: { type: "string" },
@@ -217,6 +222,7 @@ const report =
           waitUpdate: values["wait-update"] === true,
           leaveRunning: values["leave-running"] === true,
           command: values["expect-command"] === "yes",
+          emulated: values.emulated === true,
           ...(values["old-arroxy"] === undefined
             ? {}
             : {

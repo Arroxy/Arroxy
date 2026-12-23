@@ -137,7 +137,10 @@
 //                         window and reads there that Done lists the
 //                         finished downloads, Downloads the others paused
 //                         and Sites the sign-in, and checks that the
-//                         folder is unchanged after the quit.  With the
+//                         folder is unchanged after the quit.  On the x64
+//                         Mac package, which runs emulated here, the
+//                         import's own count may leave the gone file out,
+//                         which the row says; Done must still name it.  With the
 //                         candidate's build recorded green; refuses once 4/<file> is
 //                         recorded, and while step 2 holds the machine.
 //                         Holds the machine, makes it fresh, installs and
@@ -1211,6 +1214,9 @@ const survival = (link: ReadonlyArray<string>) =>
 const LOAD_LINE = 10;
 const LOAD_WAIT = 60 * 60_000;
 const LOAD_LOOK = 30_000;
+/** Whether the gate runs package `p` under Rosetta (`emulated`). */
+const translated = (p: Placed | undefined) => p?.os === "mac" && p.arch === "x64";
+
 /**
  * An x64 macOS package runs here under Rosetta on an Apple Silicon Mac,
  * which a real Intel Mac doesn't: the app's first run is translated (20 s
@@ -1228,12 +1234,12 @@ const emulated = async (
   p: Placed | undefined,
   warm?: (args: ReadonlyArray<string>) => { readonly code: number },
 ): Promise<ReadonlyArray<string>> => {
-  if (p?.os !== "mac" || p.arch !== "x64") return [];
+  if (!translated(p)) return [];
   let waited = 0;
   let load = reach.load();
   if (load >= LOAD_LINE)
     console.log(
-      `waiting for this Mac's load (${load.toFixed(1)}) to fall under ${LOAD_LINE} before ${p.file}, at most an hour`,
+      `waiting for this Mac's load (${load.toFixed(1)}) to fall under ${LOAD_LINE} before ${p?.file}, at most an hour`,
     );
   while (load >= LOAD_LINE && waited < LOAD_WAIT) {
     await reach.pause(LOAD_LOOK);
@@ -1520,6 +1526,8 @@ const saidOfOld = (report: Report): ReadonlyArray<string> => {
   )?.sites;
   const seen = step("window");
   if (seen === undefined) throw new Error("the journey didn't look at the app's window");
+  // A window that showed which file is gone, where the import counted none: only an emulated run gets there.
+  const late = downloads?.missing === 0 && seen.verdict === "passed";
   const old = step("old_folder");
   const changed = old?.detail["changed"] as ReadonlyArray<string> | undefined;
   return [
@@ -1530,7 +1538,7 @@ const saidOfOld = (report: Report): ReadonlyArray<string> => {
         : `came: ${came.settings ?? 0} settings, ${came.profiles ?? 0} profiles${came.signInSource === true ? ", the sign-in source" : ""}${
             downloads === undefined
               ? ""
-              : `, ${downloads.finished} finished downloads (${downloads.missing} with no file) and ${downloads.unfinished} unfinished`
+              : `, ${downloads.finished} finished downloads (${downloads.missing} with no file${late ? ", which an emulated core's look at a file can miss; Done says the gone one's files are missing" : ""}) and ${downloads.unfinished} unfinished`
           }${signIns === undefined ? "" : `, sign-ins: ${signIns.map((x) => `${x.site} ${x.state}`).join(", ")}`}`,
     ...(behind !== undefined
       ? []
@@ -1632,16 +1640,16 @@ const freshRun = async (c: Config, reach: Reach, key: string, file: string, o: F
       .at(-1);
     if (app === undefined || app.trim() === "") throw new Error("the install printed no app path");
     stage = "warm-up";
-    extra = await emulated(
-      reach,
-      (packages as ReadonlyArray<Placed>).find((p) => p.file === file),
-      (more) => m.attempt(inWork(script("node")), [app.trim(), ...more]),
+    const placed = (packages as ReadonlyArray<Placed>).find((p) => p.file === file);
+    extra = await emulated(reach, placed, (more) =>
+      m.attempt(inWork(script("node")), [app.trim(), ...more]),
     );
     stage = "journey";
     const { code, output } = m.attempt(inWork(script("node")), [
       app.trim(),
       inWork(JOURNEY),
       ...o.argv(name),
+      ...(o.withOld === true && translated(placed) ? ["--emulated"] : []),
       ...link,
       "--report",
       REPORT,
