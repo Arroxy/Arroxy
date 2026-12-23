@@ -63,6 +63,9 @@ const things = [
   "audio_only",
   "convert",
   "sponsorblock",
+  // A report sent about one download, and one sent with links of downloads.
+  "report_download",
+  "report_links",
 ] as const;
 type Thing = (typeof things)[number];
 
@@ -188,16 +191,22 @@ export const usesOf = (c: Call): ReadonlyArray<string> => {
     (c.method === "add" && facts["lookUp"] !== true && objOf(p["choices"])["*"] === "ask")
       ? ["choose_first"]
       : [];
-  if (c.client === "cli") return ["used", "cli", ...chose];
-  if (c.client === "mcp") return ["used", "mcp", `agent.${agentOf(c.agent)}`, ...chose];
+  const reports = did.filter((i) => objOf(i["ref"])["_tag"] === "feedback");
+  const reported = [
+    ...(reports.some((i) => objOf(i["ref"])["about"] !== undefined) ? ["report_download"] : []),
+    ...(reports.some((i) => listOf(objOf(i["patch"])["links"]).length > 0) ? ["report_links"] : []),
+  ];
+  const features = [...chose, ...reported];
+  if (c.client === "cli") return ["used", "cli", ...features];
+  if (c.client === "mcp") return ["used", "mcp", `agent.${agentOf(c.agent)}`, ...features];
   const window = c.client === "renderer" ? ["window"] : [];
   if (c.method === "add") {
     const from = String(facts["from"] ?? "");
     const via = froms.has(from) ? [from] : [];
-    return [...window, ...via].length === 0 ? [] : ["used", ...window, ...via, ...chose];
+    return [...window, ...via].length === 0 ? [] : ["used", ...window, ...via, ...features];
   }
   if (did.length === 0) return [];
-  if (window.length > 0) return ["used", ...window, ...chose];
+  if (window.length > 0) return ["used", ...window, ...features];
   // The shell writes the queue's want only from the tray's Pause and
   // Resume; its other writes, such as Explore's cookies, are its own.
   return c.client === "shell" &&
