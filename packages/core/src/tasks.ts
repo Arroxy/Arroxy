@@ -5521,6 +5521,20 @@ export const makeTasks = (
         ...(siteType === undefined ? {} : { siteType }),
       });
     });
+  // The pick a link's task is stored with as it is added: the type a page
+  // of the site's gave the list the link names, which a core started before
+  // the task's look-up no longer knows.  A list delivered before keeps its
+  // own (`pickOfList`).
+  const pickAtAdd = (input: Obj) =>
+    Effect.gen(function* () {
+      if (input["_tag"] !== "link") return undefined;
+      const r = sites().rules.recognize(String(input["url"]));
+      const list = r._tag === "link" && r.names === "list" ? r.list?.key : undefined;
+      if (list === undefined) return undefined;
+      const type = sites().rules.pageTypeOf(list);
+      if (type === undefined) return undefined;
+      return (yield* library.listType(list)) === undefined ? type : undefined;
+    });
   // A task's first probe found a list: it is active from its walk's start
   // (a look-up's from its answer; `STATE`), its own layer
   // moves to its one home in
@@ -17935,12 +17949,13 @@ export const makeTasks = (
                 Effect.gen(function* () {
                   const now_ = p.taskWant === "now";
                   const own = resolved.each[j]!.own ? resolved.each[j]!.profile : undefined;
+                  const type = picked ?? (yield* pickAtAdd(input));
                   yield* sql`
                   INSERT INTO tasks_tasks (id, add_key, input, input_index, want, want_at, want_device, want_client, added, pin, library_type, turn_order,
                     profile, profile_own, profile_site)
                   VALUES (${id}, ${key}, ${JSON.stringify(input)}, ${i},
                     ${now_ ? "now" : null}, ${now_ ? at : null}, ${now_ ? session.device : null},
-                    ${now_ ? session.client : null}, ${at}, ${pin}, ${picked ?? null},
+                    ${now_ ? session.client : null}, ${at}, ${pin}, ${type ?? null},
                     ${turnOrderOf(i)}, ${own ?? null}, ${own === undefined ? 0 : 1},
                     ${own === undefined ? 0 : 1})`;
                   // A link naming both is copied while its task takes its

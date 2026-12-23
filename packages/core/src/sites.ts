@@ -2097,6 +2097,8 @@ const readerOf = (o: { readonly fixture: boolean }) => {
     if (podcasts.size >= 10_000) podcasts.delete(podcasts.values().next().value!);
     podcasts.add(`${key.site}\0${key.id}`);
   };
+  const pageTypeOf = (list: ItemKey) =>
+    podcasts.has(`${list.site}\0${list.id}`) ? "podcasts" : undefined;
   const typeOfList = (
     list: ItemKey,
     link: string,
@@ -2108,9 +2110,10 @@ const readerOf = (o: { readonly fixture: boolean }) => {
     };
     // What a podcast's plain link doesn't say, a list of podcasts that
     // holds it or a page that showed it does.
-    return podcasts.has(`${list.site}\0${list.id}`) || holders.some((l) => typeOf(l) === "podcasts")
-      ? "podcasts"
-      : typeOf(link);
+    return (
+      pageTypeOf(list) ??
+      (holders.some((l) => typeOf(l) === "podcasts") ? "podcasts" : typeOf(link))
+    );
   };
   const recognizeOnce = (link: string): Recognized => {
     const read = readLink(link);
@@ -2242,6 +2245,7 @@ const readerOf = (o: { readonly fixture: boolean }) => {
     keyOf,
     readLink,
     recognize,
+    pageTypeOf,
     typeOfList,
     notePodcast,
     shapeOf: shapeOfLink,
@@ -2331,6 +2335,9 @@ export interface SiteRules {
   // in order, each keyed as a link at its host is, with its name and home.
   readonly popular: ReadonlyArray<Required<SiteName>>;
   readonly recognize: (link: string) => Recognized;
+  // The library type a page of the site's gave a list, known only until
+  // this core stops; nothing where none did.
+  readonly pageTypeOf: (list: ItemKey) => string | undefined;
   // The library type the site gives a list, by the link it was added by,
   // the links of the lists that hold it (`holders`) and what the site's
   // pages said of it; nothing where it gives none.
@@ -2407,6 +2414,7 @@ export const siteRules = (o: { readonly fixture: boolean }): SiteRules => {
     names: r.names,
     popular: r.popular,
     recognize: r.recognize,
+    pageTypeOf: r.pageTypeOf,
     typeOfList: r.typeOfList,
     shapeOf: r.shapeOf,
     listKeyOf: r.listKeyOf,
