@@ -90,7 +90,11 @@ const sandbox = () => {
     ...(process.platform === "linux" ? { ELECTRON_DISABLE_SANDBOX: "1" } : {}),
   };
   const data = userDataFolder(process.platform, env, home);
-  onTestFinished(async () => {
+  onTestFinished(async ({ task }) => {
+    // Read before the stop adds to it: a core that never answered says only there how far it got.
+    const log = path.join(data, "daemon.log");
+    if (task.result?.state === "fail" && fs.existsSync(log))
+      console.error(`${log}:\n${fs.readFileSync(log, "utf8").slice(-4000)}`);
     await Effect.runPromiseExit(stop(data, "test"));
     // A folder still held fails the test, and the removal is still tried.
     try {
