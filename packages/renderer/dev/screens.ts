@@ -159,6 +159,21 @@ export const profileEditor = async (p: Page) => {
   await pointAway(p);
 };
 
+/** Profiles on `profile`, its group of choices whose heading starts `group` opened; answers that heading. */
+export const editorGroup = async (p: Page, profile: string, group: string) => {
+  await sidebar(p)
+    .getByRole("button", { name: /^Profiles/ })
+    .click();
+  await p.getByRole("option", { name: new RegExp(`^${profile}`) }).click();
+  await p
+    .locator("main")
+    .getByRole("button", { name: new RegExp(`^${group}\\b`) })
+    .click();
+  const heading = await headed(p, group);
+  await scrolledTo(heading);
+  return heading;
+};
+
 /** A drawing course's question, two of its chapters picked: the first, and Shift on the last. */
 export const chaptersPicked = async (p: Page) => {
   await chooseVideo(p, readmeAsked.part.title);

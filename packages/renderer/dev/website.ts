@@ -1,49 +1,59 @@
 // The pictures of the app on arroxy.com, as PNG at twice their pixels: the
 // site's own script (arroxy-site, scripts/build_assets.py) runs this, scales
-// them, crops its thumbnails and names each language as the site does.
+// them and names each language as the site does.
 //
 //   node packages/renderer/dev/website.ts <folder> [--lang <language>,...] [<shot>...]
 //
-// Writes <folder>/<language>/<shot>.png, dark, in English or each language
-// named: the whole window in its frame, what its row of the page speaks of
-// lit, without a shadow, which the page casts.
+// Writes <folder>/<language>/<shot>-<light|dark>.png in English or each
+// language named, since the page shows the pictures of its reader's theme: the
+// whole window in its frame, nothing dimmed, since dimming looks like a smudge
+// on the page's flat ground, and without a shadow, which the page casts.
 
 import * as fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { buildRenderer } from "@arroxy/dev/app";
-import { readme, readmeAsked } from "@arroxy/dev/catalog";
+import { readmeAsked } from "@arroxy/dev/catalog";
 import { launch } from "../test/screens/window.ts";
 import {
+  askedAt,
+  chaptersPicked,
+  editorGroup,
   explore,
   EXPLORE_WIDTH,
   pasteInList,
-  askedAt,
-  profilePerLesson,
   profileEditor,
-  chaptersPicked,
+  profilePerLesson,
 } from "./screens.ts";
-import { held, languagesNamed, over, pointAway, row, type Shot, takeAll } from "./shots.ts";
+import {
+  held,
+  languagesNamed,
+  pointAway,
+  schemes,
+  scrolledTo,
+  type Shot,
+  takeAll,
+} from "./shots.ts";
 
-// The page shows a picture about 470 pixels wide, so its window is the
-// narrowest its words fit in.
-const windowSize = { width: 640, height: 560 };
-// The page's first picture lays its two windows over each other, so they share one shape.
-const front = (width: number) => ({ width, height: Math.round(width * 0.8425) });
+// The page draws most pictures 660 pixels wide at most, so the window of a shot
+// with no size of its own is the narrowest its words fit in.
+const windowSize = { width: 640, height: 600 };
 
 /** Each shot by the name the site gives it. */
 const shots: Record<string, Shot> = {
-  "home-screen": { size: front(680), alone: true, to: pasteInList },
-  "explore-browsing": { size: front(EXPLORE_WIDTH), to: explore },
-  "downloading-in-parallel": { size: { width: 640, height: 730 }, to: async () => {} },
-  // One row of the queue, which the page lays over its first picture.
-  "download-row": {
-    cut: true,
-    size: { width: 750, height: 760 },
-    to: async (p) => over(await held(row(p, readme.runningList.title))),
+  // The page's first picture, and the one it has instead on a phone, too
+  // narrow for the sidebar.  Each height ends the window between two rows.
+  main: {
+    size: { width: 1000, height: 666 },
+    alone: true,
+    sidebar: true,
+    to: pasteInList,
   },
+  "home-screen": { size: { width: 680, height: 526 }, alone: true, to: pasteInList },
+  "explore-browsing": { size: { width: EXPLORE_WIDTH, height: 851 }, to: explore },
+  "downloading-in-parallel": { size: { width: 640, height: 730 }, to: async () => {} },
   "profile-editor": { size: { width: 766, height: 800 }, to: profileEditor },
-  "per-item-playlist-profiles": { size: { width: 640, height: 600 }, to: profilePerLesson },
+  "per-item-playlist-profiles": { to: profilePerLesson },
   "8k-hdr-video": {
     scenario: "readme-asks",
     size: { width: 766, height: 640 },
@@ -55,35 +65,30 @@ const shots: Record<string, Shot> = {
     size: { width: 640, height: 700 },
     to: chaptersPicked,
   },
-  // The sound's languages, listed.
-  "multi-lang-audio-support": {
-    scenario: "readme-asks",
+  // The kinds of file Audio only can save, listed, MP3 picked.
+  "audio-only-mp3": {
+    alone: true,
+    size: { width: 766, height: 494 },
     to: async (p) => {
-      const lights = await askedAt(p, readmeAsked.sound.title, "Sound");
-      const languages = await held(
-        p.locator("[data-pane] button").filter({ hasText: "English · Original" }),
-      );
-      const open = (yes: boolean) =>
-        p.waitForFunction(([e, now]) => e.getAttribute("aria-expanded") === now, [
-          languages,
-          String(yes),
-        ] as const);
+      const group = await editorGroup(p, "Audio only", "File types");
+      const type = p.getByRole("combobox", { name: "Audio file type" });
+      await type.click();
+      await p.getByRole("option", { name: "MP3" }).click();
+      const field = await held(type);
+      // At the top of the profiles' list, so Audio only is in sight in a window this short.
+      const topRow = await held(p.getByRole("option", { name: /^1080p for TVs/ }));
+      const mp3 = p.getByRole("option", { name: "MP3" });
       return async () => {
-        // Closed first when the language before left it open: it lies where it opened.
-        if ((await languages.getAttribute("aria-expanded")) === "true")
-          await p.keyboard.press("Escape");
-        await open(false);
-        const sound = await lights();
-        await languages.click();
-        await open(true);
-        await pointAway(p);
-        const list = await languages.evaluate((e) =>
-          document
-            .getElementById(e.getAttribute("aria-controls")!)!
-            .getBoundingClientRect()
-            .toJSON(),
-        );
-        return { ...sound, height: Math.max(sound.height, list.y + list.height - sound.y) };
+        // Closed first when the language before left it open.
+        if (await mp3.isVisible()) await p.keyboard.press("Escape");
+        await mp3.waitFor({ state: "hidden" });
+        await scrolledTo(group);
+        await scrolledTo(topRow);
+        // By key, the pointer away: the list opens under a pointer on its
+        // field, and moving that off again can clear the picked row's highlight.
+        await p.mouse.move(0, 0);
+        await field.press("Enter");
+        await p.waitForFunction((e) => e === document.activeElement, await held(mp3));
       };
     },
   },
@@ -119,12 +124,13 @@ try {
     browser,
     Object.entries(shots).filter(([n]) => only.length === 0 || only.includes(n)),
     {
-      themes: ["dark"],
+      themes: schemes,
       languages: languagesNamed(values.lang.split(",").filter((l) => l !== "")),
       size: windowSize,
       shadow: false,
-      save: async (name, _, language, png) => {
-        const file = path.join(folder, language, `${name}.png`);
+      dim: false,
+      save: async (name, scheme, language, png) => {
+        const file = path.join(folder, language, `${name}-${scheme}.png`);
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, png);
         console.log(file);

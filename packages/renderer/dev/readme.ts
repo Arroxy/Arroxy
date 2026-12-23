@@ -47,6 +47,7 @@ import {
   chaptersPicked,
   choose,
   chooseVideo,
+  editorGroup,
   explore,
   EXPLORE_WIDTH,
   lessons,
@@ -91,22 +92,6 @@ const QUALITY = 0.85;
 // The app's narrowest window: the card's front window, and the shortcut
 // picture's row, so it fits beside the keys.
 const narrow = { width: 640, height: 700 };
-
-// Profiles on `profile`, its group of choices whose heading starts `group`
-// opened; answers that heading.
-const editorGroup = async (p: Page, profile: string, group: string) => {
-  await sidebar(p)
-    .getByRole("button", { name: /^Profiles/ })
-    .click();
-  await p.getByRole("option", { name: new RegExp(`^${profile}`) }).click();
-  await p
-    .locator("main")
-    .getByRole("button", { name: new RegExp(`^${group}\\b`) })
-    .click();
-  const heading = await headed(p, group);
-  await scrolledTo(heading);
-  return heading;
-};
 
 // H.265 picked among the choices shown, and converting when the site doesn't
 // have it, which a codec other than Best shows, turned on; answers those rows

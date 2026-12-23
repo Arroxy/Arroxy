@@ -4,8 +4,9 @@
 // app's languages: the shot is reached in English, whose words find it, and
 // the window then changes language in place, as it does when a person picks
 // one in Settings.  A picture shows the whole window in its system's frame
-// (frame.ts), its sidebar collapsed, and where it is about one part of the
-// window, that part lit and the rest dimmed.
+// (frame.ts), its sidebar collapsed unless the shot shows it, and where it is
+// about one part of the window, that part lit and the rest dimmed, unless the
+// caller wants nothing dimmed.
 
 import * as fs from "node:fs";
 import path from "node:path";
@@ -241,7 +242,11 @@ const layMac = (p: Page, side: Side) =>
     height: BUTTONS.height,
   });
 
-/** The window on `scheme`, moved to `shot`, in its frame, its `shadow` around it, as a PNG in each of `languages`. */
+/**
+ * The window on `scheme`, moved to `shot`, in its frame, its `shadow` around
+ * it, as a PNG in each of `languages`; what the shot doesn't light dimmed,
+ * unless `dim` is false.
+ */
 export const take = async (
   b: Browser,
   up: Up,
@@ -251,10 +256,12 @@ export const take = async (
     languages = ["en"],
     size,
     shadow = true,
+    dim = true,
   }: {
     readonly languages?: ReadonlyArray<string>;
     readonly size: Size;
     readonly shadow?: boolean;
+    readonly dim?: boolean;
   },
 ): Promise<ReadonlyMap<string, Buffer>> => {
   const viewport = shot.size ?? size;
@@ -309,7 +316,7 @@ export const take = async (
               scale: SCALE,
               shadow,
               side,
-              ...(lit ? { lit } : {}),
+              ...(lit && dim ? { lit } : {}),
             }),
       );
     }
@@ -410,6 +417,7 @@ export const takeAll = async (
     readonly languages: ReadonlyArray<string>;
     readonly size: Size;
     readonly shadow?: boolean;
+    readonly dim?: boolean;
     readonly save: (name: string, scheme: Scheme, language: string, png: Buffer) => Promise<void>;
     readonly last?: (up: Up) => Promise<void>;
   },
