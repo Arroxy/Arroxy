@@ -11,7 +11,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as http from "node:http";
-import type { AddressInfo } from "node:net";
+import type { AddressInfo, Socket } from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -505,12 +505,15 @@ it("behind a proxy that asks for an account, Explore's ad blocker asks for its l
     }),
   );
   await new Promise<void>((ok) => proxy.listen(0, "127.0.0.1", ok));
-  // `close` waits for every open socket, the app's tunnel included.
+  // `close` waits for every open socket, and `closeAllConnections` leaves out
+  // the app's tunnels, which it holds open as long as it likes.
+  const sockets = new Set<Socket>();
+  proxy.on("connection", (s) => sockets.add(s));
   onTestFinished(
     () =>
       new Promise<void>((ok) => {
         proxy.close(() => ok());
-        proxy.closeAllConnections();
+        for (const s of sockets) s.destroy();
       }),
   );
   const { port } = proxy.address() as AddressInfo;
