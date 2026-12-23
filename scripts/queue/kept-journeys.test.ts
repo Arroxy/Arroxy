@@ -1,7 +1,17 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { SCENARIOS, SHARDS } from "../../packages/renderer/test/screens/pseudo.ts";
 import { KEPT, keptLine } from "./kept-journeys.ts";
+
+const source = (file: string) =>
+  readFileSync(new URL(`../../packages/renderer/test/screens/${file}`, import.meta.url), "utf8");
+
+// The walks' scenarios and how many files share them, read from their source:
+// importing it would bring the renderer's types into the scripts'.
+const walks = source("pseudo.ts");
+const SCENARIOS = [
+  ...(/SCENARIOS = \[([^\]]+)\]/.exec(walks)?.[1] ?? "").matchAll(/"([^"]+)"/g),
+].map((m) => m[1]);
+const SHARDS = Number(/SHARDS = (\d+)/.exec(walks)?.[1]);
 
 const test = (file: string, name: string) =>
   ` FAIL  |screens| packages/renderer/test/screens/${file}.test.ts > ${name}`;
@@ -9,10 +19,7 @@ const test = (file: string, name: string) =>
 it("each kept journey names exactly one window test there is", () => {
   const wrong = Object.entries(KEPT).flatMap(([file, starts]) => {
     const walk = /^pseudoX([AB])(\d)$/.exec(file);
-    const text = readFileSync(
-      new URL(`../../packages/renderer/test/screens/${file}.test.ts`, import.meta.url),
-      "utf8",
-    );
+    const text = source(`${file}.test.ts`);
     return starts.flatMap((start) => {
       if (walk !== null) {
         // A walk's tests are made from its scenarios, split over its files.
