@@ -1602,7 +1602,7 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
           }).pipe(Effect.catchTag("Refused", refused)),
       ).pipe(
         Command.withDescription(
-          "Wait until the tasks have ended, need you, or go on by themselves later, as after a yt-dlp update (exit codes: 0 done, 1 failed, 3 needs you, 5 timed out, 6 later)",
+          "Wait until the tasks have ended, need you, or go on by themselves later, as after a yt-dlp update (exit codes: 0 done, 1 failed or cancelled, 3 needs you, 5 timed out, 6 later)",
         ),
       ),
     );

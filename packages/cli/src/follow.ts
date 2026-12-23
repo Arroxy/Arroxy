@@ -54,22 +54,24 @@ const joined = (key: string, parts: ReadonlyArray<string>) =>
 
 // The exit code an add and its wait end with: the first that applies of
 // failed (1), timed out (5), waiting on a person (3), settled while it still
-// waits for what may take hours or weeks (6) and done (0).
+// waits for what may take hours or weeks (6), cancelled or removed, which
+// leave no file (1), and done (0).
 export type Wait = Read<typeof WaitAnswer>;
 
+type Outcome = Read<typeof AddReport>["outcome"];
+const addFailed = (outcome: Outcome | undefined) => outcome === "refused" || outcome === "partial";
+
+// `wait` as `settle` gives it, none when what it waited for was removed;
 // `outcome`: the add's, when the wait follows one.
-export const exitOf = (
-  wait: Wait | undefined,
-  outcome?: Read<typeof AddReport>["outcome"],
-): number => {
-  if (outcome === "refused" || outcome === "partial") return exitCodes.failed;
-  if (wait === undefined) return exitCodes.done;
-  const key = (g: Wait["groups"][number]) => g.key as Obj;
-  if (wait.groups.some((g) => key(g)["state"] === "failed" && g.count > 0)) return exitCodes.failed;
+export const exitOf = (wait: Wait | undefined, outcome?: Outcome): number => {
+  if (addFailed(outcome) || wait === undefined) return exitCodes.failed;
+  const any = (state: string) =>
+    wait.groups.some((g) => (g.key as Obj)["state"] === state && g.count > 0);
+  if (any("failed")) return exitCodes.failed;
   if (!wait.settled) return exitCodes.timedOut;
   if (wait.onPerson.count > 0) return exitCodes.onPerson;
   if (resting(wait).length > 0) return exitCodes.waiting;
-  return exitCodes.done;
+  return any("cancelled") ? exitCodes.failed : exitCodes.done;
 };
 
 // The groups of a settled wait whose tasks haven't ended: they wait on a
@@ -1266,7 +1268,7 @@ export const reportAdded = (
     yield* tellReports;
     const add = report.add as Obj | undefined;
     if (o.noWait || add === undefined) {
-      const code = exitOf(undefined, report.outcome);
+      const code = addFailed(report.outcome) ? exitCodes.failed : exitCodes.done;
       // Nothing added because no input was one Arroxy takes, as text that
       // isn't a link: ends as a mistyped command does.
       const noneTaken =

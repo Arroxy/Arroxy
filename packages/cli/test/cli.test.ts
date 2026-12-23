@@ -1008,6 +1008,22 @@ it("a wait that settles while a download still waits for a newer downloader says
   expect(r.printed).toContain("Waiting for a yt-dlp update.");
 });
 
+it("a wait on a download that is cancelled ends as failed, not as done, so a script that goes on to use its file stops; while others go on, as still going", async () => {
+  const of = { _tag: "task", where: { ids: ["7"] } };
+  const waited = (settled: boolean, ...states: ReadonlyArray<string>) =>
+    run(["task", "wait", "7"], (m) =>
+      m === "wait"
+        ? {
+            settled,
+            groups: states.map((state) => ({ key: { state }, count: 1, of })),
+            onPerson: { count: 0, of, tasks: [] },
+          }
+        : { records: [] },
+    ).then((r) => r.code);
+  expect(await waited(true, "cancelled")).toBe(1);
+  expect(await waited(false, "cancelled", "active")).toBe(5);
+});
+
 it("prints what the core names by code in the client catalog's words, a site or tool by its name, and a code the catalog lacks in the core's own words", async () => {
   // Hand-written: a core whose English differs from the client catalog's,
   // as a rewording or a translation there makes it (ARCHITECTURE.md,
@@ -8632,7 +8648,7 @@ it("task wait on a task the core has none of says so as task show does, and exit
   expect(JSON.parse(json.printed)).toEqual({ type: "refusal", value: refusal });
 });
 
-it("a download removed while its question is asked in a terminal ends the wait that asked it, as it ended before, refusing nothing", async () => {
+it("a download removed while its question is asked in a terminal ends the wait that asked it as failed, since no file comes, refusing nothing", async () => {
   const tasks = { _tag: "task", where: { ids: ["7"] } };
   // Hand-written, as the core answers a wait on a task waiting on its
   // question, then refuses one on the task once removed (calls.ts, WaitAnswer).
@@ -8684,7 +8700,7 @@ it("a download removed while its question is asked in a terminal ends the wait t
       ["Which items to download: ", ""],
     ],
   );
-  expect([r.code, waits]).toEqual([0, 2]);
+  expect([r.code, waits]).toEqual([1, 2]);
   expect(r.printed).not.toContain("No such record");
 });
 
