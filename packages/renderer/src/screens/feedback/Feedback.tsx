@@ -13,7 +13,7 @@
 // Each is drawn again as WebP in the window (image.ts) and the original
 // bytes go nowhere.
 
-import { type DragEvent, useCallback, useEffect, useId, useRef, useState } from "react";
+import { type DragEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Camera, CircleAlert, CircleCheck, Copy, Eye, ImagePlus, Upload, X } from "lucide-react";
 import { APP_LINKS } from "@arroxy/client/appLinks";
 import { fillSlots } from "@arroxy/client/slots";
@@ -28,7 +28,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { useText } from "@/i18n";
 import { bridge } from "@/live/bridge";
 import { Retry } from "@/screens/upgrade/Retry";
-import { type Coded, type FeedbackRead, useStore } from "@/store";
+import { type Coded, type FeedbackRead, type Task, useStore } from "@/store";
+import { CodedText } from "@/components/coded";
+import { titleOf } from "@/view/task";
 import { toBase64, toWebp } from "./image";
 
 // The contract's limit on a message, in characters.
@@ -40,7 +42,8 @@ type Loaded =
   | { readonly _tag: "loading" }
   | { readonly _tag: "absent" }
   | { readonly _tag: "failed" }
-  | { readonly _tag: "ready"; readonly record: FeedbackRead };
+  // `task`: the download the record was read about, where the core still has it.
+  | { readonly _tag: "ready"; readonly record: FeedbackRead; readonly task?: Task };
 
 type Phase =
   | { readonly _tag: "writing" }
@@ -64,6 +67,13 @@ interface Shot {
 export function useFeedbackForm() {
   const s = useStore();
   const [message, setMessage] = useState("");
+  const blank = useRef(true);
+  blank.current = message.trim() === "";
+  // The download the draft is about, by its task's id, and the one the
+  // record shown was read for: while they differ, nothing is sent.
+  const [about, setAbout] = useState<string | undefined>();
+  const [readFor, setReadFor] = useState<string | undefined>();
+  const reads = useRef(0);
   const [contact, setContactText] = useState("");
   // The contact the person wrote or cleared stands over the one the core
   // remembers, until a report goes with it.
@@ -161,16 +171,30 @@ export function useFeedbackForm() {
   // the language changes, on Try again, and when a send finds the report
   // changed since it was read.
   const refresh = useCallback(() => {
-    return s.feedback().then(
-      (record) => {
+    // The last read asked for is the one shown, whichever answers first.
+    const mine = ++reads.current;
+    return Promise.all([
+      s.feedback(about),
+      // Only its card needs the task, so a report goes without one.
+      about === undefined ? undefined : s.getTask(about).catch(() => undefined),
+    ]).then(
+      ([record, task]) => {
+        if (mine !== reads.current) return;
         if (record !== undefined && !contactTouched.current) setContactText(record.contact ?? "");
-        setLoaded(record === undefined ? { _tag: "absent" } : { _tag: "ready", record });
+        setReadFor(about);
+        setLoaded(
+          record === undefined
+            ? { _tag: "absent" }
+            : { _tag: "ready", record, ...(task === undefined ? {} : { task }) },
+        );
       },
-      () => setLoaded({ _tag: "failed" }),
+      () => {
+        if (mine === reads.current) setLoaded({ _tag: "failed" });
+      },
     );
     // Every snapshot of the store reads through the window's one connection.
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- a read needs no newer snapshot
-  }, []);
+  }, [about]);
   const [tries, setTries] = useState(0);
   // The form opening: a failure shown from before gives way to the new read.
   const open = useCallback(() => {
@@ -185,7 +209,7 @@ export function useFeedbackForm() {
   };
 
   const send = () => {
-    if (loaded._tag !== "ready" || phase._tag === "sending") return;
+    if (loaded._tag !== "ready" || readFor !== about || phase._tag === "sending") return;
     // The record's send, as the core composed it, with the form's values in its slots.
     const action = loaded.record.actions.find((a) => a.code === "send_report");
     if (action === undefined) return setPhase({ _tag: "not_sent" });
@@ -207,6 +231,7 @@ export function useFeedbackForm() {
           if (result?.outcome === "sent" && sent !== undefined) {
             const without = result.notices.find((n) => n.code === "feedback_sent_without_images");
             setMessage("");
+            setAbout(undefined);
             contactTouched.current = false;
             clearShots();
             setNote(undefined);
@@ -241,6 +266,20 @@ export function useFeedbackForm() {
     tries,
     phase,
     send,
+    about,
+    /** The record shown is being read again for another download, so nothing can be sent yet. */
+    reading: readFor !== about,
+    /**
+     * The form opening about the download `task`, or about none: a draft
+     * already written keeps the download it is about until another is named.
+     */
+    aim: useCallback((task: string | undefined) => {
+      if (task === undefined && !blank.current) return;
+      setAbout(task);
+      if (task !== undefined) setPhase((p) => (p._tag === "sending" ? p : { _tag: "writing" }));
+    }, []),
+    /** The report isn't about the download after all. */
+    notAbout: () => setAbout(undefined),
     shots,
     encoding,
     note,
@@ -275,6 +314,7 @@ export function Feedback({ form, onClose }: { form: FeedbackForm; onClose: () =>
   const [contents, setContents] = useState(false);
   const [dragging, setDragging] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const words = useRef<HTMLTextAreaElement>(null);
   const ids = useId();
   // Read anew each time the pane opens and when the language changes, so what
   // it shows is current.
@@ -420,7 +460,10 @@ export function Feedback({ form, onClose }: { form: FeedbackForm; onClose: () =>
         )
       }
       actions={
-        <Button onClick={form.send} disabled={blank || sending || form.encoding > 0}>
+        <Button
+          onClick={form.send}
+          disabled={blank || sending || form.reading || form.encoding > 0}
+        >
           {sending ? <Spinner aria-hidden /> : null}
           {x.t(
             sending
@@ -456,14 +499,28 @@ export function Feedback({ form, onClose }: { form: FeedbackForm; onClose: () =>
             {x.t("feedback.shotsDrop")}
           </div>
         ) : null}
+        {form.about !== undefined && loaded.task?.ref.id === form.about ? (
+          <About
+            task={loaded.task}
+            disabled={sending}
+            onDrop={() => {
+              form.notAbout();
+              // Its button goes with it.
+              words.current?.focus();
+            }}
+          />
+        ) : null}
         <div className="flex flex-col gap-1">
           <Textarea
+            ref={words}
             value={form.message}
             maxLength={LONGEST}
             rows={8}
             disabled={sending}
             aria-label={x.t("feedback.message")}
-            placeholder={x.t("feedback.placeholder")}
+            placeholder={x.t(
+              form.about === undefined ? "feedback.placeholder" : "feedback.placeholderAbout",
+            )}
             onChange={(e) => form.setMessage(e.target.value)}
             onPaste={(e) => {
               const pictures = imagesOf(e.clipboardData.files);
@@ -598,6 +655,7 @@ export function Feedback({ form, onClose }: { form: FeedbackForm; onClose: () =>
             {x.t("settings.diagnosticsHint")}
           </span>
         </Hinted>
+        {form.diagnostics ? <Sites sites={record.sites} /> : null}
         {contents ? (
           <div className="flex flex-col gap-3 text-xs">
             <p dir="ltr">
@@ -612,6 +670,7 @@ export function Feedback({ form, onClose }: { form: FeedbackForm; onClose: () =>
             <p className="text-muted-foreground">
               {x.t(form.diagnostics ? "feedback.diagnosticsSent" : "feedback.diagnosticsNotSent")}
             </p>
+            <Recent diagnostics={record.diagnostics} />
             {/* The exact text, as the core would send it. */}
             <Textarea
               readOnly
@@ -625,5 +684,107 @@ export function Feedback({ form, onClose }: { form: FeedbackForm; onClose: () =>
         ) : null}
       </div>
     </Pane>
+  );
+}
+
+/** The failed download a report is about, which its X takes out. */
+function About({
+  task: t,
+  disabled,
+  onDrop,
+}: {
+  task: Task;
+  disabled: boolean;
+  onDrop: () => void;
+}) {
+  const x = useText();
+  return (
+    <div className="flex items-center gap-2 rounded-lg border py-1.5 ps-3 pe-1.5">
+      <CircleAlert className="size-4 shrink-0 text-destructive" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <bdi className="block truncate text-sm">{titleOf(t)}</bdi>
+        {t.state._tag === "failed" ? (
+          <bdi className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">
+            <CodedText kind="failure" c={t.state.failure} />
+          </bdi>
+        ) : null}
+      </span>
+      <Hinted
+        hint={x.t("feedback.notAbout")}
+        side="bottom"
+        render={
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            disabled={disabled}
+            aria-label={x.t("feedback.notAbout")}
+            onClick={onDrop}
+          />
+        }
+      >
+        <X aria-hidden />
+      </Hinted>
+    </div>
+  );
+}
+
+/** The sites the diagnostics name, all of them, where the person sends. */
+function Sites({ sites }: { sites: FeedbackRead["sites"] }) {
+  const x = useText();
+  if (sites === undefined) return null;
+  const names = [
+    ...sites.named.map((site) => x.name.site(site)),
+    ...(sites.others === true ? [x.t("feedback.anotherSite")] : []),
+  ];
+  return (
+    <p className="ps-6 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+      {x.t("feedback.sites", {
+        sites: new Intl.ListFormat(x.lang, { type: "unit" }).format(names),
+      })}
+    </p>
+  );
+}
+
+// What the window reads of the diagnostics' own text, so it tells of nothing the text doesn't hold.
+interface Row {
+  readonly at: string;
+  readonly state: string;
+  readonly site?: string;
+  readonly downloader?: string;
+}
+const rowsOf = (diagnostics: string): ReadonlyArray<Row> => {
+  try {
+    return (JSON.parse(diagnostics) as { readonly recent?: ReadonlyArray<Row> }).recent ?? [];
+  } catch {
+    return [];
+  }
+};
+
+/** The downloads the diagnostics tell of, readable, above their exact text. */
+function Recent({ diagnostics }: { diagnostics: string }) {
+  const x = useText();
+  const heading = useId();
+  const rows = useMemo(() => rowsOf(diagnostics), [diagnostics]);
+  if (rows.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p id={heading} className="text-muted-foreground">
+        {x.t("feedback.recent")}
+      </p>
+      <ol aria-labelledby={heading} className="flex flex-col divide-y rounded-lg border">
+        {rows.map((r, i) => (
+          <li key={i} className="flex flex-wrap gap-x-3 px-3 py-1.5">
+            <span className="grow">
+              {[
+                r.site === undefined ? x.t("feedback.anotherSite") : x.name.site(r.site),
+                ...(r.downloader === undefined ? [] : [x.name.tool(r.downloader)]),
+                x.t("feedback.recentState", { state: r.state }),
+              ].join(" · ")}
+            </span>
+            <span className="text-muted-foreground tabular-nums">{x.dateTime(r.at)}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }

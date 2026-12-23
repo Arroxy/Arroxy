@@ -40,7 +40,7 @@ import {
   endedPost,
 } from "./scenarios/endedDownloads.ts";
 import { failedDownload } from "./scenarios/failedDownload.ts";
-import { feedbackIntake } from "./scenarios/feedbackIntake.ts";
+import { feedbackFailed, feedbackIntake } from "./scenarios/feedbackIntake.ts";
 import {
   firstStart,
   firstStartBritain,
@@ -121,6 +121,7 @@ export const scenarios: Readonly<Record<string, Scenario>> = {
   "first-start-britain": firstStartBritain,
   "first-start-hungarian": firstStartHungarian,
   "feedback-intake": feedbackIntake,
+  "feedback-failed": feedbackFailed,
   "feedback-asked": feedbackAsked,
   "star-asked": starAsked,
   "item-question": itemQuestion,
@@ -293,6 +294,7 @@ export const areas: ReadonlyArray<readonly [area: string, names: ReadonlyArray<s
     "Feedback and usage reports",
     [
       "feedback-intake",
+      "feedback-failed",
       "feedback-asked",
       "star-asked",
       "usage-reports-ask",

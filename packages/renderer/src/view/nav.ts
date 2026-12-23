@@ -44,14 +44,15 @@ export const useGo = () => useContext(GoCtx);
 
 /**
  * The feedback form in the side pane: `open` while it shows, `show`
- * opens it beside whatever screen is up, and `offered` says whether this
+ * opens it beside whatever screen is up, about the failed download with
+ * that task id when given, and `offered` says whether this
  * core takes feedback at all, as the sidebar's Feedback does. It is the
  * window's own, so the actions that mean it, such as the ask's Send
  * feedback, reach it here.
  */
 export const FeedbackCtx = createContext<{
   readonly open: boolean;
-  readonly show: () => void;
+  readonly show: (about?: string) => void;
   readonly offered: boolean;
 }>({
   open: false,

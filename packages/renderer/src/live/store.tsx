@@ -447,8 +447,10 @@ export function useLiveStore(): Store {
       },
       followRef: (of) => l.follow(refName(of), of as object),
       thumbnail: pictures.url,
-      feedback: async () => {
-        const r = await call("get", { ref: { _tag: "feedback" } });
+      feedback: async (about) => {
+        const r = await call("get", {
+          ref: { _tag: "feedback", ...(about === undefined ? {} : { about }) },
+        });
         return (r as { _tag?: unknown })._tag === "absent"
           ? undefined
           : (read(FeedbackRecord, r) as FeedbackRead);

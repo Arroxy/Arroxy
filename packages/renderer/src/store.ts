@@ -404,8 +404,8 @@ export type Store = {
   getAdd: (key: string) => Promise<Add>;
   /** Reads one result as `get` does, its actions as they stand now. */
   getResult: (id: string) => Promise<Result>;
-  /** What a feedback report would carry, as the core shows it; undefined where this core offers no feedback. */
-  feedback: () => Promise<FeedbackRead | undefined>;
+  /** What a feedback report, about the task `about` when given, would carry, as the core shows it; undefined where this core offers no feedback. */
+  feedback: (about?: string) => Promise<FeedbackRead | undefined>;
   /** The import's question after old Arroxy, as the core shows it now; undefined with none open. */
   importQuestion: () => Promise<ImportRead | undefined>;
   /** How to go back to old Arroxy from this install; undefined where this core found no old Arroxy. */

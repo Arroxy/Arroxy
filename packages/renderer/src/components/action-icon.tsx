@@ -13,6 +13,7 @@ import {
   FolderOpen,
   Layers,
   MessageSquare,
+  MessageSquareWarning,
   Pause,
   Play,
   RotateCcw,
@@ -40,6 +41,7 @@ export const actionIcons: Readonly<Record<string, LucideIcon>> = {
   copy_link: Copy,
   open_at_site: ExternalLink,
   send_feedback: MessageSquare,
+  report_download: MessageSquareWarning,
   star_on_github: Star,
   // The actions on a downloaded file, each its choices section's icon where it has one.
   trim: Scissors,

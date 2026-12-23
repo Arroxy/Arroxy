@@ -147,6 +147,37 @@ test("Feedback sends the words written, the diagnostics shown unless unticked, a
   expect(JSON.parse(sent[1] ?? "{}")).not.toHaveProperty("contact");
 });
 
+test("Report this opens the form about a failed download and sends it first, whatever was reported before it, and the sites the last downloads were from show beside Include diagnostics while it is ticked", async () => {
+  const { page: p, scenario, a11y } = await journey(browser, "feedback-failed");
+  const row = (title: string) => p.locator("[role=row][data-key]").filter({ hasText: title });
+  const details = p.getByRole("complementary", { name: "Download details" });
+  const message = p.getByRole("textbox", { name: "Your message" });
+  await row("subtitled").click();
+  await details.getByRole("button", { name: "Report this" }).click();
+  await expect(pane(p)).toContainText("Fixture subtitled");
+  await message.fill("It stops at once");
+  // About an older one instead, from its menu: the words written stay.
+  await row("q002").getByRole("button", { name: /^More/ }).click();
+  await p.getByRole("menuitem", { name: "Report this" }).click();
+  await expect(pane(p)).toContainText("Fixture q002");
+  await expect(pane(p)).not.toContainText("Fixture subtitled");
+  await expect(message).toHaveValue("It stops at once");
+  await p.getByRole("button", { name: "What a report contains" }).click();
+  await a11y("Feedback about a failed download, with what a report contains shown");
+  const sites = pane(p).getByText(/^Your last downloads: /);
+  await expect(sites).toBeVisible();
+  const diagnostics = p.getByRole("checkbox", { name: "Include diagnostics" });
+  await diagnostics.click();
+  await expect(sites).toHaveCount(0);
+  await diagnostics.click();
+  await pane(p).getByRole("button", { name: "Send", exact: true }).click();
+  await expect(p.getByText("Thank you. Your report number is")).toBeVisible();
+  const [sent] = await reports(scenario);
+  expect(JSON.parse(JSON.parse(sent ?? "{}").diagnostics).recent[0]).toMatchObject({
+    code: "path_too_long",
+  });
+});
+
 test("Include diagnostics says in a tooltip what it carries", async () => {
   const { page: p } = await journey(browser, "feedback-intake");
   await entry(p).click();

@@ -252,6 +252,14 @@
       "text": "What happened, or what you'd like? You can paste or drop a screenshot here too.",
       "note": "Grey hint text inside the empty feedback text box, inviting the person to describe a problem or wish. Screenshots can be pasted or dropped into the box."
     },
+    "placeholderAbout": {
+      "text": "What did you do, and what did you expect?",
+      "note": "Grey hint text inside the empty feedback text box when the report is about one failed download, named above the box."
+    },
+    "notAbout": {
+      "text": "Not about this download",
+      "note": "Tooltip and accessible label of the small X button on the failed download shown at the top of the feedback form: the report is then no longer about that download."
+    },
     "left": {
       "text": "{left} left",
       "note": "Small counter under the feedback text box shown when nearing the length limit. {left} is the number of characters the person can still type."
@@ -321,6 +329,14 @@
       "text": "Include diagnostics",
       "note": "Label of a checkbox or switch: when on, technical details about the app and computer are sent along with the feedback."
     },
+    "sites": {
+      "text": "Your last downloads: {sites}",
+      "note": "Line under the Include diagnostics checkbox. {sites} is the list of the sites the person's last downloads were from, which the report names, such as: YouTube, moewalls.com, another site."
+    },
+    "anotherSite": {
+      "text": "another site",
+      "note": "Stands for a download's site that a report doesn't name: the last item of the list of sites the report names, and the start of that download's line, such as: another site · yt-dlp · Failed."
+    },
     "contains": {
       "text": "What a report contains",
       "note": "Button or link that expands a panel listing exactly what data a feedback report contains."
@@ -340,6 +356,14 @@
     "diagnosticsNotSent": {
       "text": "Include diagnostics is off, so none of this is sent. It is what would go if you turned it on:",
       "note": "Lead-in sentence ending in a colon, shown when diagnostics is off: nothing below is sent, but this is what would be sent if switched on."
+    },
+    "recent": {
+      "text": "Your last downloads, without their titles or links:",
+      "note": "Lead-in ending in a colon, above a list of the person's last downloads as a report tells of them: the site, the downloader, how it went and when."
+    },
+    "recentState": {
+      "text": "{state, select, done {Finished} failed {Failed} cancelled {Cancelled} held {Waiting} asking {Waiting for your answer} other {In progress}}",
+      "note": "How one of the last downloads went, at the end of its line in the list of what a report contains, such as: YouTube · yt-dlp · Failed."
     },
     "diagnosticsText": {
       "text": "The diagnostics a report would carry",

@@ -6,8 +6,9 @@
 // that ask for a missing language have this one, where its votes go.
 
 import { Effect } from "effect";
-import { HOST } from "@arroxy/fixture-site/site";
-import type { Scenario } from "../build.ts";
+import { HOST, link } from "@arroxy/fixture-site/site";
+import type { Obj, Scenario } from "../build.ts";
+import { deep } from "./failedDownload.ts";
 
 /** The flag that gives a scenario's daemon the fixture site's stand-in intake. */
 export const intake = ["--feedback-url", `http://${HOST}/feedback`];
@@ -17,4 +18,42 @@ export const feedbackIntake: Scenario = {
   shows: { feedback: true },
   daemon: () => intake,
   build: () => Effect.succeed({ refs: [] }),
+};
+
+/**
+ * What a report about a failed download starts from: one that finished, one
+ * whose failure is the person's to fix (its folder) and one a missing tool
+ * stopped, since a scenario sets up none.
+ */
+export const feedbackFailed: Scenario = {
+  about:
+    "a core that can send feedback, with a download that finished, one that failed on a folder path too long and one that failed on a tool it doesn't have",
+  daemon: () => intake,
+  build: (ctx) =>
+    Effect.gen(function* () {
+      const refs: Array<Obj> = [];
+      for (const [id, choices] of [
+        ["q001", {}],
+        ["q002", { folder: deep }],
+        ["subtitled", {}],
+      ] as const) {
+        const added = yield* ctx.call("add", {
+          profile: "builtin.everything",
+          inputs: [{ _tag: "link", url: link(id) }],
+          choices,
+        });
+        const ref = added["tasks"][0]["ref"] as Obj;
+        yield* ctx.call("wait", { ref });
+        refs.push(ref);
+      }
+      const causes = yield* Effect.forEach(refs, (ref) =>
+        Effect.map(
+          ctx.call("get", { ref }),
+          (r) => (r["state"]?.["failure"]?.["cause"] ?? r["state"]?.["_tag"]) as string,
+        ),
+      );
+      if (causes.join() !== "done,folder,tool")
+        return yield* Effect.fail(new Error(`expected done, folder, tool, got ${causes}`));
+      return { refs };
+    }),
 };

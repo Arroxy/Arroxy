@@ -194,7 +194,7 @@ export function CrashGuard({
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => void told.current.then(pane.show)}
+                    onClick={() => void told.current.then(() => pane.show())}
                   >
                     <MessageSquare aria-hidden />
                     {x.t("crash.feedback")}

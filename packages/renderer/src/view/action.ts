@@ -146,7 +146,7 @@ export function useTellReport() {
  * toast names that copy (`inDownloadsToast`). A
  * write that retried more than one task says how many (`retriedBy`) in a
  * toast. Choose sites opens Sites, Sign in on Sites the site's row there, Send feedback the form in the
- * side pane, and Star on GitHub its page before its call.
+ * side pane, Report this the same form about its download, and Star on GitHub its page before its call.
  */
 export function useAct() {
   const s = useStore();
@@ -204,6 +204,10 @@ export function useAct() {
   ): Promise<WriteReport | undefined> => {
     // The feedback form is the window's own, with no call.
     if (a.code === "send_feedback") return void feedback.show();
+    if (a.code === "report_download") {
+      const about = (a.params as { readonly about?: unknown } | undefined)?.about;
+      return void feedback.show(typeof about === "string" ? about : undefined);
+    }
     // The import's question, which the side pane shows with what to tick.
     if (a.code === "preview_import") return void importPane.show();
     // A folder only the person's own computer can show, so it has no call.

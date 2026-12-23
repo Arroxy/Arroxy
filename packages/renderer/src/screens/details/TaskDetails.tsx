@@ -95,6 +95,9 @@ export type Step = {
  */
 export type Came = "choose" | "before" | "after";
 
+// The failures of a site's own that a downloader may cause, by not reading it.
+const unread = new Set(["not_read", "unsupported_link", "streamed_only", "files_unsupported"]);
+
 /**
  * A task's details. `onAnswered`: opened from a paste's questions, what an
  * answer leads to, such as the next that still asks; focus comes to the pane
@@ -235,6 +238,12 @@ export function TaskDetails({
   const [fix, ...otherFixes] = siteWait ? [] : holdActions;
   const inCard = [fix, ...otherFixes, tryLeads, ...siteFixes, signInToo, tryOwn];
   const retryOwn = failureCard ? own.find((a) => a.code === "retry") : undefined;
+  // Beside the failure where it may be Arroxy's own; where the fix is the
+  // person's, such as a folder or a sign-in, it stays in the menu.
+  const report =
+    failure !== undefined && (failure.cause === "tool" || unread.has(failure.code))
+      ? own.find((a) => a.code === "report_download")
+      : undefined;
   const cardFixes = failureCard
     ? [...(failure?.actions ?? []), ...(retryOwn ? [retryOwn] : [])]
     : [];
@@ -245,7 +254,7 @@ export function TaskDetails({
     ...own.filter((a) => a.deletes),
   ]
     .filter((a, i, all) => all.findIndex((b) => b.code === a.code) === i)
-    .filter((a) => ![...inCard, ...cardFixes].some((c) => c?.code === a.code));
+    .filter((a) => ![...inCard, ...cardFixes].some((c) => c?.code === a.code) && a !== report);
   const [cardFix, ...otherCardFixes] = cardFixes;
   const [main, ...rest] = ordered;
   const help = hold ? x.holdHelp(hold) : undefined;
@@ -281,6 +290,11 @@ export function TaskDetails({
       ends: !!a.deletes,
       disabled: isHeld(a),
     }));
+  const reportButton = report ? (
+    <Button variant="outline" onClick={() => act(report)}>
+      {label(report)}
+    </Button>
+  ) : null;
   const ownFoot: PaneFoot | undefined = main
     ? {
         actions: (
@@ -467,16 +481,19 @@ export function TaskDetails({
               <p className="text-muted-foreground [overflow-wrap:anywhere]">{failureHelp}</p>
             ) : null}
             {triedList}
-            {cardFix ? (
-              <div>
-                <SplitButton
-                  label={named(cardFix)}
-                  onClick={() => act(cardFix)}
-                  disabled={isHeld(cardFix)}
-                  describedBy={describedByHeld(cardFix)}
-                  moreLabel={x.t("pane.more")}
-                  more={more(otherCardFixes)}
-                />
+            {cardFix || report ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {cardFix ? (
+                  <SplitButton
+                    label={named(cardFix)}
+                    onClick={() => act(cardFix)}
+                    disabled={isHeld(cardFix)}
+                    describedBy={describedByHeld(cardFix)}
+                    moreLabel={x.t("pane.more")}
+                    more={more(otherCardFixes)}
+                  />
+                ) : null}
+                {reportButton}
               </div>
             ) : null}
           </div>
@@ -486,9 +503,10 @@ export function TaskDetails({
             role="alert"
           >
             <CircleAlert className="size-4 shrink-0 text-destructive" aria-hidden />
-            <bdi className="min-w-0 [overflow-wrap:anywhere]">
+            <bdi className="min-w-0 flex-1 [overflow-wrap:anywhere]">
               <CodedText kind="failure" c={t.state.failure} />
             </bdi>
+            {reportButton}
           </p>
         ) : siteWait ? (
           <SiteWaitCard

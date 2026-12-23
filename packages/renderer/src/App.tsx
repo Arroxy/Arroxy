@@ -371,30 +371,35 @@ function Frame({
   const feedbackShown = useRef(false);
   const feedbackOpening = useRef(false);
   const hold = form.hold;
-  const openFeedback = useCallback(() => {
-    if (feedbackShown.current || feedbackOpening.current) return;
-    feedbackOpening.current = true;
-    const capture = bridge()?.captureWindow;
-    const shot: Promise<Uint8Array | undefined> =
-      capture === undefined
-        ? Promise.resolve(undefined)
-        : Promise.race([
-            capture().catch(() => undefined),
-            new Promise<undefined>((done) => setTimeout(done, 2000)),
-          ]);
-    void shot.then((png) => {
-      hold(png);
-      feedbackOpening.current = false;
-      setSelected(undefined);
-      setSteps(undefined);
-      setPasteShows(undefined);
-      setImportOpen(false);
-      setGoBackOpen(false);
-      setNotesOpen(false);
-      setActionShown(undefined);
-      setFeedbackOpen(true);
-    });
-  }, [hold]);
+  const aim = form.aim;
+  const openFeedback = useCallback(
+    (about?: string) => {
+      aim(about);
+      if (feedbackShown.current || feedbackOpening.current) return;
+      feedbackOpening.current = true;
+      const capture = bridge()?.captureWindow;
+      const shot: Promise<Uint8Array | undefined> =
+        capture === undefined
+          ? Promise.resolve(undefined)
+          : Promise.race([
+              capture().catch(() => undefined),
+              new Promise<undefined>((done) => setTimeout(done, 2000)),
+            ]);
+      void shot.then((png) => {
+        hold(png);
+        feedbackOpening.current = false;
+        setSelected(undefined);
+        setSteps(undefined);
+        setPasteShows(undefined);
+        setImportOpen(false);
+        setGoBackOpen(false);
+        setNotesOpen(false);
+        setActionShown(undefined);
+        setFeedbackOpen(true);
+      });
+    },
+    [aim, hold],
+  );
   useEffect(() => {
     feedbackShown.current = feedbackOpen;
     if (!feedbackOpen) hold(undefined);
@@ -630,7 +635,7 @@ function Frame({
                             <NavButton
                               isActive={feedbackOpen}
                               className="data-active:text-sidebar-primary"
-                              onClick={openFeedback}
+                              onClick={() => openFeedback()}
                               tooltip={x.t("nav.feedback")}
                             >
                               <MessageSquare aria-hidden />
