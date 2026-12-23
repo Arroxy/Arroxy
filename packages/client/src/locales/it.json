@@ -1208,6 +1208,8 @@
     "DevicePref": {
       "theme": "Chiaro o scuro",
       "lightTheme": "Temi",
+      "accent": "Colore d'accento",
+      "contrast": "Contrasto",
       "zoom": "Dimensione del testo e dei controlli",
       "language": "Lingua",
       "searchEngine": "Motore di ricerca",
@@ -2030,6 +2032,7 @@
     "cause_of_code": "la causa del codice che segnala",
     "hotkey_key": "A–Z, 0–9, F1–F24 o uno tra {keys}",
     "hotkey": "una lettera, una cifra o un tasto denominato, come Invio, insieme al modificatore principale e a Maiusc o Alt, ma non combinazioni usate da altre app, come Ripeti; F1–F24 si possono usare da soli; il motore ne rifiuta altri sul proprio sistema operativo",
+    "accent_hue": "una tonalità in gradi, da {min} (turchese) a {max} (lampone)",
     "zoom_percent": "uno zoom in percentuale, da {min} a {max}",
     "name_with_text": "un nome che contenga del testo",
     "saved_layer": "profile:'<key>' o defaults",

@@ -1208,6 +1208,8 @@
     "DevicePref": {
       "theme": "Claro ou escuro",
       "lightTheme": "Temas",
+      "accent": "Cor de destaque",
+      "contrast": "Contraste",
       "zoom": "Tamanho do texto e dos controles",
       "language": "Idioma",
       "searchEngine": "Mecanismo de busca",
@@ -2030,6 +2032,7 @@
     "cause_of_code": "a causa do código que ele informa",
     "hotkey_key": "A–Z, 0–9, F1–F24 ou uma destas teclas: {keys}",
     "hotkey": "uma letra, um dígito ou uma tecla com nome, com o modificador principal e Shift ou Alt, mas não atalhos que outros aplicativos usam, como refazer; F1–F24 podem ser usadas sozinhas; o núcleo recusa outras combinações no sistema operacional em que ele roda",
+    "accent_hue": "o matiz de uma cor em graus, de {min} (turquesa) a {max} (framboesa)",
     "zoom_percent": "um zoom em porcentagem, de {min} a {max}",
     "name_with_text": "um nome com algum texto",
     "saved_layer": "profile:'<key>' ou defaults",

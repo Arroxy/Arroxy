@@ -12444,6 +12444,24 @@
       "meaning": "61b99f640ff48917",
       "review": "ok",
       "back": "Themes"
+    },
+    "value.DevicePref.accent": {
+      "hash": "3a2b66afcc3c02a4",
+      "meaning": "124603a84a52eada",
+      "review": "ok",
+      "back": "Accent colour"
+    },
+    "value.DevicePref.contrast": {
+      "hash": "dd63be90b9d9480e",
+      "meaning": "21b7ccaab192e134",
+      "review": "ok",
+      "back": "Contrast"
+    },
+    "takes.accent_hue": {
+      "hash": "48a43a780e04a4fa",
+      "meaning": "61da6bfebb316c3c",
+      "review": "ok",
+      "back": "a hue angle, {min} degrees (blue-green, teal) to {max} degrees (rose)"
     }
   },
   "renderer": {
@@ -26379,6 +26397,121 @@
       },
       "review": "ok",
       "back": "\"Explore\" is available only in the desktop app."
+    },
+    "settings.colours": {
+      "hash": "cf43781b9daeb53b",
+      "meaning": "3e3163a3f2575a6e",
+      "review": "ok",
+      "back": "Colours"
+    },
+    "settings.accentHint": {
+      "hash": "5ba813f5465e43ab",
+      "meaning": "fadf18839b1ed48d",
+      "terms": {
+        "link": "链接"
+      },
+      "review": "ok",
+      "back": "Used for buttons, links, selected items and tasks being downloaded."
+    },
+    "settings.accentTheme": {
+      "hash": "08a1fb2d8a0275c9",
+      "meaning": "73563da548f98d51",
+      "review": "ok",
+      "back": "The theme's own colour",
+      "polished": true
+    },
+    "settings.accents.teal": {
+      "hash": "273ad29fc10282e2",
+      "meaning": "9edaf714e2804e2e",
+      "review": "ok",
+      "back": "Blue-green (teal)"
+    },
+    "settings.accents.sky": {
+      "hash": "b84f97b67a1e6866",
+      "meaning": "0e710061e452e981",
+      "review": "ok",
+      "back": "Sky blue"
+    },
+    "settings.accents.blue": {
+      "hash": "e400312b184e37f0",
+      "meaning": "ae9809e8e3316ecc",
+      "review": "ok",
+      "back": "Blue"
+    },
+    "settings.accents.violet": {
+      "hash": "11825bfe872abff3",
+      "meaning": "da2689307247124e",
+      "review": "ok",
+      "back": "Violet"
+    },
+    "settings.accents.pink": {
+      "hash": "869e6ce2c529fed2",
+      "meaning": "15b478a710431f56",
+      "review": "ok",
+      "back": "Pink"
+    },
+    "settings.accents.rose": {
+      "hash": "009cb447d112ac69",
+      "meaning": "226bb095cfde695f",
+      "review": "ok",
+      "back": "Rose"
+    },
+    "settings.accentOwn": {
+      "hash": "eb24ee2311e41fde",
+      "meaning": "b768bcbb990b8e95",
+      "review": "ok",
+      "back": "Custom…"
+    },
+    "settings.accentOwnTitle": {
+      "hash": "ae68feabcdcef08c",
+      "meaning": "6ff52ad17dd30acb",
+      "review": "ok",
+      "back": "Custom accent colour"
+    },
+    "settings.accentOwnHint": {
+      "hash": "7e00a58121f0f68c",
+      "meaning": "daeba8fba00ef6f9",
+      "review": "ok",
+      "back": "There is no red, amber or green here: they stand for failure, needing you to act, and success respectively."
+    },
+    "settings.contrastHint": {
+      "hash": "9ce3c406c13528be",
+      "meaning": "62d907da9526faf5",
+      "terms": {
+        "step": "步骤"
+      },
+      "review": "ok",
+      "back": "How much grey text and lines stand out. Every level is clearly readable."
+    },
+    "settings.contrasts.softest": {
+      "hash": "1ab29705d7f89a8c",
+      "meaning": "3d3924ed1a870010",
+      "review": "ok",
+      "back": "Weakest"
+    },
+    "settings.contrasts.softer": {
+      "hash": "c56e85ecf6f57af2",
+      "meaning": "cbb8c353a821441c",
+      "review": "ok",
+      "back": "Weaker"
+    },
+    "settings.contrasts.standard": {
+      "hash": "5256231b382d0436",
+      "meaning": "4b84a8d81eee6bcf",
+      "review": "ok",
+      "back": "Standard"
+    },
+    "settings.contrasts.stronger": {
+      "hash": "127b055d6523eca7",
+      "meaning": "f8b509dbd5c0fd61",
+      "review": "ok",
+      "back": "Stronger"
+    },
+    "settings.contrasts.strongest": {
+      "hash": "db99a17301d7120c",
+      "meaning": "7ac8c9c496f35bd3",
+      "review": "ok",
+      "back": "Strongest"
     }
   },
   "core": {

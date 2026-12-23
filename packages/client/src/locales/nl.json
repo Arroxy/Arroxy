@@ -1208,6 +1208,8 @@
     "DevicePref": {
       "theme": "Licht of donker",
       "lightTheme": "Kleurthema's",
+      "accent": "Accentkleur",
+      "contrast": "Contrast",
       "zoom": "Grootte van tekst en bedieningselementen",
       "language": "Taal",
       "searchEngine": "Zoekmachine",
@@ -2030,6 +2032,7 @@
     "cause_of_code": "de oorzaak van de code die het meldt",
     "hotkey_key": "A–Z, 0–9, F1–F24 of een van {keys}",
     "hotkey": "een letter, cijfer of benoemde toets met de primaire modificatietoets en Shift of Alt, maar geen toetsen die andere apps gebruiken, zoals Opnieuw uitvoeren; F1–F24 mogen ook los worden gebruikt; op zijn eigen besturingssysteem weigert de kern er nog meer",
+    "accent_hue": "een kleurtoon in graden, van {min} (turquoise) tot {max} (framboos)",
     "zoom_percent": "een zoompercentage van {min} tot {max}",
     "name_with_text": "een naam met wat tekst erin",
     "saved_layer": "profile:'<key>' of defaults",

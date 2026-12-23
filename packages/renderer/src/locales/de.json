@@ -1314,6 +1314,28 @@
       "dark": "{theme} im dunklen Modus"
     },
     "themeBoth": "{theme} im hellen und dunklen Modus",
+    "colours": "Farben",
+    "accentHint": "Schaltflächen, Links, Ausgewähltes und laufende Downloads.",
+    "accentTheme": "Die des Designs",
+    "accents": {
+      "teal": "Türkis",
+      "sky": "Himmelblau",
+      "blue": "Blau",
+      "violet": "Violett",
+      "pink": "Pink",
+      "rose": "Himbeer"
+    },
+    "accentOwn": "Eigene…",
+    "accentOwnTitle": "Eigene Akzentfarbe",
+    "accentOwnHint": "Rot, Gelb und Grün fehlen hier: Sie zeigen, was fehlgeschlagen ist, was Ihre Aufmerksamkeit braucht und was geklappt hat.",
+    "contrastHint": "Wie deutlich sich grauer Text und Linien abheben. Jede Stufe bleibt gut lesbar.",
+    "contrasts": {
+      "softest": "Sehr sanft",
+      "softer": "Sanft",
+      "standard": "Standard",
+      "stronger": "Stark",
+      "strongest": "Sehr stark"
+    },
     "sizeAndLanguage": "Größe und Sprache",
     "zoomHint": "Mit {primary} und + bzw. − ändern Sie sie überall in Arroxy.",
     "languageSystem": "Wie das System",

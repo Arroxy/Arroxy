@@ -1314,6 +1314,28 @@
       "dark": "{theme} no modo escuro"
     },
     "themeBoth": "{theme} nos modos claro e escuro",
+    "colours": "Cores",
+    "accentHint": "Botões, links, itens selecionados e downloads em andamento.",
+    "accentTheme": "A do tema",
+    "accents": {
+      "teal": "Turquesa",
+      "sky": "Azul-celeste",
+      "blue": "Azul",
+      "violet": "Violeta",
+      "pink": "Rosa",
+      "rose": "Framboesa"
+    },
+    "accentOwn": "Personalizada…",
+    "accentOwnTitle": "Cor de destaque personalizada",
+    "accentOwnHint": "Vermelho, âmbar e verde não estão aqui: eles indicam o que falhou, o que precisa de você e o que deu certo.",
+    "contrastHint": "O quanto o texto cinza e as linhas se destacam. Tudo continua legível em qualquer nível.",
+    "contrasts": {
+      "softest": "Mínimo",
+      "softer": "Baixo",
+      "standard": "Padrão",
+      "stronger": "Alto",
+      "strongest": "Máximo"
+    },
     "sizeAndLanguage": "Tamanho e idioma",
     "zoomHint": "{primary} com + e − altera o tamanho em qualquer tela do Arroxy.",
     "languageSystem": "Igual ao sistema",

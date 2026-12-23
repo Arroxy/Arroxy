@@ -1314,6 +1314,28 @@
       "dark": "ダークのときは「{theme}」"
     },
     "themeBoth": "ライトとダークの両方で「{theme}」",
+    "colours": "色",
+    "accentHint": "ボタン、リンク、選択中の項目、ダウンロード中のタスクに使われます。",
+    "accentTheme": "テーマの色",
+    "accents": {
+      "teal": "ティール",
+      "sky": "スカイブルー",
+      "blue": "ブルー",
+      "violet": "バイオレット",
+      "pink": "ピンク",
+      "rose": "ローズ"
+    },
+    "accentOwn": "カスタム…",
+    "accentOwnTitle": "カスタムのアクセントカラー",
+    "accentOwnHint": "赤、黄、緑は選べません。それぞれ失敗、要対応、成功を示す色だからです。",
+    "contrastHint": "グレーの文字や線の目立ち具合です。どの段階でも文字は読みやすく保たれます。",
+    "contrasts": {
+      "softest": "最も弱い",
+      "softer": "弱め",
+      "standard": "標準",
+      "stronger": "強め",
+      "strongest": "最も強い"
+    },
     "sizeAndLanguage": "サイズと言語",
     "zoomHint": "{primary} キーを押しながら + または − を押すと、Arroxy のどの画面でも変更できます。",
     "languageSystem": "システムに合わせる",

@@ -1314,6 +1314,28 @@
       "dark": "{theme} in modalità scura"
     },
     "themeBoth": "{theme} in modalità chiara e scura",
+    "colours": "Colori",
+    "accentHint": "Pulsanti, link, elementi selezionati e download in corso.",
+    "accentTheme": "Quello del tema",
+    "accents": {
+      "teal": "Turchese",
+      "sky": "Celeste",
+      "blue": "Blu",
+      "violet": "Viola",
+      "pink": "Rosa",
+      "rose": "Lampone"
+    },
+    "accentOwn": "Personalizzato…",
+    "accentOwnTitle": "Il tuo colore d'accento",
+    "accentOwnHint": "Rosso, giallo e verde qui non ci sono: indicano gli errori, ciò che richiede la tua attenzione e ciò che è riuscito.",
+    "contrastHint": "Quanto risaltano il testo grigio e le linee. Ogni livello resta leggibile.",
+    "contrasts": {
+      "softest": "Molto tenue",
+      "softer": "Tenue",
+      "standard": "Standard",
+      "stronger": "Intenso",
+      "strongest": "Molto intenso"
+    },
     "sizeAndLanguage": "Dimensioni e lingua",
     "zoomHint": "{primary} con + e − la cambia ovunque in Arroxy.",
     "languageSystem": "Come il sistema",

@@ -1314,6 +1314,28 @@
       "dark": "{theme} w trybie ciemnym"
     },
     "themeBoth": "{theme} w trybie jasnym i ciemnym",
+    "colours": "Kolory",
+    "accentHint": "Przyciski, linki, zaznaczone elementy i trwające pobierania.",
+    "accentTheme": "Z motywu",
+    "accents": {
+      "teal": "Morski",
+      "sky": "Błękitny",
+      "blue": "Niebieski",
+      "violet": "Fioletowy",
+      "pink": "Różowy",
+      "rose": "Malinowy"
+    },
+    "accentOwn": "Własny…",
+    "accentOwnTitle": "Własny kolor akcentu",
+    "accentOwnHint": "Nie ma tu czerwonego, bursztynowego ani zielonego: oznaczają to, co się nie udało, co wymaga Twojej reakcji i co się powiodło.",
+    "contrastHint": "Jak mocno wyróżniają się szary tekst i linie. Na każdym poziomie wszystko pozostaje czytelne.",
+    "contrasts": {
+      "softest": "Najniższy",
+      "softer": "Niski",
+      "standard": "Standardowy",
+      "stronger": "Wysoki",
+      "strongest": "Najwyższy"
+    },
     "sizeAndLanguage": "Rozmiar i język",
     "zoomHint": "{primary} z + i − zmienia go w dowolnym miejscu Arroxy.",
     "languageSystem": "Jak w systemie",

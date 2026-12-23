@@ -1314,6 +1314,28 @@
       "dark": "어두운 모드에 {theme} 테마"
     },
     "themeBoth": "밝은 모드와 어두운 모드 모두 {theme} 테마",
+    "colours": "색상",
+    "accentHint": "버튼, 링크, 선택한 항목, 다운로드 중인 항목에 사용됩니다.",
+    "accentTheme": "테마 기본 색상",
+    "accents": {
+      "teal": "청록색",
+      "sky": "하늘색",
+      "blue": "파란색",
+      "violet": "보라색",
+      "pink": "분홍색",
+      "rose": "장미색"
+    },
+    "accentOwn": "사용자 지정…",
+    "accentOwnTitle": "사용자 지정 강조 색상",
+    "accentOwnHint": "빨간색, 노란색, 초록색은 각각 실패, 확인 필요, 성공을 나타내는 색이므로 여기에 없습니다.",
+    "contrastHint": "회색 텍스트와 선이 눈에 띄는 정도입니다. 어느 단계에서나 잘 읽힙니다.",
+    "contrasts": {
+      "softest": "가장 약하게",
+      "softer": "약하게",
+      "standard": "표준",
+      "stronger": "강하게",
+      "strongest": "가장 강하게"
+    },
     "sizeAndLanguage": "크기 및 언어",
     "zoomHint": "Arroxy 어디에서나 {primary} 키와 + 또는 − 키로 변경할 수 있습니다.",
     "languageSystem": "시스템 설정과 동일",

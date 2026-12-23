@@ -1208,6 +1208,8 @@
     "DevicePref": {
       "theme": "淺色或深色",
       "lightTheme": "主題",
+      "accent": "強調色",
+      "contrast": "對比",
       "zoom": "文字和控制項大小",
       "language": "語言",
       "searchEngine": "搜尋引擎",
@@ -2030,6 +2032,7 @@
     "cause_of_code": "其回報代碼的原因",
     "hotkey_key": "A–Z、0–9、F1–F24 或 {keys} 之一",
     "hotkey": "字母、數字或具名按鍵，搭配主要輔助鍵及 Shift 或 Alt，但不可使用其他應用程式會用到的組合鍵，例如重做；F1–F24 可單獨使用；核心在其作業系統上還會拒絕更多組合",
+    "accent_hue": "色相角度，{min} 度（藍綠色）至 {max} 度（玫瑰色）",
     "zoom_percent": "縮放百分比，{min} 至 {max}",
     "name_with_text": "含有文字的名稱",
     "saved_layer": "profile:'<key>' 或 defaults",

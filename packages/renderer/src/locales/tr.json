@@ -1314,6 +1314,28 @@
       "dark": "Koyu modda {theme}"
     },
     "themeBoth": "Açık ve koyu modda {theme}",
+    "colours": "Renkler",
+    "accentHint": "Düğmeler, bağlantılar, seçili öğeler ve devam eden indirmeler.",
+    "accentTheme": "Temanınki",
+    "accents": {
+      "teal": "Turkuaz",
+      "sky": "Gök mavisi",
+      "blue": "Mavi",
+      "violet": "Menekşe",
+      "pink": "Pembe",
+      "rose": "Gül pembesi"
+    },
+    "accentOwn": "Kendi renginiz…",
+    "accentOwnTitle": "Kendi vurgu renginiz",
+    "accentOwnHint": "Kırmızı, kehribar ve yeşil burada yok: neyin başarısız olduğunu, neyin sizi beklediğini ve neyin başarılı olduğunu gösterirler.",
+    "contrastHint": "Gri metnin ve çizgilerin ne kadar belirgin olduğu. Her düzeyde okunaklı kalır.",
+    "contrasts": {
+      "softest": "En düşük",
+      "softer": "Düşük",
+      "standard": "Standart",
+      "stronger": "Yüksek",
+      "strongest": "En yüksek"
+    },
     "sizeAndLanguage": "Boyut ve dil",
     "zoomHint": "{primary} ile + ve − tuşları, Arroxy'nin her yerinde bunu değiştirir.",
     "languageSystem": "Sistemle aynı",

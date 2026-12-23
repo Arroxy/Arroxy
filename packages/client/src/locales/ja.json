@@ -1208,6 +1208,8 @@
     "DevicePref": {
       "theme": "ライト／ダーク",
       "lightTheme": "テーマ",
+      "accent": "アクセントカラー",
+      "contrast": "コントラスト",
       "zoom": "文字とコントロールのサイズ",
       "language": "言語",
       "searchEngine": "検索エンジン",
@@ -2030,6 +2032,7 @@
     "cause_of_code": "報告するコードの原因",
     "hotkey_key": "A～Z、0～9、F1～F24、または {keys} のいずれか",
     "hotkey": "英字・数字・名前付きキーにプライマリ修飾キーと Shift または Alt を組み合わせたもの（やり直しなど他のアプリが使うキーは不可。F1–F24 は単独でも可。コアの OS により追加の制限あり）",
+    "accent_hue": "色相の角度、{min}度（ティール）～{max}度（ローズ）",
     "zoom_percent": "ズーム率（{min}～{max}%）",
     "name_with_text": "文字を含む名前",
     "saved_layer": "profile:'<key>' または defaults",

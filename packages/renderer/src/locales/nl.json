@@ -1314,6 +1314,28 @@
       "dark": "{theme} in de donkere modus"
     },
     "themeBoth": "{theme} in de lichte en de donkere modus",
+    "colours": "Kleuren",
+    "accentHint": "Knoppen, links, wat geselecteerd is en wat wordt gedownload.",
+    "accentTheme": "Die van het thema",
+    "accents": {
+      "teal": "Turquoise",
+      "sky": "Hemelsblauw",
+      "blue": "Blauw",
+      "violet": "Violet",
+      "pink": "Roze",
+      "rose": "Framboos"
+    },
+    "accentOwn": "Eigen kleur…",
+    "accentOwnTitle": "Je eigen accentkleur",
+    "accentOwnHint": "Rood, oranje en groen staan er niet bij: die geven aan wat is mislukt, wat je aandacht nodig heeft en wat is gelukt.",
+    "contrastHint": "Hoe sterk grijze tekst en lijnen afsteken. Elke stand blijft goed leesbaar.",
+    "contrasts": {
+      "softest": "Heel zacht",
+      "softer": "Zacht",
+      "standard": "Standaard",
+      "stronger": "Sterk",
+      "strongest": "Heel sterk"
+    },
     "sizeAndLanguage": "Grootte en taal",
     "zoomHint": "{primary} met + en − past de tekstgrootte overal in Arroxy aan.",
     "languageSystem": "Zoals het systeem",
