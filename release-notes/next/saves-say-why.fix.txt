@@ -1,0 +1,1 @@
+When Arroxy can't save a change to a sign-in or a profile, a message now says why.

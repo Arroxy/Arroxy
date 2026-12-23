@@ -39,7 +39,7 @@ import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { type Action, type Site, type WriteReport, useStore } from "@/store";
 import { activeProfileOf, profileName, profileNameOf, shownProfilesOf } from "@/view/profile";
-import { unsavedBy, unsavedToast } from "@/view/refused";
+import { unsaved, unsavedBy, unsavedToast } from "@/view/refused";
 
 /** Writes each site's profile, `null` forgetting it, in one call. */
 function useSetSites() {
@@ -133,7 +133,7 @@ export function SiteProfilePicker({ site, label }: { site: string; label: string
   const shown = shownProfilesOf(s.profiles);
   const name = (key: string) => profileNameOf(x.t, s.profiles, key);
   const write = (profile: string) =>
-    void set([{ site, profile }]).catch((e: unknown) => s.toast(unsavedToast(unsavedBy(e))));
+    void unsaved(set([{ site, profile }])).then((why) => why && s.toast(unsavedToast(why)));
   const yoursName = yours ? profileName(x.t, yours) : "";
   return (
     <Select

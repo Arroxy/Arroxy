@@ -50,18 +50,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Hinted } from "@/components/hint";
 import { Switch } from "@/components/ui/switch";
 import { Page } from "@/components/page";
-import {
-  type Action,
-  type EditItem,
-  type Profile,
-  type ProfileGroup,
-  type WriteReport,
-  useStore,
-} from "@/store";
+import { type Action, type Profile, type ProfileGroup, type WriteReport, useStore } from "@/store";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { type Draft } from "@/screens/choices/ChoiceEditor";
 import { makeAllDefaults, makeRows, savedToast, takenIn } from "@/view/makeDefault";
+import { useEdit } from "@/view/edit";
 import { unsaved, unsavedIn, unsavedToast } from "@/view/refused";
 import { useAct, useActionText } from "@/view/action";
 import {
@@ -119,19 +113,16 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
   const rows = groups.flatMap((g) => (g.open ? g.profiles : []));
   // The group whose name is typed in its header: one just made, or one renamed.
   const [naming, setNaming] = useState<string>();
+  // An edit of a profile or a group, whose refusal, such as a group name
+  // another group has, shows in a toast.
+  const write = useEdit();
   // The profile this window makes, or a Duplicate makes, is picked and shown once the core names it.
   const pickMade = (r: WriteReport | undefined) => {
     const made = r?.results.find((q) => q.created)?.created as { key?: string } | undefined;
     if (made?.key) pick(made.key);
   };
   const create = (name: string, choices: Draft) =>
-    void s.edit([{ ref: { _tag: "profile" }, patch: { name, choices } } as never]).then(pickMade);
-  // An edit of a profile or a group, whose refusal, such as a group name
-  // another group has, shows in a toast.
-  const write = (items: ReadonlyArray<EditItem>) =>
-    unsaved(s.edit(items)).then((why) => {
-      if (why) s.toast(unsavedToast(why));
-    });
+    void write([{ ref: { _tag: "profile" }, patch: { name, choices } } as never]).then(pickMade);
   // A profile moved: into a group, to a place in the one order, or both.
   const moveProfile = (
     q: Profile,
@@ -139,8 +130,8 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
   ) => write([{ ref: q.ref, patch: to, revision: q.revision } as never]);
   // A new group, named by the core and then typed in its header; its key.
   const newGroup = async () => {
-    const r = await s.edit([{ ref: { _tag: "profile_group" }, patch: {} } as never]);
-    const made = r.results.find((q) => q.created)?.created as { key?: string } | undefined;
+    const r = await write([{ ref: { _tag: "profile_group" }, patch: {} } as never]);
+    const made = r?.results.find((q) => q.created)?.created as { key?: string } | undefined;
     if (made?.key) setNaming(made.key);
     return made?.key;
   };

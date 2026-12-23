@@ -57,6 +57,7 @@ import { cn } from "@/lib/utils";
 import { NoticeLine } from "@/components/notice";
 import { SettingRow, settingValue } from "@/screens/settings/SettingsScreen";
 import { useAct, useActionText } from "@/view/action";
+import { useEdit } from "@/view/edit";
 import { reportNotices } from "@/view/report";
 import { useGo } from "@/view/nav";
 import { ExploreData } from "./ExploreData";
@@ -401,6 +402,7 @@ function SignInToSite({
  */
 function SignInRow({ r, shown }: { r: SignIn; shown: boolean }) {
   const s = useStore();
+  const edit = useEdit();
   const x = useText();
   const act = useAct();
   const site = x.name.site(r.ref.site);
@@ -526,7 +528,7 @@ function SignInRow({ r, shown }: { r: SignIn; shown: boolean }) {
                 inherit={everyMode === undefined ? "…" : modeName(String(everyMode))}
                 label={x.t("signIns.modeFor", { site })}
                 onChange={(v) =>
-                  void s.edit([
+                  void edit([
                     {
                       ref: r.ref,
                       patch: { mode: v === "" ? null : v },
@@ -570,6 +572,7 @@ const useEverySite = (s: ReturnType<typeof useStore>) => {
 /** One site's pick of when its downloads use the sign-in, "Default (…)" first, its box the value alone. */
 function UsePicker({ r, site }: { r: SignIn; site: string }) {
   const s = useStore();
+  const edit = useEdit();
   const x = useText();
   const every = useEverySite(s);
   const items = [
@@ -580,7 +583,7 @@ function UsePicker({ r, site }: { r: SignIn; site: string }) {
     <Select
       value={r.spec.use ?? ""}
       onValueChange={(v) =>
-        void s.edit([
+        void edit([
           { ref: r.ref, patch: { use: v === "" ? null : v }, revision: r.revision } as never,
         ])
       }
@@ -617,6 +620,7 @@ function UsePicker({ r, site }: { r: SignIn; site: string }) {
  */
 function UseRadios() {
   const s = useStore();
+  const edit = useEdit();
   const x = useText();
   const r = s.settings.find((q) => q.ref.key === "sign_in_use");
   const value = useEverySite(s);
@@ -632,7 +636,7 @@ function UseRadios() {
         aria-labelledby="sign-in-use"
         value={value}
         onValueChange={(v) =>
-          void s.edit([{ ref: r.ref, patch: { value: v }, revision: r.revision } as never])
+          void edit([{ ref: r.ref, patch: { value: v }, revision: r.revision } as never])
         }
       >
         {uses.map((u) => (

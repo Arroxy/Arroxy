@@ -4,13 +4,14 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { type Profile, useStore } from "@/store";
+import type { Profile } from "@/store";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { useEdit } from "@/view/edit";
 import { iconByCode, iconCodes, profileIcon } from "./ProfileSwitcher";
 
 export function IconPicker({ p }: { p: Profile }) {
-  const s = useStore();
+  const edit = useEdit();
   const x = useText();
   const [open, setOpen] = useState(false);
   const Current = profileIcon(p);
@@ -19,7 +20,7 @@ export function IconPicker({ p }: { p: Profile }) {
   const choose = (code: (typeof iconCodes)[number]) => {
     setOpen(false);
     if (code !== current)
-      void s.edit([{ ref: p.ref, patch: { icon: code }, revision: p.revision } as never]);
+      void edit([{ ref: p.ref, patch: { icon: code }, revision: p.revision } as never]);
   };
   return (
     <Popover open={open} onOpenChange={setOpen}>

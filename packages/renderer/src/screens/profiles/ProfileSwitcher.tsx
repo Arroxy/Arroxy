@@ -45,6 +45,7 @@ import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { codeKey } from "@arroxy/client/text";
 import { useValueText } from "@/screens/choices/ChoiceEditor";
+import { useEdit } from "@/view/edit";
 import { useEditLayer } from "@/view/editLayer";
 import { useGo } from "@/view/nav";
 import type { Saved } from "@/view/paste";
@@ -187,6 +188,7 @@ export function ProfileSwitcher({
     }
 )) {
   const s = useStore();
+  const save = useEdit();
   const x = useText();
   const go = useGo();
   const summary = useSummary();
@@ -503,20 +505,18 @@ export function ProfileSwitcher({
             variant="outline"
             className="ms-auto"
             onClick={() =>
-              void s
-                .edit([
-                  {
-                    ref: { _tag: "profile" },
-                    patch: { name: x.t("profiles.newName"), choices: {} },
-                  } as never,
-                ])
-                .then((r) => {
-                  const made = r.results.find((q) => q.created)?.created as
-                    | { key?: string }
-                    | undefined;
-                  setOpen(false);
-                  if (made?.key) go("profiles", { profile: made.key });
-                })
+              void save([
+                {
+                  ref: { _tag: "profile" },
+                  patch: { name: x.t("profiles.newName"), choices: {} },
+                } as never,
+              ]).then((r) => {
+                const made = r?.results.find((q) => q.created)?.created as
+                  | { key?: string }
+                  | undefined;
+                setOpen(false);
+                if (made?.key) go("profiles", { profile: made.key });
+              })
             }
           >
             <Plus aria-hidden />

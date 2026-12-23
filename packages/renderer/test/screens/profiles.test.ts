@@ -4,7 +4,7 @@ import type { Browser, Locator, Page } from "playwright";
 import { Effect } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
-import { allChoices, editPane, journey, openInProfiles, tabTo } from "./journey.ts";
+import { allChoices, editPane, journey, openInProfiles, routeCore, tabTo } from "./journey.ts";
 import { expect, expectFocus, launch } from "./window.ts";
 
 let browser: Browser;
@@ -152,6 +152,31 @@ test("a profile's heading has an icon button, whose grid of twelve icons marks t
   await (await profiles(p)).getByRole("option", { name: /^1080p video/ }).click();
   await expect(p.getByRole("button", { name: "Icon: Music. Change the icon" })).toBeVisible();
   await expect(p.getByRole("button", { name: "Icon: Video. Change the icon" })).toHaveCount(0);
+});
+
+test("an icon the core doesn't save, as the profile changed elsewhere before the click, says why in a toast and leaves the icon as it was", async () => {
+  const { page: p, scenario } = await journey(browser, "fresh");
+  const core = await routeCore(p);
+  await (await profiles(p)).getByRole("option", { name: /^1080p video/ }).click();
+  // Changed from the command line, which this window hasn't heard of yet.
+  const records = core.holdRecord(
+    (r) => (r as { ref?: { _tag?: unknown } }).ref?._tag === "profile",
+  );
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const c = yield* connect(scenario.data, "cli");
+        yield* c.call("edit", {
+          batch: [{ ref: { _tag: "profile", key: "builtin.1080p" }, patch: { name: "Mine" } }],
+        } as never);
+      }),
+    ),
+  );
+  await p.getByRole("button", { name: "Icon: Video. Change the icon" }).click();
+  await p.getByRole("dialog", { name: "Icons" }).getByRole("button", { name: "Music" }).click();
+  await expect(p.locator("[data-sonner-toast]")).toContainText("Not saved");
+  await expect(p.getByRole("button", { name: "Icon: Video. Change the icon" })).toBeVisible();
+  records.release();
 });
 
 test("a built-in's row offers Follow your defaults, which reads Follows your defaults with Back to built in beside it, and Back to built in brings the built-in's value back", async () => {
