@@ -2,10 +2,21 @@
 // and a stack with no verdict.  The fake Forgejo is land.fake.ts.
 
 import { describe, expect, it } from "vitest";
-import { groupQueue, holdQueue, land, LANDED, STILL_WAITING, status, waitFor } from "./land.ts";
+import {
+  groupQueue,
+  holdQueue,
+  land,
+  LANDED,
+  STILL_WAITING,
+  status,
+  waitFor,
+  withdrawLanding,
+} from "./land.ts";
 import {
   after,
   branchWith,
+  branchWithFiles,
+  commitFilesOnNext,
   fake,
   fulfilled,
   main,
@@ -14,6 +25,7 @@ import {
   remoteRef,
   repos,
   RUN_MS,
+  sharing,
 } from "./land.fake.ts";
 import { readState } from "./queue/store.ts";
 repos();
@@ -69,6 +81,75 @@ describe("pnpm land: the 110 minutes end", () => {
     expect(await waitFor("late", main, f.caller(9).deps)).toBe(LANDED);
     expect(f.queue()).toHaveLength(2);
   });
+
+  it("a group of more branches than one round runs its failing test alone on finds the one that breaks it in a second, running only the tips between, and the rest land on one more run", async () => {
+    const f = fake();
+    f.probes = true;
+    f.breaks = [{ files: ["c.test.ts"], test: "shared.test.ts" }];
+    const names = ["a", "b", "c", "d", "e", "f", "g"];
+    await holdQueue(main, "landing in groups", f.caller(2).deps);
+    for (const n of names)
+      expect(await land(n, { keep: false }, sharing(n), f.caller(3).deps)).toBe(LANDED);
+    await groupQueue(main, undefined, f.caller(4).deps);
+
+    expect(await waitFor("g", main, f.caller(5).deps)).toBe(LANDED);
+    // The tips of 1, 3, 4, 6 and 7 branches, then the one of 2.
+    expect(f.probeDispatches).toHaveLength(6);
+    expect(f.queue()).toHaveLength(2);
+    expect(f.violations()).toEqual([]);
+    const left = readState(main).state.entries.map((e) => [e.branch, e.outcome?.kind]);
+    expect(left.toSorted()).toEqual(names.map((n) => [n, n === "c" ? "ejected" : "landed"]));
+  });
+
+  it.each([
+    ["a fix that joined since", "fix", ["a", "b", "c"]],
+    ["one of the search's branches and its parent", "b", ["c"]],
+  ])(
+    "a queue held in the middle of a red stack's search and opened for %s lands no other branch, not even one the search had cleared",
+    async (_, opened, wait) => {
+      commitFilesOnNext({
+        "scripts/x.test.ts": 'import "./a.ts";\nimport "./b.ts";\n',
+        "scripts/a.ts": "export const a = 0;\n",
+        "scripts/b.ts": "export const b = 0;\n",
+        "scripts/y.test.ts": 'import "./c.ts";\n',
+        "scripts/c.ts": "export const c = 0;\n",
+      });
+      const f = fake();
+      f.probes = true;
+      f.flake = { test: "scripts/x.test.ts", when: ["scripts/c.ts", "scripts/new.ts"], times: 1 };
+      const make = (n: string, files: Record<string, string> = {}) =>
+        branchWithFiles(n, { [`scripts/${n}.ts`]: `export const ${n} = 1;\n`, ...files });
+      const [a, b, c] = [make("a"), make("b", { "scripts/new.ts": "" }), make("c")];
+      await holdQueue(main, "landing in groups", f.caller(2).deps);
+      expect(await land("a", { keep: false }, a, f.caller(3).deps)).toBe(LANDED);
+      expect(await land("b", { keep: false, after: "a" }, b, f.caller(3).deps)).toBe(LANDED);
+      expect(await land("c", { keep: false }, c, f.caller(3).deps)).toBe(LANDED);
+      // Held again as soon as the red stack's search has begun.
+      let stopped = false;
+      f.onSleep = () => {
+        if (stopped || !readState(main).state.stacks.some((s) => s.cleared !== undefined)) return;
+        stopped = true;
+        void holdQueue(main, "a fix goes first", f.caller(4).deps);
+      };
+      await groupQueue(main, undefined, f.caller(5).deps);
+      const until = f.clock.now + 2 * RUN_MS;
+      expect(await waitFor("b", main, { ...f.caller(6).deps, until })).toBe(STILL_WAITING);
+      expect(stopped).toBe(true);
+
+      if (opened === "fix")
+        expect(await land("fix", { keep: false }, branchWith("fix"), f.caller(7).deps)).toBe(
+          LANDED,
+        );
+      expect(await groupQueue(main, opened, f.caller(8).deps)).toBe(LANDED);
+      expect(await waitFor(opened, main, f.caller(9).deps)).toBe(LANDED);
+      const waits = readState(main).state.entries.filter((e) => e.outcome === undefined);
+      expect(waits.map((e) => e.branch)).toEqual(wait);
+
+      // So the held queue's driver ends with the test.
+      for (const n of wait) await withdrawLanding(main, n, f.caller(10).deps);
+      await holdQueue(main, undefined, f.caller(11).deps);
+    },
+  );
 
   it("while Forgejo is out of reach: --wait still exits 6 on time, the entry staying", async () => {
     const f = fake();

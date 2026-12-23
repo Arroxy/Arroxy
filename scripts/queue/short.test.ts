@@ -18,14 +18,16 @@ it("a stack gets the short check only when the app can read none of the files it
   expect(shortFor([]).short).toBe(false);
 });
 
-it("no shipped code, package build or release step names a file the short check lets through", () => {
+it("no shipped code, package build, CI step or release script names a file the short check lets through", () => {
   const shipped = globSync(
     [
       "packages/*/{src,package,assets}/**/*.{ts,tsx,mts,js,mjs,json,html,css,yml}",
       ".github/**/*.{yml,mjs}",
+      ".forgejo/workflows/*.yml",
+      "scripts/{ci-,release-}*.{sh,ts}",
     ],
     { cwd: root },
-  ).filter((f) => !f.includes("node_modules"));
+  ).filter((f) => !f.includes("node_modules") && !f.endsWith(".test.ts"));
   expect(shipped.length).toBeGreaterThan(200);
   const named = shipped.flatMap((f) => {
     // Without comments, which cite documents, and links, which open a page on the web.
@@ -33,8 +35,9 @@ it("no shipped code, package build or release step names a file the short check 
       .replace(/https?:\/\/[^\s"'`)]+/g, "")
       .replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/g, "")
       .replace(/(^|\s)(?:\/\/|#).*$/gm, "$1");
+    // At the root: a folder's own README is another file.
     return OUT_OF_REACH.filter((o) =>
-      new RegExp(`["'\`/\\s]${o.replace(/\./g, "\\.")}`).test(text),
+      new RegExp(`(?<![\\w-])(?<![\\w-]/)${o.replace(/\./g, "\\.")}`).test(text),
     ).map((o) => `${f}: ${o}`);
   });
   expect(named).toEqual([]);

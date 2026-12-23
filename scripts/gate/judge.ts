@@ -9,7 +9,8 @@
 //   nothing and is passed over;
 // - a short check there, of a stack the app can't read (queue/short.ts),
 //   tested no system, so it is passed over too: a candidate that is such a
-//   landing gets its Linux and Windows suites from a dispatch at its commit;
+//   landing needs check.yml dispatched by hand at its commit, on Linux and
+//   Windows, which `pnpm gate step1` doesn't do;
 // - a push anywhere else is ignored: the gate runs on none, and `next`'s of
 //   before it stopped running skipped every row;
 // - every other run (a dispatch anywhere but `queue`: the gate's own, at the
@@ -19,8 +20,7 @@
 // A `screens.yml` run (every screens test, which a queue run runs on Linux
 // alone) gets the strict rule too, and covers the systems whose verdict
 // its own jobs posted on the commit (screens-run.ts), each linked to its
-// run: its matrix keeps a row to skip when there is nothing to run, so its
-// jobs' names don't say what ran.  Forgejo keeps only the latest status per
+// run, as its jobs' names don't say that their tests ran.  Forgejo keeps only the latest status per
 // context, so a later run's verdict hides an earlier run's: the earlier one
 // then covers only what is still its own, and is red when it ended other
 // than `success` whatever its verdicts say.  A run that posted none tested
@@ -191,16 +191,22 @@ export const judgeCommit = <R extends Run>(
       const systems = [...new Set(Object.values(SYSTEM_OF_RUNNER))].filter((s) => ran.has(s));
       const attempts = Math.max(0, ...perJob.values());
       if (run.workflow_id === SCREENS_WORKFLOW) return [screensJudged(run, attempts, statuses)];
+      const said = verdictOf(run, rule, attempts, statuses);
       if (rule === "queue" && [...perJob.keys()].some((name) => name.includes(SHORT_JOB)))
         return [
           {
             run,
             rule,
             systems: [],
-            verdict: isGoing(run.status) ? "going" : "passed_over",
-            why: "a short check: the full suite needs a run of check.yml at the commit",
+            // Green, it says nothing of any system; red, it is red.
+            ...(said.verdict === "green"
+              ? {
+                  verdict: "passed_over" as const,
+                  why: "a short check: the full suite needs check.yml dispatched at the commit",
+                }
+              : said),
           },
         ];
-      const judged: Judged<R> = { run, rule, systems, ...verdictOf(run, rule, attempts, statuses) };
+      const judged: Judged<R> = { run, rule, systems, ...said };
       return [judged];
     });

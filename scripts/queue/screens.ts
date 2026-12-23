@@ -201,7 +201,7 @@ const RELATIVE_IMPORT =
  * same to each and tell none apart.  Against per-file times from a local
  * run of every screens file (2026-12-14), this weight correlates at 0.95
  * (0.88 by rank), where size alone does at 0.84 (0.42 by rank), and its
- * split ends both jobs within 3% of an even one.  Each file's time in the
+ * split into two ended both within 3% of an even one.  Each file's time in the
  * queue's own earlier runs would be truer, but no run keeps it where a
  * later job can read it: a job's headroom status (headroom.ts) names only
  * its tests past 40% of their limit, and only a red job keeps its logs.

@@ -1750,6 +1750,15 @@ describe("suspectsOf", () => {
     expect(suspectsOf([on("a.test.ts", 3), { kind: "untouched", file: "b.test.ts" }])).toEqual([]);
     expect(suspectsOf([])).toEqual([]);
   });
+
+  it("names no one of several when one's changes reach another's file, through imports or by its own blame, as that one alone may have broken both", () => {
+    const own = [on("a.test.ts", 1), on("b.test.ts", 2)];
+    const through: Blame = { kind: "suspects", file: "b.test.ts", ids: [2], through: true };
+    expect(suspectsOf([on("a.test.ts", 1), through])).toEqual([]);
+    expect(suspectsOf(own, (id, file) => id === 2 && file === "a.test.ts")).toEqual([]);
+    expect(suspectsOf(own, () => false).map((s) => s.id)).toEqual([1, 2]);
+    expect(suspectsOf([through]).map((s) => s.id)).toEqual([2]);
+  });
 });
 
 describe("openGroup", () => {

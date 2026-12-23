@@ -110,7 +110,7 @@ export type Action =
       readonly blame?: ReadonlyArray<string>;
       /** `blame`'s files reach the entry's changes through imports (`Blame`'s `through`). */
       readonly through?: true;
-      /** The entry was found by running `blame`'s file alone on each tip (`probed`). */
+      /** The entry was found by running `blame`'s file alone on the stack's tips (`probed`). */
       readonly alone?: true;
     }
   /**
@@ -240,7 +240,7 @@ export interface View {
   /**
    * For a red prefix that no entry's files explain, of two entries or more,
    * or of one entry in tests none changed: its failing test files to run alone
-   * on each tip and on next's, once (`start`); the runs going; the entry
+   * on its tips and on next's, once (`start`); the runs going; the entry
    * whose tip is the first to fail them alone (`found`); or that they fail
    * alone on next's tip too (`next`).  Undefined when there are no files to
    * run or the runs name no entry: the search then halves, and the one
@@ -413,7 +413,7 @@ const since = (st: Stack | undefined): number | undefined => st?.dispatched ?? s
  * The one move the queue makes next.  A prefix whose `queue` run passed
  * lands, the largest first; a red first entry is ejected, and so is the
  * only entry of a larger red prefix that changed its failing tests' files,
- * without a search (`suspectsOf`), unless they run alone on each tip and
+ * without a search (`suspectsOf`), unless they run alone on its tips and
  * on next's first (`aloneFirst`); while `queue` has
  * a run going, or a push or dispatch of it whose run may still show (3
  * minutes), nothing is pushed: a push would cancel that run, and a stack
@@ -1033,7 +1033,8 @@ export const settle = (s: State, f: Facts): Changed => {
 export const idleQueue = (s: State): boolean =>
   s.entries.every((e) => e.outcome !== undefined || leftParent(s.entries, e) !== undefined) &&
   s.starting.length === 0 &&
-  s.stopped === undefined;
+  s.stopped === undefined &&
+  s.group === undefined;
 
 export const joinTakingOver = (
   s: State,
@@ -1402,7 +1403,7 @@ export const probeEnv = (
 
 /**
  * Whether a red blamed on one entry (`suspectsOf`) runs its failing test
- * files alone on each tip and on next's before that entry is ejected: each
+ * files alone on its tips and on next's before that entry is ejected: each
  * reaches the entry's changes only through what it imports, and only Windows
  * jobs failed it.  Such a test never ran on the entry's tree on Windows
  * before (the related tests before a join run on Linux alone), and a race
@@ -1413,7 +1414,7 @@ export const aloneFirst = (
   blames: ReadonlyArray<Blame>,
   failures: ReadonlyArray<string>,
 ): boolean =>
-  suspectsOf(blames).length === 1 &&
+  blames.length > 0 &&
   blames.every((b) => {
     if (b.kind !== "suspects" || b.through !== true) return false;
     const jobs = jobsFailing(failures, b.file);
@@ -1686,9 +1687,14 @@ export interface Suspect {
  * (`suspects`), and each such entry is ejected on blame, one move after the
  * other, so a stack of many entries with two broken ones takes one more run
  * rather than two.  None when a file points at no entry or at several, or no
- * test file failed: those keep the search.
+ * test file failed: those keep the search.  None either when, of several
+ * entries, one's changes reach a file that points at another (`reaches`, or a
+ * file blamed `through` its imports): that one alone may have broken both.
  */
-export const suspectsOf = (blames: ReadonlyArray<Blame>): ReadonlyArray<Suspect> => {
+export const suspectsOf = (
+  blames: ReadonlyArray<Blame>,
+  reaches: (id: number, file: string) => boolean = () => false,
+): ReadonlyArray<Suspect> => {
   const found = new Map<number, Suspect>();
   for (const b of blames) {
     const [id, ...rest] = b.kind === "suspects" ? b.ids : [];
@@ -1700,7 +1706,12 @@ export const suspectsOf = (blames: ReadonlyArray<Blame>): ReadonlyArray<Suspect>
       ...(was?.through === true || b.through === true ? { through: true as const } : {}),
     });
   }
-  return [...found.values()];
+  const all = [...found.values()];
+  const shared = all.some(
+    (s) =>
+      s.through === true || all.some((o) => o !== s && o.files.some((file) => reaches(s.id, file))),
+  );
+  return all.length > 1 && shared ? [] : all;
 };
 
 /**
@@ -2333,7 +2344,11 @@ export const openGroup = (
 ): Changed & { readonly refused?: string } => {
   const no = (refused: string) => ({ state: s, lines: [], refused });
   if (s.stopped?.held !== true)
-    return no("the queue isn't held, so every waiting branch goes already");
+    return no(
+      s.group === undefined
+        ? "the queue isn't held, so every waiting branch goes already"
+        : "the queue is open for a group already: wait until it is held again, or pnpm land --stop it first",
+    );
   const waiting = s.entries.filter((e) => e.outcome === undefined);
   const group: Array<Entry> = [];
   if (branch === undefined) group.push(...waiting);
@@ -2382,11 +2397,16 @@ export const ungrouped = (s: State): State => {
 /**
  * Lets a held queue move again (`land --go`), for every entry, those that
  * join later included, or for the rest of the group it was open for when it
- * held itself; a queue not held is left as it is.  A stack held for runs that said nothing of its code loses the record
- * of its run again, so it gets one more of its own, fresh.
+ * held itself; a queue not held but open for a group opens to every entry,
+ * and any other is left as it is.  A stack held for runs that said nothing of
+ * its code loses the record of its run again, so it gets one more of its own,
+ * fresh.
  */
 export const go = (s: State): Changed => {
-  if (s.stopped?.held !== true) return { state: s, lines: [] };
+  if (s.stopped?.held !== true)
+    return s.group === undefined
+      ? { state: s, lines: [] }
+      : { state: ungrouped(s), lines: ["the queue opens to every branch, not one group"] };
   const { stopped, ...rest } = s;
   const stacks = s.stacks.map((st) => {
     if (st.sha !== stopped.sha || st.probe?.noVerdict === undefined) return st;

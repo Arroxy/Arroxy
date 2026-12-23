@@ -424,7 +424,7 @@ describe("the gate's commands", () => {
     expect(said()).toContain(
       "every screens test needs a green run at the commit on Linux and Windows: pnpm gate step1 starts it",
     );
-    // A timer's run that found nothing to run tested nothing, so it passes nothing.
+    // A run that posted no verdict tested nothing, so it passes nothing.
     const idle = fake.add("screens.yml", COMMIT, ["plan", "screens (docker)"], "schedule");
     fake.end(idle, "success");
     await gate("step1", fake);

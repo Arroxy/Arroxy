@@ -146,7 +146,7 @@ export type Outcome =
       readonly blame?: ReadonlyArray<string>;
       /** On blame, no failing test file is among its changes: its changes reach them through what they import. */
       readonly through?: true;
-      /** On blame, found by running the failing test alone on each tip of the stack's prefixes (`Stack.probe`), not by whose files changed. */
+      /** On blame, found by running the failing test alone on the tips of the stack's prefixes (`Stack.probe`), not by whose files changed. */
       readonly alone?: true;
       /**
        * Ejected with its parent, the branch it was joined `--after`, which left

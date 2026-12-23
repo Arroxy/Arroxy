@@ -58,5 +58,8 @@ describe("judgeCommit", () => {
     expect(judgeCommit([run(5, "success", "queue", "push")], [task(5, short)], [])).toMatchObject([
       { verdict: "passed_over", systems: [] },
     ]);
+    expect(judgeCommit([run(5, "failure", "queue", "push")], [task(5, short)], [])).toMatchObject([
+      { verdict: "red" },
+    ]);
   });
 });

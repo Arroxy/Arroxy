@@ -354,7 +354,9 @@
 // itself, with the same way out, when `queue` holds a run it never pushed:
 // another land queue, or a person, pushes `queue`.
 // --go: lets a held queue move again, for the branches that join later too,
-// until the next --stop.  Both exit 0.
+// until the next --stop; or, when the queue held itself while open for a group
+// (--group), for the rest of that group, and once more for every branch.
+// Both exit 0.
 //
 // --group [<branch>]: how a held queue lands a group of finished branches in
 // one run.  Branches join a held queue as any other and wait.  --group opens
@@ -3086,7 +3088,7 @@ const explain = (
       broken: broken.length > 0 ? broken.join("; ") : undefined,
       held: blames.flatMap((b) => (b.kind === "held" ? b.branches : [])),
       alone: failedAlone(red, reds),
-      suspects: suspectsOf(blames),
+      suspects: suspectsOf(blames, reaches),
       unexplained: blames.length > 0 && blames.every((b) => b.kind === "untouched"),
       aloneFirst: aloneFirst(blames, red.failures),
     };
@@ -3135,7 +3137,7 @@ interface Moved {
   };
 }
 
-/** The branches a probe's runs go on: next's tip's, the control (`Stack.probe.base`), and each tip's. */
+/** The branches a probe's runs go on: next's tip's, the control (`Stack.probe.base`), and its tips'. */
 const probeBranches = (probe: NonNullable<State["stacks"][number]["probe"]>): Array<string> =>
   [...(probe.base === undefined ? [] : [probe.base]), ...probe.tips].map((tip) =>
     probeBranch(tip, probe.at),
@@ -3245,12 +3247,22 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
         !history(main, now, 24 * 60 * 60_000).some((c) =>
           c.lines.some((l) => l.startsWith(`push ${short(tip)} to queue`)),
         );
+      // Not a search left from before the queue opened for a group, when its red
+      // stack, which may yet pass and land whole, holds an entry outside it.
+      const searching = (current: (sha: string) => boolean) => {
+        const found = searchOf(state, current);
+        const outside = state.entries.some(
+          (e) =>
+            e.outcome === undefined && found?.red.ids.includes(e.id) === true && !takes(state, e),
+        );
+        return outside ? undefined : found;
+      };
       const plan = async (): Promise<Planned> => {
         const ordered = stackOrder(state);
         const waiting = ordered.filter((e) => e.outcome === undefined);
         const skipped: Array<Entry> = [];
         // A red stack's search, while it lasts, is made of its suspects alone (`searchOf`).
-        const search = searchOf(state, (sha) => sha !== next && isAncestor(main, next, sha));
+        const search = searching((sha) => sha !== next && isAncestor(main, next, sha));
         const prefixes = stackOf(
           next,
           ordered,
@@ -3310,7 +3322,7 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
           lines.push(...n.lines);
         }
         // A red just noted that cleared entries starts its search on this move.
-        if (search === undefined && searchOf(state, (sha) => prefixes.some((p) => p.sha === sha)))
+        if (search === undefined && searching((sha) => prefixes.some((p) => p.sha === sha)))
           return plan();
         // The runs of each probed red stack's tips, which its failing test ran alone on.
         const probeRuns = probeRunsOf;
@@ -3762,7 +3774,7 @@ const describe = (m: Moved): string => {
       const pr = m.prefixes.find((x) => x.sha === a.sha);
       const what = pr === undefined ? "" : ` (${branches(pr)})`;
       if (a.probing === true)
-        return `waiting for the failing test of ${short(a.sha)}${what}, run alone on each tip and on next's${searching}`;
+        return `waiting for the failing test of ${short(a.sha)}${what}, run alone on its tips and on next's${searching}`;
       return `waiting for the run of ${short(a.sha)}${what} on queue${run === undefined ? "" : `: ${run.html_url}`}${searching}`;
     }
     case "stop":
@@ -4555,7 +4567,9 @@ export const holdQueue = (cwd: string, why: string | undefined, d: LandDeps): Pr
     d.out(
       t.state.stopped?.held === true
         ? `the queue is held: ${t.state.stopped.why}; pnpm land --go moves it again`
-        : "the queue isn't held",
+        : t.state.group === undefined
+          ? "the queue isn't held"
+          : "the queue goes on with the group it was opened for; pnpm land --go again opens it to every branch",
     );
     return LANDED;
   });
@@ -4977,9 +4991,12 @@ export const runCommand = async (c: Command, cwd: string, d: LandDeps): Promise<
     case "hold":
       ensure();
       return holdQueue(cwd, c.stop, e);
-    case "group":
+    case "group": {
+      const code = await groupQueue(cwd, c.branch, e);
+      // Once opened: a driver may have been ending as the queue was held.
       ensure();
-      return groupQueue(cwd, c.branch, e);
+      return code;
+    }
     case "ensure":
       return ensureCommand(cwd, e);
     case "verdict":
