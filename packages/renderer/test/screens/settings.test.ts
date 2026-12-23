@@ -801,6 +801,30 @@ test.each([
   },
 );
 
+test("a second press on a switch, before the window hears of the first, takes the first back", async () => {
+  const { page: p } = await journey(browser, "fresh");
+  const core = await routeCore(p);
+  await p.getByRole("button", { name: "Settings" }).first().click();
+  await p
+    .getByRole("listbox", { name: "Settings sections" })
+    .getByRole("option", { name: "Downloads" })
+    .click();
+  const on = p.getByRole("switch", { name: "Remove finished downloads" });
+  const reset = p.getByRole("button", { name: "Reset Remove finished downloads" });
+  await expect(on).toBeChecked({ checked: false });
+  const records = core.holdRecord(
+    (r) => (r as { ref?: { key?: unknown } }).ref?.key === "remove_done",
+  );
+  await on.click();
+  await expect(on).toBeChecked();
+  await on.click();
+  await expect(on).toBeChecked({ checked: false });
+  records.release();
+  // The core has the second press as the user's own value, which Reset takes away.
+  await expect(reset).toBeVisible();
+  await expect(on).toBeChecked({ checked: false });
+});
+
 test("where the law asks first, Downloads asks about usage reports and Settings says they're not answered yet, with the switch off; Allow turns the switch on and takes the question away", async () => {
   const { page: p, a11y } = await journey(browser, "usage-reports-ask");
   const question = p.getByText(/^Allow anonymous usage reports\?/);

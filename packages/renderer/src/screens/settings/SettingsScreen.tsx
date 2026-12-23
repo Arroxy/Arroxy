@@ -73,6 +73,7 @@ import { useValueText } from "@/screens/choices/ChoiceEditor";
 import { engines } from "@/view/explore";
 import { useAct, useActionText } from "@/view/action";
 import { usePick } from "@/view/pick";
+import { usePress } from "@/view/press";
 import { unsaved, type Unsaved } from "@/view/refused";
 import { UnsavedLine } from "@/view/said";
 import { showChoice } from "@/screens/choices/openSections";
@@ -1182,7 +1183,7 @@ export function SettingRow({
   const name = x.t(`code.setting.${k}`, { defaultValue: r.message });
   // Settles with why the core didn't save `v`. `latest`: the user's own
   // choice over whatever the record holds by then, such as a file picked in
-  // a dialog opened before a write landed.
+  // a dialog opened before a write landed, or a switch pressed again.
   const write = (v: unknown, o?: { readonly latest?: boolean }) =>
     unsaved(
       s.edit([
@@ -1194,13 +1195,13 @@ export function SettingRow({
       ]),
     );
   // A refusal, or a call that fails, says why under the row until the next change.
-  const set = (v: unknown) => {
+  const save = async (v: unknown, o?: { readonly latest?: boolean }) => {
     setWhy(undefined);
-    return write(v).then((no) => {
-      setWhy(no);
-      return no === undefined;
-    });
+    const no = await write(v, o);
+    setWhy(no);
+    return no;
   };
+  const set = async (v: unknown) => (await save(v)) === undefined;
   // A file picked in the app's chooser says why under the row too; a typed
   // one, in its dialog, which stays open for another.
   const choose = (title: string, at: string | undefined) => {
@@ -1242,7 +1243,15 @@ export function SettingRow({
         {control ? (
           control(set, value, fixed, r.actions)
         ) : (
-          <Control r={r} name={name} disabled={fixed} set={set} choose={choose} unsaved={whyId} />
+          <Control
+            r={r}
+            name={name}
+            disabled={fixed}
+            set={set}
+            press={(on) => save(on, { latest: true })}
+            choose={choose}
+            unsaved={whyId}
+          />
         )}
         {r.actions.map((a) =>
           a.code === "unset" || controls?.(a.code) ? null : (
@@ -1313,11 +1322,36 @@ const showEnd = (el: HTMLInputElement | null) => {
   if (el) el.scrollLeft = el.scrollWidth;
 };
 
+function SwitchControl({
+  on,
+  revision,
+  name,
+  disabled,
+  press,
+}: {
+  on: boolean;
+  revision: string | undefined;
+  name: string;
+  disabled: boolean;
+  press: (on: boolean) => Promise<Unsaved | undefined>;
+}) {
+  const p = usePress(on, revision, press);
+  return (
+    <Switch
+      checked={p.shown}
+      disabled={disabled}
+      onCheckedChange={(c) => void p.press(c)}
+      aria-label={name}
+    />
+  );
+}
+
 function Control({
   r,
   name,
   disabled,
   set,
+  press,
   choose,
   unsaved,
 }: {
@@ -1325,6 +1359,8 @@ function Control({
   name: string;
   disabled: boolean;
   set: (v: unknown) => void;
+  /** Sets a switch, over whatever the record holds by then; settles with why the core didn't. */
+  press: (on: boolean) => Promise<Unsaved | undefined>;
   /** Asks for a file on the core's computer, titled `title`, starting at `at`, and sets it. */
   choose: (title: string, at: string | undefined) => void;
   /** The id of the line saying why the core didn't save the last change, while it shows. */
@@ -1400,11 +1436,12 @@ function Control({
   const placedHere = placed.has(k);
   if (typeof value === "boolean" || switches.has(k))
     return (
-      <Switch
-        checked={value === true}
+      <SwitchControl
+        on={value === true}
+        revision={r.revision}
+        name={name}
         disabled={disabled}
-        onCheckedChange={(c) => set(c)}
-        aria-label={name}
+        press={press}
       />
     );
   if (placedHere && counts.has(k)) {

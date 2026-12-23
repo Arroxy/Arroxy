@@ -45,6 +45,7 @@ import { languages, wordsFor } from "@/lib/i18n";
 import { type Device, type Shell, useStore } from "@/store";
 import { languageName } from "@/view/language";
 import { usePick } from "@/view/pick";
+import { usePress } from "@/view/press";
 import { unsaved } from "@/view/refused";
 import { builtInLine, profileName, shownProfilesOf } from "@/view/profile";
 import { bareWords, valueText } from "@/view/value";
@@ -573,37 +574,23 @@ function News({ welcome }: { welcome: Welcome }) {
 }
 
 // A press writes the setting, as the notice's own actions do, since the
-// notice goes with the first answer while this step stays.  The answer shown
-// is the one the core holds, or a press on its way there, so a quick change
-// back is a press too: a radio already shown picked reports none.
+// notice goes with the first answer while this step stays.  A radio already
+// shown picked reports no press, so the last one shows at once (`usePress`).
 function Privacy() {
   const s = useStore();
   const x = useText();
   const setting = s.settings.find((r) => r.ref.key === "usage_reports");
   // None until the user answers: what an unanswered one ships as isn't an answer.
   const held = (setting?.spec as { readonly value?: boolean } | undefined)?.value;
-  // The last press, until the core refuses it, or has saved it and the
-  // setting's record has moved on from the one it was made on.
-  const [asked, setAsked] = useState<{
-    readonly allow: boolean;
-    readonly on: string | undefined;
-    readonly saved?: true;
-  }>();
-  const last = useRef<object>(undefined);
-  const shown =
-    asked === undefined || (asked.saved && setting?.revision !== asked.on) ? held : asked.allow;
-  const answer = async (allow: boolean) => {
-    const press = { allow, on: setting?.revision };
-    last.current = press;
-    setAsked(press);
-    const no = await unsaved(
+  const { shown, press } = usePress(held, setting?.revision, (allow) =>
+    unsaved(
       s.edit([
         { ref: { _tag: "setting", key: "usage_reports" }, patch: { value: allow } } as never,
       ]),
-    );
-    if (last.current !== press) return;
-    setAsked(no === undefined ? { ...press, saved: true } : undefined);
-    if (no !== undefined) s.toast({ key: "firstStart.notSaved" });
+    ),
+  );
+  const answer = async (allow: boolean) => {
+    if ((await press(allow)) !== undefined) s.toast({ key: "firstStart.notSaved" });
   };
   return (
     <div className="flex flex-col gap-4">
