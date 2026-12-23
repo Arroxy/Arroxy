@@ -1,14 +1,14 @@
 // What the window's rows must say (screens.ts), on rows as a packaged app's
 // window gave them (macOS test VM, 2026-12-22), shortened.  The reading
-// itself runs on the packaged app, in journey.package.test.ts; here only
-// which of the app's pages is read.
+// runs on the packaged app too, in journey.package.test.ts; here on a page
+// that stands in for a slow one, and which of the app's pages is read.
 
 import * as http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Duplex } from "node:stream";
 import { RENDERER_ORIGIN } from "@arroxy/contract/handshake";
-import { expect, it, onTestFinished } from "vitest";
-import { type Expected, readScreens, wrong } from "../src/screens.ts";
+import { expect, it, onTestFinished, vi } from "vitest";
+import { type Expected, reading, readScreens, wrong } from "../src/screens.ts";
 import { accept, frame, unframe } from "./devtools.fake.ts";
 
 const shown = {
@@ -67,6 +67,79 @@ it("what was left behind may be on no screen, beside the downloads the user had"
   ]);
   // Rows still to load would pass for what is absent.
   expect(wrong(left, { ...rows, done: [] })).toEqual(["Done has no Fixture q001"]);
+});
+
+// A page as `reading` sees it, each of whose screens opens `late` ms after
+// a click in the sidebar, the one before it there until then, and shows its
+// `rows` as long again after that.
+const slowPage = (rows: typeof shown, late: number) => {
+  let open = "Downloads";
+  let there: ReadonlyArray<string> = [];
+  const waits: Array<NodeJS.Timeout> = [];
+  const entries = (["Done", "Downloads", "Sites"] as const).map((name) => ({
+    querySelector: () => ({ textContent: name }),
+    hasAttribute: () => open === name,
+    click: () => {
+      for (const w of waits.splice(0)) clearTimeout(w);
+      waits.push(
+        setTimeout(() => {
+          open = name;
+          there = [];
+          const key = name.toLowerCase() as keyof typeof shown;
+          waits.push(setTimeout(() => (there = rows[key]), late));
+        }, late),
+      );
+    },
+  }));
+  return {
+    querySelectorAll: (of: string) =>
+      of === "button"
+        ? []
+        : of.includes("data-sidebar")
+          ? entries
+          : there.map((innerText) => ({ innerText })),
+  };
+};
+// What `reading` answers on such a page, its time the test's own.
+const readOn = async (page: ReturnType<typeof slowPage>, expected: Expected) => {
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
+  const read = new Function("document", `return ${reading(expected, 20_000)}`)(page) as Promise<
+    typeof shown
+  >;
+  const answer = read.then(
+    (rows) => wrong(expected, rows),
+    (e: Error) => [e.message],
+  );
+  await vi.advanceTimersByTimeAsync(80_000);
+  return answer;
+};
+
+const fresh: Expected = {
+  done: [{ title: "sample-5s" }],
+  paused: [],
+  signedIn: [],
+  absent: ["sample-30s", "Instagram"],
+};
+it.each([
+  ["all that came is found on screens that take seconds to open and fill", shown, 4_000, all, []],
+  [
+    "what was to stay behind is found on them too",
+    shown,
+    200,
+    fresh,
+    ["sample-30s is there", "Instagram is there"],
+  ],
+  [
+    "a screen with rows that aren't the expected ones is told by what it lacks",
+    { ...shown, done: ["another"] },
+    100,
+    all,
+    ["Done has no sample-20s", "Done has no sample-5s"],
+  ],
+  ["a screen that never opens is named", shown, 60_000, all, ["Done never opened"]],
+])("%s", async (_, rows, late, expected, says) => {
+  expect(await readOn(slowPage(rows, late), expected)).toEqual(says);
 });
 
 // On Windows the app has a second window that loads nothing and so never

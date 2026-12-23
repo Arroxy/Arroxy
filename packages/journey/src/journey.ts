@@ -160,8 +160,9 @@ const LIMITS: { readonly [s in StepName]: Duration.Input } = {
   command: "1 minute",
   saved: "1 minute",
   import: "2 minutes",
-  // A quit and a start, then the window's own.
-  window: "5 minutes",
+  // A quit and a start, then half of it for the window to show what it
+  // must: under Rosetta it stays at its start screen for minutes.
+  window: "14 minutes",
   download: "15 minutes",
   quit: "3 minutes",
   old_folder: "1 minute",

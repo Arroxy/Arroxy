@@ -27,10 +27,17 @@ export interface Rows {
   readonly sites: ReadonlyArray<string>;
 }
 
-// Reads the three screens in the page, or answers what it did instead: went
-// on through first start, which stands in place of them until it is
-// finished, or found no sidebar yet.
-const READ = `(async () => {
+/** The most a screen gets to open and show its rows, in ms: under Rosetta that takes seconds. */
+const SCREEN = 20_000;
+
+/**
+ * Reads the three screens in the page, each once it is open and shows a row
+ * with every title or name `expected` there, or the same rows twice where
+ * none is, or once `each` ms passed; or answers what it did instead: went
+ * on through first start, which stands in place of them until it is
+ * finished, or found no sidebar yet.  Throws when a screen never opened.
+ */
+export const reading = (expected: Expected, each: number): string => `(async () => {
   const visible = (e) => e.getClientRects().length > 0;
   const button = (name) =>
     [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === name && visible(b));
@@ -44,17 +51,29 @@ const READ = `(async () => {
       (b) => b.querySelector("span")?.textContent === name,
     );
   if (!entry("Downloads")) return "no sidebar";
-  const rows = async (name, of) => {
+  const rows = async (name, of, titles) => {
     entry(name).click();
-    await new Promise((r) => setTimeout(r, 300));
-    return [...document.querySelectorAll(of)].map((e) =>
-      e.innerText.replace(/[\\u2066-\\u2069]/g, "").replace(/\\s+/g, " ").trim(),
-    );
+    const end = performance.now() + ${String(each)};
+    for (let was; ; ) {
+      await new Promise((r) => setTimeout(r, 300));
+      const over = performance.now() >= end;
+      if (!entry(name).hasAttribute("data-active")) {
+        if (over) throw new Error(name + " never opened");
+        continue;
+      }
+      const read = [...document.querySelectorAll(of)].map((e) =>
+        e.innerText.replace(/[\\u2066-\\u2069]/g, "").replace(/\\s+/g, " ").trim(),
+      );
+      const same = was !== undefined && was.join() === read.join();
+      if (over || (titles.length > 0 ? titles.every((t) => read.some((r) => r.includes(t))) : same))
+        return read;
+      was = read;
+    }
   };
   return {
-    done: await rows("Done", "[data-key]"),
-    sites: await rows("Sites", "main ul > li"),
-    downloads: await rows("Downloads", "[data-key]"),
+    done: await rows("Done", "[data-key]", ${JSON.stringify(expected.done.map((d) => d.title))}),
+    sites: await rows("Sites", "main ul > li", ${JSON.stringify(expected.signedIn)}),
+    downloads: await rows("Downloads", "[data-key]", ${JSON.stringify(expected.paused)}),
   };
 })()`;
 
@@ -108,7 +127,8 @@ export const readScreens = async (
         last = { wrong: ["the app opened no window"] };
       // Its toasts are a page of their own; only its window has the screens.
       for (const page of pages) {
-        const e = await evaluate(page, READ, Math.min(wait, 10_000));
+        const each = Math.min(SCREEN, wait / 4);
+        const e = await evaluate(page, reading(expected, each), 4 * each);
         if (e._tag !== "value") {
           if (last.rows === undefined)
             last = { wrong: [e._tag === "thrown" ? e.message : `the window's answer: ${e._tag}`] };
