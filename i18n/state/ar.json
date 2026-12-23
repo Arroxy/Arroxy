@@ -12711,11 +12711,6 @@
       "review": "ok",
       "meaning": "4948f4212ab2ed39"
     },
-    "add.noSite": {
-      "hash": "4a47c26aab3869bf",
-      "review": "ok",
-      "meaning": "dfa8ca8987a2a47a"
-    },
     "add.noLinks": {
       "hash": "03034b6570414188",
       "review": "ok",
@@ -13404,9 +13399,13 @@
       "meaning": "ae95836cecaa18b8"
     },
     "toast.copiedAdded": {
-      "hash": "57f25beb76d80ba7",
+      "hash": "8a49f7ccc0805897",
+      "meaning": "0dfaa904549c88c9",
+      "terms": {
+        "link": "رابط"
+      },
       "review": "ok",
-      "meaning": "dbbe3f9aaedd12d2"
+      "back": "A link was added from the clipboard"
     },
     "toast.answered": {
       "hash": "941e9bd54ce732c9",
@@ -21947,18 +21946,6 @@
       "review": "ok",
       "back": "One video. Both buttons download it."
     },
-    "add.does.several": {
-      "hash": "13bf5b9ed4a1a6ce",
-      "meaning": "f60ea16b07ce1497",
-      "terms": {
-        "download": "تنزيل",
-        "link": "رابط"
-      },
-      "review": "ok",
-      "back": "‘Download’ looks up {count} links and starts downloading the links, using ‘one link’ or ‘two links’ for those counts.",
-      "notes": "Avoid repeating «الروابط» after the count by referring back to the links with an agreeing pronoun.",
-      "polished": true
-    },
     "add.does.missing": {
       "hash": "840cb0a517e468d3",
       "meaning": "bcdd0cc7f24c4332",
@@ -22786,6 +22773,39 @@
       "review": "ok",
       "back": "The update failed"
     },
+    "add.copied.title": {
+      "hash": "2c1c6d017cc96ad4",
+      "meaning": "a4a2fb67daee1d4e",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "No copied links / one copied link / two copied links / # links that were copied"
+    },
+    "add.copied.label": {
+      "hash": "62ddc8fb1e5ae828",
+      "meaning": "23c654b1e9a0edbc",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "No copied links from {sites} / one copied link from {sites} / two copied links from {sites} / # links that were copied from {sites}"
+    },
+    "add.copied.open": {
+      "hash": "99f4871366978e4e",
+      "meaning": "ead18c4f98444dc6",
+      "review": "ok",
+      "back": "Show"
+    },
+    "add.copied.drop": {
+      "hash": "e29cc7912e361880",
+      "meaning": "e6150dcc18a0e1ec",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "Ignore the copied link or links"
+    },
     "coming.textSearch.name": {
       "hash": "1ed530cd9f65b53e",
       "meaning": "3233d30639ee17fe",
@@ -23241,7 +23261,7 @@
     }
   },
   "models": {
-    "review": "gpt-6.2-sol",
+    "review": "gpt",
     "translate": "default"
   },
   "glossary": {

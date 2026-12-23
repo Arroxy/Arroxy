@@ -520,7 +520,6 @@
     "embedFacts": "صفحة · {word, select, videos {فيديو واحد} tracks {مقطوعة واحدة} posts {منشور واحد} other {عنصر واحد}} (مضمّن من {host})",
     "pausedVideoHint": "يُضاف متوقفًا مؤقتًا؛ ويبدأ عبر «استئناف»",
     "pausedAllHint": "تنتظر متوقفة مؤقتًا في التنزيلات",
-    "noSite": "بلا موقع",
     "noLinks": "لم يتم العثور على أي رابط. يبدأ الرابط بـ https://، مثل https://www.youtube.com/watch?v=…",
     "pausedHint": "تُضاف متوقفة مؤقتًا؛ وتبدأ عبر «استئناف»",
     "moreWays": "طرق أخرى للإضافة",
@@ -615,7 +614,6 @@
       "unsaid": "غير معروف بعد إن كان قائمة: {images, select, yes {«عنصر واحد» يُنزّل عنصرًا واحدًا (أول عنصر في المعرض) · «معرض» يُنزّل} other {«فيديو واحد» يُنزّل فيديو واحدًا (أول فيديو في القائمة) · «قائمة تشغيل» تُنزّل}} {all, select, yes {الكل} no {حتى أول {limit, number}} other {أول العناصر}}",
       "unsaidList": "إنها قائمة: الزر الأول يُنزّل عنصرًا واحدًا · والثاني {does}",
       "unsaidItem": "فيديو واحد: كلا الزرين يُنزّله",
-      "several": "«تنزيل» يستعلم عن {count, plural, zero {# رابط} one {رابط واحد} two {رابطين} few {# روابط} many {# رابطًا} other {# رابط}} ويبدأ تنزيل الروابط",
       "missing": "«تنزيل» يتركه في «بانتظار إجراء» إلى أن يتم اختيار طريقة التعامل معه"
     },
     "card": {
@@ -624,6 +622,12 @@
       "inMix": "في {title}{hasTotal, select, yes { · {total, plural, zero {# {word, select, tracks {مقطوعة} posts {منشور} items {عنصر} other {فيديو}}} one {{word, select, tracks {مقطوعة واحدة} posts {منشور واحد} items {عنصر واحد} other {فيديو واحد}}} two {{word, select, tracks {مقطوعتان} posts {منشوران} items {عنصران} other {فيديوهان}}} few {# {word, select, tracks {مقطوعات} posts {منشورات} items {عناصر} other {فيديوهات}}} many {# {word, select, tracks {مقطوعةً} posts {منشورًا} items {عنصرًا} other {فيديو}}} other {# {word, select, tracks {مقطوعة} posts {منشور} items {عنصر} other {فيديو}}}}} other {}}{had, plural, =0 {} zero {} one {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} two {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} few {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} many {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} other {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}}}",
       "useProfile": "استخدام {profile}",
       "useKind": "تنزيل {kind} بدلاً من ذلك"
+    },
+    "copied": {
+      "title": "{count, plural, zero {لا روابط منسوخة} one {رابط واحد منسوخ} two {رابطان منسوخان} few {# روابط منسوخة} many {# رابطًا منسوخًا} other {# رابط منسوخ}}",
+      "label": "{count, plural, zero {لا روابط منسوخة من {sites}} one {رابط واحد منسوخ من {sites}} two {رابطان منسوخان من {sites}} few {# روابط منسوخة من {sites}} many {# رابطًا منسوخًا من {sites}} other {# رابط منسوخ من {sites}}}",
+      "open": "عرض",
+      "drop": "{count, plural, zero {تجاهل الروابط المنسوخة} one {تجاهل الرابط المنسوخ} two {تجاهل الرابطين المنسوخين} few {تجاهل الروابط المنسوخة} many {تجاهل الروابط المنسوخة} other {تجاهل الروابط المنسوخة}}"
     }
   },
   "pastePane": {
@@ -724,7 +728,7 @@
   "toast": {
     "inDownloads": "لم يتغيّر: هذا الفيديو موجود بالفعل في «التنزيلات»",
     "added": "{count, plural, zero {لم تتم إضافة أي تنزيل} one {تمت إضافة تنزيل واحد} two {تمت إضافة تنزيلين} few {تمت إضافة # تنزيلات} many {تمت إضافة # تنزيلًا} other {تمت إضافة # تنزيل}}",
-    "copiedAdded": "{count, plural, zero {تمت إضافة # رابط من الحافظة} one {تمت إضافة رابط من الحافظة} two {تمت إضافة رابطَين من الحافظة} few {تمت إضافة # روابط من الحافظة} many {تمت إضافة # رابطًا من الحافظة} other {تمت إضافة # رابط من الحافظة}}",
+    "copiedAdded": "تمت إضافة رابط من الحافظة",
     "answered": "تم حفظ الخيار",
     "entriesAdded": "{count, plural, zero {لم تتم إضافة أي عنصر} one {تمت إضافة عنصر واحد} two {تمت إضافة عنصرين} few {تمت إضافة # عناصر} many {تمت إضافة # عنصرًا} other {تمت إضافة # عنصر}}",
     "retrying": "{count, plural, zero {لا تنزيلات لإعادة المحاولة} one {جارٍ إعادة محاولة تنزيل واحد} two {جارٍ إعادة محاولة تنزيلَين} few {جارٍ إعادة محاولة # تنزيلات} many {جارٍ إعادة محاولة # تنزيلًا} other {جارٍ إعادة محاولة # تنزيل}}",

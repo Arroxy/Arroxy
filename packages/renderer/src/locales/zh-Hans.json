@@ -520,7 +520,6 @@
     "embedFacts": "页面 · 1 {word, select, videos {个视频} tracks {首曲目} posts {篇帖子} other {个项目}}（嵌入自 {host}）",
     "pausedVideoHint": "添加为已暂停；点“继续”即可开始",
     "pausedAllHint": "它们会在“下载”中暂停等待",
-    "noSite": "无网站",
     "noLinks": "未找到链接。链接以 https:// 开头，例如 https://www.youtube.com/watch?v=…",
     "pausedHint": "添加为已暂停；点“继续”即可开始",
     "moreWays": "更多添加方式",
@@ -615,7 +614,6 @@
       "unsaid": "尚不确定是否为列表：{images, select, yes {“一个项目”下载一个（图集的第一个）· “图集”下载} other {“一个视频”下载一个（列表的第一个）· “播放列表”下载}}{all, select, yes {全部} no {从开头起最多 {limit, number} 个} other {从开头起的条目（数量未定）}}",
       "unsaidList": "这是一个列表：第一个按钮下载一个 · 第二个下载{does}",
       "unsaidItem": "一个视频：两个按钮都会下载它",
-      "several": "“下载”会查询这 {count, plural, other {# 个链接}}并开始下载",
       "missing": "“下载”会将其留在“需要你处理”中，由你决定如何处理"
     },
     "card": {
@@ -624,6 +622,12 @@
       "inMix": "位于“{title}”{hasTotal, select, yes { · {total, plural, other {# {word, select, tracks {首曲目} posts {篇帖子} items {个项目} other {个视频}}}}} other {}}{had, plural, =0 {} other {{all, select, yes {，你已全部拥有（{had, number} 个）} other {，你已有 {had, number} 个}}}}",
       "useProfile": "使用 {profile}",
       "useKind": "改为下载{kind}"
+    },
+    "copied": {
+      "title": "{count, plural, other {# 个已复制的链接}}",
+      "label": "{count, plural, other {# 个已复制的链接，来自 {sites}}}",
+      "open": "查看",
+      "drop": "{count, plural, other {忽略已复制的链接}}"
     }
   },
   "pastePane": {
@@ -724,7 +728,7 @@
   "toast": {
     "inDownloads": "未更改：该视频已在“下载”中",
     "added": "{count, plural, other {已添加 # 个下载任务}}",
-    "copiedAdded": "{count, plural, =1 {已从剪贴板添加链接} other {已从剪贴板添加 # 个链接}}",
+    "copiedAdded": "已从剪贴板添加链接",
     "answered": "选项已保存",
     "entriesAdded": "{count, plural, other {已添加 # 个项目}}",
     "retrying": "{count, plural, other {正在重试 # 个下载任务}}",

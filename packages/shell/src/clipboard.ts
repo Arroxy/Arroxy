@@ -2,8 +2,8 @@
 // has it on: it reads the clipboard when the window gains focus, which is
 // when a link copied in another app comes back with the person, and offers
 // the window's page each new copy that is nothing but links
-// (`copiedLinks`).  It never adds or looks up: the page puts the links in
-// its paste box.  Text that isn't links never leaves the shell.
+// (`copiedLinks`).  It never adds or looks up: the page shows the
+// links by its link box, for the person to take.  Text that isn't links never leaves the shell.
 // Plain Node, so tests run it without Electron.
 
 import { copiedLinks } from "@arroxy/client/links";

@@ -520,7 +520,6 @@
     "embedFacts": "Uma página · 1 {word, select, videos {vídeo incorporado} tracks {faixa incorporada} posts {publicação incorporada} other {item incorporado}} de {host}",
     "pausedVideoHint": "Adiciona o vídeo pausado; “Retomar” o inicia",
     "pausedAllHint": "Ficam pausados em Downloads",
-    "noSite": "Nenhum site",
     "noLinks": "Nenhum link encontrado. Um link começa com https://, como https://www.youtube.com/watch?v=…",
     "pausedHint": "Adiciona os links pausados; “Retomar” os inicia",
     "moreWays": "Mais formas de adicionar",
@@ -615,7 +614,6 @@
       "unsaid": "Ainda não se sabe se é uma lista: {images, select, yes {“Um item” baixa um (o primeiro da galeria) · “Uma galeria” baixa} other {“Um vídeo” baixa um (o primeiro da lista) · “Uma playlist” baixa}} {all, select, yes {tudo} no {até os primeiros {limit, number}} other {os primeiros}}",
       "unsaidList": "É uma lista: o primeiro botão baixa um · o segundo baixa {does}",
       "unsaidItem": "Um vídeo: os dois botões baixam o vídeo",
-      "several": "“Baixar” consulta {count, plural, =1 {este link e o inicia} one {estes # links e os inicia} many {estes # de links e os inicia} other {estes # links e os inicia}}",
       "missing": "“Baixar” deixa o download em “Aguardando você” até você escolher o que fazer com ele"
     },
     "card": {
@@ -624,6 +622,12 @@
       "inMix": "Em {title}{hasTotal, select, yes { · {total, plural, =1 {# {word, select, tracks {faixa} posts {publicação} items {item} other {vídeo}}} one {# {word, select, tracks {faixas} posts {publicações} items {itens} other {vídeos}}} many {# de {word, select, tracks {faixas} posts {publicações} items {itens} other {vídeos}}} other {# {word, select, tracks {faixas} posts {publicações} items {itens} other {vídeos}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, você já tem tudo ({had, number})} other {, você já tem {had, number}}}} many {{all, select, yes {, você já tem tudo ({had, number})} other {, você já tem {had, number}}}} other {{all, select, yes {, você já tem tudo ({had, number})} other {, você já tem {had, number}}}}}",
       "useProfile": "Usar {profile}",
       "useKind": "Baixar {kind} em vez disso"
+    },
+    "copied": {
+      "title": "{count, plural, one {# link copiado} many {# de links copiados} other {# links copiados}}",
+      "label": "{count, plural, one {# link copiado, de {sites}} many {# de links copiados, de {sites}} other {# links copiados, de {sites}}}",
+      "open": "Ver",
+      "drop": "{count, plural, =1 {Dispensar o link copiado} one {Dispensar os links copiados} many {Dispensar os links copiados} other {Dispensar os links copiados}}"
     }
   },
   "pastePane": {
@@ -724,7 +728,7 @@
   "toast": {
     "inDownloads": "Sem alteração: esse vídeo já está em Downloads",
     "added": "{count, plural, one {# download adicionado} many {# de downloads adicionados} other {# downloads adicionados}}",
-    "copiedAdded": "{count, plural, =1 {Link adicionado da área de transferência} one {# link adicionado da área de transferência} many {# de links adicionados da área de transferência} other {# links adicionados da área de transferência}}",
+    "copiedAdded": "Link da área de transferência adicionado",
     "answered": "Opção salva",
     "entriesAdded": "{count, plural, one {# item adicionado} many {# de itens adicionados} other {# itens adicionados}}",
     "retrying": "{count, plural, =1 {Tentando novamente # download} one {Tentando novamente # downloads} many {Tentando novamente # de downloads} other {Tentando novamente # downloads}}",

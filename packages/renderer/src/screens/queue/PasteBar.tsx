@@ -17,6 +17,9 @@
 // what starts. Beside them, the profile card picks the profile for this
 // paste (`QuickSettings`). Choose first… (Enter) opens the paste's question
 // in the side pane, the app's chooser; Several links opens its composer.
+// The box never holds a second link: several, however they came, are the side
+// pane's, and links the clipboard watch found wait as one row under the box
+// until the person opens them (`CopiedLinks`).
 // A paste of several links looks them up as one paste, shown in the side
 // pane, and stands in the bar as one row under the tiles. The paste is the
 // core's: this device's look-up adds still waiting, so a reload, a second
@@ -65,7 +68,7 @@ import { type PlanWait, usePlanWait } from "@/view/plan";
 import { resolvedNow } from "@/view/question";
 import { beneathFrom } from "@/view/choices";
 import { inputText, titleOf } from "@/view/task";
-import { PathEnd, TaskTitle } from "@/components/coded";
+import { TaskTitle } from "@/components/coded";
 import {
   pasteActions,
   pasteFigures,
@@ -88,6 +91,7 @@ import { unsavedBy, unsavedToast } from "@/view/refused";
 import { cn } from "@/lib/utils";
 import { isListRow, looksUp, type Verdict, VerdictNote } from "./PasteRow";
 import { AddCard, missingOf } from "./AddCard";
+import { CopiedLinks } from "./CopiedLinks";
 import { DownloadTile, HowMany, PausedItem, RowTile } from "./AddTiles";
 import {
   type Code,
@@ -123,7 +127,7 @@ export function PasteBar({
   const flow = useAddFlow();
   const flowNow = useRef(flow);
   flowNow.current = flow;
-  const { text, setText, paste, rows, options, mine, links, cardLink, looking, busy, said } = flow;
+  const { text, paste, rows, options, mine, links, cardLink, looking, busy, said } = flow;
   const clear = pasteActions(paste, "clear");
   const ref = useRef<HTMLTextAreaElement>(null);
   const act = useAct();
@@ -168,16 +172,16 @@ export function PasteBar({
     const onPaste = (e: ClipboardEvent) => {
       const el = document.activeElement;
       if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return;
-      void flowNow.current.lookUp(e.clipboardData?.getData("text") ?? "", "");
+      void flowNow.current.take(e.clipboardData?.getData("text") ?? "");
     };
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
   }, []);
-  // A copy the desktop app's clipboard watch offered goes into the box, after
-  // what is there, once no look-up runs; it never looks them up. The
-  // toast's Undo puts the box back as it was, and the toast goes once the
-  // text changes, a look-up starts, a newer copy comes or the bar goes.
-  // Offered while another screen showed, it waited in the store.
+  // What the desktop app's clipboard watch offered is taken once no look-up
+  // runs, and never looked up. One link put in the box says so in a toast,
+  // whose Undo puts the box back as it was; it goes once the text changes, a
+  // look-up starts or the bar goes. Offered while another screen showed, the
+  // links waited in the store.
   const offered = s.copied;
   const taken = useRef<ReadonlyArray<string> | undefined>(undefined);
   const undoable = useRef<{
@@ -209,14 +213,17 @@ export function PasteBar({
     if (!offered.length || looking || taken.current === offered) return;
     taken.current = offered;
     s.takeCopied();
-    // The paste's link the box stands for is no text of the person's own.
-    const own = mine ? "" : flowNow.current.now().text;
-    const held = new Set(linksIn(own));
-    const fresh = offered.filter((link) => !held.has(link));
-    if (!fresh.length) return;
-    const before = flowNow.current.now().text;
-    const after = [own.trim(), ...fresh].filter(Boolean).join("\n");
-    setText(after);
+    const put = flowNow.current.offer(offered);
+    // Waiting in the row under the box, whose Open and ✕ say the rest: an earlier one the box
+    // was given may have joined them, with nothing left to undo.
+    if (put === undefined) {
+      if (undoable.current && flowNow.current.now().text !== undoable.current.after) {
+        undoable.current.withdraw();
+        undoable.current = undefined;
+      }
+      return;
+    }
+    const { before, after } = put;
     // An older copy's Undo would put back a box that is gone.
     undoable.current?.withdraw();
     undoable.current = {
@@ -224,7 +231,6 @@ export function PasteBar({
       after,
       withdraw: s.toast({
         key: "toast.copiedAdded",
-        values: { count: fresh.length },
         undo: () => {
           const now = flowNow.current.now();
           if (now.text === after && !now.looking) flowNow.current.setText(before);
@@ -243,7 +249,7 @@ export function PasteBar({
       ref.current?.focus();
       return s.toast({ key: "add.pasteKeys", values: { keys: keysText("Mod+V") } });
     }
-    await flow.lookUp(got, "");
+    await flow.take(got);
   };
   const typed = text.trim().length > 0;
   // The panel's keys (Cmd+Enter downloads) work anywhere in the add box, the link box included.
@@ -364,22 +370,28 @@ export function PasteBar({
           value={text}
           // What the user types leaves the last look-up behind, and what it left out with it.
           onChange={(e) => {
-            setText(e.target.value);
-            flow.dismissSaid();
+            flow.type(e.target.value, e.target.selectionEnd);
           }}
           onPaste={(e) => {
             e.preventDefault();
-            void flow.lookUp(e.clipboardData.getData("text"), mine ? "" : text);
+            void flow.take(e.clipboardData.getData("text"));
           }}
           onKeyDown={(e) => {
-            // Enter alone is Choose first, as the panel's tile says; Shift+Enter starts a line.
-            if (e.key !== "Enter" || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
+            // Enter alone is Choose first, as the panel's tile says, or with an empty box the
+            // copied links' Open; Shift+Enter after a link starts the next one, in Several links.
+            if (e.key !== "Enter" || e.metaKey || e.ctrlKey || e.altKey) return;
             if (e.nativeEvent.isComposing) return;
+            if (e.shiftKey) {
+              if (!links.length || looking) return;
+              e.preventDefault();
+              return flow.nextLink(e.currentTarget.selectionEnd);
+            }
             e.preventDefault();
             if (typed) window.dispatchEvent(new Event(CHOOSE));
+            else flow.openCopied();
           }}
           readOnly={looking && !mine}
-          rows={links.length > 1 ? Math.min(3, text.split("\n").length) : 1}
+          rows={1}
           placeholder={x.t(narrow ? "add.placeholderNarrow" : "add.placeholder")}
         />
       }
@@ -439,18 +451,26 @@ export function PasteBar({
           </Button>
         </div>
       ) : null}
+      {flow.copied.length ? (
+        <CopiedLinks
+          links={flow.copied}
+          main={!typed && !paste.length}
+          disabled={busy || looking}
+          onOpen={flow.openCopied}
+          onDrop={() => {
+            flow.dropCopied();
+            ref.current?.focus();
+          }}
+        />
+      ) : null}
       <Panel
         answer={answer}
         box={box}
         field={ref}
         onChoose={onChoose}
         onSeveral={() => {
-          const typedLinks = links.length > 1 ? links : [];
-          if (typedLinks.length) {
-            setSeveral((d) => ({ ...d, text: typedLinks.join("\n") }));
-            setText("");
-          }
-          side.show(side.shows === "several" && !typedLinks.length ? undefined : "several");
+          if (flow.copied.length) flow.copiedToSeveral();
+          else side.show(side.shows === "several" ? undefined : "several");
         }}
         onEdit={() => {
           setSeveral({
@@ -504,6 +524,8 @@ export function PasteBar({
             setDraft={setSeveral}
             waiting={paste.reduce((n, a) => n + a.spec.inputs.length, 0)}
             looking={looking}
+            caret={flow.caret}
+            onCaret={flow.caretTaken}
             onLookUp={(ticked) => {
               // The composer closes at once, so one opened meanwhile starts empty.
               side.hide("several");
@@ -639,8 +661,8 @@ export function DoesLine({ children }: { children: ReactNode }) {
 
 /**
  * The bar's last row: what the filled tile will start (`says`), then the row
- * tiles at its end, on one row where the bar has room, else the words over
- * the tiles. Before any link (`empty`) nothing is said and the tiles share
+ * tiles at its end, on one row where the bar has room, else the words on a
+ * line of their own over the tiles, kept while there are none yet. Before any link (`empty`), with nothing to say, the tiles share
  * the width; from the link on they keep their places, whatever is said.
  */
 export function AddFoot({
@@ -652,10 +674,11 @@ export function AddFoot({
   empty: boolean;
   children: ReactNode;
 }) {
+  const wide = empty && !says;
   return (
-    <div className="flex flex-col gap-x-3 gap-y-1 @lg/paste:min-h-8 @lg/paste:flex-row @lg/paste:items-center">
-      {empty ? null : <div className="min-w-0 flex-1">{says}</div>}
-      <div className={cn("grid min-w-0 gap-2 @sm/paste:grid-cols-2", empty && "flex-1")}>
+    <div className="flex flex-col gap-x-3 gap-y-1 @2xl/paste:min-h-8 @2xl/paste:flex-row @2xl/paste:items-center">
+      {wide ? null : <div className="min-h-4 min-w-0 flex-1">{says}</div>}
+      <div className={cn("grid min-w-0 gap-2 @sm/paste:grid-cols-2", wide && "flex-1")}>
         {children}
       </div>
     </div>
@@ -663,7 +686,7 @@ export function AddFoot({
 }
 
 /** What the tiles are for: what the box's link is, as its look-up found it or as the link says. */
-type Kind = "none" | "pending" | "item" | "list" | "both" | "unsaid" | "several";
+type Kind = "none" | "pending" | "item" | "list" | "both" | "unsaid";
 
 function Panel({
   answer,
@@ -675,7 +698,7 @@ function Panel({
   shown,
   profileCard,
 }: {
-  /** What the core says the typed links, else the paste's, would make. */
+  /** What the core says the typed link, else the paste's, would make. */
   answer: PlanWait;
   /** The add box, where the panel's keys work. */
   box: Area;
@@ -683,7 +706,7 @@ function Panel({
   field: RefObject<HTMLTextAreaElement | null>;
   /** Opens these tasks' questions in the side pane. */
   onChoose: (ids: ReadonlyArray<string>, at?: string) => void;
-  /** Opens Several links, with the box's links when it holds several. */
+  /** Opens Several links, with the copied links waiting. */
   onSeveral: () => void;
   /** Opens Several links with the paste's links. */
   onEdit: () => void;
@@ -693,11 +716,12 @@ function Panel({
   profileCard: ReactNode;
 }) {
   const flow = useAddFlow();
-  const { text, links, mine, paste, rows, reading, options, looking, busy, cardLink } = flow;
+  const { text, links, copied, mine, paste, rows, reading, options, looking, busy, cardLink } =
+    flow;
   const s = useStore();
   const x = useText();
   const side = usePastePane();
-  const { plan, waiting } = answer;
+  const { plan } = answer;
   const plans = plan?.planned ?? [];
   // Under each option an add of the paste holds another value of, which
   // links that is and its value.
@@ -722,21 +746,19 @@ function Panel({
           : undefined;
   const found = t !== undefined && !looksUp(t);
   const kind: Kind =
-    links.length > 1
-      ? "several"
-      : !mine && links.length === 0 && cardLink === undefined
-        ? "none"
-        : ip?.names === "unsaid"
-          ? "unsaid"
-          : offered("download_item")
-            ? "both"
-            : found
-              ? isListRow(t)
-                ? "list"
-                : "item"
-              : ip?.names === "both" || ip?.names === "list" || ip?.names === "item"
-                ? (ip.names as "both" | "list" | "item")
-                : "pending";
+    !mine && links.length === 0 && cardLink === undefined
+      ? "none"
+      : ip?.names === "unsaid"
+        ? "unsaid"
+        : offered("download_item")
+          ? "both"
+          : found
+            ? isListRow(t)
+              ? "list"
+              : "item"
+            : ip?.names === "both" || ip?.names === "list" || ip?.names === "item"
+              ? (ip.names as "both" | "list" | "item")
+              : "pending";
   const listKind: ListKind | undefined = t?.summary?.list?.kind ?? ip?.list?.kind;
   const word = t?.summary?.list?.entryWord ?? ip?.list?.entryWord ?? "videos";
   const total = t?.summary?.list?.total;
@@ -810,7 +832,8 @@ function Panel({
         : { code: "accept" };
   useCommand("add.now", () => press(mainPress), {
     area: box,
-    enabled: () => can(mainPress.code),
+    enabled: () =>
+      can(mainPress.code) || (kind === "none" && copied.length > 0 && !busy && !looking),
   });
   useCommand("add.choose", chooseNow, {
     area: box,
@@ -912,17 +935,7 @@ function Panel({
       }
       more={x.t("add.bar.more", { tile: o.title })}
       menu={
-        o.list
-          ? howManyMenu
-          : pausedOf(
-              o.paused ?? "answer_paused",
-              // Several links add them all; any other tile adds one.
-              x.t(
-                kind === "several" && (o.paused === undefined || o.paused === "answer_paused")
-                  ? "add.pausedHint"
-                  : "add.pausedVideoHint",
-              ),
-            )
+        o.list ? howManyMenu : pausedOf(o.paused ?? "answer_paused", x.t("add.pausedVideoHint"))
       }
       {...(o.main && kind !== "none" ? { buttonRef: download } : {})}
     />
@@ -1014,9 +1027,7 @@ function Panel({
           ? again
             ? x.t(inDownloads ? "add.does.inDownloads" : "add.does.had")
             : x.t("add.does.item")
-          : kind === "several"
-            ? x.t("add.does.several", { count: links.length })
-            : null;
+          : null;
   }
   if (missing) does = x.t("add.does.missing");
   if (kind === "none" || failed) does = null;
@@ -1058,11 +1069,7 @@ function Panel({
           <Said said={typedOne} show={show} />
         </p>
       ) : null}
-      {links.length > 1 ? (
-        <div inert={waiting} className={cn("transition-opacity", waiting && plan && "opacity-60")}>
-          <TypedLinks plans={plans} show={show} />
-        </div>
-      ) : text.trim() && !links.length && !mine && !looking && cardLink === undefined ? (
+      {text.trim() && !links.length && !mine && !looking && cardLink === undefined ? (
         <p className="px-1 text-sm text-muted-foreground" role="status">
           {x.t("add.noLinks")}
         </p>
@@ -1497,76 +1504,14 @@ const aboutOf = (rows: ReadonlyArray<Task>, asked: ReadonlyMap<string, Size>) =>
   return own.length === 1 ? titleOf(own[0]!) : undefined;
 };
 
-// What `plan` makes of several typed links, asking no site: a line each.
-function TypedLinks({
-  plans,
-  show,
-}: {
-  plans: ReadonlyArray<Planned>;
-  /** Opens a task in Downloads, as a link's Already in Downloads offers. */
-  show: (task: string) => void;
-}) {
-  const x = useText();
-  return (
-    // Past four and a half links it scrolls, the cut row saying there are more.
-    <ul className="flex max-h-28 flex-col divide-y overflow-y-auto rounded-md border bg-background">
-      {plans.map((q, n) => {
-        const i = q.input;
-        if (!i) return null;
-        const said = sayOf(i);
-        return (
-          <li
-            key={n}
-            className={cn(
-              "flex items-start gap-3 px-3 py-1 text-xs",
-              (!i.taken || i.repeatOf !== undefined) && "text-muted-foreground",
-            )}
-          >
-            <span className="w-4 shrink-0 text-end text-xs tabular-nums text-muted-foreground">
-              {x.number(n + 1)}
-            </span>
-            <span className="w-20 shrink-0 truncate text-xs font-medium">
-              {i.site ? x.name.site(i.site) : x.t("add.noSite")}
-            </span>
-            {/* What the plan says goes under the link, wrapped, so a long title never hides it. */}
-            <span className="min-w-0 flex-1">
-              {i.input._tag === "file" ? (
-                <PathEnd path={i.input.path} className="block text-xs" />
-              ) : (
-                <span className="block truncate font-mono text-xs">
-                  <bdi dir="ltr">
-                    {i.input._tag === "link"
-                      ? i.input.url
-                      : i.input._tag === "result"
-                        ? i.input.id
-                        : i.input.tag}
-                  </bdi>
-                </span>
-              )}
-              {said ? (
-                <span className="flex flex-wrap items-center gap-2 text-xs [overflow-wrap:anywhere]">
-                  <Said said={said} show={show} />
-                </span>
-              ) : null}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 type Say =
-  | { readonly _tag: "repeat"; readonly n: number }
   | { readonly _tag: "notTaken"; readonly why?: InputPlan["ignored"] }
   | { readonly _tag: "list"; readonly kind: string; readonly verdict: Verdict | undefined }
   | { readonly _tag: "verdict"; readonly verdict: Verdict };
-// What a typed link's plan says worth showing: a repeat of an earlier one,
-// a link no site takes, with the core's reason when it gives one, as the
+// What the typed link's plan says worth showing: a link no site takes, with the core's reason when it gives one, as the
 // look-up's toast will, a list, or what a new add of it would repeat.
 const sayOf = (i: InputPlan | undefined): Say | undefined => {
   if (i === undefined) return undefined;
-  if (i.repeatOf !== undefined) return { _tag: "repeat", n: i.repeatOf + 1 };
   if (!i.taken) return { _tag: "notTaken", why: i.ignored };
   // A link that doesn't say, whose site reads it as a list, such as a gallery, says that kind.
   if (i.names === "list" || (i.names === "unsaid" && i.list !== undefined))
@@ -1576,8 +1521,6 @@ const sayOf = (i: InputPlan | undefined): Say | undefined => {
 function Said({ said, show }: { said: Say; show: (task: string) => void }) {
   const x = useText();
   switch (said._tag) {
-    case "repeat":
-      return <>{x.t("add.repeat", { n: said.n })}</>;
     case "notTaken":
       return <>{said.why ? x.code("ignored", said.why) : x.t("add.notTaken")}</>;
     case "verdict":

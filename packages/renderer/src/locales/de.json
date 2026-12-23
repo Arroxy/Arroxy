@@ -520,7 +520,6 @@
     "embedFacts": "Eine Seite · 1 {word, select, videos {Video} tracks {Titel} posts {Beitrag} other {Element}} (eingebettet aus {host})",
     "pausedVideoHint": "Fügt es pausiert hinzu; „Fortsetzen“ startet es",
     "pausedAllHint": "Sie bleiben unter „Downloads“ pausiert",
-    "noSite": "Keine Website",
     "noLinks": "Kein Link gefunden. Ein Link beginnt mit https://, z. B. https://www.youtube.com/watch?v=…",
     "pausedHint": "Fügt sie pausiert hinzu; „Fortsetzen“ startet sie",
     "moreWays": "Weitere Möglichkeiten zum Hinzufügen",
@@ -615,7 +614,6 @@
       "unsaid": "Noch unklar, ob es eine Liste ist: {images, select, yes {„Ein Element“ nimmt eines (das erste einer Galerie) · „Eine Galerie“ nimmt} other {„Ein Video“ nimmt eines (das erste einer Liste) · „Eine Playlist“ nimmt}} {all, select, yes {alles} no {höchstens die ersten {limit, number}} other {die ersten}}",
       "unsaidList": "Es ist eine Liste: Die erste Kachel nimmt eines · die zweite {does}",
       "unsaidItem": "Ein Video: Beide Kacheln laden es herunter",
-      "several": "„Herunterladen“ {count, plural, one {fragt diesen # Link ab und startet den Download} other {fragt diese # Links ab und startet die Downloads}}",
       "missing": "„Herunterladen“ lässt es unter „Wartet auf Sie“, bis Sie entscheiden, was daraus werden soll"
     },
     "card": {
@@ -624,6 +622,12 @@
       "inMix": "In {title}{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {Titel} posts {Beitrag} items {Element} other {Video}}} other {# {word, select, tracks {Titel} posts {Beiträge} items {Elemente} other {Videos}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, Sie haben die ganze Liste ({had, number})} other {, Sie haben bereits {had, number}}}} other {{all, select, yes {, Sie haben alle {had, number}} other {, Sie haben bereits {had, number}}}}}",
       "useProfile": "{profile} verwenden",
       "useKind": "Stattdessen {kind} herunterladen"
+    },
+    "copied": {
+      "title": "{count, plural, one {# kopierter Link} other {# kopierte Links}}",
+      "label": "{count, plural, one {# kopierter Link von {sites}} other {# kopierte Links von {sites}}}",
+      "open": "Anzeigen",
+      "drop": "{count, plural, one {Kopierten Link verwerfen} other {Kopierte Links verwerfen}}"
     }
   },
   "pastePane": {
@@ -724,7 +728,7 @@
   "toast": {
     "inDownloads": "Nicht geändert: Das Video ist bereits in „Downloads“",
     "added": "{count, plural, one {# Download hinzugefügt} other {# Downloads hinzugefügt}}",
-    "copiedAdded": "{count, plural, one {Link aus der Zwischenablage hinzugefügt} other {# Links aus der Zwischenablage hinzugefügt}}",
+    "copiedAdded": "Link aus der Zwischenablage hinzugefügt",
     "answered": "Option gespeichert",
     "entriesAdded": "{count, plural, one {# Element hinzugefügt} other {# Elemente hinzugefügt}}",
     "retrying": "{count, plural, one {# Download wird wiederholt} other {# Downloads werden wiederholt}}",

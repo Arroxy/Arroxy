@@ -608,9 +608,7 @@ test("a pasted channel's Folder in the profile card's picker says it saves where
 
 test("links that save to different folders make the profile card's picker say how many folders", async () => {
   const { page } = await journey(browser, "fresh");
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/list/uploads\nhttp://fixture.test/item/p001");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/list/uploads\nhttp://fixture.test/item/p001");
   await expect(page.getByRole("list", { name: "Pasted links" }).getByRole("listitem")).toHaveCount(
     2,
   );

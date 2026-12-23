@@ -21,7 +21,7 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
-test("Paste, reached and pressed by keys alone, looks the copied links up into the paste, or where the page may not read the clipboard names the keys that paste; a paste of one link into the box or onto a button fills the box with it, in place of what was typed, its card showing what it is; the box's ✕, its hint saying so, clears the paste and the box, focus staying in the box", async () => {
+test("Paste, reached and pressed by keys alone, looks the copied links up into the paste, or where the page may not read the clipboard names the keys that paste; a paste of one link into the box or onto a button fills the box with it, its card showing what it is; the box's ✕, its hint saying so, clears the paste and the box, focus staying in the box", async () => {
   const { page, a11y } = await journey(browser, "fresh");
   const box = page.getByRole("textbox", { name: "Links to download" });
   const paste = page.getByRole("button", { name: "Paste", exact: true });
@@ -44,11 +44,9 @@ test("Paste, reached and pressed by keys alone, looks the copied links up into t
   await expect(box).toBeFocused();
   await expect(page.getByRole("button", { name: "Download 2", disabled: false })).toBeVisible();
 
-  // A paste of one link with focus in the box fills it, in place of what was typed, and
-  // replaces the paste.
+  // A paste of one link with focus in the box fills it and replaces the paste.
   await page.evaluate(() => navigator.clipboard.writeText("http://fixture.test/item/q003"));
   await box.focus();
-  await page.keyboard.type("http://fixture.te");
   await page.keyboard.press("ControlOrMeta+V");
   await expect(pasteRow(page, "q003")).toBeVisible();
   await expect(pasteRow(page, "q001")).toHaveCount(0);
@@ -78,8 +76,7 @@ test("Paste, reached and pressed by keys alone, looks the copied links up into t
   await expect(box).toBeFocused();
 
   // The box's ✕, with a paste of several, takes out the paste.
-  await box.fill("http://fixture.test/item/q001\nhttp://fixture.test/item/q002");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q001\nhttp://fixture.test/item/q002");
   await expect(pasteRow(page, "q002")).toBeVisible();
   await tabTo(page, clear, "Clear the pasted links");
   await page.keyboard.press("Enter");
@@ -142,10 +139,11 @@ test("after a reload the paste is the same and the one the site removed is left 
 
   // A second look-up replaces the paste; a link Arroxy doesn't open is left out, saying why.
   const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill(`http://fixture.test/item/q001\nhttp://fixture.test/item/q002\n${magnet}`);
+  await box.fill(magnet);
   // Typed, before any look-up, the link says why as the look-up will.
   await expect(page.getByText("Arroxy doesn't open magnet links")).toBeVisible();
-  await box.press("Enter");
+  await box.fill("");
+  await pasteLinks(page, `http://fixture.test/item/q001\nhttp://fixture.test/item/q002\n${magnet}`);
   await expect(pasteRow(page, "q001")).toBeVisible();
   await expect(pasteRow(page, "q002")).toBeVisible();
   await expect(pasteRow(page, "Fixture video")).toHaveCount(0);
@@ -181,8 +179,7 @@ test("the bar saying what a look-up left out is said again by the next look-up u
   const box = page.getByRole("textbox", { name: "Links to download" });
   const said = page.getByRole("status").filter({ hasText: "1 link left out" });
   const lookUp = async () => {
-    await box.fill(`http://fixture.test/item/missing\n${magnet}`);
-    await box.press("Enter");
+    await pasteLinks(page, `http://fixture.test/item/missing\n${magnet}`);
     await expect(pasteRow(page, "item/missing")).toContainText("Removed at Fixture site");
     await expect(said).toBeVisible();
   };
@@ -216,22 +213,14 @@ test.each([
     { second: "another link, after the press", pasted: other, by: "box", pressed: "before" },
     { second: "another link into the window", pasted: other, by: "window", pressed: "after" },
     { second: "both links", pasted: `${first} ${other}`, by: "box", pressed: "after" },
-  ].map((r) => ({ ...r, box: `${first}\n${other}`, started: /^Downloading 2/ })),
-  {
-    second: "another link, deleted once the look-up ended",
-    pasted: other,
-    by: "box",
-    pressed: "after deleting it",
-    box: `${first}\n${other}`,
-    started: /^Started 1 download/,
-  },
+  ].map((r) => ({ ...r, box: first, started: /^Downloading 2/ })),
   {
     second: "a short link to the same video, which the core folds into the first's row",
     link: other,
     pasted: "http://fixture.test/v/p001",
     by: "box",
     pressed: "before",
-    box: `${other}\nhttp://fixture.test/v/p001`,
+    box: other,
     // The fixture's p001 is small: its download may already have finished when the line is read.
     started: /^(Started 1 download|1 download finished)/,
   },
@@ -244,7 +233,7 @@ test.each([
     started: undefined,
   },
 ])(
-  "a tile pressed around a second paste of $second while the first was being looked up starts what the box holds once it is looked up, else says why, looking each link up once",
+  "a tile pressed around a second paste of $second while the first was being looked up starts each video of the two links once they are looked up, the box keeping the first meanwhile, else says why",
   async ({ link = first, pasted, by, pressed, box, started }) => {
     const { page } = await journey(browser, "fresh", { everything: true });
     const core = await routeCore(page);
@@ -300,12 +289,6 @@ test.each([
     await expect(linkBox(page)).toHaveValue(box);
     if (pressed === "after") await download(page).click();
     held.release();
-    if (pressed === "after deleting it") {
-      await expect(linkBox(page)).toBeEditable();
-      await expect(linkBox(page)).toHaveValue(box);
-      await linkBox(page).fill(first);
-      await download(page).click();
-    }
     await expect(page.getByText(started!)).toBeVisible();
   },
 );
@@ -318,7 +301,7 @@ test("This video, pressed for a video and its playlist before another link was p
   await expect.poll(() => held.asked).toBeGreaterThan(0);
   await download(page, "This video").click();
   await pasteLinks(page, other);
-  await expect(linkBox(page)).toHaveValue(`${both}\n${other}`);
+  await expect(linkBox(page)).toHaveValue(both);
   // As on a loaded machine: the paste's own watch answers late, and the window's watch of every
   // download sends the other link's look-up before the video's.
   const own = core.hold((sent) => sent.includes('"quietLookUp":true') && sent.includes('"add":['));
@@ -528,20 +511,4 @@ test("a link pasted in another window while a cleared look-up hasn't answered fi
   await expect(linkBox(page)).toHaveValue("");
   held.release();
   await expect(linkBox(page)).toHaveValue(other);
-});
-
-// Bug: the box and the list of its links grew with every link, so twenty of them pushed Download
-// and everything after it out of the window.
-test("with twenty links in the link box, Download, Choose first… and the downloads' filters stay in the window, at its default size and its smallest", async () => {
-  const { page, a11y } = await journey(browser, "fresh");
-  await linkBox(page).fill(
-    Array.from({ length: 20 }, (_, i) => `http://fixture.test/item/n${i + 1}`).join("\n"),
-  );
-  await expect(page.getByText("Download looks up these 20 links and starts them")).toBeVisible();
-  for (const width of [1100, 640]) {
-    await page.setViewportSize({ width, height: 760 });
-    for (const name of ["Download", "Choose first…", "Needs you"])
-      await expect(page.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
-  }
-  await a11y("twenty links in the link box");
 });

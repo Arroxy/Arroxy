@@ -103,7 +103,7 @@ const lightOf = (links: ReadonlyArray<string>) =>
  * an older generation; and whether the last first ask failed, with
  * a way to ask again.
  */
-function useSitePlans(links: ReadonlyArray<string>): {
+export function useSitePlans(links: ReadonlyArray<string>): {
   plans: SitePlans;
   verdicts: ReadonlyMap<string, Verdict>;
   failed: boolean;
@@ -191,6 +191,8 @@ export function SeveralLinksPane({
   setDraft,
   waiting,
   looking,
+  caret,
+  onCaret,
   onLookUp,
   onClose,
   show,
@@ -199,6 +201,9 @@ export function SeveralLinksPane({
   setDraft: (d: SeveralDraft) => void;
   waiting: number;
   looking: boolean;
+  /** Where the box takes the caret, with focus, when text moved here from the link box; `onCaret` once it has. */
+  caret: number | undefined;
+  onCaret: () => void;
   onLookUp: (links: ReadonlyArray<string>) => Promise<void>;
   onClose: () => void;
   /** Opens a task in Downloads, as a verdict's Show does. */
@@ -218,6 +223,13 @@ export function SeveralLinksPane({
   const keys = useId();
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => box.current?.focus(), []);
+  useEffect(() => {
+    if (caret === undefined) return;
+    box.current?.focus();
+    box.current?.setSelectionRange(caret, caret);
+    onCaret();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per move
+  }, [caret]);
   const draftNow = useRef(draft);
   draftNow.current = draft;
   // The draft as it is once a file has been read, whatever was typed meanwhile.

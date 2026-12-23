@@ -24,8 +24,7 @@ test("a link pasted again while its card waits for Download is looked up afresh,
   await expect(box).toHaveValue("http://fixture.test/item/q001");
   await a11y("a link already pasted, pasted again");
 
-  await box.fill("http://fixture.test/item/q001\nhttp://fixture.test/item/q002");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q001\nhttp://fixture.test/item/q002");
   await expect(box).toHaveValue("");
   await expect(rows).toHaveText([/Fixture q001/, /Fixture q002/]);
   await expect(rows.first()).not.toContainText("Also pasted as");
@@ -33,9 +32,7 @@ test("a link pasted again while its card waits for Download is looked up afresh,
 
 test("a row's Choose… in the paste's pane opens the paste's questions at its link, n of m, each named by its link and not repeating its row's look-up: ‹ › step between them, focus staying on the arrow, the list's selection following, and each holds its picks for the paste's Download, its Back to the paste bringing the pane back", async () => {
   const { page, a11y } = await journey(browser, "fresh");
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/q002\nhttp://fixture.test/item/q001");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q002\nhttp://fixture.test/item/q001");
   await expect(pasteRow(page, "Fixture q001")).toContainText("Looked up, ready to download");
   await pasteRow(page, "Fixture q002")
     .getByRole("button", { name: "Choose what to download from Fixture q002" })
@@ -120,9 +117,7 @@ test("a pasted list's chooser keeps only Add without starting on its arrow, and 
 
 test("a list row's door in the paste's pane opens its question, and closing a row's question closes the pane, leaving the paste's row in the bar, whose Choose… opens the paste's pane again, the paste still looked up", async () => {
   const { page } = await journey(browser, "fresh");
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/list/playlist\nhttp://fixture.test/item/q001");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/list/playlist\nhttp://fixture.test/item/q001");
   await expect(pasteRow(page, "Fixture q001")).toContainText("Looked up, ready to download");
   await pasteRow(page, "Fixture playlist")
     .getByRole("button", { name: /: All 5$/ })

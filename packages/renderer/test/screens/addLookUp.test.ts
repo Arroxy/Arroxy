@@ -35,25 +35,43 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
-test("links typed by keys alone show what each one is before anything is added", async () => {
+test("a second link typed after the first by keys alone goes with it to Several links, the typing going on there uninterrupted, each link shown by its site before anything is added", async () => {
   const { page, a11y } = await journey(browser, "item-question");
   const box = page.getByRole("textbox", { name: "Links to download" });
   await tabTo(page, box, "the link box");
   await page.keyboard.type("http://fixture.test/list/playlist");
   await page.keyboard.press("Shift+Enter");
   await page.keyboard.type("http://fixture.test/item/file");
-  // What the core makes of each link, asking no site: the playlist says it is one.
-  const lines = page.getByRole("listitem");
-  await expect(lines.filter({ hasText: "list/playlist" })).toContainText("Playlist");
-  await expect(lines.filter({ hasText: "item/file" })).not.toContainText("Playlist");
-  await a11y("two links read before they are added");
+  const pane = page.getByRole("complementary", { name: "Add several links" });
+  const several = pane.getByRole("textbox", { name: "Links, or any text with links in it" });
+  await expect(several).toBeFocused();
+  await expect(several).toHaveValue(
+    "http://fixture.test/list/playlist\nhttp://fixture.test/item/file",
+  );
+  await expect(box).toHaveValue("");
+  await expect(pane.getByRole("checkbox", { name: "Fixture site" })).toBeChecked();
+  // Only the download the scenario started with.
+  await expect(page.locator("[role=row][data-key]")).toHaveCount(1);
+  await a11y("two links typed, before they are added");
+  // On one line too, the second one read as a link moves them, to the character.
+  await pane.getByRole("button", { name: "Close Several links" }).click();
+  await several.waitFor({ state: "detached" });
+  await box.focus();
+  await page.keyboard.type("http://fixture.test/item/a http://fixture.test/item/b");
+  await expect(several).toHaveValue(
+    [
+      "http://fixture.test/list/playlist",
+      "http://fixture.test/item/file",
+      "http://fixture.test/item/a http://fixture.test/item/b",
+    ].join("\n"),
+  );
+  await expect(box).toHaveValue("");
 });
 
-test("links looked up by Enter show in the paste as their look-up stands and not among downloads", async () => {
+test("pasted links show in the paste as their look-up stands and not among downloads", async () => {
   const { page, a11y } = await journey(browser, "fresh");
   const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/list/playlist\nhttp://fixture.test/item/file");
-  await page.keyboard.press("Enter");
+  await pasteLinks(page, "http://fixture.test/list/playlist\nhttp://fixture.test/item/file");
   await expect(box).toHaveValue("");
   await expect(box).toBeFocused();
   // Each link once Arroxy has looked it up, by its title, waiting for Download.

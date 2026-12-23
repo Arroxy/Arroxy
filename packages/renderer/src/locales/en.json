@@ -524,7 +524,6 @@
     "embedFacts": "A page · 1 {word, select, videos {video} tracks {track} posts {post} other {item}} (embedded from {host})",
     "pausedVideoHint": "Adds it paused; Resume starts it",
     "pausedAllHint": "They wait, paused, in Downloads",
-    "noSite": "No site",
     "noLinks": "No link found. A link starts with https://, such as https://www.youtube.com/watch?v=…",
     "pausedHint": "Adds them paused; Resume starts them",
     "moreWays": "More ways to add",
@@ -619,7 +618,6 @@
       "unsaid": "Not known yet if it's a list: {images, select, yes {One item takes one (a gallery's first) · A gallery takes} other {One video takes one (a list's first) · A playlist takes}} {all, select, yes {all of it} no {up to the first {limit, number}} other {its first ones}}",
       "unsaidList": "It's a list: the first tile takes one · the second {does}",
       "unsaidItem": "One video: both tiles download it",
-      "several": "Download looks up these {count, plural, one {# link} other {# links}} and starts them",
       "missing": "Download leaves it in Needs you until you pick what to make of it"
     },
     "card": {
@@ -628,6 +626,12 @@
       "inMix": "In {title}{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {track} posts {post} items {item} other {video}}} other {# {word, select, tracks {tracks} posts {posts} items {items} other {videos}}}}} other {}}{had, plural, =0 {} other {{all, select, yes {, you have all {had, number}} other {, you have {had, number}}}}}",
       "useProfile": "Use {profile}",
       "useKind": "Download {kind} instead"
+    },
+    "copied": {
+      "title": "{count, plural, one {# copied link} other {# copied links}}",
+      "label": "{count, plural, one {# copied link, from {sites}} other {# copied links, from {sites}}}",
+      "open": "Open",
+      "drop": "{count, plural, one {Dismiss the copied link} other {Dismiss the copied links}}"
     }
   },
   "pastePane": {
@@ -728,7 +732,7 @@
   "toast": {
     "inDownloads": "Not changed: that video is already in Downloads",
     "added": "{count, plural, one {Added # download} other {Added # downloads}}",
-    "copiedAdded": "{count, plural, one {Link added from clipboard} other {# links added from clipboard}}",
+    "copiedAdded": "Link added from clipboard",
     "answered": "Choice saved",
     "entriesAdded": "{count, plural, one {Added # item} other {Added # items}}",
     "retrying": "{count, plural, one {Retrying # download} other {Retrying # downloads}}",

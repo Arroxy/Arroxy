@@ -308,14 +308,14 @@ test("a pasted list of 300 under How many 10 keeps its Download tile, the line s
 test("a link pasted twice, the first time with a tracker the core strips, is one row, the other listed under Not added as the same as that row's link, and counts once in Download, which leaves it out once its row is unticked", async () => {
   const { page, a11y } = await journey(browser, "fresh");
   const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill(
+  await pasteLinks(
+    page,
     [
       "http://fixture.test/item/q001?utm_source=share",
       "http://fixture.test/item/video",
       "http://fixture.test/item/q001",
     ].join("\n"),
   );
-  await box.press("Enter");
   const rows = page.getByRole("list", { name: "Pasted links" }).getByRole("listitem");
   // Pasted twice: the same download from the start, one row, with no toast. The core keeps
   // that link without its tracker; its row keeps its place, and the other is not added.

@@ -520,7 +520,6 @@
     "embedFacts": "페이지 · {word, select, videos {동영상} tracks {트랙} posts {게시물} other {항목}} 1개 ({host}에서 삽입됨)",
     "pausedVideoHint": "일시 중지된 상태로 추가합니다. 재개하면 시작됩니다",
     "pausedAllHint": "다운로드 화면에서 일시 중지된 상태로 대기합니다",
-    "noSite": "사이트 없음",
     "noLinks": "링크를 찾을 수 없습니다. 링크는 https://로 시작합니다(예: https://www.youtube.com/watch?v=…)",
     "pausedHint": "일시 중지된 상태로 추가합니다. 재개하면 시작됩니다",
     "moreWays": "다른 추가 방법",
@@ -615,7 +614,6 @@
       "unsaid": "목록인지 아직 알 수 없음: {images, select, yes {“항목 1개”는 1개(갤러리면 첫 번째) · “갤러리”는} other {“동영상 1개”는 1개(목록이면 첫 번째) · “재생목록”은}} {all, select, yes {전체} no {앞에서 최대 {limit, number}개} other {앞에서부터(개수 미정)}}",
       "unsaidList": "목록입니다: 첫 번째 타일은 1개 · 두 번째 타일은 {does}",
       "unsaidItem": "동영상 1개입니다. 두 타일 모두 이 동영상을 다운로드합니다.",
-      "several": "“다운로드”를 누르면 {count, plural, other {링크 #개를}} 조회하고 시작합니다.",
       "missing": "“다운로드”를 누르면 처리 방법을 고를 때까지 “확인 필요”에 남아 있습니다."
     },
     "card": {
@@ -624,6 +622,12 @@
       "inMix": "{title}에 포함{hasTotal, select, yes { · {total, plural, other {{word, select, tracks {트랙} posts {게시물} items {항목} other {동영상}} #개}}} other {}}{had, plural, =0 {} other {{all, select, yes {, {had, number}개 모두 보유 중} other {, {had, number}개 보유 중}}}}",
       "useProfile": "{profile} 사용",
       "useKind": "대신 {kind} 다운로드"
+    },
+    "copied": {
+      "title": "{count, plural, other {복사한 링크 #개}}",
+      "label": "{count, plural, other {복사한 링크 #개, 사이트: {sites}}}",
+      "open": "보기",
+      "drop": "{count, plural, other {복사한 링크 무시}}"
     }
   },
   "pastePane": {
@@ -724,7 +728,7 @@
   "toast": {
     "inDownloads": "변경되지 않음: 이 동영상은 이미 “다운로드”에 있습니다",
     "added": "{count, plural, other {다운로드 #개를 추가했습니다}}",
-    "copiedAdded": "{count, plural, other {클립보드에서 링크 #개를 추가했습니다}}",
+    "copiedAdded": "클립보드의 링크를 추가했습니다",
     "answered": "옵션을 저장했습니다",
     "entriesAdded": "{count, plural, other {항목 #개를 추가했습니다}}",
     "retrying": "{count, plural, other {다운로드 #개를 다시 시도하는 중}}",

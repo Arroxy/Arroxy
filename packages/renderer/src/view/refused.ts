@@ -13,6 +13,10 @@ export const problemsOf = (e: unknown): UnsavedLines | undefined => {
   return problems.length > 0 ? problems : undefined;
 };
 
+/** Whether the core answered a failed call with a refusal, rather than its answer never coming. */
+export const refusedBy = (e: unknown): boolean =>
+  (callFailureLines(e) ?? []).some((l) => l.kind === "refusal");
+
 /** A refused write's skips. */
 export const skipsOf = (skipped: ReadonlyArray<Coded>): UnsavedLines =>
   skipped.map((k) => ({ ...k, kind: "skip" as const }));

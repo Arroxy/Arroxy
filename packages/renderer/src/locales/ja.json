@@ -520,7 +520,6 @@
     "embedFacts": "ページ・1 {word, select, videos {本の動画} tracks {トラック} posts {件の投稿} other {件のアイテム}}（{host} から埋め込み）",
     "pausedVideoHint": "一時停止状態で追加します。「再開」で開始します",
     "pausedAllHint": "「ダウンロード」で一時停止中のまま待機します",
-    "noSite": "サイトなし",
     "noLinks": "リンクが見つかりません。リンクは https:// で始まります（例：https://www.youtube.com/watch?v=…）。",
     "pausedHint": "一時停止状態で追加します。「再開」で開始します",
     "moreWays": "その他の追加方法",
@@ -615,7 +614,6 @@
       "unsaid": "リストかどうかはまだわかりません：{images, select, yes {「アイテム1件」は1件（ギャラリーなら最初の1件）· 「ギャラリー」は} other {「動画1本」は1本（リストなら最初の1本）· 「再生リスト」は}}{all, select, yes {すべて} no {先頭から最大{limit, number}件} other {先頭から（件数は未定）}}",
       "unsaidList": "リストです：1つ目は1件 · 2つ目は{does}",
       "unsaidItem": "動画1本です。どちらのタイルでもこの動画をダウンロードします。",
-      "several": "「ダウンロード」で{count, plural, other {#件のリンク}}を解析して開始します。",
       "missing": "「ダウンロード」を押すと、どう処理するかを選ぶまで「要対応」に残ります。"
     },
     "card": {
@@ -624,6 +622,12 @@
       "inMix": "「{title}」内{hasTotal, select, yes { · {total, plural, other {{word, select, tracks {トラック} posts {投稿} items {アイテム} other {動画}}#件}}} other {}}{had, plural, =0 {} other {{all, select, yes {、{had, number}件すべて入手済み} other {、{had, number}件入手済み}}}}",
       "useProfile": "{profile} を使用",
       "useKind": "代わりに{kind}をダウンロード"
+    },
+    "copied": {
+      "title": "{count, plural, other {コピーしたリンク #件}}",
+      "label": "{count, plural, other {コピーしたリンク #件（{sites}）}}",
+      "open": "表示",
+      "drop": "{count, plural, other {コピーしたリンクを非表示}}"
     }
   },
   "pastePane": {
@@ -724,7 +728,7 @@
   "toast": {
     "inDownloads": "変更なし：この動画はすでに「ダウンロード」にあります",
     "added": "{count, plural, other {#件のダウンロードを追加しました}}",
-    "copiedAdded": "{count, plural, =1 {クリップボードからリンクを追加しました} other {クリップボードから#件のリンクを追加しました}}",
+    "copiedAdded": "クリップボードのリンクを追加しました",
     "answered": "回答を保存しました",
     "entriesAdded": "{count, plural, other {#件のアイテムを追加しました}}",
     "retrying": "{count, plural, other {# 件のダウンロードを再試行しています}}",

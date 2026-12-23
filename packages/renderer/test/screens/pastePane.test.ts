@@ -20,8 +20,8 @@ const magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567";
 test("a paste of several links looked up from the window shows in the side pane: a row per link with its number, tick and facts, a list's door saying what Download takes of it, and the links not added last with why, which Copy these links copies; the foot names the total and its biggest list, and unticking a link lowers the ticked count, the total and Download at once, which a reload keeps", async () => {
   const { page, a11y } = await journey(browser, "fresh");
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill(
+  await pasteLinks(
+    page,
     [
       "http://fixture.test/item/q001",
       "http://fixture.test/list/playlist",
@@ -29,7 +29,6 @@ test("a paste of several links looked up from the window shows in the side pane:
       magnet,
     ].join("\n"),
   );
-  await box.press("Enter");
   const pane = page.getByRole("complementary", { name: "Your paste" });
   await expect(pane.getByRole("heading", { name: "4 links you pasted" })).toBeVisible();
   await expect(pane.locator("header")).toContainText(/Pasted at .+ · 2 of 2 looked up/);
@@ -75,9 +74,7 @@ test("a paste of several links looked up from the window shows in the side pane:
 
 test("closing the paste's pane leaves one row in the bar saying how many links and what Download takes, with Choose… and Download; Choose… opens the pane again as it was left, and Edit links opens Several links with the paste's links", async () => {
   const { page } = await journey(browser, "fresh");
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/q001\nhttp://fixture.test/item/q002");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q001\nhttp://fixture.test/item/q002");
   const pane = page.getByRole("complementary", { name: "Your paste" });
   await expect(pasteRow(page, "Fixture q002")).toContainText("Looked up, ready to download");
   await pasteRow(page, "Fixture q002")
@@ -105,11 +102,10 @@ test("closing the paste's pane leaves one row in the bar saying how many links a
 test("Untick every link over links the core refuses as stale says so once, with how many, not once for each", async () => {
   const { page, scenario } = await journey(browser, "fresh");
   const core = await routeCore(page);
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill(
+  await pasteLinks(
+    page,
     "http://fixture.test/item/q001\nhttp://fixture.test/item/q002\nhttp://fixture.test/item/q003",
   );
-  await box.press("Enter");
   await expect(pasteRow(page, "Fixture q003")).toContainText("Looked up, ready to download");
   // The window keeps the records it read while another client changes each.
   const held = core.holdEvents((frame) => frame.includes('"record":{"_tag":"task"'));
@@ -141,18 +137,15 @@ test("Untick every link over links the core refuses as stale says so once, with 
 
 test("a new paste over a paste with a link unticked replaces it, its toast offering Undo, which puts the changed paste back with its ticks; Clear of a changed paste offers Undo too; over an unchanged paste a new one comes with no Undo", async () => {
   const { page } = await journey(browser, "fresh");
-  const box = page.getByRole("textbox", { name: "Links to download" });
   const toast = (text: string) => page.locator("[data-sonner-toast]").filter({ hasText: text });
-  await box.fill("http://fixture.test/item/q001\nhttp://fixture.test/item/q002");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q001\nhttp://fixture.test/item/q002");
   await expect(pasteRow(page, "Fixture q002")).toContainText("Looked up, ready to download");
   await pasteRow(page, "Fixture q002")
     .getByRole("checkbox", { name: "Untick Fixture q002" })
     .click();
   await expect(page.getByText("1 of 2 links ticked")).toBeVisible();
 
-  await box.fill("http://fixture.test/item/q003\nhttp://fixture.test/item/q004");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q003\nhttp://fixture.test/item/q004");
   await expect(pasteRow(page, "Fixture q003")).toBeVisible();
   const replaced = toast("Replaced the 2 links you pasted, with your picks");
   await replaced.getByRole("button", { name: "Undo" }).click();
@@ -176,17 +169,14 @@ test("a new paste over a paste with a link unticked replaces it, its toast offer
   // Ticked again, the paste is as looked up: the next one replaces it with no Undo.
   await pasteRow(page, "Fixture q002").getByRole("checkbox", { name: "Tick Fixture q002" }).click();
   await expect(page.getByText("2 of 2 links ticked")).toBeVisible();
-  await box.fill("http://fixture.test/item/q003\nhttp://fixture.test/item/q004");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q003\nhttp://fixture.test/item/q004");
   await expect(pasteRow(page, "Fixture q004")).toContainText("Looked up, ready to download");
   await expect(toast("Replaced")).toHaveCount(0);
 });
 
 /** Looks up a paste of two links and unticks the second: a paste the person changed. */
 async function changedPaste(page: Page) {
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/q001\nhttp://fixture.test/item/q002");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q001\nhttp://fixture.test/item/q002");
   await expect(pasteRow(page, "Fixture q002")).toContainText("Looked up, ready to download");
   await pasteRow(page, "Fixture q002")
     .getByRole("checkbox", { name: "Untick Fixture q002" })
@@ -286,11 +276,10 @@ test("Clear the pasted links, pressed while links pasted outside the box over a 
 test("Download of a paste with a link unticked starts the rest and removes that link, its toast saying how many it started and how many links it left out and offering Pause them, and the bar empties", async () => {
   const { page } = await journey(browser, "fresh");
   const core = await routeCore(page);
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill(
+  await pasteLinks(
+    page,
     "http://fixture.test/item/q001\nhttp://fixture.test/item/q002\nhttp://fixture.test/item/q003",
   );
-  await box.press("Enter");
   await expect(pasteRow(page, "Fixture q003")).toContainText("Looked up, ready to download");
   await pasteRow(page, "Fixture q003")
     .getByRole("checkbox", { name: "Untick Fixture q003" })
@@ -315,9 +304,7 @@ test("Download of a paste with a link unticked starts the rest and removes that 
 test("a paste's Download sent from a second window after the first window's started nothing new: that window says it wasn't saved and why, never that it is downloading", async () => {
   const { page } = await journey(browser, "fresh");
   await routeCore(page);
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/q001\nhttp://fixture.test/item/q002");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q001\nhttp://fixture.test/item/q002");
   await expect(pasteRow(page, "Fixture q002")).toContainText("Looked up, ready to download");
   // A second window on the same core, which hears nothing of the first's Download.
   const other = await page.context().newPage();
@@ -349,9 +336,7 @@ test("a paste's rows and the links its add left out show at once, before its own
   const { page } = await journey(browser, "fresh");
   const core = await routeCore(page);
   const own = core.hold(ownSet);
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill(`http://fixture.test/item/q001\nhttp://fixture.test/item/q002\n${magnet}`);
-  await box.press("Enter");
+  await pasteLinks(page, `http://fixture.test/item/q001\nhttp://fixture.test/item/q002\n${magnet}`);
   await expect.poll(() => own.asked, { message: own.describe() }).toBeGreaterThan(0);
   await expect(pasteRow(page, "Fixture q001")).toContainText("Looked up, ready to download");
   await expect(pasteRow(page, "Fixture q002")).toContainText("Looked up, ready to download");
@@ -398,7 +383,6 @@ test("a new paste over a paste shows its rows before the paste's own set answers
   const { page } = await journey(browser, "fresh");
   const core = await routeCore(page);
   const own = core.hold(ownSet);
-  const box = page.getByRole("textbox", { name: "Links to download" });
   const toast = (text: string) => page.locator("[data-sonner-toast]").filter({ hasText: text });
   await page.evaluate(() => {
     const w = window as unknown as { __read: boolean };
@@ -407,15 +391,13 @@ test("a new paste over a paste shows its rows before the paste's own set answers
       if (document.body.innerText.includes("Reading the links")) w.__read = true;
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
   });
-  await box.fill("http://fixture.test/item/q001\nhttp://fixture.test/item/q002");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q001\nhttp://fixture.test/item/q002");
   await expect(pasteRow(page, "Fixture q002")).toContainText("Looked up, ready to download");
   await pasteRow(page, "Fixture q002")
     .getByRole("checkbox", { name: "Untick Fixture q002" })
     .click();
   await expect(page.getByText("1 of 2 links ticked")).toBeVisible();
-  await box.fill("http://fixture.test/item/q003\nhttp://fixture.test/item/q004");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q003\nhttp://fixture.test/item/q004");
   await expect(pasteRow(page, "Fixture q004")).toContainText("Looked up, ready to download");
   await expect(pasteRow(page, "Fixture q001")).toHaveCount(0);
   // Reading the new links may have been said; from here on only the Undo's rows count.
@@ -433,11 +415,10 @@ test("a row's More menu that is open while the paste's own set answers stays ope
   const { page } = await journey(browser, "fresh");
   const core = await routeCore(page);
   const own = core.hold(ownSet);
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill(
+  await pasteLinks(
+    page,
     `http://fixture.test/item/p004?list=playlist\nhttp://fixture.test/item/q001\n${magnet}`,
   );
-  await box.press("Enter");
   await expect.poll(() => own.asked, { message: own.describe() }).toBeGreaterThan(0);
   const row = pasteRow(page, "Fixture playlist");
   await expect(row).toContainText("Looked up, ready to download");
@@ -466,21 +447,17 @@ test("a row's More menu that is open while the paste's own set answers stays ope
 test("a paste over a paste that had a link not added shows its rows, though the pane was set to the links not added, and a paste whose own watch the core refuses keeps the rows the window holds and the links its add left out", async () => {
   const { page } = await journey(browser, "fresh");
   const core = await routeCore(page);
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill(`http://fixture.test/item/q001\nhttp://fixture.test/item/q002\n${magnet}`);
-  await box.press("Enter");
+  await pasteLinks(page, `http://fixture.test/item/q001\nhttp://fixture.test/item/q002\n${magnet}`);
   await expect(notAdded(page)).toContainText(magnet);
   await page.getByRole("button", { name: "Not added 1" }).click();
   await expect(pasteRow(page, /./)).toHaveCount(0);
   // The next paste has none not added, so no filter is left to choose them with.
-  await box.fill("http://fixture.test/item/q003\nhttp://fixture.test/item/q004");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q003\nhttp://fixture.test/item/q004");
   await expect(pasteRow(page, "Fixture q004")).toContainText("Looked up, ready to download");
   await expect(pasteRow(page, "Fixture q003")).toContainText("Looked up, ready to download");
   // A core that refuses the paste's own watch never answers it: the rows stay, and the add still says what it left out.
   core.refuse(ownSet, { _tag: "not_built", message: "this watch is not built" }, { always: true });
-  await box.fill(`http://fixture.test/item/q001\nhttp://fixture.test/item/q002\n${magnet}`);
-  await box.press("Enter");
+  await pasteLinks(page, `http://fixture.test/item/q001\nhttp://fixture.test/item/q002\n${magnet}`);
   await expect(pasteRow(page, "Fixture q002")).toContainText("Looked up, ready to download");
   await expect(pasteRow(page, "Fixture q001")).toContainText("Looked up, ready to download");
   await expect(notAdded(page)).toContainText(magnet);
@@ -488,9 +465,7 @@ test("a paste over a paste that had a link not added shows its rows, though the 
 
 test("in the paste's pane Find by title narrows the rows, and Tick ▾ ticks the playlists only, the videos only, or all of them", async () => {
   const { page } = await journey(browser, "fresh");
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/q001\nhttp://fixture.test/list/playlist");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q001\nhttp://fixture.test/list/playlist");
   const pane = page.getByRole("complementary", { name: "Your paste" });
   const rows = pane.getByRole("list", { name: "Pasted links" }).getByRole("listitem");
   await expect(pasteRow(page, "Fixture playlist")).toContainText("Looked up, ready to download");
@@ -517,9 +492,7 @@ test("in the paste's pane Find by title narrows the rows, and Tick ▾ ticks the
 
 test("A different profile for some gives each row a profile picker whose pick is that link's own and stays after a reload; One for all of them gives every link the paste's again; the foot's Download names the profile every ticked link reads, and says each goes with its own while they differ", async () => {
   const { page } = await journey(browser, "fresh");
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/q001\nhttp://fixture.test/item/q002");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q001\nhttp://fixture.test/item/q002");
   const pane = page.getByRole("complementary", { name: "Your paste" });
   await expect(pasteRow(page, "Fixture q002")).toContainText("Looked up, ready to download");
   const own = pane.getByRole("combobox", { name: "Profile for Fixture q001" });
@@ -570,9 +543,7 @@ test("A different profile for some gives each row a profile picker whose pick is
 
 test("a link whose look-up waits for a sign-in says so on its row with the hold's own Sign in, and the paste's closed row says one needs a sign-in", async () => {
   const { page } = await journey(browser, "sign-in-wall");
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/members\nhttp://fixture.test/item/q001");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/members\nhttp://fixture.test/item/q001");
   const pane = page.getByRole("complementary", { name: "Your paste" });
   await expect(pasteRow(page, "members")).toContainText("Waiting for a sign-in to Fixture site");
   await pane.getByRole("button", { name: "Close the paste" }).click();
@@ -589,9 +560,10 @@ test("a link whose look-up waits for a sign-in says so on its row with the hold'
 
 test("a link naming a video in a playlist shows as the playlist in a paste of several, and its row's Just this video makes it the video alone", async () => {
   const { page } = await journey(browser, "fresh");
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/p004?list=playlist\nhttp://fixture.test/item/q001");
-  await box.press("Enter");
+  await pasteLinks(
+    page,
+    "http://fixture.test/item/p004?list=playlist\nhttp://fixture.test/item/q001",
+  );
   await expect(pasteRow(page, "Fixture playlist")).toContainText("Looked up, ready to download");
   await expect(
     pasteRow(page, "Fixture playlist").getByRole("button", { name: /: All 5$/ }),
@@ -606,9 +578,7 @@ test("a link naming a video in a playlist shows as the playlist in a paste of se
 
 test("a pasted playlist's door opens its chooser with no Download of its own, naming which link of the paste it is while the bar's paste row stays closed up with no Choose… or Download: a video another link downloads starts unticked there, saying which link, the picks are saved as they are made and wait for the paste's Download, Back to the paste shows the door counting them and the tick line counting the playlist picked, and a reload keeps them", async () => {
   const { page } = await journey(browser, "fresh");
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/p002\nhttp://fixture.test/list/playlist");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/p002\nhttp://fixture.test/list/playlist");
   const pane = page.getByRole("complementary", { name: "Your paste" });
   await expect(pasteRow(page, "Fixture playlist")).toContainText("Looked up, ready to download");
   // The video's own link downloads it, so the playlist's Download takes the other four.
@@ -649,8 +619,7 @@ test("a pasted playlist's door opens its chooser with no Download of its own, na
 test("a playlist's chooser opened from a paste has ← N links you pasted at its header's start, which returns to the paste, and its ✕ closes the pane for good with the picks kept, leaving the paste's one row in the bar with Choose… and Download", async () => {
   const { page } = await journey(browser, "fresh");
   const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/p002\nhttp://fixture.test/list/playlist");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/p002\nhttp://fixture.test/list/playlist");
   const pane = page.getByRole("complementary", { name: "Your paste" });
   await expect(pasteRow(page, "Fixture playlist")).toContainText("Looked up, ready to download");
   const door = pasteRow(page, "Fixture playlist").getByRole("button", { name: /: \d of 5$/ });
@@ -686,9 +655,7 @@ test("a playlist's chooser opened from a paste has ← N links you pasted at its
 test("a playlist's chooser reopened from a paste and closed before its list has arrived keeps the picks it was reopened with, the door still counting them", async () => {
   const { page } = await journey(browser, "fresh");
   const core = await routeCore(page);
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/p002\nhttp://fixture.test/list/playlist");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/p002\nhttp://fixture.test/list/playlist");
   await expect(pasteRow(page, "Fixture playlist")).toContainText("Looked up, ready to download");
   const door = pasteRow(page, "Fixture playlist").getByRole("button", { name: /: \d of 5$/ });
   await door.click();
@@ -716,9 +683,7 @@ test("a playlist's chooser reopened from a paste and closed before its list has 
 test("a playlist's chooser reopened from a paste offers One for all of them and A different profile for some only once its list has arrived, so a change is never made where it would be lost, and one made after is kept when the chooser is closed and reopened", async () => {
   const { page } = await journey(browser, "fresh");
   const core = await routeCore(page);
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/p002\nhttp://fixture.test/list/playlist");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/p002\nhttp://fixture.test/list/playlist");
   await expect(pasteRow(page, "Fixture playlist")).toContainText("Looked up, ready to download");
   const door = pasteRow(page, "Fixture playlist").getByRole("button", { name: /: \d of 5$/ });
   await door.click();

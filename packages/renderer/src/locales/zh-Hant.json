@@ -520,7 +520,6 @@
     "embedFacts": "網頁 · 1 {word, select, videos {部影片} tracks {首曲目} posts {則貼文} other {個項目}}（內嵌自 {host}）",
     "pausedVideoHint": "以暫停狀態新增；按「繼續」即可開始",
     "pausedAllHint": "這些下載會在「下載」中維持暫停等候",
-    "noSite": "無網站",
     "noLinks": "找不到連結。連結以 https:// 開頭，例如 https://www.youtube.com/watch?v=…",
     "pausedHint": "以暫停狀態新增；按「繼續」即可開始",
     "moreWays": "更多新增方式",
@@ -615,7 +614,6 @@
       "unsaid": "尚未確認是否為清單：{images, select, yes {「單一項目」下載一個（圖庫的第一個） · 「圖庫」下載} other {「單一影片」下載一個（清單的第一個） · 「播放清單」下載}}{all, select, yes {全部} no {最多前 {limit, number} 個} other {前幾個}}",
       "unsaidList": "這是清單：第一個按鈕下載一個 · 第二個下載{does}",
       "unsaidItem": "單一影片：兩個按鈕都會下載這部影片",
-      "several": "「下載」會查詢這 {count, plural, other {# 個連結}}並開始下載",
       "missing": "「下載」會將它留在「需要您處理」中，直到您選擇要如何處理"
     },
     "card": {
@@ -624,6 +622,12 @@
       "inMix": "位於「{title}」中{hasTotal, select, yes { · {total, plural, other {# {word, select, tracks {首曲目} posts {則貼文} items {個項目} other {部影片}}}}} other {}}{had, plural, =0 {} other {{all, select, yes {，您已有全部 {had, number} 個} other {，您已有 {had, number} 個}}}}",
       "useProfile": "改用 {profile}",
       "useKind": "改為下載{kind}"
+    },
+    "copied": {
+      "title": "{count, plural, other {# 個已複製的連結}}",
+      "label": "{count, plural, other {# 個已複製的連結，來自 {sites}}}",
+      "open": "檢視",
+      "drop": "{count, plural, other {忽略已複製的連結}}"
     }
   },
   "pastePane": {
@@ -724,7 +728,7 @@
   "toast": {
     "inDownloads": "未變更：這部影片已在「下載」中",
     "added": "{count, plural, other {已新增 # 項下載}}",
-    "copiedAdded": "{count, plural, =1 {已從剪貼簿新增連結} other {已從剪貼簿新增 # 個連結}}",
+    "copiedAdded": "已從剪貼簿新增連結",
     "answered": "已儲存選擇",
     "entriesAdded": "{count, plural, other {已新增 # 個項目}}",
     "retrying": "{count, plural, other {正在重試 # 項下載}}",

@@ -624,7 +624,7 @@ export function PasteSummary({
         </span>
       </span>
       {open ? null : (
-        <div className="ms-auto flex items-center gap-2">
+        <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
           <Hinted
             hint={x.t("pastePane.chooseHint")}
             keys={keysOf("add.choose")}
@@ -633,7 +633,8 @@ export function PasteSummary({
             <WandSparkles aria-hidden />
             {x.t("pastePane.choose")}
           </Hinted>
-          {download}
+          {/* At its own width: where both don't fit, it wraps rather than cuts its words. */}
+          <div className="max-w-full shrink-0">{download}</div>
         </div>
       )}
     </div>

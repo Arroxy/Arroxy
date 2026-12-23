@@ -1,6 +1,11 @@
 // The add bar's work, which outlives the Downloads screen that shows it: the
 // box and the paste it stands for, the look-up on its way, a tile pressed
-// before its look-up ended, the paste's options and Several links' draft.
+// before its look-up ended, the paste's options, the copied links waiting for
+// Open and Several links' draft.  The box never holds two links
+// (ARCHITECTURE.md, Adds and subscriptions, "The link box holds one link"):
+// what would give it a second one goes to the side pane, or, for a link the
+// clipboard watch offers, waits as a copied one, so no link the person typed
+// is lost.
 // The window holds one, so a look-up and a press go on while another screen
 // shows, or the core is reconnecting, and the bar shows them as they stand
 // when Downloads shows again. What it does to the side pane, to focus or to
@@ -35,7 +40,14 @@ import { type Size, sizeSkipped } from "@/view/size";
 import { againFills, inDownloadsOf } from "@/view/again";
 import { startedAny } from "@/view/started";
 import { inputText, titleOf } from "@/view/task";
-import { type Unsaved, unsavedBy, unsavedIn, unsavedToast, unsavedToastAll } from "@/view/refused";
+import {
+  refusedBy,
+  type Unsaved,
+  unsavedBy,
+  unsavedIn,
+  unsavedToast,
+  unsavedToastAll,
+} from "@/view/refused";
 import { emptyDraft, type SeveralDraft, wantsSeveral, withFiles } from "@/view/several";
 import type { Draft } from "@/screens/choices/ChoiceEditor";
 import type { PastePane, PasteShows } from "@/screens/queue/pastePane";
@@ -97,6 +109,13 @@ type Repeat = {
 type Made = { readonly box: string; readonly add: string };
 
 /**
+ * A look-up on its way, from its links' first add to the last of those that joined it: `since`,
+ * the links pasted meanwhile; `cleared`, by Clear, which lets the box go at once, so another may
+ * start beside it; `paste`, that Clear was of the paste too, which the look-up may have set aside.
+ */
+type LookUp = { since: ReadonlyArray<string>; cleared: boolean; paste?: boolean };
+
+/**
  * The add bar's work, one for the window (`AddFlowProvider`): what the bar shows, and the verbs
  * its box and tiles call. Every look-up, press and send goes through it, so none is lost when
  * the bar goes; what only the bar can do waits for it (`useAddFlowPane`).
@@ -104,8 +123,18 @@ type Made = { readonly box: string; readonly add: string };
 export type AddFlow = {
   /** The box's text. */
   readonly text: string;
-  /** Puts `text` in the box, leaving the last look-up behind. */
+  /** Puts `text`, which holds one link at most, in the box, leaving the last look-up behind. */
   readonly setText: (text: string) => void;
+  /**
+   * The box's text as the person edits it, its caret at `caret`. Once it holds two links, all of
+   * it goes to Several links, after what is there, which opens with the caret at the same place.
+   */
+  readonly type: (text: string, caret: number) => void;
+  /** Starts a line at `caret` for a second link, which is Several links' to hold: as `type` moves it there. */
+  readonly nextLink: (caret: number) => void;
+  /** Where Several links' box takes the caret as it opens, after `type` moved it there, until `caretTaken`. */
+  readonly caret: number | undefined;
+  readonly caretTaken: () => void;
   /** The box's text and whether a look-up is on its way, now, for what reads them before the next render. */
   readonly now: () => { readonly text: string; readonly looking: boolean };
   /** The paste: this device's look-up adds still waiting, oldest first. */
@@ -120,11 +149,13 @@ export type AddFlow = {
   readonly options: ReturnType<typeof usePasteOptions>;
   /** The box stands for the paste of one link. */
   readonly mine: boolean;
-  /** The links typed into the box, not looked up yet: none while it stands for its paste or will once it shows. */
+  /** The link typed into the box, not looked up yet: none while it stands for its paste or will once it shows. */
   readonly links: ReadonlyArray<string>;
+  /** The copied links waiting for Open, oldest first; nothing has been looked up of them. */
+  readonly copied: ReadonlyArray<string>;
   /** The one link the card is about: the paste's the box stands for, or will once it shows, or one being looked up. */
   readonly cardLink: string | undefined;
-  /** The links the box's last look-up of several added, while their paste is still to show: what the bar plans meanwhile. */
+  /** The links of a look-up of several on its way, or whose paste is still to show: what the bar plans meanwhile. */
   readonly awaitedLinks: ReadonlyArray<string> | undefined;
   /** A look-up is on its way. */
   readonly looking: boolean;
@@ -149,14 +180,30 @@ export type AddFlow = {
    */
   readonly addAgain: () => void;
   /**
-   * Looks the links in `pasted` up, after what was `typed` in the box. One link stays in the box,
-   * standing for its paste; several leave the box as `typed`. Every link stays in the box, after
-   * `typed`, when the core added none or the look-up failed; a text with no link goes into the
-   * box. A paste while a look-up is on its way goes into the box after it, as the links it
-   * doesn't hold yet. Several links some of which no known site claims go to Several links,
-   * unsent. Whether the core added any.
+   * Looks the links in the `pasted` text up, with the box's own link, if the core hasn't answered
+   * for it yet. One stays in the box, standing for its paste; several leave the box, and go to
+   * Several links, unsent, where no known site claims one of them, or once the core added none or
+   * the look-up failed. Links pasted while a look-up is on its way join it. A link the clipboard
+   * watch had put in the box waits in `copied` instead, being only offered. A text with no link
+   * goes into the box, after what is there, unless a look-up is on its way.
    */
-  readonly lookUp: (pasted: string, typed: string) => Promise<boolean>;
+  readonly take: (pasted: string) => Promise<void>;
+  /**
+   * What the clipboard watch offers: one link fills a box that holds none, the box's text before
+   * and after answered for the toast's Undo; else the links wait in `copied`, with the one the
+   * watch had put in the box.
+   */
+  readonly offer: (
+    links: ReadonlyArray<string>,
+  ) => { readonly before: string; readonly after: string } | undefined;
+  /**
+   * Open: takes the copied links as a paste of them does, in the pane whatever it shows; while
+   * Several links is open, they go there after its draft. Nothing while a look-up is on its way.
+   */
+  readonly openCopied: () => void;
+  /** Several links' own button, opening it with the copied links after its draft. */
+  readonly copiedToSeveral: () => void;
+  readonly dropCopied: () => void;
   /**
    * Several links' Look up: the ticked links, as one paste. The draft empties at once; when the
    * core added none, it comes back, before anything put in it meanwhile, and Several links
@@ -165,7 +212,8 @@ export type AddFlow = {
   readonly lookUpSeveral: (links: ReadonlyArray<string>) => Promise<void>;
   /**
    * A tile's press: at once on the paste the box stands for, or on a paste of several with
-   * nothing typed; else after the box's look-up, once that look-up's paste offers it. It is
+   * nothing typed; else after the look-up of the box's link, or, the box holding none, of the
+   * copied links, once that look-up's paste offers it. It is
    * dropped when the look-up adds none, which that look-up says; and, saying so, once that paste
    * is looked up without offering it (unless each of its links failed, which their cards say);
    * once the box holds other links; by the next press; and by Clear.
@@ -290,11 +338,12 @@ export function AddFlowProvider({
   const hereNow = useRef(here);
   hereNow.current = here;
   const [text, keepText] = useState("");
-  // The box's text as the last look-up of it left it, and whether it stands for the paste that
-  // look-up `made`, or for a look-up that made none. None when the box holds more than the
-  // look-up's own links (and, when it made one link's paste, anything else), or once anything
-  // else changes the box.
-  const ended = useRef<{ box: string; made?: Made | undefined } | undefined>(undefined);
+  // The box's text as the last look-up of it left it, and the paste that look-up `made`, if any;
+  // `unanswered`: it failed with no word from the core on the box's link. None once anything else
+  // changes the box.
+  const ended = useRef<
+    { box: string; made?: Made | undefined; unanswered?: true | undefined } | undefined
+  >(undefined);
   const textNow = useRef(text);
   textNow.current = text;
   // The box's text as a look-up sets it, at once for what reads it before the next render.
@@ -306,6 +355,15 @@ export function AddFlowProvider({
     ended.current = undefined;
     setBox(box);
   };
+  const [copied, setCopiedNow] = useState<ReadonlyArray<string>>([]);
+  const copiedNow = useRef(copied);
+  const setCopied = (links: ReadonlyArray<string>) => {
+    copiedNow.current = links;
+    setCopiedNow(links);
+  };
+  // The link the clipboard watch put in the box, and the box's text around it: still only offered
+  // while the box holds that text and nothing looked it up (`watched`).
+  const filled = useRef<{ before: string; after: string; link: string } | undefined>(undefined);
   // The options the next look-up takes; once a paste shows, it holds them, so the draft goes.
   const [draft, setDraft] = useState<Draft>({});
   const paste = usePaste();
@@ -314,6 +372,9 @@ export function AddFlowProvider({
   pasteNow.current = paste;
   const { rows, known, reading } = usePasteTasks(paste);
   const options = usePasteOptions(paste, draft, setDraft, s);
+  // The options now, for what reads them after an await.
+  const optionsNow = useRef(options);
+  optionsNow.current = options;
   // The box's text that stands for the paste of one link: what it was filled
   // with when that paste was made, or when it showed after a reload. The
   // core keeps a link cleaned, so the paste's own words may differ.
@@ -415,7 +476,8 @@ export function AddFlowProvider({
   // it was when that look-up began. A paste set aside by a newer one comes back by an Undo
   // that drops the newer one first, so no paste shows for a moment: the pane that showed the
   // newer one shows it again once it is back (`swapBack`).
-  const openPaste = useRef<{ readonly at: number } | undefined>(undefined);
+  // `over`: whatever pane is open gives way, as Open asks.
+  const openPaste = useRef<{ readonly at: number; readonly over: boolean } | undefined>(undefined);
   const composerOpened = useRef(0);
   const severalPasted = paste.length > 0 && !pasteIsOne(paste);
   useEffect(() => {
@@ -430,37 +492,35 @@ export function AddFlowProvider({
       swapBack.current = undefined;
       if (back.open) return void pane({ show: "paste" });
     }
-    const at = openPaste.current?.at;
-    if (at === undefined) return;
+    const opens = openPaste.current;
+    if (opens === undefined) return;
     openPaste.current = undefined;
-    if (at === composerOpened.current) pane({ show: "paste" });
+    if (opens.over) pane({ open: "paste" });
+    else if (opens.at === composerOpened.current) pane({ show: "paste" });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once the paste shows or goes
   }, [pasteKeys, severalPasted]);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<Omit<Toast, "id">>();
-  const lookingNow = useRef(false);
-  // The links of the box's look-up on its way, which a paste meanwhile doesn't add again.
-  const lookingLinks = useRef<ReadonlyArray<string>>([]);
-  // The look-up on its way, the box's or Several links', which a tile pressed meanwhile waits for
-  // rather than sending another.
+  // The look-up on its way, the box's or Several links', and what it came to: whether the core
+  // added any, which a tile pressed meanwhile waits for rather than sending another.
+  const onWay = useRef<LookUp | undefined>(undefined);
   const running = useRef<Promise<boolean> | undefined>(undefined);
   // The one link a look-up on its way is about, whose card waits under the box.
   const [lookingAt, setLookingAt] = useState<string>();
-  // The links the box's last look-up of several added, which the bar plans until their paste
-  // shows: the look-up's answer, which empties the box, may come before the paste does. Every
-  // look-up this window starts, and Clear, forgets them.
+  // The links of the box's last look-up of several, which the bar plans from its start until
+  // their paste shows, whose add its answer names: they are never in the box. Every look-up this
+  // window starts, one that adds none, and Clear, forget them.
   const [awaitedPaste, setAwaitedPaste] = useState<{
-    readonly add: string;
+    readonly add?: string;
     readonly links: ReadonlyArray<string>;
   }>();
-  const awaitedShows = awaitedPaste !== undefined && rows.some((t) => t.add === awaitedPaste.add);
+  const awaitedShows =
+    awaitedPaste?.add !== undefined && rows.some((t) => t.add === awaitedPaste.add);
   useEffect(() => {
     if (awaitedShows) setAwaitedPaste(undefined);
   }, [awaitedShows]);
-  // The box's look-up on its way, until Clear marks it and lets the box go: it then leaves the
-  // box as Clear did, and a look-up of the box may start beside it.
-  // `paste`: the Clear was of the paste too, which the look-up's add may have set aside.
-  const boxLookUp = useRef<{ cleared: boolean; paste?: boolean } | undefined>(undefined);
+  // `onWay` while it is the box's, which Clear ends; Several links' own runs on.
+  const boxLookUp = useRef<LookUp | undefined>(undefined);
   // Adds Clear took the box from before they showed: cleared as they show, and whether that
   // Clear was of the paste too.
   const clearOnShow = useRef(new Map<string, boolean>());
@@ -473,27 +533,67 @@ export function AddFlowProvider({
     severalNow.current = next;
     setSeveralNow(next);
   };
+  const [caret, setCaretNow] = useState<number>();
+  const caretNow = useRef(caret);
+  const setCaret = (at: number | undefined) => {
+    caretNow.current = at;
+    setCaretNow(at);
+  };
+  /** Puts `more` after Several links' text; where it starts there. */
+  const intoSeveral = (more: string) => {
+    const now = severalNow.current.text.trimEnd();
+    const from = now === "" ? 0 : now.length + 1;
+    setSeveral((d) => ({ ...d, text: now === "" ? more : `${now}\n${more}` }));
+    return from;
+  };
+  const type = (box: string, at: number) => {
+    setSaid(undefined);
+    const to = caretNow.current;
+    // Typed on before Several links took the caret: it goes where the caret will be.
+    if (to !== undefined) {
+      const { text: now } = severalNow.current;
+      setSeveral((d) => ({ ...d, text: now.slice(0, to) + box + now.slice(to) }));
+      return setCaret(to + box.length);
+    }
+    if (new Set(linksIn(box)).size < 2) return setText(box);
+    moveToSeveral(box, at);
+  };
+  const moveToSeveral = (box: string, at: number) => {
+    setText("");
+    setCaret(intoSeveral(box) + at);
+    pane({ open: "several" });
+  };
   /**
    * Sends one look-up of `links` with the options, quietly, since the
    * card shows what it made and the core's toast what it left out; whether
    * the core added any, the add it made and what it says it left out.
-   * Unless `ticked` (the person chose these links in Several links), several
-   * links some of which no known site claims go to Several links instead,
-   * unsent, which `"several"` says.
+   * Several links some of which no known site claims go to Several links
+   * instead, unsent, which `"several"` says, unless the person ticked those
+   * there (`ticked`).
    */
   type Sent = {
-    readonly out: "added" | "none" | "several";
+    /** `unanswered`: the call failed, with no word from the core on the links. */
+    readonly out: "added" | "none" | "several" | "unanswered";
     readonly add?: string | undefined;
     readonly said?: Omit<Toast, "id"> | undefined;
     /** Lets go of the pane opening and the set-aside toast this send set up, if still its own. */
     readonly forget?: () => void;
   };
+  // The options an add takes, the profile picked on the add it replaces, which those of a paste
+  // leave to it, and how many links the paste held as the look-up began.
+  type Picks = {
+    readonly options: typeof options;
+    readonly profile?: string | undefined;
+    readonly had: number;
+  };
   // `live`: whether the look-up still stands, checked before its add goes out; one cleared by
   // then sends none.
   const send = async (
     links: ReadonlyArray<string>,
-    ticked: boolean,
-    live: () => boolean = () => true,
+    ticked: ReadonlySet<string>,
+    live: () => boolean,
+    over: boolean,
+    by: Picks,
   ): Promise<Sent> => {
     // A paste put back for its Clear that this look-up's add may set aside again stays set aside,
     // its Undo the new paste's: pressed later, it brings the paste back to stay.
@@ -501,7 +601,8 @@ export function AddFlowProvider({
     let out: Sent = { out: "none" };
     const opened = composerOpened.current;
     const inputs = links.map((url) => ({ _tag: "link" as const, url }));
-    await options.lookUp(async (choices, profile) => {
+    await by.options.lookUp(async (choices, own) => {
+      const profile = own ?? by.profile;
       const plan = await s.plan({
         of: {
           _tag: "add",
@@ -511,7 +612,7 @@ export function AddFlowProvider({
         },
         light: true,
       } as PlanPayload);
-      if (!ticked && wantsSeveral(plan.inputs ?? [])) {
+      if (wantsSeveral(plan.inputs ?? [], ticked)) {
         out = { out: "several" };
         return [];
       }
@@ -519,9 +620,9 @@ export function AddFlowProvider({
       const look = plan.actions?.find((a) => a.code === "look_up");
       // Set before sending: the watch may show the new paste before the add's answer comes. Each
       // send lets go only of what it set, which a newer one may have replaced.
-      const opening = links.length > 1 ? { at: opened } : undefined;
+      const opening = links.length > 1 ? { at: opened, over } : undefined;
       const rep = paste.length
-        ? { count: linksNow.current, before: new Set(paste.map((p) => p.ref.key)) }
+        ? { count: by.had, before: new Set(paste.map((p) => p.ref.key)) }
         : undefined;
       openPaste.current = opening;
       replacing.current = rep;
@@ -538,133 +639,238 @@ export function AddFlowProvider({
         : undefined;
       const added = sent?.added ?? [];
       if (!added.length) forget();
-      out = { out: added.length ? "added" : "none", add: sent?.add, said: sent?.said, forget };
+      out = {
+        out: added.length ? "added" : sent?.unknown ? "unanswered" : "none",
+        add: sent?.add,
+        said: sent?.said,
+        forget,
+      };
       return added;
     });
     return out;
   };
-  const lookUp = (pasted: string, typed: string): Promise<boolean> => {
-    if (!lookingNow.current) return lookingFor(lookUpOnce(pasted, typed));
-    const now = textNow.current;
-    const held = new Set([...linksIn(now), ...lookingLinks.current]);
-    const links = linksIn(pasted);
-    const more = links.length ? [...new Set(links.filter((l) => !held.has(l)))] : [pasted.trim()];
-    const box = [now.trim(), ...more].filter(Boolean).join("\n");
-    if (box !== now.trim()) setBox(box);
-    return Promise.resolve(false);
+  /**
+   * Looks `links` up as one paste, then once more with those pasted meanwhile, until none were;
+   * whether the core added any. One link of the box's stays in it, its card waiting under it;
+   * several are the pane's, and the box keeps `left`, which holds no link. Several that make no
+   * paste all go to Several links, unsent, `words` being the text they were read from: none is
+   * lost, and none is in two places. `asked`: Several links' draft the links were ticked in, which
+   * then comes back, before anything put there meanwhile.
+   */
+  const lookUp = (
+    links: ReadonlyArray<string>,
+    {
+      left = "",
+      words = links.join("\n"),
+      over = false,
+      asked,
+    }: { left?: string; words?: string; over?: boolean; asked?: SeveralDraft } = {},
+  ): Promise<boolean> => {
+    const on: LookUp = { since: [], cleared: false };
+    onWay.current = on;
+    if (asked === undefined) boxLookUp.current = on;
+    setLooking(true);
+    const ticked = new Set(asked === undefined ? [] : links);
+    // The add of the look-up before the links that joined it, which the next one's replaces.
+    let prior: { readonly add: string; readonly forget?: (() => void) | undefined } | undefined;
+    const undoPrior = (ofPaste = false) => {
+      if (prior === undefined) return;
+      prior.forget?.();
+      clearWhenShown(prior.add, ofPaste);
+    };
+    const toSeveral = (text: string, op: BarOp) => {
+      undoPrior();
+      setAwaitedPaste(undefined);
+      if (asked === undefined) intoSeveral(text);
+      else {
+        const joined = text.slice(words.length);
+        const now = severalNow.current;
+        setSeveral(
+          withFiles(
+            {
+              ...asked,
+              text: [asked.text, joined, now.text]
+                .map((t) => t.trim())
+                .filter(Boolean)
+                .join("\n"),
+              turned: { ...asked.turned, ...now.turned },
+            },
+            now.files,
+          ),
+        );
+      }
+      pane(op);
+    };
+    const rounds = async (): Promise<boolean> => {
+      let all = links;
+      let text = words;
+      const had = linksNow.current;
+      let by: Picks = { options, had };
+      for (;;) {
+        const one = all.length === 1 ? all[0] : undefined;
+        const inBox = asked === undefined ? one : undefined;
+        setSaid(undefined);
+        ended.current = undefined;
+        setAwaitedPaste(asked === undefined && one === undefined ? { links: all } : undefined);
+        setLookingAt(inBox);
+        if (asked === undefined) setBox(inBox ?? left);
+        const sent = await send(all, ticked, () => !on.cleared, over, by).catch(
+          (e: unknown): Sent => {
+            if (!on.cleared) s.toast(unsavedToast(unsavedBy(e)));
+            return { out: refusedBy(e) ? "none" : "unanswered" };
+          },
+        );
+        const made = sent.out === "added" ? sent.add : undefined;
+        if (on.cleared) {
+          // Cleared meanwhile: the box stays as Clear left it, and the paste goes as it shows,
+          // opening no pane and saying nothing of a paste it set aside, which comes back
+          // (`clearShown`).
+          sent.forget?.();
+          undoPrior(on.paste);
+          if (made !== undefined) clearWhenShown(made, on.paste);
+          return false;
+        }
+        const more = on.since.filter((l) => !all.includes(l));
+        on.since = [];
+        // Those that joined go on with these, unless Several links takes them all.
+        if (more.length) text = `${text}\n${more.join("\n")}`;
+        if (more.length && (sent.out === "added" || one !== undefined)) {
+          if (made !== undefined) {
+            // Replaced by the next, it never takes the box.
+            gone.current.add(made);
+            prior = { add: made, forget: sent.forget };
+            const back = await undoIn(made);
+            // Picked meanwhile, on it or before it showed.
+            const now = optionsNow.current;
+            const shows = pasteNow.current.some((a) => a.ref.key === made);
+            by = { options: now, profile: shows ? now.named : undefined, had };
+            if (back !== undefined && !on.cleared && (await putBack(made, back))) prior = undefined;
+          } else by = { options: optionsNow.current, had };
+          all = [...all, ...more];
+          continue;
+        }
+        setSaid(sent.said);
+        if (sent.out === "added" || inBox !== undefined) {
+          if (asked !== undefined) return sent.out === "added";
+          const box = inBox ?? left;
+          ended.current = {
+            box,
+            made: made === undefined ? undefined : { box, add: made },
+            ...(sent.out === "unanswered" ? { unanswered: true as const } : {}),
+          };
+          // The add the box stands for is the paste's once it shows: until then, none.
+          if (inBox !== undefined && made !== undefined)
+            setBoxPaste({ text: inBox, add: "", of: made });
+          if (inBox === undefined && made !== undefined) setAwaitedPaste({ add: made, links: all });
+          return sent.out === "added";
+        }
+        // The person's own Look up opens its draft again unless a pane is open.
+        toSeveral(
+          text,
+          asked !== undefined && !more.length ? { show: "several" } : { open: "several" },
+        );
+        return false;
+      }
+    };
+    const p = rounds().finally(() => {
+      if (running.current === p) running.current = undefined;
+      if (unanswered.current.delete(on)) countUnanswered();
+      // A cleared look-up let the box go when Clear marked it.
+      if (onWay.current !== on) return;
+      letGo();
+      // Back to the box for the next paste, unless the person moved on meanwhile.
+      if (asked === undefined && hereNow.current) pane({ focus: "unlessMoved" });
+    });
+    running.current = p;
+    return p;
   };
-  // A look-up on its way: what a tile pressed meanwhile waits for (`lookUpBox`).
-  // The box's look-up, ended or cleared, holds the box no more.
-  const letBoxGo = () => {
-    lookingNow.current = false;
-    lookingLinks.current = [];
+  // The look-up, ended or cleared, holds the box no more.
+  const letGo = () => {
+    onWay.current = undefined;
     boxLookUp.current = undefined;
     setLooking(false);
     setLookingAt(undefined);
   };
-  const lookingFor = (p: Promise<boolean>) => {
-    running.current = p;
-    void p.finally(() => {
-      if (running.current === p) running.current = undefined;
-    });
-    return p;
+  // The link the clipboard watch put in the box, while it is still only offered.
+  const watched = () => {
+    const f = filled.current;
+    return f !== undefined && !mine && !ended.current && textNow.current === f.after
+      ? f
+      : undefined;
   };
-  const lookUpOnce = async (pasted: string, typed: string): Promise<boolean> => {
-    const links = linksIn(pasted);
-    if (!links.length) {
-      setBox([typed.trim(), pasted.trim()].filter(Boolean).join("\n"));
+  // The box's link while the core hasn't answered for it: the person's own, or one offered them.
+  // One being looked up, one its paste stands for, or one the core refused, saying why, is not:
+  // the next paste takes its place.
+  const ownLinks = () =>
+    onWay.current !== undefined ||
+    mine ||
+    (ended.current?.box === textNow.current && !ended.current.unanswered)
+      ? []
+      : [...new Set(linksIn(textNow.current))];
+  const take = async (pasted: string, over = false): Promise<boolean> => {
+    // One pasted twice stays twice: the core says which it repeats.
+    const found = linksIn(pasted);
+    const waiting = copiedNow.current.filter((l) => !found.includes(l));
+    if (onWay.current) {
+      onWay.current.since = [...onWay.current.since, ...found];
+      if (found.length) setCopied(waiting);
       return false;
     }
-    lookingNow.current = true;
-    setLooking(true);
-    setSaid(undefined);
-    ended.current = undefined;
-    lookingLinks.current = links;
-    setAwaitedPaste(undefined);
-    const mark: { cleared: boolean; paste?: boolean } = { cleared: false };
-    boxLookUp.current = mark;
-    // One link fills the box at once: its card waits under it.
-    if (links.length === 1) {
-      setBox(links[0]!);
-      setLookingAt(links[0]!);
+    if (!found.length) {
+      setText([mine ? "" : textNow.current.trim(), pasted.trim()].filter(Boolean).join("\n"));
+      return false;
     }
-    // What was pasted while the look-up was on its way goes after this.
-    const before = textNow.current;
-    // The box as the look-up leaves it: `head`, then what was pasted meanwhile, which keeps every
-    // link of the look-up's own before it when it holds links, for the box to be looked up whole.
-    // The add the look-up `made`, a paste the box then stands for: the box's text if so.
-    const leave = (head: ReadonlyArray<string>, made: string | undefined) => {
-      const now = textNow.current;
-      const since = (now.startsWith(before) ? now.slice(before.length) : "").trim();
-      const more = linksIn(since).length > 0;
-      const own = links.length === 1 ? links : [typed.trim(), ...links];
-      const box = [...(more ? own : head), since].filter(Boolean).join("\n");
-      setBox(box);
-      const held = linksIn(box);
-      const stands =
-        made === undefined
-          ? held.every((l) => links.includes(l))
-          : links.length === 1
-            ? since === ""
-            : !held.length;
-      if (!more && stands)
-        ended.current = { box, made: made === undefined ? undefined : { box, add: made } };
-      return ended.current?.made?.box;
-    };
-    let added = false;
-    try {
-      const sent = await send(links, false, () => !mark.cleared);
-      added = sent.out === "added";
-      if (mark.cleared) {
-        // Cleared meanwhile: the box stays as Clear left it, and the paste goes as it shows,
-        // opening no pane and saying nothing of a paste it set aside, which comes back
-        // (`clearShown`).
-        sent.forget?.();
-        if (added && sent.add !== undefined) clearWhenShown(sent.add, mark.paste === true);
-        return false;
-      }
-      setSaid(sent.said);
-      const made = added ? sent.add : undefined;
-      if (sent.out === "several") {
-        setSeveral((d) => ({
-          ...d,
-          text: [d.text.trim(), pasted.trim()].filter(Boolean).join("\n"),
-        }));
-        pane({ open: "several" });
-        leave([typed.trim()], undefined);
-      } else if (made !== undefined && links.length === 1) {
-        // The add the box stands for is the paste's once it shows: until then, none; none at all
-        // while links pasted meanwhile stand after its link.
-        const box = leave(links, made);
-        setBoxPaste(box === undefined ? undefined : { text: box, add: "", of: made });
-      } else if (links.length === 1) leave(links, undefined);
-      else {
-        leave([typed.trim(), ...(added ? [] : links)], made);
-        if (made !== undefined) setAwaitedPaste({ add: made, links });
-      }
-    } catch (e) {
-      if (mark.cleared) return false;
-      leave(links.length === 1 ? links : [typed.trim(), ...links], undefined);
-      s.toast(unsavedToast(unsavedBy(e)));
-    } finally {
-      if (unanswered.current.delete(mark)) countUnanswered();
-      // A cleared look-up let the box go when Clear marked it.
-      if (boxLookUp.current === mark) {
-        letBoxGo();
-        // Back to the box for the next paste, unless the person moved on meanwhile.
-        if (hereNow.current) pane({ focus: "unlessMoved" });
-      }
+    // One the watch put in the box is still only offered, so it waits with the others.
+    const f = watched();
+    if (f !== undefined) setText(f.before);
+    setCopied(f === undefined || found.includes(f.link) ? waiting : [...waiting, f.link]);
+    const own = ownLinks().filter((l) => !found.includes(l));
+    const box = textNow.current.trim();
+    return lookUp([...own, ...found], {
+      left: linksIn(box).length ? "" : box,
+      over,
+      ...(own.length ? {} : { words: pasted.trim() }),
+    });
+  };
+  const offer = (offered: ReadonlyArray<string>) => {
+    const inBox = linksIn(textNow.current);
+    const f = watched();
+    const held = new Set([...inBox, ...copiedNow.current]);
+    const fresh = [...new Set(offered)].filter((l) => !held.has(l));
+    if (!fresh.length) return undefined;
+    if (fresh.length === 1 && !inBox.length && !copiedNow.current.length) {
+      const before = textNow.current;
+      const after = [before.trim(), fresh[0]!].filter(Boolean).join("\n");
+      setText(after);
+      filled.current = { before, after, link: fresh[0]! };
+      return { before, after };
     }
-    return added;
+    if (f !== undefined) setText(f.before);
+    setCopied([...copiedNow.current, ...(f ? [f.link] : []), ...fresh]);
+    return undefined;
+  };
+  // The copied links and the box's own go to Several links, open or opening.
+  const copiedToSeveral = () => {
+    const own = ownLinks();
+    const all = [...own, ...copiedNow.current].join("\n");
+    if (own.length) setText("");
+    setCopied([]);
+    if (all) setCaret(intoSeveral(all) + all.length);
+    pane({ open: "several" });
+  };
+  const openCopied = async (): Promise<boolean> => {
+    if (!copiedNow.current.length || onWay.current) return false;
+    if (paneShown.current !== "several") return take(copiedNow.current.join("\n"), true);
+    copiedToSeveral();
+    return false;
   };
   const lookUpNow = useRef(lookUp);
   lookUpNow.current = lookUp;
   /**
    * The box as it stands, looked up: after any look-up on its way, the box's or Several links',
-   * and again while links pasted during one stand after its own, but never again once one that
-   * ended meanwhile made none. Its text then, and the paste the last look-up made, which it
-   * stands for; none once a look-up of it adds none. A box whose earlier look-up made none is
-   * looked up again.
+   * with the links pasted during it, but never again once one that ended meanwhile made none.
+   * Its text then, and the paste the last look-up made, which it stands for; none once a look-up
+   * of it adds none. A box whose earlier look-up made none is looked up again.
    */
   const lookUpBox = async (): Promise<Made | undefined> => {
     const earlier = ended.current;
@@ -680,7 +886,8 @@ export function AddFlowProvider({
       const b = boxPasteNow.current;
       const add = b?.add || b?.of;
       if (b !== undefined && box === b.text && add) return { box, add };
-      if (!(await lookUpNow.current(box, ""))) return undefined;
+      const own = linksIn(box);
+      if (!own.length || !(await lookUpNow.current(own))) return undefined;
     }
   };
   // The paste the box waits for is no longer coming once the core says its add is no paste, as
@@ -729,43 +936,10 @@ export function AddFlowProvider({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once the paste shows
   }, [one?.ref.key, boxPaste?.add]);
   const lookUpSeveral = async (links: ReadonlyArray<string>) => {
-    if (lookingNow.current) return;
+    if (onWay.current) return;
     const asked = severalNow.current;
     setSeveral(emptyDraft);
-    lookingNow.current = true;
-    setLooking(true);
-    setSaid(undefined);
-    // Its paste replaces the one the box stood for; a tile pressed meanwhile waits for it.
-    ended.current = undefined;
-    setAwaitedPaste(undefined);
-    const added = await lookingFor(
-      send(links, true)
-        .then((sent) => {
-          setSaid(sent.said);
-          return sent.out === "added";
-        })
-        .catch((e: unknown) => {
-          s.toast(unsavedToast(unsavedBy(e)));
-          return false;
-        })
-        .finally(() => {
-          lookingNow.current = false;
-          setLooking(false);
-        }),
-    );
-    if (added) return;
-    const now = severalNow.current;
-    setSeveral(
-      withFiles(
-        {
-          ...asked,
-          text: [asked.text.trim(), now.text.trim()].filter(Boolean).join("\n"),
-          turned: { ...asked.turned, ...now.turned },
-        },
-        now.files,
-      ),
-    );
-    pane({ show: "several" });
+    await lookUp(links, { asked });
   };
   const typed = text.trim().length > 0;
   // The box's look-up answered and its paste hasn't shown yet: the box already stands for it,
@@ -825,6 +999,33 @@ export function AddFlowProvider({
       ...untilOf(undo),
     });
   };
+  /** The Undo the core offers on the add `key` for a changed paste it set aside, as it stands now. */
+  const undoIn = (key: string) =>
+    s.getAdd(key as never).then(
+      (a) => undoOf(a.actions as ReadonlyArray<Action>),
+      () => undefined,
+    );
+  /** The add an Undo brings back. */
+  const restoredBy = (back: Action) =>
+    (back.call as { batch?: ReadonlyArray<{ ref?: { key?: string } }> }).batch?.[0]?.ref?.key;
+  /**
+   * Puts back, by `back`, the changed paste the add `key` set aside, which clears that add: the
+   * core keeps only the last paste set aside, so the add that follows sets it aside again, with
+   * an Undo that works. Whether it did.
+   */
+  const putBack = async (key: string, back: Action): Promise<boolean> => {
+    if (replacedToast.current?.keys.has(key)) replacedToast.current.withdraw();
+    const restored = restoredBy(back);
+    // Back only until then, it doesn't take the box.
+    if (restored !== undefined) gone.current.add(restored);
+    return s.send(back, [], { quiet: true }).then(
+      () => true,
+      () => {
+        if (restored !== undefined) gone.current.delete(restored);
+        return false;
+      },
+    );
+  };
   // Clears the add `key` once it shows in the paste, which it may have already, and keeps it out
   // of the box meanwhile.
   const clearWhenShown = (key: string, ofPaste = false) => {
@@ -852,8 +1053,7 @@ export function AddFlowProvider({
           const back = undoOf(fresh.actions as ReadonlyArray<Action>);
           if (back === undefined) return clearIt();
           if (replacedToast.current?.keys.has(key)) replacedToast.current.withdraw();
-          const restored = (back.call as { batch?: ReadonlyArray<{ ref?: { key?: string } }> })
-            .batch?.[0]?.ref?.key;
+          const restored = restoredBy(back);
           // It shows again in its pane, as it did before the add replaced it.
           if (restored !== undefined) {
             if (ofPaste) clearWhenBack.current.add(restored);
@@ -894,7 +1094,7 @@ export function AddFlowProvider({
       boxLookUp.current.paste = clearsPaste;
       unanswered.current.add(boxLookUp.current);
       countUnanswered();
-      letBoxGo();
+      letGo();
     }
     setSoonBoth(undefined);
     setText("");
@@ -1182,10 +1382,14 @@ export function AddFlowProvider({
       setSoonBoth(undefined);
       return void sendNow(pr).then(after);
     }
-    if (!links.length && cardLink === undefined) return;
+    const empty = !links.length && cardLink === undefined;
+    if (empty && (looking || !copiedNow.current.length)) return;
     const waiting: Soon = { press: pr };
     setSoonBoth(waiting);
-    void lookUpBox().then((made) => {
+    const lookedUp = empty
+      ? openCopied().then((added) => (added ? ended.current?.made : undefined))
+      : lookUpBox();
+    void lookedUp.then((made) => {
       if (soonNow.current !== waiting) return;
       setSoonBoth(made === undefined ? undefined : { ...waiting, made });
     });
@@ -1236,7 +1440,14 @@ export function AddFlowProvider({
   const flow = {
     text,
     setText,
-    now: () => ({ text: textNow.current, looking: lookingNow.current }),
+    type,
+    nextLink: (at: number) => {
+      const box = textNow.current;
+      moveToSeveral(`${box.slice(0, at)}\n${box.slice(at)}`, at + 1);
+    },
+    caret,
+    caretTaken: () => setCaret(undefined),
+    now: () => ({ text: textNow.current, looking: onWay.current !== undefined }),
     paste,
     rows,
     known,
@@ -1244,6 +1455,7 @@ export function AddFlowProvider({
     options,
     mine,
     links,
+    copied,
     cardLink,
     awaitedLinks: awaitedPaste?.links,
     looking,
@@ -1274,7 +1486,11 @@ export function AddFlowProvider({
         if (hereNow.current) pane({ focus: "unlessMoved" });
       });
     },
-    lookUp,
+    take: async (pasted: string) => void (await take(pasted)),
+    offer,
+    openCopied: () => void openCopied(),
+    copiedToSeveral,
+    dropCopied: () => setCopied([]),
     lookUpSeveral,
     press,
     can,

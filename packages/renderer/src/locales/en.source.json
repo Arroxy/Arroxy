@@ -1910,10 +1910,6 @@
       "text": "They wait, paused, in Downloads",
       "note": "Hint line under the add-without-starting menu item: the items wait in a paused state in the Downloads screen."
     },
-    "noSite": {
-      "text": "No site",
-      "note": "Label used when a pasted link belongs to no known website, in a list of sites to filter by."
-    },
     "noLinks": {
       "text": "No link found. A link starts with https://, such as https://www.youtube.com/watch?v=…",
       "note": "Message when pasted text has no web address. The example link must stay as written; keep 'https://' unchanged."
@@ -2263,10 +2259,6 @@
         "text": "One video: both tiles download it",
         "note": "Line under the two tiles once the look-up found the link is one video."
       },
-      "several": {
-        "text": "Download looks up these {count, plural, one {# link} other {# links}} and starts them",
-        "note": "Line under the tiles when several links are typed in the box."
-      },
       "missing": {
         "text": "Download leaves it in Needs you until you pick what to make of it",
         "note": "Line under the tiles when the look-up found the link has none of what the profile makes, such as no video; the card above offers the fix."
@@ -2292,6 +2284,24 @@
       "useKind": {
         "text": "Download {kind} instead",
         "note": "Button on the card when the link has none of the kind the download asks for: download what it has instead, such as sound. Starts nothing."
+      }
+    },
+    "copied": {
+      "title": {
+        "text": "{count, plural, one {# copied link} other {# copied links}}",
+        "note": "Shown in the add panel when links the person copied in another app wait to be added. {count} is how many. The names of their sites follow it."
+      },
+      "label": {
+        "text": "{count, plural, one {# copied link, from {sites}} other {# copied links, from {sites}}}",
+        "note": "What a screen reader calls the row of copied links waiting to be added. {count} is how many; {sites} is a list of site names, such as YouTube and Vimeo."
+      },
+      "open": {
+        "text": "Open",
+        "note": "Button beside \"2 copied links\": shows the copied links in the side pane, where the person picks which to download. It opens a view, not a file."
+      },
+      "drop": {
+        "text": "{count, plural, one {Dismiss the copied link} other {Dismiss the copied links}}",
+        "note": "Name and hint of the ✕ button that takes the copied links waiting to be added out of the add panel. The links stay on the clipboard."
       }
     }
   },
@@ -2650,8 +2660,8 @@
       "note": "Brief pop-up confirming downloads were added to the queue. {count} is the number of downloads."
     },
     "copiedAdded": {
-      "text": "{count, plural, one {Link added from clipboard} other {# links added from clipboard}}",
-      "note": "Brief pop-up when links copied to the clipboard were detected and added automatically. {count} is the number of links."
+      "text": "Link added from clipboard",
+      "note": "Brief pop-up when a link copied to the clipboard was put in the link box automatically, with Undo."
     },
     "answered": {
       "text": "Choice saved",

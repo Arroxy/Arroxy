@@ -204,6 +204,9 @@ An add, marked so in its facts, that a client makes to show what a link holds be
 **paste**:
 One look-up add of the links a user pasted together.
 
+**copied links**:
+Links the clipboard watch offered that the user hasn't taken yet, a lone one in an empty link box, any more in a row under it: Open takes them as a paste of them would be, and nothing is looked up before it.
+
 **watch look-up**:
 The look-up of the one video Arroxy's own player plays, which the core removes when the session that plays it ends; a device keeps one for each of its sessions beside its paste.
 

@@ -105,5 +105,5 @@ it("an add the core refuses says nothing was added and why, and one whose answer
   // Live's call cut off after it went out (live.ts, `call`).
   const lost = new ConnectError({ code: "closed", message: "The call was interrupted" });
   const cut = await sendAdd(() => Promise.reject(lost), { inputs } as never, true);
-  expect(cut).toEqual({ ids: [], said: { key: "toast.addUnknown" } });
+  expect(cut).toEqual({ ids: [], said: { key: "toast.addUnknown" }, unknown: true });
 });

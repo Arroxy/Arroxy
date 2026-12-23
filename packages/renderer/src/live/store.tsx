@@ -275,10 +275,14 @@ export const reportCrash = async (crash: {
 export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ReadonlyArray<Toast>>([]);
   const [engine, setEngine] = useState(storedEngine);
-  // The clipboard watch's latest offer, held here, where the one listener
+  // The links the clipboard watch offered, until the bar takes them, held here, where the one listener
   // of the page lives, so a copy made while another screen shows isn't lost.
   const [copied, setCopied] = useState<ReadonlyArray<string>>(none);
-  useEffect(() => shellBridge?.clipboard.on(setCopied), []);
+  useEffect(
+    () =>
+      shellBridge?.clipboard.on((links) => setCopied((now) => [...new Set([...now, ...links])])),
+    [],
+  );
   const [prefs] = useState(() =>
     heldPrefs(
       () => deviceOf(core().get()),
@@ -415,7 +419,7 @@ export function useLiveStore(): Store {
         const payload = o?.dryRun ? { ...sent, dryRun: true } : { ...sent, ...from };
         if (method === "add") {
           const quiet = o?.quiet ?? false;
-          const { ids, add, skipped, said } = await adding(payload, quiet, o?.shows);
+          const { ids, add, skipped, said, unknown } = await adding(payload, quiet, o?.shows);
           if (said && !quiet) setToasts((ts) => [...ts, { id: nextToast++, ...said }]);
           return {
             dryRun: false,
@@ -425,6 +429,7 @@ export function useLiveStore(): Store {
             ...(add === undefined ? {} : { add }),
             skipped: skipped as never,
             ...(said && quiet ? { said } : {}),
+            ...(unknown ? { unknown } : {}),
           };
         }
         return reportOf(await call(method, payload));

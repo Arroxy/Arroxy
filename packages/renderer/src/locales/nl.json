@@ -520,7 +520,6 @@
     "embedFacts": "Een pagina · 1 {word, select, videos {video} tracks {nummer} posts {post} other {item}} (ingesloten inhoud van {host})",
     "pausedVideoHint": "Voegt het gepauzeerd toe; Hervatten start het",
     "pausedAllHint": "Ze wachten gepauzeerd in Downloads",
-    "noSite": "Geen site",
     "noLinks": "Geen link gevonden. Een link begint met https://, zoals https://www.youtube.com/watch?v=…",
     "pausedHint": "Voegt ze gepauzeerd toe; Hervatten start ze",
     "moreWays": "Meer manieren om toe te voegen",
@@ -615,7 +614,6 @@
       "unsaid": "Nog niet bekend of het een lijst is: {images, select, yes {‘Eén item’ neemt er één (de eerste van een galerij) · ‘Een galerij’ neemt} other {‘Eén video’ neemt er één (de eerste van een lijst) · ‘Een afspeellijst’ neemt}} {all, select, yes {alles} no {maximaal de eerste {limit, number}} other {de eerste}}",
       "unsaidList": "Het is een lijst: de eerste tegel neemt er één · de tweede {does}",
       "unsaidItem": "Eén video: beide tegels downloaden hem",
-      "several": "{count, plural, one {‘Downloaden’ zoekt deze ene link op en start de download} other {‘Downloaden’ zoekt deze # links op en start de downloads}}",
       "missing": "‘Downloaden’ laat het bij ‘Wacht op jou’ staan tot je kiest wat je ermee doet"
     },
     "card": {
@@ -624,6 +622,12 @@
       "inMix": "In {title}{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {nummer} posts {post} items {item} other {video}}} other {# {word, select, tracks {nummers} posts {posts} items {items} other {video's}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, je hebt de hele lijst ({had, number})} other {, je hebt er al {had, number}}}} other {{all, select, yes {, je hebt ze alle {had, number}} other {, je hebt er al {had, number}}}}}",
       "useProfile": "{profile} gebruiken",
       "useKind": "In plaats daarvan {kind} downloaden"
+    },
+    "copied": {
+      "title": "{count, plural, one {# gekopieerde link} other {# gekopieerde links}}",
+      "label": "{count, plural, one {# gekopieerde link van {sites}} other {# gekopieerde links van {sites}}}",
+      "open": "Bekijken",
+      "drop": "{count, plural, one {Gekopieerde link negeren} other {Gekopieerde links negeren}}"
     }
   },
   "pastePane": {
@@ -724,7 +728,7 @@
   "toast": {
     "inDownloads": "Niet gewijzigd: die video staat al in Downloads",
     "added": "{count, plural, one {# download toegevoegd} other {# downloads toegevoegd}}",
-    "copiedAdded": "{count, plural, one {Link van het klembord toegevoegd} other {# links van het klembord toegevoegd}}",
+    "copiedAdded": "Link toegevoegd vanaf het klembord",
     "answered": "Keuze opgeslagen",
     "entriesAdded": "{count, plural, one {# item toegevoegd} other {# items toegevoegd}}",
     "retrying": "{count, plural, one {# download wordt opnieuw geprobeerd} other {# downloads worden opnieuw geprobeerd}}",

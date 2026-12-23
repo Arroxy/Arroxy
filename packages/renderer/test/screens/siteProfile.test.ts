@@ -180,15 +180,17 @@ test("hiding a built-in profile, or deleting one of your own, that sites remembe
     expect((await call("get", { ref: { _tag: "site", site } })).spec).toEqual({ profile: mine });
 });
 
-test("the picker and All choices… count the downloads a pick covers: the links typed while they are what the bar plans, and an uncounted playlist's as the load limit's first 100, which its Download keeps; before any link it names no site, and the pick reaches the links pasted next", async () => {
+test("the picker and All choices… count the downloads a pick covers: the links pasted, the one typed over them while it is what the bar plans, and an uncounted playlist's as the load limit's first 100, which its Download keeps; before any link it names no site, and the pick reaches the links pasted next", async () => {
   const { page } = await journey(browser, "fresh");
   await (await openPicker(page)).getByRole("button", { name: /^Audio only/ }).click();
   await expect(await openPicker(page)).toHaveAccessibleName("Profile for this download");
   await expect(page.getByText("Only this download.")).toBeVisible();
   await page.keyboard.press("Escape");
   const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill(["q001", "q002", "q003"].map((q) => `http://fixture.test/item/${q}`).join("\n"));
-  await box.press("Enter");
+  await pasteLinks(
+    page,
+    ["q001", "q002", "q003"].map((q) => `http://fixture.test/item/${q}`).join("\n"),
+  );
   await expect(pasteRow(page, "q003")).toBeVisible();
   await expect(picker(page)).toHaveAccessibleName(
     "Profile: Audio only, this download. Switch profile",
@@ -329,7 +331,7 @@ test("Sites gives a site a profile from a link or a site's name, says when the w
 
 const q001 = "http://fixture.test/item/q001";
 const youtube = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
-test("on a phone, Per site's popover, opened while the typed links are looked up, closes as the paste's page covers the bar once the look-up ends, focus on that page", async () => {
+test("on a phone, Per site's popover, opened while the pasted links are looked up, closes as the paste's page covers the bar once the look-up ends, focus on that page", async () => {
   const { page, scenario } = await journey(browser, "fresh", { width: 390, height: 800 });
   // fixture.test's own profile, which makes the two links' profiles Per site.
   await caller(scenario.data)("edit", {
@@ -338,8 +340,7 @@ test("on a phone, Per site's popover, opened while the typed links are looked up
   const core = await routeCore(page);
   // The look-up held before it adds, so its paste and the page over the bar come once it goes on.
   const added = core.hold((sent) => sent.includes('"light":true'));
-  await linkBox(page).fill(`${q001}\n${youtube}`);
-  await page.getByRole("button", { name: "Choose first…", exact: true }).click();
+  await pasteLinks(page, `${q001}\n${youtube}`);
   await expect.poll(() => added.asked).toBe(1);
   await settingsLine(page)
     .getByRole("button", { name: /^Per site/ })
@@ -356,7 +357,7 @@ test("on a phone, Per site's popover, opened while the typed links are looked up
     .toBe(true);
 });
 
-test("Per site's popover, opened while the typed links are looked up, stays open as the look-up empties the box; it sets and forgets each site's profile, and a profile picked there for all of the paste leaves the sites' alone", async () => {
+test("Per site's popover, opened while the pasted links are looked up, stays open as their paste shows; it sets and forgets each site's profile, and a profile picked there for all of the paste leaves the sites' alone", async () => {
   const { page, scenario } = await journey(browser, "fresh");
   const call = caller(scenario.data);
   const site = async (key: string) =>
@@ -364,17 +365,16 @@ test("Per site's popover, opened while the typed links are looked up, stays open
   await call("edit", {
     batch: [{ ref: { _tag: "site", site: "fixture" }, patch: { profile: "builtin.audio" } }],
   });
-  // Typed, then looked up by Choose first…, the look-up's answer held while Per site opens,
-  // and the paste it makes held longer: the look-up answers, emptying the box, before its paste
-  // shows, as the core may answer before its watches tell.
+  // The look-up's answer is held while Per site opens, and the paste it makes held longer: the
+  // look-up answers before its paste shows, as the core may answer before its watches tell.
   const core = await routeCore(page);
-  await linkBox(page).fill(`${q001}\n${youtube}`);
   const perSite = settingsLine(page).getByRole("button", { name: /^Per site/ });
-  await expect(perSite).toBeVisible();
+  await expect(linkBox(page)).toBeVisible();
   const told = core.holdEvents();
   const added = core.hold((sent) => sent.startsWith('{"method":"add"'));
-  await page.getByRole("button", { name: "Choose first…", exact: true }).click();
+  await pasteLinks(page, `${q001}\n${youtube}`);
   await expect.poll(() => added.asked).toBe(1);
+  await expect(perSite).toBeVisible();
   await perSite.click();
   const sites = page.getByRole("dialog", { name: "Profiles per site" });
   await expect(sites).toBeVisible();

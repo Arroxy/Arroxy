@@ -20,37 +20,34 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
-test("in the app, links the clipboard watch offers go into the link box after what is typed, the ones it already holds left out, a copy made while Settings shows waiting there, and the toast's Undo puts the box back, the toast going once its text changes; nothing is looked up", async () => {
+test("in the app, a link the clipboard watch offers goes into a link box with no link of its own, after what is typed, one copied while Settings shows waiting there, and the toast's Undo puts the box back, the toast going once its text changes; nothing is looked up", async () => {
   const { page, a11y } = await journey(browser, "fresh", { shell: true });
   const box = page.getByRole("textbox", { name: "Links to download" });
   const file = "http://fixture.test/item/file";
-  const playlist = "http://fixture.test/list/playlist";
-  await box.fill(file);
-  await answer(page, { copy: [file, playlist] });
-  await expect(box).toHaveValue(`${file}\n${playlist}`);
-  await expect(page.getByText("Link added from clipboard")).toBeVisible();
+  await box.fill("for the trip");
+  await answer(page, { copy: [file] });
+  await expect(box).toHaveValue(`for the trip\n${file}`);
+  const toast = page.getByText("Link added from clipboard");
+  await expect(toast).toBeVisible();
   await a11y("a copied link added to the link box, with Undo");
   await page.getByRole("button", { name: "Undo", exact: true }).click();
-  await expect(box).toHaveValue(file);
-  // A copy that is only what the box holds changes nothing and says nothing.
-  await answer(page, { copy: [file] });
-  await expect(box).toHaveValue(file);
-  await expect(page.getByText("Link added from clipboard")).toHaveCount(0);
-  // Offered while another screen shows, it waits, the latest only.
+  await expect(box).toHaveValue("for the trip");
+  await expect(toast).toHaveCount(0);
+  // Offered while another screen shows, it waits.
+  await box.fill("");
   await page.getByRole("button", { name: "Settings" }).first().click();
-  await answer(page, { copy: ["http://fixture.test/item/a"] });
-  await answer(page, { copy: ["http://fixture.test/item/b", "http://fixture.test/item/c"] });
+  await answer(page, { copy: ["http://fixture.test/item/b"] });
   await page.getByRole("button", { name: "Downloads" }).first().click();
-  await expect(box).toHaveValue(`${file}\nhttp://fixture.test/item/b\nhttp://fixture.test/item/c`);
-  await expect(page.getByText("2 links added from clipboard")).toBeVisible();
+  await expect(box).toHaveValue("http://fixture.test/item/b");
+  await expect(toast).toBeVisible();
   // Typing leaves the toast's Undo with nothing to undo, so the toast goes.
   await box.fill(`${await box.inputValue()}x`);
-  await expect(page.getByText("2 links added from clipboard")).toHaveCount(0);
+  await expect(toast).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
   // Leaving and coming back doesn't fill the box again.
   await page.getByRole("button", { name: "Settings" }).first().click();
   await page.getByRole("button", { name: "Downloads" }).first().click();
-  await expect(box).toHaveValue(`${file}\nhttp://fixture.test/item/b\nhttp://fixture.test/item/cx`);
+  await expect(box).toHaveValue("http://fixture.test/item/bx");
   // None of it was looked up.
   await expect(page.locator("[role=row][data-key]")).toHaveCount(0);
 });

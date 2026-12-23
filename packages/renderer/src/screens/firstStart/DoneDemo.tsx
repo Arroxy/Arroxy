@@ -296,7 +296,11 @@ export function DoneDemo() {
                   />
                   <AddFoot
                     empty={shown !== "reading" && shown !== "pasted"}
-                    says={<DoesLine>{x.t("add.does.item")}</DoesLine>}
+                    says={
+                      shown === "reading" || shown === "pasted" ? (
+                        <DoesLine>{x.t("add.does.item")}</DoesLine>
+                      ) : null
+                    }
                   >
                     <RowTile
                       icon={SlidersHorizontal}

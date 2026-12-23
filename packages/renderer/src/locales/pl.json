@@ -520,7 +520,6 @@
     "embedFacts": "Strona · 1 {word, select, videos {film} tracks {utwór} posts {post} other {element}} (osadzony z {host})",
     "pausedVideoHint": "Dodaje bez uruchamiania; „Wznów” go uruchamia",
     "pausedAllHint": "Czekają wstrzymane na ekranie „Pobieranie”",
-    "noSite": "Brak witryny",
     "noLinks": "Nie znaleziono linku. Link zaczyna się od https://, na przykład https://www.youtube.com/watch?v=…",
     "pausedHint": "Dodaje bez uruchamiania; „Wznów” je uruchamia",
     "moreWays": "Więcej sposobów dodania",
@@ -615,7 +614,6 @@
       "unsaid": "Jeszcze nie wiadomo, czy to lista: {images, select, yes {„Jeden element” pobiera jeden (pierwszy z galerii) · „Galeria” pobiera} other {„Jeden film” pobiera jeden (pierwszy z listy) · „Playlista” pobiera}} {all, select, yes {całość} no {do {limit, number} pierwszych pozycji} other {pierwsze pozycje}}",
       "unsaidList": "To lista: pierwszy przycisk pobiera jedną pozycję · drugi pobiera {does}",
       "unsaidItem": "Jeden film: oba przyciski go pobierają",
-      "several": "„Pobierz” sprawdzi {count, plural, one {# link} few {# linki} many {# linków} other {# linku}} i rozpocznie pobieranie",
       "missing": "„Pobierz” zostawi to pobieranie w „Czeka na Ciebie”, dopóki nie wybierzesz, co z nim zrobić"
     },
     "card": {
@@ -624,6 +622,12 @@
       "inMix": "W „{title}”{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {utwór} posts {post} items {element} other {film}}} few {# {word, select, tracks {utwory} posts {posty} items {elementy} other {filmy}}} many {# {word, select, tracks {utworów} posts {postów} items {elementów} other {filmów}}} other {# {word, select, tracks {utworu} posts {postu} items {elementu} other {filmu}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, masz już całość ({had, number})} other {, masz już {had, number}}}} few {{all, select, yes {, masz już wszystkie ({had, number})} other {, masz już {had, number}}}} many {{all, select, yes {, masz już wszystkie ({had, number})} other {, masz już {had, number}}}} other {{all, select, yes {, masz już wszystkie ({had, number})} other {, masz już {had, number}}}}}",
       "useProfile": "Użyj profilu {profile}",
       "useKind": "Zamiast tego pobierz {kind}"
+    },
+    "copied": {
+      "title": "{count, plural, one {# skopiowany link} few {# skopiowane linki} many {# skopiowanych linków} other {# skopiowanego linku}}",
+      "label": "{count, plural, one {# skopiowany link z {sites}} few {# skopiowane linki z {sites}} many {# skopiowanych linków z {sites}} other {# skopiowanego linku z {sites}}}",
+      "open": "Pokaż",
+      "drop": "{count, plural, one {Odrzuć skopiowany link} few {Odrzuć skopiowane linki} many {Odrzuć skopiowane linki} other {Odrzuć skopiowane linki}}"
     }
   },
   "pastePane": {
@@ -724,7 +728,7 @@
   "toast": {
     "inDownloads": "Bez zmian: ten film jest już na liście „Pobieranie”",
     "added": "{count, plural, one {Dodano # pobieranie} few {Dodano # pobierania} many {Dodano # pobierań} other {Dodano # pobierania}}",
-    "copiedAdded": "{count, plural, one {Dodano link ze schowka} few {Dodano # linki ze schowka} many {Dodano # linków ze schowka} other {Dodano # linku ze schowka}}",
+    "copiedAdded": "Dodano link ze schowka",
     "answered": "Zapisano odpowiedź",
     "entriesAdded": "{count, plural, one {Dodano # element} few {Dodano # elementy} many {Dodano # elementów} other {Dodano # elementu}}",
     "retrying": "{count, plural, one {Ponawianie # pobierania} few {Ponawianie # pobierań} many {Ponawianie # pobierań} other {Ponawianie # pobierania}}",

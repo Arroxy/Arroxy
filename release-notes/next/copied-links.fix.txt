@@ -1,0 +1,1 @@
+Several links you copied elsewhere wait in one row until you open them, then show in the side pane like links you paste. Links from sites Arroxy does not know start unticked there.

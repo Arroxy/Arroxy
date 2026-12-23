@@ -331,8 +331,8 @@ export type Store = {
   readonly explore?: Explore;
   readonly toasts: ReadonlyArray<Toast>;
   /**
-   * The links of the latest copy the desktop app's clipboard watch offered,
-   * until `takeCopied`; none outside the app or once taken. A newer copy replaces an untaken one.
+   * The links the desktop app's clipboard watch offered, each once, oldest
+   * first, until `takeCopied`; none outside the app or once taken.
    */
   readonly copied: ReadonlyArray<string>;
   readonly takeCopied: () => void;
@@ -351,8 +351,8 @@ export type Store = {
    * an add made on the Explore screen. An add
    * settles with no write results or notices, `added`, the tasks it made,
    * and `add`, the add, none when it added nothing, and `skipped`, the
-   * links it left out, each with the core's reason. `dryRun`: an `edit` or
-   * `remove` call reports what it would do and changes nothing; any other
+   * links it left out, each with the core's reason; `unknown` when no answer
+   * came, so the core may have stored it. `dryRun`: an `edit` or `remove` call reports what it would do and changes nothing; any other
    * call rejects.
    */
   send: (
@@ -370,6 +370,7 @@ export type Store = {
         readonly add?: string;
         readonly skipped?: WriteReport["results"][number]["skipped"];
         readonly said?: Omit<Toast, "id">;
+        readonly unknown?: true;
       })
     | undefined
   >;

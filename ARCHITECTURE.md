@@ -251,8 +251,18 @@ A few rules describe features designed but not built yet, such as subscriptions,
   The add offers Clear while any of its tasks is looked up quietly, one call the core composes (`tasks.ts`, "The add's Clear"), so a paste empties in one press and no client keeps its own list of which tasks Clear may touch.
   An answer with no pick that writes `itemOrList` alone decides nothing: it closes its round without answering the walk's question, asks no size and starts nothing, whatever the task, and any pick beside it is answered as for any list question.
   A switch of its profile writes the add's (or the task's own, where it has a layer), which makes the composed answer stale.
-  Of the app's ways in, only a paste a person sees starts one, and `arroxy plan --look-up` or an agent starts a caller's (below): the clipboard watch only fills the paste box, with what was copied when it is nothing but links, read as the window gains focus; the hotkey and the browser extension add a list link as a plain add.
+  Of the app's ways in, only a paste a person sees starts one, and `arroxy plan --look-up` or an agent starts a caller's (below):
+  the clipboard watch, which reads what was copied as the window gains focus and offers it when it is nothing but links, only fills the link box or its row of copied links ("The link box holds one link" below); the hotkey and the browser extension add a list link as a plain add.
   Why: the paste row shows a list's name, count and what the user has before they choose, a list nobody chose yet never calls every device back, and no client copies the quiet rule to place a row.
+- **The link box holds one link; several always live in the side pane, however they came:**
+  pasted, typed, dropped, opened from a file or copied elsewhere, they meet the same ticks, with those of sites Arroxy doesn't know unticked.
+  A second link that joins one the person typed takes it along, so none is lost: typed, both move to Several links with the caret; pasted, both are looked up as one paste, or go to Several links when a site is unknown.
+  Links pasted while a look-up runs join it the same way, and when that look-up makes no paste, all of them go to Several links together.
+  A link the core has answered for, by its paste or by saying why it refused it, gives way to the next one pasted.
+  Links the clipboard watch offers are the person's only once they say so: one fills a box that has no link of theirs, and any more wait in one row under the box, joined by later copies, until Open takes them as a paste of them would.
+  Nothing is looked up and no pane opens or gives way before that.
+  Why: several links in the box had other controls than the same links pasted, and its Download tried sites that Several links leaves unticked.
+  Ruled out: the pane opening by itself as the window gains focus, which in a narrow window covers Downloads each time a person comes back with links copied, and needs the row anyway while another pane is open.
 - **A look-up has one holder: the paste, the player, or a caller that shows no paste,** its facts' `holder` (absent for the paste, `watch` for one link, `caller`).
   The player asks for `watch`; the core decides the rest by the session's client: the paste's for the window and the phone, a person's paste, and the caller's for every other client, such as the CLI and an agent, so no client's call can take the person's paste (`tasks.ts`, `keepsPaste`, an allow-list since client kinds are open).
   A device keeps one paste, and each of its sessions one watch look-up and one caller's look-up, so a new paste never clears another holder's and a new watch or caller's look-up clears only its own session's old one of that holder.

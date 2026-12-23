@@ -256,8 +256,8 @@ export const typedLink = (word: string): string | undefined =>
 
 /**
  * The links in copied text that is nothing but links, else none: what the
- * clipboard watch offers the paste box (ARCHITECTURE.md, Adds and
- * subscriptions, "A look-up is an add marked so"), so a copied sentence, a
+ * clipboard watch offers (ARCHITECTURE.md, Adds and subscriptions, "The link
+ * box holds one link"), so a copied sentence, a
  * password or a note that happens to hold a link is never offered.  Only
  * punctuation may stand around them, as in `<…>` or a comma list, so a
  * page's source never is one.  The hotkey's Download the copied link, which

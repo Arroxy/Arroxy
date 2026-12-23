@@ -520,7 +520,6 @@
     "embedFacts": "Bir sayfa · 1 {word, select, videos {video} tracks {şarkı} posts {gönderi} other {öğe}} ({host} sitesinden gömülmüş)",
     "pausedVideoHint": "Duraklatılmış olarak ekler; “Devam ettir” ile başlar",
     "pausedAllHint": "İndirmeler ekranında duraklatılmış olarak beklerler",
-    "noSite": "Site yok",
     "noLinks": "Bağlantı bulunamadı. Bağlantılar https:// ile başlar, örneğin https://www.youtube.com/watch?v=…",
     "pausedHint": "Bağlantıları duraklatılmış olarak ekler; “Devam ettir” ile başlarlar",
     "moreWays": "Diğer ekleme yolları",
@@ -615,7 +614,6 @@
       "unsaid": "Liste olup olmadığı henüz bilinmiyor: {images, select, yes {“Tek öğe” bir tane alır (galerinin ilkini) · “Galeri”} other {“Tek video” bir tane alır (listenin ilkini) · “Oynatma listesi”}} {all, select, yes {tümünü alır} no {en fazla ilk {limit, number} tanesini alır} other {ilk olanları alır}}",
       "unsaidList": "Bu bir liste: ilk kutucuk bir tane alır · ikincisi: {does}",
       "unsaidItem": "Tek video: iki kutucuk da onu indirir",
-      "several": "“İndir” {count, plural, one {bu # bağlantıyı} other {bu # bağlantıyı}} sorgulayıp indirmeleri başlatır",
       "missing": "“İndir”, ne yapılacağını siz seçene kadar bunu “Sizi bekleyenler” içinde bırakır"
     },
     "card": {
@@ -624,6 +622,12 @@
       "inMix": "{title} içinde{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {şarkı} posts {gönderi} items {öğe} other {video}}} other {# {word, select, tracks {şarkı} posts {gönderi} items {öğe} other {video}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, tümü sizde ({had, number})} other {, {had, number} tanesi sizde}}} other {{all, select, yes {, tümü sizde ({had, number})} other {, {had, number} tanesi sizde}}}}",
       "useProfile": "{profile} profilini kullan",
       "useKind": "Bunun yerine {kind} indir"
+    },
+    "copied": {
+      "title": "{count, plural, one {Kopyalanan # bağlantı} other {Kopyalanan # bağlantı}}",
+      "label": "{count, plural, one {Kopyalanan # bağlantı, kaynak: {sites}} other {Kopyalanan # bağlantı, kaynak: {sites}}}",
+      "open": "Göster",
+      "drop": "{count, plural, one {Kopyalanan bağlantıyı kaldır} other {Kopyalanan bağlantıları kaldır}}"
     }
   },
   "pastePane": {
@@ -724,7 +728,7 @@
   "toast": {
     "inDownloads": "Değiştirilmedi: Bu video zaten İndirmeler ekranında",
     "added": "{count, plural, one {# indirme eklendi} other {# indirme eklendi}}",
-    "copiedAdded": "{count, plural, one {Panodan bağlantı eklendi} other {Panodan # bağlantı eklendi}}",
+    "copiedAdded": "Bağlantı panodan eklendi",
     "answered": "Seçenek kaydedildi",
     "entriesAdded": "{count, plural, one {# öğe eklendi} other {# öğe eklendi}}",
     "retrying": "{count, plural, one {# indirme yeniden deneniyor} other {# indirme yeniden deneniyor}}",

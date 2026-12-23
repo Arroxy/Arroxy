@@ -14,7 +14,7 @@ type Skip = Read<typeof AddReport>["skipped"][number];
  * tasks it made, the add, the links it skipped and `addToast`'s words for
  * its report.  A refusal added nothing, and its problems say why; anything
  * else, such as the connection closing after the call went out, leaves it
- * unknown whether the core stored the add.  Never rejects.
+ * `unknown` whether the core stored the add.  Never rejects.
  */
 export const sendAdd = async (
   call: (payload: AddPayload) => Promise<unknown>,
@@ -26,6 +26,7 @@ export const sendAdd = async (
   readonly add?: string;
   readonly skipped?: ReadonlyArray<Skip>;
   readonly said?: Omit<Toast, "id">;
+  readonly unknown?: true;
 }> => {
   try {
     const r = read(AddReport, await call(payload));
@@ -39,13 +40,9 @@ export const sendAdd = async (
   } catch (e) {
     // Only a refusal says the core stored nothing.
     const why = e instanceof CallRefused ? unsavedBy(e) : undefined;
-    return {
-      ids: [],
-      said:
-        why !== undefined && "lines" in why
-          ? { key: "toast.notAdded", lines: why.lines }
-          : { key: "toast.addUnknown" },
-    };
+    return why !== undefined && "lines" in why
+      ? { ids: [], said: { key: "toast.notAdded", lines: why.lines } }
+      : { ids: [], said: { key: "toast.addUnknown" }, unknown: true };
   }
 };
 

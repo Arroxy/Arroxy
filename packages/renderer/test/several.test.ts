@@ -65,9 +65,17 @@ describe("Several links", () => {
     expect(unsorted(links, plans)).toBe(1);
   });
 
-  it("sends a paste to Several links only when it holds several links and some of them no known site claims", () => {
-    expect(wantsSeveral([known(yt(1), "youtube"), other("https://a.example/x")])).toBe(true);
-    expect(wantsSeveral([known(yt(1), "youtube"), known(yt(2), "youtube")])).toBe(false);
-    expect(wantsSeveral([other("https://a.example/x")])).toBe(false);
+  it("sends a paste to Several links only when it holds several links and some of them, not ticked there, no known site claims", () => {
+    expect(wantsSeveral([known(yt(1), "youtube"), other("https://a.example/x")], new Set())).toBe(
+      true,
+    );
+    expect(wantsSeveral([known(yt(1), "youtube"), known(yt(2), "youtube")], new Set())).toBe(false);
+    expect(wantsSeveral([other("https://a.example/x")], new Set())).toBe(false);
+    // One the person ticked in Several links is theirs to look up; one pasted beside it is not yet.
+    const two = [known(yt(1), "youtube"), other("https://a.example/x")];
+    expect(wantsSeveral(two, new Set(["https://a.example/x"]))).toBe(false);
+    expect(
+      wantsSeveral([...two, other("https://b.example/y")], new Set(["https://a.example/x"])),
+    ).toBe(true);
   });
 });

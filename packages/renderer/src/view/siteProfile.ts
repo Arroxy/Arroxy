@@ -45,7 +45,7 @@ export type ProfileLine =
     };
 
 /** The host a link names, as a person reads it: no `www.`. */
-const hostOf = (link: string | undefined) => {
+export const hostOf = (link: string | undefined) => {
   try {
     return link === undefined ? undefined : new URL(link).hostname.replace(/^www\./, "");
   } catch {

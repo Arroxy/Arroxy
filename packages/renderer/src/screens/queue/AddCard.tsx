@@ -141,8 +141,8 @@ export function AddCard({
   const quietWords =
     quiet && st?.coded ? (
       <>
-        <span className="@max-lg/paste:hidden">{statusText(st)}</span>
-        <span className="hidden @max-lg/paste:inline">{x.code(st.coded.kind, st.coded)}</span>
+        <span className="@max-2xl/paste:hidden">{statusText(st)}</span>
+        <span className="hidden @max-2xl/paste:inline">{x.code(st.coded.kind, st.coded)}</span>
       </>
     ) : undefined;
   // The note line: how its look-up stands, what the link lacks and its fix, how a wait or
@@ -157,7 +157,7 @@ export function AddCard({
           className={cn(
             "min-w-0 truncate",
             st.tone === "failed" && "text-destructive",
-            quiet && "@max-lg/paste:line-clamp-2 @max-lg/paste:whitespace-normal",
+            quiet && "@max-2xl/paste:line-clamp-2 @max-2xl/paste:whitespace-normal",
           )}
         >
           {quietWords ?? statusText(st)}
@@ -248,29 +248,29 @@ export function AddCard({
       aria-label={x.t("add.card.label")}
       aria-busy={looking}
       aria-describedby={statusId}
-      className="relative flex h-17 items-center gap-3 overflow-hidden rounded-md bg-muted/40 px-2 py-1 @lg/paste:h-13"
+      className="relative flex h-17 items-center gap-3 overflow-hidden rounded-md bg-muted/40 px-2 py-1 @2xl/paste:h-13"
     >
       {t && !looking ? (
         picture ? (
           <div
-            className="relative aspect-video w-20 @lg/paste:w-16 shrink-0 overflow-hidden rounded-md"
+            className="relative aspect-video w-20 @2xl/paste:w-16 shrink-0 overflow-hidden rounded-md"
             aria-hidden
           >
             <img src={picture} alt="" className="absolute inset-0 size-full object-cover" />
           </div>
         ) : named ? (
           <div
-            className="grid aspect-video w-20 @lg/paste:w-16 shrink-0 place-items-center rounded-md bg-muted"
+            className="grid aspect-video w-20 @2xl/paste:w-16 shrink-0 place-items-center rounded-md bg-muted"
             aria-hidden
           >
             <ListVideo className="size-5 text-muted-foreground" />
           </div>
         ) : (
-          <Thumb t={t} className="aspect-video w-20 @lg/paste:w-16" />
+          <Thumb t={t} className="aspect-video w-20 @2xl/paste:w-16" />
         )
       ) : (
         <div
-          className="grid aspect-video w-20 @lg/paste:w-16 shrink-0 place-items-center rounded-md bg-muted"
+          className="grid aspect-video w-20 @2xl/paste:w-16 shrink-0 place-items-center rounded-md bg-muted"
           aria-hidden
         >
           {spin ? <Spinner className="size-4 text-muted-foreground" /> : null}
@@ -292,7 +292,7 @@ export function AddCard({
             >
               {quietWords ?? x.t("add.lookingUpKind", { kind: listed?.kind ?? kind ?? "link" })}
             </span>
-            <span className={cn("@lg/paste:hidden", quiet ? "h-2" : "h-6")} aria-hidden />
+            <span className={cn("@2xl/paste:hidden", quiet ? "h-2" : "h-6")} aria-hidden />
           </>
         ) : (
           <>
@@ -305,20 +305,20 @@ export function AddCard({
             </span>
             {/* The facts and the note: a line each where the card is narrow, else one line, whose
                 note keeps its words first. */}
-            <div className="flex min-w-0 flex-col @lg/paste:h-6 @lg/paste:flex-row @lg/paste:items-center @lg/paste:gap-3">
+            <div className="flex min-w-0 flex-col @2xl/paste:h-6 @2xl/paste:flex-row @2xl/paste:items-center @2xl/paste:gap-6">
               <span
                 className={cn(
-                  "block h-4 min-w-0 truncate leading-4 @lg/paste:empty:hidden",
-                  quiet && "@max-lg/paste:hidden",
+                  "block h-4 min-w-0 truncate leading-4 @2xl/paste:empty:hidden",
+                  quiet && "@max-2xl/paste:hidden",
                 )}
               >
                 {facts}
               </span>
               <span
                 className={cn(
-                  "flex h-6 min-w-0 items-center gap-1.5 whitespace-nowrap @lg/paste:shrink-0",
-                  facts ? "@lg/paste:max-w-3/4" : "@lg/paste:max-w-full",
-                  quiet && "@max-lg/paste:h-10 @max-lg/paste:items-start @max-lg/paste:pt-1",
+                  "flex h-6 min-w-0 items-center gap-1.5 whitespace-nowrap @2xl/paste:shrink-0",
+                  facts ? "@2xl/paste:max-w-3/4" : "@2xl/paste:max-w-full",
+                  quiet && "@max-2xl/paste:h-10 @max-2xl/paste:items-start @max-2xl/paste:pt-1",
                 )}
               >
                 {note}

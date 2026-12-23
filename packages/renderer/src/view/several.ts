@@ -67,7 +67,7 @@ export type SiteGroup = {
 
 // A link no known site claims, which the light plan gives the generic site
 // of its host, or one that names no site at all.
-const isOther = (ip: InputPlan) => ip.site === undefined || ip.unclaimed === true;
+export const isOther = (ip: InputPlan) => ip.site === undefined || ip.unclaimed === true;
 
 const hostOf = (link: string, ip: InputPlan) => {
   if (ip.site !== undefined) return ip.site;
@@ -147,7 +147,11 @@ export const turn = (d: SeveralDraft, links: ReadonlyArray<string>, on: boolean)
  * Whether a pasted text goes to Several links rather than straight to its
  * look-up: it holds several links and some of them no known site claims, so
  * the person sees them unticked before anything is looked up. One link
- * pasted is looked up whatever its site.
+ * pasted is looked up whatever its site, and so is one the person `ticked`
+ * there.
  */
-export const wantsSeveral = (inputs: ReadonlyArray<InputPlan>) =>
-  inputs.length > 1 && inputs.some((ip) => ip.unclaimed === true);
+export const wantsSeveral = (inputs: ReadonlyArray<InputPlan>, ticked: ReadonlySet<string>) =>
+  inputs.length > 1 &&
+  inputs.some(
+    (ip) => ip.unclaimed === true && !(ip.input._tag === "link" && ticked.has(ip.input.url)),
+  );
