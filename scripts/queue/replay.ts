@@ -61,7 +61,14 @@ const pending = (onto: string, range: Range, cwd: string): ReadonlyArray<string>
   const k = `${cwd}\0${onto}\0${range.base}..${range.vetted}`;
   let list = pendings.get(k);
   if (list === undefined) {
-    const fresh = git(["rev-list", "--reverse", range.vetted, `^${range.base}`, `^${onto}`], cwd)
+    // Git's walk goes by commit date and stops early, and replayed commits keep
+    // theirs: past older commits on `onto` it misses that `onto` holds a newer
+    // one.  A merge base is found whatever the dates.
+    const shared = git(["merge-base", onto, range.vetted], cwd).trim();
+    const fresh = git(
+      ["rev-list", "--reverse", range.vetted, `^${range.base}`, `^${onto}`, `^${shared}`],
+      cwd,
+    )
       .split("\n")
       .filter((c) => c !== "");
     // A commit empty on its branch has no patch to match: it is always replayed.

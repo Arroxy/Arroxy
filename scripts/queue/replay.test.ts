@@ -56,6 +56,19 @@ const branch = (name: string, from: string, files: ReadonlyArray<[string, string
 };
 
 describe("replay", () => {
+  it("a child's own commit alone goes onto a stack that holds its parent, however old the dates of the stack's later commits", () => {
+    const base = commit("x.txt", "1\n2\n3\n");
+    // Replayed commits keep their dates, so a parent may be newer than what lies on it.
+    const parent = commit("x.txt", "1\ntwo\n3\n", "parent", "Ann", 1_800_000_000);
+    const child = branch("child", parent, [["y.txt", "y\n"]]);
+    commit("x.txt", "1\nTWO\n3\n");
+    let onto = "";
+    for (let i = 0; i < 12; i++) onto = commit("z.txt", `${i}\n`);
+
+    const r = replay(onto, { base, vetted: child.vetted }, repo);
+    expect(r.kind === "tip" && git(["rev-parse", `${r.sha}^`], repo).trim()).toBe(onto);
+  });
+
   // A stack of two parts whose lower one landed as a replayed copy, after
   // which a later landing changed the same lines: the lower part conflicts
   // with its own landed copy, which `git rebase` skips.  Hand-written on
