@@ -467,22 +467,42 @@ export function useTaskList({
       }),
     ],
   });
-  // What each open list's one row has finished, which left Downloads.
-  const openLists = groups.flatMap((g) =>
-    (g.lists ?? []).flatMap((l) => (expanded.has(`list:${l.id}`) ? [l.id] : [])),
-  );
-  const finished = usePaged<Task>(
+  // What each open list's one row has finished, which left Downloads: read
+  // from the core, and from the window's own tasks, which hold a download as
+  // it finishes, before that read does, so its row is never without it.
+  const { tasks: live } = useStore();
+  const openLists = [
+    ...new Set(
+      groups.flatMap((g) =>
+        (g.lists ?? []).flatMap((l) => (expanded.has(`list:${l.id}`) ? [l.id] : [])),
+      ),
+    ),
+  ];
+  const paged = usePaged<Task>(
     openLists.length > 0
       ? { _tag: "task", where: { origin: openLists.sort(), state: ["done"], listTask: false } }
       : undefined,
     "added",
     1000,
-  )?.records.filter((t) => !read.has(t.ref.id));
+  )?.records;
+  const finished = [
+    ...new Map(
+      [
+        ...(paged ?? []),
+        ...live.filter(
+          (t) =>
+            t.state._tag === "done" &&
+            !t.summary?.list &&
+            openLists.includes(t.origin[0]?.task ?? ""),
+        ),
+      ].map((t) => [t.ref.id, t] as const),
+    ).values(),
+  ].filter((t) => !read.has(t.ref.id));
   const known = [
     ...all,
-    ...(finished ?? []),
+    ...finished,
     ...elsewhere.tasks.filter(
-      (t) => !read.has(t.ref.id) && !finished?.some((f) => f.ref.id === t.ref.id),
+      (t) => !read.has(t.ref.id) && !finished.some((f) => f.ref.id === t.ref.id),
     ),
   ];
   const shown = groups.map((g) => ({

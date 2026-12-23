@@ -1417,6 +1417,46 @@ test("a list's row pauses the whole list by its button, moving to Paused still p
   await expect(row).toContainText("4 videos · Finished");
 });
 
+// Bug: an open list read what it still had to download and what it had done
+// apart, so a video's row went as it finished and came back as another, and
+// what the user had open or focused there went with it.
+test("a video's row under its open list stays that row as the video finishes, its menu open, though the list's finished videos are read late", async () => {
+  const { page, scenario } = await journey(browser, "fresh", { everything: true });
+  const core = await routeCore(page);
+  for (const id of ["p001", "p002"]) await scenario.pull("stall", id);
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const c = yield* connect(scenario.data, "cli");
+        yield* c.call("add", {
+          inputs: [{ _tag: "link", url: "http://fixture.test/list/playlist" }],
+          profile: "builtin.everything",
+          choices: { entries: "all" },
+        } as never);
+      }),
+    ),
+  );
+  const list = page.locator("[role=row][data-key^='list:']");
+  await expect(list).toContainText("3 of 5 videos · Downloading");
+  await list.getByRole("button", { name: "Show its downloads" }).click();
+  const videos = page.locator("[role=row][data-key]:not([data-key^='list:'])");
+  await expect(videos).toHaveCount(5);
+  const row = videos.filter({ hasText: "Fixture p001" });
+  const shown = (await row.elementHandle())!;
+  await row.getByRole("button", { name: "More for Fixture p001" }).click();
+  await expect(page.getByRole("menuitem", { name: "Pause", exact: true })).toBeVisible();
+  // What the list has done is read by a watch of its own, kept back from here on.
+  const done = core.holdWatch(
+    (p) => p.includes('"listTask":false') && p.includes('"state":["done"]'),
+  );
+  await scenario.pull("unstall", "p001");
+  await expect(row).toContainText("Finished");
+  await expect(list).toContainText("4 of 5 videos · Downloading");
+  await expect.poll(() => done.asked, { message: done.describe() }).toBeGreaterThan(0);
+  await expect(page.getByRole("menuitem", { name: "Remove from list" })).toBeVisible();
+  expect(await row.evaluate((e, was) => e === was, shown)).toBe(true);
+});
+
 test("a list's downloads still share one row once the list itself is removed", async () => {
   const { page, scenario } = await journey(browser, "list-downloading");
   const row = page.locator("[role=row][data-key^='list:']");
