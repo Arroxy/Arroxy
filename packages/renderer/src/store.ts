@@ -39,6 +39,7 @@ import type {
   HotkeyState,
   ShellBridge,
 } from "@arroxy/client/bridge";
+import type { ThemeId } from "@arroxy/contract/values";
 import type { Hotkey } from "@/commands/keys";
 import type { AddPayload as AddDef, EditItem as EditDef } from "@arroxy/contract/writes";
 import type {
@@ -169,6 +170,9 @@ export type Prefs = {
   /** The profile this device's new downloads use; undefined until the core says. */
   readonly activeProfile: string | undefined;
   readonly theme: "system" | "light" | "dark";
+  /** The theme the window takes while light, and while dark; Arroxy's own for one this window doesn't know. */
+  readonly lightTheme: ThemeId;
+  readonly darkTheme: ThemeId;
   readonly zoom: number;
   readonly language: string;
   readonly clipboardWatch: boolean;

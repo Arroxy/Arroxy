@@ -43,4 +43,46 @@ function RadioGroupCard(props: RadioPrimitive.Root.Props) {
   return <RadioPrimitive.Root data-slot="radio-group-card" {...props} />;
 }
 
-export { RadioGroup, RadioGroupItem, RadioGroupCard };
+/**
+ * One radio, drawn by its `children`, of a group whose radios sit apart, as
+ * where each card holds one of two groups: `group` is the name they share, so
+ * the browser makes them one Tab stop and moves the pick with the arrow keys,
+ * as RadioGroup does only for radios inside it. `label`: the radio's own name.
+ */
+function RadioApart({
+  group,
+  label,
+  checked,
+  onPick,
+  className,
+  children,
+  ...props
+}: Omit<React.ComponentProps<"label">, "onChange"> & {
+  group: string;
+  label: string;
+  checked: boolean;
+  onPick: () => void;
+}) {
+  return (
+    <label
+      data-slot="radio-apart"
+      className={cn(
+        "relative block has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+        className,
+      )}
+      {...props}
+    >
+      <input
+        type="radio"
+        name={group}
+        checked={checked}
+        onChange={onPick}
+        aria-label={label}
+        className="absolute inset-0 size-full cursor-default appearance-none rounded-[inherit] outline-none"
+      />
+      {children}
+    </label>
+  );
+}
+
+export { RadioApart, RadioGroup, RadioGroupItem, RadioGroupCard };

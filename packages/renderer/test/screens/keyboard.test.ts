@@ -324,7 +324,7 @@ test("Settings' sections are one Tab stop moved by the arrow keys, Cmd+F goes to
   const p = await open("fresh");
   await p.getByRole("button", { name: "Settings" }).first().click();
   // A changed row has its Reset first; Enter skips it.
-  await p.getByRole("button", { name: "Dark" }).click();
+  await p.getByRole("radio", { name: "Dark", exact: true }).click();
   const sections = p.getByRole("listbox", { name: "Settings sections" });
   const at = sections.getByRole("option", { selected: true });
   const was = await at.textContent();
@@ -339,13 +339,13 @@ test("Settings' sections are one Tab stop moved by the arrow keys, Cmd+F goes to
   await expectFocus(p, find, "Settings' find");
   await p.keyboard.type("theme");
   await p.keyboard.press("Enter");
-  const row = p.locator('[data-found="Theme"]');
+  const row = p.locator('[data-found="Light or dark"]');
   await p.waitForFunction((r) => r?.contains(document.activeElement), await row.elementHandle(), {
     polling: "raf",
   });
   expect(
     await p
-      .getByRole("button", { name: "Reset Theme" })
+      .getByRole("button", { name: "Reset Light or dark" })
       .evaluate((b) => b === document.activeElement),
   ).toBe(false);
 });

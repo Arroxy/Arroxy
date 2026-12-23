@@ -12,7 +12,7 @@ import { toast as showToast } from "sonner";
 import type { ExploreToast, ExploreToasts, ToastLayerBridge } from "@arroxy/client/explore";
 import { LAYER_PAD, ToastButtonRow, ToastLines } from "@/components/toast-parts";
 import { Toaster } from "@/components/ui/sonner";
-import { paintTheme } from "./view/theme";
+import { paintColours } from "./view/theme";
 import { paintZoom } from "./view/zoom";
 import "./index.css";
 
@@ -47,7 +47,7 @@ function Layer({ bridge }: { bridge: ToastLayerBridge }) {
     if (look === undefined) return;
     document.documentElement.dir = look.dir;
     paintZoom(look.zoom);
-    return paintTheme(look.theme);
+    return paintColours(look);
   }, [look]);
   // Each toast Sonner has, as last given, with the time it was first given.
   const [given] = useState(() => new Map<number, { key: string; duration: number }>());

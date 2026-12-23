@@ -3,7 +3,7 @@
 // vote write and `vote` record), so a vote shows as sent on every client.
 // Whether a vote asks before it goes is a convenience of this device, kept
 // across starts like the sidebar's fold, and shared by every place that
-// votes and by Settings' Privacy, which show the same state at once, as do
+// votes and by Settings' About, which show the same state at once, as do
 // the votes on their way and the one just noted, which no remount may
 // forget. Where nothing can be kept, asking holds for this window only.
 import { useCallback, useSyncExternalStore } from "react";

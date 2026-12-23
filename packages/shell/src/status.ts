@@ -12,6 +12,7 @@ import { isFinishing } from "@arroxy/client/status";
 import type { actions } from "@arroxy/contract/codes";
 import type { Hotkey as HotkeyKeys } from "@arroxy/contract/writes";
 import { say, spoken, translate } from "./say.ts";
+import { knownTheme } from "@arroxy/client/themes";
 import type { Theme } from "./theme.ts";
 
 /** The queue's record, as far as the shell reads it. */
@@ -216,6 +217,8 @@ export const keysText = (h: Hotkey, platform: NodeJS.Platform): string => {
 interface DevicePrefs {
   readonly language?: string;
   readonly theme?: Theme;
+  readonly lightTheme?: string;
+  readonly darkTheme?: string;
   readonly zoom?: number;
   readonly notifications?: boolean;
   readonly hotkeyOn?: boolean;
@@ -230,13 +233,15 @@ export interface DeviceSeen {
   readonly shipped?: DevicePrefs;
 }
 
-/** The device's preferences the shell applies: its language, theme, zoom, shortcut, Close to tray, notifications and the clipboard watch. */
+/** The device's preferences the shell applies: its language, light or dark, themes, zoom, shortcut, Close to tray, notifications and the clipboard watch. */
 export const devicePrefs = (d: DeviceSeen) => {
   const on = d.spec?.hotkeyOn ?? d.shipped?.hotkeyOn ?? false;
   const key = d.spec?.hotkey ?? d.shipped?.hotkey;
   return {
     language: d.spec?.language ?? d.shipped?.language,
     theme: d.spec?.theme ?? d.shipped?.theme ?? "system",
+    lightTheme: knownTheme(d.spec?.lightTheme ?? d.shipped?.lightTheme),
+    darkTheme: knownTheme(d.spec?.darkTheme ?? d.shipped?.darkTheme),
     zoom: d.spec?.zoom ?? d.shipped?.zoom ?? 100,
     hotkey: on ? key : undefined,
     closeToTray: d.spec?.closeToTray ?? d.shipped?.closeToTray ?? true,

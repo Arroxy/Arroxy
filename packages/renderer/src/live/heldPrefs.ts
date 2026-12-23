@@ -5,7 +5,7 @@
 import type { Unsaved } from "../store";
 
 /** The device record a change is an edit of. */
-export type DeviceAt = { readonly ref: unknown; readonly revision: string };
+export type DeviceAt = { readonly ref: unknown };
 
 /** What a change may say of its refusal: true when it showed it itself, so no toast does. */
 export type Refused = { readonly refused?: (why: Unsaved) => boolean };

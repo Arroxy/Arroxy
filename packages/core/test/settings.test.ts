@@ -1061,7 +1061,13 @@ it.effect("keeps a device's preferences and locale, and the language an add reso
     yield* one([
       {
         ref: { _tag: "device", id: device },
-        patch: { locale: "uk-UA", theme: "dark", clipboardWatch: false },
+        patch: {
+          locale: "uk-UA",
+          theme: "dark",
+          lightTheme: "sand",
+          darkTheme: "ocean",
+          clipboardWatch: false,
+        },
       },
     ]);
     expect(yield* settings.languageOf(device)).toBe("uk-UA");
@@ -1085,7 +1091,14 @@ it.effect("keeps a device's preferences and locale, and the language an add reso
     yield* settings.localeReported(device, "pl-PL");
     const rec = yield* settings.deviceRecord(device, "other");
     expect(rec).toMatchObject({
-      spec: { locale: "pl-PL", theme: "dark", clipboardWatch: false, language: "en-GB" },
+      spec: {
+        locale: "pl-PL",
+        theme: "dark",
+        lightTheme: "sand",
+        darkTheme: "ocean",
+        clipboardWatch: false,
+        language: "en-GB",
+      },
       thisSession: false,
     });
     expect(rec).not.toHaveProperty("activeProfileStamp");

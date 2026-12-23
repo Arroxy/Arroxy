@@ -455,14 +455,14 @@ test("with Show related videos turned off in Settings, a video's Watch screen sh
   await p.getByRole("button", { name: "Settings" }).first().click();
   await p
     .getByRole("listbox", { name: "Settings sections" })
-    .getByRole("option", { name: "General" })
+    .getByRole("option", { name: "Explore" })
     .click();
   // It ships on.
   const show = p.getByRole("switch", { name: "Show related videos" });
   await expect(show).toBeChecked();
   await show.click();
   await expect(show).not.toBeChecked();
-  await a11y("Settings' General with Show related videos off");
+  await a11y("Settings' Explore with Show related videos off");
   await p.getByRole("button", { name: "Explore" }).first().click();
   await placedLast(p, "show");
   await visit(p, fixture("/item/watch-0"));

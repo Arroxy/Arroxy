@@ -6,6 +6,7 @@
 // What the page sends the shell (`place`, `do`, `toasts`) is a schema, so
 // the shell decodes it before acting, as it does anything from a page.
 import { Schema } from "effect";
+import { ThemeId } from "@arroxy/contract/values";
 
 /**
  * Why Explore shows no page, or not the page asked for, and what fixes it:
@@ -146,7 +147,7 @@ export type ExploreToast = typeof ExploreToast.Type;
  * hiding the layer. `bounds`: where their stack may sit, in the window's
  * CSS pixels: it lies on `bounds`' bottom edge and grows up from it as
  * tall as its toasts need, never past `bounds`. `look`: the window's
- * theme, direction and text size (`zoom`, percent), and its words for the
+ * themes, direction and text size (`zoom`, percent), and its words for the
  * stack (`label`) and for a toast's close button (`close`).
  */
 export const ExploreToasts = Schema.Struct({
@@ -154,6 +155,8 @@ export const ExploreToasts = Schema.Struct({
   bounds: Bounds,
   look: Schema.Struct({
     theme: Schema.Literals(["system", "light", "dark"]),
+    lightTheme: ThemeId.strict,
+    darkTheme: ThemeId.strict,
     dir: Schema.Literals(["ltr", "rtl"]),
     zoom: Schema.Finite,
     label: Schema.String,

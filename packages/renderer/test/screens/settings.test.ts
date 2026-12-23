@@ -7,7 +7,10 @@ import type { Browser, Page } from "playwright";
 import { Effect } from "effect";
 import { afterAll, beforeAll, onTestFinished, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
+import { type Mode, themeColours } from "@arroxy/client/themes";
+import type { ThemeId } from "@arroxy/contract/values";
 import { editPane, journey, routeCore } from "./journey.ts";
+import { openSettings } from "./settingsPage.ts";
 import { answer, hotkeyAsked, hotkeyPaused, installs, restartedToUpdate } from "./shell.ts";
 import { doubleClickAt, expect, expectFocus, launch, middleOf } from "./window.ts";
 
@@ -349,11 +352,7 @@ test("a theme picked before the window has its device record is kept, and applie
   };
   await routeCore(p, undefined, withoutDevice);
   await p.getByRole("button", { name: "Settings" }).first().click();
-  await p
-    .getByRole("listbox", { name: "Settings sections" })
-    .getByRole("option", { name: "General" })
-    .click();
-  await p.getByRole("button", { name: "Dark" }).click();
+  await p.getByRole("radio", { name: "Dark", exact: true }).click();
   expect(device).toBeDefined();
   // The record arrives as it does once it changes: here another client sets the device's text size.
   strip = false;
@@ -368,39 +367,39 @@ test("a theme picked before the window has its device record is kept, and applie
   await expect(p.locator("html")).toHaveClass(/\bdark\b/);
 });
 
-test("a changed theme or text size offers Reset beside its name, and Restore this device's settings names what it puts back, puts all of it back, and leaves the shared settings", async () => {
+test("a changed look or size offers Reset beside its name, and Restore this device's settings names what it puts back, puts all of it back, and leaves the shared settings", async () => {
   const { page: p, a11y } = await journey(browser, "fresh");
   const limit = await downloads(p);
   await limit.fill("5 MB/s");
   await limit.press("Tab");
   await p
     .getByRole("listbox", { name: "Settings sections" })
-    .getByRole("option", { name: "General" })
+    .getByRole("option", { name: "Appearance" })
     .click();
   const restore = p.getByRole("button", { name: "Restore this device's settings" });
-  const resetTheme = p.getByRole("button", { name: "Reset Theme" });
+  const resetTheme = p.getByRole("button", { name: "Reset Light or dark" });
   const resetZoom = p.getByRole("button", { name: "Reset Size of text and controls" });
   const zoom = p.getByRole("combobox", { name: "Size of text and controls" });
   // As shipped: nothing to put back.
   await expect(restore).toBeDisabled();
   await expect(resetTheme).toHaveCount(0);
-  await p.getByRole("button", { name: "Dark" }).click();
+  await p.getByRole("radio", { name: "Dark", exact: true }).click();
   await zoom.click();
   await p.getByRole("option", { name: "125%" }).click();
   await expect(p.locator("html")).toHaveClass(/\bdark\b/);
   await expect(zoom).toContainText("125%");
   await expect(resetZoom).toHaveCount(1);
-  await a11y("Settings' General with two of this device's settings changed");
+  await a11y("Settings' Appearance with two of this device's settings changed");
   // One back: the other stays changed.
   await resetTheme.click();
   await expect(p.locator("html")).not.toHaveClass(/\bdark\b/);
   await expect(resetTheme).toHaveCount(0);
   await expect(resetZoom).toHaveCount(1);
   // All at once, after saying which it puts back.
-  await p.getByRole("button", { name: "Dark" }).click();
+  await p.getByRole("radio", { name: "Dark", exact: true }).click();
   await restore.click();
   const asks = p.getByRole("dialog");
-  await expect(asks).toContainText("Theme");
+  await expect(asks).toContainText("Light or dark");
   await expect(asks).toContainText("Size of text and controls");
   await p.getByRole("button", { name: "Restore", exact: true }).click();
   await expect(p.locator("html")).not.toHaveClass(/\bdark\b/);
@@ -412,6 +411,35 @@ test("a changed theme or text size offers Reset beside its name, and Restore thi
   await p.waitForFunction(() => document.activeElement !== document.body);
   // What every device shares stays.
   await expect(await downloads(p)).toHaveValue("5");
+});
+
+test("a theme picked for light and one for dark each colour the window in their own, a theme's name picks it for both, and one Reset puts both back", async () => {
+  const { page: p, a11y } = await journey(browser, "fresh");
+  await p.getByRole("button", { name: "Settings" }).first().click();
+  const wears = (id: ThemeId, mode: Mode) =>
+    expect(p.locator("body")).toHaveCSS("background-color", themeColours(id, mode)["background"]!);
+  const reset = p.getByRole("button", { name: "Reset Themes" });
+  await p.emulateMedia({ colorScheme: "light" });
+  await wears("arroxy", "light");
+  await expect(reset).toHaveCount(0);
+  await p.getByRole("radio", { name: "Sand when light" }).click();
+  await wears("sand", "light");
+  await p.getByRole("radio", { name: "Ocean when dark" }).click();
+  await expect(p.getByText("Sand in light, Ocean in dark.")).toBeVisible();
+  // The other side's pick changes nothing now, and shows once the system turns dark.
+  await wears("sand", "light");
+  await p.emulateMedia({ colorScheme: "dark" });
+  await wears("ocean", "dark");
+  await a11y("Settings' Appearance with a theme for light and one for dark");
+  await p.getByRole("button", { name: "Rose in light and dark" }).click();
+  await wears("rose", "dark");
+  await p.emulateMedia({ colorScheme: "light" });
+  await wears("rose", "light");
+  await reset.click();
+  await wears("arroxy", "light");
+  await p.emulateMedia({ colorScheme: "dark" });
+  await wears("arroxy", "dark");
+  await expect(reset).toHaveCount(0);
 });
 
 test("a tool shows its name as the core says it, and one that can't be set up says so, and why, in the words of the core's notice about it", async () => {
@@ -765,7 +793,7 @@ test.each([
   },
   {
     where: "in any window",
-    section: "General",
+    section: "About",
     name: "Send anonymous usage reports",
     shipped: "on",
   },
@@ -830,11 +858,7 @@ test("where the law asks first, Downloads asks about usage reports and Settings 
   const question = p.getByText(/^Allow anonymous usage reports\?/);
   await expect(question).toBeVisible();
   await a11y("Downloads asking about usage reports");
-  await p.getByRole("button", { name: "Settings" }).first().click();
-  await p
-    .getByRole("listbox", { name: "Settings sections" })
-    .getByRole("option", { name: "General" })
-    .click();
+  await openSettings(p, "About");
   const reports = p.getByRole("switch", { name: "Send anonymous usage reports" });
   await expect(reports).toBeChecked({ checked: false });
   await expect(p.getByText(/^Not answered yet, so nothing is sent\./)).toBeVisible();
@@ -842,7 +866,7 @@ test("where the law asks first, Downloads asks about usage reports and Settings 
   await p.getByRole("button", { name: "Downloads" }).first().click();
   await p.getByRole("button", { name: "Allow usage reports" }).click();
   await expect(question).toHaveCount(0);
-  await p.getByRole("button", { name: "Settings" }).first().click();
+  await openSettings(p, "About");
   await expect(reports).toBeChecked();
   await expect(p.getByText(/^Not answered yet/)).toHaveCount(0);
   await expect(p.getByRole("button", { name: "Reset Send anonymous usage reports" })).toBeVisible();
@@ -853,11 +877,7 @@ test("where the law only asks that the user is told, Downloads says reports are 
   await expect(p.getByText(/^Anonymous usage reports are on\./)).toBeVisible();
   await p.getByRole("button", { name: "Turn usage reports off" }).click();
   await expect(p.getByText(/^Anonymous usage reports are on\./)).toHaveCount(0);
-  await p.getByRole("button", { name: "Settings" }).first().click();
-  await p
-    .getByRole("listbox", { name: "Settings sections" })
-    .getByRole("option", { name: "General" })
-    .click();
+  await openSettings(p, "About");
   await expect(p.getByRole("switch", { name: "Send anonymous usage reports" })).toBeChecked({
     checked: false,
   });
@@ -1188,7 +1208,7 @@ test("in the app, Open Arroxy when you log in keeps its text while the shell has
   const away = async () => {
     await p
       .getByRole("listbox", { name: "Settings sections" })
-      .getByRole("option", { name: "General" })
+      .getByRole("option", { name: "Appearance" })
       .click();
     await p
       .getByRole("listbox", { name: "Settings sections" })
@@ -1247,11 +1267,10 @@ test("in the app, turning the shortcut on asks for its keys once the shell holds
   await hotkeyAsked(p, 1);
 });
 
-test("in a browser, Settings offers no search engine, since Explore is only the app's", async () => {
+test("in a browser, Settings' Explore says Explore belongs to the app and offers no search engine", async () => {
   const { page: p } = await journey(browser, "fresh");
-  await p.getByRole("button", { name: "Settings" }).first().click();
-  // The group it would sit beside shows first, so its absence is the gate's.
-  await expect(p.getByRole("combobox", { name: "Language" })).toBeVisible();
+  await openSettings(p, "Explore");
+  await expect(p.getByText("Explore belongs to the desktop app.")).toBeVisible();
   await expect(p.getByRole("combobox", { name: "Search engine" })).toHaveCount(0);
 });
 
@@ -1443,12 +1462,12 @@ test("in a window that shows Settings one level at a time, a double-click on a s
   await p.setViewportSize({ width: 480, height: 700 });
   const back = p.getByRole("button", { name: "Back to Settings" });
   await expect(back).toHaveCount(0);
-  const general = p.getByRole("option", { name: "General" });
-  await general.click();
+  const appearance = p.getByRole("option", { name: "Appearance" });
+  await appearance.click();
   const { x } = await middleOf(back);
   await back.click();
   // The page covers the list, its Back over the section's own start.
-  const at = { x, y: (await middleOf(general)).y };
+  const at = { x, y: (await middleOf(appearance)).y };
   await doubleClickAt(p, at, async () => {
     await back.waitFor();
     const b = (await back.boundingBox())!;

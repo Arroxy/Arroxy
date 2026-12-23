@@ -92,7 +92,11 @@ function WantThis({
         {ask ? null : (
           <p className="flex flex-col items-start gap-2 border-s ps-3 text-xs text-muted-foreground">
             {x.t("coming.vote.offNote")}
-            <Button variant="outline" size="xs" onClick={() => go("settings")}>
+            <Button
+              variant="outline"
+              size="xs"
+              onClick={() => go("settings", { settings: "about" })}
+            >
               {x.t("coming.vote.openSettings")}
             </Button>
           </p>

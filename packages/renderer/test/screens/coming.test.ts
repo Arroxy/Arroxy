@@ -8,6 +8,7 @@
 // Shows: coming, settings.
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
+import { openSettings } from "./settingsPage.ts";
 import { journey, routeCore, tabTo } from "./journey.ts";
 import { expect, launch, SOON_MS } from "./window.ts";
 
@@ -232,9 +233,9 @@ const noted = (p: Page) => p.getByRole("status").filter({ hasText: /^Noted$/ });
 const question = (p: Page, feature: string) =>
   page(p).getByText(`Tell Arroxy's makers you want ${feature}?`, { exact: false });
 
-test("Settings › Privacy turns asking before a vote back on, and off", async () => {
+test("Settings › About turns asking before a vote back on, and off", async () => {
   const { page: p, scenario } = await journey(browser, "feedback-intake");
-  await sidebar(p).getByRole("button", { name: "Settings" }).click();
+  await openSettings(p, "About");
   const ask = p.getByRole("switch", { name: "Ask before sending a vote" });
   await expect(ask).toBeChecked();
   await ask.click();
@@ -245,7 +246,7 @@ test("Settings › Privacy turns asking before a vote back on, and off", async (
   await expect(noted(p)).toBeVisible();
   expect(await reports(scenario)).toHaveLength(1);
   await p.keyboard.press("Escape");
-  await sidebar(p).getByRole("button", { name: "Settings" }).click();
+  await openSettings(p, "About");
   await ask.click();
   await expect(ask).toBeChecked();
   await sidebar(p).getByRole("button", { name: "Downloads" }).click();
@@ -309,7 +310,7 @@ const isVote = (payload: string) => payload.includes('"kind":"feature"');
 test("a vote goes once however the sidebar is remounted while it is on its way", async () => {
   const { page: p, scenario } = await journey(browser, "feedback-intake");
   const core = await routeCore(p);
-  await sidebar(p).getByRole("button", { name: "Settings" }).click();
+  await openSettings(p, "About");
   await p.getByRole("switch", { name: "Ask before sending a vote" }).click();
   await sidebar(p).getByRole("button", { name: "Downloads" }).click();
   const held = core.hold(isVote);

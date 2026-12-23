@@ -5,8 +5,9 @@ description: >-
   A dense, quiet desktop tool for downloading: neutral chrome, colour spent on
   what a download is doing and what needs the user.
   Light values use the plain
-  names; dark values end in -dark. packages/renderer/src/index.css holds the
-  same values, and a test keeps the two equal.
+  names; dark values end in -dark. They are the colours of Arroxy's own theme;
+  packages/client/src/themes.ts makes them and every other theme's, and a test
+  keeps the two equal.
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -17,10 +18,10 @@ colors:
   primary: "oklch(0.52 0.17 262)"
   primary-hover: "oklch(0.46 0.17 262)"
   primary-foreground: "oklch(0.985 0 0)"
-  success: "oklch(0.55 0.14 155)"
-  warning: "oklch(0.55 0.14 60)"
+  success: "oklch(0.51 0.14 155)"
+  warning: "oklch(0.54 0.14 60)"
   warning-foreground: "oklch(0.985 0 0)"
-  layer-defaults: "oklch(0.5 0.09 190)"
+  layer-defaults: "oklch(0.5 0.09 210)"
   layer-profile: "oklch(0.5 0.22 293)"
   layer-builtin: "oklch(0.5 0.22 325)"
   site: "oklch(0.5 0.22 293)"
@@ -56,7 +57,7 @@ colors:
   success-dark: "oklch(0.72 0.15 155)"
   warning-dark: "oklch(0.78 0.14 75)"
   warning-foreground-dark: "oklch(0.2 0.03 65)"
-  layer-defaults-dark: "oklch(0.78 0.13 185)"
+  layer-defaults-dark: "oklch(0.78 0.13 200)"
   layer-profile-dark: "oklch(0.74 0.15 293)"
   layer-builtin-dark: "oklch(0.76 0.19 325)"
   site-dark: "oklch(0.74 0.15 293)"
@@ -338,7 +339,8 @@ components:
 # Arroxy's design
 
 How Arroxy's screens look and why, for anyone changing the renderer or the phone web app.
-The values above are the tokens; `packages/renderer/src/index.css` holds the same values, and a test fails when their colours or corner radius differ, so a token changes here first, with its reason.
+The values above are the tokens, their colours those of Arroxy's own theme (Themes, below).
+A test fails when a colour differs from the one `packages/client/src/themes.ts` makes, or the corner radius from `packages/renderer/src/index.css`, so a token changes here first, with its reason.
 This file says how a screen should look.
 
 ## Overview
@@ -360,9 +362,9 @@ Many rows, small type, little decoration:
 Everyday controls show on the screen; the rest is one click away, in a popover, a "…" menu or an Options panel, never two clicks.
 
 **It follows the computer.**
-Light or dark follows the system setting until the user picks one as Arroxy's Theme.
-What the system draws of the app (its menus, its dialogs, the window's buttons) follows the Theme too, and so does the look a site in Explore is told: a white title bar on a dark window read as a fault.
-What the browser draws itself (scrollbars, native selects, date and colour pickers, autofill) stays native and follows the theme through `color-scheme`: `light` on `:root`, `dark` under `.dark`.
+Light or dark follows the system setting until the user picks one in Settings, Appearance.
+What the system draws of the app (its menus, its dialogs, the window's buttons) follows that pick too, and so does the look a site in Explore is told: a white title bar on a dark window read as a fault.
+What the browser draws itself (scrollbars, native selects, date and colour pickers, autofill) stays native and follows it through `color-scheme`: `light` on `:root`, `dark` under `.dark`; a scrollbar takes the theme's colours too (Components).
 
 ## Colors
 
@@ -372,6 +374,18 @@ No colour carries meaning alone: each state also has its icon and its words.
 
 **Neutrals.**
 White (light) or near-black (dark) for the page; a second, slightly different grey for the sidebar, so the navigation reads as its own layer; muted grey for secondary text, hints and resting states.
+
+**Themes.**
+A theme is four colours: a page and an accent for light, and a page and an accent for dark.
+Every other token follows from them by one rule (`packages/client/src/themes.ts`), so a theme can't draw a word too faint to read, its meanings stay apart, and a new one is four colours to choose.
+
+- The user picks the theme for light and the theme for dark apart, since a warm page by day and a deep one at night is a common wish.
+- Arroxy's own theme is the values above and what a new install opens in. This file describes it: where it says primary blue, another theme has its accent, and where it says white or near-black, its page.
+- Grounds, borders and text take the page's hue at fixed steps of lightness, so every surface keeps its place; light's quiet text alone stays a plain grey, which reads best there.
+- Red, amber and green keep their hue in every theme, so failed, needs you and done never change colour.
+- A layer's colour (teal, violet, fuchsia) gives way where the accent takes its hue: it becomes the blue the accent left.
+- A coloured word gets darker, or lighter in dark, until it reaches 4.5:1 on every ground the screens draw it on, a selected row's tint included; that is why light green (0.515) and light amber (0.54) are a little darker than their fills would need.
+- A screen names tokens, never a colour of its own: a fixed colour is right in one theme of seven.
 
 **Primary blue** marks what to do, what is chosen and what is running now: the main button in an area, the selected item in the sidebar or a list, checked boxes, links, the focus ring, a resize line about to be grabbed, a running download's arrow and progress bar, and the ring that fills until Arroxy tries a site again.
 It is never decoration: the ring counts down to something Arroxy does, as a progress bar does, though the task's own state stays grey.
@@ -415,14 +429,14 @@ Finished things at rest, a task or a step in its details, are grey with a check.
 **Red text.**
 Light red is dark enough (lightness 0.52) for a failed download's words to reach 4.5:1 on the selected row's blue tint (4.9:1), and 6:1 on white; shadcn's lighter red (0.577) fell to 3.8:1 on that tint.
 Its chroma (0.215) is the most sRGB holds at that lightness.
-A destructive button's red words sit on their own red tint, at most 15% in light and 20% in dark, hovered, where they still reach 4.6:1.
+A destructive button's red words, and a menu item's, sit on their own red tint, at most 15%, where they still reach 4.5:1 on the page, in a dialog and in a menu; a stronger tint pushed a dark theme's red towards pink to be read.
 
 **No amber ground.**
 Amber marks the state (the raised hand, the Needs you heading and count, a banner's icon) and never tints a pane, a question or a banner behind them: they sit on the screen's own ground.
 
 **Amber text and badges.**
-Light amber is dark enough (lightness 0.55) for amber words, such as the Needs you heading, to reach 4.5:1 on white.
-`warning-foreground` is the text on an amber fill, such as the Needs you count: white on light amber (4.8:1), near-black on the dark theme's bright amber (8.9:1).
+Light amber is dark enough (lightness 0.54) for amber words, such as the Needs you heading, to reach 4.5:1 on white and on a selected row.
+`warning-foreground` is the text on an amber fill, such as the Needs you count: white on light amber (5:1), near-black on the dark theme's bright amber (8.9:1).
 Done's count of downloads finished since it was last shown asks nothing of the user, so it is neutral: plain text on an opaque grey fill, never a colour; opaque so the collapsed sidebar's icon doesn't show through it, and ringed there in `muted-foreground`, since its fill alone is hardly told from the sidebar's.
 
 **Where a choice's value comes from.**
@@ -462,7 +476,7 @@ The first chart adds its series colours here with reasons, and never reuses a st
 **Contrast floor.**
 Text 4.5:1, large text, icons, control borders and the focus ring 3:1, in both themes.
 Thumbnails' placeholder tints are content, not chrome.
-The frontmatter's `components` name every text-on-background pair the screens draw, light and dark, and the gate runs the design.md lint over them: a pair under 4.5:1 or a broken token reference fails it.
+The frontmatter's `components` name every text-on-background pair the screens draw, light and dark, and the gate runs the design.md lint over them in every theme's colours: a pair under 4.5:1 or a broken token reference fails it.
 A screen that draws text in a new pair adds it there; the lint checks the file, and axe the screens, in the states the screen journeys reach.
 
 ## Typography
@@ -608,7 +622,7 @@ Why: a pane's footer and a settings row put their action at the end, so a toast 
 
 **Settings take T3 Code's settings layout**, a layout people already know:
 the sections, each with its icon, in groups down a column with Settings' search at its top and its key shown;
-over the page, a header saying where it is (`Settings / General`, the section's name alone in a narrow header) with Restore this device's settings at its end;
+over the page, a header saying where it is (`Settings / Appearance`, the section's name alone in a narrow header) with Restore this device's settings at its end;
 the page a centred column of titled groups, each a rounded card of rows divided by lines, a row its name, what it does under it and its control at the end.
 A row the user set, where Arroxy ships a value, has a reset mark beside its name.
 The header repeats the picked section on purpose: it is the page's place, and in less room the only one shown.
@@ -660,7 +674,8 @@ Two exceptions keep bare text.
 The add bar keeps old Arroxy's look, so the people who come from it find its front door unchanged.
 A choice row's actions on its own value (Edit your defaults, Make … your default, Follow your defaults, Back to built in) stay links under its source line, because they belong to that line and act on what it names, as a link in a sentence does; outlined, they would put a column of buttons on every row of a built-in profile.
 Every state a screen test checks fails on any other bare-text button (`packages/renderer/test/screens/bareText.ts`).
-Every choice of one of several (a list's filters, Theme, a list's one profile or several) is one joined track of outlined toggles, the `ToggleGroup` with `variant="outline"`, so it reads as one choice rather than as actions; the selected one is tinted blue with a blue ring.
+Every choice of one of several (a list's filters, first start's light or dark, a list's one profile or several) is one joined track of outlined toggles, the `ToggleGroup` with `variant="outline"`, so it reads as one choice rather than as actions; the selected one is tinted blue with a blue ring.
+What is picked by its looks, light or dark and a theme, is picked from small drawings in its own colours instead: the picked one has a blue ring and a mark beside it (a check, a sun, a moon), so colour isn't its only sign.
 Rare actions (duplicate, reorder, hide) go into one "…" menu, as on a queue row.
 A status never looks like a button, and an editable field never looks disabled.
 
@@ -786,7 +801,9 @@ Everything else keeps the rule: inline, a popover or a panel comes first.
 **Focus** is a 1 px border in the ring colour plus a soft 3 px halo, except on a resize line, whose focus is its 3 px bar (Layout), and on a list's row, whose focus is an outline inside its edge (2 px in the queue), so a marked row's ring and a neighbour or the list's clip never cut it.
 Under Windows' contrast themes, which drop shadows, a solid outline in the system's highlight colour shows instead (`index.css`).
 
-**Scrollbars and other native parts stay native**, in the theme's `color-scheme`; they are never restyled.
+**Scrollbars and other native parts stay native**, in the theme's `color-scheme`: their shape and size are the system's.
+Only a scrollbar's colours are ours, and not on macOS, whose scrollbars float over the page: a `field` thumb, which is 3:1 on every theme's page, on no track of its own.
+Linux drew the track as a grey strip beside a dark page, and it would stand out more beside a coloured one.
 
 ## Motion
 
@@ -819,7 +836,7 @@ Where its other guidance conflicts with how Arroxy is used (simple by default, c
   One primary action per _area_ stays.
   The one step-through flow is first start, which covers the window once per device and hides nothing afterwards: every choice in it is in Settings.
 - **Theme the browser's own surfaces, scrollbars included.**
-  No: scrollbars stay native (overlay on macOS) and follow the theme through `color-scheme`.
+  Only the scrollbar's colours, and not on macOS (Components); the rest follows the theme through `color-scheme`.
   Selection colour and the caret may follow the palette.
 - **A system font is a sign of an unfinished design.**
   No: Inter is bundled for the scripts it covers; Chinese, Japanese, Korean and Arabic use the system's fonts on purpose (every target OS has them, and a bundled one would cost tens of MB).
@@ -843,7 +860,7 @@ Where its other guidance conflicts with how Arroxy is used (simple by default, c
 - Don't draw text under 11 px.
 - Don't put a cheerful pose beside bad news: the mascot's mood is that of the words beside it. A failure has no mood drawn for it, so it has no mascot.
 - Don't put a card inside a card, or a shadow on something that doesn't float.
-- Don't restyle scrollbars or native pickers.
+- Don't restyle native pickers, or a scrollbar beyond its colours.
 - Don't make a control, a list or a pane move as it loads or bounce, or use `transition-all` in screen code; what may play by itself is in Motion.
 - Don't open a dialog where a popover or inline control will do.
 - Don't add a token without its reason here.

@@ -527,7 +527,10 @@ export const notKilledText = (t: Translate, n: NotKilled): string =>
 
 // A preference set in another's row reads as that row: the download
 // shortcut's keys are set in the Download shortcut row.
-const prefRow: { readonly [pref: string]: string } = { hotkey: "hotkeyOn" };
+const prefRow: { readonly [pref: string]: string } = {
+  hotkey: "hotkeyOn",
+  darkTheme: "lightTheme",
+};
 
 /**
  * A device preference's name, by its key (`theme`): the label of the row

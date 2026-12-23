@@ -24,6 +24,7 @@ import {
   ResultRecord,
   TaskRecord,
 } from "@arroxy/contract/records";
+import { knownTheme } from "@arroxy/client/themes";
 import { live, type Live, type LiveState, refKey } from "@arroxy/client/live";
 import {
   enumMessages,
@@ -135,6 +136,8 @@ const storedEngine = (): string | null => {
 // The device record's preferences, as its spec names them.
 const devicePrefs = [
   "theme",
+  "lightTheme",
+  "darkTheme",
   "zoom",
   "language",
   "clipboardWatch",
@@ -148,6 +151,8 @@ const prefsOf = (d: Device | undefined, engine: string | null): Prefs => {
   const spec = (d?.spec ?? {}) as Partial<{
     activeProfile: string;
     theme: Prefs["theme"];
+    lightTheme: string;
+    darkTheme: string;
     language: string;
     clipboardWatch: boolean;
     notifications: boolean;
@@ -156,11 +161,13 @@ const prefsOf = (d: Device | undefined, engine: string | null): Prefs => {
     hotkey: NonNullable<Prefs["hotkey"]>;
     zoom: number;
   }>;
-  // Until the core answers, the theme, language and zoom it last gave.
+  // Until the core answers, the colours, language and zoom it last gave.
   const kept = d === undefined ? lastShown() : undefined;
   return {
     activeProfile: d === undefined ? undefined : spec.activeProfile,
     theme: spec.theme ?? kept?.theme ?? "system",
+    lightTheme: knownTheme(spec.lightTheme ?? d?.shipped.lightTheme ?? kept?.lightTheme),
+    darkTheme: knownTheme(spec.darkTheme ?? d?.shipped.darkTheme ?? kept?.darkTheme),
     zoom: spec.zoom ?? d?.shipped.zoom ?? kept?.zoom ?? 100,
     language: spec.language ?? kept?.language ?? "",
     clipboardWatch: spec.clipboardWatch ?? d?.shipped.clipboardWatch ?? true,
@@ -287,10 +294,11 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
     heldPrefs(
       () => deviceOf(core().get()),
       (device, patch, o) => {
-        // A stale revision isn't a refusal: the report says the item wasn't changed, and why.
+        // No revision: a patch holds only what the person just picked, so the last pick wins,
+        // and one made before the record shows the one before it isn't refused as stale.
         void unsaved(
           core()
-            .call("edit", { batch: [{ ref: device.ref, patch, revision: device.revision }] })
+            .call("edit", { batch: [{ ref: device.ref, patch }] })
             .then(reportOf),
         ).then((u) => {
           if (u === undefined || o?.refused?.(u)) return;

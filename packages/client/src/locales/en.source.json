@@ -4245,8 +4245,12 @@
     },
     "DevicePref": {
       "theme": {
-        "text": "Theme",
-        "note": "Label of the Settings option that picks the color theme (light, dark or following the system)."
+        "text": "Light or dark",
+        "note": "Label of the Settings option that picks whether the window is light, dark or follows the system."
+      },
+      "lightTheme": {
+        "text": "Themes",
+        "note": "Heading of the Settings option that picks the color themes (such as Ocean) the window takes: one while it is light and one while it is dark."
       },
       "zoom": {
         "text": "Size of text and controls",

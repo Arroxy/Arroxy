@@ -105,7 +105,7 @@ test("a new user's first start walks language and look, downloads and while you 
 
   // What the wizard wrote is what Settings shows.
   await p.getByRole("button", { name: "Settings" }).click();
-  await expect(p.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
+  await expect(p.getByRole("radio", { name: "Dark", exact: true })).toBeChecked();
 });
 
 test("Skip the rest goes to You're set, keeping the choices made, and Back walks back one step", async () => {

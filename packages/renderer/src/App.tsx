@@ -86,7 +86,7 @@ import {
 import { MainFeet, useMainFootHeight } from "@/components/main-foot";
 import { useMenu } from "@/useMenu";
 import { useZoomKeys } from "@/zoomKeys";
-import { paintTheme, rememberShown } from "@/view/theme";
+import { paintColours, rememberShown } from "@/view/theme";
 import { paintZoom } from "@/view/zoom";
 import { UpdateBar, UpdateItem } from "@/components/update-bar";
 import { TopArea, TopStrip } from "@/view/topRow";
@@ -123,13 +123,13 @@ function Directed({ children }: { children: ReactNode }) {
 function usePrefs() {
   const s = useStore();
   useZoomKeys();
-  const { theme, zoom, language } = s.prefs;
+  const { theme, lightTheme, darkTheme, zoom, language } = s.prefs;
   // Only the core's own answer is kept; before it, the store gives the kept one.
   const ready = s.connection._tag === "ready";
   useEffect(() => {
-    if (ready) rememberShown({ theme, language, zoom });
-  }, [theme, language, zoom, ready]);
-  useEffect(() => paintTheme(theme), [theme]);
+    if (ready) rememberShown({ theme, lightTheme, darkTheme, language, zoom });
+  }, [theme, lightTheme, darkTheme, language, zoom, ready]);
+  useEffect(() => paintColours({ theme, lightTheme, darkTheme }), [theme, lightTheme, darkTheme]);
   useEffect(() => paintZoom(zoom), [zoom]);
   useEffect(() => void showLanguage(language), [language]);
 }
@@ -1092,6 +1092,8 @@ function LayerToasts({
   });
   const look = {
     theme: s.prefs.theme,
+    lightTheme: s.prefs.lightTheme,
+    darkTheme: s.prefs.darkTheme,
     dir: x.dir,
     zoom: s.prefs.zoom,
     label: x.t("common.notifications"),

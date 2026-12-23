@@ -11,6 +11,8 @@ import {
   nativeTheme,
   systemPreferences,
 } from "electron";
+import { type Mode, pageColours } from "@arroxy/client/themes";
+import type { ThemeId } from "@arroxy/contract/values";
 
 // The row's height at 100%, its line at the foot left out.
 const ROW = 48;
@@ -20,16 +22,11 @@ const LINE = 1;
 const MAC_BUTTON = { now: 14, before26: 16 };
 const MAC_IN = 14;
 
-/** The page's `background` and `foreground` (DESIGN.md), for what is drawn before the page or beside it. */
-export const PAGE = {
-  light: { background: "#ffffff", foreground: "#0a0a0a" },
-  dark: { background: "#0a0a0a", foreground: "#fafafa" },
-} as const;
-
 /**
  * The buttons over Arroxy's one window: `options` opens it with them, `over`
- * then keeps them in the app's look as it changes, and `zoom` gives them the
- * height of a row at that percent.  macOS colours its buttons itself.
+ * then keeps them in the app's look as it changes, `theme` gives them and
+ * the ground behind the page the colours of the theme picked for a mode, and
+ * `zoom` the height of a row at that percent.  macOS colours its buttons itself.
  * `version` is the system's, as Electron's `getSystemVersion` gives it.
  */
 export const windowButtons = (platform: NodeJS.Platform, version: string) => {
@@ -37,7 +34,11 @@ export const windowButtons = (platform: NodeJS.Platform, version: string) => {
   const button = Number.parseInt(version, 10) < 26 ? MAC_BUTTON.before26 : MAC_BUTTON.now;
   let window: BrowserWindow | undefined;
   let zoom = 100;
-  const page = () => PAGE[nativeTheme.shouldUseDarkColors ? "dark" : "light"];
+  const themes: Record<Mode, ThemeId> = { light: "arroxy", dark: "arroxy" };
+  const page = () => {
+    const mode = nativeTheme.shouldUseDarkColors ? "dark" : "light";
+    return pageColours(themes[mode], mode);
+  };
   const height = () => Math.round((ROW * zoom) / 100) - LINE;
   // In the row's middle; the room macOS says they take is as tall as the row then.
   const place = () => ({ x: MAC_IN, y: Math.round((height() - button) / 2) });
@@ -72,6 +73,10 @@ export const windowButtons = (platform: NodeJS.Platform, version: string) => {
       nativeTheme.on("updated", paint);
       if (mac) w.on("leave-full-screen", paint);
       w.once("closed", () => nativeTheme.off("updated", paint));
+    },
+    theme: (mode: Mode, id: ThemeId) => {
+      themes[mode] = id;
+      paint();
     },
     zoom: (percent: number) => {
       zoom = percent;

@@ -1,9 +1,10 @@
-// DESIGN.md gives each token its reason; index.css is what the renderer draws.
-// They hold the same colours and corner radius, so neither can change, appear
-// or go in one file without the other.
+// DESIGN.md gives each token its reason; the themes' rule (themes.ts) makes
+// the colours the renderer draws, and index.css holds the corner radius.
 import { readFileSync } from "node:fs";
 import { lint } from "@google/design.md/linter";
 import { expect, it } from "vitest";
+import type { ThemeId } from "@arroxy/contract/values";
+import { themeColours, themeIds } from "@arroxy/client/themes";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const css = read("../src/index.css");
@@ -21,24 +22,18 @@ function designMap(key: string): Record<string, string> {
   );
 }
 
-/** The variables a selector's block in index.css sets, named as DESIGN.md names them. */
-function cssVars(selector: string, suffix: string): Record<string, string> {
-  const start = css.indexOf(`\n${selector} {`);
-  const body = css.slice(start, css.indexOf("\n}", start));
-  return Object.fromEntries(
-    [...body.matchAll(/--([\w-]+): (.*?);/g)].map(([, name = "", value = ""]) => [
-      name + suffix,
-      value,
-    ]),
-  );
-}
+/** A theme's colours, light and dark, named as DESIGN.md names them. */
+const coloursOf = (id: ThemeId): Record<string, string> => ({
+  ...themeColours(id, "light"),
+  ...Object.fromEntries(
+    Object.entries(themeColours(id, "dark")).map(([name, c]) => [`${name}-dark`, c]),
+  ),
+});
 
-it("DESIGN.md's colours and corner radius are the ones index.css draws, in light and dark", () => {
-  const { radius, ...light } = cssVars(":root", "");
-  const drawn = { ...light, ...cssVars(".dark", "-dark") };
-  expect(Object.keys(drawn).length).toBeGreaterThan(0);
-  expect(designMap("colors")).toEqual(drawn);
-  expect(`${parseFloat(radius ?? "") * 16}px`).toBe(designMap("rounded")["lg"]);
+it("Arroxy's own theme and corner radius are the ones DESIGN.md gives, in light and dark", () => {
+  expect(designMap("colors")).toEqual(coloursOf("arroxy"));
+  const radius = /^  --radius: ([\d.]+)rem;$/m.exec(css)?.[1];
+  expect(`${Number(radius) * 16}px`).toBe(designMap("rounded")["lg"]);
 });
 
 // The lint reports a pair's contrast below WCAG AA, and a broken token
@@ -47,14 +42,23 @@ it("DESIGN.md's colours and corner radius are the ones index.css draws, in light
 // drawn only as a line or a fill, such as `border` or `ring`, has no pair and
 // its "never referenced" warning is expected, but a text colour (a
 // `-foreground`) with no pair would skip the check.
-it("DESIGN.md passes the design.md lint: every text pair meets WCAG AA, every reference resolves", () => {
-  const { findings, summary } = lint(design);
-  expect(summary.errors).toBe(0);
-  expect(
-    findings.filter(
-      (f) =>
-        f.severity === "warning" &&
-        (f.rule !== "orphaned-tokens" || /-foreground(-dark)?$/.test(f.path ?? "")),
-    ),
-  ).toEqual([]);
-});
+it.each(themeIds)(
+  "DESIGN.md in the colours of %s passes the design.md lint: every text pair meets WCAG AA, every reference resolves",
+  (id) => {
+    const colours = coloursOf(id);
+    const { findings, summary } = lint(
+      design.replace(
+        /^  ([\w-]+): "oklch\(.*\)"$/gm,
+        (_, name: string) => `  ${name}: "${colours[name]}"`,
+      ),
+    );
+    expect(summary.errors).toBe(0);
+    expect(
+      findings.filter(
+        (f) =>
+          f.severity === "warning" &&
+          (f.rule !== "orphaned-tokens" || /-foreground(-dark)?$/.test(f.path ?? "")),
+      ),
+    ).toEqual([]);
+  },
+);

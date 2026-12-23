@@ -746,6 +746,8 @@ interface DeviceRow {
   readonly active_device: string | null;
   readonly active_client: string | null;
   readonly theme: string | null;
+  readonly light_theme: string | null;
+  readonly dark_theme: string | null;
   readonly language: string | null;
   readonly locale: string | null;
   readonly clipboard_watch: number | null;
@@ -775,6 +777,8 @@ const devicePrefs = [
   ["name", "name", "text", "keep"],
   ["activeProfile", "active_profile", "text", "keep"],
   ["theme", "theme", "text", "restore"],
+  ["lightTheme", "light_theme", "text", "restore"],
+  ["darkTheme", "dark_theme", "text", "restore"],
   ["language", "language", "text", "restore"],
   ["locale", "locale", "text", "keep"],
   ["clipboardWatch", "clipboard_watch", "bool", "restore"],
@@ -821,10 +825,12 @@ const readPref = (
 export const hotkeyOsOf = (platform: string): HotkeyOs =>
   platform === "darwin" ? "mac" : platform === "win32" ? "windows" : "other";
 const isHotkey = Schema.is(HotkeyDef.strict);
-// What a device's unset preferences are, as old Arroxy ships them: the one
+// What a device's unset preferences are, as Arroxy ships them: the one
 // source of these values, which every client reads from a device's record.
 export const shippedDevice = {
   theme: "system",
+  lightTheme: "arroxy",
+  darkTheme: "arroxy",
   clipboardWatch: true,
   closeToTray: true,
   hotkeyOn: true,

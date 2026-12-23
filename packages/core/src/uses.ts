@@ -14,8 +14,7 @@
 //   and a download default are on it by their own tables, and a device's
 //   preference once `deviceNames` names it.
 // - Name what was used, never what it held.  Where that could be a user's
-//   own word, the name is fixed: any site's key is `site_key`, and a theme
-//   or a font goes by name only if Arroxy ships it, any other as one `own`.
+//   own word, the name is fixed: any site's key is `site_key`.
 // - Say what makes it true in one place: `usesOf`, a call that did
 //   something; `usesOfDownload`, a finished download; `usesOfChanged`, what
 //   stands changed.  Where only the client knows, it states the fact in its
@@ -102,6 +101,8 @@ const settingName = (key: string): string | undefined =>
 /** A device's preferences, each by a name of its own; its name, locale and profile are none. */
 const deviceNames = {
   theme: "theme",
+  lightTheme: "light_theme",
+  darkTheme: "dark_theme",
   language: "language",
   zoom: "zoom",
   clipboardWatch: "clipboard_watch",

@@ -1240,7 +1240,8 @@
       "note": "Good to know"
     },
     "DevicePref": {
-      "theme": "Theme",
+      "theme": "Light or dark",
+      "lightTheme": "Themes",
       "zoom": "Size of text and controls",
       "language": "Language",
       "searchEngine": "Search engine",

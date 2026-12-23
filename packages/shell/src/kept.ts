@@ -1,5 +1,5 @@
 // What the shell needs of the device's record before the core answers, such
-// as the Theme and the zoom its window opens in, kept from the last run in a
+// as the themes and the zoom its window opens in, kept from the last run in a
 // small file each.
 
 import * as fs from "node:fs";

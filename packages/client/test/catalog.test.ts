@@ -280,7 +280,7 @@ it("words the import from old Arroxy's report line by line from the catalog: tha
       ],
     }).at(-1),
   ).toBe(
-    "Not brought over: Speed limit (already changed here, stays as you set it), HDR (already changed here, stays as you set it), Theme (already changed here, stays as you set it), Download shortcut (already changed here, stays as you set it), and profile “Full HD (TV)” (already changed here, stays as you set it)",
+    "Not brought over: Speed limit (already changed here, stays as you set it), HDR (already changed here, stays as you set it), Light or dark (already changed here, stays as you set it), Download shortcut (already changed here, stays as you set it), and profile “Full HD (TV)” (already changed here, stays as you set it)",
   );
   // Bug: a refused setting read only as "a setting Arroxy refused", every
   // one as that one phrase.  Each names its setting, its path and why.

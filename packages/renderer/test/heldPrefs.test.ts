@@ -8,14 +8,14 @@ it("a preference changed before the device record arrives is sent once it does, 
   let device: DeviceAt | undefined;
   const prefs = heldPrefs(
     () => device,
-    (d, patch, o) => sent.push([d.revision, patch, o !== undefined]),
+    (d, patch, o) => sent.push([String(d.ref), patch, o !== undefined]),
   );
   const own = { refused: () => true };
   prefs.change({ language: "de" });
   prefs.change({ theme: "dark", language: "uk" });
   prefs.arrived();
   expect(sent).toEqual([]);
-  device = { ref: "device", revision: "3" };
+  device = { ref: "3" };
   prefs.arrived();
   expect(sent).toEqual([["3", { theme: "dark", language: "uk" }, false]]);
   prefs.arrived();
@@ -25,7 +25,7 @@ it("a preference changed before the device record arrives is sent once it does, 
   // refusal it doesn't take as its own.
   device = undefined;
   prefs.change({ theme: "light" });
-  device = { ref: "device", revision: "5" };
+  device = { ref: "5" };
   prefs.change({ zoom: 110 }, own);
   expect(sent.slice(2)).toEqual([["5", { theme: "light", zoom: 110 }, false]]);
   prefs.arrived();

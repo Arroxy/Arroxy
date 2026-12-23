@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import "./index.css";
 import { App } from "./App";
 import { showLanguage } from "./lib/i18n";
-import { lastShown, paintTheme } from "./view/theme";
+import { lastShown, paintColours } from "./view/theme";
 import { markOverlay } from "./view/topRow";
 import { paintZoom } from "./view/zoom";
 
@@ -13,7 +13,7 @@ import { paintZoom } from "./view/zoom";
 // another size. Until the core answers, the window keeps this look; then it
 // follows the core's.
 const shown = lastShown();
-paintTheme(shown.theme)();
+paintColours(shown)();
 paintZoom(shown.zoom);
 markOverlay();
 

@@ -33,9 +33,11 @@ test("on a core that turns off what a release does, Explore shows a video's own 
 
   await p.getByRole("button", { name: "Settings" }).first().click();
   const sections = p.getByRole("listbox", { name: "Settings sections" });
-  await sections.getByRole("option", { name: "General" }).click();
+  await sections.getByRole("option", { name: "About" }).click();
   // A row the core serves shows, so the settings it serves are in.
   await expect(p.getByRole("switch", { name: "Send anonymous usage reports" })).toBeVisible();
+  await sections.getByRole("option", { name: "Explore" }).click();
+  await expect(p.getByRole("combobox", { name: "Search engine" })).toBeVisible();
   await expect(p.getByRole("switch", { name: "Show related videos" })).toHaveCount(0);
   await expect(sections.getByRole("option", { name: "Library" })).toHaveCount(0);
 });

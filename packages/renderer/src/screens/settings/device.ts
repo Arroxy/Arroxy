@@ -8,6 +8,8 @@ import { useText } from "@/i18n";
 // CLI sets, isn't put back.
 const rowed: ReadonlySet<Pref> = new Set<Pref>([
   "theme",
+  "lightTheme",
+  "darkTheme",
   "zoom",
   "language",
   "searchEngine",

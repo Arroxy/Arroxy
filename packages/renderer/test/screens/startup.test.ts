@@ -8,6 +8,7 @@ import * as net from "node:net";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { Browser } from "playwright";
+import { themeColours } from "@arroxy/client/themes";
 import { afterAll, beforeAll, onTestFinished, test } from "vitest";
 import { startDaemon, stopDaemon } from "@arroxy/dev/daemon";
 import { nothingRuns } from "@arroxy/dev/scenarios";
@@ -21,19 +22,23 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
-test("once its core is stopped, the window in a browser says Arroxy was stopped and how to start it again, offering no Restart, and opened again it says Arroxy is starting in the dark theme picked by keys alone in Settings and at the 125% size picked there", async () => {
+test("once its core is stopped, the window in a browser says Arroxy was stopped and how to start it again, offering no Restart, and opened again it says Arroxy is starting in the dark look and the theme for it picked by keys alone in Settings, and at the 125% size picked there", async () => {
   const { page, scenario, a11y } = await journey(browser, "item-question");
   await tabTo(page, page.getByRole("button", { name: "Settings", exact: true }), "Settings");
   await page.keyboard.press("Enter");
-  // The theme's choices are one Tab stop; the arrow keys move between them.
-  const dark = page.getByRole("button", { name: "Dark", exact: true });
-  await tabTo(page, page.getByRole("button", { pressed: true, name: "Like the system" }), "Theme");
-  for (let i = 0; i < 3 && !(await dark.evaluate((el) => el === document.activeElement)); i++)
-    await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("Space");
-  await expect(dark).toHaveAttribute("aria-pressed", "true");
+  // Each group of choices is one Tab stop; the arrow keys pick within it.
+  const pick = (name: string) => page.getByRole("radio", { name, exact: true });
+  await tabTo(page, pick("Like the system"), "Light or dark");
+  await page.keyboard.press("ArrowRight");
+  await expect(pick("Light")).toBeChecked();
+  await page.keyboard.press("ArrowRight");
+  await expect(pick("Dark")).toBeChecked();
   const html = page.locator("html");
   await expect(html).toHaveClass(/\bdark\b/);
+  await tabTo(page, pick("Arroxy when dark"), "the themes for dark");
+  await page.keyboard.press("ArrowDown");
+  await expect(pick("Graphite when dark")).toBeChecked();
+  await expect(pick("Arroxy when light")).toBeChecked();
   await page.getByRole("combobox", { name: "Size of text and controls" }).click();
   await page.getByRole("option", { name: "125%" }).click();
   // 125% of the browser's 16px.
@@ -51,6 +56,10 @@ test("once its core is stopped, the window in a browser says Arroxy was stopped 
   await page.reload();
   await expect(page.getByText("Starting Arroxy…")).toBeVisible();
   await expect(html).toHaveClass(/\bdark\b/);
+  await expect(page.locator("body")).toHaveCSS(
+    "background-color",
+    themeColours("graphite", "dark")["background"]!,
+  );
   await expect(html).toHaveCSS("font-size", "20px");
   await a11y("starting, in dark");
 });

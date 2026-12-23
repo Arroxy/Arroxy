@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { isPlace } from "@arroxy/contract/base";
 import {
   ChevronDown,
+  Compass,
   Download,
   Globe,
   Heart,
@@ -15,10 +16,10 @@ import {
   Library as LibraryIcon,
   type LucideIcon,
   Monitor,
+  Palette,
   RefreshCw,
   RotateCcw,
   Search,
-  SlidersHorizontal,
   Undo2,
 } from "lucide-react";
 import { type SettingsAt, useGoBackPane } from "@/view/nav";
@@ -57,17 +58,8 @@ import { NoticeLine } from "@/components/notice";
 import { keysText } from "@/components/shortcut";
 import { UpdateDetails } from "@/components/update-details";
 import { keysOf, useCommand } from "@/commands/dispatch";
-import {
-  type Action,
-  type Prefs,
-  type PrefsPatch,
-  type Setting,
-  type PlanPayload,
-  type Shell,
-  useStore,
-} from "@/store";
+import { type Action, type Setting, type PlanPayload, type Shell, useStore } from "@/store";
 import { useText } from "@/i18n";
-import { useLanguageHint } from "@/components/language-hint";
 import { cn } from "@/lib/utils";
 import { useValueText } from "@/screens/choices/ChoiceEditor";
 import { engines } from "@/view/explore";
@@ -80,29 +72,36 @@ import { showChoice } from "@/screens/choices/openSections";
 import { DefaultsEditors } from "@/screens/profiles/EditPane";
 import { ProfileSwitcher } from "@/screens/profiles/ProfileSwitcher";
 import { activeProfileOf, profileName } from "@/view/profile";
-import { languages, wordsFor } from "@/lib/i18n";
-import { languageName } from "@/view/language";
 import { TopRow } from "@/view/topRow";
 import { usePrefReset, useRestorable } from "./device";
 import { ThisComputer, useHotkeyReading } from "./ThisComputer";
 import { APP_LINKS } from "@arroxy/client/appLinks";
 import { codeKey, settingHintText } from "@arroxy/client/text";
-import { ZOOMS } from "@/view/zoom";
+import { Appearance } from "./Appearance";
 import { Tools } from "./Tools";
 import { LibrarySection } from "./Library";
 
-type Section = "general" | "computer" | "downloads" | "library" | "network" | "updates" | "about";
+type Section =
+  | "appearance"
+  | "computer"
+  | "downloads"
+  | "library"
+  | "network"
+  | "explore"
+  | "updates"
+  | "about";
 // The sections in the groups the list shows them in.
 const groups: ReadonlyArray<ReadonlyArray<Section>> = [
-  ["general", "computer", "downloads", "library", "network"],
+  ["appearance", "computer", "downloads", "library", "network", "explore"],
   ["updates", "about"],
 ];
 const icons: Record<Section, LucideIcon> = {
-  general: SlidersHorizontal,
+  appearance: Palette,
   computer: Monitor,
   downloads: Download,
   library: LibraryIcon,
   network: Globe,
+  explore: Compass,
   updates: RefreshCw,
   about: Info,
 };
@@ -131,9 +130,6 @@ const placed = new Set([
   "usage_reports",
   "library.look_in",
 ]);
-// The Language box's System entry, which no language tag can be.
-const systemLanguage = "system";
-const zooms = ZOOMS;
 
 /** `at`: `defaults` opens the Downloads section, which shows the user's defaults; `route`, the proxy's row; `about` and `updates`, their sections; `site_key.<site>`, that key's row. */
 export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
@@ -148,7 +144,7 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
           ? "about"
           : open === "updates" || open?.startsWith("site_key.")
             ? "updates"
-            : "general",
+            : "appearance",
   );
   const [find, setFind] = useState("");
   // In less room, whether the section's page covers the list; while finding, the found rows do.
@@ -337,8 +333,8 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
               ) : null}
               {shown.map((k) => (
                 <SectionPart key={k} k={k} titled={q !== ""}>
-                  {k === "general" ? (
-                    <General />
+                  {k === "appearance" ? (
+                    <Appearance />
                   ) : k === "computer" ? (
                     <Computer />
                   ) : k === "downloads" ? (
@@ -347,6 +343,8 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
                     <LibrarySection />
                   ) : k === "network" ? (
                     <Network />
+                  ) : k === "explore" ? (
+                    <ExploreSettings />
                   ) : k === "updates" ? (
                     <Updates />
                   ) : (
@@ -490,127 +488,39 @@ function SectionPart({
   );
 }
 
-function General() {
+/** What Explore opens with; a window with no Explore of its own, as in a browser, has none of it. */
+function ExploreSettings() {
   const s = useStore();
   const x = useText();
-  const set = (p: PrefsPatch) => s.setPrefs(p);
-  const theme = x.pref("theme");
-  const zoom = x.pref("zoom");
-  const language = x.pref("language");
   const engine = x.pref("searchEngine");
-  // A language set elsewhere, such as by old Arroxy, that the window has no
-  // catalog for is still listed, by its name, so the box can show it.
-  const current = s.prefs.language;
-  const languageHint = useLanguageHint(current);
-  const words = current === "" ? undefined : wordsFor(current);
-  const options = current === "" || words !== undefined ? languages : [...languages, current];
-  const resets = {
-    theme: usePrefReset("theme"),
-    zoom: usePrefReset("zoom"),
-    language: usePrefReset("language"),
-    engine: usePrefReset("searchEngine"),
-  };
+  const reset = usePrefReset("searchEngine");
+  if (!s.explore)
+    return <p className="text-sm text-muted-foreground">{x.t("settings.desktopOnlyExplore")}</p>;
   return (
-    <>
-      <Group title={x.t("settings.appearance")}>
-        <Row label={theme} reset={resets.theme}>
-          <ToggleGroup
-            value={[s.prefs.theme]}
-            onValueChange={(v) => v[0] && set({ theme: v[0] as Prefs["theme"] })}
-            size="sm"
-            variant="outline"
-          >
-            {(["system", "light", "dark"] as const).map((t) => (
-              <ToggleGroupItem key={t} value={t}>
-                {x.t(`settings.themes.${t}`)}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        </Row>
-        <Row
-          label={zoom}
-          hint={x.t("settings.zoomHint", { primary: keysText("Mod") })}
-          reset={resets.zoom}
+    <Group title={x.t("nav.explore")}>
+      <Row label={engine} reset={reset}>
+        <Select
+          value={s.prefs.searchEngine}
+          onValueChange={(v) => s.setPrefs({ searchEngine: v as string })}
+          items={Object.keys(engines).map((e) => ({
+            value: e,
+            label: x.t(`settings.engine.${e}`),
+          }))}
         >
-          <Select
-            value={String(s.prefs.zoom)}
-            onValueChange={(v) => set({ zoom: Number(v) })}
-            items={zooms.map((z) => ({
-              value: String(z),
-              label: x.percent(z / 100),
-            }))}
-          >
-            <SelectTrigger size="sm" className="w-24" aria-label={zoom}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {zooms.map((z) => (
-                <SelectItem key={z} value={String(z)}>
-                  {x.percent(z / 100)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Row>
-        <Row label={language} hint={languageHint} reset={resets.language}>
-          {/* System is a value of its own: Base UI reads "" as none, which
-              would draw System in the placeholder's grey. */}
-          <Select
-            value={current === "" ? systemLanguage : (words ?? current)}
-            onValueChange={(v) => set({ language: v === systemLanguage ? null : (v as string) })}
-            items={[
-              { value: systemLanguage, label: x.t("settings.languageSystem") },
-              ...options.map((l) => ({
-                value: l,
-                label: languageName(l, x.lang),
-              })),
-            ]}
-          >
-            <SelectTrigger size="sm" className="min-w-52" aria-label={language}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={systemLanguage}>{x.t("settings.languageSystem")}</SelectItem>
-              {options.map((l) => (
-                <SelectItem key={l} value={l}>
-                  {languageName(l, x.lang)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Row>
-      </Group>
-      {s.explore ? (
-        <Group title={x.t("nav.explore")}>
-          <Row label={engine} reset={resets.engine}>
-            <Select
-              value={s.prefs.searchEngine}
-              onValueChange={(v) => set({ searchEngine: v as string })}
-              items={Object.keys(engines).map((e) => ({
-                value: e,
-                label: x.t(`settings.engine.${e}`),
-              }))}
-            >
-              <SelectTrigger size="sm" className="min-w-44" aria-label={engine}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Object.keys(engines).map((e) => (
-                  <SelectItem key={e} value={e}>
-                    {x.t(`settings.engine.${e}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Row>
-          <SettingRow k="related_videos" />
-        </Group>
-      ) : null}
-      <Group title={x.t("settings.privacy")}>
-        <SettingRow k="usage_reports" />
-        <AskVote />
-      </Group>
-    </>
+          <SelectTrigger size="sm" className="min-w-44" aria-label={engine}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {Object.keys(engines).map((e) => (
+              <SelectItem key={e} value={e}>
+                {x.t(`settings.engine.${e}`)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Row>
+      <SettingRow k="related_videos" />
+    </Group>
   );
 }
 
@@ -1042,6 +952,7 @@ function Updates() {
   );
 }
 
+/** The app itself and its links, and what it sends about its use. */
 function About() {
   const s = useStore();
   const x = useText();
@@ -1067,36 +978,42 @@ function About() {
     { k: "donate", icon: <Heart aria-hidden /> },
   ] as const;
   return (
-    <Group title={x.t("settings.section.about")}>
-      <Row
-        icon={<AppMark />}
-        label={x.t("settings.aboutVersion", { version: s.queue.daemon.app })}
-        hint={runsOn ? x.t("settings.runsOn", runsOn) : null}
-      />
-      {upgraded ? (
-        <Row icon={<Undo2 aria-hidden />} label={x.t("goBack.row")} hint={x.t("goBack.rowHint")}>
-          <Button size="sm" variant="outline" onClick={goBack.show}>
-            {x.t("goBack.open")}
-          </Button>
-        </Row>
-      ) : null}
-      {/* Links with the outlined button's look, so they work in a browser too and stay links; Share waits for the site to name its page. */}
-      {links.map(({ k, icon }) => (
-        <Row key={k} icon={icon} label={x.t(`settings.aboutLink.${k}`)}>
-          <a
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "focus-visible:ring-3",
-            )}
-            href={APP_LINKS[k]}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {x.t("settings.aboutOpen")}
-          </a>
-        </Row>
-      ))}
-    </Group>
+    <>
+      <Group title={x.t("settings.section.about")}>
+        <Row
+          icon={<AppMark />}
+          label={x.t("settings.aboutVersion", { version: s.queue.daemon.app })}
+          hint={runsOn ? x.t("settings.runsOn", runsOn) : null}
+        />
+        {upgraded ? (
+          <Row icon={<Undo2 aria-hidden />} label={x.t("goBack.row")} hint={x.t("goBack.rowHint")}>
+            <Button size="sm" variant="outline" onClick={goBack.show}>
+              {x.t("goBack.open")}
+            </Button>
+          </Row>
+        ) : null}
+        {/* Links with the outlined button's look, so they work in a browser too and stay links; Share waits for the site to name its page. */}
+        {links.map(({ k, icon }) => (
+          <Row key={k} icon={icon} label={x.t(`settings.aboutLink.${k}`)}>
+            <a
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "focus-visible:ring-3",
+              )}
+              href={APP_LINKS[k]}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {x.t("settings.aboutOpen")}
+            </a>
+          </Row>
+        ))}
+      </Group>
+      <Group title={x.t("settings.privacy")}>
+        <SettingRow k="usage_reports" />
+        <AskVote />
+      </Group>
+    </>
   );
 }
 

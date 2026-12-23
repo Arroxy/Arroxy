@@ -1,0 +1,306 @@
+// The colours of Arroxy's themes (DESIGN.md, Themes).  A theme is two
+// colours for light and two for dark, a page and an accent; every other
+// colour follows from them by one rule, here, so a new theme is four colours
+// and can't draw a word too faint to read:
+//
+// - Greys are fixed steps of lightness from the page, in its hue.
+// - Red, amber and green mean the same in every theme, so they keep their hue.
+// - A layer whose hue the accent takes (`LAYERS`) gets the blue the accent left.
+// - A coloured word moves in lightness until it reads on each ground the
+//   screens draw it on.
+//
+// Colours are OKLCH, whose lightness steps look even.  The window paints
+// them all; the shell takes the page's two for what the system draws.
+
+import type { ThemeId } from "@arroxy/contract/values";
+
+/** A colour as OKLCH: lightness 0 to 1, chroma, and hue in degrees. */
+type Colour = readonly [lightness: number, chroma: number, hue: number];
+export type Mode = "light" | "dark";
+interface Side {
+  readonly page: Colour;
+  readonly accent: Colour;
+}
+
+/** Every theme, in the order a picker lists them; the first is Arroxy's own. */
+const themes: { readonly [K in ThemeId]: Readonly<Record<Mode, Side>> } = {
+  arroxy: {
+    light: { page: [1, 0, 0], accent: [0.52, 0.17, 262] },
+    dark: { page: [0.145, 0, 0], accent: [0.68, 0.15, 262] },
+  },
+  graphite: {
+    light: { page: [0.955, 0.004, 262], accent: [0.5, 0.15, 262] },
+    dark: { page: [0.245, 0.008, 262], accent: [0.74, 0.13, 259] },
+  },
+  ocean: {
+    light: { page: [0.982, 0.012, 215], accent: [0.5, 0.1, 215] },
+    dark: { page: [0.2, 0.032, 235], accent: [0.76, 0.12, 210] },
+  },
+  forest: {
+    light: { page: [0.98, 0.014, 130], accent: [0.42, 0.11, 128] },
+    dark: { page: [0.195, 0.022, 150], accent: [0.82, 0.11, 133] },
+  },
+  lavender: {
+    light: { page: [0.98, 0.013, 300], accent: [0.5, 0.2, 293] },
+    dark: { page: [0.195, 0.032, 292], accent: [0.76, 0.14, 296] },
+  },
+  rose: {
+    light: { page: [0.982, 0.011, 355], accent: [0.52, 0.18, 338] },
+    dark: { page: [0.19, 0.024, 350], accent: [0.79, 0.13, 336] },
+  },
+  sand: {
+    light: { page: [0.968, 0.015, 85], accent: [0.48, 0.13, 254] },
+    dark: { page: [0.205, 0.014, 70], accent: [0.76, 0.1, 250] },
+  },
+};
+export const themeIds = Object.keys(themes) as ReadonlyArray<ThemeId>;
+
+// ---- What a colour looks like: Björn Ottosson's OKLab, and WCAG's contrast.
+
+type Rgb = readonly [red: number, green: number, blue: number];
+
+const linear = ([l, c, h]: Colour): Rgb => {
+  const a = c * Math.cos((h * Math.PI) / 180);
+  const b = c * Math.sin((h * Math.PI) / 180);
+  const L = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const M = (l - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const S = (l - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return [
+    4.0767416621 * L - 3.3077115913 * M + 0.2309699292 * S,
+    -1.2684380046 * L + 2.6097574011 * M - 0.3413193965 * S,
+    -0.0041960863 * L - 0.7034186147 * M + 1.707614701 * S,
+  ];
+};
+
+/** `c` with the most chroma, up to its own, that sRGB holds at its lightness and hue. */
+const shown = ([l, c, h]: Colour): Colour => {
+  const fits = (chroma: number) => linear([l, chroma, h]).every((v) => v >= -0.0005 && v <= 1.0005);
+  if (fits(c)) return [l, c, h];
+  let [low, high] = [0, c];
+  for (let i = 0; i < 24; i++) {
+    const middle = (low + high) / 2;
+    if (fits(middle)) low = middle;
+    else high = middle;
+  }
+  return [l, low, h];
+};
+
+/** `c` as an sRGB screen draws it: each channel held to what it can show. */
+const rgb = (c: Colour): Rgb =>
+  linear(c).map((v) => {
+    const u = Math.min(1, Math.max(0, v));
+    return u <= 0.0031308 ? 12.92 * u : 1.055 * u ** (1 / 2.4) - 0.055;
+  }) as unknown as Rgb;
+
+const luminance = (c: Rgb) => {
+  const [r, g, b] = c.map((v) =>
+    v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4,
+  ) as unknown as Rgb;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+const contrast = (a: Rgb, b: Rgb) => {
+  const [x, y] = [luminance(a), luminance(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+};
+
+/** `top` at `alpha` over `under`, as the browser paints it. */
+const over = (top: Rgb, alpha: number, under: Rgb): Rgb =>
+  top.map((v, i) => v * alpha + under[i]! * (1 - alpha)) as unknown as Rgb;
+
+/** How far apart two colours look. */
+const apart = (a: Colour, b: Colour) => {
+  const flat = ([l, c, h]: Colour) => {
+    const turn = (h * Math.PI) / 180;
+    return [l, c * Math.cos(turn), c * Math.sin(turn)] as const;
+  };
+  const [p, q] = [flat(shown(a)), flat(shown(b))];
+  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+};
+
+// ---- The rule.
+
+const MEANINGS = {
+  light: {
+    destructive: [0.52, 0.215, 27.325],
+    warning: [0.55, 0.14, 60],
+    success: [0.55, 0.14, 155],
+    "layer-defaults": [0.5, 0.09, 210],
+    "layer-profile": [0.5, 0.22, 293],
+    "layer-builtin": [0.5, 0.22, 325],
+  },
+  dark: {
+    destructive: [0.704, 0.191, 22.216],
+    warning: [0.78, 0.14, 75],
+    success: [0.72, 0.15, 155],
+    "layer-defaults": [0.78, 0.13, 200],
+    "layer-profile": [0.74, 0.15, 293],
+    "layer-builtin": [0.76, 0.19, 325],
+  },
+} as const satisfies Record<Mode, Record<string, Colour>>;
+type Meaning = keyof (typeof MEANINGS)["light"];
+const LAYERS = ["layer-defaults", "layer-profile", "layer-builtin"] as const;
+/** How near two meanings may look: a little nearer than the closest two of Arroxy's own theme. */
+const NEAREST = 0.08;
+/** WCAG AA for text, and for a control's border and the focus ring; a little over, for rounding. */
+const TEXT = 4.52;
+const LINE = 3.02;
+
+/** The grounds a word is drawn on: a colour by name, or a tint of one over it. */
+type Ground = string | readonly [under: string, tint: string, alpha: number];
+const GROUNDS = ((): Readonly<Record<string, ReadonlyArray<Ground>>> => {
+  const selected = ["background", "primary", 0.1] as const;
+  // Its own words on a colour's tint, as a layer's chip and a done paste draw them.
+  const own = (name: string) => ["background", name, 0.1] as const;
+  const everywhere = ["background", "card", "popover", "muted", "sidebar", selected];
+  return {
+    "muted-foreground": everywhere,
+    primary: everywhere,
+    destructive: [
+      "background",
+      "popover",
+      "sidebar",
+      selected,
+      // A failed update's row in the sidebar, hovered.
+      "sidebar-accent",
+      // Its button and its menu item, hovered, on the page and in a dialog or a menu.
+      ...["background", "popover"].map((under) => [under, "destructive", 0.15] as const),
+    ],
+    warning: ["background", "popover", selected],
+    success: ["background", "popover", own("success")],
+    ...Object.fromEntries(LAYERS.map((l) => [l, ["background", own(l)]])),
+    field: ["background"],
+  };
+})();
+
+type Token = readonly [colour: Colour, alpha?: number];
+type Tokens = Readonly<Record<string, Token>>;
+
+/** Every token of a side; `freed`: the layer that takes the blue the accent left. */
+const build = (mode: Mode, { page, accent }: Side, freed: Meaning | undefined): Tokens => {
+  const light = mode === "light";
+  // Away from the page, towards what reads on it.
+  const away = light ? -1 : 1;
+  const [lightness, chroma, hue] = page;
+  const grey = (step: number, strength: number): Colour =>
+    shown([lightness + away * step, chroma * strength, hue]);
+  const t: Record<string, Token> = {};
+  const set = (names: ReadonlyArray<string>, c: Colour, alpha?: number) => {
+    for (const n of names) t[n] = alpha === undefined ? [c] : [c, alpha];
+  };
+
+  const raised = light ? page : grey(0.06, 1.15);
+  set(["background"], page);
+  set(["card", "popover"], raised);
+  set(["sidebar"], light ? grey(0.015, 1.3) : raised);
+  set(
+    ["muted", "secondary", "accent", "sidebar-accent"],
+    light ? grey(0.03, 1.5) : grey(0.124, 1.25),
+  );
+  const veil: Colour = [1, Math.min(chroma, 0.02), hue];
+  if (light) set(["border", "input", "sidebar-border"], grey(0.078, 2));
+  else {
+    set(["border", "sidebar-border"], veil, 0.1);
+    set(["input"], veil, 0.15);
+  }
+
+  const ink = Math.min(chroma * 1.2, light ? 0.03 : 0.012);
+  const word: Colour = [light ? 0.145 : 0.985, ink, hue];
+  set(["foreground", "card-foreground", "popover-foreground", "sidebar-foreground"], word);
+  set(
+    ["secondary-foreground", "accent-foreground", "sidebar-accent-foreground"],
+    light ? [0.205, ink, hue] : word,
+  );
+  set(["muted-foreground"], light ? [0.5, 0, 0] : [0.708, Math.min(chroma, 0.02), hue]);
+  set(
+    ["field"],
+    light
+      ? [0.65, Math.min(chroma * 2, 0.03), hue]
+      : [Math.max(0.5, lightness + 0.355), Math.min(chroma * 1.4, 0.03), hue],
+  );
+
+  const [, strength, accentHue] = accent;
+  const primary = ([l]: Colour) => {
+    set(["primary", "ring", "sidebar-primary", "sidebar-ring"], [l, strength, accentHue]);
+    // Away from the page, so the words on it stay readable (DESIGN.md, Primary blue).
+    set(["primary-hover"], [l + away * 0.06, strength - (light ? 0 : 0.02), accentHue]);
+  };
+  primary(accent);
+  set(
+    ["primary-foreground", "sidebar-primary-foreground"],
+    light ? [0.985, 0, 0] : [0.16, 0.02, accentHue],
+  );
+  set(["warning-foreground"], light ? [0.985, 0, 0] : [0.2, 0.03, 65]);
+  set(
+    ["update"],
+    light
+      ? [lightness - 0.077, 0.027 + chroma * 0.5, accentHue]
+      : [lightness + 0.171, 0.048, accentHue],
+  );
+  for (const m of Object.keys(MEANINGS[mode]) as Array<Meaning>)
+    set([m], m === freed ? themes.arroxy[mode].accent : MEANINGS[mode][m]);
+
+  const seen = (g: Ground): Rgb =>
+    typeof g === "string" ? rgb(t[g]![0]) : over(rgb(t[g[1]]![0]), g[2], rgb(t[g[0]]![0]));
+  for (const [name, on] of Object.entries(GROUNDS)) {
+    const floor = name === "field" ? LINE : TEXT;
+    const faint = () => on.some((g) => contrast(rgb(t[name]![0]), seen(g)) < floor);
+    while (faint()) {
+      const [l, c, h] = t[name]![0];
+      const next: Colour = [l + away * 0.005, c, h];
+      if (next[0] <= 0 || next[0] >= 1) break;
+      if (name === "primary") primary(next);
+      else set([name], next);
+    }
+  }
+  set(["site"], t["layer-profile"]![0]);
+  return t;
+};
+
+/** The distance between the two meanings of `t` that look nearest. */
+const nearest = (t: Tokens) => {
+  const all = ["primary", ...Object.keys(MEANINGS.light), "muted-foreground"];
+  return Math.min(...all.flatMap((a, i) => all.slice(i + 1).map((b) => apart(t[a]![0], t[b]![0]))));
+};
+
+const kept = new Map<string, Tokens>();
+/** A theme's tokens, the layer nearest the accent's hue freed only where the accent took it. */
+const tokens = (id: ThemeId, mode: Mode): Tokens => {
+  const key = `${id} ${mode}`;
+  const known = kept.get(key);
+  if (known) return known;
+  const side = themes[id][mode];
+  const turn = (layer: Meaning) =>
+    Math.abs(((MEANINGS[mode][layer][2] - side.accent[2] + 540) % 360) - 180);
+  const byHue = [...LAYERS].sort((a, b) => turn(a) - turn(b));
+  const plain = build(mode, side, undefined);
+  const made = nearest(plain) >= NEAREST ? plain : build(mode, side, byHue[0]);
+  kept.set(key, made);
+  return made;
+};
+
+const css = ([[l, c, h], alpha]: Token) => {
+  const n = [l, c, h].map((v) => String(Number(v.toFixed(4)))).join(" ");
+  return `oklch(${n}${alpha === undefined ? "" : ` / ${alpha * 100}%`})`;
+};
+
+/** Every colour of a theme in `mode`, as DESIGN.md names it and CSS writes it. */
+export const themeColours = (id: ThemeId, mode: Mode): Readonly<Record<string, string>> =>
+  Object.fromEntries(Object.entries(tokens(id, mode)).map(([name, t]) => [name, css(t)]));
+
+/** The page's `background` and `foreground`, as #rrggbb, for what the system draws beside the page. */
+export const pageColours = (id: ThemeId, mode: Mode) => {
+  const hex = (name: string) =>
+    `#${rgb(tokens(id, mode)[name]![0])
+      .map((v) =>
+        Math.round(v * 255)
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("")}`;
+  return { background: hex("background"), foreground: hex("foreground") };
+};
+
+/** `id` as a theme this build knows, else Arroxy's own: a newer core may serve one more. */
+export const knownTheme = (id: string | undefined): ThemeId =>
+  id !== undefined && Object.hasOwn(themes, id) ? (id as ThemeId) : "arroxy";

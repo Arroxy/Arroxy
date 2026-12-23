@@ -4598,9 +4598,9 @@
       "note": "Heading above the list of matching settings while the person is searching in Settings. It replaces the usual section title."
     },
     "section": {
-      "general": {
-        "text": "General",
-        "note": "Name of the first Settings section, in the side navigation. Holds look and language options and general behavior."
+      "appearance": {
+        "text": "Appearance",
+        "note": "Name of the first Settings section, in the side navigation. Holds light or dark, color themes, size and language."
       },
       "computer": {
         "text": "This computer",
@@ -4620,6 +4620,10 @@
         "text": "Network",
         "note": "Name of the Settings section in the side navigation for how the app connects to the internet: direct or proxy, torrents."
       },
+      "explore": {
+        "text": "Explore",
+        "note": "Name of a Settings section in the side navigation for options of Explore, the app's built-in browser. Translate it as the Explore screen's name in the main navigation."
+      },
       "updates": {
         "text": "Updates and tools",
         "note": "Name of the Settings section in the side navigation for app updates and the helper tools the app downloads and keeps current."
@@ -4628,10 +4632,6 @@
         "text": "About",
         "note": "Name of the last Settings section in the side navigation, with version, links and credits."
       }
-    },
-    "appearance": {
-      "text": "Appearance",
-      "note": "Heading of a group in Settings holding the theme, text size and language options."
     },
     "themes": {
       "system": {
@@ -4647,6 +4647,62 @@
         "text": "Dark",
         "note": "Choice for the theme option: the dark color scheme."
       }
+    },
+    "theme": {
+      "arroxy": {
+        "text": "Arroxy",
+        "note": "Name of a color theme: the app's own look, named after the app. Keep the name as it is."
+      },
+      "graphite": {
+        "text": "Graphite",
+        "note": "Name of a color theme: dark neutral grays with a blue accent, like pencil graphite. A short, natural name for a color theme in this language, one or two words."
+      },
+      "ocean": {
+        "text": "Ocean",
+        "note": "Name of a color theme: blue-greens, like the sea. A short, natural name for a color theme in this language, one or two words."
+      },
+      "forest": {
+        "text": "Forest",
+        "note": "Name of a color theme: greens, like the woods. A short, natural name for a color theme in this language, one or two words."
+      },
+      "lavender": {
+        "text": "Lavender",
+        "note": "Name of a color theme: soft purples, like the flower. A short, natural name for a color theme in this language, one or two words."
+      },
+      "rose": {
+        "text": "Rose",
+        "note": "Name of a color theme: soft pinks, like the flower. A short, natural name for a color theme in this language, one or two words."
+      },
+      "sand": {
+        "text": "Sand",
+        "note": "Name of a color theme: warm beige with a blue accent, like a beach. A short, natural name for a color theme in this language, one or two words."
+      }
+    },
+    "themesOne": {
+      "text": "{theme} in light and in dark.",
+      "note": "Line under the Themes heading when one color theme is used both while the window is light and while it is dark. {theme} is the theme's name, such as Ocean."
+    },
+    "themesTwo": {
+      "text": "{light} in light, {dark} in dark.",
+      "note": "Line under the Themes heading when the window takes one color theme while light and another while dark. {light} and {dark} are theme names, such as Sand and Ocean."
+    },
+    "themeSide": {
+      "light": {
+        "text": "{theme} when light",
+        "note": "Tooltip and spoken name of a small circle that picks this color theme for the times the window is light. {theme} is its name, such as Ocean."
+      },
+      "dark": {
+        "text": "{theme} when dark",
+        "note": "Tooltip and spoken name of a small circle that picks this color theme for the times the window is dark. {theme} is its name, such as Ocean."
+      }
+    },
+    "themeBoth": {
+      "text": "{theme} in light and dark",
+      "note": "Tooltip of a theme's name, a button that picks this color theme both for light and for dark. {theme} is its name, such as Ocean."
+    },
+    "sizeAndLanguage": {
+      "text": "Size and language",
+      "note": "Heading of a group in Settings holding two options: the size of text and controls, and the language."
     },
     "zoomHint": {
       "text": "{primary} with + and − changes it anywhere in Arroxy.",
@@ -5180,6 +5236,10 @@
     "desktopOnlyComputer": {
       "text": "Starting at login, the tray, notifications, the download shortcut, copied links and the command line belong to the desktop app.",
       "note": "Note shown when Settings is opened from a phone or another device. These computer-specific options exist only in the desktop app on the computer itself."
+    },
+    "desktopOnlyExplore": {
+      "text": "Explore belongs to the desktop app.",
+      "note": "Note shown in Settings' Explore section when the app is opened in a browser, such as from a phone. Explore, the built-in browser, exists only in the desktop app."
     },
     "startAndClose": {
       "text": "Starting and closing",
@@ -7505,12 +7565,12 @@
         "note": "Accessible name of the small filled thumbs-up shown beside a coming feature the person has already voted for; it is a mark, not a button. {feature} is the feature's name."
       },
       "never": {
-        "text": "Don't ask again: send my later votes with one click. Turn asking back on in Settings › Privacy. Ignored if you choose Not now.",
-        "note": "Checkbox in the question that asks whether to send a vote for a coming feature. Ticking it and sending makes later votes go with one click. Settings › Privacy is where the person turns the question back on; keep those names as they are in the Settings screen. The last sentence says the tick does nothing when the person picks Not now."
+        "text": "Don't ask again: send my later votes with one click. Turn asking back on in Settings › About. Ignored if you choose Not now.",
+        "note": "Checkbox in the question that asks whether to send a vote for a coming feature. Ticking it and sending makes later votes go with one click. Settings › About is where the person turns the question back on; keep those names as they are in the Settings screen. The last sentence says the tick does nothing when the person picks Not now."
       },
       "offNote": {
-        "text": "A click sends your vote at once. To be asked first again, turn on “Ask before sending a vote” in Settings › Privacy.",
-        "note": "Note on a coming feature's page after the person turned off the question that asks before a vote is sent. Ask before sending a vote and Settings › Privacy are names from the Settings screen."
+        "text": "A click sends your vote at once. To be asked first again, turn on “Ask before sending a vote” in Settings › About.",
+        "note": "Note on a coming feature's page after the person turned off the question that asks before a vote is sent. Ask before sending a vote and Settings › About are names from the Settings screen."
       },
       "openSettings": {
         "text": "Open Settings",

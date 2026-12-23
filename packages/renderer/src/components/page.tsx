@@ -151,6 +151,34 @@ export function Group({
   );
 }
 
+/** Beside a setting's name while the user has set it: puts it back to what Arroxy ships. */
+export function ResetMark({
+  label,
+  onReset,
+}: {
+  readonly label: string;
+  readonly onReset: () => void;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            className="text-muted-foreground"
+            aria-label={label}
+            onClick={onReset}
+          />
+        }
+      >
+        <RotateCcw aria-hidden />
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 /**
  * One setting: its name, a line or two saying what it does, and its control
  * at the end. `reset`, for a row the user set, shows a
@@ -186,24 +214,7 @@ export function Row({
         <div className="min-w-0 flex-1">
           <div className="flex min-h-6 items-center gap-1 text-sm font-medium">
             {label}
-            {reset ? (
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      size="icon-xs"
-                      variant="ghost"
-                      className="text-muted-foreground"
-                      aria-label={reset.label}
-                      onClick={reset.onReset}
-                    />
-                  }
-                >
-                  <RotateCcw aria-hidden />
-                </TooltipTrigger>
-                <TooltipContent>{reset.label}</TooltipContent>
-              </Tooltip>
-            ) : null}
+            {reset ? <ResetMark {...reset} /> : null}
           </div>
           {hint ? <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div> : null}
         </div>
@@ -217,13 +228,17 @@ export function Row({
   );
 }
 
+// Never the hidden input Base UI keeps beside a control of its own.
 const focusable =
-  ":is(button:not(:disabled), input:not(:disabled), textarea, [role=switch], [role=combobox], [tabindex='0'])";
+  ":is(button:not(:disabled), input:not(:disabled, [aria-hidden=true]), textarea, [role=switch], [role=combobox], [tabindex='0'])";
 
 /**
- * The first focusable part of a found row's control: a `Row`'s, never its
- * reset mark; else, for a row of another kind, its first focusable part.
+ * What a found row's control focuses: the picked one of a group of radios,
+ * else the control's first focusable part, a `Row`'s never its reset mark; else, for a row of another kind, its first focusable part.
  */
 export const rowControl = (row: HTMLElement) =>
+  row.querySelector<HTMLElement>(
+    "[data-control] :is([role=radio][aria-checked=true], :checked[type=radio]:not([aria-hidden=true]))",
+  ) ??
   row.querySelector<HTMLElement>(`[data-control] ${focusable}`) ??
   row.querySelector<HTMLElement>(focusable);

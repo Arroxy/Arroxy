@@ -77,6 +77,8 @@ import { hostApps } from "@arroxy/os/hostCommand";
 import { addTo, type AppsHost } from "./agentApps.ts";
 import { kept } from "./kept.ts";
 import { systemTheme, type Theme } from "./theme.ts";
+import { knownTheme } from "@arroxy/client/themes";
+import type { ThemeId } from "@arroxy/contract/values";
 import { linuxShowsTray, type Presence, presence } from "./tray.ts";
 import { preferSystemLibnotify } from "./systemLibnotify.ts";
 import { xwaylandAt } from "./xserver.ts";
@@ -218,8 +220,15 @@ let installing = false;
 // The device's Close to tray, as its record says.
 let closeToTray = true;
 const buttons = windowButtons(process.platform, process.getSystemVersion());
-// Has what the system draws of the app follow the device's Theme and zoom, once the app is ready.
-let followLook: ((look: { readonly theme: Theme; readonly zoom: number }) => void) | undefined;
+// Has what the system draws of the app follow the device's look and zoom, once the app is ready.
+let followLook:
+  | ((look: {
+      readonly theme: Theme;
+      readonly lightTheme: ThemeId;
+      readonly darkTheme: ThemeId;
+      readonly zoom: number;
+    }) => void)
+  | undefined;
 // The clipboard watch, on while the device's record has it on.
 const watch = clipboardWatch({
   read: () => clipboard.readText(),
@@ -800,9 +809,13 @@ const main = async () => {
   speak(undefined, app.getPreferredSystemLanguages());
   const keptIn = (name: string) => path.join(app.getPath("userData"), name);
   const theme = systemTheme(keptIn("theme"), nativeTheme);
+  const lightTheme = kept(keptIn("light-theme"), knownTheme, (id) => buttons.theme("light", id));
+  const darkTheme = kept(keptIn("dark-theme"), knownTheme, (id) => buttons.theme("dark", id));
   const zoom = kept(keptIn("zoom"), (z) => Number(z) || 100, buttons.zoom);
   followLook = (look) => {
     theme(look.theme);
+    lightTheme(look.lightTheme);
+    darkTheme(look.darkTheme);
     zoom(look.zoom);
   };
   await showsTray();

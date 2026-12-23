@@ -1291,20 +1291,37 @@
     "findNone": "No setting matches “{find}”.",
     "found": "Found settings",
     "section": {
-      "general": "General",
+      "appearance": "Appearance",
       "computer": "This computer",
       "downloads": "Downloads",
       "library": "Library",
       "network": "Network",
+      "explore": "Explore",
       "updates": "Updates and tools",
       "about": "About"
     },
-    "appearance": "Appearance",
     "themes": {
       "system": "Like the system",
       "light": "Light",
       "dark": "Dark"
     },
+    "theme": {
+      "arroxy": "Arroxy",
+      "graphite": "Graphite",
+      "ocean": "Ocean",
+      "forest": "Forest",
+      "lavender": "Lavender",
+      "rose": "Rose",
+      "sand": "Sand"
+    },
+    "themesOne": "{theme} in light and in dark.",
+    "themesTwo": "{light} in light, {dark} in dark.",
+    "themeSide": {
+      "light": "{theme} when light",
+      "dark": "{theme} when dark"
+    },
+    "themeBoth": "{theme} in light and dark",
+    "sizeAndLanguage": "Size and language",
     "zoomHint": "{primary} with + and − changes it anywhere in Arroxy.",
     "languageSystem": "Like the system",
     "languageUnfetched": "Arroxy couldn't fetch its {language} words, so it shows {shown}.",
@@ -1447,6 +1464,7 @@
     },
     "gentleCustom": "Custom: {factor} times slower",
     "desktopOnlyComputer": "Starting at login, the tray, notifications, the download shortcut, copied links and the command line belong to the desktop app.",
+    "desktopOnlyExplore": "Explore belongs to the desktop app.",
     "startAndClose": "Starting and closing",
     "addingLinks": "Adding links",
     "commandLine": "Terminal",
@@ -2104,8 +2122,8 @@
       "retry": "Try again",
       "thumb": "Vote for {feature}",
       "sentLabel": "Vote for {feature} sent",
-      "never": "Don't ask again: send my later votes with one click. Turn asking back on in Settings › Privacy. Ignored if you choose Not now.",
-      "offNote": "A click sends your vote at once. To be asked first again, turn on “Ask before sending a vote” in Settings › Privacy.",
+      "never": "Don't ask again: send my later votes with one click. Turn asking back on in Settings › About. Ignored if you choose Not now.",
+      "offNote": "A click sends your vote at once. To be asked first again, turn on “Ask before sending a vote” in Settings › About.",
       "openSettings": "Open Settings"
     },
     "library": {

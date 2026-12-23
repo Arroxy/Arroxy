@@ -4,6 +4,7 @@
 import type { Browser, Locator, Page } from "playwright";
 import { Effect } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
+import { openSettings } from "./settingsPage.ts";
 import { connect } from "@arroxy/client/node/connect";
 import {
   editPane,
@@ -196,17 +197,17 @@ const original = async (p: Page) => {
 
 test("Explore opens first at the home of the search engine the user picked, and once Reset puts back Arroxy's, at its home, after a reload", async () => {
   const p = await open();
-  await p.getByRole("button", { name: "Settings" }).first().click();
+  await openSettings(p, "Explore");
   await p.getByRole("combobox", { name: "Search engine" }).click();
   await p.getByRole("option", { name: "YouTube" }).click();
   await openExplore(p);
   await at(p, "https://www.youtube.com/");
   // The shell opens it there itself: the screen sent no page to go to.
   expect((await asked(p)).verbs).toEqual([]);
-  await p.getByRole("button", { name: "Settings" }).first().click();
+  await openSettings(p, "Explore");
   await p.getByRole("button", { name: "Reset Search engine" }).click();
   await p.reload();
-  await p.getByRole("button", { name: "Settings" }).first().click();
+  await openSettings(p, "Explore");
   await p
     .getByRole("combobox", { name: "Search engine" })
     .filter({ hasText: "DuckDuckGo" })
@@ -668,7 +669,15 @@ test("the layer's page over Explore shows the toasts it is handed with their lin
         (globalThis as any).show({
           items: items.map((i) => ({ lines: [], buttons: [], until: Date.now() + 60_000, ...i })),
           bounds: { x: 0, y: 0, width: 388, height: 600 },
-          look: { theme: "light", dir: "ltr", zoom: 100, label: "Notifications", close: "Dismiss" },
+          look: {
+            theme: "light",
+            lightTheme: "arroxy",
+            darkTheme: "arroxy",
+            dir: "ltr",
+            zoom: 100,
+            label: "Notifications",
+            close: "Dismiss",
+          },
         }),
       items,
     );

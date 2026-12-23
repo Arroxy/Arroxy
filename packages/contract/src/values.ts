@@ -137,6 +137,18 @@ export const Hdr = enumOf("Hdr", {
   prefer: "HDR when offered",
   avoid: "SDR, even at a lower height; HDR only when nothing else serves",
 });
+// Arroxy's themes: the colours a window takes.  The colours themselves are
+// the clients' (packages/client/src/themes.ts).
+export const ThemeId = enumOf("ThemeId", {
+  arroxy: "Arroxy",
+  graphite: "Graphite",
+  ocean: "Ocean",
+  forest: "Forest",
+  lavender: "Lavender",
+  rose: "Rose",
+  sand: "Sand",
+});
+export type ThemeId = In<typeof ThemeId>;
 // Which codec to pick from what the site serves, a preference that never
 // converts by itself; `convert.missing` converts the picture to it where
 // the site serves another.
