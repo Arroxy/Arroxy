@@ -354,7 +354,11 @@ const main = async () => {
         : "";
     fs.rmSync(report, { force: true });
     try {
-      return outcome(JSON.parse(json) as Report);
+      const got = outcome(JSON.parse(json) as Report);
+      // Such as a file this machine's runs leave out (vitest.config.ts).
+      return got.tests.length === 0 && got.broken === undefined
+        ? `no test ran; vitest's output is in ${logs(half)}`
+        : got;
     } catch {
       return `vitest gave no report; its output is in ${logs(half)}`;
     }

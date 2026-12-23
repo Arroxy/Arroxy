@@ -10,6 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { configDefaults, defineConfig } from "vitest/config";
 import { BaseSequencer, type TestSpecification, type VitestPluginContext } from "vitest/node";
+import { notRun, windowShut } from "./scripts/app-window.ts";
 
 // The test files that take longest on the gate's runners, longest first, by
 // their median time in the queue's Windows jobs, the slower OS (2026-11-21).
@@ -109,10 +110,29 @@ export const listedFirst = <S extends Spec>(
   );
 };
 
-/** The run's file order: `slowestFirst`'s files first. */
-export class SlowestFirst extends BaseSequencer {
+/**
+ * A run's files: `slowestFirst`'s first, and without those that open Arroxy's
+ * window where it stays shut (scripts/app-window.ts).  Vitest hands over the
+ * files the run's filters matched, so it holds however they were named.
+ */
+class RunFiles extends BaseSequencer {
   override async sort(files: Array<TestSpecification>): Promise<Array<TestSpecification>> {
-    return listedFirst(await super.sort(files), slowestFirst);
+    const name = (s: TestSpecification) =>
+      path.relative(s.project.config.root, s.moduleId).replaceAll("\\", "/");
+    const shut = (s: TestSpecification) =>
+      windowShut && [...packaged, ...journeys].some((g) => path.matchesGlob(name(s), g));
+    const left = files.filter(shut).map(name).sort();
+    if (left.length > 0) {
+      const say = () => console.error(`\n${notRun(left)}`);
+      // Last, whatever the reporter, where whoever reads only a run's end sees
+      // it; a watch has no end to wait for.
+      if (this.ctx.config.watch) say();
+      else this.ctx.onClose(say);
+      // A run of nothing else fails, so it never passes having run nothing.
+      if (left.length === files.length)
+        throw new Error("no test ran: every file this run was given is left out on this Mac");
+    }
+    return listedFirst(await super.sort(files.filter((s) => !shut(s))), slowestFirst);
   }
 }
 
@@ -211,6 +231,7 @@ const startsProcesses = [
   "scripts/release-build.load.test.ts",
   "scripts/tools/build.test.ts",
   "scripts/tools/ytdlp.test.ts",
+  "scripts/app-window.test.ts",
   "scripts/ci-artifact.test.ts",
   "scripts/ci-evidence.test.ts",
   "scripts/ci-retry.test.ts",
@@ -309,7 +330,7 @@ export default defineConfig({
     // site ends.
     teardownTimeout: 75_000,
     globalSetup: [HEAVY],
-    sequence: { sequencer: SlowestFirst },
+    sequence: { sequencer: RunFiles },
     // In CI, each file's start and end are marked in the log, so a run killed
     // midway still names the files it was running (scripts/vitest-progress.ts).
     reporters: process.env["CI"] === "true" ? ["default", PROGRESS] : ["default"],
@@ -368,27 +389,28 @@ export default defineConfig({
       // One file at a time: on Windows a packaged app reaches the real
       // user's PATH, Run key and default data folder whatever home a test
       // gives it, since Electron finds AppData through the OS.
-      // On macOS only in CI, a VM, or on opt-in (package.setup.ts): the app
-      // shows in the Dock and takes focus.
+      // On macOS only in CI or when asked for (`windowShut`).
       {
         extends: true,
         test: {
           name: "packages",
           include: packaged,
-          globalSetup: [HEAVY, "packages/shell/test/package.setup.ts"],
           testTimeout: 300_000,
           hookTimeout: 300_000,
           fileParallelism: false,
         },
       },
       // The shell as an app: Electron on its own files, on a dev scenario's
-      // data folder; the renderer is built once for all of them.
+      // data folder; the renderer is built once for all of them.  On macOS
+      // only in CI or when asked for (`windowShut`).
       {
         extends: true,
         test: {
           name: "shell journeys",
           include: journeys,
-          globalSetup: [HEAVY, "packages/shell/test/journey.setup.ts"],
+          // Vitest runs a project's setups before it orders the files, so a
+          // run that leaves these out must not build the renderer for them.
+          ...(windowShut ? {} : { globalSetup: [HEAVY, "packages/shell/test/journey.setup.ts"] }),
           fileParallelism: false,
           testTimeout: STARTS,
           hookTimeout: STARTS,

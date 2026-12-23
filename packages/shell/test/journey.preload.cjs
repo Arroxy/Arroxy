@@ -120,10 +120,11 @@ app.on("browser-window-created", (_e, w) => {
   });
 });
 
-// On macOS journeys run only by hand, on a computer someone is using: the
-// app runs as an accessory, with no Dock icon, and its windows are shown
-// see-through without taking focus.  The page renders as it would.  Only
-// through `show()`: every window the app makes starts hidden (`show: false`).
+// On macOS whoever asks for the journeys (ARROXY_APP_TESTS_HERE=1) may be
+// using the computer: the app runs as an accessory, with no Dock icon, and
+// its windows are shown see-through without taking focus.  The page renders
+// as it would.  Only through `show()`: every window the app makes starts
+// hidden (`show: false`).
 if (process.platform === "darwin") {
   // Before ready too: an app that starts regular shows its Dock icon until then.
   app.setActivationPolicy("accessory");

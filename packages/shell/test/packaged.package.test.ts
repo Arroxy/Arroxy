@@ -23,6 +23,7 @@ import { unpackedFolder } from "../package/config.ts";
 import { nsisKeys } from "../package/install.ts";
 import { appFolder, osPlace } from "../src/command.ts";
 import { updaterCacheRoot } from "../src/updater.ts";
+import { opensWindow } from "../../../scripts/app-window.ts";
 import { keepUserPath, rawUserPath, setUserPath } from "./userPath.ts";
 
 const run = promisify(execFile);
@@ -35,6 +36,8 @@ const endTree = (p: ChildProcess | undefined) =>
         () => {},
         () => {},
       );
+
+opensWindow(import.meta.filename);
 
 const pack = process.env["ARROXY_PACKAGE"];
 if (pack === undefined) throw new Error("ARROXY_PACKAGE names the built package's folder");

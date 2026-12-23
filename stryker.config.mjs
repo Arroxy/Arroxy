@@ -42,6 +42,7 @@ export default {
     "!/vitest.stryker.config.ts",
     "!/scripts",
     "/scripts/*",
+    "!/scripts/app-window.ts",
     "!/scripts/heavy.ts",
     "!/scripts/heavy.setup.ts",
     "!/scripts/launch.ts",

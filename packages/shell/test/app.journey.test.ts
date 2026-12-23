@@ -4,7 +4,9 @@
 // mode.  Each journey gets a scenario folder of its own, so the app's profile
 // (zoom, which Electron keeps per host) starts empty every time.  CI runs
 // them on Linux, under a virtual display, and on Windows (the gate's "shell
-// journeys" step); on macOS they open a window, so they run only by hand.
+// journeys" step).  On macOS their windows open on the screen of whoever uses
+// the Mac, so a run there leaves them out, unless it is CI's or sets
+// ARROXY_APP_TESTS_HERE=1 (scripts/app-window.ts).
 
 import { type ChildProcess, spawn } from "node:child_process";
 import * as fs from "node:fs";
@@ -31,7 +33,10 @@ import { RENDERER_ORIGIN } from "@arroxy/contract/handshake";
 import { readDiscovery } from "@arroxy/os/discovery";
 import { type Hint, hintValue, type UaValues, uaHints } from "../src/clientHints.ts";
 import { startDaemon } from "../src/daemon.ts";
+import { opensWindow } from "../../../scripts/app-window.ts";
 import { hintSite, type ScenarioName, scenarios, type Seen } from "./hintSite.ts";
+
+opensWindow(import.meta.filename);
 
 // No trailing separator: on Windows Playwright quotes each argument for
 // `cmd`, where a final `\` escapes the closing quote and garbles the rest.

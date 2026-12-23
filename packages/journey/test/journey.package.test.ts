@@ -26,6 +26,7 @@ import { startsOf } from "@arroxy/os/processes";
 import { UNPUBLISHED_FEED, unpackedFolder } from "../../shell/package/config.ts";
 import { FLATPAK_REPO } from "../../shell/package/flatpak.ts";
 import { type Package, packagesOf, type UpdateAnswer } from "../../shell/package/packages.ts";
+import { opensWindow } from "../../../scripts/app-window.ts";
 import { savedFolder, savedReleases } from "../../../scripts/saved-databases.ts";
 import { oldStore } from "../../os/test/oldStore.ts";
 import { keepUserPath } from "../../shell/test/userPath.ts";
@@ -35,6 +36,8 @@ import { diagnostics, type Run, runJourney } from "./run.ts";
 type Obj = { readonly [k: string]: any };
 
 const runFile = promisify(execFile);
+
+opensWindow(import.meta.filename);
 
 const pack = process.env["ARROXY_PACKAGE"];
 if (pack === undefined) throw new Error("ARROXY_PACKAGE names the built package's folder");

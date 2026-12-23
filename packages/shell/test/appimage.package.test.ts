@@ -10,6 +10,9 @@ import { promisify } from "node:util";
 import { expect, it, onTestFinished } from "vitest";
 import { appFolder } from "../src/command.ts";
 import { APP_NAME } from "../src/identity.ts";
+import { opensWindow } from "../../../scripts/app-window.ts";
+
+opensWindow(import.meta.filename);
 
 const run = promisify(execFile);
 
