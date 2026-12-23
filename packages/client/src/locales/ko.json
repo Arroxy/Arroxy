@@ -591,6 +591,7 @@
     "kind_missing": "이 링크에는 {kind, select, as_served {미디어가} video {동영상이} audio {오디오가} picture {영상이} images {이미지가} documents {파일이} subtitles {자막이} transcript {오디오가} other {{kind}이(가)}} 없습니다",
     "planner_pick": "이 항목에 대한 Arroxy의 선택",
     "beside_source": "원본 파일과 같은 위치",
+    "subtitle_languages": "자막이 선택되어 있으므로",
     "built_in": "기본 제공 프로필의 기본값",
     "offer_lacks": "항목에서 제공하지 않음",
     "not_honored": "이 항목에 이를 적용하는 다운로더가 없음",
@@ -602,6 +603,7 @@
     "replaced": "“{choice}” 옵션이 대신 적용됩니다",
     "subtitles_off": "자막이 켜져 있을 때만 사용됨",
     "no_subtitles": "동영상에 자막이 없습니다",
+    "no_subtitle_languages": "자막 언어를 선택했을 때만 사용됩니다",
     "no_chapters": "동영상에 챕터가 없습니다",
     "not_covered": "SponsorBlock은 이 사이트를 지원하지 않습니다",
     "on_a_part": "동영상의 한 부분만 다운로드할 때는 사용되지 않습니다",
@@ -1599,6 +1601,7 @@
         "list_nfo": "목록 정보 파일 작성",
         "list_image": "목록 이미지 생성"
       },
+      "othersSet": "({count, plural, =1 {{profiles} 프로필에서 자체 설정} other {프로필 #개에서 자체 설정: {profiles}}})",
       "profileSets": "(프로필 {profile}에서도 설정함; 이 프로필의 다운로드는 {value} 사용)",
       "reach": "(다운로드 {count, plural, other {#개}}에 적용{stay, plural, =0 {} other {; #개는 계속 일시 중지됨}})",
       "takesNoValues": "{verb} 동작은 여기서 해당 값을 받지 않습니다.",

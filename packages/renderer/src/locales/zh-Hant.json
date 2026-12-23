@@ -837,8 +837,11 @@
     "backToBuiltInHint": "重新使用此預設集內建的值",
     "profileSets": "「{profile}」有自己的設定：{value}",
     "profileSetsRow": "「{profile}」有自己的設定",
+    "othersSet": "{count, plural, other {{names} 有自己的設定}}",
+    "manySet": "{count, plural, other {其他 # 個預設集有自己的設定}}，例如 {names}",
     "stays": {
-      "type_defaults": "仍設定於此：您為這個媒體櫃類型設定的預設值不同"
+      "type_defaults": "仍設定於此：您為這個媒體櫃類型設定的預設值不同",
+      "subtitles": "此處也會保留設定：若不保留，字幕就會開啟或關閉"
     },
     "asked": {
       "all": "全部詢問",

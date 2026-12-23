@@ -292,8 +292,8 @@ export function QuestionView({
   };
   /**
    * The picks with each of "Pick formats and files…"'s that no longer acts
-   * dropped rather than sent: the subtitle tracks and places once no
-   * subtitles are made, the picture's or the sound's exact formats once
+   * dropped rather than sent: the subtitle tracks, languages and places once
+   * no subtitles are made, the picture's or the sound's exact formats once
    * neither is.
    */
   const tidy = (next: Array<Pick | undefined>) => {
@@ -305,6 +305,12 @@ export function QuestionView({
       const j = choiceAt(k);
       if (j >= 0 && next[j] !== undefined && !actsIn(k)) next[j] = undefined;
     }
+    // Languages sent with no switch on would turn subtitles on. Exact tracks only stand in for them.
+    if (next[choiceAt("subtitles.tracks")] === undefined)
+      for (const k of ["subtitles.languages", "subtitles.sources"]) {
+        const j = choiceAt(k);
+        if (j >= 0 && next[j] !== undefined && !actsIn(k)) next[j] = undefined;
+      }
     const f = formatsAt < 0 ? undefined : next[formatsAt];
     if (f === undefined) return next;
     const ps = picksOf(f.value);

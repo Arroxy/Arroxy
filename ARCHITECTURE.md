@@ -101,6 +101,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A picked built-in profile's own values sit in the profile layer, under the user's changes to it, and the user gives one way to the layers below by setting it to `inherit`.
   The library type is resolved first, from every layer but the per-type one, which can't set it.
   The highest layer that sets a choice replaces the ones below whole, lists and filters included, so no layer brings an Automatic value back over a user layer: a user who wants Arroxy's pick unsets their default.
+  The one exception is the subtitle switch, which languages named above it turn on (below, "Naming subtitle languages").
   A task's own values (an add of one input's, where that task's edits land) may set a choice whose off is having no value (an entry filter, a section or exact subtitle tracks) to `none`, which turns it off for that task whatever the layers below set, and is cleared like any value.
   A fix that turns one of them off writes it, and one that turns off a choice with an off value of its own writes that value, since unsetting the task's value would only bring back what a list, add or profile below gives.
   The planner reads `none` as the value of the layer that holds it, which gives no value, so no reader of a resolved choice knows of it; no profile or default holds one, so Save as new profile, Make default and the change list leave out the value it hides.
@@ -108,6 +109,13 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Every client shows a resolved choice's source, user-set, built-in or Automatic (`GLOSSARY.md`, choice); a user-set or built-in choice is binding, an Automatic one only steers.
   An add with one input has no task layer on its top-level task (`tasks.ts`, "An add of one input").
   Why: one merge serves every layer, a picked 720p is 720p whatever the user's defaults say while leaving them every field it doesn't name (`docs/adr/0009-choices-in-layers-kept-in-the-core.md`).
+- **Naming subtitle languages, or exact tracks, turns subtitles on, as files beside the media:** going down from the task, the first layer that sets a subtitle switch (`extras.subtitles`, `embed.subtitles`) or names languages or tracks decides.
+  One that sets a switch leaves the switches as set, and one that only names them turns subtitles on, where a switch already on says, else as files (`planner.ts`, `subtitlesNamedIn`).
+  An answer that sets one switch and leaves files as suggested (`accepted`) keeps the files the question showed.
+  A save to your defaults leaves a subtitle choice where it was set when a download would get other subtitles without it there, which the planner judges by resolving both ways (`subtitlesHeld`).
+  An empty list of languages is none: nothing is made, whatever a switch says.
+  The switch stays Automatic, its reason naming the layer, and a save writes it as a row of its own where the layer it goes to sets a switch that would otherwise hold over the languages.
+  Why: a person who picks German wants German subtitles, whichever client they pick it in; a client that wrote the switch beside the languages would leave every other client, and every agent, with languages that do nothing.
 - **A task reads the profile's and the user's defaults' versions at its pin, its add's and task layers as they are now, and shipped values when used.**
   The pin is the contract's `Pin`, whose comment says what it is.
   `add` sets it to what `plan` showed, at most current; every restart but rework, to current; an entry, to its list's task's; and Use current versions and a change of which profile a task reads move it forward, as each new version of a layer it reads does while it is a paste's task waiting quietly for its Download, which pins it.
@@ -174,7 +182,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   On a list, `ask` for a choice about each item, such as quality, is asked once, in the list's question, and one about one input, such as a section or some files, only for the list's own parts (see Lists).
   Why: 30 picked videos don't open 30 format screens.
 - **A question that asks a switch, such as the kind, a section, SponsorBlock's mode or subtitle files, asks the settings that act under some answer to it, and each prompt says which answers it acts under (`actsWhile`), which the core works out;** a choice acting under no answer to the switches asked isn't asked.
-  A client hides a prompt no term meets under the answer's draft, and still sends its pick, which acts on nothing.
+  A client hides a prompt no term meets under the answer's draft, and still sends its pick, which acts on nothing; it drops a hidden pick of subtitle languages or tracks, which would turn subtitles on.
   The question gives the same terms for each choice it doesn't ask whose acting an answer can change (`unasked`), so what a client shows of one, such as a formats picker's section, follows the draft, never a plan of an earlier answer, failed or on its way.
   Why: one screen asks all a switch turns on, and no client restates the core's rules of what acts.
 - **Item or list applies only to a link that names both, such as a video in a playlist.**

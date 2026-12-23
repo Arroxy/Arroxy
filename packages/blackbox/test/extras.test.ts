@@ -304,7 +304,7 @@ describe("a video's extras up to its pass", () => {
       site.rateLimitSubtitles(true);
       const { task } = yield* add("down", {
         "sponsorBlock.mode": "cut",
-        "extras.subtitles": true,
+        // Naming a language is enough to fetch its files.
         "subtitles.languages": ["en"],
         "embed.cover": false,
       });

@@ -837,8 +837,11 @@
     "backToBuiltInHint": "このプロファイルに組み込まれた値を再び使用します",
     "profileSets": "{profile}が独自の値を設定しています：{value}",
     "profileSetsRow": "{profile}が独自の値を設定しています",
+    "othersSet": "{count, plural, other {{names}が独自の値を設定しています}}",
+    "manySet": "{count, plural, other {ほかの # 件のプロファイルが独自の値を設定しています}}（{names}など）",
     "stays": {
-      "type_defaults": "ここでの設定が維持されます：ライブラリの種類の既定値では別の値になります"
+      "type_defaults": "ここでの設定が維持されます：ライブラリの種類の既定値では別の値になります",
+      "subtitles": "ここでの設定も維持されます：外すと、字幕のオンとオフが切り替わってしまいます"
     },
     "asked": {
       "all": "すべて質問",

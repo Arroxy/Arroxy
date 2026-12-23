@@ -591,6 +591,7 @@
     "kind_missing": "Bu bağlantıda {kind, select, as_served {medya} video {video} audio {ses} picture {görüntü} images {görsel} documents {dosya} subtitles {altyazı} transcript {ses} other {{kind}}} yok",
     "planner_pick": "Arroxy'nin bu öğe için seçimi",
     "beside_source": "oluşturulduğu dosyanın yanında",
+    "subtitle_languages": "altyazı seçildiği için",
     "built_in": "yerleşik profille gelen",
     "offer_lacks": "öğe bunu sunmuyor",
     "not_honored": "bu öğe için hiçbir indirici bunu uygulamıyor",
@@ -602,6 +603,7 @@
     "replaced": "Yerini “{choice}” aldı",
     "subtitles_off": "Yalnızca altyazı açıkken kullanılır",
     "no_subtitles": "Videoda altyazı yok",
+    "no_subtitle_languages": "Yalnızca bir altyazı dili seçildiğinde kullanılır",
     "no_chapters": "Videoda bölüm yok",
     "not_covered": "SponsorBlock bu siteyi kapsamıyor",
     "on_a_part": "Videonun bir parçası için kullanılmaz",
@@ -1599,6 +1601,7 @@
         "list_nfo": "Listenin bilgi dosyasını yaz",
         "list_image": "Listenin görselini oluştur"
       },
+      "othersSet": "({count, plural, one {{profiles} profili kendi değerini belirler} other {# profil kendi değerini belirler: {profiles}}})",
       "profileSets": "(profil {profile} için de bu ayar tanımlı; onunla yapılan indirmeler {value} değerini kullanır)",
       "reach": "({count, plural, one {# indirmeyi kapsar} other {# indirmeyi kapsar}}{stay, plural, =0 {} one {; # tanesi duraklatılmış kalır} other {; # tanesi duraklatılmış kalır}})",
       "takesNoValues": "{verb} burada bu değerleri kabul etmez.",

@@ -837,8 +837,11 @@
     "backToBuiltInHint": "Bu profildeki yerleşik değeri yeniden kullanın",
     "profileSets": "{profile} kendi değerini belirler: {value}",
     "profileSetsRow": "{profile} kendi değerini belirler",
+    "othersSet": "{count, plural, one {{names} kendi değerini belirler} other {{names} kendi değerlerini belirler}}",
+    "manySet": "{names} dahil {count, plural, one {# profil daha kendi değerini belirler} other {# profil daha kendi değerini belirler}}",
     "stays": {
-      "type_defaults": "Burada ayarlı kalır: kitaplık türünüzün varsayılanları başka bir değer belirliyor"
+      "type_defaults": "Burada ayarlı kalır: kitaplık türünüzün varsayılanları başka bir değer belirliyor",
+      "subtitles": "Burada da ayarlı kalır: bu değer olmazsa altyazılar açılır veya kapanır"
     },
     "asked": {
       "all": "tümü sorulur",

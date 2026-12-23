@@ -208,9 +208,13 @@ export const usesOf = (c: Call): ReadonlyArray<string> => {
 
 /** What a finished download was made with (Tasks). */
 export interface Downloaded {
-  /** Each resolved choice's value, and `automatic` for one nobody set (the planner's `Source`). */
+  /** Each resolved choice's value, why it has it, and `automatic` for one nobody set (the planner's `Source`). */
   readonly choices: {
-    readonly [key: string]: { readonly value?: unknown; readonly source: string };
+    readonly [key: string]: {
+      readonly value?: unknown;
+      readonly source: string;
+      readonly reason?: { readonly code: string };
+    };
   };
   /** Its profile is one of the user's own. */
   readonly ownProfile: boolean;
@@ -232,6 +236,9 @@ export const usesOfDownload = (d: Downloaded): ReadonlyArray<string> => {
     subtitles:
       set("extras.subtitles", yes) ||
       set("embed.subtitles", yes) ||
+      // Languages somebody named turn the files on by themselves.
+      (d.choices["extras.subtitles"]?.value === true &&
+        d.choices["extras.subtitles"].reason?.code === "subtitle_languages") ||
       set("kind", (v) => v === "subtitles"),
     audio_only: set("kind", (v) => v === "audio"),
     convert: set("convert.missing", yes),

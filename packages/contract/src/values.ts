@@ -341,6 +341,11 @@ export const AudioBitrate = enumOf("AudioBitrate", {
 // or as the main output (`kind: subtitles`).  A base code takes its regional
 // variants; machine-translated tracks are never taken.  Under `kind:
 // subtitles`, `auto` takes the language spoken when the add's has none.
+// A layer that sets it, or `subtitles.tracks`, turns subtitles on, as files,
+// where no switch (`extras.subtitles`, `embed.subtitles`) is on already;
+// but not where that layer or one above it sets a switch, which then holds
+// as set, so `embed.subtitles` alone puts them inside and makes no files.
+// An empty list takes none.
 export const SubtitleLanguages = anyOf([
   arr(OwnText),
   lit("AddLanguage", "auto", optionMessages.addLanguage),
@@ -1097,7 +1102,8 @@ export const choiceMessages = {
   soundTracks:
     "Which sound tracks: auto (the add's language, else the original), single, selected or all",
   audioBitrate: "The bitrate a sound conversion makes",
-  "embed.subtitles": "Embed subtitles in the media file",
+  "embed.subtitles":
+    "Embed subtitles in the media file; set alone, no subtitle files are made beside it",
   "embed.chapters": "Embed the site's chapters in the media file",
   "embed.tags": "Embed tags in the media file",
   "embed.cover": "Embed the cover in the media file",
@@ -1115,8 +1121,9 @@ export const choiceMessages = {
   "extras.listFiles": "A list's own files, such as tvshow.nfo or an album's cover",
   "extras.playlist": "A list's .m3u",
   "subtitles.tracks":
-    "Exactly these subtitle tracks of one item, in place of the languages and sources",
-  "subtitles.languages": "Which subtitle languages, or auto: the add's language",
+    "Exactly these subtitle tracks of one item, in place of the languages and sources; turns subtitles on as subtitles.languages does",
+  "subtitles.languages":
+    "Which subtitle languages, or auto: the add's language; setting it saves them as files unless the same layer or one above sets extras.subtitles or embed.subtitles; an empty list means none",
   "subtitles.sources": "Which subtitle sources, per language",
   "subtitles.format": "The subtitle files' format",
   "subtitles.place": "Where subtitle files go",

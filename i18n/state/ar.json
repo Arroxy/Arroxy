@@ -10940,6 +10940,36 @@
       "review": "ok",
       "back": "{count, number} finished out of a total of {of, number}"
     },
+    "reason.subtitle_languages": {
+      "hash": "8f3e01c227e1e11f",
+      "meaning": "897be61ddd887735",
+      "terms": {
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "because subtitles have been selected",
+      "notes": "“لأن الترجمة اختيرت” gives the same reason without the bureaucratic “تم اختيار”."
+    },
+    "inactive.no_subtitle_languages": {
+      "hash": "b882da019c7ba301",
+      "meaning": "a3f7cd6ab0d62d19",
+      "terms": {
+        "subtitles": "ترجمة",
+        "language": "اللغة"
+      },
+      "review": "ok",
+      "back": "Used only when a language is selected for the subtitles"
+    },
+    "cli.tree.othersSet": {
+      "hash": "7fa82aefe95d0a11",
+      "meaning": "694eb1ee58f41d21",
+      "terms": {
+        "profile": "ملف التعريف"
+      },
+      "review": "ok",
+      "back": "(Zero or another numbered count: # profiles set their own values: {profiles}. One: profile {profiles} sets its own value. Two: the two profiles {profiles} set their own values.)",
+      "notes": "Use “لا يعيّن أي ملف تعريف قيمته الخاصة” to express the zero count more idiomatically."
+    },
     "notice.usage_reports_uses_unanswered": {
       "hash": "b392e965f7b3dae0",
       "meaning": "01e642f6f1787c97",
@@ -22717,6 +22747,31 @@
       },
       "review": "ok",
       "back": "Cookies from Explore were transferred."
+    },
+    "choices.othersSet": {
+      "hash": "a56837f550c278f6",
+      "meaning": "2968b1fffc16d635",
+      "review": "ok",
+      "back": "Profile {names} sets its own value / the two profiles {names} set their own values / profiles {names} set their own values"
+    },
+    "choices.manySet": {
+      "hash": "db6e095a3cfc4331",
+      "meaning": "f0821d6073d2c9f6",
+      "terms": {
+        "profile": "ملف التعريف"
+      },
+      "review": "ok",
+      "back": "One other profile sets its own value / two other profiles set their own values / # other profiles set their own values, with {names} among those profiles",
+      "notes": "Use “لا يعيّن أي ملف تعريف آخر قيمته الخاصة” for a more idiomatic zero-count branch."
+    },
+    "choices.stays.subtitles": {
+      "hash": "534bf9f28417b7d6",
+      "meaning": "5841cd3b0666927a",
+      "terms": {
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "It stays assigned here too: without it, subtitles will be enabled or disabled"
     },
     "choices.makeTheseDefaults": {
       "hash": "05bfd64e87efcf8a",

@@ -837,8 +837,11 @@
     "backToBuiltInHint": "Utiliser à nouveau la valeur intégrée à ce profil",
     "profileSets": "{profile} définit sa propre valeur : {value}",
     "profileSetsRow": "{profile} définit sa propre valeur",
+    "othersSet": "{count, plural, one {{names} définit sa propre valeur} many {{names} définissent leur propre valeur} other {{names} définissent leur propre valeur}}",
+    "manySet": "{count, plural, one {# autre profil définit sa propre valeur} many {# d'autres profils définissent leur propre valeur} other {# autres profils définissent leur propre valeur}}, dont {names}",
     "stays": {
-      "type_defaults": "Reste définie ici : les valeurs par défaut de votre type de bibliothèque prévoient une autre valeur"
+      "type_defaults": "Reste définie ici : les valeurs par défaut de votre type de bibliothèque prévoient une autre valeur",
+      "subtitles": "Reste définie ici aussi : sans cette valeur, les sous-titres seraient activés ou désactivés"
     },
     "asked": {
       "all": "tout à demander",

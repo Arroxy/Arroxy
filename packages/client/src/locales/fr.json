@@ -591,6 +591,7 @@
     "kind_missing": "Ce lien ne contient pas {kind, select, as_served {de média} video {de vidéo} audio {d'audio} picture {d'image} images {d'images} documents {de fichiers} subtitles {de sous-titres} transcript {d'audio} other {de {kind}}}",
     "planner_pick": "Choix d'Arroxy pour cet élément",
     "beside_source": "à côté du fichier dont il est issu",
+    "subtitle_languages": "car des sous-titres ont été choisis",
     "built_in": "ce que fournit le profil intégré",
     "offer_lacks": "l'élément ne le propose pas",
     "not_honored": "aucun téléchargeur ne l'applique pour cet élément",
@@ -602,6 +603,7 @@
     "replaced": "Remplacé par « {choice} »",
     "subtitles_off": "Utilisé seulement si les sous-titres sont activés",
     "no_subtitles": "La vidéo n'a pas de sous-titres",
+    "no_subtitle_languages": "Utilisé seulement si une langue de sous-titres est choisie",
     "no_chapters": "La vidéo n'a pas de chapitres",
     "not_covered": "SponsorBlock ne couvre pas ce site",
     "on_a_part": "Non utilisé pour une partie de la vidéo",
@@ -1599,6 +1601,7 @@
         "list_nfo": "Écrire le fichier d'infos de la liste",
         "list_image": "Créer l'image de la liste"
       },
+      "othersSet": "({count, plural, =1 {le profil {profiles} définit sa propre valeur} one {# profil définit sa propre valeur : {profiles}} many {# de profils définissent leur propre valeur : {profiles}} other {# profils définissent leur propre valeur : {profiles}}})",
       "profileSets": "(le profil {profile} le définit aussi ; les téléchargements avec ce profil utilisent {value})",
       "reach": "(concerne {count, plural, one {# téléchargement} many {# de téléchargements} other {# téléchargements}}{stay, plural, =0 {} one { ; # reste en pause} many { ; # restent en pause} other { ; # restent en pause}})",
       "takesNoValues": "{verb} n'accepte pas ces valeurs ici.",

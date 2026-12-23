@@ -837,8 +837,11 @@
     "backToBuiltInHint": "Usa di nuovo il valore integrato in questo profilo",
     "profileSets": "{profile} imposta un valore proprio: {value}",
     "profileSetsRow": "{profile} imposta un valore proprio",
+    "othersSet": "{count, plural, one {{names} imposta un valore proprio} many {{names} impostano un valore proprio} other {{names} impostano un valore proprio}}",
+    "manySet": "{count, plural, one {# altro profilo imposta un valore proprio} many {# di altri profili impostano un valore proprio} other {# altri profili impostano un valore proprio}}, tra cui {names}",
     "stays": {
-      "type_defaults": "Resta impostato qui: le opzioni predefinite del tuo tipo di libreria prevedono un altro valore"
+      "type_defaults": "Resta impostato qui: le opzioni predefinite del tuo tipo di libreria prevedono un altro valore",
+      "subtitles": "Resta impostato anche qui: senza questo valore, i sottotitoli verrebbero attivati o disattivati"
     },
     "asked": {
       "all": "tutte da chiedere",

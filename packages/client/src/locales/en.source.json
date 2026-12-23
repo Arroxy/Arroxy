@@ -2181,6 +2181,10 @@
       "text": "beside the file it is made from",
       "note": "Short reason beside a choice's value (the folder or the kind of library): an edit of a downloaded file (a trimmed or converted copy, for example) goes in the same folder as the file it is made from, so the app set this value from that file. Not set by the person."
     },
+    "subtitle_languages": {
+      "text": "since subtitles are picked",
+      "note": "Short reason beside the setting “Subtitles as separate files”, which the app switched on by itself: the person picked subtitle languages, or exact subtitle tracks, so they are saved. Follows “Automatic: ”."
+    },
     "built_in": {
       "text": "what the built-in profile ships",
       "note": "Short reason beside a choice's value: it is the default that the built-in (ready-made, not user-made) download profile comes with."
@@ -2218,6 +2222,10 @@
     "no_subtitles": {
       "text": "The video has no subtitles",
       "note": "Note beside a subtitle setting explaining it does nothing because the video being downloaded has no subtitles."
+    },
+    "no_subtitle_languages": {
+      "text": "Used only with a subtitle language picked",
+      "note": "Note beside a setting that turns subtitles on, explaining it does nothing because the list of subtitle languages is empty."
     },
     "no_chapters": {
       "text": "The video has no chapters",
@@ -5498,6 +5506,10 @@
           "text": "Make the list's image",
           "note": "Name of one step in the lines of a download's steps, shown by `task show`: the image that belongs to a whole list is made as a JPEG file in the list's folder."
         }
+      },
+      "othersSet": {
+        "text": "({count, plural, one {profile {profiles} sets its own} other {# profiles set their own: {profiles}}})",
+        "note": "Tail of a line of `arroxy defaults show` after one of the user's default values, naming the profiles that set their own value for that choice, so the default doesn't reach downloads made with them. {profiles} is a list of up to three of the profiles' keys, such as lectures, builtin.720p, with … after them when there are more; {count} is how many there are."
       },
       "profileSets": {
         "text": "(profile {profile} sets it too; downloads with it use {value})",

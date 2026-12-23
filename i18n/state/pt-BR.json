@@ -12329,6 +12329,36 @@
       "review": "ok",
       "back": "Completed: {count, number} out of {of, number}"
     },
+    "reason.subtitle_languages": {
+      "hash": "8f3e01c227e1e11f",
+      "meaning": "897be61ddd887735",
+      "terms": {
+        "subtitles": "legendas"
+      },
+      "review": "ok",
+      "back": "because subtitles were chosen"
+    },
+    "inactive.no_subtitle_languages": {
+      "hash": "b882da019c7ba301",
+      "meaning": "a3f7cd6ab0d62d19",
+      "terms": {
+        "subtitles": "legendas",
+        "language": "idioma"
+      },
+      "review": "ok",
+      "back": "Used only with a subtitle language selected",
+      "notes": "“Usado apenas quando um idioma de legenda é selecionado” is more natural than “com um idioma de legenda escolhido”."
+    },
+    "cli.tree.othersSet": {
+      "hash": "7fa82aefe95d0a11",
+      "meaning": "694eb1ee58f41d21",
+      "terms": {
+        "profile": "perfil"
+      },
+      "review": "ok",
+      "back": "(Profile {profiles} sets its own value / # profiles set their own values: {profiles})",
+      "notes": "Reserve singular agreement for the explicit =1 branch so zero can take plural agreement."
+    },
     "notice.usage_reports_uses_unanswered": {
       "hash": "b392e965f7b3dae0",
       "meaning": "01e642f6f1787c97",
@@ -25896,6 +25926,31 @@
       },
       "review": "ok",
       "back": "Your cookies from Explore are already here."
+    },
+    "choices.othersSet": {
+      "hash": "a56837f550c278f6",
+      "meaning": "2968b1fffc16d635",
+      "review": "ok",
+      "back": "{names} sets its own value / {names} set their own values"
+    },
+    "choices.manySet": {
+      "hash": "db6e095a3cfc4331",
+      "meaning": "f0821d6073d2c9f6",
+      "terms": {
+        "profile": "perfil"
+      },
+      "review": "ok",
+      "back": "One other profile sets its own value / # other profiles set their own values, among them {names}",
+      "notes": "Use singular agreement only for =1 so zero can take plural agreement."
+    },
+    "choices.stays.subtitles": {
+      "hash": "534bf9f28417b7d6",
+      "meaning": "5841cd3b0666927a",
+      "terms": {
+        "subtitles": "legendas"
+      },
+      "review": "ok",
+      "back": "It remains set here too: without this value, subtitles would be enabled or disabled"
     },
     "choices.makeTheseDefaults": {
       "hash": "05bfd64e87efcf8a",

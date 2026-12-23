@@ -1181,17 +1181,23 @@ export const ProfileGroupRecord = record("profile_group", OwnText, ProfileGroupO
 // session's device sets too, so its downloads never read these defaults'
 // value for them; `value` is the profile's.  Absent where none is.
 const Overridden = opt(arr(struct({ choice: ChoiceKey, profile: ProfileKey, value: OwnJson })));
+// Every profile shown that sets one of the rows, the session's device's own
+// included, so a client can say which profiles these defaults don't reach.
+// In no order; absent where none does.
+const SetBy = opt(arr(struct({ choice: ChoiceKey, profile: ProfileKey, value: OwnJson })));
 export const DefaultsRecord = record("defaults", OwnText, DefaultsGlobal, {
   spec: DefaultsW.spec,
   managedBy: opt(Owner),
   version: Version,
   overridden: Overridden,
+  setBy: SetBy,
 });
 export const TypeDefaultsRecord = record("defaults", OwnText, DefaultsTyped, {
   spec: TypeDefaultsW.spec,
   managedBy: opt(Owner),
   version: Version,
   overridden: Overridden,
+  setBy: SetBy,
 });
 
 // Why the app can't apply a setting on this computer, which the core

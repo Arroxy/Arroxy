@@ -6075,6 +6075,64 @@ it.effect(
 );
 
 it.effect(
+  "Make this your default keeps a download's subtitle languages its own where its profile has subtitles off, so it still gets them",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const quiet = { "extras.subtitles": false, "embed.subtitles": false };
+      yield* h.call("edit", {
+        batch: [{ ref: { _tag: "profile", key: "quiet" }, patch: { new: true, choices: quiet } }],
+      });
+      const german = { "subtitles.languages": ["de"] };
+      const { id } = yield* h.add({ profile: "quiet", choices: german });
+      const got = Effect.map(h.record(id), (r) => r["resolved"]["extras.subtitles"]["value"]);
+      expect(yield* got).toBe(true);
+      const offer = (
+        (yield* h.call("get", { ref: { _tag: "task", id } }))[
+          "profileActions"
+        ] as ReadonlyArray<Rec>
+      ).find((a) => a["code"] === "make_default")!;
+      expect(offer["changes"]).toEqual([
+        expect.objectContaining({ choice: "subtitles.languages", stays: "subtitles" }),
+      ]);
+      yield* send(h, offer);
+      expect(
+        (yield* h.call("get", { ref: { _tag: "defaults" } }))["spec"]["choices"],
+      ).toMatchObject(german);
+      // A Retry reads your defaults as they are now.
+      yield* h.write(id, { want: "cancelled" });
+      yield* h.until(id, (r) => r["state"]["_tag"] === "cancelled");
+      yield* h.write(id, { retry: true });
+      expect(yield* got).toBe(true);
+    }),
+);
+
+// Bug: its Off once handed to your defaults, the German its profile names
+// turned subtitles on at the next Retry.
+it.effect(
+  "a download with subtitles off over a profile that names German stays without them once its Off is your default",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const german = { "subtitles.languages": ["de"] };
+      yield* h.call("edit", {
+        batch: [{ ref: { _tag: "profile", key: "mine" }, patch: { new: true, choices: german } }],
+      });
+      const { id } = yield* h.add({ profile: "mine", choices: { "extras.subtitles": false } });
+      const offer = (
+        (yield* h.call("get", { ref: { _tag: "task", id } }))[
+          "profileActions"
+        ] as ReadonlyArray<Rec>
+      ).find((a) => a["code"] === "make_default")!;
+      expect((yield* send(h, offer))["results"][0]).toMatchObject({ outcome: "changed" });
+      yield* h.write(id, { want: "cancelled" });
+      yield* h.until(id, (r) => r["state"]["_tag"] === "cancelled");
+      yield* h.write(id, { retry: true });
+      expect((yield* h.record(id))["resolved"]["extras.subtitles"]["value"]).toBe(false);
+    }),
+);
+
+it.effect(
   "Back to ‹profile› unsets the task's own rows it reviewed and kept, and is refused as changed since only when one of them changed, never for a new row or a pause; an add of one link has none of its own; under a profile that sets nothing, it is Back to that profile",
   () =>
     Effect.gen(function* () {

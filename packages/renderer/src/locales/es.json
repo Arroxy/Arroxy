@@ -837,8 +837,11 @@
     "backToBuiltInHint": "Usar de nuevo el valor integrado en este perfil",
     "profileSets": "{profile} fija el suyo: {value}",
     "profileSetsRow": "{profile} fija el suyo",
+    "othersSet": "{count, plural, one {{names} fija su propio valor} many {{names} fijan su propio valor} other {{names} fijan su propio valor}}",
+    "manySet": "{count, plural, one {# perfil más fija su propio valor} many {# de perfiles más fijan su propio valor} other {# perfiles más fijan su propio valor}}, entre ellos {names}",
     "stays": {
-      "type_defaults": "Se queda fijado aquí: los valores predeterminados de tu tipo de biblioteca dan otro valor"
+      "type_defaults": "Se queda fijado aquí: los valores predeterminados de tu tipo de biblioteca dan otro valor",
+      "subtitles": "También se queda fijado aquí: sin este valor, los subtítulos se activarían o se desactivarían"
     },
     "asked": {
       "all": "todas por preguntar",

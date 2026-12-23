@@ -837,8 +837,11 @@
     "backToBuiltInHint": "Den in diesem Profil integrierten Wert wieder verwenden",
     "profileSets": "{profile} legt einen eigenen Wert fest: {value}",
     "profileSetsRow": "{profile} legt einen eigenen Wert fest",
+    "othersSet": "{count, plural, one {{names} legt einen eigenen Wert fest} other {{names} legen jeweils einen eigenen Wert fest}}",
+    "manySet": "{count, plural, one {# weiteres Profil legt einen eigenen Wert fest} other {# weitere Profile legen jeweils einen eigenen Wert fest}}, darunter {names}",
     "stays": {
-      "type_defaults": "Bleibt hier festgelegt: Die Standardwerte Ihres Bibliothekstyps legen einen anderen Wert fest"
+      "type_defaults": "Bleibt hier festgelegt: Die Standardwerte Ihres Bibliothekstyps legen einen anderen Wert fest",
+      "subtitles": "Bleibt auch hier festgelegt: Ohne diesen Wert würden Untertitel ein- oder ausgeschaltet"
     },
     "asked": {
       "all": "alle Fragen offen",

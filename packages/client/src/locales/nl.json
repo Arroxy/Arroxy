@@ -591,6 +591,7 @@
     "kind_missing": "Deze link bevat geen {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeeldingen} documents {bestanden} subtitles {ondertiteling} transcript {audio} other {{kind}}}",
     "planner_pick": "Arroxy's keuze voor dit item",
     "beside_source": "naast het bestand waaruit het is gemaakt",
+    "subtitle_languages": "omdat er ondertiteling is gekozen",
     "built_in": "wat het ingebouwde profiel standaard heeft",
     "offer_lacks": "het item biedt het niet aan",
     "not_honored": "geen downloader kan dit voor dit item toepassen",
@@ -602,6 +603,7 @@
     "replaced": "Vervangen door “{choice}”",
     "subtitles_off": "Alleen gebruikt als ondertiteling aanstaat",
     "no_subtitles": "De video heeft geen ondertiteling",
+    "no_subtitle_languages": "Alleen gebruikt als er een ondertitelingstaal is gekozen",
     "no_chapters": "De video heeft geen hoofdstukken",
     "not_covered": "SponsorBlock heeft geen gegevens voor deze site",
     "on_a_part": "Niet gebruikt als je maar een deel van de video downloadt",
@@ -1599,6 +1601,7 @@
         "list_nfo": "Infobestand van de lijst schrijven",
         "list_image": "Afbeelding van de lijst maken"
       },
+      "othersSet": "({count, plural, one {profiel {profiles} stelt een eigen waarde in} other {# profielen stellen een eigen waarde in: {profiles}}})",
       "profileSets": "(profiel {profile} stelt dit ook in; downloads met dit profiel gebruiken {value})",
       "reach": "(geldt voor {count, plural, one {# download} other {# downloads}}{stay, plural, =0 {} one {; # blijft gepauzeerd} other {; # blijven gepauzeerd}})",
       "takesNoValues": "{verb} accepteert die waarden hier niet.",

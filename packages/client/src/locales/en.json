@@ -593,6 +593,7 @@
     "kind_missing": "This link has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {images} documents {files} subtitles {subtitles} transcript {sound} other {{kind}}}",
     "planner_pick": "Arroxy's pick for this item",
     "beside_source": "beside the file it is made from",
+    "subtitle_languages": "since subtitles are picked",
     "built_in": "what the built-in profile ships",
     "offer_lacks": "the item doesn't offer it",
     "not_honored": "no downloader honors it for this item",
@@ -604,6 +605,7 @@
     "replaced": "Replaced by “{choice}”",
     "subtitles_off": "Used only when subtitles are on",
     "no_subtitles": "The video has no subtitles",
+    "no_subtitle_languages": "Used only with a subtitle language picked",
     "no_chapters": "The video has no chapters",
     "not_covered": "SponsorBlock doesn't cover this site",
     "on_a_part": "Not used for a part of the video",
@@ -1642,6 +1644,7 @@
         "list_nfo": "Write the list's info file",
         "list_image": "Make the list's image"
       },
+      "othersSet": "({count, plural, one {profile {profiles} sets its own} other {# profiles set their own: {profiles}}})",
       "profileSets": "(profile {profile} sets it too; downloads with it use {value})",
       "reach": "(reaches {count, plural, one {# download} other {# downloads}}{stay, plural, =0 {} one {; # stays paused} other {; # stay paused}})",
       "takesNoValues": "{verb} doesn't take those values here.",

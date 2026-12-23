@@ -837,8 +837,11 @@
     "backToBuiltInHint": "De ingebouwde waarde van dit profiel weer gebruiken",
     "profileSets": "{profile} stelt een eigen waarde in: {value}",
     "profileSetsRow": "{profile} stelt een eigen waarde in",
+    "othersSet": "{count, plural, one {{names} stelt een eigen waarde in} other {{names} stellen een eigen waarde in}}",
+    "manySet": "{count, plural, one {# ander profiel stelt een eigen waarde in} other {# andere profielen stellen een eigen waarde in}}, waaronder {names}",
     "stays": {
-      "type_defaults": "Blijft hier ingesteld: de standaardinstellingen van je bibliotheektype geven een andere waarde"
+      "type_defaults": "Blijft hier ingesteld: de standaardinstellingen van je bibliotheektype geven een andere waarde",
+      "subtitles": "Blijft ook hier ingesteld: zonder deze waarde zou de ondertiteling worden in- of uitgeschakeld"
     },
     "asked": {
       "all": "alles nog te vragen",

@@ -837,8 +837,11 @@
     "backToBuiltInHint": "Ponownie użyj wartości wbudowanej w ten profil",
     "profileSets": "{profile} ustawia własną wartość: {value}",
     "profileSetsRow": "{profile} ustawia własną wartość",
+    "othersSet": "{count, plural, one {{names} ustawia własną wartość} few {{names} ustawiają własną wartość} many {{names} ustawiają własną wartość} other {{names} ustawiają własną wartość}}",
+    "manySet": "{count, plural, one {# inny profil ustawia własną wartość} few {# inne profile ustawiają własną wartość} many {# innych profili ustawia własną wartość} other {# innego profilu ustawia własną wartość}}, m.in. {names}",
     "stays": {
-      "type_defaults": "Pozostaje tu ustawiona: ustawienia domyślne Twojego typu biblioteki dają inną wartość"
+      "type_defaults": "Pozostaje tu ustawiona: ustawienia domyślne Twojego typu biblioteki dają inną wartość",
+      "subtitles": "Pozostaje ustawiona także tutaj: bez niej napisy zostałyby włączone lub wyłączone"
     },
     "asked": {
       "all": "pytania: wszystkie",

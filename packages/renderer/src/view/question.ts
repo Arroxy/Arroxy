@@ -5,7 +5,8 @@
 // suggestion. A paste's quiet look-up has no such rows, so there, with no
 // lead, its first prompt shows open. A choice that acts only under some
 // answers (its `actsWhile`) hides while the draft gives none of them; its
-// pick is still sent, acting on nothing.
+// pick is still sent, acting on nothing, but the subtitles' picks, which
+// would turn subtitles on.
 import { actsUnder, unaskedActsUnder } from "@arroxy/client/question";
 import { arroxys, isAccepted, perInput } from "./choices";
 import type { Task } from "../store";

@@ -12825,6 +12825,35 @@
       "review": "ok",
       "back": "{count, number} out of {of, number} done"
     },
+    "reason.subtitle_languages": {
+      "hash": "8f3e01c227e1e11f",
+      "meaning": "897be61ddd887735",
+      "terms": {
+        "subtitles": "Untertitel"
+      },
+      "review": "ok",
+      "back": "because subtitles are selected"
+    },
+    "inactive.no_subtitle_languages": {
+      "hash": "b882da019c7ba301",
+      "meaning": "a3f7cd6ab0d62d19",
+      "terms": {
+        "subtitles": "Untertitel",
+        "language": "Sprache"
+      },
+      "review": "ok",
+      "back": "Used only when a subtitle language is selected",
+      "notes": "Start with “Wird nur verwendet” for a natural German UI note."
+    },
+    "cli.tree.othersSet": {
+      "hash": "7fa82aefe95d0a11",
+      "meaning": "694eb1ee58f41d21",
+      "terms": {
+        "profile": "Profil"
+      },
+      "review": "ok",
+      "back": "(Profile {profiles} sets a value of its own / # profiles each set a value of their own: {profiles})"
+    },
     "notice.usage_reports_uses_unanswered": {
       "hash": "b392e965f7b3dae0",
       "meaning": "01e642f6f1787c97",
@@ -26649,6 +26678,31 @@
       },
       "review": "ok",
       "back": "Your cookies from Explore were carried over."
+    },
+    "choices.othersSet": {
+      "hash": "a56837f550c278f6",
+      "meaning": "2968b1fffc16d635",
+      "review": "ok",
+      "back": "{names} sets a value of its own / {names} each set a value of their own"
+    },
+    "choices.manySet": {
+      "hash": "db6e095a3cfc4331",
+      "meaning": "f0821d6073d2c9f6",
+      "terms": {
+        "profile": "Profil"
+      },
+      "review": "ok",
+      "back": "One more profile sets a value of its own / # more profiles each set a value of their own, including {names}"
+    },
+    "choices.stays.subtitles": {
+      "hash": "534bf9f28417b7d6",
+      "meaning": "5841cd3b0666927a",
+      "terms": {
+        "subtitles": "Untertitel"
+      },
+      "review": "ok",
+      "back": "Remains set here too: Without this value, subtitles would be turned on or off",
+      "notes": "“Der Wert bleibt auch hier erhalten” reads more naturally than “Bleibt auch hier festgelegt”."
     },
     "choices.makeTheseDefaults": {
       "hash": "05bfd64e87efcf8a",

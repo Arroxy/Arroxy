@@ -837,6 +837,41 @@ it.effect(
     }),
 );
 
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each<
+  readonly [
+    string,
+    {
+      mine: Record<string, unknown>;
+      defaults?: Record<string, unknown>;
+    },
+    Record<string, unknown>,
+  ]
+>([
+  [
+    "Off beside the languages it holds over",
+    { mine: { "subtitles.languages": ["de"], "extras.subtitles": false } },
+    { "extras.subtitles": false },
+  ],
+  [
+    "languages over subtitles your defaults have off",
+    { mine: { "subtitles.languages": ["de"] }, defaults: { "extras.subtitles": false } },
+    { "subtitles.languages": ["de"] },
+  ],
+])(
+  "Make this your default leaves in a profile the subtitle choices without which its subtitles would turn on or off: %s",
+  ([, { mine, defaults }, left]) =>
+    Effect.gen(function* () {
+      const { profile, one, record } = yield* setup;
+      yield* profile("mine", { new: true, name: "Mine", choices: mine });
+      if (defaults) yield* one([{ ref: { _tag: "defaults" }, patch: { choices: defaults } }]);
+      const offers = makeDefaults(yield* record("mine"));
+      const all = offers.find((a) => a.params?.["choice"] === undefined) ?? offers[0]!;
+      yield* one((all.call as { batch: ReadonlyArray<Record<string, unknown>> }).batch as never);
+      expect((yield* record("mine")).spec.choices ?? {}).toEqual(left);
+    }),
+);
+
 const clash: ComputerProxy = { _tag: "proxy", url: "http://127.0.0.1:7890", bypass: [] };
 const viaClash = { _tag: "proxy", url: "http://127.0.0.1:7890", computer: true };
 

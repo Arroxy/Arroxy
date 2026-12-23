@@ -591,6 +591,7 @@
     "kind_missing": "此链接没有{kind, select, as_served {媒体} video {视频} audio {音频} picture {画面} images {图片} documents {文件} subtitles {字幕} transcript {音频} other {{kind}}}",
     "planner_pick": "Arroxy 为此项目所选",
     "beside_source": "与原文件位于同一文件夹",
+    "subtitle_languages": "因为已选择字幕",
     "built_in": "内置预设的默认值",
     "offer_lacks": "此项目不提供",
     "not_honored": "没有任何下载器支持对此项目应用该选项",
@@ -602,6 +603,7 @@
     "replaced": "已被“{choice}”取代",
     "subtitles_off": "仅在开启字幕时使用",
     "no_subtitles": "此视频没有字幕",
+    "no_subtitle_languages": "仅在选择了字幕语言时使用",
     "no_chapters": "此视频没有章节",
     "not_covered": "SponsorBlock 不覆盖此网站",
     "on_a_part": "只下载视频的一部分时不使用",
@@ -1599,6 +1601,7 @@
         "list_nfo": "写入列表的信息文件",
         "list_image": "生成列表的图片"
       },
+      "othersSet": "（{count, plural, =1 {预设 {profiles} 自行设定} other {# 个预设自行设定：{profiles}}}）",
       "profileSets": "（预设 {profile} 也设置了此项；用它下载时使用 {value}）",
       "reach": "（涉及 {count, plural, other {# 项下载}}{stay, plural, =0 {} other {；# 项仍处于已暂停状态}}）",
       "takesNoValues": "{verb} 在此处不接受这些值。",

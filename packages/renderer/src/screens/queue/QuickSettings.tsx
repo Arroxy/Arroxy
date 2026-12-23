@@ -55,6 +55,7 @@ type Resolved = {
   readonly layer?: string;
   readonly source?: string;
   readonly inactive?: unknown;
+  readonly reason?: { readonly code: string };
   readonly beneath?: { readonly value?: unknown };
 };
 
@@ -125,8 +126,13 @@ function useSettings(values: Draft, resolved: Choices | undefined, folders: numb
     // What the profile gives it: beneath the paste's own value, where the plan has it.
     const profiles = read(r?.layer === "add" ? r.beneath?.value : r?.value);
     const mine = (values as { readonly [k: string]: unknown })[key];
+    // Subtitle languages turn subtitles on, so the profile's own are a change where it has them off.
+    const turnsOn =
+      key === "subtitles.languages" &&
+      (r?.inactive !== undefined ||
+        (r?.layer === "add" && choices["extras.subtitles"]?.reason?.code === "subtitle_languages"));
     // The profile's own value is no change, as after an Update made it the profile's.
-    const own = sets(values, key) && !(r !== undefined && same(mine, profiles));
+    const own = sets(values, key) && (turnsOn || !(r !== undefined && same(mine, profiles)));
     const value = own ? mine : read(r?.value);
     const offered = key === "folder" ? places : offeredValues(key);
     const all = [...offered, "ask"];
@@ -149,7 +155,8 @@ function useSettings(values: Draft, resolved: Choices | undefined, folders: numb
           : standalone(key, value, bare(value), name),
       options,
       optionText: bare,
-      pick: (v) => (same(v, profiles) ? without(values, key) : ({ ...values, [key]: v } as Draft)),
+      pick: (v) =>
+        !turnsOn && same(v, profiles) ? without(values, key) : ({ ...values, [key]: v } as Draft),
       reset: () => without(values, key),
     };
   };

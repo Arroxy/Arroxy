@@ -12307,6 +12307,35 @@
       "review": "ok",
       "back": "{count, number} out of {of, number} completed"
     },
+    "reason.subtitle_languages": {
+      "hash": "8f3e01c227e1e11f",
+      "meaning": "897be61ddd887735",
+      "terms": {
+        "subtitles": "ondertiteling"
+      },
+      "review": "ok",
+      "back": "because subtitles were chosen"
+    },
+    "inactive.no_subtitle_languages": {
+      "hash": "b882da019c7ba301",
+      "meaning": "a3f7cd6ab0d62d19",
+      "terms": {
+        "subtitles": "ondertiteling",
+        "language": "taal"
+      },
+      "review": "ok",
+      "back": "Only used if a subtitle language has been chosen",
+      "notes": "“Alleen van toepassing als er een taal voor de ondertiteling is gekozen” reads more naturally."
+    },
+    "cli.tree.othersSet": {
+      "hash": "7fa82aefe95d0a11",
+      "meaning": "694eb1ee58f41d21",
+      "terms": {
+        "profile": "profiel"
+      },
+      "review": "ok",
+      "back": "(Profile {profiles} sets a value of its own / # profiles set a value of their own: {profiles})"
+    },
     "notice.usage_reports_uses_unanswered": {
       "hash": "b392e965f7b3dae0",
       "meaning": "01e642f6f1787c97",
@@ -26029,6 +26058,30 @@
       },
       "review": "ok",
       "back": "Your cookies from Explore have been transferred."
+    },
+    "choices.othersSet": {
+      "hash": "a56837f550c278f6",
+      "meaning": "2968b1fffc16d635",
+      "review": "ok",
+      "back": "{names} sets a value of its own / {names} set a value of their own"
+    },
+    "choices.manySet": {
+      "hash": "db6e095a3cfc4331",
+      "meaning": "f0821d6073d2c9f6",
+      "terms": {
+        "profile": "profiel"
+      },
+      "review": "ok",
+      "back": "One other profile sets a value of its own / # other profiles set a value of their own, including {names}"
+    },
+    "choices.stays.subtitles": {
+      "hash": "534bf9f28417b7d6",
+      "meaning": "5841cd3b0666927a",
+      "terms": {
+        "subtitles": "ondertiteling"
+      },
+      "review": "ok",
+      "back": "Remains set here too: without this value, subtitles would be turned on or off"
     },
     "choices.makeTheseDefaults": {
       "hash": "05bfd64e87efcf8a",

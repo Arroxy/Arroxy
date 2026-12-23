@@ -233,6 +233,7 @@ import {
   subtitleLanguages,
   walkKeys,
   strip,
+  subtitlesHeld,
   tracksRule,
   canon,
   decides,
@@ -12501,7 +12502,17 @@ export const makeTasks = (
       {
         code: "pick_tracks_again",
         message: actionMessage("pick_tracks_again"),
-        call: taskCall(t, { choices: { "subtitles.tracks": "ask" }, ...again }),
+        // An ask names no track, so subtitles the tracks turned on stay on by
+        // the switch.
+        call: taskCall(t, {
+          choices: {
+            "subtitles.tracks": "ask",
+            ...(plan.choices["extras.subtitles"]?.reason.code === "subtitle_languages"
+              ? { "extras.subtitles": true }
+              : {}),
+          },
+          ...again,
+        }),
       },
       ...(rule["subtitles.languages"] === undefined
         ? []
@@ -15487,10 +15498,11 @@ export const makeTasks = (
   // A row of Make this your default: `stays` is the library type's defaults,
   // between your defaults and the download's own, that read another value
   // for the choice, so the download keeps its own though your defaults take
-  // it.  A row its profile sets is no row: your defaults can't change what
+  // it; or `subtitles`, where handing it over would turn the download's
+  // subtitles on or off (planner.ts, `subtitlesHeld`).  A row its profile sets is no row: your defaults can't change what
   // the download reads.
   interface DefaultsRow extends ChangeRow {
-    readonly stays?: "type_defaults";
+    readonly stays?: "type_defaults" | "subtitles";
   }
   interface Rows {
     readonly profile: string;
@@ -15619,7 +15631,7 @@ export const makeTasks = (
       // The marker is read by every task under the layer it sits on, whatever
       // library type each has, so a library type's defaults for the choice
       // set to another value keep the row too, not only the download's own.
-      const defaults = toDefaults.flatMap((x): ReadonlyArray<DefaultsRow> => {
+      const kept = toDefaults.flatMap((x): ReadonlyArray<DefaultsRow> => {
         const c = between.choices[x.choice];
         // A profile that sets the choice keeps it whatever your defaults say,
         // so there is nothing to make default on its row.
@@ -15636,6 +15648,10 @@ export const makeTasks = (
                 : undefined;
         return [stays === undefined ? x : { ...x, stays }];
       });
+      const held = subtitlesHeld({ ...baseline(now), ...own }, kept);
+      const defaults = kept.map((x): DefaultsRow =>
+        x.from === x.choice && held.has(x.choice) ? { ...x, stays: "subtitles" } : x,
+      );
       // By source key: Back unsets a key whole, so every row it gives is listed
       // while any of them still differs now.
       const differsNow = new Set(stale.map((x) => x.from));
@@ -17016,6 +17032,9 @@ export const makeTasks = (
           isBuilt(x.choice) && (review === undefined || review.some((v) => v.choice === x.choice)),
       );
       const written = Object.fromEntries(saving.map((x) => [x.choice, x.after]));
+      // A choice another row came from stays the download's own when that row
+      // is left out, such as the languages that turned its subtitles on.
+      const halved = new Set(all.filter((x) => !saving.includes(x)).map((x) => x.from));
       // The profile's own values, less those the download turned off.
       const off = turnedOff(r.pinned);
       const own =
@@ -17046,7 +17065,10 @@ export const makeTasks = (
                 handers,
                 // The library type is the download's own always: it decides
                 // which library type's defaults every other choice reads.
-                saving.filter((x) => x.stays === undefined && x.choice !== "libraryType"),
+                saving.filter(
+                  (x) =>
+                    x.stays === undefined && x.choice !== "libraryType" && !halved.has(x.choice),
+                ),
                 target.to === "defaults"
                   ? { layer: "defaults", profile: r.profile }
                   : { layer: `profile:${target.key}` },

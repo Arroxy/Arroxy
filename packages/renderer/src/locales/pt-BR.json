@@ -837,8 +837,11 @@
     "backToBuiltInHint": "Usar novamente o valor embutido neste perfil",
     "profileSets": "{profile} define seu próprio valor: {value}",
     "profileSetsRow": "{profile} define seu próprio valor",
+    "othersSet": "{count, plural, =1 {{names} define seu próprio valor} one {{names} definem seus próprios valores} many {{names} definem seus próprios valores} other {{names} definem seus próprios valores}}",
+    "manySet": "{count, plural, one {# outro perfil define seu próprio valor} many {# de outros perfis definem seus próprios valores} other {# outros perfis definem seus próprios valores}}, entre eles {names}",
     "stays": {
-      "type_defaults": "Continua definido aqui: os padrões do seu tipo de biblioteca definem outro valor"
+      "type_defaults": "Continua definido aqui: os padrões do seu tipo de biblioteca definem outro valor",
+      "subtitles": "Continua definido aqui também: sem este valor, as legendas seriam ativadas ou desativadas"
     },
     "asked": {
       "all": "todas para responder ao iniciar",

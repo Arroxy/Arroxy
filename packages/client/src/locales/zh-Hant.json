@@ -591,6 +591,7 @@
     "kind_missing": "此連結沒有{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {檔案} subtitles {字幕} transcript {音訊} other {{kind}}}",
     "planner_pick": "Arroxy 為此項目的選擇",
     "beside_source": "與來源檔案放在一起",
+    "subtitle_languages": "因為已選擇字幕",
     "built_in": "內建預設集的預設值",
     "offer_lacks": "此項目未提供",
     "not_honored": "沒有下載器能將這個選項套用至此項目",
@@ -602,6 +603,7 @@
     "replaced": "已由「{choice}」取代",
     "subtitles_off": "僅在開啟字幕時使用",
     "no_subtitles": "此影片沒有字幕",
+    "no_subtitle_languages": "僅在已選擇字幕語言時使用",
     "no_chapters": "此影片沒有章節",
     "not_covered": "SponsorBlock 未涵蓋此網站",
     "on_a_part": "只下載影片的一部分時不適用",
@@ -1599,6 +1601,7 @@
         "list_nfo": "寫入清單的資訊檔",
         "list_image": "製作清單的圖片"
       },
+      "othersSet": "（{count, plural, =1 {預設集 {profiles} 有自己的設定} other {# 個預設集有自己的設定：{profiles}}}）",
       "profileSets": "（預設集 {profile} 也設定了此項；使用它下載時會採用 {value}）",
       "reach": "（作用於 {count, plural, other {# 項下載}}{stay, plural, =0 {} other {；# 項維持暫停}}）",
       "takesNoValues": "{verb} 在這裡不接受這些值。",

@@ -591,6 +591,7 @@
     "kind_missing": "Ten link nie zawiera {kind, select, as_served {multimediów} video {filmu} audio {dźwięku} picture {obrazu} images {grafik} documents {plików} subtitles {napisów} transcript {dźwięku} other {{kind}}}",
     "planner_pick": "Wybór Arroxy dla tego elementu",
     "beside_source": "obok pliku, z którego powstaje",
+    "subtitle_languages": "bo wybrano napisy",
     "built_in": "domyślne dla wbudowanego profilu",
     "offer_lacks": "element tego nie oferuje",
     "not_honored": "żaden silnik pobierania nie obsługuje tej opcji dla tego elementu",
@@ -602,6 +603,7 @@
     "replaced": "Zastąpione przez „{choice}”",
     "subtitles_off": "Używane tylko przy włączonych napisach",
     "no_subtitles": "Film nie ma napisów",
+    "no_subtitle_languages": "Używane tylko, gdy wybrano język napisów",
     "no_chapters": "Film nie ma rozdziałów",
     "not_covered": "SponsorBlock nie obejmuje tej witryny",
     "on_a_part": "Nieużywane dla części filmu",
@@ -1599,6 +1601,7 @@
         "list_nfo": "Zapisz plik z informacjami o liście",
         "list_image": "Utwórz grafikę listy"
       },
+      "othersSet": "({count, plural, one {profil {profiles} ustawia własną wartość} few {# profile ustawiają własną wartość: {profiles}} many {# profili ustawia własną wartość: {profiles}} other {# profilu ustawia własną wartość: {profiles}}})",
       "profileSets": "(profil {profile} też to ustawia; przy pobieraniu z tym profilem używana jest wartość {value})",
       "reach": "(obejmuje {count, plural, one {# pobieranie} few {# pobierania} many {# pobierań} other {# pobierania}}{stay, plural, =0 {} one {; # pozostaje wstrzymane} few {; # pozostają wstrzymane} many {; # pozostaje wstrzymanych} other {; wstrzymane pozostają: #}})",
       "takesNoValues": "Akcja {verb} nie przyjmuje tutaj tych wartości.",

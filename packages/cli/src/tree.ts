@@ -450,6 +450,7 @@ const valueText = (v: unknown, nested = false): string => {
 // own value.
 const staysWords: Readonly<Record<string, string>> = {
   type_defaults: "a library type's defaults set another value",
+  subtitles: "without it, subtitles would turn on or off",
 };
 const changeLines = (action: Obj) =>
   ((action["changes"] as ReadonlyArray<Obj> | undefined) ?? []).map((r) => {
@@ -2114,13 +2115,21 @@ const recordText = (
       // A default the session's profile sets too: its downloads read the
       // profile's value, as the window's defaults say.
       const overridden = (r["overridden"] as ReadonlyArray<Obj> | undefined) ?? [];
+      const setBy = (r["setBy"] as ReadonlyArray<Obj> | undefined) ?? [];
       for (const [c, x] of own) {
         const o = overridden.find((y) => y["choice"] === c);
         const sets =
           o === undefined
             ? ""
             : `  ${say("tree.profileSets", { profile: String(o["profile"]), value: w.lengths(c, o["value"]) ?? valueText(o["value"]) })}`;
-        lines.push(`    ${flagName(c)}: ${w.lengths(c, x) ?? valueText(x)}${sets}`);
+        const others = setBy
+          .filter((y) => y["choice"] === c && y["profile"] !== o?.["profile"])
+          .map((y) => String(y["profile"]));
+        const theirs =
+          others.length === 0
+            ? ""
+            : `  ${say("tree.othersSet", { count: others.length, profiles: [...others.slice(0, 3), ...(others.length > 3 ? ["…"] : [])].join(", ") })}`;
+        lines.push(`    ${flagName(c)}: ${w.lengths(c, x) ?? valueText(x)}${sets}${theirs}`);
       }
       for (const to of new Set(handed.map((h) => h["to"]))) {
         lines.push(`  from ${layerWords(to)}:`);

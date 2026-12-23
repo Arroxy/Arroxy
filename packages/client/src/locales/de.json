@@ -591,6 +591,7 @@
     "kind_missing": "Dieser Link enthält {kind, select, as_served {keine Medien} video {kein Video} audio {kein Audio} picture {kein Bild} images {keine Bilder} documents {keine Dateien} subtitles {keine Untertitel} transcript {kein Audio} other {keine Inhalte vom Typ „{kind}“}}",
     "planner_pick": "Arroxys Wahl für dieses Element",
     "beside_source": "neben der Datei, aus der es erstellt wird",
+    "subtitle_languages": "weil Untertitel ausgewählt sind",
     "built_in": "Standard des integrierten Profils",
     "offer_lacks": "das Element bietet es nicht an",
     "not_honored": "kein Downloader setzt es für dieses Element um",
@@ -602,6 +603,7 @@
     "replaced": "Ersetzt durch „{choice}“",
     "subtitles_off": "Wird nur bei aktivierten Untertiteln verwendet",
     "no_subtitles": "Das Video hat keine Untertitel",
+    "no_subtitle_languages": "Nur verwendet, wenn eine Untertitelsprache ausgewählt ist",
     "no_chapters": "Das Video hat keine Kapitel",
     "not_covered": "SponsorBlock deckt diese Website nicht ab",
     "on_a_part": "Nicht verwendet, wenn nur ein Teil des Videos heruntergeladen wird",
@@ -1599,6 +1601,7 @@
         "list_nfo": "Infodatei der Liste schreiben",
         "list_image": "Bild der Liste erstellen"
       },
+      "othersSet": "({count, plural, one {Profil {profiles} legt einen eigenen Wert fest} other {# Profile legen jeweils einen eigenen Wert fest: {profiles}}})",
       "profileSets": "(Profil {profile} legt es auch fest; Downloads damit verwenden {value})",
       "reach": "(erreicht {count, plural, one {# Download} other {# Downloads}}{stay, plural, =0 {} one {; # bleibt pausiert} other {; # bleiben pausiert}})",
       "takesNoValues": "{verb} nimmt hier diese Werte nicht an.",

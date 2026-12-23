@@ -117,8 +117,8 @@ export const Slot = annotate(
 // profile's Make this your default, a row is a value the profile gives,
 // `before` what your defaults give and `after` the profile's.  On Make
 // this your default, `stays` says the download (or the profile) keeps its
-// own value, though your defaults take it, because the layer named reads
-// another value for it.  A row the download's profile sets has none: it isn't
+// own value, though your defaults take it, because giving it up would
+// change what the download gets, or what a library type reads.  A row the download's profile sets has none: it isn't
 // offered.
 // It isn't exhaustive: a row for an attribute of a hand-picked format, or
 // from a question's draft, stays the download's own without it.
@@ -131,6 +131,7 @@ export const ChoiceChange = annotate(
     stays: opt(
       enumOf("ChangeStays", {
         type_defaults: "A library type's defaults set another value",
+        subtitles: "Given up alone, it would turn subtitles on or off",
       }),
     ),
   }),

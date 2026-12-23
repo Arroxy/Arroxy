@@ -32,15 +32,38 @@ export function DefaultsEditors() {
   const layer = useLiveLayer(s.defaults.ref, s.defaults.revision, own);
   const x = useText();
   const show = useValueText();
-  // A row the device's profile sets too reads its value, never these defaults'.
+  // A row profiles set too never reaches their downloads: the device's own
+  // profile says what it sets, the others are named.
   const notes = Object.fromEntries(
-    (s.defaults.overridden ?? []).map((o) => [
-      o.choice,
-      x.t("choices.profileSets", {
-        profile: profileNameOf(x.t, s.profiles, o.profile),
-        value: show(o.choice as Parameters<typeof show>[0], o.value),
-      }),
-    ]),
+    // An older core names only the device's own profile.
+    [
+      ...new Set(
+        [...(s.defaults.setBy ?? []), ...(s.defaults.overridden ?? [])].map((o) => o.choice),
+      ),
+    ].map((choice) => {
+      const own = s.defaults.overridden?.find((o) => o.choice === choice);
+      const others = (s.defaults.setBy ?? [])
+        .filter((o) => o.choice === choice && o.profile !== own?.profile)
+        .map((o) => profileNameOf(x.t, s.profiles, o.profile));
+      const many = others.length > 3;
+      return [
+        choice,
+        [
+          own &&
+            x.t("choices.profileSets", {
+              profile: profileNameOf(x.t, s.profiles, own.profile),
+              value: show(own.choice as Parameters<typeof show>[0], own.value),
+            }),
+          others.length > 0 &&
+            x.t(many ? "choices.manySet" : "choices.othersSet", {
+              count: others.length,
+              names: new Intl.ListFormat(x.lang).format(many ? others.slice(0, 2) : others),
+            }),
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      ];
+    }),
   );
   const common = {
     notes,

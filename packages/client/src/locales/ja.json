@@ -591,6 +591,7 @@
     "kind_missing": "このリンクには{kind, select, as_served {メディア} video {動画} audio {音声} picture {映像} images {画像} documents {ファイル} subtitles {字幕} transcript {音声} other {{kind}}}がありません",
     "planner_pick": "Arroxy がこのアイテム用に選択",
     "beside_source": "元のファイルと同じ場所",
+    "subtitle_languages": "字幕が選択されているため",
     "built_in": "組み込みプロファイルの既定値",
     "offer_lacks": "アイテムが提供していません",
     "not_honored": "このアイテムでは、この値を適用できるダウンローダーがありません",
@@ -602,6 +603,7 @@
     "replaced": "「{choice}」に置き換えられています",
     "subtitles_off": "字幕がオンのときのみ使用",
     "no_subtitles": "この動画には字幕がありません",
+    "no_subtitle_languages": "字幕の言語を選択した場合のみ使用されます",
     "no_chapters": "この動画にはチャプターがありません",
     "not_covered": "SponsorBlock はこのサイトに対応していません",
     "on_a_part": "動画のパートだけをダウンロードするときは使用されません",
@@ -1599,6 +1601,7 @@
         "list_nfo": "リストの情報ファイルの書き出し",
         "list_image": "リストの画像の作成"
       },
+      "othersSet": "（{count, plural, =1 {プロファイル {profiles} が独自の値を設定しています} other {# 件のプロファイルが独自の値を設定しています：{profiles}}}）",
       "profileSets": "（プロファイル {profile} でも設定済み。このプロファイルでダウンロードする場合は {value} を使用）",
       "reach": "（{count, plural, other {# 件のダウンロードが対象}}{stay, plural, =0 {} other {、# 件は一時停止中のまま}}）",
       "takesNoValues": "{verb} はここではこれらの値を受け付けません。",

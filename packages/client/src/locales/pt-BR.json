@@ -591,6 +591,7 @@
     "kind_missing": "Este link não tem {kind, select, as_served {mídia} video {vídeo} audio {áudio} picture {imagem} images {imagens} documents {arquivos} subtitles {legendas} transcript {áudio} other {{kind}}}",
     "planner_pick": "a escolha do Arroxy para este item",
     "beside_source": "ao lado do arquivo de origem",
+    "subtitle_languages": "porque foram escolhidas legendas",
     "built_in": "o que o perfil integrado traz",
     "offer_lacks": "o item não oferece isso",
     "not_honored": "nenhum programa de download consegue aplicá-la a este item",
@@ -602,6 +603,7 @@
     "replaced": "Substituído por “{choice}”",
     "subtitles_off": "Usado só quando as legendas estão ativadas",
     "no_subtitles": "O vídeo não tem legendas",
+    "no_subtitle_languages": "Usado só com um idioma de legenda escolhido",
     "no_chapters": "O vídeo não tem capítulos",
     "not_covered": "O SponsorBlock não cobre este site",
     "on_a_part": "Não usado para uma parte do vídeo",
@@ -1599,6 +1601,7 @@
         "list_nfo": "Gravar o arquivo de informações da lista",
         "list_image": "Criar a imagem da lista"
       },
+      "othersSet": "({count, plural, =1 {o perfil {profiles} define seu próprio valor} one {# perfil define seu próprio valor: {profiles}} many {# de perfis definem seus próprios valores: {profiles}} other {# perfis definem seus próprios valores: {profiles}}})",
       "profileSets": "(o perfil {profile} também define isso; downloads com esse perfil usam {value})",
       "reach": "(alcança {count, plural, =1 {# download} one {# downloads} many {# de downloads} other {# downloads}}{stay, plural, =0 {} one {; # continua pausado} many {; # continuam pausados} other {; # continuam pausados}})",
       "takesNoValues": "{verb} não aceita esses valores aqui.",

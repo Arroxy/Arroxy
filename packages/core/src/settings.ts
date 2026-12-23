@@ -74,6 +74,7 @@ import { type OwnToolName, ownToolNames } from "./tools.ts";
 import { distance } from "./nearest.ts";
 import { clashKey } from "./names.ts";
 import type { EncoderNumbers } from "./media.ts";
+import { subtitlesHeld } from "./planner.ts";
 import { libraryTypes, shippedFor, shippedPlaces, STARTING_PROFILE } from "./shipped.ts";
 import { between, neighbours, type Ordered, placeIn, shippedOrder } from "./order.ts";
 import { bypasses } from "@arroxy/os/systemProxy";
@@ -423,8 +424,9 @@ const badInherit = (builtIn: BuiltIn | undefined, choices: unknown): Array<strin
 
 const profileLayerKey = (key: string) => `profile:${key}`;
 // Every defaults record, your defaults' and each library type's: what a
-// change to a device's active profile, or to that profile's choices,
-// changes, since each names the rows that profile sets too (`overridden`).
+// change to a device's active profile, or to any profile's choices or
+// whether it shows, changes, since each names the rows the device's profile
+// sets too (`overridden`) and every shown profile that sets one (`setBy`).
 export const everyDefaults: ReadonlyArray<Change> = ["", ...libraryTypes].map((key) => ({
   type: "defaults",
   key,
@@ -1510,12 +1512,7 @@ export const makeSettings = (
           if (marking && item.saved !== undefined) yield* item.saved.mark(version);
         }
         changes.push({ type: "profile", key });
-        // Every defaults record names the rows the device's profile sets too.
-        if (creating || choicesChanged) {
-          const using = yield* sql`
-            SELECT 1 FROM settings_devices WHERE active_profile = ${key} LIMIT 1`;
-          if (using.length > 0) changes.push(...everyDefaults);
-        }
+        if (choicesChanged || restoring) changes.push(...everyDefaults);
         for (const [x, ord] of respaced) {
           yield* profileRow(x, { ord });
           changes.push({ type: "profile", key: x.key });
@@ -1609,7 +1606,7 @@ export const makeSettings = (
         const user = yield* choicesNow(profileLayerKey(fromProfile));
         const rows = (yield* defaultRows(now, user)).filter((x) => !omit.has(x.choice));
         copied = Object.fromEntries(rows.map((x) => [x.choice, x.after]));
-        const given = rows.filter((x) => !x.stays);
+        const given = rows.filter((x) => x.stays === undefined);
         if (given.length > 0)
           gives = {
             key: fromProfile,
@@ -1967,7 +1964,7 @@ export const makeSettings = (
           yield* stampActive(d.id, o);
           changes.push({ type: "device", key: d.id });
         }
-        if (devices.length > 0) changes.push(...everyDefaults);
+        changes.push(...everyDefaults);
         for (const s of remembered) {
           yield* setSite(s.site, null);
           changes.push({ type: "site", key: s.site });
@@ -2372,7 +2369,9 @@ export const makeSettings = (
   // Undo gives both back, or neither.  No marker is needed, profiles being
   // versioned.  Where a library type's defaults read another value for the
   // choice, unsetting it in the profile would change what that type reads, so
-  // the profile keeps its value (`stays`) and only your defaults take it.
+  // the profile keeps its value (`stays`) and only your defaults take it, as it
+  // does a subtitle choice that would turn subtitles on or off by leaving
+  // (planner.ts, `subtitlesHeld`).
   // Every choice's key, which a row's own Make this your default leaves out
   // but its own.
   const choiceKeys = Object.keys(choiceMessages);
@@ -2383,13 +2382,15 @@ export const makeSettings = (
     Effect.gen(function* () {
       const defaults = yield* choicesNow(defaultsLayerKey());
       const values = resolveProfile(now.builtIn, user).values;
-      const typed = Object.values((yield* layers(null, yield* currentPin)).types);
+      const { types } = yield* layers(null, yield* currentPin);
+      const typed = Object.values(types);
       // An `ask` is never a row, nor is the library type, which decides which
       // library type's defaults every other choice reads.
-      return Object.entries(values)
+      const rows = Object.entries(values)
         .filter(([k, v]) => v !== "ask" && k !== "libraryType" && !same(defaults[k], v))
         .map(([k, v]) => ({
           choice: k,
+          layer: "profile",
           before:
             defaults[k] === undefined
               ? ({ source: "automatic" } as Obj)
@@ -2398,8 +2399,13 @@ export const makeSettings = (
           // The profile's own value gives way to `inherit` where a built-in
           // has one under it, else it is unset.
           unset: now.builtIn !== undefined && k in now.builtIn.values ? "inherit" : null,
-          stays: typesDiffer(typed, k, v),
+          stays: typesDiffer(typed, k, v) ? ("type_defaults" as const) : undefined,
         }));
+      const held = subtitlesHeld(
+        { defaults, types, profile: { values, builtIn: new Set() } },
+        rows,
+      );
+      return rows.map((x) => (held.has(x.choice) ? { ...x, stays: "subtitles" as const } : x));
     });
   const makeDefaultActions = (ref: Obj, _revision: string, now: ProfileNow, user: Obj) =>
     Effect.gen(function* () {
@@ -2409,7 +2415,7 @@ export const makeSettings = (
         choice: x.choice,
         before: x.before,
         after: x.after,
-        ...(x.stays ? { stays: "type_defaults" } : {}),
+        ...(x.stays === undefined ? {} : { stays: x.stays }),
       });
       // Judged again when the core writes it (`writeDefaults`), so a
       // library type's defaults set meanwhile keep the profile's value.  A
@@ -2635,13 +2641,34 @@ export const makeSettings = (
   const profileKeys = (where: Parameters<typeof profilePlaces>[0] = {}) =>
     Effect.map(profilePlaces(where), (ps) => ps.map((p) => p.key));
 
+  // What each shown profile sets, a built-in's own values included.
+  const shownProfilesSet = Effect.gen(function* () {
+    const latest = new Map(
+      (yield* sql<{ layer: string; choices: string }>`
+        SELECT layer, choices FROM settings_versions WHERE seq IN (
+          SELECT max(seq) FROM settings_versions
+          WHERE layer >= 'profile:' AND layer < 'profile;' GROUP BY layer)`).map((v) => [
+        v.layer,
+        parse(v.choices),
+      ]),
+    );
+    return (yield* allProfiles)
+      .filter((p) => p.removed === undefined)
+      .map((p) => ({
+        profile: p.key,
+        values: resolveProfile(p.builtIn, latest.get(profileLayerKey(p.key)) ?? {}).values,
+      }));
+  });
+
   // The user's defaults: global without `libraryType`, else that type's.
   // `device`: the session's, whose profile's rows over these defaults' the
   // record names: a profile sits above your defaults and every library
   // type's (ARCHITECTURE.md, Choices, profiles and settings, "Each of six
-  // layers").  It reads the device's active profile and that profile's
-  // choices, so whatever changes either announces `everyDefaults`.
-  const defaultsRecord = (libraryType?: string, device?: string) =>
+  // layers").  It reads the device's active profile and every shown
+  // profile's choices, so whatever changes those announces `everyDefaults`.
+  // `sets`: what the shown profiles set, which a reader of many records
+  // reads once (`Effect.cached`).
+  const defaultsRecord = (libraryType?: string, device?: string, sets = shownProfilesSet) =>
     Effect.gen(function* () {
       const key = defaultsLayerKey(libraryType);
       const row = yield* layerRow(key);
@@ -2658,6 +2685,15 @@ export const makeSettings = (
           if (choice in set && set[choice] !== "inherit")
             overridden.push({ choice, profile, value: set[choice] });
       }
+      const rows = Object.keys(choices);
+      const setBy =
+        rows.length === 0
+          ? []
+          : (yield* sets).flatMap(({ profile, values }) =>
+              rows.flatMap((choice) =>
+                choice in values ? [{ choice, profile, value: values[choice] }] : [],
+              ),
+            );
       return {
         _tag: "defaults",
         ref: defaultsRef(libraryType),
@@ -2672,6 +2708,7 @@ export const makeSettings = (
         ...(row?.managed_by == null ? {} : { managedBy: row.managed_by }),
         version: versionOf(latest),
         ...(overridden.length === 0 ? {} : { overridden }),
+        ...(setBy.length === 0 ? {} : { setBy }),
       };
     });
 
@@ -3205,6 +3242,7 @@ export const makeSettings = (
     profileKeys,
     profilePlaces,
     defaultsRecord,
+    shownProfilesSet,
     settingRecord,
     deviceRecord,
     deviceIds,

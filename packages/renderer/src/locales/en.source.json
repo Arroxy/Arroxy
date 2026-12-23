@@ -3037,10 +3037,22 @@
       "text": "{profile} sets its own",
       "note": "Shorter line under an option saying the selected profile sets its own value for it. {profile} is the profile's name."
     },
+    "othersSet": {
+      "text": "{count, plural, one {{names} sets its own} other {{names} set their own}}",
+      "note": "Line under one of the person's default options naming the profiles (one to three) that set their own value for it, so the default doesn't reach them. {names} is a list of profile names, {count} how many there are."
+    },
+    "manySet": {
+      "text": "{count, plural, one {# other profile sets its own} other {# other profiles set their own}}, such as {names}",
+      "note": "Line under one of the person's default options saying how many other profiles set their own value for it, so the default doesn't reach them. {names} is a list of two of their names."
+    },
     "stays": {
       "type_defaults": {
         "text": "Stays set here: your library type's defaults set another value",
         "note": "Note on a value the person saved: it stays set here because the defaults of the person's library type (e.g. music or video) give another value."
+      },
+      "subtitles": {
+        "text": "Stays set here too: without it, subtitles would turn on or off",
+        "note": "Note on a subtitle setting the person is saving to their defaults: this profile or download keeps its own value too, because giving it up would switch its subtitles on or off."
       }
     },
     "asked": {

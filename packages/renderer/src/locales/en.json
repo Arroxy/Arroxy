@@ -836,8 +836,11 @@
     "backToBuiltInHint": "Use the value built into this profile again",
     "profileSets": "{profile} sets its own: {value}",
     "profileSetsRow": "{profile} sets its own",
+    "othersSet": "{count, plural, one {{names} sets its own} other {{names} set their own}}",
+    "manySet": "{count, plural, one {# other profile sets its own} other {# other profiles set their own}}, such as {names}",
     "stays": {
-      "type_defaults": "Stays set here: your library type's defaults set another value"
+      "type_defaults": "Stays set here: your library type's defaults set another value",
+      "subtitles": "Stays set here too: without it, subtitles would turn on or off"
     },
     "asked": {
       "all": "all asked",

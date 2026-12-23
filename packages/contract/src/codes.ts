@@ -2626,6 +2626,10 @@ export const reasons = {
   library_type: c("choice", "What {libraryType} ships", { libraryType: LibraryType.strict }),
   planner_pick: c("choice", "Arroxy's pick for this item"),
   built_in: c("choice", "What the built-in profile ships"),
+  // `extras.subtitles`, on with no switch set.
+  subtitle_languages: c("choice", "Subtitles are picked in {layer}", {
+    layer: LayerCode.strict,
+  }),
   offer_lacks: c("choice", "The item doesn't offer it"),
   not_honored: c("choice", "No downloader honors it for this item"),
   // Known to this core, not acted on yet: no value, so no client shows one.
@@ -2684,6 +2688,7 @@ export const inactive = {
   replaced: e("Replaced by {choice}", { choice: ChoiceKey.strict }),
   subtitles_off: e("Used only while subtitles are embedded or saved as files"),
   no_subtitles: e("The item has no subtitles"),
+  no_subtitle_languages: e("Used only with a subtitle language picked"),
   no_chapters: e("The item has no chapters"),
   not_covered: e("SponsorBlock doesn't cover this site"),
   on_a_part: e("Not used for a part of the item"),

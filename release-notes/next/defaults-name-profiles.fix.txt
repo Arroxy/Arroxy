@@ -1,0 +1,1 @@
+Your defaults now name the profiles that set their own value, so you can see which downloads a default doesn't change.

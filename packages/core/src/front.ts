@@ -4286,8 +4286,9 @@ export const makeFront = (deps: {
           undefined,
           ...libraryTypes,
         ];
+        const sets = yield* Effect.cached(settings.shownProfilesSet);
         const records = yield* Effect.forEach(types, (t) =>
-          Effect.map(settings.defaultsRecord(t), (r) => [t, r] as const),
+          Effect.map(settings.defaultsRecord(t, session.device, sets), (r) => [t, r] as const),
         );
         return yield* pageOf(
           placedIn(

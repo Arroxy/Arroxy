@@ -779,6 +779,73 @@ const languagesOf = (l: Draft, k?: More) =>
     []
   ).map((t) => t.language);
 
+// Where a video's subtitles go: beside it as files, inside it, both, or none.
+const placesOf = (l: Draft) => {
+  const s = extra({ ...l, add: { kind: "video", ...l.add } }).subtitles;
+  return s === undefined
+    ? "none"
+    : [s.files && "files", s.embed && "inside"].filter(Boolean).join();
+};
+const profileOf = (values: Record<string, unknown>) => ({ values, builtIn: new Set<string>() });
+const german = { "subtitles.languages": ["de"] };
+const off = { "extras.subtitles": false, "embed.subtitles": false };
+
+describe("naming subtitle languages turns subtitles on", () => {
+  it.each<[string, Draft, string]>([
+    ["nobody names any", {}, "none"],
+    ["the profile names them", { profile: profileOf(german) }, "files"],
+    ["the download names exact tracks", { add: { "subtitles.tracks": [deAuto.id] } }, "files"],
+    // A switch set where they are named, or above, holds.
+    ["the same layer switches them off", { profile: profileOf({ ...german, ...off }) }, "none"],
+    [
+      "the download only wants them inside",
+      { profile: profileOf(german), add: { "embed.subtitles": true } },
+      "inside",
+    ],
+    // An answer shown files on, which leaves them so and also puts them inside.
+    [
+      "an answer puts them inside and leaves the files its profile's German turned on",
+      {
+        profile: profileOf(german),
+        add: { "embed.subtitles": true, "extras.subtitles": "accepted" },
+      },
+      "files,inside",
+    ],
+    // One set below gives way, as any value below does.
+    [
+      "the profile switches them off, the download names German",
+      { profile: profileOf(off), add: german },
+      "files",
+    ],
+    // None is a value too.
+    [
+      "the download names none",
+      { profile: profileOf(german), add: { "subtitles.languages": [] } },
+      "none",
+    ],
+    // What a started step recorded is no choice of the person's.
+    [
+      "the profile switches them off, a started step recorded German",
+      { profile: profileOf(off), started: german },
+      "none",
+    ],
+  ])("%s", (_, l, where) => {
+    expect(placesOf(l)).toBe(where);
+  });
+
+  // A save writes the rows into one layer, where a switch the profile holds
+  // would beat the languages the download named over it.
+  it("a save of German named over a profile with subtitles off gives subtitles where it is saved", () => {
+    const beneath = { profile: profileOf(off) };
+    const saved = Object.fromEntries(
+      changes({ add: german }, layers(beneath), subtitled, known({ language: "en-US" })).map(
+        (r) => [r.choice, r.after],
+      ),
+    );
+    expect(placesOf({ profile: profileOf({ ...off, ...saved }) })).toBe("files");
+  });
+});
+
 describe("subtitles", () => {
   it.each([
     // A base code takes every regional variant, each by its full code.

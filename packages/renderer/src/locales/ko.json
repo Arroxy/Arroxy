@@ -837,8 +837,11 @@
     "backToBuiltInHint": "이 프로필에 기본 제공되는 값을 다시 사용합니다",
     "profileSets": "{profile}에서 자체 설정: {value}",
     "profileSetsRow": "{profile}에서 자체 설정",
+    "othersSet": "{count, plural, other {{names}에서 자체 설정}}",
+    "manySet": "{count, plural, other {다른 프로필 #개에서 자체 설정}}(예: {names})",
     "stays": {
-      "type_defaults": "라이브러리 유형의 기본값이 다르므로 여기서 설정한 값을 유지합니다"
+      "type_defaults": "라이브러리 유형의 기본값이 다르므로 여기서 설정한 값을 유지합니다",
+      "subtitles": "여기서 설정한 값도 유지합니다. 이 값이 없으면 자막이 켜지거나 꺼집니다"
     },
     "asked": {
       "all": "시작 시 모두 질문",
