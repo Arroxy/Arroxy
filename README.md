@@ -351,6 +351,10 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 
 </details>
 
+#### 💻 Not just another yt-dlp wrapper
+
+Most download apps are a window that types a yt-dlp command for you. Arroxy isn't. A yt-dlp command runs once and is gone. Arroxy keeps every download in one queue that survives a restart, and the app, the `arroxy` command and your AI agent all share it. It spaces out requests so sites are less likely to block you, and waits and tries again by itself when they do. It hands a link to gallery-dl when yt-dlp can't read it, and it knows what you've already downloaded. When something fails, it tells you why and how to fix it, instead of leaving you with a wall of text. You get the same thousands of sites, without learning a page of flags.
+
 ## <a id="install"></a>📥 Install
 
 | System | Download |
