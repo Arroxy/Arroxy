@@ -497,8 +497,9 @@ export const explore = (opts: {
     // A page never keeps the user on it by asking whether to leave.
     wc.on("will-prevent-unload", (e) => e.preventDefault());
     wc.setWindowOpenHandler(({ url, disposition }) => {
-      if (!web(url) || disposition === "background-tab") return { action: "deny" };
-      // A tab opens in Explore itself; a popup, such as a site's "sign in
+      if (!web(url)) return { action: "deny" };
+      // A tab, a middle or Ctrl click's too, opens in the page it was asked
+      // from, since Explore has no tabs; a popup, such as a site's "sign in
       // with" window, opens as one, so it can answer the page that opened it.
       if (disposition !== "new-window") {
         void wc.loadURL(url);
