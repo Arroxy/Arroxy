@@ -1,7 +1,7 @@
-// The README's screenshots and its share card, made from the window the app
-// ships: the `readme` and `readme-asks` dev scenarios (@arroxy/dev/scenarios),
-// each on its own daemon and fixture site, offline, its window opened
-// headless (shots.ts).
+// The README's screenshots and its share card, all but the two boxes at its top
+// (readme-ways.ts), made from the window the app ships: the `readme` and
+// `readme-asks` dev scenarios (@arroxy/dev/scenarios), each on its own daemon
+// and fixture site, offline, its window opened headless (shots.ts).
 //
 // Each shot is in light and dark (docs/readme/<shot>-<theme>.webp, lossy
 // WebP), which GitHub shows by the reader's theme through <picture>, dark
@@ -43,6 +43,8 @@ import { readme, readmeAsked } from "@arroxy/dev/catalog";
 import { shippedLanguages } from "@arroxy/client/language";
 import { launch } from "../test/screens/window.ts";
 import {
+  AGENTS_SIZE,
+  agentsScreen,
   askedAt,
   chaptersPicked,
   choose,
@@ -64,6 +66,7 @@ import {
   over,
   pointAway,
   row,
+  savePicture,
   type Scheme,
   schemes,
   scrolledTo,
@@ -73,7 +76,6 @@ import {
   take,
   takeAll,
   type Up,
-  webp,
   withWindow,
 } from "./shots.ts";
 import { show } from "./catalog/sheet.ts";
@@ -87,7 +89,6 @@ const SLOGAN = ["Paste a link,", "or just browse."] as const;
 // Under 768 pixels a question or an open download has the whole window, and
 // at this width the README shows the window at nearly its own size.
 const windowSize = { width: 766, height: 740 };
-const QUALITY = 0.85;
 
 // The app's narrowest window: the card's front window, and the shortcut
 // picture's row, so it fits beside the keys.
@@ -297,6 +298,7 @@ const shots: Record<string, Shot> = {
       };
     },
   },
+  agents: { size: AGENTS_SIZE, to: agentsScreen },
   explore: { size: { width: EXPLORE_WIDTH, height: 740 }, to: explore },
   perItem: { to: profilePerLesson },
   // Wide enough for the links beside its choices in every language.
@@ -449,14 +451,8 @@ try {
     );
   else {
     const taken = Object.entries(shots).filter(([n]) => wanted(n));
-    const save = async (name: string, scheme: Scheme, language: string, png: Buffer) => {
-      const folder = language === "en" ? out : path.join(out, language);
-      const file = path.join(folder, `${name}-${scheme}.webp`);
-      fs.mkdirSync(folder, { recursive: true });
-      fs.writeFileSync(file, await webp(browser, png, QUALITY));
-      const kB = Math.round(fs.statSync(file).size / 1024);
-      console.log(`${path.relative(process.cwd(), file)}  ${kB} kB`);
-    };
+    const save = (name: string, scheme: Scheme, language: string, png: Buffer) =>
+      savePicture(browser, name, scheme, language, png);
     const look = { size: windowSize, save };
     if (english)
       await takeAll(browser, taken, {

@@ -1,0 +1,140 @@
+<!doctype html>
+<!-- One of the README's two boxes at its top: a way to get a video with
+     Arroxy. readme-ways.ts fills the {{…}} slots and opens it on the window's
+     server, so the app's stylesheet gives it the app's colours and font in the
+     reader's theme. Its corners stand on nothing. GitHub shows it at little more
+     than half its width, so its words are large. -->
+<html lang="{{LANG}}" dir="{{DIR}}">
+  <head>
+    <meta charset="utf-8" />
+    {{CSS}}
+    <script>
+      document.documentElement.classList.toggle(
+        "dark",
+        matchMedia("(prefers-color-scheme: dark)").matches,
+      );
+    </script>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: transparent;
+      }
+      .box {
+        box-sizing: border-box;
+        width: 720px;
+        height: 570px;
+        padding: 30px 34px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        border-radius: 22px;
+        background: var(--card);
+        color: var(--foreground);
+        font:
+          400 21px/1.4 "Inter Variable",
+          system-ui,
+          sans-serif;
+      }
+      h2 {
+        margin: 0;
+        font-size: 33px;
+        line-height: 1.15;
+        font-weight: 650;
+      }
+      p {
+        margin: 0;
+      }
+      .line {
+        margin-top: -6px;
+        color: var(--muted-foreground);
+      }
+      .window {
+        flex: none;
+        width: 100%;
+        border-radius: 12px;
+        box-shadow: 0 14px 34px #0003;
+      }
+      .request {
+        align-self: flex-end;
+        max-width: 90%;
+        padding: 13px 19px;
+        border-radius: 20px;
+        border-end-end-radius: 5px;
+        background: var(--primary);
+        color: var(--primary-foreground);
+        font-weight: 500;
+      }
+      .used {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: var(--muted-foreground);
+        font-size: 18px;
+      }
+      .used::before {
+        content: "";
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: #2fa36b;
+      }
+      .films {
+        margin: 0;
+        padding: 12px;
+        display: grid;
+        gap: 10px;
+        list-style: none;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background: var(--background);
+      }
+      .films li {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        min-width: 0;
+      }
+      .films img {
+        flex: none;
+        width: 82px;
+        height: 46px;
+        object-fit: cover;
+        border-radius: 7px;
+      }
+      .films b {
+        display: block;
+        font-size: 18px;
+        font-weight: 550;
+        line-height: 1.3;
+      }
+      .films small {
+        display: block;
+        font-size: 15px;
+        line-height: 1.3;
+        color: var(--muted-foreground);
+      }
+      .agents {
+        margin-top: auto;
+        display: flex;
+        gap: 22px;
+        color: var(--muted-foreground);
+        font-size: 18px;
+      }
+      .agents span {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .agents svg {
+        width: 24px;
+        height: 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="box">{{BOX}}</div>
+  </body>
+</html>

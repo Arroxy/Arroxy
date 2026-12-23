@@ -25,6 +25,7 @@ import { corePath } from "./core.ts";
 import { BUTTONS, framed, type Side } from "./frame.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
+const README = fileURLToPath(new URL("../../../docs/readme", import.meta.url));
 
 export const schemes = ["light", "dark"] as const;
 export type Scheme = (typeof schemes)[number];
@@ -350,6 +351,22 @@ export const webp = async (b: Browser, png: Buffer, quality: number) => {
   } finally {
     await page.close();
   }
+};
+
+/** Saves a picture of the README's as docs/readme/<name>-<scheme>.webp, a translation's in its language's folder there. */
+export const savePicture = async (
+  b: Browser,
+  name: string,
+  scheme: Scheme,
+  language: string,
+  png: Buffer,
+) => {
+  const file = path.join(README, language === "en" ? "" : language, `${name}-${scheme}.webp`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, await webp(b, png, 0.85));
+  console.log(
+    `${path.relative(process.cwd(), file)}  ${Math.round(fs.statSync(file).size / 1024)} kB`,
+  );
 };
 
 // Answers Not now to the ask for feedback, which the `readme` scenario's

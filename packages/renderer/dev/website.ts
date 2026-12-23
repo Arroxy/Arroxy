@@ -16,6 +16,8 @@ import { buildRenderer } from "@arroxy/dev/app";
 import { readmeAsked } from "@arroxy/dev/catalog";
 import { launch } from "../test/screens/window.ts";
 import {
+  AGENTS_SIZE,
+  agentsScreen,
   askedAt,
   chaptersPicked,
   editorGroup,
@@ -54,6 +56,7 @@ const shots: Record<string, Shot> = {
   "downloading-in-parallel": { size: { width: 640, height: 730 }, to: async () => {} },
   "profile-editor": { size: { width: 766, height: 800 }, to: profileEditor },
   "per-item-playlist-profiles": { to: profilePerLesson },
+  agents: { size: AGENTS_SIZE, to: agentsScreen },
   "8k-hdr-video": {
     scenario: "readme-asks",
     size: { width: 766, height: 640 },

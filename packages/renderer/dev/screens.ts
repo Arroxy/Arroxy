@@ -188,3 +188,12 @@ export const chaptersPicked = async (p: Page) => {
     return lights();
   };
 };
+
+/** Agents: the apps a click adds Arroxy to, and the prompt for a coding agent. */
+export const agentsScreen = async (p: Page) => {
+  await sidebar(p).getByRole("button", { name: "Agents" }).first().click();
+  await p.locator('[data-found="Coding agents"]').waitFor();
+  await pointAway(p);
+};
+/** The window for `agentsScreen`, down to the row after both. */
+export const AGENTS_SIZE = { width: 766, height: 470 };
