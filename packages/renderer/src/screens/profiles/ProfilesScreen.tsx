@@ -53,7 +53,7 @@ import { Page } from "@/components/page";
 import { type Action, type Profile, type ProfileGroup, type WriteReport, useStore } from "@/store";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { type Draft } from "@/screens/choices/ChoiceEditor";
+import { type Draft } from "@/view/choices";
 import { makeAllDefaults, makeRows, savedToast, takenIn } from "@/view/makeDefault";
 import { useEdit } from "@/view/edit";
 import { unsaved, unsavedIn, unsavedToast } from "@/view/refused";
@@ -506,7 +506,10 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
                 {x.t("profiles.sites", { count: sites.length, sites: sitesText })}
               </p>
             ) : null}
-            <ProfileEditor key={p.ref.key} p={p} />
+            {/* The page's padding, for the row that stays at its very top. */}
+            <div className="contents [--page-pad:1.5rem]">
+              <ProfileEditor key={p.ref.key} p={p} />
+            </div>
             <p className="text-xs text-muted-foreground">{x.t("profiles.versions")}</p>
           </div>
         </div>

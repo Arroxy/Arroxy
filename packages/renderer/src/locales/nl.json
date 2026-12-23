@@ -781,17 +781,11 @@
       "library": "Bibliotheek",
       "torrents": "Torrents"
     },
-    "changed": "· {count} gewijzigd",
-    "all": "Alle opties tonen: afspeellijsten, beeld, audio, bestandstypen, extra's, SponsorBlock, bibliotheek, torrents",
-    "fewer": "Minder opties tonen",
     "loading": "Keuzes worden geladen",
-    "loadingMore": "Meer keuzes worden geladen",
     "unknown": "Arroxy kon niet bepalen wat je niet-ingestelde keuzes opleveren, dus voorlopig tonen ze Automatisch.",
     "askAgain": "Opnieuw vragen",
     "automatic": "Automatisch",
-    "changedHere": "Hier gewijzigd",
     "unapplied": "Nog niet toegepast: {source}",
-    "undo": "Wijziging in {name} ongedaan maken",
     "from": "Uit {name}",
     "builtInto": "Ingebouwd in {name}",
     "overrides": "Vervangt {source}: {value}",
@@ -811,7 +805,7 @@
       }
     },
     "mixed": "Verschilt per link",
-    "automaticPending": "Automatisch",
+    "automaticPending": "Automatisch: wordt bepaald zodra Arroxy de link heeft opgezocht",
     "use": "{source}: {value}",
     "source": {
       "automatic": "Automatisch",
@@ -858,8 +852,6 @@
       "subtitles": "Blijft ook hier ingesteld: zonder deze waarde zou de ondertiteling worden in- of uitgeschakeld"
     },
     "asked": {
-      "all": "alles nog te vragen",
-      "some": "{count, number} nog te vragen",
       "hint": "Je antwoord op de vraag voor deze download: het wordt verstuurd wanneer je Downloaden kiest. Andere rijen wijzigen de download meteen.",
       "suggestedWhy": "Gevraagd · voorgesteld: {why}",
       "suggestedBuiltInto": "Gevraagd · voorgesteld: ingebouwd in {name}",
@@ -914,7 +906,33 @@
     "keptMany": "{count} keuzes die niet op deze soort van toepassing zijn, blijven bewaard voor andere soorten downloads.",
     "keptShow": "Weergeven",
     "keptHide": "Verbergen",
-    "appliesTo": "Werkt bij downloads van het type {kinds}"
+    "appliesTo": "Werkt bij downloads van het type {kinds}",
+    "allChoices": "Alle keuzes",
+    "alsoSet": "Ook ingesteld:",
+    "alsoMore": "en nog {count}",
+    "asksMore": "Sommige hiervan worden ook gevraagd en zijn al ingevuld.",
+    "sectionsMore": "{names} en meer",
+    "moreFor": "Meer voor {name}",
+    "undoThis": "Deze wijziging ongedaan maken",
+    "backToSuggestion": "Terug naar het voorstel",
+    "exactTracks": "De gekozen sporen",
+    "videosOnly": "Video's, geen Shorts",
+    "bySwitches": "Volgens de ondertitelingskeuzes onder “Alle keuzes”",
+    "tickInstead": "Nu: {value}. Vink iets aan om hier zelf te kiezen.",
+    "pickLanguages": "Of vink talen aan:",
+    "panelHint": {
+      "filter": {
+        "tab": "Vink aan wat je van een kanaal wilt downloaden. “Automatisch” neemt de video's en slaat Shorts, livestreams en afspeellijsten over."
+      }
+    },
+    "subtitlesWhere": "Onder “Alle keuzes” bepaal je of de ondertiteling naast de video komt, erin of allebei.",
+    "tag": {
+      "asked": "Vraag",
+      "profile": "Jouw wijziging",
+      "download": "Deze download",
+      "downloads": "Deze downloads"
+    },
+    "any": "Alle"
   },
   "details": {
     "stepOf": "{n} van {count}",
@@ -2275,7 +2293,6 @@
     "alsoLabel": "Ook toegepast op de kopie",
     "from": "Uit {layer}",
     "turnOff": "Uitzetten",
-    "moreChoices": "Meer keuzes",
     "pass": {
       "cut": "Knipt een fragment uit",
       "audio": "Bewaart alleen de audio",

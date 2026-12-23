@@ -997,7 +997,7 @@
       "soundTracks": "Pistes audio",
       "itemOrList": "Une vidéo qui fait partie d'une liste",
       "subtitles": {
-        "languages": "Langues des sous-titres",
+        "languages": "Sous-titres",
         "sources": "Origine des sous-titres",
         "format": "Format des sous-titres",
         "place": "Emplacement des fichiers de sous-titres",

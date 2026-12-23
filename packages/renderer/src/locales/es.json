@@ -781,17 +781,11 @@
       "library": "Biblioteca",
       "torrents": "Torrents"
     },
-    "changed": "· cambios: {count}",
-    "all": "Mostrar todas las opciones: listas de reproducción, imagen, audio, tipos de archivo, extras, SponsorBlock, biblioteca, torrents",
-    "fewer": "Mostrar menos opciones",
     "loading": "Cargando opciones",
-    "loadingMore": "Cargando más opciones",
     "unknown": "Arroxy no pudo determinar qué valores tendrán las opciones que no definiste, así que por ahora muestran Automático.",
     "askAgain": "Volver a preguntar",
     "automatic": "Automático",
-    "changedHere": "Cambiado aquí",
     "unapplied": "Aún no aplicado: {source}",
-    "undo": "Deshacer el cambio en {name}",
     "from": "De {name}",
     "builtInto": "Integrado en {name}",
     "overrides": "Sustituye a {source}: {value}",
@@ -811,7 +805,7 @@
       }
     },
     "mixed": "Varía según el enlace",
-    "automaticPending": "Automático",
+    "automaticPending": "Automático: se decide cuando Arroxy consulte el enlace",
     "use": "{source}: {value}",
     "source": {
       "automatic": "Automático",
@@ -858,8 +852,6 @@
       "subtitles": "Este valor también se conserva aquí: sin él, los subtítulos se activarían o se desactivarían"
     },
     "asked": {
-      "all": "todas por preguntar",
-      "some": "{count, number} por preguntar",
       "hint": "Tu respuesta a la pregunta de esta descarga: se envía cuando eliges Descargar. Las demás filas cambian la descarga al momento.",
       "suggestedWhy": "Se pregunta · sugerencia: {why}",
       "suggestedBuiltInto": "Se pregunta · sugerencia: valor integrado en {name}",
@@ -914,7 +906,33 @@
     "keptMany": "{count} opciones que no se aplican a este tipo se conservan para otros tipos de descarga.",
     "keptShow": "Mostrar",
     "keptHide": "Ocultar",
-    "appliesTo": "Se aplica cuando la descarga es de tipo {kinds}"
+    "appliesTo": "Se aplica cuando la descarga es de tipo {kinds}",
+    "allChoices": "Todas las opciones",
+    "alsoSet": "También definidas:",
+    "alsoMore": "+{count} más",
+    "asksMore": "Algunas de estas también se preguntan, ya con un valor sugerido.",
+    "sectionsMore": "{names} y más",
+    "moreFor": "Más acciones para {name}",
+    "undoThis": "Deshacer este cambio",
+    "backToSuggestion": "Volver a la sugerencia",
+    "exactTracks": "Las pistas elegidas",
+    "videosOnly": "Videos, sin Shorts",
+    "bySwitches": "Según las opciones de subtítulos en «Todas las opciones»",
+    "tickInstead": "Ahora: {value}. Marca casillas para elegir aquí en su lugar.",
+    "pickLanguages": "O marca idiomas:",
+    "panelHint": {
+      "filter": {
+        "tab": "Marca qué descargar de un canal. Automático descarga sus videos y excluye los Shorts, las transmisiones en vivo y las listas de reproducción."
+      }
+    },
+    "subtitlesWhere": "En «Todas las opciones» se elige si van junto al video, dentro de él o en ambos lugares.",
+    "tag": {
+      "asked": "Se pregunta",
+      "profile": "Tu cambio",
+      "download": "Esta descarga",
+      "downloads": "Estas descargas"
+    },
+    "any": "Cualquiera"
   },
   "details": {
     "stepOf": "{n} de {count}",
@@ -2275,7 +2293,6 @@
     "alsoLabel": "También se aplica a la copia",
     "from": "De {layer}",
     "turnOff": "Desactivar",
-    "moreChoices": "Más opciones",
     "pass": {
       "cut": "Recorta una sección",
       "audio": "Conserva solo el audio",

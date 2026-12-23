@@ -6264,14 +6264,13 @@
       "back": "Videos in a list"
     },
     "value.ChoiceKey.subtitles.languages": {
-      "hash": "d93ee766cf8ee7cd",
-      "meaning": "08a636d8c07a552e",
+      "hash": "461a1d36bbfc74ff",
+      "meaning": "5a31f7e55c54fec8",
       "terms": {
-        "subtitles": "字幕",
-        "language": "語言"
+        "subtitles": "字幕"
       },
       "review": "ok",
-      "back": "Subtitle languages"
+      "back": "Subtitles"
     },
     "value.ChoiceKey.subtitles.sources": {
       "hash": "5750ce0412749ed1",
@@ -17746,30 +17745,6 @@
       "review": "ok",
       "back": "Torrents"
     },
-    "choices.changed": {
-      "hash": "c0284ddb520bac6f",
-      "meaning": "4357a91f44aaff1c",
-      "review": "ok",
-      "back": "· {count} changed"
-    },
-    "choices.all": {
-      "hash": "c4f5bc064800f303",
-      "meaning": "9e3d51289a83aca4",
-      "terms": {
-        "playlist": "播放清單",
-        "sound": "音訊",
-        "picture": "畫面",
-        "library": "媒體櫃"
-      },
-      "review": "ok",
-      "back": "Show all options: playlists, picture, audio, file type, extras, SponsorBlock, library and torrents"
-    },
-    "choices.fewer": {
-      "hash": "5098086a0e7c0e53",
-      "meaning": "6c910c6b2bdba1bd",
-      "review": "ok",
-      "back": "Show fewer options"
-    },
     "choices.loading": {
       "hash": "25c15b0eeba09cb8",
       "meaning": "a85dd99dbd3e5863",
@@ -17778,15 +17753,6 @@
       },
       "review": "ok",
       "back": "Loading options"
-    },
-    "choices.loadingMore": {
-      "hash": "5ab3097ade4d88b1",
-      "meaning": "370749ee2cdbbfd5",
-      "terms": {
-        "choice": "選項"
-      },
-      "review": "ok",
-      "back": "Loading more options"
     },
     "choices.unknown": {
       "hash": "4501fee300e52279",
@@ -17809,23 +17775,11 @@
       "review": "ok",
       "back": "Automatic"
     },
-    "choices.changedHere": {
-      "hash": "124f7e4232392206",
-      "meaning": "ce3ce65d5e9ea952",
-      "review": "ok",
-      "back": "Changed here"
-    },
     "choices.unapplied": {
       "hash": "1afb292c75acd631",
       "meaning": "0f4076ecded039c4",
       "review": "ok",
       "back": "Not applied yet: {source}"
-    },
-    "choices.undo": {
-      "hash": "e8813f7dbcdc80df",
-      "meaning": "54d1fd3bbd39d2cd",
-      "review": "ok",
-      "back": "Undo the change to {name}"
     },
     "choices.from": {
       "hash": "2444bb8f6ce60968",
@@ -17913,10 +17867,13 @@
       "back": "Varies by link"
     },
     "choices.automaticPending": {
-      "hash": "2e1d734dac52e1e2",
-      "meaning": "c17e15cda82a771a",
+      "hash": "01154aa209f0a31b",
+      "meaning": "ef72652fdeec976e",
+      "terms": {
+        "link": "連結"
+      },
       "review": "ok",
-      "back": "Automatic"
+      "back": "Automatic: decided after Arroxy looks up the link."
     },
     "choices.use": {
       "hash": "e5a7e0a50a8d933e",
@@ -18153,18 +18110,6 @@
       "review": "ok",
       "back": "Still set here: the default value you set for this library type is different.",
       "polished": true
-    },
-    "choices.asked.all": {
-      "hash": "ea6119cd3fd61c97",
-      "meaning": "de570dd4aa523c27",
-      "review": "ok",
-      "back": "Ask all"
-    },
-    "choices.asked.some": {
-      "hash": "7d127aaf86258233",
-      "meaning": "3b9c4cec9293803d",
-      "review": "ok",
-      "back": "Ask about {count} choices"
     },
     "choices.asked.hint": {
       "hash": "9f1b3289b3bd7b6f",
@@ -26273,15 +26218,6 @@
       "review": "ok",
       "back": "Turn off"
     },
-    "actionPane.moreChoices": {
-      "hash": "2dd8eceb33c1d148",
-      "meaning": "ba84dc82796b2284",
-      "terms": {
-        "choice": "選項"
-      },
-      "review": "ok",
-      "back": "More choices"
-    },
     "actionPane.pass.cut": {
       "hash": "78c5b85c0f2ee895",
       "meaning": "48d4ef0e157b8bd7",
@@ -28343,6 +28279,162 @@
       "meaning": "3721dc2004109eb8",
       "review": "ok",
       "back": "A theme cannot load any content from the internet, and one click turns it off"
+    },
+    "choices.allChoices": {
+      "hash": "6ea456fe2cf0e317",
+      "meaning": "049018d10106e11a",
+      "terms": {
+        "choice": "選項"
+      },
+      "review": "ok",
+      "back": "All choices"
+    },
+    "choices.alsoSet": {
+      "hash": "38b0e9b7a351c507",
+      "meaning": "65d1987f521deb91",
+      "review": "ok",
+      "back": "Also already set:",
+      "notes": "「另外設定了：」 sounds more natural before a list."
+    },
+    "choices.alsoMore": {
+      "hash": "62efecc6d72d98b5",
+      "meaning": "85a742999e7074cc",
+      "review": "ok",
+      "back": "{count} more items"
+    },
+    "choices.asksMore": {
+      "hash": "403e46d6107148d4",
+      "meaning": "72309f8bc10cd573",
+      "review": "ok",
+      "back": "Some of these options also need your confirmation and have been filled in for you."
+    },
+    "choices.sectionsMore": {
+      "hash": "1819e038b58a02a7",
+      "meaning": "edb35862acf33c93",
+      "review": "ok",
+      "back": "{names} and others"
+    },
+    "choices.moreFor": {
+      "hash": "9edd4183a6296b09",
+      "meaning": "2d62ec632b913d33",
+      "review": "ok",
+      "back": "More actions for {name}"
+    },
+    "choices.undoThis": {
+      "hash": "c7106e2b7c5f8c44",
+      "meaning": "fb5b5a15d1b4e530",
+      "review": "ok",
+      "back": "Undo this change"
+    },
+    "choices.backToSuggestion": {
+      "hash": "172a686478a2be7a",
+      "meaning": "99eb75c37539603e",
+      "review": "ok",
+      "back": "Restore the suggested value",
+      "notes": "Use 「回到建議值」 for a more idiomatic short action."
+    },
+    "choices.exactTracks": {
+      "hash": "ca4938f89cc47df9",
+      "meaning": "2f0268c4093aa088",
+      "terms": {
+        "track": "曲目"
+      },
+      "review": "ok",
+      "back": "The selected subtitle tracks"
+    },
+    "choices.videosOnly": {
+      "hash": "9b1315e50a4dc28d",
+      "meaning": "622598fd3531645a",
+      "terms": {
+        "video": "影片"
+      },
+      "review": "ok",
+      "back": "Videos, excluding Shorts"
+    },
+    "choices.bySwitches": {
+      "hash": "b318c29b554a045f",
+      "meaning": "5f8de0ffdb4539d4",
+      "terms": {
+        "choice": "選項",
+        "subtitles": "字幕"
+      },
+      "review": "ok",
+      "back": "Determined by the subtitle choices in “All choices.”"
+    },
+    "choices.tickInstead": {
+      "hash": "e3014f99ff36ada1",
+      "meaning": "02854909a720f69f",
+      "review": "ok",
+      "back": "Current: {value}. Tick a box to choose here instead."
+    },
+    "choices.pickLanguages": {
+      "hash": "fdb1da205193c0f7",
+      "meaning": "844c7b053a9f92f8",
+      "terms": {
+        "language": "語言"
+      },
+      "review": "ok",
+      "back": "Or tick languages:"
+    },
+    "choices.panelHint.filter.tab": {
+      "hash": "944e6471d8d7fb2e",
+      "meaning": "7d9acd8d0fdb685d",
+      "terms": {
+        "playlist": "播放清單",
+        "channel": "頻道",
+        "video": "影片",
+        "live stream": "直播"
+      },
+      "review": "ok",
+      "back": "Tick the content to get from the channel. “Automatic” takes videos, excluding Shorts, live streams and playlists."
+    },
+    "choices.subtitlesWhere": {
+      "hash": "ae05dd375ad70601",
+      "meaning": "90f0ab4a83ae9317",
+      "terms": {
+        "choice": "選項",
+        "video": "影片"
+      },
+      "review": "ok",
+      "back": "In “All choices,” you can choose whether subtitles go alongside the video, are embedded in it, or both."
+    },
+    "choices.tag.asked": {
+      "hash": "0df0873e915f5382",
+      "meaning": "3223a4a56e5f6326",
+      "review": "ok",
+      "back": "Question"
+    },
+    "choices.tag.profile": {
+      "hash": "c5424ace26a875b0",
+      "meaning": "05d873a6e6fa258c",
+      "review": "ok",
+      "back": "Your change"
+    },
+    "choices.tag.download": {
+      "hash": "206c07b60cfda0da",
+      "meaning": "6823d3eddd87a103",
+      "terms": {
+        "download": "下載"
+      },
+      "review": "ok",
+      "back": "This download",
+      "notes": "「這項下載」 reads more naturally than 「此下載」 for a single download."
+    },
+    "choices.tag.downloads": {
+      "hash": "bcff9ccb3463ac7f",
+      "meaning": "55cd05a5b7481a23",
+      "terms": {
+        "download": "下載"
+      },
+      "review": "ok",
+      "back": "These downloads",
+      "notes": "「這項下載」 reads more naturally than 「此下載」 for a single download."
+    },
+    "choices.any": {
+      "hash": "b0f126a738610f86",
+      "meaning": "fa182014c184bfd0",
+      "review": "ok",
+      "back": "Unrestricted"
     },
     "settings.section.appearance": {
       "hash": "b2b7b9b386c179c6",

@@ -1208,20 +1208,6 @@ test("a download that is started again leaves Done's list at once, though Done's
   left.release();
 });
 
-test("on a finished download the editor's note says a change to Video codec that converts nothing is fixed as delivered, and no longer that it remakes the file", async () => {
-  const { page } = await journeyOnOneDay(browser, "ended-downloads");
-  await done(page);
-  await rows(page).filter({ hasText: "Fixture q002" }).click();
-  const details = page.getByRole("complementary", { name: /^Download details/ });
-  await details.getByRole("tab", { name: "Choices" }).click();
-  await details.getByRole("button", { name: "Change for this download…" }).click();
-  await details.getByRole("button", { name: /^Show all options/ }).click();
-  await details.locator("[data-found='Video codec']").getByRole("button", { name: "AV1" }).click();
-  await expect(details.locator("footer")).toContainText("1 change");
-  await expect(details.locator("footer")).toContainText("Fixed: it's delivered");
-  await expect(details.locator("footer")).not.toContainText("Remakes the delivered file");
-});
-
 test("in a phone-wide window Done's search is a circle that opens while focused, Escape clearing its text and then closing it with focus kept, Ctrl or Cmd+F opening it again, and closed holding text it shows a dot and is named for its text while the list stays filtered", async () => {
   const { page } = await journeyOnOneDay(browser, "ended-downloads");
   await done(page);

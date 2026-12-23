@@ -52,7 +52,8 @@ export type Handed = { readonly choice: string; readonly to: string };
 /**
  * How a choice is edited: from a list of values as a menu or as a row of
  * buttons, several of them, on and off, as typed text, as a range's two
- * ends, or several languages picked from a searchable list.
+ * ends, several languages picked from a searchable list, or the subtitles:
+ * off, the download's language or languages picked.
  */
 export type Control =
   | "select"
@@ -62,7 +63,10 @@ export type Control =
   | "text"
   | "name"
   | "range"
-  | "languages";
+  | "languages"
+  | "subtitles";
+/** One layer's own values, keyed by choice, as the contract writes them. */
+export type Draft = { readonly [K in Key]?: unknown };
 /** One choice as the editor shows it. */
 export type ChoiceRow = {
   readonly key: Key;
@@ -78,7 +82,7 @@ export type ChoiceRow = {
    */
   readonly unsetReads?: ReadonlyArray<unknown>;
 };
-/** A titled group of choices; `common` ones show before "all options". */
+/** A titled group of choices. */
 export type ChoiceGroup = Group & { readonly rows: ReadonlyArray<ChoiceRow> };
 
 const text = new Set<Key>(["folder", "fileName", "filter.title"]);
@@ -122,6 +126,7 @@ const control = (key: Key): ChoiceRow => {
   if (isNamesKey(key)) return { key, control: "name", values: [] };
   if (text.has(key)) return { key, control: "text", values: [] };
   if (range) return { key, control: "range", values: [], range };
+  if (key === "subtitles.languages") return { key, control: "subtitles", values: [] };
   if (key === "filter.language") return { key, control: "languages", values: [] };
   if (severalOf(key)) {
     const unset = unsetReads[key];
@@ -190,6 +195,12 @@ type Coded = {
   readonly message: string;
   readonly params?: unknown;
 };
+type SubtitlesSaid = {
+  readonly value?: unknown;
+  readonly tracks?: boolean;
+  readonly layer: string;
+  readonly source: Source;
+};
 type Resolved = {
   readonly [k: string]:
     | {
@@ -200,6 +211,7 @@ type Resolved = {
         readonly pending?: true;
         readonly invalid?: Problem;
         readonly inactive?: Coded;
+        readonly subtitles?: SubtitlesSaid & { readonly beneath?: SubtitlesSaid };
         readonly own?: object;
         readonly beneath?: {
           readonly value?: unknown;
@@ -233,7 +245,39 @@ export type Below = {
    * core's reason: the row keeps it, for a change that makes it act again.
    */
   readonly inactive?: Coded | undefined;
+  /** On the subtitle languages alone: what the subtitles come to. */
+  readonly subtitles?: SubtitlesBelow | undefined;
 };
+
+/** Off (`"off"`), the download's language (`"auto"`), the languages, or `exactTracks`, and whose word that is. */
+type SubtitlesGot = Pick<Below, "value" | "source" | "name" | "layer">;
+/**
+ * What every choice about subtitles comes to together, as the core says it.
+ * `here`: the layer edited decides it; `beneath`, what unsetting its
+ * languages and exact tracks gives, where it names either. `read`: the
+ * languages the core read for this, so a pick it hasn't read yet shows.
+ */
+export type SubtitlesBelow = SubtitlesGot & {
+  readonly here: boolean;
+  readonly beneath?: SubtitlesGot | undefined;
+  readonly read: unknown;
+};
+/**
+ * A layer's draft with its subtitles picked as `v`, `undefined` unsetting
+ * them. The last pick holds: exact tracks picked before go, and so does a
+ * switch turned off there, which would leave languages picked after it doing
+ * nothing.
+ */
+export const withSubtitles = (draft: Draft, v: unknown): Draft => {
+  const next: Record<string, unknown> = { ...draft, "subtitles.languages": v };
+  delete next["subtitles.tracks"];
+  if (v === undefined) delete next["subtitles.languages"];
+  else if (!Array.isArray(v) || v.length)
+    for (const k of ["extras.subtitles", "embed.subtitles"]) if (next[k] === false) delete next[k];
+  return next as Draft;
+};
+/** The subtitles' value while exact tracks are picked, in place of languages. */
+export const exactTracks = "tracks";
 
 /**
  * What the choice editor shows beneath a layer, from `plan` over that layer:
@@ -255,6 +299,22 @@ export const beneathOf = (
       // A value handed to another layer is still stored here and the plan reads it as
       // set here, but it is that layer's value now: what the row inherits.
       const to = own ? handed.find((h) => h.choice === k)?.to : undefined;
+      const said = r.subtitles;
+      const got = (s: SubtitlesSaid): SubtitlesGot => ({
+        value: s.tracks ? exactTracks : s.value,
+        source: s.source,
+        name: layerName(s.layer, s.source),
+        layer: s.layer,
+      });
+      const subtitles: SubtitlesBelow | undefined = said && {
+        ...got(said),
+        here:
+          layer === null
+            ? said.layer === "add" || said.layer === "task"
+            : said.layer === layer && said.source === "set",
+        beneath: said.beneath && got(said.beneath),
+        read: r.value,
+      };
       const b = to
         ? { ...r, layer: to === "defaults" ? "defaults" : "profile", source: "set" as const }
         : own
@@ -270,12 +330,14 @@ export const beneathOf = (
             pending: own ? undefined : r.pending,
             invalid: r.invalid && { ...r.invalid, kind: "problem" as const },
             inactive: r.inactive,
+            ...(subtitles && { subtitles }),
           }
         : {
             source: "automatic",
             name: layerName("shipped"),
             invalid: r.invalid && { ...r.invalid, kind: "problem" as const },
             inactive: r.inactive,
+            ...(subtitles && { subtitles }),
           };
       return [[k, below]];
     }),

@@ -781,17 +781,11 @@
       "library": "媒体库",
       "torrents": "种子"
     },
-    "changed": "· 已更改 {count} 项",
-    "all": "显示所有选项：播放列表、画面、音频、文件类型、附加内容、SponsorBlock、媒体库、种子",
-    "fewer": "显示更少选项",
     "loading": "正在加载选项",
-    "loadingMore": "正在加载更多选项",
     "unknown": "Arroxy 无法确定你未设置的选项最终会是什么值，因此暂时显示为“自动”。",
     "askAgain": "重新询问",
     "automatic": "自动",
-    "changedHere": "已在此处更改",
     "unapplied": "尚未生效：{source}",
-    "undo": "撤销对 {name} 的更改",
     "from": "来自 {name}",
     "builtInto": "内置于 {name}",
     "overrides": "替代 {source}：{value}",
@@ -811,7 +805,7 @@
       }
     },
     "mixed": "因链接而异",
-    "automaticPending": "自动",
+    "automaticPending": "自动：Arroxy 查询链接后决定",
     "use": "{source}：{value}",
     "source": {
       "automatic": "自动",
@@ -858,8 +852,6 @@
       "subtitles": "此值也保留在这里：如果不保留该值，字幕就会开启或关闭"
     },
     "asked": {
-      "all": "全部待提问",
-      "some": "{count, number} 项待提问",
       "hint": "这是你对这项下载中提问的回答：在你选择“下载”时发送。其他行会立即更改这项下载。",
       "suggestedWhy": "已设为提问 · 建议：{why}",
       "suggestedBuiltInto": "已设为提问 · 建议：{name} 内置的值",
@@ -914,7 +906,33 @@
     "keptMany": "{count} 个对此类型无效的选项会保留，供其他类型的下载使用。",
     "keptShow": "显示",
     "keptHide": "隐藏",
-    "appliesTo": "下载类型为 {kinds} 时生效"
+    "appliesTo": "下载类型为 {kinds} 时生效",
+    "allChoices": "所有选项",
+    "alsoSet": "另已设置：",
+    "alsoMore": "另有 {count} 项",
+    "asksMore": "其中也有需要你确认的选项，已预先填好。",
+    "sectionsMore": "{names}等",
+    "moreFor": "{name} 的更多操作",
+    "undoThis": "撤销此更改",
+    "backToSuggestion": "恢复建议值",
+    "exactTracks": "所选字幕轨道",
+    "videosOnly": "视频，不含 Shorts",
+    "bySwitches": "由“所有选项”中的字幕选项决定",
+    "tickInstead": "当前：{value}。勾选即可改为在此选择。",
+    "pickLanguages": "或勾选语言：",
+    "panelHint": {
+      "filter": {
+        "tab": "勾选要从频道获取的内容。“自动”会获取视频，不含 Shorts、直播和播放列表。"
+      }
+    },
+    "subtitlesWhere": "字幕是放在视频旁、嵌入视频还是两者都要，可在“所有选项”中设置。",
+    "tag": {
+      "asked": "向你提问",
+      "profile": "你的更改",
+      "download": "这项下载",
+      "downloads": "这些下载"
+    },
+    "any": "不限"
   },
   "details": {
     "stepOf": "第 {n} 个，共 {count} 个",
@@ -2275,7 +2293,6 @@
     "alsoLabel": "副本还将经过以下处理",
     "from": "来自 {layer}",
     "turnOff": "关闭",
-    "moreChoices": "更多选项",
     "pass": {
       "cut": "截取片段",
       "audio": "只保留音频",

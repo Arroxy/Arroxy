@@ -16,7 +16,9 @@ import { Button } from "@/components/ui/button";
 import { Pane } from "@/components/pane";
 import { type Coded, useText } from "@/i18n";
 import { type Action, type Result, useResultNow, useStore } from "@/store";
-import { ChoiceEditor, type Draft, useLayerName } from "@/screens/choices/ChoiceEditor";
+import { ChoiceEditor } from "@/screens/choices/ChoiceEditor";
+import { useLayerName } from "@/screens/choices/words";
+import { type Draft } from "@/view/choices";
 import { beneathFrom, type Key } from "@/view/choices";
 import { usePlanWait } from "@/view/plan";
 import { useActionText } from "@/view/action";
@@ -27,6 +29,9 @@ import type { Range } from "@/view/part";
 
 /** The file's name, the last part of its path. */
 const fileName = (path: string) => path.split(/[\\/]/).at(-1) ?? path;
+
+// The part picker's own.
+const partKeys: ReadonlySet<Key> = new Set<Key>(["section.range", "cut"]);
 
 export function ActionPane({
   action: opened,
@@ -48,7 +53,6 @@ export function ActionPane({
   const label = useActionText();
   const layerName = useLayerName();
   const [draft, setDraft] = useState<Draft>({});
-  const [more, setMore] = useState(false);
   const [sending, setSending] = useState(false);
   const { fills, plan, shown } = actionDraft(action, draft);
   const answer = usePlanWait(plan as never);
@@ -154,72 +158,60 @@ export function ActionPane({
             }}
           />
         ) : null}
-        {first.length ? (
-          <ChoiceEditor
-            values={shown}
-            onChange={setDraft}
-            beneath={beneath}
-            only={first}
-            perInput
-          />
-        ) : null}
-        {also.length ? (
-          <section className="flex flex-col gap-2" aria-label={x.t("actionPane.alsoLabel")}>
-            <h3 className="text-xs font-medium text-muted-foreground">
-              {x.t("actionPane.alsoLabel")}
-            </h3>
-            <ul className="flex flex-col divide-y rounded-lg border">
-              {also.map((r) => {
-                const pass = x.t(`actionPane.pass.${r.row.pass}`, { defaultValue: r.row.pass });
-                return (
-                  <li
-                    key={`${r.row.pass}-${r.row.from}-${r.off}`}
-                    className="flex items-center gap-2 px-3 py-2"
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className={r.off ? "text-muted-foreground line-through" : undefined}>
-                        {pass}
-                      </span>
-                      <span className="block text-xs text-muted-foreground">
-                        {r.off
-                          ? x.t("actionPane.offHere")
-                          : x.t("actionPane.from", { layer: layerName(r.row.from) })}
-                      </span>
-                    </span>
-                    <Button
-                      size="xs"
-                      variant="outline"
-                      aria-label={x.t(
-                        r.off ? "actionPane.turnOnNamed" : "actionPane.turnOffNamed",
-                        {
-                          pass,
-                        },
-                      )}
-                      onClick={() => turn(r)}
-                    >
-                      {r.off ? x.t("actionPane.turnOn") : x.t("actionPane.turnOff")}
-                    </Button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ) : null}
-        <div>
-          <Button size="xs" variant="ghost" onClick={() => setMore(!more)} aria-expanded={more}>
-            {x.t("actionPane.moreChoices")}
-          </Button>
-        </div>
-        {more ? (
-          <ChoiceEditor
-            values={shown}
-            onChange={setDraft}
-            beneath={beneath}
-            rest={[...first, ...(part ? (["section.range", "cut"] as Array<Key>) : [])]}
-            folded
-            perInput
-          />
-        ) : null}
+        <ChoiceEditor
+          values={shown}
+          onChange={setDraft}
+          beneath={beneath}
+          lead={first}
+          perInput
+          skip={part ? partKeys : undefined}
+          between={
+            also.length ? (
+              <section className="flex flex-col gap-2" aria-label={x.t("actionPane.alsoLabel")}>
+                <h3 className="text-xs font-medium text-muted-foreground">
+                  {x.t("actionPane.alsoLabel")}
+                </h3>
+                <ul className="flex flex-col divide-y rounded-lg border">
+                  {also.map((r) => {
+                    const pass = x.t(`actionPane.pass.${r.row.pass}`, { defaultValue: r.row.pass });
+                    return (
+                      <li
+                        key={`${r.row.pass}-${r.row.from}-${r.off}`}
+                        className="flex items-center gap-2 px-3 py-2"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span
+                            className={r.off ? "text-muted-foreground line-through" : undefined}
+                          >
+                            {pass}
+                          </span>
+                          <span className="block text-xs text-muted-foreground">
+                            {r.off
+                              ? x.t("actionPane.offHere")
+                              : x.t("actionPane.from", { layer: layerName(r.row.from) })}
+                          </span>
+                        </span>
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          aria-label={x.t(
+                            r.off ? "actionPane.turnOnNamed" : "actionPane.turnOffNamed",
+                            {
+                              pass,
+                            },
+                          )}
+                          onClick={() => turn(r)}
+                        >
+                          {r.off ? x.t("actionPane.turnOn") : x.t("actionPane.turnOff")}
+                        </Button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ) : null
+          }
+        />
       </div>
     </Pane>
   );

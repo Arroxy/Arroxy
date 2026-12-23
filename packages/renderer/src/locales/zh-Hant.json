@@ -781,17 +781,11 @@
       "library": "媒體櫃",
       "torrents": "種子"
     },
-    "changed": "· 已變更 {count} 項",
-    "all": "顯示所有選項：播放清單、畫面、音訊、檔案類型、附加內容、SponsorBlock、媒體櫃、種子",
-    "fewer": "顯示較少選項",
     "loading": "正在載入選項",
-    "loadingMore": "正在載入更多選項",
     "unknown": "Arroxy 無法判斷您未設定的選項會產生什麼結果，因此暫時顯示為「自動」。",
     "askAgain": "重新詢問",
     "automatic": "自動",
-    "changedHere": "已在此變更",
     "unapplied": "尚未套用：{source}",
-    "undo": "復原對 {name} 的變更",
     "from": "來自 {name}",
     "builtInto": "內建於 {name}",
     "overrides": "取代 {source}：{value}",
@@ -811,7 +805,7 @@
       }
     },
     "mixed": "各連結不同",
-    "automaticPending": "自動",
+    "automaticPending": "自動：Arroxy 查詢連結後決定",
     "use": "{source}：{value}",
     "source": {
       "automatic": "自動",
@@ -858,8 +852,6 @@
       "subtitles": "此處也會保留設定：若不保留，字幕就會開啟或關閉"
     },
     "asked": {
-      "all": "全部詢問",
-      "some": "詢問 {count, number} 項",
       "hint": "這是您對此下載提問的回答，會在您按下「下載」時送出。其他列會立即變更下載。",
       "suggestedWhy": "詢問 · 建議：{why}",
       "suggestedBuiltInto": "詢問 · 建議：「{name}」內建",
@@ -914,7 +906,33 @@
     "keptMany": "有 {count} 個不適用於此類型的選項，會保留給其他類型的下載使用。",
     "keptShow": "顯示",
     "keptHide": "隱藏",
-    "appliesTo": "下載類型為{kinds}時生效"
+    "appliesTo": "下載類型為{kinds}時生效",
+    "allChoices": "所有選項",
+    "alsoSet": "另已設定：",
+    "alsoMore": "另有 {count} 項",
+    "asksMore": "其中也有需要您確認的選項，已預先填好。",
+    "sectionsMore": "{names}等",
+    "moreFor": "{name} 的更多操作",
+    "undoThis": "復原此變更",
+    "backToSuggestion": "恢復建議值",
+    "exactTracks": "所選字幕軌",
+    "videosOnly": "影片，不含 Shorts",
+    "bySwitches": "由「所有選項」中的字幕選項決定",
+    "tickInstead": "目前：{value}。勾選即可改為在此選擇。",
+    "pickLanguages": "或勾選語言：",
+    "panelHint": {
+      "filter": {
+        "tab": "勾選要從頻道取得的內容。「自動」會取得影片，不含 Shorts、直播和播放清單。"
+      }
+    },
+    "subtitlesWhere": "字幕要放在影片旁、嵌入影片或兩者皆要，可在「所有選項」中設定。",
+    "tag": {
+      "asked": "詢問",
+      "profile": "您的變更",
+      "download": "此下載",
+      "downloads": "這些下載"
+    },
+    "any": "不限"
   },
   "details": {
     "stepOf": "第 {n} 題，共 {count} 題",
@@ -2275,7 +2293,6 @@
     "alsoLabel": "也會套用至複本",
     "from": "來源：{layer}",
     "turnOff": "關閉",
-    "moreChoices": "更多選項",
     "pass": {
       "cut": "擷取一段",
       "audio": "只保留音訊",

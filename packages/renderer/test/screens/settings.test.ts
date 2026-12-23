@@ -10,6 +10,7 @@ import { connect } from "@arroxy/client/node/connect";
 import { type Mode, themeColours, type Tuning } from "@arroxy/client/themes";
 import type { ThemeId } from "@arroxy/contract/values";
 import { editPane, journey, routeCore, shippedShortcut } from "./journey.ts";
+import { act, openAll, rowOf } from "./rows.ts";
 import { openSettings } from "./settingsPage.ts";
 import { answer, hotkeyAsked, hotkeyPaused, installs, restartedToUpdate } from "./shell.ts";
 import { doubleClickAt, expect, expectFocus, launch, middleOf } from "./window.ts";
@@ -316,23 +317,6 @@ test("an empty count's, cookies file's or browser's field says what the core say
     "Arroxy's own",
   );
   await expect(sources.getByText("Shared key", { exact: true })).toBeVisible();
-});
-
-test("Downloads' two groups of choices, while the core hasn't said what the defaults give, are two loading regions with names of their own", async () => {
-  const { page: p, a11y } = await journey(browser, "fresh");
-  const core = await routeCore(p);
-  await p.getByRole("button", { name: "Settings" }).first().click();
-  const sections = p.getByRole("listbox", { name: "Settings sections" });
-  await expect(sections).toBeVisible();
-  const held = core.hold();
-  await sections.getByRole("option", { name: "Downloads" }).click();
-  await expect(p.getByRole("region", { name: /^Loading/ })).toHaveCount(2);
-  await a11y("Downloads' choices waiting for the core");
-  await expect(p.getByRole("region", { name: "Loading choices", exact: true })).toBeVisible();
-  await expect(p.getByRole("region", { name: "Loading more choices" })).toBeVisible();
-  held.release();
-  await expect(p.getByRole("region", { name: /^Loading/ })).toHaveCount(0);
-  await expect(p.getByRole("textbox", { name: "Speed limit" })).toBeVisible();
 });
 
 test("a theme picked before the window has its device record is kept, and applies once the record arrives", async () => {
@@ -1607,7 +1591,7 @@ test("your defaults' What to download menu starts with where its value comes fro
   const { page: p } = await journey(browser, "fresh", { width: 1280, height: 900 });
   await downloads(p);
   const kind = p.locator("[data-defaults]").getByRole("combobox", { name: "What to download" });
-  await expect(kind).toHaveText(/^Automatic: Everything/);
+  await expect(kind).toHaveText(/^Everything/);
   await kind.click();
   // The open select's own list, not Settings' list of sections.
   const menu = p.locator("[data-slot=select-content] [role=listbox]");
@@ -1661,12 +1645,7 @@ test("Settings' Downloads picks this device's profile and shows your defaults un
   await downloads(p);
   await expect(p.getByRole("button", { name: /^Profile: 1080p video/ })).toBeVisible();
   await expect(p.getByRole("heading", { name: "Your defaults" })).toBeVisible();
-  // One folder field, the first of the everyday choices, which come in the order the page promises.
   await expect(p.locator('[data-found="Folder"]')).toHaveCount(1);
-  const rows = p.locator("[data-defaults] [data-found]");
-  expect(
-    await rows.evaluateAll((r) => r.slice(0, 4).map((e) => e.getAttribute("data-found"))),
-  ).toEqual(["Folder", "What to download", "Highest quality", "Subtitle languages"]);
   // The defaults' layers end at your defaults: no profile or download layer above them.
   const defaults = p.locator("[data-defaults]");
   await expect(defaults.getByText("Your defaults (editing)")).toBeVisible();
@@ -1743,7 +1722,7 @@ test("Settings' Downloads notes a row of your defaults that this device's profil
   await p.getByRole("option", { name: "720p" }).click();
   await expect(quality).toContainText("1080p video sets its own: 1080p");
   // A row the profile leaves alone carries no such note.
-  await expect(p.locator('[data-defaults] [data-found="Subtitle languages"]')).not.toContainText(
+  await expect(p.locator('[data-defaults] [data-found="Subtitles"]')).not.toContainText(
     "sets its own",
   );
 });
@@ -1764,45 +1743,21 @@ test("Settings' picker offers no second way to edit your defaults, and edits a p
   await expect(p.getByRole("heading", { name: "Your defaults" })).toBeVisible();
 });
 
-test("Settings' Downloads folds the rest of your defaults by group, each its title alone, never a list of its choices, saying how many it has changed only once it has, opens a group that sets one, and Find opens every group it searches, and by Enter the one it goes to, that once", async () => {
-  const { page: p, a11y } = await journey(browser, "fresh");
+test("Settings' search reaches a choice of your defaults inside All choices while it is closed, Enter goes to its row, and All choices is closed again the next time", async () => {
+  const { page: p } = await journey(browser, "fresh");
   await downloads(p);
-  const fold = (title: string) =>
-    p.locator("[data-defaults] [data-slot=collapsible-trigger]", { hasText: title });
-  const subtitles = fold("Subtitles");
-  // Closed: its title alone, none of its rows, and no count while it holds no change.
-  await expect(subtitles).toHaveAttribute("aria-expanded", "false");
-  await expect(subtitles).toHaveText("Subtitles");
-  await expect(subtitles).not.toContainText("changed");
-  await expect(subtitles).not.toContainText("None set");
-  await expect(p.getByRole("group", { name: "Subtitles as separate files" })).toHaveCount(0);
-  await a11y("Settings' Downloads, the rest of your defaults folded");
-  await subtitles.click();
-  await expect(subtitles).toHaveAttribute("aria-expanded", "true");
-  await p
-    .getByRole("group", { name: "Subtitles as separate files" })
-    .getByRole("button", { name: "On" })
-    .click();
-  await expect(subtitles).toContainText("· 1 changed");
-  // A default set stays visible: its group is open in a window where nobody opened it.
-  await p.evaluate(() => localStorage.removeItem("arroxy.choices.sections"));
-  await p.reload();
-  await downloads(p);
-  await expect(fold("Subtitles")).toHaveAttribute("aria-expanded", "true");
-  await expect(fold("Subtitles")).toContainText("· 1 changed");
-  await expect(fold("Picture")).toHaveAttribute("aria-expanded", "false");
-  // Find reaches a row in a closed group.
+  const all = p
+    .locator("[data-defaults]")
+    .getByRole("button", { name: "All choices", exact: true });
+  await expect(all).toHaveAttribute("aria-expanded", "false");
   await p.getByRole("searchbox", { name: "Find a setting by its name or hint" }).fill("Frame rate");
-  await expect(fold("Picture")).toHaveAttribute("aria-expanded", "true");
   const rate = p.getByRole("combobox", { name: "Highest frame rate" });
   await expect(rate).toBeVisible();
-  // Enter goes to the row it found, in a group that is closed without the search.
   await p.keyboard.press("Enter");
-  await expect(fold("Subtitles")).toBeVisible();
   await expectFocus(p, rate, "Highest frame rate, after Enter");
   await p.getByRole("button", { name: "Profiles" }).first().click();
   await downloads(p);
-  await expect(fold("Picture")).toHaveAttribute("aria-expanded", "false");
+  await expect(all).toHaveAttribute("aria-expanded", "false");
 });
 
 test("Enter in Settings' search goes to what it found and brings it into view, however late the core says what your defaults read: a choice in a closed group, and a setting below them", async () => {
@@ -1819,7 +1774,7 @@ test("Enter in Settings' search goes to what it found and brings it into view, h
     await expect(control).toBeVisible();
     const held = core.hold();
     await p.keyboard.press("Enter");
-    await expect(p.getByRole("region", { name: /^Loading/ })).toHaveCount(2);
+    await expect(p.getByRole("region", { name: /^Loading/ })).toHaveCount(1);
     // More frames than a window needs to draw what it has.
     await p.evaluate(async () => {
       for (let i = 0; i < 20; i++) await new Promise(requestAnimationFrame);
@@ -1830,7 +1785,7 @@ test("Enter in Settings' search goes to what it found and brings it into view, h
   }
 });
 
-test("on Settings' Downloads, a profile editor's From your defaults link closes the pane onto the page's own editor of your defaults, at that choice, its group closed or not, never a second editor", async () => {
+test("on Settings' Downloads, a profile editor's From your defaults link closes the pane onto the page's own editor of your defaults, at that choice, never a second editor", async () => {
   const { page: p, scenario } = await journey(browser, "fresh");
   await Effect.runPromise(
     Effect.scoped(
@@ -1840,7 +1795,7 @@ test("on Settings' Downloads, a profile editor's From your defaults link closes 
           batch: [
             {
               ref: { _tag: "defaults" },
-              patch: { choices: { "quality.height": 720, libraryType: "music" } },
+              patch: { choices: { "quality.height": 720, "quality.frameRate": 30 } },
             },
             { ref: { _tag: "profile" }, patch: { new: true, name: "Mine", choices: {} } },
           ],
@@ -1855,39 +1810,21 @@ test("on Settings' Downloads, a profile editor's From your defaults link closes 
   await p.getByRole("button", { name: "Edit Mine" }).click();
   const mine = editPane(p);
   await expect(mine.getByRole("heading", { level: 2, name: "Mine" })).toBeVisible();
-  await mine
-    .locator('[data-found="Highest quality"]')
-    .getByRole("button", { name: "Edit your defaults" })
-    .click();
+  await act(rowOf(mine, "Highest quality"), "Edit your defaults");
   await expect(editPane(p)).toHaveCount(0);
   await expectFocus(
     p,
     p.locator('[data-defaults] [data-found="Highest quality"]').getByRole("combobox"),
     "Highest quality in the page's own defaults",
   );
-  // Closed, a search opens Library in both editors; then it is closed again on the page alone.
-  const library = p.locator("[data-defaults] [data-slot=collapsible-trigger]", {
-    hasText: /^Library/,
-  });
-  await library.click();
-  await expect(library).toHaveAttribute("aria-expanded", "false");
+  // Inside All choices too, which is open in both or in neither.
   await p.getByRole("button", { name: /^Profile: Mine/ }).click();
   await p.getByRole("button", { name: "Edit Mine" }).click();
-  await mine.locator("[data-slot=collapsible-trigger]", { hasText: /^Library/ }).waitFor();
-  await p
-    .getByRole("searchbox", { name: "Find a setting by its name or hint" })
-    .fill("Library type");
-  await p.keyboard.press("Enter");
-  const type = p.locator('[data-defaults] [data-found="Library type"]').getByRole("combobox");
-  await expectFocus(p, type, "Library type, after Enter");
-  await library.click();
-  await expect(type).toHaveCount(0);
-  await mine
-    .locator('[data-found="Library type"]')
-    .getByRole("button", { name: "Edit your defaults" })
-    .click();
+  await openAll(mine);
+  const rate = p.locator('[data-defaults] [data-found="Highest frame rate"]').getByRole("combobox");
+  await act(rowOf(mine, "Highest frame rate"), "Edit your defaults");
   await expect(editPane(p)).toHaveCount(0);
-  await expectFocus(p, type, "Library type in the page's own defaults");
+  await expectFocus(p, rate, "Highest frame rate in the page's own defaults");
 });
 
 test("Network's Torrents group lists no setting of a feature this core doesn't build, such as the incoming port", async () => {

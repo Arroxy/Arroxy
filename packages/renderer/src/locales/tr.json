@@ -781,17 +781,11 @@
       "library": "Kitaplık",
       "torrents": "Torrentler"
     },
-    "changed": "· {count} değişti",
-    "all": "Tüm seçenekleri göster: oynatma listeleri, görüntü, ses, dosya türleri, ekstralar, SponsorBlock, kitaplık, torrentler",
-    "fewer": "Daha az seçenek göster",
     "loading": "Seçenekler yükleniyor",
-    "loadingMore": "Daha fazla seçenek yükleniyor",
     "unknown": "Arroxy, ayarlamadığınız seçeneklerin hangi değeri vereceğini belirleyemedi; bu yüzden şimdilik “Otomatik” olarak gösteriliyor.",
     "askAgain": "Yeniden sor",
     "automatic": "Otomatik",
-    "changedHere": "Burada değiştirildi",
     "unapplied": "Henüz uygulanmadı: {source}",
-    "undo": "{name} seçeneğindeki değişikliği geri al",
     "from": "{name} profilinden",
     "builtInto": "{name} profilinde yerleşik",
     "overrides": "{source} yerine geçer: {value}",
@@ -811,7 +805,7 @@
       }
     },
     "mixed": "Bağlantıya göre değişir",
-    "automaticPending": "Otomatik",
+    "automaticPending": "Otomatik: Arroxy bağlantıyı sorguladıktan sonra belirlenir",
     "use": "{source}: {value}",
     "source": {
       "automatic": "Otomatik",
@@ -858,8 +852,6 @@
       "subtitles": "Bu değer burada da korunur: korunmazsa altyazılar açılır veya kapanır"
     },
     "asked": {
-      "all": "tümü sorulur",
-      "some": "{count, number} tanesi sorulur",
       "hint": "Bu indirmenin sorusuna yanıtınız: İndir'i seçtiğinizde gönderilir. Diğer satırlar indirmeyi hemen değiştirir.",
       "suggestedWhy": "Sorulur · önerilen: {why}",
       "suggestedBuiltInto": "Soruldu · önerilen: {name} profilinde yerleşik",
@@ -914,7 +906,33 @@
     "keptMany": "Bu türde etkisi olmayan {count} seçenek diğer indirme türleri için saklanır.",
     "keptShow": "Göster",
     "keptHide": "Gizle",
-    "appliesTo": "İndirme {kinds} olduğunda etkili olur"
+    "appliesTo": "İndirme {kinds} olduğunda etkili olur",
+    "allChoices": "Tüm seçenekler",
+    "alsoSet": "Ayrıca ayarlandı:",
+    "alsoMore": "ve {count} tane daha",
+    "asksMore": "Bunların bazıları da soruluyor; değerleri önceden dolduruldu.",
+    "sectionsMore": "{names} ve daha fazlası",
+    "moreFor": "{name} için diğer işlemler",
+    "undoThis": "Bu değişikliği geri al",
+    "backToSuggestion": "Önerilen değere dön",
+    "exactTracks": "Seçilen altyazı parçaları",
+    "videosOnly": "Videolar, Shorts hariç",
+    "bySwitches": "“Tüm seçenekler” altındaki altyazı seçeneklerinden",
+    "tickInstead": "Şu an: {value}. Bunun yerine burada seçmek için işaretleyin.",
+    "pickLanguages": "Veya dilleri işaretleyin:",
+    "panelHint": {
+      "filter": {
+        "tab": "Kanaldan nelerin indirileceğini işaretleyin. “Otomatik” videoları alır; Shorts, canlı yayın ve oynatma listelerini atlar."
+      }
+    },
+    "subtitlesWhere": "Videonun yanına mı, içine mi yoksa ikisine birden mi kaydedilecekleri “Tüm seçenekler” altında belirlenir.",
+    "tag": {
+      "asked": "Sorulur",
+      "profile": "Değişikliğiniz",
+      "download": "Bu indirme",
+      "downloads": "Bu indirmeler"
+    },
+    "any": "Tümü"
   },
   "details": {
     "stepOf": "{n} / {count}",
@@ -2275,7 +2293,6 @@
     "alsoLabel": "Kopyaya da uygulananlar",
     "from": "Kaynak: {layer}",
     "turnOff": "Kapat",
-    "moreChoices": "Diğer seçenekler",
     "pass": {
       "cut": "Bir aralığı keser",
       "audio": "Yalnızca sesi tutar",

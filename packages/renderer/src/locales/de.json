@@ -781,17 +781,11 @@
       "library": "Bibliothek",
       "torrents": "Torrents"
     },
-    "changed": "· {count} geändert",
-    "all": "Alle Optionen anzeigen: Playlists, Bild, Audio, Dateitypen, Extras, SponsorBlock, Bibliothek, Torrents",
-    "fewer": "Weniger Optionen anzeigen",
     "loading": "Optionen werden geladen",
-    "loadingMore": "Weitere Optionen werden geladen",
     "unknown": "Arroxy konnte nicht ermitteln, welche Werte sich aus Ihren nicht festgelegten Optionen ergeben. Daher werden sie vorerst als „Automatisch“ angezeigt.",
     "askAgain": "Erneut fragen",
     "automatic": "Automatisch",
-    "changedHere": "Hier geändert",
     "unapplied": "Noch nicht angewendet: {source}",
-    "undo": "Änderung an {name} rückgängig machen",
     "from": "Aus {name}",
     "builtInto": "In {name} integriert",
     "overrides": "Ersetzt {source}: {value}",
@@ -811,7 +805,7 @@
       }
     },
     "mixed": "Je nach Link unterschiedlich",
-    "automaticPending": "Automatisch",
+    "automaticPending": "Automatisch: wird entschieden, sobald Arroxy den Link abgefragt hat",
     "use": "{source}: {value}",
     "source": {
       "automatic": "Automatisch",
@@ -858,8 +852,6 @@
       "subtitles": "Der Wert bleibt auch hier erhalten: Ohne ihn würden Untertitel ein- oder ausgeschaltet"
     },
     "asked": {
-      "all": "alle Fragen offen",
-      "some": "Offene Fragen: {count, number}",
       "hint": "Ihre Antwort auf die Frage dieses Downloads: Sie wird gesendet, wenn Sie „Herunterladen“ wählen. Andere Zeilen ändern den Download sofort.",
       "suggestedWhy": "Gefragt · Vorschlag: {why}",
       "suggestedBuiltInto": "Gefragt · Vorschlag: in {name} integriert",
@@ -914,7 +906,33 @@
     "keptMany": "{count} Optionen, die sich auf diese Download-Art nicht auswirken, bleiben für andere Download-Arten erhalten.",
     "keptShow": "Anzeigen",
     "keptHide": "Ausblenden",
-    "appliesTo": "Gilt für Downloads dieser Art: {kinds}"
+    "appliesTo": "Gilt für Downloads dieser Art: {kinds}",
+    "allChoices": "Alle Optionen",
+    "alsoSet": "Auch festgelegt:",
+    "alsoMore": "+{count} weitere",
+    "asksMore": "Auch nach einigen davon wird gefragt, sie sind bereits ausgefüllt.",
+    "sectionsMore": "{names} und mehr",
+    "moreFor": "Mehr zu {name}",
+    "undoThis": "Diese Änderung rückgängig machen",
+    "backToSuggestion": "Zurück zum Vorschlag",
+    "exactTracks": "Ausgewählte Spuren",
+    "videosOnly": "Videos, keine Shorts",
+    "bySwitches": "Aus den Untertiteloptionen unter „Alle Optionen“",
+    "tickInstead": "Jetzt: {value}. Kreuzen Sie an, was stattdessen gelten soll.",
+    "pickLanguages": "Oder Sprachen ankreuzen:",
+    "panelHint": {
+      "filter": {
+        "tab": "Kreuzen Sie an, was aus einem Kanal heruntergeladen werden soll. „Automatisch“ nimmt die Videos und lässt Shorts, Livestreams und Playlists aus."
+      }
+    },
+    "subtitlesWhere": "Unter „Alle Optionen“ legen Sie fest, ob sie neben dem Video, darin oder an beiden Orten gespeichert werden.",
+    "tag": {
+      "asked": "Frage",
+      "profile": "Ihre Änderung",
+      "download": "Dieser Download",
+      "downloads": "Diese Downloads"
+    },
+    "any": "Beliebig"
   },
   "details": {
     "stepOf": "{n} von {count}",
@@ -2275,7 +2293,6 @@
     "alsoLabel": "Auch auf die Kopie angewendet",
     "from": "Quelle: {layer}",
     "turnOff": "Deaktivieren",
-    "moreChoices": "Weitere Optionen",
     "pass": {
       "cut": "Schneidet die Datei auf einen Abschnitt zu",
       "audio": "Behält nur das Audio",

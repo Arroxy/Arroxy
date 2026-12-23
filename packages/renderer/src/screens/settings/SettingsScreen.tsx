@@ -61,14 +61,14 @@ import { keysOf, useCommand } from "@/commands/dispatch";
 import { type Action, type Setting, type PlanPayload, type Shell, useStore } from "@/store";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { useValueText } from "@/screens/choices/ChoiceEditor";
+import { useValueText } from "@/screens/choices/words";
 import { engines } from "@/view/explore";
 import { useAct, useActionText } from "@/view/action";
 import { usePick } from "@/view/pick";
 import { usePress } from "@/view/press";
 import { unsaved, type Unsaved } from "@/view/refused";
 import { UnsavedLine } from "@/view/said";
-import { showChoice } from "@/screens/choices/openSections";
+import { reveal } from "@/screens/choices/allOpen";
 import { DefaultsEditors } from "@/screens/profiles/EditPane";
 import { ProfileSwitcher } from "@/screens/profiles/ProfileSwitcher";
 import { activeProfileOf, profileName } from "@/view/profile";
@@ -196,7 +196,7 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
       const row = [...(scope?.querySelectorAll<HTMLElement>("[data-found]") ?? [])].find(
         (r) => r.dataset.found === jump.label && (jump.choice || !r.closest("[data-defaults]")),
       );
-      if (!row && jump.choice) showChoice(jump.choice);
+      if (!row && jump.choice) reveal(jump.choice);
       if (!row && tries++ < 10) return void (f = requestAnimationFrame(look));
       if (!row) return setJump(undefined);
       row.scrollIntoView({ block: "center" });
@@ -320,7 +320,7 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
         <div
           ref={body}
           tabIndex={-1}
-          className="min-h-0 min-w-0 flex-1 overflow-y-auto p-6 outline-none"
+          className="min-h-0 min-w-0 flex-1 overflow-y-auto p-6 [--page-pad:1.5rem] outline-none"
         >
           <FindCtx.Provider value={q}>
             <div

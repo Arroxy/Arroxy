@@ -5,6 +5,7 @@ import { Effect } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
 import { allChoices, editPane, journey, openInProfiles, routeCore, tabTo } from "./journey.ts";
+import { act, closePanel, offersOf, openAll, panelOf, pick, rowOf } from "./rows.ts";
 import { expect, expectFocus, launch } from "./window.ts";
 
 let browser: Browser;
@@ -31,16 +32,6 @@ const rename = async (p: Page, to: string) => {
   const name = p.getByRole("textbox", { name: "Profile name" });
   await name.fill(to);
   await name.press("Enter");
-};
-
-/** Opens the folded groups of the profile editor named `titles`, each a chevron button; a group that sets a choice is open already. */
-const unfold = async (p: Page, ...titles: ReadonlyArray<string>) => {
-  for (const title of titles) {
-    // By the title its text starts with: a group's summary names its rows, such as Sound tracks.
-    const fold = p.locator("[data-slot=collapsible-trigger]", { hasText: new RegExp(`^${title}`) });
-    if ((await fold.getAttribute("aria-expanded")) === "false") await fold.click();
-    await expect(fold).toHaveAttribute("aria-expanded", "true");
-  }
 };
 
 test("Profiles shows on a core that sends no profiles, listing none and saying so", async () => {
@@ -179,146 +170,36 @@ test("an icon the core doesn't save, as the profile changed elsewhere before the
   records.release();
 });
 
-test("a built-in's row offers Follow your defaults, which reads Follows your defaults with Back to built in beside it, and Back to built in brings the built-in's value back", async () => {
+test("a built-in's row can follow your defaults, and Back to built in brings the built-in's value back, each kept over a restart", async () => {
   const { page: p } = await journey(browser, "fresh", { width: 1280, height: 1000 });
   const list = await profiles(p);
   await list.getByRole("option", { name: /^1080p video/ }).click();
-  const row = p.locator('[data-found="Highest quality"]');
+  const row = rowOf(p, "Highest quality");
   await expect(row).toContainText("Built into 1080p video");
-  await row.getByRole("button", { name: "Follow your defaults" }).click();
+  await act(row, "Follow your defaults");
   await expect(row).toContainText("Follows your defaults");
-  await expect(row.getByRole("button", { name: "Follow your defaults" })).toHaveCount(0);
-  // The core holds it: a new window reads the same.
   await p.reload();
   await (await profiles(p)).getByRole("option", { name: /^1080p video/ }).click();
   await expect(row).toContainText("Follows your defaults");
-  // A link with its words showing, not only the undo button's label.
-  await expect(row.getByRole("button", { name: "Back to built in" })).toHaveText(
-    "Back to built in",
-  );
-  await row.getByRole("button", { name: "Back to built in" }).click();
+  await act(row, "Back to built in");
   await expect(row).toContainText("Built into 1080p video");
-  await expect(row.getByRole("button", { name: "Follow your defaults" })).toBeVisible();
   await p.reload();
   await (await profiles(p)).getByRole("option", { name: /^1080p video/ }).click();
   await expect(row).toContainText("Built into 1080p video");
 });
 
-test("a built-in's row offers Make this your default, which gives your defaults its value and leaves the row following them; a row the built-in leaves Automatic has none", async () => {
+test("a built-in's row offers Make this your default, which gives your defaults its value and leaves the row following them, and Undo takes both back; a row the built-in leaves Automatic has none", async () => {
   const { page: p } = await journey(browser, "fresh", { width: 1280, height: 1000 });
   const list = await profiles(p);
   await list.getByRole("option", { name: /^1080p video/ }).click();
-  const row = p.locator('[data-found="Highest quality"]');
-  const make = row.getByRole("button", { name: "Make 1080p your default" });
-  await expect(make).toBeVisible();
-  // A link: plain until it is pointed at.
-  await expect(make).toHaveCSS("text-decoration-line", "none");
-  await make.hover();
-  await expect(make).toHaveCSS("text-decoration-line", "underline");
-  const subtitles = p.locator('[data-found="Subtitle languages"]');
-  await expect(subtitles).toContainText("Automatic");
-  await expect(subtitles.getByRole("button", { name: /^Make .* your default$/ })).toHaveCount(0);
-  await row.getByRole("button", { name: "Make 1080p your default" }).click();
-  // Your defaults hold 1080p now, and the profile gives way to them.
+  const row = rowOf(p, "Highest quality");
+  expect(await offersOf(rowOf(p, "Subtitles"))).toEqual([]);
+  await act(row, "Make 1080p your default");
   await expect(row).toContainText("Follows your defaults: 1080p");
-  await expect(make).toHaveCount(0);
   await expect(p.getByText("Saved to your defaults")).toBeVisible();
   await p.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(row).toContainText("Built into 1080p video");
-  await expect(make).toBeVisible();
-});
-
-test("a built-in's row whose value is No limit offers Make this your default, naming no value", async () => {
-  const { page: p } = await journey(browser, "fresh", { width: 1280, height: 1000 });
-  const list = await profiles(p);
-  await list.getByRole("option", { name: /^Best quality/ }).click();
-  const row = p.locator('[data-found="Highest quality"]');
-  await expect(row.getByRole("button", { name: "Make this your default" })).toBeVisible();
-});
-
-test("a built-in profile's rows name their source in the colour of its layer, with a stripe, under a legend that keys the colours to the layers, whose rule is a hint; a value you set takes the profile's, and one that follows your defaults theirs", async () => {
-  const { page: p } = await journey(browser, "fresh", { width: 1280, height: 1000 });
-  const list = await profiles(p);
-  await list.getByRole("option", { name: /^1080p video/ }).click();
-  // A layer's colour is its DESIGN.md token, drawn on whatever sets it.
-  const colour = (variable: string) =>
-    p.evaluate((v) => {
-      const probe = document.createElement("span");
-      probe.style.color = `var(${v})`;
-      document.body.append(probe);
-      const c = getComputedStyle(probe).color;
-      probe.remove();
-      return c;
-    }, variable);
-  const row = (choice: string) => p.locator(`[data-found="${choice}"]`);
-  const source = (choice: string, words: RegExp) => row(choice).getByText(words).first();
-  const quality = row("Highest quality");
-  await expect(quality).toContainText("Built into 1080p video");
-  // The legend's layers, lowest first, each in its colour.
-  const legend = p
-    .locator("div")
-    .filter({ hasText: /^Automatic.*Your changes to it \(editing\)/ })
-    .last();
-  for (const [words, variable] of [
-    ["Automatic", "--muted-foreground"],
-    ["Your defaults", "--layer-defaults"],
-    ["Built into the profile", "--layer-builtin"],
-    ["Your changes to it (editing)", "--layer-profile"],
-  ] as const)
-    await expect(legend.getByText(words, { exact: true })).toHaveCSS(
-      "color",
-      await colour(variable),
-    );
-  // A built-in's own value is fuchsia; what nothing sets is Automatic's grey.
-  await expect(source("Highest quality", /^Built into/)).toHaveCSS(
-    "color",
-    await colour("--layer-builtin"),
-  );
-  await expect(quality).toHaveCSS("border-inline-start-color", await colour("--layer-builtin"));
-  await expect(quality.getByRole("combobox", { name: "Highest quality" })).toHaveCSS(
-    "color",
-    await colour("--layer-builtin"),
-  );
-  // Automatic's stripe is clear, so the rows a layer sets stand out.
-  await expect(row("Subtitle languages")).toHaveCSS(
-    "border-inline-start-color",
-    "rgba(0, 0, 0, 0)",
-  );
-  await expect(source("Subtitle languages", /^Automatic/)).toHaveCSS(
-    "color",
-    await colour("--muted-foreground"),
-  );
-  // The rule is one tab stop away, in a hint that opens as keyboard focus reaches it.
-  const rule = p.getByRole("button", {
-    name: "Each one can set a choice; the last one that sets it wins.",
-  });
-  await rule.focus();
-  await p.keyboard.press("Shift+Tab");
-  await p.keyboard.press("Tab");
-  await expect(rule).toBeFocused();
-  await expect(p.locator("[data-slot=tooltip-content][data-open]")).toContainText(
-    "the last one that sets it wins",
-  );
-  // A value you set is your change to the profile, in violet, not the built-in's fuchsia.
-  await quality.getByRole("combobox", { name: "Highest quality" }).click();
-  await p.getByRole("option", { name: "720p", exact: true }).click();
-  await expect(source("Highest quality", /^Replaces/)).toHaveCSS(
-    "color",
-    await colour("--layer-profile"),
-  );
-  await expect(quality).toHaveCSS("border-inline-start-color", await colour("--layer-profile"));
-  await expect(quality.getByRole("img", { name: "Changed here" })).toHaveCSS(
-    "background-color",
-    await colour("--layer-profile"),
-  );
-  await quality.getByRole("button", { name: "Undo the change to Highest quality" }).click();
-  // A value given way to your defaults takes the defaults' colour.
-  await quality.getByRole("button", { name: "Make 1080p your default" }).click();
-  await expect(quality).toContainText("Follows your defaults: 1080p");
-  await expect(source("Highest quality", /^Follows/)).toHaveCSS(
-    "color",
-    await colour("--layer-defaults"),
-  );
+  expect(await offersOf(row)).toContain("Make 1080p your default");
 });
 
 test("Escape in the name's field takes the edit back and returns to the heading", async () => {
@@ -720,231 +601,128 @@ test("a new device starts on 1080p video; after Use for new downloads on another
   ).toBeVisible();
 });
 
-test("a yes/no choice is Automatic, On or Off: Off after On stays the user's own, and Automatic gives the row back", async () => {
+test("a yes/no choice is on, off, asked or Automatic: Off after On stays the user's own, Ask is kept over a restart, and Automatic gives the row back", async () => {
   const { page: p } = await journey(browser, "fresh");
-  const list = await profiles(p);
-  await list.getByRole("option", { name: /^1080p video/ }).click();
-  await unfold(p, "Subtitles");
-  const row = p.locator("[data-found='Subtitles inside the video file']");
-  const part = (name: string | RegExp) => row.getByRole("button", { name, exact: true });
-  const source = row.locator('[id^="source-"]');
-  const own = row.getByRole("img", { name: "Changed here" });
-  await part("On").click();
-  await own.waitFor();
-  // From the keyboard: the arrow moves to Off, Space picks it.
-  await part("On").focus();
-  await p.keyboard.press("ArrowRight");
-  await p.keyboard.press("Space");
-  await p.waitForFunction(
-    (el) => el?.getAttribute("aria-pressed") === "true",
-    await part("Off").elementHandle(),
-  );
-  expect(await own.count()).toBe(1);
-  expect(await source.textContent()).toMatch(/^Replaces Automatic/);
-  await part(/^Automatic/).click();
-  await own.waitFor({ state: "detached" });
-  expect(await source.textContent()).toMatch(/^Automatic/);
-});
-
-test("a profile's choices on the Profiles page are the everyday ones, then the rest folded by group, with no Show all options", async () => {
-  const { page: p } = await journey(browser, "fresh");
-  const list = await profiles(p);
-  await list.getByRole("option", { name: /^1080p video/ }).click();
-  await expect(p.locator('[data-found="Highest quality"]')).toBeVisible();
-  await expect(p.getByRole("button", { name: /^Show all options/ })).toHaveCount(0);
-  const library = p.locator("[data-slot=collapsible-trigger]", { hasText: "Library" });
-  await expect(library).toHaveAttribute("aria-expanded", "false");
-  await library.click();
-  await expect(library).toHaveAttribute("aria-expanded", "true");
-});
-
-test("a section of choices a person opened or closed is so for every profile and in your defaults, over a restart too, while one never touched is open where the profile sets something in it", async () => {
-  const { page: p, scenario } = await journey(browser, "fresh");
-  await Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const c = yield* connect(scenario.data, "cli");
-        const choices = { "quality.codec": "h264", "container.video": "mp4" };
-        yield* c.call("edit", {
-          batch: [{ ref: { _tag: "profile" }, patch: { new: true, name: "Mine", choices } }],
-        } as never);
-      }),
-    ),
-  );
-  const section = (title: string) =>
-    p.locator("[data-slot=collapsible-trigger]", { hasText: new RegExp(`^${title}`) });
-  const expanded = (title: string, is: boolean) =>
-    expect(section(title)).toHaveAttribute("aria-expanded", String(is));
-  const pick = async (name: RegExp) => {
-    await (await profiles(p)).getByRole("option", { name }).click();
-    await section("Library").waitFor();
+  const open = async () => {
+    await (await profiles(p)).getByRole("option", { name: /^1080p video/ }).click();
+    await openAll(p);
   };
-  await pick(/^1080p video/);
-  await expanded("Picture", false);
-  await section("Picture").click();
-  // Mine sets the picture's codec and the file's type.
-  await pick(/^Mine/);
-  await expanded("Picture", true);
-  await expanded("File types", true);
-  await section("File types").click();
-  await pick(/^1080p video/);
-  await expanded("Picture", true);
-  await expanded("File types", false);
-
+  await open();
+  const row = rowOf(p, "Chapters in the file");
+  await pick(row, "Off");
+  await expect(row).toContainText("Your change");
+  await pick(row, "On");
+  await expect(row).toContainText("Replaces Automatic");
+  await pick(row, "Ask every time");
   await p.reload();
-  await pick(/^Mine/);
-  await expanded("Picture", true);
-  await expanded("File types", false);
+  await open();
+  await expect(row.getByRole("combobox")).toContainText("Ask every time");
+  await row.getByRole("combobox").click();
+  await p.getByRole("option", { name: /^Automatic: / }).click();
+  await expect(row).not.toContainText("Your change");
+});
+
+test("an editor leads with the everyday choices of what it makes; All choices opens to every other one and stays as a person left it, in every profile and in your defaults, over a restart too", async () => {
+  const { page: p, a11y } = await journey(browser, "fresh");
+  const shown = () =>
+    p.locator("[data-choice]").evaluateAll((els) => els.map((e) => e.getAttribute("data-found")));
+  const pickProfile = async (name: RegExp) => {
+    await (await profiles(p)).getByRole("option", { name }).click();
+    await expect(rowOf(p, "What to download")).toBeVisible();
+  };
+  const all = p.getByRole("button", { name: "All choices", exact: true });
+  await pickProfile(/^1080p video/);
+  expect(await shown()).toEqual(["What to download", "Highest quality", "Subtitles", "Folder"]);
+  await pickProfile(/^Audio only/);
+  expect(await shown()).toEqual(["What to download", "Audio file type", "Folder"]);
+  await openAll(p);
+  await expect(p.getByRole("region", { name: "Extras", exact: true })).toBeVisible();
+  await pickProfile(/^1080p video/);
+  await expect(rowOf(p, "Video codec")).toBeVisible();
+  await a11y("a profile's choices, All choices open");
+  await p.reload();
   await p.getByRole("button", { name: "Settings", exact: true }).click();
   await p.getByRole("option", { name: "Downloads" }).click();
-  await expanded("Picture", true);
-  await expanded("Library", false);
+  await expect(rowOf(p, "Video codec")).toBeVisible();
+  // Your defaults reach downloads of every kind, whichever one they make themselves.
+  for (const type of ["Video", "Audio", "Image", "Document"])
+    await expect(rowOf(p, `${type} file type`)).toBeVisible();
+  await all.click();
+  await expect(rowOf(p, "Video codec")).toHaveCount(0);
+  await pickProfile(/^1080p video/);
+  await expect(all).toHaveAttribute("aria-expanded", "false");
 });
 
-test("a link to a choice opens its section of your defaults, closed before, and the section stays closed in Settings and in every profile", async () => {
+test("a choice set inside All choices is named on it while it is closed, and a link to it opens the list there, which stays closed everywhere else", async () => {
   const { page: p, scenario } = await journey(browser, "fresh");
-  await Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const c = yield* connect(scenario.data, "cli");
-        yield* c.call("edit", {
-          batch: [{ ref: { _tag: "defaults" }, patch: { choices: { libraryType: "music" } } }],
-        } as never);
-      }),
-    ),
-  );
-  const library = (within: Locator | Page) =>
-    within.locator("[data-slot=collapsible-trigger]:visible", { hasText: /^Library/ });
-  const settings = async () => {
-    await p.getByRole("button", { name: "Settings", exact: true }).click();
-    await p.getByRole("option", { name: "Downloads" }).click();
-  };
-  await settings();
-  await expect(library(p)).toHaveAttribute("aria-expanded", "true");
-  await library(p).click();
-  await expect(library(p)).toHaveAttribute("aria-expanded", "false");
-
-  await p.getByRole("button", { name: "Downloads" }).first().click();
-  await p.getByRole("textbox", { name: "Links to download" }).fill("http://fixture.test/item/q001");
-  await allChoices(p);
-  const mine = p.locator("[data-pane]");
-  await library(mine).click();
-  await mine
-    .locator('[data-found="Library type"]')
-    .getByRole("button", { name: "Edit your defaults" })
-    .click();
+  await setDefaults(scenario.data, { "container.audio": "mp3", libraryType: "music" });
+  await (await profiles(p)).getByRole("option", { name: /^Audio only/ }).click();
+  const all = (within: Page | Locator) =>
+    within.getByRole("button", { name: "All choices", exact: true });
+  await expect(all(p)).toHaveAccessibleDescription(/Library type/);
+  // An everyday choice of an audio profile, which your defaults have inside All choices.
+  await act(rowOf(p, "Audio file type"), "Edit your defaults");
   const defaults = editPane(p);
-  await expect(library(defaults)).toHaveAttribute("aria-expanded", "true");
-  await expect(defaults.getByRole("combobox", { name: "Library type" })).toBeVisible();
+  await expectFocus(
+    p,
+    defaults.getByRole("combobox", { name: "Audio file type" }),
+    "Audio file type in your defaults",
+  );
   await defaults.getByRole("button", { name: "Done" }).click();
-  await settings();
-  await expect(library(p)).toHaveAttribute("aria-expanded", "false");
-  await (await profiles(p)).getByRole("option", { name: /^1080p video/ }).click();
-  await expect(library(p)).toHaveAttribute("aria-expanded", "false");
+  await expect(defaults).toHaveCount(0);
+  await expect(all(p)).toHaveAttribute("aria-expanded", "false");
 });
 
 // The two editors that write a layer of choices as each change is made.
 const editors = [
   {
     name: "a profile's",
-    narrowed: true,
     open: async (p: Page) => {
-      const list = await profiles(p);
-      await list.getByRole("option", { name: /^1080p video/ }).click();
-      // The rest of its choices is folded by group, as the defaults' is.
-      await unfold(p, "Where files go", "Subtitles");
+      await (await profiles(p)).getByRole("option", { name: /^1080p video/ }).click();
+      await openAll(p);
     },
   },
   {
     name: "the defaults'",
-    narrowed: false,
     open: async (p: Page) => {
       await p.getByRole("button", { name: "Settings" }).first().click();
       await p
         .getByRole("listbox", { name: "Settings sections" })
         .getByRole("option", { name: "Downloads" })
         .click();
-      // The rest of the defaults is folded by group, a group that sets a choice open.
-      for (const title of ["Where files go", "Subtitles"]) {
-        const fold = p.locator("[data-defaults] [data-slot=collapsible-trigger]", {
-          hasText: title,
-        });
-        if ((await fold.getAttribute("aria-expanded")) === "false") await fold.click();
-        await expect(fold).toHaveAttribute("aria-expanded", "true");
-      }
+      await openAll(p);
     },
   },
 ];
 
 test.each(editors)(
-  "$name file name the core refuses stays in its field with the core's reason, a choice changed meanwhile is saved, and a name it takes is saved in its place",
+  "$name file name the core refuses stays in its field with the core's reason, on its row too once closed, a choice changed meanwhile is saved, and a name it takes is saved in its place",
   async ({ name, open }) => {
     const { page: p, a11y } = await journey(browser, "fresh");
     await open(p);
-    const row = p.locator('[data-found="File name pattern"]');
-    const field = row.getByRole("textbox", { name: "File name pattern" });
-    const embed = p
-      .locator("[data-found='Subtitles inside the video file']")
-      .getByRole("button", { name: "Off", exact: true });
+    const row = rowOf(p, "File name pattern");
+    const embed = rowOf(p, "Subtitles inside the video file");
+    const refused = "the file name names neither {title} nor {id}";
+    let panel = await panelOf(row);
+    let field = panel.getByRole("textbox", { name: "File name pattern" });
     await field.fill("{artist}");
-    await expect(row.getByText("the file name names neither {title} nor {id}")).toBeVisible();
+    await expect(panel.getByText(refused)).toBeVisible();
     await expect(field).toHaveValue("{artist}");
     await a11y(`${name} file name the core refuses`);
+    await closePanel(panel);
+    await expect(row.getByText(refused)).toBeVisible();
 
-    await embed.click();
-    await expect(embed).toHaveAttribute("aria-pressed", "true");
+    await pick(embed, "Off");
+    panel = await panelOf(row);
+    field = panel.getByRole("textbox", { name: "File name pattern" });
     await field.fill("{title} {artist}");
-    await expect(row.getByText(/names neither/)).toHaveCount(0);
+    await expect(p.getByText(/names neither/)).toHaveCount(0);
+    await closePanel(panel);
     // Saved: a new window reads both from the core.
     await p.reload();
     await open(p);
-    await expect(field).toHaveValue("{title} {artist}");
-    await expect(embed).toHaveAttribute("aria-pressed", "true");
-  },
-);
-
-test.each(editors)(
-  "$name editor groups Picture, Sound and File types apart, each row under its users' name with no File formats group, and AI-upscaled pictures set to allow reads back after a reload",
-  async ({ open, narrowed }) => {
-    const { page: p } = await journey(browser, "fresh");
-    await open(p);
-    await unfold(p, "Picture", "Sound", "File types");
-    await expect(
-      p.locator("[data-slot=collapsible-trigger]", { hasText: "File formats" }),
-    ).toHaveCount(0);
-    const rows = (group: string) =>
-      p
-        .getByRole("region", { name: group, exact: true })
-        .locator("[data-found]")
-        .evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset["found"]));
-    // Convert's rows show only under a codec Convert makes, which neither editor has.
-    expect(await rows("Picture")).toEqual([
-      "Highest frame rate",
-      "HDR",
-      "Video codec",
-      "AI-upscaled pictures",
-    ]);
-    expect(await rows("Sound")).toEqual([
-      "Sound quality",
-      "Sound channels",
-      "Bitrate when converting",
-    ]);
-    // A profile that makes video shows only what can act on it; your defaults, every profile's
-    // layer beneath, show every choice.
-    expect(await rows("File types")).toEqual(
-      narrowed
-        ? ["Video file type"]
-        : ["Video file type", "Audio file type", "Image file type", "Document file type"],
-    );
-
-    const upscaled = p.getByRole("combobox", { name: "AI-upscaled pictures" });
-    await upscaled.click();
-    await p.getByRole("option", { name: /^An AI-upscaled stream may be picked/ }).click();
-    await expect(upscaled).toHaveText(/An AI-upscaled stream may be picked/);
-    await p.reload();
-    await open(p);
-    await unfold(p, "Picture");
-    await expect(upscaled).toHaveText(/An AI-upscaled stream may be picked/);
+    await expect(row.locator("[data-control]")).toHaveText("‹title› ‹artist›");
+    await expect(embed).toContainText("Replaces Automatic");
   },
 );
 
@@ -965,7 +743,7 @@ const layer1080 = (data: string) =>
     ),
   );
 
-test("a profile's Playlists and channels has a row for every entry filter: a length of at most 10:00 and two channel tabs set there read back after a reload, a length that isn't one says what to type, and Languages is picked from a searchable list of every language, two of them read back after a reload", async () => {
+test("a profile's entry filters read back after a reload: a length of at most 10:00, one that isn't a length saying what to type, two channel tabs ticked over the videos Automatic takes, and two languages found in a list of every one", async () => {
   const {
     page: p,
     scenario,
@@ -973,63 +751,38 @@ test("a profile's Playlists and channels has a row for every entry filter: a len
   } = await journey(browser, "fresh", { width: 1280, height: 1000 });
   const open = async () => {
     await (await profiles(p)).getByRole("option", { name: /^1080p video/ }).click();
-    await unfold(p, "Playlists and channels");
+    await openAll(p);
   };
   await open();
-  const group = p.getByRole("region", { name: "Playlists and channels", exact: true });
-  expect(
-    await group
-      .locator("[data-found]")
-      .evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset["found"])),
-  ).toEqual([
-    "Which items",
-    "How many",
-    "Order",
-    "Already downloaded",
-    "Place in the list",
-    "Title contains",
-    "Live streams",
-    "Length",
-    "Date",
-    "Views",
-    "Channel tabs",
-    "Parts to keep",
-    "Size",
-    "Languages",
-  ]);
-  const most = group.getByRole("textbox", { name: "Length: At most" });
+  const length = rowOf(p, "Length");
+  const tabs = rowOf(p, "Channel tabs");
+  const languages = rowOf(p, "Languages");
+  let panel = await panelOf(length);
+  const most = p.getByRole("textbox", { name: "Length: At most" });
   await most.fill("10:");
-  await expect(group.getByText("Type a length, such as 1:30 or 1:02:00")).toBeVisible();
-  await expect(most).toHaveAttribute("aria-invalid", "true");
+  await expect(panel.getByText("Type a length, such as 1:30 or 1:02:00")).toBeVisible();
   await most.fill("10:00");
-  await expect(group.getByText("Type a length, such as 1:30 or 1:02:00")).toHaveCount(0);
-  await expect(group.locator('[data-found="Length"]')).toContainText("Replaces Automatic");
-  // Automatic's tabs depend on the list a link names: none is ticked until the profile sets its own.
-  const tab = (name: string) =>
-    group.getByRole("group", { name: "Channel tabs" }).getByRole("checkbox", { name });
-  await expect(
-    group.getByRole("group", { name: "Channel tabs" }).getByRole("checkbox", { checked: true }),
-  ).toHaveCount(0);
-  await tab("Videos").click();
-  await tab("Shorts").click();
-  await expect(tab("Videos")).toBeChecked();
-  await expect(tab("Shorts")).toBeChecked();
-  // Every part kept while nothing sets it.
-  await expect(
-    group.getByRole("group", { name: "Parts to keep" }).getByRole("checkbox", { checked: false }),
-  ).toHaveCount(0);
-  const languages = group.locator('[data-found="Languages"]');
-  const pick = (name: string) => languages.getByRole("checkbox", { name, exact: true });
-  // The window's own language first, then the rest by name.
-  await expect(languages.getByRole("checkbox").first()).toHaveAccessibleName("English");
-  await languages.getByRole("searchbox", { name: "Search languages" }).fill("ukr");
-  await expect(languages.getByRole("checkbox")).toHaveCount(1);
-  await pick("Ukrainian").click();
-  await languages.getByRole("searchbox", { name: "Search languages" }).fill("xyzzy");
-  await expect(languages.getByText("No language matches.")).toBeVisible();
-  await languages.getByRole("searchbox", { name: "Search languages" }).fill("german");
-  await pick("German").click();
-  await a11y("a profile's Playlists and channels, with a length and channel tabs set");
+  await expect(panel.getByText("Type a length, such as 1:30 or 1:02:00")).toHaveCount(0);
+  await closePanel(panel);
+
+  // Automatic takes a channel's videos, so its box is ticked.
+  await expect(tabs.locator("[data-control]")).toHaveText("Videos, no Shorts");
+  panel = await panelOf(tabs);
+  await expect(panel.getByRole("checkbox", { checked: true })).toHaveCount(1);
+  await panel.getByRole("checkbox", { name: "Shorts" }).click();
+  await closePanel(panel);
+
+  panel = await panelOf(languages);
+  const search = panel.getByRole("searchbox", { name: "Search languages" });
+  await expect(panel.getByRole("checkbox").first()).toHaveAccessibleName("English");
+  await search.fill("ukr");
+  await panel.getByRole("checkbox", { name: "Ukrainian", exact: true }).click();
+  await search.fill("xyzzy");
+  await expect(panel.getByText("No language matches.")).toBeVisible();
+  await search.fill("german");
+  await panel.getByRole("checkbox", { name: "German", exact: true }).click();
+  await a11y("a profile's Languages filter, open");
+  await closePanel(panel);
   await expect
     .poll(async () => {
       const l = await layer1080(scenario.data);
@@ -1038,57 +791,43 @@ test("a profile's Playlists and channels has a row for every entry filter: a len
     .toEqual([{ max: 600_000 }, ["videos", "shorts"], ["uk", "de"]]);
   await p.reload();
   await open();
-  await expect(most).toHaveValue("10:00");
-  await expect(group.getByRole("textbox", { name: "Length: At least" })).toHaveValue("");
-  await expect(tab("Videos")).toBeChecked();
-  await expect(tab("Shorts")).toBeChecked();
-  await expect(tab("Past live streams")).not.toBeChecked();
-  await expect(pick("Ukrainian")).toBeChecked();
-  await expect(pick("German")).toBeChecked();
-  await expect(pick("French")).not.toBeChecked();
+  await expect(length.locator("[data-control]")).toHaveText(/10:00/);
+  await expect(tabs.locator("[data-control]")).toHaveText("Videos and Shorts");
+  await expect(languages.locator("[data-control]")).toHaveText("Ukrainian and German");
   // Unticking the last language unsets the filter: a list of none would keep no track that has a language.
-  await pick("Ukrainian").click();
-  await pick("German").click();
+  panel = await panelOf(languages);
+  await panel.getByRole("checkbox", { name: "Ukrainian", exact: true }).click();
+  await panel.getByRole("checkbox", { name: "German", exact: true }).click();
   await expect
     .poll(async () => (await layer1080(scenario.data))["filter.language"])
     .toBeUndefined();
 });
 
-test("a profile lists the folder names of its own library type, each edited with the file name's field buttons, which start an empty one from the field alone, as typing does: General's List folder, Music's Album folder once it is Music, and a folder name it sets stays, with its Undo, after its library type changes", async () => {
+test("a profile lists the folder names of its own library type, each built from the file name's fields: General's List folder, Music's Album folder once it is Music, and a folder name it sets stays, to be undone, after its library type changes", async () => {
   const { page: p, a11y } = await journey(browser, "fresh");
   const list = await profiles(p);
   await list.getByRole("option", { name: /^1080p video/ }).click();
-  await unfold(p, "Where files go", "Library");
-  const where = p.getByRole("region", { name: "Where files go" });
-  const listFolder = where.getByRole("textbox", { name: "List folder" });
-  const album = where.getByRole("textbox", { name: "Album folder" });
+  await openAll(p);
+  const listFolder = rowOf(p, "List folder");
+  const album = rowOf(p, "Album folder");
+  const type = rowOf(p, "Library type");
   await expect(listFolder).toBeVisible();
   await expect(album).toHaveCount(0);
-  await expect(
-    p.locator('[data-found="List folder"]').getByRole("group", {
-      name: "Fields you can put in the name",
-    }),
-  ).toBeVisible();
-
-  const type = p.getByRole("combobox", { name: "Library type" });
-  await type.click();
-  await p.getByRole("option", { name: "Music" }).click();
+  await pick(type, "Music");
   await expect(album).toBeVisible();
   await expect(listFolder).toHaveCount(0);
-  await p
-    .locator('[data-found="Album folder"]')
-    .getByRole("button", { name: "album", exact: true })
-    .click();
+  const panel = await panelOf(album);
+  await panel.getByRole("button", { name: "album", exact: true }).click();
   // Not added to the placeholder's folder name, which empty would use.
-  await expect(album).toHaveValue("{album}");
+  await expect(panel.getByRole("textbox", { name: "Album folder" })).toHaveValue("{album}");
   await a11y("a Music profile's Album folder, set");
+  await closePanel(panel);
 
   // General names no album, yet the value stays the profile's: shown, so it can be undone.
-  await type.click();
-  await p.getByRole("option", { name: "Automatic", exact: false }).first().click();
+  await act(type, "Undo this change");
   await expect(listFolder).toBeVisible();
-  await expect(album).toHaveValue(/\{album\}/);
-  await where.getByRole("button", { name: "Undo the change to Album folder" }).click();
+  await expect(album.locator("[data-control]")).toHaveText("‹album›");
+  await act(album, "Undo this change");
   await expect(album).toHaveCount(0);
 });
 
@@ -1120,101 +859,63 @@ const setDefaults = (data: string, choices: Record<string, unknown>) =>
     ),
   );
 
-test("a profile that makes one kind shows only the choices that can act on it, names the values it keeps for other kinds, and shows them on request; one that makes everything shows every choice, each saying which kinds it acts on", async () => {
+test("a profile that makes one kind shows only the choices that act on it, names the values it keeps for other kinds, and shows them on request; one that makes everything shows every choice, each saying which kinds it acts on", async () => {
   const { page: p, scenario } = await journey(browser, "fresh");
   await setChoices(scenario.data, "audio", { "quality.codec": "av1" });
   const list = await profiles(p);
-  const picture = p.locator("[data-slot=collapsible-trigger]", { hasText: /^Picture/ });
+  const codec = rowOf(p, "Video codec");
   await list.getByRole("option", { name: /^Audio only/ }).click();
-  await expect(p.getByRole("heading", { level: 2, name: "Audio only" })).toBeVisible();
+  await openAll(p);
   await expect(p.getByText("Video codec is kept for other kinds of download.")).toBeVisible();
-  await expect(picture).toHaveCount(0);
+  await expect(codec).toHaveCount(0);
   await p.getByRole("button", { name: "Show", exact: true }).click();
-  await expect(picture).toHaveCount(1);
+  await expect(codec).toContainText("Not used for audio only");
   await p.getByRole("button", { name: "Hide", exact: true }).click();
-  await expect(picture).toHaveCount(0);
+  await expect(codec).toHaveCount(0);
   await list.getByRole("option", { name: /^1080p video/ }).click();
-  await expect(picture).toHaveCount(1);
-  await expect(p.getByText(/kept for other kinds of download/)).toHaveCount(0);
-  // A choice of one kind carries no line saying where it acts: the profile's kind says it.
-  await expect(p.getByText(/^Acts when a download is /)).toHaveCount(0);
+  await expect(codec).toBeVisible();
+  await expect(p.getByText(/kept for other kinds of download|^Acts when a download/)).toHaveCount(
+    0,
+  );
   await list.getByRole("option", { name: /^Everything/ }).click();
-  await expect(picture).toHaveCount(1);
-  // Everything holds every choice, each saying which kinds of download it acts on.
-  await unfold(p, "Picture", "Sound");
-  await expect(
-    p.locator("[data-found='Video codec']").getByText("Acts when a download is Video"),
-  ).toBeVisible();
-  await expect(
-    p
-      .locator("[data-found='Sound quality']")
-      .getByText("Acts when a download is Video or Audio only"),
-  ).toBeVisible();
+  await expect(codec).toContainText("Acts when a download is Video");
+  await expect(rowOf(p, "Sound quality")).toContainText(
+    "Acts when a download is Video or Audio only",
+  );
+  await expect(rowOf(p, "Image file type")).toBeVisible();
 });
 
-test("a profile shows SponsorBlock's mode as the layers beneath set it, and its segment types once it marks the segments, a box for each type ticked as the layers beneath say; ticks save the profile's own whole list, and Undo gives the inherited ticks back; set to Ask, it reads Ask with no boxes", async () => {
+test("a profile's segment types show once it marks the segments, ticked as your defaults beneath have them; ticks save its own whole list, and Undo gives theirs back", async () => {
   const { page: p, scenario, a11y } = await journey(browser, "fresh");
   await setDefaults(scenario.data, { "sponsorBlock.categories": ["intro", "outro"] });
-  const list = await profiles(p);
-  await list.getByRole("option", { name: /^1080p video/ }).click();
-  await unfold(p, "SponsorBlock");
-  const group = p.getByRole("region", { name: "SponsorBlock" });
-  const types = group.getByRole("group", { name: "Sponsor segment types" });
-  const box = (name: string) => types.getByRole("checkbox", { name, exact: true });
-  const row = p.locator("[data-found='Sponsor segment types']");
-  const own = row.getByRole("img", { name: "Changed here" });
-  const mode = async (to: string) => {
-    await group.getByRole("combobox", { name: "Sponsor segments" }).click();
-    await p.getByRole("option", { name: to, exact: true }).click();
-    await expect(p.getByRole("option", { name: to, exact: true })).toHaveCount(0);
+  const open = async () => {
+    await (await profiles(p)).getByRole("option", { name: /^1080p video/ }).click();
+    await openAll(p);
   };
+  await open();
+  const row = rowOf(p, "Sponsor segment types");
   // Segments left in, as shipped, have no types to pick.
-  await expect(group.getByRole("combobox", { name: "Sponsor segments" })).toContainText("Leave in");
   await expect(row).toHaveCount(0);
-  await mode("Mark as chapters");
-  await expect(row).toBeVisible();
-  await mode("Leave in");
-  await expect(row).toHaveCount(0);
-  await mode("Mark as chapters");
-  // The types the user's defaults beneath the profile set.
-  await expect(types.locator("label")).toHaveText([
-    "Sponsors",
-    "Intros",
-    "Outros",
-    "Self-promotion",
-    "Off-topic music",
-    "Previews",
-    "Filler",
-  ]);
+  await pick(rowOf(p, "Sponsor segments"), "Mark as chapters");
+  await expect(row.locator("[data-control]")).toHaveText("Intros and Outros");
+  let panel = await panelOf(row);
+  const box = (name: string) => panel.getByRole("checkbox", { name, exact: true });
   await expect(box("Intros")).toBeChecked();
-  await expect(box("Outros")).toBeChecked();
   await expect(box("Sponsors")).not.toBeChecked();
-  await expect(box("Self-promotion")).not.toBeChecked();
-  await expect(own).toHaveCount(0);
   await box("Sponsors").click();
-  await expect(own).toBeVisible();
   await box("Outros").click();
-  await expect(box("Outros")).not.toBeChecked();
   await a11y("a profile's sponsor segment types, set");
+  await closePanel(panel);
+  await expect(row.locator("[data-control]")).toHaveText("Sponsors and Intros");
   // Saved: a new window reads them from the core.
   await p.reload();
-  await (await profiles(p)).getByRole("option", { name: /^1080p video/ }).click();
-  await unfold(p, "SponsorBlock");
-  // The whole list: Outros, unticked, stays so over the defaults' tick.
+  await open();
+  panel = await panelOf(row);
   await expect(box("Sponsors")).toBeChecked();
-  await expect(box("Intros")).toBeChecked();
   await expect(box("Outros")).not.toBeChecked();
-  await expect(box("Self-promotion")).not.toBeChecked();
-  await row.getByRole("button", { name: "Undo the change to Sponsor segment types" }).click();
-  await expect(own).toHaveCount(0);
-  await expect(box("Intros")).toBeChecked();
-  await expect(box("Outros")).toBeChecked();
-  await expect(box("Sponsors")).not.toBeChecked();
-  // Asked, the types are no list yet: words, not boxes that would read as none.
-  await setChoices(scenario.data, "1080p", { "sponsorBlock.categories": "ask" });
-  await expect(own).toBeVisible();
-  await expect(row).toContainText("Ask");
-  await expect(row.getByRole("checkbox")).toHaveCount(0);
+  await closePanel(panel);
+  await act(row, "Undo this change");
+  await expect(row.locator("[data-control]")).toHaveText("Intros and Outros");
 });
 
 const tipOpen = (p: Page) => p.locator("[data-slot=tooltip-content][data-open]");
@@ -1258,68 +959,28 @@ async function pickerOpen() {
   return { p, a11y, card };
 }
 
-test("a profile's Video codec is a row of buttons after what the layers beneath give, and its Convert row shows only under a codec Convert makes, its quality and speed only while Convert is on; a TV built-in reads H.264 with Convert on, built in", async () => {
-  const { page: p, a11y } = await journey(browser, "fresh");
-  const list = await profiles(p);
-  await list.getByRole("option", { name: /^1080p for TVs/ }).click();
-  await unfold(p, "Picture");
-  const codec = p.getByRole("group", { name: "Video codec" });
-  const button = (name: string | RegExp) => codec.getByRole("button", { name, exact: true });
-  const convert = p.locator("[data-found='Convert when the site doesn\\'t have it']");
-  const quality = p.locator("[data-found='Conversion quality']");
-  const speed = p.locator("[data-found='Conversion speed']");
-  await expect(codec.getByRole("button")).toHaveText([
-    "Built in: H.264",
-    "Best",
-    "AV1",
-    "VP9",
-    "H.264",
-    "H.265",
-    "Ask",
-  ]);
-  await expect(button("Built in: H.264")).toHaveAttribute("aria-pressed", "true");
-  await expect(convert.getByRole("button", { name: "Built in: On" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await expect(p.getByRole("combobox", { name: "Conversion quality" })).toHaveText(
-    /^Automatic: Looks the same as the download/,
-  );
-  await expect(p.getByRole("combobox", { name: "Conversion speed" })).toHaveText(
-    /^Automatic: Balanced/,
-  );
-  await button("AV1").hover();
-  await expect(p.locator("[data-slot=tooltip-content][data-open]")).toHaveText(
-    "AV1 makes the smallest files; newer devices play it.",
-  );
-  await a11y("a TV built-in's video codec and Convert");
+test("Convert shows only under a codec it makes, its quality and speed only while it is on, and set, it stays under a codec it can't make, saying why it does nothing; a TV built-in has it on", async () => {
+  const { page: p } = await journey(browser, "fresh");
+  await (await profiles(p)).getByRole("option", { name: /^1080p for TVs/ }).click();
+  await openAll(p);
+  const codec = rowOf(p, "Video codec");
+  const convert = rowOf(p, "Convert when the site doesn\\'t have it");
+  const quality = rowOf(p, "Conversion quality");
+  await expect(codec).toContainText("Built into 1080p for TVs");
+  await expect(convert.getByRole("combobox")).toHaveText(/^On/);
+  await expect(quality).toBeVisible();
 
-  // Best, as a plain profile has it: nothing to convert to.
   await (await profiles(p)).getByRole("option", { name: /^1080p video/ }).click();
-  await unfold(p, "Picture");
-  await expect(button("Automatic: Best")).toHaveAttribute("aria-pressed", "true");
+  await expect(codec).toBeVisible();
   await expect(convert).toHaveCount(0);
-  await button("VP9").click();
-  await expect(button("VP9")).toHaveAttribute("aria-pressed", "true");
-  await expect(convert).toHaveCount(0);
-  await button("H.264").click();
+  await pick(codec, /^H\.264/);
   await expect(convert).toBeVisible();
   await expect(quality).toHaveCount(0);
-  await expect(speed).toHaveCount(0);
-  await convert.getByRole("button", { name: "On", exact: true }).click();
+  await pick(convert, "On");
   await expect(quality).toBeVisible();
-  await expect(speed).toBeVisible();
-  // Set here, Convert stays under Best, saying why it does nothing.
-  await button("Best").click();
-  await expect(convert).toHaveAttribute("data-inactive", "no_convert_codec");
+  await pick(codec, "Best for the quality");
   await expect(convert).toContainText("Used only with AV1, H.264 or H.265 as the video codec");
   await expect(quality).toHaveCount(0);
-  // The first button unsets the profile's codec.
-  await button("Automatic: Best").click();
-  await expect(button("Automatic: Best")).toHaveAttribute("aria-pressed", "true");
-  await expect(
-    p.locator("[data-found='Video codec']").getByRole("img", { name: "Changed here" }),
-  ).toHaveCount(0);
 });
 
 test("the profile picker has no pencil beside it, shows a built-in profile as its icon and name alone and one of your own with what neither its name nor its group says, its name uncut, marks a changed built-in with a dot, and gives classes and archive icons of their own", async () => {
@@ -1550,15 +1211,13 @@ test("the editor opened from the paste's choices takes the side pane, and Done g
   const link = p.getByRole("textbox", { name: "Links to download" });
   await link.fill("http://fixture.test/item/video");
   await allChoices(p);
-  const edit = p.getByRole("button", { name: "Edit 1080p video" });
-  // Each row the profile sets carries the link: the kind and the height.
-  await expect(edit).toHaveCount(2);
-  await edit.first().click();
+  const quality = rowOf(p, "Highest quality");
+  await act(quality, "Edit 1080p video");
   await expect(editPane(p).getByRole("heading", { level: 2, name: "1080p video" })).toBeVisible();
-  await expect(edit).toHaveCount(0);
+  await expect(quality.filter({ visible: true })).toHaveCount(1);
   await editPane(p).getByRole("button", { name: "Done" }).click();
   await expect(editPane(p)).toHaveCount(0);
-  await expect(edit.first()).toBeVisible();
+  await expect(quality).toBeVisible();
   await expect(link).toHaveValue("http://fixture.test/item/video");
 });
 
@@ -1612,7 +1271,7 @@ test("a profile's open editor reads its sources again when your defaults change 
   await expect(source).toHaveText("From your defaults");
 });
 
-test("a value a profile takes from your defaults says so in a link that switches the open editor to your defaults, never stacking a second, at that choice, and Done returns to the screen beside it", async () => {
+test("a value a profile takes from your defaults says so, and its … switches the open editor to your defaults, never stacking a second, at that choice, and Done returns to the screen beside it", async () => {
   const { page: p, scenario } = await journey(browser, "fresh");
   await Effect.runPromise(
     Effect.scoped(
@@ -1637,15 +1296,7 @@ test("a value a profile takes from your defaults says so in a link that switches
   await expect(mine.getByRole("heading", { level: 2, name: "Mine" })).toBeVisible();
   const source = mine.locator("#source-quality\\.height");
   await expect(source).toHaveText("From your defaults");
-  // The link is a line of its own under the label, never run on after it.
-  const link = mine
-    .locator('[data-found="Highest quality"]')
-    .getByRole("button", { name: "Edit your defaults" });
-  const label = mine.locator('[data-found="Highest quality"] .font-medium').first();
-  const labelBox = await label.boundingBox();
-  const linkBox = await link.boundingBox();
-  expect(linkBox!.y).toBeGreaterThanOrEqual(labelBox!.y + labelBox!.height - 1);
-  await link.click();
+  await act(rowOf(mine, "Highest quality"), "Edit your defaults");
   // One pane, now editing your defaults, with the 720p it set.
   const defaults = editPane(p);
   await expect(defaults.getByRole("heading", { level: 2, name: "Your defaults" })).toBeVisible();
@@ -1666,69 +1317,23 @@ test("a value a profile takes from your defaults says so in a link that switches
     p.getByRole("button", { name: /^Profile: Mine/ }),
     "the picker, after Done from the switched editor",
   );
-  // The same link on the Profiles page, outside any pane, opens the
-  // editor on your defaults, and Done leaves focus on the link.
-  const list = await profiles(p);
-  await list.getByRole("option", { name: /^Mine/ }).click();
-  const page = p
-    .locator('[data-found="Highest quality"]')
-    .getByRole("button", { name: "Edit your defaults" });
-  await page.click();
+  // The same on the Profiles page, outside any pane, and Done leaves focus on the row.
+  await (await profiles(p)).getByRole("option", { name: /^Mine/ }).click();
+  const page = rowOf(p, "Highest quality");
+  await act(page, "Edit your defaults");
   await expect(editPane(p).getByRole("heading", { level: 2, name: "Your defaults" })).toBeVisible();
   await editPane(p).getByRole("button", { name: "Done" }).click();
   await expect(editPane(p)).toHaveCount(0);
-  await expectFocus(p, page, "the link on the Profiles page, after Done");
-});
-
-test("an on/off choice, such as Chapters in the file, can be set to Ask every time, which the profile keeps", async () => {
-  const { page: p } = await journey(browser, "fresh");
-  const chapters = async () => {
-    const list = await profiles(p);
-    await list.getByRole("option", { name: /^1080p video/ }).click();
-    await unfold(p, "Extras");
-    return p.getByRole("group", { name: "Chapters in the file" });
-  };
-  await (await chapters()).getByRole("button", { name: "Ask every time" }).click();
-  await p.reload();
-  await expect((await chapters()).getByRole("button", { name: "Ask every time" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-});
-
-test("a profile's editor says what Conversion quality, Conversion speed, Split into chapters and Cover shape do, under each row", async () => {
-  const { page: p } = await journey(browser, "fresh");
-  const list = await profiles(p);
-  await list.getByRole("option", { name: /^1080p for TVs/ }).click();
-  await unfold(p, "Picture", "Extras");
-  const hint = (row: string) => p.locator(`[data-found='${row}']`).locator("[id^=hint-]");
-  await expect(hint("Conversion quality")).toHaveText(
-    "Arroxy turns this into each encoder's own setting, so it means the same on the graphics card and on the processor.",
-  );
-  await expect(hint("Conversion speed")).toHaveText(
-    "Slower squeezes more out of the processor; the graphics card is fast either way.",
-  );
-  await expect(hint("Split into chapters")).toHaveText(
-    "Copies each chapter into its own numbered file, named and tagged by the chapter's title. No quality lost.",
-  );
-  // The cover is an audio file's, so only an audio profile shows its row.
-  await expect(p.locator("[data-found='Cover shape']")).toHaveCount(0);
-  await list.getByRole("option", { name: /^Audio only/ }).click();
-  await unfold(p, "Extras");
-  await expect(hint("Cover shape")).toHaveText(
-    "Players show a music or podcast cover square; a video thumbnail is wide, so it would show with bars.",
-  );
+  await expectFocus(p, page.getByRole("combobox"), "the row on the Profiles page, after Done");
 });
 
 test("a profile's editor lists no choice of a feature this core doesn't build, such as how long to share a torrent", async () => {
   const { page: p } = await journey(browser, "fresh");
   const list = await profiles(p);
   await list.getByRole("option", { name: /^1080p video/ }).click();
-  await unfold(p, "Extras");
+  await openAll(p);
   await expect(p.locator("[data-found='Split into chapters']")).toBeVisible();
-  await expect(p.locator("[data-slot=collapsible-trigger]", { hasText: /^Torrents/ })).toHaveCount(
-    0,
-  );
+  await expect(p.getByRole("region", { name: "Torrents" })).toHaveCount(0);
   await expect(p.getByText("How long to share")).toHaveCount(0);
 });
 

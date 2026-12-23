@@ -32,7 +32,7 @@ import { Input } from "@/components/ui/input";
 import { PathText } from "@/components/coded";
 import { type Action, useStore } from "@/store";
 import { useText } from "@/i18n";
-import { useValueText } from "./ChoiceEditor";
+import { useValueText } from "@/screens/choices/words";
 import { profileNameOf } from "@/view/profile";
 import type { Key } from "@/view/choices";
 import { useAct, useActionText, useSuggestionText } from "@/view/action";

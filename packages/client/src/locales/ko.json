@@ -997,7 +997,7 @@
       "soundTracks": "오디오 트랙",
       "itemOrList": "목록에 포함된 동영상",
       "subtitles": {
-        "languages": "자막 언어",
+        "languages": "자막",
         "sources": "자막 출처",
         "format": "자막 형식",
         "place": "자막 파일 위치",

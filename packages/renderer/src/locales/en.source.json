@@ -2863,25 +2863,9 @@
         "note": "Section heading in the download options for choices that apply to torrent downloads."
       }
     },
-    "changed": {
-      "text": "· {count} changed",
-      "note": "Small badge next to a section heading showing how many options in it have been changed from their usual value. {count} is that number. Starts with a dot separator."
-    },
-    "all": {
-      "text": "Show all options: playlists, picture, sound, file types, extras, SponsorBlock, library, torrents",
-      "note": "Tooltip or label of the button that expands the options list to show every section; the colon lists what the extra sections are."
-    },
-    "fewer": {
-      "text": "Show fewer options",
-      "note": "Button that collapses the options list back to only the basic ones."
-    },
     "loading": {
       "text": "Loading choices",
       "note": "Status text shown while the list of download options is being fetched."
-    },
-    "loadingMore": {
-      "text": "Loading more choices",
-      "note": "Status text shown while more download options are being fetched after the first ones appeared."
     },
     "unknown": {
       "text": "Arroxy couldn't work out what your unset choices give, so they read Automatic for now.",
@@ -2895,17 +2879,9 @@
       "text": "Automatic",
       "note": "Value name meaning the app picks the best setting itself. Shown on an option that the person has not set."
     },
-    "changedHere": {
-      "text": "Changed here",
-      "note": "Small label marking an option that the person has changed in the current editing view, not inherited from elsewhere."
-    },
     "unapplied": {
       "text": "Not applied yet: {source}",
       "note": "Line under an option row saying its set value is not in effect yet; the value from another source still applies. {source} describes that source, such as Your defaults: a value."
-    },
-    "undo": {
-      "text": "Undo the change to {name}",
-      "note": "Tooltip or accessible label of a button that reverts the person's change to one option. {name} is the option's name."
     },
     "from": {
       "text": "From {name}",
@@ -2954,8 +2930,8 @@
       "note": "Line shown under an option row when several selected links or downloads have different values for it, so no single value can be shown."
     },
     "automaticPending": {
-      "text": "Automatic",
-      "note": "Line under an option row, when the app is still working out what Automatic will give. Same word as the value name Automatic, shown in another situation."
+      "text": "Automatic: decided once Arroxy has looked the link up",
+      "note": "Sentence in an option row's menu: the app picks this option itself, and does so after it has read the link's page. Automatic is a value name."
     },
     "use": {
       "text": "{source}: {value}",
@@ -3120,14 +3096,6 @@
       }
     },
     "asked": {
-      "all": {
-        "text": "all asked",
-        "note": "Small chip meaning every question was left to be asked when the download is started, so the person still has to answer them all."
-      },
-      "some": {
-        "text": "{count, number} asked",
-        "note": "Small chip showing how many options will be asked about when the download starts. {count} is that number."
-      },
       "hint": {
         "text": "Your answer to this download's question: it's sent when you choose Download. Other rows change the download at once.",
         "note": "Help text for options marked as asked. The person's answer is sent when they press Download (a button name); other options change the download immediately."
@@ -3294,6 +3262,92 @@
     "appliesTo": {
       "text": "Acts when a download is {kinds}",
       "note": "Line under a choice in the editor of a profile that makes Everything: which kinds of download the choice can act on, so the person sees when it applies. {kinds} lists kind names, such as Video or Audio only, joined by or."
+    },
+    "allChoices": {
+      "text": "All choices",
+      "note": "Name of the row that opens to every other option, under the few everyday ones. Also a heading."
+    },
+    "alsoSet": {
+      "text": "Also set:",
+      "note": "Words before the names of the options set inside the closed All choices row, such as Also set: HDR, Video codec."
+    },
+    "alsoMore": {
+      "text": "+{count} more",
+      "note": "Follows the first few names after Also set: how many more options are set. {count} is that number."
+    },
+    "asksMore": {
+      "text": "Some of these are asked too, already filled in.",
+      "note": "Sentence on the closed All choices row, while a download asks its options: some of the hidden ones are part of the question too, each with a suggested value already."
+    },
+    "sectionsMore": {
+      "text": "{names} and more",
+      "note": "On the closed All choices row: {names} lists the first few section headings inside, such as Where files go, Picture, Sound."
+    },
+    "moreFor": {
+      "text": "More for {name}",
+      "note": "Accessible name of the … button at the end of an option's row. {name} is the option's name."
+    },
+    "undoThis": {
+      "text": "Undo this change",
+      "note": "Menu item on an option's row: unsets the value set here, so the one beneath applies again."
+    },
+    "backToSuggestion": {
+      "text": "Back to the suggestion",
+      "note": "Menu item on an option the app asks about: puts back the value the app suggested."
+    },
+    "exactTracks": {
+      "text": "The tracks picked",
+      "note": "Value of the Subtitles option while the person has picked exact subtitle tracks of this video, rather than languages."
+    },
+    "videosOnly": {
+      "text": "Videos, no Shorts",
+      "note": "Value of the Channel tabs option when only a channel's ordinary videos are taken. Shorts is YouTube's name for its short vertical videos."
+    },
+    "bySwitches": {
+      "text": "From the subtitle choices under All choices",
+      "note": "Sentence saying where the Subtitles option's value comes from: from the more detailed subtitle options, which are inside the All choices list. Use the same words as the All choices row."
+    },
+    "tickInstead": {
+      "text": "Now: {value}. Tick to choose here instead.",
+      "note": "Line above a list of boxes, all empty, while nothing is picked yet. {value} is what the option says now, such as Ask every time or Differs by link."
+    },
+    "pickLanguages": {
+      "text": "Or tick languages:",
+      "note": "Line above a list of languages with boxes, under the buttons Off and The download's language, in the Subtitles option."
+    },
+    "panelHint": {
+      "filter": {
+        "tab": {
+          "text": "Tick what to take from a channel. Automatic takes its videos and leaves Shorts, live streams and playlists.",
+          "note": "Line at the top of the Channel tabs option's panel, over a box for each kind: Videos, Shorts, Past live streams, Podcasts, Playlists, Releases, Channels. Automatic is what applies while the person sets nothing; use the same word."
+        }
+      }
+    },
+    "subtitlesWhere": {
+      "text": "All choices says whether they go beside the video, inside it or both.",
+      "note": "Line in the Subtitles option saying where to choose where the subtitles go: as files beside the video, inside the video file, or both. All choices is the name of the row with every other option; use the same words."
+    },
+    "tag": {
+      "asked": {
+        "text": "Asked",
+        "note": "One-word mark after an option's name: the app asks the person about it before the download starts."
+      },
+      "profile": {
+        "text": "Your change",
+        "note": "Short mark after an option's name in a profile's editor: the person set this value in the profile."
+      },
+      "download": {
+        "text": "This download",
+        "note": "Short mark after an option's name: the value was set for the one download being edited."
+      },
+      "downloads": {
+        "text": "These downloads",
+        "note": "Short mark after an option's name: the value was set for the several downloads being edited together."
+      }
+    },
+    "any": {
+      "text": "Any",
+      "note": "Value of a filter option that is not set, such as Length, Date, Views or Live streams of a playlist's videos: every one is taken, whatever it is."
     }
   },
   "details": {
@@ -8177,10 +8231,6 @@
     "turnOff": {
       "text": "Turn off",
       "note": "Button beside an extra step an action's copy would also get: leaves that step out for this copy only, changing no saved setting. A verb."
-    },
-    "moreChoices": {
-      "text": "More choices",
-      "note": "Button in the side pane of an action on a downloaded file that shows or hides every other choice that applies to it."
     },
     "pass": {
       "cut": {

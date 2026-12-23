@@ -781,17 +781,11 @@
       "library": "ライブラリ",
       "torrents": "トレント"
     },
-    "changed": "· {count}件変更済み",
-    "all": "すべてのオプションを表示：再生リスト、映像、音声、ファイルの種類、追加オプション、SponsorBlock、ライブラリ、トレント",
-    "fewer": "表示するオプションを減らす",
     "loading": "設定項目を読み込み中",
-    "loadingMore": "さらに設定項目を読み込み中",
     "unknown": "Arroxy は未設定の設定項目がどの値になるかを判断できなかったため、現在は「自動」と表示しています。",
     "askAgain": "再確認",
     "automatic": "自動",
-    "changedHere": "ここで変更済み",
     "unapplied": "未適用：{source}",
-    "undo": "{name} の変更を元に戻す",
     "from": "{name} から",
     "builtInto": "{name} に組み込み",
     "overrides": "{source} の値（{value}）を上書き",
@@ -811,7 +805,7 @@
       }
     },
     "mixed": "リンクごとに異なる",
-    "automaticPending": "自動",
+    "automaticPending": "自動：Arroxy がリンクを解析した後に決まります",
     "use": "{source}：{value}",
     "source": {
       "automatic": "自動",
@@ -858,8 +852,6 @@
       "subtitles": "ここでの設定も維持されます：この値を保持しないと、字幕のオンとオフが切り替わってしまいます"
     },
     "asked": {
-      "all": "すべて質問",
-      "some": "{count, number}件を質問",
       "hint": "このダウンロードの質問への回答です。「ダウンロード」を選ぶと送信されます。ほかの行を変更すると、ダウンロードにすぐ反映されます。",
       "suggestedWhy": "質問・推奨：{why}",
       "suggestedBuiltInto": "質問 · おすすめ：{name} に組み込み済み",
@@ -914,7 +906,33 @@
     "keptMany": "この種類に適用されない {count} 件の設定項目は、ほかの種類のダウンロード用に保持されます。",
     "keptShow": "表示",
     "keptHide": "非表示",
-    "appliesTo": "ダウンロードが {kinds} のときに適用されます"
+    "appliesTo": "ダウンロードが {kinds} のときに適用されます",
+    "allChoices": "すべての設定項目",
+    "alsoSet": "ほかに設定済み：",
+    "alsoMore": "ほか {count} 件",
+    "asksMore": "この中にも質問の対象があり、すでに入力済みです。",
+    "sectionsMore": "{names}など",
+    "moreFor": "{name} のその他の操作",
+    "undoThis": "この変更を元に戻す",
+    "backToSuggestion": "推奨値に戻す",
+    "exactTracks": "選択した字幕トラック",
+    "videosOnly": "動画（Shorts を除く）",
+    "bySwitches": "「すべての設定項目」にある字幕の設定項目で決まります",
+    "tickInstead": "現在：{value}。ここで選ぶにはチェックを入れてください。",
+    "pickLanguages": "または言語にチェック：",
+    "panelHint": {
+      "filter": {
+        "tab": "チャンネルから取得するものにチェックを入れてください。「自動」では動画を取得し、Shorts、ライブ配信、再生リストは除外します。"
+      }
+    },
+    "subtitlesWhere": "動画と別のファイルにするか、動画に埋め込むか、その両方かは「すべての設定項目」で選べます。",
+    "tag": {
+      "asked": "質問",
+      "profile": "あなたの変更",
+      "download": "このダウンロード",
+      "downloads": "これらのダウンロード"
+    },
+    "any": "指定なし"
   },
   "details": {
     "stepOf": "{count} 問中 {n} 問目",
@@ -2275,7 +2293,6 @@
     "alsoLabel": "コピーに追加で適用される処理",
     "from": "{layer} から",
     "turnOff": "オフにする",
-    "moreChoices": "その他の設定項目",
     "pass": {
       "cut": "一部を切り出す",
       "audio": "音声のみを残す",

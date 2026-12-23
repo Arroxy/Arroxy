@@ -437,26 +437,3 @@ test("deleting a profile from its menu leaves focus on the profile in the list",
   await copy.getByRole("img", { name: "Deleted" }).waitFor();
   await expectFocus(p, copy, "the deleted profile in the list");
 });
-
-test("an on/off choice's Automatic, On and Off are one Tab stop, on the part pressed, as the choice reads when the editor opens again", async () => {
-  const p = await open("fresh");
-  const editor = async () => {
-    await p.getByRole("button", { name: "Profiles" }).first().click();
-    await p
-      .getByRole("group", { name: "Profiles" })
-      .getByRole("option", { name: /^1080p video/ })
-      .click();
-    const fold = p.locator("[data-slot=collapsible-trigger]", { hasText: "Extras" });
-    if ((await fold.getAttribute("aria-expanded")) === "false") await fold.click();
-    return p.getByRole("group", { name: "Chapters in the file" });
-  };
-  await (await editor()).getByRole("button", { name: "Off", exact: true }).click();
-  await p.reload();
-  const off = (await editor()).getByRole("button", { name: "Off", exact: true });
-  await p.waitForFunction(
-    (el) => el?.getAttribute("aria-pressed") === "true",
-    await off.elementHandle(),
-  );
-  await tabTo(p, off, "the pressed Off");
-  await expectFocus(p, off, "the pressed Off");
-});

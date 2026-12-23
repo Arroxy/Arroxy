@@ -20,6 +20,7 @@ import {
   tabTo,
   pasteLinks,
 } from "./journey.ts";
+import { act, closePanel, offersOf, openAll, panelOf, pick, rowOf } from "./rows.ts";
 import { answer, picks, revealed } from "./shell.ts";
 import { expect, launch, SOON_MS } from "./window.ts";
 
@@ -92,7 +93,7 @@ test("Change for this download opens in the pane on its title, its groups headed
   await expect(details.getByRole("heading", { level: 3 })).toHaveText([
     "Choices for this download",
   ]);
-  await expect(details.getByRole("heading", { name: "Basics", level: 4 })).toBeVisible();
+  await expect(details.getByRole("heading", { name: "All choices", level: 4 })).toBeVisible();
   await expect(details.locator("footer")).toContainText("Only this download");
   // Escape steps back out of the editor, not out of the details, so close's
   // hint doesn't name it; with that hint open, Escape still steps back.
@@ -102,14 +103,12 @@ test("Change for this download opens in the pane on its title, its groups headed
   await p.keyboard.press("Escape");
   await expect(change).toBeFocused();
   await change.click();
-  await details.getByRole("button", { name: /^Show all options/ }).click();
+  await openAll(details);
   await expect(details.getByRole("combobox", { name: "Highest quality" })).toHaveCount(0);
   await details.getByRole("combobox", { name: "Already downloaded" }).click();
   await p.getByRole("option", { name: "Download again" }).click();
   const editing = details.locator("[data-found='Already downloaded']");
-  await expect(editing.locator('[id^="source-"]')).toHaveText(
-    /^Not applied yet: Replaces Automatic/,
-  );
+  await expect(editing).toContainText("Not applied yet: Replaces Automatic");
   // What Apply will do stays in sight as the editor scrolls.
   await expect(details.locator("footer")).toContainText(
     "1 change · Only this download · Applies at Retry",
@@ -126,7 +125,7 @@ test("Change for this download opens in the pane on its title, its groups headed
   await expect(changeOnPage).toBeFocused();
 });
 
-test("Apply returns to Change with the new value under the old one, waiting on Retry, and the editor opened again has nothing to apply until a value is undone, which stays shown with fewer options; Clear unsets it, focus going on to Change", async () => {
+test("Apply returns to Change with the new value under the old one, waiting on Retry, and the editor opened again has nothing to apply until a value is undone, which All choices names while it is closed; Clear unsets it, focus going on to Change", async () => {
   const { page: p, a11y } = await journey(browser, "fresh");
   const { row, details } = await addSubtitled(p);
   // Applies at Retry once it has failed; while it runs a change would apply now.
@@ -135,11 +134,10 @@ test("Apply returns to Change with the new value under the old one, waiting on R
     details.getByRole("tabpanel").locator("div", { hasText: new RegExp(`^${name}`) });
   const change = details.getByRole("button", { name: "Change for this download…" });
   await change.click();
-  await details.getByRole("button", { name: /^Show all options/ }).click();
+  await openAll(details);
   await details.getByRole("combobox", { name: "Already downloaded" }).click();
   await p.getByRole("option", { name: "Download again" }).click();
   const editing = details.locator("[data-found='Already downloaded']");
-  const editingSource = editing.locator('[id^="source-"]');
   await details.getByRole("button", { name: "Apply" }).click();
   await expect(change).toBeFocused();
   const duplicates = choice("Already downloaded");
@@ -150,27 +148,26 @@ test("Apply returns to Change with the new value under the old one, waiting on R
   await a11y("a download's own value with its Clear");
   // Opened again, the applied value is the download's own, with nothing left to apply.
   await change.click();
-  await details.getByRole("button", { name: /^Show all options/ }).click();
-  await expect(editing.getByRole("img", { name: "Changed here" })).toBeVisible();
-  await expect(editingSource).not.toContainText("Not applied yet");
+  await openAll(details);
+  await expect(editing).toContainText("This download");
+  await expect(editing).not.toContainText("Not applied yet");
   await expect(details.locator("footer")).not.toContainText(/\d+ changes?/);
   await expect(details.getByRole("button", { name: "Apply" })).toBeDisabled();
   // A button over a draft names the value the core would save, which is the applied one.
   await details.getByRole("combobox", { name: "Already downloaded" }).click();
   await p.getByRole("option", { name: "Skip if I have it", exact: true }).click();
-  await expect(
-    editing.getByRole("button", { name: "Make Download again your default" }),
-  ).toHaveCount(1);
+  await expect.poll(() => offersOf(editing)).toContain("Make Download again your default");
   await details.getByRole("combobox", { name: "Already downloaded" }).click();
   await p.getByRole("option", { name: "Download again" }).click();
   // Undoing a value applied is a change too.
-  await editing.getByRole("button", { name: "Undo the change to Already downloaded" }).click();
-  await expect(editingSource).toHaveText(/^Not applied yet: Automatic/);
+  await act(editing, "Undo this change");
+  await expect(editing).toContainText("Not applied yet: Automatic");
   await expect(details.locator("footer")).toContainText("1 change");
   await expect(details.getByRole("button", { name: "Apply" })).toBeEnabled();
-  // Fewer options still shows a change waiting for Apply.
-  await details.getByRole("button", { name: "Show fewer options" }).click();
-  await expect(editingSource).toHaveText(/^Not applied yet: Automatic/);
+  // Closed, All choices names the change waiting for Apply.
+  const all = details.getByRole("button", { name: "All choices", exact: true });
+  await all.click();
+  await expect(all).toHaveAccessibleDescription(/Already downloaded/);
   await p.keyboard.press("Escape");
   await expect(change).toBeFocused();
   await details.getByRole("button", { name: "Clear Already downloaded" }).click();
@@ -690,11 +687,11 @@ test("a question a task asked says when it was asked, where a video looked up al
   await expect(details).not.toContainText("Looked up");
 });
 
-test("a choice a question doesn't ask, set in its choices, lands on the download at once and shows what the paste's pane shows for a change: the one change only for this download, with Save as new profile and Make it your default above the rows and Make Music your default on its row, which saves it to your defaults, after which the row reads that value from them and nothing offers it", async () => {
+test("a choice a question doesn't ask, set in its choices, lands on the download at once and shows what the paste's pane shows for a change: the one change only for this download, with Save as new profile and Make it your default above the rows and Make Music your default on its row, which saves it to your defaults, after which nothing offers it", async () => {
   const { page, scenario } = await journey(browser, "item-question");
   const details = await openDetails(page);
   const mine = details.getByRole("region", { name: "This download's choices" });
-  await mine.locator("[data-slot=collapsible-trigger]", { hasText: "Library" }).click();
+  await openAll(mine);
   const row = mine.locator('[data-found="Library type"]');
   await expect(row).not.toHaveAttribute("data-asked");
   await expect(details.getByRole("button", { name: "Save as new profile…" })).toHaveCount(0);
@@ -712,26 +709,27 @@ test("a choice a question doesn't ask, set in its choices, lands on the download
     mine.getByRole("status").filter({ hasText: "1 change, only for this download" }),
   ).toContainText("Library type");
   await expect(details.getByRole("button", { name: "Save as new profile…" })).toBeVisible();
-  await expect(row.getByRole("img", { name: "Changed here" })).toBeVisible();
   await expect(details.getByRole("button", { name: "Make it your default" })).toBeVisible();
-  await row.getByRole("button", { name: "Make Music your default" }).click();
+  await act(row, "Make Music your default");
   await expect(page.getByText("Saved to your defaults")).toBeVisible();
-  // The question reads again over your new defaults: that row now comes from them.
-  await expect(mine.getByRole("button", { name: /^Make .* your default$/ })).toHaveCount(0);
+  // The question reads again over your new defaults, which have it now.
+  await expect.poll(() => offersOf(row)).toEqual(["Undo this change"]);
   await expect(details.getByRole("button", { name: "Make it your default" })).toHaveCount(0);
   await expect(mine.getByRole("combobox", { name: "Library type" })).toHaveText(/Music/);
 });
 
-test("a row the download's profile sets offers no Make this your default, and says its profile sets its own, under a legend that keys a built-in's own values and your changes to it as the profile's screen does", async () => {
+test("a row the download's profile sets offers no Make this your default, its … saying its profile sets its own, under a legend that keys a built-in's own values and your changes to it as the profile's screen does", async () => {
   const { page } = await journey(browser, "fresh");
   await pasteLinks(page, subtitledLink);
   await allChoices(page);
   await page.getByRole("combobox", { name: "Highest quality" }).click();
   await page.getByRole("option", { name: "720p" }).click();
   const quality = page.locator('[data-found="Highest quality"]');
-  await expect(quality.getByRole("img", { name: "Changed here" })).toBeVisible();
-  await expect(quality).toContainText("1080p video sets its own");
-  await expect(page.getByRole("button", { name: /^Make .* your default$/ })).toHaveCount(0);
+  await expect(quality).toContainText("Replaces Built in: 1080p");
+  expect(await offersOf(quality)).toEqual(["Back to built in"]);
+  await quality.getByRole("button", { name: "More for Highest quality" }).click();
+  await expect(page.getByText("1080p video sets its own")).toBeVisible();
+  await page.keyboard.press("Escape");
   // 1080p video is built in: its own values have their colour, keyed in the legend.
   for (const layer of ["Built into the profile", "Your changes to it", "This download (editing)"])
     await expect(page.getByText(layer, { exact: true })).toBeVisible();
@@ -1027,7 +1025,7 @@ test("a video with Dolby sound lists its Dolby Digital and Dolby Digital Plus tr
   await expect(cell("audio-eac3-en")).toHaveCount(0);
   await expect(cell("audio-ac3-en")).toHaveCount(1);
   const mine = details.getByRole("region", { name: "This download's choices" });
-  await mine.getByRole("button", { name: /^Sound\s*all asked/ }).click();
+  await openAll(mine);
   await expect(mine.getByText("Sound channels", { exact: true })).toBeVisible();
 });
 
@@ -1035,22 +1033,13 @@ test("a download asking its sponsor segment types offers a box for each type, ti
   const { page, a11y } = await journey(browser, "item-question");
   const details = await openDetails(page);
   const mine = details.getByRole("region", { name: "This download's choices" });
-  await mine.locator("[data-slot=collapsible-trigger]", { hasText: "SponsorBlock" }).click();
+  await openAll(mine);
   // Its types act only while segments are marked or cut, so they show once they are.
   await expect(mine.locator('[data-found="Sponsor segment types"]')).toHaveCount(0);
   await mine.getByRole("combobox", { name: "Sponsor segments" }).click();
   await page.getByRole("option", { name: /^Mark as chapters/ }).click();
-  const types = mine.getByRole("group", { name: "Sponsor segment types" });
+  const types = await panelOf(rowOf(mine, "Sponsor segment types"));
   const box = (name: string) => types.getByRole("checkbox", { name, exact: true });
-  await expect(types.locator("label")).toHaveText([
-    "Sponsors",
-    "Intros",
-    "Outros",
-    "Self-promotion",
-    "Off-topic music",
-    "Previews",
-    "Filler",
-  ]);
   // What Arroxy ships: sponsors and self-promotion.
   await expect(box("Sponsors")).toBeChecked();
   await expect(box("Self-promotion")).toBeChecked();
@@ -1058,6 +1047,7 @@ test("a download asking its sponsor segment types offers a box for each type, ti
   await box("Intros").click();
   await expect(box("Intros")).toBeChecked();
   await a11y("a download's sponsor segment types, asked");
+  await closePanel(types);
   await details.getByRole("button", { name: "Download", exact: true }).click();
   await expect(page.locator("[role=row][data-key]").first()).not.toContainText(
     "Waiting for your choices",
@@ -1670,7 +1660,8 @@ test("a download's Why this pick? names its picture, sound and subtitle tracks a
   await details.getByRole("button", { name: "Change for this download…" }).click();
   // Subtitles as separate files, on: the plan then takes a track.
   const editor = p.locator("aside").last();
-  await editor.getByRole("button", { name: "On", exact: true }).nth(1).click();
+  await openAll(editor);
+  await pick(rowOf(editor, "Subtitles as separate files"), "On");
   await editor.getByRole("button", { name: "Apply" }).click();
   await details.getByRole("button", { name: "Why this pick?" }).click();
   const why = p.locator("[data-slot=popover-content]");
@@ -1769,6 +1760,7 @@ test("a change in a download's Choices that would download again a video another
     const details = await openDetails(page, listed);
     await details.getByRole("tab", { name: "Choices" }).click();
     await details.getByRole("button", { name: "Change for this download…" }).click();
+    await openAll(details);
     await details.getByRole("combobox", { name: /A video that's in a list/ }).click();
     await page.getByRole("option", { name: "Just that video" }).click();
     await details.getByRole("button", { name: "Apply" }).click();

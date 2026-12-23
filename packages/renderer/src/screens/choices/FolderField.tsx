@@ -1,5 +1,5 @@
 // The Folder choice's field: one field for every folder pick, which
-// shows the folder this layer sets, or muted what the layers below give, and
+// shows the folder this layer sets, or what the layers below give, and
 // opens "Save to": the usual places the core serves, each with its folder on
 // the core's computer, then Custom…, which opens the computer's own chooser
 // where the client runs on that computer and asks for a typed path where it
@@ -115,12 +115,15 @@ export function useFolderChooser(): (
 export function FolderField({
   label,
   describedBy,
+  className,
   value,
   inherited,
   onChange,
 }: {
   label: string;
   describedBy: string;
+  /** Its width, which the row it is in sets. */
+  className?: string;
   value: string | undefined;
   inherited: string | undefined;
   onChange: (folder: string) => void;
@@ -178,27 +181,21 @@ export function FolderField({
         render={
           <Button
             ref={trigger}
+            data-control
             variant="outline"
             aria-label={`${label}: ${text}. ${x.t("folder.choose")}`}
             aria-describedby={describedBy}
-            className="h-8 w-72 min-w-0 justify-start gap-2 rounded-md border-field bg-transparent px-3 font-normal dark:bg-input/30 choices-narrow:w-auto choices-narrow:flex-1"
+            className={cn(
+              "h-7 min-w-0 justify-start gap-2 rounded-md border-field bg-transparent px-3 font-normal dark:bg-input/30",
+              className,
+            )}
           />
         }
       >
         {shown.mono ? (
-          <PathEnd
-            path={text}
-            className={cn("flex-1 text-xs", value === undefined && "text-muted-foreground")}
-          />
+          <PathEnd path={text} className="flex-1 text-xs" />
         ) : (
-          <bdi
-            className={cn(
-              "min-w-0 flex-1 truncate text-start text-sm",
-              value === undefined && "text-muted-foreground",
-            )}
-          >
-            {text}
-          </bdi>
+          <bdi className="min-w-0 flex-1 truncate text-start text-sm">{text}</bdi>
         )}
         <Folder className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       </PopoverTrigger>

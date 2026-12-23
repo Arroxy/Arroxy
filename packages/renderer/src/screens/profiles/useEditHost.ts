@@ -1,9 +1,9 @@
 // What opens the edit pane, which the window shows in its side pane
 // beside whatever screen is open: the profile switcher, Explore and a choice's
-// source line all open it through `useEditLayer`, and a source line inside it
+// row all open it through `useEditLayer`, and a row inside it
 // switches what it edits instead of opening a second pane.
 import { useCallback, useRef, useState } from "react";
-import { showChoice } from "@/screens/choices/openSections";
+import { reveal } from "@/screens/choices/allOpen";
 import type { EditTarget } from "@/view/editLayer";
 
 /** What the pane edits now, and the choice it opened at. */
@@ -64,7 +64,7 @@ export function useEditHost(onOpen: () => void) {
       // that screen's row takes the focus, rather than a second editor.
       if (next === "defaults" && defaultsInPlace() !== null) {
         if (isOpen.current) close();
-        if (choice !== undefined && !rowOf(choice)) showChoice(choice);
+        if (choice !== undefined && !rowOf(choice)) reveal(choice);
         // After the pane's close hands focus back to where it was, and the row's section opened.
         requestAnimationFrame(() => focusInPlace(choice));
         return;

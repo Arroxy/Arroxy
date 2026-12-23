@@ -2,18 +2,13 @@
 // user is on, with Done, which returns there, and for a profile Open in
 // Profiles. It holds the choice editor on the layer's live record, as Profiles
 // and Settings do, so a change is an `edit` the moment it is made.
-import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { codeKey } from "@arroxy/client/text";
+import { useEffect, useRef } from "react";
 import { Pane, SplitButton } from "@/components/pane";
 import { type Profile, useKindUses, useStore } from "@/store";
 import { useText } from "@/i18n";
-import {
-  ChoiceEditor,
-  type Draft,
-  useLayerName,
-  useValueText,
-} from "@/screens/choices/ChoiceEditor";
+import { ChoiceEditor } from "@/screens/choices/ChoiceEditor";
+import { useLayerName, useValueText } from "@/screens/choices/words";
+import { type Draft } from "@/view/choices";
 import { beneathFrom, choiceGroups, type Key } from "@/view/choices";
 import { useMakeDefault } from "@/view/makeDefault";
 import { useLiveLayer } from "@/view/layer";
@@ -21,10 +16,7 @@ import { useGo } from "@/view/nav";
 import { profileName, profileNameOf } from "@/view/profile";
 import { EditAtCtx, type EditTarget } from "@/view/editLayer";
 
-// The choices a user changes most, shown first under Your defaults; the rest follow, folded by group.
-const everyday = ["folder", "kind", "quality.height", "subtitles.languages"] as const;
-
-/** The user's defaults as their editor shows them: the everyday choices, then the rest folded by group. */
+/** The user's defaults in the choices editor. */
 export function DefaultsEditors() {
   const s = useStore();
   const layerName = useLayerName();
@@ -65,22 +57,18 @@ export function DefaultsEditors() {
       ];
     }),
   );
-  const common = {
-    notes,
-    values: layer.values,
-    beneath: beneathFrom(layer.answer, layer.plan?.choices, "defaults", layerName),
-    onChange: layer.onChange,
-    here: "defaults" as const,
-  };
   return (
-    <>
-      <ChoiceEditor {...common} only={everyday} />
-      <ChoiceEditor {...common} rest={everyday} folded="kept" />
-    </>
+    <ChoiceEditor
+      notes={notes}
+      values={layer.values}
+      beneath={beneathFrom(layer.answer, layer.plan?.choices, "defaults", layerName)}
+      onChange={layer.onChange}
+      here="defaults"
+    />
   );
 }
 
-/** A profile's choices as their editor shows them: the everyday ones, then the rest folded by group, on the profile's live record. */
+/** A profile's choices in the choices editor, on the profile's live record. */
 export function ProfileEditor({ p }: { p: Profile }) {
   const x = useText();
   const show = useValueText();
@@ -89,22 +77,9 @@ export function ProfileEditor({ p }: { p: Profile }) {
   const layer = useLiveLayer(p.ref, p.revision, (p.spec.choices ?? {}) as Draft);
   const names = layer.plan?.names.find((n) => n.output === "media")?.segments;
   const beneath = beneathFrom(layer.answer, layer.plan?.choices, "profile", layerName);
-  // A profile that makes one kind shows only the choices that can act on it
-  // (`uses`, the core's rule); the values it holds for the others are kept,
-  // named under the choices, and shown on request. Everything, Ask and a
-  // profile with no kind of its own show every choice; so does a window whose
-  // core serves no rule, and one still waiting for it.
   const kindUses = useKindUses();
   const shipped = beneath._tag === "waiting" ? undefined : beneath.below["kind"];
   const kind = layer.values.kind ?? (shipped?.source === "built_in" ? shipped.value : undefined);
-  const used = typeof kind === "string" ? kindUses?.get(kind) : undefined;
-  const [revealed, setRevealed] = useState(false);
-  const unused: ReadonlyArray<Key> =
-    used === undefined
-      ? []
-      : choiceGroups.flatMap((g) => g.rows.map((r) => r.key)).filter((k) => !used.has(k));
-  const kept = unused.filter((k) => layer.values[k] !== undefined && layer.values[k] !== "inherit");
-  const skip = revealed || used === undefined ? undefined : new Set<Key>(unused);
   // Everything holds every choice, so each says which kinds of download it acts on.
   const notes: { [K in Key]?: string } = {};
   if (kind === "as_served" && kindUses !== undefined)
@@ -121,45 +96,17 @@ export function ProfileEditor({ p }: { p: Profile }) {
           });
         }
       }
-  const common = {
-    notes,
-    values: layer.values,
-    beneath,
-    name: names,
-    onChange: layer.onChange,
-    makeDefault,
-    givesWay: p.builtIn !== undefined,
-    here: "profile" as const,
-    ...(skip ? { skip } : {}),
-  };
   return (
-    <>
-      <ChoiceEditor {...common} only={everyday} />
-      {kept.length ? (
-        <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-          <span>
-            {kept.length > 3
-              ? x.t("choices.keptMany", { count: kept.length })
-              : x.t("choices.kept", {
-                  names: new Intl.ListFormat(x.lang).format(
-                    kept.map((k) => x.t(codeKey("value", `ChoiceKey.${k}`), { defaultValue: k })),
-                  ),
-                  count: kept.length,
-                })}
-          </span>
-          <Button
-            variant="link"
-            size="xs"
-            className="px-0"
-            aria-expanded={revealed}
-            onClick={() => setRevealed(!revealed)}
-          >
-            {x.t(revealed ? "choices.keptHide" : "choices.keptShow")}
-          </Button>
-        </p>
-      ) : null}
-      <ChoiceEditor {...common} rest={everyday} folded="kept" />
-    </>
+    <ChoiceEditor
+      notes={notes}
+      values={layer.values}
+      beneath={beneath}
+      name={names}
+      onChange={layer.onChange}
+      makeDefault={makeDefault}
+      givesWay={p.builtIn !== undefined}
+      here="profile"
+    />
   );
 }
 
@@ -177,7 +124,7 @@ export function EditPane({
   onLeave,
 }: {
   target: EditTarget;
-  /** The choice to open at, as a source line names it. */
+  /** The choice to open at, as the row that led here names it. */
   at?: string | undefined;
   onClose: () => void;
   onLeave: () => void;
@@ -187,7 +134,7 @@ export function EditPane({
   const go = useGo();
   const defaults = target === "defaults";
   const profile = defaults ? undefined : s.profiles.find((q) => q.ref.key === target.profile);
-  // Focus comes into the pane as it opens, and again where a source line switches what it edits.
+  // Focus comes into the pane as it opens, and again where a row switches what it edits.
   const title = useRef<HTMLElement>(null);
   useEffect(() => title.current?.focus(), [defaults ? "defaults" : profile?.ref.key]);
   return (

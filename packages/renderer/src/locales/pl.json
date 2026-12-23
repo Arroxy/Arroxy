@@ -781,17 +781,11 @@
       "library": "Biblioteka",
       "torrents": "Torrenty"
     },
-    "changed": "· zmienione: {count}",
-    "all": "Pokaż wszystkie opcje: playlisty, obraz, dźwięk, typy plików, dodatki, SponsorBlock, biblioteka, torrenty",
-    "fewer": "Pokaż mniej opcji",
     "loading": "Wczytywanie opcji",
-    "loadingMore": "Wczytywanie kolejnych opcji",
     "unknown": "Arroxy nie udało się ustalić, jakie wartości przyjmą Twoje nieustawione opcje, więc na razie są wyświetlane jako „Automatycznie”.",
     "askAgain": "Zapytaj ponownie",
     "automatic": "Automatycznie",
-    "changedHere": "Zmieniono tutaj",
     "unapplied": "Jeszcze niezastosowane: {source}",
-    "undo": "Cofnij zmianę: {name}",
     "from": "Z profilu {name}",
     "builtInto": "Wbudowane w profil {name}",
     "overrides": "Zastępuje {source}: {value}",
@@ -811,7 +805,7 @@
       }
     },
     "mixed": "Zależy od linku",
-    "automaticPending": "Automatycznie",
+    "automaticPending": "Automatycznie: decyzja zapadnie, gdy Arroxy sprawdzi link",
     "use": "{source}: {value}",
     "source": {
       "automatic": "Automatycznie",
@@ -858,8 +852,6 @@
       "subtitles": "Pozostaje ustawiona także tutaj: bez niej napisy zostałyby włączone lub wyłączone"
     },
     "asked": {
-      "all": "pytania: wszystkie",
-      "some": "pytania: {count, number}",
       "hint": "Twoja odpowiedź na pytanie tego pobierania: zostanie wysłana po wybraniu „Pobierz”. Pozostałe wiersze zmieniają pobieranie od razu.",
       "suggestedWhy": "Pytanie · sugestia: {why}",
       "suggestedBuiltInto": "Pytanie · sugestia: wbudowane w {name}",
@@ -914,7 +906,33 @@
     "keptMany": "Opcje, które nie działają przy tym rodzaju, zachowano dla innych rodzajów pobierania: {count}.",
     "keptShow": "Pokaż",
     "keptHide": "Ukryj",
-    "appliesTo": "Działa, gdy rodzaj pobierania to {kinds}"
+    "appliesTo": "Działa, gdy rodzaj pobierania to {kinds}",
+    "allChoices": "Wszystkie opcje",
+    "alsoSet": "Ustawiono też:",
+    "alsoMore": "i jeszcze {count}",
+    "asksMore": "Pytanie obejmuje też niektóre z nich; są już wypełnione.",
+    "sectionsMore": "{names} i inne",
+    "moreFor": "Więcej: {name}",
+    "undoThis": "Cofnij tę zmianę",
+    "backToSuggestion": "Przywróć sugerowaną wartość",
+    "exactTracks": "Wybrane ścieżki",
+    "videosOnly": "Filmy bez Shorts",
+    "bySwitches": "Wynika z opcji napisów na liście „Wszystkie opcje”",
+    "tickInstead": "Teraz: {value}. Zaznacz, aby zamiast tego wybrać tutaj.",
+    "pickLanguages": "Lub zaznacz języki:",
+    "panelHint": {
+      "filter": {
+        "tab": "Zaznacz, co pobierać z kanału. „Automatycznie” pobiera filmy i pomija Shorts, transmisje na żywo oraz playlisty."
+      }
+    },
+    "subtitlesWhere": "Na liście „Wszystkie opcje” wybierzesz, czy mają trafić obok filmu, do jego pliku, czy w oba miejsca.",
+    "tag": {
+      "asked": "Pytanie",
+      "profile": "Twoja zmiana",
+      "download": "To pobieranie",
+      "downloads": "Te pobierania"
+    },
+    "any": "Bez ograniczeń"
   },
   "details": {
     "stepOf": "{n} z {count}",
@@ -2275,7 +2293,6 @@
     "alsoLabel": "Wykonywane też na kopii",
     "from": "Źródło: {layer}",
     "turnOff": "Wyłącz",
-    "moreChoices": "Więcej opcji",
     "pass": {
       "cut": "Zachowuje tylko wybrany fragment",
       "audio": "Zachowuje tylko dźwięk",

@@ -44,7 +44,7 @@ import { type Profile, type ProfileGroup, useStore } from "@/store";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { codeKey } from "@arroxy/client/text";
-import { useValueText } from "@/screens/choices/ChoiceEditor";
+import { useValueText } from "@/screens/choices/words";
 import { useEdit } from "@/view/edit";
 import { useEditLayer } from "@/view/editLayer";
 import { useGo } from "@/view/nav";

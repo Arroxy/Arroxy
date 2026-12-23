@@ -49,7 +49,7 @@ import {
   unsavedToasts,
 } from "@/view/refused";
 import { emptyDraft, type SeveralDraft, wantsSeveral, withFiles } from "@/view/several";
-import type { Draft } from "@/screens/choices/ChoiceEditor";
+import { type Draft } from "@/view/choices";
 import type { PastePane, PasteShows } from "@/screens/queue/pastePane";
 import { looksUp } from "./PasteRow";
 

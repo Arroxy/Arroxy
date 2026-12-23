@@ -9,7 +9,7 @@ import { Group, Row } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { useText } from "@/i18n";
 import { type Setting, useStore } from "@/store";
-import { useValueText } from "@/screens/choices/ChoiceEditor";
+import { useValueText } from "@/screens/choices/words";
 import { usePick } from "@/view/pick";
 import { unsaved, type Unsaved } from "@/view/refused";
 import { UnsavedLine } from "@/view/said";

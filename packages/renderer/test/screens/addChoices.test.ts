@@ -3,6 +3,7 @@
 // Shows: choices, details, queue, settings.
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
+import { act, offersOf, openAll, pick, rowOf } from "./rows.ts";
 import {
   addAsking,
   allChoices,
@@ -23,7 +24,7 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
-test("All choices… opens the paste's choices in the side pane, its title saying how many downloads they reach: the everyday choices first and the rest folded by group right under them, with no pick that needs the look-up and a pinned Done that closes it; Escape closes it too, and so does the paste's Download", async () => {
+test("All choices… opens the paste's choices in the side pane, its title saying how many downloads they reach: the everyday choices first and All choices under them, with no pick that needs the look-up and a pinned Done that closes it; Escape closes it too, and so does the paste's Download", async () => {
   const { page } = await journey(browser, "fresh");
   await pasteLinks(page, "http://fixture.test/item/q001 http://fixture.test/item/q002");
   await expect(pasteRow(page, "q002")).toContainText("Looked up, ready to download");
@@ -35,13 +36,10 @@ test("All choices… opens the paste's choices in the side pane, its title sayin
   await expect(pane.getByText("These 2 downloads (editing)")).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Choices for the paste" })).toBeVisible();
   await expect(pane.getByRole("combobox", { name: "Highest quality" })).toBeVisible();
-  await expect(pane.getByText("Subtitle languages")).toBeVisible();
-  // The rest follows folded, with no toggle, and a pick about one link's look-up isn't among it.
-  await expect(pane.getByRole("button", { name: "All options" })).toHaveCount(0);
-  // Folded by group, as Settings' defaults are: each group is one row, its title, never a list of its choices.
-  await expect(pane.getByText("Where files go", { exact: true })).toBeVisible();
-  await expect(pane.getByText(/Folder, List folder/)).toHaveCount(0);
-  await expect(pane.getByRole("combobox", { name: "Folder" })).toHaveCount(0);
+  await expect(rowOf(pane, "Subtitles")).toBeVisible();
+  // Every other choice, but a pick about one link's look-up, is under All choices.
+  await openAll(pane);
+  await expect(pane.getByRole("heading", { name: "Where files go" })).toBeVisible();
   await expect(pane.getByText("Formats", { exact: true })).toHaveCount(0);
   await expect(pane).not.toContainText("Only for these downloads");
   await expect(pane.locator("footer").getByRole("button", { name: "Done" })).toBeVisible();
@@ -76,7 +74,7 @@ test("All choices… reads the options a paste's add left as preselected as the 
   const rows = () => pane.getByRole("combobox").evaluateAll((all) => all.map((e) => e.textContent));
   const quality = pane.getByRole("combobox", { name: "Highest quality" });
   await allChoices(page);
-  await expect(pane.getByText("Subtitle languages")).toBeVisible();
+  await expect(rowOf(pane, "Subtitles")).toBeVisible();
   const inherited = await rows();
   const was = await quality.textContent();
   await page.keyboard.press("Escape");
@@ -127,30 +125,25 @@ test("a paste's changed row offers Make its value your default, naming it, which
   const quality = pane.locator('[data-found="Highest quality"]');
   await expect(quality).toBeVisible();
   // Nothing changed yet: nothing offers it.
-  await expect(pane.getByRole("button", { name: /^Make .* your default$/ })).toHaveCount(0);
-  await pane.getByRole("combobox", { name: "Highest quality" }).click();
-  await page.getByRole("option", { name: "720p" }).click();
-  // One changed row: its own button, and the banner's Make it your default.
-  await expect(pane.getByRole("button", { name: "Make 720p your default" })).toHaveCount(1);
+  expect(await offersOf(quality)).not.toContainEqual(expect.stringMatching(/^Make /));
+  await pick(quality, "720p");
+  // One changed row: its own way, and the banner's Make it your default.
   await expect(pane.getByRole("button", { name: "Make it your default" })).toHaveCount(1);
   await expect(pane.getByRole("status")).toContainText(
     "1 change, only for this download: Highest quality",
   );
-  // A second changed row: each has its own, and one button above them writes both.
-  await pane.getByRole("combobox", { name: "What to download" }).click();
-  await page.getByRole("option", { name: "Audio only" }).click();
-  await expect(pane.getByRole("button", { name: /^Make .* your default$/ })).toHaveCount(2);
-  await expect(pane.getByRole("button", { name: "Make it your default" })).toHaveCount(0);
+  // A second changed row: one button above them writes both, and each row still saves its own.
+  const kind = rowOf(pane, "What to download");
+  await pick(kind, "Audio only");
   await expect(pane.getByRole("button", { name: "Make them your defaults" })).toHaveCount(1);
   await expect(pane.getByRole("status")).toContainText("2 changes, only for this download:");
-  // Each row's button names the value it saves.
-  await expect(pane.getByRole("button", { name: "Make Audio only your default" })).toHaveCount(1);
-  await quality.getByRole("button", { name: "Make 720p your default" }).click();
+  await openAll(pane);
+  await act(rowOf(pane, "Highest quality"), "Make 720p your default");
   await expect(page.getByText("Saved to your defaults")).toBeVisible();
   // The pane reads again over your new defaults: that row now comes from them, so it offers
   // nothing to save, and the other changed row still does.
-  await expect(quality.getByRole("button", { name: "Make 720p your default" })).toHaveCount(0);
-  await expect(pane.getByRole("button", { name: "Make Audio only your default" })).toHaveCount(1);
+  await expect(rowOf(pane, "Highest quality")).toContainText("From your defaults");
+  expect(await offersOf(kind)).toContain("Make Audio only your default");
   // Your defaults hold that row's value and not the other row's.
   await page.getByRole("button", { name: "Settings" }).first().click();
   await page
@@ -169,30 +162,13 @@ test("a paste's row made your default reads from your defaults at once: no mark 
   await expect(pasteRow(page, "q001")).toContainText("Looked up, ready to download");
   await allChoices(page);
   const pane = page.locator("[data-pane]");
-  const quality = pane.locator('[data-found="Highest quality"]');
-  await quality.getByRole("combobox", { name: "Highest quality" }).click();
-  await page.getByRole("option", { name: "720p" }).click();
-  await expect(quality.getByRole("img", { name: "Changed here" })).toBeVisible();
-  await quality.getByRole("button", { name: "Make 720p your default" }).click();
+  const quality = rowOf(pane, "Highest quality");
+  await pick(quality, "720p");
+  await expect(quality).toContainText("This download");
+  await act(quality, "Make 720p your default");
   await expect(page.getByText("Saved to your defaults")).toBeVisible();
-  await expect(quality.getByRole("img", { name: "Changed here" })).toHaveCount(0);
+  await expect(quality).not.toContainText("This download");
   await expect(quality.getByRole("combobox", { name: "Highest quality" })).toHaveText(/720p/);
-});
-
-test("a paste's changed Folder, too long to read in a button, offers Make this your default, naming no value", async () => {
-  const { page } = await journey(browser, "fresh", { width: 1280, height: 1000 });
-  await pasteLinks(page, "http://fixture.test/item/q001");
-  await expect(pasteRow(page, "q001")).toContainText("Looked up, ready to download");
-  await allChoices(page);
-  const pane = page.locator("[data-pane]");
-  await pane.getByText("Where files go", { exact: true }).click();
-  const folder = pane.locator('[data-found="Folder"]');
-  await folder.getByRole("button", { name: /^Folder: / }).click();
-  await page.getByRole("button", { name: /^Custom/ }).click();
-  const typed = page.getByRole("dialog", { name: "Save to" });
-  await typed.getByRole("textbox").fill("/srv/media/downloads/from-the-paste");
-  await typed.getByRole("button", { name: "Save to" }).click();
-  await expect(folder.getByRole("button", { name: "Make this your default" })).toHaveCount(1);
 });
 
 test("a download's toast offers Pause only while something of it can be paused: once it has finished the offer goes, though the toast stays", async () => {
@@ -216,9 +192,8 @@ test("Make this your default's toast offers Undo, which puts your defaults back 
   await allChoices(page);
   const pane = page.locator("[data-pane]");
   const quality = pane.locator('[data-found="Highest quality"]');
-  await pane.getByRole("combobox", { name: "Highest quality" }).click();
-  await page.getByRole("option", { name: "720p" }).click();
-  await quality.getByRole("button", { name: "Make 720p your default" }).click();
+  await pick(quality, "720p");
+  await act(quality, "Make 720p your default");
   await expect(page.getByText("Saved to your defaults")).toBeVisible();
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await page.getByRole("button", { name: "Settings" }).first().click();

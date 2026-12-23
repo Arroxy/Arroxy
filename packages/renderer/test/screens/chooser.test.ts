@@ -7,6 +7,7 @@ import { Effect, Fiber, Stream } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
 import { journey, openDetails, pasteRow, routeCore, tabTo, pasteLinks } from "./journey.ts";
+import { openAll, panelOf, rowOf } from "./rows.ts";
 import { expect, launch } from "./window.ts";
 
 let browser: Browser;
@@ -243,10 +244,7 @@ test("under a How many of 25 set in its choices, the chooser counts what the cor
   const { page } = await journey(browser, "big-list-short-pages");
   const details = await openDetails(page);
   await expect(details.getByText("300 of 300 ticked")).toBeVisible();
-  const fold = details.locator("[data-slot=collapsible-trigger]", {
-    hasText: /^Playlists and channels/,
-  });
-  await fold.click();
+  await openAll(details);
   await details.getByRole("combobox", { name: "How many" }).click();
   await page.getByRole("option", { name: "25", exact: true }).click();
   // 10 listed and ticked, and 15 of the 290 not listed yet.
@@ -1116,12 +1114,11 @@ test("two List more presses in a row each list further than the last, and List m
 test("a list question's folder name, labelled List folder, is an asked row of its choices with the file name's field buttons, each naming what it adds in a hint a keyboard user sees", async () => {
   const { page } = await journey(browser, "list-question");
   const details = await openDetails(page);
-  await details.locator("[data-slot=collapsible-trigger]", { hasText: "Where files go" }).click();
-  await expect(details.locator('[data-found="List folder"]')).toHaveAttribute("data-asked");
-  await expect(details.getByRole("textbox", { name: "List folder" })).toHaveValue("{list}");
-  const fields = details
-    .locator('[data-found="List folder"]')
-    .getByRole("group", { name: "Fields you can put in the name" });
+  await openAll(details);
+  await expect(rowOf(details, "List folder")).toHaveAttribute("data-asked");
+  const panel = await panelOf(rowOf(details, "List folder"));
+  await expect(panel.getByRole("textbox", { name: "List folder" })).toHaveValue("{list}");
+  const fields = panel.getByRole("group", { name: "Fields you can put in the name" });
   await expect(fields).toBeVisible();
   await tabTo(page, fields.getByRole("button").first(), "the first field button");
   await expect(page.locator("[data-slot=tooltip-content][data-open]")).toHaveText(

@@ -253,3 +253,15 @@ export const exactText = (
     }),
   );
 };
+
+/**
+ * A choice's value as a button says it, short, and the hint the button
+ * gives on hover: the catalog's words for a button of that choice, else the
+ * value's words.
+ */
+export const buttonWords = (x: ValueWords, key: Key, v: unknown) => ({
+  short: x.t(`choices.buttons.${key}.short.${String(v)}`, {
+    defaultValue: valueText(x, key, v),
+  }),
+  hint: x.t(`choices.buttons.${key}.hint.${String(v)}`, { defaultValue: "" }),
+});

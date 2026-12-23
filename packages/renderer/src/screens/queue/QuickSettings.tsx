@@ -39,12 +39,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { type Coded, useText } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { type Draft, useValueText } from "@/screens/choices/ChoiceEditor";
+import { useValueText } from "@/screens/choices/words";
 import { folderPlaces, placeValue, useFolderChooser } from "@/screens/choices/FolderField";
 import { SaveOffer } from "@/screens/choices/SaveOffer";
 import { ProfileSwitcher } from "@/screens/profiles/ProfileSwitcher";
 import { type Action, type Plan, useStore } from "@/store";
-import { givenOf, isAccepted, type Key } from "@/view/choices";
+import { type Draft, givenOf, isAccepted, type Key, withSubtitles } from "@/view/choices";
 import { activeProfileOf, profileName } from "@/view/profile";
 import type { PasteSite, ProfileLine } from "@/view/siteProfile";
 import { PerSitePicker, ProfileWhy, RememberBox, useChip, useScope, useYours } from "./SiteProfile";
@@ -132,7 +132,9 @@ function useSettings(values: Draft, resolved: Choices | undefined, folders: numb
     const mine = (values as { readonly [k: string]: unknown })[key];
     // The profile's own value is no change, as after an Update made it the profile's.
     const own = sets(values, key) && !(given !== undefined && same(mine, profiles));
-    const value = own ? mine : read(given?.value);
+    // Languages picked where a switch leaves subtitles off read as the core says, once it has read them.
+    const seen = got !== undefined && same(mine, choices[key]?.value) ? read(got.value) : mine;
+    const value = own ? seen : read(given?.value);
     const offered = key === "folder" ? places : offeredValues(key);
     const all = [...offered, "ask"];
     const options = value === undefined || all.some((o) => same(o, value)) ? all : [value, ...all];
@@ -154,7 +156,13 @@ function useSettings(values: Draft, resolved: Choices | undefined, folders: numb
           : standalone(key, value, bare(value), name),
       options,
       optionText: bare,
-      pick: (v) => (same(v, profiles) ? without(values, key) : ({ ...values, [key]: v } as Draft)),
+      pick: (v) => {
+        const next =
+          key === "subtitles.languages"
+            ? withSubtitles(values, v)
+            : ({ ...values, [key]: v } as Draft);
+        return same(v, profiles) ? without(next, key) : next;
+      },
       reset: () => without(values, key),
     };
   };

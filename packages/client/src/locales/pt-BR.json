@@ -997,7 +997,7 @@
       "soundTracks": "Faixas de áudio",
       "itemOrList": "Vídeo que está em uma lista",
       "subtitles": {
-        "languages": "Idiomas das legendas",
+        "languages": "Legendas",
         "sources": "Quem fez as legendas",
         "format": "Formato das legendas",
         "place": "Onde salvar os arquivos de legenda",

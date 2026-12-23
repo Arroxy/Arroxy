@@ -52,8 +52,9 @@ import { Hinted } from "@/components/hint";
 import { InPane, Pane } from "@/components/pane";
 import { useHeld, usePressing } from "@/components/pressing";
 import { SizeAsk } from "@/components/size-ask";
-import { type Draft, useLayerName } from "@/screens/choices/ChoiceEditor";
-import { EverydayChoices } from "@/screens/choices/EverydayChoices";
+import { useLayerName } from "@/screens/choices/words";
+import { type Draft } from "@/view/choices";
+import { ChoiceEditor } from "@/screens/choices/ChoiceEditor";
 import { SaveOffer } from "@/screens/choices/SaveOffer";
 import { useMakeDefault } from "@/view/makeDefault";
 import { usePastePane } from "@/screens/queue/pastePane";
@@ -84,7 +85,7 @@ import {
 } from "@/view/paste";
 import type { Size } from "@/view/size";
 import { useAct, useActionText } from "@/view/action";
-import { useValueText } from "@/screens/choices/ChoiceEditor";
+import { useValueText } from "@/screens/choices/words";
 import { activeProfileOf, downloadHint, profileNameOf } from "@/view/profile";
 import { type PasteSite, profileLine, shownProfileOf } from "@/view/siteProfile";
 import { SaidLines } from "@/view/said";
@@ -1445,9 +1446,9 @@ function ChooseWhich({
 
 /**
  * Every choice of the paste, else of the next look-up's draft, in the side
- * pane, as All choices… opens it: what Save would keep, then the everyday
- * choices and the rest folded by group. `linked`: the plan is of links, the
- * paste's or the typed; else of the options alone.
+ * pane, as All choices… opens it: what Save would keep, then the choices
+ * editor. `linked`: the plan is of links, the paste's or the typed; else of
+ * the options alone.
  */
 function PasteChoices({
   answer,
@@ -1540,7 +1541,7 @@ function PasteChoices({
             onBack={() => options.change({})}
           />
         )}
-        <EverydayChoices
+        <ChoiceEditor
           downloads={covers}
           values={options.values as Draft}
           onChange={options.change}

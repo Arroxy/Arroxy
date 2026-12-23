@@ -16,7 +16,8 @@
 import { PartTitle } from "./PartTitle";
 import { useId, useState } from "react";
 import { codeKey } from "@arroxy/client/text";
-import { ButtonsField, buttonWords } from "@/screens/choices/ChoiceEditor";
+import { ButtonsField } from "@/screens/choices/fields";
+import { buttonWords } from "@/view/value";
 import { ChevronDown } from "lucide-react";
 import type { Profile } from "@/store";
 import type { questionOf } from "@/view/task";

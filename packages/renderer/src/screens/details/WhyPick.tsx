@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/popover";
 import type { Plan, Profile, Task } from "@/store";
 import { useText } from "@/i18n";
-import { useLayerName, useValueText } from "@/screens/choices/ChoiceEditor";
+import { useLayerName, useValueText } from "@/screens/choices/words";
 import type { Key } from "@/view/choices";
 import { useFormatLabel } from "./FormatGrid";
 import { PartTitle } from "./PartTitle";

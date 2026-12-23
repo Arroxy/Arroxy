@@ -1,0 +1,561 @@
+// The choices editor as data: which rows it holds, where each stands, and all
+// a row says and offers. Every rule about a row is here, whatever it edits (a
+// download, a profile, your defaults, or the answer to a download's question);
+// `screens/choices` draws what this returns and decides nothing.
+import { everydayChoices } from "@arroxy/client/choices";
+import { codeKey } from "@arroxy/client/text";
+import type { useText } from "../i18n";
+import {
+  type Below,
+  type ChoiceRow,
+  type Draft,
+  type Here,
+  type Key,
+  type Kind,
+  choiceGroups,
+  exactTracks,
+  kindOf,
+  layerPatch,
+  perInput as aboutOneInput,
+  shownFor,
+  shownWherePlanned,
+  withSubtitles,
+} from "./choices";
+import type { EditTarget } from "./editLayer";
+import type { RowDefault } from "./makeDefault";
+import { sourceText, sourceWord } from "./source";
+import { bareWords, buttonWords, makesText, valueText } from "./value";
+
+type Text = ReturnType<typeof useText>;
+type Inactive = NonNullable<Below["inactive"]>;
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * A choice the download's open question asks, as its row in the editor
+ * answers it. `value` is the answer's pick, or the core's suggestion (the
+ * prompt's preselection, `suggested`) while none is made; `changed`, whether
+ * the pick differs from it. `set` writes the answer, held until Download,
+ * never the editor's layer; `undefined` puts the suggestion back. `options`:
+ * the values the question offers, where it names more than one.
+ */
+export type Asked = {
+  readonly value: unknown;
+  readonly suggested: unknown;
+  readonly changed: boolean;
+  readonly options?: ReadonlyArray<unknown> | undefined;
+  readonly set: (v: unknown) => void;
+};
+
+/** What the editor edits, and what holds around it. */
+export type EditorInput = {
+  /** The layer's own values. */
+  readonly values: Draft;
+  readonly onChange: (v: Draft) => void;
+  /** What the layers beneath give each choice (`beneathFrom`). */
+  readonly below: Readonly<Record<string, Below>>;
+  /**
+   * Which layer the rows write: a download's own (the default), a profile's or
+   * your defaults'. A value set here takes this layer's colour.
+   */
+  readonly here?: Here | undefined;
+  /** Leads with these in place of the everyday choices, each shown whatever it does. */
+  readonly lead?: ReadonlyArray<Key> | undefined;
+  /** Show the choices about one input, which a profile can't hold. */
+  readonly perInput?: boolean | undefined;
+  /** Choices that can't change any more, or that another part of the pane holds: no row, found nowhere. */
+  readonly skip?: ReadonlySet<Key> | undefined;
+  /** Show the values a profile keeps for other kinds of download (`Editor.kept`). */
+  readonly showKept?: boolean | undefined;
+  /** The choice a link leads to, whose row shows even where it does nothing now. */
+  readonly led?: string | undefined;
+  /**
+   * The layer as it was last applied, where changes wait for an Apply: the
+   * rows `layerPatch(applied, values)` would send say they aren't applied yet,
+   * and stay shown while they aren't.
+   */
+  readonly applied?: Draft | undefined;
+  /** A line under a row, by choice, such as which records the layer writes hold another value. */
+  readonly notes?: { readonly [K in Key]?: string } | undefined;
+  /** The profile beneath, which a row whose value it gives opens. */
+  readonly profile?: { readonly key: string; readonly name: string } | undefined;
+  /** Opens the editor of another layer at a choice. */
+  readonly edit: (target: EditTarget, choice: Key) => void;
+  /** A row's Make this your default, where it has one. */
+  readonly makeDefault?: ((key: Key) => RowDefault | undefined) | undefined;
+  /** A built-in profile's editor: a row whose value is the built-in's offers Follow your defaults. */
+  readonly givesWay?: boolean | undefined;
+  /** How many downloads the layer reaches, where it isn't one (`"list"`: a list not counted yet). */
+  readonly downloads?: number | "list" | undefined;
+  /** The choices the download's open question asks that have a row now, each answering it. */
+  readonly asked?: { readonly [K in Key]?: Asked } | undefined;
+  /** Choices the question asks that have no row now: their layer's row is hidden too, so none shows twice. */
+  readonly unasked?: ReadonlySet<Key> | undefined;
+  /**
+   * Why each choice doesn't act, as the core planned the question's answer so
+   * far, in place of what the layer's own plan says.
+   */
+  readonly inactive?: { readonly [K in Key]?: Inactive } | undefined;
+};
+
+/** One value of a row's menu. */
+export type Option = {
+  readonly value: unknown;
+  readonly text: string;
+  /** What it makes, or when to pick it. */
+  readonly hint?: string | undefined;
+  readonly suggested?: boolean | undefined;
+};
+
+/** What a row's "…" does. `leaves`: it opens another editor, which takes the focus. */
+export type RowAct = {
+  readonly code: "undo" | "follow" | "built_in" | "make_default" | "edit";
+  readonly text: string;
+  readonly hint?: string | undefined;
+  readonly leaves?: true;
+  readonly run: () => void;
+};
+
+/** One choice's row: what it says and what it offers. */
+export type Line = {
+  readonly key: Key;
+  readonly def: ChoiceRow;
+  readonly label: string;
+  /** What the row reads now, and its words. */
+  readonly value: unknown;
+  readonly text: string;
+  /** The value its control holds as this layer's own (or the answer's); undefined while it reads what lies beneath. */
+  readonly picked: unknown;
+  /** Nothing picks its value yet: it is to be asked, or differs from link to link. */
+  readonly open: boolean;
+  /** What applies while this layer sets none: a field's placeholder, a list's ticks. */
+  readonly inherited: unknown;
+  /** Its colour: the layer its value comes from, or the question's. */
+  readonly tone: Kind | "asked";
+  /** Where its value comes from: a word or two after its name, none for Automatic, and the whole sentence. */
+  readonly tag: string | undefined;
+  readonly from: string;
+  /** The sentence says more than the row does, so its "…" shows even with nothing to do. */
+  readonly says: boolean;
+  /** More about its source, said with the sentence. */
+  readonly asides: ReadonlyArray<string>;
+  readonly acts: ReadonlyArray<RowAct>;
+  /** The values of its menu. */
+  readonly options: ReadonlyArray<Option>;
+  /** The menu's first item, which unsets it here: whose value that gives, and the value. */
+  readonly unset:
+    | { readonly label: string; readonly tag: string; readonly text?: string; readonly tone: Kind }
+    | undefined;
+  /** What a person should see without opening anything, under its name. */
+  readonly hint: string | undefined;
+  readonly inactive: Inactive | undefined;
+  readonly inactiveText: string | undefined;
+  readonly unapplied: string | undefined;
+  readonly note: string | undefined;
+  readonly invalid: Below["invalid"];
+  readonly asked: boolean;
+  /** Writes `v` as this layer's value, or the answer's; `undefined` unsets it. */
+  readonly set: (v: unknown) => void;
+};
+
+/** The whole editor. */
+export type Editor = {
+  readonly lead: ReadonlyArray<Line>;
+  /** Every other choice, by section, in the editor's order. */
+  readonly sections: ReadonlyArray<{
+    readonly id: string;
+    readonly title: string;
+    readonly lines: ReadonlyArray<Line>;
+  }>;
+  /** The rows among the sections someone set, or whose change waits to be applied, which All choices names while closed. */
+  readonly alsoSet: ReadonlyArray<Line>;
+  /** The question asks some of the sections' choices. */
+  readonly asksMore: boolean;
+  /** The names of the choices a profile holds values of for other kinds of download, hidden until `showKept`. */
+  readonly kept: ReadonlyArray<string>;
+};
+
+const subtitles: Key = "subtitles.languages";
+/** Reasons that say no more than Automatic does. */
+const plain: ReadonlySet<string> = new Set(["library_type", "planner_pick", "layer"]);
+const switches: ReadonlySet<Key> = new Set<Key>(["embed.subtitles", "extras.subtitles"]);
+const rows = new Map(choiceGroups.flatMap((g) => g.rows.map((r) => [r.key, r] as const)));
+/** The key of the row that edits a choice: a choice's own, or the subtitles' for exact tracks. */
+export const rowOf = (choice: string): Key =>
+  choice === "subtitles.tracks" ? subtitles : (choice as Key);
+
+/** The rows an editor holds, and all each says. */
+export const editorOf = (x: Text, input: EditorInput): Editor => {
+  const { values, below, here = "download", asked, unasked, skip } = input;
+  const pending = input.applied && layerPatch(input.applied, values);
+  const waits = (k: Key) => pending !== undefined && k in pending;
+  const inactiveOf = (k: Key) => (input.inactive ? input.inactive[k] : below[k]?.inactive);
+  const label = (k: Key) => x.t(codeKey("value", `ChoiceKey.${k}`), { defaultValue: k });
+
+  // What lies beneath a row: for the subtitles, what every choice about them comes to there.
+  const beneath = (k: Key): Below | undefined => {
+    const b = below[k];
+    const s = k === subtitles && !b?.mixed ? b?.subtitles : undefined;
+    return s === undefined ? b : { ...b, ...(s.here ? (s.beneath ?? s) : s) };
+  };
+  const own = (k: Key): unknown => {
+    const v =
+      values[k] ?? (k === subtitles && values["subtitles.tracks"] ? exactTracks : undefined);
+    return v === "inherit" ? undefined : v;
+  };
+  const gaveWay = (k: Key) => values[k] === "inherit";
+  // What the row reads as this layer's: for the subtitles, what the core says comes of the pick,
+  // or the pick itself until the core has read it.
+  const ownNow = (k: Key): unknown => {
+    const v = own(k);
+    if (k !== subtitles || v === undefined || v === "ask") return v;
+    const s = below[k]?.subtitles;
+    const read = s !== undefined && s.here && (v === exactTracks || same(v, s.read));
+    return read ? s.value : same(v, []) ? "off" : v;
+  };
+  const valueOf = (k: Key) => (asked?.[k] ? asked[k].value : (ownNow(k) ?? beneath(k)?.value));
+  const kind =
+    below["kind"]?.mixed && own("kind") === undefined ? undefined : (valueOf("kind") ?? "video");
+
+  // Whether a layer beneath sets it, rather than Arroxy.
+  const someones = (k: Key) => {
+    const b = below[k];
+    return b !== undefined && b.source !== "automatic" && !b.mixed;
+  };
+  const setHere = (k: Key) => values[k] !== undefined || own(k) !== undefined;
+  // Your defaults, and a profile of no one kind, reach downloads of every kind, while the core
+  // plans them over a sample of one: none of their choices is for another kind.
+  const makes = own("kind") ?? (below["kind"]?.source === "built_in" ? valueOf("kind") : undefined);
+  const everyKind =
+    here === "defaults" ||
+    (here === "profile" && (makes === undefined || makes === "ask" || makes === "as_served"));
+  // The subtitles' row is how they are turned on, so off is no reason against it: only a kind without them is.
+  const idle = (k: Key) => {
+    const why = inactiveOf(k);
+    return why?.code === "not_for_kind"
+      ? everyKind
+        ? undefined
+        : why
+      : k === subtitles
+        ? undefined
+        : why;
+  };
+  // A profile's values for other kinds of download, which act once it makes one of those.
+  const keeps = (k: Key) => here === "profile" && idle(k)?.code === "not_for_kind";
+  const canShow = (d: ChoiceRow) =>
+    // A choice of a feature this core doesn't ship has no row: the core says it isn't offered.
+    below[d.key]?.reason?.code !== "not_built" &&
+    !skip?.has(d.key) &&
+    (input.perInput === true || !aboutOneInput(d.key));
+  // A row shows where the question asks it now or a link leads to it; else where this layer sets it or waits to; else
+  // where it acts, or someone set a value that doesn't, which acts again for another download;
+  // never under a choice that leaves it nothing to do (`shownWhen`).
+  const shows = (d: ChoiceRow) => {
+    const k = d.key;
+    if (!canShow(d)) return false;
+    if (asked?.[k]) return true;
+    if (unasked?.has(k)) return false;
+    if (input.led !== undefined && rowOf(input.led) === k) return true;
+    if (keeps(k)) return input.showKept === true && (setHere(k) || someones(k));
+    if (setHere(k) || waits(k)) return true;
+    if (idle(k) !== undefined) return someones(k) && shownFor(d, valueOf);
+    return shownWherePlanned(k) ? below[k] !== undefined : shownFor(d, valueOf);
+  };
+
+  const write = (patch: Readonly<Record<string, unknown>>) =>
+    input.onChange(
+      Object.fromEntries(
+        Object.entries({ ...values, ...patch }).filter(([, v]) => v !== undefined),
+      ) as Draft,
+    );
+  const wordsOf = (k: Key, v: unknown): string => {
+    if (k === subtitles && (v === "off" || same(v, []))) return x.t("code.choice.off");
+    if (k === subtitles && v === exactTracks) return x.t("choices.exactTracks");
+    if (k === "filter.tab" && same(v, ["videos"])) return x.t("choices.videosOnly");
+    return valueText(bareWords(x), k, v);
+  };
+  // A filter with no value keeps everything; any other choice is Arroxy's to pick.
+  const unsetText = (d: ChoiceRow) =>
+    d.key.startsWith("filter.") ? x.t("choices.any") : x.t("choices.automatic");
+  const option = (d: ChoiceRow, v: unknown, suggested?: unknown): Option => ({
+    value: v,
+    text: v === "ask" ? valueText(x, d.key, "ask") : wordsOf(d.key, v),
+    hint:
+      makesText(x, d.key, v) ??
+      (v === "ask" ? undefined : buttonWords(x, d.key, v).hint || undefined),
+    suggested: suggested !== undefined && same(v, suggested),
+  });
+  const optionsOf = (
+    d: ChoiceRow,
+    offered: ReadonlyArray<unknown>,
+    ...more: ReadonlyArray<unknown>
+  ) => [
+    ...offered,
+    ...more.filter(
+      (v, i) =>
+        v !== undefined &&
+        v !== "ask" &&
+        !offered.some((o) => same(o, v)) &&
+        more.findIndex((w) => same(w, v)) === i,
+    ),
+  ];
+  // Subtitles have Off, the empty list, except where they are all a download makes: there it
+  // would leave nothing to download.
+  const offeredOf = (d: ChoiceRow): ReadonlyArray<unknown> =>
+    d.key !== subtitles
+      ? d.values
+      : kind === "subtitles" || kind === "transcript"
+        ? ["auto"]
+        : [[], "auto"];
+  // What every row says, whatever it writes.
+  const common = (d: ChoiceRow) => {
+    const inactive = idle(d.key);
+    return {
+      key: d.key,
+      def: d,
+      label: label(d.key),
+      hint: x.t(`choices.rowHint.${d.key}`, { defaultValue: "" }) || undefined,
+      inactive,
+      inactiveText: inactive && x.code("inactive", inactive),
+      note: input.notes?.[d.key],
+      invalid: below[d.key]?.invalid,
+    };
+  };
+
+  const layerLine = (d: ChoiceRow): Line => {
+    const k = d.key;
+    const b = beneath(k);
+    const mine = ownNow(k);
+    const isSet = own(k) !== undefined;
+    const follows = gaveWay(k);
+    // Subtitles this layer's own switches turn on or off, with no languages of its own to unset.
+    const bySwitch = k === subtitles && !isSet && below[k]?.subtitles?.here === true && !b?.mixed;
+    const tone: Kind = kindOf(isSet || bySwitch, here, b);
+    const now = isSet ? mine : b?.mixed ? undefined : b?.value;
+    const given = b === undefined || b.mixed ? undefined : b.value;
+    const set = (v: unknown) =>
+      k === subtitles ? input.onChange(withSubtitles(values, v)) : write({ [k]: v });
+
+    const beneathTone = kindOf(false, here, b);
+    const from = bySwitch
+      ? x.t("choices.bySwitches")
+      : follows
+        ? given !== undefined && b?.source !== "automatic"
+          ? x.t("choices.followsDefaultsValue", { value: wordsOf(k, given) })
+          : x.t("choices.followsDefaults")
+        : k === subtitles && isSet && given !== undefined
+          ? x.t("choices.overrides", { source: sourceWord(x, b!), value: wordsOf(k, given) })
+          : sourceText(x, k, isSet, b);
+    const tag = follows
+      ? x.t("choices.source.defaults")
+      : isSet || bySwitch
+        ? here === "defaults"
+          ? x.t("choices.source.defaults")
+          : here === "profile"
+            ? x.t("choices.tag.profile")
+            : x.t((input.downloads ?? 1) === 1 ? "choices.tag.download" : "choices.tag.downloads")
+        : tone === "automatic" || b === undefined
+          ? undefined
+          : tone === "profile"
+            ? x.t("choices.legend.profile")
+            : sourceWord(x, b);
+
+    const makes = input.makeDefault?.(k);
+    // The value Make this your default writes, named where it is short and says something
+    // without the row's name: not a list, a switch, or "any".
+    const after = makes?.after;
+    const named =
+      typeof after === "number" ||
+      (typeof after === "string" && !["accepted", "any", "all"].includes(after))
+        ? wordsOf(k, after)
+        : "";
+    // The download's profile sets this row too, so your defaults can't change what it reads.
+    const profileSets =
+      here === "download" && isSet && b?.layer === "profile" && input.profile !== undefined;
+    const acts: ReadonlyArray<RowAct> = [
+      ...(isSet
+        ? [
+            {
+              code: "undo" as const,
+              text: x.t(b?.source === "built_in" ? "choices.backToBuiltIn" : "choices.undoThis"),
+              run: () => set(undefined),
+            },
+          ]
+        : []),
+      ...(follows
+        ? [
+            {
+              code: "built_in" as const,
+              text: x.t("choices.backToBuiltIn"),
+              hint: x.t("choices.backToBuiltInHint"),
+              run: () => set(undefined),
+            },
+          ]
+        : []),
+      ...(input.givesWay && !follows && b?.source === "built_in" && !b.mixed
+        ? [
+            {
+              code: "follow" as const,
+              text: x.t("choices.useMyDefault"),
+              hint: x.t("choices.useMyDefaultHint"),
+              run: () => set("inherit"),
+            },
+          ]
+        : []),
+      ...(makes
+        ? [
+            {
+              code: "make_default" as const,
+              text:
+                named !== "" && named.length <= 16
+                  ? x.t("choices.makeValueDefault", { value: named })
+                  : x.t("choices.makeDefault"),
+              hint: x.t("choices.makeDefaultHint"),
+              run: makes.run,
+            },
+          ]
+        : []),
+      ...(isSet || follows || bySwitch || b === undefined || b.mixed
+        ? []
+        : b.layer === "defaults" || b.layer === "type_defaults"
+          ? [
+              {
+                code: "edit" as const,
+                text: x.t("choices.editDefaults"),
+                leaves: true as const,
+                run: () => input.edit("defaults", k),
+              },
+            ]
+          : b.layer === "profile" && input.profile
+            ? [
+                {
+                  code: "edit" as const,
+                  text: x.t("choices.editProfile", { name: b.name }),
+                  leaves: true as const,
+                  run: () => input.edit({ profile: input.profile!.key }, k),
+                },
+              ]
+            : []),
+    ];
+    const canUnset = b === undefined || b.mixed || given === undefined;
+    return {
+      ...common(d),
+      value: now,
+      text:
+        !isSet && b?.mixed
+          ? x.t("choices.mixed")
+          : now === undefined
+            ? unsetText(d)
+            : wordsOf(k, now),
+      picked: isSet ? mine : undefined,
+      open: now === "ask" || (!isSet && b?.mixed === true),
+      inherited: given,
+      tone: follows ? "defaults" : tone,
+      tag,
+      from,
+      says:
+        bySwitch ||
+        (tone === "automatic" && !follows && b?.reason !== undefined && !plain.has(b.reason.code)),
+      asides: [
+        ...(makes?.stays ? [x.t(`choices.stays.${makes.stays}`, { defaultValue: "" })] : []),
+        ...(profileSets ? [x.t("choices.profileSetsRow", { profile: input.profile!.name })] : []),
+      ].filter(Boolean),
+      acts,
+      options: [...optionsOf(d, offeredOf(d), own(k)), "ask"].map((v) => option(d, v)),
+      unset: {
+        label: canUnset
+          ? b?.mixed
+            ? x.t("choices.mixed")
+            : x.t("choices.automatic")
+          : x.t("choices.use", { source: sourceWord(x, b), value: wordsOf(k, given) }),
+        tag:
+          b?.mixed || b === undefined
+            ? x.t(b?.mixed ? "choices.mixed" : "choices.automatic")
+            : sourceWord(x, b),
+        ...(canUnset ? {} : { text: wordsOf(k, given) }),
+        tone: beneathTone,
+      },
+      unapplied: waits(k) ? x.t("choices.unapplied", { source: from }) : undefined,
+      asked: false,
+      set,
+    };
+  };
+
+  // An answer gives a value and writes no layer, so it has no Automatic, no Ask and nothing to save.
+  const askedLine = (d: ChoiceRow, a: Asked): Line => {
+    const k = d.key;
+    const b = beneath(k);
+    const why = b?.reason;
+    const fromBelow = b !== undefined && !b.mixed && same(b.value, a.suggested);
+    const from = a.changed
+      ? x.t("choices.asked.changed", { value: wordsOf(k, a.suggested) })
+      : !fromBelow
+        ? a.suggested === undefined
+          ? x.t("choices.asked.suggestedAutomatic")
+          : x.t("choices.asked.suggestedValue", { value: wordsOf(k, a.suggested) })
+        : b.source === "automatic"
+          ? why
+            ? x.t("choices.asked.suggestedWhy", { why: x.code("reason", why) })
+            : x.t("choices.asked.suggestedAutomatic")
+          : x.t(
+              b.source === "built_in"
+                ? "choices.asked.suggestedBuiltInto"
+                : "choices.asked.suggestedFrom",
+              { name: b.name },
+            );
+    return {
+      ...common(d),
+      value: a.value,
+      text: a.value === undefined ? unsetText(d) : wordsOf(k, a.value),
+      picked: a.value,
+      open: false,
+      inherited: a.suggested,
+      tone: "asked",
+      tag: x.t("choices.tag.asked"),
+      from,
+      says: false,
+      asides: [x.t("choices.asked.hint")],
+      acts: a.changed
+        ? [{ code: "undo", text: x.t("choices.backToSuggestion"), run: () => a.set(undefined) }]
+        : [],
+      options: optionsOf(
+        d,
+        k === subtitles ? offeredOf(d) : (a.options ?? d.values),
+        a.value,
+        a.suggested,
+      )
+        .filter((v) => v !== "ask")
+        .map((v) => option(d, v, a.suggested)),
+      unset: undefined,
+      unapplied: undefined,
+      asked: true,
+      set: a.set,
+    };
+  };
+  const line = (d: ChoiceRow): Line =>
+    asked?.[d.key] ? askedLine(d, asked[d.key]!) : layerLine(d);
+
+  const lead = (input.lead ?? everydayChoices(kind)).flatMap((k) => {
+    const d = rows.get(k);
+    return d !== undefined && (input.lead ? canShow(d) : shows(d)) ? [line(d)] : [];
+  });
+  const leads = new Set(lead.map((l) => l.key));
+  const sections = choiceGroups.flatMap((g) => {
+    const lines = g.rows.filter((d) => !leads.has(d.key) && shows(d)).map(line);
+    return lines.length ? [{ id: g.id, title: x.t(`choices.group.${g.id}`), lines }] : [];
+  });
+  const rest = sections.flatMap((s) => s.lines);
+  return {
+    lead,
+    sections,
+    alsoSet: rest.filter(
+      (l) =>
+        // The Subtitles row above says what its switches come to.
+        !(switches.has(l.key) && leads.has(subtitles)) &&
+        (l.asked
+          ? asked?.[l.key]?.changed === true
+          : l.tone !== "automatic" || l.unapplied !== undefined),
+    ),
+    asksMore: rest.some((l) => l.asked),
+    kept: [...rows.keys()].filter((k) => keeps(k) && own(k) !== undefined).map(label),
+  };
+};

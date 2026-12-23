@@ -27,25 +27,60 @@ export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.strin
 /** The picks so far, by prompt place; a prompt left alone has none. */
 type Drafted = ReadonlyArray<{ readonly value: unknown } | undefined>;
 
+const languages = "subtitles.languages";
+const switches: ReadonlySet<string> = new Set(["embed.subtitles", "extras.subtitles"]);
+const placeOf = (prompts: ReadonlyArray<Prompt>, choice: string) =>
+  prompts.findIndex((x) => x._tag === "choice" && x.choice === choice);
+
+/**
+ * What the draft gives a choice: its pick, and subtitles as files where
+ * languages are picked and neither switch is, as the core reads such an answer.
+ */
+export const pickedIn =
+  (prompts: ReadonlyArray<Prompt>, picks: Drafted) =>
+  (choice: string): { readonly value: unknown } | undefined => {
+    const of = (c: string) => picks[placeOf(prompts, c)];
+    const named = of(languages)?.value;
+    return choice === "extras.subtitles" &&
+      named !== undefined &&
+      !same(named, []) &&
+      ![...switches].some((k) => of(k) !== undefined)
+      ? { value: true }
+      : of(choice);
+  };
+
 /** Whether a prompt acts under the draft, each choice read from its pick by its prompt's place. */
 export const acts = (p: Prompt, prompts: ReadonlyArray<Prompt>, picks: Drafted) =>
-  actsUnder(
-    p,
-    prompts,
-    (choice) => picks[prompts.findIndex((x) => x._tag === "choice" && x.choice === choice)],
-  );
+  actsUnder(p, prompts, pickedIn(prompts, picks));
+
+/**
+ * Whether the question's subtitle languages have a row: wherever subtitles
+ * can be made at all, since picking languages is what turns them on.
+ */
+const turnsOn = (p: Prompt, prompts: ReadonlyArray<Prompt>, picks: Drafted) =>
+  p._tag === "choice" &&
+  p.choice === languages &&
+  actsUnder(p, prompts, (c) => (switches.has(c) ? { value: true } : pickedIn(prompts, picks)(c)));
+
+/**
+ * What a choice prompt reads while no pick is made for it: the core's
+ * preselection, but no subtitle languages while the rest of the draft leaves
+ * subtitles off. A pick equal to it needs no sending.
+ */
+export const suggestedOf = (p: Prompt, prompts: ReadonlyArray<Prompt>, picks: Drafted): unknown => {
+  if (p._tag !== "choice") return undefined;
+  if (p.choice !== languages) return p.preselected;
+  const at = placeOf(prompts, languages);
+  const rest = picks.map((pick, i) => (i === at ? undefined : pick));
+  return acts(p, prompts, rest) ? p.preselected : [];
+};
 
 /**
  * Whether a choice the question doesn't ask acts under the draft, by the
  * question's own terms for it, never a plan of the answer.
  */
 export const actsUnasked = (q: Question, choice: string, picks: Drafted) =>
-  unaskedActsUnder(
-    q.unasked,
-    choice,
-    q.prompts,
-    (c) => picks[q.prompts.findIndex((x) => x._tag === "choice" && x.choice === c)],
-  );
+  unaskedActsUnder(q.unasked, choice, q.prompts, pickedIn(q.prompts, picks));
 
 /**
  * The value a question's saved answer (`savedAnswer`) holds for each prompt
@@ -77,7 +112,23 @@ export const resolvedNow = (t: Task): Task["resolved"] => {
   if (q === undefined) return t.resolved;
   const picks = savedChoices(q);
   const at = (k: string) => q.prompts.findIndex((p) => p._tag === "choice" && p.choice === k);
-  type Row = { readonly value?: unknown; readonly source?: string; readonly inactive?: unknown };
+  type Row = {
+    readonly value?: unknown;
+    readonly source?: string;
+    readonly inactive?: unknown;
+    readonly subtitles?: { readonly value?: unknown };
+  };
+  // What the subtitles come to under the answer, in place of the core's word under the preselection.
+  const come = (row: Row, on: boolean): Row =>
+    row.subtitles === undefined
+      ? row
+      : {
+          ...row,
+          subtitles: {
+            ...row.subtitles,
+            value: on && !same(row.value, []) ? row.value : "off",
+          },
+        };
   const now = (k: string, r: Row): Row | undefined => {
     const i = at(k);
     // A saved pick is the person's answer, which Download writes to the task's own layer.
@@ -86,9 +137,9 @@ export const resolvedNow = (t: Task): Task["resolved"] => {
     if (i < 0 && !q.unasked?.some((u) => u.choice === k)) return row;
     if (i >= 0 ? acts(q.prompts[i]!, q.prompts, picks) : actsUnasked(q, k, picks)) {
       const { inactive: _, ...acting } = row;
-      return acting;
+      return come(acting, true);
     }
-    return arroxys(row) ? undefined : row;
+    return arroxys(row) ? undefined : come(row, false);
   };
   return Object.fromEntries(
     Object.entries(t.resolved).flatMap(([k, r]) => {
@@ -108,7 +159,9 @@ export const layoutOf = (
   picks: Drafted = [],
   firstOpen = false,
 ) => {
-  const shown = prompts.filter((p) => !isName(p) && acts(p, prompts, picks));
+  const shown = prompts.filter(
+    (p) => !isName(p) && (acts(p, prompts, picks) || turnsOn(p, prompts, picks)),
+  );
   const open = shown.some(isLead) || !firstOpen ? isLead : (p: Prompt) => p === shown[0];
   const at = (keep: (p: Prompt) => boolean) =>
     prompts.flatMap((p, i) => (shown.includes(p) && keep(p) ? [i] : []));
@@ -116,14 +169,16 @@ export const layoutOf = (
 };
 
 /**
- * The choice prompts whose pick differs from what the core preselected,
+ * The choice prompts whose pick differs from what the core suggests,
  * which the layers below the ask give: what "‹n› choices changed" counts.
  * Which entries are no choice of the profile's. Picks are by prompt place; a
  * prompt left alone has none.
  */
 export const changedOf = (prompts: ReadonlyArray<Prompt>, picks: Drafted) =>
   prompts.flatMap((p, i) =>
-    p._tag === "choice" && picks[i] !== undefined && !same(picks[i]!.value, p.preselected)
+    p._tag === "choice" &&
+    picks[i] !== undefined &&
+    !same(picks[i]!.value, suggestedOf(p, prompts, picks))
       ? [i]
       : [],
   );

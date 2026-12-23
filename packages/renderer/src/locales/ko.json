@@ -781,17 +781,11 @@
       "library": "라이브러리",
       "torrents": "토렌트"
     },
-    "changed": "· {count}개 변경됨",
-    "all": "모든 옵션 표시: 재생목록, 영상, 오디오, 파일 형식, 부가 항목, SponsorBlock, 라이브러리, 토렌트",
-    "fewer": "기본 옵션만 표시",
     "loading": "옵션을 불러오는 중",
-    "loadingMore": "옵션을 더 불러오는 중",
     "unknown": "Arroxy에서 설정하지 않은 옵션의 결과를 확인할 수 없어 지금은 “자동”으로 표시합니다.",
     "askAgain": "다시 확인",
     "automatic": "자동",
-    "changedHere": "여기서 변경됨",
     "unapplied": "아직 적용되지 않음: {source}",
-    "undo": "{name} 변경 실행 취소",
     "from": "{name}에서 가져옴",
     "builtInto": "{name}에 기본 제공",
     "overrides": "{source} 대체: {value}",
@@ -811,7 +805,7 @@
       }
     },
     "mixed": "링크마다 다름",
-    "automaticPending": "자동",
+    "automaticPending": "자동: Arroxy가 링크를 조회한 후 결정됩니다",
     "use": "{source}: {value}",
     "source": {
       "automatic": "자동",
@@ -858,8 +852,6 @@
       "subtitles": "여기서 설정한 값도 유지합니다. 이 값이 없으면 자막이 켜지거나 꺼집니다"
     },
     "asked": {
-      "all": "시작 시 모두 질문",
-      "some": "시작 시 {count, number}개 질문",
       "hint": "이 다운로드의 질문에 대한 답변입니다. 다운로드를 선택하면 전송됩니다. 다른 행은 다운로드를 즉시 변경합니다.",
       "suggestedWhy": "질문 · 제안: {why}",
       "suggestedBuiltInto": "질문 · 제안: {name}에 기본 제공",
@@ -914,7 +906,33 @@
     "keptMany": "이 종류에 적용되지 않는 옵션 {count}개는 다른 종류의 다운로드를 위해 유지됩니다.",
     "keptShow": "표시",
     "keptHide": "숨기기",
-    "appliesTo": "다운로드가 {kinds}일 때 적용"
+    "appliesTo": "다운로드가 {kinds}일 때 적용",
+    "allChoices": "모든 옵션",
+    "alsoSet": "그 밖에 설정됨:",
+    "alsoMore": "+{count}개 더",
+    "asksMore": "이 중 일부도 함께 질문하며, 값은 미리 채워져 있습니다.",
+    "sectionsMore": "{names} 등",
+    "moreFor": "{name} 추가 작업",
+    "undoThis": "이 변경 실행 취소",
+    "backToSuggestion": "제안 값으로 되돌리기",
+    "exactTracks": "선택한 트랙",
+    "videosOnly": "동영상만, Shorts 제외",
+    "bySwitches": "“모든 옵션”의 자막 옵션에 따름",
+    "tickInstead": "현재: {value}. 여기서 직접 고르려면 확인란을 선택하세요.",
+    "pickLanguages": "또는 언어 선택:",
+    "panelHint": {
+      "filter": {
+        "tab": "채널에서 다운로드할 항목을 선택하세요. “자동”은 동영상만 다운로드하고 Shorts, 라이브 스트림, 재생목록은 제외합니다."
+      }
+    },
+    "subtitlesWhere": "자막을 동영상 옆에 둘지, 안에 넣을지, 둘 다 할지는 “모든 옵션”에서 선택합니다.",
+    "tag": {
+      "asked": "질문",
+      "profile": "내 변경 사항",
+      "download": "이 다운로드",
+      "downloads": "이 다운로드들"
+    },
+    "any": "모두"
   },
   "details": {
     "stepOf": "{count}개 중 {n}번째",
@@ -2275,7 +2293,6 @@
     "alsoLabel": "사본에 함께 적용되는 단계",
     "from": "출처: {layer}",
     "turnOff": "끄기",
-    "moreChoices": "옵션 더 보기",
     "pass": {
       "cut": "일부 구간만 남기기",
       "audio": "오디오만 남기기",

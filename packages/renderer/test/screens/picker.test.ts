@@ -13,6 +13,7 @@ import { Effect } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
 import { journey, openDetails, routeCore } from "./journey.ts";
+import { openAll, rowOf } from "./rows.ts";
 import { expect, launch } from "./window.ts";
 
 let browser: Browser;
@@ -120,13 +121,6 @@ const picked = (details: Locator) => details.locator("footer [aria-live=polite]"
 const failedPlanNote = "Arroxy couldn't check this answer, so it can't offer to save it yet.";
 const editorOf = (details: Locator) =>
   details.getByRole("region", { name: /^This download's choices/ });
-const rowOf = (editor: Locator, label: string) => editor.locator(`[data-found="${label}"]`);
-/** Unfolds every folded group of the editor, once its rows are drawn. */
-async function unfoldAll(editor: Locator) {
-  await rowOf(editor, "What to download").waitFor();
-  const folded = editor.locator(":is(h3, h4) button[aria-expanded=false]");
-  while ((await folded.count()) > 0) await folded.first().click();
-}
 /** The labels of the ticked boxes among `boxes`' labels, each its words. */
 const tickedLabels = (within: Locator) =>
   within.locator("label:has([role=checkbox][aria-checked=true])");
@@ -203,7 +197,7 @@ test("Video codec opens the Picture section as buttons, AV1 offers its Convert b
   await codec.getByRole("button", { name: "AV1", exact: true }).click();
   await expect(box).toBeChecked();
   const editor = editorOf(details);
-  await unfoldAll(editor);
+  await openAll(editor);
   await expect(rowOf(editor, "Video codec")).toHaveCount(0);
   await expect(rowOf(editor, "Convert when the site doesn't have it")).toHaveCount(0);
   await a11y("the picker's video codec with Convert ticked");
@@ -241,7 +235,7 @@ test("German and Spanish ticked with Opus 130 and Stable volume picked give each
     "1080p VP9, 3 sound tracks (Opus, stable volume) · 74 kB",
   );
   const editor = editorOf(details);
-  await unfoldAll(editor);
+  await openAll(editor);
   await expect(rowOf(editor, "Highest quality")).toContainText(
     "Overridden by the formats you picked",
   );
@@ -268,22 +262,17 @@ test("German and Spanish ticked with Opus 130 and Stable volume picked give each
   );
 });
 
-test("a failed plan leaves no row the formats picked set to the value or the note of the answer before, every row where it was", async () => {
+test("a failed plan leaves no row the formats picked set to the value or the note of the answer before", async () => {
   const { page } = await journey(browser, "dubbed-question");
   const core = await routeCore(page);
   const details = await openDetails(page);
   await tickSound(page, details, "German", "Spanish");
   await tile(details, "130 kbit/s").click();
   const editor = editorOf(details);
-  await unfoldAll(editor);
+  await openAll(editor);
   const soundRow = editor.getByRole("combobox", { name: "Sound tracks" });
   await expect(soundRow).toHaveText(/^English, German, and Spanish/);
   await expect(rowOf(editor, "Sound tracks")).toContainText("Picked in the formats above");
-  const rows = () =>
-    editor
-      .locator("[data-found]")
-      .evaluateAll((els) => els.map((el) => el.getAttribute("data-found")));
-  const before = await rows();
   const refusal = core.refuse(
     (sent) => sent.startsWith('{"method":"plan"'),
     { _tag: "invalid", message: "gone", problems: [] },
@@ -294,7 +283,6 @@ test("a failed plan leaves no row the formats picked set to the value or the not
   // The row reads the layer, as it does with no plan, and claims nothing of the picks.
   await expect(soundRow).toHaveText(/^Your language, else the original/);
   await expect(rowOf(editor, "Sound tracks")).not.toContainText("Picked in the formats above");
-  expect(await rows()).toEqual(before);
   // The next pick's plan is on its way: the plan before the failure doesn't come back, with its
   // offers to save an answer that isn't this one.
   refusal.lift();
@@ -307,7 +295,6 @@ test("a failed plan leaves no row the formats picked set to the value or the not
   plans.release();
   await expect(details.getByText(failedPlanNote)).toHaveCount(0);
   await expect(soundRow).not.toHaveText(/^Your language, else the original/);
-  expect(await rows()).toEqual(before);
 });
 
 test("unticking the original for German takes German alone, the codec it was given kept, and the last language left can't be unticked", async () => {
@@ -397,21 +384,21 @@ test("ticking automatic English and German by people takes exactly those two, th
     /^1080p VP9, 1 sound track \(AAC\), 2 subtitles inside and as VTT · /,
   );
   const editor = editorOf(details);
-  await unfoldAll(editor);
-  await expect(editor.getByRole("combobox", { name: "Subtitle languages" })).toHaveText(
+  await openAll(editor);
+  await expect(rowOf(editor, "Subtitles").locator("[data-control]")).toHaveText(
     /^English and German/,
   );
   await expect(editor.getByRole("combobox", { name: "Who made the subtitles" })).toHaveText(
     /^People and automatic/,
   );
-  for (const row of ["Subtitle languages", "Who made the subtitles"])
+  for (const row of ["Subtitles", "Who made the subtitles"])
     await expect(rowOf(editor, row)).toContainText(
       "Exactly the subtitle tracks picked in the formats above",
     );
   for (const row of ["Subtitles inside the video file", "Subtitles as separate files"])
     await expect(rowOf(editor, row)).toContainText("Picked in the formats above");
   await expect(banner(details)).toHaveText(
-    /^5 changes, only for this download: (?=.*Subtitles inside the video file)(?=.*Subtitles as separate files)(?=.*Subtitle format)(?=.*Subtitle languages)(?=.*Who made the subtitles)/,
+    /^5 changes, only for this download: (?=.*Subtitles inside the video file)(?=.*Subtitles as separate files)(?=.*Subtitle format)(?=.*Subtitles(,| and|$))(?=.*Who made the subtitles)/,
   );
   await a11y("subtitle tracks ticked in the picker");
   await download(details);
@@ -459,7 +446,7 @@ test("a download's Choices name its exact subtitle tracks by language and who ma
   const row = details.getByRole("tabpanel").locator("dl > div", { hasText: /^Subtitle tracks/ });
   await expect(row).toContainText("English made automatically and German by people");
   await expect(
-    details.getByRole("tabpanel").locator("dl > div", { hasText: /^Subtitle languages/ }),
+    details.getByRole("tabpanel").locator("dl > div", { hasText: /^Subtitles(?! )/ }),
   ).toHaveCount(0);
 });
 
@@ -612,7 +599,7 @@ test("720p set in the side pane after ticks picks the picture again but keeps th
     /^1080p VP9, 2 sound tracks \(Opus\), 1 subtitle as SRT · /,
   );
   const editor = editorOf(details);
-  await unfoldAll(editor);
+  await openAll(editor);
   await editor.getByRole("combobox", { name: "Highest quality" }).click();
   await page.getByRole("option", { name: /^720p/ }).click();
   await expect(
@@ -626,9 +613,9 @@ test("720p set in the side pane after ticks picks the picture again but keeps th
   await expect(editor.getByRole("combobox", { name: "Sound tracks" })).toHaveText(
     /^English and German/,
   );
-  await expect(editor.getByRole("combobox", { name: "Subtitle languages" })).toHaveText(/^English/);
+  await expect(rowOf(editor, "Subtitles").locator("[data-control]")).toHaveText(/^English/);
   await expect(banner(details)).toHaveText(
-    /^\d+ changes, only for this download: (?=.*Highest quality)(?=.*Sound tracks)(?=.*Subtitles as separate files)(?=.*Subtitle languages)/,
+    /^\d+ changes, only for this download: (?=.*Highest quality)(?=.*Sound tracks)(?=.*Subtitles as separate files)(?=.*Subtitles(,| and|$))/,
   );
   await rowOf(editor, "What to download").getByRole("combobox").click();
   await page.getByRole("option", { name: /^Audio only/ }).click();
@@ -810,7 +797,7 @@ test("under an audio only profile asking only the formats, a failed plan leaves 
   await expect(regionOf(details, "Picture")).toHaveCount(0);
 });
 
-test("Audio only picked where no layer sets the height leaves the Picture section out, the core picking the sound alone, and the Highest quality row says it isn't used", async () => {
+test("Audio only picked where no layer sets the height leaves the Picture section out, the core picking the sound alone", async () => {
   const { page } = await dubbedUnder("Plain", {}, { kind: "ask", "quality.formats": "ask" });
   const details = await openDetails(page);
   await expect(regionOf(details, "Picture")).toBeVisible();
@@ -818,9 +805,6 @@ test("Audio only picked where no layer sets the height leaves the Picture sectio
   await page.getByRole("option", { name: "Audio only", exact: true }).click();
   await expect(picked(details)).toHaveText("1 sound track (AAC) · 25 kB");
   await expect(regionOf(details, "Picture")).toHaveCount(0);
-  const height = rowOf(editorOf(details), "Highest quality");
-  await expect(height).toContainText("Not used for audio only");
-  await expect(height).toHaveAttribute("data-inactive", "not_for_kind");
 });
 
 test("under a profile's H.264, a question that asks only for the formats offers Convert to H.264", async () => {

@@ -997,7 +997,7 @@
       "soundTracks": "Audiospuren",
       "itemOrList": "Ein Video, das zu einer Liste gehört",
       "subtitles": {
-        "languages": "Untertitelsprachen",
+        "languages": "Untertitel",
         "sources": "Wer die Untertitel erstellt hat",
         "format": "Untertitelformat",
         "place": "Speicherort der Untertiteldateien",

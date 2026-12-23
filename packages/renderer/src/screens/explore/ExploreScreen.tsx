@@ -69,7 +69,7 @@ import {
 } from "@/store";
 import { useGo } from "@/view/nav";
 import { activeProfileOf, profileName } from "@/view/profile";
-import type { Draft } from "@/screens/choices/ChoiceEditor";
+import { type Draft } from "@/view/choices";
 import { ProfileSwitcher, profileIcon } from "@/screens/profiles/ProfileSwitcher";
 import { OneTimeChanges } from "@/screens/queue/QuickSettings";
 import { coversValues } from "@/screens/queue/SiteProfile";

@@ -3522,8 +3522,8 @@
       },
       "subtitles": {
         "languages": {
-          "text": "Subtitle languages",
-          "note": "Name of a setting choosing which languages of subtitles to get. Row label in download or profile settings."
+          "text": "Subtitles",
+          "note": "Name of a setting saying whether subtitles come with the download, and in which languages: off, the language of the download, or languages the person picks. Row label in download or profile settings."
         },
         "sources": {
           "text": "Who made the subtitles",

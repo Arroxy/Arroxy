@@ -444,10 +444,21 @@ Light amber is dark enough (lightness 0.54) for amber words, such as the Needs y
 `warning-foreground` is the text on an amber fill, such as the Needs you count: white on light amber (5:1), near-black on the dark theme's bright amber (8.9:1).
 Done's count of downloads finished since it was last shown asks nothing of the user, so it is neutral: plain text on an opaque grey fill, never a colour; opaque so the collapsed sidebar's icon doesn't show through it, and ringed there in `muted-foreground`, since its fill alone is hardly told from the sidebar's.
 
+**The choices editor is calm: a few everyday choices, then one door.**
+It leads with the three or four choices most people change, by what the download makes, one line each: the name, whose value it is, its control, "…".
+Under them stand the line of the layers, lowest first, and All choices, which names what is set inside it.
+It opens to every other choice as one list under its sections' headings; no section folds by itself, so nothing is two doors away.
+All choices stays open or closed as the person left it, in every editor at once.
+A value that takes more than a menu (a range, a name pattern, languages) opens from the value, so every row stays one line high, and every control has one width, so their edges make one column.
+Why: a person who came to change the quality met sixty rows, each with a sentence and links of its own, and couldn't tell which mattered.
+
 **Where a choice's value comes from.**
-A choice row names its source in words and marks it with a colour per layer, so a person can tell at a glance which layer set a value: Automatic (grey, `muted-foreground`), your defaults (teal, `layer-defaults`), a built-in profile's own value (fuchsia, `layer-builtin`), your changes to a profile (violet, `layer-profile`), and this download or the layer being edited (the primary blue).
+A choice row names its source in a word or two after its name ("Built in", "Your defaults", "Your change").
+It marks it with a colour per layer, so a person can tell at a glance which layer set a value: Automatic (grey, `muted-foreground`), your defaults (teal, `layer-defaults`), a built-in profile's own value (fuchsia, `layer-builtin`), your changes to a profile (violet, `layer-profile`), and this download or the layer being edited (the primary blue).
 Three new hues because none of the download states' colours may stand for a layer, and a built-in's value and your changes to it must differ ("I don't like using the same colour"): teal, violet and fuchsia are the hues no download state uses, and green is kept for confirmations.
 The words always come with the colour, never the colour alone.
+Automatic, which most rows are, is said by no mark at all, so the rows someone set stand out.
+The whole sentence ("Replaces Built in: 1080p", "Built into 1080p video") and what to do about it are in the row's "…" and in what a screen reader says of its control; a row with nothing to say or do has no "…".
 Each layer colour reaches 4.5:1 as text on the page in both themes, so the same token colours the source words and the 1 px stripe at a row's start.
 
 **A site's profile is violet.**
@@ -458,12 +469,13 @@ The words always come with it: the chip names the site, and the box beside says 
 
 **Asked rows are amber.**
 A queued download's question puts each choice it asks in the one choices editor, as a row filled with the core's suggestion.
-That row's stripe, its source line ("Asked · suggested: …") and its legend item ("Asked: your answer") take `warning`, the Needs you amber, not a layer colour: an asked row holds no layer's value but the answer to the question that put the download in Needs you, and it waits for Download where every other row changes the download at once, so it must read as part of that question.
-A group folded over asked rows says how many in amber.
+That row's stripe, its word ("Asked") and its legend item ("Asked: your answer") take `warning`, the Needs you amber, not a layer colour: an asked row holds no layer's value but the answer to the question that put the download in Needs you, and it waits for Download where every other row changes the download at once, so it must read as part of that question.
+All choices, closed over asked rows, says in amber that some are asked too, already filled in.
 Amber stays a mark here too, never a row's ground.
 
 **A choice that doesn't act reads dimmed.**
-Where the core says a choice doesn't act on what the download makes (a height for audio only), its row's name and source line turn `muted-foreground` and the core's reason ("Not used for audio only") follows under them; its stripe and control keep the value, which acts again once the download makes something it acts on.
+Where the core says a choice doesn't act on what the download makes (a height for audio only), its row's name turns `muted-foreground` and the core's reason ("Not used for audio only") follows under it; its stripe and control keep the value, which acts again once the download makes something it acts on.
+Only a value someone set shows so: a choice that doesn't act and that nobody set has no row.
 Grey words rather than lowered opacity, so the row still reaches 4.5:1.
 
 **Fields** (a text field, a select) sit on the page's own background inside a `field` border, never on a grey fill: a grey field reads as disabled.
@@ -683,13 +695,11 @@ One primary (filled) button per area.
 Secondary actions share one style, the outlined button.
 No bare-text button: an action that stands on its own, at a row's end or under a section, is an outlined button, and a link-styled one sits only inside a line of text, where it reads as part of the sentence.
 A row as wide as its list, a disclosure (a control that shows or hides what follows it), a choice in a list, menu or tabs, a place in a nav or a breadcrumb and a name that opens or edits what it names (a channel's name, a profile's name over its choices, the profile a picker shows) are not actions of this kind and keep their own look.
-Two exceptions keep bare text.
-The add bar keeps old Arroxy's look, so the people who come from it find its front door unchanged.
-A choice row's actions on its own value (Edit your defaults, Make … your default, Follow your defaults, Back to built in) stay links under its source line, because they belong to that line and act on what it names, as a link in a sentence does; outlined, they would put a column of buttons on every row of a built-in profile.
+One exception keeps bare text: the add bar keeps old Arroxy's look, so the people who come from it find its front door unchanged.
 Every state a screen test checks fails on any other bare-text button (`packages/renderer/test/screens/bareText.ts`).
 Every choice of one of several (a list's filters, first start's light or dark, a list's one profile or several) is one joined track of outlined toggles, the `ToggleGroup` with `variant="outline"`, so it reads as one choice rather than as actions; the selected one is tinted blue with a blue ring.
 What is picked by its looks, light or dark and a theme, is picked from small drawings in its own colours instead: the picked one has a blue ring and a mark beside it (a check, a sun, a moon), so colour isn't its only sign.
-Rare actions (duplicate, reorder, hide) go into one "…" menu, as on a queue row.
+Rare actions (duplicate, reorder, hide; a choice row's Undo this change, Make … your default, Follow your defaults) go into one "…" menu, as on a queue row.
 A status never looks like a button, and an editable field never looks disabled.
 
 **The add bar's tiles are the one place a button grows.**

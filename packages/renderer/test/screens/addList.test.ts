@@ -17,6 +17,7 @@ import {
   pasteLinks,
   linkBox,
 } from "./journey.ts";
+import { openAll, pick, rowOf } from "./rows.ts";
 import { toastDid, toastOver } from "./shell.ts";
 import { expect, launch, SOON_MS } from "./window.ts";
 
@@ -30,12 +31,8 @@ afterAll(() => browser?.close());
 async function howMany(page: Page, value: string) {
   await allChoices(page);
   const pane = page.locator("[data-pane]");
-  const fold = pane.locator("[data-slot=collapsible-trigger]", {
-    hasText: /^Playlists and channels/,
-  });
-  if ((await fold.getAttribute("aria-expanded")) === "false") await fold.click();
-  await pane.getByRole("combobox", { name: "How many" }).click();
-  await page.getByRole("option", { name: value, exact: true }).click();
+  await openAll(pane);
+  await pick(rowOf(pane, "How many"), value);
   await page.keyboard.press("Escape");
 }
 

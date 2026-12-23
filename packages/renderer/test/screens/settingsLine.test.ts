@@ -12,6 +12,7 @@ import {
   settingsLine,
   pasteLinks,
 } from "./journey.ts";
+import { openAll } from "./rows.ts";
 import { expect, launch } from "./window.ts";
 
 let browser: Browser;
@@ -57,7 +58,7 @@ test("with an empty bar the profile card is the profile alone; a quality picked 
 test("the picker reads a choice that doesn't act as not used before a paste, no subtitles and Audio only's reason for its quality, and the same after pasting a link whose item lacks the kind, while its question asks what to make of it", async () => {
   const { page } = await journey(browser, "fresh");
   let picker = await openPicker(page);
-  const subtitles = () => picker.getByRole("button", { name: /^Subtitle languages(?!:)/ });
+  const subtitles = () => picker.getByRole("button", { name: /^Subtitles(?!:| only)/ });
   const quality = () => picker.getByRole("button", { name: /^Highest quality(?!:)/ });
   // 1080p video takes no subtitles, the languages it ships not acting.
   await expect(subtitles()).toHaveText(/No subtitles$/);
@@ -148,7 +149,7 @@ test("a choice changed in All choices… shows on the line by its name, and a pr
   await pickOnce(page, "Highest quality", "720p");
   await allChoices(page);
   const pane = page.locator("[data-pane]");
-  await pane.getByText("Picture", { exact: true }).click();
+  await openAll(pane);
   await pane.getByRole("combobox", { name: "Highest frame rate" }).click();
   await page.getByRole("option", { name: "30 fps" }).click();
   await page.keyboard.press("Escape");

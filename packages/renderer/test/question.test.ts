@@ -31,6 +31,20 @@ describe("Changed from ‹profile›", () => {
   });
 });
 
+describe("Subtitles in a question that suggests none", () => {
+  const languages = {
+    ...choice("subtitles.languages", "auto"),
+    actsWhile: ["extras.subtitles", "embed.subtitles"].map((c) => [{ choice: c, values: [true] }]),
+  } as unknown as Prompt;
+  const prompts = [choice("extras.subtitles"), choice("embed.subtitles"), languages];
+
+  it("Off is sent once a switch has turned them on, and is no change while they are off", () => {
+    const none = { value: [] };
+    expect(changedOf(prompts, [undefined, undefined, none])).toEqual([]);
+    expect(changedOf(prompts, [{ value: true }, undefined, none])).toEqual([0, 2]);
+  });
+});
+
 describe("a task's choices while its question is open", () => {
   // Hand-written, shaped as the core sends them (contract/src/questions.ts): a question
   // that asks the kind and its quality, which acts only for video, preselecting what

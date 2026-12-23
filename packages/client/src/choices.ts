@@ -14,10 +14,9 @@ import {
 /** A choice, by its key in the contract. */
 export type Key = keyof typeof choiceMessages;
 
-/** A group of choices, titled by each client; `common` ones show before all options. */
+/** A group of choices, titled by each client. */
 export type ChoiceGroup = {
   readonly id: string;
-  readonly common?: true;
   readonly keys: ReadonlyArray<Key>;
 };
 
@@ -25,10 +24,9 @@ const names = nameLevels.map((l) => `names.${l}` as const);
 
 export const choiceGroups: ReadonlyArray<ChoiceGroup> = (
   [
-    ["what", true, ["kind", "quality.height", "quality.formats", "soundTracks", "itemOrList"]],
+    ["what", ["kind", "quality.height", "quality.formats", "soundTracks", "itemOrList"]],
     [
       "subtitles",
-      true,
       [
         "subtitles.languages",
         "embed.subtitles",
@@ -38,10 +36,9 @@ export const choiceGroups: ReadonlyArray<ChoiceGroup> = (
         "subtitles.place",
       ],
     ],
-    ["where", true, ["folder", "fileName", ...names]],
+    ["where", ["folder", "fileName", ...names]],
     [
       "lists",
-      false,
       [
         "entries",
         "howMany",
@@ -61,7 +58,6 @@ export const choiceGroups: ReadonlyArray<ChoiceGroup> = (
     ],
     [
       "picture",
-      false,
       [
         "quality.frameRate",
         "quality.hdr",
@@ -72,15 +68,13 @@ export const choiceGroups: ReadonlyArray<ChoiceGroup> = (
         "quality.aiUpscaled",
       ],
     ],
-    ["sound", false, ["quality.sound", "quality.channels", "audioBitrate"]],
+    ["sound", ["quality.sound", "quality.channels", "audioBitrate"]],
     [
       "fileTypes",
-      false,
       ["container.video", "container.audio", "container.images", "container.documents"],
     ],
     [
       "extras",
-      false,
       [
         "embed.chapters",
         "embed.tags",
@@ -97,11 +91,11 @@ export const choiceGroups: ReadonlyArray<ChoiceGroup> = (
         "extras.transcript",
       ],
     ],
-    ["sponsorBlock", false, ["sponsorBlock.mode", "sponsorBlock.categories", "cut"]],
-    ["library", false, ["libraryType"]],
-    ["torrents", false, ["seedLimit"]],
+    ["sponsorBlock", ["sponsorBlock.mode", "sponsorBlock.categories", "cut"]],
+    ["library", ["libraryType"]],
+    ["torrents", ["seedLimit"]],
   ] as const
-).map(([id, common, keys]) => ({ id, ...(common ? { common: true as const } : {}), keys }));
+).map(([id, keys]) => ({ id, keys }));
 
 /**
  * The four choices a paste's settings line offers, in its order, each with
@@ -113,6 +107,28 @@ export const quickSettings: ReadonlyArray<Key> = [
   "subtitles.languages",
   "folder",
 ];
+
+/**
+ * The choices an editor leads with, by what the download makes (`kind`, as
+ * the core resolved it), in its order: the ones an everyday user changes.
+ * Everything, Video without sound and Ask lead as Video does; `undefined`,
+ * downloads that make several kinds, with what holds for all of them.
+ */
+export const everydayChoices = (kind: unknown): ReadonlyArray<Key> => {
+  switch (kind) {
+    case undefined:
+    case "images":
+    case "documents":
+      return ["kind", "folder"];
+    case "audio":
+      return ["kind", "container.audio", "audioBitrate", "folder"];
+    case "subtitles":
+    case "transcript":
+      return ["kind", "subtitles.languages", "subtitles.format", "folder"];
+    default:
+      return ["kind", "quality.height", "subtitles.languages", "folder"];
+  }
+};
 
 const day = 86_400_000;
 // Common values of choices the contract leaves open.

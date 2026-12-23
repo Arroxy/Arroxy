@@ -997,7 +997,7 @@
       "soundTracks": "音轨",
       "itemOrList": "属于列表的视频",
       "subtitles": {
-        "languages": "字幕语言",
+        "languages": "字幕",
         "sources": "字幕来源",
         "format": "字幕格式",
         "place": "字幕文件位置",

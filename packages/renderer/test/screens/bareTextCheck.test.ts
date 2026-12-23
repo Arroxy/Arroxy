@@ -39,7 +39,6 @@ test("the check names a plain-text button under a section, at a row's end beside
   <nav><button class="bare">A place in a nav</button></nav>
   <div data-add-bar><button class="bare">In the add bar</button></div>
   <div><button class="bare" data-names>Channel name</button></div>
-  <div><span>Follows your defaults</span><button class="link" data-source-link style="display:block">Back to built in</button></div>
   </body>`);
   expect((await bareTextButtons(page)).map((b) => /^"([^"]*)"/.exec(b)?.[1])).toEqual([
     "Under a section",

@@ -5,6 +5,7 @@
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
 import { journey } from "./journey.ts";
+import { openAll, panelOf, rowOf } from "./rows.ts";
 import { expect, expectFocus, launch } from "./window.ts";
 
 let browser: Browser;
@@ -108,10 +109,10 @@ test("choosing a field for a file name keeps the profile on screen as it is writ
       if (!el.isConnected) seen.gone = true;
     }).observe(document.body, { childList: true, subtree: true });
   });
-  // The file name's editor is in a folded group, which opens once the core has answered.
-  await p.getByRole("button", { name: /^Where files go/ }).click();
-  await p
-    .locator('[data-found="File name pattern"]')
+  await openAll(p);
+  await (
+    await panelOf(rowOf(p, "File name pattern"))
+  )
     .getByRole("group", { name: "Fields you can put in the name" })
     .getByRole("button")
     .first()

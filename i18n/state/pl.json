@@ -6245,14 +6245,13 @@
       "back": "Video that is in a list"
     },
     "value.ChoiceKey.subtitles.languages": {
-      "hash": "d93ee766cf8ee7cd",
-      "meaning": "08a636d8c07a552e",
+      "hash": "461a1d36bbfc74ff",
+      "meaning": "5a31f7e55c54fec8",
       "terms": {
-        "subtitles": "napisy",
-        "language": "język"
+        "subtitles": "napisy"
       },
       "review": "ok",
-      "back": "Subtitle languages"
+      "back": "Subtitles"
     },
     "value.ChoiceKey.subtitles.sources": {
       "hash": "5750ce0412749ed1",
@@ -17744,30 +17743,6 @@
       "review": "ok",
       "back": "Torrents"
     },
-    "choices.changed": {
-      "hash": "c0284ddb520bac6f",
-      "meaning": "4357a91f44aaff1c",
-      "review": "ok",
-      "back": "· changed: {count}"
-    },
-    "choices.all": {
-      "hash": "c4f5bc064800f303",
-      "meaning": "9e3d51289a83aca4",
-      "terms": {
-        "playlist": "playlista",
-        "sound": "dźwięk",
-        "picture": "obraz",
-        "library": "biblioteka"
-      },
-      "review": "ok",
-      "back": "Show all choices: playlists, picture, sound, file types, extras, SponsorBlock, library, torrents"
-    },
-    "choices.fewer": {
-      "hash": "5098086a0e7c0e53",
-      "meaning": "6c910c6b2bdba1bd",
-      "review": "ok",
-      "back": "Show fewer choices"
-    },
     "choices.loading": {
       "hash": "25c15b0eeba09cb8",
       "meaning": "a85dd99dbd3e5863",
@@ -17776,15 +17751,6 @@
       },
       "review": "ok",
       "back": "Loading choices"
-    },
-    "choices.loadingMore": {
-      "hash": "5ab3097ade4d88b1",
-      "meaning": "370749ee2cdbbfd5",
-      "terms": {
-        "choice": "opcja"
-      },
-      "review": "ok",
-      "back": "Loading more choices"
     },
     "choices.unknown": {
       "hash": "4501fee300e52279",
@@ -17810,23 +17776,11 @@
       "review": "ok",
       "back": "Automatic"
     },
-    "choices.changedHere": {
-      "hash": "124f7e4232392206",
-      "meaning": "ce3ce65d5e9ea952",
-      "review": "ok",
-      "back": "Changed here"
-    },
     "choices.unapplied": {
       "hash": "1afb292c75acd631",
       "meaning": "0f4076ecded039c4",
       "review": "ok",
       "back": "Not applied yet: {source}"
-    },
-    "choices.undo": {
-      "hash": "e8813f7dbcdc80df",
-      "meaning": "54d1fd3bbd39d2cd",
-      "review": "ok",
-      "back": "Undo change: {name}"
     },
     "choices.from": {
       "hash": "2444bb8f6ce60968",
@@ -17916,10 +17870,14 @@
       "back": "Depends on the link."
     },
     "choices.automaticPending": {
-      "hash": "2e1d734dac52e1e2",
-      "meaning": "c17e15cda82a771a",
+      "hash": "01154aa209f0a31b",
+      "meaning": "ef72652fdeec976e",
+      "terms": {
+        "link": "link"
+      },
       "review": "ok",
-      "back": "Automatically."
+      "back": "Automatically: the decision will be made when Arroxy looks up the link.",
+      "notes": "Use a lighter UI phrasing than „decyzja zapadnie”, such as „Arroxy wybierze po sprawdzeniu linku”."
     },
     "choices.use": {
       "hash": "e5a7e0a50a8d933e",
@@ -18155,18 +18113,6 @@
       "back": "It stays set here: the defaults for your library type give a different value.",
       "notes": "Use „Opcja pozostaje ustawiona tutaj” to clarify the subject.",
       "polished": true
-    },
-    "choices.asked.all": {
-      "hash": "ea6119cd3fd61c97",
-      "meaning": "de570dd4aa523c27",
-      "review": "ok",
-      "back": "Questions: all."
-    },
-    "choices.asked.some": {
-      "hash": "7d127aaf86258233",
-      "meaning": "3b9c4cec9293803d",
-      "review": "ok",
-      "back": "Questions: {count}."
     },
     "choices.asked.hint": {
       "hash": "9f1b3289b3bd7b6f",
@@ -26303,15 +26249,6 @@
       "review": "ok",
       "back": "Turn off."
     },
-    "actionPane.moreChoices": {
-      "hash": "2dd8eceb33c1d148",
-      "meaning": "ba84dc82796b2284",
-      "terms": {
-        "choice": "opcja"
-      },
-      "review": "ok",
-      "back": "More options."
-    },
     "actionPane.pass.cut": {
       "hash": "78c5b85c0f2ee895",
       "meaning": "48d4ef0e157b8bd7",
@@ -28331,6 +28268,161 @@
       "meaning": "3721dc2004109eb8",
       "review": "ok",
       "back": "A theme can't load anything from the internet, and you turn it off with one click"
+    },
+    "choices.allChoices": {
+      "hash": "6ea456fe2cf0e317",
+      "meaning": "049018d10106e11a",
+      "terms": {
+        "choice": "opcja"
+      },
+      "review": "ok",
+      "back": "All choices"
+    },
+    "choices.alsoSet": {
+      "hash": "38b0e9b7a351c507",
+      "meaning": "65d1987f521deb91",
+      "review": "ok",
+      "back": "Also set:"
+    },
+    "choices.alsoMore": {
+      "hash": "62efecc6d72d98b5",
+      "meaning": "85a742999e7074cc",
+      "review": "ok",
+      "back": "And {count} more"
+    },
+    "choices.asksMore": {
+      "hash": "403e46d6107148d4",
+      "meaning": "72309f8bc10cd573",
+      "review": "ok",
+      "back": "The question also covers some of these, and they have already been filled in."
+    },
+    "choices.sectionsMore": {
+      "hash": "1819e038b58a02a7",
+      "meaning": "edb35862acf33c93",
+      "review": "ok",
+      "back": "{names} and others"
+    },
+    "choices.moreFor": {
+      "hash": "9edd4183a6296b09",
+      "meaning": "2d62ec632b913d33",
+      "review": "ok",
+      "back": "More: {name}"
+    },
+    "choices.undoThis": {
+      "hash": "c7106e2b7c5f8c44",
+      "meaning": "fb5b5a15d1b4e530",
+      "review": "ok",
+      "back": "Undo this change"
+    },
+    "choices.backToSuggestion": {
+      "hash": "172a686478a2be7a",
+      "meaning": "99eb75c37539603e",
+      "review": "ok",
+      "back": "Restore the suggested value"
+    },
+    "choices.exactTracks": {
+      "hash": "ca4938f89cc47df9",
+      "meaning": "2f0268c4093aa088",
+      "terms": {
+        "track": "utwór"
+      },
+      "review": "ok",
+      "back": "Selected tracks"
+    },
+    "choices.videosOnly": {
+      "hash": "9b1315e50a4dc28d",
+      "meaning": "622598fd3531645a",
+      "terms": {
+        "video": "film"
+      },
+      "review": "ok",
+      "back": "Videos without Shorts"
+    },
+    "choices.bySwitches": {
+      "hash": "b318c29b554a045f",
+      "meaning": "5f8de0ffdb4539d4",
+      "terms": {
+        "choice": "opcja",
+        "subtitles": "napisy"
+      },
+      "review": "ok",
+      "back": "Derived from the subtitle choices in the “All choices” list."
+    },
+    "choices.tickInstead": {
+      "hash": "e3014f99ff36ada1",
+      "meaning": "02854909a720f69f",
+      "review": "ok",
+      "back": "Currently: {value}. Tick a box to make the selection here instead.",
+      "notes": "Use a direct instruction with “zaznacz opcję poniżej” to avoid the awkward word order."
+    },
+    "choices.pickLanguages": {
+      "hash": "fdb1da205193c0f7",
+      "meaning": "844c7b053a9f92f8",
+      "terms": {
+        "language": "język"
+      },
+      "review": "ok",
+      "back": "Or tick the languages:"
+    },
+    "choices.panelHint.filter.tab": {
+      "hash": "944e6471d8d7fb2e",
+      "meaning": "7d9acd8d0fdb685d",
+      "terms": {
+        "playlist": "playlista",
+        "channel": "kanał",
+        "video": "film",
+        "live stream": "transmisja na żywo"
+      },
+      "review": "ok",
+      "back": "Tick what to download from the channel. “Automatically” downloads videos and skips Shorts, live streams and playlists."
+    },
+    "choices.subtitlesWhere": {
+      "hash": "ae05dd375ad70601",
+      "meaning": "90f0ab4a83ae9317",
+      "terms": {
+        "choice": "opcja",
+        "video": "film"
+      },
+      "review": "ok",
+      "back": "In the “All choices” list you can choose whether they go next to the video, into its file, or in both places."
+    },
+    "choices.tag.asked": {
+      "hash": "0df0873e915f5382",
+      "meaning": "3223a4a56e5f6326",
+      "review": "ok",
+      "back": "Question"
+    },
+    "choices.tag.profile": {
+      "hash": "c5424ace26a875b0",
+      "meaning": "05d873a6e6fa258c",
+      "review": "ok",
+      "back": "Your change"
+    },
+    "choices.tag.download": {
+      "hash": "206c07b60cfda0da",
+      "meaning": "6823d3eddd87a103",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "This download",
+      "notes": "Use „Dla tych pobierań” for a smoother standalone badge."
+    },
+    "choices.tag.downloads": {
+      "hash": "bcff9ccb3463ac7f",
+      "meaning": "55cd05a5b7481a23",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "These downloads",
+      "notes": "Use „Dla tych pobierań” for a smoother standalone badge."
+    },
+    "choices.any": {
+      "hash": "b0f126a738610f86",
+      "meaning": "fa182014c184bfd0",
+      "review": "ok",
+      "back": "Unrestricted"
     },
     "settings.section.appearance": {
       "hash": "b2b7b9b386c179c6",

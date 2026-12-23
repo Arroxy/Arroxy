@@ -32,15 +32,11 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { type Action, type Task, usePaste, useStore } from "@/store";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
-import {
-  type Asked,
-  type Draft,
-  SeveralField,
-  TemplateField,
-  useLayerName,
-  useValueText,
-} from "@/screens/choices/ChoiceEditor";
-import { EverydayChoices } from "@/screens/choices/EverydayChoices";
+import type { Asked } from "@/view/choiceEditor";
+import { SeveralField, TemplateField } from "@/screens/choices/fields";
+import { useLayerName, useValueText } from "@/screens/choices/words";
+import { type Draft } from "@/view/choices";
+import { ChoiceEditor } from "@/screens/choices/ChoiceEditor";
 import {
   arroxys,
   beneathFrom,
@@ -82,7 +78,13 @@ import { HowMany, type HowManyPick } from "./HowMany";
 import { ProfileCounts } from "./ProfileCounts";
 import { exactOf, type Picks, picksOf, plannedPicks } from "@/view/formats";
 import { repickedSound, soundTilesOf } from "@/view/picker";
-import { acts as actsUnder, actsUnasked, savedChoices } from "@/view/question";
+import {
+  acts as actsUnder,
+  actsUnasked,
+  pickedIn,
+  savedChoices,
+  suggestedOf,
+} from "@/view/question";
 import { holdAsks, type questionOf, statusOf, waitOf } from "@/view/task";
 import { ToneIcon, useStatusText } from "@/components/task-bits";
 import { Label } from "@/components/ui/label";
@@ -312,11 +314,13 @@ export function QuestionView({
       const j = choiceAt(k);
       if (j >= 0 && next[j] !== undefined && !actsIn(k)) next[j] = undefined;
     }
-    // Languages sent with no switch on would turn subtitles on. Exact tracks only stand in for them.
+    // Languages picked turn subtitles on, until a switch picked later turns them off again: the
+    // last action wins, so they go. Exact tracks only stand in for them.
     if (next[choiceAt("subtitles.tracks")] === undefined)
       for (const k of ["subtitles.languages", "subtitles.sources"]) {
         const j = choiceAt(k);
-        if (j >= 0 && next[j] !== undefined && !actsIn(k)) next[j] = undefined;
+        if (j >= 0 && next[j] !== undefined && !same(next[j]!.value, []) && !actsIn(k))
+          next[j] = undefined;
       }
     const f = formatsAt < 0 ? undefined : next[formatsAt];
     if (f === undefined) return next;
@@ -736,7 +740,8 @@ export function QuestionView({
   const answerValue = (k: string) => {
     const j = choiceAt(k);
     const pr = q.prompts[j];
-    return picks[j] ? picks[j].value : pr?._tag === "choice" ? pr.preselected : undefined;
+    const picked = pickedIn(q.prompts, picks)(k);
+    return picked ? picked.value : pr?._tag === "choice" ? pr.preselected : undefined;
   };
   const answerSlot = (k: string) => picks[choiceAt(k)]?.value;
   const answerActs = (k: string) => {
@@ -792,9 +797,11 @@ export function QuestionView({
         return;
       askedAt.push(i);
       const set = p.choice in fromPicks;
+      const suggested = suggestedOf(p, q.prompts, picks);
+      const picked = pickedIn(q.prompts, picks)(p.choice);
       asked[p.choice as Key] = {
-        value: set ? fromPicks[p.choice] : picks[i] ? picks[i].value : p.preselected,
-        suggested: p.preselected,
+        value: set ? fromPicks[p.choice] : picked ? picked.value : suggested,
+        suggested,
         changed: set || changed.includes(i),
         options: p.options && p.options.length > 1 ? p.options.map((o) => o.value) : undefined,
         set: (v) => answerRow(i, p.choice as Key, v),
@@ -808,6 +815,12 @@ export function QuestionView({
   const answerRow = (i: number, key: Key, v: unknown) => {
     const next = [...picks];
     next[i] = v === undefined ? undefined : { value: v };
+    // Languages picked are the later word over a switch turned off before them.
+    if (key === "subtitles.languages" && v !== undefined && !same(v, []))
+      for (const k of ["embed.subtitles", "extras.subtitles"]) {
+        const j = choiceAt(k);
+        if (j >= 0 && next[j]?.value === false) next[j] = undefined;
+      }
     dropFor(next, key, v, asked[key]?.suggested);
     setPicks(tidy(next));
   };
@@ -1368,7 +1381,7 @@ function TaskChoicesOf({
               {repicked}
             </p>
           ) : null}
-          <EverydayChoices
+          <ChoiceEditor
             downloads={reach}
             values={shownValues}
             onChange={(next) => {
@@ -1409,9 +1422,9 @@ function TaskChoicesOf({
             makeDefault={makeDefault}
             asked={asked}
             unasked={unasked}
-            {...(skip ? { skip } : {})}
+            skip={skip}
             inactive={inactive}
-            changed={answer?.named}
+            level={4}
           />
         </>
       ) : null}

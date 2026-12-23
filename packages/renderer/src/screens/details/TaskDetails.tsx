@@ -27,13 +27,10 @@ import { type Action, useNamedTasks, usePaste, useStore } from "@/store";
 import { useTaskDetail } from "@/view/detail";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
-import {
-  ChoiceEditor,
-  SetMark,
-  type Draft,
-  useLayerName,
-  useValueText,
-} from "@/screens/choices/ChoiceEditor";
+import { ChoiceEditor } from "@/screens/choices/ChoiceEditor";
+import { SetMark } from "@/screens/choices/SetMark";
+import { useLayerName, useValueText } from "@/screens/choices/words";
+import { type Draft } from "@/view/choices";
 import { beneathFrom, choiceGroups, type Key, layerPatch, withoutAccepted } from "@/view/choices";
 import { usePlanWait } from "@/view/plan";
 import {

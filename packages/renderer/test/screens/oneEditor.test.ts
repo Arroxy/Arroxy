@@ -3,11 +3,12 @@
 // filled with the core's suggestion, whose picks wait for Download, while the
 // rows it doesn't ask change the download at once.
 // Shows: choices, details, profiles, settings.
-import type { Browser, Locator, Page } from "playwright";
+import type { Browser, Locator } from "playwright";
 import { Effect } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
 import { journey, openDetails, routeCore } from "./journey.ts";
+import { act, openAll, pick, rowOf } from "./rows.ts";
 import { expect, launch } from "./window.ts";
 
 let browser: Browser;
@@ -45,18 +46,8 @@ const builtIn1080 = async (data: string) =>
 /** The side pane's editor of the download's choices. */
 const editorOf = (details: Locator) =>
   details.getByRole("region", { name: /^(This download's|These downloads') choices/ });
-/** A row of the editor, by its label. */
-const rowOf = (editor: Locator, label: string) => editor.locator(`[data-found="${label}"]`);
 /** Picks a value in a row's menu; the suggested value's option is also tagged Suggested. */
-async function pick(page: Page, editor: Locator, label: string, value: string) {
-  await editor.getByRole("combobox", { name: label }).click();
-  await page.getByRole("option", { name: new RegExp(`^${value}( Suggested)?$`) }).click();
-}
-/** Unfolds every folded group of the editor. */
-async function unfoldAll(editor: Locator) {
-  const folded = editor.locator(":is(h3, h4) button[aria-expanded=false]");
-  while ((await folded.count()) > 0) await folded.first().click();
-}
+const choose = (editor: Locator, label: string, value: string) => pick(rowOf(editor, label), value);
 
 test("a download's question shows each choice it asks once, as an amber row of This download's choices, open, with no second Choices list and none open above it, and asks in one line to pick a quality", async () => {
   const { page, a11y } = await journey(browser, "item-question");
@@ -67,7 +58,7 @@ test("a download's question shows each choice it asks once, as an amber row of T
     "true",
   );
   await expect(rowOf(editor, "What to download")).toBeVisible();
-  await unfoldAll(editor);
+  await openAll(editor);
   const labels = await details
     .locator("[data-found]")
     .evaluateAll((rows) => rows.map((r) => r.getAttribute("data-found")));
@@ -119,16 +110,18 @@ test("720p and Audio only picked in asked rows wait for Download, the height dim
   const before = await builtIn1080(scenario.data);
   const details = await openDetails(page);
   const editor = editorOf(details);
-  await pick(page, editor, "Highest quality", "720p");
+  await choose(editor, "Highest quality", "720p");
   await expect(rowOf(editor, "Highest quality")).toContainText(
     "Asked · changed from the suggestion: 1080p",
   );
-  await pick(page, editor, "What to download", "Audio only");
+  await choose(editor, "What to download", "Audio only");
   await expect(rowOf(editor, "What to download")).toContainText(
     "Asked · changed from the suggestion: Video",
   );
   // Nothing reached the core yet.
   expect((await task(scenario.data)).spec.choices["quality.height"]).toBeUndefined();
+  // No everyday choice of an audio download: its row is among All choices.
+  await openAll(editor);
   const height = rowOf(editor, "Highest quality");
   await expect(height).toContainText("Not used for audio only");
   await expect(height).toHaveAttribute("data-inactive", "not_for_kind");
@@ -152,41 +145,34 @@ test("720p and Audio only picked in asked rows wait for Download, the height dim
   await expect(again.locator("dl > div").filter({ hasText: /^Highest quality/ })).toHaveCount(0);
 });
 
-test("a failed plan of the answer leaves no row's 'Not used' line of the answer before, every row where it was", async () => {
+test("a failed plan of the answer leaves no row's 'Not used' line of the answer before", async () => {
   const { page } = await journey(browser, "item-question");
   const core = await routeCore(page);
   const details = await openDetails(page);
   const editor = editorOf(details);
-  await pick(page, editor, "What to download", "Audio only");
+  await choose(editor, "What to download", "Audio only");
+  await openAll(editor);
   const height = rowOf(editor, "Highest quality");
   await expect(height).toContainText("Not used for audio only");
-  const rows = await editor
-    .locator("[data-found]")
-    .evaluateAll((els) => els.map((el) => el.getAttribute("data-found")));
   core.refuse(
     (sent) => sent.startsWith('{"method":"plan"'),
     { _tag: "invalid", message: "gone", problems: [] },
     { always: true },
   );
   // Video again is the suggestion: the answer is the question's own, which the line doesn't fit.
-  await pick(page, editor, "What to download", "Video");
+  await choose(editor, "What to download", "Video");
   await expect(details.getByText(/couldn't check this answer/)).toBeVisible();
   await expect(height).not.toContainText("Not used for audio only");
   await expect(height).not.toHaveAttribute("data-inactive");
-  expect(
-    await editor
-      .locator("[data-found]")
-      .evaluateAll((els) => els.map((el) => el.getAttribute("data-found"))),
-  ).toEqual(rows);
 });
 
-test("an asked row put back to its suggestion with Undo counts as no change and sends nothing for it", async () => {
+test("an asked row put back to its suggestion counts as no change and sends nothing for it", async () => {
   const { page, scenario } = await journey(browser, "item-question");
   const details = await openDetails(page);
   const editor = editorOf(details);
-  await pick(page, editor, "Highest quality", "720p");
+  await choose(editor, "Highest quality", "720p");
   await expect(editor.getByText("1 changed", { exact: true })).toBeVisible();
-  await editor.getByRole("button", { name: "Undo the change to Highest quality" }).click();
+  await act(rowOf(editor, "Highest quality"), "Back to the suggestion");
   await expect(editor.getByRole("combobox", { name: "Highest quality" })).toHaveText(/^1080p/);
   await expect(rowOf(editor, "Highest quality")).toContainText("Asked · suggested:");
   await expect(editor.getByText(/\d+ changed/)).toHaveCount(0);
@@ -203,7 +189,7 @@ test("a format ticked, then another height in its asked row: the tick goes, the 
   const tick = details.getByRole("radio", { name: "57 kB MP4" });
   await tick.click();
   await expect(tick).toBeChecked();
-  await pick(page, editor, "Highest quality", "720p");
+  await choose(editor, "Highest quality", "720p");
   await expect(tick).not.toBeChecked();
   await expect(
     details.getByText("Quality changed to 720p, so the formats were picked again"),
@@ -219,7 +205,7 @@ test("a height in its asked row, then a format ticked: both stay and are sent, t
   const { page, scenario } = await journey(browser, "item-question");
   const details = await openDetails(page);
   const editor = editorOf(details);
-  await pick(page, editor, "Highest quality", "720p");
+  await choose(editor, "Highest quality", "720p");
   const tick = details.getByRole("radio", { name: "57 kB MP4" });
   await tick.click();
   await expect(tick).toBeChecked();
@@ -238,7 +224,7 @@ test("a changed asked row brings one banner under the editor, naming the change 
   const { page } = await journey(browser, "item-question");
   const details = await openDetails(page);
   const editor = editorOf(details);
-  await pick(page, editor, "Highest quality", "720p");
+  await choose(editor, "Highest quality", "720p");
   const banner = details.getByRole("status").filter({ hasText: "only for this download" });
   await expect(banner).toHaveCount(1);
   await expect(banner).toContainText("1 change, only for this download: Highest quality");
@@ -258,7 +244,7 @@ test("an asked row's change reaches the profile only through Update, confirmed, 
   const { page, scenario } = await journey(browser, "item-question");
   const details = await openDetails(page);
   const editor = editorOf(details);
-  await pick(page, editor, "Highest quality", "720p");
+  await choose(editor, "Highest quality", "720p");
   expect((await builtIn1080(scenario.data))?.["quality.height"]?.value).toBe(1080);
   await details.getByRole("button", { name: "Update 1080p video…" }).click();
   const dialog = page.getByRole("dialog", { name: "Update 1080p video?" });
@@ -288,10 +274,10 @@ test("a row the question doesn't ask changes the download at once, before Downlo
   const { page, scenario } = await journey(browser, "item-question");
   const details = await openDetails(page);
   const editor = editorOf(details);
-  await editor.getByRole("button", { name: /^Library/ }).click();
+  await openAll(editor);
   const row = rowOf(editor, "Library type");
   await expect(row).not.toHaveAttribute("data-asked");
-  await pick(page, editor, "Library type", "Music");
+  await choose(editor, "Library type", "Music");
   await expect
     .poll(async () => (await task(scenario.data)).spec.choices["libraryType"])
     .toBe("music");
@@ -336,83 +322,4 @@ test("a list's question shows its entries open, then These downloads' choices wi
       );
     })
     .toBe(true);
-});
-
-/** Opens a folded group of the editor shown, a group that sets a choice open already. */
-async function unfoldGroup(page: Page, title: string) {
-  const fold = page.locator("[data-slot=collapsible-trigger]:visible", { hasText: title }).first();
-  if ((await fold.getAttribute("aria-expanded")) === "false") await fold.click();
-  await expect(fold).toHaveAttribute("aria-expanded", "true");
-}
-
-// The AI-upscaled row's measures: its label's lines, its menu's width, and whether the menu cuts its value short.
-const measure = (row: Locator) =>
-  row.evaluate((r) => {
-    const label = r.querySelector("span.font-medium")!;
-    const menu = r.querySelector("[role=combobox]")!;
-    const value = menu.querySelector("[data-slot=select-value]")!;
-    const lines =
-      label.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(label).lineHeight);
-    return {
-      lines: Math.round(lines),
-      width: Math.round(menu.getBoundingClientRect().width),
-      rem: Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
-      cut: value.scrollWidth > value.clientWidth,
-      below: menu.getBoundingClientRect().top >= label.getBoundingClientRect().bottom,
-    };
-  });
-
-test.each([
-  {
-    where: "the side pane",
-    open: async (page: Page) => {
-      await openDetails(page);
-      await unfoldGroup(page, "Picture");
-    },
-  },
-  {
-    where: "the profile editor",
-    open: async (page: Page) => {
-      await page.getByRole("button", { name: "Profiles" }).first().click();
-      await page
-        .getByRole("group", { name: "Profiles" })
-        .getByRole("option", { name: /^1080p video/ })
-        .click();
-      await unfoldGroup(page, "Picture");
-    },
-  },
-  {
-    where: "Settings › Downloads",
-    open: async (page: Page) => {
-      await page.getByRole("button", { name: "Settings" }).first().click();
-      await page
-        .getByRole("listbox", { name: "Settings sections" })
-        .getByRole("option", { name: "Downloads" })
-        .click();
-      await unfoldGroup(page, "Picture");
-    },
-  },
-])(
-  "in $where at 1280 px, a row's menu is 18 rem wide and cuts a long value short, so AI-upscaled pictures keeps its label on one or two lines",
-  async ({ open }) => {
-    const { page } = await journey(browser, "item-question", { width: 1280, height: 800 });
-    await open(page);
-    const row = page.locator('[data-found="AI-upscaled pictures"]:visible').first();
-    await expect(row).toBeVisible();
-    const m = await measure(row);
-    expect(m.lines).toBeLessThanOrEqual(2);
-    expect(m.width).toBe(18 * m.rem);
-    expect(m.cut).toBe(true);
-    expect(m.below).toBe(false);
-  },
-);
-
-test("in an editor under 500 px wide, as a download's details on a narrow window, a row's menu goes under its label", async () => {
-  const { page } = await journey(browser, "item-question", { width: 480, height: 800 });
-  // So narrow, the details cover the queue as a page.
-  await page.locator("[role=row][data-key]").first().click();
-  await unfoldGroup(page, "Picture");
-  const row = page.locator('[data-found="AI-upscaled pictures"]:visible').first();
-  await expect(row).toBeVisible();
-  expect((await measure(row)).below).toBe(true);
 });

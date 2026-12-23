@@ -788,17 +788,11 @@
       "library": "Library",
       "torrents": "Torrents"
     },
-    "changed": "· {count} changed",
-    "all": "Show all options: playlists, picture, sound, file types, extras, SponsorBlock, library, torrents",
-    "fewer": "Show fewer options",
     "loading": "Loading choices",
-    "loadingMore": "Loading more choices",
     "unknown": "Arroxy couldn't work out what your unset choices give, so they read Automatic for now.",
     "askAgain": "Ask again",
     "automatic": "Automatic",
-    "changedHere": "Changed here",
     "unapplied": "Not applied yet: {source}",
-    "undo": "Undo the change to {name}",
     "from": "From {name}",
     "builtInto": "Built into {name}",
     "overrides": "Replaces {source}: {value}",
@@ -812,7 +806,7 @@
       "convert.speed": "Slower squeezes more out of the processor; the graphics card is fast either way."
     },
     "mixed": "Differs by link",
-    "automaticPending": "Automatic",
+    "automaticPending": "Automatic: decided once Arroxy has looked the link up",
     "use": "{source}: {value}",
     "source": {
       "automatic": "Automatic",
@@ -859,8 +853,6 @@
       "subtitles": "Stays set here too: without it, subtitles would turn on or off"
     },
     "asked": {
-      "all": "all asked",
-      "some": "{count, number} asked",
       "hint": "Your answer to this download's question: it's sent when you choose Download. Other rows change the download at once.",
       "suggestedWhy": "Asked · suggested: {why}",
       "suggestedBuiltInto": "Asked · suggested: built into {name}",
@@ -919,7 +911,33 @@
     "keptMany": "{count} choices that don't act on this kind are kept for other kinds of download.",
     "keptShow": "Show",
     "keptHide": "Hide",
-    "appliesTo": "Acts when a download is {kinds}"
+    "appliesTo": "Acts when a download is {kinds}",
+    "allChoices": "All choices",
+    "alsoSet": "Also set:",
+    "alsoMore": "+{count} more",
+    "asksMore": "Some of these are asked too, already filled in.",
+    "sectionsMore": "{names} and more",
+    "moreFor": "More for {name}",
+    "undoThis": "Undo this change",
+    "backToSuggestion": "Back to the suggestion",
+    "exactTracks": "The tracks picked",
+    "videosOnly": "Videos, no Shorts",
+    "bySwitches": "From the subtitle choices under All choices",
+    "tickInstead": "Now: {value}. Tick to choose here instead.",
+    "pickLanguages": "Or tick languages:",
+    "panelHint": {
+      "filter": {
+        "tab": "Tick what to take from a channel. Automatic takes its videos and leaves Shorts, live streams and playlists."
+      }
+    },
+    "subtitlesWhere": "All choices says whether they go beside the video, inside it or both.",
+    "tag": {
+      "asked": "Asked",
+      "profile": "Your change",
+      "download": "This download",
+      "downloads": "These downloads"
+    },
+    "any": "Any"
   },
   "details": {
     "stepOf": "{n} of {count}",
@@ -2308,7 +2326,6 @@
     "alsoLabel": "Also done to the copy",
     "from": "From {layer}",
     "turnOff": "Turn off",
-    "moreChoices": "More choices",
     "pass": {
       "cut": "Cuts a section",
       "audio": "Keeps the sound alone",

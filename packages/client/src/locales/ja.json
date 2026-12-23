@@ -997,7 +997,7 @@
       "soundTracks": "音声トラック",
       "itemOrList": "リストに含まれる動画",
       "subtitles": {
-        "languages": "字幕の言語",
+        "languages": "字幕",
         "sources": "字幕の作成者",
         "format": "字幕のフォーマット",
         "place": "字幕ファイルの保存先",
