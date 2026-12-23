@@ -1,8 +1,8 @@
 // What the window shows while it can't reach a ready core (ARCHITECTURE.md,
 // Daemon, "Startup state"): starting, updating its database, stopping,
 // failed with its reason, hung, which only Force stop ends, stopped without
-// draining (lost), or stopped cleanly, which says how to start it again
-// from anywhere.
+// draining (lost), stopped cleanly, which says how to start it again
+// from anywhere, or, in a browser, none running (absent).
 // Only the app asks about a hung core, as of any other.
 // The ways out are the desktop app's: the window offers the answers of the
 // question the app asks about its core in a dialog of its own, and its
