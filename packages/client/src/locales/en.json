@@ -1747,6 +1747,8 @@
     "feedback": {
       "showHeading": "feedback: what a report carries beside your words",
       "showPlatform": "Arroxy {app}, {os} {release} {arch}, language {language}",
+      "sites": "Your last downloads: {sites}",
+      "anotherSite": "another site",
       "showDiagnostics": "diagnostics, sent unless arroxy feedback send --no-diagnostics:",
       "noAddress": "This Arroxy can't send feedback itself. Report it on GitHub instead (it needs an account): {link}",
       "writeSomething": "Write what you want to tell us",

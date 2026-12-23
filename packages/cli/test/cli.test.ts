@@ -3672,6 +3672,17 @@ describe("feedback send", () => {
     });
   });
 
+  it("says before it sends which sites the diagnostics name, and nothing of them without the diagnostics", async () => {
+    const named = { ...record, sites: { named: ["youtube", "moewalls.com"], others: true } };
+    const line = "Your last downloads: youtube, moewalls.com, another site";
+    const answer = (m: string) => (m === "get" ? named : sentReport);
+    expect((await run(["feedback", "send", "hi"], answer)).printed).toContain(line);
+    expect((await run(["feedback", "show"], answer)).printed).toContain(line);
+    const without = await run(["feedback", "send", "hi", "--no-diagnostics"], answer);
+    expect(without.code).toBe(0);
+    expect(without.printed).not.toContain("moewalls.com");
+  });
+
   it("refuses a fourth file, and one the core's limit says is too big", async () => {
     const a = file("c.webp", webp);
     const four = await run(

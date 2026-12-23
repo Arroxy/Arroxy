@@ -19,7 +19,7 @@ import { WriteReport } from "@arroxy/contract/calls";
 import { Core, refused } from "./fixed.ts";
 import { emit, exitCodes, Exit } from "./out.ts";
 import { noticesText, reportWrite } from "./report.ts";
-import { say } from "./say.ts";
+import { language, say } from "./say.ts";
 import { usageSay } from "./values.ts";
 import { Wording } from "./words.ts";
 
@@ -36,8 +36,24 @@ const laidOut = (text: string) => {
   }
 };
 
+// The sites the diagnostics name, as a line; none when they tell of no download.
+const sitesLine = (r: Obj, w: Wording) => {
+  const sites = r["sites"] as
+    | { readonly named: ReadonlyArray<string>; readonly others?: true }
+    | undefined;
+  if (sites === undefined) return undefined;
+  const names = [
+    ...sites.named.map((s) => w.name.site(s)),
+    ...(sites.others === true ? [say("feedback.anotherSite")] : []),
+  ];
+  return say("feedback.sites", {
+    sites: new Intl.ListFormat(language(), { type: "unit" }).format(names),
+  });
+};
+
 /** The `show` text of the feedback record: what a report carries beside the words. */
-export const feedbackText = (r: Obj, withContact = true) => {
+export const feedbackText = (r: Obj, w: Wording, withContact = true) => {
+  const sites = sitesLine(r, w);
   const p = (r["platform"] ?? {}) as Obj;
   return [
     say("feedback.showHeading"),
@@ -51,6 +67,7 @@ export const feedbackText = (r: Obj, withContact = true) => {
     ...(r["contact"] === undefined || !withContact
       ? []
       : [`  ${say("feedback.showContact", { contact: String(r["contact"]) })}`]),
+    ...(sites === undefined ? [] : [`  ${sites}`]),
     `  ${say("feedback.showDiagnostics")}`,
     ...laidOut(String(r["diagnostics"]))
       .split("\n")
@@ -160,6 +177,10 @@ export const feedbackSend = Command.make(
         (p) => p,
       );
       if (!("fills" in filled)) return yield* Effect.die(new Error("unfillable feedback send"));
+      const w = yield* Wording;
+      const sites = input.noDiagnostics || input.dryRun ? undefined : sitesLine(record, w);
+      if (sites !== undefined)
+        yield* emit("status", { code: "report_names_sites", sites: record["sites"] }, () => sites);
       const sent = forward(action["call"] as never, filled.fills as never);
       const answer = yield* core.call(sent.method, {
         ...sent.payload,
@@ -168,7 +189,6 @@ export const feedbackSend = Command.make(
       const sentContact = contact === undefined || contact === "" ? undefined : contact;
       const { results } = read(WriteReport, answer);
       if (results.some((r) => r.outcome === "refused")) return yield* reportWrite(answer);
-      const w = yield* Wording;
       yield* emit("write", answer, () =>
         input.dryRun
           ? [
@@ -180,7 +200,7 @@ export const feedbackSend = Command.make(
               ...(images.length === 0
                 ? []
                 : [`  ${say("feedback.dryScreenshots", { count: images.length })}`]),
-              feedbackText(record, false)
+              feedbackText(record, w, false)
                 .split("\n")
                 .slice(1, input.noDiagnostics ? 2 : undefined)
                 .join("\n"),

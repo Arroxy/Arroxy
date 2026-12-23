@@ -2010,7 +2010,7 @@ const recordText = (
         : noun === "rollback"
           ? noWayBack
           : absentText(noun, r, n.own.has("list"));
-  if (r["_tag"] === "feedback") return feedbackText(r);
+  if (r["_tag"] === "feedback") return feedbackText(r, w);
   if (r["_tag"] === "vote") return voteText(r);
   if (r["_tag"] === "import") return importText(r, w);
   if (r["_tag"] === "rollback") return goBackText(r);

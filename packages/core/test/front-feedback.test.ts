@@ -61,6 +61,8 @@ const harness = (opts: { feedback?: boolean; languages?: ReadonlyArray<string> }
       // The votes the core keeps as sent, in the order they went.
       votes: { features: Array<string>; languages: Array<string> };
       queueDies: boolean;
+      // The sites of the last downloads, the newest first.
+      sites: Array<string>;
     } = {
       answer: { _tag: "sent", report: "9d0c1c9e-5b57-4f43-9f6a-2d3b4c5d6e7f", unstored: 0 },
       hold: undefined,
@@ -75,6 +77,7 @@ const harness = (opts: { feedback?: boolean; languages?: ReadonlyArray<string> }
       release: "6.8",
       votes: { features: [], languages: [] },
       queueDies: false,
+      sites: [],
     };
     const feedback: Feedback = {
       check: checkImages,
@@ -112,9 +115,26 @@ const harness = (opts: { feedback?: boolean; languages?: ReadonlyArray<string> }
         // An atomic call with no task in it narrows nothing.
         atomically: (_refs: unknown, run: (narrowed: Array<never>) => Effect.Effect<unknown>) =>
           run([]),
-        // No downloads: the rows a report tells of have tests of their own.
-        page: () => Effect.succeed({ rows: [] }),
-        taskRecord: () => Effect.succeed(undefined),
+        // Only the site and the end of each: the rows have tests of their own.
+        page: (where: { readonly listTask?: boolean }) =>
+          Effect.succeed({
+            rows:
+              where.listTask === false ? state.sites.map((_, n) => ({ t: { id: `${n}` } })) : [],
+          }),
+        taskRecord: (id: string) =>
+          Effect.succeed(
+            state.sites[Number(id)] === undefined
+              ? undefined
+              : {
+                  added: { at: "2026-01-01T00:00:00Z" },
+                  state: { _tag: "done", ended: `2026-01-0${9 - Number(id)}T00:00:00Z` },
+                  input: { _tag: "link", url: "https://example.org/x" },
+                  item: { site: state.sites[Number(id)], id: "x" },
+                  steps: [],
+                  resolved: {},
+                  notices: [],
+                },
+          ),
       } as unknown as Tasks,
       settings: {
         languageOf: () => Effect.sync(() => state.language),
@@ -204,6 +224,23 @@ describe("the feedback record", () => {
       });
       expect(sent).toEqual([]);
     }).pipe(Effect.scoped),
+  );
+});
+
+describe("the sites a report names", () => {
+  it.effect(
+    "are each once, the newest download's first, with whether any other is among them, and absent with no recent download",
+    () =>
+      Effect.gen(function* () {
+        const { get, state } = yield* harness();
+        expect(yield* get).not.toHaveProperty("sites");
+        state.sites = ["moewalls.com", "youtube", "moewalls.com"];
+        expect((yield* get)["sites"]).toEqual({ named: ["moewalls.com", "youtube"] });
+        state.sites = ["nas.ann-smith.org", "youtube"];
+        const shown = yield* get;
+        expect(shown["sites"]).toEqual({ named: ["youtube"], others: true });
+        expect(JSON.stringify(shown)).not.toContain("ann-smith");
+      }).pipe(Effect.scoped),
   );
 });
 

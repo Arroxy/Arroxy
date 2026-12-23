@@ -5895,6 +5895,14 @@
         "text": "Arroxy {app}, {os} {release} {arch}, language {language}",
         "note": "Line of arroxy feedback show listing the facts every report carries. {app} is the Arroxy version, {os}, {release} and {arch} the operating system, its release and its processor type, and {language} the language code in use."
       },
+      "sites": {
+        "text": "Your last downloads: {sites}",
+        "note": "Line of arroxy feedback, shown before a report is sent. {sites} is the list of the sites the person's last downloads were from, which the report names, such as: YouTube, moewalls.com, another site."
+      },
+      "anotherSite": {
+        "text": "another site",
+        "note": "Last item of the list of sites a report names, for downloads from any site it doesn't name."
+      },
       "showDiagnostics": {
         "text": "diagnostics, sent unless arroxy feedback send --no-diagnostics:",
         "note": "Line of arroxy feedback show before the diagnostics text, which is sent unless the flag is given. The command and flag stay as written."

@@ -1171,6 +1171,11 @@ export const makeFront = (deps: {
           2,
         ),
       };
+      const rows = body.recent ?? [];
+      const sites = {
+        named: [...new Set(rows.flatMap((r) => (r.site === undefined ? [] : [r.site])))],
+        ...(rows.some((r) => r.site === undefined) ? { others: true as const } : {}),
+      };
       // What a send's screenshots may be and the contact the last report
       // carried: part of the record, but not of its revision, which only the
       // text that leaves moves.
@@ -1221,6 +1226,7 @@ export const makeFront = (deps: {
         notices: [],
         actions: [sendReport],
         ...shown,
+        ...(rows.length === 0 ? {} : { sites }),
         ...(contact === undefined ? {} : { contact }),
         images,
       };

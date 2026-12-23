@@ -1677,6 +1677,10 @@ export const DiagnosticsRecord = record("diagnostics", OwnText, DiagnosticsOne, 
 // is the same revision, which clients of 1.0.1 name.
 // `images`: what a send's screenshots may be: `count` of them at most, each
 // `bytes` at the most and `side` pixels on its long side at the most.
+// `sites`: the sites the diagnostics name, which every client shows where the
+// person sends, since a site beside a contact can say what they'd rather
+// not: each once, the newest download's first, and `others` when a download
+// is from a site it doesn't name; absent when it tells of no download.
 // `contact`: the contact the last report carried, which a form opens with;
 // absent when that report had none or none was sent.  Neither it nor `images`
 // is part of the revision.
@@ -1685,6 +1689,7 @@ export const FeedbackRecord = record("feedback", OwnText, FeedbackOne, {
   platform: struct({ os: OwnText, release: OwnText, arch: OwnText }),
   language: OwnText,
   diagnostics: OwnText,
+  sites: opt(struct({ named: arr(OwnText), others: opt(Yes) })),
   lineRevision: Revision,
   contact: opt(OwnText),
   images: struct({ count: Schema.Int, bytes: Schema.Int, side: Schema.Int }),
