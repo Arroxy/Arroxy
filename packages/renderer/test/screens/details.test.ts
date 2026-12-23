@@ -1269,15 +1269,17 @@ test.skipIf(process.platform === "win32")(
       .toBeGreaterThan(KEPT);
     await expect(row).toHaveAttribute("aria-selected", "true");
     await expect(bar).toHaveCount(0);
-    // A Cmd/Ctrl pick of one of its downloads makes it a bulk selection.  The
-    // list is paused first: the fixture site ends each download in a moment,
-    // so the rows under a running list move on faster than a click lands.
+    // A Cmd/Ctrl pick of a download it finished, which its row's pick leaves
+    // out, makes it a bulk selection.  The list is paused first: the fixture
+    // site ends each download in a moment, so the rows under a running list
+    // move on faster than a click lands.
     await row.getByRole("button", { name: "Pause", exact: true }).click();
     await expect(row).toContainText("Paused");
     await expect(row).toHaveAttribute("aria-selected", "true");
     await row.getByRole("button", { name: "Show its downloads" }).click();
     await page
       .locator("[role=row][data-key]:not([data-key^='list:'])")
+      .filter({ hasText: "Finished" })
       .first()
       .click({ modifiers: ["ControlOrMeta"] });
     await expect(bar).toBeVisible();
