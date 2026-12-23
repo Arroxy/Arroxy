@@ -120,13 +120,17 @@ case "${1:-}" in
     case "$(uname -s)" in
       Linux)
         # ci-prepare.sh installs what is missing as root, which this user
-        # isn't, so nothing may be.  Chromium is the image's own.
+        # isn't, so nothing may be.
         sudo apt-get update -qq
         sudo apt-get install -y -qq --no-install-recommends \
           zsh xvfb xauth subversion gpgv >/dev/null
         # Ubuntu keeps user namespaces from programs with no profile of its
         # own, and Chromium's, Electron's and Flatpak's sandboxes need them.
         sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0
+        # The image's Chromium is built without H.264 and AAC, which the
+        # window's player tests play: the screen tests get its Chrome instead.
+        /opt/google/chrome/chrome --version
+        sudo ln -sfn /opt/google/chrome/chrome /usr/bin/chromium
         ;;
       MINGW* | MSYS*)
         # The image's TEMP is a short name (RUNNER~1), which Windows gives
