@@ -31,6 +31,10 @@
       "tool-updates_lead": "yt-dlp 会自动更新。",
       "tool-updates": "出问题的网站能更快修复。",
       "wait-exit-code": "在脚本中，退出代码 6 表示下载稍后会自动继续。"
+    },
+    "v1_0_2": {
+      "appimage-opens": "在 Linux 上，通过 AM 或 AppMan 安装的 Arroxy 又能正常打开了，运行命令也不会再无休止地启动新的应用副本。",
+      "linux-only": "与 1.0.1 相比，Windows 和 Mac 上没有任何变化。"
     }
   }
 }

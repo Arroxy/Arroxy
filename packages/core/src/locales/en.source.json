@@ -115,6 +115,16 @@
         "text": "In scripts, exit code 6 means a download will go on by itself later.",
         "note": "A thing worth knowing in Arroxy 1.0.1's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
       }
+    },
+    "v1_0_2": {
+      "appimage-opens": {
+        "text": "On Linux, Arroxy installed with AM or AppMan opens again, and a command no longer starts copies of it without end.",
+        "note": "A fix in Arroxy 1.0.2's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "linux-only": {
+        "text": "Compared with 1.0.1, nothing changes on Windows and Mac.",
+        "note": "A thing worth knowing in Arroxy 1.0.2's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      }
     }
   }
 }

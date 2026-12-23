@@ -31,6 +31,10 @@
       "tool-updates_lead": "yt-dlp kendiliğinden güncellenir.",
       "tool-updates": "Bozulan siteler daha çabuk düzelir.",
       "wait-exit-code": "Betiklerde 6 çıkış kodu, indirmenin daha sonra kendiliğinden devam edeceği anlamına gelir."
+    },
+    "v1_0_2": {
+      "appimage-opens": "Linux'ta AM veya AppMan ile yüklenen Arroxy yeniden sorunsuz açılıyor ve bir komut artık uygulamanın kopyalarını durmadan başlatmıyor.",
+      "linux-only": "Windows ve Mac'te 1.0.1'e göre değişen bir şey yok."
     }
   }
 }

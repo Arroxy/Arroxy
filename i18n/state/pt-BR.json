@@ -26172,10 +26172,23 @@
       },
       "review": "ok",
       "back": "Each playlist and each channel now takes up a single line, which shows how many videos have already been downloaded."
+    },
+    "notes.v1_0_2.appimage-opens": {
+      "hash": "c696a80831920a2f",
+      "meaning": "84669cb762b64b35",
+      "review": "ok",
+      "back": "On Linux, Arroxy installed with AM or AppMan is opening normally again, and a command no longer keeps opening copies of the app nonstop.",
+      "polished": true
+    },
+    "notes.v1_0_2.linux-only": {
+      "hash": "72749db94164ad99",
+      "meaning": "e942bd168d8946f2",
+      "review": "ok",
+      "back": "Compared with version 1.0.1, nothing changes on Windows and Mac."
     }
   },
   "models": {
-    "review": "gpt-6.2-sol",
+    "review": "opus",
     "translate": "default"
   },
   "glossary": {

@@ -31,6 +31,10 @@
       "tool-updates_lead": "yt-dlp가 자동으로 업데이트됩니다.",
       "tool-updates": "작동하지 않는 사이트가 더 빨리 고쳐집니다.",
       "wait-exit-code": "스크립트에서 종료 코드 6은 다운로드가 나중에 자동으로 계속된다는 뜻입니다."
+    },
+    "v1_0_2": {
+      "appimage-opens": "Linux에서 AM 또는 AppMan으로 설치한 Arroxy가 다시 정상적으로 열리며, 명령을 실행해도 더 이상 앱이 끝없이 중복 실행되지 않습니다.",
+      "linux-only": "1.0.1과 비교해 Windows와 Mac에서는 달라진 점이 없습니다."
     }
   }
 }

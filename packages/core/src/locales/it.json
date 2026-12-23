@@ -31,6 +31,10 @@
       "tool-updates_lead": "yt-dlp si aggiorna da solo.",
       "tool-updates": "I siti che smettono di funzionare vengono sistemati più in fretta.",
       "wait-exit-code": "Negli script, il codice di uscita 6 significa che un download riprenderà da solo più tardi."
+    },
+    "v1_0_2": {
+      "appimage-opens": "Su Linux, Arroxy installato con AM o AppMan si apre di nuovo correttamente e un comando non avvia più all’infinito copie dell’app.",
+      "linux-only": "Su Windows e Mac non cambia nulla rispetto alla versione 1.0.1."
     }
   }
 }

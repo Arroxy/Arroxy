@@ -31,6 +31,10 @@
       "tool-updates_lead": "yt-dlp werkt zichzelf bij.",
       "tool-updates": "Sites die niet meer werken, worden sneller gerepareerd.",
       "wait-exit-code": "In scripts betekent afsluitcode 6 dat een download later vanzelf verdergaat."
+    },
+    "v1_0_2": {
+      "appimage-opens": "Op Linux opent Arroxy weer als je het met AM of AppMan hebt geïnstalleerd, en een opdracht start niet langer eindeloos nieuwe exemplaren van de app.",
+      "linux-only": "Op Windows en Mac verandert er niets ten opzichte van 1.0.1."
     }
   }
 }

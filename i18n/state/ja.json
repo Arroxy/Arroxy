@@ -25495,10 +25495,22 @@
       },
       "review": "ok",
       "back": "Playlists and channels are now displayed on one line each, and you can see how many videos have finished downloading."
+    },
+    "notes.v1_0_2.appimage-opens": {
+      "hash": "c696a80831920a2f",
+      "meaning": "84669cb762b64b35",
+      "review": "ok",
+      "back": "On Linux, Arroxy installed with AM or AppMan now starts normally again. Also, running a command no longer makes the app keep launching endlessly."
+    },
+    "notes.v1_0_2.linux-only": {
+      "hash": "72749db94164ad99",
+      "meaning": "e942bd168d8946f2",
+      "review": "ok",
+      "back": "On Windows and Mac, there are no changes from 1.0.1."
     }
   },
   "models": {
-    "review": "gpt-6.2-sol",
+    "review": "opus",
     "translate": "default"
   },
   "glossary": {

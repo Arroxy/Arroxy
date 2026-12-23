@@ -31,6 +31,10 @@
       "tool-updates_lead": "yt-dlp updates by itself.",
       "tool-updates": "Broken sites get fixed sooner.",
       "wait-exit-code": "In scripts, exit code 6 means a download will go on by itself later."
+    },
+    "v1_0_2": {
+      "appimage-opens": "On Linux, Arroxy installed with AM or AppMan opens again, and a command no longer starts copies of it without end.",
+      "linux-only": "Compared with 1.0.1, nothing changes on Windows and Mac."
     }
   }
 }
