@@ -192,13 +192,6 @@ export const readme = {
       size: 7.4 * MB,
       sky: "neon",
     },
-    {
-      id: "r-snow",
-      title: "Snowfall in a mountain cabin",
-      by: "Quiet Sounds",
-      size: 6.2 * MB,
-      sky: "morning",
-    },
   ],
   waiting: [
     {
@@ -212,6 +205,8 @@ export const readme = {
   ],
   // The site's name that reads as a real one's, for links shown to people.
   host: fixture.SHOWN_HOST,
+  // What the window calls the site, whatever host a link names it by.
+  ownNames: [fixture.HOST, "Fixture site"],
   list: "Guitar for beginners",
   listId: "r-guitar",
   lessons: [
@@ -221,15 +216,38 @@ export const readme = {
     "Lesson 4: Strumming patterns",
     "Lesson 5: Your first song",
   ],
+  // The playlist whose downloads run, one row in Downloads: `done` of its
+  // `count` videos finished, the next stopped partway.
+  runningList: {
+    id: "r-street",
+    title: "Street food around the world",
+    by: "Market Table",
+    count: 60,
+    done: 14,
+  },
 } as const satisfies {
   readonly done: ReadonlyArray<ReadmeFile>;
   readonly running: ReadonlyArray<ReadmeFile>;
   readonly waiting: ReadonlyArray<ReadmeFile>;
   readonly host: string;
+  readonly ownNames: ReadonlyArray<string>;
   readonly list: string;
   readonly listId: string;
   readonly lessons: ReadonlyArray<string>;
+  readonly runningList: {
+    readonly id: string;
+    readonly title: string;
+    readonly by: string;
+    readonly count: number;
+    readonly done: number;
+  };
 };
+/** The address id of each video of the README's running playlist, in its order. */
+export const readmeRunningIds: ReadonlyArray<string> = Array.from(
+  { length: readme.runningList.count },
+  (_, i) => `${readme.runningList.id}${i + 1}`,
+);
+const readmeRunningTitle = (i: number) => `${readme.runningList.title}, part ${i + 1}`;
 const lessonSkies: ReadonlyArray<Sky> = ["sunset", "neon", "dusk", "storm", "dawn"];
 const readmeLessons = () =>
   readme.lessons.map((title, i) => ({
@@ -289,8 +307,29 @@ export const readmeAsked = {
   dolby: { id: "r-concert", title: "Live from the harbour stage" },
   part: { id: "r-course", title: "Drawing for beginners: full course" },
 } as const;
+// `item` with an 8K rung above its 4K one, as a video site lists one: AV1
+// alone, in SDR and HDR, at about twice 4K's size.
+const in8K = (item: fixture.Item): fixture.Item => ({
+  ...item,
+  formats: [
+    ...item.formats
+      .filter((f) => f.id === "2160-av1" || f.id === "2160-av1-hdr")
+      .map((f) => ({
+        ...f,
+        id: f.id.replace("2160", "4320"),
+        bytes: new Uint8Array(f.bytes.length * 2),
+        video: { ...f.video!, width: 7680, height: 4320 },
+      })),
+    ...item.formats,
+  ],
+});
 const readmeAskedItems = (): ReadonlyArray<fixture.Item> => [
-  asked(fixture.video(readmeAsked.quality.id), readmeAsked.quality.title, "Arctic Skies", "night"),
+  asked(
+    in8K(fixture.video(readmeAsked.quality.id)),
+    readmeAsked.quality.title,
+    "Arctic Skies",
+    "night",
+  ),
   asked(fixture.dubbedMany(readmeAsked.sound.id), readmeAsked.sound.title, "City Walks", "sunset"),
   asked(
     fixture.dolbySound(readmeAsked.dolby.id),
@@ -313,6 +352,15 @@ const readmeItems = (
   coast: ReadonlyArray<fixture.Item>,
 ): ReadonlyArray<fixture.Item> => [
   ...[...readme.done, ...readme.running, ...readme.waiting].map(readmeFile),
+  ...readmeRunningIds.map((id, i) =>
+    readmeFile({
+      id,
+      title: readmeRunningTitle(i),
+      by: readme.runningList.by,
+      size: 0.1 * MB,
+      sky: lessonSkies[i % lessonSkies.length]!,
+    }),
+  ),
   ...lessons,
   ...coast,
   ...readmeAskedItems(),
@@ -523,6 +571,19 @@ export const catalog = (): {
           thumbnails: drawn("r-guitar", "sunset"),
           counted: true,
           entries: lessons.map((l, i) => ({ item: l.id, title: l.title, ...shown(i) })),
+        },
+        {
+          id: readme.runningList.id,
+          kind: "playlist",
+          title: readme.runningList.title,
+          catalog: { uploader: readme.runningList.by },
+          thumbnails: drawn(readme.runningList.id, "neon"),
+          counted: true,
+          entries: readmeRunningIds.map((item, i) => ({
+            item,
+            title: readmeRunningTitle(i),
+            ...shown(i),
+          })),
         },
         {
           id: "r-coast",

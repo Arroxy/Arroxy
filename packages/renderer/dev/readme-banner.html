@@ -5,7 +5,7 @@
 <html class="dark" lang="en">
   <head>
     <meta charset="utf-8" />
-    <link rel="stylesheet" href="{{CSS}}" />
+    {{CSS}}
     <style>
       html,
       body {
@@ -74,18 +74,10 @@
         font-style: normal;
         color: var(--primary);
       }
+      /* The windows come framed, their shadow with them (window-frame.html). */
       .win {
         position: absolute;
-        border-radius: 19px;
-        overflow: hidden;
-        box-shadow:
-          0 0 0 1px #ffffff1f,
-          0 28px 75px #000a,
-          0 0 112px #1f69ff40;
-      }
-      .win img {
-        display: block;
-        width: 100%;
+        filter: drop-shadow(0 0 60px #1f69ff40);
       }
     </style>
   </head>
@@ -97,12 +89,8 @@
         <div class="brand"><img src="{{MASCOT}}" alt="" /><span>Arroxy</span></div>
         <div class="head">{{HEAD}}</div>
       </div>
-      <div class="win" style="left: 500px; top: 44px; width: 500px">
-        <img src="{{BROWSE}}" alt="" />
-      </div>
-      <div class="win" style="left: 742px; top: 112px; width: 440px">
-        <img src="{{PASTE}}" alt="" />
-      </div>
+      <img class="win" style="left: 470px; top: 26px; width: 560px" src="{{BROWSE}}" alt="" />
+      <img class="win" style="left: 706px; top: 92px; width: 500px" src="{{PASTE}}" alt="" />
     </div>
   </body>
 </html>

@@ -1,0 +1,165 @@
+// The ways to the screens of the demo (`readme`, `readme-asks`) that more
+// than one set of pictures shows, for a shot's `to` (shots.ts).
+
+import * as fs from "node:fs";
+import path from "node:path";
+import type { Page } from "playwright";
+import { artwork, palettes } from "@arroxy/dev/artwork";
+import { readme, readmeAsked } from "@arroxy/dev/catalog";
+import { headed, over, pointAway, row, scrolledTo, sectionOf, sidebar } from "./shots.ts";
+
+/** Opens the pane of the download `title` asks about, once its Download says what it makes. */
+export const choose = async (p: Page, title: string) => {
+  await row(p, title).getByRole("button", { name: "Choose" }).click();
+  await p
+    .getByRole("button", { name: /^Download/ })
+    .last()
+    .waitFor();
+  await pointAway(p);
+};
+
+/** The same of one video, whose Download says its size too. */
+export const chooseVideo = async (p: Page, title: string) => {
+  await choose(p, title);
+  await p.getByText(/sound track.* · [\d.]+ [MG]B$/).waitFor();
+};
+
+/** The channel's page Explore shows, and the link to a video in that channel's playlist. */
+export const PAGE = `https://${readme.host}/videos`;
+export const PASTED = `https://${readme.host}/item/r-coast1?list=r-coast`;
+
+/** Pastes `PASTED`, looked up, its playlist too: its card, with a Download for the video and one for the playlist. */
+export const pasteInList = async (p: Page) => {
+  await p.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await p.evaluate((l) => navigator.clipboard.writeText(l), PASTED);
+  await p.getByRole("button", { name: "Paste", exact: true }).click();
+  // The look-up answers in parts: the playlist, then the video.
+  await p.getByText("Harbour at sunrise").first().waitFor();
+  await p.getByText("In the playlist Along the coast · 4 videos").waitFor();
+  await p.getByRole("button", { name: "The playlist", exact: true, disabled: false }).waitFor();
+  await pointAway(p);
+};
+
+/**
+ * Explore on the channel's page, invented (readme-channel.html) and drawn
+ * where the window asks the app's shell to lay the page, as the shell lays
+ * its page view.  Answers the shot, which lays the page again wherever the
+ * window's language moves it.
+ */
+export const explore = async (p: Page): Promise<() => Promise<void>> => {
+  await sidebar(p).getByRole("button", { name: "Explore" }).first().click();
+  const address = p.getByRole("textbox", { name: "Address" });
+  // The home page opens first, over an address typed before it has.  The field
+  // is a new one for each page, so each wait finds it anew.
+  await p.waitForFunction(
+    () => document.querySelector<HTMLInputElement>("input[name=address]")!.value !== "",
+  );
+  await address.fill(PAGE);
+  await address.press("Enter");
+  // Off the sidebar's Explore, whose hint would cover the page.
+  await pointAway(p);
+  await p.waitForFunction((page) => {
+    const field = document.querySelector<HTMLInputElement>("input[name=address]")!;
+    // Typed, it says so before the shell has opened it.
+    return field.value === page && field.defaultValue === page;
+  }, PAGE);
+  const page = fs
+    .readFileSync(path.join(import.meta.dirname, "readme-channel.html"), "utf8")
+    .replace(/\{\{art:([\w-]+):(\w+)\}\}/g, (_, seed: string, sky: keyof typeof palettes) => {
+      if (!(sky in palettes)) throw new Error(`readme-channel.html names no such sky: ${sky}`);
+      return `data:image/png;base64,${Buffer.from(artwork(seed, palettes[sky])).toString("base64")}`;
+    });
+  await p.evaluate((html) => {
+    const frame = document.createElement("iframe");
+    frame.id = "channel";
+    frame.srcdoc = html;
+    document.body.append(frame);
+  }, page);
+  await p.frameLocator("#channel").getByText("Slow Sky Films").waitFor();
+  return async () => {
+    // Where the window last asked the shell to lay the page, once that is
+    // where its page's area is now.  A right-to-left language moves the area
+    // without changing its size, which the window measures anew only on a
+    // resize; between two polls it has a frame to.
+    await p.waitForFunction(
+      () => {
+        window.dispatchEvent(new Event("resize"));
+        const last = (globalThis as any).standIn.places.at(-1);
+        if (last?._tag !== "show") return false;
+        const frame = document.getElementById("channel")!;
+        frame.style.display = "none";
+        const at = last.bounds;
+        for (let e = document.elementFromPoint(at.x + 2, at.y + 2); e; e = e.parentElement) {
+          const r = e.getBoundingClientRect();
+          if (r.x !== at.x || r.y !== at.y || r.width !== at.width || r.height !== at.height)
+            continue;
+          frame.style.cssText = `position: fixed; left: ${at.x}px; top: ${at.y}px; width: ${at.width}px; height: ${at.height}px; border: 0; z-index: 50`;
+          return true;
+        }
+        return false;
+      },
+      undefined,
+      { polling: 100 },
+    );
+  };
+};
+
+/** The question of the download `title`, its sections whose headings start `sections` lit, the first at the pane's top. */
+export const askedAt = async (p: Page, title: string, ...sections: ReadonlyArray<string>) => {
+  await chooseVideo(p, title);
+  const headings = await Promise.all(sections.map((s) => headed(p, s)));
+  const lights = over(...(await Promise.all(headings.map(sectionOf))));
+  return async () => {
+    await scrolledTo(headings[0]!);
+    return lights();
+  };
+};
+
+/** The playlist's question, open, its rows lit. */
+export const lessons = async (p: Page) => {
+  const rows = await p
+    .getByText(readme.lessons[0]!)
+    .last()
+    .evaluateHandle((e) => e.closest<HTMLElement>("[role=presentation]")!);
+  return over(rows.asElement()!);
+};
+
+/** The playlist's question with a profile for each video: one lesson kept in 4K, two as sound only. */
+export const profilePerLesson = async (p: Page) => {
+  await choose(p, readme.list);
+  await p.getByRole("button", { name: "A different profile for some" }).click();
+  for (const [lesson, profile] of [
+    [0, "4K video"],
+    [2, "Audio only"],
+    [3, "Audio only"],
+  ] as const) {
+    await p.getByRole("combobox", { name: `Profile for ${readme.lessons[lesson]}` }).click();
+    await p.getByRole("option", { name: profile, exact: true }).click();
+  }
+  await pointAway(p);
+  return lessons(p);
+};
+
+/** The profile new downloads use, in Profiles. */
+export const profileEditor = async (p: Page) => {
+  await sidebar(p)
+    .getByRole("button", { name: /^Profiles/ })
+    .click();
+  await p.getByRole("button", { name: "New profile" }).waitFor();
+  await pointAway(p);
+};
+
+/** A drawing course's question, two of its chapters picked: the first, and Shift on the last. */
+export const chaptersPicked = async (p: Page) => {
+  await chooseVideo(p, readmeAsked.part.title);
+  await p.getByRole("button", { name: "Pick a part…" }).click();
+  await p.getByRole("option", { name: /Lines and shapes/ }).click();
+  await p.getByRole("option", { name: /Light and shadow/ }).click({ modifiers: ["Shift"] });
+  await pointAway(p);
+  const heading = await headed(p, "Part to download");
+  const lights = over(await sectionOf(heading));
+  return async () => {
+    await scrolledTo(heading);
+    return lights();
+  };
+};

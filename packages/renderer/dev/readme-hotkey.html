@@ -2,11 +2,12 @@
 <!-- The download shortcut, for the README: its keys on each system beside a
      download it started, a row of the app's own Downloads. readme.ts fills the
      {{…}} slots and opens it on the window's server, so the app's stylesheet
-     gives it the app's colours in the reader's theme. -->
+     gives it the app's colours in the reader's theme. It stands on nothing, as the
+     README's framed windows do. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <link rel="stylesheet" href="{{CSS}}" />
+    {{CSS}}
     <script>
       document.documentElement.classList.toggle(
         "dark",
@@ -17,7 +18,7 @@
       html,
       body {
         margin: 0;
-        background: var(--background);
+        background: transparent;
       }
       .frame {
         box-sizing: border-box;
@@ -133,7 +134,7 @@
       </svg>
       <div class="card">
         <div class="label">Downloads</div>
-        <img src="{{ROW}}" alt="" />
+        <img src="{{ROW}}" width="{{WIDTH}}" alt="" />
         <div class="note">From the link you copied, with Arroxy's window closed</div>
       </div>
     </div>
