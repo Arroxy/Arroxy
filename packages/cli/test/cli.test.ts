@@ -2948,7 +2948,7 @@ it("a site's sign-in names, in the terminal, the command that gives Arroxy a coo
   );
 });
 
-it("diagnostics show prints the versions, the machine, the tools, the core's notices, the recent tool setups, the import from old Arroxy's codes and counts, and clients' recent crashes with their stacks", async () => {
+it("diagnostics show prints the versions, the machine, the tools, the core's notices, the recent tool setups, the import from old Arroxy's codes and counts, how the last downloads went, and clients' recent crashes with their stacks", async () => {
   // Hand-written, modeled on the diagnostics record (records.ts).
   const record = {
     _tag: "diagnostics",
@@ -3002,6 +3002,22 @@ it("diagnostics show prints the versions, the machine, the tools, the core's not
       left: ["queue", "history"],
       failed: "unparsable",
     },
+    recent: [
+      {
+        at: "2026-11-12T10:00:04.000000Z",
+        site: "youtube",
+        kind: "video",
+        state: "failed",
+        code: "unavailable",
+        downloader: "yt-dlp",
+        choices: [
+          { choice: "quality.height", layer: "defaults", value: 720 },
+          { choice: "folder", layer: "add" },
+        ],
+        names: { pattern: "… {title}", layer: "add" },
+      },
+      { at: "2026-11-12T10:00:03.000000Z", state: "done", choices: [] },
+    ],
     crashes: [
       {
         at: "2026-11-12T10:00:05.000000Z",
@@ -3029,11 +3045,29 @@ it("diagnostics show prints the versions, the machine, the tools, the core's not
     "  2026-11-12T10:00:02.000000Z yt-dlp 2026.11.01 (first): failed, 2 downloads, 2.5 s; last error: EPERM: operation not permitted, rename '~/Library/Arroxy/tools/.partial/x'",
     "  import: 0 settings, 0 profiles, sign-in source no, folder no; failed: unparsable",
     "  import left: queue, history",
+    "  download: failed (unavailable), youtube, video, by yt-dlp, 2026-11-12T10:00:04.000000Z",
+    '    choices: quality.height 720 (defaults), folder (add), names "… {title}" (add)',
+    "  download: done, another site, 2026-11-12T10:00:03.000000Z",
     "  crash: renderer done, times 2, last 2026-11-12T10:00:05.000000Z: Cannot read properties of undefined (reading <text>)",
     "    at dayOf (/assets/index-x.js:2:7)",
     "    at DoneScreen (/assets/index-x.js:9:9)",
   ])
     expect(r.printed).toContain(line);
+});
+
+it("a failed download's Report this is, in the terminal, the command that sends a report about it", async () => {
+  // Hand-written, modeled on a failed task's record (core tasks.ts, `taskRecord`).
+  const task = {
+    _tag: "task",
+    ref: { _tag: "task", id: "t-1" },
+    message: "One",
+    notices: [],
+    actions: [{ code: "report_download", params: { about: "t-1" }, message: "Report this" }],
+  };
+  const shown = await run(["task", "show", "t-1"], () => task);
+  expect(shown.printed).toContain(
+    "arroxy feedback send --about t-1 'What went wrong'  Report this",
+  );
 });
 
 // Once the update is down, the CLI offered Restart to update as a

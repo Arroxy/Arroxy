@@ -1924,6 +1924,14 @@ export const actions = {
   // screenshots, pre-written with what goes when a slot is left as it is
   // (writes.ts, `FeedbackSend`).
   send_report: a("Send a report to Arroxy's maintainers"),
+  // A failed download's way to tell the maintainers, where this core has a
+  // feedback address: a client opens its form on the `feedback` record whose
+  // ref's `about` is this one, and the person writes and sends it there.
+  report_download: a(
+    "Report this",
+    { about: OwnText.annotateKey({ description: "The download's id" }) },
+    "none",
+  ),
   // The asks' actions (packages/core/src/asks.ts): the form a client opens,
   // which sends the feedback record's `send_report`.
   send_feedback: a("Send feedback", {}, "none"),
@@ -2227,6 +2235,7 @@ export const actionOn = {
   dismiss: ["signin", "device", "queue_notice"],
   ask_for_language: ["device"],
   send_report: ["feedback"],
+  report_download: ["task"],
   send_feedback: ["queue_notice"],
   not_now: ["queue_notice"],
   star_on_github: ["queue_notice"],

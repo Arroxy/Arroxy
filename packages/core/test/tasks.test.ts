@@ -1178,6 +1178,8 @@ const setup = Effect.gen(function* () {
   // The remover of finished downloads of the Tasks running, which a
   // restart stops with them, as the daemon's stop does.
   let remover: Fiber.Fiber<never, unknown> | undefined;
+  // Whether the core has an address for feedback, as only an official build's has.
+  const canReport = { now: false };
   // The areas the core turns off: none, as a dev or test core's.
   let areasOff: ReadonlyArray<Area> = [];
   const start = Effect.gen(function* () {
@@ -1206,6 +1208,9 @@ const setup = Effect.gen(function* () {
         holdProgress: (hold) => holdProgress.get(hold.code),
         found: () => foundTools,
         snapshot: db.snapshot,
+        get feedback() {
+          return canReport.now;
+        },
       },
       gatedSignIns,
     );
@@ -1596,6 +1601,7 @@ const setup = Effect.gen(function* () {
       return [...got].map((e) => ("change" in e ? `${e.change.type}:${e.change.key}` : e._tag));
     }).pipe(Effect.scoped);
   return {
+    canReport,
     thumbnails,
     pages,
     frontReads,
@@ -14879,6 +14885,26 @@ it.effect(
 );
 
 // ---- How the last downloads went, in the diagnostics.
+
+it.effect(
+  "a failed download offers Report this after every other action, naming itself, only where the core can send feedback",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add();
+      yield* h.probe(separate);
+      yield* (yield* Queue.take(h.fetches)).end({
+        _tag: "failed",
+        failure: { code: "unavailable", params: { site: "fake" } },
+      } as never);
+      yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+      expect(codesOf(yield* h.record(id))).not.toContain("report_download");
+      h.canReport.now = true;
+      const actions = (yield* h.record(id))["actions"] as ReadonlyArray<Rec>;
+      expect(actions.at(-1)).toMatchObject({ code: "report_download", params: { about: id } });
+      expect(actions.length).toBeGreaterThan(1);
+    }),
+);
 
 const recentIn = (h: Effect.Success<typeof setup>) =>
   Effect.gen(function* () {

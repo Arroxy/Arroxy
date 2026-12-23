@@ -760,6 +760,7 @@ export const runDaemon = (
           queueWant,
           itemDone: host.itemDone,
           playing: () => playing!,
+          feedback: host.feedback !== undefined,
         },
         // Sign-ins is made after Tasks; nothing asks before then.
         {

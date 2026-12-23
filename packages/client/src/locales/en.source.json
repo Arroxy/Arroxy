@@ -1434,6 +1434,10 @@
       "text": "Send report",
       "note": "Action that sends a feedback report to Arroxy's developers: the person's message, an optional contact, and, unless they leave them out, the app's diagnostics. A command-line tool or an AI agent may show it as the name of that action; the app's feedback form has its own Send button."
     },
+    "report_download": {
+      "text": "Report this",
+      "note": "Button on a download that failed. It opens the feedback form to tell the developers what went wrong with this download."
+    },
     "send_feedback": {
       "text": "Send feedback",
       "note": "Button that opens the form to send the developers feedback about Arroxy."
@@ -6388,6 +6392,10 @@
       "readBrowserSignIns": {
         "text": "To have a site read {browser}'s sign-ins, run this with its key in place of youtube (`arroxy signin list --every` shows each site's key):\n  {command}",
         "note": "Instruction under an action that sets a site to read a web browser's sign-ins. {browser} is the browser's name, {command} the shell command to copy. Keep the word youtube and the command inside the backticks unchanged."
+      },
+      "reportWords": {
+        "text": "What went wrong",
+        "note": "The words a person replaces in an example command that sends a report: arroxy feedback send --about <id> 'What went wrong'."
       },
       "previewImport": {
         "text": "See what would come over, then answer:\n  {command}",

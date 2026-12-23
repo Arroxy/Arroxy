@@ -533,6 +533,8 @@ export interface TasksEnv {
   readonly files: Files;
   // The playback of a watch look-up, made after Tasks.
   readonly playing?: () => Playing;
+  // Whether this core can send feedback, which a failed task then offers.
+  readonly feedback?: boolean;
   // The queue's want, as it stands at start and after each change.
   readonly queueWant?: (want: "go" | "paused") => Effect.Effect<void>;
   // An item task's end, called inside its end transaction when the task made
@@ -14619,6 +14621,16 @@ export const makeTasks = (
                 ])
             : []),
           ...(yield* followNamed(t, actionsOfTask(t, a, q, taskFacts, pin, resumes, heldRemake))),
+          // Last, after each way to get the file: most failures need no report.
+          ...(state === "failed" && env.feedback === true
+            ? [
+                {
+                  code: "report_download",
+                  params: { about: t.id },
+                  message: english(actionMessage("report_download"), {}),
+                },
+              ]
+            : []),
         ],
         spec: {
           ...(mine.values === undefined ? {} : { choices: mine.values }),

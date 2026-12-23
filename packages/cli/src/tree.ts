@@ -38,6 +38,7 @@ import {
   appOnly,
   callCommand,
   entryFlagTable,
+  reportCommand,
   shownInTerminal,
   named,
   nounHelp,
@@ -584,6 +585,35 @@ export const offeredCommand = (view: SchemaView, record: Obj, action: Obj): stri
     : commandText(nounOf(t.type), record["ref"] as Obj, nounCommands(t), p, all);
 };
 
+// One recent download of the diagnostics: how it went, then its choices,
+// each with its value where the core says it and the layer that set it.
+const recentLines = (d: Obj): ReadonlyArray<string> => {
+  const list = (key: string) => (d[key] as ReadonlyArray<Obj> | undefined) ?? [];
+  const names = d["names"] as Obj | undefined;
+  const went = [
+    `${String(d["state"])}${d["code"] === undefined ? "" : ` (${String(d["code"])})`}`,
+    d["site"] === undefined ? "another site" : String(d["site"]),
+    ...(d["list"] === true ? ["a list"] : []),
+    ...(d["kind"] === undefined ? [] : [String(d["kind"])]),
+    ...(d["downloader"] === undefined ? [] : [`by ${String(d["downloader"])}`]),
+    ...list("tried").map((t) => `${String(t["downloader"])} answered ${String(t["answer"])}`),
+    ...(d["renamed"] === true ? ["renamed, its name was taken"] : []),
+  ];
+  const chosen = [
+    ...list("choices").map(
+      (c) =>
+        `${String(c["choice"])}${c["value"] === undefined ? "" : ` ${JSON.stringify(c["value"])}`} (${String(c["layer"])})`,
+    ),
+    ...(names === undefined
+      ? []
+      : [`names ${JSON.stringify(names["pattern"])} (${String(names["layer"])})`]),
+  ];
+  return [
+    `  download: ${went.join(", ")}, ${String(d["at"])}`,
+    ...(chosen.length === 0 ? [] : [`    choices: ${chosen.join(", ")}`]),
+  ];
+};
+
 // How many records an offered action reaches, as its label's tail, and for
 // the queue's Resume downloads, which lifts only the queue's own pause, how
 // many of the `paused` downloads stay paused after it (ARCHITECTURE.md,
@@ -626,9 +656,10 @@ const actionLine = (
   const label = labelOf(ref, a, w);
   if (appOnly(a)) return `${label}: in the Arroxy app`;
   const command =
-    n.own.has(n.verb(String(a["code"]))) && a["call"] !== undefined
+    reportCommand(a) ??
+    (n.own.has(n.verb(String(a["code"]))) && a["call"] !== undefined
       ? callCommand(a["call"] as Obj)
-      : commandText(noun, ref, n, p, all);
+      : commandText(noun, ref, n, p, all));
   return `${command}  ${label}${tail}`;
 };
 
@@ -1597,6 +1628,8 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
     if (a.code === "answer" || a.code === "save_answer") continue;
     // The feedback record's send is `feedback send`, which fills its slots.
     if (a.code === "send_report") continue;
+    // A report about a download is `feedback send --about`, as `show` prints it.
+    if (a.code === "report_download") continue;
     if (t.type === "profile" && a.code === "place_profile") {
       commands.push(moveCommand(a, refArg, refFlag, pick, get));
       continue;
@@ -2342,6 +2375,9 @@ const recordText = (
         error: typeof l["error"] === "string" ? l["error"] : "none",
       })}`,
     );
+  // How the last downloads went, each with its choices and who set them.
+  for (const d of (r["recent"] as ReadonlyArray<Obj> | undefined) ?? [])
+    lines.push(...recentLines(d));
   // Clients' recent crashes, each with its stacks as they were kept.
   for (const c of (r["crashes"] as ReadonlyArray<Obj> | undefined) ?? []) {
     const part = typeof c["part"] === "string" ? ` ${c["part"]}` : "";

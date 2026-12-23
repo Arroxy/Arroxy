@@ -430,8 +430,8 @@ export const reportWrite = (json: unknown) =>
 // done when the core sends no call for it.
 export const actionText = (w: Words, a: Obj) => {
   const action = w.code("action", a as Coded);
-  if (a["call"] !== undefined)
-    return say("report.actionRun", { action, command: callCommand(a["call"] as Obj) });
+  const command = a["call"] === undefined ? reportCommand(a) : callCommand(a["call"] as Obj);
+  if (command !== undefined) return say("report.actionRun", { action, command });
   return appOnly(a) ? say("report.actionInApp", { action }) : action;
 };
 
@@ -449,6 +449,17 @@ export const noticesText = (w: Words, notices: ReadonlyArray<Obj>, indent: strin
       ),
     ])
     .map((l) => `${indent}${l}`);
+
+/**
+ * The command that does Report this on a failed download, with words for
+ * the person to replace; undefined for any other action.
+ */
+export const reportCommand = (a: Obj): string | undefined => {
+  const about = (a["params"] as Obj | undefined)?.["about"];
+  return a["code"] === "report_download" && typeof about === "string"
+    ? commandLine(["arroxy", "feedback", "send", "--about", about, say("report.reportWords")])
+    : undefined;
+};
 
 // An action the core sends no call for that a terminal still carries out
 // by showing it: a folder on the core's machine, as its path, the command
@@ -575,7 +586,8 @@ export const updateLines = (
  * the desktop app's (Restart to update, sign-ins in Explore); one another
  * client carries out would need the catalog to say whose it is.
  */
-export const appOnly = (a: Obj) => a["call"] === undefined && shownInTerminal(a) === undefined;
+export const appOnly = (a: Obj) =>
+  a["call"] === undefined && shownInTerminal(a) === undefined && reportCommand(a) === undefined;
 
 // The command that does what a call does: an edit that sets
 // one record's plain fields, unguarded by a revision, as that record's
