@@ -1,6 +1,7 @@
 // pnpm land --status: the queue, the stack in flight, and the slow tests and
 // files it names.  The fake Forgejo is land.fake.ts.
 
+import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { git } from "./git.ts";
 import { describeFlagged, encodeSeen, type Flagged, UNREADABLE } from "./headroom.ts";
@@ -15,13 +16,14 @@ import {
   fake,
   link,
   main,
+  MINUTE,
   notIdle,
   remoteRef,
   repos,
   RUN_MS,
   sharing,
 } from "./land.fake.ts";
-import { STATE_REF } from "./queue/store.ts";
+import { STATE_REF, transact } from "./queue/store.ts";
 repos();
 describe("pnpm land --status", () => {
   it("shows the waiting entries in their places, the stack in flight and its run, the red ones with who each failing test points at and which branches left the search, the drivers, starting one when none runs, and the last day's outcomes, and changes nothing in the queue's state", async () => {
@@ -304,5 +306,42 @@ describe("pnpm land --status while pnpm land drives", () => {
     const text = look.lines.join("\n");
     expect(text).toMatch(/^drivers:\n {2}\S+ pid 9, started .*: running$/m);
     expect(text).not.toContain("started a driver");
+  });
+
+  it("calls another machine's drivers running only until that machine has been silent for a day", async () => {
+    const f = fake();
+    f.drives = false;
+    await transact(main, f.deps.now, f.deps.sleep, (s) => ({
+      state: {
+        ...s,
+        drivers: [7, 8].map((pid) => ({ host: "elsewhere", pid, start: "at some time" })),
+      },
+      lines: ["driver 7 starts"],
+      result: undefined,
+    }));
+    // The same commit, as that machine writes it.
+    const said = git(["log", "-1", "--format=%B", STATE_REF], main);
+    const theirs = execFileSync(
+      "git",
+      ["commit-tree", `${STATE_REF}^{tree}`, "-m", said.replace(/^by \S+/m, "by elsewhere")],
+      {
+        cwd: main,
+        encoding: "utf8",
+        env: { ...process.env, GIT_COMMITTER_DATE: `@${String(f.clock.now / 1000)} +0000` },
+      },
+    ).trim();
+    git(["push", "-q", "--force", "forgejo", `${theirs}:${STATE_REF}`], main);
+    git(["update-ref", STATE_REF, theirs], main);
+    const saying = async (n: number) => {
+      const look = f.caller(n);
+      await status(main, look.deps);
+      return look.lines.join("\n");
+    };
+    expect(await saying(3)).toMatch(/^ {2}elsewhere pid 7, started .*: running$/m);
+
+    f.clock.now += 25 * 60 * MINUTE;
+    expect(await saying(4)).toMatch(
+      /^drivers:\n {2}elsewhere: 2 recorded, but it wrote nothing here for a day$/m,
+    );
   });
 });

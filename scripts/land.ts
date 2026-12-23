@@ -423,6 +423,7 @@
 //   open for: <branches>; the queue is held again once they have left it: <why>   the rest of a --group
 //   drivers:                                (or "drivers: none recorded")
 //     <machine> pid <pid>, started <time>: running|gone   each driver the state records
+//     <machine>: <n> recorded, but it wrote nothing here for a day   another machine that may be off
 //   started a driver for the queue; its log: <file>      or what else `ensureDriven` found
 //   last day:
 //     <time> <how an entry left the queue>  from the state's log
@@ -4299,10 +4300,20 @@ export const status = async (cwd: string, d: LandDeps): Promise<number> => {
   if (state.drivers.length === 0) d.out("drivers: none recorded");
   else {
     d.out("drivers:");
-    for (const c of state.drivers)
-      d.out(
-        `  ${c.host ?? HOST} pid ${c.pid}, started ${c.start ?? "at an unknown time"}: ${d.alive(c) ? "running" : "gone"}`,
-      );
+    // Only its own machine can look at a driver's process, and forgets it once gone:
+    // one switched off would have its drivers "running" here for good.
+    const heard = new Set(history(main, d.now(), 24 * 60 * 60_000).map((c) => c.host));
+    const silent = new Map<string, number>();
+    for (const c of state.drivers) {
+      const host = c.host ?? HOST;
+      if (!ofThisMachine(c) && !heard.has(host)) silent.set(host, (silent.get(host) ?? 0) + 1);
+      else
+        d.out(
+          `  ${host} pid ${c.pid}, started ${c.start ?? "at an unknown time"}: ${d.alive(c) ? "running" : "gone"}`,
+        );
+    }
+    for (const [host, n] of silent)
+      d.out(`  ${host}: ${n} recorded, but it wrote nothing here for a day`);
   }
   d.out(drivenLine(ensureDriven(main, d)));
   const left = history(main, d.now(), 24 * 60 * 60_000).flatMap((c) =>

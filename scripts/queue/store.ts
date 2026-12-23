@@ -902,7 +902,7 @@ export const writtenBy = (land: string): void => {
   landVersion = land;
 };
 
-const WRITER = /^by \S+ pid \d+ land \S+$/;
+const WRITER = /^by (\S+) pid \d+ land \S+$/;
 
 /** The last line of every state write's message: its machine, process and `pnpm land` files. */
 const writerLine = (): string => `by ${HOST} pid ${process.pid} land ${landVersion}`;
@@ -962,12 +962,20 @@ export const transact = async <T>(
   }
 };
 
-/** Each change of the last `ms` before `now`, newest first: when, and its message's lines, but its writer's. */
+/**
+ * Each change of the last `ms` before `now`, newest first: when, its message's
+ * lines, but its writer's, and the machine that wrote it, as `HOST` names one
+ * (absent when the message doesn't say).
+ */
 export const history = (
   cwd: string,
   now: number,
   ms: number,
-): ReadonlyArray<{ readonly at: number; readonly lines: ReadonlyArray<string> }> => {
+): ReadonlyArray<{
+  readonly at: number;
+  readonly lines: ReadonlyArray<string>;
+  readonly host?: string;
+}> => {
   refresh(cwd);
   let log: string;
   try {
@@ -981,9 +989,12 @@ export const history = (
     .filter((c) => c !== "")
     .map((c) => {
       const [time = "0", body = ""] = c.split("\0");
+      const lines = body.split("\n").filter((l) => l !== "");
+      const host = lines.map((l) => WRITER.exec(l)?.[1]).find((h) => h !== undefined);
       return {
         at: Number(time) * 1000,
-        lines: body.split("\n").filter((l) => l !== "" && !WRITER.test(l)),
+        lines: lines.filter((l) => !WRITER.test(l)),
+        ...(host === undefined ? {} : { host }),
       };
     })
     .filter((c) => now - c.at <= ms);

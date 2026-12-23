@@ -97,7 +97,7 @@ describe("the queue's state", () => {
     expect(git(["rev-parse", STATE_REF], repo).trim()).toBe(before);
   });
 
-  it("its history lists the changes of the last window before a time, newest first, each with its message's lines", async () => {
+  it("its history lists the changes of the last window before a time, newest first, each with its message's lines and the machine that wrote it", async () => {
     await transact(
       repo,
       () => NOW,
@@ -112,8 +112,8 @@ describe("the queue's state", () => {
     );
 
     expect(history(repo, NOW + MINUTE, MINUTE)).toEqual([
-      { at: NOW + MINUTE, lines: ["join b"] },
-      { at: NOW, lines: ["join a"] },
+      { at: NOW + MINUTE, lines: ["join b"], host: HOST },
+      { at: NOW, lines: ["join a"], host: HOST },
     ]);
     expect(history(repo, NOW + 2 * MINUTE, MINUTE).map((c) => c.lines)).toEqual([["join b"]]);
   });
