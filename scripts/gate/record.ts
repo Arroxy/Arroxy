@@ -34,7 +34,9 @@
 //                                again: `where` lists the keys whose rows
 //                                above it no longer count, the note says
 //                                why the failure wasn't Arroxy's, on what
-//                                evidence, and what was fixed
+//                                evidence, and what was fixed.  For a CI run
+//                                the gate didn't start, the gate's own green
+//                                run of the same workflow stands in for it
 //   gate/<commit>                a newer gate went on with the candidate
 //                                (gate.ts, `goOn`); the rows below it
 //                                are its own
@@ -312,13 +314,45 @@ export const CAUSES = ["github", "network", "machine", "test", "gate"] as const;
 export type Cause = (typeof CAUSES)[number];
 
 /**
+ * The systems of `red`, the row of a CI run the gate didn't start, on which
+ * no run it did start stands in for it.  One does when it is of the same
+ * workflow, on the candidate's own commit, created no earlier, and green with
+ * no job of it re-run: a run the gate starts runs every suite of its systems,
+ * so none the red one ran is missing.  A red screens run counts as both
+ * systems whatever its row says, since a later run's verdicts hide its own.
+ */
+const uncovered = (record: Record, red: Row): ReadonlyArray<string> => {
+  const workflow = red.key.slice(0, red.key.lastIndexOf("-") + 1);
+  const covered = new Set(
+    record.rows
+      .filter(
+        (r) =>
+          r.key.startsWith(workflow) &&
+          r.verdict === "green" &&
+          r.start >= red.start &&
+          record.rows.some(
+            (d) =>
+              d.key.startsWith("dispatch/") && d.run === r.run && d.where === record.header.commit,
+          ) &&
+          !record.rows.some((x) => x.run === r.run && x.verdict === "red"),
+      )
+      .flatMap((r) => r.where.split(", ")),
+  );
+  const systems: ReadonlyArray<string> =
+    workflow === "ci/screens-" ? SCREENS_SYSTEMS : red.where.split(", ");
+  return systems.filter((s) => s === "-" || !covered.has(s));
+};
+
+/**
  * The row that sets red result `key` aside, or why it can't be: only a
  * counting row that ended red, or a journey that started and never ended
  * (one still running then has no row to end), is set aside, and only for a
  * cause with its evidence and what was done about it.  With it go the rows that mean
  * nothing without it: a package's steps 2 and 8 and its uninstall are one
  * install, and a CI run goes with the row that dispatched it, so the gate
- * starts another (one it didn't dispatch it can't, so that stays).  A build
+ * starts another.  One the gate didn't start, such as `next`'s own of the
+ * same commit, it can't start again: that one is set aside only when a run it
+ * did start stands in for it (`uncovered`).  A build
  * takes with it every result of a package it made: those are the results of
  * other bytes than the next build's.
  */
@@ -349,8 +383,13 @@ export const setAside = (
   const ofRun = record.rows.filter(
     (r) => run !== undefined && r.run === run && /^(dispatch|ci|build)\//.test(r.key),
   );
-  if (key.startsWith("ci/") && !ofRun.some((r) => r.key.startsWith("dispatch/")))
-    return { refused: `no gate command started run ${run}, so none starts it again` };
+  if (key.startsWith("ci/") && !ofRun.some((r) => r.key.startsWith("dispatch/"))) {
+    const left = ended === undefined ? ["-"] : uncovered(record, ended);
+    if (left.length > 0)
+      return {
+        refused: `the gate didn't start run ${run}, so it can't start it again, and no run it started on the candidate's commit since then is green on all it covered (missing: ${left.join(", ")})`,
+      };
+  }
   const built = (name: string) =>
     ofRun.some((r) => r.key === `build/${name}` || r.key.startsWith(`dispatch/release-${name}`));
   const keys = new Set(

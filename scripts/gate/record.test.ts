@@ -274,10 +274,85 @@ describe("setAside", () => {
     });
   });
 
-  it("refuses a CI run the gate didn't start, which no command starts again", () => {
-    const rows = [{ ...row("ci/check-1", "ended", "red", "linux"), run: "1" }];
-    expect(setAside(recordOf(rows), "ci/check-1", SAID, NOW)).toEqual({
-      refused: expect.stringMatching(/none starts it again/),
+  describe("a red CI run the gate didn't start", () => {
+    const at = (r: Row, run: string) => ({ ...r, run });
+    const foreign = (where: string) => at(row("ci/screens-1", "ended", "red", where), "1");
+    const dispatched = at(row("dispatch/screens-both", "ended", "dispatched", HEADER.commit), "2");
+    const own = (where: string, verdict: Row["verdict"] = "green") =>
+      at(row("ci/screens-2", "ended", verdict, where), "2");
+
+    it("is set aside alone, its row and the evidence still in the note, when the gate's own run of the candidate is green on every system it covered", () => {
+      const rows = [foreign("linux"), dispatched, own("linux, windows")];
+      const all = [...rows, aside(rows, "ci/screens-1")];
+      expect(recordOf(all).rows.map((r) => r.key)).toEqual([
+        "dispatch/screens-both",
+        "ci/screens-2",
+        "repeat/1/machine",
+      ]);
+      expect(textOf(all)).toMatch(/^\| ci\/screens-1 \| ended .*\| red \|/m);
+      expect(verdictOf([...GREEN, foreign("linux")])).toBe("red");
+      expect(textOf(all)).toMatch(/ci\/screens-1 failed .*the VM's log: disk full/);
+    });
+
+    it("is set aside whatever system its row names, since a later run's verdicts hide its own", () => {
+      const rows = [foreign("-"), dispatched, own("linux, windows")];
+      expect(aside(rows, "ci/screens-1").where).toBe("ci/screens-1");
+    });
+
+    it.each([
+      ["with no other run", [foreign("linux")]],
+      [
+        "with the gate's own run red too",
+        [foreign("linux"), dispatched, own("linux, windows", "red")],
+      ],
+      [
+        "with the gate's own run green but a job of it re-run since",
+        [
+          foreign("linux"),
+          dispatched,
+          own("linux, windows"),
+          at(row("ci/screens-2/rerun", "ended", "red", "linux, windows"), "2"),
+        ],
+      ],
+      [
+        "with a system the gate's own run didn't cover",
+        [foreign("linux"), dispatched, own("linux")],
+      ],
+      ["with a green run the gate didn't start either", [foreign("linux"), own("linux, windows")]],
+      [
+        "with the gate's own run on another commit",
+        [foreign("linux"), { ...dispatched, where: "f".repeat(40) }, own("linux, windows")],
+      ],
+      [
+        "with the gate's own run started before it",
+        [foreign("linux"), dispatched, { ...own("linux, windows"), start: "2026-11-17T20:00:30Z" }],
+      ],
+      [
+        "with only another workflow's run green",
+        [
+          foreign("linux"),
+          at(row("dispatch/check-macos", "ended", "dispatched", HEADER.commit), "3"),
+          at(row("ci/check-3", "ended", "green", "linux, windows"), "3"),
+        ],
+      ],
+    ])("stays red %s", (_, rows) => {
+      expect(setAside(recordOf(rows), "ci/screens-1", SAID, NOW)).toEqual({
+        refused: expect.stringMatching(/can't start it again/),
+      });
+    });
+
+    it.each([
+      ["linux", "macos"],
+      ["-", "-"],
+    ])("stays red when it covered %s and the gate's own run of the workflow %s", (red, green) => {
+      const rows = [
+        at(row("ci/check-1", "ended", "red", red), "1"),
+        at(row("dispatch/check-macos", "ended", "dispatched", HEADER.commit), "3"),
+        at(row("ci/check-3", "ended", "green", green), "3"),
+      ];
+      expect(setAside(recordOf(rows), "ci/check-1", SAID, NOW)).toEqual({
+        refused: expect.stringMatching(/can't start it again/),
+      });
     });
   });
 

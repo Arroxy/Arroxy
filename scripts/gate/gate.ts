@@ -241,7 +241,10 @@
 //                         first; the gate then runs from that commit, which
 //                         every command takes as going on with the
 //                         candidate, and a fixed test is used from it only
-//                         when nothing a package holds changed with it
+//                         when nothing a package holds changed with it.  A
+//                         CI run the gate didn't start doesn't run again: it
+//                         is set aside only once the gate's own run of the
+//                         candidate is green on all it covered
 //   pnpm gate step7       starts Stryker's whole scope at the commit, only
 //                         while the landing queue has nothing waiting or
 //                         running: the run holds a Linux runner the queue
@@ -3150,7 +3153,11 @@ export const commands: globalThis.Record<
       fs.renameSync(path.join(store, f), path.join(store, aside, f));
     }
     appendRow(c, r.file, { ...out.row, note: `${out.row.note}; its files: ${aside}` });
-    console.log(`set aside: ${keys.join(", ")}; each runs again by its own command`);
+    // A CI run set aside without a dispatch is one the gate didn't start.
+    const again = keys.every((k) => k.startsWith("ci/"))
+      ? "the gate's own green run stands in for it"
+      : "each runs again by its own command";
+    console.log(`set aside: ${keys.join(", ")}; ${again}`);
   },
 
   call: async (c, _reach, args) => {
