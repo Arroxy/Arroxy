@@ -1,7 +1,7 @@
-# The gate's full suite on GitHub's hosted runners, started by hand: the jobs a
-# landing's run has (.forgejo/workflows/check.yml), all side by side, each on a
-# fresh machine.  It gates nothing: it shows how long they take here, and
-# whether they pass.
+# The gate's full suite on GitHub's hosted runners, started by hand: what a
+# landing's run tests (.forgejo/workflows/check.yml), in more and smaller jobs,
+# since these machines are slower, all side by side, each on a fresh one.  It
+# gates nothing: it shows how long they take here, and whether they pass.
 #
 # On a landing stack's own branch (scripts/hosted-check.ts) it tests that
 # branch's commit, and stops at the first failed job.  On `main` it tests any
@@ -25,20 +25,30 @@ on:
         required: false
         default: ""
       plant:
-        description: "Add a test that fails and one that tries to reach the network: both suites must list both as failed"
+        description: "Add a test that fails and one that tries to reach the network: on each system the suite must list both as failed, in one of its jobs where it is split"
         type: boolean
         default: false
       jobs:
-        description: "The jobs: name, machine, parts (checks, suite, screens, tools, package, app), how many checks must run, the window tests' share (or `screens`, their files), the minutes a step and the job may take, and `at_once`, how many test files run at a time"
+        description: "The jobs: name, machine, parts (checks, suite, screens, tools, package, app), how many checks must run, `shard`, its share of the window tests (`3/8`; `none`), `split`, its share of the suite's test files (`1/2`), the minutes a step and the job may take, and `at_once`, how many test files run at a time"
         required: false
         default: >-
-          [{"job":"linux suite","runner":"ubuntu-24.04","part":"checks, suite","checks":2,"shard":"a","within":60,"timeout":80},
-          {"job":"linux screens","runner":"ubuntu-24.04","part":"screens","checks":1,"shard":"b","within":60,"timeout":80},
-          {"job":"linux screens 2","runner":"ubuntu-24.04","part":"screens","checks":1,"shard":"c","within":60,"timeout":80},
-          {"job":"linux journeys","runner":"ubuntu-24.04","part":"tools, package, app","checks":4,"within":40,"timeout":80},
-          {"job":"windows suite","runner":"windows-2025","part":"suite","checks":1,"shard":"none","within":60,"timeout":80},
-          {"job":"windows journeys","runner":"windows-2025","part":"tools, app","checks":2,"within":40,"timeout":80},
-          {"job":"windows packaged","runner":"windows-2025","part":"package","checks":2,"within":40,"timeout":80}]
+          [{"job":"linux static","runner":"ubuntu-24.04","part":"checks","checks":1,"within":40,"timeout":60},
+          {"job":"linux suite","runner":"ubuntu-24.04","part":"suite","checks":1,"shard":"none","within":40,"timeout":60},
+          {"job":"linux tools","runner":"ubuntu-24.04","part":"tools","checks":1,"within":40,"timeout":60},
+          {"job":"linux packaged","runner":"ubuntu-24.04","part":"package","checks":2,"within":40,"timeout":60},
+          {"job":"linux app","runner":"ubuntu-24.04","part":"app","checks":1,"within":40,"timeout":60},
+          {"job":"linux screens 1","runner":"ubuntu-24.04","part":"screens","checks":1,"shard":"1/8","at_once":2,"within":40,"timeout":60},
+          {"job":"linux screens 2","runner":"ubuntu-24.04","part":"screens","checks":1,"shard":"2/8","at_once":2,"within":40,"timeout":60},
+          {"job":"linux screens 3","runner":"ubuntu-24.04","part":"screens","checks":1,"shard":"3/8","at_once":2,"within":40,"timeout":60},
+          {"job":"linux screens 4","runner":"ubuntu-24.04","part":"screens","checks":1,"shard":"4/8","at_once":2,"within":40,"timeout":60},
+          {"job":"linux screens 5","runner":"ubuntu-24.04","part":"screens","checks":1,"shard":"5/8","at_once":2,"within":40,"timeout":60},
+          {"job":"linux screens 6","runner":"ubuntu-24.04","part":"screens","checks":1,"shard":"6/8","at_once":2,"within":40,"timeout":60},
+          {"job":"linux screens 7","runner":"ubuntu-24.04","part":"screens","checks":1,"shard":"7/8","at_once":2,"within":40,"timeout":60},
+          {"job":"linux screens 8","runner":"ubuntu-24.04","part":"screens","checks":1,"shard":"8/8","at_once":2,"within":40,"timeout":60},
+          {"job":"windows suite 1","runner":"windows-2025","part":"suite","checks":1,"shard":"none","split":"1/2","within":40,"timeout":60},
+          {"job":"windows suite 2","runner":"windows-2025","part":"suite","checks":1,"shard":"none","split":"2/2","within":40,"timeout":60},
+          {"job":"windows journeys","runner":"windows-2025","part":"tools, app","checks":2,"within":40,"timeout":60},
+          {"job":"windows packaged","runner":"windows-2025","part":"package","checks":2,"within":40,"timeout":60}]
 permissions:
   contents: read
 jobs:
@@ -105,17 +115,7 @@ jobs:
         working-directory: src
         env:
           SCREENS_SHARD: ${{ matrix.shard }}
-          SCREENS: ${{ matrix.screens && toJSON(matrix.screens) }}
-        run: |
-          if [ -n "$SCREENS" ]; then
-            # Vitest passes over a file that isn't there without a word.
-            while read -r f; do
-              [ -f "$f" ] || { echo "the commit has no screens test $f" >&2; exit 1; }
-            done < <(jq -r '.[]' <<<"$SCREENS")
-            echo "ARROXY_SCREENS=$(jq -c . <<<"$SCREENS")" | tee -a "$GITHUB_ENV"
-          else
-            node scripts/ci-gate.ts screens
-          fi
+        run: node scripts/ci-gate.ts screens
       - name: planted failures
         if: ${{ inputs.plant && contains(matrix.part, 'suite') }}
         working-directory: src
@@ -133,10 +133,12 @@ jobs:
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' && (contains(matrix.part, 'suite') || contains(matrix.part, 'screens')) }}
         timeout-minutes: ${{ matrix.within }}
         working-directory: src
+        env:
+          SPLIT: ${{ matrix.split }}
         run: |
           echo "check.log" >> "$RUNNER_TEMP/checks-ran"
           case "$PART" in
-            *suite) tests=(pnpm test:local) ;;
+            *suite) tests=(pnpm test:local ${SPLIT:+"--shard=$SPLIT"}) ;;
             screens) tests=(pnpm exec vitest run --project screens) ;;
             *) echo "check.yml has no part $PART" && exit 1 ;;
           esac

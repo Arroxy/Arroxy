@@ -147,6 +147,32 @@ describe("a queue run's three shares of the screens tests", () => {
     expect(shareOf(every.toReversed(), "b", weight)).toEqual(shareOf(every, "b", weight));
   });
 
+  // A share or a part left out of the list would leave its tests unrun with every job green.
+  it("are, on GitHub's machines, as many even ones as the check's jobs name, which hold every file once; the suite's too, and no part of the gate is left out", () => {
+    const workflow = readFileSync(join(root, ".github/workflows/check.yml"), "utf8");
+    const jobs = JSON.parse(/default: >-\n\s*(\[[^\]]*\])/.exec(workflow)![1]!) as ReadonlyArray<{
+      readonly runner: string;
+      readonly part: string;
+      readonly shard?: string;
+      readonly split?: string;
+    }>;
+    const screens = jobs.filter((j) => j.part === "screens");
+    const files = screens.map((j) => shareOf(every, j.shard, weight) ?? every);
+    expect(files.flat().toSorted()).toEqual([...every].toSorted());
+    expect(files.every((f) => f.length > 0)).toBe(true);
+    const gate = {
+      ubuntu: ["app", "checks", "package", "screens", "suite", "tools"],
+      windows: ["app", "package", "suite", "tools"],
+    };
+    for (const [system, parts] of Object.entries(gate)) {
+      const there = jobs.filter((j) => j.runner.startsWith(system));
+      expect([...new Set(there.flatMap((j) => j.part.split(", ")))].toSorted()).toEqual(parts);
+      const suites = there.filter((j) => j.part.endsWith("suite"));
+      const all = suites.map((_, n) => `${n + 1}/${suites.length}`);
+      expect(suites.map((j) => j.split ?? "1/1").toSorted()).toEqual(all);
+    }
+  });
+
   describe("as each job of a run works them out from its checkout", () => {
     let folder = "";
     afterEach(() => {

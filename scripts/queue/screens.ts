@@ -280,26 +280,36 @@ export const sharesOf = (
   files: ReadonlyArray<string>,
   weight: (file: string) => number,
 ): Readonly<Record<Share, ReadonlyArray<string>>> => {
+  const [a = [], b = [], c = []] = spread(files, weight, [
+    HEAD_START.a,
+    HEAD_START.b,
+    HEAD_START.c,
+  ]);
+  return { a, b, c };
+};
+
+/** `files` split as `sharesOf` says between as many jobs as `starts` has, each one's head start. */
+const spread = (
+  files: ReadonlyArray<string>,
+  weight: (file: string) => number,
+  starts: ReadonlyArray<number>,
+): ReadonlyArray<ReadonlyArray<string>> => {
   const weights = new Map(files.map((f) => [f, weight(f)]));
   const w = (f: string) => weights.get(f) ?? 0;
   const all = files.reduce((t, f) => t + w(f), 0);
-  const jobs = (["a", "b", "c"] as const).map((share) => ({
-    share,
-    work: HEAD_START[share] * all,
-    files: [] as Array<string>,
-  }));
+  const jobs = starts.map((start) => ({ work: start * all, files: [] as Array<string> }));
   for (const f of files.toSorted((x, y) => w(y) - w(x) || x.localeCompare(y))) {
     const least = jobs.reduce((l, j) => (j.work < l.work ? j : l));
     least.files.push(f);
     least.work += w(f);
   }
-  const of = (share: Share) => jobs.find((j) => j.share === share)?.files ?? [];
-  return { a: of("a"), b: of("b"), c: of("c") };
+  return jobs.map((j) => j.files);
 };
 
 /**
  * The screens test files one job of a run runs (check.yml's `shard`): its
- * share of `every` (`sharesOf`), none for `none`, a Windows job's, or
+ * share of `every` (`sharesOf`), the third of eight even shares for `3/8`,
+ * as GitHub's jobs take them, none for `none`, a Windows job's, or
  * undefined, meaning every one, with no share.  Throws for a share there
  * isn't, and when `weight` does: its job then runs every one, so a system's
  * files still all run, some twice.
@@ -311,6 +321,9 @@ export const shareOf = (
 ): ReadonlyArray<string> | undefined => {
   if (shard === undefined) return undefined;
   if (shard === "none") return [];
+  const [, nth, of] = /^([1-9]\d?)\/([1-9]\d?)$/.exec(shard) ?? [];
+  if (Number(nth) <= Number(of))
+    return spread(every, weight, Array<number>(Number(of)).fill(0))[Number(nth) - 1];
   if (shard !== "a" && shard !== "b" && shard !== "c") throw new Error(`no share ${shard}`);
   return sharesOf(every, weight)[shard];
 };
