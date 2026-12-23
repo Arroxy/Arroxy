@@ -6036,11 +6036,11 @@ export const makeTasks = (
         if (e._tag === "lacks") {
           // The file holds less than the offer said, as a direct link's
           // whose codecs its downloader couldn't name.  The file is the
-          // item: the offer becomes what it holds.  A binding kind it lacks
-          // is then asked as at the plan (`missingAsk`), the steps that read
-          // the kind reading it again, the file kept; otherwise it is taken
-          // as served, as it is.  A rework's or an action's file is its
-          // result's own, which no fetch makes: it fails.
+          // item.  A binding kind it lacks is asked as at the plan
+          // (`missingAsk`), the offer becoming what the file holds and the
+          // steps that read the kind reading it again, the file kept;
+          // otherwise it is taken as served, as it is.  A rework's or an
+          // action's file is its result's own, which no fetch makes: it fails.
           const w = yield* workOf(t);
           if (w === undefined || rework || w.source !== undefined)
             return yield* end(t.id, "failed", e.failure);
@@ -6061,19 +6061,28 @@ export const makeTasks = (
           if (made === undefined) return yield* end(t.id, "failed", e.failure);
           const lost = new Set(w.inputs.flatMap((f) => f.parts).filter((p) => !has.includes(p)));
           const asks = w.plan.kind.source !== "automatic" && w.plan.kind.value !== "as_served";
+          // Taken as served with some of what the plan takes, the file is all
+          // there is of it, and its result stays recorded as what the plan
+          // makes: the site goes on offering the rest, so a result of fewer
+          // parts would never be had and its link would download again.  With
+          // none of it, as a music download's silent clip, the plan is made
+          // again from what the file holds.
+          const replans = asks || !has.some((p) => w.plan.parts?.includes(p));
           // One write: an offer trimmed with its steps not yet read again would
           // fail the task `wrong_kind` after a crash.
           yield* sql.withTransaction(
             Effect.gen(function* () {
-              yield* sql`UPDATE tasks_tasks SET offer = ${JSON.stringify(withoutParts(w.offer, lost))}
-                WHERE id = ${t.id} AND epoch = ${t.epoch}`;
-              // The one file is there for what it was fetched for and for what
-              // it holds: else a plan that takes the latter fetches it again.
-              if (w.inputs.length === 1)
-                yield* sql`UPDATE tasks_files
-                  SET parts = ${JSON.stringify([...new Set([...w.inputs[0]!.parts, ...has])])}
-                  WHERE task = ${t.id} AND epoch = ${t.epoch} AND path = ${inWork(t.id, w.inputs[0]!.path)}`;
-              yield* library.narrow(t.id, made, has);
+              if (replans) {
+                yield* sql`UPDATE tasks_tasks SET offer = ${JSON.stringify(withoutParts(w.offer, lost))}
+                  WHERE id = ${t.id} AND epoch = ${t.epoch}`;
+                // The one file is there for what it was fetched for and for what
+                // it holds: else a plan that takes the latter fetches it again.
+                if (w.inputs.length === 1)
+                  yield* sql`UPDATE tasks_files
+                    SET parts = ${JSON.stringify([...new Set([...w.inputs[0]!.parts, ...has])])}
+                    WHERE task = ${t.id} AND epoch = ${t.epoch} AND path = ${inWork(t.id, w.inputs[0]!.path)}`;
+                yield* library.narrow(t.id, made, has);
+              }
               if (asks) {
                 const { begin: _b, fetch: _f, pass: _p, ...steps } = startedSteps(t);
                 yield* sql`UPDATE tasks_tasks SET started_values = ${
@@ -6084,10 +6093,8 @@ export const makeTasks = (
                   WHERE id = ${t.id} AND epoch = ${t.epoch}`;
                 return;
               }
-              // An Automatic kind the file lacks is the plan's own notice to
-              // give, now that the offer says so; as served, the plan finds
-              // nothing amiss.
-              if (w.plan.kind.value === "as_served")
+              // A plan made again gives this notice itself.
+              if (!replans)
                 yield* notice(t.id, t.epoch, "taken_as_served", { kind: w.plan.made ?? "" });
               yield* sql`
                 INSERT INTO tasks_files (task, epoch, step, path, parts, container, complete, arrived)

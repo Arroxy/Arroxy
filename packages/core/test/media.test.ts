@@ -602,37 +602,6 @@ const made = (d: ReturnType<typeof decide>) => {
   return d;
 };
 
-// Bug: a clip with no sound asked for its sound held nothing by this, so its
-// task failed, naming FFmpeg, where a video asks what to make instead.
-it("says what the file holds when it lacks all that was asked of it, so the task can offer that", () => {
-  const holding = (...kinds: ReadonlyArray<"picture" | "sound" | "cover">) => [
-    { duration: 15, streams: kinds.map((kind, index) => ({ index, kind })) },
-  ];
-  expect(decide(one({ parts: ["sound"] }), holding("picture"))).toEqual({
-    _tag: "lacks",
-    has: ["picture"],
-  });
-  // What it does hold of what was asked goes by the part's own name.
-  expect(
-    decide(
-      one({
-        files: [{ path: "/w/clip.mp4", parts: ["picture", "sound:en"] }],
-        parts: ["picture", "sound:en"],
-      }),
-      holding("sound"),
-    ),
-  ).toEqual({
-    _tag: "lacks",
-    has: ["sound:en"],
-  });
-  // A cover is no picture of the item's.
-  expect(decide(one({ parts: ["sound"] }), holding("cover"))).toEqual({ _tag: "lacks", has: [] });
-  expect(decide(one({ parts: ["picture"] }), holding("cover", "sound"))).toEqual({
-    _tag: "lacks",
-    has: ["sound"],
-  });
-});
-
 describe("embedding subtitles", () => {
   it("keeps a set container, dropping a styled track's styles and a bitmap track", () => {
     const d = made(

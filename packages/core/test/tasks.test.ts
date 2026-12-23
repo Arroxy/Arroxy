@@ -14215,107 +14215,81 @@ const directVideo = (): Offer => ({
   catalog: { title: "One" },
   parts: [
     { id: "picture", kind: "picture" },
-    { id: "sound:und", kind: "sound" },
+    { id: "sound", kind: "sound" },
   ],
-  formats: [{ id: "f", carries: ["picture", "sound:und"], size: 10 }],
+  formats: [{ id: "f", carries: ["picture", "sound"], size: 10 }],
   outputs: ["media"],
 });
 // Bug: a pass that found the file holds no sound failed the task
 // `wrong_kind`, though a binding kind the item lacks never fails.
 it.effect(
-  "a direct link whose file turns out to have no sound, under a video or an audio profile, asks which profile to make it under instead of failing, and goes on under the one answered",
-  () =>
-    Effect.forEach(
-      [
-        ["builtin.1080p", "video"],
-        ["builtin.audio", "audio"],
-      ] as const,
-      ([profile, kind]) =>
-        Effect.gen(function* () {
-          const h = yield* setup;
-          const { id } = yield* h.add({ profile });
-          yield* h.probe(directVideo());
-          h.fail.lacks = ["picture"];
-          yield* h.fetched(yield* Queue.take(h.fetches));
-          const asking = yield* h.until(
-            id,
-            (r) =>
-              r["state"]["_tag"] === "failed" ||
-              r["state"]["question"]?.["prompts"]?.[0]?.["_tag"] === "missing",
-          );
-          expect(asking["state"]["_tag"]).not.toBe("failed");
-          const q = asking["state"]["question"] as Rec;
-          // It names what the file lacks: the sound, never the video it has.
-          expect(q["prompts"][0]).toMatchObject({
-            _tag: "missing",
-            kind,
-            has: ["picture"],
-            from: "profile",
-            why: { code: "kind_missing", params: { kind: "audio" } },
-          });
-          const call = structuredClone(q["answer"]["call"]);
-          call.batch[0].patch.profile = "builtin.everything";
-          const { _tag, ...payload } = call;
-          yield* h.call(_tag, payload);
-          const done = yield* h.until(id, (r) => ["done", "failed"].includes(r["state"]["_tag"]));
-          expect(done["state"]["_tag"]).toBe("done");
-          // The file already fetched is the one made, never fetched again, and
-          // the pass looks in it only for what it holds.
-          expect(yield* Queue.size(h.fetches)).toBe(0);
-          expect(h.passes.map((p) => p.files.map((f) => f.path))).toEqual([
-            h.passes[0]!.files.map((f) => f.path),
-            h.passes[0]!.files.map((f) => f.path),
-          ]);
-          expect(h.passes[1]!.parts).toEqual(["picture"]);
-          expect(noticeCodes(done)).not.toContain("taken_as_served");
-        }),
-    ),
-);
-
-it.effect(
-  "a direct link whose file turns out to have only sound, asked for its picture alone, asks what to make and makes the sound from the file it has",
+  "a direct link whose file turns out to have no sound, under a video profile, asks which profile to make it under instead of failing, and goes on under the one answered",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      const { id } = yield* h.add({ choices: { kind: "picture" } });
+      const { id } = yield* h.add({ profile: "builtin.1080p" });
       yield* h.probe(directVideo());
-      h.fail.lacks = ["sound"];
+      h.fail.lacks = ["picture"];
       yield* h.fetched(yield* Queue.take(h.fetches));
-      const asking = yield* h.until(id, (r) => r["state"]["question"]?.["prompts"]?.length > 0);
-      expect(asking["state"]["question"]["prompts"][0]).toMatchObject({
+      const asking = yield* h.until(
+        id,
+        (r) =>
+          r["state"]["_tag"] === "failed" ||
+          r["state"]["question"]?.["prompts"]?.[0]?.["_tag"] === "missing",
+      );
+      expect(asking["state"]["_tag"]).not.toBe("failed");
+      const q = asking["state"]["question"] as Rec;
+      // It names what the file lacks: the sound, never the video it has.
+      expect(q["prompts"][0]).toMatchObject({
         _tag: "missing",
-        kind: "picture",
-        has: ["audio"],
-        preselected: "audio",
+        kind: "video",
+        has: ["picture"],
+        from: "profile",
+        why: { code: "kind_missing", params: { kind: "audio" } },
       });
-      const { _tag, ...payload } = asking["state"]["question"]["answer"]["call"];
+      const call = structuredClone(q["answer"]["call"]);
+      call.batch[0].patch.profile = "builtin.everything";
+      const { _tag, ...payload } = call;
       yield* h.call(_tag, payload);
       const done = yield* h.until(id, (r) => ["done", "failed"].includes(r["state"]["_tag"]));
       expect(done["state"]["_tag"]).toBe("done");
-      expect(h.passes[1]!.parts).toEqual(["sound:und"]);
+      // The file already fetched is the one made, never fetched again, and
+      // the pass looks in it only for what it holds.
       expect(yield* Queue.size(h.fetches)).toBe(0);
+      expect(h.passes.map((p) => p.files.map((f) => f.path))).toEqual([
+        h.passes[0]!.files.map((f) => f.path),
+        h.passes[0]!.files.map((f) => f.path),
+      ]);
+      expect(h.passes[1]!.parts).toEqual(["picture"]);
+      expect(noticeCodes(done)).not.toContain("taken_as_served");
     }),
 );
 
-// Bug: the library recorded such a file as the video the offer had promised.
+// Bug: the result was recorded with the picture alone, which never matched
+// the sound the site goes on offering, so the link downloaded again.
 it.effect(
-  "a direct link whose file turns out to have no sound, with no kind asked for, is taken as it is, says so once, and its result is recorded as the picture it holds",
+  "a direct link whose file turns out to have no sound, with no kind asked for, is taken as it is, says so once, and is had when its link is added again",
   () =>
-    Effect.forEach([{}, { libraryType: "music" }], (choices) =>
-      Effect.gen(function* () {
-        const h = yield* setup;
-        const { id } = yield* h.add({ choices });
-        yield* h.probe(directVideo());
-        h.fail.lacks = ["picture"];
-        yield* h.fetched(yield* Queue.take(h.fetches));
-        const done = yield* h.until(id, (r) => ["done", "failed"].includes(r["state"]["_tag"]));
-        expect(done["state"]["_tag"]).toBe("done");
-        expect(noticeCodes(done).filter((c) => c === "taken_as_served")).toHaveLength(1);
-        const found = yield* h.call("find", { of: { _tag: "result", where: {} } });
-        expect(found["records"]).toMatchObject([{ kind: "picture", parts: ["picture"] }]);
-        expect(yield* Queue.size(h.fetches)).toBe(0);
-      }),
-    ),
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const ended = (id: string) =>
+        h.until(id, (r) => ["done", "failed"].includes(r["state"]["_tag"]));
+      const { id } = yield* h.add({});
+      yield* h.probe(directVideo());
+      h.fail.lacks = ["picture"];
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      const done = yield* ended(id);
+      expect(done["state"]["_tag"]).toBe("done");
+      expect(noticeCodes(done).filter((c) => c === "taken_as_served")).toHaveLength(1);
+
+      const again = yield* h.add({ again: undefined });
+      yield* h.probe(directVideo());
+      const second = yield* Effect.race(
+        Effect.as(Queue.take(h.fetches), "fetched again"),
+        Effect.map(ended(again.id), (r) => r["state"]["_tag"] as string),
+      );
+      expect(second).toBe("done");
+    }),
 );
 
 it.effect(

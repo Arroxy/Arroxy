@@ -1,0 +1,1 @@
+When you ask for audio from a clip that has no sound, Arroxy now asks what to make instead of failing with a message about FFmpeg.
