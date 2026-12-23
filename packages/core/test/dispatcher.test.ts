@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { Clock, Deferred, Effect, Fiber, Queue } from "effect";
+import { Clock, Deferred, Duration, Effect, Fiber, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import {
   type Answer,
@@ -525,5 +525,38 @@ it.effect(
       yield* Deferred.await(later);
       yield* d.offered(step("behind"), "1 minute");
       expect(d.isReady(step("behind"))).toBe(true);
+    }),
+);
+
+// A clock whose sleeps end on whole milliseconds, a fraction early, as
+// Node's timers do.
+const wholeMillis = Effect.map(Clock.clockWith(Effect.succeed), (base): Clock.Clock => ({
+  ...base,
+  sleep: (d) => base.sleep(Duration.millis(Math.max(1, Math.trunc(Duration.toMillis(d))))),
+}));
+
+it.effect(
+  "offers the steps held until one moment in their order, whichever of their timers fires first",
+  () =>
+    Effect.gen(function* () {
+      const clock = yield* wholeMillis;
+      yield* Effect.gen(function* () {
+        const { d, next } = yield* harness();
+        const paced = {
+          turn: "A",
+          lane: "turn" as const,
+          hold: hold(
+            { code: "pacing", params: { site: "s", cap: false } },
+            { until: (yield* now) + 79_300, keys: ["pacing:s"] },
+          ),
+        };
+        yield* d.ready(step("first"), { ...paced, order: 1 });
+        // Set later, its timer is cut shorter and fires first.
+        yield* TestClock.adjust(Duration.micros(18_700n));
+        yield* d.ready(step("second"), { ...paced, order: 2 });
+        yield* TestClock.adjust(Duration.micros(60_000n));
+        yield* TestClock.adjust("2 millis");
+        expect(yield* next(2)).toEqual(["first", "second"]);
+      }).pipe(Effect.provideService(Clock.Clock, clock));
     }),
 );

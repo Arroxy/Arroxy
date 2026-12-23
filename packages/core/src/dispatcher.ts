@@ -41,9 +41,8 @@
 // the wall clock moved; a gap of more than `JUMP` is either.  Why: a hold's
 // timer runs on the monotonic clock, which stands still while the computer
 // sleeps and never follows the wall clock's steps, so without it a step
-// would wait past its hold's time after a sleep, and forever after the
-// clock stepped back, since its timer fires before its time and nothing
-// arms it again.  Electron's power events can't tell the daemon, which
+// would wait past its hold's time after a sleep, and as much longer as the
+// clock stepped back.  Electron's power events can't tell the daemon, which
 // runs without the shell, and miss a clock set by hand.
 //
 // An offer may answer that its owner works on the step elsewhere (`wait`),
@@ -634,13 +633,20 @@ export const makeDispatcher = Effect.fn(function* (
         const wait = Math.max(0, h.until - (yield* now));
         // Its own fiber yields, though readied where yielding is off, as
         // Tasks readies new tasks.
-        // The timer runs on the monotonic clock and may fire a hair before
-        // the wall clock reads the hold's time, so the step is marked due
-        // instead of leaving the pass to compare the wall clock, which would
-        // skip it with nothing left to arm again.
+        // A timer may fire a hair before the wall clock reads the hold's
+        // time, so it then sleeps what is left.  Why: many steps wait for one
+        // moment, as for a site's spacing, and a step offered a hair early
+        // is offered alone, so it would start ahead of those ordered before
+        // it.  The step is marked due rather than left to the pass's own
+        // reading of the clock, which may have been set back since, with
+        // nothing left to arm again.
+        const rest = Effect.map(now, (at) => Math.ceil(h.until! - at));
         e.timer = yield* Effect.forkDetach(
           Effect.andThen(
-            Effect.sleep(Duration.micros(BigInt(Math.ceil(wait)))),
+            Effect.gen(function* () {
+              for (let us = Math.ceil(wait); us > 0; us = yield* rest)
+                yield* Effect.sleep(Duration.micros(BigInt(us)));
+            }),
             Effect.suspend(() => {
               e.again = true;
               running?.place(e);

@@ -1,0 +1,1 @@
+Downloads from one site start in your list's order. A later video no longer goes ahead of an earlier one while they wait for that site's turn.
