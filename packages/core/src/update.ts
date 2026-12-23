@@ -10,9 +10,8 @@
 // AppImage in a folder the user can write and a Developer ID-signed macOS
 // bundle moved out of its disk image update from the app, while they have
 // the file to update from.  An AppImage needs its folder writable, since
-// the updater deletes the file and moves the new one into its folder, so
-// in a folder the user can't write, such as `/opt`, Restart would fail with
-// the old file untouched.  A signed bundle with the file still on its disk
+// the new file is put beside the old one and takes its name, so in a folder
+// the user can't write, such as `/opt`, Install would fail.  A signed bundle with the file still on its disk
 // image or translocated gets the steps to move Arroxy into Applications,
 // with the download link beside it for clients that predate the move,
 // since the updater can't replace a read-only volume.  Scoop's install and

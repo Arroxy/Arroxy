@@ -71,8 +71,9 @@ export type Install =
 
 /**
  * Whether the user may replace `file` where it lies, which an AppImage's
- * update needs: electron-updater deletes the file, then moves the new one
- * into its folder, so it is the folder that must be writable, not the file.
+ * update needs: the new file is put beside it and takes its name
+ * (packages/shell/src/appImageUpdater.ts), so it is the folder that must be
+ * writable, not the file.
  */
 export const canReplaceFile = (file: string): boolean => {
   try {

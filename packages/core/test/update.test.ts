@@ -233,8 +233,8 @@ it.effect(
           fromApp,
         ],
         ["an AppImage", { platform: "linux" }, fromApp],
-        // The updater deletes the AppImage and moves the new one into its
-        // folder, so in a folder the user can't write Restart would fail.
+        // The new AppImage is put in the old one's folder, so in a folder the
+        // user can't write Install would fail.
         [
           "an AppImage in a folder the user can't write",
           { platform: "linux", replaceable: false },

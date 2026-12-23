@@ -83,6 +83,7 @@ import { type Holdable, sessionEnd } from "./sessionEnd.ts";
 import { SESSION_MODULE, shutdownBlocker } from "./sessionBlock.ts";
 import { quitLosses } from "./stopLosses.ts";
 import { commandArgs, runCommand } from "./appImageCommand.ts";
+import { appImageUpdater, clearBeside, openAppImage } from "./appImageUpdater.ts";
 import { clearUpdaterCache, makeUpdater, type Updater } from "./updater.ts";
 import {
   answerMembers,
@@ -195,8 +196,10 @@ app.setPath("userData", appFolder(dataFolder));
 app.setName(PRODUCT_NAME);
 // Windows shows notifications under the installer's app id.
 if (process.platform === "win32") app.setAppUserModelId(APP_ID);
+// The AppImage file this app runs from, if it does.
+const appImage = appImageFile(process.env, process.execPath);
 // Before Electron loads its libnotify, at the first notification.
-if (appImageFile(process.env, process.execPath) !== undefined) preferSystemLibnotify();
+if (appImage !== undefined) preferSystemLibnotify();
 registerScheme();
 const look = chromiumLook(app);
 
@@ -331,10 +334,12 @@ const quit = async (ask = true, install = false) => {
   // A started installer ends the app, so past here none started and the
   // daemon is gone.
   console.error("The update wasn't installed:", await failed);
-  // On macOS nothing touched the app: it opens again, its window too, and
-  // offers the update again.
-  if (process.platform === "darwin")
-    app.relaunch({ args: process.argv.slice(1).filter((a) => a !== HIDDEN) });
+  // On macOS nothing touched the app, and an AppImage whose update couldn't
+  // take its place is whole: it opens again, its window too, and offers the
+  // update again.
+  const args = process.argv.slice(1).filter((a) => a !== HIDDEN);
+  if (appImage !== undefined) openAppImage(appImage, args);
+  else if (process.platform === "darwin") app.relaunch({ args });
   app.exit(0);
 };
 
@@ -530,8 +535,10 @@ let cacheCleared: Promise<void> = Promise.resolve();
 // electron-updater's updater is made at the first Install, never at the
 // app's start: nothing about updates can keep the app from starting.
 let updater: Updater | undefined;
+const ownUpdater = () =>
+  appImage === undefined ? electronUpdater.autoUpdater : appImageUpdater(appImage);
 const updaterNow = () =>
-  (updater ??= makeUpdater(electronUpdater.autoUpdater, {
+  (updater ??= makeUpdater(ownUpdater(), {
     latest: () => typedQueue,
     onRecord: (f) => (queueWatchers.add(f), () => void queueWatchers.delete(f)),
     read: async () => {
@@ -765,7 +772,10 @@ const main = async () => {
     return app.exit(0);
   }
   if (app.isPackaged)
-    cacheCleared = clearUpdaterCache(path.join(process.resourcesPath, "app-update.yml"));
+    cacheCleared = Promise.all([
+      clearUpdaterCache(path.join(process.resourcesPath, "app-update.yml")),
+      appImage === undefined ? undefined : clearBeside(appImage).catch(() => {}),
+    ]).then(() => {});
   app.on("second-instance", (_e, argv, _cwd, data) => {
     const retry = (data as { readonly retry?: boolean } | null)?.retry === true;
     if (!quitting && !retry && !argv.includes(HIDDEN)) show();
