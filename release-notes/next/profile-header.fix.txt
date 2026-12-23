@@ -1,0 +1,1 @@
+A profile's page now shows Use for new downloads under its description, and saving its values to your defaults can be undone.

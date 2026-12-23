@@ -825,6 +825,9 @@
     "makeValueDefault": "Imposta {value} come predefinito",
     "makeDefaultHint": "Imposta questo valore come predefinito per ogni download",
     "makeDefaults": "Impostale come predefinite",
+    "makeTheseDefaults": "{count, plural, one {Imposta questa opzione come predefinita} many {Imposta # di opzioni come predefinite} other {Imposta queste # opzioni come predefinite}}",
+    "makeTheseDefaultsHint": "{choices}. I profili che non impostano valori propri useranno questi.",
+    "madeTheseDefaults": "Salvato nelle tue opzioni predefinite: {choices}",
     "madeDefault": "Salvato nelle tue opzioni predefinite",
     "useMyDefault": "Segui le tue opzioni predefinite",
     "useMyDefaultHint": "Usa le tue opzioni predefinite al posto del valore integrato in questo profilo",
@@ -832,7 +835,6 @@
     "followsDefaultsValue": "Segue le tue opzioni predefinite: {value}",
     "backToBuiltIn": "Torna al valore integrato",
     "backToBuiltInHint": "Usa di nuovo il valore integrato in questo profilo",
-    "differFromDefaults": "{count, plural, one {# opzione qui è diversa} many {# di opzioni qui sono diverse} other {# opzioni qui sono diverse}} dalle tue opzioni predefinite.",
     "profileSets": "{profile} imposta un valore proprio: {value}",
     "profileSetsRow": "{profile} imposta un valore proprio",
     "stays": {

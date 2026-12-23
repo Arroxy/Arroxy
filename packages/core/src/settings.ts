@@ -1587,7 +1587,7 @@ export const makeSettings = (
       // guard against a caller inside the core.
       const fromProfile = (p["copyOf"] as Obj | undefined)?.["profile"];
       let copied = item.copied;
-      let gives: { readonly key: string; readonly choices: Obj } | undefined;
+      let gives: { readonly key: string; readonly choices: Obj; readonly before: Obj } | undefined;
       if (typeof fromProfile === "string" && type === undefined) {
         const now = yield* profileNow(fromProfile);
         if (now === undefined || now.removed !== undefined) {
@@ -1606,7 +1606,7 @@ export const makeSettings = (
           );
         }
         const omit = new Set(((p["copyOf"] as Obj)["omit"] as ReadonlyArray<string>) ?? []);
-        const user = (yield* latestVersion(profileLayerKey(fromProfile)))?.choices ?? {};
+        const user = yield* choicesNow(profileLayerKey(fromProfile));
         const rows = (yield* defaultRows(now, user)).filter((x) => !omit.has(x.choice));
         copied = Object.fromEntries(rows.map((x) => [x.choice, x.after]));
         const given = rows.filter((x) => !x.stays);
@@ -1614,6 +1614,7 @@ export const makeSettings = (
           gives = {
             key: fromProfile,
             choices: Object.fromEntries(given.map((x) => [x.choice, x.unset])),
+            before: Object.fromEntries(given.map((x) => [x.choice, user[x.choice] ?? null])),
           };
       } else if (p["copyOf"] !== undefined && (item.copied === undefined || type !== undefined))
         return refused(ref, skipOf("not_built", ref, {}, ["patch", "copyOf"]), revision);
@@ -1632,6 +1633,7 @@ export const makeSettings = (
       for (const choice of Object.keys(gives?.choices ?? {}))
         changed.push(["copyOf", "profile", choice]);
       let version: number | undefined;
+      let restored: Obj | undefined;
       if (!o.dryRun) {
         yield* upsertLayer(key, {
           name: null,
@@ -1645,12 +1647,11 @@ export const makeSettings = (
         version = yield* addVersion(key, after, o.at);
         if (item.copied !== undefined && item.saved !== undefined) yield* item.saved.mark(version);
         // The profile gives up what your defaults now hold for it.
-        if (gives !== undefined)
-          yield* writeProfile(
-            { ref: { _tag: "profile", key: gives.key }, patch: { choices: gives.choices } },
-            o,
-            changes,
-          );
+        if (gives !== undefined) {
+          const ref = profileRef(gives.key);
+          const gave = yield* writeProfile({ ref, patch: { choices: gives.choices } }, o, changes);
+          restored = { ref, patch: { choices: gives.before }, revision: gave["revision"] };
+        }
         changes.push({ type: "defaults", key: type ?? "" });
         // Your defaults' folder answers where downloads go (first-start.ts).
         if (type === undefined && changed.some((c) => c[0] === "choices" && c[1] === "folder"))
@@ -1660,20 +1661,26 @@ export const makeSettings = (
         for (const p of yield* allProfiles) changes.push({ type: "profile", key: p.key });
       }
       // Its Undo: your defaults as they were, guarded by the revision this
-      // write made, and each choice it handed over the download's own again.
+      // write made, and each choice it handed over the download's own again,
+      // or the profile's.  A profile's goes back with your defaults or not at
+      // all, since either alone would lose or double the value.
       const undo =
-        item.copied !== undefined && version !== undefined
+        copied !== undefined && version !== undefined
           ? [
               actionOf(
                 "undo",
-                editCall([
-                  {
-                    ref,
-                    patch: { choices: inverse(after, before) },
-                    revision: String(revision + 1),
-                  },
-                  ...(item.saved?.undo(version) ?? []),
-                ]),
+                editCall(
+                  [
+                    {
+                      ref,
+                      patch: { choices: inverse(after, before) },
+                      revision: String(revision + 1),
+                    },
+                    ...(restored === undefined ? [] : [restored]),
+                    ...(item.saved?.undo(version) ?? []),
+                  ],
+                  restored !== undefined,
+                ),
               ),
             ]
           : [];
@@ -2359,13 +2366,13 @@ export const makeSettings = (
 
   // Make this your default on a profile's record: one action per row the
   // profile gives (its own or a built-in's) that your defaults don't hold
-  // already, then one for all rows when there are two or more.  Each is an
-  // atomic call of two items: your defaults take the value and the profile
-  // unsets it.  No marker is needed, profiles being versioned, and it has
-  // no Undo, as a profile's other edits have none.  Where a library type's
-  // defaults read another value for the choice, unsetting it in the profile
-  // would change what that type reads, so the profile keeps its value
-  // (`stays`) and only your defaults take it.
+  // already, then one for all rows when there are two or more.  Each is one
+  // item on your defaults, which take the values from the profile as the core
+  // writes it, and the profile unsets them in the same write; the report's
+  // Undo gives both back, or neither.  No marker is needed, profiles being
+  // versioned.  Where a library type's defaults read another value for the
+  // choice, unsetting it in the profile would change what that type reads, so
+  // the profile keeps its value (`stays`) and only your defaults take it.
   // Every choice's key, which a row's own Make this your default leaves out
   // but its own.
   const choiceKeys = Object.keys(choiceMessages);

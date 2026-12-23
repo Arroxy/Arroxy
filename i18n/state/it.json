@@ -16537,16 +16537,6 @@
       "review": "ok",
       "meaning": "6f08594eb1522d0d"
     },
-    "choices.differFromDefaults": {
-      "hash": "8419b7f5693d6139",
-      "meaning": "72d028372bd59d33",
-      "terms": {
-        "choice": "opzione"
-      },
-      "review": "ok",
-      "back": "{count, plural, one {# option here is different} many {# options here are different} other {# options here are different}} from your default options.",
-      "polished": true
-    },
     "choices.profileSets": {
       "hash": "6e7a7aa9a8ed54e0",
       "review": "ok",
@@ -18307,7 +18297,7 @@
       "meaning": "c1876b2aef56ea1a"
     },
     "profiles.makeActive": {
-      "hash": "c21569403ac4c03e",
+      "hash": "a909837bffcca745",
       "terms": {
         "download": "download"
       },
@@ -25900,6 +25890,30 @@
       },
       "review": "ok",
       "back": "Your cookies from Explore were transferred."
+    },
+    "choices.makeTheseDefaults": {
+      "hash": "05bfd64e87efcf8a",
+      "meaning": "902a4fd8b068b401",
+      "terms": {
+        "choice": "opzione"
+      },
+      "review": "ok",
+      "back": "{count, plural, one {Set this option as the default} many {Set # options as defaults} other {Set these # options as defaults}}"
+    },
+    "choices.makeTheseDefaultsHint": {
+      "hash": "4408b0814e397cc3",
+      "meaning": "75d3e6042330730a",
+      "terms": {
+        "profile": "profilo"
+      },
+      "review": "ok",
+      "back": "{choices}. Profiles that set no values of their own will use these."
+    },
+    "choices.madeTheseDefaults": {
+      "hash": "4ba630e9c143edb3",
+      "meaning": "b54443abad37bc34",
+      "review": "ok",
+      "back": "Saved in your default options: {choices}"
     },
     "done.sortLabel": {
       "hash": "bbb5b3d22d5d261b",

@@ -825,6 +825,9 @@
     "makeValueDefault": "Definir {value} como seu padrão",
     "makeDefaultHint": "Usar este valor em todos os downloads, salvando-o nos seus padrões",
     "makeDefaults": "Definir como seus padrões",
+    "makeTheseDefaults": "{count, plural, =1 {Definir esta opção como padrão} one {Definir # opção como padrão} many {Definir # de opções como padrão} other {Definir estas # opções como padrão}}",
+    "makeTheseDefaultsHint": "{choices}. Os perfis que não definem valores próprios vão usar estes.",
+    "madeTheseDefaults": "Salvo nos seus padrões: {choices}",
     "madeDefault": "Salvo nos seus padrões",
     "useMyDefault": "Seguir seus padrões",
     "useMyDefaultHint": "Usar seus padrões no lugar do valor definido neste perfil",
@@ -832,7 +835,6 @@
     "followsDefaultsValue": "Segue seus padrões: {value}",
     "backToBuiltIn": "Voltar ao original",
     "backToBuiltInHint": "Usar novamente o valor embutido neste perfil",
-    "differFromDefaults": "{count, plural, =1 {# opção aqui difere} one {# opções aqui diferem} many {# de opções aqui diferem} other {# opções aqui diferem}} dos seus padrões.",
     "profileSets": "{profile} define seu próprio valor: {value}",
     "profileSetsRow": "{profile} define seu próprio valor",
     "stays": {

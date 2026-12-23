@@ -825,6 +825,9 @@
     "makeValueDefault": "Guardar {value} como predeterminado",
     "makeDefaultHint": "Usar este valor en todas las descargas, como uno de tus valores predeterminados",
     "makeDefaults": "Guardarlos como predeterminados",
+    "makeTheseDefaults": "{count, plural, one {Establecer esta opción como predeterminada} many {Establecer # de opciones como predeterminadas} other {Establecer estas # opciones como predeterminadas}}",
+    "makeTheseDefaultsHint": "{choices}. Los perfiles que no tengan valores propios usarán estos.",
+    "madeTheseDefaults": "Guardado en tus valores predeterminados: {choices}",
     "madeDefault": "Guardado en tus valores predeterminados",
     "useMyDefault": "Seguir tus valores predeterminados",
     "useMyDefaultHint": "Usar tus valores predeterminados en lugar del valor integrado en este perfil",
@@ -832,7 +835,6 @@
     "followsDefaultsValue": "Sigue tus valores predeterminados: {value}",
     "backToBuiltIn": "Volver al valor integrado",
     "backToBuiltInHint": "Usar de nuevo el valor integrado en este perfil",
-    "differFromDefaults": "{count, plural, one {# opción aquí difiere} many {# de opciones aquí difieren} other {# opciones aquí difieren}} de tus valores predeterminados.",
     "profileSets": "{profile} fija el suyo: {value}",
     "profileSetsRow": "{profile} fija el suyo",
     "stays": {

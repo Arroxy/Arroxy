@@ -825,6 +825,9 @@
     "makeValueDefault": "{value} als Standard festlegen",
     "makeDefaultHint": "Diesen Wert aus Ihren Standardwerten für jeden Download verwenden",
     "makeDefaults": "Als Standardwerte festlegen",
+    "makeTheseDefaults": "{count, plural, one {Diese Option als Standard festlegen} other {Diese # Optionen als Standard festlegen}}",
+    "makeTheseDefaultsHint": "{choices}. Profile, die keine eigenen Werte festlegen, verwenden diese.",
+    "madeTheseDefaults": "Als Standard gespeichert: {choices}",
     "madeDefault": "Als Ihr Standardwert gespeichert",
     "useMyDefault": "Ihre Standardwerte verwenden",
     "useMyDefaultHint": "Ihre Standardwerte statt des in diesem Profil integrierten Werts verwenden",
@@ -832,7 +835,6 @@
     "followsDefaultsValue": "Verwendet Ihre Standardwerte: {value}",
     "backToBuiltIn": "Integrierten Wert wiederherstellen",
     "backToBuiltInHint": "Den in diesem Profil integrierten Wert wieder verwenden",
-    "differFromDefaults": "{count, plural, one {# Option weicht} other {# Optionen weichen}} hier von Ihren Standardwerten ab.",
     "profileSets": "{profile} legt einen eigenen Wert fest: {value}",
     "profileSetsRow": "{profile} legt einen eigenen Wert fest",
     "stays": {

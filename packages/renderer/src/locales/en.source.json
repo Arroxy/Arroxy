@@ -2989,6 +2989,18 @@
       "text": "Make them your defaults",
       "note": "Button that saves several changed options at once as the person's defaults."
     },
+    "makeTheseDefaults": {
+      "text": "{count, plural, one {Make this choice your default} other {Make these # choices your defaults}}",
+      "note": "Button on a profile's page that saves the values this profile sets as the person's defaults, for every profile that sets none of its own. {count} is how many options it saves, always 2 or more."
+    },
+    "makeTheseDefaultsHint": {
+      "text": "{choices}. Profiles that don't set their own will use these values.",
+      "note": "Tooltip of the button that saves a profile's values as the person's defaults. {choices} is a list of the options' names, such as “Highest quality and Video codec”."
+    },
+    "madeTheseDefaults": {
+      "text": "Saved to your defaults: {choices}",
+      "note": "Brief confirmation, with an Undo button, after a profile's values were saved as the person's defaults. {choices} is a list of the options' names."
+    },
     "madeDefault": {
       "text": "Saved to your defaults",
       "note": "Brief confirmation shown after a value was saved as the person's default."
@@ -3016,10 +3028,6 @@
     "backToBuiltInHint": {
       "text": "Use the value built into this profile again",
       "note": "Tooltip for the back-to-built-in button. The value built into the profile applies again."
-    },
-    "differFromDefaults": {
-      "text": "{count, plural, one {# choice here differs} other {# choices here differ}} from your defaults.",
-      "note": "Sentence noting how many options in this profile or download differ from the person's defaults. {count} is that number; it begins the sentence."
     },
     "profileSets": {
       "text": "{profile} sets its own: {value}",
@@ -4223,7 +4231,7 @@
     },
     "makeActive": {
       "text": "Use for new downloads",
-      "note": "Menu item that makes this profile the one used for new downloads."
+      "note": "Button that makes this profile the one used for new downloads."
     },
     "modified": {
       "text": "Has your changes to Arroxy's own profile",

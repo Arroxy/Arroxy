@@ -825,6 +825,9 @@
     "makeValueDefault": "將 {value} 設為您的預設值",
     "makeDefaultHint": "將此值設為所有下載的預設值",
     "makeDefaults": "設為您的預設值",
+    "makeTheseDefaults": "{count, plural, other {將這 # 個選項設為您的預設值}}",
+    "makeTheseDefaultsHint": "{choices}。未自行設定這些選項的預設集會使用這些值。",
+    "madeTheseDefaults": "已儲存至您的預設值：{choices}",
     "madeDefault": "已儲存至您的預設值",
     "useMyDefault": "依照您的預設值",
     "useMyDefaultHint": "改用您的預設值，而非此預設集內建的值",
@@ -832,7 +835,6 @@
     "followsDefaultsValue": "依照您的預設值：{value}",
     "backToBuiltIn": "恢復內建值",
     "backToBuiltInHint": "重新使用此預設集內建的值",
-    "differFromDefaults": "{count, plural, other {這裡有 # 個選項}}與您的預設值不同。",
     "profileSets": "「{profile}」有自己的設定：{value}",
     "profileSetsRow": "「{profile}」有自己的設定",
     "stays": {

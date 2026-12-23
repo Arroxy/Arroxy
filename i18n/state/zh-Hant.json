@@ -17885,15 +17885,6 @@
       "review": "ok",
       "back": "Use the value built into this profile again"
     },
-    "choices.differFromDefaults": {
-      "hash": "8419b7f5693d6139",
-      "meaning": "72d028372bd59d33",
-      "terms": {
-        "choice": "選項"
-      },
-      "review": "ok",
-      "back": "# choices here are different from your defaults."
-    },
     "choices.profileSets": {
       "hash": "6e7a7aa9a8ed54e0",
       "meaning": "c5e37408feb81f5d",
@@ -19923,7 +19914,7 @@
       "back": "Used for new downloads"
     },
     "profiles.makeActive": {
-      "hash": "c21569403ac4c03e",
+      "hash": "a909837bffcca745",
       "meaning": "613274faab7a6b91",
       "terms": {
         "download": "下載"
@@ -27594,6 +27585,30 @@
       },
       "review": "ok",
       "back": "Your cookies in Explore have migrated."
+    },
+    "choices.makeTheseDefaults": {
+      "hash": "05bfd64e87efcf8a",
+      "meaning": "902a4fd8b068b401",
+      "terms": {
+        "choice": "選項"
+      },
+      "review": "ok",
+      "back": "{count, plural, other {Set these # options as your default values}}"
+    },
+    "choices.makeTheseDefaultsHint": {
+      "hash": "4408b0814e397cc3",
+      "meaning": "75d3e6042330730a",
+      "terms": {
+        "profile": "預設集"
+      },
+      "review": "ok",
+      "back": "{choices}. Profiles that have not configured these options themselves will use these values."
+    },
+    "choices.madeTheseDefaults": {
+      "hash": "4ba630e9c143edb3",
+      "meaning": "b54443abad37bc34",
+      "review": "ok",
+      "back": "Saved to your default values: {choices}"
     },
     "done.sortLabel": {
       "hash": "bbb5b3d22d5d261b",

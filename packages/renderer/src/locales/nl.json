@@ -825,6 +825,9 @@
     "makeValueDefault": "{value} als standaard instellen",
     "makeDefaultHint": "Deze waarde als standaard instellen, zodat elke download die waarde gebruikt",
     "makeDefaults": "Allemaal als standaard instellen",
+    "makeTheseDefaults": "{count, plural, one {Deze keuze als standaard instellen} other {Deze # keuzes als standaard instellen}}",
+    "makeTheseDefaultsHint": "{choices}. Profielen die zelf geen waarden instellen, gebruiken deze.",
+    "madeTheseDefaults": "Opgeslagen in je standaardinstellingen: {choices}",
     "madeDefault": "Opgeslagen in je standaardinstellingen",
     "useMyDefault": "Je standaardinstellingen volgen",
     "useMyDefaultHint": "Je standaardinstellingen voorrang geven boven de waarde die in dit profiel is ingebouwd",
@@ -832,7 +835,6 @@
     "followsDefaultsValue": "Volgt je standaardinstellingen: {value}",
     "backToBuiltIn": "Ingebouwde waarde terugzetten",
     "backToBuiltInHint": "De ingebouwde waarde van dit profiel weer gebruiken",
-    "differFromDefaults": "{count, plural, one {# keuze hier wijkt} other {# keuzes hier wijken}} af van je standaardinstellingen.",
     "profileSets": "{profile} stelt een eigen waarde in: {value}",
     "profileSetsRow": "{profile} stelt een eigen waarde in",
     "stays": {

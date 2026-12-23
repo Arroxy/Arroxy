@@ -825,6 +825,9 @@
     "makeValueDefault": "{value}を既定値にする",
     "makeDefaultHint": "この値を既定値に保存し、すべてのダウンロードで使用します",
     "makeDefaults": "これらを既定値にする",
+    "makeTheseDefaults": "{count, plural, other {この # 個の設定項目を既定値にする}}",
+    "makeTheseDefaultsHint": "{choices}。独自の値を設定していないプロファイルでは、これらの値が使用されます。",
+    "madeTheseDefaults": "既定値に保存しました：{choices}",
     "madeDefault": "既定値に保存しました",
     "useMyDefault": "既定値に従う",
     "useMyDefaultHint": "このプロファイルに組み込まれた値の代わりに既定値を使用します",
@@ -832,7 +835,6 @@
     "followsDefaultsValue": "あなたの既定値を使用中：{value}",
     "backToBuiltIn": "組み込みの値に戻す",
     "backToBuiltInHint": "このプロファイルに組み込まれた値を再び使用します",
-    "differFromDefaults": "ここでは{count, plural, other {#個の設定項目}}が既定値と異なります。",
     "profileSets": "{profile}が独自の値を設定しています：{value}",
     "profileSetsRow": "{profile}が独自の値を設定しています",
     "stays": {

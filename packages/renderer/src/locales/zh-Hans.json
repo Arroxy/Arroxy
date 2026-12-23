@@ -825,6 +825,9 @@
     "makeValueDefault": "将 {value} 设为默认",
     "makeDefaultHint": "在你的默认设置中使用此值，应用于每项下载",
     "makeDefaults": "全部设为默认",
+    "makeTheseDefaults": "{count, plural, other {将这 # 个选项设为默认}}",
+    "makeTheseDefaultsHint": "{choices}。未自行设置这些选项的预设将使用这些值。",
+    "madeTheseDefaults": "已保存到默认设置：{choices}",
     "madeDefault": "已保存到默认设置",
     "useMyDefault": "跟随默认设置",
     "useMyDefaultHint": "改用你的默认设置，而不是此预设内置的值",
@@ -832,7 +835,6 @@
     "followsDefaultsValue": "跟随默认设置：{value}",
     "backToBuiltIn": "恢复内置值",
     "backToBuiltInHint": "重新使用此预设内置的值",
-    "differFromDefaults": "{count, plural, other {此处有 # 个选项}}与你的默认设置不同。",
     "profileSets": "{profile} 自行设定：{value}",
     "profileSetsRow": "{profile} 自行设定",
     "stays": {

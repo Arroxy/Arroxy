@@ -196,7 +196,11 @@ test("a built-in's row offers Make this your default, which gives your defaults 
   await row.getByRole("button", { name: "Make 1080p your default" }).click();
   // Your defaults hold 1080p now, and the profile gives way to them.
   await expect(row).toContainText("Follows your defaults: 1080p");
-  await expect(row.getByRole("button", { name: "Make 1080p your default" })).toHaveCount(0);
+  await expect(make).toHaveCount(0);
+  await expect(p.getByText("Saved to your defaults")).toBeVisible();
+  await p.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(row).toContainText("Built into 1080p video");
+  await expect(make).toBeVisible();
 });
 
 test("a built-in's row whose value is No limit offers Make this your default, naming no value", async () => {
@@ -656,19 +660,15 @@ test("a new device starts on 1080p video; after Use for new downloads on another
   await list.getByRole("option", { name: /^720p video/ }).click();
   const using = list.getByRole("option", { selected: true });
   const name = (await using.locator("bdi").textContent())!;
-  expect(await p.getByRole("button", { name: "Use for new downloads" }).count()).toBe(0);
   // The name's column: the heading, then what it is and whether new downloads use it.
   const header = p.locator("h2").locator("xpath=../..");
   await expect(header).not.toContainText("Used for new downloads");
-  await p.getByRole("button", { name: "More for this profile" }).click();
-  // The menu's first item, shown only while the profile isn't in use.
-  await expect(p.getByRole("menuitem").first()).toHaveText("Use for new downloads");
-  await p.getByRole("menuitem", { name: "Use for new downloads" }).click();
+  // In the header, only while the profile isn't in use.
+  const use = p.getByRole("button", { name: "Use for new downloads" });
+  await use.click();
   await using.getByRole("img", { name: "Used for new downloads" }).waitFor();
   await expect(header).toContainText("Used for new downloads");
-  await p.getByRole("button", { name: "More for this profile" }).click();
-  await expect(p.getByRole("menuitem", { name: "Use for new downloads" })).toHaveCount(0);
-  await p.keyboard.press("Escape");
+  await expect(use).toHaveCount(0);
   // The list is one tab stop, on the row shown.
   await tabTo(p, using, "the profile shown");
   await expect(p.locator("[data-slot=tooltip-content][data-open]")).toHaveText(

@@ -824,6 +824,9 @@
     "makeValueDefault": "Make {value} your default",
     "makeDefaultHint": "Use this value for every download, from your defaults",
     "makeDefaults": "Make them your defaults",
+    "makeTheseDefaults": "{count, plural, one {Make this choice your default} other {Make these # choices your defaults}}",
+    "makeTheseDefaultsHint": "{choices}. Profiles that don't set their own will use these values.",
+    "madeTheseDefaults": "Saved to your defaults: {choices}",
     "madeDefault": "Saved to your defaults",
     "useMyDefault": "Follow your defaults",
     "useMyDefaultHint": "Give way to your defaults instead of the value built into this profile",
@@ -831,7 +834,6 @@
     "followsDefaultsValue": "Follows your defaults: {value}",
     "backToBuiltIn": "Back to built in",
     "backToBuiltInHint": "Use the value built into this profile again",
-    "differFromDefaults": "{count, plural, one {# choice here differs} other {# choices here differ}} from your defaults.",
     "profileSets": "{profile} sets its own: {value}",
     "profileSetsRow": "{profile} sets its own",
     "stays": {

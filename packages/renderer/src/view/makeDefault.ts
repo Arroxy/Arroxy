@@ -1,7 +1,8 @@
 // Make this your default as a row's own button: a profile's record has
 // one action per row, a download's has one action with every row and an
 // `omit` slot, so a row's button sends it with every other row left out.
-import { type Action, useStore } from "@/store";
+import { type Action, type Toast, useStore } from "@/store";
+import { type Answered, unsavedIn, unsavedToast } from "./refused";
 import { useAct } from "./action";
 import { saveFills, slotOf } from "./slots";
 
@@ -31,6 +32,31 @@ const staysOf = (a: Action, key: string) => (a.changes ?? []).find((c) => c.choi
 const afterOf = (a: Action, key: string) => (a.changes ?? []).find((c) => c.choice === key)?.after;
 
 /**
+ * The toast once a save was answered: `said`, with what its report offers
+ * next, such as Undo, or why the core refused it.
+ */
+export const savedToast = (
+  r: Reported | undefined,
+  said: Pick<Toast, "key" | "values">,
+): Omit<Toast, "id"> => {
+  const no = unsavedIn(r);
+  return no
+    ? unsavedToast(no)
+    : { ...said, actions: (r?.results ?? []).flatMap((q) => q.actions ?? []) };
+};
+type Reported = {
+  readonly results: ReadonlyArray<
+    Answered["results"][number] & { readonly actions?: ReadonlyArray<Action> | undefined }
+  >;
+};
+
+/** The choices a report says your defaults took. */
+export const takenIn = (r: {
+  readonly results: ReadonlyArray<{ readonly changed: ReadonlyArray<ReadonlyArray<unknown>> }>;
+}): ReadonlyArray<string> =>
+  r.results.flatMap((q) => q.changed.flatMap((p) => (p[0] === "choices" ? [String(p[1])] : [])));
+
+/**
  * For each choice, what its Make this your default button does, or nothing
  * where the actions offer none for it.
  */
@@ -42,7 +68,11 @@ export function useMakeDefault(actions: ReadonlyArray<Action> | undefined) {
     const own = all.find((a) => choiceOf(a) === key);
     if (own)
       return {
-        run: () => void act(own),
+        // `act` has said why where it was refused.
+        run: () =>
+          void act(own).then((r) => {
+            if (r && !unsavedIn(r)) s.toast(savedToast(r, { key: "choices.madeDefault" }));
+          }),
         after: afterOf(own, key),
         stays: staysOf(own, key),
       };
@@ -54,11 +84,7 @@ export function useMakeDefault(actions: ReadonlyArray<Action> | undefined) {
     return {
       run: () =>
         void s.send(whole, saveFills(whole, { omit })).then(
-          (r) =>
-            s.toast({
-              key: "choices.madeDefault",
-              actions: (r?.results ?? []).flatMap((q) => q.actions ?? []),
-            }),
+          (r) => s.toast(savedToast(r, { key: "choices.madeDefault" })),
           () => s.toast({ key: "save.failed" }),
         ),
       after: afterOf(whole, key),

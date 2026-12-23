@@ -15864,14 +15864,6 @@
       "review": "ok",
       "meaning": "6f08594eb1522d0d"
     },
-    "choices.differFromDefaults": {
-      "hash": "8419b7f5693d6139",
-      "terms": {
-        "choice": "設定項目"
-      },
-      "review": "ok",
-      "meaning": "72d028372bd59d33"
-    },
     "choices.profileSets": {
       "hash": "6e7a7aa9a8ed54e0",
       "review": "ok",
@@ -17566,7 +17558,7 @@
       "meaning": "c1876b2aef56ea1a"
     },
     "profiles.makeActive": {
-      "hash": "c21569403ac4c03e",
+      "hash": "a909837bffcca745",
       "terms": {
         "download": "ダウンロード"
       },
@@ -25241,6 +25233,31 @@
       },
       "review": "ok",
       "back": "Explore cookies were carried over."
+    },
+    "choices.makeTheseDefaults": {
+      "hash": "05bfd64e87efcf8a",
+      "meaning": "902a4fd8b068b401",
+      "terms": {
+        "choice": "設定項目"
+      },
+      "review": "ok",
+      "back": "{count, plural, other {Make these # setting items the default values}}",
+      "notes": "Use 「この#個の設定項目を既定値に設定」 for the compact button style."
+    },
+    "choices.makeTheseDefaultsHint": {
+      "hash": "4408b0814e397cc3",
+      "meaning": "75d3e6042330730a",
+      "terms": {
+        "profile": "プロファイル"
+      },
+      "review": "ok",
+      "back": "{choices}. These values are used in profiles that do not specify their own values."
+    },
+    "choices.madeTheseDefaults": {
+      "hash": "4ba630e9c143edb3",
+      "meaning": "b54443abad37bc34",
+      "review": "ok",
+      "back": "Saved as default values: {choices}"
     },
     "done.sortLabel": {
       "hash": "bbb5b3d22d5d261b",

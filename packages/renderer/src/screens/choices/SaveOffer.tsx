@@ -36,6 +36,7 @@ import { useValueText } from "./ChoiceEditor";
 import { profileNameOf } from "@/view/profile";
 import type { Key } from "@/view/choices";
 import { useAct, useActionText, useSuggestionText } from "@/view/action";
+import { savedToast } from "@/view/makeDefault";
 import { changedChoices, leftOutOf, saveFills, slotOf } from "@/view/slots";
 import { Label } from "@/components/ui/label";
 
@@ -320,10 +321,9 @@ function SaveReview({
             // The report's own actions follow, such as Use for new downloads.
             s.send(a, saveFills(a, { omit, name })).then(
               (r) =>
-                s.toast({
-                  key: make ? "choices.madeDefault" : "toast.profileSaved",
-                  actions: (r?.results ?? []).flatMap((q) => q.actions ?? []),
-                }),
+                s.toast(
+                  savedToast(r, { key: make ? "choices.madeDefault" : "toast.profileSaved" }),
+                ),
               () => s.toast({ key: "save.failed" }),
             );
             onClose();

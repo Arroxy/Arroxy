@@ -825,6 +825,9 @@
     "makeValueDefault": "{value} değerini varsayılanınız olarak ayarla",
     "makeDefaultHint": "Bu değer tüm indirmelerde kullanılmak üzere varsayılanlarınıza kaydedilir",
     "makeDefaults": "Hepsini varsayılan olarak kaydet",
+    "makeTheseDefaults": "{count, plural, one {Bu seçeneği varsayılan yap} other {Bu # seçeneği varsayılan yap}}",
+    "makeTheseDefaultsHint": "{choices}. Kendi değerlerini belirlemeyen profiller bu değerleri kullanır.",
+    "madeTheseDefaults": "Varsayılanlarınıza kaydedildi: {choices}",
     "madeDefault": "Varsayılanlarınıza kaydedildi",
     "useMyDefault": "Varsayılanlarınızı kullan",
     "useMyDefaultHint": "Bu profildeki yerleşik değer yerine varsayılanlarınızı kullanın",
@@ -832,7 +835,6 @@
     "followsDefaultsValue": "Varsayılanlarınızı kullanıyor: {value}",
     "backToBuiltIn": "Yerleşik değere dön",
     "backToBuiltInHint": "Bu profildeki yerleşik değeri yeniden kullanın",
-    "differFromDefaults": "Burada {count, plural, one {# seçenek} other {# seçenek}} varsayılanlarınızdan farklı.",
     "profileSets": "{profile} kendi değerini belirler: {value}",
     "profileSetsRow": "{profile} kendi değerini belirler",
     "stays": {

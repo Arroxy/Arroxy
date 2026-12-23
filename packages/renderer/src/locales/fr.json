@@ -825,6 +825,9 @@
     "makeValueDefault": "Faire de {value} votre valeur par défaut",
     "makeDefaultHint": "Utiliser cette valeur pour tous les téléchargements, via vos valeurs par défaut",
     "makeDefaults": "En faire vos valeurs par défaut",
+    "makeTheseDefaults": "{count, plural, =1 {Utiliser cette option par défaut} one {Utiliser # option par défaut} many {Utiliser # d’options par défaut} other {Utiliser ces # options par défaut}}",
+    "makeTheseDefaultsHint": "{choices}. Les profils qui ne définissent pas leurs propres valeurs utiliseront celles-ci.",
+    "madeTheseDefaults": "Enregistré dans vos valeurs par défaut : {choices}",
     "madeDefault": "Enregistré dans vos valeurs par défaut",
     "useMyDefault": "Suivre vos valeurs par défaut",
     "useMyDefaultHint": "Laisser vos valeurs par défaut remplacer la valeur intégrée à ce profil",
@@ -832,7 +835,6 @@
     "followsDefaultsValue": "Suit vos valeurs par défaut : {value}",
     "backToBuiltIn": "Revenir à la valeur intégrée",
     "backToBuiltInHint": "Utiliser à nouveau la valeur intégrée à ce profil",
-    "differFromDefaults": "{count, plural, one {# option ici diffère} many {# d'options ici diffèrent} other {# options ici diffèrent}} de vos valeurs par défaut.",
     "profileSets": "{profile} définit sa propre valeur : {value}",
     "profileSetsRow": "{profile} définit sa propre valeur",
     "stays": {

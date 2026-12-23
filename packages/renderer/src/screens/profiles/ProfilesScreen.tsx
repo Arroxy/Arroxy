@@ -7,8 +7,9 @@
 // record. A user's own profile is deleted by the same `remove` that hides a
 // built-in: either way it is kept out of sight, never erased (see docs/adr/0009-choices-in-layers-kept-in-the-core.md), so the
 // downloads that follow it keep working and it can come back.
+import { codeKey } from "@arroxy/client/text";
 import { useMainFoot } from "@/components/main-foot";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   ChevronRight,
   EyeOff,
@@ -60,8 +61,8 @@ import {
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { type Draft } from "@/screens/choices/ChoiceEditor";
-import { makeAllDefaults } from "@/view/makeDefault";
-import { unsaved, unsavedToast } from "@/view/refused";
+import { makeAllDefaults, makeRows, savedToast, takenIn } from "@/view/makeDefault";
+import { unsaved, unsavedIn, unsavedToast } from "@/view/refused";
 import { useAct, useActionText } from "@/view/action";
 import {
   activeProfileOf,
@@ -79,6 +80,9 @@ import { IconPicker } from "./IconPicker";
 import { Label } from "@/components/ui/label";
 import { ListGrid, ListSection, selectedRowOf, useListRow } from "@/components/list-grid";
 import { ListPage } from "@/components/list-page";
+
+// A header button's long words wrap inside it rather than run past a narrow page.
+const wraps = "h-auto min-h-6 max-w-full min-w-0 shrink py-1 text-start whitespace-normal";
 
 /** `at`: the profile to show first, such as the one a pencil edits; else the active one. */
 export function ProfilesScreen({ at }: { at?: string | undefined }) {
@@ -187,6 +191,8 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
   const run = (a: Action) => void act(a).then(pickMade);
   // After Hide or Delete the menu's button may be gone: focus goes back to the list.
   const list = useRef<HTMLDivElement>(null);
+  const moreAt = useRef<HTMLButtonElement>(null);
+  const makeHintId = useId();
   const refocus = useRef(false);
   useEffect(() => {
     if (!refocus.current || document.activeElement !== document.body) return;
@@ -246,9 +252,29 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
       a.code !== "move_down",
   );
   const remove = p.actions.find((a) => a.code === "remove");
-  // Use for new downloads is the menu's first item, shown until the profile is in use.
   const canUse = !restore && !active;
   const makeAll = makeAllDefaults(p.actions);
+  const choiceNames = (keys: ReadonlyArray<string>) =>
+    new Intl.ListFormat(x.lang).format(
+      keys.map((k) => x.t(codeKey("value", `ChoiceKey.${k}`), { defaultValue: k })),
+    );
+  const makeHint =
+    makeAll && x.t("choices.makeTheseDefaultsHint", { choices: choiceNames(makeRows(makeAll)) });
+  // Each of the header's buttons goes once pressed, so focus moves to its menu.
+  const useForNew = () => {
+    s.setPrefs({ activeProfile: p.ref.key });
+    moreAt.current?.focus();
+  };
+  const makeDefaults = (a: Action, button: HTMLElement) =>
+    void act(a).then((r) => {
+      // `act` has said why where it was refused.
+      if (!r || unsavedIn(r)) return;
+      const choices = choiceNames(takenIn(r));
+      s.toast(savedToast(r, { key: "choices.madeTheseDefaults", values: { choices } }));
+      // Never from where the person went meanwhile.
+      if ([button, document.body].includes(document.activeElement as HTMLElement))
+        moreAt.current?.focus();
+    });
 
   return (
     <Page title={x.t("profiles.title")} actions={make}>
@@ -359,27 +385,21 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
                     {actText(restore)}
                   </Button>
                 ) : null}
-                {menu.length || remove || p.state === "active" || canUse ? (
+                {menu.length || remove || p.state === "active" ? (
                   <DropdownMenu key={p.ref.key}>
                     <DropdownMenuTrigger
                       render={
-                        <Button size="icon-sm" variant="ghost" aria-label={x.t("profiles.more")} />
+                        <Button
+                          ref={moreAt}
+                          size="icon-sm"
+                          variant="ghost"
+                          aria-label={x.t("profiles.more")}
+                        />
                       }
                     >
                       <MoreHorizontal aria-hidden />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-52">
-                      {canUse ? (
-                        <>
-                          <DropdownMenuItem
-                            onClick={() => s.setPrefs({ activeProfile: p.ref.key })}
-                          >
-                            <Star aria-hidden />
-                            {x.t("profiles.makeActive")}
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                        </>
-                      ) : null}
                       {menu.map((a) => (
                         <DropdownMenuItem key={a.code} onClick={() => run(a)}>
                           {actText(a)}
@@ -451,6 +471,39 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
                 ) : null}
               </div>
             </div>
+            {canUse || makeAll ? (
+              <div className="-mt-2 flex flex-wrap gap-2">
+                {canUse ? (
+                  <Button size="xs" variant="outline" className={wraps} onClick={useForNew}>
+                    <Star aria-hidden />
+                    {x.t("profiles.makeActive")}
+                  </Button>
+                ) : null}
+                {makeAll ? (
+                  <Hinted
+                    hint={makeHint ?? ""}
+                    side="bottom"
+                    render={
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        className={wraps}
+                        aria-describedby={makeHintId}
+                        onClick={(e) => makeDefaults(makeAll, e.currentTarget)}
+                      />
+                    }
+                  >
+                    <Pin aria-hidden />
+                    {x.t("choices.makeTheseDefaults", { count: makeRows(makeAll).length })}
+                  </Hinted>
+                ) : null}
+                {makeAll ? (
+                  <span id={makeHintId} hidden>
+                    {makeHint}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
             {p.followers.devices.count > (active ? 1 : 0) ? (
               <p className="text-xs text-muted-foreground">
                 {x.t("profiles.devices", { count: p.followers.devices.count })}
@@ -460,20 +513,6 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
               <p className="text-xs text-muted-foreground">
                 {x.t("profiles.sites", { count: sites.length, sites: sitesText })}
               </p>
-            ) : null}
-            {makeAll ? (
-              <div
-                role="status"
-                className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm"
-              >
-                <span className="min-w-0 flex-1 basis-56">
-                  {x.t("choices.differFromDefaults", { count: makeAll.changes?.length ?? 0 })}
-                </span>
-                <Button size="sm" variant="outline" onClick={() => void act(makeAll)}>
-                  <Pin aria-hidden />
-                  {x.t("choices.makeDefaults")}
-                </Button>
-              </div>
             ) : null}
             <ProfileEditor key={p.ref.key} p={p} />
             <p className="text-xs text-muted-foreground">{x.t("profiles.versions")}</p>

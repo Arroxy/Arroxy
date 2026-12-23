@@ -785,6 +785,58 @@ it.effect(
     }),
 );
 
+it.effect(
+  "Make this your default on a profile offers an Undo that gives the profile and your defaults back what each held, both or neither",
+  () =>
+    Effect.gen(function* () {
+      const { settings, profile, one, record, run, write } = yield* setup;
+      const defaults = Effect.map(settings.defaultsRecord(), (r) => r.spec.choices ?? {});
+      const own = (key: string) => Effect.map(record(key), (r) => r.spec.choices ?? {});
+      const move = (key: string) =>
+        Effect.gen(function* () {
+          // The last writes every row there is.
+          return (yield* run(makeDefaults(yield* record(key)).at(-1)!))[0]!.actions!.find(
+            (a) => a["code"] === "undo",
+          )!;
+        });
+      const undone = (undo: Record<string, unknown>) => {
+        const call = undo["call"] as { batch: ReadonlyArray<Item>; atomic?: boolean };
+        return Effect.map(write(call.batch, { atomic: call.atomic === true }), (w) => w._tag);
+      };
+      yield* one([{ ref: { _tag: "defaults" }, patch: { choices: { "quality.height": 480 } } }]);
+      yield* profile("mine", {
+        new: true,
+        name: "Mine",
+        choices: { "quality.height": 720, "quality.codec": "av1" },
+      });
+      // A profile of the user's own, and a built-in, whose own values come back as its own.
+      for (const [key, held] of [
+        ["mine", { "quality.height": 720, "quality.codec": "av1" }],
+        ["builtin.1080p", {}],
+      ] as const) {
+        const undo = yield* move(key);
+        expect(yield* own(key)).not.toEqual(held);
+        yield* run(undo);
+        expect(yield* own(key)).toEqual(held);
+        expect(yield* defaults).toEqual({ "quality.height": 480 });
+      }
+      // The profile changed since: neither goes back.
+      const late = yield* move("mine");
+      yield* one([
+        { ref: { _tag: "profile", key: "mine" }, patch: { choices: { "quality.height": 360 } } },
+      ]);
+      expect(yield* undone(late)).toBe("stale");
+      expect(yield* own("mine")).toEqual({ "quality.height": 360 });
+      expect(yield* defaults).toMatchObject({ "quality.height": 720, "quality.codec": "av1" });
+      // Your defaults changed since: neither goes back.
+      const later = yield* move("mine");
+      yield* one([{ ref: { _tag: "defaults" }, patch: { choices: { "quality.height": 240 } } }]);
+      expect(yield* undone(later)).toBe("stale");
+      expect(yield* own("mine")).toEqual({});
+      expect(yield* defaults).toMatchObject({ "quality.height": 240 });
+    }),
+);
+
 const clash: ComputerProxy = { _tag: "proxy", url: "http://127.0.0.1:7890", bypass: [] };
 const viaClash = { _tag: "proxy", url: "http://127.0.0.1:7890", computer: true };
 

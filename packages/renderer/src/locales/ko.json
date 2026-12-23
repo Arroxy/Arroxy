@@ -825,6 +825,9 @@
     "makeValueDefault": "{value}을(를) 기본값으로 설정",
     "makeDefaultHint": "이 값을 기본값으로 저장하여 모든 다운로드에 사용합니다",
     "makeDefaults": "모두 기본값으로 설정",
+    "makeTheseDefaults": "{count, plural, other {이 옵션 #개를 기본값으로 설정}}",
+    "makeTheseDefaultsHint": "{choices}. 자체 값을 설정하지 않은 프로필에는 이 값들이 사용됩니다.",
+    "madeTheseDefaults": "기본값으로 저장됨: {choices}",
     "madeDefault": "기본값으로 저장됨",
     "useMyDefault": "기본값 따르기",
     "useMyDefaultHint": "이 프로필에 기본 제공되는 값 대신 기본값을 사용합니다",
@@ -832,7 +835,6 @@
     "followsDefaultsValue": "기본값을 따름: {value}",
     "backToBuiltIn": "기본 제공 값으로 되돌리기",
     "backToBuiltInHint": "이 프로필에 기본 제공되는 값을 다시 사용합니다",
-    "differFromDefaults": "{count, plural, other {여기의 옵션 #개가}} 기본값과 다릅니다.",
     "profileSets": "{profile}에서 자체 설정: {value}",
     "profileSetsRow": "{profile}에서 자체 설정",
     "stays": {

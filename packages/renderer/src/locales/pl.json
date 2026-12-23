@@ -825,6 +825,9 @@
     "makeValueDefault": "Ustaw {value} jako domyślne",
     "makeDefaultHint": "Używaj tej wartości dla każdego pobierania, z Twoich ustawień domyślnych",
     "makeDefaults": "Ustaw je jako domyślne",
+    "makeTheseDefaults": "{count, plural, one {Ustaw tę opcję jako domyślną} few {Ustaw te # opcje jako domyślne} many {Ustaw te # opcji jako domyślne} other {Ustaw te # opcji jako domyślne}}",
+    "makeTheseDefaultsHint": "{choices}. Profile, które nie mają własnych wartości, będą używać tych.",
+    "madeTheseDefaults": "Zapisano w ustawieniach domyślnych: {choices}",
     "madeDefault": "Zapisano w ustawieniach domyślnych",
     "useMyDefault": "Użyj ustawień domyślnych",
     "useMyDefaultHint": "Zastąp wartość wbudowaną w ten profil Twoimi ustawieniami domyślnymi",
@@ -832,7 +835,6 @@
     "followsDefaultsValue": "Zgodnie z Twoimi ustawieniami domyślnymi: {value}",
     "backToBuiltIn": "Przywróć wbudowaną",
     "backToBuiltInHint": "Ponownie użyj wartości wbudowanej w ten profil",
-    "differFromDefaults": "{count, plural, one {# opcja tutaj różni się} few {# opcje tutaj różnią się} many {# opcji tutaj różni się} other {# opcji tutaj różni się}} od Twoich ustawień domyślnych.",
     "profileSets": "{profile} ustawia własną wartość: {value}",
     "profileSetsRow": "{profile} ustawia własną wartość",
     "stays": {

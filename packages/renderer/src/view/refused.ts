@@ -24,7 +24,7 @@ export const skipsOf = (skipped: ReadonlyArray<Coded>): UnsavedLines =>
 export type { Unsaved };
 
 /** A write report, or an add's, as far as which of its items the core refused. */
-type Answered = {
+export type Answered = {
   readonly results: ReadonlyArray<{
     readonly outcome: string;
     readonly skipped: ReadonlyArray<Coded>;
