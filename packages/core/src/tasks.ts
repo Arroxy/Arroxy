@@ -145,7 +145,12 @@ import {
   type ResultRecord,
 } from "./library.ts";
 import { offerOfResult } from "./actions.ts";
-import { fits as containerFits, holdsCover } from "./containers.ts";
+import {
+  audioContainers,
+  fits as containerFits,
+  holdsCover,
+  videoContainers,
+} from "./containers.ts";
 import { alsoOf, didOf, offAlsoOf, outcomeOf, packagesOnly, rewritesSound } from "./kindUses.ts";
 import {
   type Made as MadeFiles,
@@ -2638,6 +2643,7 @@ export const makeTasks = (
   const knownOf = (t: TaskRow, a: AddRow): Known => {
     const r = sites().rules.recognize(inputUrl(t));
     const siteType = r._tag === "link" ? r.libraryType : undefined;
+    const src = sourceOf(t);
     return {
       homes: env.homes,
       home: env.home,
@@ -2645,10 +2651,12 @@ export const makeTasks = (
       ...(siteType === undefined ? {} : { siteType }),
       ...(r._tag === "link" ? { names: r.names } : {}),
       ...(t.library_type === null ? {} : { picked: t.library_type }),
-      // Whether SponsorBlock covers the item's site, or the link's before the probe.
-      sponsorBlock: sites().rules.sponsorBlockCovers(
-        t.item_site ?? (r._tag === "link" ? r.site : ""),
-      ),
+      // Whether SponsorBlock covers the item's site, or the link's before the
+      // probe.  A copy an action makes fetches no segments; a remake does.
+      sponsorBlock:
+        (src === undefined || remakes(t)) &&
+        sites().rules.sponsorBlockCovers(t.item_site ?? (r._tag === "link" ? r.site : "")),
+      ...(src === undefined ? {} : { beside: { stem: src.stem } }),
       ...(t.item_site === null || t.item_id === null
         ? {}
         : {
@@ -2682,11 +2690,9 @@ export const makeTasks = (
           { ...knownOf(t, a), beside: { stem: sourceOf(t)?.stem ?? "" } },
         );
       const origin = yield* originLists(t.id);
-      const src = sourceOf(t);
       return resolve(l, offer, {
         ...knownOf(t, a),
         ...(origin.length === 0 ? {} : { origin }),
-        ...(src === undefined ? {} : { beside: { stem: src.stem }, sponsorBlock: false }),
       });
     });
   // What a finished download was made with, for usage reports (uses.ts).
@@ -3088,11 +3094,12 @@ export const makeTasks = (
     // The delivered picture's codec, as the file arrived.
     readonly codec?: string;
     readonly soundCodec?: string;
-    // An action's remake, which the add fixed (`actionSort`), with the
-    // result's kind and the hash of the file it is made from, read at the
-    // probe.
-    readonly action?: true;
+    // The kind its file holds, which it is remade as; absent in a target
+    // stored before it was kept.
     readonly kind?: string;
+    // An action's remake, which the add fixed (`actionSort`), with the hash
+    // of the file it is made from, read at the probe.
+    readonly action?: true;
     readonly hash?: string;
   }
   // The target with its media file as the work reads it (`reworkMediaOf`).
@@ -3108,7 +3115,9 @@ export const makeTasks = (
     const had = rec.embedded;
     const cutDone = rec.cut?.segments !== undefined || rec.cut?.section !== undefined;
     const sb = plan.sponsorBlock;
+    const made = r.kind ?? plan.made;
     const subtitles =
+      made !== "audio" &&
       emb?.subtitles === true &&
       (had?.subtitles.length ?? 0) === 0 &&
       (plan.subtitles?.tracks.length ?? 0) > 0;
@@ -3119,7 +3128,7 @@ export const makeTasks = (
       plan.thumbnail !== undefined;
     const segments =
       sb !== undefined && !cutDone && (sb.mode === "cut" || rec.cut?.marked === undefined);
-    const set = plan.made === "audio" ? plan.container.audio : plan.container.video;
+    const set = made === "audio" ? plan.container.audio : plan.container.video;
     const container = set !== undefined && set !== "auto" && set !== rec.container;
     const toggles =
       emb !== undefined &&
@@ -3137,7 +3146,7 @@ export const makeTasks = (
         (s.step === "segments" && segments),
     );
     // Convert's codec, where the delivered picture isn't in it.
-    const convert = plan.made === "video" && convertsPicture(plan.choices, plan.made, r.codec);
+    const convert = convertsPicture(plan.choices, plan.made, r.codec);
     return {
       steps,
       convert,
@@ -3249,16 +3258,25 @@ export const makeTasks = (
       loudness,
     };
   };
-  // What a remake reads of the layers: the container the file has.
-  const recordChoices = (kind: string, rec: ResultRecord): Obj =>
-    rec.container === undefined
-      ? {}
-      : { [kind === "audio" ? "container.audio" : "container.video"]: rec.container };
+  // What a remake reads of the layers: the container the file has, where it
+  // is one of its kind's.  A sound alone in a video's container has none, so
+  // a remake picks one that holds the sound as it is.
+  const recordChoices = (kind: string, rec: ResultRecord): Obj => {
+    const [key, containers]: readonly [string, ReadonlyArray<string>] =
+      kind === "audio"
+        ? ["container.audio", audioContainers]
+        : ["container.video", videoContainers];
+    return rec.container !== undefined && containers.includes(rec.container)
+      ? { [key]: rec.container }
+      : {};
+  };
 
   // The offer an action's plan resolves over: Library's record of the
-  // result, with no site asked and no file read.
+  // result, with no site asked and no file read.  `parts`: what its file
+  // holds (`library.recordOf`).
   const resultOffer = (
     rec: NonNullable<Effect.Success<ReturnType<typeof library.resultRecord>>>,
+    parts: ReadonlyArray<string>,
     container: string,
   ) =>
     Effect.gen(function* () {
@@ -3266,7 +3284,7 @@ export const makeTasks = (
       const media = rec.files.find((f) => f.output === "media");
       return offerOfResult(
         {
-          parts: rec.parts,
+          parts,
           formats: rec.formats.flatMap((f) => (f.output === "media" ? f.formats : [])) as never,
           ...(media?.arrived === undefined ? {} : { arrived: media.arrived as never }),
           container,
@@ -3320,7 +3338,7 @@ export const makeTasks = (
         types: s.types,
         ...(add === undefined ? {} : { add }),
       } as Layers;
-      const offer = yield* resultOffer(rec, src.record.container ?? "");
+      const offer = yield* resultOffer(rec, src.parts, src.record.container ?? "");
       const known = {
         homes: env.homes,
         home: env.home,
@@ -3361,6 +3379,7 @@ export const makeTasks = (
       readonly record: ResultRecord;
       readonly codec?: string;
       readonly soundCodec?: string;
+      readonly asFetched: boolean;
     },
     own: Obj,
   ) => {
@@ -3408,12 +3427,11 @@ export const makeTasks = (
                   src.record.embedded?.loudness !== true ||
                   r.on["loudness"] !== "tags") &&
                 (r.pass !== "convert" ||
-                  (plan.made === "video" &&
-                    convertsPicture(
-                      { ...plan.choices, "convert.missing": { value: true } },
-                      plan.made,
-                      src.codec,
-                    ))),
+                  convertsPicture(
+                    { ...plan.choices, "convert.missing": { value: true } },
+                    plan.made,
+                    src.codec,
+                  )),
             ),
           ),
       } as const;
@@ -3426,7 +3444,8 @@ export const makeTasks = (
     });
     if (remake.notBuilt !== undefined)
       return { outcome: "not_built", what: remake.notBuilt } as const;
-    if (!remake.repackable) return { outcome: "not_built", what: "repack" } as const;
+    if (!remake.repackable || src.asFetched)
+      return { outcome: "not_built", what: "repack" } as const;
     // SponsorBlock's segments to fetch and cut or mark change the file too.
     const segments = reworkNeeds(remade, offer, {
       outputs: ["media"],
@@ -6036,7 +6055,8 @@ export const makeTasks = (
         const rework = t.rework !== null;
         if (e._tag === "lacks") {
           // The file holds less than the offer said, as a direct link's
-          // whose codecs its downloader couldn't name.  The file is the
+          // whose codecs its downloader couldn't name, and the pass couldn't
+          // go on with the rest (`PassInput.leavesOut`).  The file is the
           // item.  A binding kind it lacks is asked as at the plan
           // (`missingAsk`), the offer becoming what the file holds and the
           // steps that read the kind reading it again, the file kept;
@@ -6061,7 +6081,7 @@ export const makeTasks = (
           const made = madeFrom(has);
           if (made === undefined) return yield* end(t.id, "failed", e.failure);
           const lost = new Set(w.inputs.flatMap((f) => f.parts).filter((p) => !has.includes(p)));
-          const asks = w.plan.kind.source !== "automatic" && w.plan.kind.value !== "as_served";
+          const asks = asksKind(w.plan);
           // Taken as served with some of what the plan takes, the file is all
           // there is of it, and its result stays recorded as what the plan
           // makes: the site goes on offering the rest, so a result of fewer
@@ -6408,6 +6428,10 @@ export const makeTasks = (
     sb: { readonly segments: ReadonlyArray<CutSegment> },
     duration: number | undefined,
   ) => orderSegments(sb.segments, duration).length === 0;
+  // Whether a plan's kind is one a file that lacks it is asked about, rather
+  // than taken as served.
+  const asksKind = (plan: Plan) =>
+    plan.kind.source !== "automatic" && plan.kind.value !== "as_served";
   // What a pass embeds and cuts, from the plan (or, in a rework, from what
   // the result records plus the change) and what the extras' steps got.
   // `item`: the task's item, whose key tagging marks the file with.
@@ -6417,7 +6441,7 @@ export const makeTasks = (
     item?: { readonly site: string; readonly id: string },
   ): Omit<PassInput, "room"> | undefined => {
     const rm = w.remake;
-    const made = (rm === undefined ? undefined : (w.rework?.kind as Plan["made"])) ?? w.plan.made;
+    const made = (w.rework?.kind as Plan["made"]) ?? w.plan.made;
     if (!passes(made)) return undefined;
     const offer = w.offer;
     const emb = w.plan.embed;
@@ -6466,6 +6490,9 @@ export const makeTasks = (
       files,
       made,
       parts,
+      ...(w.rework === undefined && w.source === undefined && !asksKind(w.plan)
+        ? { leavesOut: true as const }
+        : {}),
       languages,
       container: w.plan.container,
       bitrate: Number(w.plan.audioBitrate.value) * 1000,
@@ -6882,7 +6909,8 @@ export const makeTasks = (
     Effect.gen(function* () {
       const source = yield* sourceNow(id);
       const rec = yield* library.resultRecord(id);
-      if (rec === undefined || source._tag === "gone") {
+      const held = yield* library.recordOf(id);
+      if (rec === undefined || held === undefined || source._tag === "gone") {
         yield* notFound(t, id);
         return { _tag: "ended" } as const;
       }
@@ -6918,9 +6946,9 @@ export const makeTasks = (
           return { _tag: "ended" } as const;
         }
       }
-      const offer = yield* resultOffer(rec, path.extname(source.path).slice(1));
+      const offer = yield* resultOffer(rec, held.parts, path.extname(source.path).slice(1));
       const stem = path.basename(source.path, path.extname(source.path));
-      const data = { source: { result: id, path: source.path, parts: rec.parts, stem } };
+      const data = { source: { result: id, path: source.path, parts: held.parts, stem } };
       yield* sql.withTransaction(
         storeProbed(
           t,
@@ -10483,6 +10511,7 @@ export const makeTasks = (
         result,
         parts: r.parts,
         record: r.record,
+        kind: r.kind,
         ...(r.codec === undefined ? {} : { codec: r.codec }),
       };
       {

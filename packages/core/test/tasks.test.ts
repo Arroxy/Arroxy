@@ -48,6 +48,7 @@ import { manualTimers } from "./timers.ts";
 import { type Library, makeLibrary } from "../src/library.ts";
 import { oldDownloads } from "../src/old-downloads.ts";
 import {
+  type Arrived,
   type EncoderRow,
   encoderSpecs,
   type Made as MediaMade,
@@ -673,7 +674,14 @@ const setup = Effect.gen(function* () {
   } = {};
   // What the next pass reports its file arrived as, read from the file.
   const passArrived: {
-    next?: { width?: number; height?: number; videoCodec?: string; duration?: number };
+    next?: {
+      width?: number;
+      height?: number;
+      frameRate?: number | undefined;
+      videoCodec?: string;
+      audioCodec?: string;
+      duration?: number;
+    };
   } = {};
   // The next pass asked for loudness wrote no tags (hand-written, as Media
   // reports a file of several sound tracks in MP4, which holds tags for the
@@ -728,7 +736,15 @@ const setup = Effect.gen(function* () {
         value: {
           path: out,
           container: container as "mp4",
-          arrived: passArrived.next ?? {},
+          // With what Media reads of any picture and any sound it made.
+          arrived:
+            passArrived.next === undefined
+              ? {}
+              : ({
+                  ...(input.parts.includes("picture") ? { frameRate: 30 } : {}),
+                  ...(input.parts.some((p) => p.startsWith("sound")) ? { audioCodec: "aac" } : {}),
+                  ...passArrived.next,
+                } as Arrived),
           embedded: {
             subtitles: (embed?.subtitles ?? []).map((x) => ({
               language: x.language,
@@ -845,7 +861,10 @@ const setup = Effect.gen(function* () {
             _tag: "lacks",
             has,
             path: input.files[0]!.path,
-            arrived: {},
+            arrived: {
+              ...(has.includes("picture") ? { width: 1920, height: 1080, videoCodec: "vp9" } : {}),
+              ...(has.some((p) => p.startsWith("sound")) ? { audioCodec: "aac" } : {}),
+            },
             failure: { code: "pass_failed", params: { tool: "passing", output: "media" } },
           });
         } else if (fail.corrupt > 0) {
@@ -10535,6 +10554,86 @@ it.effect(
     }),
 );
 
+// Bug: an action asked a file for every part its site had offered, so any on
+// a clip with no sound failed as the tool's; and one under a profile of a
+// kind the file isn't found nothing to change, so a video profile kept a
+// song from being cut.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["a clip whose site offers a sound it lacks", "as_served", "picture"],
+  ["a song", "audio", "sound"],
+] as const)(
+  "%s, once downloaded, is cut under a video profile as the file it is",
+  ([, kind, holds]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add({ choices: { kind, folder: path.join(h.dir, "out") } });
+      yield* h.probe(directVideo());
+      if (holds === "picture") h.fail.lacks = [holds];
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      const before = h.passes.length;
+      const cut = yield* h.call("add", {
+        inputs: [{ _tag: "result", id: done["result"]["ref"]["id"] }],
+        profile: "builtin.1080p",
+        choices: { "section.range": { from: 30_000, to: 90_000 } },
+      });
+      const ended = yield* h.until(cut["tasks"][0]["ref"]["id"] as string, (r) =>
+        ["done", "failed"].includes(r["state"]["_tag"]),
+      );
+      expect(ended["state"]["_tag"]).toBe("done");
+      expect(h.passes[before]).toMatchObject({ parts: [holds], section: { from: 30_000 } });
+    }),
+);
+
+// A remake sends the old file to the trash, and what else such a file holds,
+// such as another sound track or its own subtitles, is on no record.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["some", {}],
+  ["none", { libraryType: "music" }],
+] as const)(
+  "a file delivered as it was fetched, holding %s of what was asked for, offers Trim, which makes a copy, but no remake in place, and refuses one",
+  ([, choices]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const { id } = yield* h.add({ choices: { folder, ...choices } });
+      yield* h.probe(directVideo());
+      h.fail.lacks = ["picture"];
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      const inputs = [{ _tag: "result", id: done["result"]["ref"]["id"] }];
+      const listed = (yield* h.call("get", { ref: done["result"]["ref"] }))["actions"];
+      const codes = (listed as ReadonlyArray<Rec>).map((a) => a["code"]);
+      expect(codes).toContain("trim");
+      expect(codes).not.toContain("change_container");
+      const files = tree(folder);
+      expect(
+        yield* Effect.flip(h.call("add", { inputs, choices: { "container.video": "mkv" } })),
+      ).toMatchObject({ _tag: "not_built" });
+      expect(tree(folder)).toEqual(files);
+    }),
+);
+
+// Remade as the video its site promised, it could go into a container that
+// holds no cover, with the old file sent to the trash.
+it.effect("an edit of a finished download that holds only sound remakes it as audio", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const { id } = yield* h.add({ choices: { folder: path.join(h.dir, "out") } });
+    yield* h.probe(directVideo());
+    h.passArrived.next = { audioCodec: "opus", frameRate: undefined };
+    yield* h.fetched(yield* Queue.take(h.fetches));
+    yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+    const patch = { choices: { "embed.tags": false }, retry: true, rework: ["media"] };
+    const edited = yield* h.call("edit", { batch: [{ ref: { _tag: "task", id }, patch }] });
+    expect(edited["results"]).toMatchObject([{ outcome: "changed" }]);
+    yield* h.until(id, (r) => r["state"]["_tag"] === "done" && h.passes.length === 2);
+    expect(h.passes[1]).toMatchObject({ made: "audio", parts: ["sound"] });
+  }),
+);
+
 // Bug: a corrupt input was removed to be fetched again, and a file
 // lacking a kind was taken in as fetched, while an action's input is the
 // result's own file, which no fetch makes.
@@ -14287,6 +14386,8 @@ it.effect(
           r["state"]["question"]?.["prompts"]?.[0]?.["_tag"] === "missing",
       );
       expect(asking["state"]["_tag"]).not.toBe("failed");
+      // The pass leaves nothing out by itself where a kind was asked for.
+      expect(h.passes[0]!.leavesOut).toBeUndefined();
       const q = asking["state"]["question"] as Rec;
       // It names what the file lacks: the sound, never the video it has.
       expect(q["prompts"][0]).toMatchObject({
@@ -14330,6 +14431,7 @@ it.effect(
       const done = yield* ended(id);
       expect(done["state"]["_tag"]).toBe("done");
       expect(noticeCodes(done).filter((c) => c === "taken_as_served")).toHaveLength(1);
+      expect(h.passes[0]!.leavesOut).toBe(true);
 
       const again = yield* h.add({ again: undefined });
       yield* h.probe(directVideo());

@@ -216,6 +216,8 @@ export interface ResultAct {
  * changes this file unless the person adds such a pass to it.  None for a
  * file whose parts nobody recorded, an old download's: a pass keeps only
  * the parts it is told of, so it would drop the rest of the person's file.
+ * For the same reason none that remakes a file no pass made
+ * (`asFetched`), whose other streams nobody recorded.
  */
 export const resultActs = (r: {
   readonly kind: Made;
@@ -223,6 +225,7 @@ export const resultActs = (r: {
   readonly container?: string;
   readonly loudnessTags?: boolean;
   readonly sponsorBlock?: boolean;
+  readonly asFetched?: boolean;
 }): ReadonlyArray<ResultAct> => {
   if (!timed(r.kind) || r.parts.length === 0) return [];
   const picture = r.parts.some((p) => p.startsWith("picture"));
@@ -278,7 +281,7 @@ export const resultActs = (r: {
       set: { ...keep, "sponsorBlock.mode": "cut" },
       keys: ["sponsorBlock.mode", "sponsorBlock.categories"],
     });
-  return acts;
+  return r.asFetched === true ? acts.filter((a) => a.outcome === "copy") : acts;
 };
 
 /** What a choice does to a file, as a plan names it (`also`, in `plan`). */

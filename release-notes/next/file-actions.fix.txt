@@ -1,0 +1,1 @@
+A clip with no sound is now cut, converted and tagged as you asked, both when you download it and afterwards, and you can cut a song while a video profile is your default.

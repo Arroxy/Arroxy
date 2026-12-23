@@ -137,7 +137,8 @@ export interface Known {
   // An entry's task: the lists on its origin, outermost first, which its
   // names read (`NamesOf`).  Absent or empty for a task added directly.
   readonly origin?: ReadonlyArray<OriginList>;
-  // An action's task: its file is the stem of the file it acts on as it is
+  // An action's task: a kind it didn't set itself gives way to what the file
+  // it acts on holds, and its file is the stem of the file it acts on as it is
   // now, in the folder that file is in, so the copy lands beside it whatever
   // the library type's levels say.  `set`: the folder and library type the
   // core wrote in the add's own layer from its source, which a choice still
@@ -2852,9 +2853,20 @@ const resolveAll = (layers: Layers, offer: Offer | undefined, known: Known): Pla
   const narrowedBy = (on: ReadonlyArray<ChoiceKey>) => narrowUnder(offer, choices, on);
   const narrowed = narrowedBy(partFilters);
   const judged = narrowed.offer;
-  const concrete = under(kind, heldOf(judged));
+  // An action works on a file as it is: a kind it didn't ask for itself, such
+  // as its profile's, only steers, so a video profile never keeps a song
+  // from being cut.
+  const follows =
+    known.beside !== undefined &&
+    !levels.some(
+      (l) =>
+        (l.layer === "add" || l.layer === "list" || l.layer === "task") &&
+        gives("kind", l.values?.["kind"]),
+    );
+  const asking = follows ? { ...kind, source: "automatic" as const } : kind;
+  const concrete = under(asking, heldOf(judged));
   if ("wrongKind" in concrete) {
-    if (narrowed.by.length === 0 || "wrongKind" in under(kind, held)) {
+    if (narrowed.by.length === 0 || "wrongKind" in under(asking, held)) {
       // Until a person says what to make of it, it reads as the kind asked
       // would: a choice that kind takes no part of doesn't act, as before
       // the probe, so a paste's settings say so while its question waits.
@@ -2875,14 +2887,15 @@ const resolveAll = (layers: Layers, offer: Offer | undefined, known: Known): Pla
     for (const f of narrowed.by) {
       const rest = blamed.filter((x) => x !== f);
       const made = under(
-        kind,
+        asking,
         heldOf(narrowedBy(partFilters.filter((k) => !rest.includes(k))).offer),
       );
       if (!("wrongKind" in made)) blamed = rest;
     }
     return { ...plan, filteredOut: { filters: blamed } };
   }
-  if (concrete.steered) notices.push({ code: "taken_as_served", params: { kind: kind.value } });
+  if (concrete.steered && !follows)
+    notices.push({ code: "taken_as_served", params: { kind: kind.value } });
   const output: Made = concrete.made;
   const takes = concrete.takes;
   const range = timed(output) ? value<Range | undefined>("section.range") : undefined;

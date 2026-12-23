@@ -395,6 +395,7 @@ const setupOn = () =>
           { engine: "fixture", identity: "anonymous", formats: [] },
           2,
           titleOnly(stem),
+          { container: "mp4" },
         );
       });
     const deliver = (
@@ -581,7 +582,7 @@ it.effect(
         fetched: { engine: "fixture", identity: "anonymous", formats: [] },
         at: 2,
         name: titleOnly("One"),
-        record: {},
+        record: { container: "mp4" },
       });
       expect(yield* Queue.take(landed)).toBe("offline");
       expect(yield* first.delivering("t1")).toBe(true);
@@ -1092,7 +1093,10 @@ const remake = (dir: string, ext = "mp4", content = "remade with subtitles") => 
   fs.writeFileSync(from, content);
   return { from, ext };
 };
-const reworked = { embedded: { subtitles: [], chapters: true, tags: true, cover: false } };
+const reworked = {
+  container: "mp4",
+  embedded: { subtitles: [], chapters: true, tags: true, cover: false },
+};
 // Runs a replace until it hashes `file`, then cuts it short there, as a
 // crash would: its journal written, nothing moved yet.  `once`: only a hash
 // of `file` from when it holds, such as the remade file being in place.

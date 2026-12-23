@@ -66,7 +66,7 @@ import type { ResultWhere as ResultWhereSchema } from "@arroxy/contract/refs";
 import { Format } from "@arroxy/contract/plan";
 import { actions } from "@arroxy/contract/codes";
 import { audioContainers, videoContainers } from "./containers.ts";
-import { resultActs } from "./kindUses.ts";
+import { resultActs, timed } from "./kindUses.ts";
 import type { Made } from "./planner.ts";
 import { pictureSize } from "./ranking.ts";
 
@@ -356,6 +356,7 @@ export type Reworkable =
       // `offline`: its volume isn't mounted, so its file is unread.
       readonly _tag: "ready" | "offline";
       readonly path: string; // the media file, where it is now
+      // What the file holds (`inFile`).
       readonly parts: ReadonlyArray<string>;
       readonly kind: string;
       readonly libraryType: string;
@@ -627,6 +628,36 @@ const soundCodecOf = (arrived: string | null): string | undefined => {
   }
 };
 
+// The kind and parts a result's media file holds, for work on that file:
+// those the result was made for, without the picture or the sound that
+// `arrived`, read from the file, shows it lacks.  A site may offer a sound its
+// clip doesn't have; the result keeps it on record, since having compares
+// parts with what the site offers.  A file nothing was read of, one changed
+// since it was read, or one whose parts nobody recorded, is as recorded.
+const inFile = (
+  r: { readonly kind: string; readonly parts: ReadonlyArray<string> },
+  file: { readonly arrived?: unknown; readonly changed?: boolean } | undefined,
+): { readonly kind: string; readonly parts: ReadonlyArray<string> } => {
+  if (file?.changed === true) return r;
+  const read = (file?.arrived ?? {}) as { readonly [k: string]: unknown };
+  const says = (...keys: ReadonlyArray<string>) => keys.some((k) => read[k] !== undefined);
+  const picture = says("videoCodec", "width", "height", "frameRate");
+  const sound = says("audioCodec", "audioBitrate", "channels");
+  if (r.kind !== "video" || r.parts.length === 0 || picture === sound) return r;
+  return picture
+    ? { kind: "picture", parts: r.parts.filter((p) => !p.startsWith("sound")) }
+    : { kind: "audio", parts: r.parts.filter((p) => p !== "picture") };
+};
+
+// Whether the result's media file was delivered as it was fetched, though a
+// pass makes its kind: what it holds beside its parts, such as another sound
+// track or its own subtitles, is on no record, and remaking it would drop them
+// unseen.  Not an old download's, which names no parts and is refused as such.
+const asFetched = (
+  r: { readonly kind: string; readonly parts: ReadonlyArray<string> },
+  container: string | undefined,
+): boolean => container === undefined && r.parts.length > 0 && timed(r.kind as Made);
+
 // The picture quality recorded as the file arrived, as its size names it
 // (`pictureSize`): a vertical 1080 by 1920 video is 1080p.
 const heightOf = (arrived: string | null): number | undefined => {
@@ -822,6 +853,7 @@ export interface ResultView {
   readonly revision: number;
   readonly loudnessTags: boolean; // the file holds loudness tags Arroxy wrote
   readonly loudnessNotTagged: boolean; // its pass was asked for them and wrote none
+  readonly container?: string; // that its pass made
   readonly cut: boolean; // its file was cut, by a section or SponsorBlock's segments
   readonly chapters: ResultRecord["chapters"];
 }
@@ -1744,6 +1776,7 @@ export const makeLibrary = (
         loudness_tags: number | null;
         loudness_not_tagged: number | null;
         chapters: string | null;
+        container: string | null;
         cut: number;
       }>`
         SELECT r.item_site, r.item_id, r.kind, r.part_copy, r.library_type, r.task, r.made,
@@ -1751,6 +1784,7 @@ export const makeLibrary = (
           r.made_from, json_extract(r.record, '$.embedded.loudness') AS loudness_tags,
           json_extract(r.record, '$.embedded.loudnessNotTagged') AS loudness_not_tagged,
           json_extract(r.record, '$.chapters') AS chapters,
+          json_extract(r.record, '$.container') AS container,
           (json_extract(r.record, '$.cut.section') IS NOT NULL
             OR json_extract(r.record, '$.cut.segments') IS NOT NULL) AS cut
         FROM library_results r
@@ -1827,6 +1861,7 @@ export const makeLibrary = (
         revision: r.revision,
         loudnessTags: r.loudness_tags === 1,
         loudnessNotTagged: r.loudness_not_tagged === 1,
+        ...(r.container === null ? {} : { container: r.container }),
         cut: r.cut === 1,
         chapters:
           r.chapters === null ? undefined : (JSON.parse(r.chapters) as ResultRecord["chapters"]),
@@ -6649,6 +6684,7 @@ export const makeLibrary = (
         const said = yield* transcripts.ofResult(id);
         const ref = { _tag: "result", id };
         const revision = shownRevision(v);
+        const main = v.files.find((f) => f.output === "media");
         return {
           _tag: "result",
           ref,
@@ -6681,8 +6717,11 @@ export const makeLibrary = (
                   ...(containerOf(v.files) === undefined
                     ? []
                     : resultActs({
-                        kind: v.kind as Made,
-                        parts: v.parts,
+                        ...(inFile(v, main) as {
+                          readonly kind: Made;
+                          readonly parts: ReadonlyArray<string>;
+                        }),
+                        asFetched: asFetched(v, v.container),
                         container: containerOf(v.files)!,
                         loudnessTags: v.loudnessTags || v.loudnessNotTagged,
                         sponsorBlock: !v.cut && sponsorBlockCovers(v.item.site),
@@ -6808,10 +6847,10 @@ export const makeLibrary = (
     }),
 
     // What a result's recorded media was made of, read from the database
-    // alone (no file is read), for the sort of an action on it: its kind,
-    // type, parts, what its file holds beside its parts (`record`) and the
-    // picture's codec as the file arrived.  Undefined for an id never
-    // recorded.
+    // alone (no file is read), for an action on it: its type, the kind and
+    // parts its file holds (`inFile`), what it holds beside them (`record`,
+    // or `asFetched`, that nobody recorded it) and the picture's codec as the
+    // file arrived.  Undefined for an id never recorded.
     recordOf: (id: string) =>
       Effect.gen(function* () {
         const r = (yield* sql<{
@@ -6824,16 +6863,21 @@ export const makeLibrary = (
           SELECT part FROM library_result_parts WHERE result = ${id} ORDER BY part`).map(
           (p) => p.part,
         );
-        const f = (yield* sql<{ arrived: string | null }>`
-          SELECT arrived FROM library_files WHERE result = ${id} AND output = 'media'
+        const f = (yield* sql<{ arrived: string | null; changed: number }>`
+          SELECT arrived, changed FROM library_files WHERE result = ${id} AND output = 'media'
           ORDER BY length(path), path LIMIT 1`)[0];
         const codec = codecOf(f?.arrived ?? null);
         const soundCodec = soundCodecOf(f?.arrived ?? null);
+        const record = JSON.parse(r.record) as ResultRecord;
+        const file =
+          f?.arrived == null
+            ? undefined
+            : { arrived: JSON.parse(f.arrived) as unknown, changed: f.changed === 1 };
         return {
-          kind: r.kind,
+          ...inFile({ kind: r.kind, parts }, file),
+          asFetched: asFetched({ kind: r.kind, parts }, record.container),
           libraryType: r.library_type,
-          parts,
-          record: JSON.parse(r.record) as ResultRecord,
+          record,
           ...(codec === undefined ? {} : { codec }),
           ...(soundCodec === undefined ? {} : { soundCodec }),
         };
@@ -7484,6 +7528,7 @@ export const makeLibrary = (
         if (f === undefined) return { _tag: "refused", why: "not_found" } as const;
         // Relocated by a pick or with another hash, or an old download's,
         // whose parts a pass isn't told and would drop: not the file delivered.
+        // The same, below, for one delivered as it was fetched (`asFetched`).
         if (f.changed === 1 || neverRead(f)) return { _tag: "refused", why: "changed" } as const;
         const at = yield* host.at(f.volume, f.path, 0, true);
         const file = at.path;
@@ -7501,11 +7546,14 @@ export const makeLibrary = (
         }
         const parts = (yield* sql<{ part: string }>`
           SELECT part FROM library_result_parts WHERE result = ${result}`).map((p) => p.part);
+        const made = { kind: r.kind, parts };
+        const read = f.arrived === null ? undefined : { arrived: JSON.parse(f.arrived) as unknown };
+        if (asFetched(made, (JSON.parse(r.record) as ResultRecord).container))
+          return { _tag: "refused", why: "changed" } as const;
         return {
           _tag: there === "present" ? "ready" : "offline",
           path: file,
-          parts,
-          kind: r.kind,
+          ...inFile(made, read),
           libraryType: r.library_type,
           partCopy: r.part_copy === 1,
           record: JSON.parse(r.record) as ResultRecord,

@@ -602,6 +602,26 @@ const made = (d: ReturnType<typeof decide>) => {
   return d;
 };
 
+// Bug: such a clip was delivered whole and untouched, under the cut's name.
+it("a clip that lacks the sound its site offered is cut and tagged with its picture alone, saying what it lacks, but never where that would drop a stream of the file", () => {
+  const asked = one({
+    leavesOut: true,
+    embed: { tags: { catalog: { title: "Clip" } } },
+    section: { from: 10_000, to: 20_000, cut: "exact" },
+  });
+  const holding = (...kinds: ReadonlyArray<"picture" | "sound">) => [
+    { duration: 60, streams: kinds.map((kind, index) => ({ index, kind })) },
+  ];
+  const cut = made(decide(asked, holding("picture")));
+  expect(cut.make.inputs).toMatchObject([
+    { streams: [{ kind: "picture" }], keep: [{ from: 10_000, to: 20_000 }] },
+  ]);
+  expect(cut.make.tags).toMatchObject({ title: "Clip" });
+  expect(cut.notices).toContainEqual({ code: "taken_as_served", params: { kind: "video" } });
+  // A second sound track, which no part names.
+  expect(decide(asked, holding("sound", "sound"))._tag).toBe("lacks");
+});
+
 describe("embedding subtitles", () => {
   it("keeps a set container, dropping a styled track's styles and a bitmap track", () => {
     const d = made(

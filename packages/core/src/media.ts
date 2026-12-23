@@ -140,6 +140,11 @@ export interface PassInput {
   readonly made: "video" | "audio" | "picture";
   // The order of the parts in the output: the picture, then each sound track.
   readonly parts: ReadonlyArray<string>;
+  // A part its one file lacks is left out, with the notice `taken_as_served`,
+  // and the output made of the rest, as the kind the rest is; only where the
+  // rest is every picture and sound the file holds.  Absent, or where it
+  // isn't, the pass ends `lacks`.
+  readonly leavesOut?: true;
   readonly languages: { readonly [part: string]: string }; // BCP 47, per sound part
   // `auto` or unset may be replaced for embedding; a concrete value stays.
   readonly container: { readonly video?: string; readonly audio?: string };
@@ -231,6 +236,7 @@ export type MediaNotice =
       readonly params: { readonly from: VideoCodec; readonly to: Encode["codec"] };
     }
   | { readonly code: "picture_made_playable"; readonly params: Record<string, never> }
+  | { readonly code: "taken_as_served"; readonly params: { readonly kind: PassInput["made"] } }
   | { readonly code: "encoder_fallback"; readonly params: { readonly encoder: string } }
   | { readonly code: "made_sdr"; readonly params: Record<string, never> }
   | { readonly code: "picture_made_8bit"; readonly params: Record<string, never> }
@@ -790,7 +796,12 @@ export const decide = (
   // A clip with no sound asked for its sound alone holds nothing asked for:
   // the task can then offer what it does hold.
   const held = inspected.length === 1 ? inspected[0]!.streams : [];
-  if (lacking)
+  const leaves =
+    lacking &&
+    input.leavesOut === true &&
+    takes.length > 0 &&
+    held.filter((s) => s.kind === "picture" || s.kind === "sound").length === takes.length;
+  if (lacking && !leaves)
     return {
       _tag: "lacks",
       has:
@@ -800,7 +811,12 @@ export const decide = (
     };
 
   const embed = input.embed ?? {};
-  const visual = input.made !== "audio";
+  // The kind of what is left: a file with a picture and one of two sounds
+  // asked for is still the video.
+  const pictured = takes.some((t) => t.part === "picture");
+  const output =
+    !leaves || (pictured && takes.length > 1) ? input.made : pictured ? "picture" : "audio";
+  const visual = output !== "audio";
   const supplied = visual ? (embed.subtitles ?? []) : [];
   const served = supplied.map((f, i) => facts.served?.[i] ?? servedOf(f.path));
   // The inputs' own subtitle tracks, kept while subtitles are embedded and
@@ -833,14 +849,17 @@ export const decide = (
   const sounds = takes.filter((t) => t.part !== "picture");
   const firstSound = sounds[0]?.stream.codec as AudioCodec | undefined;
   const c = containerFor(
-    input.made,
+    output,
     input.convert?.to === "h264" ? mp4First(input.container) : input.container,
     pic as Parameters<typeof containerFor>[2],
     firstSound,
     [...served.map(subtitleKind), ...own.map((o) => streamKind(o.stream))],
   );
   const container = c.container;
-  const notices: Array<MediaNotice> = [...(conversion?.notices ?? [])];
+  const notices: Array<MediaNotice> = [
+    ...(leaves ? [{ code: "taken_as_served", params: { kind: input.made } } as const] : []),
+    ...(conversion?.notices ?? []),
+  ];
   if (c.forced !== undefined) notices.push({ code: "container_forced", params: c.forced });
   // A required codec the container holds is what every track becomes.
   const required =

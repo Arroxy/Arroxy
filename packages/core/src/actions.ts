@@ -3,7 +3,7 @@
 // resolves over is made here from what Library records of the result.
 //
 // Callers can rely on: `offerOfResult` makes an offer whose parts are exactly
-// the result's, each carried by the format the result was made from (the one
+// those given, which are the file's own (Library's `recordOf`), each carried by the format the result was made from (the one
 // format of the file where Library recorded none), so the plan picks what the
 // file holds and nothing else, and whatever its quality choices say.  No
 // format is one a part can't be made from (`Format.noPart`): what says so of
@@ -13,7 +13,7 @@ import type { Catalog, Format, Offer, Part, PartKind } from "@arroxy/engine/valu
 
 /** What Library records of a result that an offer can be made from. */
 export interface ResultFacts {
-  readonly parts: ReadonlyArray<string>;
+  readonly parts: ReadonlyArray<string>; // those its file holds
   /** The formats the result's media was made from, as its record shows them. */
   readonly formats: ReadonlyArray<Format>;
   /** The media file's own quality, as read from the file once delivered. */
