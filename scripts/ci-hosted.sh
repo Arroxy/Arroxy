@@ -134,10 +134,15 @@ case "${1:-}" in
         ;;
       MINGW* | MSYS*)
         # The image's TEMP is a short name (RUNNER~1), which Windows gives
-        # back long, so a path never equals the one a test made.
-        long=$(cygpath -w -l "$TEMP")
-        printf 'TEMP=%s\nTMP=%s\n' "$long" "$long" >>"$GITHUB_ENV"
-        echo "temp folder: $long"
+        # back long, so a path never equals the one a test made.  The runner's
+        # own folder isn't, and is as the project's machines' is: on the
+        # checkout's drive, as a path relative to the checkout needs, and
+        # short, as Windows' limit on a whole path leaves names less room in a
+        # longer one.
+        temp=$(cygpath -w -l "$RUNNER_TEMP")\\t
+        mkdir -p "$temp"
+        printf 'TEMP=%s\nTMP=%s\n' "$temp" "$temp" >>"$GITHUB_ENV"
+        echo "temp folder: $temp"
         # The tools' build unpacks zips with `bsdtar`, which is Windows' own
         # tar under its other name; Git's, first on PATH, reads no zip.
         mkdir -p "$RUNNER_TEMP/bin"
