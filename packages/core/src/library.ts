@@ -1395,13 +1395,16 @@ const makeLists = (
     fixDays: (list: ItemKey, through?: string) =>
       Effect.tap(fixDays(list, through), () => onKey(daysKey(list))),
     // Counts a newest-first list's open days that its look-ups have passed,
-    // so no entry's delivery waits for the rest of the list's: `known` says
-    // which of its latest listing's positions no entry probe is still to
-    // date, every one before `before` or every one after `after`.  Such a day is past once
-    // an older day stands after its last entry there, or a newer one before
-    // its first.  A pinned old entry at the top passes no day.
+    // so no entry's delivery waits for the rest of the list's.  `listing` is
+    // its latest listing, and `known` says which of that one's positions
+    // no entry probe is still to date: every one before `before`, or every
+    // one after `after`.  Such a day is past once an older day stands after
+    // its last entry there, or a newer one before its first.  A pinned old
+    // entry at the top passes no day, nor does an entry only an earlier
+    // listing placed: rows this one is still to list may stand before it.
     fixPassedDays: (
       list: ItemKey,
+      listing: string,
       known: { readonly before: number } | { readonly after: number },
     ) =>
       Effect.gen(function* () {
@@ -1421,7 +1424,8 @@ const makeLists = (
                   WHERE list_site = ${list.site} AND list_id = ${list.id} AND date_count IS NULL)
                 GROUP BY date_day) d
               WHERE EXISTS (SELECT 1 FROM library_entries o
-                WHERE o.list_site = ${list.site} AND o.list_id = ${list.id} AND ${beyond})`;
+                WHERE o.list_site = ${list.site} AND o.list_id = ${list.id}
+                  AND o.last_listing = ${listing} AND ${beyond})`;
             for (const { day } of days) yield* countDay(list, day, true);
             return days.length;
           }),

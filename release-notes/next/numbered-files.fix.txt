@@ -1,0 +1,1 @@
+A channel's numbered files are saved as soon as their numbers are known, instead of waiting for other downloads to finish.

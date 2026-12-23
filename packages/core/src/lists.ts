@@ -3299,7 +3299,6 @@ export const makeLists = (deps: ListsDeps) => {
           yield* settleAll(c, added);
         }),
       );
-      yield* passDays(step, keyOf(what.row.list_site, what.row.list_id));
       return { _tag: "advanced" } as const;
     });
 
@@ -3390,22 +3389,27 @@ export const makeLists = (deps: ListsDeps) => {
       for (const l of lists.values()) yield* library.fixDays(l);
     });
 
-  // An entry probe of `list` ended: the days its look-ups have now passed
+  // The days the look-ups of the walk's newest-first lists have now passed
   // are counted (`fixPassedDays`), so an entry named by its date number is
-  // delivered while the rest of the list is still looked up.  They pass from
+  // delivered while the rest of its list is still looked up.  They pass from
   // the list's end under `order: reversed`, once it is listed that far.  A
   // paused walk counts none, since it leaves rows unscreened.
-  const passDays = (step: StepRef, list: ItemKey) =>
+  const passDays = (c: WalkContext) =>
     Effect.gen(function* () {
-      const c = yield* deps.context(step.task);
-      if (c === undefined || c.epoch !== step.epoch || c.paused) return;
-      const l = yield* listByKey(c, list);
-      if (l === undefined || listDataOf(l).header?.newestFirst !== true) return;
-      const toProbe = yield* toProbeOf(c.task, c.epoch, list);
-      if (!reversed(c.plan.choices))
-        yield* library.fixPassedDays(list, { before: toProbe.first ?? Number.MAX_SAFE_INTEGER });
-      else if (listedEnough(l.state as ListState, (yield* leftOf(c, list)).left))
-        yield* library.fixPassedDays(list, { after: toProbe.last ?? 0 });
+      if (c.paused) return;
+      for (const l of yield* listRowsOf(c.task, c.epoch)) {
+        const { header, listing, reach = 0 } = listDataOf(l);
+        if (header?.newestFirst !== true || listing === undefined) continue;
+        const list = keyOf(l.list_site, l.list_id);
+        const toProbe = yield* toProbeOf(c.task, c.epoch, list);
+        if (!reversed(c.plan.choices))
+          yield* library.fixPassedDays(list, listing.id, {
+            // Library may already hold a page this walk is yet to take.
+            before: Math.min(toProbe.first ?? Number.MAX_SAFE_INTEGER, reach + 1),
+          });
+        else if (listedEnough(l.state as ListState, (yield* leftOf(c, list)).left))
+          yield* library.fixPassedDays(list, listing.id, { after: toProbe.last ?? 0 });
+      }
     });
 
   // ---- The Dispatcher's two events for a walk step.
@@ -4497,10 +4501,10 @@ export const makeLists = (deps: ListsDeps) => {
     // The walk's steps that may run now and whether it is complete, once
     // what it left unscreened that its budgets leave room for, as a restart
     // carried over or a lifted budget left, is screened (readying the tasks
-    // that added), every step it may have running, for a pause or a
-    // cancel, and the listings to stop, which list under site filters a
-    // which-entries page no longer has (`relist`).  Under the list task's
-    // lock.
+    // that added) and the days its look-ups passed are counted; every step
+    // it may have running, for a pause or a cancel, and the listings to
+    // stop, which list under site filters a which-entries page no longer has
+    // (`relist`).  Under the list task's lock.
     steps: (c: WalkContext) =>
       Effect.gen(function* () {
         const added: Array<Added> = [];
@@ -4524,6 +4528,9 @@ export const makeLists = (deps: ListsDeps) => {
           }),
         );
         yield* deps.added(added);
+        // After every look-up's end and after an answer, which settles the
+        // rows its question showed: both take the walk's steps again.
+        yield* passDays(c);
         // The rows it showed, judged now that its transaction is over.
         const judged = yield* judgePending(c);
         return {

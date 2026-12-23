@@ -7129,3 +7129,96 @@ it.effect(
       expect(again["downloads"]).toMatchObject({ done: 0, section: expect.any(String) });
     }),
 );
+
+// Bug: the answer took the list on past a page all looked up, and nothing
+// counted the page's days until the next look-up ended, after the page's own
+// downloads.
+it.effect(
+  "a finished file of an answered page is delivered under its day's number while the list goes on past the page, no look-up having ended since the answer",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.loadLimit(3);
+      const folder = path.join(h.dir, "courses");
+      const { id, key } = yield* h.add(linkOf("CL"), {
+        choices: {
+          kind: "images",
+          entries: "ask",
+          libraryType: "courses",
+          folder,
+          "names.item": "{place} {title}",
+        },
+      });
+      const cl = header("CL", { newestFirst: true, title: "Course" });
+      const c = yield* h.probeOf(id);
+      yield* walk(c, "CL", cl, [items(1, 4)]);
+      yield* c.end(listed("CL", cl));
+      const entryOf = (v: string) =>
+        Effect.map(
+          h.library.entriesOf({ site: SITE, id: "CL" }),
+          (es) => es.find((e) => e.leadsTo.id === v)!.id,
+        );
+      for (const [v, date] of [
+        ["v1", "2026-01-04"],
+        ["v2", "2026-01-04"],
+        ["v3", "2026-01-03"],
+      ] as const)
+        yield* (yield* h.probeOf(id, yield* entryOf(v))).end(imageProbed(v, v, date));
+      yield* h.until(id, (x) =>
+        (x["steps"] as ReadonlyArray<Rec>).every((st) => st["kind"] !== "entry_probe"),
+      );
+      const answer = answering(yield* openQuestion(h, id), {
+        keep: { allBut: [] },
+        sizeOk: true,
+      });
+      expect((yield* send(h, answer)).skipped).toEqual([]);
+      const task = (yield* h.entryTasks(key, id)).find((t) => t.link === linkOf("v1"))!.id;
+      yield* h.until(task, (x) =>
+        (x["steps"] as ReadonlyArray<Rec>).some(
+          (st) => st["kind"] === "fetch" && st["state"] === "running",
+        ),
+      );
+      yield* downloaded(h.fetches.find((f) => f.step.task === task)!);
+      const r = yield* h.until(
+        task,
+        (x) =>
+          x["state"]["_tag"] === "done" || x["state"]["wait"]?.["hold"]?.["code"] === "day_open",
+      );
+      expect(r["state"]["_tag"]).toBe("done");
+      expect(
+        fs.readdirSync(folder, { recursive: true }).map((f) => path.basename(`${f}`)),
+      ).toContain("20260104.2 v1.jpg");
+    }),
+);
+
+// A number stays for good, and older posts an earlier add listed prove
+// nothing of a day this listing is still partway through.
+it.effect(
+  "a day a newest-first list is still listing is numbered oldest first, though an earlier add listed the days before it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const cl = header("CL", { newestFirst: true });
+      const old = (from: number) => [
+        dated("o1", from, "2026-01-02"),
+        dated("o2", from + 1, "2026-01-01"),
+      ];
+      const first = yield* h.add(linkOf("CL"));
+      const c1 = yield* h.probeOf(first.id);
+      yield* walk(c1, "CL", cl, [old(1)], true);
+      yield* c1.end(listed("CL", cl));
+      const countOf = (v: string) =>
+        Effect.map(
+          h.library.entriesOf({ site: SITE, id: "CL" }),
+          (entries) => entries.find((e) => e.leadsTo.id === v)!.numbers.date?.count,
+        );
+      // Its end counts every day known, so the second add comes after it.
+      yield* h.until(first.id, () => Effect.map(countOf("o2"), (n) => n !== undefined));
+      const { id } = yield* h.add(linkOf("CL"), { again: true });
+      const c2 = yield* h.probeOf(id);
+      const day = "2026-02-01";
+      yield* walk(c2, "CL", cl, [[dated("n1", 1, day)], [dated("n2", 2, day), ...old(3)]], true);
+      yield* c2.end(listed("CL", cl));
+      expect([yield* countOf("n1"), yield* countOf("n2")]).toEqual([2, 1]);
+    }),
+);
