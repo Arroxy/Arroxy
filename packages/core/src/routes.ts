@@ -62,14 +62,20 @@ export const toolsRoute = (r: Route): Route => {
 // A proxy address that takes no connection: the discard port on loopback.
 const CLOSED = "http://127.0.0.1:9";
 // What sends requests on `route`: none, a SOCKS proxy or an HTTP one.
-// `direct` are the direct route's own options, such as a guarded lookup.
+// `direct` are the direct route's own options, such as a guarded lookup;
+// `apart` gives each request under way a connection of its own (HTTP/1.1),
+// where HTTP/2 would share one, on every route.  The connection to an HTTPS
+// proxy is never HTTP/2: the client asks for its tunnels in HTTP/1.1 alone, and
+// with a proxy that picks HTTP/2 it connects again and again without end.
 // An address no request can go out on gets one that fails every request
 // (its steps hold before any is sent: `gate`), never one that goes direct.
 export const dispatcherFor = (
   route: Route,
   direct: Undici.Agent.Options = {},
+  apart = false,
 ): Undici.Dispatcher => {
-  if (route._tag === "direct") return new Undici.Agent(direct);
+  const shared = apart ? { allowH2: false } : {};
+  if (route._tag === "direct") return new Undici.Agent({ ...direct, ...shared });
   const read = readProxyAddress(route.url);
   if (read._tag === "unusable")
     return new Undici.Agent({
@@ -84,7 +90,7 @@ export const dispatcherFor = (
     });
   return read.kind === "socks_proxy"
     ? new Undici.Socks5ProxyAgent(read.agent)
-    : new Undici.ProxyAgent(read.agent);
+    : new Undici.ProxyAgent({ uri: read.agent, proxyTls: { allowH2: false }, ...shared });
 };
 // The key a change of the route setting emits, which every hold bound to a
 // route also wakes on.

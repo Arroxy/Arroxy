@@ -87,7 +87,7 @@
 
 import * as crypto from "node:crypto";
 import * as path from "node:path";
-import { Duration, Effect, Fiber, Random, type Scope, Semaphore, Stream } from "effect";
+import { Duration, Effect, Fiber, Random, type Scope, Semaphore } from "effect";
 import type { ToolName, ToolRef } from "@arroxy/engine/values";
 import {
   type Build,
@@ -444,6 +444,9 @@ interface Setup {
   // other ends it, so bytes that never check fail as `tool_check_failed`.
   unserved?: { readonly since: Micros; readonly tries: number } | undefined;
   checks: number; // failed checks in a row
+  // The most bytes of the build a try has held since one last ended in a failed
+  // check (`download`).
+  most: number;
   // When this version was last deleted to be set up again because its files went missing.
   reinstalled?: Micros | undefined;
   // The times this version was set up again because a file was changed,
@@ -707,19 +710,19 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
               Effect.acquireRelease(io(files.writer(partial, append)), (w) => w.close);
             let out = yield* open(have > 0);
             const res = yield* get(url, have > 0 ? { range: `bytes=${have}-` } : {});
-            const range = /^bytes (\d+)-/.exec(String(res.headers["content-range"] ?? ""));
-            if (res.statusCode === 200 && have > 0) {
+            const range = /^bytes (\d+)-/.exec(res.header("content-range") ?? "");
+            if (res.status === 200 && have > 0) {
               have = 0;
               out = yield* open(false);
             } else if (
-              res.statusCode !== 200 &&
-              (res.statusCode !== 206 || range === null || Number(range[1]) !== have)
+              res.status !== 200 &&
+              (res.status !== 206 || range === null || Number(range[1]) !== have)
             ) {
-              yield* Effect.promise(() => res.body.dump());
-              if (res.statusCode === 416) yield* remove(partial);
+              yield* res.drop;
+              if (res.status === 416) yield* remove(partial);
               return yield* Effect.fail<Failure>({
                 _tag: "network",
-                reason: `HTTP ${res.statusCode}`,
+                reason: `HTTP ${res.status}`,
                 answered: true,
               });
             }
@@ -730,12 +733,8 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
                 s.report.transfer = { bytes, micros: at - from.at };
             });
             let shown = -1;
-            yield* Stream.fromAsyncIterable(res.body as AsyncIterable<Buffer>, (e): Failure => ({
-              _tag: "network",
-              reason: String(e),
-              answered: true,
-            })).pipe(
-              Stream.runForEach((chunk) =>
+            yield* res
+              .each((chunk) =>
                 Effect.gen(function* () {
                   // A tool the downloads may run is set up ahead, whoever
                   // started its setup, while Host may download unasked.
@@ -762,10 +761,11 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
                     if (deps.onProgress !== undefined) yield* deps.onProgress(tool);
                   }
                 }),
-              ),
-              Effect.ensuring(Effect.sync(() => res.body.destroy())),
-              Effect.ensuring(measured),
-            );
+              )
+              .pipe(
+                Effect.mapError((f): Failure => ("_tag" in f ? f : { _tag: "network", ...f })),
+                Effect.ensuring(measured),
+              );
           }),
         );
       if (have !== build.size)
@@ -786,6 +786,11 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
   // check fetches it whole once more, since the bytes it resumed may be
   // another's.  The attempt fails as the sources did, on a check if any
   // served other bytes, else on the network, answered if any source was.
+  // One the network cut short past every try before it is the first failure
+  // of a new row, for the waits between tries and for `unserved`, so a poor
+  // line that brings some of it each time never waits for long.  Bytes thrown
+  // away within an attempt don't lower that mark: a host that serves wrong ones
+  // and cuts the whole fetch after them would be asked for it all every 5 s.
   const download = (s: Setup, tool: ToolName, build: Build, partial: string) =>
     Effect.gen(function* () {
       let failed: Failure | undefined;
@@ -804,6 +809,14 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
             f._tag === "network" && failed?._tag === "network"
               ? { ...f, answered: f.answered || failed.answered }
               : f;
+      }
+      if (failed?._tag === "network") {
+        const held = yield* sizeOf(partial);
+        if (held > s.most) {
+          s.most = held;
+          s.tries = 0;
+          s.unserved = undefined;
+        }
       }
       if (failed !== undefined) return yield* Effect.fail(failed);
     });
@@ -933,7 +946,10 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
           };
           return yield* tell(s, tool, "failed");
         }
-        if (f._tag === "check") s.checks++;
+        if (f._tag === "check") {
+          s.checks++;
+          s.most = 0;
+        }
         if (s.checks >= CHECKS) {
           s.phase = {
             _tag: "failed",
@@ -972,6 +988,7 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
             Effect.sync(() => {
               s.tries = 0;
               s.checks = 0;
+              s.most = 0;
               s.unserved = undefined;
               s.phase = idle;
             }),
@@ -1056,7 +1073,7 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
         yield* stopSetup(s);
         yield* tell(s, tool, "stopped");
       }
-      const fresh: Setup = { version, phase: idle, tries: 0, checks: 0, asked: false };
+      const fresh: Setup = { version, phase: idle, tries: 0, checks: 0, most: 0, asked: false };
       states.set(tool, fresh);
       return fresh;
     });
@@ -1657,6 +1674,7 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
           s.changes = undefined;
           s.tries = 0;
           s.checks = 0;
+          s.most = 0;
         }
         return Effect.andThen(Effect.andThen(setUpUnasked, deps.onKey(toolKey(tool))), changed);
       }),

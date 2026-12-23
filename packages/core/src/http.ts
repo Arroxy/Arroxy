@@ -2,9 +2,17 @@
 // Arroxy's update feed, on the route the user set for every site: one
 // agent per route, following redirects, since release assets are served
 // from another host, which may have another route.
+//
+// A host that goes silent is given up after `SILENCE`, at any point of an
+// answer, and what asked goes on as after any other failure: to its next
+// host, from the bytes it has.  Each request under way has a connection of
+// its own, so the next try never goes out on the one that went dead.  Over
+// HTTP/2, which every one of our hosts takes, all of them
+// would share one connection, a dead one included, until the OS gave it up
+// many minutes later.
 
 import Undici from "@effect/platform-node/Undici";
-import { Effect, Stream } from "effect";
+import { Duration, Effect } from "effect";
 import { dataFolderFiles as files } from "./files.ts";
 import { type CurrentRoute, dispatcherFor, routeKey } from "./routes.ts";
 import type { Route } from "./settings.ts";
@@ -24,6 +32,80 @@ export interface RequestFailure {
 const NO_ANSWER =
   /\b(ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|ECONNREFUSED|ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT)\b|ConnectTimeoutError/;
 
+/**
+ * How long a host may send nothing, while asked for an answer or for more
+ * of one, before the request fails.  A lost packet is sent again after
+ * waits that double, so on a poor line half a dozen losses in a row are some
+ * 25 s of silence: only a line that lost them all is given up, and then the
+ * bytes held are kept.  A slow line isn't silent: encrypted bytes come up to
+ * 16 KB at a time, which takes 30 s only below some 550 bytes a second.
+ */
+export const SILENCE = Duration.seconds(30);
+const orSilent = <A, E>(
+  e: Effect.Effect<A, E>,
+  answered: boolean,
+): Effect.Effect<A, E | RequestFailure> =>
+  Effect.timeoutOrElse(e, {
+    duration: SILENCE,
+    orElse: () =>
+      Effect.fail<RequestFailure>({
+        reason: `no byte for ${Duration.toSeconds(SILENCE)} s`,
+        answered,
+      }),
+  });
+
+/**
+ * What a host answered, for its caller to end with `each` or `drop`: one left
+ * as it is holds its connection until the host or the agents close it.
+ */
+export interface Answer {
+  readonly status: number;
+  /** A header's value, by its lower-case name; none for one sent twice. */
+  readonly header: (name: string) => string | undefined;
+  /**
+   * Gives `take` the body's chunks in order, each once it is done with the
+   * one before, and fails as `take` does, or when the body is cut short or
+   * silent for `SILENCE`; the time `take` takes is no silence.
+   */
+  readonly each: <E>(
+    take: (chunk: Buffer) => Effect.Effect<void, E>,
+  ) => Effect.Effect<void, E | RequestFailure>;
+  /** Leaves the body unread. */
+  readonly drop: Effect.Effect<void>;
+}
+const answerOf = (res: Undici.Dispatcher.ResponseData): Answer => {
+  const body = res.body;
+  // One given up before anything reads it has no one else to hear its error.
+  body.on("error", () => {});
+  return {
+    status: res.statusCode,
+    header: (name) => {
+      const v = res.headers[name];
+      return typeof v === "string" ? v : undefined;
+    },
+    each: (take) =>
+      Effect.gen(function* () {
+        const chunks = (body as AsyncIterable<Buffer>)[Symbol.asyncIterator]();
+        for (;;) {
+          const next = yield* orSilent(
+            Effect.tryPromise({
+              try: () => chunks.next(),
+              catch: (e): RequestFailure => ({ reason: String(e), answered: true }),
+            }),
+            true,
+          );
+          if (next.done === true) return;
+          yield* take(next.value);
+        }
+      }).pipe(Effect.ensuring(Effect.sync(() => void body.destroy()))),
+    // A short rest is read, which keeps the connection for the next request.
+    drop: orSilent(
+      Effect.promise((signal) => body.dump({ limit: 128 * 1024, signal }).catch(() => undefined)),
+      true,
+    ).pipe(Effect.ignore),
+  };
+};
+
 // The most redirects one request follows; the answer to the last is the
 // request's, whatever it is.
 const REDIRECTS = 5;
@@ -32,7 +114,8 @@ const REDIRECTED: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
 /**
  * A pool of agents, one per route, until `close`.  `request` is a GET whose
  * every hop, a redirect's too, goes out on the route `to` gives its URL, and
- * fails while `to` gives none.  Its headers go to every host a redirect
+ * fails while `to` gives none, or as unanswered when a hop gets no answer
+ * within `SILENCE`.  Its headers go to every host a redirect
  * leads to, so they never carry a credential.
  */
 export const makeAgents = (to: CurrentRoute["to"]) => {
@@ -41,7 +124,7 @@ export const makeAgents = (to: CurrentRoute["to"]) => {
     const key = routeKey(route);
     let a = agents.get(key);
     if (a === undefined) {
-      a = dispatcherFor(route);
+      a = dispatcherFor(route, {}, true);
       agents.set(key, a);
     }
     return a;
@@ -64,21 +147,21 @@ export const makeAgents = (to: CurrentRoute["to"]) => {
       Effect.gen(function* () {
         let at = url;
         for (let hops = 0; ; hops++) {
-          const route = yield* to(at);
-          if (route === undefined)
-            return yield* Effect.fail<RequestFailure>({ reason: "no route", answered: false });
-          const res = yield* ask(route, at, headers);
-          const next = res.headers["location"];
+          const asked = Effect.flatMap(to(at), (route) =>
+            route === undefined
+              ? Effect.fail<RequestFailure>({ reason: "no route", answered: false })
+              : ask(route, at, headers),
+          );
+          const res = answerOf(yield* orSilent(asked, false));
+          const next = res.header("location");
           if (
-            !REDIRECTED.has(res.statusCode) ||
-            typeof next !== "string" ||
+            !REDIRECTED.has(res.status) ||
+            next === undefined ||
             next === "" ||
             hops === REDIRECTS
           )
             return res;
-          yield* Effect.promise((signal) =>
-            res.body.dump({ limit: 128 * 1024, signal }).catch(() => undefined),
-          );
+          yield* res.drop;
           if (!URL.canParse(next, at))
             return yield* Effect.fail<RequestFailure>({
               reason: `a redirect to no address: ${next}`,
@@ -99,27 +182,22 @@ export const makeAgents = (to: CurrentRoute["to"]) => {
  * The body of a 200 answer, at most `limit` bytes; any other answer, or a
  * longer body, fails with why.
  */
-export const readBody = (
-  res: Undici.Dispatcher.ResponseData,
-  limit: number,
-): Effect.Effect<Uint8Array, string> =>
+export const readBody = (res: Answer, limit: number): Effect.Effect<Uint8Array, string> =>
   Effect.gen(function* () {
-    if (res.statusCode !== 200) {
-      yield* Effect.promise(() => res.body.dump());
-      return yield* Effect.fail(`HTTP ${res.statusCode}`);
+    if (res.status !== 200) {
+      yield* res.drop;
+      return yield* Effect.fail(`HTTP ${res.status}`);
     }
     const chunks: Array<Buffer> = [];
     let size = 0;
-    yield* Effect.tryPromise({
-      try: async () => {
-        for await (const c of res.body as AsyncIterable<Buffer>) {
-          size += c.length;
-          if (size > limit) throw new Error("too big");
-          chunks.push(c);
-        }
-      },
-      catch: (e) => String(e),
-    });
+    yield* res
+      .each((c) => {
+        size += c.length;
+        if (size > limit) return Effect.fail({ reason: "too big" });
+        chunks.push(c);
+        return Effect.void;
+      })
+      .pipe(Effect.mapError((f) => f.reason));
     return new Uint8Array(Buffer.concat(chunks));
   });
 
@@ -138,11 +216,11 @@ export type FetchFailure =
 
 // The whole file's size, where an answer states it: a range's total
 // (`bytes 0-9/100`, `bytes */100`), or a whole answer's length.
-const sizeOf = (res: Undici.Dispatcher.ResponseData): number | undefined => {
-  const total = /\/(\d+)$/.exec(String(res.headers["content-range"] ?? ""));
+const sizeOf = (res: Answer): number | undefined => {
+  const total = /\/(\d+)$/.exec(res.header("content-range") ?? "");
   if (total !== null) return Number(total[1]);
-  const length = res.headers["content-length"];
-  return res.statusCode === 200 && typeof length === "string" && /^\d+$/.test(length)
+  const length = res.header("content-length");
+  return res.status === 200 && length !== undefined && /^\d+$/.test(length)
     ? Number(length)
     : undefined;
 };
@@ -156,10 +234,7 @@ const sizeOf = (res: Undici.Dispatcher.ResponseData): number | undefined => {
  * the speed limit for a chunk.
  */
 export const fetchFile = (
-  get: (
-    url: string,
-    headers: Record<string, string>,
-  ) => Effect.Effect<Undici.Dispatcher.ResponseData, string>,
+  get: (url: string, headers: Record<string, string>) => Effect.Effect<Answer, string>,
   wanted: Wanted,
   partial: string,
   on: {
@@ -189,31 +264,28 @@ export const fetchFile = (
           // check now, not as a transfer cut short.
           const size = sizeOf(res);
           if (size !== undefined && size !== wanted.size) {
-            yield* Effect.promise(() => res.body.dump());
+            yield* res.drop;
             yield* disk(files.remove(partial));
             return yield* Effect.fail<FetchFailure>({ _tag: "check", reason: `size ${size}` });
           }
-          const range = /^bytes (\d+)-/.exec(String(res.headers["content-range"] ?? ""));
-          if (res.statusCode === 200 && have > 0) {
+          const range = /^bytes (\d+)-/.exec(res.header("content-range") ?? "");
+          if (res.status === 200 && have > 0) {
             have = 0;
             out = yield* open(false);
           } else if (
-            res.statusCode !== 200 &&
-            (res.statusCode !== 206 || range === null || Number(range[1]) !== have)
+            res.status !== 200 &&
+            (res.status !== 206 || range === null || Number(range[1]) !== have)
           ) {
-            yield* Effect.promise(() => res.body.dump());
-            if (res.statusCode === 416) yield* disk(files.remove(partial));
+            yield* res.drop;
+            if (res.status === 416) yield* disk(files.remove(partial));
             return yield* Effect.fail<FetchFailure>({
               _tag: "network",
-              reason: `HTTP ${res.statusCode}`,
+              reason: `HTTP ${res.status}`,
             });
           }
           yield* on.progress(have);
-          yield* Stream.fromAsyncIterable(res.body as AsyncIterable<Buffer>, (e): FetchFailure => ({
-            _tag: "network",
-            reason: String(e),
-          })).pipe(
-            Stream.runForEach((chunk) =>
+          yield* res
+            .each((chunk) =>
               Effect.gen(function* () {
                 if (have + chunk.length > wanted.size)
                   return yield* Effect.fail<FetchFailure>({ _tag: "check", reason: "too long" });
@@ -224,9 +296,12 @@ export const fetchFile = (
                 have += chunk.length;
                 yield* on.progress(have);
               }),
-            ),
-            Effect.ensuring(Effect.sync(() => res.body.destroy())),
-          );
+            )
+            .pipe(
+              Effect.mapError((f): FetchFailure =>
+                "_tag" in f ? f : { _tag: "network", reason: f.reason },
+              ),
+            );
         }),
       );
     if (have !== wanted.size)

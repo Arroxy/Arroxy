@@ -4,11 +4,13 @@
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as http from "node:http";
+import * as http2 from "node:http2";
 import * as net from "node:net";
 import type { AddressInfo } from "node:net";
 import * as path from "node:path";
+import * as tls from "node:tls";
 import { expect, it } from "@effect/vitest";
-import { Deferred, Effect, Queue, Random } from "effect";
+import { Deferred, Effect, Exit, Fiber, Queue, Random } from "effect";
 import { TestClock } from "effect/testing";
 import type { ToolName } from "@arroxy/engine/values";
 import { type Build, encodeList, type Manifest } from "@arroxy/manifest/manifest";
@@ -30,6 +32,7 @@ import {
   toolOps,
   toolWords,
 } from "../src/tools.ts";
+import { selfSigned } from "@arroxy/dev/selfSigned";
 import { tempFolder } from "@arroxy/dev/temp";
 
 // A delete Windows refuses while a file is open or Defender scans it
@@ -446,21 +449,26 @@ it.effect(
       srv.routes.set("/manifest.json.sig", serve(bad.signature));
       const waits: Array<number> = [];
       const told: Array<unknown> = [];
+      // The minutes until the next look began, once it ended.  Each step is
+      // shorter than the silence its hosts are given up after.
+      const nextLook = Effect.gen(function* () {
+        const { n } = t.looks;
+        let steps = 0;
+        for (; t.looks.n === n; steps++) yield* TestClock.adjust("20 seconds");
+        yield* Queue.take(t.changes);
+        return steps / 3;
+      });
       for (let look = 2; look <= 6; look++) {
-        let minutes = 0;
-        for (; t.looks.n < look; minutes++) yield* TestClock.adjust("1 minute");
-        yield* Queue.take(t.changes); // the look ended
-        waits.push(minutes);
+        waits.push(yield* nextLook);
         told.push(yield* t.tools.notices);
       }
       expect(Math.min(...waits)).toBeGreaterThanOrEqual(54);
-      expect(Math.max(...waits)).toBeLessThanOrEqual(66);
+      expect(Math.max(...waits)).toBeLessThanOrEqual(66 + 1 / 3);
       expect(new Set(waits).size).toBeGreaterThan(1);
       expect(told[0]).toMatchObject([{ code: "manifest_rejected" }]);
       for (const notices of told) expect(notices).toEqual(told[0]);
       publishList(srv, listOf(6, []));
-      yield* TestClock.adjust("66 minutes");
-      yield* Queue.take(t.changes);
+      yield* nextLook;
       expect(yield* t.tools.notices).toEqual([]);
     }).pipe(Random.withSeed("looks")),
 );
@@ -546,6 +554,195 @@ it.effect(
       // The stop and the setup's end each emit the tool's key.
       while (tools.tools()[0]?.state === "updating") yield* key("yt-dlp");
       expect(tools.tools()).toEqual([{ tool: "yt-dlp", version: "2", state: "ready" }]);
+    }),
+);
+
+// Bug: FFmpeg's setup stood at 0 bytes for 13 minutes on a first start: a
+// host that said nothing was waited for 5 minutes, each host in turn.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+it.effect.each([
+  { silent: "accepts the request and says nothing", sends: [], from: undefined },
+  { silent: "stops partway", sends: [100, 200], from: "bytes=200-" },
+])(
+  "a download whose host $silent goes on from the next host, with the bytes it has, 30 s after the last one came",
+  ({ sends, from }) =>
+    Effect.gen(function* () {
+      const srv = yield* server;
+      const a = yield* Effect.promise(() => archive());
+      const asked = yield* Deferred.make<http.ServerResponse>();
+      srv.routes.set(
+        "/first/y.tar.br",
+        (_, res) => void Deferred.doneUnsafe(asked, Exit.succeed(res)),
+      );
+      srv.routes.set("/next/y.tar.br", serve(a.bytes));
+      const t = yield* setup(
+        listOf(1, [{ version: "1", build: build(`${srv.url}/first/y.tar.br`, a) }]),
+        { host: `${srv.url}/next` },
+      );
+      yield* t.tools.ensureTool("yt-dlp", 0);
+      const res = yield* Deferred.await(asked);
+      let sent = 0;
+      for (const upTo of sends) {
+        // A byte within the 30 s, however late, and the wait starts over.
+        yield* TestClock.adjust("29 seconds");
+        if (sent === 0) res.writeHead(200, { "content-length": a.bytes.length });
+        res.write(a.bytes.subarray(sent, upTo));
+        sent = upTo;
+        while (t.tools.tools()[0]?.progress?.done !== sent) yield* Queue.take(t.changes);
+      }
+      yield* TestClock.adjust("29 seconds");
+      expect(srv.seen.map((r) => r.path)).toEqual(["/first/y.tar.br"]);
+      yield* TestClock.adjust("1 second");
+      yield* t.key("yt-dlp");
+      expect(srv.seen.slice(1)).toEqual([
+        { path: "/next/y.tar.br", ...(from === undefined ? {} : { range: from }) },
+      ]);
+      expect(tag(yield* t.tools.ensureTool("yt-dlp", 1))).toBe("ready");
+    }),
+);
+
+it.effect("a look for a newer list passes over a host that says nothing for 30 s", () =>
+  Effect.gen(function* () {
+    const srv = yield* server;
+    const asked = yield* Deferred.make<void>();
+    srv.routes.set("/a/manifest.json.sig", () => void Deferred.doneUnsafe(asked, Exit.void));
+    const next = signed(listOf(6, []));
+    srv.routes.set("/b/manifest.json", serve(next.list));
+    srv.routes.set("/b/manifest.json.sig", serve(next.signature));
+    const { tools } = yield* setup({ ...listOf(5, []), hosts: [`${srv.url}/a`, `${srv.url}/b`] });
+    const look = yield* Effect.forkChild(tools.refreshList);
+    yield* Deferred.await(asked);
+    yield* TestClock.adjust("30 seconds");
+    expect(yield* Fiber.join(look)).toBe("newer");
+  }),
+);
+
+it.effect(
+  "waits 5 s before a download's next try for as long as each try brings more of it, counted afresh once what it held failed its check, and longer each time one brings nothing",
+  () =>
+    Effect.gen(function* () {
+      const srv = yield* server;
+      const a = yield* Effect.promise(() => archive());
+      const t = yield* setup(listOf(1, [{ version: "1", build: build(`${srv.url}/y.tar.br`, a) }]));
+      // Sends `more` bytes past those asked from, then cuts the connection; `wrong`, all
+      // the rest, of another file.
+      const cutAfter = (more: number | "wrong") =>
+        srv.routes.set("/y.tar.br", (req, res) => {
+          const from = Number(/^bytes=(\d+)-$/.exec(req.headers.range ?? "")?.[1] ?? 0);
+          res.writeHead(from > 0 ? 206 : 200, {
+            "content-length": a.bytes.length - from,
+            ...(from > 0
+              ? { "content-range": `bytes ${from}-${a.bytes.length - 1}/${a.bytes.length}` }
+              : {}),
+          });
+          if (more === "wrong") return void res.end(Buffer.alloc(a.bytes.length - from, 7));
+          res.write(a.bytes.subarray(from, from + more));
+          cut = () => res.destroy();
+          if (more === 0) cut();
+        });
+      let cut = () => {};
+      let at = 0;
+      const waits: Array<number> = [];
+      let held = 0;
+      for (const more of [100, 100, 100, 100, 0, 0, 0, "wrong", 100, 100] as const) {
+        cutAfter(more);
+        expect(tag(yield* t.tools.ensureTool("yt-dlp", at))).toBe("tool_setup");
+        // Cut once the bytes are kept, so none is lost with the connection.
+        if (more === "wrong") held = 0;
+        else if (more > 0) {
+          held += more;
+          while (t.tools.tools()[0]?.progress?.done !== held) yield* Queue.take(t.changes);
+          cut();
+        }
+        yield* t.key("yt-dlp");
+        const r = yield* t.tools.ensureTool("yt-dlp", at);
+        const until = r._tag === "hold" ? (r.hold.until ?? 0) : 0;
+        waits.push((until - at) / S);
+        // Brought by itself, no such download is told as one Arroxy can't get.
+        if (more === 100) expect(yield* t.tools.notices).toEqual([]);
+        yield* TestClock.adjust(`${(until - at) / S} seconds`);
+        at = until;
+      }
+      expect(waits).toEqual([5, 5, 5, 5, 30, 120, 600, 600, 5, 5]);
+    }),
+);
+
+// Bug: every tool's download from one host shared one HTTP/2 connection, and
+// a try after a silence went out on it again, dead as it was.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+it.effect.each([
+  { route: "directly" },
+  { route: "through a proxy" },
+  { route: "through an HTTPS proxy" },
+])(
+  "a download that got no answer holds no_connection, then goes on over a new connection, $route",
+  ({ route }) =>
+    Effect.gen(function* () {
+      const a = yield* Effect.promise(() => archive());
+      // Trusts the test's own certificate, as the system's store would.
+      const trusted = tls.getCACertificates("default");
+      yield* Effect.acquireRelease(
+        Effect.sync(() => tls.setDefaultCACertificates([...trusted, selfSigned.cert])),
+        () => Effect.sync(() => tls.setDefaultCACertificates(trusted)),
+      );
+      // An HTTPS host that takes HTTP/2, as every one of ours does.  Its
+      // first connection answers nothing.
+      const silent = yield* Deferred.make<void>();
+      let dead: object | undefined;
+      const host = http2.createSecureServer({ ...selfSigned, allowHTTP1: true }, (req, res) => {
+        const on = req.httpVersionMajor === 2 ? req.stream.session! : req.socket;
+        dead ??= on;
+        if (on === dead) return void Deferred.doneUnsafe(silent, Exit.void);
+        res.writeHead(200, { "content-length": a.bytes.length });
+        res.end(a.bytes);
+      });
+      const tunnel = (req: http.IncomingMessage, socket: net.Socket) => {
+        const [name, port] = String(req.url).split(":");
+        const far = net.connect(Number(port), name, () => {
+          socket.write("HTTP/1.1 200 OK\r\n\r\n");
+          far.pipe(socket).pipe(far);
+        });
+        far.on("error", () => socket.destroy());
+        socket.on("error", () => far.destroy());
+        opened.add(socket).add(far);
+      };
+      const opened = new Set<net.Socket>();
+      host.on("connection", (s: net.Socket) => opened.add(s));
+      const portOf = (s: net.Server) =>
+        Effect.acquireRelease(
+          Effect.callback<number>((resume) => {
+            s.listen(0, "127.0.0.1", () =>
+              resume(Effect.succeed((s.address() as AddressInfo).port)),
+            );
+          }),
+          () =>
+            Effect.sync(() => {
+              for (const c of opened) c.destroy();
+              s.close();
+            }),
+        );
+      const url = `https://127.0.0.1:${yield* portOf(host)}`;
+      const t = yield* setup(listOf(1, [{ version: "1", build: build(`${url}/y.tar.br`, a) }]));
+      if (route === "through a proxy")
+        t.route.now = {
+          _tag: "proxy",
+          url: `http://127.0.0.1:${yield* portOf(http.createServer().on("connect", tunnel))}`,
+        };
+      // One that takes HTTP/2 too, where asked for it.
+      if (route === "through an HTTPS proxy") {
+        const proxy = http2.createSecureServer({ ...selfSigned, allowHTTP1: true });
+        proxy.on("connection", (s: net.Socket) => opened.add(s)).on("connect", tunnel);
+        t.route.now = { _tag: "proxy", url: `https://127.0.0.1:${yield* portOf(proxy)}` };
+      }
+      yield* t.tools.ensureTool("yt-dlp", 0);
+      yield* Deferred.await(silent);
+      yield* TestClock.adjust("30 seconds");
+      yield* t.key("yt-dlp");
+      expect(tag(yield* t.tools.ensureTool("yt-dlp", 30 * S))).toBe("no_connection");
+      yield* TestClock.adjust("5 seconds");
+      yield* t.tools.ensureTool("yt-dlp", 35 * S);
+      yield* t.key("yt-dlp");
+      expect(tag(yield* t.tools.ensureTool("yt-dlp", 36 * S))).toBe("ready");
     }),
 );
 

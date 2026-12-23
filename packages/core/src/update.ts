@@ -359,7 +359,8 @@ export interface WatchDeps {
   readonly limit?: ((bytes: number) => Effect.Effect<void>) | undefined;
 }
 
-// Tries of one download before Install ends in a failure.
+// Tries of one download before Install ends in a failure: those in a row that
+// brought no more of it, or those whose copy failed its check.
 const TRIES = 3;
 const RETRY = "1 minute";
 
@@ -592,6 +593,9 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
         let done = 0;
         yield* set(version, { phase: "downloading", done, total });
         let tries = 0;
+        let damaged = 0;
+        // The most of the file a try has held since a copy last failed its check.
+        let most = (yield* Effect.orElseSucceed(files.stat(partial), () => undefined))?.size ?? 0;
         for (;;) {
           // Each try reads the file where the offer lists it now: a look
           // since may have moved it to another feed for the same version,
@@ -635,6 +639,13 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
             if (kept === undefined) return yield* notSaved("the copy was gone once moved");
             return yield* ready(version, final, w.file, kept);
           }
+          const failure: FetchFailure = tried;
+          // Counted before the route's hold, since the copy is gone by now.
+          if (failure._tag === "check") {
+            damaged++;
+            most = 0;
+            tries = 0;
+          }
           const later = yield* now;
           const down = yield* d.route.downAfter([w.url], later);
           if (down !== undefined) {
@@ -642,7 +653,6 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
             yield* heldUntil(down, later);
             continue;
           }
-          const failure: FetchFailure = tried;
           // A copy unlike the one listed may be a release published since
           // the look, as our host's feed, whose file names carry no
           // version, serves the newest one's: the feeds are looked at again
@@ -654,8 +664,11 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
               `A copy of the update ${version} didn't match the feed's listing (${failure.reason}): looking at the feeds again`,
             ).pipe(Effect.annotateLogs("update", "feeds"));
             yield* Deferred.succeed(lookSoon, undefined);
+          } else {
+            tries = done > most ? 0 : tries + 1;
+            most = Math.max(most, done);
           }
-          if (++tries >= TRIES) {
+          if (tries >= TRIES || damaged >= TRIES) {
             // What went wrong, for the daemon's log; the record says it plainly.
             yield* Effect.logWarning(`The update ${version} didn't download: ${failure.reason}`);
             return yield* set(version, {

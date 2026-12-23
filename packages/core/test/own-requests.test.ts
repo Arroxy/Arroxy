@@ -95,8 +95,8 @@ it.effect(
       }
       host.seen.length = 0;
       const last = yield* request(`${host.url}/first`);
-      yield* Effect.promise(() => last.body.dump());
-      expect(last.statusCode).toBe(302);
+      yield* last.drop;
+      expect(last.status).toBe(302);
       expect(host.seen.map(([url]) => url)).toEqual(["/first", ...Array(5).fill("/again")]);
       expect(yield* Effect.flip(request(`${host.url}/bad`))).toEqual({
         reason: "a redirect to no address: http://",
@@ -104,8 +104,8 @@ it.effect(
       });
       // A redirect that names nowhere is the answer itself.
       const none = yield* request(`${host.url}/none`);
-      yield* Effect.promise(() => none.body.dump());
-      expect(none.statusCode).toBe(302);
+      yield* none.drop;
+      expect(none.status).toBe(302);
     }).pipe(Effect.scoped),
 );
 

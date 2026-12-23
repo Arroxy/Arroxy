@@ -20,4 +20,4 @@ export const servedRoute = (
       : Effect.succeed({ _tag: "proxy", url: "", computer: true }),
   );
 /** Where a test's own servers listen, by either name of this computer. */
-export const LOOPBACK = ["http://127.0.0.1:", "http://localhost:"];
+export const LOOPBACK = ["http://127.0.0.1:", "https://127.0.0.1:", "http://localhost:"];

@@ -394,7 +394,9 @@ const sha512 = (b: Buffer) => createHash("sha512").update(b).digest("base64");
 // the published feeds are `PRIMARY`, GitHub's, then `FALLBACK`, and the
 // primary lists that version, `down` or `no file`; with `unpublished` too,
 // the install's feed isn't among them.  `cut` ends the file's first answer
-// halfway; `wrong` serves bytes the feed's hash doesn't match; `broken`
+// halfway; `answers` says how each of its first ones goes: it sends an eighth more
+// of the file and stays open until `cutNow`, ends with none, or is the rest of
+// another file; `wrong` serves bytes the feed's hash doesn't match; `broken`
 // answers every ask for the file with a server error.  `name` is the
 // release file's name, the AppImage's own unless given.  `relist` has a feed,
 // the install's unless named, list another version of the file.  Each
@@ -418,6 +420,7 @@ const downloading = (o: {
   readonly fallback?: string;
   readonly unpublished?: boolean;
   readonly cut?: boolean;
+  readonly answers?: ReadonlyArray<"more" | "none" | "wrong">;
   readonly wrong?: boolean;
   readonly broken?: boolean;
   readonly name?: string;
@@ -436,6 +439,9 @@ const downloading = (o: {
     const asked: Array<{ url: string; range?: string | undefined }> = [];
     const name = o.name ?? "Arroxy-linux-x64.AppImage";
     let cut = o.cut === true;
+    const answers = [...(o.answers ?? [])];
+    let cutOpen = () => {};
+    let askedFrom = 0;
     let hang = o.hang === true;
     // What each feed lists.
     const lists = new Map([
@@ -481,7 +487,16 @@ const downloading = (o: {
         "content-length": body.length - from,
         ...(from > 0 ? { "content-range": `bytes ${from}-${body.length - 1}/${body.length}` } : {}),
       });
-      if (cut) {
+      askedFrom = from;
+      const how = answers.shift();
+      if (how === "more") {
+        cutOpen = () => res.destroy();
+        res.write(body.subarray(from, from + body.length / 8));
+      } else if (how === "none") {
+        res.flushHeaders();
+        res.socket?.end();
+      } else if (how === "wrong") res.end(Buffer.alloc(body.length - from, 9));
+      else if (cut) {
         cut = false;
         res.write(body.subarray(0, body.length / 2), () => res.socket?.destroy());
       } else res.end(body.subarray(from));
@@ -629,6 +644,9 @@ const downloading = (o: {
           if (feed === PRIMARY) tags.add(version);
         }),
       fileAsks: () => fileAsksOf(asked, name),
+      cutNow: Effect.sync(() => cutOpen()),
+      // The byte the file was last asked for from.
+      askedFrom: () => askedFrom,
       slowLooks: Effect.sync(() => (slow = true)),
       slowAsks,
     };
@@ -740,6 +758,76 @@ it.effect(
       expect({ cancelled, resumed: d.asked.at(-1)?.range }).toEqual({
         cancelled: { state: { phase: "offered" }, partial: 1000 },
         resumed: "bytes=1000-",
+      });
+    }).pipe(Effect.scoped),
+);
+
+it.effect(
+  "Install tries again a release's host that says nothing for 30 s, and gives up only once three tries in a row bring no more of the file, counted afresh once a copy failed its check",
+  () =>
+    Effect.gen(function* () {
+      const ended = (s: UpdateState) => s.phase === "ready" || s.phase === "offered";
+      const silent = yield* downloading({ hang: true });
+      const check = yield* silent.make;
+      yield* silent.offered(check);
+      yield* check.install("1.2.0");
+      yield* silent.fileRequested;
+      yield* TestClock.adjust("30 seconds");
+      yield* silent.hungAbandoned;
+      expect((yield* silent.until(check, ended)).phase).toBe("ready");
+      // Installs a release whose file's answers go as `answers` says, and how it ended.
+      const install = (answers: ReadonlyArray<"more" | "none" | "wrong">) =>
+        Effect.gen(function* () {
+          const d = yield* downloading({ answers });
+          const poor = yield* d.make;
+          yield* d.offered(poor);
+          yield* poor.install("1.2.0");
+          for (const [i, a] of answers.entries())
+            if (a === "more") {
+              // Cut once some of its bytes are kept, which progress tells by the percent.
+              yield* d.until(
+                poor,
+                (s) =>
+                  d.fileAsks() === i + 1 &&
+                  s.phase === "downloading" &&
+                  s.done >= d.askedFrom() + RELEASE.length / 16,
+              );
+              yield* d.cutNow;
+            }
+          return { ...(yield* d.until(poor, ended)), asks: d.fileAsks() };
+        });
+      expect(yield* install(["more", "more", "more", "more", "more"])).toMatchObject({
+        phase: "ready",
+        asks: 6,
+      });
+      // After the bad copy, three tries that bring more, yet less than was held before it.
+      expect(
+        yield* install([
+          "more",
+          "none",
+          "none",
+          "more",
+          "more",
+          "more",
+          "wrong",
+          "more",
+          "more",
+          "more",
+        ]),
+      ).toMatchObject({ phase: "ready", asks: 11 });
+      expect(yield* install(["none", "none", "wrong", "none", "none"])).toMatchObject({
+        phase: "ready",
+        asks: 6,
+      });
+      expect(yield* install(["more", "none", "none", "none"])).toMatchObject({
+        phase: "offered",
+        failed: { why: "fetch_failed" },
+        asks: 4,
+      });
+      expect(yield* install(["wrong", "more", "wrong", "more", "wrong"])).toMatchObject({
+        phase: "offered",
+        failed: { why: "corrupt" },
+        asks: 5,
       });
     }).pipe(Effect.scoped),
 );
@@ -857,23 +945,28 @@ it.effect(
   "a feed other than the one the offer came from never lowers the offer, nor drops the copy downloaded for it",
   () =>
     Effect.gen(function* () {
+      // The look logs the feed that answered as it ends.
+      const looks = yield* Queue.unbounded<string>();
       const d = yield* downloading({ primary: "1.2.0", fallback: "1.1.5" });
-      const check = yield* d.make;
+      const check = yield* d.make.pipe(
+        Effect.provide(
+          Logger.layer([
+            Logger.make((o) => Queue.offerUnsafe(looks, [o.message].flat().join(" "))),
+          ]),
+        ),
+      );
       yield* d.offered(check);
       yield* check.install("1.2.0");
       const ready = yield* d.until(check, (s) => s.phase === "ready");
       yield* d.relist("down", PRIMARY);
-      // A day at a time, a turn apart, until the look after the fallback's
-      // has begun, so the fallback's has ended.
-      yield* Effect.raceFirst(
-        Effect.andThen(d.askedFor(feedFile(FALLBACK)), d.askedFor(feedFile(PRIMARY))),
-        Effect.forever(
-          Effect.andThen(
-            Effect.promise(() => new Promise<void>((r) => setImmediate(r))),
-            TestClock.adjust("1 day"),
-          ),
-        ),
-      );
+      // The next day's look, which the fallback answers, and then the look
+      // after it, so the fallback's has ended.
+      yield* TestClock.adjust("1 day");
+      yield* d.askedFor(feedFile(FALLBACK));
+      while (!(yield* Queue.take(looks)).startsWith(`Update feed ${feedFile(FALLBACK)}`));
+      yield* Effect.promise(() => new Promise<void>((r) => setImmediate(r)));
+      yield* TestClock.adjust("1 day");
+      yield* d.askedFor(feedFile(PRIMARY));
       expect({
         current: check.current()?.version,
         state: check.state(),
