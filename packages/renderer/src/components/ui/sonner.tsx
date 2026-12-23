@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 import {
   CircleCheckIcon,
@@ -6,11 +7,15 @@ import {
   OctagonXIcon,
   Loader2Icon,
 } from "lucide-react";
+import { useToastFocus } from "@/components/toast-focus";
 
 // The theme comes from the caller (Arroxy paints its own; no next-themes).
 const Toaster = ({ theme = "system", toastOptions, ...props }: ToasterProps) => {
+  const stack = useRef<HTMLElement>(null);
+  useToastFocus(stack);
   return (
     <Sonner
+      ref={stack}
       theme={theme}
       className="toaster group"
       icons={{

@@ -82,6 +82,24 @@ test("Escape closes a control's hint where nothing else takes it, focus staying 
   await expectFocus(p, trigger, "the sidebar's button");
 });
 
+test("while a toast shows, Tab goes on past it to the rest of the window, and dismissing it by keys puts focus back on a control, never on nothing", async () => {
+  const p = await open("fresh", undefined, true);
+  await pasteLinks(p, "http://fixture.test/item/q001");
+  await p.getByRole("button", { name: "Download", exact: true, disabled: false }).click();
+  // The pointer on a toast keeps it.
+  await p.getByText("Started 1 download").hover();
+  // Once finished, its row is no stop on the way, which could go with the focus it had.
+  await p.getByRole("navigation").getByLabel("1 download finished since you last looked").waitFor();
+  const dismiss = p.getByRole("button", { name: "Dismiss" });
+  await tabTo(p, dismiss, "the toast's Dismiss");
+  // The toasts come last in the window, so what follows them is its start.
+  await tabTo(p, p.locator("[data-sidebar=trigger]"), "the sidebar's button, past the toast");
+  await tabTo(p, dismiss, "the toast's Dismiss again");
+  await p.keyboard.press("Enter");
+  await dismiss.waitFor({ state: "detached" });
+  expect(await p.evaluate(() => document.activeElement?.tagName)).not.toBe("BODY");
+});
+
 test("Download, Cmd+Enter and Cmd+Alt+Enter (paused) in the link box start the links looked up, and leave focus there for the next", async () => {
   const p = await open("fresh", undefined, true);
   const box = p.getByRole("textbox", { name: "Links to download" });
