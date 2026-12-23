@@ -8853,21 +8853,22 @@ it("a download removed while its question is asked in a terminal ends the wait t
   expect(r.printed).not.toContain("No such record");
 });
 
-it("a command whose core ended its watch before it closed the session says Arroxy was stopped, with how to start one (from the app, that a command starts it again hidden), and exits 4, task wait in text and in JSON; a task wait whose session closed under its watch is not told it was stopped", async () => {
+it("a command whose core ended its watch before it closed the session says Arroxy was stopped, with how to start one (from the app, that a command starts it again hidden, or with no desktop to open the app in that a command can't), and exits 4, task wait in text and in JSON; a task wait whose session closed under its watch is not told it was stopped", async () => {
   // As the CLI runs, against a core whose watch ends, as a stopping core's
   // does: from the app, which a command opens hidden, it says so rather than
   // sending its reader to the window.
   const core = await fakeCore({ answer: () => served() });
   const open: Start = () =>
     Effect.fail(new ConnectError({ code: "none_running", message: "none running" }));
-  for (const [start, hint] of [
+  for (const [start, hint, desktop = true] of [
     [
       open,
       "A command such as arroxy task list starts Arroxy again in the background, with no window.",
     ],
+    [open, "No desktop session was found here, so a command can't start it", false],
     [undefined, "Start this checkout's dev daemon: "],
   ] as const) {
-    const r = await runMain(["watch"], core.dir, start);
+    const r = await runMain(["watch"], core.dir, start, desktop);
     const [first, next] = r.printed.trim().split("\n");
     expect({ first, hint: next?.startsWith(hint), code: r.code }).toEqual({
       first: "Arroxy was stopped.",

@@ -93,10 +93,10 @@ const startHint = (folder: string, startsOnCommand: StartsOnCommand) =>
     : startsOnCommand === "noDesktop"
       ? say("core.noDesktopStarts")
       : checkout !== undefined
-      ? say("core.startDevDaemon", { command: devCommand(checkout, "start", folder) })
-      : path.resolve(folder) === userDataFolder()
-        ? say("core.openApp")
-        : say("core.startCoreForFolder", { folder });
+        ? say("core.startDevDaemon", { command: devCommand(checkout, "start", folder) })
+        : path.resolve(folder) === userDataFolder()
+          ? say("core.openApp")
+          : say("core.startCoreForFolder", { folder });
 
 // How out of a core whose start failed, once its cause is fixed: a new
 // start where it ended, else the user's Restart, or a stop and a new
@@ -177,16 +177,17 @@ export const noCore = (e: ConnectError, folder: string) =>
 
 // Prints that the core was stopped, as it said before it closed the
 // session, with how to start one, and ends with exit 4.  From the app, any
-// command starts it again hidden, so the hint names one.
+// command starts it again hidden where a desktop is found, so the hint
+// names one.
 export const coreStopped = (folder: string) =>
   Effect.flatMap(OpensApp, (opens) =>
     Effect.andThen(
       emit("error", { code: "stopped", message: "Arroxy was stopped" }, () =>
         lines(
           say("core.stopped"),
-          opens
+          opens() === true
             ? say("core.commandRestarts", { command: "arroxy task list" })
-            : startHint(folder, false),
+            : startHint(folder, opens()),
         ),
       ),
       Effect.fail(new Exit({ code: exitCodes.noCore })),
@@ -200,8 +201,7 @@ export const commandsNeedCore = (
   e: ConnectError,
   folder: string,
   startsOnCommand: StartsOnCommand,
-) =>
-  lines(say("core.needCore"), why(e, folder, startsOnCommand));
+) => lines(say("core.needCore"), why(e, folder, startsOnCommand));
 
 /**
  * What a run says on its error output about the core, at most once whatever
@@ -225,10 +225,12 @@ export const appStart: Start | undefined =
 
 /**
  * Whether this run opens the app when no core runs, so that a command
- * starts one: `main.ts` provides it from its `start`; none elsewhere.
+ * starts one (`StartsOnCommand`), read only when a hint needs it, as
+ * finding a desktop may ask the OS: `main.ts` provides it from its `start`;
+ * none elsewhere.
  */
-export const OpensApp = Context.Reference<boolean>("arroxy/cli/OpensApp", {
-  defaultValue: () => false,
+export const OpensApp = Context.Reference<() => StartsOnCommand>("arroxy/cli/OpensApp", {
+  defaultValue: () => () => false,
 });
 
 /**

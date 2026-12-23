@@ -35,6 +35,7 @@ import {
   noCore,
   OpensApp,
   openSession,
+  type StartsOnCommand,
 } from "./core.ts";
 import { readSchema, type SchemaView, SchemaUnreadable } from "@arroxy/client/schema";
 import { APP_VERSION } from "@arroxy/contract/handshake";
@@ -424,6 +425,10 @@ export const program = (
       if (first === "daemon" || argv.includes("--version"))
         return yield* Command.runWith(offline, { version: APP_VERSION })(argv);
       const folder = dataFolder();
+      // Whether a command here starts a core, read once and only when a hint asks.
+      let starts: StartsOnCommand | undefined;
+      const opens = () =>
+        (starts ??= start === undefined ? false : desktop() || ("noDesktop" as const));
       // The MCP adapter is a client of its own that connects at its first tool
       // call, never here: an agent host starts it before any core runs.
       if (first === "mcp") return yield* mcp(argv, folder);
@@ -444,15 +449,9 @@ export const program = (
               Command.runWith(
                 make(
                   [daemon, mcpListed()],
-                  [
-                    about,
-                    "",
-                    ...commandsNeedCore(
-                      e,
-                      folder,
-                      look && start !== undefined && (desktop() || "noDesktop"),
-                    ).split("\n"),
-                  ].join("\n  "),
+                  [about, "", ...commandsNeedCore(e, folder, look && opens()).split("\n")].join(
+                    "\n  ",
+                  ),
                   everyday,
                 ),
                 { version: APP_VERSION },
@@ -497,7 +496,7 @@ export const program = (
           noCore(e, folder).pipe(Effect.provideService(Json, json)),
         ),
         Effect.provideService(Core, session),
-        Effect.provideService(OpensApp, start !== undefined),
+        Effect.provideService(OpensApp, opens),
       );
     }),
   ).pipe(
