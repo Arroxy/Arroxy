@@ -368,6 +368,7 @@ const byCode: { readonly [codeParam: string]: (r: Rng) => Json } = {
   "source_not_found.result": (r) => str(r),
   "source_changed.result": (r) => str(r),
   "source_not_found.link": (r) => str(r),
+  "report_download.about": (r) => str(r),
   "restart_to_update.file": (r) => str(r),
   "restart_to_update.size": (r) => int(r, 1, 1e9),
   "restart_to_update.sha512": (r) => str(r),
