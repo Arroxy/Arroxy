@@ -166,7 +166,7 @@ describe("real tools, stopped partway", () => {
   );
 
   it.live(
-    "finishes a download the daemon was killed in, the next start ending its tools and naming their step",
+    "finishes a download the daemon was killed in from the bytes it had, the next start ending its tools and naming their step",
     () =>
       Effect.gen(function* () {
         const { manifest, picture } = split("killed");
@@ -196,6 +196,7 @@ describe("real tools, stopped partway", () => {
         const { record, files } = yield* settled(task);
         expect(record["state"]["_tag"]).toBe("done");
         playable(files[0]!);
+        resumedOnce(picture);
         expect(stillRunning(tools)).toEqual([]);
       }),
   );
