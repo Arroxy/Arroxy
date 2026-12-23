@@ -308,6 +308,45 @@ describe("pnpm land --status while pnpm land drives", () => {
     expect(text).not.toContain("started a driver");
   });
 
+  it("names the jobs of the stack's run that wait for a runner, with the label they need, while none of its jobs runs", async () => {
+    const f = fake();
+    const job = (name: string, label: string, state = "waiting") => ({
+      name,
+      runs_on: [label],
+      status: state,
+    });
+    const packaged = job(
+      "check (2, windows packaged, package, windows-screens, 30, 20)",
+      "windows-screens",
+    );
+    // Other runs' jobs: a branch's own, and a test the queue runs alone.
+    const others = [
+      job("check (2, linux suite, checks, suite, docker, 50, 40)", "docker", "running"),
+      job("manual", "windows-suite", "running"),
+    ];
+    f.kill = (pid, point) => pid === 1 && point === "after pushing queue";
+    await expect(
+      land("part", { hold: true, keep: false }, branchWith("part"), f.deps),
+    ).rejects.toThrow(Crash);
+    f.kill = undefined;
+    const saying = async (n: number, jobs: typeof others) => {
+      f.openJobs = jobs;
+      const look = f.caller(n);
+      await status(main, look.deps);
+      return look.lines.join("\n");
+    };
+
+    expect(await saying(3, [packaged, ...others])).toMatch(
+      /^in flight: .*\n {2}none of its jobs runs; waiting for a runner: windows packaged \(windows-screens\)$/m,
+    );
+    const suite = job(
+      "check (1, windows suite, suite, windows-suite, none, 40, 30)",
+      "windows-suite",
+      "running",
+    );
+    expect(await saying(4, [packaged, suite, ...others])).not.toContain("waiting for a runner");
+  });
+
   it("calls another machine's drivers running only until that machine has been silent for a day", async () => {
     const f = fake();
     f.drives = false;

@@ -416,6 +416,7 @@
 //   starting:                               an older `land` waiting for its branch's own run (none now)
 //     <branch> <commit>, waiting for its own run since <time>, caller <pid> running|gone: pnpm land <branch> resumes it
 //   in flight: <tip> (<branches>) on queue: <no run yet|going|passed|red|cancelled> [<link>]
+//     none of its jobs runs; waiting for a runner: <job> (<label>), ...   also of a red one: whoever waits for its last job waits for a runner
 //   red: <tip> (<branches>): <link>          each failed prefix still queued
 //     <file>: <who it points at>            each failing test of a red one
 //   stopped: <why>                          the queue can't move on its own, and what to do
@@ -507,7 +508,15 @@ import { dirname, join, posix, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { isRunning, OUTAGE_MS, outageClock, POLL_MS, Refused, type Run } from "./ci-wait.ts";
+import {
+  isRunning,
+  type OpenJob,
+  OUTAGE_MS,
+  outageClock,
+  POLL_MS,
+  Refused,
+  type Run,
+} from "./ci-wait.ts";
 import { recentSeen, type Seen } from "./headroom-history.ts";
 import { KEPT_MARK } from "./queue/kept-journeys.ts";
 import { diffNames, git, gitOk } from "./git.ts";
@@ -3151,6 +3160,29 @@ const probeOver = (
   now: number,
 ): boolean => probe.confirm === true || probed(probe, runs, now)?.kind !== "going";
 
+/** The labels the jobs of a `queue` run ask for (check.yml's plan job). */
+const QUEUE_LABELS = ["queue", "windows-suite", "windows", "windows-screens"];
+
+/**
+ * `--status`'s line for a stack whose jobs wait for a runner while none of
+ * them runs, as when the runners are off; undefined while one runs, or none
+ * waits.  Forgejo's list names no run: a job of check.yml with a label of the
+ * queue's is taken for the stack's, and a plan job, which other runs have on
+ * those labels too, only while the stack's run is `going`.
+ */
+export const noRunnerLine = (jobs: ReadonlyArray<OpenJob>, going: boolean): string | undefined => {
+  const own = jobs.filter(
+    (j) =>
+      (going ? /^(plan$|check \()/ : /^check \(/).test(j.name) &&
+      j.runs_on?.some((l) => QUEUE_LABELS.includes(l)) === true,
+  );
+  const waiting = own.filter((j) => j.status === "waiting");
+  if (waiting.length === 0 || own.some((j) => j.status === "running")) return undefined;
+  // `check (2, windows packaged, package, ...)`: a matrix job's values, its own name the second.
+  const name = (j: OpenJob) => /^check \(\d+, ([^,]+),/.exec(j.name)?.[1] ?? j.name;
+  return `  none of its jobs runs; waiting for a runner: ${waiting.map((j) => `${name(j)} (${j.runs_on?.join(", ")})`).join(", ")}`;
+};
+
 /** A tip's `queue` run and verdict, asking for the jobs' records only for a cancelled run. */
 const judge = async (forgejo: Forgejo, sha: string): Promise<Judged> => {
   const run = queueRun(await forgejo.runs(sha));
@@ -4277,6 +4309,10 @@ export const status = async (cwd: string, d: LandDeps): Promise<number> => {
     d.out(
       `in flight: ${short(inFlight.sha)} (${branches(inFlight.ids)}) on queue: ${word}${j?.run === undefined ? "" : ` ${j.run.html_url}`}`,
     );
+    if (j?.verdict === "going" || j?.verdict === "red") {
+      const stuck = noRunnerLine(await d.forgejo.openJobs().catch(() => []), j.verdict === "going");
+      if (stuck !== undefined) d.out(stuck);
+    }
     if (j?.verdict === "red") await pointed(inFlight, j);
   }
   for (const st of queued) {

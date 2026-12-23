@@ -59,6 +59,15 @@ export interface Job {
   readonly status: string;
 }
 
+/** A job not over yet as `GET /repos/{owner}/{repo}/actions/runners/jobs` lists it: it names no run. */
+export interface OpenJob {
+  readonly name: string;
+  /** The labels a runner needs to take it. */
+  readonly runs_on: ReadonlyArray<string> | null;
+  /** `waiting` for a runner, `blocked` by a job before it, or `running`. */
+  readonly status: string;
+}
+
 /** A commit status as `GET /repos/{owner}/{repo}/commits/{ref}/statuses` lists it. */
 export interface Status {
   readonly context: string;
@@ -133,6 +142,8 @@ export interface Forgejo {
   readonly pushRuns: (page: number) => Promise<ReadonlyArray<PushedRun>>;
   /** The latest jobs, for printing each one's result during a wait. */
   readonly jobs: () => Promise<ReadonlyArray<Job>>;
+  /** Every job of the repository that waits or runs. */
+  readonly openJobs: () => Promise<ReadonlyArray<OpenJob>>;
   /**
    * Commit `sha`'s latest status per context, where each gate job records
    * its failures: one per context, so an older run's statuses never crowd
@@ -219,6 +230,8 @@ export const forgejoApi = (cwd: string, call: ForgejoCall = forgejoCall(cwd)): F
     jobs: async () =>
       (await call<{ workflow_runs: ReadonlyArray<Job> | null }>("/actions/tasks?limit=50"))
         ?.workflow_runs ?? [],
+    openJobs: async () =>
+      (await call<ReadonlyArray<OpenJob> | null>("/actions/runners/jobs")) ?? [],
     statuses: (sha) =>
       commitStatuses(
         sha,

@@ -15,7 +15,7 @@ import {
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { POLL_MS, Refused, type Run, type Status } from "./ci-wait.ts";
+import { POLL_MS, Refused, type OpenJob, type Run, type Status } from "./ci-wait.ts";
 import { git, gitOk } from "./git.ts";
 import {
   drive,
@@ -294,6 +294,8 @@ export interface Fake extends Caller {
   /** Cancels every `queue` run still going, as a person does in Forgejo. */
   readonly cancel: () => void;
   busy: boolean;
+  /** The jobs that wait or run, as Forgejo lists them. */
+  openJobs: ReadonlyArray<OpenJob>;
   /** What `staleBy` answers: the commit on next this checkout's land lacks, or the error it throws when git can't tell. */
   stale: string | Error | undefined;
   /** What `rerun` answers; undefined, as when next's land can't be set up, unless a test sets one. */
@@ -562,6 +564,7 @@ export const fake = (): Fake => {
               : [];
           },
           jobs: async () => [],
+          openJobs: async () => f.openJobs,
           statuses: async (sha) => {
             down();
             sync();
@@ -749,6 +752,7 @@ export const fake = (): Fake => {
         if (r.branch === "queue" && statusOf(r) === "running") cancelled.add(r.id);
     },
     busy: false,
+    openJobs: [],
     probes: false,
     aloneMs: undefined,
     probeDispatches: [],
