@@ -155,9 +155,13 @@ const build = (url: string, a: { bytes: Uint8Array; sha256: string }): Build => 
 // reports it emits queued, and `wanted` and the core's stamp time as the
 // test sets them, allowed to download what no step waits for.
 // `host`: the one host the built-in list names, which newer lists come from.
-const setup = (list: Manifest, options: { host?: string; data?: string; version?: string } = {}) =>
+// `onChange` runs at each change Host tells, in the same step as what made it.
+const setup = (
+  list: Manifest,
+  options: { host?: string; data?: string; version?: string; onChange?: () => void } = {},
+) =>
   Effect.gen(function* () {
-    const { data: given, host, ...more } = options;
+    const { data: given, host, onChange, ...more } = options;
     const data =
       given ??
       (yield* Effect.acquireRelease(Effect.sync(tmp), (d) =>
@@ -200,7 +204,10 @@ const setup = (list: Manifest, options: { host?: string; data?: string; version?
         wanted: () => Effect.succeed(want.yes),
         stamp: Effect.sync(() => clock.stamp),
         onKey: (k) => Queue.offer(keyQueue, k),
-        onChange: Queue.offer(changes, undefined),
+        onChange: Effect.andThen(
+          Effect.sync(() => onChange?.()),
+          Queue.offer(changes, undefined),
+        ),
         onRefused: Effect.sync(() => void refusedChanges.n++),
         onSetup: (r) => Queue.offer(reports, r),
         onProgress: (t) => Queue.offer(progressed, t),
@@ -964,6 +971,34 @@ it.effect(
       });
       expect(asked).toEqual([]);
     }),
+);
+
+// Bug: a route that changed in the moment between a setup's start and its
+// first step stopped it before it could say so, and the tool stood at
+// 0 bytes until a restart.
+it.effect("sets a tool up when the route changes just as its setup starts", () =>
+  Effect.gen(function* () {
+    const srv = yield* server;
+    const a = yield* Effect.promise(() => archive());
+    srv.routes.set("/y.tar.br", serve(a.bytes));
+    let change = () => {};
+    const { tools, key } = yield* setup(
+      listOf(1, [{ version: "1", build: build(`${srv.url}/y.tar.br`, a) }]),
+      { onChange: () => change() },
+    );
+    const changed = yield* Deferred.make<void>();
+    change = () => {
+      if (tools.progress("yt-dlp") === undefined) return;
+      change = () => {};
+      Effect.runFork(Effect.andThen(tools.routeChanged, Deferred.succeed(changed, undefined)));
+    };
+    expect(tag(yield* tools.ensureTool("yt-dlp", 0))).toBe("tool_setup");
+    yield* Deferred.await(changed);
+    expect(tag(yield* tools.ensureTool("yt-dlp", 1))).toBe("tool_setup");
+    yield* key("yt-dlp");
+    yield* key("yt-dlp");
+    expect(tag(yield* tools.ensureTool("yt-dlp", 2))).toBe("ready");
+  }),
 );
 
 // Only another route ends the wait on a proxy no request can go out on.

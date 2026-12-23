@@ -704,7 +704,7 @@ it.effect(
 );
 
 it.effect(
-  "at start, only the offered version's download is kept, a finished copy is ready until it goes from disk, and Cancel keeps a download's bytes",
+  "at start, only the offered version's download is kept, a finished copy is ready until it goes from disk, and Cancel, as early as in the moment Install starts, keeps a download's bytes and lets Install start it again",
   () =>
     Effect.gen(function* () {
       const d = yield* downloading({ hang: true });
@@ -728,6 +728,9 @@ it.effect(
       fs.writeFileSync(`${copy}.partial`, RELEASE.subarray(0, 1000));
       const again = yield* d.make;
       yield* d.offered(again);
+      // Bug: one cancelled before its first step kept Install from starting another.
+      yield* again.install("1.2.0");
+      yield* again.cancel;
       yield* again.install("1.2.0");
       yield* d.fileRequested;
       yield* again.cancel;

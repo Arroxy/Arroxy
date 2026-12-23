@@ -438,6 +438,16 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
     let running: Fiber.Fiber<void> | undefined;
     // Each download's number: only the latest one's end clears `running`.
     let downloads = 0;
+    // Stops the download `f`, and clears it from `running`: one stopped
+    // before its first step never clears itself, and Install would then
+    // start nothing until a restart.
+    const stop = (f: Fiber.Fiber<void>) =>
+      Effect.andThen(
+        Fiber.interrupt(f),
+        Effect.sync(() => {
+          if (running === f) running = undefined;
+        }),
+      );
     const set = (version: string, next: UpdateState) =>
       Effect.suspend(() => {
         phaseVersion = version;
@@ -533,7 +543,7 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
       const version = offer();
       // A download of a version the feed no longer offers stops first.
       const stale = running;
-      if (stale !== undefined && phaseVersion !== version) yield* Fiber.interrupt(stale);
+      if (stale !== undefined && phaseVersion !== version) yield* stop(stale);
       // So does the guard of a copy that is no longer the offer's, before
       // its folder goes.
       const unguarded = guarding;
@@ -809,7 +819,7 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
         const version = phaseVersion;
         return f === undefined || version === undefined
           ? Effect.void
-          : Effect.andThen(Fiber.interrupt(f), set(version, { phase: "offered" }));
+          : Effect.andThen(stop(f), set(version, { phase: "offered" }));
       }),
       /**
        * Checks the feeds, if the install names one Host reads, forever.  A

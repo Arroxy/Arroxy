@@ -1020,8 +1020,22 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
     });
   };
 
+  // Stops a running setup, and the phase with it: one stopped before its
+  // first step ends without its own cleanup, which would leave the tool
+  // running for good.
   const stopSetup = (s: Setup) =>
-    s.phase._tag === "running" ? Fiber.interrupt(s.phase.fiber) : Effect.void;
+    Effect.suspend(() => {
+      const stopped = s.phase;
+      if (stopped._tag !== "running") return Effect.void;
+      return Effect.andThen(
+        Fiber.interrupt(stopped.fiber),
+        Effect.sync(() => {
+          if (s.phase !== stopped) return;
+          s.phase = idle;
+          s.kept = false;
+        }),
+      );
+    });
 
   // The tool's state for `version`: a fresh one when it held an older
   // version's, whose setup stops.
@@ -1679,6 +1693,7 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
         yield* liftRetries;
         yield* setUpUnasked;
         for (const [tool] of running) yield* deps.onKey(toolKey(tool));
+        yield* changed;
       }),
     ),
 
