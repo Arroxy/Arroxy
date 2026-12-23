@@ -138,23 +138,37 @@ describe("pnpm land --status", () => {
     expect(text).not.toContain("screens/a.test.ts");
   });
 
-  it("marks each waiting entry whose changes touch queue code, and no other", async () => {
+  it("marks each waiting entry whose changes touch queue code, as land.ts on next has it whatever the main checkout holds, but neither another nor one that only mends the kept journeys' list", async () => {
+    // Its land.ts loads a module the main checkout, left behind, knows nothing of.
+    commitFilesOnNext({
+      "scripts/land.ts":
+        'import { x } from "./queue/fresh.ts";\nimport { k } from "./queue/kept-journeys-list.ts";\n',
+      "scripts/queue/fresh.ts": "export const x = 1;\n",
+      "scripts/queue/kept-journeys-list.ts": "export const k = 1;\n",
+    });
+    git(["checkout", "-q", "--detach", "next~1"], main);
     const f = fake();
     // Each caller dies once its entry joined: nothing moves the queue.
     f.kill = (_pid, point) => point === "wrote the state: joined";
     const queueCode = branchWith("q");
     commit(queueCode, "scripts/land.ts", "q");
     git(["push", "-q", "forgejo", "q"], queueCode);
+    const module = branchWithFiles("m", { "scripts/queue/fresh.ts": "export const x = 2;\n" });
+    const list = branchWithFiles("k", {
+      "scripts/queue/kept-journeys-list.ts": "export const k = 2;\n",
+    });
     for (const [n, dir, pid] of [
       ["a", branchWith("a"), 10],
       ["q", queueCode, 11],
+      ["m", module, 12],
+      ["k", list, 13],
     ] as const)
       await land(n, { keep: true }, dir, f.caller(pid).deps).catch(() => undefined);
 
     const look = f.caller(3);
     expect(await status(main, look.deps)).toBe(0);
     expect(look.lines.join("\n")).toMatch(
-      /^waiting:\n {2}1\. a [0-9a-f]{10}, joined [^,\n]*\n {2}2\. q [0-9a-f]{10}, joined [^,\n]*, queue code$/m,
+      /^waiting:\n {2}1\. a [0-9a-f]{10}, joined [^,\n]*\n {2}2\. q [0-9a-f]{10}, joined [^,\n]*, queue code\n {2}3\. m [0-9a-f]{10}, joined [^,\n]*, queue code\n {2}4\. k [0-9a-f]{10}, joined [^,\n]*$/m,
     );
   });
 

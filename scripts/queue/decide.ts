@@ -61,10 +61,10 @@ const QUEUE_WORKFLOWS = [".forgejo/workflows/check.yml", ".forgejo/workflows/man
 /**
  * Whether a branch whose changes touch `files` (its range's paths) changes
  * queue code: one of `land`, the files `pnpm land` runs (land.ts,
- * `landFiles`: land.ts and the modules it loads, which hold no tests), or
- * a workflow the queue runs and reads.  Such a change can break the queue
- * that is testing it, so its stack is kept small (`stackOf`); `land
- * --status` marks its entry.
+ * `landFiles`: land.ts and the modules it loads, which hold no tests; less
+ * the kept journeys' list, `landCode`), or a workflow the queue runs and
+ * reads.  Such a change can break the queue that is testing it, so its stack
+ * is kept small (`stackOf`); `land --status` marks its entry.
  */
 export const isQueueCode = (files: ReadonlyArray<string>, land: ReadonlySet<string>): boolean =>
   files.some((f) => land.has(f) || QUEUE_WORKFLOWS.includes(f));

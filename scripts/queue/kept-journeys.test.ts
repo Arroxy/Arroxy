@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { KEPT, keptLine, missingKept } from "./kept-journeys.ts";
+import { KEPT } from "./kept-journeys-list.ts";
+import { keptLine, missingKept } from "./kept-journeys.ts";
 
 const test = (file: string, name: string) =>
   ` FAIL  |screens| packages/renderer/test/screens/${file}.test.ts > ${name}`;

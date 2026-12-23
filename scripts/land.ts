@@ -679,10 +679,14 @@ export { outOfReach } from "./queue/forgejo.ts";
  * The files `pnpm land` runs in the checkout at `root`, as repo paths:
  * `scripts/land.ts`, the modules it loads, directly or through each other,
  * and the scripts beside them it starts (by `import.meta.dirname`).
- * Read from the checkout's own sources, so a module a branch adds is among
- * them through the file that loads it, with no list to keep.
+ * Read from the checkout's own sources, or what `read` gives of each, so a
+ * module a branch adds is among them through the file that loads it, with no
+ * list to keep.
  */
-export const landFiles = (root: string): ReadonlyArray<string> => {
+export const landFiles = (
+  root: string,
+  read = (file: string) => readFileSync(join(root, file), "utf8"),
+): ReadonlyArray<string> => {
   const found = new Set<string>();
   const visit = (file: string): void => {
     if (found.has(file)) return;
@@ -690,7 +694,7 @@ export const landFiles = (root: string): ReadonlyArray<string> => {
     found.add(file);
     let source: string;
     try {
-      source = readFileSync(join(root, file), "utf8");
+      source = read(file);
     } catch {
       return;
     }
@@ -2878,14 +2882,27 @@ const ownFiles = (main: string, s: State, e: Entry): ReadonlyArray<string> => {
     : changedFiles(main, { ...e, base: parent.vetted });
 };
 
-// The files `pnpm land` runs don't change while it runs: read once per checkout.
 const landCodes = new Map<string, ReadonlySet<string>>();
-/** `landFiles` of the checkout `main`, as `isQueueCode` takes them. */
-const landCode = (main: string): ReadonlySet<string> => {
-  let files = landCodes.get(main);
+/**
+ * `landFiles` as commit `next` has them, for `isQueueCode`, read once per
+ * commit: the queue runs next's copy, and the main checkout may be far behind.
+ * Without the trial's list of kept window journeys (kept-journeys-list.ts),
+ * which each branch that renames one mends: it holds no rule, so a wrong
+ * entry only miscounts a line of a red run's report, and counting it would
+ * keep every group with such a branch to four.
+ */
+const landCode = (main: string, next: string): ReadonlySet<string> => {
+  const key = `${main}\0${next}`;
+  let files = landCodes.get(key);
   if (files === undefined) {
-    files = new Set(landFiles(main));
-    landCodes.set(main, files);
+    // Throws without the commit, rather than keep a list cut short.
+    haveCommit(main, next);
+    files = new Set(
+      landFiles(main, (file) => git(["show", `${next}:${file}`], main)).filter(
+        (file) => file !== "scripts/queue/kept-journeys-list.ts",
+      ),
+    );
+    landCodes.set(key, files);
   }
   return files;
 };
@@ -3300,7 +3317,7 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
           next,
           ordered,
           (onto, e) => replay(onto, e, main),
-          (e) => isQueueCode(changedFiles(main, e), landCode(main)),
+          (e) => isQueueCode(changedFiles(main, e), landCode(main, next)),
           {
             skipped,
             takes: (e) => takes(state, e),
@@ -4258,10 +4275,14 @@ export const status = async (cwd: string, d: LandDeps): Promise<number> => {
   const branches = (list: ReadonlyArray<number>) =>
     list.map((id) => state.entries.find((e) => e.id === id)?.branch ?? `#${id}`).join(", ");
   const asked = askedFirst(main, d.now(), waiting);
+  const next = heads?.get("next");
   // An entry whose commits can't be read here is not marked.
   const queueCode = (e: Entry): boolean => {
     try {
-      return isQueueCode(changedFiles(main, e), landCode(main));
+      return isQueueCode(
+        changedFiles(main, e),
+        landCode(main, next ?? "refs/remotes/forgejo/next"),
+      );
     } catch {
       return false;
     }
@@ -4282,7 +4303,6 @@ export const status = async (cwd: string, d: LandDeps): Promise<number> => {
         `  ${x.branch} ${short(x.commit)}, waiting for its own run since ${clock(x.since)}, caller ${x.caller.pid} ${d.alive(x.caller) ? "running" : `gone: pnpm land ${x.branch} resumes it`}`,
       );
   }
-  const next = heads?.get("next");
   /** Who each failing test of red stack `st` points at, a line each, when `next` is known. */
   const pointed = async (st: (typeof state.stacks)[number], j: Judged | undefined) => {
     if (next === undefined) return;
