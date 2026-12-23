@@ -1679,10 +1679,10 @@ it.effect.each([
           const before = yield* c.settings.profileKeys();
           yield* c.host.answerImport({ groups: [], profiles: [id] });
           const updated = yield* c.updated;
-          const imported = (
-            updated?.["params"] as { imported?: { left: ReadonlyArray<{ code: string }> } }
-          ).imported;
-          return { before, after: yield* c.settings.profileKeys(), left: imported?.left };
+          const params = updated?.["params"] as
+            | { imported?: { left: ReadonlyArray<{ code: string }> } }
+            | undefined;
+          return { before, after: yield* c.settings.profileKeys(), left: params?.imported?.left };
         }),
       );
       expect(seen.left?.filter((l) => l.code === "refused")).toEqual([]);
