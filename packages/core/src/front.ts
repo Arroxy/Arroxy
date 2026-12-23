@@ -387,6 +387,14 @@ interface Shown {
   readonly platform: { readonly os: string; readonly release: string; readonly arch: string };
   readonly language: string;
   readonly diagnostics: string;
+  // The links it may carry, once the person said yes, by the place of each
+  // one's download in the diagnostics.
+  readonly links: ReadonlyArray<{
+    readonly row: number;
+    readonly task: string;
+    readonly title: string;
+    readonly link: string;
+  }>;
 }
 
 export const makeFront = (deps: {
@@ -418,6 +426,8 @@ export const makeFront = (deps: {
   readonly recognize: SiteRules["recognize"];
   // Whether a site key is one a rule names, which the diagnostics may say.
   readonly ruled: SiteRules["ruled"];
+  // A download's link as a report may carry it.
+  readonly linkForReport: SiteRules["linkForReport"];
   // Host's tools, as the queue's record lists them, and the way past one
   // that keeps failing.
   readonly tools: () => ReadonlyArray<ToolRow>;
@@ -1080,6 +1090,7 @@ export const makeFront = (deps: {
       Effect.all([deps.notices("none"), deps.diagnostics, recentDownloads(about)]),
       ([told, host, recent]) => ({
         host,
+        recent,
         body: deps.redact({
           app: deps.app,
           contract: deps.contract,
@@ -1100,7 +1111,7 @@ export const makeFront = (deps: {
             seconds: l.elapsed / 1_000_000,
             ...(l.error === undefined ? {} : { error: l.error }),
           })),
-          ...(recent.length === 0 ? {} : { recent }),
+          ...(recent.length === 0 ? {} : { recent: recent.map((r) => r.row) }),
           ...(host.imported === undefined ? {} : { imported: host.imported }),
           ...(crashes.recent().length === 0
             ? {}
@@ -1153,7 +1164,7 @@ export const makeFront = (deps: {
     Effect.gen(function* () {
       if (deps.feedback === undefined) return undefined;
       const ref = { _tag: "feedback", ...(about === undefined ? {} : { about }) };
-      const { host, body } = yield* diagnosticsBody(about);
+      const { host, body, recent } = yield* diagnosticsBody(about);
       const language =
         (yield* settings.languageOf(session.device)) ??
         Intl.DateTimeFormat().resolvedOptions().locale;
@@ -1169,6 +1180,12 @@ export const makeFront = (deps: {
           { ...body, tools: body.tools.map(({ progress: _progress, ...tool }) => tool) },
           null,
           2,
+        ),
+        // A report about one download asks for no other's link.
+        links: recent.flatMap(({ task, title, link }, row) =>
+          link === undefined || (recent[0]?.task === about && row > 0)
+            ? []
+            : [{ row, task, title, link }],
         ),
       };
       const rows = body.recent ?? [];
@@ -1224,8 +1241,35 @@ export const makeFront = (deps: {
         lineRevision: revision,
         message: `Feedback from Arroxy ${deps.app} on ${host.platform.os}-${host.platform.arch}`,
         notices: [],
-        actions: [sendReport],
-        ...shown,
+        actions: [
+          sendReport,
+          // Its own action rather than a slot of the one above: a client of
+          // 1.0.1 sends nothing for a slot it doesn't know.  No link is
+          // written in, so a client that leaves the slot sends none.
+          ...(shown.links.length === 0
+            ? []
+            : [
+                {
+                  ...sendReport,
+                  code: "send_report_with_links",
+                  message: actions.send_report_with_links.message,
+                  slots: [...sendReport.slots, { at: [...patch, "links"], need: "links" }],
+                },
+              ]),
+        ],
+        app: shown.app,
+        platform: shown.platform,
+        language: shown.language,
+        diagnostics: shown.diagnostics,
+        ...(shown.links.length === 0
+          ? {}
+          : {
+              links: shown.links.map((l) => ({
+                task: { _tag: "task", id: l.task },
+                title: l.title,
+                link: l.link,
+              })),
+            }),
         ...(rows.length === 0 ? {} : { sites }),
         ...(contact === undefined ? {} : { contact }),
         images,
@@ -2616,6 +2660,8 @@ export const makeFront = (deps: {
         readonly contact?: string;
         readonly keepContact?: boolean;
         readonly diagnostics?: string | boolean;
+        readonly links?: ReadonlyArray<{ readonly id: string }>;
+        readonly linksOk?: ReadonlyArray<{ readonly id: string }>;
       };
       // The two places a send names what the person was shown, which must be
       // one record.  Found before the current one is read, which is kept too
@@ -2643,6 +2689,17 @@ export const makeFront = (deps: {
         return {
           report: refused(skipEntry("changed_since", {}, stale, 1, ref), current.revision),
         };
+      const wanted = new Set((wrote.links ?? []).map((t) => t.id));
+      const links = shown.links.filter((l) => wanted.has(l.task));
+      const path = ["patch", "links"];
+      if (links.length < wanted.size)
+        return { report: refused(skipEntry("changed_since", {}, path, 1, ref), current.revision) };
+      const agreed = new Set((wrote.linksOk ?? []).map((t) => t.id));
+      if (agreed.size !== wanted.size || links.some((l) => !agreed.has(l.task))) {
+        const asked = links.map(({ task, title, link }) => ({ task, title, link }));
+        const params = { count: links.length, links: asked };
+        return { report: refused(skipEntry("links_unconfirmed", params, path, 1, ref), next) };
+      }
       const report = {
         ref,
         revision: next,
@@ -2662,6 +2719,13 @@ export const makeFront = (deps: {
             platform: shown.platform,
             language: shown.language,
             ...(wrote.diagnostics === false ? {} : { diagnostics: shown.diagnostics }),
+            ...(links.length === 0
+              ? {}
+              : {
+                  links: links.map(({ row, link }) =>
+                    wrote.diagnostics === false ? { link } : { row, link },
+                  ),
+                }),
           },
           images,
           about,

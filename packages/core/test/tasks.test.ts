@@ -1253,6 +1253,7 @@ const setup = Effect.gen(function* () {
       off: areasOff,
       recognize: rules.recognize,
       ruled: rules.ruled,
+      linkForReport: rules.linkForReport,
       tools: () => toolRows,
       retryTool: (tool) => Effect.sync(() => void toolsRetried.push(tool)),
       open: host.open,

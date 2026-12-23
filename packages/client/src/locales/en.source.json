@@ -1434,6 +1434,10 @@
       "text": "Send report",
       "note": "Action that sends a feedback report to Arroxy's developers: the person's message, an optional contact, and, unless they leave them out, the app's diagnostics. A command-line tool or an AI agent may show it as the name of that action; the app's feedback form has its own Send button."
     },
+    "send_report_with_links": {
+      "text": "Send with the links",
+      "note": "Button that sends a report to the developers together with the links of the person's last downloads. Its twin sends the report without them."
+    },
     "report_download": {
       "text": "Report this",
       "note": "Button on a download that failed. It opens the feedback form to tell the developers what went wrong with this download."
@@ -1856,6 +1860,10 @@
     "pick_both": {
       "text": "The answer names an item both to leave out and to also keep: name it once",
       "note": "Reason a list's answer was refused: one item is named both among those to leave out of the preselection and among those to keep beside it."
+    },
+    "links_unconfirmed": {
+      "text": "{count, plural, one {It would send the link of # download} other {It would send the links of # downloads}}: ask the person first",
+      "note": "Why a report to the developers wasn't sent: it would carry links of downloads, and the person hasn't said yes to them. {count} is the number of links."
     },
     "size_unconfirmed": {
       "text": "{paused, select, true {{known, select, true {It adds {count, number} downloads paused} other {It adds many downloads paused, or an unknown number}}} other {{known, select, true {It starts {count, number} downloads} other {It starts many downloads, or an unknown number}}}}: confirm it first",
@@ -5942,6 +5950,38 @@
       "dryContact": {
         "text": "contact: {contact}",
         "note": "Line of arroxy feedback send --dry-run showing the contact the person gave. {contact} is an email or handle they typed."
+      },
+      "dryLinks": {
+        "text": "links:",
+        "note": "Line of arroxy feedback send --dry-run above the links that would be sent, each on its own line below."
+      },
+      "showLinks": {
+        "text": "links, sent only if you say yes:",
+        "note": "Line of arroxy feedback show above the links of the person's last downloads, each on its own line below. They go with a report only once the person agrees."
+      },
+      "linksHeading": {
+        "text": "The links of these downloads can go with your report. They help us find what went wrong, and a report is deleted from our server after 30 days.",
+        "note": "Said by arroxy feedback send above a list of downloads, each with its title and link, before it asks whether to send them. Say deleted, not kept."
+      },
+      "linksAsk": {
+        "text": "Send the links too?",
+        "note": "Question of arroxy feedback send after the list of links, answered with y or n; [y/n] follows it."
+      },
+      "linksNotAsked": {
+        "text": "Sending without the links of your last downloads. To be asked about them, run this in a terminal.",
+        "note": "Said by arroxy feedback send when nobody can answer, as in a script: a report's links go only once a person agreed."
+      },
+      "linksUnanswered": {
+        "text": "Nothing was sent. Answer y to send the links too, or n to send the report without them.",
+        "note": "Error of arroxy feedback send when the question about the links got neither y nor n. y and n stay as written."
+      },
+      "linksEither": {
+        "text": "--links and --no-links say opposite things: give one of them. See {help}",
+        "note": "Command-line usage error of arroxy feedback send. The flags stay as written; {help} is the command that shows the help."
+      },
+      "noSuchLink": {
+        "text": "No link to send for {id}. `arroxy feedback show` lists the ones there are.",
+        "note": "Command-line usage error of arroxy feedback send --links <id>. {id} is what the person typed; the command stays as written."
       },
       "dryScreenshots": {
         "text": "screenshots: {count}",

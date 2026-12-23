@@ -24,6 +24,8 @@ export type Fill = { readonly at: SlotAt; readonly value: unknown };
  * core wrote in the call.  `message`, `contact`, `diagnostics` and `images`
  * are a feedback send's (the feedback record's `send_report`): `diagnostics`
  * `false` sends none, and a contact of only spaces clears the kept one.
+ * `links` (`send_report_with_links`): the tasks whose link goes, which the
+ * person was shown and said yes to: giving them is that yes.
  */
 export interface SlotValues {
   readonly to?: string | number;
@@ -39,6 +41,7 @@ export interface SlotValues {
   readonly contact?: string;
   readonly diagnostics?: boolean;
   readonly images?: ReadonlyArray<string>;
+  readonly links?: ReadonlyArray<Obj>;
 }
 
 /**
@@ -117,6 +120,12 @@ export const fillSlots = (
     } else if (need === "images") {
       if (values.images !== undefined && values.images.length > 0)
         fills.push({ at, value: values.images });
+    } else if (need === "links") {
+      if (values.links !== undefined && values.links.length > 0)
+        fills.push(
+          { at, value: values.links },
+          { at: [...at.slice(0, -1), "linksOk"], value: values.links },
+        );
     } else if (need === "choices") {
       // The call's own choices stay, a person's or agent's over them.
       if (values.choices === undefined) continue;

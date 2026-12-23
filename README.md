@@ -669,7 +669,7 @@ No dates yet.
 
 ## <a id="privacy"></a>🔒 Privacy
 
-Arroxy has no account and keeps your downloads, profiles and sign-ins on your computer. It sends anonymous usage reports: where the law asks, it asks first; elsewhere it tells you, and you can turn them off at any time. Feedback is sent only when you press Send, and the form shows exactly what it carries.
+Arroxy has no account and keeps your downloads, profiles and sign-ins on your computer. It sends anonymous usage reports: where the law asks, it asks first; elsewhere it tells you, and you can turn them off at any time. Feedback is sent only when you press Send, and the form shows exactly what it carries. It asks before it adds any link.
 
 ## <a id="help"></a>💬 Help and feedback
 

@@ -65,6 +65,7 @@ const harness = (
       popular: rules.popular,
       recognize: rules.recognize,
       ruled: rules.ruled,
+      linkForReport: rules.linkForReport,
       tools: () => [],
       retryTool: () => Effect.void,
       found: () => [],

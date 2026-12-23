@@ -46,8 +46,13 @@ const run = async (
   return { ...r, result: r.result as CallToolResult & { structuredContent: any } };
 };
 /** A call that asks the person: its form and the state that comes back with their answer. */
-const asks = async (args: { readonly [k: string]: unknown }, core: Core, host: Host) => {
-  const r = await call(tool("wait"), args, core, host);
+const asks = async (
+  args: { readonly [k: string]: unknown },
+  core: Core,
+  host: Host,
+  name = "wait",
+) => {
+  const r = await call(tool(name), args, core, host);
   if (!(r.result instanceof Ask)) throw new Error(`no form: ${JSON.stringify(r.result)}`);
   return r.result;
 };
@@ -214,11 +219,12 @@ describe("the reads", () => {
   });
 
   // Feedback has no tool of its own: the record offers its send (ARCHITECTURE.md, Agents).
-  it("describe the feedback record's send as its action, which carries a call", async () => {
+  it("describe the feedback record's sends as its actions, which carry a call", async () => {
     const feedback = (await run("describe", { type: "feedback" }, recording().core)).result
       .structuredContent;
     expect(feedback.actions).toEqual([
       expect.objectContaining({ code: "send_report", carries: "call" }),
+      expect.objectContaining({ code: "send_report_with_links", carries: "call" }),
     ]);
   });
 
@@ -871,6 +877,76 @@ describe("a write the core skips for its size", () => {
     expect(r.result.structuredContent).toMatchObject({
       results: [{ skipped: [{ code: "size_unconfirmed", message: words }] }],
       askPerson: { sizeOk: params },
+    });
+  });
+});
+
+describe("a report that would carry links", () => {
+  // Hand-written, modeled on the core's feedback send (front.ts, `feedbackItem`).
+  const task = { _tag: "task", id: "7" };
+  const offered = { task: "7", title: "One", link: "https://moewalls.com/one" };
+  const report = (patch: { readonly [k: string]: unknown }) => ({
+    call: {
+      _tag: "edit",
+      batch: [{ ref: { _tag: "feedback" }, revision: "r1", patch: { message: "x", ...patch } }],
+    },
+  });
+  const intake = () =>
+    recording(({ payload }) => {
+      const patch = payload.batch[0].patch;
+      const agreed = JSON.stringify(patch.links) === JSON.stringify(patch.linksOk);
+      return {
+        results: [
+          {
+            ref: { _tag: "feedback" },
+            ...(agreed
+              ? { outcome: "sent", skipped: [] }
+              : {
+                  outcome: "refused",
+                  skipped: [{ code: "links_unconfirmed", params: { count: 1, links: [offered] } }],
+                }),
+          },
+        ],
+      };
+    });
+
+  it("shows the person each title and link in a form, whatever yes the agent wrote, and sends as they answer: with those links, without any, or not at all", async () => {
+    const args = report({ links: [task], linksOk: [task] });
+    const answered = async (r: Response) => {
+      const { core, sent } = intake();
+      const ask = await asks(args, core, forms, "write");
+      expect(ask.form.message).toContain("One: https://moewalls.com/one");
+      const before = sent.length;
+      const done = await run("write", args, core, response(ask.state, r));
+      return { done, last: sent.length > before ? patchOf(sent) : undefined };
+    };
+    expect((await answered({ action: "accept", content: { links: "with" } })).last).toEqual({
+      message: "x",
+      links: [task],
+      linksOk: [task],
+    });
+    expect((await answered({ action: "accept", content: { links: "without" } })).last).toEqual({
+      message: "x",
+    });
+    const closed = await answered({ action: "cancel" });
+    expect(closed.last).toBeUndefined();
+    expect(closed.done.result.structuredContent).toEqual({ asked: { outcome: "not_sent" } });
+  });
+
+  it("refuses links beside another write, which the form's answer would send twice", async () => {
+    const { core, sent } = intake();
+    const { call } = report({ links: [task] });
+    const both = { ...call, batch: [{ ...call.batch[0], patch: { message: "y" } }, ...call.batch] };
+    const r = await run("write", { call: both }, core, forms);
+    expect(r.result.isError).toBe(true);
+    expect(sent).toEqual([]);
+  });
+
+  it("names them for the agent to put to the person where the host shows no form", async () => {
+    const { core } = intake();
+    const r = await run("write", report({ links: [task] }), core);
+    expect(r.result.structuredContent).toMatchObject({
+      askPerson: { links: [{ task: "7", link: { untrusted: "https://moewalls.com/one" } }] },
     });
   });
 });

@@ -96,6 +96,9 @@ export const Slot = annotate(
         diagnostics:
           "false sends no diagnostics; as written, the diagnostics the record shows go with the report",
         images: "Screenshots, each a base64 WebP within the record's images limits",
+        // `linksOk` beside it is the person's yes to the same ones.
+        links:
+          "The tasks of the record's links the person said may go, as refs; as written, none goes",
       }),
     ),
     prompt: opt(Schema.Int), // for an answer: the prompt's index in the question

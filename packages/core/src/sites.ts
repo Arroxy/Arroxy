@@ -164,6 +164,7 @@ import { clearurlsCatalog } from "@url-sanitize/clearurls";
 import { compileSanitizer, mergeCatalogs } from "@url-sanitize/core";
 import { firefoxCatalog } from "@url-sanitize/firefox";
 import { saidOf } from "./redaction.ts";
+import { makeLinkForReport } from "./reportLink.ts";
 
 // ---- Site rules: which site a link belongs to and what it names, with no
 // request, from the hosts each known site lists.  A link no known site
@@ -231,6 +232,9 @@ interface SiteRule {
   readonly types?: { readonly [host: string]: string };
   readonly pacing?: Pacing;
   readonly named?: (id: string) => string;
+  // Whether an item's id, or the link that gives it, opens what its owner
+  // shares with some people alone, so no report carries it.
+  readonly privateId?: (id: string, u: URL) => boolean;
   readonly sponsorBlock?: string;
   // What the site calls what its lists hold, where it has one word for them
   // (`entryWordOf`); absent, a list's own kind says, else "items".
@@ -1073,6 +1077,7 @@ const commonSites: ReadonlyArray<SiteRule> = [
     channels("odysee.com", "lbry.tv"),
   ),
   hostOnly("dailymotion", "Dailymotion", ["dailymotion.com", "dai.ly"], dailymotionNames, {
+    privateId: (id) => id.startsWith("k"),
     subdomains: true,
     ...channels("dailymotion.com", "dai.ly"),
   }),
@@ -1561,6 +1566,8 @@ const gallerySites: ReadonlyArray<SiteRule> = [
     name: "Instagram",
     hosts: ["instagram.com"],
     names: orPath(instagramClean, instagramNames),
+    // A private account's post has a longer code, its last part the key.
+    privateId: (id) => id.length > 14,
     pacing: wary,
     // Its account settings page: 200 signed in, a 302 to its login page
     // signed out (anonymous, 2026-11-09; signed in, 2026-11-16).
@@ -1661,6 +1668,8 @@ const gallerySites: ReadonlyArray<SiteRule> = [
     name: "Imgur",
     hosts: ["imgur.com", "i.imgur.com"],
     names: orPath(imgurClean, imgurNames),
+    // Nobody finds a post or an album until its owner puts it in the gallery.
+    privateId: (_id, u) => !u.pathname.startsWith("/gallery/"),
     // Not measured; gallery-dl asks for this cookie to list a person's own
     // uploads.
     signIn: { session: ["accesstoken"] },
@@ -2073,6 +2082,27 @@ const readerOf = (o: { readonly fixture: boolean }) => {
       rule === undefined ? { item: `${u.pathname}${u.search}`, guessed: true } : rule.names(u);
     return { u, host, site: rule?.site ?? genericKey(host), rule, named, fragment };
   };
+  // A link as a report may carry it (reportLink.ts).
+  const linkForReport = makeLinkForReport((link) => {
+    const read = readLink(link);
+    if ("_tag" in read) return undefined;
+    const { u, site, rule, named } = read;
+    if (rule === undefined) return { u };
+    const own =
+      named.share !== undefined ||
+      named.list?.kind === "search" ||
+      named.list?.mine === true ||
+      (named.item !== undefined && rule.privateId?.(named.item, u) === true);
+    if (own) return { u, ruled: true, private: true };
+    return named.guessed === true || (named.item === undefined && named.list === undefined)
+      ? { u, ruled: true }
+      : {
+          u,
+          ruled: true,
+          names: JSON.stringify([site, named.item, named.list?.kind, named.list?.id]),
+          ...(named.item === undefined ? { list: true as const } : {}),
+        };
+  });
   // Whether a link names an account's own list, as Watch Later.
   const ownList = (link: string) => {
     const read = readLink(link);
@@ -2251,6 +2281,7 @@ const readerOf = (o: { readonly fixture: boolean }) => {
     pageTypeOf,
     typeOfList,
     notePodcast,
+    linkForReport,
     shapeOf: shapeOfLink,
     listKeyOf,
     ofAnAccount,
@@ -2349,6 +2380,11 @@ export interface SiteRules {
     link: string,
     holders: ReadonlyArray<string>,
   ) => string | undefined;
+  // A link as a report may carry it, once the person said yes: the shortest
+  // that names the same thing on a site with a rule, elsewhere a title's
+  // page, and the site alone when in doubt.  Nothing for a link
+  // that isn't a public site's.
+  readonly linkForReport: (link: string) => string | undefined;
   // What a link names, as the order of its site's downloaders is kept by
   // (`orders.ts`); nothing for a link Sites can't read.
   readonly shapeOf: (link: string) => Shape | undefined;
@@ -2419,6 +2455,7 @@ export const siteRules = (o: { readonly fixture: boolean }): SiteRules => {
     recognize: r.recognize,
     pageTypeOf: r.pageTypeOf,
     typeOfList: r.typeOfList,
+    linkForReport: r.linkForReport,
     shapeOf: r.shapeOf,
     listKeyOf: r.listKeyOf,
     hostsOf: r.hostsOf,

@@ -129,7 +129,12 @@ const harness = (opts: { feedback?: boolean; languages?: ReadonlyArray<string> }
               : {
                   added: { at: "2026-01-01T00:00:00Z" },
                   state: { _tag: "done", ended: `2026-01-0${9 - Number(id)}T00:00:00Z` },
-                  input: { _tag: "link", url: "https://example.org/x" },
+                  input: {
+                    _tag: "link",
+                    // Only this one's link is a title's page with no key.
+                    url: `https://${state.sites[Number(id)]}/clip-of-the-day-${id}${state.sites[Number(id)] === "moewalls.com" ? "" : "?token=secret"}`,
+                  },
+                  summary: { title: `Clip ${id}` },
                   item: { site: state.sites[Number(id)], id: "x" },
                   steps: [],
                   resolved: {},
@@ -152,6 +157,7 @@ const harness = (opts: { feedback?: boolean; languages?: ReadonlyArray<string> }
       popular: rules.popular,
       recognize: rules.recognize,
       ruled: rules.ruled,
+      linkForReport: rules.linkForReport,
       tools: () => state.tools,
       retryTool: () => Effect.void,
       found: () => [],
@@ -240,7 +246,8 @@ describe("the sites a report names", () => {
         state.sites = ["nas.ann-smith.org", "youtube"];
         const shown = yield* get;
         expect(shown["sites"]).toEqual({ named: ["youtube"], others: true });
-        expect(JSON.stringify(shown)).not.toContain("ann-smith");
+        // It may stand among the links offered, which go only on a yes to each.
+        expect(shown["diagnostics"]).not.toContain("ann-smith");
       }).pipe(Effect.scoped),
   );
 });
@@ -407,6 +414,111 @@ describe("a feedback send", () => {
           expect.objectContaining({ path: at("message"), code: "missing" }),
         );
         expect(sent).toHaveLength(2);
+      }).pipe(Effect.scoped),
+  );
+});
+
+describe("the links of a report's downloads", () => {
+  const task = (id: string) => ({ _tag: "task", id });
+  // The record's send with links, filled as a client fills it.
+  const withLinks = (h: Effect.Success<ReturnType<typeof harness>>, fills: Obj) =>
+    Effect.gen(function* () {
+      const shown = yield* h.get;
+      const action = shown["actions"].find((a: Obj) => a.code === "send_report_with_links") as Obj;
+      const at = action["slots"].find((s: Obj) => s.need === "links").at as ReadonlyArray<string>;
+      const send = (more: Obj) => {
+        const { method, payload } = forward(action["call"], [
+          { at: [...at.slice(0, -1), "message"], value: "It stops" },
+          ...Object.entries(more).map(([k, value]) => ({ at: [...at.slice(0, -1), k], value })),
+        ] as never);
+        return Effect.map(h.call(method, payload), (r) => r["results"][0] as Obj);
+      };
+      return yield* send(fills);
+    });
+
+  it.effect(
+    "are shown beside their titles as they would go, and offered in a send of their own, only where a recent download has one",
+    () =>
+      Effect.gen(function* () {
+        const { call, get, state } = yield* harness();
+        const codes = (r: Obj) => r["actions"].map((a: Obj) => a.code);
+        state.sites = ["192.168.1.5"];
+        const none = yield* get;
+        expect(none).not.toHaveProperty("links");
+        expect(codes(none)).toEqual(["send_report"]);
+        state.sites = ["moewalls.com", "192.168.1.5", "example.org"];
+        const shown = yield* get;
+        expect(shown["links"]).toEqual([
+          { task: task("0"), title: "Clip 0", link: "https://moewalls.com/clip-of-the-day-0" },
+          { task: task("2"), title: "Clip 2", link: "https://example.org/" },
+        ]);
+        expect(codes(shown)).toEqual(["send_report", "send_report_with_links"]);
+        // A report about one download asks for no other's.
+        const one = (yield* call("get", { ref: { _tag: "feedback", about: "2" } })) as Obj;
+        expect(one["links"]).toEqual([
+          { task: task("2"), title: "Clip 2", link: "https://example.org/" },
+        ]);
+        // Only the person's yes puts them in: neither send has one written in.
+        for (const a of shown["actions"])
+          expect(JSON.stringify(a.call)).not.toMatch(/moewalls|links/);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "go with the report for the downloads the person said yes to, each with its download's place in the diagnostics where those go too",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* harness();
+        h.state.sites = ["192.168.1.5", "moewalls.com", "example.org"];
+        const yes = { links: [task("1")], linksOk: [task("1")] };
+        expect(yield* withLinks(h, yes)).toMatchObject({ outcome: "sent" });
+        expect(h.sent.at(-1)).toMatchObject({
+          links: [{ row: 1, link: "https://moewalls.com/clip-of-the-day-1" }],
+        });
+        yield* withLinks(h, { ...yes, diagnostics: false });
+        expect(h.sent.at(-1)).toMatchObject({
+          links: [{ link: "https://moewalls.com/clip-of-the-day-1" }],
+        });
+        expect(h.sent.at(-1)).not.toHaveProperty("diagnostics");
+        // Left as written, the send carries none.
+        yield* withLinks(h, {});
+        expect(h.sent.at(-1)).not.toHaveProperty("links");
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "never go without a yes to those very downloads: the send is skipped naming them, and one the record doesn't offer is changed since",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* harness();
+        h.state.sites = ["moewalls.com", "example.org"];
+        const unconfirmed = {
+          outcome: "refused",
+          skipped: [
+            {
+              code: "links_unconfirmed",
+              path: ["patch", "links"],
+              params: {
+                count: 1,
+                links: [
+                  { task: "0", title: "Clip 0", link: "https://moewalls.com/clip-of-the-day-0" },
+                ],
+              },
+            },
+          ],
+        };
+        const links = [task("0")];
+        expect(yield* withLinks(h, { links })).toMatchObject(unconfirmed);
+        // A yes to another download, or to more, is no yes to this one.
+        for (const linksOk of [[task("1")], [task("0"), task("1")]])
+          expect(yield* withLinks(h, { links, linksOk })).toMatchObject(unconfirmed);
+        expect(
+          yield* withLinks(h, { links: [task("gone")], linksOk: [task("gone")] }),
+        ).toMatchObject({
+          outcome: "refused",
+          skipped: [{ code: "changed_since", path: ["patch", "links"] }],
+        });
+        expect(h.sent).toEqual([]);
       }).pipe(Effect.scoped),
   );
 });

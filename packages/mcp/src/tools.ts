@@ -22,6 +22,7 @@ import { sizeSkip, sizeWorded } from "./form.ts";
 import { enumWords, payloadWords, shallow } from "./schemas.ts";
 import { RESULT_LIMIT, WAIT_LIMIT_MS } from "./limits.ts";
 import { answerOf, unwrap, wrap, wrapPlanPayload } from "./untrusted.ts";
+import { answeredLinks, linksAmongOthers, linksForm, linksSkip, noOwnYes } from "./links.ts";
 import { Ask, type Host, waitRun } from "./wait.ts";
 
 export { Ask, type Host, RESULT_LIMIT, WAIT_LIMIT_MS };
@@ -465,8 +466,14 @@ const composed = (args: Obj, destroys: boolean): { method: string; payload: Obj 
 
 const writes =
   (destroys: boolean): Tool["run"] =>
-  async (args, core, { signal }) => {
-    const { method, payload } = composed(args, destroys);
+  async (args, core, { signal, forms, round }) => {
+    const { method, payload: given } = composed(args, destroys);
+    // Which links a report carries is the person's to say (links.ts).
+    if (forms === true && linksAmongOthers(given))
+      throw new Bad("send a report with links in a call of its own");
+    const own = forms === true ? noOwnYes(given) : given;
+    const payload = round === undefined ? own : answeredLinks(own, round.state, round.response);
+    if (payload === undefined) return { asked: { outcome: "not_sent" } };
     // The core refuses a whole call, naming each ref, when any part of it
     // deletes something that can't come back: an additive tool can't destroy.
     const guarded =
@@ -480,6 +487,10 @@ const writes =
     const report = await answer(core, method, sent, signal);
     // Past 1,000 downloads, or an unknown number, the yes is the person's,
     // never the agent's: the size to put to them, as data.
+    const links = linksSkip(report);
+    if (links !== undefined && forms === true && payload["dryRun"] !== true)
+      return new Ask(...linksForm(links));
+    if (links !== undefined) return { ...report, askPerson: { links } };
     const size = sizeSkip(report);
     return size === undefined ? report : { ...sizeWorded(report), askPerson: { sizeOk: size } };
   };

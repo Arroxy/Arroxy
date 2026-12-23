@@ -86,7 +86,7 @@ const body: FeedbackBody = {
 // diagnostics record) is checked by the intake's own tests under the same
 // hash, so a change to the wire is made in both places or fails one of them.
 const WIRE_EXAMPLE = new URL("./fixtures/feedback-report.json", import.meta.url);
-const WIRE_EXAMPLE_SHA256 = "a9856c7a482e5788f9970c7d3e52ceb1ca3fa61cdc9bfc98ca673c485295864c";
+const WIRE_EXAMPLE_SHA256 = "4f859c087db129a7450cf72b02b9681da630d78e3564c17984a1ca6d7f625bb9";
 
 it.effect("sends the report the intake's example shows, field for field", () =>
   Effect.gen(function* () {
@@ -109,7 +109,7 @@ it.effect("sends the report the intake's example shows, field for field", () =>
 const REPORT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 it.effect(
-  "a report whose answer was lost goes again under its id, though the diagnostics moved, and one that was changed, is about another download, comes an hour later or was answered as sent goes under another",
+  "a report whose answer was lost goes again under its id, though the diagnostics moved, and one that was changed, carries other links, is about another download, comes an hour later or was answered as sent goes under another",
   () =>
     Effect.gen(function* () {
       const stored: Array<string> = [];
@@ -120,7 +120,7 @@ it.effect(
         req.on("end", () => {
           stored.push(JSON.parse(Buffer.concat(chunks).toString()).report_id);
           if (stored.length === 1) res.destroy();
-          else if (stored.length < 5) res.writeHead(500).end();
+          else if (stored.length < 6) res.writeHead(500).end();
           else res.writeHead(201).end();
         });
       });
@@ -131,13 +131,14 @@ it.effect(
       yield* send({ message: "Another" });
       yield* send({}, "t-1");
       yield* send({}, "t-2");
+      yield* send({ links: [{ link: "https://example.com/a" }] });
       expect(yield* send({ diagnostics: "moved" })).toBe("sent");
       expect(yield* send()).toBe("sent");
       yield* TestClock.adjust("1 hour");
       expect(yield* send({}, "t-1")).toBe("sent");
-      const [first, edited, about, other, again, later, muchLater] = stored;
+      const [first, edited, about, other, linked, again, later, muchLater] = stored;
       expect(again).toBe(first);
-      expect(new Set([first, edited, about, other, later, muchLater]).size).toBe(6);
+      expect(new Set([first, edited, about, other, linked, later, muchLater]).size).toBe(7);
     }),
 );
 

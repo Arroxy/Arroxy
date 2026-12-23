@@ -1924,6 +1924,9 @@ export const actions = {
   // screenshots, pre-written with what goes when a slot is left as it is
   // (writes.ts, `FeedbackSend`).
   send_report: a("Send a report to Arroxy's maintainers"),
+  // The same send beside the record's `links`, once the person said yes to
+  // sending them: with none in its `links` slot, it sends none.
+  send_report_with_links: a("Send with the links"),
   // A failed download's way to tell the maintainers, where this core has a
   // feedback address: a client opens its form on the `feedback` record whose
   // ref's `about` is this one, and the person writes and sends it there.
@@ -2240,6 +2243,7 @@ export const actionOn = {
   dismiss: ["signin", "device", "queue_notice"],
   ask_for_language: ["device"],
   send_report: ["feedback"],
+  send_report_with_links: ["feedback"],
   report_download: ["task"],
   send_feedback: ["queue_notice"],
   not_now: ["queue_notice"],
@@ -2436,6 +2440,13 @@ export const skips = {
     count: Schema.optionalKey(Tallied),
     known: Schema.Boolean,
     paused: Schema.Boolean,
+  }),
+  // A report's send whose `links` the person's yes doesn't cover
+  // (writes.ts, `FeedbackSend`): each with its title and its link as it
+  // would go, for a client to put to the person.
+  links_unconfirmed: e("It would send the links of {count} downloads: ask the person first", {
+    count: Tallied,
+    links: Schema.Array(Schema.Struct({ task: OwnText, title: SiteText, link: SiteText })),
   }),
   // An edit or an answer setting a value the item can't take: a part that
   // runs past the item's end (its length in ms), once the offer says it, or

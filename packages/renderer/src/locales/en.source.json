@@ -444,6 +444,42 @@
     "githubHint": {
       "text": "Needs a GitHub account, and what you write there is public.",
       "note": "Tooltip for the Report on GitHub button: a GitHub account is required and anything written there is publicly visible."
+    },
+    "askLinks": {
+      "text": "{count, plural, one {Send this download's link too?} other {Send the links of these downloads too?}}",
+      "note": "Shown after Send in the feedback form, when the report tells of recent downloads. Heading of the question; the links are listed below it. {count} is how many downloads have a link to offer."
+    },
+    "askLinksWhy": {
+      "text": "{count, plural, one {With it, we can try the same download and see what went wrong. It is deleted from our server with the report after 30 days.} other {With them, we can try the same downloads and see what went wrong. They are deleted from our server with the report after 30 days. Take out any you'd rather keep to yourself.}}",
+      "note": "Shown after Send in the feedback form, when the report tells of recent downloads. Why the links help and what becomes of them. \"We\" are Arroxy's developers. Say \"deleted\", not \"kept\". Each link has a button beside it that takes it out."
+    },
+    "sendWithLinks": {
+      "text": "{count, plural, =0 {Send with links} one {Send with the link} other {Send with # links}}",
+      "note": "One of two equal buttons that answer the question whether the links of the person's downloads go with the report; it sends the report with them. {count} is how many links are left in the list; with 0 the button can't be pressed."
+    },
+    "sendWithoutLinks": {
+      "text": "{count, plural, one {Send without the link} other {Send without links}}",
+      "note": "The other of the two equal buttons: it sends the report without any link. {count} is how many links were offered."
+    },
+    "leaveOut": {
+      "text": "Leave this one out",
+      "note": "Tooltip of the small X button beside a download's link: that link then doesn't go with the report."
+    },
+    "leaveOutNamed": {
+      "text": "Leave out {title}",
+      "note": "Accessible label of the small X button beside a download's link: that link then doesn't go with the report. {title} is the download's title."
+    },
+    "putBack": {
+      "text": "{count, plural, one {Put # link back} other {Put # links back}}",
+      "note": "Button under the two answers of the question whether the links of the person's downloads go with the report, shown once they took some out of the list: it puts them back in. {count} is how many were taken out."
+    },
+    "linksOnly": {
+      "text": "Only the links go, just as they are written here, never the titles. Sign-ins and cookies never go.",
+      "note": "Note under the list of downloads whose links may go with a report. Each row shows the link, under the download's title where it has one; only the link is sent, exactly as shown."
+    },
+    "backToMessage": {
+      "text": "Back to your message",
+      "note": "Button at the bottom of the question whether links go with the report: returns to the form without sending."
     }
   },
   "upgradeImport": {

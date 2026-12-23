@@ -10,5 +10,11 @@
   },
   "language": "en-US",
   "diagnostics": "{\n  \"app\": \"1.0.0\",\n  \"contract\": 1,\n  \"platform\": {\n    \"os\": \"darwin\",\n    \"release\": \"26.1\",\n    \"arch\": \"arm64\",\n    \"runtime\": \"Electron 45.2.2, Node 24.17.0\"\n  },\n  \"tools\": [\n    {\n      \"tool\": \"yt-dlp\",\n      \"state\": \"ready\",\n      \"version\": \"2026.11.10\"\n    },\n    {\n      \"tool\": \"ffmpeg\",\n      \"state\": \"ready\",\n      \"version\": \"8.1\"\n    }\n  ],\n  \"told\": [\n    {\n      \"code\": \"tool_updated\",\n      \"message\": \"yt-dlp was updated to 2026.11.10.\",\n      \"at\": \"2026-11-21T09:14:03Z\"\n    }\n  ],\n  \"setups\": [\n    {\n      \"at\": \"2026-11-21T09:13:40Z\",\n      \"tool\": \"yt-dlp\",\n      \"version\": \"2026.11.10\",\n      \"kind\": \"update\",\n      \"outcome\": \"ok\",\n      \"tries\": 1,\n      \"seconds\": 22.4\n    },\n    {\n      \"at\": \"2026-11-20T18:02:11Z\",\n      \"tool\": \"ffmpeg\",\n      \"version\": \"8.1\",\n      \"kind\": \"first\",\n      \"outcome\": \"failed\",\n      \"tries\": 3,\n      \"seconds\": 95.1,\n      \"error\": \"network_unreachable\"\n    }\n  ]\n}",
+  "links": [
+    {
+      "row": 0,
+      "link": "https://example.com/watch?v=12"
+    }
+  ],
   "images": 1
 }

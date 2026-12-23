@@ -1681,6 +1681,11 @@ export const DiagnosticsRecord = record("diagnostics", OwnText, DiagnosticsOne, 
 // person sends, since a site beside a contact can say what they'd rather
 // not: each once, the newest download's first, and `others` when a download
 // is from a site it doesn't name; absent when it tells of no download.
+// `links`: the downloads the diagnostics tell of whose link a report may
+// carry, of a report about one that one alone, each with the link as it
+// would go, without what could be a key; a
+// client asks the person about them and never sends them unasked
+// (`send_report_with_links`); absent when there are none.
 // `contact`: the contact the last report carried, which a form opens with;
 // absent when that report had none or none was sent.  Neither it nor `images`
 // is part of the revision.
@@ -1690,6 +1695,7 @@ export const FeedbackRecord = record("feedback", OwnText, FeedbackOne, {
   language: OwnText,
   diagnostics: OwnText,
   sites: opt(struct({ named: arr(OwnText), others: opt(Yes) })),
+  links: opt(arr(struct({ task: TaskOne, title: SiteText, link: SiteText }))),
   lineRevision: Revision,
   contact: opt(OwnText),
   images: struct({ count: Schema.Int, bytes: Schema.Int, side: Schema.Int }),

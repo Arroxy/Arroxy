@@ -23,23 +23,27 @@ export const feedbackIntake: Scenario = {
 /**
  * What a report about a failed download starts from: one that finished, one
  * whose failure is the person's to fix (its folder) and one a missing tool
- * stopped, since a scenario sets up none.
+ * stopped, since a scenario sets up none.  Before them, two made-up links of
+ * public sites, which the same lack stops before any request: a report
+ * offers no link of the fixture site's, whose address is no public one.
  */
 export const feedbackFailed: Scenario = {
   about:
-    "a core that can send feedback, with a download that finished, one that failed on a folder path too long and one that failed on a tool it doesn't have",
+    "a core that can send feedback, with a download that finished, one that failed on a folder path too long and three that failed on a tool it doesn't have",
   daemon: () => intake,
   build: (ctx) =>
     Effect.gen(function* () {
       const refs: Array<Obj> = [];
-      for (const [id, choices] of [
-        ["q001", {}],
-        ["q002", { folder: deep }],
-        ["subtitled", {}],
+      for (const [url, choices] of [
+        ["https://www.youtube.com/watch?v=madeup-0001", {}],
+        ["https://vimeo.com/100000001/abcdef1234", {}],
+        [link("q001"), {}],
+        [link("q002"), { folder: deep }],
+        [link("subtitled"), {}],
       ] as const) {
         const added = yield* ctx.call("add", {
           profile: "builtin.everything",
-          inputs: [{ _tag: "link", url: link(id) }],
+          inputs: [{ _tag: "link", url }],
           choices,
         });
         const ref = added["tasks"][0]["ref"] as Obj;
@@ -52,8 +56,10 @@ export const feedbackFailed: Scenario = {
           (r) => (r["state"]?.["failure"]?.["cause"] ?? r["state"]?.["_tag"]) as string,
         ),
       );
-      if (causes.join() !== "done,folder,tool")
-        return yield* Effect.fail(new Error(`expected done, folder, tool, got ${causes}`));
+      if (causes.join() !== "tool,tool,done,folder,tool")
+        return yield* Effect.fail(
+          new Error(`expected tool, tool, done, folder, tool, got ${causes}`),
+        );
       return { refs };
     }),
 };

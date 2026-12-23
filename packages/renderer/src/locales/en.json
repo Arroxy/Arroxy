@@ -114,7 +114,16 @@
     "loading": "Loading…",
     "absent": "This copy of Arroxy can't send feedback itself. You can report on GitHub instead.",
     "github": "Report on GitHub",
-    "githubHint": "Needs a GitHub account, and what you write there is public."
+    "githubHint": "Needs a GitHub account, and what you write there is public.",
+    "askLinks": "{count, plural, one {Send this download's link too?} other {Send the links of these downloads too?}}",
+    "askLinksWhy": "{count, plural, one {With it, we can try the same download and see what went wrong. It is deleted from our server with the report after 30 days.} other {With them, we can try the same downloads and see what went wrong. They are deleted from our server with the report after 30 days. Take out any you'd rather keep to yourself.}}",
+    "sendWithLinks": "{count, plural, =0 {Send with links} one {Send with the link} other {Send with # links}}",
+    "sendWithoutLinks": "{count, plural, one {Send without the link} other {Send without links}}",
+    "leaveOut": "Leave this one out",
+    "leaveOutNamed": "Leave out {title}",
+    "putBack": "{count, plural, one {Put # link back} other {Put # links back}}",
+    "linksOnly": "Only the links go, just as they are written here, never the titles. Sign-ins and cookies never go.",
+    "backToMessage": "Back to your message"
   },
   "upgradeImport": {
     "title": "Your earlier Arroxy",

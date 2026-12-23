@@ -2,7 +2,8 @@
 // side pane beside whatever the person is doing and sent by the core to its
 // own address, so it needs no account.  What is sent is what the core shows:
 // the person's words, the app and machine line, and, only when ticked, the
-// diagnostics text, whose exact text the pane offers to show.  The draft and
+// diagnostics text, whose exact text the pane offers to show; and, only on
+// the person's answer after Send, the links of its downloads.  The draft and
 // the send live in the form `useFeedbackForm` makes, which the window keeps
 // while the pane is closed or another screen shows, so nothing written or in
 // flight is lost.
@@ -14,7 +15,17 @@
 // bytes go nowhere.
 
 import { type DragEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Camera, CircleAlert, CircleCheck, Copy, Eye, ImagePlus, Upload, X } from "lucide-react";
+import {
+  Camera,
+  CircleAlert,
+  CircleCheck,
+  Copy,
+  Eye,
+  ImagePlus,
+  ShieldCheck,
+  Upload,
+  X,
+} from "lucide-react";
 import { APP_LINKS } from "@arroxy/client/appLinks";
 import { systemName } from "@arroxy/client/names";
 import { fillSlots } from "@arroxy/client/slots";
@@ -46,6 +57,8 @@ type Loaded =
   // `task`: the download the record was read about, where the core still has it.
   | { readonly _tag: "ready"; readonly record: FeedbackRead; readonly task?: Task };
 
+type Offered = NonNullable<FeedbackRead["links"]>[number];
+
 type Phase =
   | { readonly _tag: "writing" }
   | { readonly _tag: "sending" }
@@ -73,6 +86,8 @@ export function useFeedbackForm() {
   // The download the draft is about, by its task's id, and the one the
   // record shown was read for: while they differ, nothing is sent.
   const [about, setAbout] = useState<string | undefined>();
+  const named = useRef(about);
+  named.current = about;
   const [readFor, setReadFor] = useState<string | undefined>();
   const reads = useRef(0);
   // While a report goes, the download asked for next waits here: the words
@@ -213,10 +228,24 @@ export function useFeedbackForm() {
     refresh();
   };
 
-  const send = () => {
+  // Send asked for with links to offer: the question shows in the form's
+  // place until it is answered or the person goes back.
+  const [asking, setAsking] = useState(false);
+  // The downloads, by task id, whose links the person took out: they stay
+  // out when a send fails or the pane closes, until the report has gone or is
+  // about another download.
+  const [leftOut, setLeftOut] = useState<ReadonlySet<string>>(new Set());
+  const ask = () => {
+    const offered = loaded._tag === "ready" ? (loaded.record.links ?? []) : [];
+    if (offered.length === 0) return send([]);
+    setPhase({ _tag: "writing" });
+    setAsking(true);
+  };
+  const send = (links: ReadonlyArray<Offered["task"]>) => {
     if (loaded._tag !== "ready" || readFor !== about || phase._tag === "sending") return;
     // The record's send, as the core composed it, with the form's values in its slots.
-    const action = loaded.record.actions.find((a) => a.code === "send_report");
+    const code = links.length === 0 ? "send_report" : "send_report_with_links";
+    const action = loaded.record.actions.find((a) => a.code === code);
     if (action === undefined) return setPhase({ _tag: "not_sent" });
     setPhase({ _tag: "sending" });
     busy.current = true;
@@ -225,7 +254,7 @@ export function useFeedbackForm() {
       .then((images) => {
         const filled = fillSlots(
           action as never,
-          { message, contact: contact.trim(), diagnostics, images },
+          { message, contact: contact.trim(), diagnostics, images, links },
           (p) => p,
         );
         if (!("fills" in filled)) throw new Error("The feedback send's slots can't be filled");
@@ -238,6 +267,7 @@ export function useFeedbackForm() {
           if (result?.outcome === "sent" && sent !== undefined) {
             const without = result.notices.find((n) => n.code === "feedback_sent_without_images");
             setMessage("");
+            setLeftOut(new Set());
             setAbout(next.current);
             contactTouched.current = false;
             clearShots();
@@ -260,6 +290,8 @@ export function useFeedbackForm() {
       )
       .finally(() => {
         busy.current = false;
+        // Sent or not, what follows is said in the form's place.
+        setAsking(false);
       });
   };
 
@@ -276,7 +308,14 @@ export function useFeedbackForm() {
     retry,
     tries,
     phase,
+    /** Sends the report, once the person has said whether its downloads' links go, where it has any. */
+    ask,
+    asking,
+    leftOut,
+    leaveOut: (task: string) => setLeftOut((out) => new Set([...out, task])),
+    putBack: () => setLeftOut(new Set()),
     send,
+    back: () => setAsking(false),
     about,
     /** The record shown is being read again for another download, so nothing can be sent yet. */
     reading: readFor !== about,
@@ -292,10 +331,16 @@ export function useFeedbackForm() {
       }
       if (task === undefined && !blank.current) return;
       setAbout(task);
+      if (task !== named.current) setLeftOut(new Set());
+      // A question about the links was about another report's.
+      setAsking(false);
       if (task !== undefined) setPhase({ _tag: "writing" });
     }, []),
     /** The report isn't about the download after all. */
-    notAbout: () => setAbout(undefined),
+    notAbout: () => {
+      setAbout(undefined);
+      setLeftOut(new Set());
+    },
     shots,
     encoding,
     note,
@@ -332,6 +377,14 @@ export function Feedback({ form, onClose }: { form: FeedbackForm; onClose: () =>
   const picker = useRef<HTMLInputElement>(null);
   const words = useRef<HTMLTextAreaElement>(null);
   const ids = useId();
+  // Back from the question to the message, by Back or a send that failed: its
+  // buttons went, and focus with them.
+  const asked = useRef(false);
+  const writing = phase._tag !== "sent";
+  useEffect(() => {
+    if (asked.current && !form.asking && writing) words.current?.focus();
+    asked.current = form.asking;
+  }, [form.asking, writing]);
   // Read anew each time the pane opens and when the language changes, so what
   // it shows is current.
   useEffect(open, [open, x.lang]);
@@ -423,6 +476,21 @@ export function Feedback({ form, onClose }: { form: FeedbackForm; onClose: () =>
         </div>
       </Pane>
     );
+  if (form.asking && record.links !== undefined)
+    return (
+      <Pane
+        {...frame}
+        onEscape={sending ? () => {} : form.back}
+        backLabel={x.t("feedback.backToMessage")}
+        note={
+          <Button size="sm" variant="outline" disabled={sending} onClick={form.back}>
+            {x.t("feedback.backToMessage")}
+          </Button>
+        }
+      >
+        <AskLinks offered={record.links} sending={sending} form={form} />
+      </Pane>
+    );
   const left = LONGEST - form.message.length;
   const { count } = record.images;
   const full = form.shots.length + form.encoding >= count;
@@ -476,10 +544,7 @@ export function Feedback({ form, onClose }: { form: FeedbackForm; onClose: () =>
         )
       }
       actions={
-        <Button
-          onClick={form.send}
-          disabled={blank || sending || form.reading || form.encoding > 0}
-        >
+        <Button onClick={form.ask} disabled={blank || sending || form.reading || form.encoding > 0}>
           {sending ? <Spinner aria-hidden /> : null}
           {x.t(
             sending
@@ -801,6 +866,117 @@ function Recent({ diagnostics }: { diagnostics: string }) {
           </li>
         ))}
       </ol>
+    </div>
+  );
+}
+
+/**
+ * Whether the links of a report's downloads go too.  Neither answer is
+ * picked beforehand, and both stand at the top, never where Send was, so a
+ * double click on Send answers nothing.
+ */
+function AskLinks({
+  offered,
+  sending,
+  form,
+}: {
+  offered: ReadonlyArray<Offered>;
+  sending: boolean;
+  form: FeedbackForm;
+}) {
+  const x = useText();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const kept = offered.filter((o) => !form.leftOut.has(o.task.id));
+  const count = offered.length;
+  useEffect(() => heading.current?.focus(), []);
+  const leaveOut = (o: Offered) => {
+    form.leaveOut(o.task.id);
+    // Its button goes with it: focus goes to the next one's, else the question.
+    const buttons = [...(list.current?.querySelectorAll("button") ?? [])];
+    (buttons[kept.indexOf(o) + 1] ?? heading.current)?.focus();
+  };
+  return (
+    <div className="flex flex-col gap-3 p-4">
+      <h3 ref={heading} tabIndex={-1} className="text-sm font-medium outline-none">
+        {x.t("feedback.askLinks", { count })}
+      </h3>
+      <p className="text-sm text-muted-foreground">{x.t("feedback.askLinksWhy", { count })}</p>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2">
+        <Button
+          variant="outline"
+          disabled={sending || kept.length === 0}
+          onClick={() => form.send(kept.map((o) => o.task))}
+        >
+          {x.t("feedback.sendWithLinks", { count: kept.length })}
+        </Button>
+        <Button variant="outline" disabled={sending} onClick={() => form.send([])}>
+          {x.t("feedback.sendWithoutLinks", { count })}
+        </Button>
+      </div>
+      {sending ? (
+        <p role="status" className="flex items-center gap-2 text-sm">
+          <Spinner aria-hidden />
+          {x.t("feedback.sending")}
+        </p>
+      ) : null}
+      {kept.length === count ? null : (
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={sending}
+          className="w-fit"
+          onClick={() => {
+            form.putBack();
+            // The button goes once nothing is left out.
+            heading.current?.focus();
+          }}
+        >
+          {x.t("feedback.putBack", { count: count - kept.length })}
+        </Button>
+      )}
+      {kept.length === 0 ? null : (
+        <ul ref={list} className="flex flex-col divide-y rounded-lg border">
+          {kept.map((o) => (
+            <li key={o.task.id} className="flex items-center gap-2 py-1.5 ps-3 pe-1.5">
+              <span className="min-w-0 flex-1">
+                {/* One never looked up is titled by its link. */}
+                {o.title === o.link ? null : (
+                  <bdi className="block truncate text-sm">{o.title}</bdi>
+                )}
+                {/* Never cut short: what is written here is what goes. */}
+                <span
+                  dir="ltr"
+                  className="block text-xs text-muted-foreground [overflow-wrap:anywhere]"
+                >
+                  {o.link}
+                </span>
+              </span>
+              <Hinted
+                hint={x.t("feedback.leaveOut")}
+                side="bottom"
+                render={
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    disabled={sending}
+                    aria-label={x.t("feedback.leaveOutNamed", { title: o.title })}
+                    onClick={() => leaveOut(o)}
+                  />
+                }
+              >
+                <X aria-hidden />
+              </Hinted>
+            </li>
+          ))}
+        </ul>
+      )}
+      {kept.length === 0 ? null : (
+        <p className="flex items-start gap-2 text-xs text-muted-foreground">
+          <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          {x.t("feedback.linksOnly")}
+        </p>
+      )}
     </div>
   );
 }

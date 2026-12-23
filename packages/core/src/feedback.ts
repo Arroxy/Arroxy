@@ -49,6 +49,9 @@ export interface FeedbackBody {
   readonly platform: { readonly os: string; readonly release: string; readonly arch: string };
   readonly language: string;
   readonly diagnostics?: string;
+  // The links the person said yes to, each with the place of its download in
+  // the diagnostics' `recent` when those go.
+  readonly links?: ReadonlyArray<{ readonly row?: number; readonly link: string }>;
 }
 
 /** A vote that went: a coming feature by its id, a language by its language and script. */
@@ -79,17 +82,24 @@ const UNANSWERED_KEPT = 50;
 // more likely a new one.
 const UNANSWERED_FOR: Micros = 3_600_000_000;
 // What the person sent, which tells one report from another: their words and
-// contact, the download it is about, whether the diagnostics go, and the
-// screenshots.  Not the text of the diagnostics, which moves while they press
-// Send again.
+// contact, the download it is about, whether the diagnostics go, the links
+// and the screenshots.  Not the text of the diagnostics, which moves while
+// they press Send again.
 const sameReport = (
   body: FeedbackBody,
   images: ReadonlyArray<Uint8Array>,
   about: string | undefined,
 ): string => {
-  const { diagnostics, app: _app, platform: _platform, language: _language, ...said } = body;
+  const {
+    diagnostics,
+    links = [],
+    app: _app,
+    platform: _platform,
+    language: _language,
+    ...said
+  } = body;
   const hash = createHash("sha256").update(
-    JSON.stringify([said, about ?? null, diagnostics !== undefined]),
+    JSON.stringify([said, about ?? null, diagnostics !== undefined, links.map((l) => l.link)]),
   );
   for (const image of images) hash.update(createHash("sha256").update(image).digest());
   return hash.digest("hex");

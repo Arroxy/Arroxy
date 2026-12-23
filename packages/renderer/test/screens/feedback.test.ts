@@ -178,6 +178,38 @@ test("Report this opens the form about a failed download and sends it first, wha
   });
 });
 
+test("after Send, the form asks whether the downloads' links go too: only those left in the list go, and none on Send without links or Escape", async () => {
+  const { page: p, scenario, a11y } = await journey(browser, "feedback-failed");
+  await entry(p).click();
+  const message = p.getByRole("textbox", { name: "Your message" });
+  const send = pane(p).getByRole("button", { name: "Send", exact: true });
+  await message.fill("Two of them failed");
+  await send.click();
+  const question = p.getByRole("heading", { name: "Send the links of these downloads too?" });
+  await expect(question).toBeFocused();
+  // As it would go: without the unlisted video's key.
+  await expect(pane(p).getByText("https://vimeo.com/100000001", { exact: true })).toBeVisible();
+  await a11y("Feedback, asking about the links");
+  await p.getByRole("button", { name: /^Leave out .*youtube/i }).click();
+  // Escape steps back to the message; what was left out stays out.
+  await p.keyboard.press("Escape");
+  await expect(message).toHaveValue("Two of them failed");
+  await expect(message).toBeFocused();
+  expect(await reports(scenario)).toHaveLength(0);
+  await send.click();
+  await expect(pane(p).getByText(/youtube\.com/)).toHaveCount(0);
+  await p.getByRole("button", { name: "Send with the link", exact: true }).click();
+  await expect(p.getByText("Thank you. Your report number is")).toBeVisible();
+  await p.getByRole("button", { name: "Write another" }).click();
+  await message.fill("Once more");
+  await send.click();
+  await p.getByRole("button", { name: "Send without links" }).click();
+  await expect(p.getByText("Thank you. Your report number is")).toBeVisible();
+  const [withOne, withNone] = (await reports(scenario)).map((r) => JSON.parse(r) as object);
+  expect(withOne).toMatchObject({ links: [{ link: "https://vimeo.com/100000001" }] });
+  expect(withNone).not.toHaveProperty("links");
+});
+
 test("Include diagnostics says in a tooltip what it carries", async () => {
   const { page: p } = await journey(browser, "feedback-intake");
   await entry(p).click();

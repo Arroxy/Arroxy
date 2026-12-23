@@ -6,8 +6,9 @@
 // This module alone decides what of a download may leave by itself.  It lets
 // a thing out only where it is known to hold no title, link, id, file name,
 // folder or word the person typed; a choice added later says that it was
-// set, never its value, until it is put in `SAID` here.  What a person may
-// add, such as the links, isn't its business.
+// set, never its value, until it is put in `SAID` here.  A download's title
+// and link stand beside its row, never in it: they go only once the person
+// said yes.
 
 import { Effect } from "effect";
 import type { DiagnosticsRecord } from "@arroxy/contract/records";
@@ -182,10 +183,19 @@ const rowOf = (
   } as RecentDownload;
 };
 
+/** A download's row, and what a person may add to it. */
+export interface Recent {
+  readonly task: string;
+  readonly row: RecentDownload;
+  readonly title: string;
+  // As a report may carry it; none for one that isn't a public site's.
+  readonly link?: string;
+}
+
 /** Where the rows come from. */
 export interface RecentDeps {
   readonly tasks: Pick<Tasks, "page" | "taskRecord" | "givenTo">;
-  readonly rules: Pick<SiteRules, "recognize" | "ruled">;
+  readonly rules: Pick<SiteRules, "recognize" | "ruled" | "linkForReport">;
   // The downloader a result's record says fetched it.
   readonly fetchedBy: (result: string) => Effect.Effect<string | undefined, unknown>;
 }
@@ -198,7 +208,7 @@ export interface RecentDeps {
  */
 export const makeRecentDownloads =
   (deps: RecentDeps) =>
-  (about?: string): Effect.Effect<ReadonlyArray<RecentDownload>, unknown> =>
+  (about?: string): Effect.Effect<ReadonlyArray<Recent>, unknown> =>
     Effect.gen(function* () {
       const since = { after: rfc3339((yield* now) - WEEK) };
       const ids = (where: Obj, sort: "ended" | "added", most: number) =>
@@ -221,8 +231,12 @@ export const makeRecentDownloads =
             t["item"]?.["site"] ??
             (input["_tag"] === "link" ? siteOf(deps.rules.recognize(input["url"])) : undefined);
           const result = t["result"]?.["ref"]["id"] as string | undefined;
+          const link =
+            input["_tag"] === "link" ? deps.rules.linkForReport(input["url"]) : undefined;
           return {
-            id,
+            task: id,
+            title: String(t["summary"]?.["title"] ?? link ?? ""),
+            ...(link === undefined ? {} : { link }),
             row: rowOf(
               t,
               yield* deps.tasks.givenTo(id),
@@ -236,9 +250,8 @@ export const makeRecentDownloads =
       const first = about === undefined ? undefined : yield* read(about);
       const rows = (yield* Effect.forEach([...others], read))
         .filter((r) => r !== undefined)
-        .map((r) => r.row)
-        .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
-      return [...(first === undefined ? [] : [first.row]), ...rows].slice(0, MOST);
+        .sort((a, b) => (a.row.at < b.row.at ? 1 : a.row.at > b.row.at ? -1 : 0));
+      return [...(first === undefined ? [] : [first]), ...rows].slice(0, MOST);
     });
 
 const siteOf = (r: ReturnType<SiteRules["recognize"]>): string | undefined =>

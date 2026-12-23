@@ -3650,6 +3650,69 @@ describe("feedback send", () => {
     expect(without.printed).not.toContain("moewalls.com");
   });
 
+  describe("with links to offer", () => {
+    const task = (id: string) => ({ _tag: "task", id });
+    const [plain] = record.actions;
+    const offering = {
+      ...record,
+      links: [
+        { task: task("t-1"), title: "One", link: "https://moewalls.com/one" },
+        { task: task("t-2"), title: "Two", link: "https://example.org/" },
+      ],
+      actions: [
+        plain,
+        {
+          ...plain,
+          code: "send_report_with_links",
+          slots: [...plain!.slots, { at: at("links"), need: "links" }],
+        },
+      ],
+    };
+    const answer = (m: string) => (m === "get" ? offering : sentReport);
+    const patchOf = (r: Awaited<ReturnType<typeof run>>) =>
+      (r.calls.find((c) => c.method === "edit")?.payload as { batch: Array<{ patch: Obj }> })
+        ?.batch[0]?.patch;
+    const both = [task("t-1"), task("t-2")];
+
+    it("a terminal lists them and asks, taking only a yes or a no", async () => {
+      const yes = await run(
+        ["feedback", "send", "hi"],
+        answer,
+        [],
+        [
+          ["[y/n]", ""],
+          ["[y/n]", "y"],
+        ],
+      );
+      expect(yes.printed).toContain("One: https://moewalls.com/one");
+      expect(patchOf(yes)).toMatchObject({ links: both, linksOk: both });
+      const no = await run(["feedback", "send", "hi"], answer, [], [["[y/n]", "n"]]);
+      expect(patchOf(no)).toMatchObject({ message: "hi" });
+      expect(patchOf(no)).not.toHaveProperty("links");
+      // Input that ends unanswered sends nothing.
+      const gone = await run(["feedback", "send", "hi"], answer, [], [["[y/n]", ""]]);
+      expect([gone.code, patchOf(gone)]).toEqual([1, undefined]);
+    });
+
+    it("with nobody to ask, the report goes without them and says so, naming no flag", async () => {
+      const r = await run(["feedback", "send", "hi"], answer);
+      expect(r.code).toBe(0);
+      expect(patchOf(r)).not.toHaveProperty("links");
+      expect(r.printed).toContain("Sending without the links");
+      expect(r.printed).not.toContain("--links");
+    });
+
+    it("--links names those that go and --no-links none, without asking", async () => {
+      const one = await run(["feedback", "send", "hi", "--links", "t-2"], answer);
+      expect(patchOf(one)).toMatchObject({ links: [task("t-2")], linksOk: [task("t-2")] });
+      const none = await run(["feedback", "send", "hi", "--no-links"], answer);
+      expect(patchOf(none)).not.toHaveProperty("links");
+      expect(none.printed).not.toContain("Sending without the links");
+      const stray = await run(["feedback", "send", "hi", "--links", "t-9"], answer);
+      expect([stray.code, patchOf(stray)]).toEqual([2, undefined]);
+    });
+  });
+
   it("refuses a fourth file, and one the core's limit says is too big", async () => {
     const a = file("c.webp", webp);
     const four = await run(

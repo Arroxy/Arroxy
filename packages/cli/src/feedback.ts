@@ -3,8 +3,9 @@
 // action the app's form sends too:
 // the person's words and, unless `--no-diagnostics`, the redacted
 // diagnostics text the core shows in `arroxy feedback show`, and the contact
-// the last report carried unless `--contact` says another.  The command reads
-// that record first, so what it names is the text it was shown.
+// the last report carried unless `--contact` says another; and the links of
+// the last downloads, only those the person says yes to (`linksToSend`).  The
+// command reads that record first, so what it names is the text it was shown.
 // `--attach` adds up to the record's limit of screenshots, each a WebP file:
 // the core strips and checks them, the command only sees that a file is one,
 // since the core would refuse anything else with words that name no tool.
@@ -18,7 +19,7 @@ import { systemName } from "@arroxy/client/names";
 import { fillSlots } from "@arroxy/client/slots";
 import { WriteReport } from "@arroxy/contract/calls";
 import { Core, refused } from "./fixed.ts";
-import { emit, exitCodes, Exit } from "./out.ts";
+import { ask, canAsk, emit, exitCodes, Exit } from "./out.ts";
 import { absentText, noticesText, reportWrite } from "./report.ts";
 import { language, say } from "./say.ts";
 import { usageSay } from "./values.ts";
@@ -37,6 +38,56 @@ const laidOut = (text: string) => {
   }
 };
 
+// The downloads whose link a report may carry, as the record gives them.
+interface Linked {
+  readonly task: { readonly id: string } & Obj;
+  readonly title: string;
+  readonly link: string;
+}
+const linksOf = (r: Obj) => (r["links"] as ReadonlyArray<Linked> | undefined) ?? [];
+// One never looked up is titled by its link, which is then said once.
+const linkLines = (links: ReadonlyArray<Linked>, indent: string) =>
+  links.map((l) => `${indent}${l.task.id}  ${l.title === l.link ? "" : `${l.title}: `}${l.link}`);
+
+// The links a send carries: those the flags name, else those the person says
+// yes to at a terminal, where no answer is taken for one.  With nobody to
+// ask, none go, and the person is told how to be asked.  No flag means all of
+// them: a download that ended since they were shown would go unseen.
+const linksToSend = (
+  record: Obj,
+  input: {
+    readonly links: ReadonlyArray<string>;
+    readonly noLinks: boolean;
+    readonly dryRun: boolean;
+  },
+) =>
+  Effect.gen(function* () {
+    const offered = linksOf(record);
+    if (input.links.length > 0) {
+      if (input.noLinks) return yield* usageSay("feedback.linksEither", { help: HELP });
+      const stray = input.links.find((id) => !offered.some((l) => l.task.id === id));
+      return stray === undefined
+        ? offered.filter((l) => input.links.includes(l.task.id))
+        : yield* usageSay("feedback.noSuchLink", { id: stray });
+    }
+    if (input.noLinks || input.dryRun || offered.length === 0) return [];
+    if (!(yield* canAsk)) {
+      yield* emit("status", { code: "links_not_asked" }, () => say("feedback.linksNotAsked"));
+      return [];
+    }
+    yield* emit("status", { code: "links", links: offered }, () =>
+      [say("feedback.linksHeading"), ...linkLines(offered, "  ")].join("\n"),
+    );
+    // Input that ended answers with empty lines, which say neither.
+    for (let tries = 0; tries < 3; tries++) {
+      const typed = (yield* ask(`${say("feedback.linksAsk")} [y/n] `)).trim();
+      if (/^y(es)?$/i.test(typed)) return offered;
+      if (/^no?$/i.test(typed)) return [];
+    }
+    yield* emit("error", { code: "links_unanswered" }, () => say("feedback.linksUnanswered"));
+    return yield* new Exit({ code: exitCodes.failed });
+  });
+
 // The sites the diagnostics name, as a line; none when they tell of no download.
 const sitesLine = (r: Obj, w: Wording) => {
   const sites = r["sites"] as
@@ -52,12 +103,11 @@ const sitesLine = (r: Obj, w: Wording) => {
   });
 };
 
-/** The `show` text of the feedback record: what a report carries beside the words. */
-export const feedbackText = (r: Obj, w: Wording, withContact = true) => {
+// What a report carries beside the words, a line for each part `r` has.
+const feedbackLines = (r: Obj, w: Wording, withContact: boolean): ReadonlyArray<string> => {
   const sites = sitesLine(r, w);
   const p = (r["platform"] ?? {}) as Obj;
   return [
-    say("feedback.showHeading"),
     `  ${say("feedback.showPlatform", {
       app: String(r["app"]),
       os: systemName(String(p["os"])),
@@ -69,12 +119,22 @@ export const feedbackText = (r: Obj, w: Wording, withContact = true) => {
       ? []
       : [`  ${say("feedback.showContact", { contact: String(r["contact"]) })}`]),
     ...(sites === undefined ? [] : [`  ${sites}`]),
-    `  ${say("feedback.showDiagnostics")}`,
-    ...laidOut(String(r["diagnostics"]))
-      .split("\n")
-      .map((l) => `    ${l}`),
-  ].join("\n");
+    ...(linksOf(r).length === 0
+      ? []
+      : [`  ${say("feedback.showLinks")}`, ...linkLines(linksOf(r), "    ")]),
+    ...(r["diagnostics"] === undefined
+      ? []
+      : [
+          `  ${say("feedback.showDiagnostics")}`,
+          ...laidOut(String(r["diagnostics"]))
+            .split("\n")
+            .map((l) => `    ${l}`),
+        ]),
+  ];
 };
+/** The `show` text of the feedback record. */
+export const feedbackText = (r: Obj, w: Wording) =>
+  [say("feedback.showHeading"), ...feedbackLines(r, w, true)].join("\n");
 
 export const noAddress = say("feedback.noAddress", { link: APP_LINKS.feedback });
 
@@ -98,7 +158,7 @@ export const feedbackSend = Command.make(
     ),
     noDiagnostics: Flag.Boolean("no-diagnostics").pipe(
       Flag.withDescription(
-        "Leave out the diagnostics, which go as arroxy feedback show prints them, without titles, links or sign-ins",
+        "Leave out the diagnostics, which go as arroxy feedback show prints them, without titles, links or sign-ins; links are asked about apart",
       ),
       Flag.withDefault(false),
     ),
@@ -113,6 +173,16 @@ export const feedbackSend = Command.make(
         "A screenshot, a plain WebP file (cwebp -metadata none in.png -o out.webp); repeat it for up to 3",
       ),
       Flag.atLeast(0),
+    ),
+    links: Flag.String("links").pipe(
+      Flag.withDescription(
+        "Only once the person whose downloads they are agreed: send the link of one that arroxy feedback show lists, by its id; repeat it for more. A terminal asks when neither this nor --no-links is given",
+      ),
+      Flag.atLeast(0),
+    ),
+    noLinks: Flag.Boolean("no-links").pipe(
+      Flag.withDescription("Send no links, without asking"),
+      Flag.withDefault(false),
     ),
     dryRun: Flag.Boolean("dry-run").pipe(
       Flag.withDescription("Show what would be sent and send nothing"),
@@ -170,9 +240,12 @@ export const feedbackSend = Command.make(
         if (!isWebp(bytes)) return yield* usageSay("feedback.notWebp", { file, help: HELP });
         images.push(bytes.toString("base64"));
       }
+      const w = yield* Wording;
+      const links = yield* linksToSend(record, input);
       // The record's send, as the core composed it, with these values in its slots.
+      const code = links.length === 0 ? "send_report" : "send_report_with_links";
       const action = ((record["actions"] as ReadonlyArray<Obj> | undefined) ?? []).find(
-        (a) => a["code"] === "send_report",
+        (a) => a["code"] === code,
       );
       if (action === undefined) {
         yield* emit("error", { code: "no_feedback" }, () => noAddress);
@@ -185,11 +258,11 @@ export const feedbackSend = Command.make(
           ...(contact === undefined ? {} : { contact }),
           diagnostics: !input.noDiagnostics,
           images,
+          links: links.map((l) => l.task),
         },
         (p) => p,
       );
       if (!("fills" in filled)) return yield* Effect.die(new Error("unfillable feedback send"));
-      const w = yield* Wording;
       const sites = input.noDiagnostics || input.dryRun ? undefined : sitesLine(record, w);
       if (sites !== undefined)
         yield* emit("status", { code: "report_names_sites", sites: record["sites"] }, () => sites);
@@ -212,10 +285,19 @@ export const feedbackSend = Command.make(
               ...(images.length === 0
                 ? []
                 : [`  ${say("feedback.dryScreenshots", { count: images.length })}`]),
-              feedbackText(record, w, false)
-                .split("\n")
-                .slice(1, input.noDiagnostics ? 2 : undefined)
-                .join("\n"),
+              ...(links.length === 0
+                ? []
+                : [`  ${say("feedback.dryLinks")}`, ...linkLines(links, "    ")]),
+              // Those the flags answered for stand above, or don't go.
+              ...feedbackLines(
+                {
+                  ...record,
+                  ...(input.noLinks || links.length > 0 ? { links: undefined } : {}),
+                  ...(input.noDiagnostics ? { diagnostics: undefined, sites: undefined } : {}),
+                },
+                w,
+                false,
+              ),
             ].join("\n")
           : results.flatMap((r) => noticesText(w, r.notices as ReadonlyArray<Obj>, "")).join("\n"),
       );

@@ -1627,7 +1627,7 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
   for (const a of t.actions) {
     if (a.code === "answer" || a.code === "save_answer") continue;
     // The feedback record's send is `feedback send`, which fills its slots.
-    if (a.code === "send_report") continue;
+    if (a.code === "send_report" || a.code === "send_report_with_links") continue;
     // A report about a download is `feedback send --about`, as `show` prints it.
     if (a.code === "report_download") continue;
     if (t.type === "profile" && a.code === "place_profile") {

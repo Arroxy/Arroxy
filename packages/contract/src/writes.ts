@@ -972,6 +972,12 @@ const item = <R extends Field, P extends Field>(ref: R, patch: P) =>
 // can't take refuses the send, naming its place in the list.  Three at the
 // most keep the call under the loopback socket's 8 MiB message: 3 x 2 000 000
 // bytes is 8 000 004 characters of base64, a sum a core test holds.
+// `links`: the downloads, among the record's `links`, whose link goes with
+// the report; none when absent.  A link says what a person watched, so it
+// never goes on a client's or an agent's word alone: `linksOk` is the
+// person's yes and holds the same downloads, else the send is skipped as
+// `links_unconfirmed`, naming them, and one the record doesn't offer is
+// `changed_since`.
 const FeedbackImage = OwnText.check(
   Schema.isPattern(
     /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/,
@@ -1006,6 +1012,8 @@ export const FeedbackSend = vstruct({
       ),
     ),
   ),
+  links: opt(arr(TaskOne)),
+  linksOk: opt(arr(TaskOne)),
 });
 
 // The features Arroxy plans, which the window lists as Coming, by the id a
