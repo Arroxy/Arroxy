@@ -114,7 +114,10 @@
 //                         same.  The
 //                         Flatpak's update command is run as its user would,
 //                         on the repo the candidate's build made, unpacked
-//                         on the machine; a keyless dry run's Flatpak names
+//                         on the machine; when the parent's build is the
+//                         later one, the command also names the commit and
+//                         the note says so, since Flatpak refuses an older
+//                         one; a keyless dry run's Flatpak names
 //                         no origin repository, so its row ends
 //                         `not_provable`, and release day checks it with a
 //                         signed build.  So is a Mac bundle's update from
@@ -337,6 +340,7 @@ import {
   flatpakFromOldScript,
   flatpakRealCheckScript,
   flatpakUpdateScript,
+  PARENT_LATER,
   type How,
 } from "./answer.ts";
 import { appendRow, create, openRecord, records } from "./vault.ts";
@@ -2536,6 +2540,12 @@ export const commands: globalThis.Record<
         const ran = m.attempt(inWork("update.sh"), []);
         fs.writeFileSync(`${saved}.update.log`, ran.output);
         if (ran.code === FLATPAK_NO_ORIGIN) throw new NotProvable(tail(ran.output));
+        const later = ran.output.split("\n").find((l) => l.startsWith(PARENT_LATER));
+        if (later !== undefined)
+          extra = [
+            ...extra,
+            `${later}, which Flatpak refuses, so the command also named the commit`,
+          ];
         if (ran.code !== 0) throw new Error(`update.sh exited ${ran.code}: ${tail(ran.output)}`);
       } else if (route === "from_app") {
         const taken = journey(
@@ -2567,7 +2577,9 @@ export const commands: globalThis.Record<
             ? "from_app, and the window's Install took it"
             : route === "link"
               ? "a link, followed by replacing the file"
-              : `${route.command}, run as its user would`
+              : extra.some((x) => x.startsWith(PARENT_LATER))
+                ? route.command
+                : `${route.command}, run as its user would`
       }; ${survival(link)}; ${[...slow, ...extra, session].join("; ")}`;
     } catch (e) {
       // A journey's own note already ends with the session it ran in.

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Status } from "../ci-wait.ts";
 import { DRAFT, MUTANTS_DRAFT, sumsText } from "../release-build.ts";
 import { PACKAGES as SHIPPED } from "../../packages/shell/package/packages.ts";
+import { PARENT_LATER } from "./answer.ts";
 import type { Config } from "./config.ts";
 import type { Draft, GateForgejo, GateRun } from "./forgejo.ts";
 import { type GateGitHub, type GitHubRun, publicInputsProblem } from "./github.ts";
@@ -2101,6 +2102,7 @@ describe("step 3, an update from the commit's parent", () => {
     unsigned = false,
     parentFails = false,
     updateFails = false,
+    updateSaid = "",
     downloaded = false,
   }: {
     answer?: object | undefined;
@@ -2115,6 +2117,8 @@ describe("step 3, an update from the commit's parent", () => {
     parentFails?: boolean;
     /** 0.7.4's Flatpak update exits 1. */
     updateFails?: boolean;
+    /** What the Flatpak's update command printed as it passed. */
+    updateSaid?: string;
     /** The candidate's journey passed its download, as a run given a link does. */
     downloaded?: boolean;
   } = {}) => {
@@ -2163,7 +2167,7 @@ describe("step 3, an update from the commit's parent", () => {
           acts.push(`${files.get(file)} `);
           return unsigned
             ? { code: 3, output: "the Flatpak names no origin repository to update from" }
-            : { code: 0, output: "" };
+            : { code: 0, output: updateSaid };
         }
         if (args.at(-1) === "--version") {
           acts.push("warm-up");
@@ -2538,6 +2542,33 @@ describe("step 3, an update from the commit's parent", () => {
         note: expect.stringContaining("from 0.7.4 to 0.8.0: flatpak update took the candidate"),
       });
     });
+  });
+
+  it.each([
+    [
+      "says that its parent was the later build and that the command named the commit",
+      PARENT_LATER,
+      "0.8.0",
+      "green",
+    ],
+    ["says so too when the row then fails", PARENT_LATER, "0.7.999", "red"],
+    ["says nothing of it when the update was the user's own", "Updating", "0.8.0", "green"],
+  ])("the Flatpak's note %s", async (_, first, ends, verdict) => {
+    open();
+    const t = run({
+      answer: { code: "steps", params: { command: "flatpak update x.y.Z" } },
+      ends,
+      updateSaid: `${first} (b, a)\nUpdates complete.`,
+    });
+    await t.step3("a.flatpak");
+    const row = ended("3/a.flatpak/from-parent");
+    expect(row).toMatchObject({ verdict });
+    if (first === PARENT_LATER) {
+      expect(row?.note).toContain(
+        `${PARENT_LATER} (b, a), which Flatpak refuses, so the command also named the commit`,
+      );
+      expect(row?.note).not.toContain("run as its user would");
+    } else expect(row?.note).not.toMatch(/which Flatpak refuses|named the commit/);
   });
 
   it("ends the Flatpak's row not_provable, with the reason, when its bundle names no origin repository, as a keyless dry run's doesn't", async () => {

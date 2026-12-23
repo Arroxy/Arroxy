@@ -38,22 +38,44 @@ export const answerProblem = (expected: Expected, how: How | undefined): string 
     : `the update answer is ${given}, where the package says ${words(expected)}`;
 };
 
+/** How `flatpakUpdateScript` says that it named the candidate's commit, on a line of its own. */
+export const PARENT_LATER = "the parent was built after the candidate";
+
 /**
- * The script that runs a Flatpak's update command as its user would, with
- * its questions answered, after checking the app has a repository to update
- * from: a keyless dry run's bundle is unsigned and names none, so `flatpak
- * update` there says "Nothing to do" whatever the feed holds.
+ * The script that runs a Flatpak's update command, `flatpak update <id>`, as
+ * its user would, with its questions answered, after checking the app has a
+ * repository to update from: a keyless dry run's bundle is unsigned and names
+ * none, so `flatpak update` there says "Nothing to do" whatever the feed
+ * holds.
+ *
+ * Flatpak refuses a commit older than the installed one.  A parent whose
+ * build ran again can be newer than the candidate, which no user's release
+ * is.  Only then, by the times in the two commits, does the command name the
+ * candidate's commit, which skips that one check, and the script says so with
+ * `PARENT_LATER` and both times.
  */
-export const flatpakUpdateScript = (command: string): string =>
-  [
+export const flatpakUpdateScript = (command: string): string => {
+  const id = command.split(" ").at(-1)!;
+  // Flatpak prints a commit's time in UTC, as `2026-12-23 07:17:36 +0000`, so text order is time order.
+  const built = (of: string) => `$(LC_ALL=C flatpak ${of} | sed -n 's/^ *Date: *//p')`;
+  return [
     "#!/bin/bash",
     "set -eu",
     // The origin's address is the second column of its row.
     `url=$(flatpak remotes --user --columns=name,url | awk '$1 == "arroxy-origin" { print $2 }')`,
     `[ -n "$url" ] || { echo "the Flatpak names no origin repository to update from: its bundle is unsigned, as a dry run's is" >&2; exit 3; }`,
-    `${command} --user --noninteractive -y 2>&1`,
+    `parent=${built(`info --user ${id}`)}`,
+    `candidate=${built(`remote-info --user arroxy-origin ${id}`)}`,
+    "commit=()",
+    `if [ -n "$parent" ] && [ -n "$candidate" ] && [[ "$parent" > "$candidate" ]]; then`,
+    `  commit=("--commit=$(flatpak remote-info --user --show-commit arroxy-origin ${id})")`,
+    `  echo "${PARENT_LATER} ($parent, $candidate)"`,
+    "fi",
+    // An empty array is unset to the bash of a Mac, which the tests run this on.
+    `${command} \${commit[@]+"\${commit[@]}"} --user --noninteractive -y 2>&1`,
     "",
   ].join("\n");
+};
 
 /**
  * The script that updates 0.7.4's installed Flatpak with `flatpak update` of
