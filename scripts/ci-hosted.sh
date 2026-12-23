@@ -76,19 +76,34 @@ close() {
       fi
       ;;
     MINGW* | MSYS*)
-      # The runner and what else holds a connection now, but never a program
-      # the tests run; and Azure's own address, which the machine answers to.
+      # GitHub's own programs, by name, since one with no connection at this
+      # moment opens one later; what else holds a connection now, but never a
+      # program the tests run; and Azure's own address, which the machine
+      # answers to.  Each by its long path: one runs from the image's short
+      # TEMP (RUNNER~1), and there the firewall refused a rule for it.  A rule
+      # still refused stops the job for the runner and its agent; another
+      # program is only named, as whether the job needs it isn't known.
       powershell_run '
         Remove-NetFirewallRule -Group ci-hosted -ErrorAction SilentlyContinue
         $talking = Get-NetTCPConnection -State Established |
-          Where-Object { $_.RemoteAddress -notin "127.0.0.1", "::1" } |
+          Where-Object { $_.RemoteAddress -notlike "127.*" -and $_.RemoteAddress -ne "::1" } |
           ForEach-Object { Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue }
-        $programs = @($talking) + @(Get-Process -Name "Runner.*") |
+        $theirs = Get-Process -Name "Runner.*", "hosted-compute-agent*", "provjobd*", "WaAppAgent*", "WindowsAzureGuestAgent*"
+        $programs = @($talking) + @($theirs) |
           Where-Object { $_.Path -and $_.Name -notin "node", "electron", "git", "curl", "bash", "cmd", "pwsh", "powershell", "msedge" } |
-          ForEach-Object Path | Sort-Object -Unique
+          ForEach-Object {
+            $long = cygpath -w -l $_.Path
+            if (-not $long) { throw "no long path for $($_.Path)" }
+            $long
+          } | Sort-Object -Unique
         foreach ($p in $programs) {
-          "let out: $p"
-          New-NetFirewallRule -Group ci-hosted -DisplayName "ci-hosted $p" -Direction Outbound -Action Allow -Program $p | Out-Null
+          try {
+            New-NetFirewallRule -Group ci-hosted -DisplayName "ci-hosted $p" -Direction Outbound -Action Allow -Program $p | Out-Null
+            "let out: $p"
+          } catch {
+            if ($p -match "Runner\.|hosted-compute-agent") { throw }
+            "not let out: ${p}: $_"
+          }
         }
         New-NetFirewallRule -Group ci-hosted -DisplayName "ci-hosted Azure" -Direction Outbound -Action Allow -RemoteAddress 168.63.129.16 | Out-Null
         Set-NetFirewallProfile -All -Enabled True -DefaultOutboundAction Block'
@@ -142,7 +157,12 @@ case "${1:-}" in
     trap open EXIT
     close
     case "$(uname -s)" in
-      Linux) cut=inside ;;
+      Linux)
+        cut=inside
+        # The image sets it for the whole machine, over the home folder each
+        # test makes its own, so tests would share one folder.
+        unset XDG_CONFIG_HOME
+        ;;
       *) cut="env" && chcp.com 437 >/dev/null ;;
     esac
     if "$cut" node -e "$probe"; then

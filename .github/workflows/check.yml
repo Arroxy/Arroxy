@@ -27,7 +27,7 @@ on:
         type: boolean
         default: false
       jobs:
-        description: "The jobs: name, machine, parts (checks, suite, screens, tools, package, app), how many checks must run, the window tests' share, and the minutes a step and the job may take"
+        description: "The jobs: name, machine, parts (checks, suite, screens, tools, package, app), how many checks must run, the window tests' share (or `screens`, their files), the minutes a step and the job may take, and `at_once`, how many test files run at a time"
         required: false
         default: >-
           [{"job":"linux suite","runner":"ubuntu-24.04","part":"checks, suite","checks":2,"shard":"a","within":60,"timeout":80},
@@ -54,6 +54,9 @@ jobs:
     env:
       PART: ${{ matrix.part }}
       JOB_NAME: ${{ matrix.job }}
+      # Vitest's own, over every project's setting, so for a job of suite or
+      # screens; empty, each keeps its own, which goes by memory, not cores.
+      VITEST_MAX_WORKERS: ${{ matrix.at_once }}
     steps:
       - name: checkout
         # Through the environment, never pasted into the script: the inputs
@@ -95,7 +98,17 @@ jobs:
         working-directory: src
         env:
           SCREENS_SHARD: ${{ matrix.shard }}
-        run: node scripts/ci-gate.ts screens
+          SCREENS: ${{ matrix.screens && toJSON(matrix.screens) }}
+        run: |
+          if [ -n "$SCREENS" ]; then
+            # Vitest passes over a file that isn't there without a word.
+            while read -r f; do
+              [ -f "$f" ] || { echo "the commit has no screens test $f" >&2; exit 1; }
+            done < <(jq -r '.[]' <<<"$SCREENS")
+            echo "ARROXY_SCREENS=$(jq -c . <<<"$SCREENS")" | tee -a "$GITHUB_ENV"
+          else
+            node scripts/ci-gate.ts screens
+          fi
       - name: planted failures
         if: ${{ inputs.plant && contains(matrix.part, 'suite') }}
         working-directory: src
