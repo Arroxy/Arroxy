@@ -541,15 +541,18 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
     // A copy a former start finished, which the offer still lists: ready.
     const settle = Effect.gen(function* () {
       const version = offer();
-      // A download of a version the feed no longer offers stops first.
-      const stale = running;
-      if (stale !== undefined && phaseVersion !== version) yield* stop(stale);
-      // So does the guard of a copy that is no longer the offer's, before
-      // its folder goes.
-      const unguarded = guarding;
-      if (unguarded !== undefined && phaseVersion !== version) {
+      // Where the download of a version the feed no longer offers stood goes
+      // with that offer, so a version offered again, as when the release
+      // after it is pulled, starts from Install.  Its download and the guard
+      // of its copy stop before its folder goes.
+      if (phaseVersion !== version) {
+        const stale = running;
+        const unguarded = guarding;
+        phaseVersion = undefined;
+        phase = { phase: "offered" };
         guarding = undefined;
-        yield* Fiber.interrupt(unguarded);
+        if (stale !== undefined) yield* stop(stale);
+        if (unguarded !== undefined) yield* Fiber.interrupt(unguarded);
       }
       yield* prune(version);
       const w = wanted();
@@ -739,7 +742,12 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
         const after = yield* took(deps, answer);
         looked = answer === undefined ? "unanswered" : "answered";
         const shown = { looked, listed, feedText };
-        if (told.listed !== listed || told.feedText !== feedText) yield* settle;
+        if (told.listed !== listed || told.feedText !== feedText) {
+          // A settle cut short has changed what clients see all the same, so
+          // the next look settles and tells, whatever it lists.
+          told = { looked, listed: undefined, feedText: undefined };
+          yield* settle;
+        }
         if (told.looked !== looked || told.listed !== listed || told.feedText !== feedText)
           yield* deps.onChange;
         told = shown;

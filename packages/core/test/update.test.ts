@@ -911,6 +911,37 @@ it.effect(
     }).pipe(Effect.scoped),
 );
 
+// Bug: a release pulled after a newer one stopped the update's download left
+// it "downloading" with nothing running, or ready with its copy gone.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects in it.effect.each
+it.effect.each([
+  { stood: "downloading", hang: true },
+  { stood: "ready", hang: false },
+])(
+  "an update that was $stood when a newer release came, which was then pulled, is offered again, and Install downloads it",
+  ({ stood, hang }) =>
+    Effect.gen(function* () {
+      const d = yield* downloading({ hang });
+      const check = yield* d.make;
+      const lists = (version: string) =>
+        Effect.gen(function* () {
+          yield* Queue.clear(d.changes);
+          yield* d.relist(version);
+          yield* check.routeChanged;
+          yield* d.until(check, () => check.current()?.version === version);
+        });
+      yield* d.offered(check);
+      yield* check.install("1.2.0");
+      yield* d.fileRequested;
+      yield* d.until(check, (s) => s.phase === stood);
+      yield* lists("1.3.0");
+      yield* lists("1.2.0");
+      expect(check.state()).toEqual({ phase: "offered" });
+      expect(yield* check.install("1.2.0")).toBe("started");
+      yield* d.until(check, (s) => s.phase === "ready");
+    }).pipe(Effect.scoped),
+);
+
 // ---- The published feeds (ARCHITECTURE.md, Updates): GitHub's first, our
 // host's when GitHub can't serve the release, and never a fallback that
 // downgrades the offer or makes it flap.
