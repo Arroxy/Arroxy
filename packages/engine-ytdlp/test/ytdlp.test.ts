@@ -2527,6 +2527,7 @@ describe("browser read", () => {
     Effect.sync(() => {
       const home = temp("home");
       vi.stubEnv("HOME", home);
+      vi.stubEnv("XDG_CONFIG_HOME", undefined);
       vi.stubEnv("USERPROFILE", home);
       vi.stubEnv("APPDATA", path.join(home, "AppData", "Roaming"));
       vi.stubEnv("LOCALAPPDATA", path.join(home, "AppData", "Local"));

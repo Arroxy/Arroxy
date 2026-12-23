@@ -123,7 +123,7 @@ export type StepName =
 
 /**
  * One step as the report gives it: `skipped` when the run didn't ask for it
- * or a step it needs failed; `detail` says what it found, or on a failure
+ * or a step it needs didn't pass; `detail` says what it found, or on a failure
  * its `code` and `message`.
  */
 export interface Step {
@@ -260,6 +260,10 @@ const skipped = (name: StepName, why: string): Step => ({
   ms: 0,
   detail: { why },
 });
+
+// Why a step that needs `s` passed is skipped: `s` failed, or was itself
+// skipped, and then says why.
+const notPassed = (s: Step): string => `${s.name} ${s.verdict}`;
 
 type Task = Read<typeof TaskRecord>;
 
@@ -989,7 +993,7 @@ export const journey = (o: Options): Effect.Effect<Report> =>
       o.command !== true
         ? undefined
         : ready.verdict !== "passed"
-          ? skipped("command", "ready failed")
+          ? skipped("command", notPassed(ready))
           : yield* step(
               "command",
               Effect.gen(function* () {
@@ -1027,7 +1031,7 @@ export const journey = (o: Options): Effect.Effect<Report> =>
       stagedSaved === undefined || held === undefined
         ? stagedSaved
         : ready.verdict !== "passed"
-          ? skipped("saved", "ready failed")
+          ? skipped("saved", notPassed(ready))
           : yield* step("saved", servesSaved(o.data, held));
 
     // Who started fresh on that release leaves the rest behind too.
@@ -1036,7 +1040,7 @@ export const journey = (o: Options): Effect.Effect<Report> =>
       o.oldArroxy === undefined
         ? skipped("import", "no old Arroxy")
         : ready.verdict !== "passed"
-          ? skipped("import", "ready failed")
+          ? skipped("import", notPassed(ready))
           : saved?.verdict === "failed"
             ? skipped("import", "saved failed")
             : yield* step(
@@ -1050,7 +1054,7 @@ export const journey = (o: Options): Effect.Effect<Report> =>
       staged === undefined || (staged.downloads === undefined && !staged.signIns)
         ? undefined
         : imported.verdict !== "passed"
-          ? skipped("window", "import failed")
+          ? skipped("window", notPassed(imported))
           : o.app === undefined || o.attach
             ? skipped("window", "attach")
             : yield* withApp(
@@ -1082,11 +1086,11 @@ export const journey = (o: Options): Effect.Effect<Report> =>
       link === undefined
         ? skipped("download", "no link")
         : ready.verdict !== "passed"
-          ? skipped("download", "ready failed")
+          ? skipped("download", notPassed(ready))
           : // It gives the core back a route that leaves the machine, by which
             // a sign-in still coming over would be asked about at its site.
             staged?.signIns === true && imported.verdict !== "passed"
-            ? skipped("download", "import failed")
+            ? skipped("download", notPassed(imported))
             : yield* downloadStep(
                 (wait) =>
                   Effect.tap(

@@ -29,6 +29,7 @@ import { type Package, packagesOf, type UpdateAnswer } from "../../shell/package
 import { opensWindow } from "../../../scripts/app-window.ts";
 import { savedFolder, savedReleases } from "../../../scripts/saved-databases.ts";
 import { oldStore } from "../../os/test/oldStore.ts";
+import { environmentForOwnHome } from "../../os/test/ownHome.ts";
 import { keepUserPath } from "../../shell/test/userPath.ts";
 import { buildJourney } from "../build.ts";
 import { diagnostics, type Run, runJourney } from "./run.ts";
@@ -73,10 +74,8 @@ const sandbox = () => {
   const home = path.join(dir, "home");
   fs.mkdirSync(home);
   fs.mkdirSync(path.join(dir, "temp"));
-  // Not the runner's own data folders: the user's is found under the home.
-  const { ARROXY_DATA: _, XDG_DATA_HOME: __, ...inherited } = process.env;
   const env: NodeJS.ProcessEnv = {
-    ...inherited,
+    ...environmentForOwnHome(),
     HOME: home,
     USERPROFILE: home,
     APPDATA: path.join(home, "AppData", "Roaming"),
@@ -418,6 +417,8 @@ it.each([
     const steps = new Map(
       (report["steps"] as ReadonlyArray<Obj>).map((x) => [x["name"] as string, x]),
     );
+    // First, as it names each failed step and its reason.
+    expect([...steps.values()].filter((x) => x["verdict"] === "failed")).toEqual([]);
     expect(steps.get("import")).toMatchObject({
       verdict: "passed",
       detail:

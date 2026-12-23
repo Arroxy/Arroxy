@@ -14,6 +14,7 @@ import { APP_VERSION } from "@arroxy/contract/handshake";
 import * as fixture from "@arroxy/fixture-site/site";
 import { lockHeld } from "@arroxy/os/lock";
 import { savedFolder } from "../../../scripts/saved-databases.ts";
+import { environmentForOwnHome } from "../../os/test/ownHome.ts";
 import { writeTools } from "../../../scripts/tools/shipped.ts";
 import { startDaemon, tempFolder } from "../../blackbox/test/daemon.ts";
 import { fingerprint } from "../src/oldFolder.ts";
@@ -478,11 +479,10 @@ const oldFolderIn = (home: string) =>
 // The environment of a journey whose user's home is `home`, so the folder it
 // stages is under a temp folder, never the real user's.
 const asUserAt = (home: string): NodeJS.ProcessEnv => ({
-  ...process.env,
+  ...environmentForOwnHome(),
   HOME: home,
   USERPROFILE: home,
   APPDATA: path.join(home, "AppData", "Roaming"),
-  XDG_CONFIG_HOME: path.join(home, ".config"),
 });
 
 // A test core that imports from the old Arroxy of `home`, started ready as a
@@ -627,7 +627,7 @@ it("with --old-arroxy and a folder that changes while the journey runs, the old_
   expect(await daemon.exited).toBe(0);
 });
 
-it("with --old-arroxy and an old Arroxy folder that already exists, the old_folder step fails, nothing starts, and the folder is left as it was", async () => {
+it("with --old-arroxy and an old Arroxy folder that already exists, the old_folder step fails, nothing starts, each other step says which step it was skipped for, and the folder is left as it was", async () => {
   const home = tempFolder("journey-home");
   fs.mkdirSync(oldFolderIn(home), { recursive: true });
   fs.writeFileSync(path.join(oldFolderIn(home), "settings.json"), "a user's own");
@@ -635,19 +635,25 @@ it("with --old-arroxy and an old Arroxy folder that already exists, the old_fold
   const r = runJourney(
     process.execPath,
     bundle,
-    ["--data", tempFolder("none"), "--old-arroxy", settings],
+    ["--data", tempFolder("none"), "--old-arroxy", settings, "--link", fixture.link("one")],
     asUserAt(home),
   );
   const code = await r.ended;
   const report = JSON.parse(r.out()) as Obj;
   const steps = stepsOf(report);
   expect(steps["old_folder"]).toMatchObject({ verdict: "failed", detail: { code: "not_staged" } });
-  expect(["start", "ready", "import", "download", "quit"].map((n) => steps[n]["verdict"])).toEqual([
-    "skipped",
-    "skipped",
-    "skipped",
-    "skipped",
-    "skipped",
+  expect(
+    ["start", "ready", "import", "download", "quit"].map((n) => [
+      n,
+      steps[n]["verdict"],
+      steps[n]["detail"]["why"],
+    ]),
+  ).toEqual([
+    ["start", "skipped", "old_folder failed"],
+    ["ready", "skipped", "old_folder failed"],
+    ["import", "skipped", "ready skipped"],
+    ["download", "skipped", "ready skipped"],
+    ["quit", "skipped", "old_folder failed"],
   ]);
   expect(fingerprint(oldFolderIn(home))).toEqual(before);
   expect(code).toBe(1);

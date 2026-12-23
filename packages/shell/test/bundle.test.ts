@@ -15,6 +15,7 @@ import { reaped } from "@arroxy/dev/reaper";
 import { bundle } from "../package/bundle.ts";
 import { startDaemon } from "../src/daemon.ts";
 import { lacking } from "../../../scripts/gate/carried.ts";
+import { environmentForOwnHome } from "../../os/test/ownHome.ts";
 
 const run = promisify(execFile);
 let dir = "";
@@ -105,10 +106,9 @@ it("the staged app holds no dev scenario, no Scenarios menu and no Scenarios scr
 it("the bundled command with no core running says to open the Arroxy app, wherever the package is", async () => {
   // This user's data folder, with no core, under a home of the test's own.
   const home = fs.mkdtempSync(path.join(dir, "user-"));
-  const { ARROXY_DATA: _, XDG_DATA_HOME: __, ...env } = process.env;
   const ended = await run(process.execPath, [path.join(app, "dist", "cli.js"), "task", "list"], {
     env: {
-      ...env,
+      ...environmentForOwnHome(),
       HOME: home,
       USERPROFILE: home,
       LOCALAPPDATA: path.join(home, "AppData", "Local"),
