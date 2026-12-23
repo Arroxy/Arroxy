@@ -92,7 +92,7 @@ it.each([
       sections: [{ key: { section: "downloading" }, count: 1 }],
       progress: { done: 120, total: 100 },
     },
-    is: { progress: 1, line: "1 downloading · 100%", paused: false },
+    is: { progress: 1, line: "1 finishing", paused: false },
   },
   {
     name: "the core's Downloading section, not every started task",
