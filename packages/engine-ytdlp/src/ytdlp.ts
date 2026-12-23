@@ -180,6 +180,16 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     code: "no_space",
     outcome: backoff,
   },
+  // The OS refusing yt-dlp its own file, as in a folder it may not write to
+  // or on a read-only drive: no wait changes that.  Only of a line about a
+  // file, since a refused connection has the same numbers.
+  {
+    match:
+      /unable to write data: \[(?:Errno (?:1|13|30)|WinError (?:5|19))\]|\[(?:Errno (?:1|13|30)|WinError (?:5|19))\] [^:]*: <file>$/i,
+    code: "write_refused",
+    outcome: final,
+    keepsLine: true,
+  },
   { match: /DRM protected/i, code: "drm", outcome: final },
   // YouTube's own message says how long it lasts.
   {
@@ -464,6 +474,11 @@ const errorLines = (stderr: ReadonlyArray<string>): ReadonlyArray<string> => {
   );
 };
 
+// Python's words for an error about a file end with its path, quoted
+// (`[Errno 13] Permission denied: '/a/b'`), which the rows never read: a
+// folder named "Copyright free music" says nothing of the video.
+const FILE_ERROR = /(\[(?:Errno|WinError) \d+\] [^:]*: (?=['"])|Cannot write .*? file ).*$/;
+
 // What a failed run means, from its stderr's ERROR lines; warnings never
 // decide it alone, since yt-dlp warns about what it then works around (the
 // probe reads one warning as an error: why an item has no media, see
@@ -495,10 +510,11 @@ const wordsOf = (line: string): { readonly said?: string } => {
 };
 export const classify = (stderr: ReadonlyArray<string>, probing = false): DownloaderError => {
   const errors = errorLines(stderr);
+  const read = errors.map((l) => l.replace(FILE_ERROR, "$1<file>"));
   const warned = (r: RegExp) => stderr.some((l) => l.startsWith("WARNING:") && r.test(l));
   const rule = errorTable.find(
     (r) =>
-      errors.some((l) => r.match.test(l)) &&
+      read.some((l) => r.match.test(l)) &&
       (r.warned === undefined || warned(r.warned)) &&
       (r.probing !== true || probing),
   );
@@ -529,7 +545,7 @@ export const classify = (stderr: ReadonlyArray<string>, probing = false): Downlo
     return engineError(rule.code, named ?? rule.outcome);
   }
   const line = rule.keepsLine
-    ? errors.find((l) => rule.match.test(l))?.replace(FLAG_ADVICE, "")
+    ? errors.find((_, i) => rule.match.test(read[i]!))?.replace(FLAG_ADVICE, "")
     : undefined;
   if (line === undefined) return engineError(rule.code, rule.outcome);
   return engineError(rule.code, rule.outcome, { raw: line, ...(rule.said ? wordsOf(line) : {}) });
@@ -1746,6 +1762,12 @@ const writeInfo = (c: Call, info: Obj, name?: string) => {
 // The arguments every run of a fetch starts with, loading `infoFile`.
 const fetchArgs = (c: Call, infoFile: string, spacing: number | undefined) => [
   ...baseArgs({ route: c.route, run: c.run, tools: c.tools, spacing, downloads: true }),
+  // A file another program holds for a moment, as a virus scanner on Windows
+  // does, is refused in the words of a folder that may not be written to.
+  "--file-access-retries",
+  "10",
+  "--retry-sleep",
+  "file_access:0.5",
   "--load-info-json",
   infoFile,
 ];

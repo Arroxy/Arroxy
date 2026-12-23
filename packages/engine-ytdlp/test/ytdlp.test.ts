@@ -2346,6 +2346,38 @@ describe("error table", () => {
     );
   });
 
+  // Bug: a folder yt-dlp may not write to was tried for ever as a network
+  // trouble, and a folder's name could name the trouble.  Hand-written from
+  // yt-dlp's source (`UnavailableVideoError`, downloader/http.py) and
+  // Python's words for an `OSError` with a path.
+  it("a refused write is final and says where, whatever its folder is called; a file error of another kind is read without its path", () => {
+    for (const line of [
+      "ERROR: \rUnable to download video: [Errno 13] Permission denied: '/Users/jo/captcha/a.mp4.part'",
+      `ERROR: unable to open for writing: [Errno 30] Read-only file system: "/Volumes/Jo's copyright free/a.part"`,
+      "ERROR: Unable to download video: [WinError 5] Access is denied: 'C:\\\\Private video\\\\a.mp4.part'",
+      "ERROR: unable to write data: [Errno 13] Permission denied",
+    ])
+      expect(classify([line])).toMatchObject({
+        code: "write_refused",
+        class: { _tag: "final" },
+        raw: line.replace("\r", ""),
+      });
+    expect(
+      classify([
+        "ERROR: Unable to download video: [Errno 5] Input/output error: '/Volumes/captcha/a.part'",
+      ]),
+    ).toMatchObject({ code: "network", class: { _tag: "backoff" } });
+    expect(
+      classify(["ERROR: Unable to download video: [Errno 13] Permission denied"]),
+    ).toMatchObject({ code: "network", class: { _tag: "backoff" } });
+    // A connection a firewall refused, in urllib3's words.
+    expect(
+      classify([
+        `ERROR: [generic] Unable to download webpage: Failed to establish a new connection: [Errno 13] Permission denied (caused by TransportError("HTTPSConnection(host='example.org', port=443): Failed to establish a new connection: [Errno 13] Permission denied"))`,
+      ]),
+    ).toMatchObject({ code: "network", class: { _tag: "backoff" } });
+  });
+
   // Hand-written from yt-dlp's source (2026d6f, 2026-12-22): its login
   // helper's and its `bug_reports_message`'s advice after the reason.
   it.each([
