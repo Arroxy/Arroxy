@@ -5938,39 +5938,68 @@ export const makeTasks = (
         if (e._tag === "lacks") {
           // The file holds less than the offer said, as a direct link's
           // whose codecs its downloader couldn't name.  The file is the
-          // item: a binding kind it lacks is asked as at the plan
-          // (`missingAsk`), the offer becoming what the file holds and the
-          // steps that read the kind reading it again, the file kept;
-          // otherwise it is taken as served, as it is.  A rework's or an
-          // action's file is its result's own, which no fetch makes: it fails.
+          // item: the offer becomes what it holds.  A binding kind it lacks
+          // is then asked as at the plan (`missingAsk`), the steps that read
+          // the kind reading it again, the file kept; otherwise it is taken
+          // as served, as it is.  A rework's or an action's file is its
+          // result's own, which no fetch makes: it fails.
           const w = yield* workOf(t);
-          const made = madeFrom(e.has);
-          if (made === undefined || w === undefined || rework || w.source !== undefined)
+          if (w === undefined || rework || w.source !== undefined)
             return yield* end(t.id, "failed", e.failure);
-          if (w.plan.kind.source !== "automatic" && w.plan.kind.value !== "as_served") {
-            const lost = new Set(
-              w.inputs.flatMap((f) => f.parts).filter((p) => !e.has.includes(p)),
-            );
-            const { begin: _b, fetch: _f, pass: _p, ...steps } = startedSteps(t);
-            yield* sql`UPDATE tasks_tasks SET offer = ${JSON.stringify(withoutParts(w.offer, lost))},
-              started_values = ${
-                Object.keys(steps).length === 0
-                  ? null
-                  : JSON.stringify({ [String(t.epoch)]: steps })
+          // The offer's own parts among them: a kind named alone (`PassEnded`)
+          // is the part of it that the fetched format carries.
+          const carried = new Set(
+            w.offer.formats
+              .filter((f) => w.inputs.some((i) => i.format === f.id))
+              .flatMap((f) => f.carries),
+          );
+          const has = e.has.flatMap((x) => {
+            const own =
+              w.offer.parts.find((p) => p.id === x) ??
+              w.offer.parts.find((p) => p.kind === x && carried.has(p.id));
+            return own === undefined ? [] : [own.id];
+          });
+          const made = madeFrom(has);
+          if (made === undefined) return yield* end(t.id, "failed", e.failure);
+          const lost = new Set(w.inputs.flatMap((f) => f.parts).filter((p) => !has.includes(p)));
+          const asks = w.plan.kind.source !== "automatic" && w.plan.kind.value !== "as_served";
+          // One write: an offer trimmed with its steps not yet read again would
+          // fail the task `wrong_kind` after a crash.
+          yield* sql.withTransaction(
+            Effect.gen(function* () {
+              yield* sql`UPDATE tasks_tasks SET offer = ${JSON.stringify(withoutParts(w.offer, lost))}
+                WHERE id = ${t.id} AND epoch = ${t.epoch}`;
+              // The one file is there for what it was fetched for and for what
+              // it holds: else a plan that takes the latter fetches it again.
+              if (w.inputs.length === 1)
+                yield* sql`UPDATE tasks_files
+                  SET parts = ${JSON.stringify([...new Set([...w.inputs[0]!.parts, ...has])])}
+                  WHERE task = ${t.id} AND epoch = ${t.epoch} AND path = ${inWork(t.id, w.inputs[0]!.path)}`;
+              yield* library.narrow(t.id, made, has);
+              if (asks) {
+                const { begin: _b, fetch: _f, pass: _p, ...steps } = startedSteps(t);
+                yield* sql`UPDATE tasks_tasks SET started_values = ${
+                  Object.keys(steps).length === 0
+                    ? null
+                    : JSON.stringify({ [String(t.epoch)]: steps })
+                }
+                  WHERE id = ${t.id} AND epoch = ${t.epoch}`;
+                return;
               }
-              WHERE id = ${t.id} AND epoch = ${t.epoch}`;
-            yield* library.narrow(t.id, made, e.has);
-            yield* hub.publish({ type: "task", key: t.id });
-            return yield* advanceU(t.id);
-          }
-          yield* library.narrow(t.id, made, e.has);
-          yield* notice(t.id, t.epoch, "taken_as_served", { kind: w.plan.made ?? "" });
-          yield* sql`
-            INSERT INTO tasks_files (task, epoch, step, path, parts, container, complete, arrived)
-            VALUES (${t.id}, ${t.epoch}, 'pass', ${inWork(t.id, e.path)}, ${JSON.stringify(e.has)},
-              ${path.extname(e.path).slice(1)}, 1, ${JSON.stringify(e.arrived)})
-            ON CONFLICT (task, epoch, step, path) DO UPDATE SET complete = 1`;
-          yield* setStepEnd(t.id, t.epoch, "pass", "done", {});
+              // An Automatic kind the file lacks is the plan's own notice to
+              // give, now that the offer says so; as served, the plan finds
+              // nothing amiss.
+              if (w.plan.kind.value === "as_served")
+                yield* notice(t.id, t.epoch, "taken_as_served", { kind: w.plan.made ?? "" });
+              yield* sql`
+                INSERT INTO tasks_files (task, epoch, step, path, parts, container, complete, arrived)
+                VALUES (${t.id}, ${t.epoch}, 'pass', ${inWork(t.id, e.path)}, ${JSON.stringify(has)},
+                  ${path.extname(e.path).slice(1)}, 1, ${JSON.stringify(e.arrived)})
+                ON CONFLICT (task, epoch, step, path) DO UPDATE SET complete = 1`;
+              yield* setStepEnd(t.id, t.epoch, "pass", "done", {});
+            }),
+          );
+          if (asks) yield* hub.publish({ type: "task", key: t.id });
           return yield* advanceU(t.id);
         }
         // An input the pass found corrupt is fetched again once an epoch,

@@ -331,7 +331,11 @@ export type PassEnded =
   | { readonly _tag: "corrupt"; readonly path: string; readonly failure: Failed }
   | {
       readonly _tag: "lacks";
-      readonly has: ReadonlyArray<string>; // the parts the files hold
+      // The parts asked for that the files hold.  With none of them, the kinds
+      // of part the one file holds, `picture` or `sound`: a kind, which may be
+      // no part's id (`sound:en`).  Empty when it holds neither, or when
+      // several files hold nothing asked for.
+      readonly has: ReadonlyArray<string>;
       readonly path: string; // the one input, delivered as it is
       readonly arrived: Arrived;
       readonly failure: Failed;
@@ -730,7 +734,8 @@ const shiftOf = (i: Inspected | undefined): number | undefined => {
 // each, the container, whether sound is copied or converted, and what it
 // embeds and cuts.  `none` when one input already is the output: one file
 // holding exactly the streams taken, in the container the choices call
-// for, with nothing to embed or cut.  Pure.
+// for, with nothing to embed or cut.  `lacks` when the inputs hold less than
+// was asked, with what they do hold (`PassEnded`).  Pure.
 export const decide = (
   input: PassInput,
   inspected: ReadonlyArray<Inspected>,
@@ -768,7 +773,17 @@ export const decide = (
     used.set(file, new Set([...(used.get(file) ?? []), stream.index]));
     takes.push({ file, stream, part });
   }
-  if (lacking) return { _tag: "lacks", has: takes.map((t) => t.part) };
+  // A clip with no sound asked for its sound alone holds nothing asked for:
+  // the task can then offer what it does hold.
+  const held = inspected.length === 1 ? inspected[0]!.streams : [];
+  if (lacking)
+    return {
+      _tag: "lacks",
+      has:
+        takes.length > 0
+          ? takes.map((t) => t.part)
+          : (["picture", "sound"] as const).filter((kind) => held.some((s) => s.kind === kind)),
+    };
 
   const embed = input.embed ?? {};
   const visual = input.made !== "audio";
