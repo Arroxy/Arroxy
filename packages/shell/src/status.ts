@@ -16,6 +16,7 @@ import type { DeviceRecord } from "@arroxy/contract/records";
 import { Hotkey as HotkeyKeys } from "@arroxy/contract/writes";
 import { say, spoken, translate } from "./say.ts";
 import { knownTheme } from "@arroxy/client/themes";
+import type { Theme } from "./theme.ts";
 
 /** The queue's record, as far as the shell reads it. */
 export interface QueueSeen {
@@ -234,15 +235,17 @@ export interface DeviceSeen {
 // never held by the keys it does know without the rest.
 const readable = Schema.is(HotkeyKeys.strict);
 
+// The Theme the system can draw: one a newer core may allow follows the system.
+const drawable = (theme: string | undefined): Theme =>
+  theme === "light" ? "light" : theme === "dark" ? "dark" : "system";
+
 /** The device's preferences the shell applies: its language, light or dark, themes, zoom, shortcut, Close to tray, notifications and the clipboard watch. */
 export const devicePrefs = (d: DeviceSeen) => {
   const on = d.spec?.hotkeyOn ?? d.shipped?.hotkeyOn ?? false;
   const hotkey = d.spec?.hotkey ?? d.shipped?.hotkey;
-  const theme = d.spec?.theme ?? d.shipped?.theme;
   return {
     language: d.spec?.language,
-    // One a newer core may allow, which the system can't draw, follows the system.
-    theme: theme === "light" || theme === "dark" ? theme : ("system" as const),
+    theme: drawable(d.spec?.theme ?? d.shipped?.theme),
     lightTheme: knownTheme(d.spec?.lightTheme ?? d.shipped?.lightTheme),
     darkTheme: knownTheme(d.spec?.darkTheme ?? d.shipped?.darkTheme),
     zoom: d.spec?.zoom ?? d.shipped?.zoom ?? 100,
