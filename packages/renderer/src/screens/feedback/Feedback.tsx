@@ -16,6 +16,7 @@
 import { type DragEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Camera, CircleAlert, CircleCheck, Copy, Eye, ImagePlus, Upload, X } from "lucide-react";
 import { APP_LINKS } from "@arroxy/client/appLinks";
+import { systemName } from "@arroxy/client/names";
 import { fillSlots } from "@arroxy/client/slots";
 import { Hinted } from "@/components/hint";
 import { Pane } from "@/components/pane";
@@ -676,7 +677,7 @@ export function Feedback({ form, onClose }: { form: FeedbackForm; onClose: () =>
             <p dir="ltr">
               {x.t("feedback.always", {
                 app: record.app,
-                os: record.platform.os,
+                os: systemName(record.platform.os),
                 release: record.platform.release,
                 arch: record.platform.arch,
                 language: record.language,

@@ -14,6 +14,7 @@ import { Effect, Option } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { APP_LINKS } from "@arroxy/client/appLinks";
 import { forward, read } from "@arroxy/contract/decode";
+import { systemName } from "@arroxy/client/names";
 import { fillSlots } from "@arroxy/client/slots";
 import { WriteReport } from "@arroxy/contract/calls";
 import { Core, refused } from "./fixed.ts";
@@ -59,7 +60,7 @@ export const feedbackText = (r: Obj, w: Wording, withContact = true) => {
     say("feedback.showHeading"),
     `  ${say("feedback.showPlatform", {
       app: String(r["app"]),
-      os: String(p["os"]),
+      os: systemName(String(p["os"])),
       release: String(p["release"]),
       arch: String(p["arch"]),
       language: String(r["language"]),

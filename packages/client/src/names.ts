@@ -16,6 +16,15 @@ import { Effect } from "effect";
 import { formatBytes } from "./bytes.ts";
 import type { Translate } from "./text.ts";
 
+const systems: Readonly<Record<string, string>> = {
+  darwin: "macOS",
+  linux: "Linux",
+  win32: "Windows",
+};
+
+/** What people call the operating system a record names by Node's word for it; one unknown here keeps that word. */
+export const systemName = (os: string): string => systems[os] ?? os;
+
 /** The names one core serves. */
 export type Names = {
   readonly sites: ReadonlyMap<string, string>;
