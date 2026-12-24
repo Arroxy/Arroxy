@@ -1,0 +1,1 @@
+Listing a long list into a paused add takes a fraction of the time it did, and starting or cancelling one of its downloads no longer takes seconds.

@@ -9592,11 +9592,16 @@ export const makeTasks = (
       if (later !== undefined) later.adds.add(add);
       else yield* publishHeld(add);
     });
+  // The count is on their own records alone and moves nothing worked out
+  // from a task (its section, its size, what the lists above it or a hold on
+  // it show), so they are only logged: as any other change of a task, each
+  // would have its whole record read again, which counts them all.
   const publishHeld = (add: string) =>
     Effect.gen(function* () {
       const a = yield* addRow(add);
       if (a === undefined) return;
-      yield* hub.publishAll((yield* heldIdsOf(a)).map((key) => ({ type: "task" as const, key })));
+      const held = (yield* heldIdsOf(a)).filter((id) => !readying.has(id));
+      yield* sql.afterCommit(events.publishAll(held.map((key) => ({ type: "task", key }))));
     });
   // Runs a write of many tasks so that what sums them is told once, at its
   // end, not once per task: each add whose pause it moves downloads into or
