@@ -3526,7 +3526,7 @@
       },
       "orPaste": {
         "text": "Or paste a new link",
-        "note": "Label of the text box for a new link to the same file, under the button that opens the page the old link came from."
+        "note": "Label of the text box for a new link to the same file, under a button that is the other way on: it opens the page the old link came from, or signs in for the new link just given."
       },
       "restarts": {
         "text": "Get a new link to the same file. This site can't continue a stopped download, so a new link from it starts the file over.",

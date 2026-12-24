@@ -6851,6 +6851,48 @@ it.effect(
     }),
 );
 
+// Bug: such a link took the place of the wait for a new link, with no way to
+// give another.
+it.effect(
+  "a download whose link stopped takes another link while the one asked needs a sign-in, or, its own asked again, gets no answer, and goes on from what is kept",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const f = yield* partOfAFile(h);
+      yield* f.stop;
+      const minute = 60_000_000;
+      for (const [link, code, params] of [
+        ["https://fake.test/one", "no_answer", {}],
+        ["https://fake.test/private.iso", "sign_in", { why: "sign_in", tried: [] }],
+      ] as const) {
+        yield* h.write(f.id, { newLink: link });
+        const since = (yield* Clock.currentTimeMillis) * 1000;
+        const look = yield* Queue.take(h.looks);
+        expect(look.link).toBe(link);
+        yield* look.end({
+          _tag: "hold",
+          hold: {
+            code,
+            params: { site: "fake.test", ...params },
+            since,
+            ...(code === "no_answer" ? { until: since + 5 * minute } : {}),
+            keys: [],
+            startNow: false,
+            tryNow: true,
+          },
+        } as never);
+        const held = yield* f.heldOn(code);
+        expect((held["actions"] as ReadonlyArray<Rec>).map((a) => a["code"])).toContain("new_link");
+      }
+      yield* h.write(f.id, { newLink: "https://fake.test/two" });
+      const look = yield* Queue.take(h.looks);
+      expect(look.link).toBe("https://fake.test/two");
+      yield* f.looked(look, f.offer("os.iso", 10), "yes");
+      expect((yield* Queue.take(h.fetches)).more?.own?.fresh).toBe(false);
+      expect(fs.readFileSync(f.partial, "utf8")).toBe("1234");
+    }),
+);
+
 it.effect(
   "a file its site can't continue starts over only when asked twice, says so as its new bytes come, and fails once it started over too often",
   () =>
@@ -6972,6 +7014,10 @@ it.effect(
         h.call("add", { inputs: [{ _tag: "link", url: `https://fake.test/${name}` }], ...more });
       // Paused by a person, it waits for nobody's link.
       yield* h.write(f.id, { want: "paused" });
+      const plan = yield* h.call("plan", {
+        of: { _tag: "add", inputs: [{ _tag: "link", url: "https://fake.test/one" }] },
+      });
+      expect(plan["planned"][0]["input"]["verdict"]).toEqual({ _tag: "in_downloads", task: f.id });
       const { id: beside } = (yield* add("zero"))["tasks"][0]["ref"] as Rec;
       yield* h.probe(f.offer("os.iso", 10), "fake", "zero");
       expect((yield* Queue.take(h.fetches)).step.task).toBe(beside);

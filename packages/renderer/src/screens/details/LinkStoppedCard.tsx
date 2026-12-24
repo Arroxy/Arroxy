@@ -18,13 +18,28 @@ export type LinkStopped = {
   readonly hold: { readonly code: string; readonly message: string; readonly params?: unknown };
   readonly takes: Action | undefined;
 };
-/** `t`'s wait for a new link; none while it waits for none. */
+const newLinkIn = (actions: ReadonlyArray<Action>) => actions.find((a) => a.code === "new_link");
+/** `t`'s wait for a new link; none while it waits for none, or while it is paused. */
 export const linkStoppedOf = (t: Task): LinkStopped | undefined => {
   const w = waitOf(t);
-  if (w?._tag === "held" && w.hold.code === "link_stopped")
-    return { hold: w.hold, takes: w.hold.actions.find((a) => a.code === "new_link") };
-  // Paused, it waits on the pause, and offers the new link itself.
-  const takes = t.actions.find((a) => a.code === "new_link");
+  return w?._tag === "held" && w.hold.code === "link_stopped"
+    ? { hold: w.hold, takes: newLinkIn(w.hold.actions) }
+    : undefined;
+};
+/**
+ * What the details' card says of it: that wait, or one paused in it, whose
+ * record offers the new link itself.
+ */
+export const stoppedCardOf = (t: Task): LinkStopped | undefined => {
+  const takes = waitOf(t)?._tag === "paused" ? newLinkIn(t.actions) : undefined;
+  return linkStoppedOf(t) ?? (takes && { hold: { code: "link_stopped", message: "" }, takes });
+};
+/**
+ * The way to give another link where `t` waits on what the last one given
+ * asks for, such as a sign-in, whose card says so.
+ */
+export const anotherLinkOf = (t: Task): LinkStopped | undefined => {
+  const takes = waitOf(t)?._tag === "held" ? newLinkIn(t.actions) : undefined;
   return takes && { hold: { code: "link_stopped", message: "" }, takes };
 };
 /** A page's address a window may open: a web page's alone. */
@@ -102,10 +117,10 @@ export function LinkStoppedCard({
   focus,
 }: {
   stopped: LinkStopped;
-  /** The task's status line and its bar. */
-  status: React.ReactNode;
+  /** The task's status line and its bar; without it the card is the field alone, under another. */
+  status?: React.ReactNode;
   /** Its site can't start in the middle, so a new link there starts it over. */
-  restarts: boolean;
+  restarts?: boolean;
   field: NewLinkField;
   focus: unknown;
 }) {
@@ -138,12 +153,14 @@ export function LinkStoppedCard({
   const { takes } = stopped;
   return (
     <div ref={card} className="flex flex-col gap-3 text-sm">
-      <div className="flex flex-col gap-2">
-        {status}
-        <p className="text-muted-foreground">
-          {restarts ? x.t("details.link.restarts") : x.holdHelp(stopped.hold)}
-        </p>
-      </div>
+      {status === undefined ? null : (
+        <div className="flex flex-col gap-2">
+          {status}
+          <p className="text-muted-foreground">
+            {restarts ? x.t("details.link.restarts") : x.holdHelp(stopped.hold)}
+          </p>
+        </div>
+      )}
       {from ? (
         <Button
           variant="outline"
@@ -166,7 +183,7 @@ export function LinkStoppedCard({
           }}
         >
           <Label htmlFor={id} className="text-xs font-normal text-muted-foreground">
-            {x.t(from ? "details.link.orPaste" : "details.link.paste")}
+            {x.t(from || status === undefined ? "details.link.orPaste" : "details.link.paste")}
           </Label>
           <div className="flex items-center gap-2">
             <Input

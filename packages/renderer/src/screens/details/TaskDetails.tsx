@@ -56,7 +56,13 @@ import {
 } from "@/view/task";
 import { siteWaitOf } from "@/view/siteWait";
 import { SiteWaitCard } from "./SiteWaitCard";
-import { linkStoppedOf, LinkStoppedCard, useNewLink, webPage } from "./LinkStoppedCard";
+import {
+  anotherLinkOf,
+  LinkStoppedCard,
+  stoppedCardOf,
+  useNewLink,
+  webPage,
+} from "./LinkStoppedCard";
 import {
   ofList,
   useAct,
@@ -231,9 +237,10 @@ export function TaskDetails({
     siteWait?.hold ??
     (held && (asking || (!goesPast && x.holdHelp(held) !== undefined)) ? held : undefined);
   const holdActions = hold?.actions ?? [];
-  const stopped = linkStoppedOf(t);
+  const stopped = stoppedCardOf(t);
+  const another = anotherLinkOf(t);
   // A link the download went on with leaves the field for the next.
-  const wentOn = stopped === undefined && !checksLink(t);
+  const wentOn = stopped === undefined && another === undefined && !checksLink(t);
   useEffect(() => {
     if (wentOn) newLinkField.setLink("");
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- once, as it goes on
@@ -622,6 +629,9 @@ export function TaskDetails({
           // an open question is the pane itself, and its footer says when it was asked.
           stateLine(st)
         )}
+        {another ? (
+          <LinkStoppedCard stopped={another} field={newLinkField} focus={newLink} />
+        ) : null}
         {origin ? (
           <p className="text-xs text-muted-foreground">
             {x.t("details.fromList", {

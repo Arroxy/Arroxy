@@ -101,8 +101,8 @@ export const personAsks = (s: LinkState, link?: string): LinkState => ({
     "for",
     "silent",
   ),
-  // Refused, a new link leaves the wait it came to.
-  ...(link === undefined || s.stopped === undefined ? {} : { stopped: s.stopped }),
+  // Until its answer the download stays one that takes another link.
+  ...(s.stopped === undefined ? {} : { stopped: s.stopped }),
   asks: true,
   ...(link === undefined ? {} : { tries: link }),
 });

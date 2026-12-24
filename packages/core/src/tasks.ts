@@ -17121,8 +17121,12 @@ export const makeTasks = (
           // Those over its downloads lead, as on its rows, since its own Remove
           // keeps them; a failed list leads with what mends it.
           ...(state === "failed" ? [...ownActs, ...underActs] : [...underActs, ...ownActs]),
-          // Paused, its wait for a new link has no hold to offer it.
-          ...(t.ended === null && t.want === "paused" && linkStateOf(t).stopped !== undefined
+          // Paused, or held on what the new link last given asks for, such as
+          // a sign-in, its wait for one that works has no hold to offer it.
+          ...(t.ended === null &&
+          linkStateOf(t).stopped !== undefined &&
+          (wait?._tag === "paused" ||
+            (wait !== undefined && "hold" in wait && wait.hold.code !== "link_stopped"))
             ? [newLinkAction(t)]
             : []),
           ...(tq?.list === undefined ? yield* answerAgain(t, a, asked) : []),
@@ -18629,7 +18633,8 @@ export const makeTasks = (
           link: string | null;
         }>(
           `SELECT t.id, t.add_key, t.input, t.item_site, t.item_id, ${quietWhere} AS quiet,
-            json_extract(t.link_state, '$.stopped') AS stopped,
+            CASE WHEN t.want <> 'paused' AND json_extract(t.link_state, '$.tries') IS NULL
+              THEN json_extract(t.link_state, '$.stopped') END AS stopped,
             json_extract(t.link_state, '$.link') AS link FROM tasks_tasks t
           WHERE t.ended IS NULL
             AND ((t.item_site, t.item_id) IN (
