@@ -1,4 +1,4 @@
-<!-- Translated from README.md at ee927de28653e6078708b16e8c3bf0fbe24e88e0. -->
+<!-- Translated from README.md at 00bfa868da418c39b5fd0c5bdab634e527f0f5ff. -->
 
 <div align="center">
 
@@ -119,7 +119,7 @@ Vídeos, música e mais, de todos os sites das listas do [yt-dlp](https://github
   <img src="pt-BR/dolby-dark.webp" alt="Um show que pergunta qual áudio baixar: faixas Opus, AAC, Dolby Digital Plus e Dolby Digital">
   </p>
 
-- **Altere o que você já baixou.** Em **Concluídos**, o menu **…** de um vídeo ou de uma música tem **Cortar**, **Extrair áudio** e **Converter** (um vídeo para H.264, H.265 ou AV1), que criam uma cópia ao lado do arquivo. Nesse menu, você também pode nivelar o volume, trocar o contêiner, por exemplo de MKV para MP4, ou cortar os patrocínios de um vídeo do YouTube; nesses três casos, o próprio arquivo é alterado, e o antigo vai para a Lixeira (no Mac, o Lixo).
+- **Altere o que você já baixou.** Em **Downloads**, o menu **…** de um vídeo ou de uma música já concluídos tem **Cortar**, **Extrair áudio** e **Converter** (um vídeo para H.264, H.265 ou AV1), que criam uma cópia ao lado do arquivo. Nesse menu, você também pode nivelar o volume, trocar o contêiner, por exemplo de MKV para MP4, ou cortar os patrocínios de um vídeo do YouTube; nesses três casos, o próprio arquivo é alterado, e o antigo vai para a Lixeira (no Mac, o Lixo).
 
   No terminal, `arroxy result list` mostra os seus arquivos, e este comando cria uma cópia de um minuto de um deles: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
 
@@ -181,7 +181,7 @@ Vídeos, música e mais, de todos os sites das listas do [yt-dlp](https://github
 
 - **Downloads que esperam e continuam sozinhos**: quando a conexão volta ou quando sai um vídeo que ainda não foi lançado.
 - **Divida um download em capítulos**, cada um em um arquivo numerado, e mantenha também o arquivo inteiro, se quiser.
-- **Concluídos, por site**: veja o que você baixou pelo site de origem e baixe de novo o que quiser.
+- **Tudo em uma só lista**: o que está em andamento, o que aguarda você e o que já foi concluído, dia a dia, em **Downloads**. Filtre por site, tipo ou data, ou veja a lista como tabela em uma janela larga.
 - **As suas próprias ferramentas**: use o seu yt-dlp, gallery-dl ou FFmpeg no lugar dos que o Arroxy instala.
 
   <p>
@@ -299,7 +299,9 @@ Vídeos, música e mais, de todos os sites das listas do [yt-dlp](https://github
 <summary><strong>⏯ Downloads e controle</strong></summary>
 
 - Pause, retome, inicie agora, devolva à fila, tente novamente e cancele; ou pause todos os downloads de uma vez.
-- Selecione vários e faça a mesma ação em todos; procure downloads e veja todos, os que aguardam você ou os que estão em andamento.
+- Pesquise nos seus downloads e veja todos ou só os que aguardam você, os que estão em andamento, os concluídos ou os cancelados; filtre por site, por tipo ou pela data de término.
+- Cartões ou, em uma janela larga, uma tabela: escolha as colunas, mude-as de lugar, ajuste a largura delas e ordene por tamanho, nome ou data.
+- Selecione vários downloads e faça a mesma ação em todos.
 - Adicione sem iniciar.
 - Os detalhes de cada download: os arquivos, as opções (dá para mudá-las enquanto ele espera) e as etapas.
 - Quanto tempo falta, para cada download e para todos juntos.
@@ -312,10 +314,11 @@ Vídeos, música e mais, de todos os sites das listas do [yt-dlp](https://github
 </details>
 
 <details>
-<summary><strong>✅ Concluídos</strong></summary>
+<summary><strong>✅ Downloads concluídos</strong></summary>
 
-- Pesquise o que já terminou, ordene (mais recentes, mais antigos ou maiores primeiro, ou por nome) e veja o que é de hoje ou dos últimos 7 ou 30 dias.
-- Mostre na pasta, abra, copie o caminho ou o link, abra no site ou mova os arquivos para a Lixeira (no Mac, o Lixo).
+- Eles ficam em **Downloads**, agrupados pelo dia em que terminaram.
+- Veja os de hoje ou dos últimos 7 ou 30 dias e ordene-os (mais recentes, mais antigos ou maiores primeiro, ou por nome).
+- Mostre na pasta, abra, copie o caminho ou o link, abra no site, baixe de novo ou mova os arquivos para a Lixeira (no Mac, o Lixo).
 - Corte, converta ou altere um arquivo concluído pelo menu **…** dele.
 - Os downloads concluídos podem sair da lista depois de 5 segundos; os arquivos ficam.
 
@@ -459,7 +462,7 @@ Se quiser uma segunda opinião, envie o arquivo ao [VirusTotal](https://www.viru
 
 ## <a id="use"></a>🚀 Como usar
 
-No aplicativo, cole um link na caixa em Downloads e pressione Enter. O Arroxy mostra o download na fila, pergunta se precisar de uma decisão e o move para Concluídos quando termina.
+No aplicativo, cole um link na caixa em Downloads e pressione Enter. O Arroxy mostra o download na fila, pergunta se precisar de uma decisão e o mantém na mesma lista depois de concluído, no dia em que terminou.
 
 <p>
 <img src="pt-BR/downloads-dark.webp" alt="Downloads: a caixa para colar links, uma playlist que precisa das suas escolhas, outra de 60 vídeos com 14 concluídos, mais dois downloads em andamento e dois na fila">

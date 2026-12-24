@@ -1,8 +1,8 @@
 // Downloads that ended before the window opened: two finished, one after
 // the other, one cancelled mid-fetch, and one failed, the last to end.
 // Hand-written, modeled on blackbox/test/wants.test.ts (Cancel mid-fetch)
-// and the failed-download scenario; what Done shows of the past, and what
-// it leaves to Downloads.
+// and the failed-download scenario; what Downloads' finished part shows, and
+// what still needs the person above it.
 
 import { Effect, Option, Stream } from "effect";
 import { deep } from "./failedDownload.ts";
@@ -50,7 +50,6 @@ const cancelledMidFetch = (ctx: Parameters<Scenario["build"]>[0], id: string) =>
 export const endedDownloads: Scenario = {
   about:
     "four downloads that ended: Fixture q001 and Fixture q002 finished in that order, then Fixture q003 cancelled mid-fetch, then Fixture q004 failed on a folder path too long",
-  shows: { screen: "Done" },
   build: (ctx) =>
     Effect.gen(function* () {
       const refs: Array<Obj> = [];
@@ -75,11 +74,10 @@ export const endedDownloads: Scenario = {
     }),
 };
 
-// A post of three images that finished, as served: what Done's row says
+// A post of three images that finished, as served: what the row says
 // of a download that got several images.
 export const endedPost: Scenario = {
   about: "one download that finished: Post post, a post of three images, as served",
-  shows: { screen: "Done" },
   build: (ctx) =>
     Effect.gen(function* () {
       const ref = yield* add(ctx, "post");
@@ -90,17 +88,15 @@ export const endedPost: Scenario = {
     }),
 };
 
-// Done with nothing in it: the empty Done a first start shows.
+// Downloads with nothing in it, as a first start leaves it.
 export const doneEmpty: Scenario = {
-  about: "a core with nothing finished: Done's empty state",
-  shows: { screen: "Done" },
+  about: "a core with no download: Downloads' empty state",
   build: () => Effect.succeed({ refs: [] }),
 };
 
-// One download cancelled while it was fetching, the only thing in Done.
+// One download cancelled while it was fetching, the only one.
 export const doneCancelled: Scenario = {
-  about: "one download cancelled mid-fetch, the only thing in Done",
-  shows: { screen: "Done" },
+  about: "one download cancelled mid-fetch, the only one in Downloads",
   build: (ctx) =>
     Effect.gen(function* () {
       const ref = yield* cancelledMidFetch(ctx, "q001");
@@ -111,11 +107,10 @@ export const doneCancelled: Scenario = {
     }),
 };
 
-// A playlist of five downloaded whole: its one row in Done, its five downloads counted.
+// A playlist of five downloaded whole: its one row, its five downloads counted.
 export const doneList: Scenario = {
   about:
-    "a playlist of five, all downloaded: Done holds its one row, and counts its five downloads",
-  shows: { screen: "Done" },
+    "a playlist of five, all downloaded: Downloads holds its one row, and counts its five downloads",
   build: (ctx) =>
     Effect.gen(function* () {
       const added = yield* ctx.call("add", {
@@ -131,7 +126,7 @@ export const doneList: Scenario = {
     }),
 };
 
-// More downloads ended than Done reads at once, so its first page ends
+// More downloads ended than the window reads at once, so its first page ends
 // before its last day does and the rest is read as the end comes in view.
 // Added paused and cancelled together, each ended without a fetch, so
 // that many cost a few calls instead of a download each.
@@ -166,26 +161,25 @@ const cancelledUnstarted = (ctx: Parameters<Scenario["build"]>[0], count: number
   });
 
 export const doneMany: Scenario = {
-  about: `${MANY} downloads cancelled before they started, more than Done reads at a page`,
-  shows: { screen: "Done" },
+  about: `${MANY} downloads cancelled before they started, more than the window reads at a page`,
   build: (ctx) => cancelledUnstarted(ctx, MANY),
 };
 
-// A search nothing in Done matches, over one download there.
+// Words in Find that nothing matches, over one download.
 export const doneNoMatch: Scenario = {
-  about: "one download cancelled before it started, and a search in Done that nothing matches",
-  shows: { screen: "Done", noMatch: "no such title" },
+  about: "one download cancelled before it started, and words in Find that nothing matches",
+  shows: { find: "no such title" },
   build: (ctx) => cancelledUnstarted(ctx, 1),
 };
 
-// A finished download's pane opened from Done, on the Files it made.
+// A finished download's pane, on the Files it made.
 export const doneFiles: Scenario = {
   ...endedPost,
-  about: "one download that finished, its pane open from Done on its files",
-  shows: { screen: "Done", details: 1 },
+  about: "one download that finished, its pane open on its files",
+  shows: { details: 1 },
 };
 
-// Done's day groups: one download finished the day before the other.  The
+// The finished part's day groups: one download finished the day before the other.  The
 // first is made by a core whose clock runs behind, to yesterday noon on this
 // computer's calendar: a day back from now is no day back near midnight or
 // where a day isn't 24 hours long.  The core then restarts on the real clock.
@@ -197,8 +191,7 @@ const sinceYesterdayNoon = () => {
 };
 export const doneDays: Scenario = {
   about:
-    "two downloads that finished, Fixture q001 a day ago and Fixture q002 now: Done's groups, Today and Yesterday",
-  shows: { screen: "Done" },
+    "two downloads that finished, Fixture q001 a day ago and Fixture q002 now: the groups Today and Yesterday",
   earlier: {
     by: sinceYesterdayNoon,
     build: (ctx) =>
@@ -223,10 +216,9 @@ export const doneDays: Scenario = {
 };
 
 // A playlist of five whose third video was cancelled while it fetched, the
-// others finished: how Done's row and counts say a list that ended in part.
+// others finished: how its row and the counts say a list that ended in part.
 export const doneListCancelled: Scenario = {
   about: "a playlist of five whose third video was cancelled mid-fetch, the other four finished",
-  shows: { screen: "Done" },
   build: (ctx) =>
     Effect.gen(function* () {
       yield* ctx.pull("stall", "p003");
@@ -263,14 +255,13 @@ export const doneListCancelled: Scenario = {
     }),
 };
 
-// A morning's Done as a person leaves it: titled downloads with their
+// A morning's downloads as a person leaves them: titled downloads with their
 // uploaders and pictures, two finished and one link cancelled three times
 // over (Download pressed again while the first waited), after a download
 // cancelled before Arroxy looked its link up, so it has no title.
 export const doneMixed: Scenario = {
   about:
-    "a morning's Done: Making bread at home and A short history of maps finished, Spring garden tour cancelled mid-fetch three times, and before them a download cancelled before its link was looked up",
-  shows: { screen: "Done" },
+    "a morning's downloads: Making bread at home and A short history of maps finished, Spring garden tour cancelled mid-fetch three times, and before them a download cancelled before its link was looked up",
   build: (ctx) =>
     Effect.gen(function* () {
       const [bread, maps, garden, lake] = readme.done.map((f) => f.id);

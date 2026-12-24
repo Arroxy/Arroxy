@@ -1,10 +1,10 @@
-// The app's screens as its prose names them: "removed from Done", "Pick
+// The app's screens as its prose names them: "removed from Downloads", "Pick
 // other keys in Settings".  A sentence that names a screen must write the
 // screen's own label, as the language's catalog gives it, unchanged, so a
 // person looks for the word the sidebar shows.  `i18n/screens.json` maps each
 // screen's English name to the catalog key of its label
-// (`renderer:nav.done`), and says whether the name is also an everyday word
-// ("Done", "Downloads"), which names the screen only mid-sentence; a name
+// (`renderer:nav.queue`), and says whether the name is also an everyday word
+// ("Downloads"), which names the screen only mid-sentence; a name
 // that is no everyday word ("Explore") names it wherever it stands.  A string
 // that is the screen's name as a whole (its title, "Settings sections") or the
 // object of "Open" ("Open Settings") reads as an everyday word at a

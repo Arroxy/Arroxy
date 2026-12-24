@@ -61,6 +61,7 @@ import { SaidLines, UnsavedLine } from "@/view/said";
 import { againFills, inDownloadsOf } from "@/view/again";
 import { VerdictNote } from "@/screens/queue/PasteRow";
 import { useGo } from "@/view/nav";
+import { showEverything } from "@/view/picked";
 import { type PasteSite, profileLine } from "@/view/siteProfile";
 import { statusOf, waitOf } from "@/view/task";
 import { QuickSettings } from "@/screens/queue/QuickSettings";
@@ -413,6 +414,7 @@ function WatchDownload({ t, add, address }: { t: Task; add: Add; address: string
         const no = unsavedIn(report);
         if (no !== undefined) return setRefused(no);
       }
+      showEverything();
       s.toast({
         key: code.endsWith("_paused") ? "toast.addedPaused" : "add.downloading",
         values: { count: 1 },

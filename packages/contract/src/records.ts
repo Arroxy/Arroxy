@@ -617,7 +617,7 @@ export const TaskRecord = record("task", SiteText, TaskOne, {
   // under it left out, with the ref that lists them; and `own`, how many
   // downloads its own entries have, ended ones too.  Absent once no
   // download is left.  A client says the list goes on while it is present,
-  // never Finished, and its row in Done how many of `own` it holds.
+  // never Finished.
   going: opt(struct({ count: Tallied, own: Tallied, of: CoreRef })),
   // On a list's task from the first download it adds, whatever became of
   // the task since, and before that while its walk asks nothing: how many

@@ -2,9 +2,9 @@
 // in the address bar of a browser on the video's page (its tab: the site's
 // mark and the video's title) and copied, then Arroxy's window as the user
 // will see it, scaled down: pasted into the add bar, read, its row arriving
-// under Downloading, filling, and on finishing leaving for Done.  The window
-// is drawn by its own parts (the sidebar, the add bar, the filters, the
-// rows, the empty queue), fed a scripted, read-only state, so it changes
+// under Downloading, filling, and on finishing standing under Today.  The
+// window is drawn by its own parts (the sidebar, the add bar, the chips, the
+// rows, the empty list), fed a scripted, read-only state, so it changes
 // when they do: nothing is sent to the core but what the sidebar reads, no
 // key reaches it, and nothing is copied or added.  The browser, the link, the title and the sizes are the
 // demo's own.
@@ -32,9 +32,11 @@ import { AddFoot, AddFrame, LinkField, PasteButton, TilesRow } from "@/screens/q
 import { AddCard } from "@/screens/queue/AddCard";
 import { DownloadTile, RowTile } from "@/screens/queue/AddTiles";
 import { QuickSettings } from "@/screens/queue/QuickSettings";
-import { FilterLine, QueueEmpty } from "@/screens/queue/QueueScreen";
+import { DownloadsBar } from "@/screens/queue/DownloadsBar";
+import { NoDownloads } from "@/screens/queue/QueueScreen";
 import { ScreensNav, SettingsEntry } from "@/screens/nav/ScreensNav";
 import { type Action, type Task, useStore } from "@/store";
+import { everything } from "@/view/downloads";
 import { profileLine } from "@/view/siteProfile";
 import { sidebarWidth } from "@/view/text";
 
@@ -150,10 +152,21 @@ export function DoneDemo() {
       },
     ],
   });
-  const rows = shown === "list" ? [downloading] : [];
+  const over = shown === "finished";
+  const finished = task(video, {
+    section: "done",
+    // Now, by the row's own clock.
+    state: { _tag: "done", ended: new Date().toISOString() },
+    result: { ref: { _tag: "result", id: "demo-107" }, state: "present", size: SIZE },
+  });
+  const rows = shown === "list" ? [downloading] : over ? [finished] : [];
   const list = useTaskList({
     groups: rows.length
-      ? [{ key: "downloading", label: x.t("queue.group.downloading"), tasks: rows, count: 1 }]
+      ? [
+          over
+            ? { key: "today", label: x.t("done.today"), tasks: rows, finished: true, byDay: true }
+            : { key: "downloading", label: x.t("queue.group.downloading"), tasks: rows, count: 1 },
+        ]
       : [],
     all: rows,
     selected: undefined,
@@ -209,13 +222,7 @@ export function DoneDemo() {
                 aria-label={x.t("app.name")}
                 className="border-e"
               >
-                <ScreensNav
-                  screen="queue"
-                  at={{}}
-                  go={none}
-                  needs={0}
-                  unseen={shown === "finished" ? 1 : 0}
-                />
+                <ScreensNav screen="queue" at={{}} go={none} needs={0} />
                 <SidebarFooter>
                   <SidebarSeparator />
                   <SidebarMenu>
@@ -305,24 +312,32 @@ export function DoneDemo() {
                     />
                   </AddFoot>
                 </AddFrame>
-                <FilterLine
-                  filter="all"
-                  onFilter={none}
+                <DownloadsBar
+                  picked={everything}
+                  onPick={none}
                   find=""
                   onFind={none}
+                  counts={{
+                    all: rows.length,
+                    needsYou: 0,
+                    inProgress: over ? 0 : rows.length,
+                    finished: over ? 1 : 0,
+                    cancelled: 0,
+                  }}
+                  sort="ended"
+                  onSort={none}
+                  sorts
                   actions={[PAUSE]}
                   run={none}
                 />
-                {shown === "list" ? (
+                {rows.length > 0 ? (
                   <TaskGrid list={list} label={x.t("queue.label")} />
                 ) : (
-                  <QueueEmpty
-                    find=""
-                    filter="all"
+                  <NoDownloads
+                    picked={everything}
+                    refused={false}
                     pasted={shown === "reading" || shown === "pasted" ? 1 : 0}
-                    finished={shown === "finished" ? 1 : 0}
                     quiet={shown === "reading"}
-                    onToDone={none}
                   />
                 )}
               </div>

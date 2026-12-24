@@ -2,7 +2,6 @@
 // its Home menu, the pages to start from.
 import { typedLink } from "@arroxy/client/links";
 import type { HomeSite } from "@arroxy/client/names";
-import { finishedOf, inDone } from "./done.ts";
 
 // Each engine's search page: old Arroxy's choices, which an upgrade keeps.
 export const engines: Readonly<Record<string, string>> = {
@@ -36,12 +35,11 @@ export const homeOf = (engine: string) =>
 /** The search engine's name for people, as Settings words it: one the window doesn't know is DuckDuckGo, as `homeOf` opens. */
 export const engineOf = (engine: string) => (engines[engine] ? engine : "duckduckgo");
 
-/**
- * The downloads Home's sites are counted from: Done's Finished set, so a
- * list's own task and a quiet look-up count none, and Your sites never
- * disagrees with Done's Finished count.
- */
-export const finishedDownloads = { _tag: "task", where: finishedOf(inDone) } as const;
+/** The downloads Home's sites are counted from: every finished one, a list's by themselves, since the core counts downloads by site, never rows. */
+export const finishedDownloads = {
+  _tag: "task",
+  where: { section: ["done"], state: ["done"], quietLookUp: false, listTask: false },
+} as const;
 
 /** How many of the sites you download from Home lists. */
 export const YOUR_SITES = 5;

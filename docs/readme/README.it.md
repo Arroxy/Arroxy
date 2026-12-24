@@ -1,4 +1,4 @@
-<!-- Translated from README.md at ee927de28653e6078708b16e8c3bf0fbe24e88e0. -->
+<!-- Translated from README.md at 00bfa868da418c39b5fd0c5bdab634e527f0f5ff. -->
 
 <div align="center">
 
@@ -119,7 +119,7 @@ Video, musica e altro, da tutti i siti supportati da [yt-dlp](https://github.com
   <img src="it/dolby-dark.webp" alt="Un concerto che chiede quale audio scaricare: tracce Opus, AAC, Dolby Digital Plus e Dolby Digital">
   </p>
 
-- **Modifica ciò che hai già scaricato.** In **Completati**, il menu **…** di un video o di un brano contiene **Taglia**, **Estrai l'audio** e **Converti** (un video in H.264, H.265 o AV1), che creano una copia accanto al file. Dallo stesso menu puoi anche uniformare il volume, cambiare il contenitore, per esempio da MKV a MP4, o tagliare gli sponsor da un video di YouTube: in questi casi cambia il file stesso, e quello vecchio finisce nel cestino.
+- **Modifica ciò che hai già scaricato.** In **Download**, il menu **…** di un video o di un brano completato contiene **Taglia**, **Estrai l'audio** e **Converti** (un video in H.264, H.265 o AV1), che creano una copia accanto al file. Dallo stesso menu puoi anche uniformare il volume, cambiare il contenitore, per esempio da MKV a MP4, o tagliare gli sponsor da un video di YouTube: in questi casi cambia il file stesso, e quello vecchio finisce nel cestino.
 
   Nel terminale, `arroxy result list` mostra i tuoi file, e questo comando crea una copia di un minuto di uno di essi: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
 
@@ -181,7 +181,7 @@ Video, musica e altro, da tutti i siti supportati da [yt-dlp](https://github.com
 
 - **Download che aspettano e ripartono da soli**: quando torna la connessione o quando esce un video non ancora pubblicato.
 - **Dividi un download in capitoli**, ognuno in un file numerato, e se vuoi tieni anche il file intero.
-- **Completati, sito per sito**: sfoglia ciò che hai scaricato in base al sito da cui proviene e scarica di nuovo quello che vuoi.
+- **Tutto in un unico elenco**: ciò che è in corso, ciò che ha bisogno di te e ciò che è completato, giorno per giorno, in **Download**. Filtralo per sito, tipo o data, oppure visualizzalo come tabella in una finestra larga.
 - **I tuoi strumenti**: usa il tuo yt-dlp, gallery-dl o FFmpeg al posto di quelli installati da Arroxy.
 
   <p>
@@ -299,7 +299,9 @@ Video, musica e altro, da tutti i siti supportati da [yt-dlp](https://github.com
 <summary><strong>⏯ Download e controllo</strong></summary>
 
 - Metti in pausa, riprendi, avvia ora, rimetti in coda, riprova e annulla; oppure metti in pausa tutti i download insieme.
-- Selezionane diversi e gestiscili insieme; cerca un download, e mostrali tutti, solo quelli che hanno bisogno di te o solo quelli in corso.
+- Cerca tra i tuoi download e mostrali tutti, oppure solo quelli da gestire, quelli in corso, quelli completati o quelli annullati; filtrali per sito, per tipo o per data di fine.
+- Riquadri o, in una finestra larga, una tabella: scegli le colonne, spostale, ridimensionale e ordina per dimensione, nome o data.
+- Seleziona più download e gestiscili insieme.
 - Aggiungi senza avviare.
 - I dettagli di ogni download: i file, le opzioni (che puoi cambiare finché è in attesa) e i passaggi.
 - Quanto tempo manca, per ogni download e per tutti insieme.
@@ -312,10 +314,11 @@ Video, musica e altro, da tutti i siti supportati da [yt-dlp](https://github.com
 </details>
 
 <details>
-<summary><strong>✅ Completati</strong></summary>
+<summary><strong>✅ Download completati</strong></summary>
 
-- Cerca tra i download completati, ordinali (prima i più recenti, i più vecchi o i più grandi, oppure per nome) e vedi quelli di oggi o degli ultimi 7 o 30 giorni.
-- Mostra nella cartella, apri, copia il percorso o il link, apri sul sito o sposta i file nel cestino.
+- Restano in **Download**, sotto il giorno in cui sono terminati.
+- Vedi quelli di oggi o degli ultimi 7 o 30 giorni e ordinali (prima i più recenti, i più vecchi o i più grandi, oppure per nome).
+- Mostra nella cartella, apri, copia il percorso o il link, apri sul sito, scarica di nuovo o sposta i file nel cestino.
 - Dal menu **…** di un file completato puoi tagliarlo, convertirlo o modificarlo.
 - I download completati possono uscire dall'elenco dopo 5 secondi; i loro file restano.
 
@@ -459,7 +462,7 @@ Per un secondo parere, carica il file su [VirusTotal](https://www.virustotal.com
 
 ## <a id="use"></a>🚀 Come si usa
 
-Nell'app, incolla un link nella casella di Download e premi Invio. Arroxy mostra il download nella coda, ti fa una domanda se serve una decisione e, quando ha finito, lo sposta in Completati.
+Nell'app, incolla un link nella casella di Download e premi Invio. Arroxy mostra il download nella coda, ti fa una domanda se serve una decisione e, quando è completato, lo lascia lì, sotto il giorno in cui è terminato.
 
 <p>
 <img src="it/downloads-dark.webp" alt="Download: la casella in cui incollare i link, una playlist che aspetta le tue scelte, una playlist di 60 video con 14 completati, altri due download in corso e due in coda">

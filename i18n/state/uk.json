@@ -2395,14 +2395,14 @@
       "meaning": "f53334c7db9aab3a"
     },
     "skip.not_trashed": {
-      "hash": "adb860266854a67e",
-      "meaning": "d2151cd7a96d9f9a",
+      "hash": "6372a43f876e1766",
+      "meaning": "bfceb4ddadc36ec8",
       "terms": {
         "drive": "диск"
       },
       "review": "ok",
-      "back": "Couldn't move {path} to the trash: {why: offline: the file is on a drive that isn't connected; refused: the trash didn't accept it; changed: the file changed after Arroxy created it, and this drive has no trash; other: {why}}",
-      "polished": true
+      "back": "Could not move {path} to the trash: {why, select, offline {the file is on a disconnected drive} refused {the trash did not accept it} changed {the file changed after Arroxy created it, and the trash on its drive will not accept it} other {{why}}}",
+      "notes": "«Кошик на цьому диску його не прийме» avoids the repeated «його» in the changed branch."
     },
     "skip.no_longer_applies": {
       "hash": "b35e1a21d5c43553",
@@ -6365,19 +6365,19 @@
       "meaning": "94550eabbe0a537b"
     },
     "setting.remove_done": {
-      "hash": "c8d65071888084d8",
+      "hash": "30967d987a6cb53b",
       "review": "ok",
       "meaning": "60bb139296ce1e16"
     },
     "setting.remove_doneHint": {
-      "hash": "3441f0c55a4e7747",
-      "meaning": "2a24085c097dbc5e",
+      "hash": "6de94007a708972c",
+      "meaning": "8771bd9e4eca89d1",
       "terms": {
         "download": "завантаження",
-        "Done": "Завершені"
+        "Downloads": "Завантаження"
       },
       "review": "ok",
-      "back": "Removes a download from the Done list five seconds after it ends. Its files remain."
+      "back": "Takes a download off the Downloads screen five seconds after it completes. Its files stay."
     },
     "setting.usage_reports": {
       "hash": "6f2e20cc5ff2324c",
@@ -10792,7 +10792,7 @@
       "back": "Explore section turned off (it is always visible here)"
     },
     "value.ImportGroup.old_downloads": {
-      "hash": "7206877fce838952",
+      "hash": "34a943543eff1330",
       "meaning": "0faaa5797655d5fb",
       "terms": {
         "download": "завантаження"
@@ -12059,6 +12059,44 @@
       "review": "ok",
       "back": "Exactly by the set time (slower)"
     },
+    "problem.rows_only_read": {
+      "hash": "556733f03fda74c1",
+      "meaning": "5156ff1976c51141",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "These rows can only be viewed: to change downloads, use one of the actions next to the corresponding row",
+      "polished": true
+    },
+    "action.delete_for_good": {
+      "hash": "562586cff38a47c5",
+      "meaning": "d832e4580b327ac9",
+      "review": "ok",
+      "back": "Delete for good"
+    },
+    "skip.not_deleted": {
+      "hash": "e3b82a6eecf94145",
+      "meaning": "f57b7ccabed8963f",
+      "review": "ok",
+      "back": "Could not delete {path}"
+    },
+    "skip.goes_for_good": {
+      "hash": "31ed32052d866453",
+      "meaning": "9a77122a4327ea41",
+      "terms": {
+        "drive": "диск"
+      },
+      "review": "ok",
+      "back": "{path} will be deleted for good: {why, select, no_trash {there is no trash on its drive} too_large {it is too large for the trash on its drive} other {{why}}}",
+      "notes": "«Файл завеликий для кошика на цьому диску» sounds more natural than «для кошика свого диска»."
+    },
+    "cli.tree.forGoodAsk": {
+      "hash": "55a92dbdb2275c13",
+      "meaning": "cd9ea58393e0bcaa",
+      "review": "ok",
+      "back": "{count, plural, =1 {Delete this file for good?} one {Delete # files for good?} few {Delete these # files for good?} many {Delete these # files for good?} other {Delete # of a file for good?}} {count, plural, =1 {It won't be possible to get it back.} one {It won't be possible to get them back.} few {"
+    },
     "failure.preview_only": {
       "hash": "f4ed71ccf321c32b",
       "meaning": "2749ea84f9c849cc",
@@ -12129,20 +12167,10 @@
       "review": "ok",
       "meaning": "13b23177f02d292e"
     },
-    "nav.done": {
-      "hash": "1f07090fbe2ebbc5",
-      "review": "ok",
-      "meaning": "af2530c675c7a212"
-    },
     "nav.needYou": {
       "hash": "45fabf1645096590",
       "review": "ok",
       "meaning": "9b0a3edb883c2da5"
-    },
-    "nav.finished": {
-      "hash": "f55a597862b57176",
-      "review": "ok",
-      "meaning": "58e34b7d40ac4eb1"
     },
     "nav.profiles": {
       "hash": "d3d99e8c7625497e",
@@ -12847,7 +12875,7 @@
       "meaning": "54e3d3a7dd674392"
     },
     "pane.backTo": {
-      "hash": "1df7e4f9c9853bfb",
+      "hash": "385eea652295c2ef",
       "review": "ok",
       "meaning": "3c1ad9a796bde1fe"
     },
@@ -12892,7 +12920,7 @@
       "meaning": "5f9613eca6168e74"
     },
     "common.done": {
-      "hash": "b2dd42e5eb56abe6",
+      "hash": "424a89755abc681e",
       "review": "ok",
       "meaning": "af2530c675c7a212"
     },
@@ -12938,7 +12966,7 @@
       "meaning": "30dbbad4f5d3cf43"
     },
     "queue.show": {
-      "hash": "202d1641b59c47cb",
+      "hash": "c1a1902df7820560",
       "review": "ok",
       "meaning": "b0a73073ba608f4e"
     },
@@ -12953,7 +12981,7 @@
       "meaning": "2300578667319bba"
     },
     "queue.filter.inProgress": {
-      "hash": "09f9f0c9e9bbba7c",
+      "hash": "e62ab03c17027807",
       "review": "ok",
       "meaning": "10450e8a1abf636e"
     },
@@ -12981,24 +13009,10 @@
       "review": "ok",
       "meaning": "6e1674756d601e06"
     },
-    "queue.toDone": {
-      "hash": "9119929098266e12",
-      "review": "ok",
-      "meaning": "52d881bb5840abc6"
-    },
     "queue.empty.all": {
       "hash": "a3d5e5145f25234d",
       "review": "ok",
       "meaning": "a35a025ca3cfd7d6"
-    },
-    "queue.empty.finished": {
-      "hash": "f1227a32afb3f1b6",
-      "terms": {
-        "download": "завантаження",
-        "Done": "Завершені"
-      },
-      "review": "ok",
-      "meaning": "de1afa58180742ca"
     },
     "queue.empty.pasted": {
       "hash": "40fe1691f2ecbceb",
@@ -13124,11 +13138,6 @@
       "review": "ok",
       "meaning": "699ae0be895a0b2b"
     },
-    "done.label": {
-      "hash": "faa0b2ddb9101f9c",
-      "review": "ok",
-      "meaning": "af2530c675c7a212"
-    },
     "done.result.not_found": {
       "hash": "6d0db17ca2eb857f",
       "review": "ok",
@@ -13148,50 +13157,14 @@
       "review": "ok",
       "meaning": "e0354ebd39f1d0a4"
     },
-    "done.find": {
-      "hash": "39b29bd263385621",
-      "meaning": "542361292e6421d9",
-      "review": "ok",
-      "back": "Search in Done",
-      "notes": "Decline the screen's name after «у» as done.findLabel does (у Завершених), not in the nominative in quotes; keep it within the limit.",
-      "polished": true
-    },
-    "done.findLabel": {
-      "hash": "bdf355d02535a164",
-      "meaning": "44cf930ffa1153e8",
+    "done.filterUnit": {
+      "hash": "6b951f3a64d9698a",
+      "meaning": "67d644e55fe37a92",
       "terms": {
-        "link": "посилання",
-        "Done": "Завершені"
+        "item": "елемент"
       },
       "review": "ok",
-      "back": "Search in the Done section by title or link",
-      "refused": "names the Done screen: write its label «Завершені» unchanged",
-      "polished": true
-    },
-    "done.filterUnit": {
-      "hash": "4937b22bc0b52628",
-      "review": "ok",
-      "meaning": "5b02680374fce8b1"
-    },
-    "done.filter.all": {
-      "hash": "4b28bf2d6cb3e59d",
-      "review": "ok",
-      "meaning": "d24a279dbbad5c28"
-    },
-    "done.filter.done": {
-      "hash": "66a45e65d1c75d78",
-      "review": "ok",
-      "meaning": "507d5fedae888579"
-    },
-    "done.filter.cancelled": {
-      "hash": "3037afe001453ce8",
-      "review": "ok",
-      "meaning": "f0ea7e7ae2fa2700"
-    },
-    "done.spanLabel": {
-      "hash": "717231b0ae263013",
-      "review": "ok",
-      "meaning": "313d1a603c61b8da"
+      "back": "item (one) / items (few, many, other)"
     },
     "done.span.any": {
       "hash": "03a73f806817e3bd",
@@ -13274,36 +13247,17 @@
         "image": "зображення"
       }
     },
-    "done.clear": {
-      "hash": "91f710b3f51fdb42",
-      "review": "ok",
-      "meaning": "90b4cdda889e6fd2"
-    },
-    "done.clearHint": {
-      "hash": "0d69d49b4c1c675a",
-      "terms": {
-        "Done": "Завершені"
-      },
-      "review": "ok",
-      "meaning": "e2b115f601387442"
-    },
     "done.clearWhat": {
       "hash": "a29cfe847f37fa98",
       "review": "ok",
       "meaning": "06457481eaad8193"
     },
-    "done.clearAll": {
-      "hash": "d1ec7569c3283acc",
-      "terms": {
-        "Done": "Завершені"
-      },
-      "review": "ok",
-      "meaning": "0d81a77d7c459d25"
-    },
     "done.scope.done": {
       "hash": "dfd2f77397480339",
+      "meaning": "40b67310b79bcb57",
       "review": "ok",
-      "meaning": "40b67310b79bcb57"
+      "back": "completed",
+      "polished": true
     },
     "done.scope.cancelled": {
       "hash": "29c81beb10628b0f",
@@ -13331,126 +13285,17 @@
       "meaning": "de29ea120d5d89b7"
     },
     "done.scope.site": {
-      "hash": "f1a1a0a061468256",
+      "hash": "4589dfab659471cc",
       "review": "ok",
       "meaning": "a29751866d965816"
     },
-    "done.showAll": {
-      "hash": "202e2a2044e35490",
-      "terms": {
-        "Done": "Завершені"
-      },
-      "review": "ok",
-      "meaning": "e01bc9fa734550a0"
-    },
-    "done.empty.none": {
-      "hash": "04674bee8471786b",
-      "meaning": "dcf00e4db746b11d",
-      "terms": {
-        "download": "завантаження"
-      },
-      "review": "ok",
-      "back": "Completed and canceled downloads appear here."
-    },
-    "done.empty.find": {
-      "hash": "7ba066218cec5871",
-      "terms": {
-        "Done": "Завершені"
-      },
-      "review": "ok",
-      "meaning": "b7320945b19c2de1"
-    },
     "done.empty.refused": {
-      "hash": "98bf553c8f0766fe",
+      "hash": "d6da9418078ebb29",
       "review": "ok",
       "meaning": "5c3080b4a97d3b88"
     },
-    "done.browse": {
-      "hash": "f4eb129423b7a31f",
-      "review": "ok",
-      "meaning": "0859be2e841f551d"
-    },
-    "done.pathLabel": {
-      "hash": "02990119bf6dc3f4",
-      "review": "ok",
-      "meaning": "aa19173af688c116"
-    },
-    "done.sites": {
-      "hash": "c538c1898901b7dd",
-      "review": "ok",
-      "meaning": "495361f4ca18f186"
-    },
-    "done.leave": {
-      "hash": "84cfd2971adaf171",
-      "review": "ok",
-      "meaning": "c033c6f1049b388d"
-    },
-    "done.findSites": {
-      "hash": "4e3bc061375102ff",
-      "meaning": "303511313bad3f80",
-      "review": "ok",
-      "back": "Search for sites"
-    },
-    "done.findSitesLabel": {
-      "hash": "a8070fe540de455a",
-      "review": "ok",
-      "meaning": "05e04d75e4799ba1"
-    },
-    "done.findIn": {
-      "hash": "b31ededa7d6fc75a",
-      "review": "ok",
-      "meaning": "50d3b17a1bb58ef2"
-    },
-    "done.findInLabel": {
-      "hash": "52fa505f2e242aca",
-      "review": "ok",
-      "meaning": "01497c389bd36d6b"
-    },
-    "done.recent": {
-      "hash": "55632c5d5ffa97fe",
-      "review": "ok",
-      "meaning": "a8c99eb6b1684bd2"
-    },
-    "done.openSite": {
-      "hash": "3edae3be81ce63fd",
-      "review": "ok",
-      "meaning": "1559b2daa2c9edbe"
-    },
-    "done.sitesHead": {
-      "hash": "270f2942490f6f67",
-      "review": "ok",
-      "meaning": "41eaaa63bc45b163"
-    },
-    "done.sitesFound": {
-      "hash": "0219f1e3b7451c5a",
-      "review": "ok",
-      "meaning": "44baaace34b9d783"
-    },
-    "done.noSite": {
-      "hash": "1b2ba6ed2ac58a8a",
-      "review": "ok",
-      "meaning": "0bc842c97d647d0b"
-    },
-    "done.noSites": {
-      "hash": "8339dfb49df30d5a",
-      "terms": {
-        "Done": "Завершені"
-      },
-      "review": "ok",
-      "meaning": "fe07a67a404a78fc"
-    },
-    "done.siteLine": {
-      "hash": "ce31253278e54b0f",
-      "review": "ok",
-      "meaning": "065963ce29cee0de"
-    },
-    "done.siteCount": {
-      "hash": "159238fd68cac7da",
-      "review": "ok",
-      "meaning": "e5bc40aa48e79523"
-    },
     "done.footer": {
-      "hash": "2530c3a772195c6d",
+      "hash": "01f97492080bdcda",
       "meaning": "8912c0e16830259a",
       "terms": {
         "download": "завантаження"
@@ -13459,18 +13304,9 @@
       "back": "The remaining downloads will appear as you scroll · {count, number} total"
     },
     "done.footerAll": {
-      "hash": "f75bb2c75e6e68ed",
+      "hash": "490c01cb7fba5796",
       "review": "ok",
       "meaning": "32cbf56495ba3490"
-    },
-    "done.goDownloads": {
-      "hash": "5882be1cea237ba9",
-      "terms": {
-        "download": "завантаження",
-        "Downloads": "Завантаження"
-      },
-      "review": "ok",
-      "meaning": "ea2c67f836635a9c"
     },
     "task.progress": {
       "hash": "0194d77071a6f534",
@@ -13513,7 +13349,7 @@
       "meaning": "8b4f3cb4221061a4"
     },
     "task.copyLinks": {
-      "hash": "7797bca22b736819",
+      "hash": "1aed2e539574508d",
       "review": "ok",
       "meaning": "5c6fbd087a3fcca5"
     },
@@ -20858,7 +20694,7 @@
       "back": "# video/track/post/item (one), # videos/tracks/posts/items (few, many, fractional other) · {status}"
     },
     "nav.counted": {
-      "hash": "42afb9d256f3cb20",
+      "hash": "f89becdeeb047527",
       "meaning": "acf762968c851870",
       "review": "ok",
       "back": "{screen}, {count}"
@@ -20880,12 +20716,6 @@
       "meaning": "05bb76a23ff9ade2",
       "review": "ok",
       "back": "{label}…"
-    },
-    "done.latestOn": {
-      "hash": "5487c4c627a59cbc",
-      "meaning": "61ec7bcd25c48f0c",
-      "review": "ok",
-      "back": "{day}, {time}"
     },
     "action.atSource": {
       "hash": "87b8c75ddba34d4d",
@@ -23417,7 +23247,7 @@
       "back": "{figure} · # more download(s) with a size not known yet"
     },
     "queue.listRowPart": {
-      "hash": "09bfdf59a28766bf",
+      "hash": "d8e56425dbc7874f",
       "meaning": "bd7b11bec8e6c6cc",
       "terms": {
         "download": "завантаження"
@@ -23426,7 +23256,7 @@
       "back": "{count} out of {total} downloads · {status} (genitive singular after 1, 21, 31… and fractions; genitive plural after 2–4 and 5–20)"
     },
     "queue.listRowPartOf": {
-      "hash": "93c57c84d60a3f7e",
+      "hash": "cc72874f6c04aa21",
       "meaning": "f80ced8a74664416",
       "terms": {
         "item": "елемент",
@@ -23605,14 +23435,14 @@
       "back": "Your downloads couldn't be transferred: {reason}."
     },
     "oldData.cameFinished": {
-      "hash": "2f7b922f812205b8",
-      "meaning": "13d9130e33ea5935",
+      "hash": "6cf6b11b3379aa02",
+      "meaning": "a888343ca20dbb1c",
       "terms": {
         "download": "завантаження",
-        "Done": "Завершені"
+        "Downloads": "Завантаження"
       },
       "review": "ok",
-      "back": "# completed download(s) are in Done"
+      "back": "# completed download is on the Downloads screen (one) / # completed downloads are on the Downloads screen (few, many, other)."
     },
     "oldData.cameUnfinished": {
       "hash": "c014bc90c3fbac85",
@@ -23928,12 +23758,6 @@
       "meaning": "b54443abad37bc34",
       "review": "ok",
       "back": "Saved as default values: {choices}"
-    },
-    "done.sortLabel": {
-      "hash": "bbb5b3d22d5d261b",
-      "meaning": "42332f5d9df91b33",
-      "review": "ok",
-      "back": "Sorting"
     },
     "done.sort.ended": {
       "hash": "78f877f5d64b6252",
@@ -25243,13 +25067,11 @@
       "back": "Before removing several downloads from the list"
     },
     "settings.asks.removeSeveralHint": {
-      "hash": "af9cfb70fd1e50a1",
-      "meaning": "52693181b40f8888",
-      "terms": {
-        "Done": "Завершені"
-      },
+      "hash": "ab922868fa06d54e",
+      "meaning": "bdb5ade0333b8ef9",
       "review": "ok",
-      "back": "Their files will stay in place. The “Clear” button on the “Done” screen always asks for confirmation."
+      "back": "Their files will remain in place. The “Remove finished…” command always asks for confirmation.",
+      "notes": "Use «завжди просить підтвердити дію» for more idiomatic Ukrainian."
     },
     "settings.asks.vote": {
       "hash": "0fe70980da968392",
@@ -25292,6 +25114,379 @@
       "meaning": "ac9bc37e792587e6",
       "review": "ok",
       "back": "Bring back all questions"
+    },
+    "queue.filter.finished": {
+      "hash": "fafae9ad6aa62dd7",
+      "meaning": "507d5fedae888579",
+      "review": "ok",
+      "back": "Completed"
+    },
+    "queue.filter.cancelled": {
+      "hash": "df6905f2f80a161b",
+      "meaning": "f0ea7e7ae2fa2700",
+      "review": "ok",
+      "back": "Cancelled"
+    },
+    "queue.empty.chip": {
+      "hash": "fca64445963eb860",
+      "meaning": "43a9d97d3591ed36",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "There are no downloads here."
+    },
+    "queue.filters": {
+      "hash": "4384d64982c88d69",
+      "meaning": "ca28481e3a8451ba",
+      "review": "ok",
+      "back": "Filters"
+    },
+    "queue.filterSite": {
+      "hash": "db503d63089265ec",
+      "meaning": "d0da12eeb0d6f652",
+      "review": "ok",
+      "back": "Website"
+    },
+    "queue.filterKind": {
+      "hash": "d642fca8f8cd7641",
+      "meaning": "c1c84be60fa38504",
+      "review": "ok",
+      "back": "Type"
+    },
+    "queue.filterEnded": {
+      "hash": "72b8553ba9c84e53",
+      "meaning": "313d1a603c61b8da",
+      "review": "ok",
+      "back": "Date of completion"
+    },
+    "queue.takeOff": {
+      "hash": "6d9cd31509e33ce7",
+      "meaning": "c15dcf16238cf3c1",
+      "review": "ok",
+      "back": "Remove the “{name}” filter"
+    },
+    "queue.hidden": {
+      "hash": "9d587db4c9b1825c",
+      "meaning": "29ba673e35800dfc",
+      "terms": {
+        "item": "елемент"
+      },
+      "review": "ok",
+      "back": "One: This filter hides # item that needs your attention. Few, many, and other: This filter hides # items that need your attention.",
+      "polished": true
+    },
+    "queue.view": {
+      "hash": "1e2bf84eed20973d",
+      "meaning": "07b6a5545b578b7c",
+      "review": "ok",
+      "back": "View"
+    },
+    "queue.viewAs.cards": {
+      "hash": "81b298d25e5e8ecc",
+      "meaning": "320ae49715a5f1e4",
+      "review": "ok",
+      "back": "Cards"
+    },
+    "queue.viewAs.table": {
+      "hash": "1a12f38d3433cd9b",
+      "meaning": "4eac6435010b7c32",
+      "review": "ok",
+      "back": "Table"
+    },
+    "queue.tableHint.lead": {
+      "hash": "7f25f5637ada3505",
+      "meaning": "1b41ecfa4051852c",
+      "review": "ok",
+      "back": "There is enough room for a table here."
+    },
+    "queue.tableHint.text": {
+      "hash": "a909873fb10c6c74",
+      "meaning": "fb18a95f2b66e253",
+      "terms": {
+        "download": "завантаження",
+        "folder": "папка"
+      },
+      "review": "ok",
+      "back": "It shows more downloads at once, and for each you can see the size, speed, and folder.",
+      "notes": "Use «У ній одразу видно більше завантажень із розміром, швидкістю й папкою» to avoid repeating «видно».",
+      "polished": true
+    },
+    "queue.tableHint.try": {
+      "hash": "31f686b5e7b2ae3a",
+      "meaning": "688db82df94657f5",
+      "review": "ok",
+      "back": "Try it"
+    },
+    "queue.tableHint.close": {
+      "hash": "e4dc07b91d987bce",
+      "meaning": "0ef5dc6e7a651675",
+      "review": "ok",
+      "back": "Never show again"
+    },
+    "queue.sortFinished": {
+      "hash": "36cdd0b5086bd186",
+      "meaning": "be50bb12aa2adc6c",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "Order of completed downloads"
+    },
+    "queue.more": {
+      "hash": "d138d660a3d49b06",
+      "meaning": "4c953d7f8b365c40",
+      "review": "ok",
+      "back": "More actions",
+      "polished": true
+    },
+    "queue.clearFinished": {
+      "hash": "8a80a5f2cbafb0a2",
+      "meaning": "9ea1e7eee773343c",
+      "review": "ok",
+      "back": "Remove the completed ones…"
+    },
+    "queue.clearAll": {
+      "hash": "0ecc350d1cad31b6",
+      "meaning": "697d860b4d0a3bce",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "All completed and cancelled downloads."
+    },
+    "queue.unread": {
+      "hash": "c359f229370c38b2",
+      "meaning": "168ae2f8d73e2185",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "There are more completed downloads lower down that have not been selected. Scroll down to bring them into view."
+    },
+    "queue.showAll": {
+      "hash": "617ec216ed5fbd80",
+      "meaning": "576c6576f3ee230a",
+      "review": "ok",
+      "back": "Show all"
+    },
+    "queue.finishedPart": {
+      "hash": "5578d503553370f1",
+      "meaning": "e16f578c52c3480a",
+      "review": "ok",
+      "back": "Completed and cancelled"
+    },
+    "table.columns": {
+      "hash": "893e09f627e970e5",
+      "meaning": "c2c05be27703cf50",
+      "review": "ok",
+      "back": "Columns"
+    },
+    "table.reset": {
+      "hash": "40b0d291501658ea",
+      "meaning": "9f11b4f78a86dfc7",
+      "review": "ok",
+      "back": "Reset the columns"
+    },
+    "table.headKeys": {
+      "hash": "7c39da8e6dfd7d21",
+      "meaning": "40a83bbe90dda2d2",
+      "review": "ok",
+      "back": "Alt with an arrow moves the column, Shift with an arrow changes the column's width"
+    },
+    "table.name": {
+      "hash": "0e77cad4cc9de867",
+      "meaning": "4cb17b0cbe6b5b3b",
+      "review": "ok",
+      "back": "Title"
+    },
+    "table.type": {
+      "hash": "5c0e0bda4ff1ed2f",
+      "meaning": "45ecb06550c1f99f",
+      "review": "ok",
+      "back": "Type"
+    },
+    "table.status": {
+      "hash": "464b536a4f093e78",
+      "meaning": "148e8652a8eb50d6",
+      "review": "ok",
+      "back": "State"
+    },
+    "table.size": {
+      "hash": "8f47f6b049648e29",
+      "meaning": "cc4fc455d7d528ae",
+      "review": "ok",
+      "back": "Size"
+    },
+    "table.speed": {
+      "hash": "b828c83527e65574",
+      "meaning": "3ccff4fd207e3e67",
+      "review": "ok",
+      "back": "Speed"
+    },
+    "table.left": {
+      "hash": "79b0c67e7daa7e4c",
+      "meaning": "f14c0e17dc69cbf2",
+      "review": "ok",
+      "back": "Remaining"
+    },
+    "table.channel": {
+      "hash": "634ca377d7e94c1e",
+      "meaning": "ef9d3f4c70c343e6",
+      "terms": {
+        "channel": "канал"
+      },
+      "review": "ok",
+      "back": "Channel"
+    },
+    "table.site": {
+      "hash": "17b2e8955a5ce751",
+      "meaning": "d0da12eeb0d6f652",
+      "review": "ok",
+      "back": "Website"
+    },
+    "table.quality": {
+      "hash": "1f3bee80904ce73c",
+      "meaning": "11b6f2b4a62774f9",
+      "terms": {
+        "quality": "якість"
+      },
+      "review": "ok",
+      "back": "Quality"
+    },
+    "table.added": {
+      "hash": "b22b9e82a6a7a967",
+      "meaning": "8835d0d132c00e61",
+      "review": "ok",
+      "back": "Added"
+    },
+    "table.ended": {
+      "hash": "23482ac3c82d65f3",
+      "meaning": "507d5fedae888579",
+      "review": "ok",
+      "back": "Completed"
+    },
+    "table.folder": {
+      "hash": "cc07ccc30f3ac042",
+      "meaning": "0f9c65141e848926",
+      "terms": {
+        "folder": "папка"
+      },
+      "review": "ok",
+      "back": "Folder"
+    },
+    "done.sort.smallest": {
+      "hash": "4563a581062c84e1",
+      "meaning": "56c8a1e8ee87b96e",
+      "review": "ok",
+      "back": "The smallest first"
+    },
+    "done.sort.name_back": {
+      "hash": "835fc70c9d750e93",
+      "meaning": "2bccfdb6d80bfe55",
+      "review": "ok",
+      "back": "By name, from Я to А"
+    },
+    "done.sort.added": {
+      "hash": "996dc89499b39c2f",
+      "meaning": "edc8daec5bf844ba",
+      "review": "ok",
+      "back": "By date added, newest first",
+      "polished": true
+    },
+    "done.sort.added_oldest": {
+      "hash": "a802f8404fdc084a",
+      "meaning": "7650674299d7300f",
+      "review": "ok",
+      "back": "By date added, oldest first",
+      "polished": true
+    },
+    "toast.stayed": {
+      "hash": "339ca9fccc18d713",
+      "meaning": "5c85ece392b666d6",
+      "terms": {
+        "download": "завантаження",
+        "list": "список"
+      },
+      "review": "ok",
+      "back": "# download changed in the meantime and therefore stayed in the list (one) / # downloads changed in the meantime and therefore stayed in the list (few, many, other)."
+    },
+    "toast.notTrashed": {
+      "hash": "f41f04561dcb02ad",
+      "meaning": "3cccbef0cad818c9",
+      "review": "ok",
+      "back": "Some files stayed where they were"
+    },
+    "confirm.trash.title": {
+      "hash": "570403630400391f",
+      "meaning": "5efb40d6b6cac6db",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "Move this download's files to the trash? (=1) / Move the files of # downloads to the trash? (one, few, many, other)"
+    },
+    "confirm.trash.body": {
+      "hash": "fdb0977da539ed61",
+      "meaning": "48c77c72d82ba748",
+      "terms": {
+        "download": "завантаження",
+        "list": "список"
+      },
+      "review": "ok",
+      "back": "The downloads themselves will stay in the list."
+    },
+    "confirm.forGood.title": {
+      "hash": "c8e1d4bdca356e43",
+      "meaning": "e520da444b086708",
+      "review": "ok",
+      "back": "Permanently delete this file? (=1) / Permanently delete # files? (one, other) / Permanently delete these # files? (few, many)"
+    },
+    "confirm.forGood.body": {
+      "hash": "19c815495d9c78ce",
+      "meaning": "14bb9a259a637b72",
+      "review": "ok",
+      "back": "Exactly 1: This file cannot be moved to the trash, so it cannot be brought back. One, few, many, and other: These files cannot be moved to the trash, so they cannot be brought back."
+    },
+    "confirm.forGood.moved": {
+      "hash": "d040aaf315ecc31f",
+      "meaning": "a3f92bed60f2ccc0",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "The files of # download were moved to the trash (one) / The files of # downloads were moved to the trash (few, many, other)."
+    },
+    "confirm.forGood.more": {
+      "hash": "eea56ab3d3eb3926",
+      "meaning": "8926fe10e2ec0a71",
+      "review": "ok",
+      "back": "and # more (all branches)"
+    },
+    "toast.noFiles": {
+      "hash": "7410c91c156413f7",
+      "meaning": "828c387826981a36",
+      "review": "ok",
+      "back": "There are no files here that can be moved to the trash"
+    },
+    "confirm.remove.failed": {
+      "hash": "ee5551fff9c23512",
+      "meaning": "998f89fbc3843b9e",
+      "review": "ok",
+      "back": "# of them could not be downloaded.",
+      "polished": true
+    },
+    "table.is.finished": {
+      "hash": "802ae5ccbc02936b",
+      "meaning": "507d5fedae888579",
+      "review": "ok",
+      "back": "Completed"
+    },
+    "table.is.cancelled": {
+      "hash": "c8c4f286479fd46d",
+      "meaning": "f0ea7e7ae2fa2700",
+      "review": "ok",
+      "back": "Cancelled"
     }
   },
   "core": {
@@ -25438,14 +25633,17 @@
       "back": "Arroxy carries over your old downloads."
     },
     "notes.v1_0_1.earlier-downloads": {
-      "hash": "751a2d998c747bb8",
-      "meaning": "9c4aaefd8b0251e1",
+      "hash": "4115cfe84ca26f26",
+      "meaning": "25c1616db1c6a411",
       "terms": {
+        "download": "завантаження",
         "paused": "призупинено",
-        "Done": "Завершені"
+        "Downloads": "Завантаження"
       },
       "review": "ok",
-      "back": "Finished ones are on the Done screen, the rest are paused and waiting."
+      "back": "The completed ones are also on the Downloads screen. The rest stay paused.",
+      "notes": "Use «решта залишається на паузі» for smoother agreement.",
+      "polished": true
     },
     "notes.v1_0_1.old-sign-ins_lead": {
       "hash": "fac251afb4ba5291",

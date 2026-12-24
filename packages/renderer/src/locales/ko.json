@@ -4,9 +4,7 @@
   },
   "nav": {
     "queue": "다운로드",
-    "done": "완료",
     "needYou": "{count, plural, other {조치가 필요한 다운로드 #개}}",
-    "finished": "{count, plural, other {마지막 확인 후 완료된 다운로드 #개}}",
     "counted": "{screen}, {count}",
     "profiles": "프로필",
     "signIns": "사이트",
@@ -173,7 +171,7 @@
     "inTheApp": "해당 컴퓨터의 Arroxy 앱에서만 가능",
     "downloadsComing": "다운로드를 가져오는 중…",
     "downloadsFailed": "다운로드를 가져오지 못했습니다: {reason}.",
-    "cameFinished": "{count, plural, other {완료된 다운로드 #개가 ‘완료’에 있습니다}}",
+    "cameFinished": "{count, plural, other {완료된 다운로드 #개가 ‘다운로드’에 있습니다}}",
     "cameUnfinished": "{count, plural, other {미완료 다운로드 #개가 일시 중지되었습니다. 계속하려면 ‘재개’를 누르세요}}",
     "signInsComing": "로그인을 가져오는 중…",
     "signInsFailed": "로그인을 가져오지 못했습니다: {reason}.",
@@ -344,7 +342,9 @@
     "filter": {
       "all": "모두",
       "needsYou": "확인 필요",
-      "inProgress": "진행 중"
+      "inProgress": "진행 중",
+      "finished": "완료됨",
+      "cancelled": "취소됨"
     },
     "group": {
       "needsYou": "확인 필요",
@@ -352,13 +352,12 @@
       "inLine": "대기 중",
       "paused": "일시 중지됨"
     },
-    "toDone": "완료된 다운로드 보기",
     "empty": {
       "all": "위에 링크를 붙여넣어 다운로드하세요.",
-      "finished": "{count, plural, other {다운로드 #개가 완료되었습니다. “완료”에서 확인하세요.}}",
       "pasted": "붙여넣은 항목을 시작하려면 다운로드를 누르세요.",
       "find": "일치하는 다운로드가 없습니다.",
-      "needsYou": "확인이 필요한 다운로드가 없습니다."
+      "needsYou": "확인이 필요한 다운로드가 없습니다.",
+      "chip": "다운로드가 없습니다."
     },
     "selection": "선택한 다운로드",
     "selected": "{count, plural, other {#개 선택됨}}",
@@ -397,44 +396,80 @@
     "retryLeavesWhy": "“{why}”({count}개).",
     "retryLeavesRest": "{count, plural, =1 {1개 더: 해당 행에 이유가 표시됩니다.} other {#개 더: 각 행에 이유가 표시됩니다.}}",
     "choose": "선택",
-    "seeWhy": "원인 보기"
+    "seeWhy": "원인 보기",
+    "filters": "필터",
+    "filterSite": "사이트",
+    "filterKind": "종류",
+    "filterEnded": "종료일",
+    "takeOff": "‘{name}’ 필터 해제",
+    "hidden": "{count, plural, other {확인이 필요한 항목 #개가 이 필터로 숨겨져 있습니다}}",
+    "view": "보기 방식",
+    "viewAs": {
+      "cards": "카드",
+      "table": "표"
+    },
+    "tableHint": {
+      "lead": "표로 볼 수 있을 만큼 창이 넓습니다.",
+      "text": "더 많은 다운로드를 한눈에 보면서 크기, 속도, 폴더도 함께 확인할 수 있습니다.",
+      "try": "표로 보기",
+      "close": "다시 표시 안 함"
+    },
+    "sortFinished": "완료된 다운로드 정렬 순서",
+    "more": "더 보기",
+    "clearFinished": "완료된 항목 제거…",
+    "clearAll": "완료되거나 취소된 모든 다운로드.",
+    "unread": "더 아래에 있는 완료된 다운로드는 선택되지 않았습니다. 불러오려면 아래로 스크롤하세요.",
+    "showAll": "모두 표시",
+    "finishedPart": "완료 및 취소"
+  },
+  "table": {
+    "columns": "열",
+    "reset": "열 재설정",
+    "headKeys": "Alt + 화살표 키로 열 이동, Shift + 화살표 키로 열 너비 조정",
+    "name": "이름",
+    "type": "종류",
+    "status": "상태",
+    "size": "크기",
+    "speed": "속도",
+    "left": "남은 시간",
+    "channel": "채널",
+    "site": "사이트",
+    "quality": "품질",
+    "added": "추가일",
+    "ended": "완료일",
+    "folder": "폴더",
+    "is": {
+      "finished": "완료됨",
+      "cancelled": "취소됨"
+    }
   },
   "done": {
-    "label": "완료",
     "result": {
       "not_found": "파일 없음",
       "offline": "드라이브 연결 안 됨",
       "deleted": "파일 제거됨"
     },
-    "find": "완료 화면에서 검색",
-    "findLabel": "완료 화면에서 제목 또는 링크로 검색",
-    "filterUnit": "{count, plural, other {건의 다운로드}}",
-    "filter": {
-      "all": "전체",
-      "done": "완료됨",
-      "cancelled": "취소됨"
-    },
-    "spanLabel": "종료 시점",
+    "filterUnit": "{count, plural, other {개}}",
     "span": {
       "any": "전체 기간",
       "today": "오늘",
       "week": "지난 7일",
       "month": "지난 30일"
     },
-    "sortLabel": "정렬 기준",
     "sort": {
       "ended": "최신순",
       "ended_oldest": "오래된 순",
       "largest": "용량 큰 순",
-      "name": "이름순"
+      "smallest": "용량 작은 순",
+      "name": "이름순",
+      "name_back": "이름 내림차순",
+      "added": "추가일 최신순",
+      "added_oldest": "추가일 오래된 순"
     },
     "today": "오늘",
     "yesterday": "어제",
     "images": "{count, plural, other {이미지 #개}} · {size}",
-    "clear": "지우기…",
-    "clearHint": "표시된 항목을 ‘완료’에서 제거합니다. 파일은 그대로 유지됩니다.",
     "clearWhat": "표시된 항목만: {what}.",
-    "clearAll": "‘완료’의 모든 항목.",
     "scope": {
       "done": "완료됨",
       "cancelled": "취소됨",
@@ -444,32 +479,11 @@
       "text": "검색어 “{text}”에 맞는 항목",
       "site": "{site}에서 받음"
     },
-    "showAll": "‘완료’ 전체 보기",
     "empty": {
-      "none": "완료되거나 취소된 다운로드가 여기에 표시됩니다.",
-      "find": "‘완료’에 일치하는 항목이 없습니다.",
       "refused": "이 코어는 완료된 다운로드 목록을 표시할 수 없습니다. 코어가 실행되는 곳에서 Arroxy를 업데이트하세요."
     },
-    "browse": "사이트별 보기",
-    "pathLabel": "탐색 위치",
-    "sites": "사이트",
-    "leave": "모든 다운로드로 돌아가기",
-    "findSites": "사이트 검색",
-    "findSitesLabel": "이름으로 사이트 검색",
-    "findIn": "{site} 검색",
-    "findInLabel": "{site} 다운로드 검색",
-    "recent": "최근",
-    "openSite": "{site} 열기",
-    "sitesHead": "{count, plural, other {사이트 #개}}, 다운로드 많은 순",
-    "sitesFound": "{count, plural, other {사이트 #개}} 중 {shown, number}개",
-    "noSite": "검색어 “{text}”에 맞는 사이트가 없습니다.",
-    "noSites": "‘완료’에 사이트별로 볼 항목이 없습니다.",
-    "siteLine": "{count, plural, other {다운로드 #개}} · 마지막: {when}",
-    "siteCount": "{count, plural, other {다운로드 #개}}",
-    "latestOn": "{day} {time}",
     "footer": "스크롤하면 다운로드가 더 표시됩니다 · 총 {count, number}개",
-    "footerAll": "총 {count, number}개",
-    "goDownloads": "‘다운로드’로 이동"
+    "footerAll": "총 {count, number}개"
   },
   "task": {
     "progress": "진행률",
@@ -763,6 +777,7 @@
     "answered": "옵션을 저장했습니다",
     "entriesAdded": "{count, plural, other {항목 #개를 추가했습니다}}",
     "retrying": "{count, plural, other {다운로드 #개를 다시 시도하는 중}}",
+    "stayed": "{count, plural, other {다운로드 #개는 그사이 변경되어 목록에 남아 있습니다}}",
     "signedIn": "{site}에 로그인했습니다",
     "profileSaved": "프로필을 저장했습니다",
     "addedPaused": "{count, plural, other {다운로드 #개를 일시 중지 상태로 추가했습니다}}",
@@ -773,6 +788,8 @@
     "notSaved": "저장되지 않음",
     "notSavedMany": "{count, plural, other {다운로드 #개를 저장하지 못했습니다}}",
     "notOpened": "열리지 않음",
+    "notTrashed": "일부 파일이 원래 위치에 남아 있습니다",
+    "noFiles": "여기에는 휴지통으로 이동할 파일이 없습니다",
     "addUnknown": "Arroxy에서 이 링크가 추가되었는지 확인할 수 없습니다. 다시 추가하기 전에 다운로드 목록을 확인하세요.",
     "profileGone": "선택한 프로필이 삭제되었습니다. 다른 프로필을 선택하세요."
   },
@@ -1234,7 +1251,18 @@
     "remove": {
       "title": "{count, plural, other {목록에서 다운로드 #개를 제거하시겠습니까?}}",
       "body": "{count, plural, other {파일은 현재 위치에 그대로 남습니다.}}",
-      "bodyFailed": "{count, plural, other {실패한 다운로드의 완료되지 않은 파일은 삭제됩니다. 완료된 파일은 현재 위치에 그대로 남습니다.}}"
+      "bodyFailed": "{count, plural, other {실패한 다운로드의 완료되지 않은 파일은 삭제됩니다. 완료된 파일은 현재 위치에 그대로 남습니다.}}",
+      "failed": "{count, plural, other {이 중 #건이 실패했습니다.}}"
+    },
+    "trash": {
+      "title": "{count, plural, =1 {이 다운로드의 파일을 휴지통으로 이동하시겠습니까?} other {다운로드 #개의 파일을 휴지통으로 이동하시겠습니까?}}",
+      "body": "다운로드는 목록에 그대로 남습니다."
+    },
+    "forGood": {
+      "title": "{count, plural, =1 {이 파일을 영구 삭제하시겠습니까?} other {이 파일 #개를 영구 삭제하시겠습니까?}}",
+      "body": "{count, plural, =1 {이 파일은 휴지통으로 이동할 수 없으므로 삭제하면 복구할 수 없습니다.} other {이 파일들은 휴지통으로 이동할 수 없으므로 삭제하면 복구할 수 없습니다.}}",
+      "moved": "{count, plural, other {다운로드 #개의 파일을 휴지통으로 이동했습니다.}}",
+      "more": "{count, plural, other {외 #개}}"
     },
     "never": "다시 묻지 않음",
     "neverHint": "설정 › 이 컴퓨터에서 이 질문을 다시 켤 수 있습니다."
@@ -1563,7 +1591,7 @@
       "removeKey": "Delete 키로 목록에서 다운로드를 제거하기 전",
       "removeKeyHint": "파일은 현재 위치에 그대로 남습니다.",
       "removeSeveral": "목록에서 여러 다운로드를 제거하기 전",
-      "removeSeveralHint": "파일은 현재 위치에 그대로 남습니다. “완료”의 “지우기”는 항상 먼저 묻습니다.",
+      "removeSeveralHint": "파일은 현재 위치에 그대로 남습니다. “완료된 항목 제거…”는 항상 먼저 묻습니다.",
       "vote": "투표를 보내기 전",
       "voteHint": "출시 예정 기능을 요청하거나 Arroxy가 내 언어를 지원하도록 요청하는 투표입니다.",
       "all": "모든 질문 다시 켜기",

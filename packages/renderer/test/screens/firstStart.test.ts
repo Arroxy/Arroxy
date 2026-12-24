@@ -61,7 +61,7 @@ test("a new user's first start walks language and look, downloads and while you 
   await p.getByRole("button", { name: "Next" }).click();
 
   await expect(p.getByRole("heading", { name: "You're set" })).toBeVisible();
-  // Done has nothing to press but its demonstration, which a person can't reach: its title takes focus.
+  // The last step has nothing to press but its demonstration, which a person can't reach: its title takes focus.
   await expect(p.getByRole("heading", { name: "You're set" })).toBeFocused();
   await expect(p.getByText("Everything you chose is in Settings.")).toBeVisible();
   await a11y("first start's You're set");

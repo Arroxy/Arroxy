@@ -4,9 +4,7 @@
   },
   "nav": {
     "queue": "Descargas",
-    "done": "Terminadas",
     "needYou": "{count, plural, one {# te necesita} many {# te necesitan} other {# te necesitan}}",
-    "finished": "{count, plural, one {# descarga terminada desde la última vez que miraste} many {# de descargas terminadas desde la última vez que miraste} other {# descargas terminadas desde la última vez que miraste}}",
     "counted": "{screen}, {count}",
     "profiles": "Perfiles",
     "signIns": "Sitios",
@@ -97,7 +95,7 @@
     "diagnosticsSent": "Estos datos de diagnóstico se envían con tu mensaje:",
     "diagnosticsNotSent": "«Incluir datos de diagnóstico» está desactivado, así que no se envía nada de esto. Es lo que se enviaría si lo activaras:",
     "recent": "Tus últimas descargas, sin sus títulos ni enlaces:",
-    "recentState": "{state, select, done {Finalizada} failed {Fallida} cancelled {Cancelada} held {En espera} asking {Esperando tu respuesta} other {En curso}}",
+    "recentState": "{state, select, done {Terminada} failed {Fallida} cancelled {Cancelada} held {En espera} asking {Esperando tu respuesta} other {En curso}}",
     "diagnosticsText": "Los datos de diagnóstico que llevaría un informe",
     "send": "Enviar",
     "sending": "Enviando…",
@@ -173,7 +171,7 @@
     "inTheApp": "Solo en la aplicación Arroxy de ese equipo",
     "downloadsComing": "Trayendo tus descargas…",
     "downloadsFailed": "No se pudieron traer tus descargas: {reason}.",
-    "cameFinished": "{count, plural, one {# descarga terminada está en Terminadas} many {# de descargas terminadas están en Terminadas} other {# descargas terminadas están en Terminadas}}",
+    "cameFinished": "{count, plural, one {# descarga terminada está en Descargas} many {# de descargas terminadas están en Descargas} other {# descargas terminadas están en Descargas}}",
     "cameUnfinished": "{count, plural, one {# descarga sin terminar está en pausa: haz clic en Reanudar para seguir} many {# de descargas sin terminar están en pausa: haz clic en Reanudar para seguir} other {# descargas sin terminar están en pausa: haz clic en Reanudar para seguir}}",
     "signInsComing": "Trayendo tus inicios de sesión…",
     "signInsFailed": "No se pudieron traer tus inicios de sesión: {reason}.",
@@ -344,7 +342,9 @@
     "filter": {
       "all": "Todas",
       "needsYou": "Te necesitan",
-      "inProgress": "En curso"
+      "inProgress": "En curso",
+      "finished": "Terminadas",
+      "cancelled": "Canceladas"
     },
     "group": {
       "needsYou": "Te necesitan",
@@ -352,13 +352,12 @@
       "inLine": "En cola",
       "paused": "En pausa"
     },
-    "toDone": "Ver descargas terminadas",
     "empty": {
       "all": "Pega un enlace arriba para descargarlo.",
-      "finished": "{count, plural, one {# descarga terminada. Está en Terminadas.} many {# de descargas terminadas. Están en Terminadas.} other {# descargas terminadas. Están en Terminadas.}}",
       "pasted": "Haz clic en Descargar para iniciar lo que pegaste.",
       "find": "Ninguna descarga coincide.",
-      "needsYou": "Ninguna descarga requiere tu atención."
+      "needsYou": "Ninguna descarga requiere tu atención.",
+      "chip": "No hay descargas aquí."
     },
     "selection": "Descargas seleccionadas",
     "selected": "{count, plural, one {# seleccionada} many {# seleccionadas} other {# seleccionadas}}",
@@ -397,46 +396,82 @@
     "retryLeavesWhy": "“{why}” ({count}).",
     "retryLeavesRest": "{count, plural, one {Una más: su fila dice por qué.} many {# más: sus filas dicen por qué.} other {# más: sus filas dicen por qué.}}",
     "choose": "Elegir",
-    "seeWhy": "Ver por qué"
+    "seeWhy": "Ver por qué",
+    "filters": "Filtros",
+    "filterSite": "Sitio",
+    "filterKind": "Tipo",
+    "filterEnded": "Fecha de fin",
+    "takeOff": "Quitar el filtro {name}",
+    "hidden": "{count, plural, one {Este filtro oculta # elemento que requiere tu atención} many {Este filtro oculta # de elementos que requieren tu atención} other {Este filtro oculta # elementos que requieren tu atención}}",
+    "view": "Mostrar como",
+    "viewAs": {
+      "cards": "Tarjetas",
+      "table": "Tabla"
+    },
+    "tableHint": {
+      "lead": "Hay espacio para la tabla.",
+      "text": "Muestra más descargas a la vez, con tamaño, velocidad y carpeta.",
+      "try": "Probar la tabla",
+      "close": "No volver a mostrar esto"
+    },
+    "sortFinished": "Orden de las descargas terminadas",
+    "more": "Más",
+    "clearFinished": "Quitar las terminadas…",
+    "clearAll": "Todas las descargas terminadas y canceladas.",
+    "unread": "Más abajo hay otras descargas terminadas que no están seleccionadas. Desplázate hacia abajo para cargarlas.",
+    "showAll": "Mostrar todo",
+    "finishedPart": "Terminadas y canceladas"
+  },
+  "table": {
+    "columns": "Columnas",
+    "reset": "Restablecer columnas",
+    "headKeys": "Alt con una tecla de flecha mueve la columna; Shift con una tecla de flecha cambia su ancho",
+    "name": "Nombre",
+    "type": "Tipo",
+    "status": "Estado",
+    "size": "Tamaño",
+    "speed": "Velocidad",
+    "left": "Tiempo restante",
+    "channel": "Canal",
+    "site": "Sitio",
+    "quality": "Calidad",
+    "added": "Agregada el",
+    "ended": "Terminada el",
+    "folder": "Carpeta",
+    "is": {
+      "finished": "Terminada",
+      "cancelled": "Cancelada"
+    }
   },
   "done": {
-    "label": "Terminadas",
     "result": {
       "not_found": "Faltan archivos",
       "offline": "Unidad no conectada",
       "deleted": "Archivos eliminados"
     },
-    "find": "Buscar en Terminadas",
-    "findLabel": "Buscar en Terminadas por título o enlace",
-    "filterUnit": "{count, plural, one {descarga} many {descargas} other {descargas}}",
-    "filter": {
-      "all": "Todas",
-      "done": "Finalizadas",
-      "cancelled": "Canceladas"
-    },
-    "spanLabel": "Fecha de fin",
+    "filterUnit": "{count, plural, one {elemento} many {de elementos} other {elementos}}",
     "span": {
       "any": "Cualquier fecha",
       "today": "Hoy",
       "week": "Últimos 7 días",
       "month": "Últimos 30 días"
     },
-    "sortLabel": "Ordenar por",
     "sort": {
       "ended": "Más recientes primero",
       "ended_oldest": "Más antiguas primero",
       "largest": "Más grandes primero",
-      "name": "Nombre"
+      "smallest": "Más pequeñas primero",
+      "name": "Nombre",
+      "name_back": "Nombre, de Z a A",
+      "added": "Agregadas hace menos tiempo primero",
+      "added_oldest": "Agregadas hace más tiempo primero"
     },
     "today": "Hoy",
     "yesterday": "Ayer",
     "images": "{count, plural, one {# imagen} many {# de imágenes} other {# imágenes}} · {size}",
-    "clear": "Borrar…",
-    "clearHint": "Quita de Terminadas lo que se muestra. Los archivos se conservan.",
     "clearWhat": "Solo las que se muestran: {what}.",
-    "clearAll": "Todo lo de Terminadas.",
     "scope": {
-      "done": "finalizadas",
+      "done": "terminadas",
       "cancelled": "canceladas",
       "today": "terminadas hoy",
       "week": "terminadas en los últimos 7 días",
@@ -444,32 +479,11 @@
       "text": "que coinciden con “{text}”",
       "site": "de {site}"
     },
-    "showAll": "Mostrar todo en Terminadas",
     "empty": {
-      "none": "Las descargas terminadas y canceladas aparecen aquí.",
-      "find": "Nada en Terminadas coincide.",
-      "refused": "Este núcleo no puede listar las descargas finalizadas. Actualiza Arroxy donde se ejecuta el núcleo."
+      "refused": "Este núcleo no puede listar las descargas terminadas. Actualiza Arroxy donde se ejecuta el núcleo."
     },
-    "browse": "Ver por sitio",
-    "pathLabel": "Navegando",
-    "sites": "Sitios",
-    "leave": "Volver a todas las descargas",
-    "findSites": "Buscar sitios",
-    "findSitesLabel": "Buscar sitios por nombre",
-    "findIn": "Buscar en {site}",
-    "findInLabel": "Buscar descargas de {site}",
-    "recent": "Recientes",
-    "openSite": "Abrir {site}",
-    "sitesHead": "{count, plural, one {# sitio} many {# de sitios} other {# sitios}}, primero los de más descargas",
-    "sitesFound": "{shown, number} de {count, plural, one {# sitio} many {# de sitios} other {# sitios}}",
-    "noSite": "Ningún sitio coincide con “{text}”.",
-    "noSites": "No hay nada en Terminadas para explorar por sitio.",
-    "siteLine": "{count, plural, one {# descarga} many {# de descargas} other {# descargas}} · última: {when}",
-    "siteCount": "{count, plural, one {# descarga} many {# de descargas} other {# descargas}}",
-    "latestOn": "{day}, {time}",
     "footer": "Aparecen más descargas al desplazarte · {count, number} en total",
-    "footerAll": "{count, number} en total",
-    "goDownloads": "Ir a Descargas"
+    "footerAll": "{count, number} en total"
   },
   "task": {
     "progress": "Progreso",
@@ -763,6 +777,7 @@
     "answered": "Opción guardada",
     "entriesAdded": "{count, plural, one {Se agregó # elemento} many {Se agregaron # de elementos} other {Se agregaron # elementos}}",
     "retrying": "{count, plural, one {Reintentando # descarga} many {Reintentando # de descargas} other {Reintentando # descargas}}",
+    "stayed": "{count, plural, one {# descarga cambió mientras tanto, así que se queda en la lista} many {# de descargas cambiaron mientras tanto, así que se quedan en la lista} other {# descargas cambiaron mientras tanto, así que se quedan en la lista}}",
     "signedIn": "Sesión iniciada en {site}",
     "profileSaved": "Perfil guardado",
     "addedPaused": "{count, plural, one {Se agregó # descarga, en pausa} many {Se agregaron # de descargas, en pausa} other {Se agregaron # descargas, en pausa}}",
@@ -773,6 +788,8 @@
     "notSaved": "No se guardó",
     "notSavedMany": "No se guardó para {count, plural, one {# descarga} many {# de descargas} other {# descargas}}",
     "notOpened": "No se abrió",
+    "notTrashed": "Algunos archivos siguen donde estaban",
+    "noFiles": "Aquí no hay archivos que mover a la papelera",
     "addUnknown": "Arroxy no pudo saber si estos enlaces se agregaron. Revisa tus descargas antes de volver a agregarlos.",
     "profileGone": "Se eliminó el perfil que elegiste. Elige otro."
   },
@@ -1234,7 +1251,18 @@
     "remove": {
       "title": "{count, plural, one {¿Quitar # descarga de la lista?} many {¿Quitar # de descargas de la lista?} other {¿Quitar # descargas de la lista?}}",
       "body": "{count, plural, one {Sus archivos se quedan donde están.} many {Sus archivos se quedan donde están.} other {Sus archivos se quedan donde están.}}",
-      "bodyFailed": "{count, plural, one {Se eliminan sus archivos incompletos.} many {Se eliminan los archivos incompletos de las descargas fallidas. Los archivos terminados se quedan donde están.} other {Se eliminan los archivos incompletos de las descargas fallidas. Los archivos terminados se quedan donde están.}}"
+      "bodyFailed": "{count, plural, one {Se eliminan sus archivos incompletos.} many {Se eliminan los archivos incompletos de las descargas fallidas. Los archivos terminados se quedan donde están.} other {Se eliminan los archivos incompletos de las descargas fallidas. Los archivos terminados se quedan donde están.}}",
+      "failed": "{count, plural, one {# de ellas falló.} many {# de ellas fallaron.} other {# de ellas fallaron.}}"
+    },
+    "trash": {
+      "title": "{count, plural, one {¿Mover los archivos de esta descarga a la papelera?} many {¿Mover los archivos de # de descargas a la papelera?} other {¿Mover los archivos de # descargas a la papelera?}}",
+      "body": "Las descargas se quedan en la lista."
+    },
+    "forGood": {
+      "title": "{count, plural, one {¿Eliminar permanentemente este archivo?} many {¿Eliminar permanentemente # de archivos?} other {¿Eliminar permanentemente estos # archivos?}}",
+      "body": "{count, plural, one {Este archivo no se puede mover a la papelera, así que no se podrá recuperar.} many {Estos archivos no se pueden mover a la papelera, así que no se podrán recuperar.} other {Estos archivos no se pueden mover a la papelera, así que no se podrán recuperar.}}",
+      "moved": "{count, plural, one {Los archivos de # descarga se movieron a la papelera.} many {Los archivos de # de descargas se movieron a la papelera.} other {Los archivos de # descargas se movieron a la papelera.}}",
+      "more": "{count, plural, one {y # más} many {y # más} other {y # más}}"
     },
     "never": "No volver a preguntar",
     "neverHint": "Puedes volver a activar la pregunta en Configuración › Este equipo."
@@ -1563,7 +1591,7 @@
       "removeKey": "Antes de quitar una descarga de la lista con la tecla Supr",
       "removeKeyHint": "Sus archivos se quedan donde están.",
       "removeSeveral": "Antes de quitar varias descargas de la lista",
-      "removeSeveralHint": "Sus archivos se quedan donde están. “Borrar” en Terminadas siempre pregunta antes.",
+      "removeSeveralHint": "Sus archivos se quedan donde están. “Quitar las terminadas…” siempre pregunta antes.",
       "vote": "Antes de enviar un voto",
       "voteHint": "Por una función futura o por tener Arroxy en tu idioma.",
       "all": "Volver a activar todas las preguntas",

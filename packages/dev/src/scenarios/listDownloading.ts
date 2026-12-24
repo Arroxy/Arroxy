@@ -1,11 +1,11 @@
 // A playlist of five with one download still running, stalled partway,
-// and the other four done: its rows in Downloading and in Done; and the same
+// and the other four done: its one row, in Downloading; and the same
 // with two still running, for what a list offers over several downloads.
 // Hand-written, modeled on a person's paste of a playlist whose site sends
 // one file slowly, as fullQueue.ts's stalled file.  Unstalling it lets it
 // finish, which empties the list's Downloading row.  The others are
 // stalled too and let go one at a time, each done before the next goes, so
-// they end in their playlist's order, as Done lists them, on every run; a
+// they end in their playlist's order, as Downloads lists them, on every run; a
 // slot for each while they do, so none waits behind a stalled one, then the
 // download limit back as it ships.
 

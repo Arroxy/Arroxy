@@ -427,6 +427,10 @@
     &:is([data-column="list"], [data-column="notices"]) {
       margin-inline: max(1rem, calc((100% - 60rem) / 2));
     }
+    /* A table takes the whole room, as it does without glass: its columns are laid out for that much. */
+    &[data-column="list"][data-table] {
+      margin-inline: 1rem;
+    }
     &[data-column="notices"] {
       margin-bottom: 0;
       overflow: hidden;

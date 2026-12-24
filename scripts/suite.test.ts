@@ -72,7 +72,7 @@ it("runs only the screens test files ARROXY_SCREENS names, and none with an empt
     }
   };
   const two = [
-    "packages/renderer/test/screens/done.test.ts",
+    "packages/renderer/test/screens/finished.test.ts",
     "packages/renderer/test/screens/queue.test.ts",
   ];
   expect((await screensOf(JSON.stringify(two))).files).toEqual(two);
@@ -87,7 +87,9 @@ it("runs only the screens test files ARROXY_SCREENS names, and none with an empt
 // `vitest related`) inherited it, so they saw only the stack's screens files.
 it("narrows only the run that reads ARROXY_SCREENS: a vitest its tests start sees every screens file", async () => {
   const was = process.env["ARROXY_SCREENS"];
-  process.env["ARROXY_SCREENS"] = JSON.stringify(["packages/renderer/test/screens/done.test.ts"]);
+  process.env["ARROXY_SCREENS"] = JSON.stringify([
+    "packages/renderer/test/screens/finished.test.ts",
+  ]);
   const screensOf = async () => {
     const vitest = await createVitest("test", { root, watch: false });
     try {

@@ -222,14 +222,14 @@ const asShown = (p: Page, data: string) =>
 
 // Until nothing in the window is on its way: no skeleton, spinner or bare
 // tile stands in for an answer or a thumbnail, and every picture is drawn.  A
-// list's tile has an icon and stays without one.
+// list's tile has an icon or its number and stays without one.
 export const settled = async (p: Page) => {
   await p.evaluate(() => document.fonts.ready);
   await p.waitForFunction(
     () =>
       ![
         ...document.querySelectorAll(
-          "[data-slot=skeleton], .animate-spin, [aria-hidden][style*=linear-gradient]:not(:has(img, svg))",
+          "[data-slot=skeleton], .animate-spin, [aria-hidden][style*=linear-gradient]:not(:has(img, svg, span))",
         ),
       ].some((e) => e.checkVisibility()) &&
       [...document.images].every((i) => i.complete && i.naturalWidth > 0),

@@ -1,7 +1,7 @@
 // One icon per verb, wherever the verb shows: an action's button, a row's
 // quick button and its ⋯ menu (DESIGN.md, Shapes).  Keyed by the action's
-// code; `copy_link` and `open_at_site` are the menu's own verbs, which carry
-// no call.
+// code; `copy_link`, `open_at_site` and `move_to_trash` are the menu's own
+// verbs, which the core's task actions don't name.
 import {
   ArrowRightLeft,
   AudioLines,
@@ -12,6 +12,7 @@ import {
   FileType,
   FolderOpen,
   Layers,
+  ListX,
   MessageSquare,
   MessageSquareWarning,
   Pause,
@@ -20,7 +21,7 @@ import {
   Scissors,
   ShieldBan,
   Star,
-  Trash,
+  Trash2,
   Volume2,
   Zap,
   type LucideIcon,
@@ -37,9 +38,11 @@ export const actionIcons: Readonly<Record<string, LucideIcon>> = {
   open_file: File,
   show_folder: FolderOpen,
   download_again: Download,
-  remove: Trash,
+  // Off the list, its files kept: only what takes files shows a bin.
+  remove: ListX,
   copy_link: Copy,
   open_at_site: ExternalLink,
+  move_to_trash: Trash2,
   send_feedback: MessageSquare,
   report_download: MessageSquareWarning,
   star_on_github: Star,

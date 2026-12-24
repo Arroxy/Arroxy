@@ -12,8 +12,8 @@ import { type Context, type Obj, type Scenario } from "../build.ts";
 
 // `count` downloads of the fixture site's items from `b<from>`, each an add
 // of its own.  In order, one at a time, each finished before the next is
-// added, they end in the order of their numbers, as Done lists them, on
-// every run; else all at once, for downloads Done never shows on screen.
+// added, they end in the order of their numbers, as Downloads lists them, on
+// every run; else all at once, for downloads the window never shows on screen.
 const finish = (ctx: Context, from: number, count: number, inOrder: boolean) =>
   Effect.forEach(
     Array.from({ length: count }, (_, i) => `b${String(from + i).padStart(3, "0")}`),
@@ -59,7 +59,7 @@ export const starAsked: Scenario = {
   daemon: () => ["--feedback-url", `http://${HOST}/feedback`],
   build: (ctx) =>
     Effect.gen(function* () {
-      // Done's window shows the 15 that end last; these 10 end below them,
+      // the window shows the 15 that end last; these 10 end below them,
       // so their order shows nowhere.
       const first = yield* finish(ctx, 1, 10, false);
       yield* ctx.call("edit", {

@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { useText } from "@/i18n";
-import { type Need, useStore } from "@/store";
+import { type Need, useStoreNow } from "@/store";
 import { type Unsaved, unsavedBy, useUnsavedText } from "./refused";
 
 /** What a picked path came to: what the caller made of it, or why the core didn't save it. */
@@ -54,7 +54,7 @@ const Ask = createContext<
  * so only the app's own chooser answers `unsaved`, which the caller says.
  */
 export function usePick(): Pick {
-  const s = useStore();
+  const now = useStoreNow();
   const x = useText();
   const ask = useContext(Ask);
   return async <T,>(
@@ -62,6 +62,7 @@ export function usePick(): Pick {
     title: string,
     { at, use }: { readonly at?: string; readonly use: (path: string) => Promise<Used<T>> },
   ): Promise<Used<T> | undefined> => {
+    const s = now();
     if (s.pick) {
       const paths = await s.pick(need, title, at).catch((e: unknown) => {
         s.toast({

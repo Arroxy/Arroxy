@@ -44,8 +44,8 @@ export const holdAsks = (t: Task): boolean => {
 /** A section of Downloads, which the core gives each task it shows. */
 export type Section = typeof TaskSection.strict.Type;
 /**
- * Downloads' sections in their display order, the contract's, but Done,
- * whose downloads leave Downloads for the Done screen.
+ * The sections of what is still to come, in their display order, the
+ * contract's; what is in `done` is the finished part, grouped by day.
  */
 export const sections: ReadonlyArray<Section> = TaskSection.strict.literals.filter(
   (g) => g !== "done",

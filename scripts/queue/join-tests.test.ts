@@ -18,7 +18,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 describe("the renderer's source-scanning tests a change calls for", () => {
   it("are the ones that read the source from disk, for a change to the renderer's source only, as they exist in the folder", () => {
     const scan = "packages/renderer/test/controls.test.ts";
-    expect(readingTests(root, ["packages/renderer/src/screens/done/DoneScreen.tsx"])).toContain(
+    expect(readingTests(root, ["packages/renderer/src/screens/queue/QueueScreen.tsx"])).toContain(
       scan,
     );
     expect(readingTests(root, ["packages/renderer/src/index.css"])).toContain(scan);
@@ -87,8 +87,10 @@ describe("the screens tests a join runs", () => {
   it("where vitest can't be loaded, are only the screens the branch changed", () => {
     const bare = mkdtempSync(join(tmpdir(), "join-tests-"));
     try {
-      expect(screensTests(bare, ["packages/renderer/test/screens/done.test.ts", "x.ts"])).toEqual({
-        run: ["packages/renderer/test/screens/done.test.ts"],
+      expect(
+        screensTests(bare, ["packages/renderer/test/screens/finished.test.ts", "x.ts"]),
+      ).toEqual({
+        run: ["packages/renderer/test/screens/finished.test.ts"],
         left: 0,
       });
     } finally {

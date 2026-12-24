@@ -74,6 +74,7 @@ import {
   useExploreState,
 } from "@/store";
 import { useGo } from "@/view/nav";
+import { showEverything } from "@/view/picked";
 import { activeProfileOf, profileName } from "@/view/profile";
 import { type Draft } from "@/view/choices";
 import { ProfileSwitcher, profileIcon } from "@/screens/profiles/ProfileSwitcher";
@@ -797,6 +798,7 @@ export function ExploreScreen() {
         shows: ["in_downloads"],
         from: "explore",
       });
+      if ((r?.added?.length ?? 0) > 0) showEverything();
       // The toolbar and its changes are another page's by now, or gone: a toast says instead that
       // the link is already in Downloads, which `shows` kept out of the add's own.
       if (shows.current !== address) {

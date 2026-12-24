@@ -1,4 +1,4 @@
-<!-- Translated from README.md at ee927de28653e6078708b16e8c3bf0fbe24e88e0. -->
+<!-- Translated from README.md at 00bfa868da418c39b5fd0c5bdab634e527f0f5ff. -->
 
 <div align="center">
 
@@ -119,7 +119,7 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
   <img src="nl/dolby-dark.webp" alt="Een concert waarbij Arroxy vraagt welke audio je wilt: sporen in Opus, AAC, Dolby Digital Plus en Dolby Digital">
   </p>
 
-- **Pas aan wat je al hebt gedownload.** Bij **Voltooid** vind je in het menu **…** van een video of nummer **Bijknippen**, **Audio extraheren** en **Converteren** (een video naar H.264, H.265 of AV1), die een kopie naast het bestand maken. Via hetzelfde menu kun je ook de luidheid gelijk maken, de container wijzigen, bijvoorbeeld van MKV naar MP4, of de sponsors uit een YouTube-video knippen. Dan verandert het bestand zelf en gaat het oude naar de prullenbak (op een Mac de prullenmand).
+- **Pas aan wat je al hebt gedownload.** Bij **Downloads** vind je in het menu **…** van een voltooide video of een voltooid nummer **Bijknippen**, **Audio extraheren** en **Converteren** (een video naar H.264, H.265 of AV1), die een kopie naast het bestand maken. Via hetzelfde menu kun je ook de luidheid gelijk maken, de container wijzigen, bijvoorbeeld van MKV naar MP4, of de sponsors uit een YouTube-video knippen. Dan verandert het bestand zelf en gaat het oude naar de prullenbak (op een Mac de prullenmand).
 
   In een terminal toont `arroxy result list` je bestanden, en deze opdracht maakt van een daarvan een kopie van één minuut: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
 
@@ -181,7 +181,7 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 
 - **Downloads die wachten en vanzelf verdergaan**: zodra de verbinding terug is, of zodra een video die nog niet uit is, verschijnt.
 - **Splits een download in hoofdstukken**, elk als eigen genummerd bestand, en bewaar desgewenst ook het hele bestand.
-- **Voltooid, per site**: blader per site door wat je hebt gedownload en download opnieuw wat je wilt.
+- **Alles in één lijst**: bij **Downloads** zie je wat bezig is, wat op jou wacht en, per dag, wat voltooid is. Filter op site, soort of tijd, of bekijk de lijst in een breed venster als tabel.
 - **Je eigen hulpprogramma's**: gebruik je eigen yt-dlp, gallery-dl of FFmpeg in plaats van de versies die Arroxy installeert.
 
   <p>
@@ -299,7 +299,9 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 <summary><strong>⏯ Downloads en bediening</strong></summary>
 
 - Pauzeren, hervatten, nu starten, terug in de rij zetten, opnieuw proberen en annuleren, of alle downloads in één keer pauzeren.
-- Selecteer er meerdere en doe er in één keer iets mee; zoek downloads en toon ze allemaal, alleen die op jou wachten of alleen die bezig zijn.
+- Zoek in je downloads en toon ze allemaal, of alleen de downloads die op jou wachten, die bezig zijn of die voltooid of geannuleerd zijn; filter op site, soort of einddatum.
+- Kaarten, of een tabel in een breed venster: kies de kolommen, verplaats ze, pas de breedte aan en sorteer op grootte, naam of datum.
+- Selecteer meerdere downloads en doe er in één keer iets mee.
 - Toevoegen zonder te starten.
 - De details van elke download: de bestanden, de keuzes (te wijzigen zolang de download wacht) en de stappen.
 - Hoelang het nog duurt, voor elke download apart en voor alles samen.
@@ -312,10 +314,11 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 </details>
 
 <details>
-<summary><strong>✅ Voltooid</strong></summary>
+<summary><strong>✅ Voltooide downloads</strong></summary>
 
-- Zoek in wat klaar is, sorteer het (nieuwste, oudste of grootste eerst, of op naam) en bekijk de downloads van vandaag of van de afgelopen 7 of 30 dagen.
-- Weergeven in map, openen, het pad of de link kopiëren, openen op de site, of de bestanden naar de prullenbak (op een Mac de prullenmand) verplaatsen.
+- Ze blijven bij **Downloads** staan, onder de dag waarop ze zijn voltooid.
+- Bekijk die van vandaag of van de afgelopen 7 of 30 dagen en sorteer ze: nieuwste, oudste of grootste eerst, of op naam.
+- Weergeven in map, openen, het pad of de link kopiëren, openen op de site, opnieuw downloaden, of de bestanden naar de prullenbak (op een Mac de prullenmand) verplaatsen.
 - Via het menu **…** van een voltooid bestand kun je het bijknippen, converteren of wijzigen.
 - Voltooide downloads kunnen na 5 seconden uit de lijst verdwijnen; de bestanden blijven staan.
 
@@ -459,7 +462,7 @@ Wil je een second opinion, upload het bestand dan naar [VirusTotal](https://www.
 
 ## <a id="use"></a>🚀 Gebruiken
 
-Plak in de app een link in het vak bij Downloads en druk op Enter. Arroxy toont de download in de wachtrij, vraagt het je als er iets te beslissen valt en verplaatst hem naar Voltooid als hij klaar is.
+Plak in de app een link in het vak bij Downloads en druk op Enter. Arroxy toont de download in de wachtrij, vraagt het je als er iets te beslissen valt en laat hem in de lijst staan als hij klaar is, onder de dag waarop hij is voltooid.
 
 <p>
 <img src="nl/downloads-dark.webp" alt="Downloads: het vak om links in te plakken, een afspeellijst die op jouw keuzes wacht, een afspeellijst van 60 video's waarvan er 14 klaar zijn, nog twee lopende downloads en twee in de rij">

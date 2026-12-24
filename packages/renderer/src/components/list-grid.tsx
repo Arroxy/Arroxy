@@ -12,7 +12,7 @@
 // a group of them, each a `ListSection` under a header of the screen's own,
 // which may hold buttons no listbox may; its rows are still one Tab stop,
 // and the keys move across the sections.
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { How, Row } from "@/view/selection";
 import { isRendered } from "@/lib/rendered";
 import { useArea, useCommand } from "@/commands/dispatch";
@@ -227,6 +227,7 @@ export function ListGrid({
   };
   const has = (key: string | undefined) => rows.some((r) => r.key === key);
   const current = has(focus) ? focus : (heir() ?? (has(start) ? start : rows[0]?.key));
+  const rowCtx = useMemo(() => ({ focus: current, kind, single }), [current, kind, single]);
   useEffect(() => {
     if (focus !== undefined && rows.some((r) => r.key === focus)) were.current = rows;
   }, [focus, rows]);
@@ -397,7 +398,7 @@ export function ListGrid({
         }
       }}
     >
-      <ListCtx.Provider value={{ focus: current, kind, single }}>{children}</ListCtx.Provider>
+      <ListCtx.Provider value={rowCtx}>{children}</ListCtx.Provider>
     </div>
   );
 }

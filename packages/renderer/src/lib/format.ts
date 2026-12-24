@@ -6,6 +6,7 @@ export { formatBytes } from "@arroxy/client/bytes";
 export {
   formatDateTime,
   formatDay,
+  formatDayTime,
   formatDue,
   formatLeft,
   formatPercent,

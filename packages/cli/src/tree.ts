@@ -2370,7 +2370,7 @@ const recordText = (
     const state = String(result["state"]);
     const words = stateWords(state);
     const images = typeof result["images"] === "number" ? `, ${result["images"]} images` : "";
-    // Beside an image count, the images' own bytes, as Done says them.
+    // Beside an image count, the images' own bytes, as Downloads says them.
     const bytes = typeof result["imagesSize"] === "number" ? result["imagesSize"] : result["size"];
     const size = typeof bytes === "number" ? `, ${formatBytes("en-US", bytes)}` : "";
     lines.push(

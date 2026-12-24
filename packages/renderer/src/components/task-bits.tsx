@@ -14,12 +14,12 @@ import {
   Search,
   SearchCheck,
 } from "lucide-react";
-import { type Task, useStore } from "@/store";
+import { type Task, useStoreNow } from "@/store";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { type Status, statusText, type Tone } from "@/view/task";
 
-const toneIcon: Record<Tone, typeof Download> = {
+export const toneIcon: Record<Tone, typeof Download> = {
   running: Download,
   lookingUp: Search,
   person: Hand,
@@ -60,7 +60,7 @@ export function useStatusText() {
  * change asks again; a picture once shown is kept for the window's life.
  */
 export function useThumbnail(t: Task): string | undefined {
-  const s = useStore();
+  const { thumbnail } = useStoreNow()();
   const [url, setUrl] = useState<{ of: string; url: string }>();
   const item = t.item;
   const key = item ? `${item.site} ${item.id}` : "";
@@ -70,14 +70,14 @@ export function useThumbnail(t: Task): string | undefined {
   useEffect(() => {
     if (!item || shown) return;
     let live = true;
-    void s.thumbnail(item).then((u) => {
+    void thumbnail(item).then((u) => {
       if (live && u) setUrl({ of: key, url: u });
     });
     return () => {
       live = false;
     };
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `item`, `cue` for the task's changes
-  }, [key, cue, s.thumbnail]);
+  }, [key, cue, thumbnail]);
   return shown;
 }
 
@@ -85,13 +85,16 @@ export function useThumbnail(t: Task): string | undefined {
 // the core has none, and in its bottom end corner a list's count of
 // entries or how long the item runs, picture or not. The end corner, as a
 // row's checkbox covers the start. `length={false}` leaves the length out
-// where the words beside it say it.
+// where the words beside it say it, and a `small` tile has no room for it.
 export function Thumb({
   t,
+  small = false,
   className,
-  length = true,
+  length = !small,
 }: {
   t: Task;
+  /** Too small for a list's icon and its number: the number alone, over all of it. */
+  small?: boolean;
   className?: string;
   length?: boolean;
 }) {
@@ -100,14 +103,25 @@ export function Thumb({
   const id = t.item?.id ?? t.ref.id;
   const hue = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
   const list = t.summary?.list !== undefined;
+  const total = t.summary?.list?.total;
   const kind = t.resolved.kind?.value;
-  const Icon = list ? ListVideo : kind === "audio" ? Music : kind === "images" ? ImageIcon : null;
+  const Icon =
+    small && total
+      ? null
+      : list
+        ? ListVideo
+        : kind === "audio"
+          ? Music
+          : kind === "images"
+            ? ImageIcon
+            : null;
   return (
     <div
       className={cn(
         "relative grid shrink-0 place-items-center overflow-hidden rounded-md",
         className,
       )}
+      data-picture
       style={{
         background: `linear-gradient(135deg, oklch(0.62 0.11 ${hue}), oklch(0.4 0.08 ${hue + 40}))`,
       }}
@@ -122,9 +136,16 @@ export function Thumb({
           className="absolute inset-0 size-full object-cover"
         />
       ) : null}
-      {list && t.summary?.list?.total ? (
-        <span className="absolute end-0.5 bottom-0.5 rounded-sm bg-black/70 px-1 text-2xs text-white tabular-nums">
-          {x.number(t.summary.list.total)}
+      {total ? (
+        <span
+          className={cn(
+            "absolute text-2xs text-white tabular-nums",
+            small
+              ? "inset-0 grid place-items-center bg-black/50"
+              : "end-0.5 bottom-0.5 rounded-sm bg-black/70 px-1",
+          )}
+        >
+          {x.number(total)}
         </span>
       ) : length && !list && t.summary?.duration ? (
         // Narrower than the count's, so an hour's length clears a row's checkbox.

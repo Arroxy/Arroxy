@@ -4,9 +4,7 @@
   },
   "nav": {
     "queue": "Téléchargements",
-    "done": "Terminés",
     "needYou": "{count, plural, one {# a besoin de vous} many {# ont besoin de vous} other {# ont besoin de vous}}",
-    "finished": "{count, plural, one {# téléchargement terminé depuis votre dernier passage} many {# de téléchargements terminés depuis votre dernier passage} other {# téléchargements terminés depuis votre dernier passage}}",
     "counted": "{screen}, {count}",
     "profiles": "Profils",
     "signIns": "Sites",
@@ -173,7 +171,7 @@
     "inTheApp": "Seulement dans l’application Arroxy sur cet ordinateur-là",
     "downloadsComing": "Importation de vos téléchargements…",
     "downloadsFailed": "Vos téléchargements n’ont pas pu être importés : {reason}.",
-    "cameFinished": "{count, plural, one {# téléchargement terminé est dans « Terminés »} many {# de téléchargements terminés sont dans « Terminés »} other {# téléchargements terminés sont dans « Terminés »}}",
+    "cameFinished": "{count, plural, one {# téléchargement terminé se trouve dans Téléchargements} many {# de téléchargements terminés se trouvent dans Téléchargements} other {# téléchargements terminés se trouvent dans Téléchargements}}",
     "cameUnfinished": "{count, plural, one {# téléchargement inachevé est en pause : appuyez sur Reprendre pour continuer} many {# de téléchargements inachevés sont en pause : appuyez sur Reprendre pour continuer} other {# téléchargements inachevés sont en pause : appuyez sur Reprendre pour continuer}}",
     "signInsComing": "Importation de vos connexions…",
     "signInsFailed": "Vos connexions n’ont pas pu être importées : {reason}.",
@@ -344,7 +342,9 @@
     "filter": {
       "all": "Tous",
       "needsYou": "Action requise",
-      "inProgress": "En cours"
+      "inProgress": "En cours",
+      "finished": "Terminés",
+      "cancelled": "Annulés"
     },
     "group": {
       "needsYou": "Action requise",
@@ -352,13 +352,12 @@
       "inLine": "En file d'attente",
       "paused": "En pause"
     },
-    "toDone": "Voir les téléchargements terminés",
     "empty": {
       "all": "Collez un lien ci-dessus pour le télécharger.",
-      "finished": "{count, plural, one {# téléchargement terminé. Il est dans Terminés.} many {# de téléchargements terminés. Ils sont dans Terminés.} other {# téléchargements terminés. Ils sont dans Terminés.}}",
       "pasted": "Cliquez sur Télécharger pour lancer ce que vous avez collé.",
       "find": "Aucun téléchargement ne correspond.",
-      "needsYou": "Aucun téléchargement ne nécessite votre intervention."
+      "needsYou": "Aucun téléchargement ne nécessite votre intervention.",
+      "chip": "Aucun téléchargement ici."
     },
     "selection": "Téléchargements sélectionnés",
     "selected": "{count, plural, one {# sélectionné} many {# sélectionnés} other {# sélectionnés}}",
@@ -397,46 +396,82 @@
     "retryLeavesWhy": "« {why} » ({count}).",
     "retryLeavesRest": "{count, plural, =1 {Un autre : sa ligne indique pourquoi.} one {# autre : sa ligne indique pourquoi.} many {# autres : leurs lignes indiquent pourquoi.} other {# autres : leurs lignes indiquent pourquoi.}}",
     "choose": "Choisir",
-    "seeWhy": "Voir pourquoi"
+    "seeWhy": "Voir pourquoi",
+    "filters": "Filtres",
+    "filterSite": "Site",
+    "filterKind": "Type",
+    "filterEnded": "Date de fin",
+    "takeOff": "Retirer le filtre « {name} »",
+    "hidden": "{count, plural, one {Ce filtre masque # élément qui nécessite votre intervention} many {Ce filtre masque # d'éléments qui nécessitent votre intervention} other {Ce filtre masque # éléments qui nécessitent votre intervention}}",
+    "view": "Affichage",
+    "viewAs": {
+      "cards": "Cartes",
+      "table": "Tableau"
+    },
+    "tableHint": {
+      "lead": "Vous avez assez de place pour le tableau.",
+      "text": "Il affiche plus de téléchargements à la fois, avec la taille, la vitesse et le dossier.",
+      "try": "Essayer le tableau",
+      "close": "Ne plus afficher"
+    },
+    "sortFinished": "Ordre des téléchargements terminés",
+    "more": "Plus d'actions",
+    "clearFinished": "Retirer les téléchargements terminés…",
+    "clearAll": "Tous les téléchargements terminés et annulés.",
+    "unread": "D'autres téléchargements terminés, plus bas, ne sont pas sélectionnés. Faites défiler vers le bas pour les charger.",
+    "showAll": "Tout afficher",
+    "finishedPart": "Terminés et annulés"
+  },
+  "table": {
+    "columns": "Colonnes",
+    "reset": "Réinitialiser les colonnes",
+    "headKeys": "Alt et une touche fléchée déplacent la colonne, Maj et une touche fléchée la redimensionnent",
+    "name": "Nom",
+    "type": "Type",
+    "status": "État",
+    "size": "Taille",
+    "speed": "Vitesse",
+    "left": "Temps restant",
+    "channel": "Chaîne",
+    "site": "Site",
+    "quality": "Qualité",
+    "added": "Ajouté le",
+    "ended": "Terminé le",
+    "folder": "Dossier",
+    "is": {
+      "finished": "Terminé",
+      "cancelled": "Annulé"
+    }
   },
   "done": {
-    "label": "Terminés",
     "result": {
       "not_found": "Fichiers introuvables",
       "offline": "Disque non connecté",
       "deleted": "Fichiers supprimés"
     },
-    "find": "Recherche (Terminés)",
-    "findLabel": "Rechercher dans « Terminés » par titre ou lien",
-    "filterUnit": "{count, plural, one {téléchargement} many {téléchargements} other {téléchargements}}",
-    "filter": {
-      "all": "Tous",
-      "done": "Réussis",
-      "cancelled": "Annulés"
-    },
-    "spanLabel": "Date de fin",
+    "filterUnit": "{count, plural, one {élément} many {d'éléments} other {éléments}}",
     "span": {
       "any": "Toutes les dates",
       "today": "Aujourd'hui",
       "week": "7 derniers jours",
       "month": "30 derniers jours"
     },
-    "sortLabel": "Trier par",
     "sort": {
       "ended": "Plus récents d'abord",
       "ended_oldest": "Plus anciens d'abord",
       "largest": "Plus lourds d'abord",
-      "name": "Nom"
+      "smallest": "Plus légers d'abord",
+      "name": "Nom",
+      "name_back": "Nom, de Z à A",
+      "added": "Derniers ajoutés d'abord",
+      "added_oldest": "Premiers ajoutés d'abord"
     },
     "today": "Aujourd'hui",
     "yesterday": "Hier",
     "images": "{count, plural, one {# image} many {# d’images} other {# images}} · {size}",
-    "clear": "Effacer…",
-    "clearHint": "Retirer de Terminés les éléments affichés. Les fichiers restent sur le disque.",
     "clearWhat": "Uniquement les éléments affichés : {what}.",
-    "clearAll": "Tout le contenu de « Terminés ».",
     "scope": {
-      "done": "réussis",
+      "done": "terminés",
       "cancelled": "annulés",
       "today": "terminés aujourd'hui",
       "week": "terminés ces 7 derniers jours",
@@ -444,32 +479,11 @@
       "text": "correspondant à « {text} »",
       "site": "du site {site}"
     },
-    "showAll": "Tout afficher dans « Terminés »",
     "empty": {
-      "none": "Les téléchargements terminés et annulés s'affichent ici.",
-      "find": "Rien dans « Terminés » ne correspond.",
       "refused": "Ce moteur ne peut pas lister les téléchargements terminés. Mettez à jour Arroxy là où le moteur s'exécute."
     },
-    "browse": "Parcourir par site",
-    "pathLabel": "Navigation",
-    "sites": "Sites",
-    "leave": "Retour à tous les téléchargements",
-    "findSites": "Rechercher des sites",
-    "findSitesLabel": "Rechercher des sites par nom",
-    "findIn": "Rechercher dans {site}",
-    "findInLabel": "Rechercher les téléchargements du site {site}",
-    "recent": "Récents",
-    "openSite": "Ouvrir {site}",
-    "sitesHead": "{count, plural, one {# site} many {# de sites} other {# sites}}, par nombre de téléchargements décroissant",
-    "sitesFound": "{shown, number} sur {count, plural, one {# site} many {# de sites} other {# sites}}",
-    "noSite": "Aucun site ne correspond à « {text} ».",
-    "noSites": "Rien à parcourir par site dans « Terminés ».",
-    "siteLine": "{count, plural, one {# téléchargement} many {# de téléchargements} other {# téléchargements}} · dernier : {when}",
-    "siteCount": "{count, plural, one {# téléchargement} many {# de téléchargements} other {# téléchargements}}",
-    "latestOn": "{day} à {time}",
     "footer": "D'autres téléchargements s'affichent quand vous faites défiler la liste · {count, number} au total",
-    "footerAll": "{count, number} au total",
-    "goDownloads": "Aller à « Téléchargements »"
+    "footerAll": "{count, number} au total"
   },
   "task": {
     "progress": "Progression",
@@ -763,6 +777,7 @@
     "answered": "Option enregistrée",
     "entriesAdded": "{count, plural, one {# élément ajouté} many {# d'éléments ajoutés} other {# éléments ajoutés}}",
     "retrying": "{count, plural, one {# téléchargement relancé} many {# de téléchargements relancés} other {# téléchargements relancés}}",
+    "stayed": "{count, plural, one {# téléchargement a changé entre-temps et reste donc dans la liste} many {# de téléchargements ont changé entre-temps et restent donc dans la liste} other {# téléchargements ont changé entre-temps et restent donc dans la liste}}",
     "signedIn": "Connecté à {site}",
     "profileSaved": "Profil enregistré",
     "addedPaused": "{count, plural, one {# téléchargement ajouté, en pause} many {# de téléchargements ajoutés, en pause} other {# téléchargements ajoutés, en pause}}",
@@ -773,6 +788,8 @@
     "notSaved": "Non enregistré",
     "notSavedMany": "Non enregistré pour {count, plural, one {# téléchargement} many {# de téléchargements} other {# téléchargements}}",
     "notOpened": "Non ouvert",
+    "notTrashed": "Certains fichiers sont toujours là",
+    "noFiles": "Aucun fichier à mettre à la corbeille ici",
     "addUnknown": "Arroxy n'a pas pu déterminer si ces liens ont été ajoutés. Vérifiez vos téléchargements avant de les ajouter à nouveau.",
     "profileGone": "Le profil que vous avez choisi a été supprimé. Choisissez-en un autre."
   },
@@ -1234,7 +1251,18 @@
     "remove": {
       "title": "{count, plural, one {Retirer # téléchargement de la liste ?} many {Retirer # de téléchargements de la liste ?} other {Retirer # téléchargements de la liste ?}}",
       "body": "{count, plural, =1 {Ses fichiers restent là où ils sont.} one {Leurs fichiers restent là où ils sont.} many {Leurs fichiers restent là où ils sont.} other {Leurs fichiers restent là où ils sont.}}",
-      "bodyFailed": "{count, plural, =1 {Ses fichiers incomplets sont supprimés.} one {Les fichiers incomplets des téléchargements en échec sont supprimés. Les fichiers terminés restent là où ils sont.} many {Les fichiers incomplets des téléchargements en échec sont supprimés. Les fichiers terminés restent là où ils sont.} other {Les fichiers incomplets des téléchargements en échec sont supprimés. Les fichiers terminés restent là où ils sont.}}"
+      "bodyFailed": "{count, plural, =1 {Ses fichiers incomplets sont supprimés.} one {Les fichiers incomplets des téléchargements en échec sont supprimés. Les fichiers terminés restent là où ils sont.} many {Les fichiers incomplets des téléchargements en échec sont supprimés. Les fichiers terminés restent là où ils sont.} other {Les fichiers incomplets des téléchargements en échec sont supprimés. Les fichiers terminés restent là où ils sont.}}",
+      "failed": "{count, plural, one {# d'entre eux a échoué.} many {# d'entre eux ont échoué.} other {# d'entre eux ont échoué.}}"
+    },
+    "trash": {
+      "title": "{count, plural, =1 {Mettre les fichiers de ce téléchargement à la corbeille ?} one {Mettre les fichiers de # téléchargement à la corbeille ?} many {Mettre les fichiers de # de téléchargements à la corbeille ?} other {Mettre les fichiers de # téléchargements à la corbeille ?}}",
+      "body": "Les téléchargements restent dans la liste."
+    },
+    "forGood": {
+      "title": "{count, plural, =1 {Supprimer définitivement ce fichier ?} one {Supprimer définitivement # fichier ?} many {Supprimer définitivement # de fichiers ?} other {Supprimer définitivement ces # fichiers ?}}",
+      "body": "{count, plural, =1 {Ce fichier ne peut pas être mis à la corbeille et ne pourra donc pas être récupéré.} one {Ces fichiers ne peuvent pas être mis à la corbeille et ne pourront donc pas être récupérés.} many {Ces fichiers ne peuvent pas être mis à la corbeille et ne pourront donc pas être récupérés.} other {Ces fichiers ne peuvent pas être mis à la corbeille et ne pourront donc pas être récupérés.}}",
+      "moved": "{count, plural, one {Les fichiers de # téléchargement ont été mis à la corbeille.} many {Les fichiers de # de téléchargements ont été mis à la corbeille.} other {Les fichiers de # téléchargements ont été mis à la corbeille.}}",
+      "more": "{count, plural, one {et # autre} many {et # autres} other {et # autres}}"
     },
     "never": "Ne plus demander",
     "neverHint": "Vous pouvez réactiver la question dans Paramètres › Cet ordinateur."
@@ -1563,7 +1591,7 @@
       "removeKey": "Avant de retirer un téléchargement de la liste avec la touche Suppr",
       "removeKeyHint": "Ses fichiers restent là où ils sont.",
       "removeSeveral": "Avant de retirer plusieurs téléchargements de la liste",
-      "removeSeveralHint": "Leurs fichiers restent là où ils sont. « Effacer » dans « Terminés » demande toujours confirmation.",
+      "removeSeveralHint": "Leurs fichiers restent là où ils sont. « Retirer les téléchargements terminés… » demande toujours confirmation.",
       "vote": "Avant d'envoyer un vote",
       "voteHint": "Pour une fonctionnalité à venir ou pour Arroxy dans votre langue.",
       "all": "Réactiver toutes les questions",

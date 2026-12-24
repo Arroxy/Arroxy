@@ -1228,7 +1228,8 @@ export const settingKeyMessages = {
   "slots.upload": "How many torrents seed at once",
   connections: "Download connections: pieces of one file fetched at once",
   start_at_login: "Start Arroxy at login",
-  remove_done: "Remove finished downloads from Done 5 seconds after they finish",
+  remove_done:
+    "Remove finished downloads from Downloads 5 seconds after they finish; their files stay",
   related_videos: "List the videos a site relates to a video on its page: a watch page's rows",
   incoming_port: "The port torrents listen on",
   usage_reports: `Send anonymous usage reports. ${usageReportsSend}`,

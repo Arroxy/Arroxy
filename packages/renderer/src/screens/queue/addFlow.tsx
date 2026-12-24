@@ -38,6 +38,7 @@ import { pasteActions, pasteFigures, pasteIsOne, usePasteOptions } from "@/view/
 import { usePasteTasks } from "@/view/pasteTasks";
 import { isSizeAsk, type Size, sizeSkipped } from "@/view/size";
 import { againFills, inDownloadsOf } from "@/view/again";
+import { showEverything } from "@/view/picked";
 import { startedAny } from "@/view/started";
 import { inputText, titleOf } from "@/view/task";
 import {
@@ -1305,6 +1306,8 @@ export function AddFlowProvider({
           sizeSkipped(reports[i]) === undefined &&
           startedAny(reports[i]),
       );
+      // What was just added is never hidden from whoever added it.
+      if (done.length > 0) showEverything();
       // A call that failed otherwise has no lines to give: it says why alone.
       const lines = [
         ...refusals.flatMap((w) => ("lines" in w ? w.lines : [])),

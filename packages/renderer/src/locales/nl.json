@@ -4,9 +4,7 @@
   },
   "nav": {
     "queue": "Downloads",
-    "done": "Voltooid",
     "needYou": "{count, plural, one {# heeft je nodig} other {# hebben je nodig}}",
-    "finished": "{count, plural, one {# download voltooid sinds je vorige bezoek} other {# downloads voltooid sinds je vorige bezoek}}",
     "counted": "{screen}, {count}",
     "profiles": "Profielen",
     "signIns": "Sites",
@@ -173,7 +171,7 @@
     "inTheApp": "Alleen in de Arroxy-app op die computer",
     "downloadsComing": "Je downloads worden overgezet…",
     "downloadsFailed": "Je downloads konden niet worden overgezet: {reason}.",
-    "cameFinished": "{count, plural, one {# voltooide download staat in Voltooid} other {# voltooide downloads staan in Voltooid}}",
+    "cameFinished": "{count, plural, one {# voltooide download staat in Downloads} other {# voltooide downloads staan in Downloads}}",
     "cameUnfinished": "{count, plural, one {# onvoltooide download is gepauzeerd: druk op Hervatten om verder te gaan} other {# onvoltooide downloads zijn gepauzeerd: druk op Hervatten om verder te gaan}}",
     "signInsComing": "Je aanmeldingen worden overgezet…",
     "signInsFailed": "Je aanmeldingen konden niet worden overgezet: {reason}.",
@@ -344,7 +342,9 @@
     "filter": {
       "all": "Alle",
       "needsYou": "Wacht op jou",
-      "inProgress": "Bezig"
+      "inProgress": "Bezig",
+      "finished": "Voltooid",
+      "cancelled": "Geannuleerd"
     },
     "group": {
       "needsYou": "Wacht op jou",
@@ -352,13 +352,12 @@
       "inLine": "In de rij",
       "paused": "Gepauzeerd"
     },
-    "toDone": "Voltooide downloads bekijken",
     "empty": {
       "all": "Plak hierboven een link om die te downloaden.",
-      "finished": "{count, plural, one {# download is klaar. Je vindt hem in Voltooid.} other {# downloads zijn klaar. Je vindt ze in Voltooid.}}",
       "pasted": "Klik op Downloaden om de geplakte links te downloaden.",
       "find": "Geen downloads gevonden.",
-      "needsYou": "Geen enkele download vereist je aandacht."
+      "needsYou": "Geen enkele download vereist je aandacht.",
+      "chip": "Hier staan geen downloads."
     },
     "selection": "Geselecteerde downloads",
     "selected": "{count, plural, one {# geselecteerd} other {# geselecteerd}}",
@@ -397,44 +396,80 @@
     "retryLeavesWhy": "“{why}” ({count}).",
     "retryLeavesRest": "{count, plural, one {Nog één: de rij zegt waarom.} other {Nog #: hun rijen zeggen waarom.}}",
     "choose": "Kiezen",
-    "seeWhy": "Reden bekijken"
+    "seeWhy": "Reden bekijken",
+    "filters": "Filters",
+    "filterSite": "Site",
+    "filterKind": "Soort",
+    "filterEnded": "Beëindigd",
+    "takeOff": "Niet meer filteren op “{name}”",
+    "hidden": "{count, plural, one {Dit filter verbergt # item dat op jou wacht} other {Dit filter verbergt # items die op jou wachten}}",
+    "view": "Weergave",
+    "viewAs": {
+      "cards": "Kaarten",
+      "table": "Tabel"
+    },
+    "tableHint": {
+      "lead": "Je hebt genoeg ruimte voor de tabel.",
+      "text": "Die toont meer downloads tegelijk, met grootte, snelheid en map.",
+      "try": "Tabel proberen",
+      "close": "Niet meer tonen"
+    },
+    "sortFinished": "Volgorde van voltooide downloads",
+    "more": "Meer acties",
+    "clearFinished": "Voltooide downloads uit de lijst verwijderen…",
+    "clearAll": "Alle voltooide en geannuleerde downloads.",
+    "unread": "Verder naar beneden staan meer voltooide downloads die niet zijn geselecteerd. Scrol omlaag om ze te laden.",
+    "showAll": "Alles tonen",
+    "finishedPart": "Voltooid en geannuleerd"
+  },
+  "table": {
+    "columns": "Kolommen",
+    "reset": "Kolommen herstellen",
+    "headKeys": "Alt met een pijltoets verplaatst de kolom, Shift met een pijltoets wijzigt de breedte",
+    "name": "Naam",
+    "type": "Soort",
+    "status": "Status",
+    "size": "Grootte",
+    "speed": "Snelheid",
+    "left": "Resterende tijd",
+    "channel": "Kanaal",
+    "site": "Site",
+    "quality": "Kwaliteit",
+    "added": "Toegevoegd op",
+    "ended": "Voltooid op",
+    "folder": "Map",
+    "is": {
+      "finished": "Voltooid",
+      "cancelled": "Geannuleerd"
+    }
   },
   "done": {
-    "label": "Voltooid",
     "result": {
       "not_found": "Bestanden ontbreken",
       "offline": "Schijf niet verbonden",
       "deleted": "Bestanden verwijderd"
     },
-    "find": "Zoeken in Voltooid",
-    "findLabel": "Zoeken in Voltooid op titel of link",
-    "filterUnit": "{count, plural, one {download} other {downloads}}",
-    "filter": {
-      "all": "Alle",
-      "done": "Voltooid",
-      "cancelled": "Geannuleerd"
-    },
-    "spanLabel": "Beëindigd",
+    "filterUnit": "{count, plural, one {item} other {items}}",
     "span": {
       "any": "Altijd",
       "today": "Vandaag",
       "week": "Afgelopen 7 dagen",
       "month": "Afgelopen 30 dagen"
     },
-    "sortLabel": "Sorteren op",
     "sort": {
       "ended": "Nieuwste eerst",
       "ended_oldest": "Oudste eerst",
       "largest": "Grootste eerst",
-      "name": "Naam"
+      "smallest": "Kleinste eerst",
+      "name": "Naam",
+      "name_back": "Naam, van Z naar A",
+      "added": "Toegevoegd, nieuwste eerst",
+      "added_oldest": "Toegevoegd, oudste eerst"
     },
     "today": "Vandaag",
     "yesterday": "Gisteren",
     "images": "{count, plural, one {# afbeelding} other {# afbeeldingen}} · {size}",
-    "clear": "Wissen…",
-    "clearHint": "Verwijdert wat hier staat uit Voltooid. Bestanden blijven staan.",
     "clearWhat": "Alleen wat hier staat: {what}.",
-    "clearAll": "Alles in Voltooid.",
     "scope": {
       "done": "voltooid",
       "cancelled": "geannuleerd",
@@ -444,32 +479,11 @@
       "text": "overeenkomend met “{text}”",
       "site": "van {site}"
     },
-    "showAll": "Alles in Voltooid tonen",
     "empty": {
-      "none": "Voltooide en geannuleerde downloads verschijnen hier.",
-      "find": "Niets in Voltooid komt overeen.",
       "refused": "Deze kern kan geen voltooide downloads weergeven. Werk Arroxy bij waar de kern draait."
     },
-    "browse": "Bladeren per site",
-    "pathLabel": "Bladeren",
-    "sites": "Sites",
-    "leave": "Terug naar alle downloads",
-    "findSites": "Zoeken in sites",
-    "findSitesLabel": "Sites zoeken op naam",
-    "findIn": "Zoeken in {site}",
-    "findInLabel": "Downloads van {site} zoeken",
-    "recent": "Recent",
-    "openSite": "{site} openen",
-    "sitesHead": "{count, plural, one {# site} other {# sites}}, meeste downloads eerst",
-    "sitesFound": "{shown, number} van {count, plural, one {# site} other {# sites}}",
-    "noSite": "Geen site komt overeen met “{text}”.",
-    "noSites": "Niets in Voltooid om per site te bekijken.",
-    "siteLine": "{count, plural, one {# download} other {# downloads}} · laatste: {when}",
-    "siteCount": "{count, plural, one {# download} other {# downloads}}",
-    "latestOn": "{day}, {time}",
     "footer": "Meer downloads verschijnen als je scrolt · {count, number} in totaal",
-    "footerAll": "{count, number} in totaal",
-    "goDownloads": "Naar Downloads"
+    "footerAll": "{count, number} in totaal"
   },
   "task": {
     "progress": "Voortgang",
@@ -763,6 +777,7 @@
     "answered": "Keuze opgeslagen",
     "entriesAdded": "{count, plural, one {# item toegevoegd} other {# items toegevoegd}}",
     "retrying": "{count, plural, one {# download wordt opnieuw geprobeerd} other {# downloads worden opnieuw geprobeerd}}",
+    "stayed": "{count, plural, one {# download is intussen gewijzigd en blijft daarom in de lijst} other {# downloads zijn intussen gewijzigd en blijven daarom in de lijst}}",
     "signedIn": "Aangemeld bij {site}",
     "profileSaved": "Profiel opgeslagen",
     "addedPaused": "{count, plural, one {# download toegevoegd, gepauzeerd} other {# downloads toegevoegd, gepauzeerd}}",
@@ -773,6 +788,8 @@
     "notSaved": "Niet opgeslagen",
     "notSavedMany": "Niet opgeslagen voor {count, plural, one {# download} other {# downloads}}",
     "notOpened": "Niet geopend",
+    "notTrashed": "Sommige bestanden staan er nog",
+    "noFiles": "Geen bestanden hier om naar de prullenbak te verplaatsen",
     "addUnknown": "Arroxy kon niet nagaan of deze links zijn toegevoegd. Controleer je downloads voordat je ze opnieuw toevoegt.",
     "profileGone": "Het profiel dat je hebt gekozen, is verwijderd. Kies een ander profiel."
   },
@@ -1234,7 +1251,18 @@
     "remove": {
       "title": "{count, plural, one {# download uit de lijst verwijderen?} other {# downloads uit de lijst verwijderen?}}",
       "body": "{count, plural, one {De bestanden blijven waar ze zijn.} other {Hun bestanden blijven waar ze zijn.}}",
-      "bodyFailed": "{count, plural, one {De onvoltooide bestanden worden verwijderd.} other {Onvoltooide bestanden van mislukte downloads worden verwijderd. Voltooide bestanden blijven waar ze zijn.}}"
+      "bodyFailed": "{count, plural, one {De onvoltooide bestanden worden verwijderd.} other {Onvoltooide bestanden van mislukte downloads worden verwijderd. Voltooide bestanden blijven waar ze zijn.}}",
+      "failed": "{count, plural, one {# ervan is mislukt.} other {# ervan zijn mislukt.}}"
+    },
+    "trash": {
+      "title": "{count, plural, one {De bestanden van deze download naar de prullenbak verplaatsen?} other {De bestanden van # downloads naar de prullenbak verplaatsen?}}",
+      "body": "De downloads blijven in de lijst staan."
+    },
+    "forGood": {
+      "title": "{count, plural, one {Dit bestand definitief verwijderen?} other {Deze # bestanden definitief verwijderen?}}",
+      "body": "{count, plural, one {Dit bestand kan niet naar de prullenbak en is dus niet terug te halen.} other {Deze bestanden kunnen niet naar de prullenbak en zijn dus niet terug te halen.}}",
+      "moved": "{count, plural, one {De bestanden van # download zijn naar de prullenbak verplaatst.} other {De bestanden van # downloads zijn naar de prullenbak verplaatst.}}",
+      "more": "{count, plural, one {en nog #} other {en nog #}}"
     },
     "never": "Niet meer vragen",
     "neverHint": "Je zet de vraag weer aan via Instellingen › Deze computer."
@@ -1563,7 +1591,7 @@
       "removeKey": "Voordat een download met de Delete-toets uit de lijst wordt verwijderd",
       "removeKeyHint": "De bestanden blijven waar ze zijn.",
       "removeSeveral": "Voordat meerdere downloads uit de lijst worden verwijderd",
-      "removeSeveralHint": "Hun bestanden blijven waar ze zijn. “Wissen” in Voltooid vraagt altijd om bevestiging.",
+      "removeSeveralHint": "Hun bestanden blijven waar ze zijn. “Voltooide downloads uit de lijst verwijderen…” vraagt altijd om bevestiging.",
       "vote": "Voordat een stem wordt verstuurd",
       "voteHint": "Voor een functie die op komst is of voor Arroxy in jouw taal.",
       "all": "Alle vragen weer aanzetten",

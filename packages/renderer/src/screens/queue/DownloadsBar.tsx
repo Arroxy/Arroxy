@@ -1,0 +1,455 @@
+// The line over Downloads' list: its chips, each with how many rows it
+// shows, Find, the filter menu with sites, kinds and time, the finished part's order,
+// what the queue offers of every download, and Clear under More.  Under it, a
+// chip for each site and kind and the time picked, which its ✕ takes off, and what the
+// picks hide of what needs the person.
+import type { ReactNode } from "react";
+import { ArrowDownUp, MoreHorizontal, Pause, Play, Rows3, Table2, ListX, X } from "lucide-react";
+import {
+  Chips,
+  type FilterGroup,
+  FilterMenu,
+  Mark,
+  PickedChip,
+  useShort,
+} from "@/components/filter-bar";
+import { FindBox } from "@/components/find-box";
+import { actionIcons } from "@/components/action-icon";
+import { Hinted } from "@/components/hint";
+import { column } from "@/components/page";
+import { toneIcon } from "@/components/task-bits";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useText } from "@/i18n";
+import { cn } from "@/lib/utils";
+import { type Action, useCountsOnce } from "@/store";
+import { useActionText } from "@/view/action";
+import { type DoneSort, menuSorts } from "@/view/doneSort";
+import { type Chip, chips, type Picked, withSpan } from "@/view/downloads";
+import { showEverything } from "@/view/picked";
+import { type Span, spans } from "@/view/span";
+import type { View } from "@/view/tableColumns";
+import { bareWords, valueText } from "@/view/value";
+
+// The icon a chip's rows have, which stands for its name in little room.
+const chipIcons = {
+  needsYou: toneIcon.person,
+  inProgress: toneIcon.running,
+  finished: toneIcon.done,
+  cancelled: toneIcon.cancelled,
+};
+
+export function DownloadsBar({
+  picked,
+  onPick,
+  find,
+  onFind,
+  counts,
+  sort,
+  onSort,
+  sorts,
+  view,
+  onView,
+  shows,
+  bulk,
+  actions,
+  found,
+  run,
+  onClear,
+}: {
+  picked: Picked;
+  onPick: (to: Picked) => void;
+  /** Find's words as typed; `picked.text` follows a moment later. */
+  find: string;
+  onFind: (text: string) => void;
+  /** How many rows each chip shows, once the core has said. */
+  counts: Readonly<Record<Chip, number | undefined>>;
+  sort: DoneSort;
+  onSort: (to: DoneSort) => void;
+  /** Whether the finished part, which the order is for, shows. */
+  sorts: boolean;
+  /** Cards or the table, as picked. */
+  view?: View;
+  /** Picks one; none where there is room for cards alone, which hides the switch. */
+  onView?: ((to: View) => void) | undefined;
+  /** What the list shows now: the table takes the screen's width, and its headings are its order. */
+  shows?: View;
+  /** A bulk selection's bar, which takes the chips' place (DESIGN.md, Lists). */
+  bulk?: ReactNode;
+  /** What the queue offers of every download, in the core's order. */
+  actions: ReadonlyArray<Action>;
+  /** While Find, a site or a kind narrows the list, what the core offers of what is left, in place of `actions`. */
+  found?: ReadonlyArray<Action> | undefined;
+  run: (a: Action) => void;
+  /** Clears the finished part shown; none while there is nothing to clear. */
+  onClear?: (() => void) | undefined;
+}) {
+  const x = useText();
+  const label = useActionText();
+  const [ref, short] = useShort(
+    `${x.lang} ${picked.chip} ${chips.map((c) => String(counts[c] ?? "").length).join(" ")} ${shows} ${(found ?? actions).map((a) => a.code).join(" ")}`,
+  );
+  return (
+    <div
+      ref={ref}
+      className={cn(
+        "@container/bar relative flex min-h-9 flex-wrap items-center gap-2 pt-2 pb-3 @max-lg/bar:has-data-open:[&>:not(:has([data-slot=find-box]))]:hidden",
+        shows === "table" ? "px-4" : column,
+      )}
+    >
+      {bulk ?? (
+        <Chips
+          label={x.t("queue.show")}
+          options={chips.map((key) => ({
+            key,
+            label: x.t(`queue.filter.${key}`),
+            count: counts[key],
+            unit: x.t("done.filterUnit", { count: counts[key] ?? 0 }),
+            warn: key === "needsYou",
+            ...(key === "all" ? {} : { icon: chipIcons[key] }),
+          }))}
+          short={short}
+          picked={picked.chip}
+          onPick={(chip) => onPick({ ...picked, chip })}
+        />
+      )}
+      {/* A bulk selection's bar takes the line whole. */}
+      {bulk === undefined ? (
+        <div
+          className={cn(
+            "ms-auto flex items-center justify-end gap-2 @max-lg/bar:has-data-open:[&>:not([data-slot=find-box])]:hidden",
+            short ? "flex-[1_1_16rem]" : "flex-[1_1_22.5rem]",
+          )}
+        >
+          <FindBox
+            value={find}
+            onChange={onFind}
+            placeholder={x.t("queue.find")}
+            label={x.t("queue.findLabel")}
+            className={cn("max-w-48 flex-1", short ? "min-w-24" : "min-w-32")}
+            short={short}
+            cover="@max-lg/bar:inset-x-4 @max-lg/bar:inset-y-0"
+          />
+          <FilterMenu
+            on={picked.sites.length > 0 || picked.kinds.length > 0 || picked.span !== "any"}
+            useGroups={() => useFilterGroups(picked, onPick)}
+          />
+          {sorts && shows !== "table" ? (
+            <DropdownMenu>
+              <Hinted
+                hint={x.t(`done.sort.${sort}`)}
+                render={
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="relative size-8 shrink-0"
+                        aria-label={x.t("queue.sortFinished")}
+                      />
+                    }
+                  />
+                }
+              >
+                <ArrowDownUp aria-hidden />
+                {sort === "ended" ? null : <Mark />}
+              </Hinted>
+              <DropdownMenuContent align="end" className="w-auto max-w-72 min-w-48">
+                <DropdownMenuRadioGroup value={sort} onValueChange={(v) => onSort(v as DoneSort)}>
+                  <DropdownMenuLabel>{x.t("queue.sortFinished")}</DropdownMenuLabel>
+                  {/* An order only a heading gives still shows as the one picked. */}
+                  {[...menuSorts, ...(menuSorts.includes(sort) ? [] : [sort])].map((v) => (
+                    <DropdownMenuRadioItem key={v} closeOnClick value={v}>
+                      {x.t(`done.sort.${v}`)}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
+          {onView ? (
+            <ToggleGroup
+              value={[view ?? "cards"]}
+              onValueChange={(v) => v[0] && onView(v[0] as View)}
+              size="sm"
+              variant="outline"
+              spacing={0}
+              aria-label={x.t("queue.view")}
+              className="shrink-0"
+            >
+              {(["cards", "table"] as const).map((v) => (
+                <Hinted
+                  key={v}
+                  hint={x.t(`queue.viewAs.${v}`)}
+                  render={<ToggleGroupItem value={v} aria-label={x.t(`queue.viewAs.${v}`)} />}
+                >
+                  {v === "cards" ? <Rows3 aria-hidden /> : <Table2 aria-hidden />}
+                </Hinted>
+              ))}
+            </ToggleGroup>
+          ) : null}
+          {found?.map((a) => {
+            // Those that take downloads away are a selection's; a Retry that remakes a file is no such one.
+            if ((a.deletes && a.code !== "retry") || (a.reach?.count ?? 0) === 0) return null;
+            const Icon = actionIcons[a.code];
+            return (
+              <Hinted
+                key={a.code}
+                hint={label(a)}
+                render={
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className={cn(
+                      "h-8 shrink-0",
+                      Icon && "@max-3xl/bar:size-8 @max-3xl/bar:px-0 @3xl/bar:[&>svg]:hidden",
+                    )}
+                    aria-label={label(a)}
+                    onClick={() => run(a)}
+                  />
+                }
+              >
+                {Icon ? <Icon aria-hidden /> : null}
+                <span className={cn(Icon && "@max-3xl/bar:sr-only")}>{label(a)}</span>
+              </Hinted>
+            );
+          })}
+          {(found ? [] : actions).map((a) => {
+            // Resume all says how many downloads it lets go, as the core counts them.
+            const name =
+              a.code === "resume_all" && a.reach
+                ? x.t("queue.resumeReaches", { label: label(a), count: a.reach.count })
+                : label(a);
+            return (
+              <Hinted
+                key={a.code}
+                hint={name}
+                render={
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className={cn(
+                      "h-8 shrink-0",
+                      // Resume keeps its words where there is room: they say that everything waits.
+                      a.code === "resume_all"
+                        ? "@max-3xl/bar:size-8 @max-3xl/bar:px-0"
+                        : "size-8 px-0",
+                    )}
+                    aria-label={name}
+                    onClick={() => run(a)}
+                  />
+                }
+              >
+                {a.code === "resume_all" ? <Play aria-hidden /> : <Pause aria-hidden />}
+                <span className={a.code === "resume_all" ? "@max-3xl/bar:sr-only" : "sr-only"}>
+                  {label(a)}
+                </span>
+              </Hinted>
+            );
+          })}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-8 shrink-0"
+                  aria-label={x.t("queue.more")}
+                />
+              }
+            >
+              <MoreHorizontal aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-auto max-w-72 min-w-48">
+              <DropdownMenuItem disabled={onClear === undefined} onClick={onClear}>
+                <ListX aria-hidden />
+                {x.t("queue.clearFinished")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Takes focus to the picked chip, as the control that had it goes, or to the selection's bar in the chips' place. */
+const focusChip = () =>
+  requestAnimationFrame(() => {
+    const at = (s: string) => document.querySelector<HTMLElement>(`[data-column=list] ${s}`);
+    (at("[data-chips] [data-pressed]") ?? at("[role=toolbar] button:not(:disabled)"))?.focus({
+      preventScroll: true,
+    });
+  });
+/** Takes every pick off. */
+export const showAll = () => {
+  showEverything();
+  focusChip();
+};
+
+/**
+ * Sites and kinds, for downloads in every state, each with how many downloads
+ * it has, the one with most first, and the time, for those that ended.
+ */
+function useFilterGroups(picked: Picked, onPick: (to: Picked) => void): ReadonlyArray<FilterGroup> {
+  const x = useText();
+  const every = { _tag: "task", where: { quietLookUp: false, listTask: false } };
+  const bySite = useCountsOnce(every, "site");
+  const byKind = useCountsOnce(every, "kind");
+  const counted = (
+    read: Readonly<Record<string, number>> | null | undefined,
+    // One picked whose last download went still shows, so it can be taken off here too.
+    taken: ReadonlyArray<string>,
+    nameOf: (key: string) => string,
+  ) =>
+    Object.entries({ ...Object.fromEntries(taken.map((k) => [k, 0])), ...read })
+      .map(([key, count]) => ({ key, label: nameOf(key), count }))
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  return [
+    {
+      key: "site",
+      label: x.t("queue.filterSite"),
+      options: counted(bySite, picked.sites, x.name.site),
+      many: true,
+      picked: picked.sites,
+      onPick: (sites) => onPick({ ...picked, sites }),
+    },
+    {
+      key: "kind",
+      label: x.t("queue.filterKind"),
+      options: counted(byKind, picked.kinds, (k) => valueText(bareWords(x), "kind", k)),
+      many: true,
+      picked: picked.kinds,
+      onPick: (kinds) => onPick({ ...picked, kinds }),
+    },
+    {
+      key: "ended",
+      label: x.t("queue.filterEnded"),
+      options: spans.map((v) => ({ key: v, label: x.t(`done.span.${v}`) })),
+      picked: picked.span,
+      onPick: (v) => onPick(withSpan(picked, v as Span, new Date())),
+    },
+  ];
+}
+
+/**
+ * The sites, kinds and time picked, each a chip its ✕ takes off, and, while the
+ * picks hide something that needs the person, how much, with Show all, which
+ * takes every pick off; and that a selection of every row leaves out those not
+ * read yet. Nothing while none says anything.
+ */
+export function PickedLine({
+  picked,
+  onPick,
+  hidden,
+  unread,
+  refused,
+  wide,
+}: {
+  picked: Picked;
+  onPick: (to: Picked) => void;
+  hidden: number;
+  /** Whether every row is selected while finished downloads not read yet aren't. */
+  unread: boolean;
+  /** Whether the core refused to read some of what is picked, while other rows show. */
+  refused: boolean;
+  /** Whether it takes the screen's width, as the table under it does. */
+  wide: boolean;
+}) {
+  const x = useText();
+  const taken: ReadonlyArray<{ key: string; name: string; without: Picked }> = [
+    ...picked.sites.map((s) => ({
+      key: `site:${s}`,
+      name: x.name.site(s),
+      without: { ...picked, sites: picked.sites.filter((o) => o !== s) },
+    })),
+    ...picked.kinds.map((k) => ({
+      key: `kind:${k}`,
+      name: valueText(bareWords(x), "kind", k),
+      without: { ...picked, kinds: picked.kinds.filter((o) => o !== k) },
+    })),
+    ...(picked.span === "any"
+      ? []
+      : [
+          {
+            key: "span",
+            name: x.t(`done.span.${picked.span}`),
+            without: withSpan(picked, "any", new Date()),
+          },
+        ]),
+  ];
+  if (taken.length === 0 && hidden === 0 && !unread && !refused) return null;
+  return (
+    <div className={cn("flex flex-wrap items-center gap-2 pb-3 text-xs", wide ? "px-4" : column)}>
+      {taken.map((c) => (
+        <PickedChip
+          key={c.key}
+          name={c.name}
+          onOff={() => {
+            onPick(c.without);
+            focusChip();
+          }}
+        />
+      ))}
+      {hidden === 0 ? null : (
+        <span role="status" className="flex items-center gap-2 text-warning">
+          {x.t("queue.hidden", { count: hidden })}
+          <Button variant="outline" size="xs" className="text-foreground" onClick={showAll}>
+            {x.t("queue.showAll")}
+          </Button>
+        </span>
+      )}
+      {unread ? (
+        <span role="status" className="text-muted-foreground">
+          {x.t("queue.unread")}
+        </span>
+      ) : null}
+      {refused ? (
+        <span role="status" className="text-muted-foreground">
+          {x.t("done.empty.refused")}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The line that offers the table where there is room for it, until the
+ * person tries it or closes the line: more downloads fit there, and nothing
+ * else on the screen says so.
+ */
+export function TableHint({ onTry, onClose }: { onTry: () => void; onClose: () => void }) {
+  const x = useText();
+  return (
+    <div className={cn("pb-3", column)}>
+      <div className="flex items-center gap-2 rounded-md bg-muted px-3 py-1.5 text-xs">
+        <Table2 aria-hidden className="size-4 shrink-0 text-primary" />
+        <span>
+          <span className="font-medium">{x.t("queue.tableHint.lead")}</span>{" "}
+          {x.t("queue.tableHint.text")}
+        </span>
+        <Button variant="outline" size="xs" className="ms-auto shrink-0" onClick={onTry}>
+          {x.t("queue.tableHint.try")}
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="shrink-0"
+          aria-label={x.t("queue.tableHint.close")}
+          onClick={onClose}
+        >
+          <X aria-hidden />
+        </Button>
+      </div>
+    </div>
+  );
+}

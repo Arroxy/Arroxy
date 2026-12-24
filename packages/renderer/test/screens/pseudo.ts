@@ -235,7 +235,7 @@ const barsHold = (page: Page, circles = false) =>
 /**
  * The walks: a full queue and its downloads' panes; a question about a video's
  * formats, the fullest pane; and, from a queue of ended downloads, every other
- * screen of the sidebar, Done full, and each section of Settings.
+ * screen of the sidebar and each section of Settings.
  */
 const WALKS = [
   { name: "busy-queue", part: "first" },

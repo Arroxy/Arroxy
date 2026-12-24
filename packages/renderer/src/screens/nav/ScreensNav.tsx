@@ -3,15 +3,7 @@
 // sidebar's foot holds.  The window draws them, and so does first start's
 // demonstration, which shows the window as the user will see it.  Both sit
 // inside a SidebarProvider.
-import {
-  Bot,
-  CircleCheck,
-  Compass,
-  Download,
-  KeyRound,
-  Settings,
-  SlidersHorizontal,
-} from "lucide-react";
+import { Bot, Compass, Download, KeyRound, Settings, SlidersHorizontal } from "lucide-react";
 import { Mascot } from "@/components/mascot";
 import {
   SidebarContent,
@@ -30,27 +22,23 @@ import type { At, Screen } from "@/view/nav";
 
 /**
  * The sidebar's header and content: `screen` is the one shown; `needs`,
- * what needs the user, counts beside Downloads in the warning's colour;
- * `unseen`, what finished since Done was last seen, beside Done.
+ * what needs the user, counts beside Downloads in the warning's colour.
  */
 export function ScreensNav({
   screen,
   at,
   go,
   needs,
-  unseen,
 }: {
   screen: Screen;
   at: At;
   go: (to: Screen, at?: At) => void;
   needs: number;
-  unseen: number;
 }) {
   const top = useTopOfSidebar();
   const x = useText();
   const nav = [
     { id: "queue", icon: Download, badge: needs, says: "nav.needYou", warn: true },
-    { id: "done", icon: CircleCheck, badge: unseen, says: "nav.finished", warn: false },
     { id: "profiles", icon: SlidersHorizontal, badge: 0, says: "", warn: false },
     { id: "signIns", icon: KeyRound, badge: 0, says: "", warn: false },
     { id: "explore", icon: Compass, badge: 0, says: "", warn: false },

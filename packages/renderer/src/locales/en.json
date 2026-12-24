@@ -5,9 +5,7 @@
   },
   "nav": {
     "queue": "Downloads",
-    "done": "Done",
     "needYou": "{count, plural, one {# needs you} other {# need you}}",
-    "finished": "{count, plural, one {# download finished since you last looked} other {# downloads finished since you last looked}}",
     "counted": "{screen}, {count}",
     "profiles": "Profiles",
     "signIns": "Sites",
@@ -174,7 +172,7 @@
     "inTheApp": "Only in the Arroxy app on that computer",
     "downloadsComing": "Bringing over your downloads…",
     "downloadsFailed": "Your downloads couldn't come over: {reason}.",
-    "cameFinished": "{count, plural, one {# finished download is in Done} other {# finished downloads are in Done}}",
+    "cameFinished": "{count, plural, one {# finished download is in Downloads} other {# finished downloads are in Downloads}}",
     "cameUnfinished": "{count, plural, one {# unfinished download is paused: press Resume to go on} other {# unfinished downloads are paused: press Resume to go on}}",
     "signInsComing": "Bringing over your sign-ins…",
     "signInsFailed": "Your sign-ins couldn't come over: {reason}.",
@@ -346,7 +344,9 @@
     "filter": {
       "all": "All",
       "needsYou": "Needs you",
-      "inProgress": "In progress"
+      "inProgress": "In progress",
+      "finished": "Finished",
+      "cancelled": "Cancelled"
     },
     "group": {
       "needsYou": "Needs you",
@@ -354,13 +354,12 @@
       "inLine": "In line",
       "paused": "Paused"
     },
-    "toDone": "See finished downloads",
     "empty": {
       "all": "Paste a link above to download it.",
-      "finished": "{count, plural, one {# download finished. It's in Done.} other {# downloads finished. They're in Done.}}",
       "pasted": "Press Download to start what you pasted.",
       "find": "No download matches.",
-      "needsYou": "No download needs you."
+      "needsYou": "No download needs you.",
+      "chip": "No downloads here."
     },
     "selection": "Selected downloads",
     "selected": "{count, plural, one {# selected} other {# selected}}",
@@ -400,45 +399,81 @@
     "retryLeavesRest": "{count, plural, one {One more: its row says why.} other {# more: their rows say why.}}",
     "choose": "Choose",
     "seeWhy": "See why",
-    "by": "· {by}"
+    "by": "· {by}",
+    "filters": "Filters",
+    "filterSite": "Site",
+    "filterKind": "Kind",
+    "filterEnded": "Ended",
+    "takeOff": "Stop filtering by {name}",
+    "hidden": "{count, plural, one {This filter hides # item that needs you} other {This filter hides # items that need you}}",
+    "view": "Show as",
+    "viewAs": {
+      "cards": "Cards",
+      "table": "Table"
+    },
+    "tableHint": {
+      "lead": "You have room for the table.",
+      "text": "It shows more downloads at once, with size, speed and folder.",
+      "try": "Try the table",
+      "close": "Don't show this again"
+    },
+    "sortFinished": "Order of finished downloads",
+    "more": "More",
+    "clearFinished": "Clear finished…",
+    "clearAll": "Every finished and cancelled download.",
+    "unread": "More finished downloads further down aren't selected. Scroll down to load them.",
+    "showAll": "Show all",
+    "finishedPart": "Finished and cancelled"
+  },
+  "table": {
+    "columns": "Columns",
+    "reset": "Reset columns",
+    "headKeys": "Alt with an arrow key moves the column, Shift with one resizes it",
+    "name": "Name",
+    "type": "Type",
+    "status": "Status",
+    "size": "Size",
+    "speed": "Speed",
+    "left": "Time left",
+    "channel": "Channel",
+    "site": "Site",
+    "quality": "Quality",
+    "added": "Added",
+    "ended": "Finished",
+    "folder": "Folder",
+    "is": {
+      "finished": "Finished",
+      "cancelled": "Cancelled"
+    }
   },
   "done": {
-    "label": "Done",
     "result": {
       "not_found": "Files missing",
       "offline": "Drive not connected",
       "deleted": "Files removed"
     },
-    "find": "Search Done",
-    "findLabel": "Search Done by title or link",
-    "filterUnit": "{count, plural, one {download} other {downloads}}",
-    "filter": {
-      "all": "All",
-      "done": "Finished",
-      "cancelled": "Cancelled"
-    },
-    "spanLabel": "Ended",
+    "filterUnit": "{count, plural, one {item} other {items}}",
     "span": {
       "any": "Any time",
       "today": "Today",
       "week": "Past 7 days",
       "month": "Past 30 days"
     },
-    "sortLabel": "Sort by",
     "sort": {
       "ended": "Newest first",
       "ended_oldest": "Oldest first",
       "largest": "Largest first",
-      "name": "Name"
+      "smallest": "Smallest first",
+      "name": "Name",
+      "name_back": "Name, Z to A",
+      "added": "Newest added first",
+      "added_oldest": "Oldest added first"
     },
     "today": "Today",
     "yesterday": "Yesterday",
     "also": "· {what}",
     "images": "{count, plural, one {# image} other {# images}} · {size}",
-    "clear": "Clear…",
-    "clearHint": "Remove what's shown from Done. Files stay.",
     "clearWhat": "Only those shown: {what}.",
-    "clearAll": "Everything in Done.",
     "scope": {
       "done": "finished",
       "cancelled": "cancelled",
@@ -448,32 +483,11 @@
       "text": "matching “{text}”",
       "site": "from {site}"
     },
-    "showAll": "Show all of Done",
     "empty": {
-      "none": "Finished and cancelled downloads show here.",
-      "find": "Nothing in Done matches.",
       "refused": "This core can't list finished downloads. Update Arroxy where the core runs."
     },
-    "browse": "Browse by site",
-    "pathLabel": "Browsing",
-    "sites": "Sites",
-    "leave": "Back to all downloads",
-    "findSites": "Search sites",
-    "findSitesLabel": "Search sites by name",
-    "findIn": "Search {site}",
-    "findInLabel": "Search downloads from {site}",
-    "recent": "Recent",
-    "openSite": "Open {site}",
-    "sitesHead": "{count, plural, one {# site} other {# sites}}, most downloads first",
-    "sitesFound": "{shown, number} of {count, plural, one {# site} other {# sites}}",
-    "noSite": "No site matches “{text}”.",
-    "noSites": "Nothing in Done to browse by site.",
-    "siteLine": "{count, plural, one {# download} other {# downloads}} · latest {when}",
-    "siteCount": "{count, plural, one {# download} other {# downloads}}",
-    "latestOn": "{day}, {time}",
     "footer": "More downloads load as you scroll · {count, number} in all",
-    "footerAll": "{count, number} in all",
-    "goDownloads": "Go to Downloads"
+    "footerAll": "{count, number} in all"
   },
   "task": {
     "progress": "Progress",
@@ -767,6 +781,7 @@
     "answered": "Choice saved",
     "entriesAdded": "{count, plural, one {Added # item} other {Added # items}}",
     "retrying": "{count, plural, one {Retrying # download} other {Retrying # downloads}}",
+    "stayed": "{count, plural, one {# download changed meanwhile, so it stays in the list} other {# downloads changed meanwhile, so they stay in the list}}",
     "signedIn": "Signed in to {site}",
     "profileSaved": "Profile saved",
     "addedPaused": "{count, plural, one {Added # download, paused} other {Added # downloads, paused}}",
@@ -777,6 +792,8 @@
     "notSaved": "Not saved",
     "notSavedMany": "Not saved for {count, plural, one {# download} other {# downloads}}",
     "notOpened": "Not opened",
+    "notTrashed": "Some files are still there",
+    "noFiles": "No files here to move to the trash",
     "addUnknown": "Arroxy couldn't tell whether these links were added. Check your downloads before adding them again.",
     "profileGone": "The profile you picked was removed. Pick another one."
   },
@@ -1238,7 +1255,19 @@
     "remove": {
       "title": "{count, plural, one {Remove # download from the list?} other {Remove # downloads from the list?}}",
       "body": "{count, plural, one {Its files stay where they are.} other {Their files stay where they are.}}",
-      "bodyFailed": "{count, plural, one {Its unfinished files are deleted.} other {Unfinished files of failed downloads are deleted. Finished files stay where they are.}}"
+      "bodyFailed": "{count, plural, one {Its unfinished files are deleted.} other {Unfinished files of failed downloads are deleted. Finished files stay where they are.}}",
+      "failed": "{count, plural, one {# of them failed.} other {# of them failed.}}"
+    },
+    "trash": {
+      "title": "{count, plural, one {Move this download's files to the trash?} other {Move the files of # downloads to the trash?}}",
+      "counting": "Move these downloads' files to the trash?",
+      "body": "The downloads stay in the list."
+    },
+    "forGood": {
+      "title": "Delete {count, plural, one {this file} other {these # files}} for good?",
+      "body": "{count, plural, one {This file can't go to the trash, so it can't be brought back.} other {These files can't go to the trash, so they can't be brought back.}}",
+      "moved": "{count, plural, one {# download's files went to the trash.} other {The files of # downloads went to the trash.}}",
+      "more": "{count, plural, one {and # more} other {and # more}}"
     },
     "never": "Don't ask again",
     "neverHint": "Turn it back on in Settings › This computer."
@@ -1578,7 +1607,7 @@
       "removeKey": "Before the Delete key removes a download from the list",
       "removeKeyHint": "Its files stay where they are.",
       "removeSeveral": "Before removing several downloads from the list",
-      "removeSeveralHint": "Their files stay where they are. Clear in Done always asks.",
+      "removeSeveralHint": "Their files stay where they are. Clear finished… always asks.",
       "vote": "Before sending a vote",
       "voteHint": "For a coming feature, or for Arroxy in your language.",
       "all": "Turn every question back on",

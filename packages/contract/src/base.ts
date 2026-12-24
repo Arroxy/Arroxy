@@ -439,7 +439,7 @@ export const TaskSection = enumOf("TaskSection", {
   downloading: "Downloading: started, and no pause holds it",
   inLine: "In line: not started yet",
   paused: "Paused by you, its add or the whole queue",
-  done: "Done: finished or cancelled",
+  done: "Finished or cancelled",
 });
 export const LiveKind = enumOf("LiveKind", {
   live: "A live stream, recorded as it runs",

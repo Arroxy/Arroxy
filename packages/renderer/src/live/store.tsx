@@ -3,6 +3,7 @@
 // records, actions, counts and plans all come from the core.
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -77,6 +78,7 @@ import { bridge } from "./bridge";
 import { liveExplore } from "./explore";
 import { playBase, reachOf } from "./reach";
 import { sendAdd } from "../view/added";
+import { finishedUnder } from "../view/downloads";
 import { skipsOf, unsaved, unsavedToast } from "../view/refused";
 import { heldPrefs } from "./heldPrefs";
 import { lastShown } from "../view/theme";
@@ -223,7 +225,13 @@ type Own = {
   /** The links the clipboard watch offered and no add has taken, which says where an add of one came from. */
   readonly offered: Set<string>;
 };
-const Ctx = createContext<{ readonly core: Live; readonly own: Own } | null>(null);
+type Held = { readonly core: Live; readonly own: Own };
+const Ctx = createContext<Held | null>(null);
+const useCore = (): Live => {
+  const c = useContext(Ctx);
+  if (!c) throw new Error("useStore outside StoreProvider");
+  return c.core;
+};
 
 // One connection per window, for the window's life: opened on first use,
 // with the pictures read through it.
@@ -383,239 +391,272 @@ const shell: Shell | undefined = shellBridge && {
   versions: shellBridge.versions,
 };
 
+/**
+ * What reads the live store as it is when asked, and never draws the caller
+ * again: for a component that only sends or reads as the person acts, as each
+ * of a list's many rows does.
+ */
+export function useLiveStoreNow(): () => Store {
+  const c = useContext(Ctx);
+  if (!c) throw new Error("useStoreNow outside StoreProvider");
+  const at = useRef(c);
+  at.current = c;
+  return useCallback(() => storeOf(at.current, at.current.core.get()), []);
+}
+
 /** The store, as every screen reads it, from the live store. */
 export function useLiveStore(): Store {
   const c = useContext(Ctx);
   if (!c) throw new Error("useStore outside StoreProvider");
-  const { core: l, own } = c;
+  return storeOf(c, useSyncExternalStore(c.core.subscribe, c.core.get));
+}
+
+// The store made last: every caller of one state shares it, rather than each sorting its tasks.
+let made: { readonly c: Held; readonly s: LiveState; readonly store: Store } | undefined;
+const storeOf = (c: Held, s: LiveState): Store => {
+  if (made?.c !== c || made.s !== s) made = { c, s, store: storeFrom(c, s) };
+  return made.store;
+};
+
+const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
   const { prefs: held, toasts, setToasts, engine, setEngine, copied, setCopied, offered } = own;
   const explore = liveExplore();
-  const s = useSyncExternalStore(l.subscribe, l.get);
   const device = deviceOf(s);
   const votes = records<VoteRead>(s, "votes")[0];
-  return useMemo((): Store => {
-    const call = (method: string, payload: unknown) => l.call(method, payload);
-    const adding = (payload: unknown, quiet: boolean, shows?: ReadonlyArray<string>) => {
-      const p = payload as AddPayload;
-      const copied = p.inputs.filter((i) => i._tag === "link" && offered.delete(i.url));
-      return sendAdd(
-        (add) => call("add", add),
-        copied.length === 0 ? p : { ...p, facts: { from: "clipboard" as const, ...p.facts } },
-        quiet,
-        new Set(shows),
-      );
-    };
-    const tasks = [...records<Task>(s, "tasks")].sort((a, b) =>
-      String(b.added.at).localeCompare(String(a.added.at)),
+  const call = (method: string, payload: unknown) => l.call(method, payload);
+  const adding = (payload: unknown, quiet: boolean, shows?: ReadonlyArray<string>) => {
+    const p = payload as AddPayload;
+    const copied = p.inputs.filter((i) => i._tag === "link" && offered.delete(i.url));
+    return sendAdd(
+      (add) => call("add", add),
+      copied.length === 0 ? p : { ...p, facts: { from: "clipboard" as const, ...p.facts } },
+      quiet,
+      new Set(shows),
     );
-    return {
-      tasks,
-      queue: ([...(s.sets["queue"]?.records.values() ?? [])][0] as Queue | undefined) ?? noQueue,
-      profiles: records<Profile>(s, "profiles"),
-      profileGroups: records<ProfileGroup>(s, "profileGroups"),
-      signIns: records<SignIn>(s, "signIns"),
-      allSignIns: records<SignIn>(s, "allSignIns"),
-      sites: records<Site>(s, "sites"),
-      settings: records<Setting>(s, "settings"),
-      defaults: records<Defaults>(s, "defaults")[0] ?? noDefaults,
-      prefs: prefsOf(device, engine),
-      ...(device === undefined ? {} : { device }),
-      ...(votes === undefined ? {} : { votes }),
-      connection: connectionOf(s),
-      ...(shell === undefined ? {} : { shell }),
-      ...(explore === undefined ? {} : { explore }),
-      ...(reveal === undefined ? {} : { reveal }),
-      ...(pick === undefined ? {} : { pick }),
-      ...(installTool === undefined ? {} : { installTool }),
-      toasts,
-      copied,
-      takeCopied: () => setCopied(none),
-      send: async (a: Action, fills, o) => {
-        if (a.call === undefined) return undefined;
-        const { method, payload: sent } = forward(a.call as never, (fills ?? []) as never);
-        // Only a write that reports takes a dry run; an add would really add.
-        if (o?.dryRun && method !== "edit" && method !== "remove")
-          throw new Error(`No dry run of ${method}`);
-        const from =
-          method !== "add" || o?.from === undefined
-            ? {}
-            : { facts: { ...(sent["facts"] as AddPayload["facts"]), from: o.from } };
-        const payload = o?.dryRun ? { ...sent, dryRun: true } : { ...sent, ...from };
-        if (method === "add") {
-          const quiet = o?.quiet ?? false;
-          const { ids, add, skipped, said, unknown } = await adding(payload, quiet, o?.shows);
-          if (said && !quiet) setToasts((ts) => [...ts, { id: nextToast++, ...said }]);
-          return {
-            dryRun: false,
-            results: [],
-            notices: [],
-            added: ids,
-            ...(add === undefined ? {} : { add }),
-            skipped: skipped as never,
-            ...(said && quiet ? { said } : {}),
-            ...(unknown ? { unknown } : {}),
-          };
-        }
-        return reportOf(await call(method, payload));
-      },
-      setActions: (ids) => (s.sets[setName(ids)]?.actions ?? []) as ReadonlyArray<Action>,
-      followSet: (ids) => l.follow(setName(ids), { _tag: "task", where: { ids } }),
-      refSet: (of) => {
-        const set = s.sets[refName(of)];
-        return set === undefined
-          ? undefined
-          : {
-              tasks: [...set.records.values()] as unknown as ReadonlyArray<Task>,
-              actions: (set.actions ?? []) as ReadonlyArray<Action>,
-            };
-      },
-      followRef: (of) => l.follow(refName(of), of as object),
-      thumbnail: pictures.url,
-      feedback: async (about) => {
-        const r = await call("get", {
-          ref: { _tag: "feedback", ...(about === undefined ? {} : { about }) },
-        });
-        return (r as { _tag?: unknown })._tag === "absent"
-          ? undefined
-          : (read(FeedbackRecord, r) as FeedbackRead);
-      },
-      importQuestion: async () => {
-        const r = await call("get", { ref: { _tag: "import" } });
-        return (r as { _tag?: unknown })._tag === "absent"
-          ? undefined
-          : (read(ImportRecord, r) as ImportRead);
-      },
-      goBack: async () => {
-        const r = await call("get", { ref: { _tag: "rollback" } });
-        return (r as { _tag?: unknown })._tag === "absent"
-          ? undefined
-          : (read(GoBackRecord, r) as GoBackRead);
-      },
-      notes: async (language) =>
-        read(NotesRecord, await call("get", { ref: { _tag: "notes", language } })) as NotesRead,
-      getTask: async (id) =>
-        read(TaskRecord, await call("get", { ref: { _tag: "task", id } })) as Task,
-      getAdd: async (key) => {
-        const r = await call("get", { ref: { _tag: "add", key } });
-        if ((r as { _tag?: unknown })._tag === "absent") throw new AddGone(key);
-        return read(AddRecord, r) as Add;
-      },
-      sitePage: async (address, o) =>
-        read(
-          SitePageRecord,
-          await call("get", {
-            ref: {
-              _tag: "site_page",
-              address,
-              ...(o?.recognize ? { recognize: true } : {}),
-            },
-          }),
-        ) as SitePage,
-      pageRows: async (of, after) => {
-        const found = read(
-          FindPage,
-          await call("find", {
-            of: { _tag: "site_page_row", where: of },
-            ...(after === undefined ? {} : { page: { after } }),
-          }),
-        );
-        if (found._tag !== "records")
-          throw new Error("The core's answer to a page's rows wasn't a list of records");
+  };
+  const tasks = [...records<Task>(s, "tasks")].sort((a, b) =>
+    String(b.added.at).localeCompare(String(a.added.at)),
+  );
+  return {
+    tasks,
+    queue: ([...(s.sets["queue"]?.records.values() ?? [])][0] as Queue | undefined) ?? noQueue,
+    profiles: records<Profile>(s, "profiles"),
+    profileGroups: records<ProfileGroup>(s, "profileGroups"),
+    signIns: records<SignIn>(s, "signIns"),
+    allSignIns: records<SignIn>(s, "allSignIns"),
+    sites: records<Site>(s, "sites"),
+    settings: records<Setting>(s, "settings"),
+    defaults: records<Defaults>(s, "defaults")[0] ?? noDefaults,
+    prefs: prefsOf(device, engine),
+    ...(device === undefined ? {} : { device }),
+    ...(votes === undefined ? {} : { votes }),
+    connection: connectionOf(s),
+    ...(shell === undefined ? {} : { shell }),
+    ...(explore === undefined ? {} : { explore }),
+    ...(reveal === undefined ? {} : { reveal }),
+    ...(pick === undefined ? {} : { pick }),
+    ...(installTool === undefined ? {} : { installTool }),
+    toasts,
+    copied,
+    takeCopied: () => setCopied(none),
+    send: async (a: Action, fills, o) => {
+      if (a.call === undefined) return undefined;
+      const { method, payload: sent } = forward(a.call as never, (fills ?? []) as never);
+      // Only a write that reports takes a dry run; an add would really add.
+      if (o?.dryRun && method !== "edit" && method !== "remove")
+        throw new Error(`No dry run of ${method}`);
+      const from =
+        method !== "add" || o?.from === undefined
+          ? {}
+          : { facts: { ...(sent["facts"] as AddPayload["facts"]), from: o.from } };
+      const payload = o?.dryRun ? { ...sent, dryRun: true } : { ...sent, ...from };
+      if (method === "add") {
+        const quiet = o?.quiet ?? false;
+        const { ids, add, skipped, said, unknown } = await adding(payload, quiet, o?.shows);
+        if (said && !quiet) setToasts((ts) => [...ts, { id: nextToast++, ...said }]);
         return {
-          rows: found.records.flatMap((r) => (r._tag === "site_page_row" ? [r] : [])),
-          next: found.next,
-          problem: found.problem,
-          checked: found.checked,
-        } as PageRows;
-      },
-      comments: async (page, order, after) => {
-        const found = read(
-          FindPage,
-          await call("find", {
-            of: { _tag: "site_comment", where: { page, order } },
-            ...(after === undefined ? {} : { page: { after } }),
-          }),
-        );
-        if (found._tag !== "records")
-          throw new Error("The core's answer to a video's comments wasn't a list of records");
-        return {
-          comments: found.records.flatMap((r) => (r._tag === "site_comment" ? [r] : [])),
-          next: found.next,
-          problem: found.problem,
-          siteCount: found.siteCount,
-        } as Comments;
-      },
-      watchLookUp: async (link) => {
-        const { ids, said } = await adding(
-          {
-            inputs: [{ _tag: "link", url: link }],
-            facts: { lookUp: true, holder: "watch", from: "explore" },
+          dryRun: false,
+          results: [],
+          notices: [],
+          added: ids,
+          ...(add === undefined ? {} : { add }),
+          skipped: skipped as never,
+          ...(said && quiet ? { said } : {}),
+          ...(unknown ? { unknown } : {}),
+        };
+      }
+      return reportOf(await call(method, payload));
+    },
+    thumbnail: pictures.url,
+    feedback: async (about) => {
+      const r = await call("get", {
+        ref: { _tag: "feedback", ...(about === undefined ? {} : { about }) },
+      });
+      return (r as { _tag?: unknown })._tag === "absent"
+        ? undefined
+        : (read(FeedbackRecord, r) as FeedbackRead);
+    },
+    importQuestion: async () => {
+      const r = await call("get", { ref: { _tag: "import" } });
+      return (r as { _tag?: unknown })._tag === "absent"
+        ? undefined
+        : (read(ImportRecord, r) as ImportRead);
+    },
+    goBack: async () => {
+      const r = await call("get", { ref: { _tag: "rollback" } });
+      return (r as { _tag?: unknown })._tag === "absent"
+        ? undefined
+        : (read(GoBackRecord, r) as GoBackRead);
+    },
+    notes: async (language) =>
+      read(NotesRecord, await call("get", { ref: { _tag: "notes", language } })) as NotesRead,
+    getTask: async (id) =>
+      read(TaskRecord, await call("get", { ref: { _tag: "task", id } })) as Task,
+    getAdd: async (key) => {
+      const r = await call("get", { ref: { _tag: "add", key } });
+      if ((r as { _tag?: unknown })._tag === "absent") throw new AddGone(key);
+      return read(AddRecord, r) as Add;
+    },
+    sitePage: async (address, o) =>
+      read(
+        SitePageRecord,
+        await call("get", {
+          ref: {
+            _tag: "site_page",
+            address,
+            ...(o?.recognize ? { recognize: true } : {}),
           },
-          true,
-        );
-        return { ...(ids[0] === undefined ? {} : { task: ids[0] }), ...(said ? { said } : {}) };
-      },
-      play: async (task) => {
-        const r = reportOf(
-          await call("edit", {
-            batch: [{ ref: { _tag: "task", id: task }, patch: { play: true } }],
+        }),
+      ) as SitePage,
+    pageRows: async (of, after) => {
+      const found = read(
+        FindPage,
+        await call("find", {
+          of: { _tag: "site_page_row", where: of },
+          ...(after === undefined ? {} : { page: { after } }),
+        }),
+      );
+      if (found._tag !== "records")
+        throw new Error("The core's answer to a page's rows wasn't a list of records");
+      return {
+        rows: found.records.flatMap((r) => (r._tag === "site_page_row" ? [r] : [])),
+        next: found.next,
+        problem: found.problem,
+        checked: found.checked,
+      } as PageRows;
+    },
+    comments: async (page, order, after) => {
+      const found = read(
+        FindPage,
+        await call("find", {
+          of: { _tag: "site_comment", where: { page, order } },
+          ...(after === undefined ? {} : { page: { after } }),
+        }),
+      );
+      if (found._tag !== "records")
+        throw new Error("The core's answer to a video's comments wasn't a list of records");
+      return {
+        comments: found.records.flatMap((r) => (r._tag === "site_comment" ? [r] : [])),
+        next: found.next,
+        problem: found.problem,
+        siteCount: found.siteCount,
+      } as Comments;
+    },
+    watchLookUp: async (link) => {
+      const { ids, said } = await adding(
+        {
+          inputs: [{ _tag: "link", url: link }],
+          facts: { lookUp: true, holder: "watch", from: "explore" },
+        },
+        true,
+      );
+      return { ...(ids[0] === undefined ? {} : { task: ids[0] }), ...(said ? { said } : {}) };
+    },
+    play: async (task) => {
+      const r = reportOf(
+        await call("edit", {
+          batch: [{ ref: { _tag: "task", id: task }, patch: { play: true } }],
+        }),
+      );
+      const paths = r?.results[0]?.playback;
+      if (paths === undefined) return { refused: skipsOf(r?.results[0]?.skipped ?? []) };
+      const base = await playBase();
+      if (base === undefined) throw new Error("The core names no address to play from");
+      // The core's paths are from its server's root; they are read beside the endpoint.
+      const url = (path: string) => new URL(path.replace(/^\//, ""), base).href;
+      return {
+        ...(paths.manifest === undefined ? {} : { manifest: url(paths.manifest) }),
+        ...(paths.media === undefined ? {} : { media: url(paths.media) }),
+        duration: paths.duration,
+        ...(paths.live === true ? { live: true as const } : {}),
+        captions: paths.captions.map((c) => ({
+          language: c.language,
+          label: c.label,
+          url: url(c.path),
+        })),
+      };
+    },
+    getResult: async (id) =>
+      read(ResultRecord, await call("get", { ref: { _tag: "result", id } })) as Result,
+    resultsUnder: async (lists, narrowed) => {
+      const out = new Set<string>();
+      const of = finishedUnder(lists, narrowed);
+      if (of === undefined) return [];
+      for (let after: string | undefined, first = true; first || after !== undefined;) {
+        first = false;
+        const found = read(
+          FindPage,
+          await call("find", {
+            of,
+            // Two short fields of each, so a thousand fit one answer.
+            fields: ["result.ref", "result.state"],
+            page: { limit: 1000, ...(after === undefined ? {} : { after }) },
           }),
         );
-        const paths = r?.results[0]?.playback;
-        if (paths === undefined) return { refused: skipsOf(r?.results[0]?.skipped ?? []) };
-        const base = await playBase();
-        if (base === undefined) throw new Error("The core names no address to play from");
-        // The core's paths are from its server's root; they are read beside the endpoint.
-        const url = (path: string) => new URL(path.replace(/^\//, ""), base).href;
-        return {
-          ...(paths.manifest === undefined ? {} : { manifest: url(paths.manifest) }),
-          ...(paths.media === undefined ? {} : { media: url(paths.media) }),
-          duration: paths.duration,
-          ...(paths.live === true ? { live: true as const } : {}),
-          captions: paths.captions.map((c) => ({
-            language: c.language,
-            label: c.label,
-            url: url(c.path),
-          })),
-        };
-      },
-      getResult: async (id) =>
-        read(ResultRecord, await call("get", { ref: { _tag: "result", id } })) as Result,
-      plan: async (p) => read(PlanAnswer, await call("plan", p)) as Plan,
-      edit: async (items, o) => {
-        const r = reportOf(
-          await call("edit", { batch: items, ...(o?.dryRun ? { dryRun: true } : {}) }),
-        );
-        if (r === undefined) throw new Error("The core's answer to an edit wasn't a write report");
-        return r;
-      },
-      setPrefs: (p, o) => {
-        if (p.searchEngine !== undefined) {
-          setEngine(p.searchEngine);
-          try {
-            if (p.searchEngine === null) localStorage.removeItem(engineKey);
-            else localStorage.setItem(engineKey, p.searchEngine);
-          } catch {
-            /* kept for this window only */
-          }
+        if (found._tag !== "projected")
+          throw new Error("The core's answer to a list's downloads wasn't the fields asked for");
+        for (const { fields } of found.projected) {
+          const ref = fields["result.ref"] as Result["ref"] | undefined;
+          if (ref !== undefined && fields["result.state"] === "present") out.add(ref.id);
         }
-        const { searchEngine: _local, ...rest } = p;
-        if (Object.keys(rest).length > 0) held.change(rest, o);
-      },
-      toast: (t) => {
-        const id = nextToast++;
-        setToasts((ts) => [...ts, { id, ...t }]);
-        return () => {
-          setToasts((ts) => ts.filter((k) => k.id !== id));
-          // The window's copy, if it shows there (App's `Toasts`); the
-          // layer over Explore's page drops it as the store does.
-          sonner.dismiss(id);
-        };
-      },
-      dismiss: (id) => setToasts((ts) => ts.filter((t) => t.id !== id)),
-    };
-  }, [s, l, held, toasts, setToasts, engine, setEngine, copied, setCopied, offered, device, votes]);
-}
+        after = found.next;
+      }
+      return [...out];
+    },
+    plan: async (p) => read(PlanAnswer, await call("plan", p)) as Plan,
+    edit: async (items, o) => {
+      const r = reportOf(
+        await call("edit", { batch: items, ...(o?.dryRun ? { dryRun: true } : {}) }),
+      );
+      if (r === undefined) throw new Error("The core's answer to an edit wasn't a write report");
+      return r;
+    },
+    setPrefs: (p, o) => {
+      if (p.searchEngine !== undefined) {
+        setEngine(p.searchEngine);
+        try {
+          if (p.searchEngine === null) localStorage.removeItem(engineKey);
+          else localStorage.setItem(engineKey, p.searchEngine);
+        } catch {
+          /* kept for this window only */
+        }
+      }
+      const { searchEngine: _local, ...rest } = p;
+      if (Object.keys(rest).length > 0) held.change(rest, o);
+    },
+    toast: (t) => {
+      const id = nextToast++;
+      setToasts((ts) => [...ts, { id, ...t }]);
+      return () => {
+        setToasts((ts) => ts.filter((k) => k.id !== id));
+        // The window's copy, if it shows there (App's `Toasts`); the
+        // layer over Explore's page drops it as the store does.
+        sonner.dismiss(id);
+      };
+    },
+    dismiss: (id) => setToasts((ts) => ts.filter((t) => t.id !== id)),
+  };
+};
 
 // Relative times read the wall clock, read again each minute and on every
 // change the core sends, so no instant the core just stamped reads as later
@@ -678,27 +719,33 @@ const noRecords: ReadonlyMap<string, unknown> = new Map();
 
 /** Keeps the actions of these tasks current while the calling screen shows them. */
 export function useSetActions(ids: ReadonlyArray<string>) {
-  const s = useLiveStore();
-  const key = ids.join(" ");
-  // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `ids`
-  useEffect(() => (ids.length > 0 ? s.followSet(ids) : undefined), [key]);
-  return s.setActions(ids);
+  const l = useCore();
+  const name = setName(ids);
+  useEffect(
+    () => (ids.length > 0 ? l.follow(name, { _tag: "task", where: { ids } }) : undefined),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `ids`
+    [l, name],
+  );
+  const actions = useSyncExternalStore(l.subscribe, () => l.get().sets[name]?.actions);
+  return (actions ?? noActions) as ReadonlyArray<Action>;
 }
+const noActions: ReadonlyArray<Action> = [];
 
 /**
  * Keeps the sets these refs name current while the calling screen shows
  * them, such as the queue's troubles on screen; each one's tasks and
- * actions (`refSet`), in the refs' order.  Each ref is followed from when
+ * actions, in the refs' order, undefined until its first answer.  Each ref is followed from when
  * it joins the refs until it leaves them, so a ref that comes or goes
  * leaves the others' sets as they are, never read again from the start.
  */
 export function useRefSets(refs: ReadonlyArray<unknown>) {
-  const s = useLiveStore();
+  const l = useCore();
   const offs = useRef(new Map<string, () => void>());
   const key = refs.map(refKey).join("\n");
   useEffect(() => {
     const now = new Map(refs.map((of) => [refKey(of), of]));
-    for (const [k, of] of now) if (!offs.current.has(k)) offs.current.set(k, s.followRef(of));
+    for (const [k, of] of now)
+      if (!offs.current.has(k)) offs.current.set(k, l.follow(refName(of), of as object));
     for (const [k, off] of offs.current)
       if (!now.has(k)) {
         off();
@@ -713,15 +760,27 @@ export function useRefSets(refs: ReadonlyArray<unknown>) {
     },
     [],
   );
-  return refs.map((of) => s.refSet(of));
-}
-
-/** When the core's daemon started, on the core's clock; undefined until a session is open. */
-export function useDaemonStarted(): string | undefined {
-  const c = useContext(Ctx);
-  if (!c) throw new Error("useDaemonStarted outside StoreProvider");
-  const l = c.core;
-  return useSyncExternalStore(l.subscribe, () => l.get().daemonStarted);
+  // The same answer while none of these sets changed, whatever else did.
+  const last = useRef<ReadonlyArray<LiveState["sets"][string] | undefined>>([]);
+  const sets = useSyncExternalStore(l.subscribe, () => {
+    const { sets } = l.get();
+    const now = refs.map((of) => sets[refName(of)]);
+    if (now.length !== last.current.length || now.some((w, i) => w !== last.current[i]))
+      last.current = now;
+    return last.current;
+  });
+  return useMemo(
+    () =>
+      sets.map((w) =>
+        w === undefined
+          ? undefined
+          : {
+              tasks: [...w.records.values()] as unknown as ReadonlyArray<Task>,
+              actions: (w.actions ?? []) as ReadonlyArray<Action>,
+            },
+      ),
+    [sets],
+  );
 }
 
 /** A set read a page at a time and kept current: what `usePaged` gives. */
@@ -744,24 +803,41 @@ export type Paged<T> = {
 };
 
 /**
- * The records `of` names, read from the core a page at a time in `sort`'s
- * order and kept current while the calling screen shows them, for a set
+ * How many records a page asks for: a finished download's is some 18 kB, and
+ * an answer past 16 MiB ends the connection.
+ */
+const PAGE = 100;
+/** How many the first page asks for: a screenful, which shows sooner; the next page follows by itself. */
+const SCREENFUL = 30;
+
+/** An order `find` gives: a sort of its, or one turned around. */
+export type PageOrder = string | { readonly sort: string; readonly reverse?: true };
+
+/**
+ * The records `of` names, read from the core a page at a time in `order`
+ * and kept current while the calling screen shows them, for a set
  * the window's watches don't hold whole, such as tasks that ended;
  * undefined until its first page is in.
  */
 export function usePaged<T>(
   of: object | undefined,
-  sort: string,
-  limit = 100,
+  order: PageOrder,
+  limit = PAGE,
 ): Paged<T> | undefined {
   const c = useContext(Ctx);
   if (!c) throw new Error("usePaged outside StoreProvider");
   const l = c.core;
-  const name = of === undefined ? undefined : `paged ${sort} ${limit} ${refKey(of)}`;
+  const { sort, reverse } = typeof order === "string" ? { sort: order, reverse: undefined } : order;
+  const name =
+    of === undefined
+      ? undefined
+      : `paged ${sort}${reverse ? " reversed" : ""} ${limit} ${refKey(of)}`;
   useEffect(
     () =>
-      name === undefined || of === undefined ? undefined : l.follow(name, of, { sort, limit }),
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `of`, `sort` and `limit`
+      name === undefined || of === undefined
+        ? undefined
+        : l.follow(name, of, { sort, reverse, limit, first: Math.min(limit, SCREENFUL) }),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `of`, the order and `limit`
     [l, name],
   );
   const set = useSyncExternalStore(l.subscribe, () =>
@@ -792,52 +868,20 @@ export function usePaged<T>(
 }
 
 /**
- * How many tasks `of` (a task set) holds for each value of `by` (a task group
- * key such as `state`), read from the core as one counts call each time `of`
- * or `changes` changes; `changes` is a value that moves whenever the set's
- * members do, such as a watch's read of it, and the read waits until it is
- * known. Undefined while the counts for this `of` aren't in, or when the last
- * read failed, so a caller shows no number rather than 0 or a stale one.
+ * Every record `of` names, for a caller that has to know them all, such as
+ * which rows a search matches: `usePaged` reading on by itself. `more` is
+ * absent once it has read them all, or the core refused.
  */
-export function useCounts(
-  of: object,
-  by: string,
-  changes: unknown,
-): Readonly<Record<string, number>> | undefined {
-  const c = useContext(Ctx);
-  if (!c) throw new Error("useCounts outside StoreProvider");
-  const l = c.core;
-  const key = `${by} ${refKey(of)}`;
-  const [got, setGot] = useState<{ key: string; counts: Readonly<Record<string, number>> }>();
-  useEffect(() => {
-    if (changes === undefined) return;
-    let stale = false;
-    l.call("find", { of, groupBy: [by] }).then(
-      (r) => {
-        const groups = (
-          r as { groups?: ReadonlyArray<{ key: Record<string, string>; count: number }> }
-        ).groups;
-        if (stale) return;
-        if (groups === undefined) return setGot(undefined);
-        const counts: Record<string, number> = {};
-        for (const g of groups) if (g.key[by] !== undefined) counts[g.key[by]] = g.count;
-        setGot({ key, counts });
-      },
-      () => {
-        if (!stale) setGot(undefined);
-      },
-    );
-    return () => {
-      stale = true;
-    };
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `of` and `by`
-  }, [l, key, changes]);
-  return got?.key === key ? got.counts : undefined;
+export function useWhole<T>(of: object | undefined, sort: string): Paged<T> | undefined {
+  const read = usePaged<T>(of, sort);
+  const next = read?.refused ? undefined : read?.more;
+  useEffect(() => next?.(), [next]);
+  return useMemo(() => read && { ...read, more: next }, [read, next]);
 }
 
 /**
- * How many tasks `of` holds for each value of `by`, as `useCounts` reads
- * them, read once when the caller mounts, as a menu's rows each time it
+ * How many tasks `of` (a task set) holds for each value of `by` (a task group
+ * key such as `site`), read once when the caller mounts, as a menu's rows each time it
  * opens: undefined until the core answers, and null when it refuses, as an
  * older core refuses a key it doesn't count by.
  */
@@ -872,70 +916,6 @@ export function useCountsOnce(
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `of` and `by`
   }, [l, key]);
   return got;
-}
-
-/** A group of tasks as the core counts it: how many, and when the last of them ended. */
-export type Tally = { readonly count: number; readonly latest: string | undefined };
-
-/**
- * The tasks of every set in `parts` (task sets), counted together for each
- * value of `by` (a task group key such as `site`), with when the group's last
- * task ended, read from the core as `useCounts` reads them: again when `parts`,
- * `by` or `changes` changes, undefined while not in or when the last read failed.
- * A task with no value of `by` is left out.
- */
-export function useTally(
-  parts: ReadonlyArray<object>,
-  by: string,
-  changes: unknown,
-): Readonly<Record<string, Tally>> | undefined {
-  const c = useContext(Ctx);
-  if (!c) throw new Error("useTally outside StoreProvider");
-  const l = c.core;
-  const key = `${by} ${parts.map(refKey).join(" ")}`;
-  const [got, setGot] = useState<{ key: string; tally: Readonly<Record<string, Tally>> }>();
-  useEffect(() => {
-    if (changes === undefined) return;
-    let stale = false;
-    type Groups = ReadonlyArray<{
-      key: Record<string, string>;
-      count: number;
-      latest?: { ended: string };
-    }>;
-    Promise.all(parts.map((of) => l.call("find", { of, groupBy: [by] }))).then(
-      (rs) => {
-        if (stale) return;
-        const tally: Record<string, Tally> = {};
-        for (const r of rs) {
-          const groups = (r as { groups?: Groups }).groups;
-          if (groups === undefined) return setGot(undefined);
-          for (const g of groups) {
-            const at = g.key[by];
-            if (at === undefined) continue;
-            const had = tally[at];
-            const ended = g.latest?.ended;
-            tally[at] = {
-              count: (had?.count ?? 0) + g.count,
-              latest:
-                had?.latest === undefined ||
-                (ended !== undefined && Date.parse(ended) > Date.parse(had.latest))
-                  ? (ended ?? had?.latest)
-                  : had.latest,
-            };
-          }
-        }
-        setGot({ key, tally });
-      },
-      () => {
-        if (!stale) setGot(undefined);
-      },
-    );
-    return () => {
-      stale = true;
-    };
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `parts` and `by`
-  }, [l, key, changes]);
-  return got?.key === key ? got.tally : undefined;
 }
 
 /**

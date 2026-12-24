@@ -1,6 +1,6 @@
 // A playlist added to keep its first few, whose site doesn't say how many
 // it holds: its walk stopped there with its kept_first notice and Download the
-// rest, and its downloads, done, stand in its place in Done.  A few: each
+// rest, and its downloads, done, stand in its place in Downloads.  A few: each
 // download costs this scenario's build most of a second on a Windows runner.
 // Hand-written, modeled on a person's paste of a playlist under a profile
 // that keeps the first few (ARCHITECTURE.md, Contract and handshake, "A write
@@ -16,7 +16,6 @@ export const KEPT = 2;
 
 export const keptFirst: Scenario = {
   about: `a playlist of 300 its site doesn't count, added to keep its first ${KEPT}: its walk stopped there, with Download the rest, and its ${KEPT} downloads done`,
-  shows: { screen: "Done" },
   build: (ctx) =>
     Effect.gen(function* () {
       const added = yield* ctx.call("add", {

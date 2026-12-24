@@ -4,7 +4,6 @@ import type { Action, Result } from "@/store";
 
 export type Screen =
   | "queue"
-  | "done"
   | "profiles"
   | "signIns"
   | "explore"

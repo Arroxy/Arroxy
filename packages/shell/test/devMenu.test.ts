@@ -55,7 +55,7 @@ const items = (dataFolder: string) =>
   (scenariosMenu(dataFolder).submenu as ReadonlyArray<Item>).filter((i) => i.type !== "separator");
 const AREAS = [
   "Downloads",
-  "Done",
+  "Finished downloads",
   "Questions",
   "Lists",
   "Tools",

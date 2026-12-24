@@ -2,7 +2,7 @@
 // the system lays there and a browser doesn't: the journey gives the page
 // the room Electron says they take, on either side.
 // That Electron says it is the shell's app.journey.test.ts's to show.
-// Shows: agents, details, done, explore, nav, profiles, queue, settings, signins.
+// Shows: agents, details, explore, nav, profiles, queue, settings, signins.
 import { readFileSync } from "node:fs";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";

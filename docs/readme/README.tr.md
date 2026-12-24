@@ -1,4 +1,4 @@
-<!-- Translated from README.md at ee927de28653e6078708b16e8c3bf0fbe24e88e0. -->
+<!-- Translated from README.md at 00bfa868da418c39b5fd0c5bdab634e527f0f5ff. -->
 
 <div align="center">
 
@@ -119,7 +119,7 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
   <img src="tr/dolby-dark.webp" alt="Hangi sesin indirileceğini soran bir konser: Opus, AAC, Dolby Digital Plus ve Dolby Digital parçaları">
   </p>
 
-- **İndirdiğiniz dosyaları sonradan değiştirin.** **Tamamlananlar** bölümündeki bir videonun veya şarkının **…** menüsünde **Kırp**, **Sesi ayıkla** ve **Dönüştür** (videoyu H.264, H.265 veya AV1'e) bulunur; bunlar dosyanın yanında bir kopya oluşturur. Aynı menüden ses yüksekliğini eşitleyebilir, dosya türünü değiştirebilir (örneğin MKV'den MP4'e) veya bir YouTube videosundaki sponsorlu kısımları kesip çıkarabilirsiniz. Bu işlemler dosyanın kendisini değiştirir, eskisi de Geri Dönüşüm Kutusu'na veya Çöp Sepeti'ne taşınır.
+- **İndirdiğiniz dosyaları sonradan değiştirin.** **İndirmeler** ekranındaki tamamlanmış bir videonun veya şarkının **…** menüsünde **Kırp**, **Sesi ayıkla** ve **Dönüştür** (videoyu H.264, H.265 veya AV1'e) bulunur; bunlar dosyanın yanında bir kopya oluşturur. Aynı menüden ses yüksekliğini eşitleyebilir, dosya türünü değiştirebilir (örneğin MKV'den MP4'e) veya bir YouTube videosundaki sponsorlu kısımları kesip çıkarabilirsiniz. Bu işlemler dosyanın kendisini değiştirir, eskisi de Geri Dönüşüm Kutusu'na veya Çöp Sepeti'ne taşınır.
 
   Terminalde `arroxy result list` dosyalarınızı listeler; şu komut da bunlardan birinin bir dakikalık kopyasını oluşturur: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
 
@@ -181,7 +181,7 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 
 - **Bekleyen ve kendiliğinden devam eden indirmeler**: bağlantı geri geldiğinde veya henüz çıkmamış bir video yayınlandığında.
 - **İndirmeyi bölümlere ayırın**: her bölüm ayrı, numaralı bir dosya olur; isterseniz dosyanın tamamı da saklanır.
-- **Siteye göre Tamamlananlar**: indirdiklerinize geldikleri siteye göre göz atın ve dilediğinizi yeniden indirin.
+- **Her şey tek listede**: **İndirmeler** ekranında devam edenleri, sizi bekleyenleri ve günlere ayrılmış olarak tamamlananları görürsünüz. Listeyi siteye, türe veya zamana göre filtreleyin ya da geniş bir pencerede tablo olarak görüntüleyin.
 - **Kendi araçlarınız**: Arroxy'nin kurduğu araçlar yerine kendi yt-dlp, gallery-dl veya FFmpeg dosyanızı kullanın.
 
   <p>
@@ -299,7 +299,9 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 <summary><strong>⏯ İndirmeler ve kontrol</strong></summary>
 
 - Duraklatın, devam ettirin, şimdi başlatın, sıraya geri alın, yeniden deneyin, iptal edin ya da tüm indirmeleri bir kerede duraklatın.
-- Birkaçını seçip birlikte yönetin; indirmelerde arama yapın, tümünü, sizi bekleyenleri veya devam edenleri gösterin.
+- İndirmelerinizde arama yapın; tümünü ya da yalnızca sizi bekleyenleri, devam edenleri, tamamlananları veya iptal edilenleri gösterin; siteye, türe veya bitiş tarihine göre filtreleyin.
+- Kartlar veya geniş bir pencerede tablo: sütunları seçin, taşıyın, genişliklerini değiştirin; indirmeleri boyuta, ada veya tarihe göre sıralayın.
+- Birkaç indirmeyi seçip birlikte yönetin.
 - Başlatmadan ekleyin.
 - Her indirmenin ayrıntıları: dosyaları, seçenekleri (beklerken değiştirebilirsiniz) ve adımları.
 - Ne kadar süre kaldığını hem her indirme için ayrı ayrı hem de tümü için görürsünüz.
@@ -312,10 +314,11 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 </details>
 
 <details>
-<summary><strong>✅ Tamamlananlar</strong></summary>
+<summary><strong>✅ Tamamlanan indirmeler</strong></summary>
 
-- Tamamlananlarda arama yapın; önce en yeni, en eski veya en büyük olanlar gelecek şekilde ya da ada göre sıralayın; bugünün, son 7 günün veya son 30 günün indirmelerini görün.
-- Klasörde gösterin, açın, yolunu veya bağlantısını kopyalayın, sitede açın ya da dosyalarını Geri Dönüşüm Kutusu'na veya Çöp Sepeti'ne taşıyın.
+- **İndirmeler** ekranında, tamamlandıkları günün altında kalırlar.
+- Bugünün, son 7 günün veya son 30 günün indirmelerini görün; önce en yeni, en eski veya en büyük olanlar gelecek şekilde ya da ada göre sıralayın.
+- Klasörde gösterin, açın, yolunu veya bağlantısını kopyalayın, sitede açın, yeniden indirin ya da dosyalarını Geri Dönüşüm Kutusu'na veya Çöp Sepeti'ne taşıyın.
 - Tamamlanan bir dosyayı **…** menüsünden kırpın, dönüştürün veya değiştirin.
 - Tamamlanan indirmeler 5 saniye sonra listeden kalkabilir; dosyaları yerinde kalır.
 
@@ -459,7 +462,7 @@ Her sürümün sağlama toplamları [`SHA256SUMS`](https://github.com/Arroxy/arr
 
 ## <a id="use"></a>🚀 Kullanım
 
-Uygulamada bağlantıyı İndirmeler ekranındaki kutuya yapıştırıp Enter'a basın. Arroxy indirmeyi kuyrukta gösterir, karar vermeniz gereken bir şey varsa sorar ve bittiğinde Tamamlananlar'a taşır.
+Uygulamada bağlantıyı İndirmeler ekranındaki kutuya yapıştırıp Enter'a basın. Arroxy indirmeyi kuyrukta gösterir, karar vermeniz gereken bir şey varsa sorar ve bittiğinde onu aynı listede, tamamlandığı günün altında tutar.
 
 <p>
 <img src="tr/downloads-dark.webp" alt="İndirmeler: bağlantıların yapıştırıldığı kutu, seçiminizi bekleyen bir oynatma listesi, 60 videosundan 14'ü tamamlanmış bir oynatma listesi, süren iki indirme daha ve sırada iki indirme">

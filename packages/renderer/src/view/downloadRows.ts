@@ -1,0 +1,377 @@
+// The rows Downloads shows, worked out from the tasks the window read: the
+// sections of what is still to come, a list as one row in each it stands in,
+// and below them the finished part, whose rows the core gives, by the day each
+// ended. The cards and the table draw the same rows.
+import type { ReactNode } from "react";
+import type { Action, Task } from "@/store";
+import type { Row as RowKey } from "./selection";
+import { sections } from "./task";
+
+/** A group of rows under its heading: a section of what is still to come, or a day of the finished part. */
+export type Group = {
+  readonly key: string;
+  readonly label: string;
+  /** Its tasks as shown, in order. */
+  readonly tasks: ReadonlyArray<Task>;
+  readonly warn?: boolean;
+  /** The count beside its heading, when not its tasks'; null for none, where the tasks read so far aren't all of it. */
+  readonly count?: number | null | undefined;
+  /** Beside the count, such as the group's Clear. */
+  readonly extra?: ReactNode | undefined;
+  /** Reads the group's next page once its end is in view. */
+  readonly more?: (() => void) | undefined;
+  /** Its heading names the day its tasks ended, so each row says the time of day and the site. */
+  readonly byDay?: boolean;
+  /** It has no heading, so each row says the day and time it ended. */
+  readonly dated?: boolean;
+  /** Its tasks are in order of size, so each row says all its files' size, as the order counts it. */
+  readonly bySize?: boolean;
+  /** The site its rows came from is named elsewhere, so they leave it out. */
+  readonly omitSite?: boolean;
+  /** The troubles the core counts among its tasks, each folding its tasks into one row. */
+  readonly troubles?: ReadonlyArray<Trouble> | undefined;
+  /**
+   * The lists whose one row stands in the group, each for all of its
+   * downloads still to come, whatever their sections; without it, a list
+   * has a row in each group its downloads are in.
+   */
+  readonly lists?: ReadonlyArray<WholeList> | undefined;
+  /**
+   * It is of the finished part, whose rows the core gives (`finishedRow`): each
+   * of its tasks is one, a list's task the whole list's.
+   */
+  readonly finished?: boolean;
+  /** Its rows in this order, a list's by its own record and its downloads under it, as a table sorts them; troubles stay first. */
+  readonly order?: ((a: Task, b: Task) => number) | undefined;
+};
+
+/**
+ * A list Downloads shows as one row: its task's id, the section its row
+ * stands in, and its downloads that haven't ended, its own task among them
+ * until it ends.
+ */
+export type WholeList = {
+  readonly id: string;
+  readonly section: string;
+  readonly tasks: ReadonlyArray<Task>;
+};
+
+/**
+ * A trouble the core counts in a group (the queue's record's `troubles`),
+ * shown as one row while 2 or more of its tasks show: the group's tasks
+ * whose own record carries its trouble, in the group's order; its count;
+ * when the soonest of its holds lifts; and the actions on its set, each
+ * reaching all of it, none until that set is read.
+ */
+export type Trouble = {
+  /** Unique in the list and the same across reads, which keeps it open. */
+  readonly key: string;
+  readonly count: number;
+  readonly until?: string | undefined;
+  readonly tasks: ReadonlyArray<Task>;
+  readonly actions: ReadonlyArray<Action>;
+};
+
+/**
+ * A row: one task; a list's entries in one group, which follow it while
+ * open, `listTask` being the list's task, which its details show, and `head`
+ * that task's record once it has come; or a trouble's tasks in one group,
+ * which follow it while open.
+ */
+export type DownloadRow = RowKey &
+  (
+    | {
+        readonly task: Task;
+        /** The list it came from, where its row names it. */
+        readonly from?: Task;
+        readonly nested?: boolean;
+        readonly listTask?: undefined;
+        readonly section?: undefined;
+        readonly trouble?: undefined;
+      }
+    | {
+        readonly task?: undefined;
+        readonly listTask: string;
+        readonly head?: Task;
+        readonly kids: ReadonlyArray<Task>;
+        /**
+         * One row for the whole list, not for its downloads in one group;
+         * what of it needs the user, which stands for itself in Needs you.
+         */
+        readonly whole?: ReadonlyArray<Task>;
+        /** The section that one row stands in; none in the finished part. */
+        readonly section?: string;
+        /** Its list's row in the finished part. */
+        readonly over?: true;
+        readonly trouble?: undefined;
+      }
+    | {
+        readonly task?: undefined;
+        readonly listTask?: undefined;
+        readonly section?: undefined;
+        readonly trouble: Trouble;
+        /** The one list all its tasks came from, where its row names it. */
+        readonly from?: Task;
+        readonly kids: ReadonlyArray<Task>;
+      }
+  );
+
+/**
+ * The lists `tasks` hold, each with what its one row stands for: its
+ * downloads and its own task that haven't ended and don't need the user,
+ * those of a list in it too, the outermost being the link that was added.
+ * `known`: where a list's own record is, which says the row's section.
+ * `reading`: whether a list's record is still on its way. Until the record is
+ * here and names a section, as in the moment its first download starts, the row
+ * stands in the first section that holds one of its downloads, so a pick, the
+ * focus and an open list stay on it.
+ */
+export const wholeListsOf = (
+  tasks: ReadonlyArray<Task>,
+  known: ReadonlyArray<Task>,
+  reading: (list: string) => boolean,
+): ReadonlyArray<WholeList> => {
+  const by = new Map<string, Array<Task>>();
+  const heads = new Map<string, Task>(known.map((t) => [t.ref.id, t]));
+  for (const t of tasks) {
+    const id = t.origin[0]?.task ?? (t.downloads === undefined ? undefined : t.ref.id);
+    if (id === undefined || t.section === "needsYou") continue;
+    if (!heads.has(id) && !reading(id)) continue;
+    const of = by.get(id);
+    if (of) of.push(t);
+    else by.set(id, [t]);
+  }
+  return [...by].map(([id, of]) => ({
+    id,
+    section:
+      heads.get(id)?.downloads?.section ??
+      sections.find((g) => of.some((t) => t.section === g)) ??
+      of[0]!.section!,
+    tasks: of,
+  }));
+};
+/** The tasks of `shown` whose row stands in a section: a list's all in its row's. */
+export const placedIn = (shown: ReadonlyArray<Task>, wholes: ReadonlyArray<WholeList>) => {
+  const at = new Map(wholes.flatMap((l) => l.tasks.map((t) => [t.ref.id, l.section] as const)));
+  return (g: string) => shown.filter((t) => (at.get(t.ref.id) ?? t.section) === g);
+};
+/** How many rows and folded downloads a section holds, a list counted once. */
+export const countOf = (here: ReadonlyArray<Task>, wholes: ReadonlyArray<WholeList>) => {
+  const inList = new Map(wholes.flatMap((l) => l.tasks.map((t) => [t.ref.id, l.id] as const)));
+  return new Set(here.map((t) => inList.get(t.ref.id) ?? t.ref.id)).size;
+};
+
+/**
+ * A group's rows. `all`: the tasks the screen read, where a list's row finds
+ * its head; `expanded`: the keys of the rows open; `ended`: what the open
+ * lists have in the finished part.
+ */
+export function rowsOf(
+  {
+    key: group,
+    tasks: list,
+    troubles = [],
+    lists,
+    finished = false,
+    order,
+  }: Pick<Group, "key" | "tasks" | "troubles" | "lists" | "finished" | "order">,
+  all: ReadonlyArray<Task>,
+  expanded: ReadonlySet<string>,
+  ended: ReadonlyArray<Task> = [],
+): DownloadRow[] {
+  if (finished) return list.flatMap((t) => finishedRow(t, expanded, ended));
+  const out: DownloadRow[] = [];
+  const byId = new Map<string, Task>(all.map((t) => [t.ref.id, t] as const));
+  // What needs the user, by the list that was added for it, itself among them.
+  const needing = new Map<string, Array<Task>>();
+  for (const t of all) {
+    if (t.section !== "needsYou") continue;
+    const id = t.origin[0]?.task ?? t.ref.id;
+    const of = needing.get(id);
+    if (of) of.push(t);
+    else needing.set(id, [t]);
+  }
+  // Each list's one row stands where its first task in the group would.
+  const wholes = new Map((lists ?? []).flatMap((l) => l.tasks.map((t) => [t.ref.id, l] as const)));
+  const placed = new Set<string>();
+  // The one list `of` all came from, where a list's one row leaves them out:
+  // their rows name it, so a person looking for the list finds them.
+  const listNamed = (of: ReadonlyArray<Task>): { readonly from?: Task } => {
+    const id = lists === undefined ? undefined : of[0]?.origin[0]?.task;
+    const from =
+      id !== undefined && of.every((k) => k.origin[0]?.task === id) ? byId.get(id) : undefined;
+    return from === undefined ? {} : { from };
+  };
+  // Each trouble 2 or more of whose tasks show folds them, first in the
+  // group, in the core's order; one shown alone stays its own row.
+  const folded = new Set<string>();
+  for (const tr of troubles) {
+    const ids = new Set(tr.tasks.map((t) => t.ref.id));
+    const kids = list.filter(
+      (t) => ids.has(t.ref.id) && !folded.has(t.ref.id) && !wholes.has(t.ref.id),
+    );
+    if (tr.count < 2 || kids.length < 2) continue;
+    for (const k of kids) folded.add(k.ref.id);
+    // A list's row says its own trouble, so the trouble's counts the rest.
+    const trouble = lists === undefined ? tr : { ...tr, count: kids.length };
+    out.push({
+      key: tr.key,
+      ids: kids.map((k) => k.ref.id),
+      trouble,
+      kids,
+      ...listNamed(kids),
+    });
+    if (expanded.has(tr.key))
+      for (const k of kids)
+        out.push({
+          key: k.ref.id,
+          ids: [k.ref.id],
+          task: k,
+          nested: true,
+          ...listNamed([k]),
+        });
+  }
+  const seen = new Set<string>();
+  for (const t of list) {
+    if (folded.has(t.ref.id)) continue;
+    const whole = wholes.get(t.ref.id);
+    if (whole !== undefined) {
+      if (placed.has(whole.id)) continue;
+      placed.add(whole.id);
+      const key = `list:${whole.id}`;
+      const head = byId.get(whole.id);
+      const kids = whole.tasks.filter((k) => k.ref.id !== whole.id);
+      out.push({
+        key,
+        ids: whole.tasks.map((k) => k.ref.id),
+        kids,
+        listTask: whole.id,
+        section: whole.section,
+        whole: needing.get(whole.id) ?? [],
+        ...(head ? { head } : {}),
+      });
+      // Open: what is still to come, those that run first, then as the list
+      // orders them, and what finished after it, the latest first.
+      if (expanded.has(key))
+        for (const k of [
+          ...kids.toSorted(byComing),
+          ...ended
+            .filter((f) => f.origin[0]?.task === whole.id && f.state._tag === "done")
+            .toSorted((a, b) => endOf(b).localeCompare(endOf(a))),
+        ])
+          out.push({ key: k.ref.id, ids: [k.ref.id], task: k, nested: true });
+      continue;
+    }
+    // In Downloads a video of a list that needs the user stands for itself,
+    // naming its list.  The rest of a list with no row of its own, as one
+    // whose task was removed, share a row in each group.
+    const from =
+      lists === undefined || t.section !== "needsYou" ? t.origin.at(-1)?.task : undefined;
+    if (!from) {
+      out.push({ key: t.ref.id, ids: [t.ref.id], task: t, ...listNamed([t]) });
+      continue;
+    }
+    if (seen.has(from)) continue;
+    seen.add(from);
+    const kids = list.filter((k) => k.origin.at(-1)?.task === from && !folded.has(k.ref.id));
+    // A list may have rows in several groups, one per group.
+    const key = `list:${group}:${from}`;
+    const head = byId.get(from);
+    out.push({
+      key,
+      ids: kids.map((k) => k.ref.id),
+      kids,
+      listTask: from,
+      ...(head ? { head } : {}),
+    });
+    if (expanded.has(key))
+      for (const k of kids) out.push({ key: k.ref.id, ids: [k.ref.id], task: k, nested: true });
+  }
+  return order === undefined ? out : sorted(out, order);
+}
+
+/** Rows in an order of their records, those nested under one going with it. */
+const sorted = (
+  rows: ReadonlyArray<DownloadRow>,
+  by: (a: Task, b: Task) => number,
+): DownloadRow[] => {
+  const blocks: Array<Array<DownloadRow>> = [];
+  for (const r of rows)
+    if (r.task !== undefined && r.nested) blocks.at(-1)?.push(r);
+    else blocks.push([r]);
+  const recordOf = ([r]: ReadonlyArray<DownloadRow>) =>
+    r === undefined || r.trouble !== undefined
+      ? undefined
+      : (r.task ?? (r.listTask === undefined ? undefined : (r.head ?? r.kids[0])));
+  return blocks
+    .toSorted((a, b) => {
+      const [x, y] = [recordOf(a), recordOf(b)];
+      return x && y ? by(x, y) : Number(x !== undefined) - Number(y !== undefined);
+    })
+    .flat();
+};
+
+/** Whether a record is a list's task its downloads stand for, whose row in the finished part is the list's. */
+export const standsForList = (t: Task) => t.section === undefined && t.downloads !== undefined;
+
+const finishedRow = (
+  t: Task,
+  expanded: ReadonlySet<string>,
+  ended: ReadonlyArray<Task>,
+): ReadonlyArray<DownloadRow> => {
+  if (!standsForList(t)) return [{ key: t.ref.id, ids: [t.ref.id], task: t }];
+  const key = `list:${t.ref.id}`;
+  // Any list it came from, since the outermost may be one whose task was removed.
+  const kids = ended
+    .filter((f) => f.origin.some((o) => o.task === t.ref.id))
+    .toSorted((a, b) => endOf(b).localeCompare(endOf(a)));
+  return [
+    { key, ids: [t.ref.id], kids, listTask: t.ref.id, head: t, over: true },
+    ...(expanded.has(key)
+      ? kids.map((k) => ({ key: k.ref.id, ids: [k.ref.id], task: k, nested: true }))
+      : []),
+  ];
+};
+
+const comingOrder = ["downloading", "inLine", "paused"];
+/** Orders a list's downloads still to come: by section, then by their places in it, a nested list's within that list's own. */
+const byComing = (a: Task, b: Task) => {
+  const placed = (t: Task) => t.origin.map((o) => o.numbers.place ?? Number.MAX_SAFE_INTEGER);
+  const [x, y] = [placed(a), placed(b)];
+  const at = x.findIndex((n, i) => n !== y[i]);
+  return (
+    comingOrder.indexOf(a.section ?? "") - comingOrder.indexOf(b.section ?? "") ||
+    (at < 0 ? x.length - y.length : x[at]! - (y[at] ?? 0))
+  );
+};
+
+const endOf = (t: Task) => ("ended" in t.state ? t.state.ended : "");
+
+/**
+ * Whether a record still stands in the finished part, read before the core's
+ * set says it left, as a download tried again a moment ago has.
+ */
+export const isOver = (t: Task) =>
+  (t.state._tag === "done" || t.state._tag === "cancelled") &&
+  (t.section === "done" || standsForList(t)) &&
+  t.downloads?.section === undefined;
+
+/** A day of the finished part: when its first row ended, and its rows in order. */
+export type Day = { readonly key: string; readonly at: Date; readonly tasks: ReadonlyArray<Task> };
+
+/** A day on this computer's calendar, as a key. */
+export const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+
+/** `ordered` rows of the finished part by the day each ended, the days in the order of their first. */
+export const daysOf = (ordered: ReadonlyArray<Task>): ReadonlyArray<Day> => {
+  const out = new Map<string, { at: Date; tasks: Array<Task> }>();
+  for (const t of ordered) {
+    const end = endOf(t);
+    if (end === "") continue;
+    const at = new Date(end);
+    const day = out.get(dayKey(at));
+    if (day) day.tasks.push(t);
+    else out.set(dayKey(at), { at, tasks: [t] });
+  }
+  return [...out].map(([key, d]) => ({ key, ...d }));
+};

@@ -12,8 +12,11 @@ import { type Expected, reading, readScreens, wrong } from "../src/screens.ts";
 import { accept, frame, unframe } from "./devtools.fake.ts";
 
 const shown = {
-  done: ["sample-20s Finished 6:54 PM · 12 MB Files missing", "sample-5s Finished 6:50 PM"],
-  downloads: ["sample-30s Paused"],
+  downloads: [
+    "sample-30s Paused",
+    "sample-20s Finished 6:54 PM · 12 MB Files missing",
+    "sample-5s Finished 6:50 PM",
+  ],
   sites: ["Instagram Signed in 11 seconds ago, from Explore Lectures"],
 };
 const all: Expected = {
@@ -28,18 +31,21 @@ const all: Expected = {
 
 it.each([
   [
-    "a finished download Done lacks",
-    { ...shown, done: shown.done.slice(1) },
-    "Done has no sample-20s",
+    "a finished download",
+    { ...shown, downloads: shown.downloads.filter((r) => !r.startsWith("sample-20s")) },
+    "Downloads has no finished sample-20s",
   ],
   [
     "a file that is there said to be missing",
-    { ...shown, done: [shown.done[0]!, "sample-5s Finished 6:50 PM Files missing"] },
-    "Done says sample-5s's files are missing",
+    {
+      ...shown,
+      downloads: [...shown.downloads.slice(0, 2), "sample-5s Finished 6:50 PM Files missing"],
+    },
+    "Downloads says sample-5s's files are missing",
   ],
   [
     "an unfinished one that isn't paused",
-    { ...shown, downloads: ["sample-30s Downloading 5%"] },
+    { ...shown, downloads: ["sample-30s Downloading 5%", ...shown.downloads.slice(1)] },
     "Downloads has no paused sample-30s",
   ],
   [
@@ -59,24 +65,26 @@ it("what was left behind may be on no screen, beside the downloads the user had"
     signedIn: [],
     absent: ["sample-5s", "Instagram"],
   };
-  const rows = { done: ["Fixture q001 Finished"], downloads: [], sites: [] };
+  const rows = { downloads: ["Fixture q001 Finished"], sites: [] };
   expect(wrong(left, rows)).toEqual([]);
-  expect(wrong(left, { ...shown, done: [...rows.done, ...shown.done] })).toEqual([
+  expect(wrong(left, { ...shown, downloads: [...rows.downloads, ...shown.downloads] })).toEqual([
     "sample-5s is there",
     "Instagram is there",
   ]);
   // Rows still to load would pass for what is absent.
-  expect(wrong(left, { ...rows, done: [] })).toEqual(["Done has no Fixture q001"]);
+  expect(wrong(left, { ...rows, downloads: [] })).toEqual([
+    "Downloads has no finished Fixture q001",
+  ]);
 });
 
 // A page as `reading` sees it, each of whose screens opens `late` ms after
 // a click in the sidebar, the one before it there until then, and shows its
 // `rows` as long again after that.
 const slowPage = (rows: typeof shown, late: number) => {
-  let open = "Downloads";
+  let open = "Profiles";
   let there: ReadonlyArray<string> = [];
   const waits: Array<NodeJS.Timeout> = [];
-  const entries = (["Done", "Downloads", "Sites"] as const).map((name) => ({
+  const entries = (["Downloads", "Sites"] as const).map((name) => ({
     querySelector: () => ({ textContent: name }),
     hasAttribute: () => open === name,
     click: () => {
@@ -132,12 +140,12 @@ it.each([
   ],
   [
     "a screen with rows that aren't the expected ones is told by what it lacks",
-    { ...shown, done: ["another"] },
+    { ...shown, downloads: ["another"] },
     100,
-    all,
-    ["Done has no sample-20s", "Done has no sample-5s"],
+    { ...all, paused: [] },
+    ["Downloads has no finished sample-20s", "Downloads has no finished sample-5s"],
   ],
-  ["a screen that never opens is named", shown, 60_000, all, ["Done never opened"]],
+  ["a screen that never opens is named", shown, 60_000, all, ["Sites never opened"]],
 ])("%s", async (_, rows, late, expected, says) => {
   expect(await readOn(slowPage(rows, late), expected)).toEqual(says);
 });

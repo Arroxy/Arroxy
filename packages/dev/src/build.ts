@@ -29,17 +29,11 @@ export type Step =
 
 /**
  * Where a window shows a state's difference, when it isn't the first screen,
- * Downloads: another sidebar screen, a section of Settings by its name in
- * its list, a download's pane, or the Feedback form.
+ * Downloads as it opens: a section of Settings by its name in its list, a
+ * download's pane, Find with words, or the Feedback form.
  */
 export type Shows =
-  | {
-      readonly screen: "Done";
-      // The pane of the download in this row of Done, 1 the top one.
-      readonly details?: number;
-      // A search, which nothing in Done matches.
-      readonly noMatch?: string;
-    }
+  | { readonly find: string } // Find in Downloads, holding these words, which nothing matches
   | { readonly settings: string }
   | { readonly details: number } // the pane of the download in this row, 1 the top one
   | { readonly feedback: true };
@@ -81,7 +75,7 @@ export interface Scenario {
   };
   // A part of the state built first, by a core whose clock is `by()`
   // milliseconds behind the real one, so that what it makes happened on an
-  // earlier day: Done's groups by day are the use.  The core then restarts
+  // earlier day: Downloads' groups by day are the use.  The core then restarts
   // on the real clock (scenarios.ts, `runScenario`) before `build`, which
   // goes on from what it left; its flags are those of the second start.
   readonly earlier?: {

@@ -41,7 +41,6 @@ import { dirOf, useText } from "@/i18n";
 import { useTranslation } from "react-i18next";
 import { showLanguage } from "@/lib/i18n";
 import { QueueScreen } from "@/screens/queue/QueueScreen";
-import { DoneScreen } from "@/screens/done/DoneScreen";
 import { ProfilesScreen } from "@/screens/profiles/ProfilesScreen";
 import { SettingsScreen } from "@/screens/settings/SettingsScreen";
 import { SignInsScreen } from "@/screens/signins/SignInsScreen";
@@ -92,7 +91,6 @@ import { paintColours, rememberShown, useGlass } from "@/view/theme";
 import { paintZoom } from "@/view/zoom";
 import { UpdateBar, UpdateItem } from "@/components/update-bar";
 import { TopArea, TopStrip } from "@/view/topRow";
-import { useFinishedUnseen } from "@/view/seen";
 import { useCommandKeys } from "@/commands/dispatch";
 
 export function App() {
@@ -288,11 +286,12 @@ function Window() {
   // Each go is a visit of its own, so going again where the window already is (a coming
   // feature's thumb pressed twice) opens that page afresh.
   const [visit, setVisit] = useState(0);
-  const go = (to: Screen, where: At = {}) => {
+  // The same one always: whatever reads it draws again only for its own changes.
+  const go = useCallback((to: Screen, where: At = {}) => {
     setAt(where);
     setScreen(to);
     setVisit((v) => v + 1);
-  };
+  }, []);
   // Whether Explore's page shows, the toasts then over it (ToastPlace).
   const [over, setOver] = useState(false);
   const s = useStore();
@@ -622,8 +621,8 @@ function Frame({
   // Answered: the next still asking, after this one and then from the start;
   // with none left, the details stay on this download. A download not
   // opened among a paste's questions answers like that only when it is a list,
-  // whose task is still in the queue; a video leaves for Done, so its pane
-  // closes with its answer.
+  // whose task goes on; a video only starts, so its pane closes with its
+  // answer.
   const stays =
     here >= 0 ||
     (picked !== undefined &&
@@ -644,7 +643,6 @@ function Frame({
   const small = useIsMobile();
   const [open, setOpen] = useState(() => window.innerWidth >= MOBILE_BREAKPOINT && sidebarOpen());
   useEffect(() => setOpen(small ? false : sidebarOpen()), [small]);
-  const unseen = useFinishedUnseen(screen === "done");
   const sideShows =
     edit.shown !== undefined ||
     feedbackOpen ||
@@ -685,13 +683,7 @@ function Frame({
                     aria-label={x.t("app.name")}
                   >
                     <TopArea whole>
-                      <ScreensNav
-                        screen={screen}
-                        at={at}
-                        go={setScreen}
-                        needs={s.queue.needsYou}
-                        unseen={unseen}
-                      />
+                      <ScreensNav screen={screen} at={at} go={setScreen} needs={s.queue.needsYou} />
                     </TopArea>
                     <SidebarFooter>
                       <SidebarSeparator />
@@ -782,13 +774,7 @@ function Frame({
                             main={
                               <CrashGuard part={screen} at={JSON.stringify(at)}>
                                 {screen === "queue" ? (
-                                  <QueueScreen
-                                    selected={selected}
-                                    onSelect={select}
-                                    finished={unseen}
-                                  />
-                                ) : screen === "done" ? (
-                                  <DoneScreen selected={selected} onSelect={select} />
+                                  <QueueScreen selected={selected} onSelect={select} />
                                 ) : screen === "profiles" ? (
                                   <ProfilesScreen key={at.profile} at={at.profile} />
                                 ) : screen === "signIns" ? (

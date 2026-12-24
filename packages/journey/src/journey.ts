@@ -105,7 +105,7 @@ export interface Options {
   // start, so the import's own count may leave out the old download whose file
   // is gone, which the core finds soon after.  Only with this set does the
   // import step take a count of none; the `window` step demands as ever that
-  // Done says which download's files are missing.  It goes once the count
+  // Downloads says which download's files are missing.  It goes once the count
   // waits for the look.
   readonly emulated?: boolean;
 }
@@ -677,7 +677,6 @@ const shows = (data: string, port: number, tasks: number, expected: Expected, li
         const now = yield* tasksOf(s);
         return now === tasks
           ? {
-              done: rows?.done.length ?? 0,
               downloads: rows?.downloads.length ?? 0,
               sites: rows?.sites.length ?? 0,
             }

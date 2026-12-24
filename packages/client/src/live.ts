@@ -147,8 +147,17 @@ export type Watched = {
    */
   readonly ahead?: { readonly last: Held; readonly sent: ReadonlySet<string> };
 };
-/** How a paged watch reads `find`: its sort, and how many records a page holds. */
-export type Paging = { readonly sort: string; readonly limit: number };
+/** How a paged watch reads `find`: its sort, turned around or not, and how many records a page holds. */
+export type Paging = {
+  readonly sort: string;
+  readonly reverse?: true | undefined;
+  readonly limit: number;
+  /**
+   * How many the very first page asks for, where fewer show sooner: the page after it
+   * is then read at once, asked for or not.
+   */
+  readonly first?: number;
+};
 
 export type LiveState = {
   readonly connection: Connection;
@@ -617,17 +626,41 @@ export const liveOn = (
     }
     const reading = { first, gone: new Set<string>() };
     p.reading = reading;
-    const limit = first ? Math.max(p.paging.limit, p.pages.size) : p.paging.limit;
-    const page = { limit, ...(after === undefined ? {} : { after }) };
+    // A page at a time, however deep: one answer holding every page read could outgrow what a client can read.
+    const deep = first ? p.pages.size : 0;
+    const opening = (deep === 0 ? p.paging.first : undefined) ?? p.paging.limit;
     // Replaced by a newer read, or followed no more: this one's answer is dropped.
     const dropped = () => p.reading !== reading || follows.get(name) !== f;
     // One that fails in the core while its session lasts is tried again, as a watch is.
+    const askedAfter = (after: string | undefined) =>
+      Effect.gen(function* () {
+        for (let tries = 0; ; tries++) {
+          const { sort, reverse } = p.paging;
+          const page = {
+            limit: after === undefined ? opening : p.paging.limit,
+            ...(after === undefined ? {} : { after }),
+          };
+          const r = yield* Effect.exit(
+            s.call("find", { of: f.of, sort, ...(reverse ? { reverse } : {}), page }),
+          );
+          if (Exit.isSuccess(r) || !Cause.hasDies(r.cause)) return r;
+          yield* Effect.sleep(retryMs[Math.min(tries, retryMs.length - 1)]!);
+          if (dropped()) return r;
+        }
+      });
     const asked = Effect.gen(function* () {
-      for (let tries = 0; ; tries++) {
-        const r = yield* Effect.exit(s.call("find", { of: f.of, sort: p.paging.sort, page }));
-        if (Exit.isSuccess(r) || !Cause.hasDies(r.cause)) return r;
-        yield* Effect.sleep(retryMs[Math.min(tries, retryMs.length - 1)]!);
-        if (dropped()) return r;
+      const records: Array<unknown> = [];
+      for (let from = after ?? undefined; ;) {
+        const r = yield* askedAfter(from);
+        if (Exit.isFailure(r) || dropped()) return r;
+        const got = r.value as {
+          readonly records?: ReadonlyArray<unknown>;
+          readonly next?: unknown;
+        };
+        records.push(...(got.records ?? []));
+        if (records.length >= deep || typeof got.next !== "string")
+          return Exit.succeed({ ...got, ...(got.records === undefined ? {} : { records }) });
+        from = got.next;
       }
     });
     Effect.runFork(
@@ -661,6 +694,7 @@ export const liveOn = (
             p.refused = undefined;
           }
           if (f.pending === undefined) publish(name, f);
+          if (first && opening < p.paging.limit) readPage(name, f, false);
         }),
       ),
     );

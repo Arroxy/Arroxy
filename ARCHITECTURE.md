@@ -400,19 +400,20 @@ A few rules describe features designed but not built yet, such as subscriptions,
   a pause the user set never calls them back for it;
   and a task held on another leaves the count to that task, where the user acts.
   The task count stays apart, since a count leads to the records it counts and its ref lists tasks only.
-- **The core puts each task in one section of Downloads: Needs you when it needs a person, else Done once ended, Paused while a pause holds it, Downloading once started (active, `tasks.ts`, "A task's state: queued"), else In line; a look-up's task waiting quietly is in none, nor is a list's task done or cancelled once its walk kept an entry as a task, since those tasks stand for it.**
+- **The core puts each task in one section of Downloads: Needs you when it needs a person, else among the finished (`done`) once ended, Paused while a pause holds it, Downloading once started (active, `tasks.ts`, "A task's state: queued"), else In line;
+  a look-up's task waiting quietly is in none, nor is a list's task done or cancelled once its walk kept an entry as a task, since those tasks stand for it.**
   Its record says which (`section`), `find` filters by it, and the queue's record counts each section's tasks (`sections`, whose comment says how); so `sections` counts the tasks Downloads shows, a list's in its one row included, and may total fewer than the counts by state.
   A pause holds a task as it shows it (`tasks.ts`, `pauseShown`): a list's task the person asked to list through its pause shows none while its walk may list, so its record, its actions, `find`'s `pausedBy` and the counts of Resume add and Resume all read that one rule.
   The window's sections, the tray's "downloading" and the CLI show these and decide no section themselves.
   A list's entry decisions, final for its add, decide it, so removing the entries' tasks never brings it back.
-  Why: the window and the tray never disagree, as a started task asking a question would read as downloading in one and Needs you in the other; and a finished list's own task would count one more in Done than the window shows, which lists its entries in its place.
+  Why: the window and the tray never disagree, as a started task asking a question would read as downloading in one and Needs you in the other; and a finished list's own task would count one more finished than the window shows, which lists its entries in its place.
 - **A download waiting for a newer downloader (`page_unread`) is no work in progress:** it stays in line, but keeps no list going (`going`), is in no queue figure, is nothing a stop loses (`ifStopped`), and settles a `wait` as one that ended does (`tasks.ts`, `restingHolds`).
   A `wait` settles on `turned_away` too, whose next try is half an hour off or more (`slowHolds`), and the CLI ends with a code of its own for both.
   Why: the newer version may take weeks, and a list, a batch, Quit's question or an agent's call that waited for it would read as busy with nothing running.
-- **A list's task its entries' tasks stand for stays done, and its record counts the downloads under it that haven't ended, at any depth, the lists under it left out, and how many downloads its own entries have in all (`going`), so every client says the list goes on while one does, never Finished, and Done's row of the list says how many of those it holds.**
+- **A list's task its entries' tasks stand for stays done, and its record counts the downloads under it that haven't ended, at any depth, the lists under it left out, and how many downloads its own entries have in all (`going`), so every client says the list goes on while one does, never Finished, and the list's row says how many of those are done.**
   Its record's end is when the last task under it ended, at any depth, where that is later than its walk's end, which stays the task's stored end; `find`'s `ended` filter and order, its groups' latest and a watch's start read the record's end (`tasks.ts`, `shownEndsOf`).
   Why: one link's downloads, still running after its walk, read as one list that hasn't finished, and then finished when its last download did, on every surface alike.
-  Ruled out: the list's task staying unended until its entries end, a tree of tasks whose state comes from the tasks under it, with pauses, retries and Done's history to follow;
+  Ruled out: the list's task staying unended until its entries end, a tree of tasks whose state comes from the tasks under it, with pauses, retries and the finished part's history to follow;
   and writing the last end into the list's task's stored end, which a list that ended before it would need a migration for.
 - **A list is one row in Downloads, in the one section the core gives it (`downloads.section` on its record): Paused when all that is to come of it is, else Downloading once any of it has started, its look-up included, else In line.**
   Its record says how far it is with it (`downloads`): the downloads done, at any depth, of those the list keeps, the ones still to look up counted in, with no total while they can't be counted.
@@ -1214,9 +1215,9 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Ruled out: checking only where a site's answer comes in, which misses what is already stored, and a record that says it can't be read, which every client would have to show.
 - **`watch` is `find` kept live,** resuming from an opaque cursor.
   A cursor from another start of the daemon, or older than its oldest event, gets a reset, then a snapshot of the matching records, never the rest of the history or the library.
-  A watch of tasks, whatever its filters, snapshots the matching tasks outside Done and those that ended at or after the time its cursor carries, none of Done's on a watch with no cursor, so a failure, which waits in Needs you or with its paste, always comes;
+  A watch of tasks, whatever its filters, snapshots the matching tasks outside the section `done` and those that ended at or after the time its cursor carries, none of that section's on a watch with no cursor, so a failure, which waits in Needs you or with its paste, always comes;
   a set that names its tasks or its adds (`ids`, `add`) holds every one it names, ended or not.
-  A client that shows Done's history, as History does, pages it with `find` and watches the same set for what changes; a start counts every member of the set as held by the client, sent or not, so a task the client paged hears it leave.
+  A client that shows what finished, as Downloads and History do, pages it with `find` and watches the same set for what changes; a start counts every member of the set as held by the client, sent or not, so a task the client paged hears it leave.
   Records that never end, such as sign-ins, all match; with `groupBy` it sends changed counts.
   A resumed watch counts as held every record its client may hold (`hub.ts`, `resume`), so a record that left meanwhile always gets `left`, and one outside the set the client never held may get one too, which it ignores;
   for that, each owner marks its changes (`hub.ts`, `changing`):

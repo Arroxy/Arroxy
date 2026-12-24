@@ -82,7 +82,6 @@ import {
   type Up,
   withWindow,
 } from "./shots.ts";
-import { show } from "./catalog/sheet.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const checkout = path.join(root, "..", "..");
@@ -117,9 +116,12 @@ const converting = async (p: Page) => {
   return over(await rowNamed("Video codec"), await rowNamed(convert), speed);
 };
 
-// Opens the menu of the finished video in Done, all its actions on the file listed.
+// Downloads with only what finished.
+const onlyFinished = (p: Page) => p.getByRole("button", { name: /^Finished/ }).click();
+
+// Opens the menu of the finished video, all its actions on the file listed.
 const videoMenu = async (p: Page) => {
-  await show(p, { screen: "Done" });
+  await onlyFinished(p);
   await row(p, finishedVideo.title)
     .getByRole("button", { name: `More for ${finishedVideo.title}` })
     .click();
@@ -130,24 +132,34 @@ const videoMenu = async (p: Page) => {
 
 /** Each shot by its file's name. */
 const shots: Record<string, Shot> = {
-  // The README's one picture of the whole app, its sidebar open.
-  downloads: { sidebar: true, size: { width: 936, height: 732 }, to: async () => {} },
+  // The README's one picture of the whole app, its sidebar open, tall enough
+  // for some of the finished downloads.
+  downloads: { sidebar: true, size: { width: 936, height: 800 }, to: async () => {} },
   list: {
     to: async (p) => {
       await choose(p, readme.list);
       return lessons(p);
     },
   },
-  // Done, a finished download's menu open.
+  // The finished downloads, the menu of the first open below it.
   done: {
-    size: { width: 766, height: 560 },
+    size: { width: 766, height: 680 },
     to: async (p) => {
-      await show(p, { screen: "Done" });
+      await onlyFinished(p);
       const title = readme.done.at(-1)!.title;
       await row(p, title)
         .getByRole("button", { name: `More for ${title}` })
         .click();
       await p.getByRole("menuitem", { name: "Show in folder" }).hover();
+    },
+  },
+  // The same downloads as a table, which needs a window wider than the others.
+  table: {
+    size: { width: 1040, height: 740 },
+    to: async (p) => {
+      await p.getByRole("button", { name: "Table", exact: true }).click();
+      await p.getByRole("columnheader", { name: "Size" }).waitFor();
+      await pointAway(p);
     },
   },
   // What a finished video's menu does to its file.

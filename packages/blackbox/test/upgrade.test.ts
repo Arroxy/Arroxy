@@ -321,7 +321,7 @@ it("a client following its device sees the preferences an answer brings over", a
 
 // Old downloads, end to end: what each row of the old list becomes is
 // tested in process (packages/core/test/old-downloads.test.ts).
-it("a person's old downloads come over: finished ones in Done with their date, picture and file, or said to be missing, the rest paused until resumed; a link had there ends as a duplicate, and a restart brings nothing twice", async () => {
+it("a person's old downloads come over: finished ones in Downloads with their date, picture and file, or said to be missing, the rest paused until resumed; a link had there ends as a duplicate, and a restart brings nothing twice", async () => {
   const { home, old, data } = oldArroxy();
   const cover = { id: "cover", ext: "jpg", type: "image/jpeg", width: 480, height: 270 };
   const bytes = fixture.contentOf("cover", 2048);

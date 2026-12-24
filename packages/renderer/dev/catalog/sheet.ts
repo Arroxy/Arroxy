@@ -245,12 +245,8 @@ ${areas.map(([area, names]) => `<h2>${escape(area)}</h2>\n<div class="grid">\n${
 
 /** Where a card's snapshot is taken, in words. */
 const describe = (shows: Shows): string =>
-  "screen" in shows
-    ? shows.noMatch !== undefined
-      ? "Done, searched for what nothing matches"
-      : shows.details !== undefined
-        ? "Done, with a download's pane open"
-        : shows.screen
+  "find" in shows
+    ? "Find with words nothing matches"
     : "settings" in shows
       ? `Settings, ${shows.settings}`
       : "details" in shows
@@ -275,14 +271,9 @@ const openPane = async (page: Page, row: number): Promise<void> => {
 export const show = async (page: Page, shows: Shows | undefined): Promise<void> => {
   if (shows === undefined) return;
   const sidebar = page.getByRole("navigation", { name: "Arroxy" });
-  if ("screen" in shows) {
-    await sidebar.getByRole("button", { name: new RegExp(`^${shows.screen}`) }).click();
-    await page.getByRole("grid", { name: shows.screen }).waitFor();
-    if (shows.noMatch !== undefined) {
-      await page.getByRole("textbox", { name: "Search Done by title or link" }).fill(shows.noMatch);
-      await page.getByText("Nothing in Done matches.").waitFor();
-    }
-    if (shows.details !== undefined) await openPane(page, shows.details);
+  if ("find" in shows) {
+    await page.getByRole("textbox", { name: "Find a download" }).fill(shows.find);
+    await page.getByText("No download matches.").waitFor();
   } else if ("settings" in shows) {
     await sidebar.getByRole("button", { name: "Settings" }).click();
     await page

@@ -4,9 +4,7 @@
   },
   "nav": {
     "queue": "İndirmeler",
-    "done": "Tamamlananlar",
     "needYou": "{count, plural, one {# indirme sizi bekliyor} other {# indirme sizi bekliyor}}",
-    "finished": "{count, plural, one {Son baktığınızdan beri # indirme tamamlandı} other {Son baktığınızdan beri # indirme tamamlandı}}",
     "counted": "{screen}, {count}",
     "profiles": "Profiller",
     "signIns": "Siteler",
@@ -173,7 +171,7 @@
     "inTheApp": "Yalnızca o bilgisayardaki Arroxy uygulamasında",
     "downloadsComing": "İndirmeleriniz aktarılıyor…",
     "downloadsFailed": "İndirmeleriniz aktarılamadı: {reason}.",
-    "cameFinished": "{count, plural, one {# tamamlanmış indirme “Tamamlananlar” ekranında} other {# tamamlanmış indirme “Tamamlananlar” ekranında}}",
+    "cameFinished": "{count, plural, one {Tamamlanan # indirme “İndirmeler” ekranında} other {Tamamlanan # indirme “İndirmeler” ekranında}}",
     "cameUnfinished": "{count, plural, one {# tamamlanmamış indirme duraklatıldı: sürdürmek için “Devam ettir” düğmesine basın} other {# tamamlanmamış indirme duraklatıldı: sürdürmek için “Devam ettir” düğmesine basın}}",
     "signInsComing": "Oturumlarınız aktarılıyor…",
     "signInsFailed": "Oturumlarınız aktarılamadı: {reason}.",
@@ -344,7 +342,9 @@
     "filter": {
       "all": "Tümü",
       "needsYou": "Sizi bekleyenler",
-      "inProgress": "Devam edenler"
+      "inProgress": "Devam edenler",
+      "finished": "Tamamlananlar",
+      "cancelled": "İptal edilenler"
     },
     "group": {
       "needsYou": "Sizi bekleyenler",
@@ -352,13 +352,12 @@
       "inLine": "Sırada",
       "paused": "Duraklatıldı"
     },
-    "toDone": "Tamamlanan indirmeleri gör",
     "empty": {
       "all": "İndirmek için yukarıya bir bağlantı yapıştırın.",
-      "finished": "{count, plural, one {# indirme tamamlandı. “Tamamlananlar” ekranında bulabilirsiniz.} other {# indirme tamamlandı. “Tamamlananlar” ekranında bulabilirsiniz.}}",
       "pasted": "Yapıştırdıklarınızı başlatmak için İndir'e basın.",
       "find": "Eşleşen indirme yok.",
-      "needsYou": "Sizi bekleyen indirme yok."
+      "needsYou": "Sizi bekleyen indirme yok.",
+      "chip": "Burada indirme yok."
     },
     "selection": "Seçili indirmeler",
     "selected": "{count, plural, one {# seçili} other {# seçili}}",
@@ -397,44 +396,80 @@
     "retryLeavesWhy": "“{why}” ({count}).",
     "retryLeavesRest": "{count, plural, one {Bir tane daha: nedeni satırında yazıyor.} other {# tane daha: nedenleri satırlarında yazıyor.}}",
     "choose": "Seç",
-    "seeWhy": "Nedenini gör"
+    "seeWhy": "Nedenini gör",
+    "filters": "Filtreler",
+    "filterSite": "Site",
+    "filterKind": "Tür",
+    "filterEnded": "Bitiş tarihi",
+    "takeOff": "“{name}” filtresini kaldır",
+    "hidden": "{count, plural, one {Bu filtre sizi bekleyen # öğeyi gizliyor} other {Bu filtre sizi bekleyen # öğeyi gizliyor}}",
+    "view": "Görünüm",
+    "viewAs": {
+      "cards": "Kartlar",
+      "table": "Tablo"
+    },
+    "tableHint": {
+      "lead": "Pencere tablo için yeterince geniş.",
+      "text": "Boyut, hız ve klasör bilgileriyle aynı anda daha çok indirme gösterir.",
+      "try": "Tabloyu dene",
+      "close": "Bunu bir daha gösterme"
+    },
+    "sortFinished": "Tamamlanan indirmelerin sırası",
+    "more": "Diğer",
+    "clearFinished": "Tamamlananları temizle…",
+    "clearAll": "Tamamlanan ve iptal edilen tüm indirmeler.",
+    "unread": "Aşağıda seçili olmayan başka tamamlanmış indirmeler var. Onları yüklemek için aşağı kaydırın.",
+    "showAll": "Tümünü göster",
+    "finishedPart": "Tamamlananlar ve iptal edilenler"
+  },
+  "table": {
+    "columns": "Sütunlar",
+    "reset": "Sütunları sıfırla",
+    "headKeys": "Alt ile ok tuşu sütunu taşır, Shift ile ok tuşu genişliğini değiştirir",
+    "name": "Ad",
+    "type": "Tür",
+    "status": "Durum",
+    "size": "Boyut",
+    "speed": "Hız",
+    "left": "Kalan süre",
+    "channel": "Kanal",
+    "site": "Site",
+    "quality": "Kalite",
+    "added": "Eklenme tarihi",
+    "ended": "Tamamlanma tarihi",
+    "folder": "Klasör",
+    "is": {
+      "finished": "Tamamlandı",
+      "cancelled": "İptal edildi"
+    }
   },
   "done": {
-    "label": "Tamamlananlar",
     "result": {
       "not_found": "Dosyalar bulunamadı",
       "offline": "Sürücü bağlı değil",
       "deleted": "Dosyalar kaldırıldı"
     },
-    "find": "Ara: Tamamlananlar",
-    "findLabel": "“Tamamlananlar” içinde başlığa veya bağlantıya göre ara",
-    "filterUnit": "{count, plural, one {indirme} other {indirme}}",
-    "filter": {
-      "all": "Tümü",
-      "done": "Tamamlanan",
-      "cancelled": "İptal edilen"
-    },
-    "spanLabel": "Bitiş",
+    "filterUnit": "{count, plural, one {öğe} other {öğe}}",
     "span": {
       "any": "Herhangi bir zaman",
       "today": "Bugün",
       "week": "Son 7 gün",
       "month": "Son 30 gün"
     },
-    "sortLabel": "Sıralama ölçütü",
     "sort": {
       "ended": "Önce en yeni",
       "ended_oldest": "Önce en eski",
       "largest": "Önce en büyük",
-      "name": "Ad"
+      "smallest": "Önce en küçük",
+      "name": "Ad",
+      "name_back": "Ad, Z'den A'ya",
+      "added": "Eklenme tarihi (yeniden eskiye)",
+      "added_oldest": "Eklenme tarihi (eskiden yeniye)"
     },
     "today": "Bugün",
     "yesterday": "Dün",
     "images": "{count, plural, one {# görsel} other {# görsel}} · {size}",
-    "clear": "Temizle…",
-    "clearHint": "Gösterilenleri “Tamamlananlar” listesinden kaldırır. Dosyalar silinmez.",
     "clearWhat": "Yalnızca gösterilenler: {what}.",
-    "clearAll": "“Tamamlananlar” içindeki her şey.",
     "scope": {
       "done": "tamamlanan",
       "cancelled": "iptal edilen",
@@ -444,32 +479,11 @@
       "text": "“{text}” ile eşleşen",
       "site": "{site} kaynaklı"
     },
-    "showAll": "“Tamamlananlar” listesinin tümünü göster",
     "empty": {
-      "none": "Tamamlanan ve iptal edilen indirmeler burada görünür.",
-      "find": "“Tamamlananlar” içinde eşleşen bir şey yok.",
       "refused": "Bu çekirdek tamamlanan indirmeleri listeleyemiyor. Arroxy'yi çekirdeğin çalıştığı yerde güncelleyin."
     },
-    "browse": "Siteye göre göz at",
-    "pathLabel": "Göz atma konumu",
-    "sites": "Siteler",
-    "leave": "Tüm indirmelere dön",
-    "findSites": "Site ara",
-    "findSitesLabel": "Sitelerde ada göre ara",
-    "findIn": "{site} içinde ara",
-    "findInLabel": "{site} kaynaklı indirmelerde ara",
-    "recent": "Son açılanlar",
-    "openSite": "{site} sitesini aç",
-    "sitesHead": "{count, plural, one {# site} other {# site}}, en çok indirmesi olandan başlayarak",
-    "sitesFound": "{count, plural, one {# site} other {# site}} içinden {shown, number}",
-    "noSite": "“{text}” ile eşleşen site yok.",
-    "noSites": "“Tamamlananlar” içinde siteye göre göz atılacak bir şey yok.",
-    "siteLine": "{count, plural, one {# indirme} other {# indirme}} · en son {when}",
-    "siteCount": "{count, plural, one {# indirme} other {# indirme}}",
-    "latestOn": "{day}, {time}",
     "footer": "Kaydırdıkça daha fazla indirme görünür · toplam {count, number}",
-    "footerAll": "Toplam {count, number}",
-    "goDownloads": "“İndirmeler” ekranına git"
+    "footerAll": "Toplam {count, number}"
   },
   "task": {
     "progress": "İlerleme",
@@ -763,6 +777,7 @@
     "answered": "Seçenek kaydedildi",
     "entriesAdded": "{count, plural, one {# öğe eklendi} other {# öğe eklendi}}",
     "retrying": "{count, plural, one {# indirme yeniden deneniyor} other {# indirme yeniden deneniyor}}",
+    "stayed": "{count, plural, one {# indirme bu arada değiştiği için listede kaldı} other {# indirme bu arada değiştiği için listede kaldı}}",
     "signedIn": "{site} sitesinde oturum açıldı",
     "profileSaved": "Profil kaydedildi",
     "addedPaused": "{count, plural, one {# indirme duraklatılmış olarak eklendi} other {# indirme duraklatılmış olarak eklendi}}",
@@ -773,6 +788,8 @@
     "notSaved": "Kaydedilmedi",
     "notSavedMany": "{count, plural, one {# indirme için kaydedilemedi} other {# indirme için kaydedilemedi}}",
     "notOpened": "Açılmadı",
+    "notTrashed": "Bazı dosyalar hâlâ yerinde duruyor",
+    "noFiles": "Burada çöp kutusuna taşınacak dosya yok",
     "addUnknown": "Arroxy bu bağlantıların eklenip eklenmediğini anlayamadı. Yeniden eklemeden önce indirmelerinizi kontrol edin.",
     "profileGone": "Seçtiğiniz profil kaldırıldı. Başka bir profil seçin."
   },
@@ -1234,7 +1251,18 @@
     "remove": {
       "title": "{count, plural, one {# indirme listeden kaldırılsın mı?} other {# indirme listeden kaldırılsın mı?}}",
       "body": "{count, plural, one {Dosyaları oldukları yerde kalır.} other {Dosyaları oldukları yerde kalır.}}",
-      "bodyFailed": "{count, plural, one {Tamamlanmamış dosyaları silinir.} other {Başarısız indirmelerin tamamlanmamış dosyaları silinir. Tamamlanan dosyalar oldukları yerde kalır.}}"
+      "bodyFailed": "{count, plural, one {Tamamlanmamış dosyaları silinir.} other {Başarısız indirmelerin tamamlanmamış dosyaları silinir. Tamamlanan dosyalar oldukları yerde kalır.}}",
+      "failed": "{count, plural, one {Bunlardan # tanesi başarısız oldu.} other {Bunlardan # tanesi başarısız oldu.}}"
+    },
+    "trash": {
+      "title": "{count, plural, one {Bu indirmenin dosyaları çöp kutusuna taşınsın mı?} other {# indirmenin dosyaları çöp kutusuna taşınsın mı?}}",
+      "body": "İndirmeler listede kalır."
+    },
+    "forGood": {
+      "title": "{count, plural, one {Bu dosya kalıcı olarak silinsin mi?} other {Bu # dosya kalıcı olarak silinsin mi?}}",
+      "body": "{count, plural, one {Bu dosya çöp kutusuna taşınamadığı için silinirse geri getirilemez.} other {Bu dosyalar çöp kutusuna taşınamadığı için silinirse geri getirilemez.}}",
+      "moved": "{count, plural, one {# indirmenin dosyaları çöp kutusuna taşındı.} other {# indirmenin dosyaları çöp kutusuna taşındı.}}",
+      "more": "{count, plural, one {ve # dosya daha} other {ve # dosya daha}}"
     },
     "never": "Bir daha sorma",
     "neverHint": "Bu soruyu Ayarlar › Bu bilgisayar bölümünden yeniden açabilirsiniz."
@@ -1563,7 +1591,7 @@
       "removeKey": "Delete tuşuyla listeden bir indirmeyi kaldırmadan önce",
       "removeKeyHint": "Dosyaları oldukları yerde kalır.",
       "removeSeveral": "Listeden birden fazla indirmeyi kaldırmadan önce",
-      "removeSeveralHint": "Dosyaları oldukları yerde kalır. “Tamamlananlar” ekranındaki “Temizle” düğmesi her zaman önce sorar.",
+      "removeSeveralHint": "Dosyaları oldukları yerde kalır. “Tamamlananları temizle…” her zaman önce sorar.",
       "vote": "Oy göndermeden önce",
       "voteHint": "Yaklaşan bir özellik veya Arroxy'nin sizin dilinizde sunulması için.",
       "all": "Tüm soruları yeniden aç",

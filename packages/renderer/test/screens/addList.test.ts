@@ -1,6 +1,6 @@
 // A pasted list on the add bar on a real core: the playlist a pasted video
 // names, and a quality changed for the whole list.
-// Shows: choices, details, done, queue.
+// Shows: choices, details, queue.
 import type { Browser, Page } from "playwright";
 import { Effect } from "effect";
 import { connect } from "@arroxy/client/node/connect";
@@ -57,13 +57,10 @@ test("a pasted link that names a video and its list shows the video on its card,
   await expect(box).toHaveValue("");
   // The tiles stay, the box empty: focus goes back to it.
   await expect(box).toBeFocused();
-  // The fixture's video is small, so it is done at once: Done holds it alone.
-  const nav = page.getByRole("navigation");
-  await nav.getByRole("button", { name: /^Done/ }).click();
-  await expect(
-    page.getByRole("grid", { name: "Done" }).getByRole("row").filter({ hasText: "Fixture" }),
-  ).toHaveText([/Fixture p002/]);
-  await nav.getByRole("button", { name: /^Downloads/ }).click();
+  // The fixture's video is small, so it is done at once: Downloads holds it alone.
+  await expect(grid.getByRole("row").filter({ hasText: "Fixture" })).toHaveText([
+    /Fixture p002.*Finished/,
+  ]);
 
   await pasteLinks(page, "http://fixture.test/item/p002?list=playlist");
   await expect(card).toContainText("5 videos");
@@ -121,7 +118,6 @@ test("a pasted list's pane keeps only the list's own, its profile and choices th
   await expect(download).toBeDisabled();
   task.release();
   await download.and(page.getByRole("button", { disabled: false })).click();
-  await page.getByRole("navigation").getByRole("button", { name: /^Done/ }).click();
   await expect(
     page.locator("[role=row][data-key^='list:']").filter({ hasText: "Fixture playlist" }),
   ).toContainText(/5 videos · Finished/);

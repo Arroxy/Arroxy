@@ -1,0 +1,1 @@
+Move to trash is in the app: in a finished download's … menu, in its details and for several at once. Its files go to the trash and the download stays in the list.

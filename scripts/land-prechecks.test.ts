@@ -546,7 +546,7 @@ describe("pnpm land: the real-tool tests its changes reach, on Linux before it j
   });
 
   it("the screens tests its changes call for run on Linux with the real-tool tests, never on Windows: one that fails refuses the branch with 3 and its name, and the ones it leaves to the queue's run are said", async () => {
-    const screen = "packages/renderer/test/screens/done.test.ts";
+    const screen = "packages/renderer/test/screens/finished.test.ts";
     const dir = branchWith("part");
     await notIdle();
     const sha = git(["rev-parse", "HEAD"], dir).trim();

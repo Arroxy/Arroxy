@@ -37,6 +37,18 @@ export const formatDay = (lang: string, iso: string, now: number) => {
   }).format(at);
 };
 
+/** A day with its time, such as "Nov 14, 3:14 PM", with the year unless it is `now`'s. */
+export const formatDayTime = (lang: string, iso: string, now: number) => {
+  const at = new Date(iso);
+  return new Intl.DateTimeFormat(lang, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    ...(at.getFullYear() === new Date(now).getFullYear() ? {} : { year: "numeric" }),
+  }).format(at);
+};
+
 const relative = (lang: string, diff: number) => {
   const rtf = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
   // Each unit as long as its rounded count stays under the next unit's

@@ -50,7 +50,7 @@ export const commands = {
     keys: platform === "mac" ? "Backspace" : "Delete",
     scope: "list",
   },
-  // The search of the screen shown, such as Settings' or Done's.
+  // The search of the screen shown, such as Downloads' or Settings'.
   find: { label: "command.find", keys: "Mod+F", scope: "window" },
   "sidebar.toggle": { label: "command.toggleSidebar", keys: "Mod+B", scope: "window" },
   "pane.close": { label: "command.closePane", keys: "Escape", scope: "window" },

@@ -1,4 +1,4 @@
-<!-- Translated from README.md at ee927de28653e6078708b16e8c3bf0fbe24e88e0. -->
+<!-- Translated from README.md at 00bfa868da418c39b5fd0c5bdab634e527f0f5ff. -->
 
 <div align="center">
 
@@ -119,7 +119,7 @@ Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dl
   <img src="fr/dolby-dark.webp" alt="Un concert qui demande quel audio prendre : des pistes Opus, AAC, Dolby Digital Plus et Dolby Digital">
   </p>
 
-- **Modifiez ce que vous avez déjà téléchargé.** Dans **Terminés**, le menu **…** d'une vidéo ou d'une chanson propose **Couper**, **Extraire l'audio** et **Convertir** (une vidéo en H.264, H.265 ou AV1), qui créent une copie à côté du fichier. Il permet aussi d'égaliser le volume, de changer de conteneur, par exemple de MKV à MP4, ou de couper les passages sponsorisés d'une vidéo YouTube ; dans ces trois cas, c'est le fichier lui-même qui change, et l'ancien va à la corbeille.
+- **Modifiez ce que vous avez déjà téléchargé.** Dans **Téléchargements**, le menu **…** d'une vidéo ou d'une chanson terminée propose **Couper**, **Extraire l'audio** et **Convertir** (une vidéo en H.264, H.265 ou AV1), qui créent une copie à côté du fichier. Il permet aussi d'égaliser le volume, de changer de conteneur, par exemple de MKV à MP4, ou de couper les passages sponsorisés d'une vidéo YouTube ; dans ces trois cas, c'est le fichier lui-même qui change, et l'ancien va à la corbeille.
 
   Dans un terminal, `arroxy result list` affiche vos fichiers, et cette commande crée une copie d'une minute de l'un d'eux : `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
 
@@ -181,7 +181,7 @@ Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dl
 
 - **Des téléchargements qui attendent et repartent tout seuls** : au retour du réseau, ou à la sortie d'une vidéo pas encore publiée.
 - **Découpez un téléchargement en chapitres**, chacun dans son fichier numéroté, et gardez aussi le fichier entier si vous le souhaitez.
-- **« Terminés », site par site** : parcourez ce que vous avez téléchargé selon le site d'origine, et retéléchargez ce que vous voulez.
+- **Tout dans une seule liste** : ce qui est en cours, ce qui a besoin de vous et ce qui est terminé, jour par jour, dans **Téléchargements**. Filtrez-la par site, par type ou par date, ou affichez-la sous forme de tableau dans une fenêtre large.
 - **Vos propres outils** : utilisez votre yt-dlp, votre gallery-dl ou votre FFmpeg à la place de ceux qu'Arroxy installe.
 
   <p>
@@ -299,7 +299,9 @@ Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dl
 <summary><strong>⏯ Téléchargements et contrôle</strong></summary>
 
 - Mettre en pause, reprendre, démarrer maintenant, remettre à sa place dans la file, réessayer, annuler ; ou mettre tous les téléchargements en pause d'un coup.
-- Sélectionnez-en plusieurs pour agir sur tous à la fois ; recherchez un téléchargement, et affichez-les tous, ceux qui ont besoin de vous ou ceux en cours.
+- Recherchez parmi vos téléchargements et affichez-les tous, ou seulement ceux qui ont besoin de vous, sont en cours, terminés ou annulés ; filtrez-les par site, par type ou par date de fin.
+- Des cartes ou, dans une fenêtre large, un tableau : choisissez ses colonnes, déplacez-les, redimensionnez-les, et triez par taille, par nom ou par date.
+- Sélectionnez plusieurs téléchargements pour agir sur tous à la fois.
 - Ajouter sans démarrer.
 - Les détails de chaque téléchargement : ses fichiers, ses options (modifiables tant qu'il attend) et ses étapes.
 - Le temps restant, pour chaque téléchargement et pour l'ensemble.
@@ -312,10 +314,11 @@ Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dl
 </details>
 
 <details>
-<summary><strong>✅ Terminés</strong></summary>
+<summary><strong>✅ Téléchargements terminés</strong></summary>
 
-- Recherchez parmi les téléchargements terminés, triez-les (les plus récents, les plus anciens ou les plus lourds d'abord, ou par nom), et affichez ceux du jour ou des 7 ou 30 derniers jours.
-- Afficher dans le dossier, ouvrir, copier le chemin ou le lien, ouvrir sur le site, ou mettre les fichiers à la corbeille.
+- Ils restent dans **Téléchargements**, regroupés selon le jour où ils se sont terminés.
+- Affichez ceux du jour ou des 7 ou 30 derniers jours, et triez-les (les plus récents, les plus anciens ou les plus lourds d'abord, ou par nom).
+- Afficher dans le dossier, ouvrir, copier le chemin ou le lien, ouvrir sur le site, télécharger à nouveau, ou mettre les fichiers à la corbeille.
 - Depuis le menu **…** d'un fichier terminé, coupez-le, convertissez-le ou modifiez-le.
 - Les téléchargements terminés peuvent quitter la liste au bout de 5 secondes ; leurs fichiers restent.
 
@@ -459,7 +462,7 @@ Pour un deuxième avis, envoyez le fichier à [VirusTotal](https://www.virustota
 
 ## <a id="use"></a>🚀 Utilisation
 
-Dans l'application, collez un lien dans le champ de « Téléchargements » et appuyez sur Entrée. Arroxy affiche le téléchargement dans la file d'attente, vous pose une question s'il a besoin d'une décision, puis le déplace dans « Terminés » une fois fini.
+Dans l'application, collez un lien dans le champ de « Téléchargements » et appuyez sur Entrée. Arroxy affiche le téléchargement dans la file d'attente, vous pose une question s'il a besoin d'une décision, puis le garde dans la même liste une fois terminé, au jour où il s'est terminé.
 
 <p>
 <img src="fr/downloads-dark.webp" alt="« Téléchargements » : le champ où coller des liens, une playlist qui attend vos choix, une playlist de 60 vidéos dont 14 terminées, deux autres téléchargements en cours et deux en file d'attente">

@@ -238,13 +238,20 @@ export function OneLine({ children, ...props }: { children: string } & Component
 
 /**
  * A task's title on one line, as `titleOf` gives it unless `title` says
- * otherwise: until the probe names it, a file's title is its path, which
- * keeps its end, whole in its hint (`PathEnd`).
+ * otherwise. The path of a file whose title the probe hasn't found yet keeps its
+ * end, whole in its hint (`PathEnd`). `whole` where the line wraps.
  */
-export function TaskTitle({ t, title = titleOf(t) }: { t: Task; title?: string }) {
-  return t.input._tag === "file" && title === t.input.path ? (
-    <PathEnd path={title} className="block" />
-  ) : (
-    <OneLine>{title}</OneLine>
-  );
+export function TaskTitle({
+  t,
+  title = titleOf(t),
+  whole = false,
+}: {
+  t: Task;
+  title?: string;
+  whole?: boolean;
+}) {
+  if (t.input._tag === "file" && title === t.input.path)
+    return <PathEnd path={title} className="block" />;
+  if (whole) return <bdi>{title}</bdi>;
+  return <OneLine>{title}</OneLine>;
 }

@@ -112,6 +112,7 @@ export function useRunner(after: (a: Action) => void): {
   const dropsFiles =
     asking?.code === "remove" &&
     confirming?.reached?.tasks?.some((t) => t.state._tag === "failed") === true;
+  const failed = confirming?.reached?.tasks?.filter((t) => t.state._tag === "failed").length ?? 0;
   const dialog = (
     <Dialog open={asking !== undefined} onOpenChange={(o) => !o && setConfirming(undefined)}>
       <DialogContent initialFocus={confirming?.byKey ? goAhead : keep}>
@@ -127,6 +128,9 @@ export function useRunner(after: (a: Action) => void): {
           <DialogDescription>
             {confirming?.reached?.what ? (
               <span className="block">{confirming.reached.what}</span>
+            ) : null}
+            {dropsFiles && count > 1 ? (
+              <span className="block">{x.t("confirm.remove.failed", { count: failed })}</span>
             ) : null}
             {asking === undefined
               ? null

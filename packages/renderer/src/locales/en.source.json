@@ -16,21 +16,13 @@
       "note": "Sidebar item that opens the screen listing downloads in progress, waiting, paused or needing attention. Same screen name as the heading of that screen.",
       "limit": 15
     },
-    "done": {
-      "text": "Done",
-      "note": "Sidebar item that opens the screen of finished and cancelled downloads. Not a command; it names a screen."
-    },
     "needYou": {
       "text": "{count, plural, one {# needs you} other {# need you}}",
       "note": "Spoken or tooltip text for a badge on the Downloads sidebar item: how many downloads are stopped and waiting for the person to do something. Plural by count."
     },
-    "finished": {
-      "text": "{count, plural, one {# download finished since you last looked} other {# downloads finished since you last looked}}",
-      "note": "Spoken or tooltip text for a badge on the Done sidebar item: how many downloads completed since the person last opened that screen. Plural by count."
-    },
     "counted": {
       "text": "{screen}, {count}",
-      "note": "Accessible label for a sidebar item that has a badge. {screen} is the screen name (Downloads, Done) and {count} is the already-written phrase such as the number downloading."
+      "note": "Accessible label for a sidebar item that has a badge. {screen} is the screen name, such as Downloads, and {count} is the already-written phrase such as the number that need you."
     },
     "profiles": {
       "text": "Profiles",
@@ -670,8 +662,8 @@
       "note": "Sentence: the old downloads from the earlier version of the app could not be added. {reason} is a short clause such as “the file is damaged”."
     },
     "cameFinished": {
-      "text": "{count, plural, one {# finished download is in Done} other {# finished downloads are in Done}}",
-      "note": "Result line: how many old finished downloads were added to the Done screen. Done is that screen's name."
+      "text": "{count, plural, one {# finished download is in Downloads} other {# finished downloads are in Downloads}}",
+      "note": "Result line: how many old finished downloads were added to the Downloads screen. Downloads is that screen's name."
     },
     "cameUnfinished": {
       "text": "{count, plural, one {# unfinished download is paused: press Resume to go on} other {# unfinished downloads are paused: press Resume to go on}}",
@@ -1145,7 +1137,7 @@
     },
     "backTo": {
       "text": "Back to {screen}",
-      "note": "Button or accessible label at the top of a side panel that returns to a named screen. {screen} is that screen's name, such as Downloads or Done."
+      "note": "Button or accessible label at the top of a side panel that returns to a named screen. {screen} is that screen's name, such as Downloads or Profiles."
     },
     "more": {
       "text": "More actions",
@@ -1193,7 +1185,7 @@
     },
     "done": {
       "text": "Done",
-      "note": "Button confirming and closing a dialog after the person finished a step. Not the Done screen of finished downloads."
+      "note": "Button confirming and closing a dialog after the person finished a step."
     },
     "cancel": {
       "text": "Cancel",
@@ -1260,7 +1252,7 @@
     },
     "show": {
       "text": "Show",
-      "note": "Accessible label for the group of filter buttons (All, Needs you, In progress) choosing which downloads the list shows. Both here and on the Done screen."
+      "note": "Accessible label for the group of filter buttons (All, Needs you, In progress, Finished, Cancelled) choosing which downloads the list shows."
     },
     "filter": {
       "all": {
@@ -1273,7 +1265,15 @@
       },
       "inProgress": {
         "text": "In progress",
-        "note": "Filter button that shows only downloads currently running or waiting in line."
+        "note": "Filter button that shows only downloads that are running, waiting in line or paused."
+      },
+      "finished": {
+        "text": "Finished",
+        "note": "Filter button that shows only downloads that finished. The count of them follows the word."
+      },
+      "cancelled": {
+        "text": "Cancelled",
+        "note": "Filter button that shows only downloads the person cancelled. The count of them follows the word."
       }
     },
     "group": {
@@ -1294,18 +1294,10 @@
         "note": "Heading of the list section holding downloads the person paused."
       }
     },
-    "toDone": {
-      "text": "See finished downloads",
-      "note": "Link shown on the downloads screen that opens the Done screen with finished downloads."
-    },
     "empty": {
       "all": {
         "text": "Paste a link above to download it.",
         "note": "Empty-state message on the downloads screen: the list is empty and a link pasted into the field above will start a download."
-      },
-      "finished": {
-        "text": "{count, plural, one {# download finished. It's in Done.} other {# downloads finished. They're in Done.}}",
-        "note": "Empty-state message on the downloads screen when everything has finished. {count} is how many downloads finished; they can be found on the Done screen. Plural by count."
       },
       "pasted": {
         "text": "Press Download to start what you pasted.",
@@ -1318,6 +1310,10 @@
       "needsYou": {
         "text": "No download needs you.",
         "note": "Message shown when the Needs you filter is chosen and no download needs the person's attention."
+      },
+      "chip": {
+        "text": "No downloads here.",
+        "note": "Message shown when the In progress, Finished or Cancelled filter is chosen and holds no download."
       }
     },
     "selection": {
@@ -1382,11 +1378,11 @@
     },
     "listRowPart": {
       "text": "{count} of {total, plural, one {# download} other {# downloads}} · {status}",
-      "note": "Second line of a list row when only some of the list's downloads are in this part of the queue (the others are under other headings, such as In line or Done): how many are here out of how many downloads the list has in all, then their state. {count} is how many are here, {total} how many the list has, always more than {count}; {status} is a state word such as Downloading."
+      "note": "Second line of a list row when only some of the list's downloads are in this part of the queue (the others are under other headings, such as In line): how many are here out of how many downloads the list has in all, then their state. {count} is how many are here, {total} how many the list has, always more than {count}; {status} is a state word such as Downloading."
     },
     "listRowPartOf": {
       "text": "{count} of {total, plural, one {# {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}}} other {# {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}}}} · {status}",
-      "note": "Second line of a list row when only some of the list's entries are in this part of the queue (the others are under other headings, such as In line or Done), as in '1 of 2 videos · Downloading'. {count} is how many are here, {total} how many the list has downloaded or is downloading in all, always more than {count}; {status} is a state word. {entryWord} picks the noun for what the list holds (videos, tracks, posts, items), worded in the form {total} needs."
+      "note": "Second line of a list row when only some of the list's entries are in this part of the queue (the others are under other headings, such as In line), as in '1 of 2 videos · Downloading'. {count} is how many are here, {total} how many the list has downloaded or is downloading in all, always more than {count}; {status} is a state word. {entryWord} picks the noun for what the list holds (videos, tracks, posts, items), worded in the form {total} needs."
     },
     "listRowOf": {
       "text": "{count, plural, one {# {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}}} other {# {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}}}} · {status}",
@@ -1475,13 +1471,165 @@
     "by": {
       "text": "· {by}",
       "note": "Fragment in a row's details line, after a separator dot, naming who made the content. {by} is an author or channel name."
+    },
+    "filters": {
+      "text": "Filters",
+      "note": "Name and tooltip of the button that opens a menu to narrow the downloads by site, by kind and by when they ended."
+    },
+    "filterSite": {
+      "text": "Site",
+      "note": "Heading in the Filters menu over the websites that downloads came from; the person ticks one or more."
+    },
+    "filterKind": {
+      "text": "Kind",
+      "note": "Heading in the Filters menu over the kinds of download, such as Video, Audio only and Images; the person ticks one or more."
+    },
+    "filterEnded": {
+      "text": "Ended",
+      "note": "Heading in the Filters menu over choices of when a download ended: Any time, Today, Past 7 days, Past 30 days."
+    },
+    "takeOff": {
+      "text": "Stop filtering by {name}",
+      "note": "Spoken name of a small button that removes one filter from the downloads list. {name} is a website, a kind of download or a time span, such as YouTube or Today."
+    },
+    "hidden": {
+      "text": "{count, plural, one {This filter hides # item that needs you} other {This filter hides # items that need you}}",
+      "note": "Line under the filters while they hide downloads or messages that wait for the person. {count} is how many. A Show all button follows it."
+    },
+    "view": {
+      "text": "Show as",
+      "note": "Spoken name of a pair of buttons that switch the downloads list between cards and a table."
+    },
+    "viewAs": {
+      "cards": {
+        "text": "Cards",
+        "note": "Name and tooltip of the button that shows the downloads as cards: a picture and two lines each."
+      },
+      "table": {
+        "text": "Table",
+        "note": "Name and tooltip of the button that shows the downloads as a table, one line each, with columns such as Size and Channel."
+      }
+    },
+    "tableHint": {
+      "lead": {
+        "text": "You have room for the table.",
+        "note": "First words of a one-line offer over the downloads list in a wide window; the table is another way to show the downloads, one line each with columns."
+      },
+      "text": {
+        "text": "It shows more downloads at once, with size, speed and folder.",
+        "note": "Second sentence of that offer. It is the table."
+      },
+      "try": {
+        "text": "Try the table",
+        "note": "Button in that offer that switches the downloads list to the table."
+      },
+      "close": {
+        "text": "Don't show this again",
+        "note": "Spoken name of the small close button on that offer; once closed, the offer never comes back."
+      }
+    },
+    "sortFinished": {
+      "text": "Order of finished downloads",
+      "note": "Name of the button and heading of the menu that picks the order of finished and cancelled downloads: Newest first, Oldest first, Largest first, Name."
+    },
+    "more": {
+      "text": "More",
+      "note": "Name of the button at the end of the downloads bar that opens a menu; it holds Clear finished…."
+    },
+    "clearFinished": {
+      "text": "Clear finished…",
+      "note": "Menu item that removes finished and cancelled downloads from the list after a question. The files stay on disk. The ellipsis means a question follows."
+    },
+    "clearAll": {
+      "text": "Every finished and cancelled download.",
+      "note": "Line in the question before the list is cleared, when no filter is on: what will be removed from the list."
+    },
+    "unread": {
+      "text": "More finished downloads further down aren't selected. Scroll down to load them.",
+      "note": "A line under the Downloads list's bar after the person selected every row, while the list has older finished downloads that weren't loaded yet and so aren't part of the selection."
+    },
+    "showAll": {
+      "text": "Show all",
+      "note": "Button beside the line saying that filters hide something that needs the person; it takes every filter off."
+    },
+    "finishedPart": {
+      "text": "Finished and cancelled",
+      "note": "Spoken heading over the finished and cancelled downloads while they are listed by size or name rather than by day."
+    }
+  },
+  "table": {
+    "columns": {
+      "text": "Columns",
+      "note": "Name of the button at the end of the table's headings, and the heading of its menu: which columns the downloads table shows."
+    },
+    "reset": {
+      "text": "Reset columns",
+      "note": "Item in the Columns menu that puts back which columns show, their order and their widths."
+    },
+    "headKeys": {
+      "text": "Alt with an arrow key moves the column, Shift with one resizes it",
+      "note": "Read out by a screen reader on a column heading of the downloads table: its keys. Alt and Shift are keyboard keys."
+    },
+    "name": {
+      "text": "Name",
+      "note": "Column heading in the downloads table: the download's title."
+    },
+    "type": {
+      "text": "Type",
+      "note": "Column heading in the downloads table: what the download is, such as Video or Audio only."
+    },
+    "status": {
+      "text": "Status",
+      "note": "Column heading in the downloads table: how far the download is or how it ended."
+    },
+    "size": {
+      "text": "Size",
+      "note": "Column heading in the downloads table: how large the files are."
+    },
+    "speed": {
+      "text": "Speed",
+      "note": "Column heading in the downloads table: how fast it downloads now."
+    },
+    "left": {
+      "text": "Time left",
+      "note": "Column heading in the downloads table: how long the download still takes."
+    },
+    "channel": {
+      "text": "Channel",
+      "note": "Column heading in the downloads table: who made or uploaded it, as the site names them."
+    },
+    "site": {
+      "text": "Site",
+      "note": "Column heading in the downloads table: the website it came from."
+    },
+    "quality": {
+      "text": "Quality",
+      "note": "Column heading in the downloads table: the height of the picture it got, such as 1080p."
+    },
+    "added": {
+      "text": "Added",
+      "note": "Column heading in the downloads table: when the person added the download."
+    },
+    "ended": {
+      "text": "Finished",
+      "note": "Column heading in the downloads table: when the download finished or was cancelled."
+    },
+    "folder": {
+      "text": "Folder",
+      "note": "Column heading in the downloads table: the folder its file is in."
+    },
+    "is": {
+      "finished": {
+        "text": "Finished",
+        "note": "Status of one download in its table row, beside a tick: it has finished. One download, so singular where the language tells it apart (the filter over the list says it of many)."
+      },
+      "cancelled": {
+        "text": "Cancelled",
+        "note": "Status of one download in its table row: the person cancelled it. One download, so singular where the language tells it apart (the filter over the list says it of many)."
+      }
     }
   },
   "done": {
-    "label": {
-      "text": "Done",
-      "note": "Heading and accessible name of the screen listing finished and cancelled downloads. Same word as the sidebar item."
-    },
     "result": {
       "not_found": {
         "text": "Files missing",
@@ -1496,36 +1644,9 @@
         "note": "Status tag on a finished download whose files were removed on purpose, for example by deleting them from within the app."
       }
     },
-    "find": {
-      "text": "Search Done",
-      "note": "Placeholder of the search box on the Done screen, which must fit the box at its narrowest.",
-      "limit": 20
-    },
-    "findLabel": {
-      "text": "Search Done by title or link",
-      "note": "Accessible label and placeholder of the Done screen's search box; the person can type part of a title or a link."
-    },
     "filterUnit": {
-      "text": "{count, plural, one {download} other {downloads}}",
-      "note": "Spoken-only word after a filter button's count on the Done screen, so a screen reader says, for example, 3 downloads. Plural by count."
-    },
-    "filter": {
-      "all": {
-        "text": "All",
-        "note": "Filter button on the Done screen showing both finished and cancelled downloads."
-      },
-      "done": {
-        "text": "Finished",
-        "note": "Filter button on the Done screen showing only downloads that completed successfully."
-      },
-      "cancelled": {
-        "text": "Cancelled",
-        "note": "Filter button on the Done screen showing only downloads the person cancelled."
-      }
-    },
-    "spanLabel": {
-      "text": "Ended",
-      "note": "Label of the dropdown on the Done screen that limits the list by when downloads ended."
+      "text": "{count, plural, one {item} other {items}}",
+      "note": "Spoken-only word after a filter button's count over the downloads list, so a screen reader says, for example, 3 items: single downloads and playlists, each playlist one item. Plural by count."
     },
     "span": {
       "any": {
@@ -1545,10 +1666,6 @@
         "note": "Option in the when-ended dropdown: only downloads that ended within the last 30 days."
       }
     },
-    "sortLabel": {
-      "text": "Sort by",
-      "note": "Spoken label of the dropdown on the Done screen that picks the order of the list. The options follow it: Newest first, Oldest first, Largest first, Name."
-    },
     "sort": {
       "ended": {
         "text": "Newest first",
@@ -1565,10 +1682,26 @@
         "note": "Option in the Sort by dropdown, also shown on its button while picked: the download with the biggest file size (MB, GB) is at the top. Size on disk, not the picture's size.",
         "limit": 22
       },
+      "smallest": {
+        "text": "Smallest first",
+        "note": "Order of the finished downloads, picked from a table heading: the smallest files first."
+      },
       "name": {
         "text": "Name",
         "note": "Option in the Sort by dropdown, also shown on its button while picked: downloads by their title, A to Z.",
         "limit": 22
+      },
+      "name_back": {
+        "text": "Name, Z to A",
+        "note": "Order of the finished downloads, picked from a table heading: by title from the end of the alphabet."
+      },
+      "added": {
+        "text": "Newest added first",
+        "note": "Order of the finished downloads, picked from a table heading: the last added first, whenever each finished."
+      },
+      "added_oldest": {
+        "text": "Oldest added first",
+        "note": "Order of the finished downloads, picked from a table heading: the first added first, whenever each finished."
       }
     },
     "today": {
@@ -1587,21 +1720,9 @@
       "text": "{count, plural, one {# image} other {# images}} · {size}",
       "note": "Fragment in a finished row: how many images a post download saved, then the total size. {count} is a number, {size} a data amount. Plural by count."
     },
-    "clear": {
-      "text": "Clear…",
-      "note": "Button on the Done screen that opens a confirmation to remove entries from the Done list. The ellipsis means a question follows."
-    },
-    "clearHint": {
-      "text": "Remove what's shown from Done. Files stay.",
-      "note": "Tooltip for the Clear button: it removes entries from the Done list only, and the downloaded files stay on disk."
-    },
     "clearWhat": {
       "text": "Only those shown: {what}.",
       "note": "Line in the Clear confirmation dialog when a filter is active. {what} is a ready-made list of the filters, such as finished, ended today, matching a search."
-    },
-    "clearAll": {
-      "text": "Everything in Done.",
-      "note": "Line in the Clear confirmation dialog when no filter is active: every entry in the Done list will be removed."
     },
     "scope": {
       "done": {
@@ -1630,107 +1751,22 @@
       },
       "site": {
         "text": "from {site}",
-        "note": "Part of the sentence in the Clear dialog of the Done screen that says which downloads it removes, here those from one site. {site} is the site name, such as YouTube. Joined with others by commas, such as: finished, from YouTube."
+        "note": "Part of the sentence in the Clear finished dialog that says which downloads it removes, here those from one site. {site} is the site name, such as YouTube. Joined with others by commas, such as: finished, from YouTube."
       }
-    },
-    "showAll": {
-      "text": "Show all of Done",
-      "note": "Button shown when the search or filters match nothing; it resets them so the whole Done list shows."
     },
     "empty": {
-      "none": {
-        "text": "Finished and cancelled downloads show here.",
-        "note": "Empty-state message on the Done screen: downloads appear here once they finish or the person cancels them."
-      },
-      "find": {
-        "text": "Nothing in Done matches.",
-        "note": "Message on the Done screen when the search or filters match no entry."
-      },
       "refused": {
         "text": "This core can't list finished downloads. Update Arroxy where the core runs.",
-        "note": "Error on the Done screen: the app's background service is too old to provide the list of finished downloads. Core here means that service; the person must update the app where it runs."
+        "note": "Error in the downloads list: the app's background service is too old to provide the list of finished downloads. Core here means that service; the person must update the app where it runs."
       }
-    },
-    "browse": {
-      "text": "Browse by site",
-      "note": "Button beside the filters on the Done screen. It turns the list of finished downloads into a list of the websites they came from, each with its count."
-    },
-    "pathLabel": {
-      "text": "Browsing",
-      "note": "Accessible name (read by screen readers, not shown) of the path beside the Done filters that says where the person is while browsing by site, such as Sites, then a site."
-    },
-    "sites": {
-      "text": "Sites",
-      "note": "First part of the path shown while browsing Done by site, and the name of the list of sites. Clicking it goes back to that list."
-    },
-    "leave": {
-      "text": "Back to all downloads",
-      "note": "Tooltip and accessible name of the small close button in the browsing path on the Done screen. It stops browsing by site and shows every download again."
-    },
-    "findSites": {
-      "text": "Search sites",
-      "note": "Placeholder of the Done search box while the list of sites shows.",
-      "limit": 20
-    },
-    "findSitesLabel": {
-      "text": "Search sites by name",
-      "note": "Accessible name of the Done search box while the list of sites shows."
-    },
-    "findIn": {
-      "text": "Search {site}",
-      "note": "Placeholder of the Done search box inside one site. {site} is the site name, such as YouTube."
-    },
-    "findInLabel": {
-      "text": "Search downloads from {site}",
-      "note": "Accessible name of the Done search box inside one site. {site} is the site name, such as YouTube."
-    },
-    "recent": {
-      "text": "Recent",
-      "note": "Heading above the sites the person opened most recently, shown above the list of sites on the Done screen."
-    },
-    "openSite": {
-      "text": "Open {site}",
-      "note": "Tooltip of a recently opened site on the Done screen. {site} is the site name."
-    },
-    "sitesHead": {
-      "text": "{count, plural, one {# site} other {# sites}}, most downloads first",
-      "note": "Heading of the list of sites on the Done screen. {count} is how many sites are listed; the one with the most downloads is first."
-    },
-    "sitesFound": {
-      "text": "{shown, number} of {count, plural, one {# site} other {# sites}}",
-      "note": "Heading of the list of sites on the Done screen while a search is typed. {shown} is how many sites match; {count} is how many sites there are in all."
-    },
-    "noSite": {
-      "text": "No site matches “{text}”.",
-      "note": "Message on the Done screen when the search text matches no site in the list of sites. {text} is what was typed."
-    },
-    "noSites": {
-      "text": "Nothing in Done to browse by site.",
-      "note": "Message on the Done screen when browsing by site and no site has a download in what Done holds under the chosen filter and time span."
-    },
-    "siteLine": {
-      "text": "{count, plural, one {# download} other {# downloads}} · latest {when}",
-      "note": "Second line of a site in the list of sites on the Done screen. {count} is how many downloads it has; {when} is when the latest ended, such as Today, 3:14 PM."
-    },
-    "siteCount": {
-      "text": "{count, plural, one {# download} other {# downloads}}",
-      "note": "Second line of a site in the list of sites on the Done screen when the time of its latest download is not known. {count} is how many downloads it has."
-    },
-    "latestOn": {
-      "text": "{day}, {time}",
-      "note": "When a site's latest download ended on the Done screen. {day} is Today or Yesterday; {time} is the time of day, such as 3:14 PM."
     },
     "footer": {
       "text": "More downloads load as you scroll · {count, number} in all",
-      "note": "Line under the Done list while more of its downloads are still to load. {count} is how many downloads the list holds in all, read or not."
+      "note": "Line under the downloads list while more of the finished ones are still to load. {count} is how many downloads the list holds in all, read or not."
     },
     "footerAll": {
       "text": "{count, number} in all",
-      "note": "Line under the last day of the Done list once every download is shown. {count} is how many downloads the list holds."
-    },
-    "goDownloads": {
-      "text": "Go to Downloads",
-      "note": "Button in the empty Done screen that opens the Downloads screen, where new downloads are added."
+      "note": "Line under the downloads list once every download is shown. {count} is how many downloads the list holds."
     }
   },
   "task": {
@@ -1768,7 +1804,7 @@
     },
     "copyLinks": {
       "text": "Copy links",
-      "note": "Button in the bar over several selected downloads on the Done screen. It puts the links the selected downloads were made from on the clipboard, one to a line."
+      "note": "Button in the bar over several selected downloads. It puts the links the selected downloads were made from on the clipboard, one to a line."
     },
     "linksCopied": {
       "text": "{count, plural, one {Copied the link.} other {Copied # links.}}",
@@ -2797,6 +2833,10 @@
       "text": "{count, plural, one {Retrying # download} other {Retrying # downloads}}",
       "note": "Brief pop-up after a fix or Retry started again several downloads that had failed or were held, such as after picking another folder for every download a full drive stopped. {count} is how many downloads it started again. Plural by count."
     },
+    "stayed": {
+      "text": "{count, plural, one {# download changed meanwhile, so it stays in the list} other {# downloads changed meanwhile, so they stay in the list}}",
+      "note": "Brief pop-up after Remove or Clear finished over several downloads took the others but left some in the Downloads list, because they had changed since the person last saw them, such as one started again from another device. {count} is how many stayed. Plural by count."
+    },
     "signedIn": {
       "text": "Signed in to {site}",
       "note": "Brief pop-up confirming a successful sign-in to a website. {site} is the website's name."
@@ -2836,6 +2876,14 @@
     "notOpened": {
       "text": "Not opened",
       "note": "Brief pop-up heading when a finished download's file could not be opened in its app. Detail lines about why appear under it."
+    },
+    "notTrashed": {
+      "text": "Some files are still there",
+      "note": "Brief pop-up heading when a person moved downloads' files to the trash and some of them stayed where they were. Detail lines under it name each file and why, such as its drive not being connected."
+    },
+    "noFiles": {
+      "text": "No files here to move to the trash",
+      "note": "Brief pop-up when a person asks to move a downloaded playlist's files to the trash and there is none to move: they were removed before, or the filter in use shows no finished download of it."
     },
     "addUnknown": {
       "text": "Arroxy couldn't tell whether these links were added. Check your downloads before adding them again.",
@@ -4402,6 +4450,42 @@
       "bodyFailed": {
         "text": "{count, plural, one {Its unfinished files are deleted.} other {Unfinished files of failed downloads are deleted. Finished files stay where they are.}}",
         "note": "Explanation in the dialog about removing downloads from the list, shown instead of 'Their files stay where they are.' when at least one of them failed: the partial files a failed download had kept for another try are deleted, while downloaded files are not deleted and stay in their folder. {count} is how many downloads: the first wording is about one download, which failed, and 'its' means that download's, which may be one file or several; the second about several, of which some may have finished."
+      },
+      "failed": {
+        "text": "{count, plural, one {# of them failed.} other {# of them failed.}}",
+        "note": "Line in the dialog about removing several downloads from the list, before the explanation, when some of them failed: how many of those downloads failed. # is that number."
+      }
+    },
+    "trash": {
+      "title": {
+        "text": "{count, plural, one {Move this download's files to the trash?} other {Move the files of # downloads to the trash?}}",
+        "note": "Heading of a question before the files of several finished downloads go to the system's trash (Recycle Bin on Windows). # is how many downloads. The button that goes ahead says Move to trash."
+      },
+      "counting": {
+        "text": "Move these downloads' files to the trash?",
+        "note": "The same heading while Arroxy still counts a playlist's downloads, for a second or so; the heading with their number takes its place."
+      },
+      "body": {
+        "text": "The downloads stay in the list.",
+        "note": "Explanation under that heading: only the files go to the trash; the downloads are still listed on the Downloads screen."
+      }
+    },
+    "forGood": {
+      "title": {
+        "text": "Delete {count, plural, one {this file} other {these # files}} for good?",
+        "note": "Heading of a question after a person moved downloads' files to the trash and the system can't keep some of them there. The files are named under it. # is how many files."
+      },
+      "body": {
+        "text": "{count, plural, one {This file can't go to the trash, so it can't be brought back.} other {These files can't go to the trash, so they can't be brought back.}}",
+        "note": "Explanation under that heading: the files' drive has no trash or Recycle Bin, or they are too large for it, so deleting them is permanent. {count} is how many files."
+      },
+      "moved": {
+        "text": "{count, plural, one {# download's files went to the trash.} other {The files of # downloads went to the trash.}}",
+        "note": "Line in the same question, before the explanation, when other files the person picked did go to the trash. {count} is of how many downloads."
+      },
+      "more": {
+        "text": "{count, plural, one {and # more} other {and # more}}",
+        "note": "Last line of the list of files in that question when it names only the first few. # is how many more files there are."
       }
     },
     "never": {
@@ -5626,8 +5710,8 @@
         "note": "Name of a switch under the heading Questions Arroxy asks. On, Arroxy asks before it removes more than one download from the list at once."
       },
       "removeSeveralHint": {
-        "text": "Their files stay where they are. Clear in Done always asks.",
-        "note": "Hint under the switch about removing several downloads: 'their' means the downloads'. Removing them from the list doesn't delete their files. Clear is the button on the screen Done that removes every download shown there: use the button's word. That button asks first whatever this switch says."
+        "text": "Their files stay where they are. Clear finished… always asks.",
+        "note": "Hint under the switch about removing several downloads: 'their' means the downloads'. Removing them from the list doesn't delete their files. 'Clear finished…' is the menu item in Downloads that removes every finished and cancelled download (queue.clearFinished): use its words. That button asks first whatever this switch says."
       },
       "vote": {
         "text": "Before sending a vote",

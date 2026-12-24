@@ -1,4 +1,4 @@
-<!-- Translated from README.md at ee927de28653e6078708b16e8c3bf0fbe24e88e0. -->
+<!-- Translated from README.md at 00bfa868da418c39b5fd0c5bdab634e527f0f5ff. -->
 
 <div align="center">
 
@@ -119,7 +119,7 @@ Videos, Musik und mehr von jeder Website, die [yt-dlp](https://github.com/yt-dlp
   <img src="de/dolby-dark.webp" alt="Ein Konzert, bei dem Arroxy nach dem Audio fragt: Spuren in Opus, AAC, Dolby Digital Plus und Dolby Digital">
   </p>
 
-- **Bereits Heruntergeladenes ändern.** Im Menü **…** eines fertigen Videos oder Songs unter **Erledigt** finden Sie **Kürzen**, **Audio extrahieren** und **Konvertieren** (ein Video in H.264, H.265 oder AV1). Alle drei erstellen eine Kopie neben der Datei. Über dasselbe Menü können Sie auch die Lautstärke angleichen, das Containerformat ändern, etwa von MKV zu MP4, oder Sponsorsegmente aus einem YouTube-Video herausschneiden. Das ändert die Datei selbst, und die alte kommt in den Papierkorb.
+- **Bereits Heruntergeladenes ändern.** Im Menü **…** eines fertigen Videos oder Songs unter **Downloads** finden Sie **Kürzen**, **Audio extrahieren** und **Konvertieren** (ein Video in H.264, H.265 oder AV1). Alle drei erstellen eine Kopie neben der Datei. Über dasselbe Menü können Sie auch die Lautstärke angleichen, das Containerformat ändern, etwa von MKV zu MP4, oder Sponsorsegmente aus einem YouTube-Video herausschneiden. Das ändert die Datei selbst, und die alte kommt in den Papierkorb.
 
   Im Terminal zeigt `arroxy result list` Ihre Dateien, und dieser Befehl erstellt von einer davon eine Kopie, die nur eine Minute lang ist: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
 
@@ -181,7 +181,7 @@ Videos, Musik und mehr von jeder Website, die [yt-dlp](https://github.com/yt-dlp
 
 - **Downloads, die warten und von selbst weiterlaufen**: sobald die Verbindung wieder da ist oder ein noch nicht veröffentlichtes Video erscheint.
 - **Einen Download in Kapitel aufteilen**, jedes als eigene nummerierte Datei, und auf Wunsch auch die ganze Datei behalten.
-- **„Erledigt“ nach Website**: Sehen Sie Ihre Downloads nach der Website durch, von der sie stammen, und laden Sie einzelne bei Bedarf erneut herunter.
+- **Alles in einer Liste**: Unter **Downloads** sehen Sie, was gerade läuft, was auf Sie wartet und, nach Tagen geordnet, was abgeschlossen ist. Filtern Sie nach Website, Typ oder Zeitraum, oder zeigen Sie die Liste in einem breiten Fenster als Tabelle an.
 - **Ihre eigenen Tools**: Verwenden Sie Ihr eigenes yt-dlp, gallery-dl oder FFmpeg statt der Tools, die Arroxy einrichtet.
 
   <p>
@@ -299,7 +299,9 @@ Videos, Musik und mehr von jeder Website, die [yt-dlp](https://github.com/yt-dlp
 <summary><strong>⏯ Downloads und Steuerung</strong></summary>
 
 - Pausieren, fortsetzen, jetzt starten, wieder einreihen, wiederholen und abbrechen, oder alle Downloads auf einmal pausieren.
-- Wählen Sie mehrere aus und bearbeiten Sie sie zusammen; suchen Sie Downloads und zeigen Sie alle an, nur die, die auf Sie warten, oder nur die in Bearbeitung.
+- Durchsuchen Sie Ihre Downloads und zeigen Sie alle an oder nur die, die auf Sie warten, in Bearbeitung, abgeschlossen oder abgebrochen sind; filtern Sie nach Website, nach Typ oder danach, wann sie beendet wurden.
+- Karten oder, in einem breiten Fenster, eine Tabelle: Wählen Sie die Spalten aus, verschieben Sie sie, ändern Sie ihre Breite und sortieren Sie nach Größe, Name oder Datum.
+- Wählen Sie mehrere Downloads aus und führen Sie eine Aktion für alle zugleich aus.
 - Hinzufügen, ohne zu starten.
 - Details zu jedem Download: seine Dateien, seine Optionen (änderbar, solange er wartet) und seine Schritte.
 - Sie sehen, wie lange es noch dauert, für jeden Download einzeln und für alle zusammen.
@@ -312,10 +314,11 @@ Videos, Musik und mehr von jeder Website, die [yt-dlp](https://github.com/yt-dlp
 </details>
 
 <details>
-<summary><strong>✅ Erledigt</strong></summary>
+<summary><strong>✅ Abgeschlossene Downloads</strong></summary>
 
-- Durchsuchen Sie Ihre abgeschlossenen Downloads, sortieren Sie sie (neueste, älteste oder größte zuerst oder nach Namen) und sehen Sie sich die von heute oder aus den letzten 7 oder 30 Tagen an.
-- Im Ordner anzeigen, öffnen, Pfad oder Link kopieren, auf der Website öffnen oder die Dateien in den Papierkorb verschieben.
+- Sie bleiben unter **Downloads**, geordnet nach dem Tag, an dem sie fertig wurden.
+- Sehen Sie sich die von heute oder aus den letzten 7 oder 30 Tagen an und sortieren Sie sie (neueste, älteste oder größte zuerst oder nach Namen).
+- Im Ordner anzeigen, öffnen, Pfad oder Link kopieren, auf der Website öffnen, erneut herunterladen oder die Dateien in den Papierkorb verschieben.
 - Eine fertige Datei über ihr Menü **…** kürzen, konvertieren oder ändern.
 - Abgeschlossene Downloads können nach 5 Sekunden aus der Liste verschwinden; ihre Dateien bleiben.
 
@@ -459,7 +462,7 @@ Wenn Sie eine zweite Meinung möchten, laden Sie die Datei bei [VirusTotal](http
 
 ## <a id="use"></a>🚀 Verwenden
 
-Fügen Sie in der App unter „Downloads“ einen Link in das Feld ein und drücken Sie die Eingabetaste. Arroxy zeigt den Download in der Warteschlange, fragt nach, wenn eine Entscheidung nötig ist, und verschiebt ihn nach „Erledigt“, sobald er fertig ist.
+Fügen Sie in der App unter „Downloads“ einen Link in das Feld ein und drücken Sie die Eingabetaste. Arroxy zeigt den Download in der Warteschlange, fragt nach, wenn eine Entscheidung nötig ist, und lässt ihn nach dem Abschluss dort stehen, unter dem Tag, an dem er fertig wurde.
 
 <p>
 <img src="de/downloads-dark.webp" alt="„Downloads“: das Feld zum Einfügen von Links, eine Playlist, die auf Ihre Auswahl wartet, eine Playlist mit 60 Videos, von denen 14 fertig sind, zwei weitere laufende Downloads und zwei wartende">

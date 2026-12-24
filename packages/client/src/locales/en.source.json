@@ -1926,8 +1926,8 @@
       "note": "Why a request for a translation into a language was not sent: the app already has that language. {language} is that language's name, for example German."
     },
     "not_trashed": {
-      "text": "{path} couldn't go to the trash: {why, select, offline {it's on a drive that isn't connected} refused {the trash refused it} changed {it changed since Arroxy made it, and this drive has no trash} other {{why}}}",
-      "note": "Reason a file was not moved to the trash. {path} is the file; {why} is the reason: its drive is not connected, the trash refused it, or it changed and the drive has no trash."
+      "text": "{path} couldn't go to the trash: {why, select, offline {it's on a drive that isn't connected} refused {the trash refused it} changed {it changed since Arroxy made it, and its drive's trash won't take it} other {{why}}}",
+      "note": "Reason a file was not moved to the trash. {path} is the file; {why} is the reason: its drive is not connected, the trash refused it, or it changed and its drive has no trash, or one too small for it."
     },
     "not_deleted": {
       "text": "{path} couldn't be deleted",
@@ -4224,7 +4224,7 @@
       },
       "old_downloads": {
         "text": "Your downloads",
-        "note": "Label of a group in the import from the earlier version: the list of downloads the person had there. Finished ones appear in Done; the others are added paused. Checkbox-style label."
+        "note": "Label of a group in the import from the earlier version: the list of downloads the person had there. They all appear on the Downloads screen, the unfinished ones paused. Checkbox-style label."
       },
       "explore_sign_ins": {
         "text": "Sign-ins you made in Explore",
@@ -5690,11 +5690,11 @@
     },
     "remove_done": {
       "text": "Remove finished downloads",
-      "note": "Label of an on/off switch: finished downloads disappear from the Done list automatically."
+      "note": "Label of an on/off switch: finished downloads disappear from the Downloads list automatically."
     },
     "remove_doneHint": {
-      "text": "Removes a download from Done 5 seconds after it finishes. Its files stay.",
-      "note": "Explanation under that switch. Done is a list name. A finished download leaves the list after 5 seconds; its files stay on disk."
+      "text": "Removes a download from Downloads 5 seconds after it finishes. Its files stay.",
+      "note": "Explanation under that switch. Downloads is the name of the screen that lists them. A finished download leaves the list after 5 seconds; its files stay on disk."
     },
     "related_videos": {
       "text": "Show related videos",

@@ -1,6 +1,7 @@
-// Done on a real core: the downloads done with, as its filters, search and
-// Clear reach them, and opening a finished one.
-// Shows: details, done.
+// The finished part of Downloads on a real core: the downloads that finished
+// or were cancelled, by day, as the chips, Find and Clear reach them, and
+// opening a finished one.
+// Shows: details, queue.
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { Browser, Page } from "playwright";
@@ -16,7 +17,7 @@ beforeAll(async () => {
 afterAll(() => browser?.close());
 
 // A scenario's downloads end moments apart, today by the core's clock. A
-// run that starts at midnight can see them end either side of it, so Done
+// run that starts at midnight can see them end either side of it, so Downloads
 // would show them under two days, a list's entries under both: such
 // moments are moved back to just before that midnight, all on one day.
 // Scenarios whose downloads end days apart are left as they are.
@@ -40,88 +41,89 @@ const journeyOnOneDay = async (b: Browser, name: string, o?: Parameters<typeof j
   return j;
 };
 
-const done = async (page: Page) => {
-  await page.getByRole("navigation").getByRole("button", { name: /^Done/ }).click();
-  return page.getByRole("grid", { name: "Done" });
-};
+/** Downloads' list, where the app opens. */
+const listOf = (page: Page) => page.getByRole("grid", { name: "Downloads" });
+/** The rows of the finished part, by day: none of what is still to come or needs the person. */
 const rows = (page: Page) =>
-  page.getByRole("grid", { name: "Done" }).getByRole("row").filter({
-    hasText: "Fixture",
-  });
-const show = (page: Page, name: string) =>
-  page.getByRole("group", { name: "Show" }).getByRole("button", { name }).click();
+  listOf(page)
+    .getByRole("rowgroup", { name: /^(?!Needs you|Downloading|In line|Paused)/ })
+    .getByRole("row")
+    .filter({ hasText: "Fixture" });
+const chip = (page: Page, name: string | RegExp) =>
+  page
+    .getByRole("group", { name: "Show", exact: true })
+    .getByRole("button", { name, ...(typeof name === "string" ? { exact: true } : {}) });
+const show = (page: Page, name: string) => chip(page, new RegExp(`^${name}`)).click();
+const findBox = (page: Page) => page.getByRole("textbox", { name: "Find a download" });
+/** Every chip's count, in the order they stand. */
+const counts = (
+  page: Page,
+  of: { all: number; needsYou?: number; finished: number; cancelled: number },
+) =>
+  expect(page.getByRole("group", { name: "Show", exact: true }).getByRole("button")).toHaveText([
+    new RegExp(`^All\\s*${of.all}\\b`),
+    new RegExp(`^Needs you\\s*${of.needsYou ?? 0}\\b`),
+    /^In progress\s*0\b/,
+    new RegExp(`^Finished\\s*${of.finished}\\b`),
+    new RegExp(`^Cancelled\\s*${of.cancelled}\\b`),
+  ]);
+/** Clear finished…, which asks first. */
+const clearFinished = async (page: Page) => {
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Clear finished…" }).click();
+  return page.getByRole("dialog");
+};
 
-test("Done lists every download that finished or was cancelled, the last to end first under the day it ended, and its filters and search show only what they name; a failed download stays in Downloads", async () => {
+test("Downloads shows what needs the person first, then every download that finished or was cancelled, the last to end first under the day it ended; its chips and Find show only what they name", async () => {
   const { page } = await journeyOnOneDay(browser, "ended-downloads");
-  const grid = await done(page);
   // One day, whichever: the scenario's downloads end moments apart.
-  await expect(grid.getByRole("rowgroup")).toHaveCount(1);
-  await expect(grid.getByRole("rowgroup").getByRole("row")).toHaveText([
+  await expect(listOf(page).getByRole("row")).toHaveText([
+    /^Needs you/,
+    /Fixture q004/,
     /^(Today|Yesterday)/,
     /Fixture q003/,
     /Fixture q002/,
     /Fixture q001/,
   ]);
-
-  await expect(page.getByRole("group", { name: "Show" }).getByRole("button")).toHaveText([
-    /^All/,
-    /^Finished/,
-    /^Cancelled/,
-  ]);
-  const search = page.getByRole("textbox", { name: "Search Done by title or link" });
-  // The failed download's link: Done doesn't hold it.
-  await search.fill("item/q004");
-  await expect(page.getByText("Nothing in Done matches.")).toBeVisible();
-  // Done holds downloads, so there is nowhere else to go from here.
-  await expect(page.getByRole("button", { name: "Go to Downloads" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Show all of Done" }).click();
-  await expect(rows(page)).toHaveCount(3);
+  const every = listOf(page).getByRole("row").filter({ hasText: "Fixture" });
   await show(page, "Cancelled");
-  await expect(rows(page)).toHaveText([/Fixture q003/]);
+  await expect(every).toHaveText([/Fixture q003/]);
   await show(page, "Finished");
-  await expect(rows(page)).toHaveText([/Fixture q002/, /Fixture q001/]);
-
+  await expect(every).toHaveText([/Fixture q002/, /Fixture q001/]);
+  await show(page, "Needs you");
+  await expect(every).toHaveText([/Fixture q004/]);
+  await show(page, "All");
   // Only q001's link holds this, not its title.
-  await show(page, "Finished");
-  await search.fill("item/q001");
-  await expect(rows(page)).toHaveText([/Fixture q001/]);
-
-  await page
-    .getByRole("navigation")
-    .getByRole("button", { name: /^Downloads/ })
-    .click();
-  await expect(
-    page.getByRole("grid", { name: "Downloads" }).getByRole("row").filter({ hasText: "Fixture" }),
-  ).toHaveText([/Fixture q004/]);
+  await findBox(page).fill("item/q001");
+  await expect(every).toHaveText([/Fixture q001/]);
+  await findBox(page).fill("item/nothing-like-it");
+  await expect(page.getByText("No download matches.")).toBeVisible();
 });
 
-test("Clear… in Done, confirmed, removes every download its filter shows and no other, and Delete the row a right click picked and no other", async () => {
+test("Clear finished…, confirmed, removes every download the finished part shows, on pages not read yet too, and no other: a failed one stays; and Delete removes the row a right click picked and no other", async () => {
   const { page } = await journeyOnOneDay(browser, "ended-downloads");
-  await done(page);
   await show(page, "Finished");
   await expect(rows(page)).toHaveCount(2);
-  await page.getByRole("button", { name: "Clear…" }).click();
-  const dialog = page.getByRole("dialog", { name: "Remove 2 downloads from the list?" });
-  await dialog.getByRole("button", { name: /Remove/ }).click();
-  await expect(page.getByText("Nothing in Done matches.")).toBeVisible();
-  // Clear removed the finished ones: the counts follow.
-  const counted = (name: string) =>
-    page.getByRole("group", { name: "Show" }).getByRole("button", { name, exact: true });
-  await expect(counted("Finished 0 downloads")).toBeVisible();
-  await expect(counted("All 1 download")).toBeVisible();
-
+  let dialog = await clearFinished(page);
+  await expect(dialog).toHaveAccessibleName("Remove 2 downloads from the list?");
+  await dialog.getByRole("button", { name: /^Remove/ }).click();
+  await expect(page.getByText("No downloads here.")).toBeVisible();
+  // The counts follow.
+  await counts(page, { all: 2, needsYou: 1, finished: 0, cancelled: 1 });
   await show(page, "All");
   await expect(rows(page)).toHaveText([/Fixture q003/]);
+  await expect(listOf(page).getByRole("row").filter({ hasText: "Fixture q004" })).toHaveCount(1);
 
-  // Every one it shows, those on pages not read yet too.
   const many = await journeyOnOneDay(browser, "done-many");
-  const big = await done(many.page);
-  const read = big.getByRole("row").filter({ hasText: "fixture.test/item/b" });
-  await expect(read).toHaveCount(100);
+  const read = listOf(many.page).getByRole("row").filter({ hasText: "fixture.test/item/b" });
+  await expect(read.first()).toBeVisible();
 
   // A right click lets go of the row ticked before it.
   const keyOf = async (n: number) => `[data-key="${await read.nth(n).getAttribute("data-key")}"]`;
-  const [ticked, picked] = [big.locator(await keyOf(0)), big.locator(await keyOf(1))];
+  const [ticked, picked] = [
+    listOf(many.page).locator(await keyOf(0)),
+    listOf(many.page).locator(await keyOf(1)),
+  ];
   await ticked.getByRole("checkbox").click();
   await picked.click({ button: "right" });
   await expect(many.page.getByRole("menu")).toBeVisible();
@@ -134,19 +136,16 @@ test("Clear… in Done, confirmed, removes every download its filter shows and n
   await expect(picked).toHaveCount(0);
   await expect(ticked).toBeVisible();
 
-  await many.page.getByRole("button", { name: "Clear…" }).click();
-  await many.page
-    .getByRole("dialog", { name: "Remove 104 downloads from the list?" })
-    .getByRole("button", { name: /Remove/ })
-    .click();
-  await expect(many.page.getByText("Finished and cancelled downloads show here.")).toBeVisible();
-  await counts(many.page, 0, 0, 0);
+  dialog = await clearFinished(many.page);
+  await expect(dialog).toHaveAccessibleName("Remove 104 downloads from the list?");
+  await dialog.getByRole("button", { name: /^Remove/ }).click();
+  await expect(many.page.getByText("Paste a link above to download it.")).toBeVisible();
+  await counts(many.page, { all: 0, finished: 0, cancelled: 0 });
 });
 
 test("a finished download opens on a double-click and shows in its folder on Cmd/Ctrl+double-click, its row or its details' file row, and from the keys on the focused row, which its ⋯ menu names, whose Open opens it too; the clicks before pick nothing more and leave the details shown", async () => {
   const { page } = await journeyOnOneDay(browser, "ended-downloads", { shell: true });
   const core = await routeCore(page);
-  await done(page);
   const row = (name: string) => rows(page).filter({ hasText: name });
   const id = async (name: string) => (await row(name).getAttribute("data-key"))!;
   // The core opens a file by the task's open edit, which a test core carries
@@ -162,7 +161,7 @@ test("a finished download opens on a double-click and shows in its folder on Cmd
     await r.refused;
     r.lift();
   };
-  const picked = page.getByRole("grid", { name: "Done" }).getByRole("row", { selected: true });
+  const picked = listOf(page).getByRole("row", { selected: true });
   const details = page.getByRole("complementary", { name: /^Download details/ });
 
   // The first click shows its details, as a click does, and the second picks it again.
@@ -189,7 +188,7 @@ test("a finished download opens on a double-click and shows in its folder on Cmd
   expect(other).not.toBe(file);
   await expect(picked).toHaveText([/Fixture q002/]);
   await expect(details).toContainText("Fixture q002");
-  await expect(page.getByRole("group", { name: "Show" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Show", exact: true })).toBeVisible();
 
   // The keys act on the row focus is on, whatever is picked.
   await row("Fixture q001").focus();
@@ -225,11 +224,3 @@ test("a finished download opens on a double-click and shows in its folder on Cmd
   await page.keyboard.press("ControlOrMeta+Enter");
   await expect.poll(() => revealed(page)).toEqual([...before, other, other, other]);
 });
-
-/** Checks how many downloads each of Done's filters says it holds. */
-const counts = (page: Page, all: number, finished: number, cancelled: number) =>
-  expect(page.getByRole("group", { name: "Show" }).getByRole("button")).toHaveText([
-    new RegExp(`^All\\s*${all}\\b`),
-    new RegExp(`^Finished\\s*${finished}\\b`),
-    new RegExp(`^Cancelled\\s*${cancelled}\\b`),
-  ]);

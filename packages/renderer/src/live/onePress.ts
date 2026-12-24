@@ -5,11 +5,11 @@
 // call, such as opening a terminal, goes through `oncePressed` by name; a
 // button that sends another call once its first is answered drops a double
 // click's second itself, as Explore's Download does.
-import { useMemo } from "react";
+import { useCallback } from "react";
 import { onePress, pressOf } from "@arroxy/client/onePress";
 import { forward } from "@arroxy/contract/decode";
 import type { Store } from "../store";
-import { useLiveStore } from "./store";
+import { useLiveStore, useLiveStoreNow } from "./store";
 
 // The browser counts a double click's clicks in `detail`, by time and distance.
 // It may count one this window never saw, such as the click that brought the
@@ -50,7 +50,15 @@ const sentOnce = <T extends Made>(
   return press === undefined ? run() : oncePressed(press, run, madeNew);
 };
 
-const once = (store: Store): Store => ({
+const made = new WeakMap<Store, Store>();
+const once = (store: Store): Store => {
+  const had = made.get(store);
+  if (had !== undefined) return had;
+  const one = onceFrom(store);
+  made.set(store, one);
+  return one;
+};
+const onceFrom = (store: Store): Store => ({
   ...store,
   // What a call says in a toast is part of its press, so it is said once too.
   send: (a, fills, o) => {
@@ -65,6 +73,11 @@ const once = (store: Store): Store => ({
 
 /** The store, as every screen reads it. */
 export function useStore(): Store {
-  const store = useLiveStore();
-  return useMemo(() => once(store), [store]);
+  return once(useLiveStore());
+}
+
+/** What reads the store as it is when asked, and never draws the caller again (`useLiveStoreNow`). */
+export function useStoreNow(): () => Store {
+  const now = useLiveStoreNow();
+  return useCallback(() => once(now()), [now]);
 }

@@ -1,0 +1,182 @@
+// The columns of Downloads' table: which there are, which show, in what order
+// and how wide, kept for this device, with whether Downloads shows cards or
+// the table.  A column the person never touched follows the window's room: the
+// usual few, in little room without the channel, and in a wide window more.
+import type { DoneSort } from "./doneSort";
+
+export const columnIds = [
+  "name",
+  "type",
+  "status",
+  "size",
+  "speed",
+  "left",
+  "channel",
+  "site",
+  "quality",
+  "added",
+  "ended",
+  "folder",
+] as const;
+export type ColumnId = (typeof columnIds)[number];
+/** Every column but the name, which always shows, first, in the room the others leave. */
+export type CellId = Exclude<ColumnId, "name">;
+
+/** How wide each starts, in px at the usual text size, and the least it may be. */
+export const columnSizes: Readonly<
+  Record<ColumnId, { readonly size: number; readonly min: number }>
+> = {
+  name: { size: 220, min: 160 },
+  type: { size: 96, min: 64 },
+  status: { size: 164, min: 120 },
+  size: { size: 84, min: 64 },
+  speed: { size: 92, min: 72 },
+  left: { size: 92, min: 72 },
+  channel: { size: 120, min: 80 },
+  site: { size: 120, min: 72 },
+  quality: { size: 84, min: 56 },
+  added: { size: 140, min: 80 },
+  ended: { size: 136, min: 80 },
+  folder: { size: 240, min: 100 },
+};
+
+/** From how much room, in rem at the usual text size, the table starts with all its columns: what they start with, on glass too, whose pane has a margin. */
+export const WIDE_ROOM = 102;
+/** From how much, in rem, it starts with the channel: under it the names, which the person looks for, would lose more than the channel says. */
+const CHANNEL_ROOM = 54;
+/** The room the name takes before the other columns grow, in px at the usual text size. */
+const nameRoom = 360;
+/** How many times their starting widths the columns get in `room` px, never less nor much more. */
+export const shareOf = (visible: Readonly<Record<ColumnId, boolean>>, room: number) => {
+  const others = columnIds.filter((id) => id !== "name" && visible[id]);
+  const start = others.reduce((n, id) => n + columnSizes[id].size, nameRoom);
+  // Beside the row's edges, its button and its ⋯.
+  return Math.min(1.6, Math.max(1, (room - 100) / start));
+};
+
+const usual: ReadonlySet<ColumnId> = new Set(["name", "status", "size", "channel", "ended"]);
+/** Shown only once picked: a list of videos alone would say the same word in every row. */
+const onRequest: ReadonlySet<ColumnId> = new Set(["type"]);
+
+/** Columns of figures, which line up at their end. */
+export const figures: ReadonlySet<ColumnId> = new Set(["size", "speed", "left"]);
+
+/**
+ * The orders a column's heading gives, on the first press and on the next; a
+ * column without any can't be sorted by: speed and time left would move rows
+ * under the pointer, and the core has no order for the others.
+ */
+export const columnSorts: Partial<Readonly<Record<ColumnId, readonly [DoneSort, DoneSort]>>> = {
+  name: ["name", "name_back"],
+  size: ["largest", "smallest"],
+  added: ["added", "added_oldest"],
+  ended: ["ended", "ended_oldest"],
+};
+/** The orders whose values go up the list's length, as `aria-sort` says it. */
+export const ascending: ReadonlySet<DoneSort> = new Set([
+  "name",
+  "smallest",
+  "added_oldest",
+  "ended_oldest",
+]);
+
+/** What the person changed of the columns; what is absent is as it comes. */
+export type Layout = {
+  readonly shown: Readonly<Partial<Record<ColumnId, boolean>>>;
+  readonly order: ReadonlyArray<ColumnId>;
+  readonly sizes: Readonly<Partial<Record<ColumnId, number>>>;
+};
+export const untouched: Layout = { shown: {}, order: [], sizes: {} };
+
+/** Whether each column shows in `width` rem of room, at the usual text size. */
+export const visibleIn = (l: Layout, width: number): Record<ColumnId, boolean> => {
+  const starts = (id: ColumnId) =>
+    id === "channel"
+      ? width >= CHANNEL_ROOM
+      : usual.has(id) || (width >= WIDE_ROOM && !onRequest.has(id));
+  return Object.fromEntries(
+    columnIds.map((id) => [id, id === "name" || (l.shown[id] ?? starts(id))]),
+  ) as Record<ColumnId, boolean>;
+};
+
+/** Every column in order, one a later version adds beside the column it comes after. */
+export const orderIn = (l: Layout): ReadonlyArray<ColumnId> => {
+  const out: Array<ColumnId> = l.order.filter((id) => id !== "name");
+  for (const [i, id] of columnIds.entries()) {
+    if (id === "name" || out.includes(id)) continue;
+    const before = columnIds.slice(0, i).findLast((b) => out.includes(b));
+    out.splice(before === undefined ? 0 : out.indexOf(before) + 1, 0, id);
+  }
+  return ["name", ...out];
+};
+
+/** `order` with a column moved by one place among those that show; the same where it can't. */
+export const moved = (
+  order: ReadonlyArray<ColumnId>,
+  visible: Readonly<Record<ColumnId, boolean>>,
+  id: ColumnId,
+  by: 1 | -1,
+): ReadonlyArray<ColumnId> => {
+  const shown = order.filter((c) => visible[c]);
+  const to = shown[shown.indexOf(id) + by];
+  return id === "name" || to === undefined || to === "name" ? order : placedAt(order, id, to);
+};
+/** `order` with a column dropped on another, taking its place. */
+export const placedAt = (
+  order: ReadonlyArray<ColumnId>,
+  id: ColumnId,
+  on: ColumnId,
+): ReadonlyArray<ColumnId> => {
+  if (id === on || id === "name" || on === "name") return order;
+  const after = order.indexOf(id) < order.indexOf(on);
+  const rest = order.filter((c) => c !== id);
+  rest.splice(rest.indexOf(on) + (after ? 1 : 0), 0, id);
+  return rest;
+};
+
+const read = (key: string): unknown => {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? "null");
+  } catch {
+    return null;
+  }
+};
+const keep = (key: string, value: unknown) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Not kept: the next window starts as it comes.
+  }
+};
+
+const layoutKey = "arroxy.downloads.columns";
+/** The columns as last left on this device, without what this version doesn't know. */
+export const readLayout = (): Layout => {
+  const kept = read(layoutKey) as Partial<Record<keyof Layout, unknown>> | null;
+  const known = (id: string): id is ColumnId => (columnIds as ReadonlyArray<string>).includes(id);
+  const only = (of: unknown, type: "boolean" | "number") =>
+    Object.fromEntries(
+      Object.entries(typeof of === "object" && of !== null ? of : {}).filter(
+        ([id, v]) => known(id) && typeof v === type,
+      ),
+    );
+  return {
+    shown: only(kept?.shown, "boolean"),
+    sizes: only(kept?.sizes, "number"),
+    order: Array.isArray(kept?.order)
+      ? [...new Set(kept.order.filter((id): id is ColumnId => typeof id === "string" && known(id)))]
+      : [],
+  };
+};
+export const keepLayout = (l: Layout) => keep(layoutKey, l);
+
+export type View = "cards" | "table";
+const viewKey = "arroxy.downloads.view";
+/** Cards until the table is picked on this device. */
+export const readView = (): View => (read(viewKey) === "table" ? "table" : "cards");
+export const keepView = (v: View) => keep(viewKey, v);
+
+const hintKey = "arroxy.downloads.tableHint";
+/** Whether the line that offers the table was answered, by trying it or closing it. */
+export const readHinted = (): boolean => read(hintKey) === true;
+export const keepHinted = () => keep(hintKey, true);

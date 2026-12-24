@@ -40,11 +40,7 @@ export const KEPT: Readonly<Record<string, ReadonlyArray<string>>> = {
     "a download's quality grid starts at the formats the quality",
     "a list's row pauses the whole list by its button, moving to",
   ],
-  done: [
-    "Done lists every download that finished or was cancelled",
-    "Clear… in Done, confirmed, removes every download its",
-    "a finished download opens on a double-click and shows in",
-  ],
+  downloadsTable: ["in the table a heading sorts and turns the order around,"],
   explore: [
     "Explore's Home and profile menus show over the page though",
     "Download waits until Explore's sign-ins reach the core",
@@ -55,6 +51,11 @@ export const KEPT: Readonly<Record<string, ReadonlyArray<string>>> = {
   feedback: [
     "Feedback sends the words written, the diagnostics shown",
     "after Send, the form asks whether the downloads' links go",
+  ],
+  finished: [
+    "Downloads shows what needs the person first, then every",
+    "Clear finished…, confirmed, removes every download the",
+    "a finished download opens on a double-click and shows in",
   ],
   firstStart: [
     "a new user's first start walks language and look, downloads",

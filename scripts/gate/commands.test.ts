@@ -1914,7 +1914,7 @@ describe("step 2 and the uninstall on a clean machine", () => {
     const mac = await run("a.dmg", "mac-x64", late);
     expect(mac.told).toBe(true);
     expect(mac.note).toContain(
-      "(0 with no file, which an emulated core's look at a file can miss; Done says",
+      "(0 with no file, which an emulated core's look at a file can miss; Downloads says",
     );
     const linux = await run("a.AppImage", "linux-x64", passingOld);
     expect(linux.told).toBe(false);

@@ -1,7 +1,7 @@
 // A download's details on a real core: what a user reads after adding it,
 // and what they do there: a choice changed, a hold, a folder that failed, a
 // question's answer and a whole list's buttons.
-// Shows: choices, details, done, queue.
+// Shows: choices, details, queue.
 import path from "node:path";
 import type { Browser, Page } from "playwright";
 import { Effect } from "effect";
@@ -261,7 +261,8 @@ test("a list's row pauses the whole list by its button, moving to Paused still p
   await expect(row).toContainText("4 of 5 videos · Downloading");
   await details.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("menuitem", { name: /^Cancel/ }).click();
-  await expect(row).toHaveCount(0);
-  await page.getByRole("navigation").getByRole("button", { name: /^Done/ }).click();
+  // What is done of it is one row, under the day it ended.
   await expect(row).toContainText("4 videos · Finished");
+  await expect(inSection("Paused")).toHaveCount(0);
+  await expect(inSection("Downloading")).toHaveCount(0);
 });

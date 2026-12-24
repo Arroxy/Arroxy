@@ -1,6 +1,14 @@
 // Actions as every screen runs them: one label, and one way to carry each
 // out, whatever the action is.
-import { type Action, type Fill, type Task, type WriteReport, useRefSets, useStore } from "@/store";
+import {
+  type Action,
+  type Fill,
+  type Task,
+  type WriteReport,
+  useRefSets,
+  useStore,
+  useStoreNow,
+} from "@/store";
 import { fixAfterText } from "@arroxy/client/text";
 import { oncePressed } from "@/live/onePress";
 import { useText } from "@/i18n";
@@ -16,7 +24,7 @@ import {
   unsavedIn,
   unsavedToast,
 } from "./refused";
-import { retriedBy } from "./retried";
+import { leftBy, retriedBy } from "./retried";
 import { filesGone } from "./task";
 import { openPicks, slotValue, standingFills, type Suggestion } from "./slots";
 
@@ -81,8 +89,9 @@ export function useListActions(id: string | undefined): ReadonlyArray<Action> {
  * network path is never looked up.
  */
 export function useReveal() {
-  const s = useStore();
+  const now = useStoreNow();
   return async (path: string) => {
+    const s = now();
     if (!s.reveal) return s.toast({ key: "action.revealHere" });
     const shown = await s.reveal(path);
     if (shown === "missing") s.toast({ key: "action.notThere", values: { path } });
@@ -100,7 +109,7 @@ export function useReveal() {
  * yet leaves the gesture to whatever else takes it.
  */
 export function useOpenFile() {
-  const s = useStore();
+  const now = useStoreNow();
   const act = useAct();
   const what = (t: Task, where: "file" | "folder") => {
     const a = t.actions.find((a) => a.code === (where === "file" ? "open_file" : "show_folder"));
@@ -113,6 +122,7 @@ export function useOpenFile() {
     open: (t: Task, where: "file" | "folder") => {
       const w = what(t, where);
       if (w === undefined) return;
+      const s = now();
       if (!("away" in w)) return void act(w);
       if (w.away === "offline") s.toast({ key: "done.result.offline" });
       else s.toast({ key: "action.notThere", values: { path: w.path } });
@@ -161,7 +171,7 @@ export function useTellReport() {
  * side pane, Report this the same form about its download, and Star on GitHub its page before its call.
  */
 export function useAct() {
-  const s = useStore();
+  const now = useStoreNow();
   const go = useGo();
   const feedback = useFeedbackPane();
   const importPane = useImportPane();
@@ -181,9 +191,10 @@ export function useAct() {
   // a refused report itself, as Open does.
   const said = async (
     sent: Promise<WriteReport | undefined>,
-    tell: (u: Unsaved) => void = (u) => s.toast(unsavedToast(u)),
+    tell: (u: Unsaved) => void = (u) => now().toast(unsavedToast(u)),
     reports = true,
   ) => {
+    const s = now();
     try {
       const r = await sent;
       // One that would download again a video in Downloads names that copy and offers the core's Download again.
@@ -202,11 +213,15 @@ export function useAct() {
     }
   };
   // A write that retried more than one task says how many, as nothing
-  // else on screen does until each row moves; a refused one's toast says
-  // why instead.
-  const retrying = (a: Action, r: WriteReport | undefined) => {
-    const n = r === undefined || unsavedIn(r) ? 0 : retriedBy(a, r);
+  // else on screen does until each row moves, and a Remove that left some in
+  // the list how many; a refused one's toast says why instead.
+  const counted = (a: Action, r: WriteReport | undefined) => {
+    if (r === undefined || unsavedIn(r)) return r;
+    const s = now();
+    const n = retriedBy(a, r);
     if (n > 1) s.toast({ key: "toast.retrying", values: { count: n } });
+    const left = leftBy(a, r);
+    if (left > 0) s.toast({ key: "toast.stayed", values: { count: left } });
     return r;
   };
   return async (
@@ -215,6 +230,7 @@ export function useAct() {
     on?: "hold" | "failure",
     tell?: (u: Unsaved) => void,
   ): Promise<WriteReport | undefined> => {
+    const s = now();
     // The feedback form is the window's own, with no call.
     if (a.code === "send_feedback") return void feedback.show();
     if (a.code === "report_download") {
@@ -343,12 +359,12 @@ export function useAct() {
     // the core refuses its dialog says why, a picked one a toast.
     const open = openPicks(a, fills);
     const slot = open[0];
-    if (slot === undefined) return retrying(a, await said(s.send(a, standing), tell));
+    if (slot === undefined) return counted(a, await said(s.send(a, standing), tell));
     if (open.length > 1)
       return void s.toast({ key: "action.cantHere", values: { action: x.action(a) } });
-    const now = slotValue(a, slot);
+    const held = slotValue(a, slot);
     const used = await pick(slot.need, label(a), {
-      ...(typeof now === "string" && now !== "" ? { at: now } : {}),
+      ...(typeof held === "string" && held !== "" ? { at: held } : {}),
       use: async (path) => {
         const r = await s.send(a, [...standing, { at: slot.at, value: path }]);
         const no = unsavedIn(r);
@@ -357,6 +373,6 @@ export function useAct() {
     });
     if (used === undefined) return;
     if ("unsaved" in used) return void s.toast(unsavedToast(used.unsaved));
-    return retrying(a, used.done);
+    return counted(a, used.done);
   };
 }

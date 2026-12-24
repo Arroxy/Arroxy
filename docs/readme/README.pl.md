@@ -1,4 +1,4 @@
-<!-- Translated from README.md at ee927de28653e6078708b16e8c3bf0fbe24e88e0. -->
+<!-- Translated from README.md at 00bfa868da418c39b5fd0c5bdab634e527f0f5ff. -->
 
 <div align="center">
 
@@ -119,7 +119,7 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
   <img src="pl/dolby-dark.webp" alt="Koncert z pytaniem, który dźwięk pobrać: ścieżki Opus, AAC, Dolby Digital Plus i Dolby Digital">
   </p>
 
-- **Zmieniaj to, co już masz pobrane.** W sekcji **Ukończone** menu **…** filmu lub utworu zawiera polecenia **Przytnij**, **Wyodrębnij audio** i **Konwertuj** (film do H.264, H.265 lub AV1), które tworzą kopię obok pliku. Możesz tam też wyrównać głośność, zmienić kontener, na przykład z MKV na MP4, albo wyciąć segmenty sponsorowane z filmu z YouTube; wtedy zmienia się sam plik, a stary trafia do Kosza.
+- **Zmieniaj to, co już masz pobrane.** Na ekranie **Pobieranie** menu **…** ukończonego filmu lub utworu zawiera polecenia **Przytnij**, **Wyodrębnij audio** i **Konwertuj** (film do H.264, H.265 lub AV1), które tworzą kopię obok pliku. Możesz tam też wyrównać głośność, zmienić kontener, na przykład z MKV na MP4, albo wyciąć segmenty sponsorowane z filmu z YouTube; wtedy zmienia się sam plik, a stary trafia do Kosza.
 
   W terminalu `arroxy result list` wyświetla Twoje pliki, a to polecenie tworzy kopię jednego z nich skróconą do minuty: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
 
@@ -181,7 +181,7 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 
 - **Pobierania, które czekają i same ruszają dalej**: gdy wróci połączenie albo gdy ukaże się film, który nie miał jeszcze premiery.
 - **Podział na rozdziały**: każdy trafia do osobnego, ponumerowanego pliku, a jeśli chcesz, zostaje też cały plik.
-- **„Ukończone” według witryn**: przeglądaj pobrane rzeczy według witryny, z której pochodzą, i pobieraj je ponownie.
+- **Wszystko na jednej liście**: na ekranie **Pobieranie** widać, co jest w toku, co czeka na Ciebie i co jest ukończone, z podziałem na dni. Filtruj listę według witryny, rodzaju lub czasu, a w szerokim oknie wyświetl ją jako tabelę.
 - **Własne narzędzia**: używaj swojego yt-dlp, gallery-dl lub FFmpeg zamiast tych, które instaluje Arroxy.
 
   <p>
@@ -299,7 +299,9 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 <summary><strong>⏯ Pobieranie i sterowanie</strong></summary>
 
 - Wstrzymaj, wznów, uruchom teraz, przywróć do kolejki, ponów i anuluj, albo wstrzymaj wszystkie pobierania naraz.
-- Zaznacz kilka i steruj nimi razem; wyszukuj pobierania i pokazuj wszystkie, te, które czekają na Ciebie, albo te w toku.
+- Wyszukuj pobierania i pokazuj wszystkie albo tylko te, które czekają na Ciebie, są w toku, zostały ukończone lub anulowane; filtruj je według witryny, rodzaju lub daty zakończenia.
+- Kafelki albo, w szerokim oknie, tabela: wybieraj kolumny, przesuwaj je, zmieniaj ich szerokość i sortuj pobierania według rozmiaru, nazwy lub daty.
+- Zaznacz kilka pobierań i wykonaj na nich jedną czynność naraz.
 - Dodawaj bez uruchamiania.
 - Szczegóły każdego pobierania: pliki, opcje (możesz je zmienić, dopóki czeka) i etapy.
 - Widać, ile czasu zostało: dla każdego pobierania i dla wszystkich razem.
@@ -312,10 +314,11 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 </details>
 
 <details>
-<summary><strong>✅ Ukończone</strong></summary>
+<summary><strong>✅ Ukończone pobierania</strong></summary>
 
-- Przeszukuj ukończone pobierania, sortuj je od najnowszych, najstarszych lub największych albo według nazwy i wyświetlaj te z dzisiaj albo z ostatnich 7 lub 30 dni.
-- Pokaż w folderze, otwórz, skopiuj ścieżkę lub link, otwórz w witrynie albo przenieś pliki do Kosza.
+- Zostają na ekranie **Pobieranie**, pod datą zakończenia.
+- Wyświetlaj te z dzisiaj albo z ostatnich 7 lub 30 dni i sortuj je od najnowszych, najstarszych lub największych albo według nazwy.
+- Pokaż w folderze, otwórz, skopiuj ścieżkę lub link, otwórz w witrynie, pobierz ponownie albo przenieś pliki do Kosza.
 - W menu **…** ukończonego pliku możesz go przyciąć, przekonwertować lub zmienić.
 - Ukończone pobierania mogą znikać z listy po 5 sekundach; ich pliki zostają.
 
@@ -459,7 +462,7 @@ Jeśli chcesz zasięgnąć drugiej opinii, prześlij plik do [VirusTotal](https:
 
 ## <a id="use"></a>🚀 Jak używać
 
-W aplikacji wklej link w pole na ekranie „Pobieranie” i naciśnij Enter. Arroxy pokaże pobieranie w kolejce, zapyta, jeśli trzeba o czymś zdecydować, a po zakończeniu przeniesie je do „Ukończone”.
+W aplikacji wklej link w pole na ekranie „Pobieranie” i naciśnij Enter. Arroxy pokaże pobieranie w kolejce, zapyta, jeśli trzeba o czymś zdecydować, a po zakończeniu zostawi je na tej samej liście, pod datą zakończenia.
 
 <p>
 <img src="pl/downloads-dark.webp" alt="„Pobieranie”: pole do wklejania linków, playlista czekająca na Twój wybór, playlista z 60 filmami, z których 14 jest gotowych, dwa kolejne pobierania w toku i dwa w kolejce">

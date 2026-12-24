@@ -3441,13 +3441,13 @@
       "polished": true
     },
     "skip.not_trashed": {
-      "hash": "adb860266854a67e",
-      "meaning": "d2151cd7a96d9f9a",
+      "hash": "6372a43f876e1766",
+      "meaning": "bfceb4ddadc36ec8",
       "terms": {
         "drive": "dysk"
       },
       "review": "ok",
-      "back": "Couldn't move {path} to Trash: it's on a disconnected drive / Trash rejected it / it has changed since Arroxy created it and this drive has no Trash / {why}"
+      "back": "The file {path} cannot be moved to the trash: {why, select, offline {it's on a disconnected drive} refused {the trash rejected it} changed {it has changed since Arroxy created it, and the trash on its drive won't take it} other {{why}}}"
     },
     "skip.no_longer_applies": {
       "hash": "b35e1a21d5c43553",
@@ -8848,7 +8848,7 @@
       "back": "Arroxy waits in the menu bar or notification area, so the keyboard shortcut for downloading works as soon as you log in."
     },
     "setting.remove_done": {
-      "hash": "c8d65071888084d8",
+      "hash": "30967d987a6cb53b",
       "meaning": "60bb139296ce1e16",
       "terms": {
         "download": "pobieranie"
@@ -8857,14 +8857,14 @@
       "back": "Remove completed downloads."
     },
     "setting.remove_doneHint": {
-      "hash": "3441f0c55a4e7747",
-      "meaning": "2a24085c097dbc5e",
+      "hash": "6de94007a708972c",
+      "meaning": "8771bd9e4eca89d1",
       "terms": {
         "download": "pobieranie",
-        "Done": "Ukończone"
+        "Downloads": "Pobieranie"
       },
       "review": "ok",
-      "back": "Removes a download from the Done list five seconds after it finishes. The files remain."
+      "back": "Removes a download from the Downloads screen five seconds after completion. The files stay."
     },
     "setting.related_videos": {
       "hash": "ddf02a37f27763d3",
@@ -13018,7 +13018,7 @@
       "back": "switching off the Explore screen (it is always visible here)"
     },
     "value.ImportGroup.old_downloads": {
-      "hash": "7206877fce838952",
+      "hash": "34a943543eff1330",
       "meaning": "0faaa5797655d5fb",
       "terms": {
         "download": "pobieranie"
@@ -14284,6 +14284,45 @@
       "review": "ok",
       "back": "Exactly at the set moments (slower)"
     },
+    "problem.rows_only_read": {
+      "hash": "556733f03fda74c1",
+      "meaning": "5156ff1976c51141",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "These rows can only be displayed: to change the downloads from those rows, use one of the actions shown by them",
+      "notes": "Use „powiązane pobierania” to avoid repeating „wiersze”.",
+      "polished": true
+    },
+    "action.delete_for_good": {
+      "hash": "562586cff38a47c5",
+      "meaning": "d832e4580b327ac9",
+      "review": "ok",
+      "back": "Delete permanently"
+    },
+    "skip.not_deleted": {
+      "hash": "e3b82a6eecf94145",
+      "meaning": "f57b7ccabed8963f",
+      "review": "ok",
+      "back": "The file {path} could not be deleted"
+    },
+    "skip.goes_for_good": {
+      "hash": "31ed32052d866453",
+      "meaning": "9a77122a4327ea41",
+      "terms": {
+        "drive": "dysk"
+      },
+      "review": "ok",
+      "back": "The file {path} would be deleted permanently: {why, select, no_trash {its drive has no trash} too_large {it is too big for the trash on its own drive} other {{why}}}",
+      "notes": "Use «na tym dysku» in the size branch to avoid the awkward «na swoim dysku»."
+    },
+    "cli.tree.forGoodAsk": {
+      "hash": "55a92dbdb2275c13",
+      "meaning": "cd9ea58393e0bcaa",
+      "review": "ok",
+      "back": "{count, plural, one {Permanently delete this file?} few {Permanently delete these # files?} many {Permanently delete these # files?} other {Permanently delete # of a file?}} {count, plural, one {It can't be recovered.} few {They can't be recovered.} many {They can't be recovered.} other {They can't "
+    },
     "failure.preview_only": {
       "hash": "f4ed71ccf321c32b",
       "meaning": "2749ea84f9c849cc",
@@ -14363,29 +14402,14 @@
       "review": "ok",
       "back": "Downloads"
     },
-    "nav.done": {
-      "hash": "1f07090fbe2ebbc5",
-      "meaning": "af2530c675c7a212",
-      "review": "ok",
-      "back": "Completed"
-    },
     "nav.needYou": {
       "hash": "45fabf1645096590",
       "meaning": "9b0a3edb883c2da5",
       "review": "ok",
       "back": "{count} need your attention."
     },
-    "nav.finished": {
-      "hash": "f55a597862b57176",
-      "meaning": "58e34b7d40ac4eb1",
-      "terms": {
-        "download": "pobieranie"
-      },
-      "review": "ok",
-      "back": "{count} downloads have finished since your last visit."
-    },
     "nav.counted": {
-      "hash": "42afb9d256f3cb20",
+      "hash": "f89becdeeb047527",
       "meaning": "acf762968c851870",
       "review": "ok",
       "back": "{screen}, {count}"
@@ -15997,7 +16021,7 @@
       "back": "Back"
     },
     "pane.backTo": {
-      "hash": "1df7e4f9c9853bfb",
+      "hash": "385eea652295c2ef",
       "meaning": "3c1ad9a796bde1fe",
       "review": "ok",
       "back": "Go back to “{screen}”"
@@ -16058,7 +16082,7 @@
       "back": "Notifications"
     },
     "common.done": {
-      "hash": "b2dd42e5eb56abe6",
+      "hash": "424a89755abc681e",
       "meaning": "af2530c675c7a212",
       "review": "ok",
       "back": "Done"
@@ -16120,7 +16144,7 @@
       "back": "Find a download"
     },
     "queue.show": {
-      "hash": "202d1641b59c47cb",
+      "hash": "c1a1902df7820560",
       "meaning": "b0a73073ba608f4e",
       "review": "ok",
       "back": "Show"
@@ -16138,7 +16162,7 @@
       "back": "Waiting for you"
     },
     "queue.filter.inProgress": {
-      "hash": "09f9f0c9e9bbba7c",
+      "hash": "e62ab03c17027807",
       "meaning": "10450e8a1abf636e",
       "review": "ok",
       "back": "In progress"
@@ -16173,15 +16197,6 @@
       "review": "ok",
       "back": "Paused"
     },
-    "queue.toDone": {
-      "hash": "9119929098266e12",
-      "meaning": "52d881bb5840abc6",
-      "terms": {
-        "download": "pobieranie"
-      },
-      "review": "ok",
-      "back": "See completed downloads"
-    },
     "queue.empty.all": {
       "hash": "a3d5e5145f25234d",
       "meaning": "a35a025ca3cfd7d6",
@@ -16191,17 +16206,6 @@
       },
       "review": "ok",
       "back": "Paste a link above to download it."
-    },
-    "queue.empty.finished": {
-      "hash": "f1227a32afb3f1b6",
-      "meaning": "de1afa58180742ca",
-      "terms": {
-        "download": "pobieranie",
-        "Done": "Ukończone"
-      },
-      "review": "ok",
-      "back": "# download was completed; you'll find it in Done. # downloads were completed; you'll find them in Done (all plural branches).",
-      "polished": true
     },
     "queue.empty.pasted": {
       "hash": "40fe1691f2ecbceb",
@@ -16487,12 +16491,6 @@
       "review": "ok",
       "back": "See the reason"
     },
-    "done.label": {
-      "hash": "faa0b2ddb9101f9c",
-      "meaning": "af2530c675c7a212",
-      "review": "ok",
-      "back": "Completed"
-    },
     "done.result.not_found": {
       "hash": "6d0db17ca2eb857f",
       "meaning": "fc1d0892072facaa",
@@ -16514,53 +16512,14 @@
       "review": "ok",
       "back": "Files deleted"
     },
-    "done.find": {
-      "hash": "39b29bd263385621",
-      "meaning": "542361292e6421d9",
-      "review": "ok",
-      "back": "Search in “Completed”"
-    },
-    "done.findLabel": {
-      "hash": "bdf355d02535a164",
-      "meaning": "44cf930ffa1153e8",
-      "terms": {
-        "link": "link"
-      },
-      "review": "ok",
-      "back": "Search in “Completed” by title or link"
-    },
     "done.filterUnit": {
-      "hash": "4937b22bc0b52628",
-      "meaning": "5b02680374fce8b1",
+      "hash": "6b951f3a64d9698a",
+      "meaning": "67d644e55fe37a92",
       "terms": {
-        "download": "pobieranie"
+        "item": "element"
       },
       "review": "ok",
-      "back": "download(s)"
-    },
-    "done.filter.all": {
-      "hash": "4b28bf2d6cb3e59d",
-      "meaning": "d24a279dbbad5c28",
-      "review": "ok",
-      "back": "All"
-    },
-    "done.filter.done": {
-      "hash": "66a45e65d1c75d78",
-      "meaning": "507d5fedae888579",
-      "review": "ok",
-      "back": "Finished"
-    },
-    "done.filter.cancelled": {
-      "hash": "3037afe001453ce8",
-      "meaning": "f0ea7e7ae2fa2700",
-      "review": "ok",
-      "back": "Canceled"
-    },
-    "done.spanLabel": {
-      "hash": "717231b0ae263013",
-      "meaning": "313d1a603c61b8da",
-      "review": "ok",
-      "back": "Finished"
+      "back": "item (one) / items (few, many, other)"
     },
     "done.span.any": {
       "hash": "03a73f806817e3bd",
@@ -16607,35 +16566,18 @@
       "review": "ok",
       "back": "{count} images · {size}"
     },
-    "done.clear": {
-      "hash": "91f710b3f51fdb42",
-      "meaning": "90b4cdda889e6fd2",
-      "review": "ok",
-      "back": "Clear…"
-    },
-    "done.clearHint": {
-      "hash": "0d69d49b4c1c675a",
-      "meaning": "e2b115f601387442",
-      "review": "ok",
-      "back": "Remove visible entries from Completed. The files stay."
-    },
     "done.clearWhat": {
       "hash": "a29cfe847f37fa98",
       "meaning": "06457481eaad8193",
       "review": "ok",
       "back": "Only what is visible: {what}."
     },
-    "done.clearAll": {
-      "hash": "d1ec7569c3283acc",
-      "meaning": "0d81a77d7c459d25",
-      "review": "ok",
-      "back": "Everything in Completed."
-    },
     "done.scope.done": {
       "hash": "dfd2f77397480339",
       "meaning": "40b67310b79bcb57",
       "review": "ok",
-      "back": "finished"
+      "back": "completed",
+      "polished": true
     },
     "done.scope.cancelled": {
       "hash": "29c81beb10628b0f",
@@ -16668,34 +16610,13 @@
       "back": "matching “{text}”"
     },
     "done.scope.site": {
-      "hash": "f1a1a0a061468256",
+      "hash": "4589dfab659471cc",
       "meaning": "a29751866d965816",
       "review": "ok",
       "back": "from {site}"
     },
-    "done.showAll": {
-      "hash": "202e2a2044e35490",
-      "meaning": "e01bc9fa734550a0",
-      "review": "ok",
-      "back": "Show everything in Completed"
-    },
-    "done.empty.none": {
-      "hash": "04674bee8471786b",
-      "meaning": "dcf00e4db746b11d",
-      "terms": {
-        "download": "pobieranie"
-      },
-      "review": "ok",
-      "back": "This is where finished and canceled downloads appear."
-    },
-    "done.empty.find": {
-      "hash": "7ba066218cec5871",
-      "meaning": "b7320945b19c2de1",
-      "review": "ok",
-      "back": "Nothing in Completed matches."
-    },
     "done.empty.refused": {
-      "hash": "98bf553c8f0766fe",
+      "hash": "d6da9418078ebb29",
       "meaning": "5c3080b4a97d3b88",
       "terms": {
         "download": "pobieranie",
@@ -16706,127 +16627,8 @@
       "review": "ok",
       "back": "This core cannot list completed downloads. Update Arroxy where the core is running."
     },
-    "done.browse": {
-      "hash": "f4eb129423b7a31f",
-      "meaning": "0859be2e841f551d",
-      "review": "ok",
-      "back": "Browse by site"
-    },
-    "done.pathLabel": {
-      "hash": "02990119bf6dc3f4",
-      "meaning": "aa19173af688c116",
-      "review": "ok",
-      "back": "Browsing"
-    },
-    "done.sites": {
-      "hash": "c538c1898901b7dd",
-      "meaning": "495361f4ca18f186",
-      "review": "ok",
-      "back": "Sites"
-    },
-    "done.leave": {
-      "hash": "84cfd2971adaf171",
-      "meaning": "c033c6f1049b388d",
-      "terms": {
-        "download": "pobieranie"
-      },
-      "review": "ok",
-      "back": "Go back to all downloads"
-    },
-    "done.findSites": {
-      "hash": "4e3bc061375102ff",
-      "meaning": "303511313bad3f80",
-      "review": "ok",
-      "back": "Search sites"
-    },
-    "done.findSitesLabel": {
-      "hash": "a8070fe540de455a",
-      "meaning": "05e04d75e4799ba1",
-      "review": "ok",
-      "back": "Search sites by name"
-    },
-    "done.findIn": {
-      "hash": "b31ededa7d6fc75a",
-      "meaning": "50d3b17a1bb58ef2",
-      "review": "ok",
-      "back": "Search in {site}"
-    },
-    "done.findInLabel": {
-      "hash": "52fa505f2e242aca",
-      "meaning": "01497c389bd36d6b",
-      "terms": {
-        "download": "pobieranie"
-      },
-      "review": "ok",
-      "back": "Search downloads from {site}"
-    },
-    "done.recent": {
-      "hash": "55632c5d5ffa97fe",
-      "meaning": "a8c99eb6b1684bd2",
-      "review": "ok",
-      "back": "Recent"
-    },
-    "done.openSite": {
-      "hash": "3edae3be81ce63fd",
-      "meaning": "1559b2daa2c9edbe",
-      "review": "ok",
-      "back": "Open {site}"
-    },
-    "done.sitesHead": {
-      "hash": "270f2942490f6f67",
-      "meaning": "41eaaa63bc45b163",
-      "terms": {
-        "download": "pobieranie"
-      },
-      "review": "ok",
-      "back": "{count} sites, starting with the most downloads"
-    },
-    "done.sitesFound": {
-      "hash": "0219f1e3b7451c5a",
-      "meaning": "44baaace34b9d783",
-      "review": "ok",
-      "back": "{shown} out of {count} sites",
-      "notes": "After „z”, use the genitive plural „witryn” for the few branch as well.",
-      "polished": true
-    },
-    "done.noSite": {
-      "hash": "1b2ba6ed2ac58a8a",
-      "meaning": "0bc842c97d647d0b",
-      "review": "ok",
-      "back": "No site matches “{text}”."
-    },
-    "done.noSites": {
-      "hash": "8339dfb49df30d5a",
-      "meaning": "fe07a67a404a78fc",
-      "review": "ok",
-      "back": "There is nothing in Completed to browse by site."
-    },
-    "done.siteLine": {
-      "hash": "ce31253278e54b0f",
-      "meaning": "065963ce29cee0de",
-      "terms": {
-        "download": "pobieranie"
-      },
-      "review": "ok",
-      "back": "{count} downloads · last one {when}"
-    },
-    "done.siteCount": {
-      "hash": "159238fd68cac7da",
-      "meaning": "e5bc40aa48e79523",
-      "terms": {
-        "download": "pobieranie"
-      },
-      "review": "ok",
-      "back": "{count} downloads"
-    },
-    "done.latestOn": {
-      "hash": "5487c4c627a59cbc",
-      "meaning": "61ec7bcd25c48f0c",
-      "review": "ok",
-      "back": "{day}, {time}"
-    },
     "done.footer": {
-      "hash": "2530c3a772195c6d",
+      "hash": "01f97492080bdcda",
       "meaning": "8912c0e16830259a",
       "terms": {
         "download": "pobieranie"
@@ -16835,19 +16637,10 @@
       "back": "Further downloads will appear as you scroll · {count, number} total"
     },
     "done.footerAll": {
-      "hash": "f75bb2c75e6e68ed",
+      "hash": "490c01cb7fba5796",
       "meaning": "32cbf56495ba3490",
       "review": "ok",
       "back": "{count} in total"
-    },
-    "done.goDownloads": {
-      "hash": "5882be1cea237ba9",
-      "meaning": "ea2c67f836635a9c",
-      "terms": {
-        "download": "pobieranie"
-      },
-      "review": "ok",
-      "back": "Go to Downloads"
     },
     "task.progress": {
       "hash": "0194d77071a6f534",
@@ -16904,7 +16697,7 @@
       "back": "This window has no access to the clipboard."
     },
     "task.copyLinks": {
-      "hash": "7797bca22b736819",
+      "hash": "1aed2e539574508d",
       "meaning": "5c6fbd087a3fcca5",
       "terms": {
         "link": "link"
@@ -28130,7 +27923,7 @@
       "back": "{figure} · # more download, its size not known for now / # more downloads, their sizes not known for now"
     },
     "queue.listRowPart": {
-      "hash": "09bfdf59a28766bf",
+      "hash": "d8e56425dbc7874f",
       "meaning": "bd7b11bec8e6c6cc",
       "terms": {
         "download": "pobieranie"
@@ -28139,7 +27932,7 @@
       "back": "{count} out of {total} downloads · {status} (genitive singular after 1 and fractions; genitive plural after 2–4, 22–24 and 0, 5–21, 25–31…)"
     },
     "queue.listRowPartOf": {
-      "hash": "93c57c84d60a3f7e",
+      "hash": "cc72874f6c04aa21",
       "meaning": "f80ced8a74664416",
       "terms": {
         "item": "element",
@@ -28320,14 +28113,14 @@
       "back": "Your downloads could not be transferred: {reason}."
     },
     "oldData.cameFinished": {
-      "hash": "2f7b922f812205b8",
-      "meaning": "13d9130e33ea5935",
+      "hash": "6cf6b11b3379aa02",
+      "meaning": "a888343ca20dbb1c",
       "terms": {
         "download": "pobieranie",
-        "Done": "Ukończone"
+        "Downloads": "Pobieranie"
       },
       "review": "ok",
-      "back": "{count, plural, one {# completed download is in Done} few {# completed downloads are in Done} many {# completed downloads are in Done} other {# of a completed download is in Done}}"
+      "back": "# completed download is on the Downloads screen (one) / # completed downloads are on the Downloads screen (few, many, other)."
     },
     "oldData.cameUnfinished": {
       "hash": "c014bc90c3fbac85",
@@ -28513,7 +28306,8 @@
         "answer": "odpowiedź"
       },
       "review": "ok",
-      "back": "{state, select, done {Finished} failed {Unsuccessful} cancelled {Cancelled} held {Pending} asking {Waiting for your reply} other {Underway}}"
+      "back": "Completed / Unsuccessful / Cancelled / Waiting / Waiting for your answer / Underway",
+      "polished": true
     },
     "feedback.askLinks": {
       "hash": "0a928f5ebb3f5dfa",
@@ -28643,12 +28437,6 @@
       "review": "ok",
       "back": "Saved to your default settings: {choices}",
       "polished": true
-    },
-    "done.sortLabel": {
-      "hash": "bbb5b3d22d5d261b",
-      "meaning": "42332f5d9df91b33",
-      "review": "ok",
-      "back": "Sorting"
     },
     "done.sort.ended": {
       "hash": "78f877f5d64b6252",
@@ -29956,13 +29744,11 @@
       "notes": "Use „Przed usunięciem z listy co najmniej dwóch pobierań” for smoother word order and a shorter count phrase."
     },
     "settings.asks.removeSeveralHint": {
-      "hash": "af9cfb70fd1e50a1",
-      "meaning": "52693181b40f8888",
-      "terms": {
-        "Done": "Ukończone"
-      },
+      "hash": "ab922868fa06d54e",
+      "meaning": "bdb5ade0333b8ef9",
       "review": "ok",
-      "back": "Their files will remain in place. “Clear” on the “Done” screen always asks first."
+      "back": "Their files will stay in place. “Clear completed ones…” always asks first.",
+      "notes": "«Zawsze prosi o potwierdzenie» reads more naturally for a menu command than «zawsze najpierw pyta»."
     },
     "settings.asks.vote": {
       "hash": "0fe70980da968392",
@@ -30004,6 +29790,376 @@
       "review": "ok",
       "back": "Turn on all questions",
       "polished": true
+    },
+    "queue.filter.finished": {
+      "hash": "fafae9ad6aa62dd7",
+      "meaning": "507d5fedae888579",
+      "review": "ok",
+      "back": "Completed"
+    },
+    "queue.filter.cancelled": {
+      "hash": "df6905f2f80a161b",
+      "meaning": "f0ea7e7ae2fa2700",
+      "review": "ok",
+      "back": "Cancelled"
+    },
+    "queue.empty.chip": {
+      "hash": "fca64445963eb860",
+      "meaning": "43a9d97d3591ed36",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "There aren't any downloads here."
+    },
+    "queue.filters": {
+      "hash": "4384d64982c88d69",
+      "meaning": "ca28481e3a8451ba",
+      "review": "ok",
+      "back": "Filters"
+    },
+    "queue.filterSite": {
+      "hash": "db503d63089265ec",
+      "meaning": "d0da12eeb0d6f652",
+      "review": "ok",
+      "back": "Website"
+    },
+    "queue.filterKind": {
+      "hash": "d642fca8f8cd7641",
+      "meaning": "c1c84be60fa38504",
+      "review": "ok",
+      "back": "Kind"
+    },
+    "queue.filterEnded": {
+      "hash": "72b8553ba9c84e53",
+      "meaning": "313d1a603c61b8da",
+      "review": "ok",
+      "back": "End date"
+    },
+    "queue.takeOff": {
+      "hash": "6d9cd31509e33ce7",
+      "meaning": "c15dcf16238cf3c1",
+      "review": "ok",
+      "back": "Turn off the “{name}” filter"
+    },
+    "queue.hidden": {
+      "hash": "9d587db4c9b1825c",
+      "meaning": "29ba673e35800dfc",
+      "terms": {
+        "item": "element"
+      },
+      "review": "ok",
+      "back": "One: This filter hides # item that's waiting for you. Few and many: This filter hides # items that are waiting for you. Other: This filter hides # of an item waiting for you.",
+      "polished": true
+    },
+    "queue.view": {
+      "hash": "1e2bf84eed20973d",
+      "meaning": "07b6a5545b578b7c",
+      "review": "ok",
+      "back": "View"
+    },
+    "queue.viewAs.cards": {
+      "hash": "81b298d25e5e8ecc",
+      "meaning": "320ae49715a5f1e4",
+      "review": "ok",
+      "back": "Tiles"
+    },
+    "queue.viewAs.table": {
+      "hash": "1a12f38d3433cd9b",
+      "meaning": "4eac6435010b7c32",
+      "review": "ok",
+      "back": "Table"
+    },
+    "queue.tableHint.lead": {
+      "hash": "7f25f5637ada3505",
+      "meaning": "1b41ecfa4051852c",
+      "review": "ok",
+      "back": "You have room for a table here.",
+      "polished": true
+    },
+    "queue.tableHint.text": {
+      "hash": "a909873fb10c6c74",
+      "meaning": "fb18a95f2b66e253",
+      "terms": {
+        "download": "pobieranie",
+        "folder": "folder"
+      },
+      "review": "ok",
+      "back": "It shows more downloads at once, along with size, speed, and folder.",
+      "polished": true
+    },
+    "queue.tableHint.try": {
+      "hash": "31f686b5e7b2ae3a",
+      "meaning": "688db82df94657f5",
+      "review": "ok",
+      "back": "Try it"
+    },
+    "queue.tableHint.close": {
+      "hash": "e4dc07b91d987bce",
+      "meaning": "0ef5dc6e7a651675",
+      "review": "ok",
+      "back": "Don't show again"
+    },
+    "queue.sortFinished": {
+      "hash": "36cdd0b5086bd186",
+      "meaning": "be50bb12aa2adc6c",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Order of completed downloads"
+    },
+    "queue.more": {
+      "hash": "d138d660a3d49b06",
+      "meaning": "4c953d7f8b365c40",
+      "review": "ok",
+      "back": "More"
+    },
+    "queue.clearFinished": {
+      "hash": "8a80a5f2cbafb0a2",
+      "meaning": "9ea1e7eee773343c",
+      "review": "ok",
+      "back": "Clear completed ones…"
+    },
+    "queue.clearAll": {
+      "hash": "0ecc350d1cad31b6",
+      "meaning": "697d860b4d0a3bce",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "All completed and cancelled downloads."
+    },
+    "queue.unread": {
+      "hash": "c359f229370c38b2",
+      "meaning": "168ae2f8d73e2185",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Further down there are additional completed downloads that are not selected. Scroll down to load them."
+    },
+    "queue.showAll": {
+      "hash": "617ec216ed5fbd80",
+      "meaning": "576c6576f3ee230a",
+      "review": "ok",
+      "back": "Show all of them"
+    },
+    "queue.finishedPart": {
+      "hash": "5578d503553370f1",
+      "meaning": "e16f578c52c3480a",
+      "review": "ok",
+      "back": "Completed and cancelled"
+    },
+    "table.columns": {
+      "hash": "893e09f627e970e5",
+      "meaning": "c2c05be27703cf50",
+      "review": "ok",
+      "back": "Columns"
+    },
+    "table.reset": {
+      "hash": "40b0d291501658ea",
+      "meaning": "9f11b4f78a86dfc7",
+      "review": "ok",
+      "back": "Reset columns"
+    },
+    "table.headKeys": {
+      "hash": "7c39da8e6dfd7d21",
+      "meaning": "40a83bbe90dda2d2",
+      "review": "ok",
+      "back": "Alt with an arrow moves the column, Shift with an arrow changes its width"
+    },
+    "table.name": {
+      "hash": "0e77cad4cc9de867",
+      "meaning": "4cb17b0cbe6b5b3b",
+      "review": "ok",
+      "back": "Name"
+    },
+    "table.type": {
+      "hash": "5c0e0bda4ff1ed2f",
+      "meaning": "45ecb06550c1f99f",
+      "review": "ok",
+      "back": "Kind"
+    },
+    "table.status": {
+      "hash": "464b536a4f093e78",
+      "meaning": "148e8652a8eb50d6",
+      "review": "ok",
+      "back": "State"
+    },
+    "table.size": {
+      "hash": "8f47f6b049648e29",
+      "meaning": "cc4fc455d7d528ae",
+      "review": "ok",
+      "back": "Size"
+    },
+    "table.speed": {
+      "hash": "b828c83527e65574",
+      "meaning": "3ccff4fd207e3e67",
+      "review": "ok",
+      "back": "Speed"
+    },
+    "table.left": {
+      "hash": "79b0c67e7daa7e4c",
+      "meaning": "f14c0e17dc69cbf2",
+      "review": "ok",
+      "back": "Remaining"
+    },
+    "table.channel": {
+      "hash": "634ca377d7e94c1e",
+      "meaning": "ef9d3f4c70c343e6",
+      "terms": {
+        "channel": "kanał"
+      },
+      "review": "ok",
+      "back": "Channel"
+    },
+    "table.site": {
+      "hash": "17b2e8955a5ce751",
+      "meaning": "d0da12eeb0d6f652",
+      "review": "ok",
+      "back": "Website"
+    },
+    "table.quality": {
+      "hash": "1f3bee80904ce73c",
+      "meaning": "11b6f2b4a62774f9",
+      "terms": {
+        "quality": "jakość"
+      },
+      "review": "ok",
+      "back": "Quality"
+    },
+    "table.added": {
+      "hash": "b22b9e82a6a7a967",
+      "meaning": "8835d0d132c00e61",
+      "review": "ok",
+      "back": "Added"
+    },
+    "table.ended": {
+      "hash": "23482ac3c82d65f3",
+      "meaning": "507d5fedae888579",
+      "review": "ok",
+      "back": "Finished"
+    },
+    "table.folder": {
+      "hash": "cc07ccc30f3ac042",
+      "meaning": "0f9c65141e848926",
+      "terms": {
+        "folder": "folder"
+      },
+      "review": "ok",
+      "back": "Folder"
+    },
+    "done.sort.smallest": {
+      "hash": "4563a581062c84e1",
+      "meaning": "56c8a1e8ee87b96e",
+      "review": "ok",
+      "back": "Starting with the smallest"
+    },
+    "done.sort.name_back": {
+      "hash": "835fc70c9d750e93",
+      "meaning": "2bccfdb6d80bfe55",
+      "review": "ok",
+      "back": "By name, from Z to A"
+    },
+    "done.sort.added": {
+      "hash": "996dc89499b39c2f",
+      "meaning": "edc8daec5bf844ba",
+      "review": "ok",
+      "back": "Starting with those added most recently"
+    },
+    "done.sort.added_oldest": {
+      "hash": "a802f8404fdc084a",
+      "meaning": "7650674299d7300f",
+      "review": "ok",
+      "back": "Starting with those added longest ago"
+    },
+    "toast.stayed": {
+      "hash": "339ca9fccc18d713",
+      "meaning": "5c85ece392b666d6",
+      "terms": {
+        "download": "pobieranie",
+        "list": "lista"
+      },
+      "review": "ok",
+      "back": "# download changed in the meantime, so it remains on the list (one) / # downloads changed in the meantime, so they remain on the list (few, many, other)."
+    },
+    "toast.notTrashed": {
+      "hash": "f41f04561dcb02ad",
+      "meaning": "3cccbef0cad818c9",
+      "review": "ok",
+      "back": "Some files stayed where they were"
+    },
+    "confirm.trash.title": {
+      "hash": "570403630400391f",
+      "meaning": "5efb40d6b6cac6db",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Move the files from this download to the trash? (one) / Move the files from # downloads to the trash? (few, many, other)"
+    },
+    "confirm.trash.body": {
+      "hash": "fdb0977da539ed61",
+      "meaning": "48c77c72d82ba748",
+      "terms": {
+        "download": "pobieranie",
+        "list": "lista"
+      },
+      "review": "ok",
+      "back": "The downloads will remain on the list."
+    },
+    "confirm.forGood.title": {
+      "hash": "c8e1d4bdca356e43",
+      "meaning": "e520da444b086708",
+      "review": "ok",
+      "back": "One: Permanently delete this file? Few and many: Permanently delete these # files? Other: Permanently delete # of a file?",
+      "polished": true
+    },
+    "confirm.forGood.body": {
+      "hash": "19c815495d9c78ce",
+      "meaning": "14bb9a259a637b72",
+      "review": "ok",
+      "back": "One: This file cannot be moved to the trash, so it cannot be recovered. Few, many, and other: These files cannot be moved to the trash, so they cannot be recovered."
+    },
+    "confirm.forGood.moved": {
+      "hash": "d040aaf315ecc31f",
+      "meaning": "a3f92bed60f2ccc0",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "The files of # download were moved to the trash (one) / The files of # downloads were moved to the trash (few, many, other)."
+    },
+    "confirm.forGood.more": {
+      "hash": "eea56ab3d3eb3926",
+      "meaning": "8926fe10e2ec0a71",
+      "review": "ok",
+      "back": "and # more (all branches)"
+    },
+    "toast.noFiles": {
+      "hash": "7410c91c156413f7",
+      "meaning": "828c387826981a36",
+      "review": "ok",
+      "back": "There are no files here to move to the bin"
+    },
+    "confirm.remove.failed": {
+      "hash": "ee5551fff9c23512",
+      "meaning": "998f89fbc3843b9e",
+      "review": "ok",
+      "back": "# of them did not succeed."
+    },
+    "table.is.finished": {
+      "hash": "802ae5ccbc02936b",
+      "meaning": "507d5fedae888579",
+      "review": "ok",
+      "back": "Completed"
+    },
+    "table.is.cancelled": {
+      "hash": "c8c4f286479fd46d",
+      "meaning": "f0ea7e7ae2fa2700",
+      "review": "ok",
+      "back": "Cancelled"
     }
   },
   "core": {
@@ -30151,14 +30307,17 @@
       "back": "Your old downloads will be moved over."
     },
     "notes.v1_0_1.earlier-downloads": {
-      "hash": "751a2d998c747bb8",
-      "meaning": "9c4aaefd8b0251e1",
+      "hash": "4115cfe84ca26f26",
+      "meaning": "25c1616db1c6a411",
       "terms": {
+        "download": "pobieranie",
         "paused": "wstrzymane",
-        "Done": "Ukończone"
+        "Downloads": "Pobieranie"
       },
       "review": "ok",
-      "back": "Finished ones are on the Done screen, the rest wait paused."
+      "back": "Completed ones are also on the Downloads screen. The rest remains paused.",
+      "notes": "Start with „Ukończone zadania są też na ekranie…” to make clear what was completed.",
+      "polished": true
     },
     "notes.v1_0_1.old-sign-ins_lead": {
       "hash": "fac251afb4ba5291",

@@ -406,27 +406,6 @@ export type Store = {
     | undefined
   >;
   /**
-   * The actions that apply to some of these tasks, each with its reach and
-   * `confirm`, as the store's `watch` of that set holds them.
-   */
-  setActions: (ids: ReadonlyArray<string>) => ReadonlyArray<Action>;
-  /**
-   * Keeps the actions of these tasks current while a screen shows them;
-   * answers its release.
-   */
-  followSet: (ids: ReadonlyArray<string>) => () => void;
-  /**
-   * The tasks a ref the core composed names, such as a trouble's on the
-   * queue's record, and the actions that apply to them, each with its
-   * reach, as the store's `watch` of that ref holds them; undefined until
-   * its first answer or while no screen follows it.
-   */
-  refSet: (
-    of: unknown,
-  ) => { readonly tasks: ReadonlyArray<Task>; readonly actions: ReadonlyArray<Action> } | undefined;
-  /** Keeps a ref's set (`refSet`) current while a screen shows it; answers its release. */
-  followRef: (of: unknown) => () => void;
-  /**
    * Reads one task as `get` does, with what only `get` carries: its offer,
    * its picks and its profile actions.
    */
@@ -435,6 +414,8 @@ export type Store = {
   getAdd: (key: string) => Promise<Add>;
   /** Reads one result as `get` does, its actions as they stand now. */
   getResult: (id: string) => Promise<Result>;
+  /** The results whose files are there, by id, of the finished downloads these lists' tasks have under them that `narrowed`, filters of the core, leaves. */
+  resultsUnder: (lists: ReadonlyArray<string>, narrowed: object) => Promise<ReadonlyArray<string>>;
   /** What a feedback report, about the task `about` when given, would carry, as the core shows it; undefined where this core offers no feedback. */
   feedback: (about?: string) => Promise<FeedbackRead | undefined>;
   /** The import's question after old Arroxy, as the core shows it now; undefined with none open. */
@@ -521,9 +502,9 @@ export type Store = {
 /** Explore's page state, re-rendering the caller on each page event. */
 export const useExploreState = (e: Explore) => useSyncExternalStore(e.subscribe, e.get);
 
-export type { Paged, Tally } from "./live/store";
+export type { PageOrder, Paged } from "./live/store";
 export { AddGone } from "./live/addGone";
-export { useStore } from "./live/onePress";
+export { useStore, useStoreNow } from "./live/onePress";
 export {
   LiveStoreProvider as StoreProvider,
   reportCrash,
@@ -535,10 +516,8 @@ export {
   useResultNow,
   useNamedTasks,
   usePaged,
-  useDaemonStarted,
-  useCounts,
+  useWhole,
   useCountsOnce,
-  useTally,
   usePaste,
   usePopular,
   useOff,

@@ -1,4 +1,4 @@
-// The time spans Done offers for when a download ended.
+// The time spans Downloads offers for when a download ended.
 
 export const spans = ["any", "today", "week", "month"] as const;
 export type Span = (typeof spans)[number];

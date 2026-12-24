@@ -10368,6 +10368,7 @@ export const makeTasks = (
           const r = of.get(row.id) ?? of.set(row.id, { t: row, whole: [] }).get(row.id)!;
           r.whole.push(t);
         }
+      }
       const matching = Object.values(rest).some((x) => x !== undefined)
         ? new Set(
             (yield* selectTasks({
@@ -16685,8 +16686,8 @@ export const makeTasks = (
       started: false,
     });
   };
-  // An ended task that only Done's history shows, which a fresh watch
-  // leaves out: one in Done, or a list's task its entries' tasks stand for.
+  // An ended task that only the finished part shows, which a fresh watch
+  // leaves out: one in the section `done`, or a list's task its entries' tasks stand for.
   const inHistory = (t: TaskFacts) => endedSection(t) === "done" || t.headed === 1;
   // An unended task's section and trouble, or a failed one's, read from
   // its record, again only when it changed.
@@ -18929,9 +18930,9 @@ export const makeTasks = (
     awaitPlayOffer,
     // What a watch of set `w` starts, or starts over, with, by id
     // (ARCHITECTURE.md, Contract and handshake, "`watch` is `find` kept live"): the set's members,
-    // which the client may hold, as History pages Done with `find`; and the
+    // which the client may hold, as Downloads pages its finished part with `find`; and the
     // tasks it sends: every member of a set naming tasks or adds; for any
-    // other set, those outside Done and those that ended at or after
+    // other set, those outside the section `done` and those that ended at or after
     // `endedSince`, the time the client's last cursor carries, none on a
     // fresh watch.
     watchStart: (w: TaskWhere, endedSince: Micros | undefined) =>

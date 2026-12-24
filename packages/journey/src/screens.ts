@@ -1,4 +1,4 @@
-// What a person sees in the app's window: the rows of Done, Downloads and
+// What a person sees in the app's window: the rows of Downloads and
 // Sites, read there after clicking each in the sidebar, as they would.
 // The window's language is English when it is read (`journey.ts`).
 
@@ -8,8 +8,9 @@ import { type Clock, evaluate, pagesAt, realClock, until } from "./window.ts";
 /** What the screens are to show, by the words a person reads there. */
 export interface Expected {
   /**
-   * Finished downloads, each a row of Done with its title, which says their
-   * files are missing only where `missing`; left out, that isn't checked.
+   * Finished downloads, each a row of Downloads with its title, which says it
+   * finished, and that its files are missing only where `missing`; left out,
+   * that isn't checked.
    */
   readonly done: ReadonlyArray<{ readonly title: string; readonly missing?: boolean }>;
   /** Titles of downloads each a row of Downloads that says it is paused. */
@@ -22,7 +23,6 @@ export interface Expected {
 
 /** The text of each row, by screen. */
 export interface Rows {
-  readonly done: ReadonlyArray<string>;
   readonly downloads: ReadonlyArray<string>;
   readonly sites: ReadonlyArray<string>;
 }
@@ -31,7 +31,7 @@ export interface Rows {
 const SCREEN = 20_000;
 
 /**
- * Reads the three screens in the page, each once it is open and shows a row
+ * Reads the two screens in the page, each once it is open and shows a row
  * with every title or name `expected` there, or the same rows twice where
  * none is, or once `each` ms passed; or answers what it did instead: went
  * on through first start, which stands in place of them until it is
@@ -71,9 +71,8 @@ export const reading = (expected: Expected, each: number): string => `(async () 
     }
   };
   return {
-    done: await rows("Done", "[data-key]", ${JSON.stringify(expected.done.map((d) => d.title))}),
     sites: await rows("Sites", "main ul > li", ${JSON.stringify(expected.signedIn)}),
-    downloads: await rows("Downloads", "[data-key]", ${JSON.stringify(expected.paused)}),
+    downloads: await rows("Downloads", "[data-key]", ${JSON.stringify([...expected.done.map((d) => d.title), ...expected.paused])}),
   };
 })()`;
 
@@ -81,14 +80,14 @@ export const reading = (expected: Expected, each: number): string => `(async () 
 export const wrong = (expected: Expected, rows: Rows): ReadonlyArray<string> => {
   const has = (of: ReadonlyArray<string>, ...words: ReadonlyArray<string>) =>
     of.some((r) => words.every((w) => r.includes(w)));
-  const all = [...rows.done, ...rows.downloads, ...rows.sites];
+  const all = [...rows.downloads, ...rows.sites];
   return [
     ...expected.done.flatMap(({ title, missing }) =>
-      !has(rows.done, title)
-        ? [`Done has no ${title}`]
-        : missing === undefined || has(rows.done, title, "Files missing") === missing
+      !has(rows.downloads, title, "Finished")
+        ? [`Downloads has no finished ${title}`]
+        : missing === undefined || has(rows.downloads, title, "Files missing") === missing
           ? []
-          : [`Done says ${title}'s files are ${missing ? "there" : "missing"}`],
+          : [`Downloads says ${title}'s files are ${missing ? "there" : "missing"}`],
     ),
     ...expected.paused
       .filter((t) => !has(rows.downloads, t, "Paused"))

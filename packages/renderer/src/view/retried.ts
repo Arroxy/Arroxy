@@ -1,4 +1,5 @@
-// How many downloads a write started again, which the window says after it.
+// How many downloads a write started again, or a Remove left where they were,
+// which the window says after it.
 import type { Action, WriteReport } from "@/store";
 
 /**
@@ -18,3 +19,14 @@ export const retriedBy = (a: Action, r: WriteReport | undefined): number => {
     0,
   );
 };
+
+/**
+ * How many downloads a Remove that took others left in the list, as ones
+ * started again since the set was read; one already gone isn't left.
+ */
+export const leftBy = (a: Action, r: WriteReport | undefined): number =>
+  a.code !== "remove"
+    ? 0
+    : (r?.results ?? [])
+        .flatMap((k) => k.skipped)
+        .reduce((n, k) => (k.code === "not_found" ? n : n + (k.count ?? 1)), 0);

@@ -430,17 +430,22 @@ it("a paged watch that starts over reads its pages again from the first, as deep
   await a.push({ _tag: "reset", cursor: "t:1" }, { _tag: "live", cursor: "t:2" });
   await a.askedFor(3);
   expect(keys(l.get(), "history")).toEqual(["speed_limit", "route", "load_limit"]);
-  a.pages[2]!.answer(page(["route"]));
+  // A page at a time, never one large enough to outgrow what a client can read.
+  expect(a.pages[2]!.page).toEqual({ limit: 2 });
+  a.pages[2]!.answer(page(["route"], "t2"));
+  await a.askedFor(4);
+  expect(a.pages[3]!.page).toEqual({ limit: 2, after: "t2" });
+  expect(keys(l.get(), "history")).toEqual(["speed_limit", "route", "load_limit"]);
+  a.pages[3]!.answer(page(["load_limit"]));
   await until(l, (x) => x.sets["history"]?.more === false);
   a.pages[1]!.answer(page(["gentle"]));
-  expect(a.pages[2]!.page).toEqual({ limit: 3 });
   await a.push({ _tag: "record", view: 1, cursor: "t:3", record: setting("browser") });
   // The page asked for before the start-over, answered after it, added no "gentle".
-  expect(keys(l.get(), "history")).toEqual(["route", "browser"]);
+  expect(keys(l.get(), "history")).toEqual(["route", "load_limit", "browser"]);
 
   await a.push({ _tag: "reset", cursor: "u:1" }, { _tag: "live", cursor: "u:2" });
-  await a.askedFor(4);
-  a.pages[3]!.refuse();
+  await a.askedFor(5);
+  a.pages[4]!.refuse();
   const r = await until(l, (x) => x.sets["history"]?.refused !== undefined);
   expect(r.sets["history"]?.refused).toEqual({ code: "not_built", message: "no sort" });
   await a.push({ _tag: "record", view: 1, cursor: "u:3", record: setting("gentle") });

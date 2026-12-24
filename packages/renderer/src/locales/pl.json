@@ -4,9 +4,7 @@
   },
   "nav": {
     "queue": "Pobieranie",
-    "done": "Ukończone",
     "needYou": "{count, plural, one {# wymaga Twojej uwagi} few {# wymagają Twojej uwagi} many {# wymaga Twojej uwagi} other {# wymaga Twojej uwagi}}",
-    "finished": "{count, plural, one {# pobieranie zakończyło się od Twojej ostatniej wizyty} few {# pobierania zakończyły się od Twojej ostatniej wizyty} many {# pobrań zakończyło się od Twojej ostatniej wizyty} other {# pobrania zakończyło się od Twojej ostatniej wizyty}}",
     "counted": "{screen}, {count}",
     "profiles": "Profile",
     "signIns": "Witryny",
@@ -97,7 +95,7 @@
     "diagnosticsSent": "Z Twoją wiadomością zostaną wysłane te dane diagnostyczne:",
     "diagnosticsNotSent": "Ustawienie „Dołącz diagnostykę” jest wyłączone, więc nic z tego nie zostanie wysłane. Po jego włączeniu wysłane zostałoby to:",
     "recent": "Twoje ostatnie pobierania, bez tytułów i linków:",
-    "recentState": "{state, select, done {Zakończone} failed {Nieudane} cancelled {Anulowane} held {Oczekujące} asking {Czeka na Twoją odpowiedź} other {W toku}}",
+    "recentState": "{state, select, done {Ukończone} failed {Nieudane} cancelled {Anulowane} held {Oczekujące} asking {Czeka na Twoją odpowiedź} other {W toku}}",
     "diagnosticsText": "Dane diagnostyczne, które zawierałoby zgłoszenie",
     "send": "Wyślij",
     "sending": "Wysyłanie…",
@@ -173,7 +171,7 @@
     "inTheApp": "Tylko w aplikacji Arroxy na tamtym komputerze",
     "downloadsComing": "Przenoszenie Twoich pobierań…",
     "downloadsFailed": "Nie udało się przenieść Twoich pobierań: {reason}.",
-    "cameFinished": "{count, plural, one {# ukończone pobieranie jest w „Ukończone”} few {# ukończone pobierania są w „Ukończone”} many {# ukończonych pobierań jest w „Ukończone”} other {# ukończonego pobierania jest w „Ukończone”}}",
+    "cameFinished": "{count, plural, one {# ukończone pobieranie jest na ekranie „Pobieranie”} few {# ukończone pobierania są na ekranie „Pobieranie”} many {# ukończonych pobierań jest na ekranie „Pobieranie”} other {# ukończonego pobierania jest na ekranie „Pobieranie”}}",
     "cameUnfinished": "{count, plural, one {# nieukończone pobieranie jest wstrzymane: naciśnij „Wznów”, aby kontynuować} few {# nieukończone pobierania są wstrzymane: naciśnij „Wznów”, aby kontynuować} many {# nieukończonych pobierań jest wstrzymanych: naciśnij „Wznów”, aby kontynuować} other {# nieukończonego pobierania jest wstrzymane: naciśnij „Wznów”, aby kontynuować}}",
     "signInsComing": "Przenoszenie Twoich logowań…",
     "signInsFailed": "Nie udało się przenieść Twoich logowań: {reason}.",
@@ -344,7 +342,9 @@
     "filter": {
       "all": "Wszystkie",
       "needsYou": "Czeka na Ciebie",
-      "inProgress": "W toku"
+      "inProgress": "W toku",
+      "finished": "Ukończone",
+      "cancelled": "Anulowane"
     },
     "group": {
       "needsYou": "Czeka na Ciebie",
@@ -352,13 +352,12 @@
       "inLine": "W kolejce",
       "paused": "Wstrzymane"
     },
-    "toDone": "Zobacz ukończone pobierania",
     "empty": {
       "all": "Wklej powyżej link, aby go pobrać.",
-      "finished": "{count, plural, one {Ukończono # pobieranie. Znajdziesz je na ekranie „Ukończone”.} few {Ukończono # pobierania. Znajdziesz je na ekranie „Ukończone”.} many {Ukończono # pobierań. Znajdziesz je na ekranie „Ukończone”.} other {Ukończono # pobierania. Znajdziesz je na ekranie „Ukończone”.}}",
       "pasted": "Naciśnij Pobierz, aby rozpocząć pobieranie wklejonych linków.",
       "find": "Żadne pobieranie nie pasuje.",
-      "needsYou": "Żadne pobieranie nie wymaga Twojej uwagi."
+      "needsYou": "Żadne pobieranie nie wymaga Twojej uwagi.",
+      "chip": "Nie ma tu żadnych pobierań."
     },
     "selection": "Zaznaczone pobierania",
     "selected": "{count, plural, one {Zaznaczono #} few {Zaznaczono #} many {Zaznaczono #} other {Zaznaczono #}}",
@@ -397,46 +396,82 @@
     "retryLeavesWhy": "„{why}” ({count}).",
     "retryLeavesRest": "{count, plural, one {Jeszcze jedno: jego wiersz podaje powód.} few {Jeszcze #: ich wiersze podają powód.} many {Jeszcze #: ich wiersze podają powód.} other {Jeszcze #: ich wiersze podają powód.}}",
     "choose": "Wybierz",
-    "seeWhy": "Zobacz powód"
+    "seeWhy": "Zobacz powód",
+    "filters": "Filtry",
+    "filterSite": "Witryna",
+    "filterKind": "Rodzaj",
+    "filterEnded": "Data zakończenia",
+    "takeOff": "Wyłącz filtr „{name}”",
+    "hidden": "{count, plural, one {Ten filtr ukrywa # element, który czeka na Ciebie} few {Ten filtr ukrywa # elementy, które czekają na Ciebie} many {Ten filtr ukrywa # elementów, które czekają na Ciebie} other {Ten filtr ukrywa # elementu czekającego na Ciebie}}",
+    "view": "Widok",
+    "viewAs": {
+      "cards": "Kafelki",
+      "table": "Tabela"
+    },
+    "tableHint": {
+      "lead": "Masz tu miejsce na tabelę.",
+      "text": "Pokazuje więcej pobierań naraz, wraz z rozmiarem, szybkością i folderem.",
+      "try": "Wypróbuj",
+      "close": "Nie pokazuj ponownie"
+    },
+    "sortFinished": "Kolejność ukończonych pobierań",
+    "more": "Więcej",
+    "clearFinished": "Wyczyść ukończone…",
+    "clearAll": "Wszystkie ukończone i anulowane pobierania.",
+    "unread": "Niżej są jeszcze ukończone pobierania, które nie są zaznaczone. Przewiń w dół, aby je wczytać.",
+    "showAll": "Pokaż wszystkie",
+    "finishedPart": "Ukończone i anulowane"
+  },
+  "table": {
+    "columns": "Kolumny",
+    "reset": "Zresetuj kolumny",
+    "headKeys": "Alt ze strzałką przenosi kolumnę, Shift ze strzałką zmienia jej szerokość",
+    "name": "Nazwa",
+    "type": "Rodzaj",
+    "status": "Stan",
+    "size": "Rozmiar",
+    "speed": "Szybkość",
+    "left": "Pozostało",
+    "channel": "Kanał",
+    "site": "Witryna",
+    "quality": "Jakość",
+    "added": "Dodano",
+    "ended": "Ukończono",
+    "folder": "Folder",
+    "is": {
+      "finished": "Ukończone",
+      "cancelled": "Anulowane"
+    }
   },
   "done": {
-    "label": "Ukończone",
     "result": {
       "not_found": "Brak plików",
       "offline": "Dysk niepodłączony",
       "deleted": "Pliki usunięte"
     },
-    "find": "Szukaj w „Ukończone”",
-    "findLabel": "Szukaj w „Ukończone” po tytule lub linku",
-    "filterUnit": "{count, plural, one {pobieranie} few {pobierania} many {pobierań} other {pobierania}}",
-    "filter": {
-      "all": "Wszystkie",
-      "done": "Zakończone",
-      "cancelled": "Anulowane"
-    },
-    "spanLabel": "Zakończono",
+    "filterUnit": "{count, plural, one {element} few {elementy} many {elementów} other {elementu}}",
     "span": {
       "any": "Kiedykolwiek",
       "today": "Dzisiaj",
       "week": "Ostatnie 7 dni",
       "month": "Ostatnie 30 dni"
     },
-    "sortLabel": "Sortowanie",
     "sort": {
       "ended": "Od najnowszych",
       "ended_oldest": "Od najstarszych",
       "largest": "Od największych",
-      "name": "Według nazwy"
+      "smallest": "Od najmniejszych",
+      "name": "Według nazwy",
+      "name_back": "Według nazwy, od Z do A",
+      "added": "Od ostatnio dodanych",
+      "added_oldest": "Od najdawniej dodanych"
     },
     "today": "Dzisiaj",
     "yesterday": "Wczoraj",
     "images": "{count, plural, one {# grafika} few {# grafiki} many {# grafik} other {# grafiki}} · {size}",
-    "clear": "Wyczyść…",
-    "clearHint": "Usuń widoczne pozycje z „Ukończone”. Pliki pozostają.",
     "clearWhat": "Tylko widoczne: {what}.",
-    "clearAll": "Wszystko w „Ukończone”.",
     "scope": {
-      "done": "zakończone",
+      "done": "ukończone",
       "cancelled": "anulowane",
       "today": "zakończone dzisiaj",
       "week": "zakończone w ciągu ostatnich 7 dni",
@@ -444,32 +479,11 @@
       "text": "pasujące do „{text}”",
       "site": "z {site}"
     },
-    "showAll": "Pokaż wszystko w „Ukończone”",
     "empty": {
-      "none": "Tutaj pojawiają się ukończone i anulowane pobierania.",
-      "find": "Nic w „Ukończone” nie pasuje.",
       "refused": "Ten rdzeń nie może wyświetlić listy ukończonych pobierań. Zaktualizuj Arroxy tam, gdzie działa rdzeń."
     },
-    "browse": "Przeglądaj według witryn",
-    "pathLabel": "Przeglądanie",
-    "sites": "Witryny",
-    "leave": "Wróć do wszystkich pobierań",
-    "findSites": "Szukaj witryn",
-    "findSitesLabel": "Szukaj witryn według nazwy",
-    "findIn": "Szukaj w {site}",
-    "findInLabel": "Szukaj pobierań z {site}",
-    "recent": "Ostatnie",
-    "openSite": "Otwórz {site}",
-    "sitesHead": "{count, plural, one {# witryna} few {# witryny} many {# witryn} other {# witryny}}, od największej liczby pobierań",
-    "sitesFound": "{shown, number} z {count, plural, one {# witryny} few {# witryn} many {# witryn} other {# witryny}}",
-    "noSite": "Żadna witryna nie pasuje do „{text}”.",
-    "noSites": "W „Ukończone” nie ma nic do przeglądania według witryn.",
-    "siteLine": "{count, plural, one {# pobieranie} few {# pobierania} many {# pobierań} other {# pobierania}} · ostatnie {when}",
-    "siteCount": "{count, plural, one {# pobieranie} few {# pobierania} many {# pobierań} other {# pobierania}}",
-    "latestOn": "{day}, {time}",
     "footer": "Kolejne pobierania pojawią się podczas przewijania · łącznie {count, number}",
-    "footerAll": "Łącznie {count, number}",
-    "goDownloads": "Przejdź do „Pobieranie”"
+    "footerAll": "Łącznie {count, number}"
   },
   "task": {
     "progress": "Postęp",
@@ -763,6 +777,7 @@
     "answered": "Zapisano odpowiedź",
     "entriesAdded": "{count, plural, one {Dodano # element} few {Dodano # elementy} many {Dodano # elementów} other {Dodano # elementu}}",
     "retrying": "{count, plural, one {Ponawianie # pobierania} few {Ponawianie # pobierań} many {Ponawianie # pobierań} other {Ponawianie # pobierania}}",
+    "stayed": "{count, plural, one {# pobieranie zmieniło się w międzyczasie, więc pozostaje na liście} few {# pobierania zmieniły się w międzyczasie, więc pozostają na liście} many {# pobierań zmieniło się w międzyczasie, więc pozostaje na liście} other {# pobierania zmieniło się w międzyczasie, więc pozostaje na liście}}",
     "signedIn": "Zalogowano: {site}",
     "profileSaved": "Zapisano profil",
     "addedPaused": "{count, plural, one {Dodano # pobieranie jako wstrzymane} few {Dodano # pobierania jako wstrzymane} many {Dodano # pobierań jako wstrzymane} other {Dodano # pobierania jako wstrzymane}}",
@@ -773,6 +788,8 @@
     "notSaved": "Nie zapisano",
     "notSavedMany": "Nie zapisano dla {count, plural, one {# pobierania} few {# pobierań} many {# pobierań} other {# pobierania}}",
     "notOpened": "Nie otwarto",
+    "notTrashed": "Niektóre pliki pozostały na swoim miejscu",
+    "noFiles": "Nie ma tu plików do przeniesienia do kosza",
     "addUnknown": "Nie udało się ustalić, czy te linki zostały dodane. Sprawdź swoje pobierania, zanim dodasz je ponownie.",
     "profileGone": "Wybrany profil został usunięty. Wybierz inny."
   },
@@ -1234,7 +1251,18 @@
     "remove": {
       "title": "{count, plural, one {Usunąć # pobieranie z listy?} few {Usunąć # pobierania z listy?} many {Usunąć # pobierań z listy?} other {Usunąć # pobierania z listy?}}",
       "body": "{count, plural, one {Jego pliki pozostaną na swoim miejscu.} few {Ich pliki pozostaną na swoim miejscu.} many {Ich pliki pozostaną na swoim miejscu.} other {Ich pliki pozostaną na swoim miejscu.}}",
-      "bodyFailed": "{count, plural, one {Jego nieukończone pliki zostaną usunięte.} few {Nieukończone pliki nieudanych pobierań zostaną usunięte. Ukończone pliki pozostaną na swoim miejscu.} many {Nieukończone pliki nieudanych pobierań zostaną usunięte. Ukończone pliki pozostaną na swoim miejscu.} other {Nieukończone pliki nieudanych pobierań zostaną usunięte. Ukończone pliki pozostaną na swoim miejscu.}}"
+      "bodyFailed": "{count, plural, one {Jego nieukończone pliki zostaną usunięte.} few {Nieukończone pliki nieudanych pobierań zostaną usunięte. Ukończone pliki pozostaną na swoim miejscu.} many {Nieukończone pliki nieudanych pobierań zostaną usunięte. Ukończone pliki pozostaną na swoim miejscu.} other {Nieukończone pliki nieudanych pobierań zostaną usunięte. Ukończone pliki pozostaną na swoim miejscu.}}",
+      "failed": "{count, plural, one {# z nich się nie powiodło.} few {# z nich się nie powiodły.} many {# z nich się nie powiodło.} other {# z nich się nie powiodło.}}"
+    },
+    "trash": {
+      "title": "{count, plural, one {Przenieść pliki tego pobierania do kosza?} few {Przenieść pliki # pobierań do kosza?} many {Przenieść pliki # pobierań do kosza?} other {Przenieść pliki # pobierania do kosza?}}",
+      "body": "Pobierania pozostaną na liście."
+    },
+    "forGood": {
+      "title": "{count, plural, one {Trwale usunąć ten plik?} few {Trwale usunąć te # pliki?} many {Trwale usunąć te # plików?} other {Trwale usunąć # pliku?}}",
+      "body": "{count, plural, one {Tego pliku nie można przenieść do kosza, więc nie da się go odzyskać.} few {Tych plików nie można przenieść do kosza, więc nie da się ich odzyskać.} many {Tych plików nie można przenieść do kosza, więc nie da się ich odzyskać.} other {Tych plików nie można przenieść do kosza, więc nie da się ich odzyskać.}}",
+      "moved": "{count, plural, one {Pliki # pobierania przeniesiono do kosza.} few {Pliki # pobierań przeniesiono do kosza.} many {Pliki # pobierań przeniesiono do kosza.} other {Pliki # pobierania przeniesiono do kosza.}}",
+      "more": "{count, plural, one {i jeszcze #} few {i jeszcze #} many {i jeszcze #} other {i jeszcze #}}"
     },
     "never": "Nie pytaj ponownie",
     "neverHint": "Pytanie możesz włączyć z powrotem w sekcji „Ustawienia › Ten komputer”."
@@ -1563,7 +1591,7 @@
       "removeKey": "Przed usunięciem pobierania z listy klawiszem Delete",
       "removeKeyHint": "Jego pliki pozostaną na swoim miejscu.",
       "removeSeveral": "Przed usunięciem więcej niż jednego pobierania z listy",
-      "removeSeveralHint": "Ich pliki pozostaną na swoim miejscu. „Wyczyść” na ekranie „Ukończone” zawsze najpierw pyta.",
+      "removeSeveralHint": "Ich pliki pozostaną na swoim miejscu. „Wyczyść ukończone…” zawsze najpierw pyta.",
       "vote": "Przed wysłaniem głosu",
       "voteHint": "Na nadchodzącą funkcję lub na Arroxy w Twoim języku.",
       "all": "Włącz ponownie wszystkie pytania",

@@ -213,7 +213,7 @@ export const areas: ReadonlyArray<readonly [area: string, names: ReadonlyArray<s
     ],
   ],
   [
-    "Done",
+    "Finished downloads",
     [
       "done-empty",
       "ended-downloads",

@@ -30,15 +30,10 @@ test("Download, Cmd+Enter and Cmd+Alt+Enter (paused) in the link box start the l
       await p.keyboard.press("Enter");
     } else await box.press(how === "keys" ? "ControlOrMeta+Enter" : "ControlOrMeta+Alt+Enter");
     // The paste empties once it is downloading, and the download shows: the
-    // others go at once and, finished, leave for Done, whose entry counts
-    // them; the paused one waits in the queue.
+    // others go at once and finish; the paused one waits.
     await p.getByRole("list", { name: "Pasted links" }).waitFor({ state: "detached" });
     if (how === "paused") await p.locator("[role=row][data-key]", { hasText: "Paused" }).waitFor();
-    else
-      await p
-        .getByRole("navigation")
-        .getByLabel(`${n + 1} download${n ? "s" : ""} finished since you last looked`)
-        .waitFor();
+    else await p.locator("[role=row][data-key]", { hasText: "Finished" }).nth(n).waitFor();
     await expectFocus(p, box, `the link box after adding with ${how}`);
   }
 });

@@ -4,9 +4,7 @@
   },
   "nav": {
     "queue": "下載",
-    "done": "已完成",
     "needYou": "{count, plural, other {# 項需要您處理}}",
-    "finished": "{count, plural, other {自您上次查看後已完成 # 項下載}}",
     "counted": "{screen}，{count}",
     "profiles": "預設集",
     "signIns": "網站",
@@ -173,7 +171,7 @@
     "inTheApp": "僅能在該電腦的 Arroxy 應用程式中移轉",
     "downloadsComing": "正在移轉您的下載…",
     "downloadsFailed": "無法移轉您的下載：{reason}。",
-    "cameFinished": "{count, plural, other {# 個完成的下載已放入「已完成」}}",
+    "cameFinished": "{count, plural, other {# 項已完成的下載已加入「下載」}}",
     "cameUnfinished": "{count, plural, other {# 個未完成的下載已暫停：按「繼續」即可接著下載}}",
     "signInsComing": "正在移轉您的登入…",
     "signInsFailed": "無法移轉您的登入：{reason}。",
@@ -344,7 +342,9 @@
     "filter": {
       "all": "全部",
       "needsYou": "需要您處理",
-      "inProgress": "進行中"
+      "inProgress": "進行中",
+      "finished": "已完成",
+      "cancelled": "已取消"
     },
     "group": {
       "needsYou": "需要您處理",
@@ -352,13 +352,12 @@
       "inLine": "排隊中",
       "paused": "已暫停"
     },
-    "toDone": "查看已完成的下載",
     "empty": {
       "all": "在上方貼上連結即可下載。",
-      "finished": "{count, plural, other {# 個下載已完成，可在「已完成」中查看。}}",
       "pasted": "按下「下載」即可開始下載您貼上的連結。",
       "find": "沒有相符的下載。",
-      "needsYou": "沒有需要您處理的下載。"
+      "needsYou": "沒有需要您處理的下載。",
+      "chip": "沒有下載項目。"
     },
     "selection": "已選取的下載",
     "selected": "{count, plural, other {已選取 # 個}}",
@@ -397,44 +396,80 @@
     "retryLeavesWhy": "「{why}」（{count} 個）。",
     "retryLeavesRest": "{count, plural, =1 {另有 1 個：下載列會說明原因。} other {另有 # 個：各自的下載列會說明原因。}}",
     "choose": "選擇",
-    "seeWhy": "查看原因"
+    "seeWhy": "查看原因",
+    "filters": "篩選條件",
+    "filterSite": "網站",
+    "filterKind": "類型",
+    "filterEnded": "結束時間",
+    "takeOff": "不再依「{name}」篩選",
+    "hidden": "{count, plural, other {目前的篩選條件隱藏了 # 個需要您處理的項目}}",
+    "view": "顯示方式",
+    "viewAs": {
+      "cards": "卡片",
+      "table": "表格"
+    },
+    "tableHint": {
+      "lead": "視窗夠寬，放得下表格。",
+      "text": "表格可同時顯示更多下載，並列出大小、速度和資料夾。",
+      "try": "試試表格",
+      "close": "不再顯示此提示"
+    },
+    "sortFinished": "已完成下載的排序方式",
+    "more": "更多",
+    "clearFinished": "清除已完成的項目…",
+    "clearAll": "所有已完成及已取消的下載。",
+    "unread": "下方還有更多已完成的下載未選取。向下捲動即可載入。",
+    "showAll": "顯示全部",
+    "finishedPart": "已完成及已取消"
+  },
+  "table": {
+    "columns": "欄位",
+    "reset": "重設欄位",
+    "headKeys": "按 Alt 加方向鍵可移動此欄，按 Shift 加方向鍵可調整欄寬",
+    "name": "名稱",
+    "type": "類型",
+    "status": "狀態",
+    "size": "大小",
+    "speed": "速度",
+    "left": "剩餘時間",
+    "channel": "頻道",
+    "site": "網站",
+    "quality": "品質",
+    "added": "加入日期",
+    "ended": "完成日期",
+    "folder": "資料夾",
+    "is": {
+      "finished": "已完成",
+      "cancelled": "已取消"
+    }
   },
   "done": {
-    "label": "已完成",
     "result": {
       "not_found": "找不到檔案",
       "offline": "磁碟機未連接",
       "deleted": "檔案已移除"
     },
-    "find": "搜尋「已完成」",
-    "findLabel": "依標題或連結搜尋「已完成」",
-    "filterUnit": "{count, plural, other {個下載}}",
-    "filter": {
-      "all": "全部",
-      "done": "已完成",
-      "cancelled": "已取消"
-    },
-    "spanLabel": "結束時間",
+    "filterUnit": "{count, plural, other {個項目}}",
     "span": {
       "any": "不限時間",
       "today": "今天",
       "week": "過去 7 天",
       "month": "過去 30 天"
     },
-    "sortLabel": "排序方式",
     "sort": {
       "ended": "由新到舊",
       "ended_oldest": "由舊到新",
       "largest": "檔案由大到小",
-      "name": "名稱"
+      "smallest": "檔案由小到大",
+      "name": "名稱",
+      "name_back": "名稱由 Z 到 A",
+      "added": "加入日期由新到舊",
+      "added_oldest": "加入日期由舊到新"
     },
     "today": "今天",
     "yesterday": "昨天",
     "images": "{count, plural, other {# 張圖片}} · {size}",
-    "clear": "清除…",
-    "clearHint": "從「已完成」移除目前顯示的項目。檔案會保留。",
     "clearWhat": "僅限顯示的項目：{what}。",
-    "clearAll": "「已完成」中的所有項目。",
     "scope": {
       "done": "已完成",
       "cancelled": "已取消",
@@ -444,32 +479,11 @@
       "text": "符合「{text}」",
       "site": "來自 {site}"
     },
-    "showAll": "顯示「已完成」的所有項目",
     "empty": {
-      "none": "已完成及已取消的下載會顯示在這裡。",
-      "find": "「已完成」中沒有符合的項目。",
       "refused": "此核心無法列出已完成的下載。請在執行核心的電腦上更新 Arroxy。"
     },
-    "browse": "依網站瀏覽",
-    "pathLabel": "瀏覽位置",
-    "sites": "網站",
-    "leave": "返回所有下載",
-    "findSites": "搜尋網站",
-    "findSitesLabel": "依名稱搜尋網站",
-    "findIn": "搜尋 {site} 的下載",
-    "findInLabel": "搜尋來自 {site} 的下載",
-    "recent": "最近",
-    "openSite": "開啟 {site}",
-    "sitesHead": "{count, plural, other {# 個網站}}，依下載數量由多至少排序",
-    "sitesFound": "{shown, number} / {count, plural, other {# 個網站}}",
-    "noSite": "沒有符合「{text}」的網站。",
-    "noSites": "「已完成」中沒有可依網站瀏覽的內容。",
-    "siteLine": "{count, plural, other {# 項下載}} · 最近：{when}",
-    "siteCount": "{count, plural, other {# 項下載}}",
-    "latestOn": "{day} {time}",
     "footer": "向下捲動可顯示更多下載 · 共 {count, number} 項",
-    "footerAll": "共 {count, number} 項",
-    "goDownloads": "前往「下載」"
+    "footerAll": "共 {count, number} 項"
   },
   "task": {
     "progress": "進度",
@@ -763,6 +777,7 @@
     "answered": "已儲存選擇",
     "entriesAdded": "{count, plural, other {已新增 # 個項目}}",
     "retrying": "{count, plural, other {正在重試 # 項下載}}",
+    "stayed": "{count, plural, other {# 項下載在這段期間有變動，因此仍留在清單中}}",
     "signedIn": "已登入 {site}",
     "profileSaved": "已儲存預設集",
     "addedPaused": "{count, plural, other {已新增 # 項下載，目前已暫停}}",
@@ -773,6 +788,8 @@
     "notSaved": "未儲存",
     "notSavedMany": "{count, plural, other {# 個下載}}的變更未能儲存",
     "notOpened": "未開啟",
+    "notTrashed": "部分檔案仍在原處",
+    "noFiles": "這裡沒有可移到垃圾桶的檔案",
     "addUnknown": "Arroxy 無法確定這些連結是否已新增。重新新增前，請先查看您的下載。",
     "profileGone": "您選擇的預設集已被移除，請選擇其他預設集。"
   },
@@ -1234,7 +1251,18 @@
     "remove": {
       "title": "{count, plural, other {要從清單中移除 # 個下載嗎？}}",
       "body": "{count, plural, other {檔案會留在原處。}}",
-      "bodyFailed": "{count, plural, other {下載失敗後留下的未完成檔案會被刪除，已完成的檔案會留在原處。}}"
+      "bodyFailed": "{count, plural, other {下載失敗後留下的未完成檔案會被刪除，已完成的檔案會留在原處。}}",
+      "failed": "{count, plural, other {其中 # 個失敗。}}"
+    },
+    "trash": {
+      "title": "{count, plural, other {要將 # 項下載的檔案移到垃圾桶嗎？}}",
+      "body": "這些下載會保留在清單中。"
+    },
+    "forGood": {
+      "title": "{count, plural, other {要永久刪除這 # 個檔案嗎？}}",
+      "body": "{count, plural, =1 {這個檔案無法移到垃圾桶，因此刪除後無法復原。} other {這些檔案無法移到垃圾桶，因此刪除後無法復原。}}",
+      "moved": "{count, plural, other {# 項下載的檔案已移到垃圾桶。}}",
+      "more": "{count, plural, other {還有 # 個檔案}}"
     },
     "never": "不再詢問",
     "neverHint": "您可以在「設定 › 這台電腦」中重新開啟此提問。"
@@ -1563,7 +1591,7 @@
       "removeKey": "按 Delete 鍵從清單中移除下載前",
       "removeKeyHint": "檔案會留在原處。",
       "removeSeveral": "從清單中移除多個下載前",
-      "removeSeveralHint": "檔案會留在原處。「已完成」中的「清除」一律會先詢問。",
+      "removeSeveralHint": "檔案會留在原處。「清除已完成的項目…」一律會先詢問。",
       "vote": "傳送投票前",
       "voteHint": "為即將推出的功能投票，或為 Arroxy 支援您的語言投票。",
       "all": "重新開啟所有提問",

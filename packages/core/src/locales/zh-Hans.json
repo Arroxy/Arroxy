@@ -20,7 +20,7 @@
       "old-downloads-again": "重新添加以前的 SoundCloud 和 Bandcamp 链接，会再下载一次。",
       "old-downloads-remake": "要截取或转换以前的下载，请重新下载。",
       "earlier-downloads_lead": "你以前的下载会迁移过来。",
-      "earlier-downloads": "下载完的在“已完成”中，其余的保持暂停。",
+      "earlier-downloads": "已完成的也在“下载”中，其余的保持暂停。",
       "old-sign-ins_lead": "“探索”中的登录也会迁移过来。",
       "old-sign-ins": "Arroxy 会告诉你哪些网站需要重新登录。",
       "site-messages": "无法从某个网站下载时，会更清楚地说明原因。",

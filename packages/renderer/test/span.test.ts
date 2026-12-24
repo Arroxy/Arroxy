@@ -1,4 +1,4 @@
-// Done's time spans, from a fixed moment on this computer's clock.
+// The time spans finished downloads are filtered by, from a fixed moment on this computer's clock.
 import { expect, it } from "vitest";
 import { startOf } from "../src/view/span.ts";
 

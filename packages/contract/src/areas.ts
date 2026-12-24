@@ -46,7 +46,7 @@ const nothing: Parts = {
 
 /**
  * What each area owns.  Results, their records and an item's state stay
- * outside the library: Done, Download again and "you have it" read them.
+ * outside the library: Downloads, Download again and "you have it" read them.
  */
 export const areaParts: { readonly [S in Area]: Parts } = {
   library: { ...nothing, settings: ["library.look_in"], groupBy: ["levels"] },

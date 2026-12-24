@@ -1,6 +1,6 @@
 // The paste itself on a real core: Paste, and a Download or a Clear pressed
 // while a pasted link is looked up.
-// Shows: done, queue.
+// Shows: profiles, queue.
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
 import {
@@ -98,15 +98,20 @@ const other = "http://fixture.test/item/p001";
 const download = (page: Page, tile = "Download") =>
   page.getByRole("button", { name: tile, exact: true, disabled: false });
 
-test("a Download pressed while its link is looked up starts it though the person went to Done, where it shows once finished", async () => {
+test("a Download pressed while its link is looked up starts it though the person went to another screen, and it shows in Downloads once finished", async () => {
   const { page } = await journey(browser, "fresh", { everything: true });
   const core = await routeCore(page);
   const held = core.hold((sent) => sent.startsWith('{"method":"add"'));
   await pasteLinks(page, first);
   await expect.poll(() => held.asked).toBeGreaterThan(0);
   await download(page).click();
-  await page.getByRole("navigation").getByRole("button", { name: /^Done/ }).click();
+  const nav = page.getByRole("navigation");
+  await nav.getByRole("button", { name: /^Profiles/ }).click();
   held.release();
+  await expect
+    .poll(() => core.requests().filter((r) => r.startsWith('{"method":"edit"')).length)
+    .toBeGreaterThan(0);
+  await nav.getByRole("button", { name: /^Downloads/ }).click();
   await expect(
     page
       .getByRole("rowgroup")

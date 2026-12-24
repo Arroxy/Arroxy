@@ -438,14 +438,14 @@ A progress bar is blue while its task runs and grey in every other state.
 | Waiting: in line, held, cooling down                      | grey                | a clock                             | nothing to do; its line says when it moves                                                                |
 | Looked up: a pasted link waiting for its paste's Download | grey                | a magnifier with a check            | found and ready, shown with its paste; nothing moves until the user downloads it, so it stays calm        |
 | Paused                                                    | grey                | pause bars                          | the user stopped it; the icon says so                                                                     |
-| Finished (the done state; Done names only its screen)     | grey                | a check in a circle                 | nothing to do; a list of finished downloads stays calm instead of becoming the loudest part of the screen |
+| Finished (the done state)                                 | grey                | a check in a circle                 | nothing to do; a list of finished downloads stays calm instead of becoming the loudest part of the screen |
 | Cancelled                                                 | grey                | a cross in a circle                 | ended by the user; never the pause mark, which would say it can go on                                     |
 
 A finished list's notice that it kept nothing (`nothing_kept`, `entries_wrong_kind`), and a finished download's that its link lacked what was asked and Arroxy took what it had (`taken_as_served`), since a plain Finished would hide either,
 shows on its row on a line under the state, as its words with the Info mark in the same grey as the state line, cut at the row's width; it changes neither the state's colour nor its icon.
 A fix it has is in the details.
 
-A cancelled download's row reads dimmed: its title in `muted-foreground` at the normal weight and its picture faded to grey, so in Done what finished stands out from what the user ended, which is most of a busy morning's rows; its state keeps its icon and words.
+A cancelled download's row reads dimmed: its title in `muted-foreground` at the normal weight and its picture faded to grey, so among the finished ones what finished stands out from what the user ended, which is most of a busy morning's rows; its state keeps its icon and words.
 
 There is no separate "info" colour: a second blue can't be told from the primary on a 16 px icon.
 
@@ -463,7 +463,6 @@ Amber marks the state (the raised hand, the Needs you heading and count, a banne
 **Amber text and badges.**
 Light amber is dark enough (lightness 0.54) for amber words, such as the Needs you heading, to reach 4.5:1 on white and on a selected row.
 `warning-foreground` is the text on an amber fill, such as the Needs you count: white on light amber (5:1), near-black on the dark theme's bright amber (8.9:1).
-Done's count of downloads finished since it was last shown asks nothing of the user, so it is neutral: plain text on an opaque grey fill, never a colour; opaque so the collapsed sidebar's icon doesn't show through it, and ringed there in `muted-foreground`, since its fill alone is hardly told from the sidebar's.
 
 **The choices editor is calm: the pinned choices, then sections that fold.**
 It leads with the choices pinned to its top, under the heading Pinned, one line each: the name, whose value it is, its control, "…", and its pin.
@@ -581,8 +580,8 @@ A task row's 6 px padding is the one exception, so a 36 px thumbnail fits 48 px.
 **Controls** are 32 px tall (28 px small, 24 px extra small inside a dense row, or for a support action under a screen's own, such as a failed start's Copy details); a target smaller than 24 px is spaced so a 24 px circle centred on it touches no other target (WCAG 2.5.8).
 
 **Each fact once per screen**, where it is acted on, plus the sidebar's badge that carries it to other screens.
-Done's rows say their own day only where no heading does, in an order that doesn't run by day (Largest first, Name) or among a site's few downloads; in a phone's room the row says the day without its time, so its size stays, which is what Largest first is read for.
-Done's rows name their site only while the downloads shown come from more than one: when every one shares a site, its name on each row is the same word over and over, and Browse by site says it once.
+A finished download's row says its own day only where no heading does, in an order that doesn't run by day (Largest first, Name); in a phone's room the row says the day without its time, so its size stays, which is what Largest first is read for.
+It names its site only while the finished ones shown come from more than one: when every one shares a site, its name on each row is the same word over and over, and the site's chip says it once.
 A heading never repeats the item already highlighted in the sidebar or the list beside it; such a screen keeps its title as a heading only screen readers announce.
 
 **The field a bar exists for gets the width.**
@@ -590,12 +589,40 @@ In a toolbar, the address or the search field grows; the rest shrinks to icons w
 The address keeps at least 350 px, the least that reads an address whole.
 Where the rest still doesn't fit beside it, the rest wraps to a second line, in the order it is read, so Tab follows the eye.
 
-**A list keeps to one column, however wide the window.**
-In Downloads and Done the rows, the line of filters over them and Downloads' add panel share one centred column of at most 960 px, with the same edges wherever a scrollbar fits beside it.
-Done's search and the controls beside it, in the top row, end where the column does, or before the window's own buttons where those come in further.
+**A list of cards keeps to one column, however wide the window.**
+In Downloads the rows, the line of filters over them and the add panel share one centred column of at most 960 px, with the same edges wherever a scrollbar fits beside it.
 Beside an open pane the column takes the room that is left, up to the same width.
 Why: across a big screen a title stood at one end of its row and its buttons at the other, under an add panel half as wide, and nothing told the eye they belonged together.
-Ruled out: the details always open beside the list, nearly empty for a download that is just running, and the row's facts as columns across the window, which still left a title far from its status.
+Ruled out: the details always open beside the list, nearly empty for a download that is just running, and a card's facts spread across the window, which still left a title far from its status; the table, whose headings say what each column is, takes the width instead.
+
+**Downloads is one list, what needs the person and what runs on top.**
+Needs you, Downloading, In line and Paused come first, then what finished or was cancelled, by the day it ended, newest first; there is no screen for finished downloads.
+Chips narrow it, one at a time: All, Needs you, In progress, Finished, Cancelled, each with how many rows it shows, as every heading and the line at the foot count them: a playlist is one, whatever it holds, and says itself how many of its videos are done.
+A playlist is in one place: In progress until all of it is done, then Finished, which shows only what is finished. A row that folds several downloads of one trouble says how many, and counts as those.
+Ruled out: a playlist still going under Finished too, which put a Downloading heading there; and counting a playlist's videos, which put 62 over ten rows and grew while a playlist was still being read.
+Sites, kinds and the time are in one menu beside Find; each one picked is a chip of its own under the line, which its ✕ takes off.
+The time narrows only what ended: what runs or needs the person has no end yet, so it stays.
+Why: a finished download that moved to another screen left the person looking for it, and one list by state and day says both what goes on and what was done.
+
+**Cards or a table, as the person picks on each device.**
+Cards come first for everyone; where there is room for every column, one line offers the table until it is tried or closed.
+The table is the same rows, picks, keys and menus, one line each across the screen's width: a name, then the columns the person keeps, whose order and widths are theirs; a row's main action sits in its status, its button beside ⋯ shows under the pointer or with the keyboard's focus, and the rest is under ⋯.
+Under 45 rem, an open pane counted and larger text needing more, cards show and the pick is kept; a phone has cards alone.
+On glass too the table takes the whole width, past the column that cards keep to.
+A heading sorts only by what the core can order, and looks like one that sorts only then; speed and time left never do, as rows would move under the pointer. A sort orders each section by itself: what needs the person and what runs stay on top whatever is sorted by.
+Each column's edge is at its start, since the name takes what the others leave: the edge then follows the pointer.
+Why: cards read best for a few downloads, and with thousands a person compares sizes, channels and dates.
+
+**A filter never hides trouble.**
+While a filter hides a download or a notice that needs the person, one line says how many, with Show all, which takes every filter off.
+The app opens on All, and adding a download in this window shows everything again, so the new row is in sight; a filter otherwise lasts until it is taken off, also when the person goes to another screen and back.
+Where the line has no room for the chips' names, each but the picked one shows its state's icon in their place, the same its rows have, with its count; the name is its tooltip.
+Why: a list narrowed yesterday, with a question waiting out of sight, reads as nothing to do.
+
+**Move to trash is apart from Remove from list.**
+Remove takes the row and keeps the files; Move to trash takes the files and keeps the row, which then says they were removed. So only Move to trash shows a bin: Remove from list and Clear finished show a list with a cross. It is last wherever it stands: a finished row's ⋯ menu, the selection's More, the details' menu.
+One download's files go at once, since they can be put back from the trash; for more, a question says how many. A file no trash takes, such as one on a USB stick in Windows, stays until a second question, which names it, has a yes.
+Why: both words sound like deleting, and the one that touches files must never be pressed for the other.
 
 **Coming is quiet, and never disabled.**
 Below the screens the sidebar has one entry, Coming soon, smaller and dimmer than the screens, with the features' count at its end; it opens a menu of the features Arroxy plans, and collapsed to icons it is one icon that opens the same menu.
@@ -864,7 +891,7 @@ Everything else keeps the rule: inline, a popover or a panel comes first.
 A question met again and again has "Don't ask again", kept only when the person goes ahead, never on Cancel.
 Settings, This computer, lists each such question by what it asks about, with a switch, and one button turns them all back on.
 One about deleting files, or about sending something private, never has it: with the question before a Remove turned off, it still comes when a failed download is among those removed, whose unfinished files would go.
-Clear in Done always asks too, since it takes the whole list.
+Clear finished… always asks too, since it takes the whole finished part.
 Why: a question answered the same way every time teaches people to press yes unread, and then the one that matters is pressed unread too.
 
 **A wait shows by how long it lasts**, so a quick look-up never flashes a spinner and a slow one never sits silent:

@@ -1,6 +1,6 @@
 // Old downloads and Explore's sign-ins in the import's question, and how they
 // went under the notice that tells it.
-// Shows: done, queue, signins, upgrade.
+// Shows: queue, signins, upgrade.
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Browser, Page } from "playwright";
@@ -95,11 +95,8 @@ test("someone who had turned Explore off finds the sign-ins unticked; ticked, th
 
 // A real core over old Arroxy's own list, hand-written in 0.7.4's shape
 // (dev/src/scenarios/upgrade.ts).
-test("old downloads come over from the question to their places: the line says one file is gone, Done lists the finished, which its sidebar entry doesn't count as just finished, and the unfinished wait paused in Downloads", async () => {
+test("old downloads come over from the question to their places: the line says one file is gone, and Downloads holds the unfinished, paused, and the finished", async () => {
   const { page: p } = await journey(browser, "upgrade-downloads");
-  // What 1.0.0 kept as Done's last look when nothing had finished.
-  await p.evaluate(() => localStorage.setItem("arroxy.done.seen", ""));
-  await p.reload();
   await p.getByRole("button", { name: "Choose what comes over…" }).click();
   const pane = p.locator("[data-pane]");
   await expect(
@@ -113,8 +110,6 @@ test("old downloads come over from the question to their places: the line says o
   await capture(p, "downloads");
   for (const title of ["A year in the orchard", "How tides work", "Evening concert, first half"])
     await expect(p.getByRole("row", { name: new RegExp(title) })).toContainText("Paused");
-  await p.getByRole("navigation").getByRole("button", { name: "Done", exact: true }).click();
   for (const title of ["Harbour at dawn", "Turning a bowl on the lathe", "Walking the glacier"])
-    await expect(p.getByText(title).first()).toBeVisible();
-  await capture(p, "downloads-done");
+    await expect(p.getByRole("row", { name: new RegExp(title) })).toContainText("Finished");
 });

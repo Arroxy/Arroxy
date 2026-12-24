@@ -170,13 +170,13 @@
 //                         made-up sign-in in its Explore; answers the
 //                         import's question with everything, waits until
 //                         all of it is here, starts the app again with its
-//                         window and reads there that Done lists the
-//                         finished downloads, Downloads the others paused
+//                         window and reads there that Downloads lists the
+//                         finished downloads, and the others paused,
 //                         and Sites the sign-in, and checks that the
 //                         folder is unchanged after the quit.  On the x64
 //                         Mac package, which runs emulated here, the
 //                         import's own count may leave the gone file out,
-//                         which the row says; Done must still name it.  With the
+//                         which the row says; Downloads must still name it.  With the
 //                         candidate's build recorded green; refuses once 4/<file> is
 //                         recorded, and while step 2 holds the machine.
 //                         Holds the machine, makes it fresh, installs and
@@ -1854,7 +1854,7 @@ const saidOfOld = (report: Report): ReadonlyArray<string> => {
         : `came: ${came.settings ?? 0} settings, ${came.profiles ?? 0} profiles${came.signInSource === true ? ", the sign-in source" : ""}${
             downloads === undefined
               ? ""
-              : `, ${downloads.finished} finished downloads (${downloads.missing} with no file${late ? ", which an emulated core's look at a file can miss; Done says the gone one's files are missing" : ""}) and ${downloads.unfinished} unfinished`
+              : `, ${downloads.finished} finished downloads (${downloads.missing} with no file${late ? ", which an emulated core's look at a file can miss; Downloads says the gone one's files are missing" : ""}) and ${downloads.unfinished} unfinished`
           }${signIns === undefined ? "" : `, sign-ins: ${signIns.map((x) => `${x.site} ${x.state}`).join(", ")}`}`,
     ...(behind !== undefined
       ? []

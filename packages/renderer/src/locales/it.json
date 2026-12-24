@@ -4,9 +4,7 @@
   },
   "nav": {
     "queue": "Download",
-    "done": "Completati",
     "needYou": "{count, plural, one {# ha bisogno di te} many {# hanno bisogno di te} other {# hanno bisogno di te}}",
-    "finished": "{count, plural, one {# download completato dall'ultima volta che hai guardato} many {# di download completati dall'ultima volta che hai guardato} other {# download completati dall'ultima volta che hai guardato}}",
     "counted": "{screen}, {count}",
     "profiles": "Profili",
     "signIns": "Siti",
@@ -173,7 +171,7 @@
     "inTheApp": "Solo nell'app Arroxy su quel computer",
     "downloadsComing": "Trasferimento dei tuoi download…",
     "downloadsFailed": "Non è stato possibile trasferire i tuoi download: {reason}.",
-    "cameFinished": "{count, plural, one {# download completato è in Completati} many {# di download completati sono in Completati} other {# download completati sono in Completati}}",
+    "cameFinished": "{count, plural, one {# download completato è nella schermata Download} many {# di download completati sono nella schermata Download} other {# download completati sono nella schermata Download}}",
     "cameUnfinished": "{count, plural, one {# download non completato è in pausa: premi Riprendi per continuare} many {# di download non completati sono in pausa: premi Riprendi per continuare} other {# download non completati sono in pausa: premi Riprendi per continuare}}",
     "signInsComing": "Trasferimento dei tuoi accessi…",
     "signInsFailed": "Non è stato possibile trasferire i tuoi accessi: {reason}.",
@@ -344,7 +342,9 @@
     "filter": {
       "all": "Tutti",
       "needsYou": "Da gestire",
-      "inProgress": "In corso"
+      "inProgress": "In corso",
+      "finished": "Completati",
+      "cancelled": "Annullati"
     },
     "group": {
       "needsYou": "Da gestire",
@@ -352,13 +352,12 @@
       "inLine": "In coda",
       "paused": "In pausa"
     },
-    "toDone": "Vedi i download completati",
     "empty": {
       "all": "Incolla un link qui sopra per scaricarlo.",
-      "finished": "{count, plural, one {# download completato. Lo trovi in Completati.} many {# di download completati. Li trovi in Completati.} other {# download completati. Li trovi in Completati.}}",
       "pasted": "Premi Scarica per avviare ciò che hai incollato.",
       "find": "Nessun download trovato.",
-      "needsYou": "Nessun download richiede il tuo intervento."
+      "needsYou": "Nessun download richiede il tuo intervento.",
+      "chip": "Qui non ci sono download."
     },
     "selection": "Download selezionati",
     "selected": "{count, plural, one {# selezionato} many {# selezionati} other {# selezionati}}",
@@ -397,46 +396,82 @@
     "retryLeavesWhy": "“{why}” ({count}).",
     "retryLeavesRest": "{count, plural, one {Un altro: la sua riga dice perché.} many {Altri #: le loro righe dicono perché.} other {Altri #: le loro righe dicono perché.}}",
     "choose": "Scegli",
-    "seeWhy": "Vedi perché"
+    "seeWhy": "Vedi perché",
+    "filters": "Filtri",
+    "filterSite": "Sito",
+    "filterKind": "Tipo",
+    "filterEnded": "Data di fine",
+    "takeOff": "Rimuovi il filtro {name}",
+    "hidden": "{count, plural, one {Questo filtro nasconde # contenuto da gestire} many {Questo filtro nasconde # di contenuti da gestire} other {Questo filtro nasconde # contenuti da gestire}}",
+    "view": "Mostra come",
+    "viewAs": {
+      "cards": "Riquadri",
+      "table": "Tabella"
+    },
+    "tableHint": {
+      "lead": "C'è spazio per la tabella.",
+      "text": "Mostra più download alla volta, con dimensione, velocità e cartella.",
+      "try": "Prova la tabella",
+      "close": "Non mostrare più"
+    },
+    "sortFinished": "Ordine dei download completati",
+    "more": "Altro",
+    "clearFinished": "Rimuovi i completati…",
+    "clearAll": "Tutti i download completati e annullati.",
+    "unread": "Più in basso ci sono altri download completati che non sono selezionati. Scorri verso il basso per caricarli.",
+    "showAll": "Mostra tutto",
+    "finishedPart": "Completati e annullati"
+  },
+  "table": {
+    "columns": "Colonne",
+    "reset": "Ripristina colonne",
+    "headKeys": "Alt con un tasto freccia sposta la colonna, Maiusc con un tasto freccia la ridimensiona",
+    "name": "Nome",
+    "type": "Tipo",
+    "status": "Stato",
+    "size": "Dimensione",
+    "speed": "Velocità",
+    "left": "Tempo rimanente",
+    "channel": "Canale",
+    "site": "Sito",
+    "quality": "Qualità",
+    "added": "Aggiunto il",
+    "ended": "Completato il",
+    "folder": "Cartella",
+    "is": {
+      "finished": "Completato",
+      "cancelled": "Annullato"
+    }
   },
   "done": {
-    "label": "Completati",
     "result": {
       "not_found": "File mancanti",
       "offline": "Unità non connessa",
       "deleted": "File rimossi"
     },
-    "find": "Cerca in Completati",
-    "findLabel": "Cerca in Completati per titolo o link",
-    "filterUnit": "{count, plural, one {download} many {download} other {download}}",
-    "filter": {
-      "all": "Tutti",
-      "done": "Riusciti",
-      "cancelled": "Annullati"
-    },
-    "spanLabel": "Terminati",
+    "filterUnit": "{count, plural, one {contenuto} many {di contenuti} other {contenuti}}",
     "span": {
       "any": "Qualsiasi data",
       "today": "Oggi",
       "week": "Ultimi 7 giorni",
       "month": "Ultimi 30 giorni"
     },
-    "sortLabel": "Ordina per",
     "sort": {
       "ended": "Prima i più recenti",
       "ended_oldest": "Prima i più vecchi",
       "largest": "Prima i più grandi",
-      "name": "Nome"
+      "smallest": "Prima i più piccoli",
+      "name": "Nome",
+      "name_back": "Nome, dalla Z alla A",
+      "added": "Prima gli ultimi aggiunti",
+      "added_oldest": "Prima quelli aggiunti da più tempo"
     },
     "today": "Oggi",
     "yesterday": "Ieri",
     "images": "{count, plural, one {# immagine} many {# di immagini} other {# immagini}} · {size}",
-    "clear": "Cancella…",
-    "clearHint": "Rimuovi da Completati ciò che è visualizzato. I file restano.",
     "clearWhat": "Solo quelli visualizzati: {what}.",
-    "clearAll": "Tutto in Completati.",
     "scope": {
-      "done": "riusciti",
+      "done": "completati",
       "cancelled": "annullati",
       "today": "terminati oggi",
       "week": "terminati negli ultimi 7 giorni",
@@ -444,32 +479,11 @@
       "text": "corrispondenti a “{text}”",
       "site": "da {site}"
     },
-    "showAll": "Mostra tutto in Completati",
     "empty": {
-      "none": "Qui compaiono i download completati e annullati.",
-      "find": "Nessun elemento trovato in Completati.",
       "refused": "Questo motore non può elencare i download completati. Aggiorna Arroxy dove è in esecuzione il motore."
     },
-    "browse": "Sfoglia per sito",
-    "pathLabel": "Navigazione",
-    "sites": "Siti",
-    "leave": "Torna a tutti i download",
-    "findSites": "Cerca siti",
-    "findSitesLabel": "Cerca siti per nome",
-    "findIn": "Cerca in {site}",
-    "findInLabel": "Cerca download da {site}",
-    "recent": "Recenti",
-    "openSite": "Apri {site}",
-    "sitesHead": "{count, plural, one {# sito} many {# di siti} other {# siti}}, prima quelli con più download",
-    "sitesFound": "{shown, number} di {count, plural, one {# sito} many {# di siti} other {# siti}}",
-    "noSite": "Nessun sito corrisponde a “{text}”.",
-    "noSites": "Niente in Completati da sfogliare per sito.",
-    "siteLine": "{count, plural, one {# download} many {# di download} other {# download}} · ultimo: {when}",
-    "siteCount": "{count, plural, one {# download} many {# di download} other {# download}}",
-    "latestOn": "{day}, {time}",
     "footer": "Scorri per vedere altri download · {count, number} in totale",
-    "footerAll": "{count, number} in totale",
-    "goDownloads": "Vai a Download"
+    "footerAll": "{count, number} in totale"
   },
   "task": {
     "progress": "Avanzamento",
@@ -763,6 +777,7 @@
     "answered": "Opzione salvata",
     "entriesAdded": "{count, plural, one {# contenuto aggiunto} many {# di contenuti aggiunti} other {# contenuti aggiunti}}",
     "retrying": "{count, plural, one {Nuovo tentativo per # download} many {Nuovo tentativo per # di download} other {Nuovo tentativo per # download}}",
+    "stayed": "{count, plural, one {# download è cambiato nel frattempo, quindi resta nell'elenco} many {# di download sono cambiati nel frattempo, quindi restano nell'elenco} other {# download sono cambiati nel frattempo, quindi restano nell'elenco}}",
     "signedIn": "Accesso a {site} effettuato",
     "profileSaved": "Profilo salvato",
     "addedPaused": "{count, plural, one {# download aggiunto, in pausa} many {# di download aggiunti, in pausa} other {# download aggiunti, in pausa}}",
@@ -773,6 +788,8 @@
     "notSaved": "Non salvato",
     "notSavedMany": "Non salvato per {count, plural, one {# download} many {# di download} other {# download}}",
     "notOpened": "Non aperto",
+    "notTrashed": "Alcuni file sono rimasti dov'erano",
+    "noFiles": "Qui non ci sono file da spostare nel cestino",
     "addUnknown": "Arroxy non è riuscito a capire se questi link sono stati aggiunti. Controlla i tuoi download prima di aggiungerli di nuovo.",
     "profileGone": "Il profilo che hai scelto è stato rimosso. Scegline un altro."
   },
@@ -1234,7 +1251,18 @@
     "remove": {
       "title": "{count, plural, one {Rimuovere # download dall'elenco?} many {Rimuovere # di download dall'elenco?} other {Rimuovere # download dall'elenco?}}",
       "body": "{count, plural, one {I suoi file restano dove sono.} many {I loro file restano dove sono.} other {I loro file restano dove sono.}}",
-      "bodyFailed": "{count, plural, one {I suoi file incompleti vengono eliminati.} many {I file incompleti dei download non riusciti vengono eliminati. I file completati restano dove sono.} other {I file incompleti dei download non riusciti vengono eliminati. I file completati restano dove sono.}}"
+      "bodyFailed": "{count, plural, one {I suoi file incompleti vengono eliminati.} many {I file incompleti dei download non riusciti vengono eliminati. I file completati restano dove sono.} other {I file incompleti dei download non riusciti vengono eliminati. I file completati restano dove sono.}}",
+      "failed": "{count, plural, one {# di questi non è riuscito.} many {# di questi non sono riusciti.} other {# di questi non sono riusciti.}}"
+    },
+    "trash": {
+      "title": "{count, plural, one {Spostare i file di questo download nel cestino?} many {Spostare i file di # di download nel cestino?} other {Spostare i file di # download nel cestino?}}",
+      "body": "I download restano nell'elenco."
+    },
+    "forGood": {
+      "title": "{count, plural, one {Eliminare definitivamente questo file?} many {Eliminare definitivamente # di file?} other {Eliminare definitivamente questi # file?}}",
+      "body": "{count, plural, one {Questo file non può essere spostato nel cestino, quindi non potrà essere recuperato.} many {Questi file non possono essere spostati nel cestino, quindi non potranno essere recuperati.} other {Questi file non possono essere spostati nel cestino, quindi non potranno essere recuperati.}}",
+      "moved": "{count, plural, one {I file di # download sono stati spostati nel cestino.} many {I file di # di download sono stati spostati nel cestino.} other {I file di # download sono stati spostati nel cestino.}}",
+      "more": "{count, plural, one {e # altro} many {e altri #} other {e altri #}}"
     },
     "never": "Non chiedere più",
     "neverHint": "Puoi riattivare la domanda in Impostazioni › Questo computer."
@@ -1563,7 +1591,7 @@
       "removeKey": "Prima di rimuovere un download dall'elenco con il tasto Canc",
       "removeKeyHint": "I suoi file restano dove sono.",
       "removeSeveral": "Prima di rimuovere più download dall'elenco",
-      "removeSeveralHint": "I loro file restano dove sono. “Cancella” in Completati chiede sempre conferma.",
+      "removeSeveralHint": "I loro file restano dove sono. “Rimuovi i completati…” chiede sempre conferma.",
       "vote": "Prima di inviare un voto",
       "voteHint": "Per una funzione in arrivo o per Arroxy nella tua lingua.",
       "all": "Riattiva tutte le domande",

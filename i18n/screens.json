@@ -2,12 +2,7 @@
   "Downloads": {
     "label": "renderer:nav.queue",
     "everyday": true,
-    "names": ["renderer:queue.label", "renderer:done.goDownloads"]
-  },
-  "Done": {
-    "label": "renderer:nav.done",
-    "everyday": true,
-    "names": ["renderer:done.label", "renderer:done.find", "renderer:done.findLabel"]
+    "names": ["renderer:queue.label"]
   },
   "Profiles": {
     "label": "renderer:nav.profiles",

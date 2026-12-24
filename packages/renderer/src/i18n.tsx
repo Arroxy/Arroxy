@@ -29,6 +29,7 @@ import {
   formatRelative,
   formatDateTime,
   formatDay,
+  formatDayTime,
   formatTime,
 } from "./lib/format";
 import { actionLabel, i18n, paramWords, withProfiles } from "./lib/i18n";
@@ -121,6 +122,8 @@ export function useText() {
     dateTime: (iso: string) => formatDateTime(lang, iso),
     /** The day alone, such as "Nov 14", where the day with the time has no room. */
     day: (iso: string) => formatDay(lang, iso, now),
+    /** The day with the time as short as a table's cell has room for, such as "Nov 14, 3:14 PM". */
+    dayTime: (iso: string) => formatDayTime(lang, iso, now),
     percent: (r: number) => formatPercent(lang, r),
     number: (n: number) => formatNumber(lang, n),
   };

@@ -147,7 +147,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
   </picture>
   </p>
 
-- **Change what you already downloaded.** The **…** menu of a finished video or song in **Done** has **Trim**, **Extract audio** and **Convert** (a video to H.264, H.265 or AV1), which make a copy beside the file. It can also even out the loudness, change the container, such as from MKV to MP4, or cut the sponsors out of a YouTube video; each of these changes the file itself, and the old one goes to the Recycle Bin or the trash.
+- **Change what you already downloaded.** The **…** menu of a finished video or song in **Downloads** has **Trim**, **Extract audio** and **Convert** (a video to H.264, H.265 or AV1), which make a copy beside the file. It can also even out the loudness, change the container, such as from MKV to MP4, or cut the sponsors out of a YouTube video; each of these changes the file itself, and the old one goes to the Recycle Bin or the trash.
 
   In a terminal, `arroxy result list` shows your files, and this makes a one-minute copy of one: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
 
@@ -227,7 +227,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 
 - **Downloads that wait and go on by themselves**: when the connection comes back, or when a video not out yet is released.
 - **Split a download into chapters**, each its own numbered file, and keep the whole one too if you want.
-- **Done, by site**: browse what you downloaded by the site it came from, and download any of it again.
+- **Everything in one list**: what's running, what needs you and what's finished, by day, in **Downloads**. Filter it by site, kind or time, or see it as a table in a wide window.
 - **Your own tools**: use your own yt-dlp, gallery-dl or FFmpeg instead of the ones Arroxy sets up.
 
   <p>
@@ -348,7 +348,9 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 <summary><strong>⏯ Downloads and control</strong></summary>
 
 - Pause, resume, start now, put back in line, retry and cancel; or pause all downloads at once.
-- Select several and act on them together; find downloads, and show all, those that need you or those in progress.
+- Search your downloads, and show them all or only those that need you, are in progress, finished or were cancelled; filter by site, by kind, or by when they ended.
+- Cards, or a table in a wide window: pick its columns, move and resize them, and sort by size, name or date.
+- Select several downloads and act on them together.
 - Add without starting.
 - Each download's details: its files, its choices (change them while it waits) and its steps.
 - How long is left, for each download and for all of them together.
@@ -361,10 +363,11 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 </details>
 
 <details>
-<summary><strong>✅ Done</strong></summary>
+<summary><strong>✅ Finished downloads</strong></summary>
 
-- Search what finished, sort it by newest, oldest, largest or name, and see today's or the last 7 or 30 days'.
-- Show in folder, open, copy the path or the link, open it at the site, or move its files to the Recycle Bin or the trash.
+- They stay in **Downloads**, under the day they ended.
+- See today's or the last 7 or 30 days', and sort them by newest, oldest, largest or name.
+- Show in folder, open, copy the path or the link, open it at the site, download it again, or move its files to the Recycle Bin or the trash.
 - Trim, convert or change a finished file from its **…** menu.
 - Finished downloads can leave the list after 5 seconds; their files stay.
 
@@ -508,7 +511,7 @@ For a second opinion, upload the file to [VirusTotal](https://www.virustotal.com
 
 ## <a id="use"></a>🚀 Use it
 
-In the app, paste a link into the box on Downloads and press Enter. Arroxy shows the download in the queue, asks if it needs a decision, and moves it to Done when it is finished.
+In the app, paste a link into the box on Downloads and press Enter. Arroxy shows the download in the queue, asks if it needs a decision, and keeps it there when it is finished, under the day it ended.
 
 <p>
 <picture>

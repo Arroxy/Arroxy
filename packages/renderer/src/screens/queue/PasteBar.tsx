@@ -613,7 +613,7 @@ export function LinkField({
       ref={ref}
       aria-label={x.t("add.label")}
       dir="auto"
-      className="max-h-[calc(3lh+0.5rem)] min-h-0 resize-none rounded-none border-0 bg-transparent px-0 py-1 text-md leading-[calc(4/3)] break-all shadow-none placeholder:indent-0.5 focus-visible:ring-0 dark:bg-transparent"
+      className="max-h-[calc(3lh+0.5rem)] min-h-0 resize-none rounded-none border-0 bg-transparent px-0 py-1 text-md leading-[calc(4/3)] break-all placeholder:break-normal shadow-none placeholder:indent-0.5 focus-visible:ring-0 dark:bg-transparent"
       {...props}
     />
   );

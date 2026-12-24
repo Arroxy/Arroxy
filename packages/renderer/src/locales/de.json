@@ -4,9 +4,7 @@
   },
   "nav": {
     "queue": "Downloads",
-    "done": "Erledigt",
     "needYou": "{count, plural, one {# wartet auf Sie} other {# warten auf Sie}}",
-    "finished": "{count, plural, one {# Download seit Ihrem letzten Besuch abgeschlossen} other {# Downloads seit Ihrem letzten Besuch abgeschlossen}}",
     "counted": "{screen}, {count}",
     "profiles": "Profile",
     "signIns": "Websites",
@@ -173,7 +171,7 @@
     "inTheApp": "Nur in der Arroxy-App auf dem betreffenden Computer",
     "downloadsComing": "Ihre Downloads werden übernommen …",
     "downloadsFailed": "Ihre Downloads konnten nicht übernommen werden: {reason}.",
-    "cameFinished": "{count, plural, one {# abgeschlossener Download ist in „Erledigt“} other {# abgeschlossene Downloads sind in „Erledigt“}}",
+    "cameFinished": "{count, plural, one {# abgeschlossener Download befindet sich unter „Downloads“} other {# abgeschlossene Downloads befinden sich unter „Downloads“}}",
     "cameUnfinished": "{count, plural, one {# nicht abgeschlossener Download ist pausiert: Mit „Fortsetzen“ geht es weiter} other {# nicht abgeschlossene Downloads sind pausiert: Mit „Fortsetzen“ geht es weiter}}",
     "signInsComing": "Ihre Anmeldungen werden übernommen …",
     "signInsFailed": "Ihre Anmeldungen konnten nicht übernommen werden: {reason}.",
@@ -344,7 +342,9 @@
     "filter": {
       "all": "Alle",
       "needsYou": "Wartet auf Sie",
-      "inProgress": "In Bearbeitung"
+      "inProgress": "In Bearbeitung",
+      "finished": "Abgeschlossen",
+      "cancelled": "Abgebrochen"
     },
     "group": {
       "needsYou": "Wartet auf Sie",
@@ -352,13 +352,12 @@
       "inLine": "Wartend",
       "paused": "Pausiert"
     },
-    "toDone": "Fertige Downloads ansehen",
     "empty": {
       "all": "Fügen Sie oben einen Link ein, um ihn herunterzuladen.",
-      "finished": "{count, plural, one {# Download abgeschlossen. Er befindet sich unter „Erledigt“.} other {# Downloads abgeschlossen. Sie befinden sich unter „Erledigt“.}}",
       "pasted": "Klicken Sie auf „Herunterladen“, um den Download der eingefügten Links zu starten.",
       "find": "Kein passender Download.",
-      "needsYou": "Kein Download benötigt Ihre Aufmerksamkeit."
+      "needsYou": "Kein Download benötigt Ihre Aufmerksamkeit.",
+      "chip": "Hier gibt es keine Downloads."
     },
     "selection": "Ausgewählte Downloads",
     "selected": "{count, plural, one {# ausgewählt} other {# ausgewählt}}",
@@ -397,44 +396,80 @@
     "retryLeavesWhy": "„{why}“ ({count}).",
     "retryLeavesRest": "{count, plural, one {Ein weiterer: Den Grund nennt seine Zeile.} other {# weitere: Den Grund nennen ihre Zeilen.}}",
     "choose": "Auswählen",
-    "seeWhy": "Grund anzeigen"
+    "seeWhy": "Grund anzeigen",
+    "filters": "Filter",
+    "filterSite": "Website",
+    "filterKind": "Typ",
+    "filterEnded": "Beendet",
+    "takeOff": "Filter „{name}“ entfernen",
+    "hidden": "{count, plural, one {Dieser Filter blendet # Element aus, das Ihre Aufmerksamkeit erfordert} other {Dieser Filter blendet # Elemente aus, die Ihre Aufmerksamkeit erfordern}}",
+    "view": "Ansicht",
+    "viewAs": {
+      "cards": "Karten",
+      "table": "Tabelle"
+    },
+    "tableHint": {
+      "lead": "Im Fenster ist genug Platz für die Tabelle.",
+      "text": "Sie zeigt mehr Downloads auf einmal, mit Größe, Geschwindigkeit und Ordner.",
+      "try": "Tabelle ausprobieren",
+      "close": "Nicht mehr anzeigen"
+    },
+    "sortFinished": "Reihenfolge abgeschlossener Downloads",
+    "more": "Weitere Aktionen",
+    "clearFinished": "Abgeschlossene entfernen…",
+    "clearAll": "Alle abgeschlossenen und abgebrochenen Downloads.",
+    "unread": "Weiter unten gibt es abgeschlossene Downloads, die nicht ausgewählt sind. Scrollen Sie nach unten, um sie zu laden.",
+    "showAll": "Alle anzeigen",
+    "finishedPart": "Abgeschlossen und abgebrochen"
+  },
+  "table": {
+    "columns": "Spalten",
+    "reset": "Spalten zurücksetzen",
+    "headKeys": "Alt mit einer Pfeiltaste verschiebt die Spalte, Umschalt mit einer Pfeiltaste ändert ihre Breite",
+    "name": "Name",
+    "type": "Typ",
+    "status": "Status",
+    "size": "Größe",
+    "speed": "Geschwindigkeit",
+    "left": "Restzeit",
+    "channel": "Kanal",
+    "site": "Website",
+    "quality": "Qualität",
+    "added": "Hinzugefügt am",
+    "ended": "Abgeschlossen am",
+    "folder": "Ordner",
+    "is": {
+      "finished": "Abgeschlossen",
+      "cancelled": "Abgebrochen"
+    }
   },
   "done": {
-    "label": "Erledigt",
     "result": {
       "not_found": "Dateien fehlen",
       "offline": "Laufwerk nicht verbunden",
       "deleted": "Dateien entfernt"
     },
-    "find": "In „Erledigt“ suchen",
-    "findLabel": "„Erledigt“ nach Titel oder Link durchsuchen",
-    "filterUnit": "{count, plural, one {Download} other {Downloads}}",
-    "filter": {
-      "all": "Alle",
-      "done": "Abgeschlossen",
-      "cancelled": "Abgebrochen"
-    },
-    "spanLabel": "Beendet",
+    "filterUnit": "{count, plural, one {Element} other {Elemente}}",
     "span": {
       "any": "Beliebiger Zeitraum",
       "today": "Heute",
       "week": "Letzte 7 Tage",
       "month": "Letzte 30 Tage"
     },
-    "sortLabel": "Sortieren nach",
     "sort": {
       "ended": "Neueste zuerst",
       "ended_oldest": "Älteste zuerst",
       "largest": "Größte zuerst",
-      "name": "Name"
+      "smallest": "Kleinste zuerst",
+      "name": "Name",
+      "name_back": "Name, Z bis A",
+      "added": "Hinzugefügt, neueste zuerst",
+      "added_oldest": "Hinzugefügt, älteste zuerst"
     },
     "today": "Heute",
     "yesterday": "Gestern",
     "images": "{count, plural, one {# Bild} other {# Bilder}} · {size}",
-    "clear": "Leeren…",
-    "clearHint": "Entfernt die angezeigten Einträge aus „Erledigt“. Die Dateien bleiben erhalten.",
     "clearWhat": "Nur die angezeigten Einträge: {what}.",
-    "clearAll": "Alles in „Erledigt“.",
     "scope": {
       "done": "abgeschlossen",
       "cancelled": "abgebrochen",
@@ -444,32 +479,11 @@
       "text": "passend zu „{text}“",
       "site": "von {site}"
     },
-    "showAll": "Alles in „Erledigt“ anzeigen",
     "empty": {
-      "none": "Abgeschlossene und abgebrochene Downloads werden hier angezeigt.",
-      "find": "Kein Eintrag in „Erledigt“ passt dazu.",
       "refused": "Dieser Kern kann keine abgeschlossenen Downloads auflisten. Aktualisieren Sie Arroxy dort, wo der Kern läuft."
     },
-    "browse": "Nach Website anzeigen",
-    "pathLabel": "Aktuelle Ansicht",
-    "sites": "Websites",
-    "leave": "Zurück zu allen Downloads",
-    "findSites": "Websites durchsuchen",
-    "findSitesLabel": "Websites nach Namen suchen",
-    "findIn": "{site} durchsuchen",
-    "findInLabel": "Downloads von {site} durchsuchen",
-    "recent": "Zuletzt geöffnet",
-    "openSite": "{site} öffnen",
-    "sitesHead": "{count, plural, one {# Website} other {# Websites}}, meiste Downloads zuerst",
-    "sitesFound": "{shown, number} von {count, plural, one {# Website} other {# Websites}}",
-    "noSite": "Keine Website passt zu „{text}“.",
-    "noSites": "In „Erledigt“ gibt es nichts, das sich nach Website anzeigen lässt.",
-    "siteLine": "{count, plural, one {# Download} other {# Downloads}} · zuletzt {when}",
-    "siteCount": "{count, plural, one {# Download} other {# Downloads}}",
-    "latestOn": "{day}, {time}",
     "footer": "Weitere Downloads erscheinen beim Scrollen · insgesamt {count, number}",
-    "footerAll": "Insgesamt {count, number}",
-    "goDownloads": "„Downloads“ öffnen"
+    "footerAll": "Insgesamt {count, number}"
   },
   "task": {
     "progress": "Fortschritt",
@@ -763,6 +777,7 @@
     "answered": "Option gespeichert",
     "entriesAdded": "{count, plural, one {# Element hinzugefügt} other {# Elemente hinzugefügt}}",
     "retrying": "{count, plural, one {# Download wird wiederholt} other {# Downloads werden wiederholt}}",
+    "stayed": "{count, plural, one {# Download hat sich inzwischen geändert und bleibt daher in der Liste} other {# Downloads haben sich inzwischen geändert und bleiben daher in der Liste}}",
     "signedIn": "Bei {site} angemeldet",
     "profileSaved": "Profil gespeichert",
     "addedPaused": "{count, plural, one {# Download hinzugefügt, pausiert} other {# Downloads hinzugefügt, pausiert}}",
@@ -773,6 +788,8 @@
     "notSaved": "Nicht gespeichert",
     "notSavedMany": "{count, plural, one {# Download} other {# Downloads}} nicht gespeichert",
     "notOpened": "Nicht geöffnet",
+    "notTrashed": "Einige Dateien sind noch da",
+    "noFiles": "Hier gibt es keine Dateien für den Papierkorb",
     "addUnknown": "Arroxy konnte nicht feststellen, ob diese Links hinzugefügt wurden. Prüfen Sie Ihre Downloads, bevor Sie sie erneut hinzufügen.",
     "profileGone": "Das ausgewählte Profil wurde entfernt. Wählen Sie ein anderes aus."
   },
@@ -1234,7 +1251,18 @@
     "remove": {
       "title": "{count, plural, one {# Download aus der Liste entfernen?} other {# Downloads aus der Liste entfernen?}}",
       "body": "{count, plural, one {Die Dateien bleiben, wo sie sind.} other {Die Dateien bleiben, wo sie sind.}}",
-      "bodyFailed": "{count, plural, one {Die unvollständigen Dateien werden gelöscht.} other {Unvollständige Dateien fehlgeschlagener Downloads werden gelöscht. Fertige Dateien bleiben, wo sie sind.}}"
+      "bodyFailed": "{count, plural, one {Die unvollständigen Dateien werden gelöscht.} other {Unvollständige Dateien fehlgeschlagener Downloads werden gelöscht. Fertige Dateien bleiben, wo sie sind.}}",
+      "failed": "{count, plural, one {# davon ist fehlgeschlagen.} other {# davon sind fehlgeschlagen.}}"
+    },
+    "trash": {
+      "title": "{count, plural, one {Die Dateien dieses Downloads in den Papierkorb verschieben?} other {Die Dateien von # Downloads in den Papierkorb verschieben?}}",
+      "body": "Die Downloads bleiben in der Liste."
+    },
+    "forGood": {
+      "title": "{count, plural, one {Diese Datei endgültig löschen?} other {Diese # Dateien endgültig löschen?}}",
+      "body": "{count, plural, one {Diese Datei kann nicht in den Papierkorb verschoben werden und lässt sich daher nicht wiederherstellen.} other {Diese Dateien können nicht in den Papierkorb verschoben werden und lassen sich daher nicht wiederherstellen.}}",
+      "moved": "{count, plural, one {Die Dateien von # Download wurden in den Papierkorb verschoben.} other {Die Dateien von # Downloads wurden in den Papierkorb verschoben.}}",
+      "more": "{count, plural, one {und # weitere} other {und # weitere}}"
     },
     "never": "Nicht mehr fragen",
     "neverHint": "Die Frage lässt sich unter „Einstellungen › Dieser Computer“ wieder aktivieren."
@@ -1563,7 +1591,7 @@
       "removeKey": "Vor dem Entfernen eines Downloads aus der Liste mit der Entf-Taste",
       "removeKeyHint": "Die Dateien bleiben, wo sie sind.",
       "removeSeveral": "Vor dem Entfernen mehrerer Downloads aus der Liste",
-      "removeSeveralHint": "Die Dateien bleiben, wo sie sind. „Leeren“ unter „Erledigt“ fragt immer nach.",
+      "removeSeveralHint": "Die Dateien bleiben, wo sie sind. „Abgeschlossene entfernen…“ fragt immer nach.",
       "vote": "Vor dem Senden einer Stimme",
       "voteHint": "Für eine geplante Funktion oder für Arroxy in Ihrer Sprache.",
       "all": "Alle Fragen wieder aktivieren",

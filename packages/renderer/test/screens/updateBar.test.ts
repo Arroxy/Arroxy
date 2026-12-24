@@ -1,7 +1,7 @@
 // The offered update on every screen (DESIGN.md, An update shows twice): the
 // bar, which the core's notice shows and its Dismiss ends for that version,
 // and the sidebar's item, on a real core that offers one.
-// Shows: agents, done, explore, nav, profiles, queue, settings, signins.
+// Shows: agents, explore, nav, profiles, queue, settings, signins.
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
 import { journey } from "./journey.ts";

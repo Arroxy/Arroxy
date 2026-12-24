@@ -23,6 +23,7 @@ export function FindBox({
   label,
   className,
   cover,
+  short = false,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -35,6 +36,8 @@ export function FindBox({
    * over a top row, `--clear-start` and `--clear-end` added (index.css).
    */
   cover: string;
+  /** In little room its keys aren't shown, so its words have the box to themselves. */
+  short?: boolean;
 }) {
   const x = useText();
   const [open, setOpen] = useState(false);
@@ -84,7 +87,8 @@ export function FindBox({
             aria-label={filtered ?? label}
             aria-keyshortcuts="Control+F Meta+F"
             className={cn(
-              "h-8 w-full ps-7 pe-10 @max-lg/bar:pe-2",
+              "h-8 w-full ps-7 @max-lg/bar:pe-2",
+              short ? "pe-2" : "pe-10",
               !open &&
                 "@max-lg/bar:cursor-pointer @max-lg/bar:px-0 @max-lg/bar:text-transparent @max-lg/bar:placeholder:text-transparent",
             )}
@@ -95,7 +99,10 @@ export function FindBox({
       </Hinted>
       {value === "" ? (
         <span
-          className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground @max-lg/bar:hidden"
+          className={cn(
+            "pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground @max-lg/bar:hidden",
+            short && "hidden",
+          )}
           aria-hidden
         >
           <span dir="ltr">{keysText(keysOf("find"))}</span>

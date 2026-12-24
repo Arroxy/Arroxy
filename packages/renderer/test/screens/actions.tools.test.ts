@@ -113,9 +113,8 @@ const open = async (folder: string) => {
 };
 
 const doneRows = (page: Page) =>
-  page.getByRole("grid", { name: "Done" }).getByRole("row").filter({ hasText: TITLE });
+  page.getByRole("grid", { name: "Downloads" }).getByRole("row").filter({ hasText: TITLE });
 async function menuOf(page: Page) {
-  await page.getByRole("navigation").getByRole("button", { name: /^Done/ }).click();
   await expect(doneRows(page)).toHaveCount(1);
   await doneRows(page)
     .getByRole("button", { name: /^More for/ })
@@ -146,7 +145,7 @@ test("a finished video's menu lists its copies, then what changes this file, and
   await a11y("Change container to MKV");
 });
 
-test("Trim offers a finished video's chapters and puts a copy of one in Done", async () => {
+test("Trim offers a finished video's chapters and puts a copy of one beside it in Downloads", async () => {
   const { page, a11y } = await journey(browser, { name: "actions-tools-trim", open });
   // The file's two chapters, the second kept.
   await (await menuOf(page)).getByRole("menuitem", { name: "Trim" }).click();
@@ -158,6 +157,5 @@ test("Trim offers a finished video's chapters and puts a copy of one in Done", a
   await expect(part.getByRole("status")).toHaveText(/^Chapter “Outro”/);
   await a11y("Trim of a chapter");
   await pane.getByRole("button", { name: "Make copy" }).click();
-  await page.getByRole("navigation").getByRole("button", { name: /^Done/ }).click();
   await expect(doneRows(page)).toHaveCount(2);
 });

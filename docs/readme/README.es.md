@@ -1,4 +1,4 @@
-<!-- Translated from README.md at ee927de28653e6078708b16e8c3bf0fbe24e88e0. -->
+<!-- Translated from README.md at 00bfa868da418c39b5fd0c5bdab634e527f0f5ff. -->
 
 <div align="center">
 
@@ -119,7 +119,7 @@ Videos, música y más, de todos los sitios que figuran en las listas de [yt-dlp
   <img src="es/dolby-dark.webp" alt="Un concierto que pregunta qué audio descargar: pistas Opus, AAC, Dolby Digital Plus y Dolby Digital">
   </p>
 
-- **Modifica lo que ya descargaste.** En **Terminadas**, el menú **…** de un video o una canción tiene **Recortar**, **Extraer audio** y **Convertir** (un video a H.264, H.265 o AV1), que crean una copia junto al archivo. También permite igualar el volumen, cambiar el contenedor, por ejemplo de MKV a MP4, o quitar los segmentos de patrocinio de un video de YouTube; eso modifica el propio archivo, y el anterior va a la papelera (la Papelera de reciclaje en Windows).
+- **Modifica lo que ya descargaste.** En **Descargas**, el menú **…** de un video o una canción terminados tiene **Recortar**, **Extraer audio** y **Convertir** (un video a H.264, H.265 o AV1), que crean una copia junto al archivo. También permite igualar el volumen, cambiar el contenedor, por ejemplo de MKV a MP4, o quitar los segmentos de patrocinio de un video de YouTube; eso modifica el propio archivo, y el anterior va a la papelera (la Papelera de reciclaje en Windows).
 
   En una terminal, `arroxy result list` muestra tus archivos, y este comando crea una copia de un minuto de uno de ellos: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
 
@@ -181,7 +181,7 @@ Videos, música y más, de todos los sitios que figuran en las listas de [yt-dlp
 
 - **Descargas que esperan y siguen solas**: cuando vuelve la conexión o cuando se publica un video que aún no ha salido.
 - **Divide una descarga en capítulos**, cada uno en su propio archivo numerado, y conserva también el archivo completo si quieres.
-- **Terminadas, por sitio**: revisa lo que descargaste según el sitio de origen y vuelve a descargar lo que quieras.
+- **Todo en una sola lista**: lo que está en curso, lo que te necesita y lo que ya terminó, día por día, en **Descargas**. Fíltrala por sitio, tipo o fecha, o mírala como tabla en una ventana ancha.
 - **Tus propias herramientas**: usa tu propio yt-dlp, gallery-dl o FFmpeg en lugar de los que prepara Arroxy.
 
   <p>
@@ -299,7 +299,9 @@ Videos, música y más, de todos los sitios que figuran en las listas de [yt-dlp
 <summary><strong>⏯ Descargas y control</strong></summary>
 
 - Pausa, reanuda, empieza ahora, devuelve a la cola, reintenta y cancela; o pausa todas las descargas a la vez.
-- Selecciona varias y actúa sobre todas juntas; busca descargas y muestra todas, las que te necesitan o las que están en curso.
+- Busca entre tus descargas y muéstralas todas o solo las que te necesitan, las que están en curso, las terminadas o las canceladas; fíltralas por sitio, por tipo o por la fecha en que terminaron.
+- Tarjetas o, en una ventana ancha, una tabla: elige sus columnas, muévelas, cambia su ancho y ordena por tamaño, nombre o fecha.
+- Selecciona varias descargas y aplica una acción a todas a la vez.
 - Agrega sin iniciar.
 - Los detalles de cada descarga: sus archivos, sus opciones (puedes cambiarlas mientras espera) y sus pasos.
 - Cuánto tiempo falta, para cada descarga y para todas juntas.
@@ -312,10 +314,11 @@ Videos, música y más, de todos los sitios que figuran en las listas de [yt-dlp
 </details>
 
 <details>
-<summary><strong>✅ Terminadas</strong></summary>
+<summary><strong>✅ Descargas terminadas</strong></summary>
 
-- Busca entre lo que ya terminó, ordénalo por lo más reciente, lo más antiguo, lo más grande o por nombre, y mira lo de hoy o lo de los últimos 7 o 30 días.
-- Muestra en la carpeta, abre, copia la ruta o el enlace, abre en el sitio o mueve los archivos a la papelera (la Papelera de reciclaje en Windows).
+- Se quedan en **Descargas**, agrupadas por el día en que terminaron.
+- Mira las de hoy o las de los últimos 7 o 30 días, y ordénalas: primero las más recientes, las más antiguas o las más grandes, o por nombre.
+- Muestra en la carpeta, abre, copia la ruta o el enlace, abre en el sitio, descarga de nuevo o mueve los archivos a la papelera (la Papelera de reciclaje en Windows).
 - Desde el menú **…** de un archivo terminado puedes recortarlo, convertirlo o modificarlo.
 - Las descargas terminadas pueden salir de la lista a los 5 segundos; sus archivos se quedan.
 
@@ -459,7 +462,7 @@ Si quieres una segunda opinión, sube el archivo a [VirusTotal](https://www.viru
 
 ## <a id="use"></a>🚀 Cómo se usa
 
-En la aplicación, pega un enlace en el cuadro de Descargas y presiona Enter. Arroxy muestra la descarga en la cola, te pregunta si hace falta decidir algo y la pasa a Terminadas cuando acaba.
+En la aplicación, pega un enlace en el cuadro de Descargas y presiona Enter. Arroxy muestra la descarga en la cola, te pregunta si hace falta decidir algo y, una vez terminada, la deja en esa misma lista, en el día en que terminó.
 
 <p>
 <img src="es/downloads-dark.webp" alt="Descargas: el cuadro para pegar enlaces, una lista de reproducción que necesita que elijas opciones, otra de 60 videos con 14 terminados, dos descargas más en curso y dos en cola">

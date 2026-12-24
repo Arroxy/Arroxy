@@ -21,14 +21,14 @@ describe("the full screens run", () => {
     // coloured, and ` FAIL  <project>  <file> > <test>` in a CI job's log.
     const log = [
       " ✓ |screens| packages/renderer/test/screens/fonts.test.ts (5 tests) 4211ms",
-      " ❯ |screens| packages/renderer/test/screens/done.test.ts (14 tests | 1 failed) 61022ms",
-      " FAIL  |screens| packages/renderer/test/screens/done.test.ts > Clear… in Done, confirmed",
-      " FAIL  |screens| packages/renderer/test/screens/done.test.ts > another",
+      " ❯ |screens| packages/renderer/test/screens/finished.test.ts (14 tests | 1 failed) 61022ms",
+      " FAIL  |screens| packages/renderer/test/screens/finished.test.ts > Clear finished…, confirmed",
+      " FAIL  |screens| packages/renderer/test/screens/finished.test.ts > another",
       "\u001b[31m FAIL \u001b[39m |screens| packages/renderer/test/screens/queue.test.ts > a selection's bar",
       " FAIL  in process  scripts/land.test.ts > lands",
     ].join("\n");
     expect(failingFiles(log)).toEqual([
-      "packages/renderer/test/screens/done.test.ts",
+      "packages/renderer/test/screens/finished.test.ts",
       "packages/renderer/test/screens/queue.test.ts",
       "scripts/land.test.ts",
     ]);

@@ -62,6 +62,8 @@ import {
   useTellReport,
 } from "@/view/action";
 import { useAsked, useRunner } from "@/view/run";
+import { isOver } from "@/view/downloadRows";
+import { trashAction, useTrash, withFiles } from "@/view/trash";
 import { useDoubleClick } from "@/components/list-grid";
 import { unsavedBy, unsavedToast, useUnsavedText } from "@/view/refused";
 import { describedByHeld, heldWhy, heldWhyId, isHeld } from "@/view/held";
@@ -162,7 +164,9 @@ export function TaskDetails({
   };
   const runner = useRunner(ran);
   const offered = useAsked();
-  const reached = { tasks: [t, ...under] };
+  // A finished list's Remove leaves what under it failed or still goes.
+  const reached = { tasks: isOver(t) ? [t] : [t, ...under] };
+  const files = useTrash();
   const act = (a: Action) => {
     if (a.confirm) return void runner.run(a, undefined, reached);
     // Where the fix sits, which words what follows a sign-in fix done elsewhere.
@@ -331,7 +335,19 @@ export function TaskDetails({
             describedBy={describedByHeld(main)}
             quiet={!!main.deletes || fix !== undefined || siteWait !== undefined}
             moreLabel={x.t("pane.more")}
-            more={more(rest)}
+            more={[
+              ...more(rest),
+              ...(withFiles([t]).length > 0
+                ? [
+                    {
+                      key: "move_to_trash",
+                      label: label(trashAction),
+                      onClick: () => files.trash([t]),
+                      ends: true,
+                    },
+                  ]
+                : []),
+            ]}
           />
         ),
       }
@@ -456,7 +472,7 @@ export function TaskDetails({
     <Pane
       title={
         <span title={heading}>
-          <TaskTitle t={t} title={heading} />
+          <TaskTitle t={t} title={heading} whole />
         </span>
       }
       context={context ? <bdi>{context}</bdi> : by || length ? x.joined([by, length]) : undefined}
@@ -496,6 +512,7 @@ export function TaskDetails({
       actions={foot?.actions}
     >
       {runner.dialog}
+      {files.dialog}
       {/* Not drawn when it says nothing, so the body meets the header. */}
       <div className="flex flex-col gap-3 p-3 empty:hidden">
         {hold && !siteWait && cardSt !== st ? stateLine(st) : null}
