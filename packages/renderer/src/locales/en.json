@@ -378,6 +378,8 @@
     "listRowOf": "{count, plural, one {# {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}}} other {# {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}}}} · {status}",
     "moreFor": "More for {title}",
     "pauseThisOne": "Pause this one",
+    "startNowHint": "Ahead of the others in line",
+    "tryNowHint": "Without waiting for the next automatic try",
     "keepsPaused": "Keeps them paused when you resume",
     "resumeReaches": "{label} ({count, plural, one {# download} other {# downloads}})",
     "moreForList": "More for this list",

@@ -1899,7 +1899,7 @@ function RowMenu({
   label,
   link,
   named,
-  hints,
+  hints: own,
   keys,
   result,
 }: {
@@ -1921,6 +1921,11 @@ function RowMenu({
   const x = useText();
   const s = useStore();
   const text = useActionText();
+  // Start now beside Try now: each says which wait it ends.
+  const both = ["start_now", "try_now"].every((code) => actions.some((a) => a.code === code));
+  const hints: typeof own = both
+    ? { start_now: x.t("queue.startNowHint"), try_now: x.t("queue.tryNowHint"), ...own }
+    : own;
   const run = useRun();
   const copy = (to: string) =>
     void (navigator.clipboard?.writeText(to) ?? Promise.reject(new Error("No clipboard")))

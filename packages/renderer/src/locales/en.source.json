@@ -1384,6 +1384,14 @@
       "text": "Pause this one",
       "note": "Menu item that pauses just this one download, as opposed to a bulk pause for the whole list."
     },
+    "startNowHint": {
+      "text": "Ahead of the others in line",
+      "note": "Small line under the menu item Start now (or Start 40 now), shown only where Try now is in the same menu: these downloads go before the others that wait their turn, once nothing else holds them."
+    },
+    "tryNowHint": {
+      "text": "Without waiting for the next automatic try",
+      "note": "Small line under the menu item Try now (or Try 40 now), shown only where Start now is in the same menu: downloads that wait until a set time, because a site was unreachable or asked to slow down, are tried at once."
+    },
     "keepsPaused": {
       "text": "Keeps them paused when you resume",
       "note": "Small line under the Pause item in the menu of a list whose downloads are already paused because they were added without starting: pausing them this way keeps them paused when the person later presses Resume for the downloads added together."
