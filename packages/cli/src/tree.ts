@@ -654,7 +654,7 @@ const commandText = (
       ...n.paramFlagsOf(code).words(given(keys)).flat(),
       ...(from === undefined ? [] : ["--from", from]),
     ]) +
-    (takesLink ? " <link>" : "") +
+    (takesLink ? ' "<link>"' : "") +
     asks.map((need) => ` --${need} <${need}>`).join("")
   );
 };

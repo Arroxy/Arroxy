@@ -191,7 +191,7 @@ const sayStopped = (
             waiting: true,
             why: stoppedText(w.code("hold", hold), hold),
           }),
-          `  ${say("follow.getNewLink", { command: `arroxy task new-link ${id} <new link>` })}`,
+          `  ${say("follow.getNewLink", { command: `arroxy task new-link ${id} "<new link>"` })}`,
         ].join("\n"),
       );
     }
@@ -231,7 +231,7 @@ export const waitText = (wait: Wait, w: Wording) => {
     );
     if (stopped !== undefined) {
       lines.push(
-        `  ${say("follow.getNewLink", { command: `arroxy task new-link ${t.ref.id} <new link>` })}`,
+        `  ${say("follow.getNewLink", { command: `arroxy task new-link ${t.ref.id} "<new link>"` })}`,
       );
       continue;
     }
