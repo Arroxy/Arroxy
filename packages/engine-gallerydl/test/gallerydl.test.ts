@@ -142,8 +142,8 @@ describe("errors", () => {
       "AbortExtraction",
       "https://www.tiktok.com/@a/video/1: Requested post not available",
       {
-        code: "post_not_available",
-        class: unreadable,
+        code: "restricted_here",
+        class: { _tag: "downloader", why: "turned_away" },
         raw: "AbortExtraction: https://www.tiktok.com/@a/video/1: Requested post not available",
       },
     ],

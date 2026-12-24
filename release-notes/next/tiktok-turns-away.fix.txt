@@ -1,0 +1,1 @@
+When TikTok won't show a post on your network, Arroxy now says TikTok didn't let it in and to try another network or VPN location, and tries again by itself, instead of waiting for a yt-dlp update that wouldn't help. If your TikTok account can't see the post either, the download fails and says so.

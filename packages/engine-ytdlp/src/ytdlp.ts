@@ -232,6 +232,18 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     code: "restricted_here",
     outcome: final,
   },
+  // TikTok's status 10204 (tiktok.py, 2026.12.12) for a post it refuses this
+  // network and, as gallery-dl words it, for one that isn't available.  So of
+  // the item alone: a cooldown would let one dead link hold the whole site.
+  // The code names what a download the account was refused too ends with,
+  // where a code the contract doesn't name asks for another sign-in.
+  {
+    match: /Your IP address is blocked from accessing this post/i,
+    code: "restricted_here",
+    outcome: turnedAway,
+    keepsLine: true,
+    said: true,
+  },
   // No request to YouTube's player API got an answer for the video, and a
   // refusal of one is only warned of (`_video.py`, 2026.12.12); or each was
   // answered with another video: it turned this connection away.

@@ -2404,6 +2404,13 @@ const errorLines: ReadonlyArray<readonly [string, string, string | DownloaderCla
     "restricted_here",
     "final",
   ],
+  // Bug: a post TikTok refuses this network waited for a newer yt-dlp.  Line as
+  // yt-dlp 2026.12.12 gave it, signed out and signed in (2026-12-24).
+  [
+    "ERROR: [TikTok] 7446214857139752222: Your IP address is blocked from accessing this post",
+    "restricted_here",
+    { _tag: "downloader", why: "turned_away" },
+  ],
   [
     "ERROR: Unsupported URL: https://example.com/about",
     "unsupported_url",
