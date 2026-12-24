@@ -1241,6 +1241,34 @@ describe("Media with the real FFmpeg", () => {
       expect([artist, ARTISTS]).toEqual(["Ana, Björk\uff0c Jr.", undefined]);
     }).pipe(Effect.scoped, Effect.runPromise));
 
+  // Bug: each remake wrote the description into the comment once more.
+  it("remakes an Opus sound with its comment as it was, the description in it once", () =>
+    Effect.gen(function* () {
+      const file = path.join(tempFolder("own"), "own.opus");
+      run(["-i", s("sound.webm"), "-metadata", "comment=From the board", file]);
+      const description = "Two lines.\nOf words.";
+      const link = "https://a.test/p";
+      const remake = (from: string) =>
+        pass({
+          files: [{ path: from, parts: ["sound:en"] }],
+          own: {},
+          made: "audio",
+          parts: ["sound:en"],
+          container: { audio: "opus" },
+          embed: { tags: { catalog, description, link } },
+        });
+      for (const [from, parts] of [
+        [file, ["From the board", description]],
+        [s("sound.webm"), [description, link]],
+      ] as const) {
+        const once = yield* remake(from);
+        const twice = yield* remake(once.path);
+        // ffprobe joins them, in FFmpeg's order.
+        for (const out of [once, twice])
+          expect(tags(probe(out.path))["comment"].split(";").toSorted()).toEqual(parts.toSorted());
+      }
+    }).pipe(Effect.scoped, Effect.runPromise));
+
   // Bug: Ogg's chapters all had the whole file's title and number.
   it.live(
     "splits Opus sound into files titled and numbered as chapters, by the whole's artist",

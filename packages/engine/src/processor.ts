@@ -70,6 +70,9 @@ export interface Inspected {
   readonly song?: SongTags; // absent when its tags say none of it
   // Its tags name several artists each by itself, which a copy joins into one.
   readonly artistsApart?: true;
+  // The comment its sound track brings into an Ogg copy, a description Arroxy
+  // wrote included, which Ogg keeps there; set only for an Ogg file.
+  readonly comment?: string;
   // In ms, how far the picture's first frame lies after the file's own start;
   // absent when it starts with the file.  A muxer's shift of the whole
   // timeline, as FFmpeg 8.1's Matroska gives a copy of AAC with priming,

@@ -1281,10 +1281,17 @@ export const decide = (
         ? coverFrom.from
         : path.join(input.work, "cover.jpg");
 
-  const tags =
+  const said =
     embed.tags === undefined
       ? undefined
       : tagsOf(embed.tags, ownSong(input, inspected, facts.today));
+  // Beside the one the sound track brings, a description would stand twice.
+  const brought =
+    (container === "ogg" || container === "opus") &&
+    said?.description !== undefined &&
+    inspected[0]?.comment?.includes(said.description) === true;
+  const { description: _, ...others } = said ?? {};
+  const tags = brought ? others : said;
   const ownChapters = embed.chapters === "own" && holdsChapters(container) && kept === undefined;
   const embedded: Embedded = {
     subtitles: embeddedSubs,

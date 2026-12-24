@@ -355,6 +355,10 @@ const inspectedOf = (p: Probed): Inspected | undefined => {
     streams,
     song: songOf(p),
     artistsApart: hasArtistsApart(p) ? true : undefined,
+    comment:
+      p.format?.format_name === "ogg"
+        ? readTag(p.streams?.map((s) => s.tags) ?? [], "comment")
+        : undefined,
     pictureStart: after > 0 ? after : undefined,
   });
 };
