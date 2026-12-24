@@ -1104,6 +1104,9 @@ const setup = Effect.gen(function* () {
   // `Offline`, as Host's guard answers.
   const offline = new Set<string>();
   const quiet = new Set<string>();
+  // Folders that read as ready and take nothing, as one on a write-protected
+  // drive does on Windows, where Node says it isn't there.
+  const closed = new Set<string>();
   // Files another program holds open: Tasks can't delete them, nor a folder
   // with one in it, as on Windows.
   const inUse = new Set<string>();
@@ -1204,11 +1207,13 @@ const setup = Effect.gen(function* () {
     mkdir: (dir: string, mode?: number) =>
       under(quiet, dir)
         ? Effect.fail(new Offline({ path: dir }))
-        : Effect.tap(host.files.mkdir(dir, mode), () =>
-            Effect.sync(() => {
-              for (const f of afterMade) f(dir);
-            }),
-          ),
+        : under(closed, dir)
+          ? Effect.fail(Object.assign(new Error(`ENOENT, mkdir '${dir}'`), { code: "ENOENT" }))
+          : Effect.tap(host.files.mkdir(dir, mode), () =>
+              Effect.sync(() => {
+                for (const f of afterMade) f(dir);
+              }),
+            ),
   };
 
   const homes = homesOf("linux", path.join(dir, "home"));
@@ -1826,6 +1831,7 @@ const setup = Effect.gen(function* () {
     drive,
     offline,
     quiet,
+    closed,
     inUse,
     slowFolder,
     broken,
@@ -15476,6 +15482,41 @@ it.effect("makes a rework's pass again when its file is gone from a drive still 
     expect(h.passes).toHaveLength(3);
     expect(fs.readFileSync(path.join(folder, "One [one].mp4"), "utf8")).toContain("made from");
   }),
+);
+
+// Bug: on Windows, a download into a folder on a write-protected drive ended
+// as an internal error, which offers no other folder.
+it.effect(
+  "a folder that reads as ready but takes nothing fails a download into it, with Pick a folder, and leaves an extra for a file had there unmade, the download done",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const choices = { folder, "embed.cover": false };
+      const had = yield* h.add({ choices });
+      yield* h.probe(rich());
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(had.id, (r) => r["state"]["_tag"] === "done");
+      h.closed.add(folder);
+      const refusal = { code: "pick_folder", params: { path: folder } };
+      const other = yield* h.add({ choices });
+      yield* h.probe(separate, "fake", "two");
+      const failed = yield* h.until(other.id, (r) => r["state"]["_tag"] === "failed");
+      expect(failed["state"]["failure"]).toMatchObject({
+        ...refusal,
+        actions: [expect.objectContaining({ code: "pick_folder" })],
+      });
+      const again = yield* h.add({
+        again: undefined,
+        choices: { ...choices, "extras.description": true },
+      });
+      yield* h.probe(rich());
+      const done = yield* h.until(again.id, (r) => r["state"]["_tag"] === "done");
+      const notMade = (done["notices"] as ReadonlyArray<Rec>).find(
+        (n) => n["code"] === "extra_not_made",
+      );
+      expect(notMade?.["params"]).toMatchObject({ output: "description", reason: refusal });
+    }),
 );
 
 // Bug: the task held on its folder with its media recorded delivered, which

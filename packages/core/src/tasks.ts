@@ -104,7 +104,7 @@ import {
   type ThumbnailPick,
 } from "@arroxy/engine/values";
 import type { Dispatcher, Lane, Offered, Reply } from "./dispatcher.ts";
-import { type Files, isOffline, orOffline } from "./files.ts";
+import { type Files, isFull, isOffline, orOffline } from "./files.ts";
 import {
   folderFailure,
   type FolderState,
@@ -5940,7 +5940,10 @@ export const makeTasks = (
   // number, so no file left in it is ever taken for one this attempt
   // fetched.  A drive that doesn't answer answers its folder's offline
   // hold, the work folder recorded all the same: each step's gate makes it
-  // again (`workFolderHeld`).
+  // again (`workFolderGate`).  A folder that takes none, though it read as
+  // ready, answers its failure and records nothing: Windows tells of a
+  // write-protected drive, or of permissions, only as something is made there.
+  // A full drive isn't the folder's fault, and is no such refusal.
   const newWorkFolder = (task: string, where: string, folder: string, libraryType: string) =>
     Effect.gen(function* () {
       const first = workPathOf(where, task);
@@ -5952,12 +5955,30 @@ export const makeTasks = (
         wf = `${first}-${n}`;
         v = yield* env.volumeOf(wf);
       }
-      const made = yield* orOffline(Effect.as(files.mkdir(wf), true), false);
+      const made = yield* orOffline(
+        files.mkdir(wf).pipe(
+          Effect.as("made" as const),
+          Effect.catch((e) =>
+            isOffline(e) || isFull(e)
+              ? Effect.fail(e)
+              : Effect.as(
+                  Effect.logWarning("a download's folder takes no work folder", e),
+                  "refused" as const,
+                ),
+          ),
+        ),
+        "offline" as const,
+      );
+      if (made === "refused")
+        return {
+          _tag: "failed",
+          failure: folderFailure({ _tag: "failed", path: folder, state: "invalid" }),
+        } as const;
       yield* sql`INSERT INTO tasks_work_folders (volume, path, task, made_by, folder, library_type)
         VALUES (${v.key}, ${v.within}, ${task}, ${task}, ${folder}, ${libraryType})
         ON CONFLICT (volume, path) DO UPDATE SET task = excluded.task, made_by = excluded.made_by,
           folder = excluded.folder, library_type = excluded.library_type`;
-      if (made) return { _tag: "go", work: wf } as const;
+      if (made === "made") return { _tag: "go", work: wf } as const;
       return { _tag: "hold", hold: folderOffline(folder, yield* now) } as const;
     }).pipe(workFolders.withPermits(1));
 
@@ -8059,8 +8080,12 @@ export const makeTasks = (
       if (wf !== undefined) return yield* workFolderGate(wf, need);
       const target = listTarget(t, w);
       if (target === undefined) return { _tag: "ended" } as const;
-      const g = yield* library.beginList(target, yield* now);
-      if (g._tag === "hold") return { _tag: "hold", hold: g.hold } as const;
+      const begun = yield* library.beginList(target, yield* now);
+      if (begun._tag === "hold") return { _tag: "hold", hold: begun.hold } as const;
+      const g =
+        begun._tag === "failed"
+          ? begun
+          : yield* newWorkFolder(t.id, begun.where, target.folder, target.libraryType);
       if (g._tag === "failed") {
         yield* notMadeOutputs(
           t,
@@ -8071,7 +8096,7 @@ export const makeTasks = (
         yield* advanceU(t.id);
         return { _tag: "ended" } as const;
       }
-      return yield* newWorkFolder(t.id, g.where, target.folder, target.libraryType);
+      return g;
     });
 
   // `begin` before each step that makes the main output, so a resumed pass
@@ -8242,6 +8267,7 @@ export const makeTasks = (
         // Every hold comes before the gate writes what `begin` read: a step
         // whose media is recorded delivered is not gated again when its
         // hold lifts, which would leave the extras unmade.
+        let unmade: Obj | undefined = making ? undefined : { code: "had" };
         if (making) {
           // A work folder beside the result's files, which the extras go to,
           // so their delivery is a rename on one drive: a carried one on
@@ -8251,37 +8277,38 @@ export const makeTasks = (
           const media = (yield* library.filesOf(begun.result)).find((f) => f.output === "media");
           const dir = media === undefined ? yield* env.follow(fixed) : path.dirname(media.path);
           const v = yield* env.folderState(dir, at);
-          // A folder that isn't ready holds the step or fails it, never
-          // takes a work folder on no volume.
+          // A folder that isn't ready holds the step, or leaves its extras
+          // unmade where it can't be used: they go beside the result's files,
+          // so no other folder would do.  It never takes a work folder on no
+          // volume.
           if (v._tag === "hold") return { _tag: "hold", hold: v.hold } as const;
-          if (v._tag === "failed") {
-            yield* recordHad;
-            yield* end(t.id, "failed", folderFailure(v, dir));
-            return { _tag: "ended" } as const;
-          }
-          const elsewhere = wf !== undefined && wf.volume !== v.volume;
-          if (elsewhere) {
-            yield* stopAll(t.id, t.epoch);
-            yield* dropWorkFolder(t.id);
-          }
-          if (wf === undefined || elsewhere) {
-            const made = yield* newWorkFolder(t.id, dir, dir, libraryType);
-            if (made._tag === "hold") {
-              // Kept, it would tie the task to this result's folder, though
-              // by the next gate the task may download a file of its own.
+          if (v._tag === "failed") unmade = folderFailure(v, dir);
+          else {
+            const elsewhere = wf !== undefined && wf.volume !== v.volume;
+            if (elsewhere) {
+              yield* stopAll(t.id, t.epoch);
               yield* dropWorkFolder(t.id);
-              if (!elsewhere) return made;
-              // What the steps started with goes with the folder it was for
-              // ("Started values", above).  This very step was withdrawn
-              // above, and its hold with it: it is readied again, and held
-              // by its next gate.
-              yield* writeStarted(t.id, t.epoch, undefined);
-              yield* advanceU(t.id);
-              return { _tag: "ended" } as const;
             }
-          } else {
-            const held = yield* workFolderGate(wf);
-            if (held._tag === "hold") return held;
+            if (wf === undefined || elsewhere) {
+              const made = yield* newWorkFolder(t.id, dir, dir, libraryType);
+              if (made._tag === "failed") unmade = made.failure;
+              else if (made._tag === "hold") {
+                // Kept, it would tie the task to this result's folder, though
+                // by the next gate the task may download a file of its own.
+                yield* dropWorkFolder(t.id);
+                if (!elsewhere) return made;
+                // What the steps started with goes with the folder it was for
+                // ("Started values", above).  This very step was withdrawn
+                // above, and its hold with it: it is readied again, and held
+                // by its next gate.
+                yield* writeStarted(t.id, t.epoch, undefined);
+                yield* advanceU(t.id);
+                return { _tag: "ended" } as const;
+              }
+            } else {
+              const held = yield* workFolderGate(wf);
+              if (held._tag === "hold") return held;
+            }
           }
         }
         // In one write: with the media delivered and an extra neither made nor
@@ -8290,9 +8317,8 @@ export const makeTasks = (
           Effect.gen(function* () {
             yield* recordHad;
             if (!begun.own) yield* notice(t.id, t.epoch, "duplicate", { kind });
-            if (lacking.length > 0 && !making)
-              yield* notMadeOutputs(t, w, lacking, { code: "had" });
-            else if (making) {
+            if (unmade !== undefined) yield* notMadeOutputs(t, w, lacking, unmade);
+            else {
               // An extra the result records whose file isn't found any more is
               // made again with a notice (ARCHITECTURE.md, Tasks, "A restart").
               const recorded = new Set(
@@ -8325,6 +8351,10 @@ export const makeTasks = (
       } else {
         const made = yield* newWorkFolder(t.id, begun.where, begun.folder, libraryType);
         if (made._tag === "hold") return made;
+        if (made._tag === "failed") {
+          yield* end(t.id, "failed", made.failure);
+          return { _tag: "ended" } as const;
+        }
         folder = made.work;
       }
       yield* recordStarted(t.id, "begin", w.plan);
@@ -8344,7 +8374,10 @@ export const makeTasks = (
       }
       const wf = yield* workFolderOf(t.id);
       if (wf !== undefined) return yield* workFolderGate(wf, need);
-      return yield* newWorkFolder(t.id, dir, dir, t.wf_type ?? t.library_type ?? "general");
+      const made = yield* newWorkFolder(t.id, dir, dir, t.wf_type ?? t.library_type ?? "general");
+      if (made._tag !== "failed") return made;
+      yield* end(t.id, "failed", made.failure);
+      return { _tag: "ended" } as const;
     });
 
   // The file an action reads, checked now (Library's `check` runs first):
@@ -8570,9 +8603,12 @@ export const makeTasks = (
           const dir = path.dirname(main.path);
           const v = yield* env.folderState(dir, yield* now);
           if (v._tag === "hold") return { _tag: "hold", hold: v.hold } as const;
-          if (v._tag !== "failed")
-            return yield* newWorkFolder(t.id, dir, dir, w.plan.libraryType.value);
-          reason = folderFailure(v, dir);
+          const made =
+            v._tag === "failed"
+              ? ({ _tag: "failed", failure: folderFailure(v, dir) } as const)
+              : yield* newWorkFolder(t.id, dir, dir, w.plan.libraryType.value);
+          if (made._tag !== "failed") return made;
+          reason = made.failure;
         }
         yield* sql.withTransaction(notMadeOutputs(t, w, open, reason));
       }
