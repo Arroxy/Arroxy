@@ -11038,6 +11038,7 @@ export const makeTasks = (
       yield* sql`DELETE FROM tasks_tasks WHERE id = ${id}`;
       lastProgress.delete(id);
       olderKnown.delete(id);
+      media().forget(id);
       // The add a removal of it is under way for goes with its last task,
       // before either's watchers hear of it.
       yield* dropAddIfDone(t.add_key);

@@ -1,0 +1,1 @@
+A paused download that goes on from a little earlier no longer shows fewer bytes than it had.

@@ -1,0 +1,1 @@
+A Pinterest pin's file is named with the pin's own number, not its address.

@@ -1025,6 +1025,7 @@ const setup = Effect.gen(function* () {
     progressOf: (step: StepRef) => progress.get(stepId(step)),
     opOf: (step: StepRef) => passOps.get(stepId(step)),
     encoderOf: (step: StepRef) => passEncoders.get(stepId(step)),
+    forget: () => {},
     containerOf: (step: StepRef) => passContainers.get(stepId(step)),
   };
 
