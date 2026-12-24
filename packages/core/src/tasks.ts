@@ -8371,7 +8371,9 @@ export const makeTasks = (
         // Room for what the step at hand writes: the fetch its files and
         // the pass's copy of them, the pass its output, the split a copy
         // of the pass's file, the delivery nothing (a rename on the same
-        // drive).
+        // drive), nor the look-up of a file's link: a new one must be known to
+        // be the download's before a full drive offers another folder, which
+        // would forget it.
         const sizeOf = (id: string) => {
           const f = w.offer.formats.find((x) => x.id === id);
           return bytesOf(f) ?? 0;
@@ -8384,13 +8386,18 @@ export const makeTasks = (
           range === undefined
             ? w.remaining.reduce((sum, p) => sum + sizeOf(p.format), 0)
             : planSize(w.offer, w.remaining, [], range).bytes;
-        const need = isMain
-          ? fetching + (w.needsPass ? onDisk + fetching : 0)
-          : step.kind === "pass"
-            ? onDisk
-            : step.kind === "split" && w.pass !== undefined
-              ? yield* passRoom([w.pass])
-              : 0;
+        // A person's own file goes on from what is here of it, or takes its place.
+        const here = isMain && ownFile(t) ? ((yield* keptBytes(t.id)) ?? 0) : 0;
+        const need =
+          step.kind === "probe"
+            ? 0
+            : isMain
+              ? Math.max(0, fetching - here) + (w.needsPass ? onDisk + fetching : 0)
+              : step.kind === "pass"
+                ? onDisk
+                : step.kind === "split" && w.pass !== undefined
+                  ? yield* passRoom([w.pass])
+                  : 0;
         return yield* gate(t, w, Math.max(need, more), step.kind === "deliver");
       }
       const wf = yield* workFolderOf(t.id);

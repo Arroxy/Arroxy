@@ -6943,6 +6943,33 @@ it.effect(
     }),
 );
 
+// Bug: such a link waited unasked for room for the whole file, and the folder
+// picked for that started the file over from the dead link before it.
+it.effect(
+  "a new link is asked though its drive has no room for the file, and is the download's own before it waits for the room that is missing",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const f = yield* partOfAFile(h);
+      yield* f.stop;
+      const huge = 2 ** 50;
+      yield* h.sql`UPDATE tasks_tasks SET offer = json_set(offer, '$.formats[0].size', ${huge})
+        WHERE id = ${f.id}`;
+      const link = "https://fake.test/two";
+      yield* h.write(f.id, { newLink: link });
+      const look = yield* Effect.raceFirst(
+        Queue.take(h.looks),
+        Effect.as(f.heldOn("folder_full"), undefined),
+      );
+      expect(look?.link).toBe(link);
+      yield* f.looked(look!, { ...f.offer("os.iso", huge), link }, "yes");
+      const full = yield* f.heldOn("folder_full");
+      expect(f.hold(full)["params"]).toMatchObject({ need: huge - 4 });
+      expect(full["summary"]["link"]).toBe(link);
+      expect(fs.readFileSync(f.partial, "utf8")).toBe("1234");
+    }),
+);
+
 it.effect(
   "a file its site can't continue starts over only when asked twice, says so as its new bytes come, and fails once it started over too often",
   () =>
