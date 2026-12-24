@@ -1,0 +1,1 @@
+A right click on a download opens its menu, and on a selection, what the selection can do.

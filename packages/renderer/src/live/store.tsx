@@ -680,7 +680,7 @@ export function useSetActions(ids: ReadonlyArray<string>) {
   const s = useLiveStore();
   const key = ids.join(" ");
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `ids`
-  useEffect(() => s.followSet(ids), [key]);
+  useEffect(() => (ids.length > 0 ? s.followSet(ids) : undefined), [key]);
   return s.setActions(ids);
 }
 

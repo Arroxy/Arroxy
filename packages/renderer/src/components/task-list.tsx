@@ -40,7 +40,14 @@ import { keysText } from "@/components/shortcut";
 import { keysOf, useArea, useCommand } from "@/commands/dispatch";
 import { ariaKeys, type Keys } from "@/commands/keys";
 import { NoticeIcon } from "@/components/notice";
-import { ListGrid, howOf, rowKeyOf, useDoubleClick, useListRow } from "@/components/list-grid";
+import {
+  ListGrid,
+  howOf,
+  rowKeyOf,
+  rowOf,
+  useDoubleClick,
+  useListRow,
+} from "@/components/list-grid";
 import { OnSight } from "@/components/on-sight";
 import {
   type Action,
@@ -101,14 +108,29 @@ export const unreached = (a: Action): Action => {
 };
 
 const RunCtx = createContext<Run>(() => undefined);
+/** A menu of the list: a row's, or what a bulk selection can do. */
+type ListMenu = {
+  /** The row whose menu it is, by key; none for the selection's. */
+  readonly of: string | undefined;
+  /** Where a right click asked for it and on which row; none when its ⋯ button opened it. */
+  readonly at?: { readonly x: number; readonly y: number; readonly row: string };
+  /** False while it closes, which it does where it was open. */
+  readonly open: boolean;
+};
 /**
- * The row whose ⋯ menu is open, by key, kept above the rows: a row that moves
- * to another section is drawn anew there, and its menu opens again with it.
+ * The list's one open menu, kept above the rows: a row that moves to another
+ * section is drawn anew there, and its menu opens again with it. `ask` opens
+ * the one a right click on a row asks for (`useTaskList`).
  */
-const MenuCtx = createContext<readonly [string | undefined, (key: string | undefined) => void]>([
-  undefined,
-  () => {},
-]);
+const MenuCtx = createContext<{
+  readonly menu: ListMenu | undefined;
+  readonly setMenu: (menu: ListMenu) => void;
+  readonly ask: (at: NonNullable<ListMenu["at"]>, own: boolean) => void;
+  /** Puts a menu a right click asked for at the pointer, and focus back on its row as it closes. */
+  readonly place: (
+    at: ListMenu["at"],
+  ) => Partial<React.ComponentProps<typeof DropdownMenuContent>> | undefined;
+}>({ menu: undefined, setMenu: () => {}, ask: () => {}, place: () => undefined });
 const useRun = () => useContext(RunCtx);
 /** What measures a drawn row's height for the grid's virtualizer, by its `data-index`. */
 const MeasureCtx = createContext<((el: HTMLElement | null) => void) | undefined>(undefined);
@@ -463,6 +485,32 @@ export function useTaskList({
     if (selecting && sel.picked.size === 0) setSelecting(false);
   }, [selecting, sel.picked.size]);
   const bulk = sel.picked.size > 0 && (selecting || !shows(sel, selected));
+  const setActions = useSetActions(bulk ? [...sel.picked] : []);
+  const [menu, setMenu] = useState<ListMenu>();
+  // A menu whose row or selection has gone closes for good, so neither brings it back by itself.
+  const gone =
+    menu !== undefined && !(menu.of === undefined ? bulk : rows.some((r) => r.key === menu.of));
+  useEffect(() => {
+    if (gone) setMenu(undefined);
+  }, [gone]);
+  // A right click on a row of a bulk selection asks for the selection's menu, once its actions
+  // are read; on any other row for the row's own, and a bulk selection gives way to it, as
+  // nothing would say the menu isn't the selection's. `own`: the row's own menu, whatever is
+  // selected.
+  const ask = (at: NonNullable<ListMenu["at"]>, own: boolean) => {
+    const row = rows.find((r) => r.key === at.row);
+    if (!row) return;
+    const inBulk = bulk && isPicked(sel, row);
+    if (inBulk && !own) {
+      if (setActions.length > 0) setMenu({ of: undefined, at, open: true });
+      return;
+    }
+    if (bulk && !inBulk) {
+      setSel(none);
+      setSelecting(false);
+    }
+    setMenu({ of: at.row, at, open: true });
+  };
   const pick = (key: string, how: How, from?: string) => {
     setSel(choose(sel, rows, key, how, from));
     if (how === "plain") setSelecting(false);
@@ -512,6 +560,14 @@ export function useTaskList({
     );
   };
   const { run, dialog } = useRunner(deselect);
+  const place = (at: ListMenu["at"]) =>
+    at && {
+      anchor: { getBoundingClientRect: () => new DOMRect(at.x, at.y, 0, 0) },
+      align: "start" as const,
+      sideOffset: 0,
+      // Another menu that has opened since keeps the focus.
+      finalFocus: () => menu?.at === at && (rowOf(grid.current, at.row) ?? true),
+    };
   return {
     selected,
     /** Whether every list's task still there was read, so one missing is gone. */
@@ -529,6 +585,9 @@ export function useTaskList({
     known,
     sel,
     bulk,
+    /** What a bulk selection can do; none until the core says. */
+    setActions,
+    menus: { menu, setMenu, ask, place },
     hiddenCount: hidden(sel, rows),
     pick,
     open,
@@ -569,7 +628,6 @@ export function TaskGrid({
 }) {
   const x = useText();
   const { sel, bulk, pick, selected } = list;
-  const menu = useState<string>();
   // The row focus is on runs its download's Open and Show in folder from the
   // keys, whatever is picked; on any other row they pass on.
   const area = useArea("list", list.grid);
@@ -621,7 +679,7 @@ export function TaskGrid({
   return (
     <RunCtx.Provider value={list.run}>
       <PressCtx.Provider value={list.press}>
-        <MenuCtx.Provider value={menu}>
+        <MenuCtx.Provider value={list.menus}>
           <MeasureCtx.Provider value={v.measureElement}>
             <ListGrid
               className={cn(
@@ -786,7 +844,7 @@ const PRESS_SLOP = 10;
 /**
  * A row's long-press on a touch screen: `then` once a touch has held still
  * for `LONG_PRESS_MS`; a move past `PRESS_SLOP`, a lift or a cancel first
- * calls nothing. The phone's own menu for a long-press stays shut on the row.
+ * calls nothing.
  */
 function useLongPress(then: () => void) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -814,9 +872,6 @@ function useLongPress(then: () => void) {
     },
     onPointerUp: stop,
     onPointerCancel: stop,
-    onContextMenu: (e: React.MouseEvent) => {
-      if ((e.nativeEvent as PointerEvent).pointerType === "touch") e.preventDefault();
-    },
   };
 }
 
@@ -850,7 +905,9 @@ type RowProps = {
  * own task is on (`bulk`) or this row is picked. On a touch screen, which
  * hovers nowhere, a long-press picks the row, which starts that selection,
  * and while it is on a tap adds or removes a row instead of opening it.
- * A lead with no picture keeps its first 24 px free for it.
+ * A lead with no picture keeps its first 24 px free for it. A right click, or
+ * the keyboard's menu key, opens its `menu` at the pointer; a touch's opens
+ * none, so the phone's own stays shut under a long-press too.
  */
 function RowFrame({
   row,
@@ -862,6 +919,7 @@ function RowFrame({
   nested,
   title,
   lead,
+  menu,
   onKeyed,
   onDouble,
   children,
@@ -871,6 +929,11 @@ function RowFrame({
   title: string;
   /** Its picture, 64 by 36 px, or what stands in its place, first in the row. */
   lead: React.ReactNode;
+  /**
+   * Its ⋯ menu for a right click: none while that would hold nothing, and
+   * `kept` when it stays the row's own in a bulk selection the row is in.
+   */
+  menu: "none" | "own" | "kept";
   /** Told, as the row itself gains or loses focus, whether the keyboard brought it there. */
   onKeyed?: (keyed: boolean) => void;
   /**
@@ -884,6 +947,7 @@ function RowFrame({
   const x = useText();
   const measure = useContext(MeasureCtx);
   const press = useContext(PressCtx);
+  const { ask } = useContext(MenuCtx);
   // Whether the touch that ends in the next click was a long-press, which picked already, and
   // whether it was a touch: a click before Safari 18.2 doesn't say.
   const pressed = useRef(false);
@@ -923,6 +987,15 @@ function RowFrame({
         double.onPointerDownCapture(e);
       }}
       onDoubleClick={double.onDoubleClick}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        // One on the row's open menu, or beside it, bubbles here from outside the row.
+        if (!e.currentTarget.contains(e.target as Node)) return;
+        if ((e.nativeEvent as PointerEvent).pointerType === "touch") return;
+        // A selection's menu says for itself whether it holds anything.
+        if (menu === "none" && !(bulk && picked)) return;
+        ask({ x: e.clientX, y: e.clientY, row: row.key }, menu === "kept");
+      }}
       className={cn(
         "group flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 select-none [-webkit-touch-callout:none] hover:bg-muted/60 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring",
         picked && "bg-primary/10 hover:bg-primary/15",
@@ -1055,6 +1128,7 @@ function ListRow({
       on={on}
       title={title}
       lead={head ? <Thumb t={head} className="h-9 w-16" /> : <span className="h-9 w-16" />}
+      menu={actions.length === 0 ? "none" : "own"}
     >
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1 text-sm font-medium">
@@ -1168,6 +1242,7 @@ function TroubleRow({
     <RowFrame
       {...p}
       title={words}
+      menu={trouble.actions.length === 0 ? "none" : whole ? "kept" : "own"}
       // Where a task row has its picture: room for the checkbox, its state's icon and the
       // chevron that shows its rows, on the row's own ground (a grey tile there read as a
       // second box), so its words start where a download's title does.
@@ -1344,6 +1419,7 @@ export function TaskRow({
       : images === undefined || bySize
         ? x.bytes(size)
         : x.t("done.images", { count: images, size: x.bytes(imagesSize ?? size) });
+  const link = siteLinkOf(t);
   const told = rowNoticeOf(t);
   // What it says of an ended download's files that aren't where it put
   // them; a state a newer core adds reads as its code.
@@ -1358,6 +1434,7 @@ export function TaskRow({
       nested={!!nested}
       title={title}
       lead={<Thumb t={t} className={cn("h-9 w-16", cancelled && "opacity-50 grayscale")} />}
+      menu={menu.length > 0 || link || result ? "own" : "none"}
       onDouble={(mod) => file.open(t, mod ? "folder" : "file")}
     >
       <span className="min-w-0 flex-1">
@@ -1505,7 +1582,7 @@ export function TaskRow({
           rowKey={p.row.key}
           actions={menu}
           label={x.t("queue.moreFor", { title })}
-          link={siteLinkOf(t)}
+          link={link}
           named={past ? { pause: x.t("queue.pauseThisOne") } : undefined}
           keys={rowKeys}
           result={result?.ref.id}
@@ -1539,7 +1616,8 @@ export function BulkBar({
   const s = useStore();
   const x = useText();
   const label = useActionText();
-  const actions = useSetActions(ids);
+  const { menu, setMenu, place } = list.menus;
+  const actions = list.setActions;
   const kept = actions.filter((a) => !a.deletes);
   const last = actions.filter((a) => a.deletes);
   // Placed as the core's answer brings them, so a button never moves under the pointer.
@@ -1652,6 +1730,18 @@ export function BulkBar({
       );
   const showCopy = links.length > 0 && room >= 0;
   const underCopy = links.length > 0 && room < 0;
+  const items = (
+    these: ReadonlyArray<Action>,
+    copied: boolean,
+    deleting: ReadonlyArray<Action>,
+  ) => (
+    <>
+      {these.map(item)}
+      {copied ? <DropdownMenuItem onClick={copy}>{x.t("task.copyLinks")}</DropdownMenuItem> : null}
+      {(these.length || copied) && deleting.length ? <DropdownMenuSeparator /> : null}
+      {deleting.map(item)}
+    </>
+  );
   const counted = { count: ids.length, hidden: hiddenCount, filter };
   return (
     <div
@@ -1659,6 +1749,10 @@ export function BulkBar({
       className="flex min-w-0 flex-1 items-center gap-2 text-sm"
       role="toolbar"
       aria-label={x.t("queue.selection")}
+      // One on the selection's open menu, or beside it, bubbles here.
+      onContextMenu={(e) => {
+        if (!e.currentTarget.contains(e.target as Node)) e.preventDefault();
+      }}
       // One Escape in the bar clears the selection, before the window's
       // commands see it. An open More menu takes its own Escape, from its
       // items or its button.
@@ -1703,12 +1797,25 @@ export function BulkBar({
             <ChevronDown aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-auto min-w-44">
-            {more.map(item)}
-            {underCopy ? (
-              <DropdownMenuItem onClick={copy}>{x.t("task.copyLinks")}</DropdownMenuItem>
-            ) : null}
-            {(more.length || underCopy) && under.length ? <DropdownMenuSeparator /> : null}
-            {under.map(item)}
+            {items(more, underCopy, under)}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+      {/* What a right click on a selected row opens: all of it, whatever the bar has room for. */}
+      {menu && menu.of === undefined ? (
+        <DropdownMenu open={menu.open} onOpenChange={(open) => setMenu({ ...menu, open })}>
+          <DropdownMenuContent
+            {...place(menu.at)}
+            aria-label={x.t("queue.selection")}
+            className="w-auto min-w-44"
+            // With no button of its own, Base UI's Tab would leave focus on nothing.
+            onKeyDown={(e) => {
+              if (e.key !== "Tab") return;
+              e.preventDefault();
+              setMenu({ ...menu, open: false });
+            }}
+          >
+            {items(kept, links.length > 0, last)}
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}
@@ -1720,10 +1827,10 @@ export function BulkBar({
 }
 
 /**
- * A row's ⋯ menu: its actions; for a finished download, the actions on its
- * file, the copies first, then, under Change this file, those that remake
- * it, each opening in the side pane; then, for a download with a link, Copy
- * link and Open at the site.
+ * A row's ⋯ menu, which a right click on the row opens too: its actions; for
+ * a finished download, the actions on its file, the copies first, then,
+ * under Change this file, those that remake it, each opening in the side
+ * pane; then, for a download with a link, Copy link and Open at the site.
  */
 function RowMenu({
   rowKey,
@@ -1759,8 +1866,12 @@ function RowMenu({
         () => false,
       )
       .then((copied) => s.toast({ key: copied ? "task.linkCopied" : "task.linkNotCopied" }));
-  const [openKey, setOpenKey] = useContext(MenuCtx);
-  const open = openKey === rowKey;
+  const { menu, setMenu, place } = useContext(MenuCtx);
+  const mine = menu?.of === rowKey ? menu : undefined;
+  const open = mine?.open === true;
+  // Kept from when it last opened, so it still closes there once another menu has opened.
+  const [at, setAt] = useState(mine?.at);
+  if (mine && mine.at !== at) setAt(mine.at);
   const pane = useActionPane();
   // The file's actions as they stand when the menu opens, read again at
   // each opening; none while that read is on its way, or when it failed.
@@ -1794,7 +1905,10 @@ function RowMenu({
     </DropdownMenuItem>
   );
   return (
-    <DropdownMenu open={open} onOpenChange={(open) => setOpenKey(open ? rowKey : undefined)}>
+    <DropdownMenu
+      open={open}
+      onOpenChange={(open) => setMenu(open ? { of: rowKey, open } : { ...mine, of: rowKey, open })}
+    >
       <DropdownMenuTrigger
         render={
           <Button
@@ -1808,7 +1922,7 @@ function RowMenu({
       >
         <MoreHorizontal aria-hidden />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
+      <DropdownMenuContent align="end" className="w-52" {...place(at)}>
         {actions.map((a) => (
           <DropdownMenuItem
             key={a.code}
