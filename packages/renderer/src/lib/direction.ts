@@ -12,13 +12,14 @@ export const dirOf = (lang: string): "rtl" | "ltr" =>
 
 // An isolate takes its direction from its first letter, so right-to-left words
 // that start with a Latin one, such as an Arabic "1080p …", are led by U+200F,
-// an unseen right-to-left letter, or they would read backwards.
+// an unseen right-to-left letter, or they would read backwards.  So is a list
+// of isolated parts alone, whose letters its own isolate doesn't look at.
 const led = (value: string): string => {
   const own = value.replace(/\u2068[^\u2069]*\u2069/gu, "");
   const first = /\p{L}/u.exec(own)?.[0];
-  return first !== undefined && !rtlLetter.test(first) && rtlLetter.test(own)
-    ? `\u200f${value}`
-    : value;
+  const backwards =
+    first === undefined ? own !== value : !rtlLetter.test(first) && rtlLetter.test(own);
+  return backwards ? `\u200f${value}` : value;
 };
 const rtlLetter = /[\p{Script=Arabic}\p{Script=Hebrew}]/u;
 

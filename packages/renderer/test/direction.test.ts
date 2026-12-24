@@ -21,6 +21,10 @@ it("an Arabic sentence keeps each value it is filled with whole, a number with i
   expect(drawn(filledIn({ name: "1080p للتلفزيون", by: "City Walks" }, "ar").name)).toBe(
     "«1080p للتلفزيون",
   );
+  // So does a list of isolated parts, filled into a sentence.
+  expect(drawn(filledIn({ marks: joined("ar", ["HDR", "صوت"]) }, "ar").marks)).toBe(
+    "«⟨HDR⟩ · ⟨صوت⟩",
+  );
   expect(filledIn({ by: "City Walks" }, "ar")).toEqual({ by: "City Walks" });
   expect(unmarked(joined("ar", ["1080p للتلفزيون", "AAC"]))).toBe("1080p للتلفزيون · AAC");
   expect(joined("en", ["22.05 kHz", undefined, "8 MB"])).toBe("22.05 kHz · 8 MB");
