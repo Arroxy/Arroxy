@@ -1,0 +1,1 @@
+On Windows and Linux, scrollbars now take your theme's colours.

@@ -1,0 +1,1 @@
+Settings no longer has a General page: Language, Theme (now Light or dark) and Size of text and controls (now Zoom) are on its Appearance page. Send anonymous usage reports and Ask before sending a vote are on its About page, and in the desktop app, Search engine and Show related videos are on its Explore page.

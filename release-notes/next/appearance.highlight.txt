@@ -1,0 +1,2 @@
+Make Arroxy look the way you like
+Settings has a new Appearance page with seven themes, and you can pick one for light and another for dark. You can also choose the accent colour, the contrast, the font and the size of the text.
