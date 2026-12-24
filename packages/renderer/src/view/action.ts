@@ -4,6 +4,7 @@ import { type Action, type Fill, type Task, type WriteReport, useRefSets, useSto
 import { fixAfterText } from "@arroxy/client/text";
 import { oncePressed } from "@/live/onePress";
 import { useText } from "@/i18n";
+import { unmarked } from "@/lib/direction";
 import { useFeedbackPane, useGo, useImportPane, useNotesPane } from "./nav";
 import { usePick } from "./pick";
 import { inDownloadsToast } from "./again";
@@ -19,10 +20,14 @@ import { retriedBy } from "./retried";
 import { filesGone } from "./task";
 import { openPicks, slotValue, standingFills, type Suggestion } from "./slots";
 
-/** A name the core suggests, in the window's words. */
+/**
+ * A name the core suggests, in the window's words.  Without the marks an
+ * Arabic sentence carries (`unmarked`): it is saved as the profile's or
+ * group's own name, which every client and language then shows and finds.
+ */
 export function useSuggestionText() {
   const x = useText();
-  return (g: Suggestion) => x.code("suggestion", g);
+  return (g: Suggestion) => unmarked(x.code("suggestion", g));
 }
 
 /** An action's label: its code's catalog entry with the core's parameters, and its reach on a set. */
