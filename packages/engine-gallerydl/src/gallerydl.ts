@@ -98,6 +98,11 @@ const num = (o: Obj, k: string): number | undefined => {
   const v = o[k];
   return typeof v === "number" && Number.isFinite(v) ? v : undefined;
 };
+// A file's size or pixels, above zero and whole, as `Format` takes them.
+const measure = (o: Obj, k: string): number | undefined => {
+  const v = num(o, k);
+  return v !== undefined && v > 0 ? Math.round(v) : undefined;
+};
 
 // ---- Which links it takes.
 
@@ -479,9 +484,9 @@ export const offerOf = (
         id,
         kind: id === "picture" ? "picture" : (id.split(":")[0] as Part["kind"]),
       });
-    const width = num(m.kwdict, "width");
-    const height = num(m.kwdict, "height");
-    const size = num(m.kwdict, "filesize") ?? num(m.kwdict, "size");
+    const width = measure(m.kwdict, "width");
+    const height = measure(m.kwdict, "height");
+    const size = measure(m.kwdict, "filesize") ?? measure(m.kwdict, "size");
     formats.push({
       id: String(index),
       carries: ids,

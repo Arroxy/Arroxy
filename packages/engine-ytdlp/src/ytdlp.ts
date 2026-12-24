@@ -913,6 +913,13 @@ const num = (o: Obj, k: string): number | undefined => {
   const v = o[k];
   return typeof v === "number" && Number.isFinite(v) ? v : undefined;
 };
+// What a format measures, above zero: a site that doesn't know says 0, or -1
+// as Wikimedia does of its streams' bitrates, from which yt-dlp works out a
+// size below zero.
+const measure = (o: Obj, k: string): number | undefined => {
+  const v = num(o, k);
+  return v !== undefined && v > 0 ? v : undefined;
+};
 const int = (o: Obj, k: string): number | undefined => {
   const v = o[k];
   return typeof v === "number" && Number.isSafeInteger(v) ? v : undefined;
@@ -933,10 +940,10 @@ const whole = (v: number | undefined) => (v === undefined ? undefined : Math.rou
 // the item's length (s).  An HLS bitrate is often the manifest's peak, so
 // that may run high.
 const approxOf = (f: Obj, seconds: number | undefined) => {
-  if (num(f, "filesize") !== undefined) return undefined;
-  const tbr = num(f, "tbr");
+  if (measure(f, "filesize") !== undefined) return undefined;
+  const tbr = measure(f, "tbr");
   return (
-    num(f, "filesize_approx") ??
+    measure(f, "filesize_approx") ??
     (tbr === undefined || seconds === undefined ? undefined : (tbr * 1000 * seconds) / 8)
   );
 };
@@ -1360,18 +1367,18 @@ export const offerOf = (info: Obj, link: string, route: Route): Offer => {
         id,
         carries,
         container: str(f, "ext"),
-        size: whole(num(f, "filesize")),
-        sizeApprox: whole(approxOf(f, num(info, "duration"))),
-        width: hasPicture ? num(f, "width") : undefined,
-        height: hasPicture ? num(f, "height") : undefined,
-        frameRate: hasPicture ? num(f, "fps") : undefined,
+        size: whole(measure(f, "filesize")),
+        sizeApprox: whole(approxOf(f, measure(info, "duration"))),
+        width: hasPicture ? whole(measure(f, "width")) : undefined,
+        height: hasPicture ? whole(measure(f, "height")) : undefined,
+        frameRate: hasPicture ? measure(f, "fps") : undefined,
         hdr: hasPicture && range !== undefined ? range !== "SDR" : undefined,
         videoCodec: hasPicture ? videoCodec(str(f, "vcodec")) : undefined,
         audioCodec: hasSound ? audioCodec(str(f, "acodec")) : undefined,
-        bitrate: kbits(num(f, "tbr")),
-        audioBitrate: hasSound ? kbits(num(f, "abr")) : undefined,
-        channels: hasSound ? num(f, "audio_channels") : undefined,
-        sampleRate: hasSound ? whole(num(f, "asr")) : undefined,
+        bitrate: kbits(measure(f, "tbr")),
+        audioBitrate: hasSound ? kbits(measure(f, "abr")) : undefined,
+        channels: hasSound ? whole(measure(f, "audio_channels")) : undefined,
+        sampleRate: hasSound ? whole(measure(f, "asr")) : undefined,
         drc: flag(/(?:^|-)drc(?:-|$)/.test(id) || /\bDRC\b/.test(note)),
         aiUpscaled: flag(/(?:^|-)sr(?:-|$)/.test(id) || /AI-upscaled/i.test(note)),
         segmented: flag(SEGMENTED.has(protocolOf(f) ?? "")),
@@ -1706,8 +1713,8 @@ const offeredSizes = (data: Obj): ReadonlyMap<string, Sized> => {
   const known = new Map<string, Sized>();
   for (const f of objs(data, "formats").map(filledSound(data))) {
     const id = str(f, "format_id");
-    const exact = num(f, "filesize");
-    const size = exact ?? approxOf(f, num(data, "duration"));
+    const exact = measure(f, "filesize");
+    const size = exact ?? approxOf(f, measure(data, "duration"));
     if (id !== undefined && size !== undefined)
       known.set(id, { total: size, estimated: exact === undefined });
   }
@@ -2463,7 +2470,7 @@ const fetchPart = (c: Call, picks: ReadonlyArray<Pick>, range: Range) =>
       for (const [id, head] of yield* read(want, `index${round}`)) {
         const f = format(id);
         const index = ["webm", "weba"].includes(ext(id))
-          ? webmIndex(head, num(f, "filesize"), num(c.data, "duration"))
+          ? webmIndex(head, measure(f, "filesize"), num(c.data, "duration"))
           : mp4Index(head);
         if (index._tag === "none") return yield* noIndex(id, index.reason);
         if (index._tag === "more") {
@@ -2559,7 +2566,7 @@ const fetchPart = (c: Call, picks: ReadonlyArray<Pick>, range: Range) =>
       const totals = new Map<string, Sized>();
       for (const id of left) {
         const plan = plans.get(id)!;
-        const tbr = num(format(id), "tbr");
+        const tbr = measure(format(id), "tbr");
         if (plan.bytes !== undefined) totals.set(id, { total: plan.bytes, estimated: false });
         else if (tbr !== undefined)
           totals.set(id, {
@@ -3939,7 +3946,7 @@ const playOf = (
           .pipe(Effect.mapError(network));
       const picture = str(f, "vcodec") !== "none";
       const mp4 = ["mp4", "m4a"].includes(str(f, "ext") ?? "");
-      const tbr = num(f, "tbr");
+      const tbr = measure(f, "tbr");
       const language = languageTag(str(f, "language"));
       const playlist = Effect.gen(function* () {
         const res = yield* asked(url, {});
@@ -4075,7 +4082,7 @@ const playOf = (
           });
 
         const seconds = num(data, "duration");
-        let size = num(f, "filesize");
+        let size = measure(f, "filesize");
         let index: PlayIndex = { _tag: "whole" };
         if (source === "file") {
           const webm = ["webm", "weba"].includes(str(f, "ext") ?? "");
@@ -4120,7 +4127,7 @@ const playOf = (
           .join(",");
         // The item's length, else where the index ends; 0 where nothing says.
         const duration = seconds ?? (last === undefined ? 0 : last.time + last.duration);
-        const tbr = num(f, "tbr");
+        const tbr = measure(f, "tbr");
         const language = languageTag(str(f, "language"));
         const read = (r: { readonly from: number; readonly to: number }) => {
           const end = Math.min(r.to, length - 1);

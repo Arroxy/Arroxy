@@ -1,0 +1,1 @@
+Choose first now opens for videos whose site gives a wrong size for one of their formats, as Wikimedia Commons does. It used to say Looking it up for good, and the list stopped updating.

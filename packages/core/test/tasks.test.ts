@@ -7682,6 +7682,36 @@ it.effect(
     }),
 );
 
+// Bug: one such number, in an offer an older core kept, failed every update
+// of the list the task stood in.
+it.effect(
+  "a question whose picked format has a size and a bitrate below zero reads whole, its size not known",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add({ choices: { "*": "ask" } });
+      const stream = { height: 1080, videoCodec: "h264", sizeApprox: -79_319, bitrate: -1000 };
+      yield* h.probe(
+        video([
+          { id: "3", carries: ["picture", "sound"], ...stream } as SiteOffer["formats"][number],
+        ]),
+      );
+      // Each record read here is checked against the contract.
+      const asked = yield* h.until(id, asking);
+      const [format] = asked["state"]["question"]["offer"]["formats"];
+      expect(format).toEqual({
+        id: "3",
+        carries: ["picture", "sound"],
+        height: 1080,
+        videoCodec: "h264",
+      });
+      expect(asked["state"]["question"]["plan"]["planned"][0]["size"]).toMatchObject({
+        bytes: 0,
+        partial: true,
+      });
+    }),
+);
+
 // The core reads where a link starts
 // playing, and every client offers it as the part's start.
 it.effect(

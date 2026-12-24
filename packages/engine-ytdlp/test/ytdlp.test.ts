@@ -660,6 +660,31 @@ describe("probe", () => {
       }),
   );
 
+  // Bug: the core refused a record with such a size, and with it every update
+  // of the list the video stood in.  Hand-written, modeled on yt-dlp
+  // 2026.12.12's answer for commons.wikimedia.org's Big_Buck_Bunny_4K.webm.
+  it.effect(
+    "a stream whose site gives -1 for its bitrate is offered with no bitrate and no size",
+    () =>
+      Effect.gen(function* () {
+        const stream = {
+          format_id: "3",
+          ext: "mp4",
+          width: 1920,
+          height: 1080,
+          tbr: -1,
+          filesize_approx: -79_319,
+          url: "https://media.example.org/3.m3u8",
+          protocol: "m3u8_native",
+        };
+        const { offer } = yield* probed({ ...youtubeVideo, formats: [stream] });
+        const format = offer.formats[0];
+        expect(format).toMatchObject({ id: "3", width: 1920, height: 1080 });
+        expect(format).not.toHaveProperty("bitrate");
+        expect(format).not.toHaveProperty("sizeApprox");
+      }),
+  );
+
   it.effect(
     "a list's link probed with no walk gives the list's own offer, nothing probed or listed, and a channel's root linked as a walk links it",
     () =>

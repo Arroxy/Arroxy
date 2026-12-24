@@ -1161,9 +1161,8 @@ const offerTimeline = (o: SiteOffer) => {
   if (duration === undefined || duration <= 0) return {};
   const chapters = (o.chapters ?? []).flatMap((c, i, all) => {
     const end = Math.min(c.end ?? all[i + 1]?.start ?? duration, duration);
-    return end <= c.start
-      ? []
-      : [{ ...(c.title === "" ? {} : { title: c.title }), start: c.start, end }];
+    const start = Math.max(0, c.start);
+    return end <= start ? [] : [{ ...(c.title === "" ? {} : { title: c.title }), start, end }];
   });
   return { duration, ...(chapters.length === 0 ? {} : { chapters }) };
 };
@@ -13528,6 +13527,10 @@ export const makeTasks = (
         ? { site: t.item_site, id: t.item_id }
         : yield* lists.ownList(t.id, t.epoch);
     });
+  // A format's number as the contract takes it, absent where it can't be
+  // one, as in an offer kept from an older core: one record the contract
+  // refuses stops the whole list a client watches.
+  const counted = (v: number | undefined) => (v === undefined || v < 0 ? undefined : Math.round(v));
   const offerView = (t: TaskRow, o: SiteOffer) => ({
     item: { site: t.item_site, id: t.item_id },
     link: o.link,
@@ -13565,18 +13568,18 @@ export const makeTasks = (
           id: f.id,
           carries: f.carries,
           container: f.container,
-          width: f.width,
-          height: f.height,
+          width: counted(f.width),
+          height: counted(f.height),
           frameRate: f.frameRate,
           hdr: f.hdr,
           videoCodec: f.videoCodec,
           audioCodec: f.audioCodec,
-          bitrate: f.bitrate === undefined ? undefined : Math.round(f.bitrate),
-          audioBitrate: f.audioBitrate === undefined ? undefined : Math.round(f.audioBitrate),
-          channels: f.channels,
-          sampleRate: f.sampleRate,
-          size: f.size,
-          sizeApprox: f.sizeApprox,
+          bitrate: counted(f.bitrate),
+          audioBitrate: counted(f.audioBitrate),
+          channels: counted(f.channels),
+          sampleRate: counted(f.sampleRate),
+          size: counted(f.size),
+          sizeApprox: counted(f.sizeApprox),
           drc: f.drc,
           aiUpscaled: f.aiUpscaled,
           segmented: f.segmented,

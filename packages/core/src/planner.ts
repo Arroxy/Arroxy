@@ -791,7 +791,7 @@ export const planSize = (
     if (isMedia && section !== undefined && span === undefined) estimate = true;
     if (isMedia && span !== undefined && length !== undefined) {
       const rate = f?.bitrate ?? f?.audioBitrate;
-      if (rate !== undefined) bytes += Math.round(((rate / 8) * span) / 1000);
+      if (rate !== undefined && rate > 0) bytes += Math.round(((rate / 8) * span) / 1000);
       else if (whole !== undefined) bytes += Math.round((whole * span) / length);
       else partial = true;
       estimate = true;

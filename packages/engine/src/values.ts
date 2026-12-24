@@ -282,7 +282,9 @@ export interface Part {
 // describe its picture stream, sound fields its sound stream; codecs are
 // in Arroxy's vocabulary (media.ts).  A subtitle format carries its one
 // subtitle part, and its `container` is the file type as served (`vtt`,
-// `srt`, `ass`, `ttml`, `srv3`, `json3`, …).
+// `srt`, `ass`, `ttml`, `srv3`, `json3`, …).  Its sizes, rates and measures
+// are above zero, whole but for the frame rate; one the site doesn't know,
+// or gives as nonsense, is left out.
 export interface Format {
   readonly id: string; // the downloader's own, kept for its fetch
   readonly carries: ReadonlyArray<string>; // part ids
@@ -321,7 +323,11 @@ export interface Format {
   readonly spatialAudio?: true;
 }
 // A format's size in bytes, exact or estimated, for sums that take either.
-export const bytesOf = (f: Format | undefined): number | undefined => f?.size ?? f?.sizeApprox;
+// An offer kept from an older core may hold a size below zero: not known.
+export const bytesOf = (f: Format | undefined): number | undefined => {
+  const n = f?.size ?? f?.sizeApprox;
+  return n === undefined || n < 0 ? undefined : Math.round(n);
+};
 export type VideoCodec = "h264" | "hevc" | "vp9" | "av1" | "vp8" | "other";
 export type AudioCodec =
   | "aac"
