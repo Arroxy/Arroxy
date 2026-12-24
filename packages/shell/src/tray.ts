@@ -29,7 +29,7 @@ import {
   portalPresent,
   kwinKeys,
 } from "./hotkey.ts";
-import { notifier, onceEver } from "./notifications.ts";
+import { happened, notifier } from "./notifications.ts";
 import { say, spoken, translate } from "./say.ts";
 import {
   type Action,
@@ -63,7 +63,8 @@ export interface Presence {
   // A task that needs a person, as the core's watch of them sends it.
   readonly needs: (t: NeedsSeen) => void;
   // The window closed to the tray: the first time ever on this profile, a
-  // notification says Arroxy still runs and where its icon is.
+  // notification says Arroxy still runs and where its icon is; on macOS the
+  // second time too, where the system's own question covered the first.
   readonly closed: () => void;
   // The window the taskbar's bar goes on, once it exists.
   readonly window: (w: BrowserWindow) => void;
@@ -115,6 +116,8 @@ export const presence = (opts: {
   };
   // The file that remembers the first close to the tray was told.
   readonly closeTold: string;
+  // The file that remembers a notification was ever sent.
+  readonly everNotified: string;
   // Whether the X server the app draws on is XWayland, where it could be asked (xserver.ts).
   readonly xwayland?: boolean | undefined;
   readonly balloons: boolean;
@@ -137,9 +140,12 @@ export const presence = (opts: {
     clicked: opts.show,
     make: (title, body) => new Notification({ title, body }),
   });
+  const notified = happened(opts.everNotified);
   const notify = (title: string, body: string) => {
     if (opts.balloons) return tray?.displayBalloon({ title, content: body });
-    if (Notification.isSupported()) toast.notify(title, body);
+    if (!Notification.isSupported()) return;
+    toast.notify(title, body);
+    notified.now();
   };
 
   // An add's payload, told in a notification; `from`, the way in that made it.
@@ -305,7 +311,12 @@ export const presence = (opts: {
     },
   );
 
-  const closed = onceEver(opts.closeTold, () =>
+  const told = happened(opts.closeTold);
+  const closed = () => {
+    if (told.yet()) return;
+    // macOS asks its own question about notifications at the first one ever,
+    // which covers it, so the next close tells again.
+    if (process.platform !== "darwin" || notified.yet()) told.now();
     notify(
       say("tray.stillRunningTitle"),
       say("tray.stillRunning", {
@@ -316,8 +327,8 @@ export const presence = (opts: {
               ? "notification_area"
               : "tray",
       }),
-    ),
-  );
+    );
+  };
   const needs = needsYou(notify);
   render();
   return {

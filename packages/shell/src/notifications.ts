@@ -68,20 +68,22 @@ export const notifier = (o: {
 };
 
 /**
- * Runs `tell` at the first call ever, which the presence of `file`
- * remembers over restarts.  Where the file can't be written, each run of the
- * app tells once.
+ * A thing that has happened on this profile or not, which the presence of
+ * `file` remembers over restarts.  Where the file can't be written, each run
+ * of the app starts with it not happened.
  */
-export const onceEver = (file: string, tell: () => void) => {
-  let told = fs.existsSync(file);
-  return () => {
-    if (told) return;
-    told = true;
-    try {
-      fs.writeFileSync(file, "");
-    } catch {
-      // Unwritable: the next run tells again.
-    }
-    tell();
+export const happened = (file: string) => {
+  let has = fs.existsSync(file);
+  return {
+    yet: () => has,
+    now: () => {
+      if (has) return;
+      has = true;
+      try {
+        fs.writeFileSync(file, "");
+      } catch {
+        // Unwritable: the next run doesn't know.
+      }
+    },
   };
 };

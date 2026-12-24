@@ -849,6 +849,7 @@ const main = async () => {
     hotkeyCaught: () => tellRenderer(window, "arroxy:hotkey-caught", undefined),
     hotkeyMemory: askedMemory(path.join(app.getPath("userData"), "shortcut-granted")),
     closeTold: path.join(app.getPath("userData"), "close-told"),
+    everNotified: path.join(app.getPath("userData"), "notified"),
     balloons: ["portable", "scoop"].includes(thisInstall().kind),
   });
   shown = tray;

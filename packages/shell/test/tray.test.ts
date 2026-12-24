@@ -67,6 +67,7 @@ const started = (balloons = false) => {
     hotkeyCaught: () => {},
     hotkeyMemory: { granted: undefined, remember: () => {}, forget: () => {} },
     closeTold: path.join(folder, "close-told"),
+    everNotified: path.join(folder, "notified"),
     balloons,
   });
   return { icon, shows: () => shows };
@@ -96,6 +97,9 @@ it.each([
     on(platform);
     const { icon } = started(balloons);
     expect(seen.told).toEqual([]);
+    // Allowed at first start, which on macOS asks the system's question then.
+    icon.testNotification();
+    seen.told = [];
     icon.closed();
     const first = [`Arroxy is still running: Open it or quit it from its icon in the ${place}.`];
     expect(seen.told).toEqual(first);
@@ -104,6 +108,17 @@ it.each([
     expect(seen.told).toEqual(first);
   },
 );
+
+it("on macOS a first close that brings the system's question about notifications, which covers what it says, is told again at the next close, and no more", () => {
+  on("darwin");
+  started().icon.closed();
+  const { icon } = started();
+  icon.closed();
+  expect(seen.told).toHaveLength(2);
+  icon.closed();
+  started().icon.closed();
+  expect(seen.told).toHaveLength(2);
+});
 
 it("where the profile can't remember that the first close was told, one run still tells it only once", () => {
   on("linux");
