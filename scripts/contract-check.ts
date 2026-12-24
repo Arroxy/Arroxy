@@ -20,9 +20,10 @@
 //   older client relied on that may no longer come or may come in a shape
 //   it doesn't read: a required field removed or made optional, a new
 //   required field, a type widened, such as a field that may now be null,
-//   or a bound loosened.  A value, or a union member told by its tag or its
-//   code, added or removed breaks nothing: a client reads an unknown one as
-//   unknown, with its code and message, and never needs one sent.
+//   or a bound loosened.  A value, or a union member told by its tag, its
+//   code or what it edits, added or removed breaks nothing: a client reads
+//   an unknown one as unknown, with its code and message, and never needs
+//   one sent.
 // - either way, a method removed or its `stream` flag changed, and any
 //   other keyword the walk doesn't read, such as `not` or `minLength`, that
 //   changed at all.
@@ -119,31 +120,37 @@ export const breaks = (before: Json, after: Json): ReadonlyArray<string> => {
     return all.flatMap((m) => (m === sets[0] ? [merged] : sets.includes(m) ? [] : [m]));
   };
   // A member's key: its tag where it has one, else its code (a notice's, an
-  // action's, a failure's), else its one type, else its definition's name;
-  // members alike count by their order.
+  // action's, a failure's), else what its `ref` names (an edit's item), else
+  // its one type, else its definition's name; members alike count by their
+  // order.
   const keyed = (ms: ReadonlyArray<Json>, side: 0 | 1) => {
     const n = new Map<string, number>();
     return ms.map((m) => {
       const d = deref(m, side);
-      const only = (key: string) => {
-        const values = ((d["properties"] as Json | undefined)?.[key] as Json | undefined)?.[
-          "enum"
-        ] as ReadonlyArray<string> | undefined;
+      const field = (of: Json, key: string) =>
+        (of["properties"] as Json | undefined)?.[key] as Json | undefined;
+      const only = (of: Json, key: string) => {
+        const values = field(of, key)?.["enum"] as ReadonlyArray<string> | undefined;
         return values?.length === 1 ? values[0] : undefined;
       };
-      const tag = only("_tag");
-      const code = only("code");
+      const tag = only(d, "_tag");
+      const code = only(d, "code");
+      // A setting's by its key too.
+      const ref = field(d, "ref");
+      const edits = ref && [only(deref(ref, side), "_tag"), only(deref(ref, side), "key")];
       const t = typesOf(d);
       const base =
         tag !== undefined
           ? `tag ${tag}`
           : code !== undefined
             ? `code ${code}`
-            : t !== undefined && t.size === 1
-              ? `type ${[...t][0]}`
-              : refName(m) !== undefined
-                ? `ref ${refName(m)}`
-                : "member";
+            : edits?.[0] !== undefined
+              ? `edits ${edits.filter((e) => e !== undefined).join(" ")}`
+              : t !== undefined && t.size === 1
+                ? `type ${[...t][0]}`
+                : refName(m) !== undefined
+                  ? `ref ${refName(m)}`
+                  : "member";
       const c = n.get(base) ?? 0;
       n.set(base, c + 1);
       return [c === 0 ? base : `${base} #${c + 1}`, m] as const;
@@ -193,7 +200,7 @@ export const breaks = (before: Json, after: Json): ReadonlyArray<string> => {
     }
     if (way === "sends")
       for (const [key] of am)
-        if (!beforeKeys.has(key) && !/^(?:tag|code) /.test(key))
+        if (!beforeKeys.has(key) && !/^(?:tag|code|edits) /.test(key))
           out.push(`${here}: may now send ${key}`);
   };
 
@@ -220,6 +227,8 @@ export const breaks = (before: Json, after: Json): ReadonlyArray<string> => {
       if (gone.length > 0)
         broke(`no longer accepts ${gone.map((v) => JSON.stringify(v)).join(", ")}`);
     }
+    if (way === "accepts" && !Array.isArray(b["enum"]) && Array.isArray(a["enum"]))
+      broke(`now accepts only ${a["enum"].map((v) => JSON.stringify(v)).join(", ")}`);
     for (const low of [true, false]) {
       const was = bound(b, low);
       const is = bound(a, low);

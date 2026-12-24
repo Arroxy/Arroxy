@@ -95,6 +95,9 @@ it("breaks on what the core accepts when a field, value, type or union member go
   expect(accepts(obj({ n: { type: ["string", "integer"] } }), obj({ n: str }))).toEqual([
     "methods.get.payload.n: no longer accepts integer",
   ]);
+  expect(accepts(obj({ file: str }), obj({ file: values("a", "b") }))).toEqual([
+    'methods.get.payload.file: now accepts only "a", "b"',
+  ]);
   expect(accepts({ anyOf: [tagged("link"), tagged("file")] }, { anyOf: [tagged("link")] })).toEqual(
     ["methods.get.payload: no longer accepts tag file"],
   );
@@ -118,6 +121,33 @@ it("lets the core send a new code among those a union tells apart by code, where
   ).toEqual([]);
   expect(sends(before, { anyOf: [added, coded("paused", {}), coded("moved", {})] })).toEqual([
     "methods.get.answer | code moved.params: no longer sends path",
+  ]);
+});
+
+it("lets an edit take a new setting, wherever it is listed, and still breaks when another setting goes, is renamed or takes less, one added or not", () => {
+  const setting = (key: string, value: Json) =>
+    obj({ ref: obj({ _tag: values("setting"), key: values(key) }), patch: obj({ value }) });
+  const site = obj({ ref: obj({ _tag: values("site"), site: str }), patch: obj({ profile: str }) });
+  const sound = setting("sound", str);
+  const theme = setting("theme", { type: ["string", "null"] });
+  const added = setting("pins", { type: "array", items: str });
+  const before = { anyOf: [sound, theme, site] };
+  for (const more of [[], [added]]) {
+    const same = { anyOf: [sound, ...more, theme, site] };
+    expect(accepts(before, same)).toEqual([]);
+    expect(sends(before, same)).toEqual([]);
+    expect(accepts(before, { anyOf: [...more, sound, site] })).toEqual([
+      "methods.get.payload: no longer accepts edits setting theme",
+    ]);
+    expect(accepts(before, { anyOf: [sound, ...more, setting("look", theme), site] })).toEqual([
+      "methods.get.payload: no longer accepts edits setting theme",
+    ]);
+    expect(accepts(before, { anyOf: [...more, sound, setting("theme", str), site] })).toEqual([
+      "methods.get.payload | edits setting theme.patch.value: no longer accepts null",
+    ]);
+  }
+  expect(accepts(before, { anyOf: [added, sound, theme] })).toEqual([
+    "methods.get.payload: no longer accepts edits site",
   ]);
 });
 
