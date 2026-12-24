@@ -1259,8 +1259,8 @@ it("a frame that waits for its own request, as with a synchronous request, is no
 it("the toasts' shortcut over Explore's page leaves a key typed in the page's text field to it, and Escape in the toasts gives the keyboard back to the page that had it", async () => {
   const { app, page } = await open("held-step");
   // A page with a text field and one in a shadow root, as a site's own
-  // search box may keep it, which notes each Alt+T it hears and where, and
-  // says once it runs.
+  // search box may keep it, which notes each Alt+T it hears and where, says
+  // once it has heard `n` of them (`hears`), and says once it runs.
   let ran = () => {};
   const running = new Promise<void>((ok) => (ran = ok));
   const site = http.createServer((req, res) => {
@@ -1271,7 +1271,7 @@ it("the toasts' shortcut over Explore's page leaves a key typed in the page's te
     res
       .writeHead(200, { "content-type": "text/html" })
       .end(
-        `<!doctype html><body><input id="q"><div id="box"></div><script>box.attachShadow({ mode: "open" }).innerHTML = "<input>"; window.heard = []; addEventListener("keydown", (e) => e.altKey && e.code === "KeyT" && heard.push("Alt+T in " + document.activeElement.tagName)); fetch("/ran");</script></body>`,
+        `<!doctype html><body><input id="q"><div id="box"></div><script>box.attachShadow({ mode: "open" }).innerHTML = "<input>"; window.heard = []; let told = () => {}; const hears = (n) => new Promise((ok) => { told = () => heard.length >= n && ok(); told(); }); addEventListener("keydown", (e) => e.altKey && e.code === "KeyT" && (heard.push("Alt+T in " + document.activeElement.tagName), told())); fetch("/ran");</script></body>`,
       );
   });
   await new Promise<void>((ok) => site.listen(0, "127.0.0.1", ok));
@@ -1356,8 +1356,9 @@ it("the toasts' shortcut over Explore's page leaves a key typed in the page's te
           if (s === "type in shadow")
             await pageWc.executeJavaScript('box.shadowRoot.querySelector("input").focus()');
           press(pageWc, "T", ["alt"]);
-          // Once the page has answered what was asked of it before this.
-          await pageWc.executeJavaScript("0");
+          // A script run in the page may overtake a key sent to it before,
+          // so the page itself says when it has heard the key.
+          await pageWc.executeJavaScript(`hears(${s === "type" ? 1 : 2})`);
         } else if (s === "read") {
           // Had the first Alt+T taken the keyboard late, it would be the
           // layer's already, and it would get it no more.
@@ -1366,6 +1367,7 @@ it("the toasts' shortcut over Explore's page leaves a key typed in the page's te
           const got = gets(layer);
           press(pageWc, "T", ["alt"]);
           await got;
+          await pageWc.executeJavaScript("hears(3)");
         } else {
           const got = Promise.race([gets(pageWc), gets(window)]);
           press(layer, "Escape", []);
@@ -1391,7 +1393,7 @@ it("the toasts' shortcut over Explore's page leaves a key typed in the page's te
   expect(await step("type in shadow")).toBe("page");
   // Alt+T while reading the page: the toasts have the keyboard.
   expect(await step("read")).toBe("layer");
-  // The page heard both: a page's key goes on to it either way.
+  // The page heard them all: a page's key goes on to it either way.
   expect(await heard()).toEqual(["Alt+T in INPUT", "Alt+T in DIV", "Alt+T in BODY"]);
   // Escape there: back to the page, not the window.
   expect(await step("escape")).toBe("page");
