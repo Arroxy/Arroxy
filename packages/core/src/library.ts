@@ -2718,6 +2718,8 @@ export const makeLibrary = (
     Effect.gen(function* () {
       // The making record stays while Library delivers the result: another
       // task for the item waits for it, and the delivery records it.
+      // The record of one that ended goes first, where it couldn't before.
+      if (undropped.has(task)) yield* sql`DELETE FROM library_delivering WHERE task = ${task}`;
       const rows = yield* sql<{ item_site: string; item_id: string }>`
         DELETE FROM library_making WHERE task = ${task}
           AND task NOT IN (SELECT task FROM library_delivering)
@@ -5530,6 +5532,7 @@ export const makeLibrary = (
     Effect.gen(function* () {
       const state: Run = { owned, stopped: false, epoch, result: request.to === "result" };
       runs.set(task, state);
+      undropped.delete(task);
       // Before the attempt looks at any volume: a drive that answers again
       // while it runs ends the wait to try it again (`retryLater`).
       const since = host.mountsSeen();
@@ -5614,29 +5617,35 @@ export const makeLibrary = (
     const r = runs.get(task) ?? concluding.get(task);
     return r !== undefined && r.result && r.epoch === epoch;
   };
+  // The deliveries that ended with their record still there, as the database
+  // took no write, by task, each until its record goes or another delivery
+  // of the task takes it over (`run`).
+  const undropped = new Map<string, symbol>();
   // Drops the record of a delivery that ended, after which whatever waits
   // on what its task makes looks again.  Where the database takes no write,
-  // as on a full disk, it goes later, unless another delivery of the task
-  // has taken it over by then.
+  // as on a full disk, it goes later (`undropped`).
   const dropRecord = (task: string, epoch: number): Effect.Effect<void> =>
     Effect.gen(function* () {
       yield* sql`DELETE FROM library_delivering WHERE task = ${task} AND epoch = ${epoch}`;
       for (const m of yield* sql<{ item_site: string; item_id: string }>`
         SELECT item_site, item_id FROM library_making WHERE task = ${task}`)
         yield* wake(makingKey(m.item_site, m.item_id));
+      undropped.delete(task);
     }).pipe(
-      Effect.catch(() =>
-        Effect.asVoid(
+      Effect.catch(() => {
+        const mine = Symbol();
+        undropped.set(task, mine);
+        return Effect.asVoid(
           Effect.forkDetach(
             Effect.andThen(
               Effect.sleep(Duration.millis(RETRY_MS)),
               Effect.suspend(() =>
-                drained || inHand(task) ? Effect.void : dropRecord(task, epoch),
+                drained || undropped.get(task) !== mine ? Effect.void : dropRecord(task, epoch),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      }),
     );
   // Tries a delivery a quiet volume held up again after a while, or as
   // soon as Host has seen a change since `since`, as a drive answering

@@ -14807,6 +14807,40 @@ it.effect(
     }),
 );
 
+// Bug: the delivery's record outlived the cancel, which so kept what the
+// task was making, and every later download of the item waited on it for ever.
+it.effect(
+  "a download cancelled just as a full disk has room again keeps no later one of its item waiting",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add();
+      yield* h.probe(separate);
+      const refused = [
+        "UPDATE OF end_state ON tasks_tasks",
+        "DELETE ON library_delivering",
+        "INSERT ON library_results",
+      ];
+      for (const [i, write] of refused.entries())
+        yield* h.sql.unsafe(`CREATE TEMP TRIGGER full${i} BEFORE ${write}
+          BEGIN SELECT RAISE(ABORT, 'disk full'); END`);
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      expect(yield* Queue.take(h.landed)).toBe(id);
+      for (const i of refused.keys()) yield* h.sql.unsafe(`DROP TRIGGER full${i}`);
+      yield* h.write(id, { want: "cancelled" });
+      yield* h.until(id, (r) => r["state"]["_tag"] === "cancelled");
+      const again = yield* h.add();
+      yield* h.probe(separate);
+      const next = yield* h.until(again.id, (r) => {
+        const fetch = r["steps"].find((x: Rec) => x["kind"] === "fetch");
+        return fetch?.["state"] === "running" || fetch?.["hold"] !== undefined;
+      });
+      expect(next["state"]["wait"]?.["hold"]?.["code"]).toBeUndefined();
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(again.id, (r) => r["state"]["_tag"] === "done");
+    }),
+);
+
 // The remade file is in place, so its pass must never run on it again.
 it.effect(
   "a SponsorBlock cut whose end couldn't be written ends done once it can, the file cut once",
