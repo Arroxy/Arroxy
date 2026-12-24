@@ -127,6 +127,7 @@ interface Call<E> {
       readonly came: (begunAgain: boolean) => Effect.Effect<void>;
     };
   };
+  readonly speedLimit?: Effect.Effect<number | undefined>; // its own, as its call asks
   readonly extra?: number; // how far past its slots the core let it run
   readonly item?: { readonly site: string; readonly id: string }; // a probe's item asked for
   readonly walk?: SitesWalk; // a probe's walk, which a list's probe reports its rows to
@@ -641,7 +642,12 @@ const setup = Effect.gen(function* () {
       end: (e: OwnEnded<ReadonlyArray<Fetched>>) => Effect.Effect<void>,
       extra?: number,
       _tryAt?: number,
-      more: NonNullable<Call<unknown>["more"]> = {},
+      {
+        speedLimit,
+        ...more
+      }: NonNullable<Call<unknown>["more"]> & {
+        readonly speedLimit?: Effect.Effect<number | undefined>;
+      } = {},
     ) =>
       Effect.gen(function* () {
         const byKind = fetchHolds.byKind?.[step.kind];
@@ -660,6 +666,7 @@ const setup = Effect.gen(function* () {
           work,
           end: track(step, end),
           more,
+          ...(speedLimit === undefined ? {} : { speedLimit }),
           ...(extra === undefined ? {} : { extra }),
         });
         return { _tag: "started" } as const;
@@ -20175,5 +20182,55 @@ it.effect(
       yield* TestClock.adjust("30 seconds");
       yield* h.restart;
       expect((yield* h.call("get", { ref: limit }))["spec"]).toEqual({ value: 2_000_000 });
+    }),
+);
+
+it.effect(
+  "a download follows its own speed limit, else its add's, which goes with its fetch, a Retry's own included; an add of one input and its task keep one between them",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { key } = yield* h.add({
+        inputs: [
+          { _tag: "link", url: "https://fake.test/one" },
+          { _tag: "link", url: "https://fake.test/two" },
+        ],
+        choices: { folder: path.join(h.dir, "out"), "embed.cover": false },
+        speedLimit: 300_000,
+      });
+      const ids = (yield* h.sql<{ id: string }>`SELECT id FROM tasks_tasks
+        WHERE add_key = ${key} ORDER BY input_index`).map((r) => r.id);
+      const c = yield* Queue.take(h.probes);
+      const one = c.step.task;
+      const other = ids.find((x) => x !== one)!;
+      expect(yield* h.write(one, { speedLimit: 100_000 })).toMatchObject({ changed: [one] });
+      const follows = (id: string) => Effect.map(h.record(id), (r) => r["followsSpeedLimit"]);
+      expect(yield* follows(one)).toEqual({ limit: 100_000, from: "own" });
+      expect(yield* follows(other)).toEqual({ limit: 300_000, from: "add" });
+      yield* h.probed(c, rich());
+      const fetch = yield* Queue.take(h.fetches);
+      expect(yield* fetch.speedLimit!).toBe(100_000);
+      // Lifted, it follows its add's, whose own change reaches it.
+      yield* h.write(one, { speedLimit: null });
+      yield* h.call("edit", {
+        batch: [{ ref: { _tag: "add", key }, patch: { speedLimit: 250_000 } }],
+      });
+      expect(yield* fetch.speedLimit!).toBe(250_000);
+      yield* fetch.end({
+        _tag: "failed",
+        failure: { code: "preview_only", params: { site: "fake", signedIn: true } },
+      } as never);
+      yield* h.until(one, (r) => r["state"]["_tag"] === "failed");
+      expect(yield* h.write(one, { retry: true, speedLimit: 50_000 })).toMatchObject({
+        changed: [one],
+        skipped: [],
+      });
+      expect(yield* follows(one)).toEqual({ limit: 50_000, from: "own" });
+
+      const lone = yield* h.add({ speedLimit: 400_000 });
+      yield* h.write(lone.id, { speedLimit: 200_000 });
+      const add = yield* h.call("get", { ref: { _tag: "add", key: lone.key } });
+      expect(add["spec"]["speedLimit"]).toBe(200_000);
+      expect(yield* follows(lone.id)).toEqual({ limit: 200_000, from: "own" });
     }),
 );

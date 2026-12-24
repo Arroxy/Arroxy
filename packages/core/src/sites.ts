@@ -7114,6 +7114,8 @@ export const makeSites = Effect.fn(function* (deps: {
       // Takes no slot and no share of the speed limit: a playback, which
       // plays in real time (ARCHITECTURE.md, Site pages).
       readonly noSlot?: true;
+      // The download's own speed limit, read as each attempt's call begins.
+      readonly speedLimit?: Effect.Effect<number | undefined>;
       // An extra beside the task's main output (`resourceOf`), which its
       // delivery waits on: past the site's request cap
       // (`mayPassAsWaitedOn`).
@@ -7356,7 +7358,7 @@ export const makeSites = Effect.fn(function* (deps: {
         const resource = resourceOf(request, opts.role ?? "main");
         const lease =
           opts.noSlot === true
-            ? { release: Effect.void, intoSlot: Effect.succeed(true), rate: undefined }
+            ? { release: Effect.void, intoSlot: Effect.succeed(true), rate: () => undefined }
             : yield* host.lease(resource, at, extra);
         if ("code" in lease) return yield* held(lease);
         // Its host last, once nothing else holds it: a step a quiet host
@@ -7541,6 +7543,8 @@ export const makeSites = Effect.fn(function* (deps: {
             credential === undefined
               ? undefined
               : yield* Effect.orDie(copyFile(credential, scratch));
+          const ownLimit = opts.speedLimit === undefined ? undefined : yield* opts.speedLimit;
+          const rate = lease.rate(ownLimit);
           const run: Run = {
             tools: tools.tools,
             http,
@@ -7557,7 +7561,7 @@ export const makeSites = Effect.fn(function* (deps: {
             ...(cookies === undefined ? {} : { cookies }),
             ...(siteKey === undefined ? {} : { siteKey: { site, key: siteKey } }),
             spacing: floor === 0 ? unset : constant(floor * factor),
-            rate: lease.rate === undefined ? unset : constant(lease.rate),
+            rate: rate === undefined ? unset : constant(rate),
             cacheDir,
             scratch,
             ...(connections === undefined
@@ -10044,6 +10048,8 @@ export const makeSites = Effect.fn(function* (deps: {
           readonly fresh: boolean;
           readonly came: (begunAgain: boolean) => Effect.Effect<void>;
         };
+        // The download's own speed limit, read as each attempt's call begins.
+        readonly speedLimit?: Effect.Effect<number | undefined>;
       } = {},
     ) => {
       // Data its look-up got with an account at its own link's site goes out
@@ -10195,6 +10201,7 @@ export const makeSites = Effect.fn(function* (deps: {
                   who,
                   link: fetchData.link,
                   ...(more.role === undefined ? {} : { role: more.role }),
+                  ...(more.speedLimit === undefined ? {} : { speedLimit: more.speedLimit }),
                 },
               ),
             )

@@ -516,6 +516,8 @@ const setupWith = (
       // extra beside the task's main output.
       readonly request?: "subtitles" | "thumbnail";
       readonly role?: "extra";
+      // The download's own speed limit.
+      readonly speedLimit?: number;
     };
     const probe = (task: string, link: string, x: Options = {}) =>
       sites.probe(
@@ -544,6 +546,7 @@ const setupWith = (
         {
           ...(x.request === undefined ? {} : { request: x.request }),
           ...(x.role === undefined ? {} : { role: x.role }),
+          ...(x.speedLimit === undefined ? {} : { speedLimit: Effect.succeed(x.speedLimit) }),
         },
       );
     // A playback's step, apart from the task's own fetch; `ready` hears the
@@ -2534,6 +2537,33 @@ it.effect(
           hold: { code: "pacing", params: { cap: true } },
         });
       }).pipe(Effect.ensuring(Effect.sync(() => void (fileOps.sync = sync))));
+    }),
+);
+
+it.effect(
+  "a download is fetched at the lower of its own speed limit and its share of the speed limit, or at whichever there is",
+  () =>
+    Effect.gen(function* () {
+      for (const [speedLimit, own, rate] of [
+        [1_000_000, 300_000, 300_000],
+        [1_000_000, 2_000_000, 1_000_000],
+        [1_000_000, undefined, 1_000_000],
+        [undefined, 300_000, 300_000],
+      ] as const) {
+        const h = yield* setupWith({
+          slots: { network: 1 },
+          ...(speedLimit === undefined ? {} : { speedLimit }),
+        });
+        yield* h.probe("a", "https://example.org/a");
+        const a = yield* h.call;
+        const data = ((yield* h.finish(a, { ok: probed(a.link) })).e as { value: Probed }).value
+          .fetchData;
+        yield* TestClock.adjust("10 seconds");
+        yield* h.fetch("a", "example.org", data, own === undefined ? {} : { speedLimit: own });
+        const call = yield* h.call;
+        expect(yield* call.run.rate.get, `${speedLimit} and ${own}`).toBe(rate);
+        yield* h.finish(call, { ok: [] });
+      }
     }),
 );
 

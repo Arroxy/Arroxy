@@ -921,13 +921,6 @@ it.effect(
               "reach"
             ]?.["count"],
         );
-      const heardSince = (at: number) =>
-        Effect.gen(function* () {
-          const es = yield* Stream.runCollect(
-            Stream.take((yield* h.hub.since(at))!, h.hub.current() - at),
-          ).pipe(Effect.scoped);
-          return [...es].map((e) => ("change" in e ? `${e.change.type}:${e.change.key}` : ""));
-        });
       // The list's task and solo.
       expect(yield* resumes(solo!.id)).toBe(2);
       // An answer given while the add is paused adds entries its pause
@@ -936,7 +929,7 @@ it.effect(
       yield* send(h, answering(q, { keep: [{ from: 1, to: 2 }] }));
       const entries = (yield* h.entryTasks(key, id)).filter((t) => t.id !== solo!.id);
       expect(entries.map((t) => t.link)).toEqual([linkOf("v1"), linkOf("v2")]);
-      expect(yield* heardSince(answered)).toContain(`task:${solo!.id}`);
+      expect(yield* heardSince(h, answered)).toContain(`task:${solo!.id}`);
       expect(yield* resumes(solo!.id)).toBe(3);
       // Solo's probe, under way before the pause, fails: it ends, held no
       // more, and the entry the pause holds hears it.
@@ -944,7 +937,7 @@ it.effect(
       const ended = h.hub.current();
       yield* p.end({ _tag: "gone" });
       yield* h.until(solo!.id, (r) => r["state"]["_tag"] === "failed");
-      expect(yield* heardSince(ended)).toContain(`task:${entries[1]!.id}`);
+      expect(yield* heardSince(h, ended)).toContain(`task:${entries[1]!.id}`);
       expect(yield* resumes(entries[1]!.id)).toBe(2);
     }),
 );
@@ -957,20 +950,13 @@ it.effect(
       const h = yield* setup;
       // It asks which entries, so its walk keeps none until answered.
       const { id, key } = yield* h.add(linkOf("PL"), { choices: { "*": "ask" } });
-      const heardSince = (at: number) =>
-        Effect.gen(function* () {
-          const es = yield* Stream.runCollect(
-            Stream.take((yield* h.hub.since(at))!, h.hub.current() - at),
-          ).pipe(Effect.scoped);
-          return [...es].map((e) => ("change" in e ? `${e.change.type}:${e.change.key}` : ""));
-        });
       const ofList = { list: [{ site: SITE, id: "PL" }] };
       const c = yield* h.probeOf(id);
       const l = header("PL");
       const from = h.hub.current();
       yield* walk(c, "PL", l, [items(1, 10)]);
       // From its first listing on, before its probe ends.
-      expect(yield* heardSince(from)).toContain(`add:${key}`);
+      expect(yield* heardSince(h, from)).toContain(`add:${key}`);
       expect(yield* h.tasks().addInSet(key, ofList)).toBe(true);
       yield* c.end(listed("PL", l));
       yield* openQuestion(h, id);
@@ -981,7 +967,7 @@ it.effect(
       yield* h.until(id, (x) => x["state"]["_tag"] === "cancelled");
       const retried = h.hub.current();
       yield* h.write(id, { retry: true });
-      expect(yield* heardSince(retried)).toContain(`add:${key}`);
+      expect(yield* heardSince(h, retried)).toContain(`add:${key}`);
       expect(yield* h.tasks().addInSet(key, ofList)).toBe(false);
       // A list whose listing gave no header is one from its probe's end.
       const pm = yield* h.add(linkOf("PM"));
@@ -989,7 +975,7 @@ it.effect(
       const ended = h.hub.current();
       yield* m.end(listed("PM", header("PM")));
       yield* h.until(pm.id, () =>
-        Effect.scoped(Effect.map(heardSince(ended), (es) => es.includes(`add:${pm.key}`))),
+        Effect.scoped(Effect.map(heardSince(h, ended), (es) => es.includes(`add:${pm.key}`))),
       );
       expect(yield* h.tasks().addInSet(pm.key, { list: [{ site: SITE, id: "PM" }] })).toBe(true);
     }),
@@ -3250,6 +3236,15 @@ it.effect(
 // Expected values are the rule's: a page is the load limit's entries (100,
 // as shipped), shown with their positions and preselected; the answer
 // decides the page.
+
+// The records the hub told of since `at`, each as `type:key`.
+const heardSince = (h: Effect.Success<typeof setup>, at: number) =>
+  Effect.gen(function* () {
+    const es = yield* Stream.runCollect(
+      Stream.take((yield* h.hub.since(at))!, h.hub.current() - at),
+    ).pipe(Effect.scoped);
+    return [...es].map((e) => ("change" in e ? `${e.change.type}:${e.change.key}` : ""));
+  });
 
 // Item rows a listing shows whole, title and length included, which no
 // entry probe fills in.
@@ -8585,5 +8580,38 @@ it.effect(
       expect(yield* rowsOf(h)).toEqual(["one", "PL"]);
       // Nor does the watch of every download, which the window holds.
       expect((yield* h.tasks().watchStart({}, undefined)).send).toEqual([]);
+    }),
+);
+
+it.effect(
+  "a list's speed limit holds for its downloads but one with its own, those already made and those left when its row is removed included, and whoever watches one that follows it hears of a change",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { key, pl } = yield* pasteOfTwo(h, { speedLimit: 300_000 });
+      yield* h.write(pl, { speedLimit: 100_000 });
+      yield* send(h, answering(yield* openQuestion(h, pl), {}));
+      yield* h.until(pl, (x) => x["state"]["_tag"] === "done");
+      const [a, b] = (yield* h.entryTasks(key, pl))
+        .filter((t) => t.link.includes("/a"))
+        .map((t) => t.id);
+      const follows = (id: string) => Effect.map(h.record(id), (r) => r["followsSpeedLimit"]);
+      expect(yield* follows(a!)).toEqual({ limit: 100_000, from: "list", task: pl });
+      yield* h.write(b!, { speedLimit: 20_000 });
+      const before = h.hub.current();
+      yield* h.write(pl, { speedLimit: 150_000 });
+      expect(yield* heardSince(h, before)).toContain(`task:${a}`);
+      expect(yield* follows(a!)).toEqual({ limit: 150_000, from: "list", task: pl });
+      expect(yield* follows(b!)).toEqual({ limit: 20_000, from: "own" });
+      yield* h.write(pl, { speedLimit: null });
+      expect(yield* follows(a!)).toEqual({ limit: 300_000, from: "add" });
+      // The list, whose own look-up is done, follows its add's too.
+      const at = h.hub.current();
+      yield* h.tasks().writeAdd(key, { speedLimit: 250_000 }, undefined, h.session, false);
+      expect(yield* heardSince(h, at)).toContain(`task:${pl}`);
+      yield* h.write(pl, { speedLimit: 100_000 });
+      yield* h.write(pl, { remove: true });
+      expect(yield* follows(a!)).toEqual({ limit: 100_000, from: "own" });
+      expect(yield* follows(b!)).toEqual({ limit: 20_000, from: "own" });
     }),
 );

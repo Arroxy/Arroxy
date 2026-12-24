@@ -15,6 +15,7 @@ import { Schema } from "effect";
 import { takesNote } from "./takes.ts";
 import {
   AddKey,
+  ByteRate,
   Count,
   Duration,
   EntryId,
@@ -338,6 +339,10 @@ const Back = struct({ omit: opt(arr(ChoiceKey)) });
 
 const taskProfile = "The profile it reads in place of its list's, else its add's";
 const addProfile = "The profile its tasks read";
+const taskSpeedLimit =
+  "This download's own speed limit, in bytes per second, within the speed limit for downloads together";
+const addSpeedLimit =
+  "Its downloads' speed limit, in bytes per second, within the speed limit for downloads together";
 
 export const TaskW = writable(
   // `choices`: the layer the task's answers, actions and edits write: its
@@ -354,6 +359,11 @@ export const TaskW = writable(
       spec: optDescribed(ProfileKey, taskProfile),
       patch: optDescribed(ProfileKey, taskProfile),
     },
+    // Its own speed limit, which the tasks under a list's task follow
+    // unless they have one, those the list adds later included; the add's
+    // on an add's only task, as `choices`.  No choice: a profile describes
+    // the result, and a speed limit isn't part of it.
+    speedLimit: unsettable(ByteRate, taskSpeedLimit),
   },
   {
     want: TaskWant,
@@ -515,6 +525,9 @@ export const AddW = writable(
       patch: optDescribed(ProfileKey, addProfile),
     },
     choices: layer(Layer, LayerPatch),
+    // The speed limit its tasks follow unless they, or a list's task above
+    // them, have one (TaskW's `speedLimit`).
+    speedLimit: unsettable(ByteRate, addSpeedLimit),
     schedule: unsettable(
       Schedule,
       "Once, or repeat: a subscription, checked every `every` milliseconds, or at a pace the core adapts",

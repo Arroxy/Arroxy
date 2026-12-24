@@ -297,6 +297,9 @@ Something the core or a device keeps between tasks, such as the download speed l
 **Reset Arroxy**:
 What puts Arroxy back as it first was, in the parts a person picks: settings and defaults, own profiles, sign-ins, the downloads list. Never downloaded files or the library.
 
+**speed limit**:
+How fast downloads go at most. The setting is for all downloads together, each taking an equal share; a download's own, which a list or an add gives the downloads under it, holds within that share.
+
 **theme**:
 The colours a device's windows take, by a name such as Ocean; a device has one for while they are light and one for while they are dark. Whether they are light or dark is a preference of its own, called Light or dark, never the theme. One, Aurora, also has a moving sky behind its windows' glass.
 

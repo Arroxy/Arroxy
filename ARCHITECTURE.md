@@ -530,6 +530,9 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: a gallery's listing is spaced like its downloads, adapters never read the site rules, and no setting or total can hammer one site or risk an account.
 - **A download speed limit is a setting the downloads share:** each one's share is fixed per attempt and passed to its downloader, which caps its tool's rate (`host.ts`, "A download's share of the speed limit").
   Why: a settings change applies from each step's next attempt and never restarts a running fetch.
+- **A download follows a speed limit of its own beside that share, and goes at the lower of the two** (`host.ts`, `Lease.rate`): its task's, else the nearest list task's above it that has one, else its add's (`tasks.ts`, `speedLimitOf`).
+  It is a field of the task and the add, no choice: a profile describes the result, and a speed limit isn't part of it.
+  What a limited download leaves of its share goes to no other: shares are fixed per attempt, and no downloader changes its rate while it runs.
 
 ## Failures
 

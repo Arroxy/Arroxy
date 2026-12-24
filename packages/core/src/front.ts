@@ -3170,6 +3170,7 @@ export const makeFront = (deps: {
           "back",
           "savedAnswer",
           "ticked",
+          "speedLimit",
         ]);
         const p: TaskPatch = {
           ...(patch["choices"] === undefined ? {} : { choices: patch["choices"] as Obj | null }),
@@ -3203,6 +3204,9 @@ export const makeFront = (deps: {
             ? {}
             : { savedAnswer: patch["savedAnswer"] as NonNullable<TaskPatch["savedAnswer"]> }),
           ...(typeof patch["ticked"] === "boolean" ? { ticked: patch["ticked"] } : {}),
+          ...(patch["speedLimit"] === undefined
+            ? {}
+            : { speedLimit: patch["speedLimit"] as number | null }),
           ...reviewOf(patch, item),
         };
         return (
@@ -3251,6 +3255,7 @@ export const makeFront = (deps: {
           "clear",
           "restore",
           "remember",
+          "speedLimit",
         ];
         const p = {
           ...Object.fromEntries(Object.entries(patch).filter(([k]) => allowed.includes(k))),

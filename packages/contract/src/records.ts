@@ -23,6 +23,7 @@ import {
   Resource,
   TaskSection,
   StepKind,
+  ByteRate,
   Bytes,
   Count,
   DaemonState,
@@ -603,6 +604,21 @@ export const TaskRecord = record("task", SiteText, TaskOne, {
   // list's, else its add's (never none).  A client names it by this, never
   // by guessing it from the add.
   readsProfile: ProfileKey,
+  // The speed limit it follows: its own (`spec.speedLimit`), else that of the
+  // nearest list task above it that has one (`task`), else its add's; absent
+  // with none, and once a download has ended.  A download goes at the lower of it and its share of the speed
+  // limit for downloads together.
+  followsSpeedLimit: opt(
+    struct({
+      limit: ByteRate,
+      from: enumOf("SpeedLimitFrom", {
+        own: "Its own",
+        list: "The list it came from",
+        add: "Its add's",
+      }),
+      task: opt(TaskId),
+    }),
+  ),
   // The `spec.choices` keys that Update or Make this your default handed to
   // another layer, and that layer: their values stay stored, and
   // the layer reads them as unset, so an editor shows those rows as `to`'s.

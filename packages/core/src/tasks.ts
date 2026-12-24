@@ -697,6 +697,7 @@ interface LightRow {
   readonly unticked: number | null; // 1 when unticked in its paste (`ticked`)
 }
 interface TaskRow extends LightRow {
+  readonly speed_limit: number | null; // its own, in bytes per second (`speedLimitOf`)
   readonly offer: string | null;
   readonly fetch_data: string | null;
 }
@@ -741,7 +742,12 @@ interface LightFacts extends LightRow {
   readonly listed: boolean; // its walk listed its own list this epoch (lists.ts, `ownListed`)
   readonly follow: Follow | undefined; // the profile it reads in its add's place, when none is its own
 }
-type TaskFacts = LightFacts & TaskRow;
+type TaskFacts = LightFacts &
+  TaskRow & {
+    // The nearest list task above it with a speed limit of its own, its
+    // `{id, limit}` as JSON, valid for the read alone, as `follow` is.
+    readonly speed_follows: string | null;
+  };
 // A row as the database gives it, before what Lists says of it is added.
 type Stored<R extends LightFacts> = Omit<R, "listed" | "follow"> & {
   readonly follows: string | null;
@@ -886,6 +892,7 @@ interface AddRow {
   readonly shelved_until: number | null; // set aside for Undo until then
   readonly shelved_by: string | null; // the paste that set it aside, if any
   readonly repeats: string; // `Repeat[]`, each input another task makes
+  readonly speed_limit: number | null; // its tasks', in bytes per second (`speedLimitOf`)
 }
 // An input of an add whose download another task makes, as
 // `AddRecord.repeats` says.
@@ -1171,6 +1178,8 @@ export interface TaskPatch {
   readonly savedAnswer?: { readonly choices?: Obj | null; readonly pick?: Obj };
   // A quiet look-up's tick in its paste.
   readonly ticked?: boolean;
+  // Its own speed limit, null to clear it (contract, `TaskW`).
+  readonly speedLimit?: number | null;
 }
 
 // An add's own fields a write can change.
@@ -1193,6 +1202,8 @@ export interface AddPatch {
   readonly restore?: true;
   // Remember for its sites (contract, `AddW`).
   readonly remember?: true;
+  // Its tasks' speed limit, null to clear it (contract, `AddW`).
+  readonly speedLimit?: number | null;
 }
 
 type SkipCode =
@@ -1928,6 +1939,24 @@ const factsOf = (
 const profileOf = (t: LightFacts, a: AddRow): string =>
   (t.profile_own === 1 ? t.profile : t.follow?.profile) ?? a.profile;
 
+// The speed limit a task's downloads follow, as `profileOf` follows a
+// profile: its own, else the nearest list task's above it that has one, else
+// its add's.  An add's only task has none of its own: a write of one goes to
+// its add (`landsOnAdd`).  A download that ended follows none, so a change
+// tells no one of the thousands a list has made.
+const speedLimitOf = (
+  t: TaskFacts,
+  a: AddRow,
+):
+  | { readonly limit: number; readonly from: "own" | "list" | "add"; readonly task?: string }
+  | undefined => {
+  if (t.ended !== null && !isListTask(t)) return undefined;
+  if (t.speed_limit !== null) return { limit: t.speed_limit, from: "own" };
+  const list = parse<{ readonly id: string; readonly limit: number }>(t.speed_follows);
+  if (list !== undefined) return { limit: list.limit, from: "list", task: list.id };
+  return a.speed_limit === null ? undefined : { limit: a.speed_limit, from: "add" };
+};
+
 // Which profile a link gets (ARCHITECTURE.md, Adds and subscriptions,
 // "Which profile a link gets"): the add's own pick, else its link's site's,
 // else the device's, resolved per link when the add is made and kept on
@@ -2534,7 +2563,27 @@ export const makeTasks = (
       ) AS follows
     FROM tasks_tasks t LEFT JOIN tasks_work_folders w ON w.task = t.id
       ${offer}`;
-  const withFacts = factsOver("f.offer, f.fetch_data");
+  // The nearest list task above task `t` with a speed limit of its own, up the
+  // chain `follows` goes up.  In no light read, since no section, count or set
+  // asks for it.
+  const speedFollows = `(
+        WITH RECURSIVE up(task, depth) AS (
+          SELECT (SELECT d.walk_task FROM tasks_decisions d WHERE d.task = t.id
+                  ORDER BY d.at LIMIT 1), 1
+          UNION ALL
+          SELECT (SELECT d.walk_task FROM tasks_decisions d WHERE d.task = up.task
+                  ORDER BY d.at LIMIT 1), up.depth + 1
+          FROM up WHERE up.task IS NOT NULL AND up.depth < 64
+            AND NOT EXISTS (SELECT 1 FROM tasks_tasks o
+              WHERE o.id = up.task AND o.speed_limit IS NOT NULL)
+        )
+        SELECT json_object('id', p.id, 'limit', p.speed_limit)
+        FROM up JOIN tasks_tasks p ON p.id = up.task
+        WHERE p.speed_limit IS NOT NULL ORDER BY up.depth LIMIT 1
+      )`;
+  const withFacts = factsOver(
+    `t.speed_limit, f.offer, f.fetch_data, ${speedFollows} AS speed_follows`,
+  );
   const withLight = factsOver("f.size AS offer_size", offerSaid);
   // Tasks with their facts, from a query over `withFacts`: whether a walk
   // listed its own list is Lists' to say, for those not probed yet.
@@ -9046,6 +9095,7 @@ export const makeTasks = (
                   },
                 }
               : {}),
+            speedLimit: speedLimitNow(t.id),
           },
         );
         if (r._tag === "started" && isMain) {
@@ -12010,6 +12060,61 @@ export const makeTasks = (
         if (!(yield* sites().intoTurn(step))) yield* sites().stop(step);
       }
     });
+  // The limit a task's downloads follow now, as an attempt's call asks for it.
+  const speedLimitNow = (id: string) =>
+    Effect.gen(function* () {
+      const t = yield* taskRow(id);
+      const a = t === undefined ? undefined : yield* addRow(t.add_key);
+      return t === undefined || a === undefined ? undefined : speedLimitOf(t, a)?.limit;
+    }).pipe(Effect.orDie);
+
+  // Writes a speed limit: the task `t`'s own, or the add's when `t` is absent
+  // or its add's only task.  Each task whose followed limit, or whose it is,
+  // that changes moves its revision, and its watchers hear.
+  const writeSpeedLimit = (a: AddRow, t: TaskRow | undefined, limit: number | null) =>
+    Effect.gen(function* () {
+      const onAdd = t === undefined || (yield* landsOnAdd(t, a));
+      const ids = onAdd
+        ? (yield* sql<{ id: string }>`SELECT id FROM tasks_tasks WHERE add_key = ${a.key}`).map(
+            (x) => x.id,
+          )
+        : yield* lists.under([t.id]);
+      // Whom `speedLimitOf` gives one, as it does.
+      const limits = Effect.map(
+        sql.unsafe<{ readonly id: string; readonly follows: string | null }>(
+          `SELECT t.id, CASE WHEN t.speed_limit IS NOT NULL THEN 'own ' || t.speed_limit
+             ELSE coalesce(${speedFollows},
+               'add ' || (SELECT speed_limit FROM tasks_adds WHERE key = t.add_key)) END AS follows
+           FROM tasks_tasks t ${offerSaid}
+           WHERE (t.ended IS NULL OR f.list = 1)
+             AND t.id IN (SELECT value FROM json_each(?))`,
+          [JSON.stringify(ids)],
+        ),
+        (rows) => new Map(rows.map((r) => [r.id, r.follows])),
+      );
+      const before = yield* limits;
+      if (onAdd)
+        yield* sql`UPDATE tasks_adds SET speed_limit = ${limit}, revision = revision + 1
+          WHERE key = ${a.key}`;
+      else yield* sql`UPDATE tasks_tasks SET speed_limit = ${limit} WHERE id = ${t.id}`;
+      const reached = new Set(
+        [...(yield* limits)].flatMap(([id, l]) => (before.get(id) === l ? [] : [id])),
+      );
+      // The one written hears of it whatever it follows, as an add's only
+      // task whose own limit is its add's.
+      if (t !== undefined) reached.add(t.id);
+      yield* sql`UPDATE tasks_tasks SET revision = revision + 1
+        WHERE id IN (SELECT value FROM json_each(${JSON.stringify([...reached])}))`;
+      // The events alone, without `hub`'s look at each one's section, sizes
+      // and lists: a limit moves none of them, and it may reach thousands.
+      yield* sql.afterCommit(
+        events.publishAll([
+          ...[...reached].map((key) => ({ type: "task" as const, key })),
+          ...(onAdd ? [{ type: "add" as const, key: a.key }] : []),
+        ]),
+      );
+    });
+
   const stopAll = (id: string, epoch: number) =>
     Effect.gen(function* () {
       const d = dispatcher();
@@ -12514,6 +12619,17 @@ export const makeTasks = (
         yield* publishTasks(kept.map((k) => k.id));
         // So do the entries it turned away or whose tasks are gone.
         yield* sql`UPDATE tasks_decisions SET profile = ${reads} WHERE walk_task = ${id}`;
+      }
+      // The speed limit they follow through it stays theirs the same way.
+      const held =
+        t.speed_limit ?? parse<{ readonly limit: number }>(t.speed_follows)?.limit ?? null;
+      if (held !== null) {
+        const kept = yield* sql<{ id: string }>`
+          UPDATE tasks_tasks SET speed_limit = ${held}, revision = revision + 1
+          WHERE speed_limit IS NULL AND id IN (SELECT d.task FROM tasks_decisions d
+            WHERE d.walk_task = ${id} AND d.task IS NOT NULL)
+          RETURNING id`;
+        yield* publishTasks(kept.map((k) => k.id));
       }
       yield* lists.removing(id, made);
       // Gone before a person had it to read, it leaves what it said to the next.
@@ -13581,6 +13697,22 @@ export const makeTasks = (
           out.set("want", p.want === f.want && after === f.pausedBy ? "unchanged" : "apply");
         }
       }
+      // A list's task takes one once ended too, for the tasks that follow it,
+      // and any ended task beside a restart that applies.
+      if (p.speedLimit !== undefined) {
+        const own = (yield* landsOnAdd(t, a)) ? a.speed_limit : t.speed_limit;
+        out.set(
+          "speedLimit",
+          ended &&
+            !isListTask(t) &&
+            out.get("retry") !== "apply" &&
+            out.get("startOver") !== "apply"
+            ? "ended"
+            : p.speedLimit === own
+              ? "unchanged"
+              : "apply",
+        );
+      }
       return { parts: out, size };
     });
   const overall = (vs: ReadonlyArray<Verdict>): Verdict =>
@@ -14198,6 +14330,12 @@ export const makeTasks = (
               paths.some(([k]) => k === "profile" || k === "inheritProfile"))
           )
             yield* lookUpAgain(t, a, session);
+          // Before a restart, whose first call goes at it.
+          if (p.speedLimit !== undefined && next("speedLimit") === "apply") {
+            const written = dry ? undefined : yield* taskRow(m.id);
+            if (written !== undefined) yield* writeSpeedLimit(a, written, p.speedLimit);
+            paths.push(["speedLimit"]);
+          }
           // A Rework without its Retry restarts nothing: it is only skipped.
           if (p.rework !== undefined && p.retry !== true) next("rework");
           if (p.retry === true && next("retry") === "apply") {
@@ -14912,11 +15050,13 @@ export const makeTasks = (
             about: { _tag: "profile", key: profile },
           });
       }
+      const limiting = p.speedLimit !== undefined && p.speedLimit !== a.speed_limit;
       const changes =
         keys.length > 0 ||
         switching ||
         moves.length > 0 ||
         wanting ||
+        limiting ||
         covered.length > 0 ||
         remembering.length > 0;
       if (expected !== undefined && expected !== String(a.revision) && changes)
@@ -15102,6 +15242,11 @@ export const makeTasks = (
           yield* hub.publish({ type: "add", key });
         }
         paths.push(["remember"]);
+      }
+      // Before the Download, so the downloads it starts start under it.
+      if (limiting && p.speedLimit !== undefined) {
+        if (!dry) yield* writeSpeedLimit(a, undefined, p.speedLimit);
+        paths.push(["speedLimit"]);
       }
       // A want sent with a Download goes with it, as Add without starting's
       // pause: a Download that covers nothing, as one another client sent
@@ -17663,6 +17808,10 @@ export const makeTasks = (
               : stateWords[state]));
       const walk = ns.some((n) => n.code === "kept_first") ? yield* walkContext(t.id) : undefined;
       const mine = (yield* ownLayerOf(t, a)).layer;
+      // As its edits write it: an add's only task shows its add's as its own.
+      const onAdd = yield* landsOnAdd(t, a);
+      const ownLimit = onAdd ? a.speed_limit : t.speed_limit;
+      const followed = speedLimitOf(t, a);
       const facts = factsOf(t, a, q, {
         older: older.length > 0,
         tryable: t.ended === null && tryable(t),
@@ -17785,9 +17934,13 @@ export const makeTasks = (
         spec: {
           ...(mine.values === undefined ? {} : { choices: mine.values }),
           ...(t.profile_own === 0 ? {} : { profile: t.profile }),
+          ...(ownLimit === null ? {} : { speedLimit: ownLimit }),
         },
         choicesReach: choicesReachOf(t, takesList(plan.choices, knownOf(t, a).names)),
         readsProfile: profileOf(t, a),
+        ...(followed === undefined
+          ? {}
+          : { followsSpeedLimit: onAdd ? { limit: followed.limit, from: "own" } : followed }),
         ...(handedKeys(mine, profileOf(t, a), t.pin).length === 0
           ? {}
           : { handed: handedKeys(mine, profileOf(t, a), t.pin) }),
@@ -18014,6 +18167,7 @@ export const makeTasks = (
           inputs: parse<Array<Obj>>(a.inputs),
           profile: a.profile,
           ...(choices === undefined ? {} : { choices }),
+          ...(a.speed_limit === null ? {} : { speedLimit: a.speed_limit }),
         },
         ...(handedKeys(addLayerOf(a), a.profile).length === 0
           ? {}
@@ -21236,6 +21390,7 @@ export const makeTasks = (
         readonly choices?: Obj;
         readonly want?: string;
         readonly taskWant?: string;
+        readonly speedLimit?: number;
         readonly facts?: Obj;
         readonly pin?: number;
         readonly remember?: true;
@@ -21471,14 +21626,15 @@ export const makeTasks = (
               }
               yield* sql`
               INSERT INTO tasks_adds (key, inputs, profile, profile_from, profile_named, language, choices, choices_at, facts,
-                device, client, added, want, want_at, want_device, want_client, repeats)
+                device, client, added, want, want_at, want_device, want_client, repeats,
+                speed_limit)
               VALUES (${key}, ${JSON.stringify(inputs)}, ${profile}, ${resolved.from},
                 ${p.profile === undefined ? 0 : 1}, ${language},
                 ${p.choices === undefined ? null : JSON.stringify(p.choices)}, ${p.choices === undefined ? null : at},
                 ${JSON.stringify(facts)}, ${session.device}, ${session.client}, ${at},
                 ${p.want ?? null}, ${p.want === undefined ? null : at},
                 ${p.want === undefined ? null : session.device}, ${p.want === undefined ? null : session.client},
-                ${JSON.stringify(repeats)})`;
+                ${JSON.stringify(repeats)}, ${p.speedLimit ?? null})`;
               const made = yield* Effect.forEach(kept, ({ input, i, id }, j) =>
                 Effect.gen(function* () {
                   const now_ = p.taskWant === "now";

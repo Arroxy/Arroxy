@@ -180,14 +180,16 @@ export interface HostSettings {
   readonly ownToolsSince?: { readonly [T in OwnToolName]?: Micros };
 }
 
-// A slot taken.  `rate`, on a network lease while a speed limit is set, is
-// the step's share of it in bytes per second, fixed for the attempt.
+// A slot taken.  `rate`: what a step may fetch at under it, in bytes per
+// second, given the step's own speed limit: on a network lease the lower of
+// that and its share of the speed limit, which is fixed for the attempt;
+// none on any other lease, or with neither.
 export interface Lease {
   readonly release: Effect.Effect<void>;
   // Moves a lease taken past the slots into one that is free, true once it
   // holds a slot: what Back in line asks of a step Start now started.
   readonly intoSlot: Effect.Effect<boolean>;
-  readonly rate?: number;
+  readonly rate: (own?: number) => number | undefined;
 }
 
 // ---- Folders and volumes
@@ -2518,7 +2520,7 @@ export const makeHost = (
           } satisfies Hold;
         used[resource]++;
         if (isPast) past[resource]++;
-        const rate = resource === "network" ? share() : undefined;
+        const part = resource === "network" ? share() : undefined;
         let released = false;
         return {
           release: Effect.suspend(() => {
@@ -2536,7 +2538,12 @@ export const makeHost = (
             isPast = false;
             return true;
           }),
-          ...(rate === undefined ? {} : { rate }),
+          rate: (own) =>
+            resource !== "network"
+              ? undefined
+              : part === undefined || own === undefined
+                ? (part ?? own)
+                : Math.min(part, own),
         } satisfies Lease;
       }),
 
