@@ -12279,13 +12279,13 @@
       "back": "download this file separately: {command}"
     },
     "cli.follow.linkNotWorking": {
-      "hash": "a686ef5e3470eb14",
-      "meaning": "ea6a3c937b7f7701",
+      "hash": "0b35aae8f3fd6147",
+      "meaning": "5d0226612b10bbf5",
       "terms": {
         "link": "посилання"
       },
       "review": "ok",
-      "back": "This link also fails to work. Nothing has changed."
+      "back": "This link did not work. Nothing was changed."
     },
     "failure.preview_only": {
       "hash": "f4ed71ccf321c32b",
@@ -12355,6 +12355,26 @@
       },
       "review": "ok",
       "back": "New link…"
+    },
+    "cli.follow.linkCannotContinue": {
+      "hash": "eeef604d052aff78",
+      "meaning": "6dc7c8b55500249f",
+      "terms": {
+        "download": "завантаження",
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "The site this link points to does not let the download continue. Nothing was changed."
+    },
+    "cli.follow.startOverWith": {
+      "hash": "45fbef5b1a69d8b0",
+      "meaning": "f3035ac18a2e9ff6",
+      "terms": {
+        "download": "завантаження",
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "Delete the portion already downloaded and download the full file via this link: {command}"
     },
     "failure.tool_refused": {
       "hash": "de6af9c8441d846c",
@@ -24966,16 +24986,18 @@
       "back": "Folder for files"
     },
     "settings.fileFolderHint": {
-      "hash": "763ab87b48731587",
-      "meaning": "62ca2d7c0cd9daed",
+      "hash": "ee663e3577ac0726",
+      "meaning": "f2a4d012e4a00e58",
       "terms": {
         "profile": "профіль",
         "video": "відео",
         "app": "програма",
+        "document": "документ",
         "image": "зображення"
       },
       "review": "ok",
-      "back": "Disk images, programs, archives and other files are saved here. A profile for video or music doesn't change this folder."
+      "back": "Disk images, programs, archives, documents, and other files are kept here. A profile for video or music does not change this folder.",
+      "polished": true
     },
     "formats.file": {
       "hash": "64be9e5a81097ef1",
@@ -25437,7 +25459,7 @@
       "back": "Open the page the link was taken from"
     },
     "details.link.orPaste": {
-      "hash": "3b24c09aca26de23",
+      "hash": "da40f3af9bc5a92e",
       "meaning": "08196d071e2c3bb7",
       "terms": {
         "link": "посилання"
@@ -25473,13 +25495,13 @@
       "back": "Its size is {size}, and the size of yours is {yours}. Nothing has changed."
     },
     "details.link.notWorking": {
-      "hash": "654a8c455db8053a",
-      "meaning": "fcb853d24d7c1e42",
+      "hash": "959972a607b62db2",
+      "meaning": "6b08dcff05f8717f",
       "terms": {
         "link": "посилання"
       },
       "review": "ok",
-      "back": "This link also fails to work"
+      "back": "This link did not work"
     },
     "details.link.unchanged": {
       "hash": "ff06b627352ce024",
@@ -25888,6 +25910,38 @@
       "meaning": "f0ea7e7ae2fa2700",
       "review": "ok",
       "back": "Cancelled"
+    },
+    "details.link.restarts": {
+      "hash": "dc9f1261001a3d2e",
+      "meaning": "ce12f0ac51240cfd",
+      "terms": {
+        "download": "завантаження",
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "Get a fresh link to the same file. This site does not allow an interrupted download to continue, so a fresh link from it can only start the file download over."
+    },
+    "details.link.cannotContinue": {
+      "hash": "b9c0bba823aee12c",
+      "meaning": "c018dbec0cb3735b",
+      "terms": {
+        "download": "завантаження",
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "The site this link points to does not let the download continue"
+    },
+    "details.link.orStartOver": {
+      "hash": "0ad14a67b4d5c0da",
+      "meaning": "827ce13769958fd7",
+      "terms": {
+        "link": "посилання",
+        "part": "частина"
+      },
+      "review": "ok",
+      "back": "Nothing was changed. Paste a link from another site or start over using this link: the part already downloaded will then be deleted and the entire file will be downloaded again.",
+      "notes": "Use «за відхиленим посиланням» to make the reference clear when the field already contains another link.",
+      "polished": true
     },
     "confirm.trash.counting": {
       "hash": "dee5a3800f7e44b5",

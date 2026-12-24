@@ -13427,13 +13427,13 @@
       "back": "download it on its own: {command}"
     },
     "cli.follow.linkNotWorking": {
-      "hash": "a686ef5e3470eb14",
-      "meaning": "ea6a3c937b7f7701",
+      "hash": "0b35aae8f3fd6147",
+      "meaning": "5d0226612b10bbf5",
       "terms": {
         "link": "Bağlantı"
       },
       "review": "ok",
-      "back": "This link doesn't work either. Nothing was changed."
+      "back": "This link did not work. Nothing was changed."
     },
     "failure.preview_only": {
       "hash": "f4ed71ccf321c32b",
@@ -13503,6 +13503,28 @@
       },
       "review": "ok",
       "back": "New link…"
+    },
+    "cli.follow.linkCannotContinue": {
+      "hash": "eeef604d052aff78",
+      "meaning": "6dc7c8b55500249f",
+      "terms": {
+        "download": "İndirme",
+        "link": "Bağlantı"
+      },
+      "review": "ok",
+      "back": "The site this link directs you to cannot resume an unfinished download. Nothing was changed.",
+      "notes": "Use «Bu bağlantının açtığı site» for a more natural way to refer to the site.",
+      "polished": true
+    },
+    "cli.follow.startOverWith": {
+      "hash": "45fbef5b1a69d8b0",
+      "meaning": "f3035ac18a2e9ff6",
+      "terms": {
+        "download": "İndirme",
+        "link": "Bağlantı"
+      },
+      "review": "ok",
+      "back": "Delete the downloaded portion and download the whole file from this link: {command}"
     },
     "failure.tool_refused": {
       "hash": "de6af9c8441d846c",
@@ -27382,16 +27404,17 @@
       "back": "Folder for files"
     },
     "settings.fileFolderHint": {
-      "hash": "763ab87b48731587",
-      "meaning": "62ca2d7c0cd9daed",
+      "hash": "ee663e3577ac0726",
+      "meaning": "f2a4d012e4a00e58",
       "terms": {
         "profile": "Profil",
         "video": "Video",
         "app": "Uygulama",
+        "document": "Belge",
         "image": "görsel"
       },
       "review": "ok",
-      "back": "Disk images, apps, archives and other files are saved here. A profile prepared for video or music doesn't change this folder."
+      "back": "Disk images, apps, archives, documents and other files are saved here. A profile made for video or music does not change this folder."
     },
     "formats.file": {
       "hash": "64be9e5a81097ef1",
@@ -27850,7 +27873,7 @@
       "polished": true
     },
     "details.link.orPaste": {
-      "hash": "3b24c09aca26de23",
+      "hash": "da40f3af9bc5a92e",
       "meaning": "08196d071e2c3bb7",
       "terms": {
         "link": "Bağlantı"
@@ -27888,13 +27911,13 @@
       "polished": true
     },
     "details.link.notWorking": {
-      "hash": "654a8c455db8053a",
-      "meaning": "fcb853d24d7c1e42",
+      "hash": "959972a607b62db2",
+      "meaning": "6b08dcff05f8717f",
       "terms": {
         "link": "Bağlantı"
       },
       "review": "ok",
-      "back": "This link doesn't work either"
+      "back": "This link did not work"
     },
     "details.link.unchanged": {
       "hash": "ff06b627352ce024",
@@ -28302,6 +28325,40 @@
       "meaning": "f0ea7e7ae2fa2700",
       "review": "ok",
       "back": "It was cancelled"
+    },
+    "details.link.restarts": {
+      "hash": "dc9f1261001a3d2e",
+      "meaning": "ce12f0ac51240cfd",
+      "terms": {
+        "download": "İndirme",
+        "link": "Bağlantı"
+      },
+      "review": "ok",
+      "back": "Get a new link for the same file. This site cannot resume a stopped download, so with a new link from this site the download can only be restarted from the beginning.",
+      "notes": "Use «indirmeye ancak baştan başlayabilirsiniz» to make the last clause more direct.",
+      "polished": true
+    },
+    "details.link.cannotContinue": {
+      "hash": "b9c0bba823aee12c",
+      "meaning": "c018dbec0cb3735b",
+      "terms": {
+        "download": "İndirme",
+        "link": "Bağlantı"
+      },
+      "review": "ok",
+      "back": "The site this link directs you to cannot resume an unfinished download",
+      "notes": "Use «Bu bağlantının açtığı site» for a more natural way to refer to the site.",
+      "polished": true
+    },
+    "details.link.orStartOver": {
+      "hash": "0ad14a67b4d5c0da",
+      "meaning": "827ce13769958fd7",
+      "terms": {
+        "link": "Bağlantı",
+        "part": "Parça"
+      },
+      "review": "ok",
+      "back": "Nothing was changed. Paste a link from another site or start from the beginning with this link. If you start over, the portion downloaded so far will be deleted and the full file downloaded again."
     },
     "confirm.trash.counting": {
       "hash": "dee5a3800f7e44b5",

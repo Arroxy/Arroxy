@@ -13619,13 +13619,13 @@
       "back": "download it on its own: {command}"
     },
     "cli.follow.linkNotWorking": {
-      "hash": "a686ef5e3470eb14",
-      "meaning": "ea6a3c937b7f7701",
+      "hash": "0b35aae8f3fd6147",
+      "meaning": "5d0226612b10bbf5",
       "terms": {
         "link": "lien"
       },
       "review": "ok",
-      "back": "This link does not work either. Nothing was modified."
+      "back": "This link did not work. Nothing was modified."
     },
     "failure.preview_only": {
       "hash": "f4ed71ccf321c32b",
@@ -13694,6 +13694,28 @@
       },
       "review": "ok",
       "back": "New link…"
+    },
+    "cli.follow.linkCannotContinue": {
+      "hash": "eeef604d052aff78",
+      "meaning": "6dc7c8b55500249f",
+      "terms": {
+        "download": "téléchargement",
+        "link": "lien"
+      },
+      "review": "ok",
+      "back": "The site this link points to does not let you resume a download. Nothing was changed.",
+      "notes": "Use « auquel mène ce lien » to make the opening less wordy.",
+      "polished": true
+    },
+    "cli.follow.startOverWith": {
+      "hash": "45fbef5b1a69d8b0",
+      "meaning": "f3035ac18a2e9ff6",
+      "terms": {
+        "download": "téléchargement",
+        "link": "lien"
+      },
+      "review": "ok",
+      "back": "To remove the portion already downloaded and download the entire file from this link: {command}"
     },
     "failure.tool_refused": {
       "hash": "de6af9c8441d846c",
@@ -27983,16 +28005,17 @@
       "back": "Folder for files"
     },
     "settings.fileFolderHint": {
-      "hash": "763ab87b48731587",
-      "meaning": "62ca2d7c0cd9daed",
+      "hash": "ee663e3577ac0726",
+      "meaning": "f2a4d012e4a00e58",
       "terms": {
         "profile": "profil",
         "video": "vidéo",
         "app": "application",
+        "document": "document",
         "image": "image"
       },
       "review": "ok",
-      "back": "Location of disk images, apps, archives and other files. A profile designed for video or music does not change it."
+      "back": "Location for disk images, apps, archives, documents and other files. A profile made for video or music does not change it."
     },
     "formats.file": {
       "hash": "64be9e5a81097ef1",
@@ -28444,7 +28467,7 @@
       "back": "Open the source page"
     },
     "details.link.orPaste": {
-      "hash": "3b24c09aca26de23",
+      "hash": "da40f3af9bc5a92e",
       "meaning": "08196d071e2c3bb7",
       "terms": {
         "link": "lien"
@@ -28480,13 +28503,13 @@
       "back": "It is {size} in size, and your file is {yours}. Nothing was altered."
     },
     "details.link.notWorking": {
-      "hash": "654a8c455db8053a",
-      "meaning": "fcb853d24d7c1e42",
+      "hash": "959972a607b62db2",
+      "meaning": "6b08dcff05f8717f",
       "terms": {
         "link": "lien"
       },
       "review": "ok",
-      "back": "This link does not work either"
+      "back": "This link did not work"
     },
     "details.link.unchanged": {
       "hash": "ff06b627352ce024",
@@ -28892,6 +28915,38 @@
       "meaning": "f0ea7e7ae2fa2700",
       "review": "ok",
       "back": "Cancelled"
+    },
+    "details.link.restarts": {
+      "hash": "dc9f1261001a3d2e",
+      "meaning": "ce12f0ac51240cfd",
+      "terms": {
+        "download": "téléchargement",
+        "link": "lien"
+      },
+      "review": "ok",
+      "back": "Get a fresh link to the same file. This site does not let you resume an interrupted download, so a new link from the site can only make it start over from scratch."
+    },
+    "details.link.cannotContinue": {
+      "hash": "b9c0bba823aee12c",
+      "meaning": "c018dbec0cb3735b",
+      "terms": {
+        "download": "téléchargement",
+        "link": "lien"
+      },
+      "review": "ok",
+      "back": "The site this link points to does not let you resume a download",
+      "notes": "Use « auquel mène ce lien » to make the heading less wordy.",
+      "polished": true
+    },
+    "details.link.orStartOver": {
+      "hash": "0ad14a67b4d5c0da",
+      "meaning": "827ce13769958fd7",
+      "terms": {
+        "link": "lien",
+        "part": "partie"
+      },
+      "review": "ok",
+      "back": "Nothing was modified. Paste a link from another site or start over with this one. The portion already downloaded will be deleted and the entire file downloaded again."
     },
     "confirm.trash.counting": {
       "hash": "dee5a3800f7e44b5",

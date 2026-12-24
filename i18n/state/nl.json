@@ -13584,13 +13584,13 @@
       "back": "download it on its own: {command}"
     },
     "cli.follow.linkNotWorking": {
-      "hash": "a686ef5e3470eb14",
-      "meaning": "ea6a3c937b7f7701",
+      "hash": "0b35aae8f3fd6147",
+      "meaning": "5d0226612b10bbf5",
       "terms": {
         "link": "link"
       },
       "review": "ok",
-      "back": "That link does not work either. Nothing was altered."
+      "back": "That link did not work. Nothing was changed."
     },
     "failure.preview_only": {
       "hash": "f4ed71ccf321c32b",
@@ -13657,6 +13657,26 @@
       },
       "review": "ok",
       "back": "New link…"
+    },
+    "cli.follow.linkCannotContinue": {
+      "hash": "eeef604d052aff78",
+      "meaning": "6dc7c8b55500249f",
+      "terms": {
+        "download": "download",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "The site for that link cannot resume a download. Nothing was changed."
+    },
+    "cli.follow.startOverWith": {
+      "hash": "45fbef5b1a69d8b0",
+      "meaning": "f3035ac18a2e9ff6",
+      "terms": {
+        "download": "download",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Delete what has already downloaded and download the whole file via that link: {command}"
     },
     "failure.tool_refused": {
       "hash": "de6af9c8441d846c",
@@ -28136,16 +28156,17 @@
       "back": "Folder for files"
     },
     "settings.fileFolderHint": {
-      "hash": "763ab87b48731587",
-      "meaning": "62ca2d7c0cd9daed",
+      "hash": "ee663e3577ac0726",
+      "meaning": "f2a4d012e4a00e58",
       "terms": {
         "profile": "profiel",
         "video": "video",
         "app": "app",
+        "document": "document",
         "image": "afbeelding"
       },
       "review": "ok",
-      "back": "Disk images, apps, archives and other files go here. A profile for video or music doesn't change that."
+      "back": "Disk images, apps, archives, documents and other files go here. A video or music profile does not change that."
     },
     "formats.file": {
       "hash": "64be9e5a81097ef1",
@@ -28601,7 +28622,7 @@
       "back": "Open the page where the link came from"
     },
     "details.link.orPaste": {
-      "hash": "3b24c09aca26de23",
+      "hash": "da40f3af9bc5a92e",
       "meaning": "08196d071e2c3bb7",
       "terms": {
         "link": "link"
@@ -28638,13 +28659,13 @@
       "polished": true
     },
     "details.link.notWorking": {
-      "hash": "654a8c455db8053a",
-      "meaning": "fcb853d24d7c1e42",
+      "hash": "959972a607b62db2",
+      "meaning": "6b08dcff05f8717f",
       "terms": {
         "link": "link"
       },
       "review": "ok",
-      "back": "That link does not work either"
+      "back": "That link did not work"
     },
     "details.link.unchanged": {
       "hash": "ff06b627352ce024",
@@ -29047,6 +29068,38 @@
       "meaning": "f0ea7e7ae2fa2700",
       "review": "ok",
       "back": "Cancelled"
+    },
+    "details.link.restarts": {
+      "hash": "dc9f1261001a3d2e",
+      "meaning": "ce12f0ac51240cfd",
+      "terms": {
+        "download": "download",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Get a new link to the same file. This site cannot resume a stopped download, so with a new link from this site the download can only start over.",
+      "notes": "Use «dus met een nieuwe link van die site kun je alleen opnieuw beginnen» to avoid repeating «deze site» and «de download».",
+      "polished": true
+    },
+    "details.link.cannotContinue": {
+      "hash": "b9c0bba823aee12c",
+      "meaning": "c018dbec0cb3735b",
+      "terms": {
+        "download": "download",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "The site for that link cannot resume a download"
+    },
+    "details.link.orStartOver": {
+      "hash": "0ad14a67b4d5c0da",
+      "meaning": "827ce13769958fd7",
+      "terms": {
+        "link": "link",
+        "part": "onderdeel"
+      },
+      "review": "ok",
+      "back": "Nothing was changed. Paste a link from another site or start again with that link. Whatever has already downloaded will then be deleted and the whole file downloaded again."
     },
     "confirm.trash.counting": {
       "hash": "dee5a3800f7e44b5",

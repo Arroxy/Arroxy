@@ -13373,13 +13373,13 @@
       "back": "Download separately: {command}"
     },
     "cli.follow.linkNotWorking": {
-      "hash": "a686ef5e3470eb14",
-      "meaning": "ea6a3c937b7f7701",
+      "hash": "0b35aae8f3fd6147",
+      "meaning": "5d0226612b10bbf5",
       "terms": {
         "link": "링크"
       },
       "review": "ok",
-      "back": "This link doesn’t work either. There are no changes."
+      "back": "This link did not work. Nothing has changed."
     },
     "failure.preview_only": {
       "hash": "f4ed71ccf321c32b",
@@ -13447,6 +13447,30 @@
       },
       "review": "ok",
       "back": "New link…"
+    },
+    "cli.follow.linkCannotContinue": {
+      "hash": "eeef604d052aff78",
+      "meaning": "6dc7c8b55500249f",
+      "terms": {
+        "download": "다운로드",
+        "link": "링크"
+      },
+      "review": "ok",
+      "back": "You cannot pick up the download where it left off on the site this link points to. Nothing has changed.",
+      "notes": "Use «이 링크로 연결되는 사이트» for more natural UI wording.",
+      "polished": true
+    },
+    "cli.follow.startOverWith": {
+      "hash": "45fbef5b1a69d8b0",
+      "meaning": "f3035ac18a2e9ff6",
+      "terms": {
+        "download": "다운로드",
+        "link": "링크"
+      },
+      "review": "ok",
+      "back": "Delete the downloaded portion and download the whole file using this link: {command}",
+      "notes": "Introduce the command with «…하려면 다음 명령을 실행하세요» for a complete polite instruction.",
+      "polished": true
     },
     "failure.tool_refused": {
       "hash": "de6af9c8441d846c",
@@ -27515,16 +27539,17 @@
       "back": "Folder for saving files"
     },
     "settings.fileFolderHint": {
-      "hash": "763ab87b48731587",
-      "meaning": "62ca2d7c0cd9daed",
+      "hash": "ee663e3577ac0726",
+      "meaning": "f2a4d012e4a00e58",
       "terms": {
         "profile": "프로필",
         "video": "동영상",
         "app": "앱",
+        "document": "문서",
         "image": "이미지"
       },
       "review": "ok",
-      "back": "The location where disk images, apps, compressed files and other files are saved. It does not change even if you use a profile for video or music."
+      "back": "This is where disk images, apps, compressed files, documents and other files are stored. This stays the same even if you use a video or music profile."
     },
     "formats.file": {
       "hash": "64be9e5a81097ef1",
@@ -27985,7 +28010,7 @@
       "back": "Open the page where the link was found"
     },
     "details.link.orPaste": {
-      "hash": "3b24c09aca26de23",
+      "hash": "da40f3af9bc5a92e",
       "meaning": "08196d071e2c3bb7",
       "terms": {
         "link": "링크"
@@ -28021,13 +28046,13 @@
       "back": "This file is {size}, and the file that was being downloaded is {yours}. There are no changes."
     },
     "details.link.notWorking": {
-      "hash": "654a8c455db8053a",
-      "meaning": "fcb853d24d7c1e42",
+      "hash": "959972a607b62db2",
+      "meaning": "6b08dcff05f8717f",
       "terms": {
         "link": "링크"
       },
       "review": "ok",
-      "back": "This link doesn’t work either."
+      "back": "This link did not work"
     },
     "details.link.unchanged": {
       "hash": "ff06b627352ce024",
@@ -28433,6 +28458,38 @@
       "meaning": "f0ea7e7ae2fa2700",
       "review": "ok",
       "back": "Cancelled"
+    },
+    "details.link.restarts": {
+      "hash": "dc9f1261001a3d2e",
+      "meaning": "ce12f0ac51240cfd",
+      "terms": {
+        "download": "다운로드",
+        "link": "링크"
+      },
+      "review": "ok",
+      "back": "Get a new link for the same file. This site cannot resume a stopped download, so using a fresh link from it means the file has to be downloaded again from the beginning."
+    },
+    "details.link.cannotContinue": {
+      "hash": "b9c0bba823aee12c",
+      "meaning": "c018dbec0cb3735b",
+      "terms": {
+        "download": "다운로드",
+        "link": "링크"
+      },
+      "review": "ok",
+      "back": "You cannot pick up the download where it left off on the site this link points to",
+      "notes": "Use «이 링크로 연결되는 사이트» for more natural UI wording.",
+      "polished": true
+    },
+    "details.link.orStartOver": {
+      "hash": "0ad14a67b4d5c0da",
+      "meaning": "827ce13769958fd7",
+      "terms": {
+        "link": "링크",
+        "part": "부분"
+      },
+      "review": "ok",
+      "back": "Nothing has changed. Paste a link from another site, or start again from the beginning using this link. Starting from the beginning deletes the downloaded portion and downloads the whole file again."
     },
     "confirm.trash.counting": {
       "hash": "dee5a3800f7e44b5",

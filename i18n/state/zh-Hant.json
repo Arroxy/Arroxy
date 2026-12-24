@@ -14534,13 +14534,14 @@
       "back": "Download separately: {command}"
     },
     "cli.follow.linkNotWorking": {
-      "hash": "a686ef5e3470eb14",
-      "meaning": "ea6a3c937b7f7701",
+      "hash": "0b35aae8f3fd6147",
+      "meaning": "5d0226612b10bbf5",
       "terms": {
         "link": "連結"
       },
       "review": "ok",
-      "back": "This link cannot be used either. No changes were made."
+      "back": "Could not use this link. No changes were made.",
+      "polished": true
     },
     "failure.preview_only": {
       "hash": "f4ed71ccf321c32b",
@@ -14608,6 +14609,26 @@
       },
       "review": "ok",
       "back": "New link…"
+    },
+    "cli.follow.linkCannotContinue": {
+      "hash": "eeef604d052aff78",
+      "meaning": "6dc7c8b55500249f",
+      "terms": {
+        "download": "下載",
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "The website for this link cannot continue downloading from where it was interrupted. No changes were made."
+    },
+    "cli.follow.startOverWith": {
+      "hash": "45fbef5b1a69d8b0",
+      "meaning": "f3035ac18a2e9ff6",
+      "terms": {
+        "download": "下載",
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "Delete the portion already downloaded and download the whole file through this link: {command}"
     },
     "failure.tool_refused": {
       "hash": "de6af9c8441d846c",
@@ -29652,16 +29673,17 @@
       "back": "Folder for storing files"
     },
     "settings.fileFolderHint": {
-      "hash": "763ab87b48731587",
-      "meaning": "62ca2d7c0cd9daed",
+      "hash": "ee663e3577ac0726",
+      "meaning": "f2a4d012e4a00e58",
       "terms": {
         "profile": "預設集",
         "video": "影片",
         "app": "應用程式",
+        "document": "文件",
         "image": "圖片"
       },
       "review": "ok",
-      "back": "Disk image files, applications, compressed files and other files are saved here. A profile for video or music won't change this folder."
+      "back": "Disk image files, apps, compressed archives, documents and other files will be stored here. A preset for video or music will not change this folder."
     },
     "formats.file": {
       "hash": "64be9e5a81097ef1",
@@ -30123,7 +30145,7 @@
       "back": "Open the link’s source webpage"
     },
     "details.link.orPaste": {
-      "hash": "3b24c09aca26de23",
+      "hash": "da40f3af9bc5a92e",
       "meaning": "08196d071e2c3bb7",
       "terms": {
         "link": "連結"
@@ -30159,13 +30181,14 @@
       "back": "Its size is {size}, and your file is {yours}. No changes were made."
     },
     "details.link.notWorking": {
-      "hash": "654a8c455db8053a",
-      "meaning": "fcb853d24d7c1e42",
+      "hash": "959972a607b62db2",
+      "meaning": "6b08dcff05f8717f",
       "terms": {
         "link": "連結"
       },
       "review": "ok",
-      "back": "This link cannot be used either"
+      "back": "Could not use this link",
+      "polished": true
     },
     "details.link.unchanged": {
       "hash": "ff06b627352ce024",
@@ -30572,6 +30595,36 @@
       "meaning": "f0ea7e7ae2fa2700",
       "review": "ok",
       "back": "Has been cancelled"
+    },
+    "details.link.restarts": {
+      "hash": "dc9f1261001a3d2e",
+      "meaning": "ce12f0ac51240cfd",
+      "terms": {
+        "download": "下載",
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "Please get a new link for the same file. This site cannot continue a download from where it stopped, so a new link from the site only lets you download the file from the beginning."
+    },
+    "details.link.cannotContinue": {
+      "hash": "b9c0bba823aee12c",
+      "meaning": "c018dbec0cb3735b",
+      "terms": {
+        "download": "下載",
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "The website for this link cannot continue downloading from where it was interrupted"
+    },
+    "details.link.orStartOver": {
+      "hash": "0ad14a67b4d5c0da",
+      "meaning": "827ce13769958fd7",
+      "terms": {
+        "link": "連結",
+        "part": "部分"
+      },
+      "review": "ok",
+      "back": "No changes were made. Paste a link from a different website or start over using this link. Starting over will delete the part already downloaded and download the full file again."
     },
     "confirm.trash.counting": {
       "hash": "dee5a3800f7e44b5",
