@@ -1197,7 +1197,11 @@ export function QuestionView({
               ) : null}
             </Button>
           </h3>
-          <ul className="mt-1 divide-y rounded-lg border bg-background" hidden={!choicesOpen}>
+          <ul
+            data-ground="box"
+            className="mt-1 divide-y rounded-lg border bg-background"
+            hidden={!choicesOpen}
+          >
             {leftover.map(({ p, i }) => (
               <ReviewRow
                 key={i}

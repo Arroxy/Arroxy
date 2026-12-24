@@ -485,6 +485,7 @@ export function PastePane({
         {(notAdded.length ? filter : "all") === "all" && shownRows.length ? (
           <ul
             aria-label={x.t("add.pasteLabel")}
+            data-ground="box"
             className="flex flex-col divide-y rounded-lg border bg-background"
           >
             {shownRows.map((t) => {

@@ -37,6 +37,8 @@ test("once its core is stopped, the window in a browser says Arroxy was stopped 
   await expect(html).toHaveClass(/\bdark\b/);
   await tabTo(page, pick("Arroxy when dark"), "the themes for dark");
   await page.keyboard.press("ArrowDown");
+  await expect(pick("Aurora when dark")).toBeChecked();
+  await page.keyboard.press("ArrowDown");
   await expect(pick("Graphite when dark")).toBeChecked();
   await expect(pick("Arroxy when light")).toBeChecked();
   await page.getByRole("combobox", { name: "Zoom" }).click();

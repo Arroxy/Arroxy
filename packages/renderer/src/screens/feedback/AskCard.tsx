@@ -19,7 +19,10 @@ export function SidebarAsk() {
   const n = s.queue.notices.find(isAsk);
   if (n === undefined || place !== "card") return null;
   return (
-    <section className="mx-1 mb-1 flex flex-col gap-2 rounded-lg border bg-background p-2 text-xs">
+    <section
+      data-ground="box"
+      className="mx-1 mb-1 flex flex-col gap-2 rounded-lg border bg-background p-2 text-xs"
+    >
       <div className="flex items-start gap-2">
         <NoticeIcon code={n.code} className={n.code === "star_ask" ? "mt-0.5 size-5" : "size-8"} />
         <p className="min-w-0 flex-1">

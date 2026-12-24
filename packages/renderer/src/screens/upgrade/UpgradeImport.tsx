@@ -122,10 +122,13 @@ export function UpgradeImport({ onClose }: { onClose: () => void }) {
 // Old Arroxy's shortcut is one row, as Settings has one row for it: Off
 // where it was off, though its keys come over too, unused until it is
 // turned on; else its keys.  The core lists the switch only when it was off.
-const oneShortcut = (changes: ReadonlyArray<Change>) =>
-  changes.some((c) => c.on === "device" && c.key === "hotkeyOn" && c.value === false)
-    ? changes.filter((c) => !(c.on === "device" && c.key === "hotkey"))
-    : changes;
+// The look is one line too: old Arroxy had one for light and dark.
+const oneLineEach = (changes: ReadonlyArray<Change>) => {
+  const off = changes.some((c) => c.on === "device" && c.key === "hotkeyOn" && c.value === false);
+  return changes.filter(
+    (c) => c.on !== "device" || (c.key !== "darkTheme" && !(off && c.key === "hotkey")),
+  );
+};
 
 const toggle = <K extends string>(set: ReadonlySet<K>, key: K, on: boolean) => {
   const next = new Set(set);
@@ -231,6 +234,8 @@ export function ImportChoices({
     if (c.on === "defaults" || c.on === "general") return valueText(x, c.key as Key, v);
     if (typeof v === "boolean") return x.t(v ? "upgradeImport.on" : "upgradeImport.off");
     if (c.key === "theme") return x.t(`settings.themes.${String(v)}`, { defaultValue: String(v) });
+    if (c.key === "lightTheme" || c.key === "darkTheme")
+      return x.t(`settings.theme.${String(v)}`, { defaultValue: String(v) });
     if (c.key === "language" && typeof v === "string")
       return new Intl.DisplayNames([x.lang], { type: "language" }).of(v) ?? v;
     if (c.key === "zoom" && typeof v === "number")
@@ -299,7 +304,7 @@ export function ImportChoices({
               >
                 {g.changes.length === 0 ? null : (
                   <ul className={lineList}>
-                    {oneShortcut(g.changes).map((c) => (
+                    {oneLineEach(g.changes).map((c) => (
                       <li key={`${c.on}:${c.key}`}>
                         {x.t("upgradeImport.becomes", {
                           what: changeLabel(c),

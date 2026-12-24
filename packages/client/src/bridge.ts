@@ -314,6 +314,11 @@ export type ShellBridge = {
     readonly node: string;
   }>;
   /**
+   * Why no graphics card draws the app's windows, in words for a log; undefined
+   * when one does. The window draws glass and a sky only on a card.
+   */
+  readonly noGraphics: () => Promise<string | undefined>;
+  /**
    * The app menu's items that show a place in the window (menu.ts): About
    * goes to `about`, Settings… to `settings`, Help's Feedback to `feedback`,
    * Help's What's new to `notes`; answers a function that stops listening.

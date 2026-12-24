@@ -1077,62 +1077,65 @@ export function ExploreScreen() {
           <Wand2 aria-hidden />
         </Hinted>
       </div>
-      {e.problem ? (
-        <Problem problem={e.problem} reload={() => void explore.do({ _tag: "reload" })} />
-      ) : null}
-      {/* Its copy removed, as from another window, it has nothing to show. */}
-      {repeat && s.tasks.some((t) => t.ref.id === repeat.of) ? (
-        <p className="border-b px-3 py-2 text-sm text-muted-foreground" role="status">
-          <VerdictNote
-            v={{ _tag: "in_downloads", task: repeat.of }}
-            show={(task) => go("queue", { task })}
-            again={() => {
-              refocus.current = true;
-              void add(repeat.action, true);
-            }}
-          />
-        </p>
-      ) : null}
-      {e.signingIn ? (
-        <div className="flex items-center gap-2 border-b bg-primary/10 px-3 py-2 text-sm">
-          <KeyRound className="size-4 shrink-0 text-primary" aria-hidden />
-          <span className="min-w-0 flex-1">{x.t("explore.signingIn", { site })}</span>
-          <Button size="xs" variant="outline" className="shrink-0" onClick={() => go("signIns")}>
-            {x.t("explore.backToSignIns")}
-          </Button>
-          <Button
-            size="icon-xs"
-            variant="ghost"
-            aria-label={x.t("common.dismiss")}
-            onClick={() => explore.do({ _tag: "endSignIn" })}
-          >
-            <X aria-hidden />
-          </Button>
-        </div>
-      ) : spare ? (
-        <div className="flex items-center gap-2 border-b px-3 py-2 text-sm">
-          <KeyRound className="size-4 shrink-0 text-warning" aria-hidden />
-          <span className="min-w-0 flex-1">{x.t("explore.spare")}</span>
-          <Button
-            size="xs"
-            variant="outline"
-            className="shrink-0"
-            onClick={() => {
-              setSpare(false);
-              try {
-                localStorage.setItem(spareKey, "1");
-              } catch {
-                /* shown again next time */
-              }
-            }}
-          >
-            {x.t("explore.gotIt")}
-          </Button>
-        </div>
-      ) : null}
+      <div data-ground="panel">
+        {e.problem ? (
+          <Problem problem={e.problem} reload={() => void explore.do({ _tag: "reload" })} />
+        ) : null}
+        {/* Its copy removed, as from another window, it has nothing to show. */}
+        {repeat && s.tasks.some((t) => t.ref.id === repeat.of) ? (
+          <p className="border-b px-3 py-2 text-sm text-muted-foreground" role="status">
+            <VerdictNote
+              v={{ _tag: "in_downloads", task: repeat.of }}
+              show={(task) => go("queue", { task })}
+              again={() => {
+                refocus.current = true;
+                void add(repeat.action, true);
+              }}
+            />
+          </p>
+        ) : null}
+        {e.signingIn ? (
+          <div className="flex items-center gap-2 border-b bg-primary/10 px-3 py-2 text-sm">
+            <KeyRound className="size-4 shrink-0 text-primary" aria-hidden />
+            <span className="min-w-0 flex-1">{x.t("explore.signingIn", { site })}</span>
+            <Button size="xs" variant="outline" className="shrink-0" onClick={() => go("signIns")}>
+              {x.t("explore.backToSignIns")}
+            </Button>
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              aria-label={x.t("common.dismiss")}
+              onClick={() => explore.do({ _tag: "endSignIn" })}
+            >
+              <X aria-hidden />
+            </Button>
+          </div>
+        ) : spare ? (
+          <div className="flex items-center gap-2 border-b px-3 py-2 text-sm">
+            <KeyRound className="size-4 shrink-0 text-warning" aria-hidden />
+            <span className="min-w-0 flex-1">{x.t("explore.spare")}</span>
+            <Button
+              size="xs"
+              variant="outline"
+              className="shrink-0"
+              onClick={() => {
+                setSpare(false);
+                try {
+                  localStorage.setItem(spareKey, "1");
+                } catch {
+                  /* shown again next time */
+                }
+              }}
+            >
+              {x.t("explore.gotIt")}
+            </Button>
+          </div>
+        ) : null}
+      </div>
       {/* The shell lays Explore's page over this area; covered, its picture shows here. */}
       <div
         ref={area}
+        data-ground="panel"
         className="relative grid flex-1 place-items-center bg-muted/40 text-sm text-muted-foreground"
       >
         {arroxy ? (

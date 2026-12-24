@@ -186,7 +186,11 @@ export function FirstStart({
     s.queue.notices.some((q) => q.code === "updated") &&
     (sawImport.current || steps.includes("news"));
   return (
-    <div className="flex h-full flex-col bg-background" data-testid="first-start">
+    <div
+      data-ground="panel"
+      className="flex h-full flex-col bg-background"
+      data-testid="first-start"
+    >
       <div className="flex min-h-0 flex-1 flex-col items-center overflow-auto px-6 pt-12 pb-6 [@media(max-height:700px)]:pt-4">
         <div
           // Done's column is as wide as its demonstration needs for the add bar's buttons to carry their words.

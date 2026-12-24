@@ -233,6 +233,7 @@ function ToolLine({ tool }: { tool: string }) {
             <span
               role="group"
               aria-label={x.t("settings.toolTrial", { tool: name })}
+              data-ground="box"
               className="mt-2 flex flex-col gap-2 rounded-md border bg-background p-2 text-foreground"
             >
               {trial.notices.map((n) => (

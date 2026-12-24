@@ -292,13 +292,16 @@ One of the six places a choice can be set: Arroxy's shipped values, the user's d
 Something the core or a device keeps between tasks, such as the download speed limit; never a task's.
 
 **theme**:
-The colours a device's windows take, by a name such as Ocean; a device has one for while they are light and one for while they are dark. Whether they are light or dark is a preference of its own, called Light or dark, never the theme.
+The colours a device's windows take, by a name such as Ocean; a device has one for while they are light and one for while they are dark. Whether they are light or dark is a preference of its own, called Light or dark, never the theme. One, Aurora, also has a moving sky behind its windows' glass.
 
 **accent colour**:
 The one colour that marks what is active, such as the main button, a link or a selected row: the theme's, or one the user picks in its place for every theme.
 
 **contrast**:
 How strongly a device's words and borders stand out from the page, in five steps from Softest to Strongest; every step stays readable.
+
+**glass**:
+How much a device's windows let through of the light behind them, in four steps from Off to Maximum, whatever the theme. Off is the flat window. A pane of glass is one surface of such a window; the pane that opens beside a list is the side pane.
 
 **profile**:
 A saved, named set of typed choices describing the result the user wants, in Arroxy's terms rather than any engine's, holding only the choices it sets, kept as versions.

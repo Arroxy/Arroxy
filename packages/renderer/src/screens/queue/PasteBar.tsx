@@ -567,9 +567,12 @@ export function AddFrame({
   return (
     <div {...root} data-add-bar className={cn("shrink-0 border-b py-2", column)}>
       {/* A container, so where the bar is narrow its tiles stack. */}
-      <div className="@container/paste flex flex-col gap-2 rounded-[10px] border bg-card p-2 pt-1">
+      <div
+        data-ground="stage"
+        className="@container/paste flex flex-col gap-2 rounded-[10px] border bg-card p-2 pt-1"
+      >
         {/* The field pads itself, so what follows comes 4 px closer. */}
-        <div className="-mb-1 flex items-start gap-2 ps-1.5">
+        <div data-link-field className="-mb-1 flex items-start gap-2 ps-1.5">
           <LinkIcon
             className="mt-[calc(0.625rem*var(--text-scale,1)-0.25rem)] size-4 shrink-0 text-muted-foreground"
             aria-hidden

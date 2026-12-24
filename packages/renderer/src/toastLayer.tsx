@@ -49,7 +49,7 @@ function Layer({ bridge }: { bridge: ToastLayerBridge }) {
     document.documentElement.dir = look.dir;
     paintText({ font: look.font, textSize: look.textSize });
     paintZoom(look.zoom);
-    return paintColours({ ...look, accent: look.accent });
+    return paintColours({ ...look, accent: look.accent }, { bare: true });
   }, [look]);
   // Each toast Sonner has, as last given, with the time it was first given.
   const [given] = useState(() => new Map<number, { key: string; duration: number }>());

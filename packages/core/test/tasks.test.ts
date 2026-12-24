@@ -2728,6 +2728,37 @@ it.effect(
     }),
 );
 
+it.effect(
+  "the notice that Aurora is back puts Arroxy's own theme on this computer's window, the one that offers Aurora puts Aurora there, and either is answered by it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const themes = Effect.map(h.call("get", { ref: { _tag: "device", id: h.device } }), (r) => [
+        (r["spec"] as Rec)["lightTheme"],
+        (r["spec"] as Rec)["darkTheme"],
+      ]);
+      const press = (code: "aurora_offered" | "aurora_back") =>
+        Effect.gen(function* () {
+          h.toolNotices.length = 0;
+          h.toolNotices.push({
+            id: "old_look",
+            code,
+            params: {},
+            at: 1_000_000,
+            look: { device: h.device },
+            dismiss: true,
+          });
+          const queue = yield* h.call("get", { ref: { _tag: "queue" } });
+          const [notice] = queue["notices"] as ReadonlyArray<Rec>;
+          yield* send(h, (notice!["actions"] as ReadonlyArray<Rec>)[0]!);
+          expect(h.dismissed.at(-1)).toEqual({ ids: ["old_look"], dryRun: false });
+          return yield* themes;
+        });
+      expect(yield* press("aurora_offered")).toEqual(["aurora", "aurora"]);
+      expect(yield* press("aurora_back")).toEqual([undefined, undefined]);
+    }),
+);
+
 // The asks are the core's record for a person's clients only: the same
 // queue read by an agent's client carries none.
 it.effect("the queue record carries the ask for the renderer's and the phone's sessions only", () =>

@@ -1,7 +1,8 @@
 // Old downloads and Explore's sign-ins as the import asks about them
 // (old-data.ts): in the first question of a person who never answered, and
 // in a second one for a person who answered in a release that couldn't
-// bring them.  Those start from 1.0.0's saved database (captured/databases)
+// bring them; and their old look, given back to those who answered before
+// Aurora was here (old-look.ts).  Those start from 1.0.0's saved database (captured/databases)
 // holding the row 1.0.0's own answer left (captured/answered-1.0.0.json).
 // How each group is found and brought is a stand-in here; the real ones
 // have their own tests.
@@ -16,7 +17,8 @@ import { dataFolderFiles } from "../src/files.ts";
 import { type HostMachine, type ImportTicked, makeHost } from "../src/host.ts";
 import { makeHub } from "../src/hub.ts";
 import type { OldDataParts, OldSignInsFound, OldSites } from "../src/old-data.ts";
-import { findOldArroxy, oldArroxyQuestion } from "../src/old-arroxy.ts";
+import { findOldArroxy, oldArroxyQuestion, oldStyle } from "../src/old-arroxy.ts";
+import { oldLook } from "../src/old-look.ts";
 import { plainNotes } from "../src/release-notes.ts";
 import { hotkeyOsOf, makeSettings } from "../src/settings.ts";
 
@@ -149,7 +151,9 @@ const start = <A>(
           files: dataFolderFiles,
         }),
         oldData: parts,
+        oldLook: oldLook(settings, (place) => oldStyle(dataFolderFiles, place)),
       });
+      yield* host.bringOldLook;
       yield* host.lookForOldData;
       yield* Effect.forkScoped(host.bringOldData);
       return yield* f({
@@ -892,4 +896,145 @@ it.effect(
           }),
       );
     }),
+);
+
+// The themes this computer's window has, none where the person picked none.
+const themesOf = (c: Core) =>
+  Effect.gen(function* () {
+    const id = yield* c.settings.thisDevice;
+    const spec = (yield* c.settings.deviceRecord(id, id))?.spec;
+    return [spec?.["lightTheme"], spec?.["darkTheme"]];
+  });
+const pickHere = (c: Core, patch: Record<string, unknown>) =>
+  Effect.gen(function* () {
+    const id = yield* c.settings.thisDevice;
+    yield* c.settings.write([{ ref: { _tag: "device", id }, patch }], {
+      dryRun: false,
+      who: { device: id, client: "gui" },
+      at: AT,
+    });
+  });
+const lookNotice = (c: Core) => Effect.map(c.notice("old_look"), (n) => n?.["code"]);
+const oldSettings = (dir: string) =>
+  Effect.gen(function* () {
+    const db = yield* openDatabase(dir, AT, () => Effect.void);
+    if (db._tag !== "open") return yield* Effect.die(db.failure);
+    const [row] = yield* db.sql<{ upgrade: string }>`SELECT upgrade FROM host_heartbeat`;
+    const place = (JSON.parse(row!.upgrade) as { readonly place: string }).place;
+    return path.join(place, "settings.json");
+  }).pipe(Effect.scoped);
+
+it.effect(
+  "someone who came over before Aurora was here gets it back by itself and is told once; the old folder stays as it was, and a theme they pick after stays",
+  () =>
+    Effect.gen(function* () {
+      const dir = yield* from100("everything");
+      const file = yield* oldSettings(dir);
+      const before = fs.readFileSync(file);
+      yield* start(dir, {}, (c) =>
+        Effect.gen(function* () {
+          expect(yield* themesOf(c)).toEqual(["aurora", "aurora"]);
+          expect(yield* lookNotice(c)).toBe("aurora_back");
+          // Its button would undo the pick, so it goes with it.
+          yield* pickHere(c, { darkTheme: "ocean" });
+          expect(yield* lookNotice(c)).toBeUndefined();
+          yield* pickHere(c, { lightTheme: null, darkTheme: null });
+          yield* c.host.dismiss(["old_look"]);
+        }),
+      );
+      yield* start(dir, {}, (c) =>
+        Effect.gen(function* () {
+          expect(yield* themesOf(c)).toEqual([undefined, undefined]);
+          expect(yield* lookNotice(c)).toBeUndefined();
+        }),
+      );
+      expect(fs.readFileSync(file)).toEqual(before);
+      expect(fs.readdirSync(path.dirname(file))).toEqual(["settings.json"]);
+    }),
+);
+
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["started fresh", "startFresh", undefined],
+  ["had Minimal there", "everything", "minimal"],
+] as const)("someone who %s keeps Arroxy's own theme and is told nothing", ([, state, style]) =>
+  Effect.gen(function* () {
+    const dir = yield* from100(state);
+    if (style !== undefined) {
+      const file = yield* oldSettings(dir);
+      const was = JSON.parse(fs.readFileSync(file, "utf8")) as { common: Record<string, unknown> };
+      was.common["uiStyle"] = style;
+      fs.writeFileSync(file, JSON.stringify(was));
+    }
+    yield* start(dir, {}, (c) =>
+      Effect.gen(function* () {
+        expect(yield* themesOf(c)).toEqual([undefined, undefined]);
+        expect(yield* lookNotice(c)).toBeUndefined();
+      }),
+    );
+  }),
+);
+
+it.effect(
+  "someone whose import failed in an earlier release is asked again first, and their settings then bring Aurora over",
+  () =>
+    Effect.gen(function* () {
+      const dir = yield* from100("startFresh");
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const db = yield* openDatabase(dir, AT, () => Effect.void);
+          if (db._tag !== "open") return yield* Effect.die(db.failure);
+          const [row] = yield* db.sql<{ upgrade: string }>`SELECT upgrade FROM host_heartbeat`;
+          const was = JSON.parse(row!.upgrade) as { report: object };
+          // As that release wrote it: nothing brought, and every group named as unticked.
+          const failed = {
+            ...was,
+            brought: false,
+            unticked: ["preferences"],
+            report: { ...was.report, failed: "timed_out" },
+          };
+          yield* db.sql`UPDATE host_heartbeat SET upgrade = ${JSON.stringify(failed)}`;
+        }),
+      );
+      yield* start(dir, {}, (c) =>
+        Effect.gen(function* () {
+          expect(yield* themesOf(c)).toEqual([undefined, undefined]);
+          expect(yield* answer(c, "everything")).toBe("done");
+          expect(yield* themesOf(c)).toEqual(["aurora", "aurora"]);
+          expect(yield* lookNotice(c)).toBeUndefined();
+        }),
+      );
+    }),
+);
+
+it.effect("someone who picked a theme here before Aurora came keeps it", () =>
+  Effect.gen(function* () {
+    const dir = yield* from100("everything");
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        const db = yield* openDatabase(dir, AT, () => Effect.void);
+        if (db._tag !== "open") return yield* Effect.die(db.failure);
+        yield* db.sql`UPDATE settings_devices SET dark_theme = 'ocean'`;
+      }),
+    );
+    yield* start(dir, {}, (c) =>
+      Effect.gen(function* () {
+        expect(yield* themesOf(c)).toEqual([undefined, "ocean"]);
+        expect(yield* lookNotice(c)).toBeUndefined();
+      }),
+    );
+  }),
+);
+
+it.effect("with old Arroxy's folder gone, Aurora is offered and nothing changes", () =>
+  Effect.gen(function* () {
+    const dir = yield* from100("everything");
+    fs.rmSync(path.dirname(yield* oldSettings(dir)), { recursive: true });
+    yield* start(dir, {}, (c) =>
+      Effect.gen(function* () {
+        expect(yield* themesOf(c)).toEqual([undefined, undefined]);
+        expect(yield* lookNotice(c)).toBe("aurora_offered");
+      }),
+    );
+  }),
 );

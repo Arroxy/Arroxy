@@ -1344,7 +1344,8 @@
       "forest": "Forest",
       "lavender": "Lavender",
       "rose": "Rose",
-      "sand": "Sand"
+      "sand": "Sand",
+      "aurora": "Aurora"
     },
     "themesOne": "{theme} in light and in dark.",
     "themesTwo": "{light} in light, {dark} in dark.",
@@ -1367,6 +1368,20 @@
     "accentOwn": "Your own…",
     "accentOwnTitle": "Your own accent colour",
     "accentOwnHint": "Red, amber and green aren't here: they mark what failed, what needs you and what worked.",
+    "glassHint": "How much light and blur the window has. Off is plain and flat.",
+    "glasses": {
+      "off": "Off",
+      "soft": "Soft",
+      "medium": "Medium",
+      "maximum": "Maximum"
+    },
+    "noGlass": {
+      "no_graphics": "Off for now: it needs a graphics card, and Arroxy can't use one here.",
+      "failed": "Off for now: this device's graphics driver couldn't draw it. Arroxy tries again the next time it opens.",
+      "slow": "Off for now: it would slow this device down. Arroxy tries again the next time it opens.",
+      "system": "Off for now: this device's settings ask for plain windows, without see-through parts.",
+      "contrast": "Off while Contrast is at Strongest."
+    },
     "contrastHint": "How much grey text and lines stand out. Every step stays readable.",
     "contrasts": {
       "softest": "Softest",

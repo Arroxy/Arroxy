@@ -63,6 +63,7 @@ import {
   seedUpgrade,
 } from "./host.ts";
 import { makeHub } from "./hub.ts";
+import { type OldStyle, styleOf, wearAurora, wornBy } from "./old-look.ts";
 import {
   builtIns,
   hotkeyOsOf,
@@ -940,6 +941,11 @@ export const translate = (input: {
   else if (common["closeBehavior"] === "tray") pref("closeToTray", true);
   const theme = pick(common["uiTheme"], ["light", "dark"]);
   if (theme !== undefined) pref("theme", theme);
+  if (styleOf(common) === "aurora") {
+    pref("lightTheme", wearAurora.lightTheme);
+    // One look to the person who had it, so it counts once.
+    device["darkTheme"] = wearAurora.darkTheme;
+  }
   const zoom = common["uiZoom"];
   if (typeof zoom === "number" && zoom !== 1) pref("zoom", Math.round(zoom * 100));
   const language = text(common["language"]);
@@ -1252,10 +1258,12 @@ const yours = (
       ? before.layers.global
       : before.layers.general
     : before.device;
+  // A look is one thing: Aurora comes whole, or not at all over one picked here.
+  const looks = !isLayer && wornBy(before.device) !== "own";
   const kept: Array<Left> = [];
   const rest: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(fields))
-    if (k in set) kept.push({ code: "kept_yours", setting: k });
+    if (k in set || (looks && k in wearAurora)) kept.push({ code: "kept_yours", setting: k });
     else rest[k] = v;
   if (kept.length === 0) return { write: w, kept: [] };
   const keys = Object.keys(rest);
@@ -1268,7 +1276,7 @@ const yours = (
       item: { ...w.item, patch: isLayer ? { ...w.item.patch, choices: rest } : rest },
       brings: {
         ...brings,
-        settings: keys.filter((k) => k !== "folder").length,
+        settings: keys.filter((k) => k !== "folder" && k !== "darkTheme").length,
         ...(folder !== undefined && "folder" in rest ? { folder } : {}),
       },
     },
@@ -1640,6 +1648,20 @@ const readSettings = (files: Pick<Files, "read">, file: string): Effect.Effect<R
             : "io";
       return Effect.succeed<Read>({ _tag: "unreadable", reason });
     }),
+  );
+
+/** The style old Arroxy, whose folder is `place`, was in; Aurora where its settings don't say, as it shipped. */
+export const oldStyle = (files: Pick<Files, "read">, place: string): Effect.Effect<OldStyle> =>
+  readSettings(files, path.join(place, FILE)).pipe(
+    Effect.map((r): OldStyle => {
+      const common =
+        r._tag !== "text"
+          ? undefined
+          : Result.getOrUndefined(Result.try(() => obj(obj(JSON.parse(r.text))?.["common"])));
+      return common === undefined ? "unknown" : styleOf(common);
+    }),
+    Effect.timeoutOption(IMPORT_LIMIT),
+    Effect.map(Option.getOrElse((): OldStyle => "unknown")),
   );
 
 /**

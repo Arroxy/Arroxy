@@ -1524,6 +1524,17 @@ export const notices = {
   old_data_came: c("update", "From your earlier Arroxy", {
     imported: Imported.strict,
   }), // action dismiss
+  // The core's record, to the clients on its own computer, once: Aurora was
+  // the look of the person's earlier Arroxy, and is their theme here now
+  // (`aurora_back`), or may have been (`aurora_offered`).
+  aurora_back: c(
+    "update",
+    "Aurora is back: the moving sky from your earlier Arroxy is your theme again",
+  ), // actions use_arroxy_theme, dismiss
+  aurora_offered: c(
+    "update",
+    "Aurora, the moving sky your earlier Arroxy could have, is now a theme here",
+  ), // actions use_aurora, dismiss
   // On a paused download that came from old Arroxy, where it had failed,
   // until it is resumed: `reason`, why, where old Arroxy's own code means
   // what one here does, and `said`, what the tool said then, in its words.
@@ -2037,6 +2048,9 @@ export const actions = {
   bring_over_everything: a("Bring over everything"),
   // Start fresh's answer to the second question, which changes nothing here.
   leave_behind: a("Leave it behind"),
+  // The answers to Aurora given back or offered (`aurora_back`, `aurora_offered`).
+  use_arroxy_theme: a("Use Arroxy's own theme"),
+  use_aurora: a("Use Aurora"),
   // Where old Arroxy read a browser's sign-ins, the import brought that
   // browser over but no site reads it until the user picks which:
   // a client shows where it sets a site's sign-in mode to `browser`.
@@ -2288,6 +2302,8 @@ export const actionOn = {
   bring_over_everything: ["queue_notice", "import"],
   leave_behind: ["queue_notice", "import"],
   choose_sites: ["queue_notice"],
+  use_arroxy_theme: ["queue_notice"],
+  use_aurora: ["queue_notice"],
   use_browser: ["setting", "signin"],
   use_browser_profile: ["setting", "signin"],
   pick_cookies_file: ["task", "signin"],

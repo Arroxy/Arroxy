@@ -386,6 +386,7 @@ export function SeveralLinksPane({
         {groups.length ? (
           <ul
             aria-label={x.t("several.groups")}
+            data-ground="box"
             className="flex flex-col divide-y rounded-lg border bg-background"
           >
             {groups.map((g) => {

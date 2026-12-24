@@ -141,6 +141,7 @@ export const Hdr = enumOf("Hdr", {
 // the clients' (packages/client/src/themes.ts).
 export const ThemeId = enumOf("ThemeId", {
   arroxy: "Arroxy",
+  aurora: "Aurora",
   graphite: "Graphite",
   ocean: "Ocean",
   forest: "Forest",
@@ -158,6 +159,14 @@ export const Contrast = enumOf("Contrast", {
   strongest: "Strongest",
 });
 export type Contrast = In<typeof Contrast>;
+// How much light and blur a window is made of, from flat to all of it.
+export const Glass = enumOf("Glass", {
+  off: "Off",
+  soft: "Soft",
+  medium: "Medium",
+  maximum: "Maximum",
+});
+export type Glass = In<typeof Glass>;
 // What body text measures, in pixels at 100% zoom; every other size keeps its share of it.
 export const TextSize = Schema.Int.check(
   Schema.isBetween({ minimum: 11, maximum: 24 }, takesNote("text_size", { min: 11, max: 24 })),

@@ -358,7 +358,10 @@ export function ArroxyView({ does }: { does: ArroxyDoes }) {
   // Read here, not in the page's screen, so the rail knows which channel shows.
   const read = usePageRead(does.following ? undefined : does.address, does.reloads);
   return (
-    <div className="@container/arroxy absolute inset-0 flex bg-background text-sm text-foreground">
+    <div
+      data-ground="panel"
+      className="@container/arroxy absolute inset-0 flex bg-background text-sm text-foreground"
+    >
       <Rail does={does} shown={read.state === "ready" ? read.page : undefined} />
       <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
         {does.following ? <FollowingScreen does={does} /> : <PageScreen read={read} does={does} />}

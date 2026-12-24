@@ -389,7 +389,24 @@ Every other token follows from them by one rule (`packages/client/src/themes.ts`
   Every step keeps the floor below, since a step that broke it would be a setting that makes Arroxy hard to read; Strongest takes quiet words to 7:1.
 - **An accent of the user's own** takes the theme's place in light and in dark, by its hue alone: how light and strong it is belongs to the mode, so any hue reads.
   Red, amber and green aren't offered: they mean failed, needs you and done.
-- A screen names tokens, never a colour of its own: a fixed colour is right in one theme of seven.
+- A screen names tokens, never a colour of its own: a fixed colour is right in one theme of eight.
+
+**Glass.**
+A window can be made of glass, from Off through Soft and Medium to Maximum (Settings, Appearance), one setting for every theme: panels let through the light or the sky that lies behind them, with a lit edge and a wash of colour.
+Off is the flat window this file describes, and every rule here that glass breaks (no blur, no glow, neutral grounds, nothing moving by itself) holds there whole.
+
+- Until the user moves the slider, Aurora stands at Maximum and every other theme at Off: glass is what Aurora is made of, and a choice elsewhere.
+- **Aurora** is old Arroxy's look: a moving sky behind the window, northern lights in dark and a sunny sea in light. It is the only theme that moves; behind any other's glass lies a still, soft light in hues around its accent, none of them red or amber, or, on a warm page as Sand's, in the page's own pale tone.
+- A surface says what it is on glass with `data-ground` (`index.css`, Glass). Glass never lies on glass, since a second pane shows nothing more, and what floats above the page (a menu, a dialog, a toast) stays solid, so nothing is read through two panes.
+- No `backdrop-filter`: it blurs again for every frame in which anything on the page moves, and took more of the graphics card than the sky. A still light is too soft to need a blur, and the sky blurs itself behind each pane, once for each of its pictures. A dialog dims the glass window under it and doesn't blur it.
+- Words keep the contrast floor against the hardest spot that can show through, which `themes.ts` counts in; so glass moves words' colours a little, and Contrast's Strongest has none.
+  A chip or button tinted in its own words' colour has a solid ground on glass: over light those words would end near black or white.
+- A main button's gradient runs under the whole of its shape, its ▾ included: two gradients side by side read as two buttons.
+  Under the pointer it goes darker in both modes, since its words are white in both.
+- **It gives way by itself.** Glass and the sky are the graphics card's work.
+  Where none draws, or while the system asks for less transparency or more contrast, the window is flat, the choice is kept, and the Glass row says why.
+  So too in Aurora alone where the driver refuses the sky or it would take more of the card than its share: another theme's still light costs the card nothing.
+  The sky is painted a few times a second and fades from one picture to the next; it first paints fewer pictures, then coarser ones, before it gives way, and stands still under reduced motion and in a window not in use.
 
 **Primary blue** marks what to do, what is chosen and what is running now: the main button in an area, the selected item in the sidebar or a list, checked boxes, links, the focus ring, a resize line about to be grabbed, a running download's arrow and progress bar, and the ring that fills until Arroxy tries a site again.
 It is never decoration: the ring counts down to something Arroxy does, as a progress bar does, though the task's own state stays grey.
@@ -669,7 +686,7 @@ Arroxy runs in right-to-left languages, so layout uses start and end, never left
 Flat.
 Areas inside the page are separated by a 1 px border or by the second grey, never by a shadow.
 A shadow means "this floats above the page and will close": popovers, menus, dialogs, toasts and tooltips only.
-No cards inside cards, no card per row (a list stays a list), no coloured glow, and no coloured side stripe thicker than 1 px.
+No cards inside cards, no card per row (a list stays a list), no coloured glow (but Glass, above), and no coloured side stripe thicker than 1 px.
 
 ## Shapes
 

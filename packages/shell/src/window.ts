@@ -115,6 +115,7 @@ type Single = {
   readonly "arroxy:notifications-test": ShellBridge["notifications"]["test"];
   readonly "arroxy:notifications-settings": ShellBridge["notifications"]["openSettings"];
   readonly "arroxy:versions": ShellBridge["versions"];
+  readonly "arroxy:no-graphics": ShellBridge["noGraphics"];
   readonly "arroxy:capture": ShellBridge["captureWindow"];
   // The page started listening to the clipboard watch (`clipboard.on`).
   readonly "arroxy:clipboard-listen": () => Promise<void>;

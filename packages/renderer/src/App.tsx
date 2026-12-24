@@ -87,7 +87,7 @@ import { MainFeet, useMainFootHeight } from "@/components/main-foot";
 import { useMenu } from "@/useMenu";
 import { useZoomKeys } from "@/zoomKeys";
 import { paintText, sidebarWidth } from "@/view/text";
-import { paintColours, rememberShown } from "@/view/theme";
+import { paintColours, rememberShown, useGlass } from "@/view/theme";
 import { paintZoom } from "@/view/zoom";
 import { UpdateBar, UpdateItem } from "@/components/update-bar";
 import { TopArea, TopStrip } from "@/view/topRow";
@@ -124,7 +124,7 @@ function Directed({ children }: { children: ReactNode }) {
 function usePrefs() {
   const s = useStore();
   useZoomKeys();
-  const { theme, lightTheme, darkTheme, contrast, accent, font, textSize, zoom, language } =
+  const { theme, lightTheme, darkTheme, contrast, accent, glass, font, textSize, zoom, language } =
     s.prefs;
   // Only the core's own answer is kept; before it, the store gives the kept one.
   const ready = s.connection._tag === "ready";
@@ -136,15 +136,28 @@ function usePrefs() {
         darkTheme,
         contrast,
         accent,
+        glass,
         font,
         textSize,
         language,
         zoom,
       });
-  }, [theme, lightTheme, darkTheme, contrast, accent, font, textSize, language, zoom, ready]);
+  }, [
+    theme,
+    lightTheme,
+    darkTheme,
+    contrast,
+    accent,
+    glass,
+    font,
+    textSize,
+    language,
+    zoom,
+    ready,
+  ]);
   useEffect(
-    () => paintColours({ theme, lightTheme, darkTheme, contrast, accent }),
-    [theme, lightTheme, darkTheme, contrast, accent],
+    () => paintColours({ theme, lightTheme, darkTheme, contrast, accent, glass }),
+    [theme, lightTheme, darkTheme, contrast, accent, glass],
   );
   useEffect(() => paintText({ font, textSize }), [font, textSize]);
   useEffect(() => paintZoom(zoom), [zoom]);
@@ -1109,11 +1122,13 @@ function LayerToasts({
       until: endOf(t),
     };
   });
+  const glass = useGlass(s.prefs);
   const look = {
     theme: s.prefs.theme,
     lightTheme: s.prefs.lightTheme,
     darkTheme: s.prefs.darkTheme,
     contrast: s.prefs.contrast,
+    glass,
     ...(s.prefs.accent === undefined ? {} : { accent: s.prefs.accent }),
     ...(s.prefs.font === undefined ? {} : { font: s.prefs.font }),
     textSize: s.prefs.textSize,

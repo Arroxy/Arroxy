@@ -26,6 +26,7 @@ export function ListPage({
   back,
   label,
   head,
+  floats = false,
   children,
 }: {
   /**
@@ -51,6 +52,8 @@ export function ListPage({
   back: string;
   /** The page's accessible name while it covers the list. */
   label: string;
+  /** The page holds a floating panel of its own (`data-ground="stage"`), so on glass it is see-through around it while beside the list. */
+  floats?: boolean;
   /** The page; it scrolls itself. */
   children: ReactNode;
 }) {
@@ -84,6 +87,7 @@ export function ListPage({
       )}
       <div
         {...mainProps}
+        data-ground="panel"
         className={cn(
           "col-start-1 row-start-2 flex min-h-0 min-w-0 flex-col",
           beside && "border-e",
@@ -102,6 +106,7 @@ export function ListPage({
         ref={pageEl}
         tabIndex={-1}
         data-page={covered ? "" : undefined}
+        data-ground={floats && beside ? "window" : "panel"}
         aria-label={covered ? label : undefined}
         hidden={!beside && !open}
         onFocus={() => !open && onOpen()}

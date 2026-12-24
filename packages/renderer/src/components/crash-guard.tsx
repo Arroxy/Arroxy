@@ -211,7 +211,7 @@ export function CrashGuard({
           );
           if (row) return stopped;
           return (
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <div data-ground="panel" className="flex min-h-0 min-w-0 flex-1 flex-col">
               {/* In place of the top row that failed with the rest. */}
               {top || part === "root" ? <TopStrip /> : null}
               {stopped}

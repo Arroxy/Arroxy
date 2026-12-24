@@ -51,8 +51,9 @@ import {
   onShare,
 } from "./host.ts";
 import { itemKeyOf, makeHub } from "./hub.ts";
-import { exploreWasOff, findOldArroxy, oldArroxyQuestion } from "./old-arroxy.ts";
+import { exploreWasOff, findOldArroxy, oldArroxyQuestion, oldStyle } from "./old-arroxy.ts";
 import { oldDownloads } from "./old-downloads.ts";
+import { oldLook } from "./old-look.ts";
 import { goBackSteps } from "./go-back.ts";
 import type { NotesData } from "./release-notes.ts";
 import { makeLibrary } from "./library.ts";
@@ -717,6 +718,9 @@ export const runDaemon = (
                   }),
                 },
               }),
+          ...(oldArroxy === undefined
+            ? {}
+            : { oldLook: oldLook(settings, (place) => oldStyle(files, place)) }),
           firstStart: { questions: settings.coreQuestions, answer: settings.answerFirstStart },
         },
       );
@@ -961,6 +965,7 @@ export const runDaemon = (
       yield* Effect.forkIn(library.runChecks, core);
       yield* Effect.forkIn(tasks.followLibrary, core);
       yield* Effect.forkIn(tasks.removeFinished, core);
+      yield* Effect.forkIn(host.bringOldLook, core);
       yield* Effect.forkIn(Effect.andThen(host.lookForOldData, host.bringOldData), core);
       yield* tasks.resumeAll.pipe(
         Effect.catchCause((c) => log("resume_failed", { cause: String(c) })),

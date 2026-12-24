@@ -259,7 +259,11 @@ export function Split({
               groupResizeBehavior="preserve-pixel-size"
               className="flex min-w-0"
             >
-              <aside className="flex min-w-0 flex-1 flex-col bg-background" aria-label={label}>
+              <aside
+                data-ground="panel"
+                className="flex min-w-0 flex-1 flex-col bg-background"
+                aria-label={label}
+              >
                 <Host node={node} kept={kept} />
               </aside>
             </ResizablePanel>
@@ -270,6 +274,7 @@ export function Split({
         // Focus lands on the pane inside the page, so the page's name is heard and Tab goes on to Back.
         <section
           data-page=""
+          data-ground="panel"
           aria-label={label}
           className="absolute inset-0 flex min-w-0 flex-col bg-background"
         >

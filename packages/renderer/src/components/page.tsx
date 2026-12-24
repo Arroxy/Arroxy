@@ -125,7 +125,9 @@ export function Page({
       <ScreenBar title={title}>
         <div className="ms-auto flex flex-wrap gap-2 pe-2">{actions}</div>
       </ScreenBar>
-      <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+      <div data-ground="stage" className="min-h-0 flex-1 overflow-y-auto">
+        {children}
+      </div>
     </div>
   );
 }

@@ -7,6 +7,8 @@
 // Arroxy ships or does by itself: opening the window, a dry run, an add the
 // core refused and a client connecting are no use, and a finished download
 // marks a feature only by a value somebody set, a profile they picked included.
+// What came over from an old Arroxy, its Aurora look given back later
+// included, counts as set by the person whose it was there.
 // Each mark goes out alone and names nothing of the user's.
 //
 // To add a mark:
@@ -108,6 +110,7 @@ const deviceNames = {
   accent: "accent",
   font: "font",
   textSize: "text_size",
+  glass: "glass",
   language: "language",
   zoom: "zoom",
   clipboardWatch: "clipboard_watch",

@@ -240,6 +240,7 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
         }}
         back={x.t("pane.backTo", { screen: x.t("settings.title") })}
         label={where}
+        floats
         head={
           <TopRow className="flex h-12 items-center gap-1 border-b px-(--row-pad) [--row-pad:0.5rem]">
             <SidebarToggle />
@@ -326,6 +327,8 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
         >
           <FindCtx.Provider value={q}>
             <div
+              data-ground="stage"
+              data-column="page"
               data-finding={q === "" ? undefined : true}
               className={cn(
                 "mx-auto flex max-w-2xl flex-col gap-8",

@@ -6,7 +6,7 @@
 // What the page sends the shell (`place`, `do`, `toasts`) is a schema, so
 // the shell decodes it before acting, as it does anything from a page.
 import { Schema } from "effect";
-import { AccentHue, Contrast, TextSize, ThemeId } from "@arroxy/contract/values";
+import { AccentHue, Contrast, Glass, TextSize, ThemeId } from "@arroxy/contract/values";
 
 /**
  * Why Explore shows no page, or not the page asked for, and what fixes it:
@@ -159,6 +159,7 @@ export const ExploreToasts = Schema.Struct({
     darkTheme: ThemeId.strict,
     contrast: Contrast.strict,
     accent: Schema.optionalKey(AccentHue),
+    glass: Glass.strict,
     font: Schema.optionalKey(Schema.String),
     textSize: TextSize,
     dir: Schema.Literals(["ltr", "rtl"]),

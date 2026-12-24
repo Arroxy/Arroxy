@@ -24,7 +24,7 @@ import {
   ResultRecord,
   TaskRecord,
 } from "@arroxy/contract/records";
-import { knownAccent, knownContrast, knownTheme } from "@arroxy/client/themes";
+import { knownAccent, knownContrast, knownGlass, knownTheme } from "@arroxy/client/themes";
 import { live, type Live, type LiveState, refKey } from "@arroxy/client/live";
 import {
   enumMessages,
@@ -140,6 +140,7 @@ const devicePrefs = [
   "darkTheme",
   "contrast",
   "accent",
+  "glass",
   "font",
   "textSize",
   "zoom",
@@ -159,6 +160,7 @@ const prefsOf = (d: Device | undefined, engine: string | null): Prefs => {
     darkTheme: string;
     contrast: string;
     accent: number;
+    glass: string;
     font: string;
     textSize: number;
     language: string;
@@ -178,6 +180,7 @@ const prefsOf = (d: Device | undefined, engine: string | null): Prefs => {
     darkTheme: knownTheme(spec.darkTheme ?? d?.shipped.darkTheme ?? kept?.darkTheme),
     contrast: knownContrast(spec.contrast ?? d?.shipped.contrast ?? kept?.contrast),
     accent: knownAccent(spec.accent ?? kept?.accent),
+    glass: knownGlass(spec.glass ?? kept?.glass),
     font: spec.font ?? kept?.font,
     textSize: spec.textSize ?? d?.shipped.textSize ?? kept?.textSize ?? 14,
     zoom: spec.zoom ?? d?.shipped.zoom ?? kept?.zoom ?? 100,

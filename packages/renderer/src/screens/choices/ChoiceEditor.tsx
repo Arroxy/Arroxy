@@ -302,7 +302,9 @@ function Results({
 }
 
 const Card = ({ children }: { children: ReactNode }) => (
-  <div className="divide-y overflow-hidden rounded-lg border bg-background">{children}</div>
+  <div data-ground="box" className="divide-y overflow-hidden rounded-lg border bg-background">
+    {children}
+  </div>
 );
 
 /**
@@ -346,6 +348,7 @@ function AllChoices({
   return (
     <>
       <div
+        data-sticks={open ? "" : undefined}
         className={cn(
           // At the very top of a page that scrolls inside its own padding (`--page-pad`).
           open && "sticky top-[calc(var(--page-pad,0px)*-1)] z-10 -my-1.5 bg-background py-1.5",
@@ -362,6 +365,7 @@ function AllChoices({
           onLeave();
           leave(to);
         }}
+        data-ground="box"
         className="relative flex items-center gap-2.5 rounded-lg border bg-background px-3 py-2.5 text-sm hover:bg-accent"
       >
         <SlidersHorizontal className="size-4 shrink-0 text-muted-foreground" aria-hidden />

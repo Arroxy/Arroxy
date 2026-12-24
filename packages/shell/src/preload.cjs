@@ -96,6 +96,8 @@ const arroxyShell = {
   reveal: (file) => invoke("arroxy:reveal", file),
   // Electron's, Chromium's and Node's versions, for About.
   versions: () => invoke("arroxy:versions"),
+  // Why no graphics card draws the window, if none does.
+  noGraphics: () => invoke("arroxy:no-graphics"),
   // Install for a tool Arroxy's own build can't be set up for: opens
   // a visible terminal on this computer that runs the command the core
   // offers for `tool` as `install_tool` on its queue record's notice about

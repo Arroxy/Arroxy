@@ -39,7 +39,7 @@ import type {
   HotkeyState,
   ShellBridge,
 } from "@arroxy/client/bridge";
-import type { Contrast, ThemeId } from "@arroxy/contract/values";
+import type { Contrast, Glass, ThemeId } from "@arroxy/contract/values";
 import type { Hotkey } from "@/commands/keys";
 import type { AddPayload as AddDef, EditItem as EditDef } from "@arroxy/contract/writes";
 import type {
@@ -176,6 +176,8 @@ export type Prefs = {
   readonly contrast: Contrast;
   /** The hue of an accent of the user's own; undefined: the theme's. */
   readonly accent: number | undefined;
+  /** How much of the window is glass; undefined: as much as its theme is made with (`glassOf`). */
+  readonly glass: Glass | undefined;
   /** `system`, or an installed font's name; undefined: Arroxy's own. */
   readonly font: string | undefined;
   /** What body text measures, in pixels at 100% zoom. */

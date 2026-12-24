@@ -374,145 +374,150 @@ export function DoneScreen({
           </Hinted>
         </div>
       </ScreenBar>
-      {/* A bulk selection's bar takes the filters' place on their line (DESIGN.md, Lists). */}
-      {/* In a phone's room the filters tighten, then wrap within their group, and
+      <div data-ground="stage" data-column="list" className="flex min-h-0 flex-1 flex-col">
+        {/* A bulk selection's bar takes the filters' place on their line (DESIGN.md, Lists). */}
+        {/* In a phone's room the filters tighten, then wrap within their group, and
           Browse by site goes under them. */}
-      <div
-        className={cn("@container/bar flex min-h-9 flex-wrap items-center gap-2 pt-2 pb-3", column)}
-      >
-        {list.bulk ? (
-          <BulkBar
-            list={list}
-            filter={view === "all" ? undefined : x.t(`done.filter.${view}`)}
-            copyLinks
-          />
-        ) : (
-          <>
-            <ToggleGroup
-              value={[view]}
-              onValueChange={(v) => v[0] && setView(v[0] as View)}
-              size="sm"
-              variant="outline"
-              spacing={0}
-              aria-label={x.t("queue.show")}
-              className="min-w-0 @max-lg/bar:flex-wrap"
-            >
-              {views.map((v) => {
-                const n = countOf(v);
-                // The count and what it counts are part of the name, whose visible words stay first.
-                return (
-                  <ToggleGroupItem key={v} value={v} className="@max-lg/bar:px-1.5!">
-                    {x.t(`done.filter.${v}`)}
-                    {n === undefined ? null : (
-                      <>
-                        <span className="text-xs text-muted-foreground tabular-nums">
-                          {" "}
-                          {x.number(n)}
-                        </span>
-                        <span className="sr-only"> {x.t("done.filterUnit", { count: n })}</span>
-                      </>
-                    )}
-                  </ToggleGroupItem>
-                );
-              })}
-            </ToggleGroup>
-            <BrowsePath
-              browsing={browse !== undefined}
-              site={site}
-              onBrowse={() => go({ at: "sites" })}
-              onSites={() => go({ at: "sites" })}
-              onLeave={() => go(undefined)}
+        <div
+          className={cn(
+            "@container/bar flex min-h-9 flex-wrap items-center gap-2 pt-2 pb-3",
+            column,
+          )}
+        >
+          {list.bulk ? (
+            <BulkBar
+              list={list}
+              filter={view === "all" ? undefined : x.t(`done.filter.${view}`)}
+              copyLinks
             />
-            {atSites || shown === "" ? null : (
-              <span className="min-w-0 truncate text-xs text-muted-foreground">{shown}</span>
-            )}
-            {atSites ? null : (
-              <Select
-                value={sort}
-                onValueChange={(v) => pickSort(v ?? "ended")}
-                items={doneSorts.map((v) => ({ value: v, label: x.t(`done.sort.${v}`) }))}
+          ) : (
+            <>
+              <ToggleGroup
+                value={[view]}
+                onValueChange={(v) => v[0] && setView(v[0] as View)}
+                size="sm"
+                variant="outline"
+                spacing={0}
+                aria-label={x.t("queue.show")}
+                className="min-w-0 @max-lg/bar:flex-wrap"
               >
-                {/* In little room, the icon alone, the order in its hint, a dot when it isn't the usual one. */}
-                <Hinted
-                  hint={x.t(`done.sort.${sort}`)}
-                  render={
-                    <SelectTrigger
-                      size="sm"
-                      className="relative ms-auto w-fit @max-lg/bar:size-8! @max-lg/bar:justify-center @max-lg/bar:px-0 @max-lg/bar:[&>svg:last-child]:hidden"
-                      aria-label={x.t("done.sortLabel")}
-                    />
-                  }
+                {views.map((v) => {
+                  const n = countOf(v);
+                  // The count and what it counts are part of the name, whose visible words stay first.
+                  return (
+                    <ToggleGroupItem key={v} value={v} className="@max-lg/bar:px-1.5!">
+                      {x.t(`done.filter.${v}`)}
+                      {n === undefined ? null : (
+                        <>
+                          <span className="text-xs text-muted-foreground tabular-nums">
+                            {" "}
+                            {x.number(n)}
+                          </span>
+                          <span className="sr-only"> {x.t("done.filterUnit", { count: n })}</span>
+                        </>
+                      )}
+                    </ToggleGroupItem>
+                  );
+                })}
+              </ToggleGroup>
+              <BrowsePath
+                browsing={browse !== undefined}
+                site={site}
+                onBrowse={() => go({ at: "sites" })}
+                onSites={() => go({ at: "sites" })}
+                onLeave={() => go(undefined)}
+              />
+              {atSites || shown === "" ? null : (
+                <span className="min-w-0 truncate text-xs text-muted-foreground">{shown}</span>
+              )}
+              {atSites ? null : (
+                <Select
+                  value={sort}
+                  onValueChange={(v) => pickSort(v ?? "ended")}
+                  items={doneSorts.map((v) => ({ value: v, label: x.t(`done.sort.${v}`) }))}
                 >
-                  <ArrowDownUp aria-hidden />
-                  <SelectValue className="@max-lg/bar:sr-only" />
-                  {sort === "ended" ? null : (
-                    <span
-                      className="pointer-events-none absolute end-0.5 top-0.5 hidden size-1.5 rounded-full bg-primary @max-lg/bar:block"
-                      aria-hidden
-                    />
-                  )}
-                </Hinted>
-                <SelectContent
-                  alignItemWithTrigger={false}
-                  align="end"
-                  aria-label={x.t("done.sortLabel")}
-                >
-                  {doneSorts.map((v) => (
-                    <SelectItem key={v} value={v}>
-                      {x.t(`done.sort.${v}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          </>
+                  {/* In little room, the icon alone, the order in its hint, a dot when it isn't the usual one. */}
+                  <Hinted
+                    hint={x.t(`done.sort.${sort}`)}
+                    render={
+                      <SelectTrigger
+                        size="sm"
+                        className="relative ms-auto w-fit @max-lg/bar:size-8! @max-lg/bar:justify-center @max-lg/bar:px-0 @max-lg/bar:[&>svg:last-child]:hidden"
+                        aria-label={x.t("done.sortLabel")}
+                      />
+                    }
+                  >
+                    <ArrowDownUp aria-hidden />
+                    <SelectValue className="@max-lg/bar:sr-only" />
+                    {sort === "ended" ? null : (
+                      <span
+                        className="pointer-events-none absolute end-0.5 top-0.5 hidden size-1.5 rounded-full bg-primary @max-lg/bar:block"
+                        aria-hidden
+                      />
+                    )}
+                  </Hinted>
+                  <SelectContent
+                    alignItemWithTrigger={false}
+                    align="end"
+                    aria-label={x.t("done.sortLabel")}
+                  >
+                    {doneSorts.map((v) => (
+                      <SelectItem key={v} value={v}>
+                        {x.t(`done.sort.${v}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </>
+          )}
+        </div>
+        {atSites ? (
+          sites === undefined ? null : (
+            <SitesList
+              rows={found}
+              total={sites.length}
+              find={find.trim()}
+              recent={recent.filter((s) => sites.some((r) => r.site === s))}
+              latestText={latestText}
+              onOpen={openSite}
+            />
+          )
+        ) : paged === undefined ? null : ordered.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 py-20 text-center text-sm text-muted-foreground">
+            {filtered || paged.refused ? null : <Mascot pose="hi" className="h-24" />}
+            <p>
+              {paged.refused
+                ? x.t("done.empty.refused")
+                : filtered
+                  ? x.t("done.empty.find")
+                  : x.t("done.empty.none")}
+            </p>
+            {!filtered && !paged.refused ? (
+              <Button variant="outline" size="sm" onClick={() => toScreen("queue")}>
+                {x.t("done.goDownloads")}
+              </Button>
+            ) : null}
+            {filtered && !paged.refused ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setFind("");
+                  setText("");
+                  setView("all");
+                  setSpan({ span: "any" });
+                  setBrowse(undefined);
+                }}
+              >
+                {x.t("done.showAll")}
+              </Button>
+            ) : null}
+          </div>
+        ) : (
+          <TaskGrid key={sort} list={list} label={x.t("done.label")} footer={footer} />
         )}
       </div>
-      {atSites ? (
-        sites === undefined ? null : (
-          <SitesList
-            rows={found}
-            total={sites.length}
-            find={find.trim()}
-            recent={recent.filter((s) => sites.some((r) => r.site === s))}
-            latestText={latestText}
-            onOpen={openSite}
-          />
-        )
-      ) : paged === undefined ? null : ordered.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 py-20 text-center text-sm text-muted-foreground">
-          {filtered || paged.refused ? null : <Mascot pose="hi" className="h-24" />}
-          <p>
-            {paged.refused
-              ? x.t("done.empty.refused")
-              : filtered
-                ? x.t("done.empty.find")
-                : x.t("done.empty.none")}
-          </p>
-          {!filtered && !paged.refused ? (
-            <Button variant="outline" size="sm" onClick={() => toScreen("queue")}>
-              {x.t("done.goDownloads")}
-            </Button>
-          ) : null}
-          {filtered && !paged.refused ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setFind("");
-                setText("");
-                setView("all");
-                setSpan({ span: "any" });
-                setBrowse(undefined);
-              }}
-            >
-              {x.t("done.showAll")}
-            </Button>
-          ) : null}
-        </div>
-      ) : (
-        <TaskGrid key={sort} list={list} label={x.t("done.label")} footer={footer} />
-      )}
       {list.dialog}
     </div>
   );

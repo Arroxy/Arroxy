@@ -143,6 +143,7 @@ import type { InstallCommand } from "./install-commands.ts";
 import { type Audience, isPersonsClient } from "./asks.ts";
 import type { HostNotice, ImportOutcome, ImportQuestion, ImportTicked, SetupLine } from "./host.ts";
 import { SIGN_INS } from "./old-data.ts";
+import { wearAurora, wearOwn } from "./old-look.ts";
 import { placeOfToken, tokenOf } from "./page-token.ts";
 import type { GoBackStep } from "./go-back.ts";
 import type { ReleaseNotes } from "./release-notes.ts";
@@ -821,6 +822,25 @@ export const makeFront = (deps: {
     params,
     message: english(actions.choose_sites.message, params),
   });
+  // Aurora for `device`, or, where it was given back, Arroxy's own theme in
+  // its place; either way the notice is answered with it.
+  const lookAction = (device: string, { id, code: said }: HostNotice) => {
+    const [code, patch] =
+      said === "aurora_offered"
+        ? (["use_aurora", wearAurora] as const)
+        : (["use_arroxy_theme", wearOwn] as const);
+    return {
+      code,
+      message: actions[code].message,
+      call: {
+        _tag: "edit",
+        batch: [
+          { ref: { _tag: "device", id: device }, patch },
+          { ref: { _tag: "queue" }, patch: { dismiss: [id] } },
+        ],
+      },
+    };
+  };
   // Who reads a session's notices: a person's client, or an agent's.
   const audienceOf = (session: Session): Audience =>
     isPersonsClient(session.client) ? "person" : "agent";
@@ -872,6 +892,7 @@ export const makeFront = (deps: {
         : [previewImportAction(), ...importAnswers(n.importAsk.second, n.importAsk.signIns, own)]),
       ...(n.firstStartAsk === undefined ? [] : firstStartActions(n.firstStartAsk)),
       ...(n.chooseSites === undefined ? [] : [chooseSitesAction(n.chooseSites)]),
+      ...(n.look === undefined ? [] : [lookAction(n.look.device, n)]),
       ...(n.usageReports === "ask" || n.usageReports === "ask_uses"
         ? [usageReportsAction("allow_usage_reports"), usageReportsAction("decline_usage_reports")]
         : n.usageReports === "notice"
@@ -965,6 +986,8 @@ export const makeFront = (deps: {
           // notice about it.
           notices: [
             ...told
+              // The window's old look is this computer's own business.
+              .filter((n) => n.look === undefined || own)
               // A download that failed is said by its own notice, with its Install
               // to try again, so the offer's isn't said beside it.
               .filter((n) => {

@@ -12,31 +12,46 @@
 // - The user's contrast moves words, borders and what "reads" asks for,
 //   never a hue; even at its softest every word stays readable.
 // - An accent of the user's own takes the place of the theme's in both modes.
+// - Glass (glass.ts) lets light through the grounds, so words are held to the
+//   hardest spot that can show behind them too.
 //
 // Colours are OKLCH, whose lightness steps look even.  The window paints
 // them all; the shell takes the page's two for what the system draws.
 
-import type { Contrast, ThemeId } from "@arroxy/contract/values";
+import type { Contrast, Glass, ThemeId } from "@arroxy/contract/values";
+import { apart, type Colour, cssOf, over, ratio, type Rgb, rgb, shown } from "./colour.ts";
+import { makeGlass } from "./glass.ts";
 
-/** A colour as OKLCH: lightness 0 to 1, chroma, and hue in degrees. */
-type Colour = readonly [lightness: number, chroma: number, hue: number];
 export type Mode = "light" | "dark";
 interface Side {
   readonly page: Colour;
   readonly accent: Colour;
 }
+interface Theme extends Readonly<Record<Mode, Side>> {
+  /** Its glass until the user picks one for every theme; none unless it says so. */
+  readonly glass?: Glass;
+  /** Old Arroxy's moving sky lies behind its glass (the window's view/sky), in place of a still light. */
+  readonly sky?: true;
+}
 
-/** What the user changes of a theme: the contrast, and the accent's hue in degrees (`AccentHue`, values.ts). */
+/** What the user changes of a theme: the contrast, the accent's hue in degrees (`AccentHue`, values.ts), and the glass, unset where it is the theme's own. */
 export interface Tuning {
   readonly contrast?: Contrast | undefined;
   readonly accent?: number | undefined;
+  readonly glass?: Glass | undefined;
 }
 
 /** Every theme, in the order a picker lists them; the first is Arroxy's own. */
-const themes: { readonly [K in ThemeId]: Readonly<Record<Mode, Side>> } = {
+const themes: { readonly [K in ThemeId]: Theme } = {
   arroxy: {
     light: { page: [1, 0, 0], accent: [0.52, 0.17, 262] },
     dark: { page: [0.145, 0, 0], accent: [0.68, 0.15, 262] },
+  },
+  aurora: {
+    glass: "maximum",
+    sky: true,
+    light: { page: [0.985, 0.012, 240], accent: [0.52, 0.17, 258] },
+    dark: { page: [0.125, 0.03, 270], accent: [0.7, 0.15, 252] },
   },
   graphite: {
     light: { page: [0.955, 0.004, 262], accent: [0.5, 0.15, 262] },
@@ -64,78 +79,6 @@ const themes: { readonly [K in ThemeId]: Readonly<Record<Mode, Side>> } = {
   },
 };
 export const themeIds = Object.keys(themes) as ReadonlyArray<ThemeId>;
-
-// ---- What a colour looks like: Björn Ottosson's OKLab, and WCAG's contrast.
-
-type Rgb = readonly [red: number, green: number, blue: number];
-
-const linear = ([l, c, h]: Colour): Rgb => {
-  const a = c * Math.cos((h * Math.PI) / 180);
-  const b = c * Math.sin((h * Math.PI) / 180);
-  const L = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3;
-  const M = (l - 0.1055613458 * a - 0.0638541728 * b) ** 3;
-  const S = (l - 0.0894841775 * a - 1.291485548 * b) ** 3;
-  return [
-    4.0767416621 * L - 3.3077115913 * M + 0.2309699292 * S,
-    -1.2684380046 * L + 2.6097574011 * M - 0.3413193965 * S,
-    -0.0041960863 * L - 0.7034186147 * M + 1.707614701 * S,
-  ];
-};
-
-/** `c` with the most chroma, up to its own, that sRGB holds at its lightness and hue. */
-const shown = ([l, c, h]: Colour): Colour => {
-  const fits = (chroma: number) => linear([l, chroma, h]).every((v) => v >= -0.0005 && v <= 1.0005);
-  if (fits(c)) return [l, c, h];
-  let [low, high] = [0, c];
-  for (let i = 0; i < 24; i++) {
-    const middle = (low + high) / 2;
-    if (fits(middle)) low = middle;
-    else high = middle;
-  }
-  return [l, low, h];
-};
-
-/** `c` as an sRGB screen draws it: each channel held to what it can show. */
-const rgb = (c: Colour): Rgb =>
-  linear(c).map((v) => {
-    const u = Math.min(1, Math.max(0, v));
-    return u <= 0.0031308 ? 12.92 * u : 1.055 * u ** (1 / 2.4) - 0.055;
-  }) as unknown as Rgb;
-
-const luminance = (c: Rgb) => {
-  const [r, g, b] = c.map((v) =>
-    v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4,
-  ) as unknown as Rgb;
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-
-const ratio = (a: Rgb, b: Rgb) => {
-  const [x, y] = [luminance(a), luminance(b)];
-  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
-};
-
-/** `top` at `alpha` over `under`, as the browser paints it. */
-const over = (top: Rgb, alpha: number, under: Rgb): Rgb =>
-  top.map((v, i) => v * alpha + under[i]! * (1 - alpha)) as unknown as Rgb;
-
-/** `c` as OKLab, after an sRGB screen holds each channel to what it can show. */
-const lab = (c: Colour) => {
-  const [r, g, b] = linear(c).map((v) => Math.min(1, Math.max(0, v))) as unknown as Rgb;
-  const L = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-  const M = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-  const S = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-  return [
-    0.2104542553 * L + 0.793617785 * M - 0.0040720468 * S,
-    1.9779984951 * L - 2.428592205 * M + 0.4505937099 * S,
-    0.0259040371 * L + 0.7827717662 * M - 0.808675766 * S,
-  ] as const;
-};
-
-/** How far apart two colours look. */
-const apart = (a: Colour, b: Colour) => {
-  const [p, q] = [lab(a), lab(b)];
-  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
-};
 
 // ---- The rule.
 
@@ -179,6 +122,9 @@ interface Step {
   readonly quietReads: number;
   readonly colourReads: number;
   readonly field: number;
+  /** On glass, a border's strength in light, where a grey step doesn't show; and how much of the glass stays. */
+  readonly edge: number;
+  readonly glass: number;
 }
 // WCAG AA (4.5 for text, 3 for a control's border) at every step, each a
 // little over, for rounding; the strongest takes quiet words to AAA's 7.
@@ -192,6 +138,8 @@ const STEPS: { readonly [K in Contrast]: Step } = {
     quietReads: 4.52,
     colourReads: 4.52,
     field: 3.02,
+    edge: 0.12,
+    glass: 1,
   },
   softer: {
     word: { light: 0.22, dark: 0.93 },
@@ -201,6 +149,8 @@ const STEPS: { readonly [K in Contrast]: Step } = {
     quietReads: 4.52,
     colourReads: 4.52,
     field: 3.02,
+    edge: 0.15,
+    glass: 1,
   },
   standard: {
     word: { light: 0.145, dark: 0.985 },
@@ -210,6 +160,8 @@ const STEPS: { readonly [K in Contrast]: Step } = {
     quietReads: 4.52,
     colourReads: 4.52,
     field: 3.02,
+    edge: 0.18,
+    glass: 1,
   },
   stronger: {
     word: { light: 0.1, dark: 0.995 },
@@ -219,6 +171,8 @@ const STEPS: { readonly [K in Contrast]: Step } = {
     quietReads: 5.52,
     colourReads: 4.77,
     field: 4.02,
+    edge: 0.3,
+    glass: 0.5,
   },
   strongest: {
     word: { light: 0, dark: 1 },
@@ -228,6 +182,8 @@ const STEPS: { readonly [K in Contrast]: Step } = {
     quietReads: 7.02,
     colourReads: 5.02,
     field: 5.02,
+    edge: 0.45,
+    glass: 0,
   },
 };
 /** The accents offered by name, each by its hue, a little apart from every meaning's. */
@@ -257,6 +213,7 @@ const GROUNDS = ((): Readonly<Record<string, ReadonlyArray<Ground>>> => {
   return {
     // First, as the selected ground of the words below is its tint.
     primary: everywhere,
+    foreground: everywhere,
     "muted-foreground": everywhere,
     destructive: [
       "background",
@@ -278,8 +235,15 @@ const GROUNDS = ((): Readonly<Record<string, ReadonlyArray<Ground>>> => {
 type Token = readonly [colour: Colour, alpha?: number];
 type Tokens = Readonly<Record<string, Token>>;
 
-/** Every token of a side at a contrast; `freed`: the layers whose hue the accent takes. */
-const build = (mode: Mode, { page, accent }: Side, freed: Freed, contrast: Contrast): Tokens => {
+/** Every token of a side at a contrast, with so much glass, 0 to 1, over a moving `sky` or a still light; `freed`: the layers whose hue the accent takes. */
+const build = (
+  mode: Mode,
+  { page, accent }: Side,
+  freed: Freed,
+  contrast: Contrast,
+  glass = 0,
+  sky = false,
+): Tokens => {
   const step = STEPS[contrast];
   const light = mode === "light";
   // Away from the page, towards what reads on it.
@@ -300,8 +264,24 @@ const build = (mode: Mode, { page, accent }: Side, freed: Freed, contrast: Contr
     ["muted", "secondary", "accent", "sidebar-accent"],
     light ? grey(0.03, 1.5) : grey(0.124, 1.25),
   );
+  const made = glass > 0 ? makeGlass(mode, page, accent[2], sky, glass) : undefined;
+  const behind = made?.hardest();
+  if (made !== undefined) {
+    for (const [name, [c, alpha]] of Object.entries(made.tokens(raised))) set([name], c, alpha);
+    // What is chosen or pointed at lets the light through.
+    set(
+      ["sidebar-accent", "muted", "accent"],
+      light ? [0.25, 0.03, 262] : [1, 0, 0],
+      light ? 0.08 : 0.1,
+    );
+  }
   const veil: Colour = [1, Math.min(chroma, 0.02), hue];
-  if (light) set(["border", "input", "sidebar-border"], grey(step.border.light, 2));
+  if (light && made !== undefined) {
+    const edge: Colour = [0.3, Math.min(accent[1], 0.09), made.hue];
+    set(["border"], edge, step.edge);
+    set(["input"], edge, 0.25);
+    set(["sidebar-border"], edge, 0.15);
+  } else if (light) set(["border", "input", "sidebar-border"], grey(step.border.light, 2));
   else {
     set(["border", "sidebar-border"], veil, step.border.dark);
     set(["input"], veil, step.input);
@@ -309,7 +289,9 @@ const build = (mode: Mode, { page, accent }: Side, freed: Freed, contrast: Contr
 
   const ink = Math.min(chroma * 1.2, light ? 0.03 : 0.012);
   const word: Colour = [step.word[mode], ink, hue];
-  set(["foreground", "card-foreground", "popover-foreground", "sidebar-foreground"], word);
+  const words = (c: Colour) =>
+    set(["foreground", "card-foreground", "popover-foreground", "sidebar-foreground"], c);
+  words(word);
   set(
     ["secondary-foreground", "accent-foreground", "sidebar-accent-foreground"],
     light ? [word[0] === 0 ? 0 : word[0] + 0.06, ink, hue] : word,
@@ -320,9 +302,11 @@ const build = (mode: Mode, { page, accent }: Side, freed: Freed, contrast: Contr
   );
   set(
     ["field"],
-    light
-      ? [0.65, Math.min(chroma * 2, 0.03), hue]
-      : [Math.max(0.5, lightness + 0.355), Math.min(chroma * 1.4, 0.03), hue],
+    made !== undefined
+      ? [0.6, light ? 0.1 : 0.09, made.hue]
+      : light
+        ? [0.65, Math.min(chroma * 2, 0.03), hue]
+        : [Math.max(0.5, lightness + 0.355), Math.min(chroma * 1.4, 0.03), hue],
   );
 
   const [, strength, accentHue] = accent;
@@ -349,8 +333,28 @@ const build = (mode: Mode, { page, accent }: Side, freed: Freed, contrast: Contr
     set([m], hue === undefined ? MEANINGS[mode][m] : [l, c, hue]);
   }
 
+  const plain = (name: string): Rgb => {
+    const [c, alpha] = t[name]!;
+    return alpha === undefined || behind === undefined ? rgb(c) : over(rgb(c), alpha, behind.nav);
+  };
   const seen = (g: Ground): Rgb =>
-    typeof g === "string" ? rgb(t[g]![0]) : over(rgb(t[g[1]]![0]), g[2], rgb(t[g[0]]![0]));
+    typeof g === "string" ? plain(g) : over(rgb(t[g[1]]![0]), g[2], rgb(t[g[0]]![0]));
+  /** The hardest spots behind `name` on glass: a pane's, and for a word also a picked row's on it and the sidebar's; a tint of a word's own colour is solid there (index.css). */
+  const throughGlass = (name: string): ReadonlyArray<Rgb> => {
+    if (behind === undefined) return [];
+    if (name === "field" || name === "success") return [behind.pane];
+    // The card of all the choices, pointed at, is solid (index.css).
+    if (name.startsWith("layer-"))
+      return [behind.pane, over(rgb(t["accent"]![0]), t["accent"]![1] ?? 1, rgb(page))];
+    const on = (tint: string, alpha: number) => over(rgb(t[tint]![0]), alpha, behind.pane);
+    return [
+      behind.pane,
+      behind.nav,
+      on("primary", 0.1),
+      // A row pointed at, or a key's name.
+      ...(name.endsWith("foreground") ? [on("muted", t["muted"]![1] ?? 1)] : []),
+    ];
+  };
   for (const [name, on] of Object.entries(GROUNDS)) {
     const floor =
       name === "field"
@@ -358,12 +362,19 @@ const build = (mode: Mode, { page, accent }: Side, freed: Freed, contrast: Contr
         : name === "muted-foreground"
           ? step.quietReads
           : step.colourReads;
-    const faint = () => on.some((g) => ratio(rgb(t[name]![0]), seen(g)) < floor);
+    const faint = () => {
+      const [colour] = t[name]!;
+      return (
+        on.some((g) => ratio(rgb(colour), seen(g)) < floor) ||
+        throughGlass(name).some((g) => ratio(rgb(colour), g) < floor)
+      );
+    };
     while (faint()) {
       const [l, c, h] = t[name]![0];
       const next: Colour = [l + away * 0.005, c, h];
       if (next[0] <= 0 || next[0] >= 1) break;
       if (name === "primary") primary(next);
+      else if (name === "foreground") words(next);
       else set([name], next);
     }
   }
@@ -410,6 +421,16 @@ const settled = (mode: Mode, side: Side): Freed => {
   return best[0];
 };
 
+const GLASS: { readonly [K in Glass]: number } = { off: 0, soft: 0.45, medium: 0.75, maximum: 1 };
+/** The steps of Glass, none first. */
+export const glasses = Object.keys(GLASS) as ReadonlyArray<Glass>;
+/** Where Glass stands in a theme: the user's pick, one for every theme; until they make one, the theme's own. */
+export const glassOf = (id: ThemeId, picked: Glass | undefined): Glass =>
+  picked ?? themes[id].glass ?? "off";
+/** How much glass a theme has, 0 to 1: less from the stronger contrast on, and none at the strongest. */
+const glassIn = (id: ThemeId, { contrast = "standard", glass }: Tuning): number =>
+  GLASS[glassOf(id, glass)] * STEPS[contrast].glass;
+
 /** `make`'s answer for `key`, made once while `kept` holds it. */
 const once = <V>(kept: Map<string, V>, key: string, make: () => V): V => {
   const known = kept.get(key);
@@ -427,18 +448,15 @@ const keptTokens = new Map<string, Tokens>();
  * contrast at once, so moving the contrast never changes which colour marks
  * a layer.
  */
-const tokens = (id: ThemeId, mode: Mode, { contrast = "standard", accent }: Tuning): Tokens => {
+const tokens = (id: ThemeId, mode: Mode, tuning: Tuning): Tokens => {
+  const { contrast = "standard", accent } = tuning;
+  const much = glassIn(id, tuning);
   const look = `${id} ${mode} ${accent ?? ""}`;
-  return once(keptTokens, `${look} ${contrast}`, () => {
+  return once(keptTokens, `${look} ${contrast} ${much}`, () => {
     const side = sideOf(id, mode, accent);
     const freed = once(keptFreed, look, () => settled(mode, side));
-    return build(mode, side, freed, contrast);
+    return build(mode, side, freed, contrast, much, themes[id].sky === true);
   });
-};
-
-const css = ([[l, c, h], alpha]: Token) => {
-  const n = [l, c, h].map((v) => String(Number(v.toFixed(4)))).join(" ");
-  return `oklch(${n}${alpha === undefined ? "" : ` / ${alpha * 100}%`})`;
 };
 
 /** Every colour of a theme in `mode`, as DESIGN.md names it and CSS writes it. */
@@ -447,7 +465,32 @@ export const themeColours = (
   mode: Mode,
   tuning: Tuning = {},
 ): Readonly<Record<string, string>> =>
-  Object.fromEntries(Object.entries(tokens(id, mode, tuning)).map(([name, t]) => [name, css(t)]));
+  Object.fromEntries(
+    Object.entries(tokens(id, mode, tuning)).map(([name, [colour, alpha]]) => [
+      name,
+      cssOf(colour, alpha),
+    ]),
+  );
+
+/** What a theme's glass is drawn with beside its colours, as variables, and what lies behind it; undefined with no glass. */
+export const themeGlass = (id: ThemeId, mode: Mode, tuning: Tuning) => {
+  const much = glassIn(id, tuning);
+  if (much === 0) return undefined;
+  const { page, accent } = sideOf(id, mode, tuning.accent);
+  const { backdrop, variables } = makeGlass(
+    mode,
+    page,
+    accent[2],
+    themes[id].sky === true,
+    much,
+  ).drawn();
+  const all: Readonly<Record<string, string>> = {
+    ...variables,
+    // The flat window's amber, for a fill, which has its own words on it.
+    "glass-warning": cssOf(MEANINGS[mode].warning),
+  };
+  return { backdrop, variables: all };
+};
 
 /** The page's `background` and `foreground`, as #rrggbb, for what the system draws beside the page. */
 export const pageColours = (id: ThemeId, mode: Mode) => {
@@ -469,6 +512,10 @@ export const knownContrast = (step: string | undefined): Contrast =>
 /** `hue` as an accent this build can draw, else the theme's own: a newer core may take more hues. */
 export const knownAccent = (hue: number | undefined): number | undefined =>
   hue !== undefined && hue >= ownHues[0] && hue <= ownHues[1] ? hue : undefined;
+
+/** `glass` as a step this build knows, else unset. */
+export const knownGlass = (glass: string | undefined): Glass | undefined =>
+  glass !== undefined && Object.hasOwn(GLASS, glass) ? (glass as Glass) : undefined;
 
 /** `id` as a theme this build knows, else Arroxy's own: a newer core may serve one more. */
 export const knownTheme = (id: string | undefined): ThemeId =>

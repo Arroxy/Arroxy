@@ -54,6 +54,7 @@ import {
   type FirstStartFacts,
   questionNotice,
 } from "./first-start.ts";
+import { lookKeys } from "./old-look.ts";
 import { makeVotes, type Votes } from "./votes.ts";
 import {
   choiceMessages,
@@ -756,6 +757,7 @@ interface DeviceRow {
   readonly dark_theme: string | null;
   readonly contrast: string | null;
   readonly accent: number | null;
+  readonly glass: string | null;
   readonly font: string | null;
   readonly text_size: number | null;
   readonly language: string | null;
@@ -791,6 +793,7 @@ const devicePrefs = [
   ["darkTheme", "dark_theme", "text", "restore"],
   ["contrast", "contrast", "text", "restore"],
   ["accent", "accent", "int", "restore"],
+  ["glass", "glass", "text", "restore"],
   ["font", "font", "text", "restore"],
   ["textSize", "text_size", "int", "restore"],
   ["language", "language", "text", "restore"],
@@ -1934,6 +1937,9 @@ export const makeSettings = (
         yield* sql`UPDATE settings_devices SET revision = revision + 1 WHERE id = ${id}`;
         changes.push({ type: "device", key: id });
         if (changed.some((c) => c[0] === "activeProfile")) changes.push(...everyDefaults);
+        // The queue's record tells of old Arroxy's look only while no other is picked.
+        if (changed.some((c) => lookKeys.includes(String(c[0]))))
+          changes.push({ type: "queue", key: "" });
       }
       return report(ref, "changed", o.dryRun ? row.revision : row.revision + 1, { changed });
     });

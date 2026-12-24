@@ -63,6 +63,7 @@ import {
   stillLeft,
   undecided,
 } from "./old-data.ts";
+import { lookFor as lookOf, OldLook, type OldLookPart, tells as tellsLook } from "./old-look.ts";
 import { type Feedback, type FeedbackConfig, makeFeedback } from "./feedback.ts";
 import { machineNames, redactSecrets } from "./redaction.ts";
 import { type Answer, makeReports, type ReportsConfig, systemOf } from "./reports.ts";
@@ -473,6 +474,9 @@ export interface HostOptions {
   // How old downloads and Explore's sign-ins are found and brought over
   // (old-data.ts): a group with none here is never offered.
   readonly oldData?: OldDataParts;
+  // How old Arroxy's look is read and given back (old-look.ts); without, it
+  // is never looked for.
+  readonly oldLook?: OldLookPart;
   // The core's own first-start questions Settings keeps (first-start.ts):
   // those that stand now, which the queue's record asks, and the dismiss
   // that answers where downloads go with the defaults as they are.
@@ -532,6 +536,8 @@ export type HostNotice = Omit<ToolsNotice, "code"> & {
     | "updated_asks"
     | "old_data_asks"
     | "old_data_came"
+    | "aurora_back"
+    | "aurora_offered"
     | "update_available"
     | "own_tool"
     | "own_tool_missing"
@@ -564,6 +570,9 @@ export type HostNotice = Omit<ToolsNotice, "code"> & {
   readonly noInstall?: NoInstall;
   // Choose sites: the browser no site reads yet.
   readonly chooseSites?: { readonly browser: string };
+  // About this computer's own window (old-look.ts), so only its own clients
+  // read it: `device` is where its button acts.
+  readonly look?: { readonly device: string };
 };
 
 export type Imported = typeof ImportedSchema.strict.Type;
@@ -586,6 +595,8 @@ const UpgradeRecord = Schema.Struct({
   folders: Schema.Array(Schema.String),
   brought: Schema.optionalKey(Schema.Boolean),
   unticked: Schema.optionalKey(Schema.Array(Schema.String)),
+  // What became of old Arroxy's look (old-look.ts); absent until decided.
+  look: Schema.optionalKey(OldLook),
   // Old downloads and Explore's sign-ins (old-data.ts, `OldData`).
   data: Schema.optionalKey(
     Schema.Struct({
@@ -610,6 +621,8 @@ const asking = (u: UpgradeRecord | undefined): u is WithPlace =>
 // The second question's notice, and the account of what it brought.
 const OLD_DATA = "old_data";
 const OLD_DATA_CAME = "old_data_came";
+// Old Arroxy's look given back, or offered.
+const OLD_LOOK = "old_look";
 const noHosts: Effect.Effect<ReadonlyArray<string>> = Effect.succeed([]);
 export type UpgradeRecord = typeof UpgradeRecord.Type;
 const UpgradeJson = Schema.fromJsonString(UpgradeRecord);
@@ -1283,6 +1296,24 @@ export const makeHost = (
             },
           ]),
     ];
+  });
+  // Aurora given back or offered, until answered.
+  const oldLookNotices = Effect.gen(function* () {
+    const t = yield* toldNow;
+    const look = Option.getOrUndefined(t.upgrade)?.look;
+    if (options.oldLook === undefined || look === undefined) return [];
+    const { id: device, wears } = yield* options.oldLook.device;
+    if (!tellsLook(look, wears)) return [];
+    return [
+      {
+        id: OLD_LOOK,
+        code: look === "given" ? ("aurora_back" as const) : ("aurora_offered" as const),
+        params: {},
+        at: t.at,
+        look: { device },
+        dismiss: true as const,
+      },
+    ] satisfies ReadonlyArray<HostNotice>;
   });
   // Writes what `change` makes of the stored upgrade record, in one
   // transaction with whatever else `change` writes; undefined writes
@@ -2105,8 +2136,9 @@ export const makeHost = (
         updateNotice,
         firstStartNotices,
         oldDataNotices,
+        oldLookNotices,
       ]),
-      ([t, w, r, f, up, fs, od]): ReadonlyArray<HostNotice> => [
+      ([t, w, r, f, up, fs, od, look]): ReadonlyArray<HostNotice> => [
         ...heldNotice(),
         ...fs,
         ...r,
@@ -2131,6 +2163,7 @@ export const makeHost = (
         ...ownNotices(),
         ...w,
         ...od,
+        ...look,
       ],
     );
 
@@ -2568,10 +2601,14 @@ export const makeHost = (
             (yield* changeUpgrade((u) =>
               Effect.succeed(u.data === undefined ? undefined : { ...u, data: dismissed(u.data) }),
             )));
+        const lookTold =
+          ids.includes(OLD_LOOK) &&
+          ["given", "offered"].includes(Option.getOrUndefined(t.upgrade)?.look ?? "") &&
+          (dryRun || (yield* changeUpgrade((u) => Effect.succeed({ ...u, look: "told" }))));
         const asked = yield* asks.dismiss(ids, dryRun);
         const firstStartAnswered =
           options.firstStart === undefined ? false : yield* options.firstStart.answer(ids, dryRun);
-        const answered = asked || firstStartAnswered || oldDataTold;
+        const answered = asked || firstStartAnswered || oldDataTold || lookTold;
         if (!tells && !updateTold) return answered;
         if (dryRun) return true;
         if (tells) {
@@ -2757,6 +2794,8 @@ export const makeHost = (
                 folders: done.folders,
                 brought: done.brought || took,
                 unticked: done.unticked ?? [],
+                // This answer carried it, or left it behind; one that found old Arroxy's settings gone did neither, so the next start looks.
+                ...(done.report.failed === undefined ? { look: "kept" as const } : {}),
                 data,
               };
             }),
@@ -2803,6 +2842,36 @@ export const makeHost = (
           ),
         );
       }),
+    // Gives a person who came over before this Arroxy had Aurora their old
+    // look back, once, as old-look.ts decides.
+    bringOldLook: Effect.gen(function* () {
+      const { oldLook } = options;
+      const u = Option.getOrUndefined((yield* toldNow).upgrade);
+      if (oldLook === undefined || u === undefined || asking(u)) return;
+      if (u.look !== undefined) {
+        // News that another pick made untrue is over, and doesn't come back with a later one.
+        if (
+          ["given", "offered"].includes(u.look) &&
+          !tellsLook(u.look, (yield* oldLook.device).wears)
+        )
+          yield* changeUpgrade((stored) => Effect.succeed({ ...stored, look: "told" as const }));
+        return;
+      }
+      // An import that found old Arroxy's settings gone names everything unticked, which wasn't the person's choice.
+      const leftOut =
+        u.report?.failed === undefined &&
+        (u.brought === false || u.unticked?.includes("preferences") === true);
+      const look = yield* lookOf(oldLook, u.place, leftOut);
+      yield* changeUpgrade((stored) =>
+        Effect.gen(function* () {
+          if (stored.look !== undefined) return undefined;
+          // Reading old Arroxy's folder takes time, in which a look may have been picked here.
+          if ((yield* oldLook.device).wears !== "own") return { ...stored, look: "kept" as const };
+          if (look === "given") yield* oldLook.wear;
+          return { ...stored, look };
+        }),
+      );
+    }),
     // Looks for what a person who already answered was never offered, which
     // opens the second question, and has a failed copy of the sign-ins made
     // again.  It and `bringOldData` run apart from the

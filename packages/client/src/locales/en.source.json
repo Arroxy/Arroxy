@@ -638,6 +638,14 @@
       "text": "It failed in your earlier Arroxy",
       "note": "Notice on a paused download that was brought over from the earlier version of the app, where it had failed. A line under it may say why. “It” is the download. No full stop."
     },
+    "aurora_back": {
+      "text": "Aurora is back: the moving sky from your earlier Arroxy is your theme again",
+      "note": "Notice shown once to someone who moved from the earlier Arroxy, when an update brings back Aurora, the look they had there, and turns it on. Aurora is the name of a color theme. Keep it as it is, in Latin letters, in every language: people know the look by that name from the earlier Arroxy. Its buttons are Use Arroxy's own theme and Dismiss. No full stop, like the other notices."
+    },
+    "aurora_offered": {
+      "text": "Aurora, the moving sky your earlier Arroxy could have, is now a theme here",
+      "note": "Notice shown once to someone who moved from the earlier Arroxy, when it isn't known which look they had there. Aurora is the name of a color theme. Keep it as it is, in Latin letters, in every language: people know the look by that name from the earlier Arroxy. Its buttons are Use Aurora and Dismiss. No full stop, like the other notices."
+    },
     "old_data_came": {
       "text": "From your earlier Arroxy",
       "note": "Notice heading once the old downloads and sign-ins were asked for; lines under it say how each went. No full stop."
@@ -1582,6 +1590,14 @@
     "leave_behind": {
       "text": "Leave it behind",
       "note": "Button answering the question whether to bring over old downloads and sign-ins from the earlier Arroxy: brings nothing and changes nothing here. 'It' is what the earlier version still holds."
+    },
+    "use_arroxy_theme": {
+      "text": "Use Arroxy's own theme",
+      "note": "Button on the notice that the Aurora theme is back: picks the app's plain default theme instead. Arroxy is the app's name."
+    },
+    "use_aurora": {
+      "text": "Use Aurora",
+      "note": "Button on the notice that offers the Aurora theme: picks it. Aurora is the theme's name. Keep it as it is, in Latin letters, in every language: people know the look by that name from the earlier Arroxy."
     },
     "bring_over_everything": {
       "text": "Bring over everything",
@@ -4463,6 +4479,10 @@
       "contrast": {
         "text": "Contrast",
         "note": "Label of the Settings slider for how strongly gray text and lines stand out from the background."
+      },
+      "glass": {
+        "text": "Glass",
+        "note": "Label of the Settings slider for how much the window looks made of frosted glass, with light and blur showing through it."
       },
       "font": {
         "text": "Font",

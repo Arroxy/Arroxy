@@ -12,6 +12,7 @@ const rowed: ReadonlySet<Pref> = new Set<Pref>([
   "darkTheme",
   "accent",
   "contrast",
+  "glass",
   "font",
   "textSize",
   "zoom",

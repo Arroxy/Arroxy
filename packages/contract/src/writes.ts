@@ -110,6 +110,7 @@ import {
   ThemeId,
   AccentHue,
   Contrast,
+  Glass,
   TextSize,
 } from "./values.ts";
 
@@ -743,6 +744,8 @@ export const DeviceW = writable(
     contrast: unsettable(Contrast, "How far words and lines stand out"),
     // Unset, the theme's own accent, so nothing is shipped for it.
     accent: unsettable(AccentHue, "The hue of its own accent colour, in place of the theme's"),
+    // Unset, the theme's own: all of it in Aurora, none in another.
+    glass: unsettable(Glass, "How much its windows are made of glass"),
     // Unset, Arroxy's own, Inter, so nothing is shipped for it; a letter the
     // font lacks is drawn in Arroxy's own fonts, as is all text where the
     // device has no such font.

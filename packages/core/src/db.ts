@@ -45,6 +45,7 @@ import { isBusy } from "@arroxy/os/lock";
 import { appearance } from "./migrations/appearance.ts";
 import { colours } from "./migrations/colours.ts";
 import { first } from "./migrations/first.ts";
+import { glass } from "./migrations/glass.ts";
 import { second } from "./migrations/second.ts";
 import { words } from "./migrations/words.ts";
 import { randomId } from "./ids.ts";
@@ -66,6 +67,7 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   appearance,
   colours,
   words,
+  glass,
 ];
 export const SCHEMA = migrations.length;
 const KEEP_BACKUPS = 3;

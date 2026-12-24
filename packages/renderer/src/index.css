@@ -273,3 +273,249 @@
   > [data-closest] {
   display: block;
 }
+
+/*
+ * Glass (DESIGN.md, Glass).  The window sets `data-glass` while its look has
+ * glass and something shows behind it (view/theme.ts); without it none of
+ * this applies.  A surface says what it is with `data-ground`: `window`, the
+ * ground itself, see-through; `nav`, the sidebar; `panel`, a flat part of the
+ * window; `stage`, a panel floating over the light with a lit edge; `box`,
+ * rows framed on a panel, which shows through between them.  Only these and
+ * a `.top-row` can be panes: `view/panes.ts` looks at no others.  What floats
+ * above the page, as a menu does, stays solid, so nothing is read through two
+ * panes.
+ * The `--glass-*` colours are the theme's
+ * (packages/client/src/glass.ts), already as strong as the Glass slider says.
+ * No `backdrop-filter`: it blurs again for every frame in which anything
+ * moves.  A still light is too soft to need one, and Aurora's sky blurs
+ * itself behind each pane, as much as its `--pane` says (view/panes.ts).
+ */
+@property --pane {
+  syntax: "none | little | much";
+  inherits: false;
+  initial-value: none;
+}
+[data-backdrop] {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+}
+:root[data-glass] {
+  --glass-edge: linear-gradient(
+      135deg,
+      var(--glass-edge-1),
+      var(--glass-edge-2) 46%,
+      var(--glass-edge-3)
+    )
+    border-box;
+  --glass-pane:
+    linear-gradient(var(--glass-veil), var(--glass-veil)) padding-box,
+    radial-gradient(90% 120% at 4% 10%, var(--glass-wash-start), transparent 48%) padding-box,
+    radial-gradient(100% 120% at 104% 112%, var(--glass-wash-end), transparent 52%) padding-box,
+    linear-gradient(145deg, var(--glass-haze), transparent 58%) padding-box,
+    linear-gradient(var(--glass-stage), var(--glass-stage)) padding-box, var(--glass-edge);
+  background: var(--background);
+
+  & :is(body, [data-slot="sidebar-wrapper"], [data-ground="window"]) {
+    background: transparent;
+  }
+  /* The sidebar holds few words: more of the light through it, less blurred. */
+  & [data-ground="nav"] {
+    background: var(--glass-nav);
+    --pane: little;
+  }
+  & [data-ground="panel"] {
+    background: var(--glass-panel);
+    --pane: much;
+  }
+  & [data-ground="window"] .top-row {
+    background: var(--glass-stage);
+    --pane: much;
+  }
+  /* One pane, never a pane on a pane, which shows nothing more. */
+  & :is([data-ground="panel"], [data-ground="stage"]) :is(.top-row, [data-ground="panel"]) {
+    background: transparent;
+    --pane: none;
+  }
+  /* Beside the window's own buttons the folded sidebar's first row is solid, to be one bar with its neighbour; on glass the sidebar's own pane shows there. */
+  & [data-slot="sidebar"] [data-ground="nav"] .top-row-sidebar {
+    background: transparent;
+  }
+  & [data-ground="stage"] {
+    border: 1px solid transparent;
+    border-radius: var(--radius-2xl);
+    background: var(--glass-pane);
+    --pane: much;
+    box-shadow:
+      inset 0 1px 0 0 var(--glass-shine),
+      inset 0 -34px 74px -36px var(--glass-bloom),
+      0 0 38px -14px var(--glass-glow),
+      0 12px 40px -18px var(--glass-drop);
+  }
+  & [data-ground="stage"]:not([data-add-bar] > *) {
+    margin: 1rem;
+
+    &[data-column="page"] {
+      margin-block: 0;
+      margin-inline: auto;
+      padding: 1.5rem;
+    }
+    /* As wide as the column its rows keep to (`column`, components/page.tsx), so its edges are the add bar's. */
+    &:is([data-column="list"], [data-column="notices"]) {
+      margin-inline: max(1rem, calc((100% - 60rem) / 2));
+    }
+    &[data-column="notices"] {
+      margin-bottom: 0;
+      overflow: hidden;
+
+      &:empty {
+        display: none;
+      }
+      & > :last-child {
+        border-bottom: 0;
+      }
+    }
+  }
+  /* One that fills a panel is that panel. */
+  & [data-ground="panel"] [data-ground="stage"]:not([data-add-bar] > *) {
+    margin: 0;
+    border-color: transparent;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+    --pane: none;
+  }
+  & [data-add-bar] {
+    border-bottom: 0;
+    padding-block: 1rem 0;
+  }
+  & [data-ground="box"] {
+    background: transparent;
+
+    /* Solid, since the words on it are held to the pane as it is, and the pointer's tint would take them under. */
+    &[class~="hover:bg-accent"]:hover {
+      background: linear-gradient(var(--accent), var(--accent)), var(--background);
+    }
+  }
+  /* A line that sticks is part of its pane until rows scroll under it. */
+  @supports (container-type: scroll-state) {
+    & [data-sticks] {
+      container-type: scroll-state;
+      background: transparent;
+
+      &::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+      }
+      @container scroll-state(stuck: top) {
+        &::before {
+          background: var(--background);
+        }
+      }
+    }
+  }
+  /* Where links go is a field, cut into the pane. */
+  & [data-link-field] {
+    margin-bottom: 0;
+    border-radius: var(--radius-lg);
+    background: var(--glass-field);
+  }
+  /* Words on a tint of their own colour, as a chip's, stand on a solid one: over light it would take them near black or white. */
+  & [class~="bg-destructive/10"] {
+    background-color: color-mix(in oklab, var(--destructive) 10%, var(--background));
+  }
+  & [class~="hover:bg-destructive/15"]:hover {
+    background-color: color-mix(in oklab, var(--destructive) 15%, var(--background));
+  }
+  & [class~="bg-success/10"] {
+    background-color: color-mix(in oklab, var(--success) 10%, var(--background));
+  }
+  /* A fill has its own words on it, so it keeps the theme's amber, which words over light can't. */
+  & .bg-warning {
+    background: var(--glass-warning);
+  }
+  & .bg-card:not([data-ground="stage"]) {
+    background: var(--glass-card);
+  }
+
+  /* One gradient under the whole of a main button, its ▾ included, so the two halves are one shape.
+     Known by its class: a trigger around it, such as a menu's, puts its own `data-slot` there. */
+  & :is(:is(button, a).bg-primary, :has(> :is(button, a).bg-primary ~ :is(button, a).bg-primary)) {
+    color: white;
+    background:
+      linear-gradient(var(--glass-hover, transparent), var(--glass-hover, transparent)) border-box,
+      linear-gradient(
+          115deg in oklab,
+          var(--glass-fill-1),
+          var(--glass-fill-2) min(16%, var(--glass-bright)),
+          var(--glass-fill-3) 58%,
+          var(--glass-fill-4)
+        )
+        border-box;
+  }
+  /* The gradient's bright corner ends before the words begin, which are too faint on it. */
+  --glass-bright: 0.75rem;
+  & [data-add-bar] {
+    --glass-bright: 2.5rem;
+  }
+  /* Darker in light and in dark: its words are white in both. */
+  & :is(button, a).bg-primary:hover {
+    --glass-hover: rgb(0 0 0 / 0.14);
+  }
+  & :has(> :is(button, a).bg-primary ~ :is(button, a).bg-primary) {
+    border-radius: var(--radius-md);
+
+    &:is([data-slot="button-group"]) {
+      border-radius: var(--radius-2xl);
+    }
+    & > :is(button, a).bg-primary {
+      border-color: transparent;
+      background: var(--glass-hover, transparent);
+    }
+    /* One half off: the shape under it dims, and its words as any button's do. */
+    & > button.bg-primary:disabled {
+      --glass-hover: color-mix(in srgb, var(--background) 62%, transparent);
+      color: rgb(255 255 255 / 0.6);
+      opacity: 1;
+    }
+    /* Both off, the whole shape dims once. */
+    &:has(> button.bg-primary:disabled ~ button.bg-primary:disabled) {
+      opacity: 0.5;
+
+      & > button.bg-primary {
+        --glass-hover: transparent;
+        color: white;
+      }
+    }
+    /* A lesser button beside them has a ground of its own, not the main one's. */
+    & > :is(button, a):not(.bg-primary) {
+      background: var(--popover);
+
+      &:hover {
+        background: color-mix(in oklab, var(--foreground) 9%, var(--popover));
+      }
+      &:disabled {
+        color: color-mix(in oklab, var(--foreground) 50%, var(--popover));
+        opacity: 1;
+      }
+    }
+    & > :is(button, a) ~ :is(button, a) {
+      border-inline-start: 1px solid rgb(255 255 255 / 0.28);
+    }
+  }
+
+  /* Its blur would be made again for every picture of the sky; the dimming is enough. */
+  & [data-slot="dialog-overlay"] {
+    backdrop-filter: none;
+  }
+
+  /* How far a bar has to go shows on glass too. */
+  & :is([data-slot="progress-track"], [role="progressbar"], [data-slot="slider-track"]) {
+    background-color: color-mix(in oklab, var(--foreground) 16%, transparent);
+  }
+}

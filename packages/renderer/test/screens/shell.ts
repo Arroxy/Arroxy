@@ -330,6 +330,7 @@ function standInMain() {
       chrome: "142.0.7444.175",
       node: "22.21.1",
     }),
+    "arroxy:no-graphics": async () => undefined,
     "arroxy:clipboard-listen": async () => {},
     "arroxy:hotkey": async () => {
       if (hotkeyRead === "never") return new Promise<HotkeyState>(() => {});

@@ -344,25 +344,30 @@ it.effect(
     }),
 );
 
-it.effect("what the user never changed stays unset, so Arroxy's own values act", () =>
-  Effect.gen(function* () {
-    const { settings, value, plan, device, report } = yield* imported(
-      fixture("settings-0.7.4-untouched.json"),
-    );
-    for (const key of ["route", "gentle", "speed_limit", "slots.network"] as const)
-      expect(yield* value(key)).toBeUndefined();
-    expect(report.left).not.toContainEqual({ code: "own_pace" });
-    expect((yield* settings.defaultsRecord()).spec).toEqual({});
-    expect((yield* settings.defaultsRecord("general")).spec).toEqual({});
-    expect((yield* settings.deviceRecord(device, device))?.spec).toEqual({
-      name: expect.any(String),
-      activeProfile: "builtin.720p",
-    });
-    const p = yield* plan(video);
-    expect(p.folder.value).toBe("/Users/ann/Downloads");
-    expect(p.folder.source).toBe("automatic");
-    expect(named(p)).toBe("Intro to sets [abc123]");
-  }),
+it.effect(
+  "what the user never changed stays unset, so Arroxy's own values act, but for the Aurora they had",
+  () =>
+    Effect.gen(function* () {
+      const { settings, value, plan, device, report } = yield* imported(
+        fixture("settings-0.7.4-untouched.json"),
+      );
+      for (const key of ["route", "gentle", "speed_limit", "slots.network"] as const)
+        expect(yield* value(key)).toBeUndefined();
+      expect(report.left).not.toContainEqual({ code: "own_pace" });
+      expect((yield* settings.defaultsRecord()).spec).toEqual({});
+      expect((yield* settings.defaultsRecord("general")).spec).toEqual({});
+      expect((yield* settings.deviceRecord(device, device))?.spec).toEqual({
+        name: expect.any(String),
+        activeProfile: "builtin.720p",
+        // Old Arroxy shipped with it, where a new person here starts on Arroxy's own theme.
+        lightTheme: "aurora",
+        darkTheme: "aurora",
+      });
+      const p = yield* plan(video);
+      expect(p.folder.value).toBe("/Users/ann/Downloads");
+      expect(p.folder.source).toBe("automatic");
+      expect(named(p)).toBe("Intro to sets [abc123]");
+    }),
 );
 
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
@@ -829,13 +834,13 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const changed = yield* imported(fixture("settings-0.7.4-changed.json"));
-      // Eleven settings besides the sign-in source: the folder, the
+      // Twelve settings besides the sign-in source: the folder, the
       // template, speed limit, proxy, SDR, the user's own FFmpeg, the hotkey
-      // off, dark theme, zoom, Polish and quit on close.
+      // off, dark, Aurora, zoom, Polish and quit on close.
       // Six profiles, as the question's six rows: three made, one changed,
       // one hidden and one shown.
       expect(changed.report.came).toEqual({
-        settings: 12,
+        settings: 13,
         profiles: 6,
         signInSource: true,
         folder: "/Users/ann/Movies/Arroxy",
@@ -865,8 +870,9 @@ it.effect(
       );
       expect(hiddenToo.report.came.profiles).toBe(6);
       const untouched = yield* imported(fixture("settings-0.7.4-untouched.json"));
+      // Its look, which it had without anyone picking it.
       expect(untouched.report.came).toEqual({
-        settings: 0,
+        settings: 1,
         profiles: 0,
         signInSource: false,
       });
@@ -885,6 +891,23 @@ it.effect(
       });
       expect(translate({ read: { _tag: "text", text: silent }, ...mac }).usageReports).toBe(true);
     }),
+);
+
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["Aurora from before 0.6, which had no other style", undefined, "aurora"],
+  ["Minimal", "minimal", undefined],
+] as const)("someone who had %s there has the same look here", ([, style, theme]) =>
+  Effect.gen(function* () {
+    const { settings, device } = yield* imported(
+      edited("settings-0.7.4-untouched.json", (f) => {
+        if (style === undefined) delete f.common.uiStyle;
+        else f.common.uiStyle = style;
+      }),
+    );
+    const spec = (yield* settings.deviceRecord(device, device))?.spec;
+    expect([spec?.["lightTheme"], spec?.["darkTheme"]]).toEqual([theme, theme]);
+  }),
 );
 
 it.effect(
@@ -1718,6 +1741,20 @@ it.effect.each([
         Effect.map(c.settings.deviceRecord(d, d), (r) => r?.spec["theme"]),
       ),
     "light",
+  ],
+  [
+    "the look, by an accent alone,",
+    { ref: { _tag: "device", id: "THIS" }, patch: { accent: 208 } },
+    { code: "kept_yours", setting: "lightTheme" },
+    (c: Core) =>
+      Effect.flatMap(c.settings.thisDevice, (d) =>
+        Effect.map(c.settings.deviceRecord(d, d), (r) => [
+          r?.spec["accent"],
+          r?.spec["lightTheme"],
+          r?.spec["darkTheme"],
+        ]),
+      ),
+    [208, undefined, undefined],
   ],
   [
     "a built-in profile",

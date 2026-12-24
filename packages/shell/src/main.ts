@@ -70,6 +70,7 @@ import { clipboardWatch } from "./clipboard.ts";
 import { appMenu, takesFeedback } from "./menu.ts";
 import { say, speak } from "./say.ts";
 import { webPage } from "./opening.ts";
+import { graphicsOf } from "./graphics.ts";
 import { type DeviceSeen, devicePrefs, type NeedsSeen, useNames } from "./status.ts";
 import { names, namesQuery } from "@arroxy/client/names";
 import type { AgentApp } from "@arroxy/client/bridge";
@@ -219,6 +220,8 @@ let quitting = false;
 let installing = false;
 // The device's Close to tray, as its record says.
 let closeToTray = true;
+// Listening from the start: Chromium may answer before the app is ready.
+const noGraphics = graphicsOf(app, app.whenReady());
 const buttons = windowButtons(process.platform, process.getSystemVersion());
 // Has what the system draws of the app follow the device's look and zoom, once the app is ready.
 let followLook:
@@ -898,6 +901,7 @@ const main = async () => {
     chrome: process.versions.chrome,
     node: process.versions.node,
   }));
+  answerRenderer("arroxy:no-graphics", noGraphics);
   if (!(await startsHidden) || !hasTray) show();
   // Started hidden, it leaves in front the app it found there: macOS makes
   // an app it launches active unless the launch says not to, which a login

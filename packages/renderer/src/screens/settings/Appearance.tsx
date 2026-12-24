@@ -7,9 +7,12 @@ import { type CSSProperties, type ReactNode, useEffect, useEffectEvent, useState
 import {
   accents,
   contrasts,
+  glasses,
+  glassOf,
   type Mode,
   ownHues,
   themeColours,
+  themeGlass,
   themeHue,
   themeIds,
   type Tuning,
@@ -48,6 +51,7 @@ import { useText } from "@/i18n";
 import { languages, wordsFor } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { type Prefs, useStore } from "@/store";
+import { useNoGlass } from "@/view/backdrop";
 import { languageName } from "@/view/language";
 import { fontFamily, installedFonts, paintText } from "@/view/text";
 import { paintColours, useDark } from "@/view/theme";
@@ -102,15 +106,40 @@ function Drawings({
   );
 }
 
-/** A theme's colours, with the user's contrast and accent, as the variables the styles read, for a drawing inside a window of another theme. */
-const inTheme = (id: ThemeId, mode: Mode, tuning: Tuning) =>
-  Object.fromEntries(
-    Object.entries(themeColours(id, mode, tuning)).map(([name, colour]) => [`--${name}`, colour]),
-  ) as CSSProperties;
+// Aurora's sky in a drawing: a still hint of it, since the sky itself moves behind the whole window.
+const skyHint: Record<Mode, string> = {
+  dark: "linear-gradient(100deg, transparent 8%, oklch(0.7 0.13 205 / 60%) 22%, transparent 36%, oklch(0.6 0.18 262 / 60%) 52%, transparent 66%, oklch(0.62 0.22 305 / 65%) 84%, transparent)",
+  light:
+    "linear-gradient(170deg, oklch(0.9 0.06 235), oklch(0.97 0.03 220) 45%, oklch(0.8 0.09 225) 75%, oklch(0.72 0.1 235))",
+};
+
+/**
+ * A theme as the user has tuned it, for a drawing inside a window of another
+ * theme: its colours as the variables the styles read, and the light behind
+ * its glass, where this window can draw glass at all.
+ */
+function useInTheme(id: ThemeId, mode: Mode) {
+  const { prefs } = useStore();
+  const made = themeGlass(id, mode, prefs);
+  const flat = useNoGlass(made?.backdrop) !== undefined;
+  const glass = flat ? undefined : made;
+  const tuning: Tuning = flat ? { ...prefs, glass: "off" } : prefs;
+  const colours = Object.entries(themeColours(id, mode, tuning)).map(([n, c]) => [`--${n}`, c]);
+  return {
+    ...Object.fromEntries(colours),
+    ...(glass === undefined
+      ? // Not the glass of the window it is drawn in.
+        { "--glass-nav": "initial", "--glass-stage": "initial" }
+      : {
+          backgroundImage:
+            glass.backdrop._tag === "still" ? glass.backdrop.light : skyHint[glass.backdrop.mode],
+        }),
+  } as CSSProperties;
+}
 
 /** Arroxy's window drawn small in a theme's colours: its sidebar, the add bar, and rows in their states. */
 function SmallWindow({ id, mode, className }: { id: ThemeId; mode: Mode; className?: string }) {
-  const { prefs } = useStore();
+  const style = useInTheme(id, mode);
   const line = (x: number, y: number, width: number, colour: string, opacity = 1) => (
     <rect
       x={x}
@@ -139,14 +168,15 @@ function SmallWindow({ id, mode, className }: { id: ThemeId; mode: Mode; classNa
   return (
     <span
       aria-hidden
-      style={inTheme(id, mode, prefs)}
+      style={style}
       className={cn(
         "absolute inset-0 bg-background forced-color-adjust-none rtl:-scale-x-100",
         className,
       )}
     >
       <svg viewBox="0 0 200 106" className="absolute inset-0 size-full">
-        <rect width={54} height={106} fill="var(--sidebar)" />
+        <rect width={54} height={106} fill="var(--glass-nav, var(--sidebar))" />
+        <rect x={54} width={146} height={106} fill="var(--glass-stage, transparent)" />
         <rect x={54} width={0.75} height={106} fill="var(--border)" />
         <rect x={6} y={13} width={42} height={11} rx={3} fill="var(--muted)" />
         {line(11, 17, 24, "primary")}
@@ -231,8 +261,8 @@ const pickOf = { light: "lightTheme", dark: "darkTheme" } as const;
 function Side({ id, mode }: { id: ThemeId; mode: Mode }) {
   const s = useStore();
   const x = useText();
-  const { prefs } = s;
-  const on = prefs[pickOf[mode]] === id;
+  const style = useInTheme(id, mode);
+  const on = s.prefs[pickOf[mode]] === id;
   const name = x.t(`settings.themeSide.${mode}`, { theme: x.t(`settings.theme.${id}`) });
   const Icon = mode === "light" ? Sun : Moon;
   return (
@@ -253,10 +283,10 @@ function Side({ id, mode }: { id: ThemeId; mode: Mode }) {
     >
       <span
         aria-hidden
-        style={inTheme(id, mode, prefs)}
+        style={style}
         className="pointer-events-none relative block size-full overflow-hidden rounded-full border border-field bg-background forced-color-adjust-none"
       >
-        <span className="absolute inset-y-0 start-0 w-[30%] border-e bg-sidebar" />
+        <span className="absolute inset-y-0 start-0 w-[30%] border-e bg-[var(--glass-nav,var(--sidebar))]" />
         <span className="absolute top-[27%] start-[42%] h-[3px] w-[38%] rounded-full bg-foreground/80" />
         <span className="absolute top-[41%] start-[42%] h-[3px] w-[26%] rounded-full bg-muted-foreground/70" />
         <span className="absolute inset-x-0 bottom-0 h-[38%] bg-primary" />
@@ -324,7 +354,7 @@ function Themes() {
  * and not a hundred, and `drop` to forget one never let go, as when what holds
  * the slider closes under the drag.
  */
-function useMoved<K extends "accent" | "contrast" | "textSize">(key: K) {
+function useMoved<K extends "accent" | "contrast" | "glass" | "textSize">(key: K) {
   const s = useStore();
   const held = s.prefs[key];
   // The moved value shows until the core has it. `sent`: what was let go on the
@@ -342,19 +372,25 @@ function useMoved<K extends "accent" | "contrast" | "textSize">(key: K) {
   }
   const paint = useEffectEvent((moved: Partial<Pick<Prefs, K>>) => {
     const look = { ...s.prefs, ...moved };
-    if (key === "textSize") paintText(look);
-    else paintColours(look)();
+    if (key !== "textSize") return paintColours(look, { over: true });
+    paintText(look);
+    return undefined;
   });
-  useEffect(() => {
-    if (moved !== undefined) paint({ [key]: moved.value } as Pick<Prefs, K>);
-  }, [key, moved]);
-  // Once nothing is moved, the window wears what is held again.
-  const moving = moved !== undefined;
-  useEffect(() => (moving ? () => paint({}) : undefined), [moving]);
+  const { theme, lightTheme, darkTheme, contrast, accent, glass } = s.prefs;
+  // Over whatever else of the look is kept meanwhile.
+  useEffect(
+    () => (moved === undefined ? undefined : paint({ [key]: moved.value } as Pick<Prefs, K>)),
+    [key, moved, theme, lightTheme, darkTheme, contrast, accent, glass],
+  );
+  // Once nothing is moved, the window wears what is held again: colours by themselves, a size by painting it.
+  const sized = moved !== undefined && key === "textSize";
+  useEffect(() => (sized ? () => void paint({}) : undefined), [sized]);
   return {
     value: moved === undefined ? held : moved.value,
     move: (value: Prefs[K]) => setMoved((m) => ({ value, sent: m?.sent ?? [] })),
     keep: (value: Prefs[K]) => {
+      // Let go where it was, with nothing on its way: no answer would come to end the move.
+      if (value === held && !moved?.sent.length) return setMoved(undefined);
       setMoved((m) => ({ value, sent: [...(m?.sent ?? []), value] }));
       s.setPrefs(
         { [key]: value },
@@ -386,8 +422,9 @@ function Accent() {
   const id = s.prefs[pickOf[mode]];
   const { contrast } = s.prefs;
   const own = useMoved("accent");
+  // Without glass, as the themes' discs are: glass lightens every accent until they look alike.
   const colour = (accent: number | undefined) =>
-    themeColours(id, mode, { contrast, accent })["primary"];
+    themeColours(id, mode, { contrast, accent, glass: "off" })["primary"];
   const ready = Object.entries(accents) as ReadonlyArray<[keyof typeof accents, number]>;
   const picked = own.value;
   const isOwn = picked !== undefined && !ready.some(([, hue]) => hue === picked);
@@ -520,7 +557,11 @@ function Colours() {
   const contrast = useMoved("contrast");
   const accentName = x.pref("accent");
   const contrastName = x.pref("contrast");
-  const resets = { accent: usePrefReset("accent"), contrast: usePrefReset("contrast") };
+  const resets = {
+    accent: usePrefReset("accent"),
+    contrast: usePrefReset("contrast"),
+    glass: usePrefReset("glass"),
+  };
   const step = (n: number) => x.t(`settings.contrasts.${contrasts[n] ?? "standard"}`);
   const at = contrasts.indexOf(contrast.value);
   return (
@@ -543,7 +584,47 @@ function Colours() {
           <SliderValue>{step(at)}</SliderValue>
         </span>
       </Row>
+      <GlassRow reset={resets.glass} />
     </Group>
+  );
+}
+
+function GlassRow({ reset }: { reset: ReturnType<typeof usePrefReset> }) {
+  const s = useStore();
+  const x = useText();
+  const mode = useDark() ? "dark" : "light";
+  const id = s.prefs[pickOf[mode]];
+  const glass = useMoved("glass");
+  const name = x.pref("glass");
+  const picked = glassOf(id, glass.value);
+  const step = (n: number) => x.t(`settings.glasses.${glasses[n] ?? "off"}`);
+  const at = glasses.indexOf(picked);
+  // The pick is kept where it can't be drawn, and its row says why the window is flat.
+  const made = themeGlass(id, mode, { ...s.prefs, glass: picked });
+  const cannot = useNoGlass(made?.backdrop);
+  const off = picked === "off" ? undefined : made === undefined ? "contrast" : cannot?.why;
+  return (
+    <Row
+      label={name}
+      hint={off === undefined ? x.t("settings.glassHint") : x.t(`settings.noGlass.${off}`)}
+      reset={reset}
+    >
+      <span className="flex w-64 max-w-full items-center gap-3">
+        <Slider
+          label={name}
+          valueText={step}
+          value={at}
+          min={0}
+          max={glasses.length - 1}
+          step={1}
+          onValueChange={(v) => glass.move(glasses[v as number] ?? "off")}
+          onValueCommitted={(v) => glass.keep(glasses[v as number] ?? "off")}
+        />
+        <span aria-hidden className="w-[5.75em] shrink-0 text-end text-sm">
+          {step(at)}
+        </span>
+      </span>
+    </Row>
   );
 }
 
