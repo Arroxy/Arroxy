@@ -2066,8 +2066,13 @@ const WRITE_AGAIN_MOST = 3_600_000;
 const KEEP_KEYS = 200_000;
 const FOUND_FOR = 60_000_000; // µs a hold may last for its step to keep the folder its look found (`offer`)
 const START_NOW_EXTRA = 3; // how far past the network's and probe's slots Start now and the question lane run
-// How many new tasks are readied with the thread held (`readiedTogether`).
+// How many new tasks are readied with the thread held (`readiedTogether`),
+// and how many turns others then get before the next ones: one read of a long
+// queue takes hundreds, so with a turn a chunk it would wait out the list.
+// Smaller chunks answer no sooner and ready a long list later, since the
+// dispatcher looks over every step between them.
 const READY_CHUNK = 64;
+const READY_TURNS = 256;
 
 // A task's work folder, hidden inside the folder it delivers to, which no
 // other task touches.  Why: the folder hold and the room check watch one
@@ -2901,7 +2906,7 @@ export const makeTasks = (
     Effect.gen(function* () {
       const out: Array<OriginList> = [];
       for (const o of yield* lists.originOf(id)) {
-        const l = yield* library.listOf(o.list);
+        const l = yield* library.keptList(o.list);
         if (l === undefined) continue;
         out.push({
           list: o.list,
@@ -5880,7 +5885,7 @@ export const makeTasks = (
   // them.  A change of one of them meanwhile, as a hold its step gets or a
   // question it opens, waits for the batch (`readying`).  They are readied
   // a chunk at a time with the fiber's yields off, which holds the thread
-  // about a millisecond a task, and it yields between chunks, when a
+  // about a millisecond a task, and others run between chunks, when a
   // dispatcher pass may start or hold the steps readied so far; a fiber
   // forked meanwhile turns yielding back on (`forkFree`).  They are logged
   // however readying ends, so a watch never misses a task committed.
@@ -5919,11 +5924,25 @@ export const makeTasks = (
           readying.add(id);
         }
         return Effect.gen(function* () {
-          for (let at = 0; at < ids.length; at += READY_CHUNK) {
-            if (at > 0) yield* Effect.yieldNow;
-            const last = at + READY_CHUNK >= ids.length;
+          // More than a chunk goes in the order its tasks take their turns,
+          // which `Order` may reverse: the first may start before the rest
+          // are ready.
+          const turns =
+            ids.length <= READY_CHUNK
+              ? ids
+              : (yield* sql
+                  .unsafe<{ id: string }>(
+                    `SELECT id FROM tasks_tasks WHERE id IN (SELECT value FROM json_each(?))
+                      ORDER BY turn_order, rowid`,
+                    [JSON.stringify(ids)],
+                  )
+                  .pipe(Effect.orDie)).map((r) => r.id);
+          for (let at = 0; at < turns.length; at += READY_CHUNK) {
+            if (at > 0)
+              yield* Effect.replicateEffect(Effect.yieldNow, READY_TURNS, { discard: true });
+            const last = at + READY_CHUNK >= turns.length;
             // The last chunk logs them all before its thread is let go.
-            yield* Effect.forEach(ids.slice(at, at + READY_CHUNK), ready, { discard: true }).pipe(
+            yield* Effect.forEach(turns.slice(at, at + READY_CHUNK), ready, { discard: true }).pipe(
               Effect.onExit((exit) => (last || Exit.isFailure(exit) ? log : Effect.void)),
               Effect.provideService(References.PreventSchedulerYield, true),
             );

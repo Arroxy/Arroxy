@@ -1807,6 +1807,29 @@ export const makeLists = (deps: ListsDeps) => {
       const budget = yield* budgetFor(c, list);
       return { left: closed ? 0 : budget - kept - pending, kept, pending };
     });
+  // Whether there is room for one row more, asked of rows screened or shown
+  // one after another: `free` answers it, and `after` follows each row done,
+  // `away` when it was turned away.  `left` counts the room.  A row takes at
+  // most one place, and one turned away none, so the list is counted again
+  // only once every place it last had may be gone.
+  const roomBy = (left: Effect.Effect<number, unknown>) => {
+    let sure = 0;
+    return {
+      free: Effect.gen(function* () {
+        if (sure <= 0) sure = yield* left;
+        return sure > 0;
+      }),
+      after: (d: RowData, away: boolean) => {
+        // One an answer named may move its list's budget (`moveBudget`).
+        if (namedBy(d)) sure = 0;
+        else if (!away) sure -= 1;
+      },
+    };
+  };
+  const budgetRoom = (c: WalkContext, list: ItemKey) =>
+    roomBy(Effect.map(leftOf(c, list), (l) => l.left));
+  const turnedAway = (c: WalkContext, r: WalkedDb) =>
+    Effect.map(decisionDb(c.add, r.entry), (x) => x?.decision === "turned_away");
 
   // ---- The list's question.
 
@@ -2290,8 +2313,7 @@ export const makeLists = (deps: ListsDeps) => {
         return by as ReadonlyMap<string, ReadonlyArray<DecisionDb>>;
       },
     );
-  // Screens one unscreened or probed row.  Answers whether it now counts
-  // toward the budget (kept, or waiting as kept).
+  // Screens one unscreened or probed row.
   // A row an answer picked (`RowData.picked`) is screened the same way, the
   // filters winning over the pick; one it left out (`RowData.left`) is
   // turned away by a filter that leaves it out, else `not_picked`.  One
@@ -2385,7 +2407,8 @@ export const makeLists = (deps: ListsDeps) => {
   // away is decided, since tabs are fixed before the question.  On any
   // other page a row those choices turn away is decided, and its entry
   // probe is wanted when a filter needs it.  A decided row, or one an
-  // earlier answer picked, is screened as any row.
+  // earlier answer picked, is screened as any row.  Answers whether the row
+  // is shown with why it is out, which takes no place of the list's budget.
   const showOne = (
     c: WalkContext,
     r: WalkedDb,
@@ -2394,12 +2417,16 @@ export const makeLists = (deps: ListsDeps) => {
   ) =>
     Effect.gen(function* () {
       const d = rowDataOf(r);
-      if (namedBy(d) || (yield* decisionDb(c.add, r.entry)) !== undefined)
-        return yield* screenOne(c, r, added);
+      if (namedBy(d) || (yield* decisionDb(c.add, r.entry)) !== undefined) {
+        yield* screenOne(c, r, added);
+        return false;
+      }
       const at = unaskedOf(c);
       const s = yield* judge(at, r, d);
-      if (s._tag === "turned_away" && (!page.which || d.row.isList))
-        return yield* screenOne(at, r, added);
+      if (s._tag === "turned_away" && (!page.which || d.row.isList)) {
+        yield* screenOne(at, r, added);
+        return false;
+      }
       const row = d.row;
       const known = d.outcome !== undefined || d.probed !== undefined;
       const lacks =
@@ -2417,6 +2444,7 @@ export const makeLists = (deps: ListsDeps) => {
         ...(s._tag === "turned_away" ? { out: s.reason } : {}),
       });
       if (!d.row.isList) unjudged.add(c.task);
+      return s._tag === "turned_away";
     });
   // Library's verdict on a row's item, as `begin` would judge its task
   // (`m`, its `entryMaker`): under its duplicates choice, of the kind and
@@ -2771,6 +2799,7 @@ export const makeLists = (deps: ListsDeps) => {
       let data = listDataOf(l);
       let state = l.state as ListState;
       let full = false;
+      const budget = budgetRoom(c, list);
       // A list listed to its end may still hold rows a stop left, which its
       // budget may have room for now.
       if (state === "open" || state === "ended")
@@ -2787,12 +2816,13 @@ export const makeLists = (deps: ListsDeps) => {
           if (full && !(yield* passes(c, r))) continue;
           if (yield* setAside(c, r)) continue;
           const decided = yield* passes(c, r);
-          if (!decided && (yield* leftOf(c, list)).left <= 0) {
+          if (!decided && !(yield* budget.free)) {
             full = true;
             continue;
           }
           const d = rowDataOf(r);
           yield* screenOne(c, r, added);
+          budget.after(d, yield* turnedAway(c, r));
           if (decided) continue;
           const walked = extendTrail(c, { ...l, data: JSON.stringify(data) }, d);
           data = { ...data, trail: walked.trail };
@@ -2871,23 +2901,41 @@ export const makeLists = (deps: ListsDeps) => {
       const list = keyOf(l.list_site, l.list_id);
       let data = listDataOf(l);
       const at = unaskedOf(c);
+      const budget = budgetRoom(c, list);
+      const page = roomBy(
+        Effect.map(
+          countRows(c.task, c.epoch, list, ["shown", "out"]),
+          (shown) => c.loadLimit - shown,
+        ),
+      );
+      // Whether the page holds the load limit's entries: none leaves it
+      // here, so it stays so.
+      let full = false;
       for (const r of yield* entryRowsOf(c.task, c.epoch, list, "unscreened")) {
         if (data.bound !== undefined) break;
         if (yield* setAside(c, r)) continue;
+        const d = rowDataOf(r);
+        const show = (fill: boolean) =>
+          Effect.gen(function* () {
+            const out = yield* showOne(c, r, { which, fill }, added);
+            const away = yield* turnedAway(c, r);
+            budget.after(d, away || out);
+            page.after(d, away);
+          });
         if (yield* passes(c, r)) {
-          yield* showOne(c, r, { which, fill: false }, added);
+          yield* show(false);
           continue;
         }
-        const shown = yield* countRows(c.task, c.epoch, list, ["shown", "out"]);
+        full ||= !(yield* page.free);
         // A list that changes at each listing is listed whole, so its page holds every row.
         const within =
           data.header?.changes === true ||
-          (data.look?.to === undefined ? shown < c.loadLimit : r.position <= data.look.to);
-        if (!(within || data.look?.all === true) || (yield* leftOf(c, list)).left <= 0) break;
+          (data.look?.to === undefined ? !full : r.position <= data.look.to);
+        if (!(within || data.look?.all === true) || !(yield* budget.free)) break;
         const fill =
           data.look?.to === undefined ? within : r.position <= (data.look.fill ?? data.look.to);
-        yield* showOne(c, r, { which, fill }, added);
-        const walked = extendTrail(at, { ...l, data: JSON.stringify(data) }, rowDataOf(r));
+        yield* show(fill);
+        const walked = extendTrail(at, { ...l, data: JSON.stringify(data) }, d);
         data = { ...data, trail: walked.trail, ...(walked.stop ? { bound: r.position } : {}) };
       }
       if (data.toEnd === true && !asksListEntries(c)) {

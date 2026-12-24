@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { StatementSync } from "node:sqlite";
 import type { Fetched, ListHeader, Offer } from "@arroxy/engine/values";
 import { decodeStrict } from "@arroxy/contract/decode";
 import { AnyRecord, strayActions } from "@arroxy/contract/records";
@@ -85,6 +86,26 @@ interface ProbeCall {
 const CountsHere = Context.Reference<boolean>("lists.test/CountsHere", {
   defaultValue: () => false,
 });
+
+// The statements run from here on that count a list's entries, whichever
+// table holds them.
+const countsMade = Effect.map(
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      const made = { n: 0 };
+      const all = StatementSync.prototype.all;
+      StatementSync.prototype.all = function (this: StatementSync, ...args) {
+        if (/count\(\*\).*list_site = /is.test(this.sourceSQL)) made.n++;
+        return all.apply(this, args as Parameters<typeof all>);
+      };
+      return { made, all };
+    }),
+    ({ all }) => Effect.sync(() => void (StatementSync.prototype.all = all)),
+  ),
+  ({ made }) =>
+    () =>
+      made.n,
+);
 
 const setup = Effect.gen(function* () {
   const dir = yield* Effect.acquireRelease(
@@ -790,6 +811,36 @@ it.effect.each([
     expect((yield* h.entryTasks(key, id)).length).toBe(row.kept);
     expect(notice(done, "kept_first") !== undefined).toBe(row.kept < past1000.length);
   }),
+);
+
+// Bug: the core counted the whole list again for each entry it added, and
+// another client's read waited for all of it: 17 s at 4,800 entries.
+it.effect(
+  "an answer that takes a whole list counts its entries a few times in all, never once for each entry it adds, and what another client reads meanwhile is answered first",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const pl = header("PL");
+      const { id, key } = yield* h.add(linkOf("PL"), { choices: { howMany: "ask" } });
+      const c = yield* h.probeOf(id);
+      yield* walk(c, "PL", pl, [titled(1, 200)], true);
+      yield* c.end(listed("PL", pl));
+      const q = yield* openQuestion(h, id);
+      const counts = yield* countsMade;
+      const order: Array<string> = [];
+      const reads = yield* Effect.forkChild(
+        Effect.andThen(
+          Effect.replicateEffect(h.record(id), 20, { discard: true }),
+          Effect.sync(() => order.push("read")),
+        ),
+      );
+      yield* send(h, answering(q, { howMany: "all", sizeOk: true }));
+      order.push("answered");
+      yield* Fiber.join(reads);
+      expect(order).toEqual(["read", "answered"]);
+      expect((yield* h.entryTasks(key, id)).length).toBe(200);
+      expect(counts()).toBeLessThan(100);
+    }),
 );
 
 // Bug: entries a list added under its add's pause, and a download that

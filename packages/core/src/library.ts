@@ -1004,7 +1004,8 @@ export interface EntryRow {
   readonly firstListed: Micros;
 }
 
-export interface ListRow {
+// What Library keeps of a list, its entries aside.
+export interface KeptList {
   readonly list: ItemKey;
   readonly link: string;
   readonly kind: string;
@@ -1015,6 +1016,9 @@ export interface ListRow {
   readonly catalog: Catalog;
   readonly libraryType?: string; // the type it was first delivered under
   readonly firstListed: Micros;
+}
+
+export interface ListRow extends KeptList {
   readonly entries: number; // its entries, its own entry left out
   readonly nested: ReadonlyArray<ItemKey>; // the lists it holds, in entry order
 }
@@ -1323,6 +1327,39 @@ const makeLists = (
       live = COALESCE(${f.live ?? null}, live)
       WHERE id = ${id}`;
 
+  const keptList = (list: ItemKey): Effect.Effect<KeptList | undefined, unknown> =>
+    Effect.map(
+      sql<{
+        kind: string;
+        changes: number;
+        newest_first: number;
+        total: number | null;
+        title: string | null;
+        library_type: string | null;
+        first_listed: number;
+        link: string;
+        catalog: string;
+      }>`SELECT l.kind, l.changes, l.newest_first, l.total, l.title, l.library_type,
+          l.first_listed, i.link, i.catalog
+        FROM library_lists l JOIN library_items i ON i.site = l.site AND i.id = l.id
+        WHERE l.site = ${list.site} AND l.id = ${list.id}`,
+      ([l]) =>
+        l === undefined
+          ? undefined
+          : {
+              list,
+              link: l.link,
+              kind: l.kind,
+              changes: l.changes === 1,
+              newestFirst: l.newest_first === 1,
+              ...(l.total === null ? {} : { total: l.total }),
+              ...(l.title === null ? {} : { title: l.title }),
+              catalog: catalogOf(l.catalog),
+              ...(l.library_type === null ? {} : { libraryType: l.library_type }),
+              firstListed: l.first_listed,
+            },
+    );
+
   return {
     // Records a list as its latest listing describes it: its header's facts
     // follow that listing, while the type it was first delivered under, its
@@ -1580,24 +1617,12 @@ const makeLists = (
       ),
 
     // A list Library keeps, with how many entries it has and the lists it
-    // holds; undefined for one it doesn't.
+    // holds; undefined for one it doesn't.  It counts every entry, so what
+    // reads a list once per entry reads `keptList`.
     listOf: (list: ItemKey): Effect.Effect<ListRow | undefined, unknown> =>
       Effect.gen(function* () {
-        const l = (yield* sql<{
-          kind: string;
-          changes: number;
-          newest_first: number;
-          total: number | null;
-          title: string | null;
-          library_type: string | null;
-          first_listed: number;
-          link: string;
-          catalog: string;
-        }>`SELECT l.kind, l.changes, l.newest_first, l.total, l.title, l.library_type,
-            l.first_listed, i.link, i.catalog
-          FROM library_lists l JOIN library_items i ON i.site = l.site AND i.id = l.id
-          WHERE l.site = ${list.site} AND l.id = ${list.id}`)[0];
-        if (l === undefined) return undefined;
+        const kept = yield* keptList(list);
+        if (kept === undefined) return undefined;
         const n = (yield* sql<{ n: number }>`SELECT COUNT(*) AS n FROM library_entries
           WHERE list_site = ${list.site} AND list_id = ${list.id}
             AND NOT (leads_site = list_site AND leads_id = list_id)`)[0]!.n;
@@ -1606,20 +1631,14 @@ const makeLists = (
           WHERE list_site = ${list.site} AND list_id = ${list.id} AND is_list = 1
           ORDER BY recorded`;
         return {
-          list,
-          link: l.link,
-          kind: l.kind,
-          changes: l.changes === 1,
-          newestFirst: l.newest_first === 1,
-          ...(l.total === null ? {} : { total: l.total }),
-          ...(l.title === null ? {} : { title: l.title }),
-          catalog: catalogOf(l.catalog),
-          ...(l.library_type === null ? {} : { libraryType: l.library_type }),
-          firstListed: l.first_listed,
+          ...kept,
           entries: n,
           nested: nested.map((e) => ({ site: e.leads_site, id: e.leads_id })),
         } satisfies ListRow;
       }),
+    // A list Library keeps, its entries uncounted; undefined for one it
+    // doesn't.
+    keptList,
 
     // The library type the list was first delivered under, which every
     // later task of the list takes (ARCHITECTURE.md, Library types).
