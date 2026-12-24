@@ -1,0 +1,1 @@
+Explore's address bar keeps what you type while the page moves on. One click picks the whole address, and Escape puts the page's back.

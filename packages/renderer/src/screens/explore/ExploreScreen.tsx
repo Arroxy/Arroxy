@@ -758,6 +758,10 @@ export function ExploreScreen() {
   // one that ends as a duplicate. One in Downloads keeps Download, which says so under the
   // toolbar with Show and Add it again.
   const had = page?.verdict?._tag === "had";
+  // Search results: a page to find something on, whose whole list nobody means by a press of
+  // Download here. Choose… still takes from them, and a pasted link of them is taken as any list.
+  const isResults = (p: typeof page) => p?.list?.kind === "search";
+  const results = isResults(page);
   const [again, againPaused] = had
     ? ["download_again", "download_again_paused"].map(offered)
     : [undefined, undefined];
@@ -769,6 +773,7 @@ export function ExploreScreen() {
       : undefined
     : again;
   const paused = againPaused ?? addPaused;
+  const rests = adding || results || !(watched ?? plain);
   const add = async (a: Action | undefined, anew?: true) => {
     if (a === undefined || busy.current) return;
     busy.current = true;
@@ -783,10 +788,10 @@ export function ExploreScreen() {
       // Download is the screen's own press (`pressWatched`), never sent here. Add it again
       // sends the action its Download sent, whose picks have gone since.
       const { code } = a;
-      const now =
-        standsIn && !anew
-          ? (await s.plan(payload)).planned[0]?.input?.actions.find((b) => b.code === code)
-          : a;
+      const latest = standsIn && !anew ? (await s.plan(payload)).planned[0]?.input : undefined;
+      // The page became search results meanwhile, whose own Download is off.
+      if (isResults(latest) && a !== ask) return;
+      const now = standsIn && !anew ? latest?.actions.find((b) => b.code === code) : a;
       if (now === undefined) return;
       const r = await s.send(now, anew ? againFills(now) : [], {
         shows: ["in_downloads"],
@@ -876,7 +881,7 @@ export function ExploreScreen() {
       void explore.do({ _tag: "go", url: place.address });
     if (v === "arroxy" && nativeViewable) arroxyView.visit({ address: e.url });
   };
-  const lookUp = list ?? plain ?? item;
+  const lookUp = results ? ask : (list ?? plain ?? item);
   const profileLabel = profile ? profileName(x.t, profile) : "";
   const hint = x.t("explore.downloadHint", { profile: profileLabel });
   const menuName = x.t("switcher.label", { profile: profileLabel });
@@ -964,13 +969,7 @@ export function ExploreScreen() {
                 aria-hidden
               />
             ) : null}
-            <Input
-              key={address}
-              name="address"
-              defaultValue={address}
-              className="h-8 ps-8 font-mono text-xs"
-              aria-label={x.t("explore.address")}
-            />
+            <AddressInput address={address} label={x.t("explore.address")} />
           </form>
           {viewOn ? (
             <ViewSwitch
@@ -1025,14 +1024,23 @@ export function ExploreScreen() {
                     ? x.t("explore.watch.toolbarHint")
                     : page && !plain
                       ? x.t("explore.notTaken")
-                      : hint
+                      : results
+                        ? x.t("explore.openOne")
+                        : hint
                 }
                 render={
                   <Button
                     ref={downloadButton}
                     size="sm"
-                    disabled={adding || !(watched ?? plain)}
-                    onClick={onPress(() => (watched ? pressWatched(watched) : add(plain)))}
+                    // Its hint says why it is off, so it takes the pointer and the focus, and
+                    // leaves the window's keys theirs, which `focusableWhenDisabled` would take.
+                    aria-disabled={rests || undefined}
+                    className="aria-disabled:opacity-50 aria-disabled:hover:bg-primary aria-disabled:active:translate-y-0!"
+                    onClick={
+                      rests
+                        ? undefined
+                        : onPress(() => (watched ? pressWatched(watched) : add(plain)))
+                    }
                   />
                 }
               >
@@ -1081,7 +1089,7 @@ export function ExploreScreen() {
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={adding || !paused}
+                    disabled={adding || results || !paused}
                     onClick={onPress(() => add(paused))}
                   >
                     <ListPlus aria-hidden />
@@ -1194,5 +1202,106 @@ export function ExploreScreen() {
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * The address bar's field, named `address` in its form: the page's address,
+ * or what is typed over it.  A page changes its address by itself, as a
+ * redirect or YouTube's next video does: what is being typed stays through
+ * that, and gives way to the new address once it is sent or the field left.
+ * While another app or the page has the keys it stays too, until the address
+ * changes again.  The click that enters the field picks the whole address,
+ * for a paste to replace, and Escape puts the page's address back.
+ */
+function AddressInput({ address, label }: { address: string; label: string }) {
+  const [typed, setTyped] = useState<string>();
+  const field = useRef<HTMLInputElement>(null);
+  // The address being typed over, while one is; and whether the text was sent.
+  const over = useRef<string>(undefined);
+  const sent = useRef(false);
+  // Whether a click now enters the field, though it may hold the focus: after
+  // Enter, or once the window has the keys again.
+  const entering = useRef(false);
+  // Whether the window lost the keys with the field in focus.
+  const away = useRef(false);
+  // Whether all of it is picked, which a new address in it keeps so.
+  const whole = useRef(false);
+  const pick = () => {
+    whole.current = true;
+    field.current?.select();
+  };
+  useEffect(() => {
+    if (over.current === undefined) setTyped(undefined);
+  }, [address]);
+  useLayoutEffect(() => {
+    if (whole.current && document.activeElement === field.current) field.current?.select();
+  }, [address, typed]);
+  return (
+    <Input
+      ref={field}
+      name="address"
+      value={typed ?? address}
+      onChange={(ev) => {
+        over.current ??= address;
+        sent.current = false;
+        whole.current = false;
+        setTyped(ev.target.value);
+      }}
+      onSelect={(ev) => {
+        const { selectionStart, selectionEnd, value } = ev.currentTarget;
+        whole.current = value !== "" && selectionStart === 0 && selectionEnd === value.length;
+      }}
+      onFocus={() => {
+        const back = away.current;
+        away.current = false;
+        entering.current = typed === undefined || sent.current;
+        if (!entering.current) over.current = address;
+        // With the window's own focus the caret is still where it was.
+        else if (!back) pick();
+      }}
+      onMouseDown={(ev) => {
+        const el = ev.currentTarget;
+        const enters =
+          entering.current ||
+          (document.activeElement !== el && (typed === undefined || sent.current));
+        if (!enters || ev.button !== 0) return;
+        // A press on picked text would drag that text, and drop the pick only once let go.
+        if (document.activeElement === el) el.setSelectionRange(0, 0);
+        const up = () => {
+          entering.current = false;
+          // A drag over part of it picks that part.
+          if (el.selectionStart === el.selectionEnd) pick();
+        };
+        window.addEventListener("mouseup", up, { once: true });
+      }}
+      onBlur={(ev) => {
+        away.current = document.activeElement === ev.currentTarget;
+        if (!away.current && over.current !== undefined && over.current !== address)
+          setTyped(undefined);
+        over.current = undefined;
+      }}
+      onKeyDown={(ev) => {
+        // Enter may end a composition rather than send the form.
+        if (ev.nativeEvent.isComposing) return;
+        entering.current = false;
+        if (ev.key === "Escape" && typed !== undefined && typed !== address) {
+          // Its own step back: a second Escape is the window's.
+          ev.preventDefault();
+          ev.stopPropagation();
+          over.current = undefined;
+          whole.current = true;
+          setTyped(undefined);
+          return;
+        }
+        if (ev.key !== "Enter") return;
+        over.current = undefined;
+        sent.current = true;
+        // The field keeps the focus, so the next click is the one that enters it.
+        entering.current = true;
+      }}
+      className="h-8 ps-8 font-mono text-xs"
+      aria-label={label}
+    />
   );
 }

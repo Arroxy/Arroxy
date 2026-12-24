@@ -208,6 +208,10 @@ interface Named {
   // item or a list: a path its site's rule doesn't know, or a host no rule
   // claims.  A rule that names nothing, `NONE` aside, guesses alike.
   readonly guessed?: true;
+  // A page to find something on, such as a site's home, with nothing of its
+  // own to download, though a downloader may claim it, as yt-dlp does
+  // YouTube's home for the recommendations it changes at each visit.
+  readonly browses?: true;
 }
 const namesSomething = (n: Named) =>
   n.item !== undefined || n.list !== undefined || n.share !== undefined;
@@ -454,6 +458,9 @@ const youtubeNames = (u: URL): Named => {
   const link = parseYoutubeLink(u);
   if (link === undefined) return {};
   const named = youtubePageNames(link);
+  // `/?v=<id>` is a video, which yt-dlp reads.
+  if (u.pathname === "/" && !u.searchParams.has("v") && !namesSomething(named))
+    return { browses: true };
   return link.podcast === true ? { ...named, libraryType: "podcasts" } : named;
 };
 const youtubePageNames = (link: YoutubeLink): Named => {
@@ -2199,7 +2206,7 @@ const readerOf = (o: { readonly fixture: boolean }) => {
       ...(named.guessed === true || (!namesSomething(named) && named !== NONE)
         ? { guessed: true as const }
         : {}),
-      taken: downloaders.some((d) => d.claims(u.href) !== "no"),
+      taken: named.browses !== true && downloaders.some((d) => d.claims(u.href) !== "no"),
     };
   };
 

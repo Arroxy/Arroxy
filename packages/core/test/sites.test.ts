@@ -4244,6 +4244,21 @@ it.each([
   expect(r.list?.key?.site).toBe(keyed ? site : undefined);
 });
 
+it("a link to YouTube's home is taken by no downloader, while a search's and a video's opened from it are", () => {
+  for (const home of [
+    "https://www.youtube.com/",
+    "https://youtube.com",
+    "https://m.youtube.com/?gl=US",
+  ])
+    expect(rules.recognize(home), home).toMatchObject({ taken: false });
+  for (const link of [
+    "https://www.youtube.com/results?search_query=desk+build",
+    "https://www.youtube.com/?v=dQw4w9WgXcQ",
+    "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+  ])
+    expect(rules.recognize(link), link).toMatchObject({ taken: true });
+});
+
 // A podcast's playlist and an episode's video look like any other in their
 // plain links and in what yt-dlp reports of them, so those guess nothing.
 it.each([

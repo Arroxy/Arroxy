@@ -1686,6 +1686,7 @@
     "zoomOut": "Smaller",
     "zoomReset": "Reset",
     "notTaken": "Arroxy can't download from this page",
+    "openOne": "Open one of these results to download it, or press Choose… to pick from them",
     "listHint": "{action} rather than this video, with {profile}",
     "download": "Download",
     "downloadHint": "Download this page with {profile}",

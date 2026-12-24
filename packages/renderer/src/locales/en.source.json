@@ -6006,6 +6006,10 @@
       "text": "Arroxy can't download from this page",
       "note": "Tooltip on the disabled download button in Explore: the page currently shown is one the app cannot download from."
     },
+    "openOne": {
+      "text": "Open one of these results to download it, or press Choose… to pick from them",
+      "note": "Tooltip on the disabled download button in Explore while the page shows a site's search results, such as YouTube's. Choose… is the name of the button beside it (add.choose): it lists the results to pick which to download."
+    },
     "listHint": {
       "text": "{action} rather than this video, with {profile}",
       "note": "Tooltip on the button that downloads a whole list (playlist) instead of one video. {action} is that button's label; {profile} is the name of the download profile (option preset) used."
