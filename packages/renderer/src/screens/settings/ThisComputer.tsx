@@ -458,7 +458,9 @@ const offers = (c: CommandState): ReadonlyArray<"install" | "remove"> =>
           : ["remove"]
         : c._tag === "removed" || c._tag === "missing"
           ? ["install"]
-          : [];
+          : (c._tag === "by_package" || c._tag === "elsewhere") && c.left !== undefined
+            ? ["remove"]
+            : [];
 
 /** The `arroxy` command's row: how it stands, with Install or Remove. */
 export function CommandRow({ shell }: { shell: Shell }) {
@@ -505,15 +507,16 @@ export function CommandRow({ shell }: { shell: Shell }) {
       });
   };
   const where = state && "where" in state ? state.where : undefined;
-  // A sentence with the command's path and name in it, set as code is.
-  const withPath = (key: string) =>
+  // A sentence with the command's path and name in it, set as code is, and
+  // `left`, the path of the app's own that `at` shadows.
+  const withPath = (key: string, at = where, left?: string) =>
     x
-      .t(key, { where: "\uE000", arroxy: "\uE001" })
-      .split(/([\uE000\uE001])/)
+      .t(key, { where: "\uE000", arroxy: "\uE001", left: "\uE002" })
+      .split(/([\uE000-\uE002])/)
       .map((part, i) =>
-        part === "\uE000" ? (
+        part === "\uE000" || part === "\uE002" ? (
           <code key={i} className="font-mono [overflow-wrap:anywhere]" dir="ltr">
-            {where}
+            {part === "\uE000" ? at : left}
           </code>
         ) : part === "\uE001" ? (
           <code key={i} className="font-mono" dir="ltr">
@@ -525,8 +528,12 @@ export function CommandRow({ shell }: { shell: Shell }) {
       );
   // Where the command exists, an agent app added from Agents runs it, so
   // Remove stops that app too (`agentHost`, packages/shell/src/command.ts).
+  // An own command another shadows may be the one an app added earlier runs.
   const usedByAgents =
-    state?._tag === "installed" || state?._tag === "off_path" || state?._tag === "unknown";
+    state?._tag === "installed" ||
+    state?._tag === "off_path" ||
+    state?._tag === "unknown" ||
+    (state !== undefined && "left" in state && state.left !== undefined);
   const hint =
     state === undefined ? (
       unread === undefined ? undefined : (
@@ -542,6 +549,12 @@ export function CommandRow({ shell }: { shell: Shell }) {
       </>
     ) : state._tag === "unsupported" ? (
       withPath(`settings.cliUnsupported.${state.reason}`)
+    ) : state._tag === "by_package" && state.left !== undefined ? (
+      <>
+        {withPath("settings.cliState.by_package")} {withPath("settings.cliLeft", state.left)}
+      </>
+    ) : state._tag === "elsewhere" && state.left !== undefined ? (
+      withPath("settings.cliElsewhereLeft", where, state.left)
     ) : (
       withPath(`settings.cliState.${state._tag}${state._tag === "unknown" && where ? "At" : ""}`)
     );

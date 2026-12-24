@@ -4855,6 +4855,14 @@
       "text": "Remove the command line",
       "note": "Screen-reader name of the Remove button for the terminal command. Not visible."
     },
+    "cliLeft": {
+      "text": "This Arroxy's own command is also at {where}, from an earlier install. Remove deletes it and the lines Arroxy added to your shell's startup file.",
+      "note": "Sentence after the status of the terminal command when a package's or another program's command comes first: the app's own command from an earlier install is still at {where} (a path), unused. The Remove button deletes it and the lines the app added to the shell's startup file (such as .zshrc) to find it."
+    },
+    "cliElsewhereLeft": {
+      "text": "A terminal runs another {arroxy} first, at {where}. This Arroxy's own is at {left} and runs once that one is gone. Remove deletes this Arroxy's own and the lines Arroxy added to your shell's startup file.",
+      "note": "Status of the terminal command: another program with the same command name {arroxy} comes first in the terminal, at {where} (a path); this app's own command is at {left} (a path) and is used once the other is removed. The Remove button deletes this app's own command, not the other one, and the lines the app added to the shell's startup file (such as .zshrc)."
+    },
     "cliAgentsUse": {
       "text": "Agent apps added from Agents start Arroxy through this command, so removing it stops them until it is installed again.",
       "note": "Sentence after the status of the terminal command when it exists on this computer: the AI agent apps the person added Arroxy to from the Agents screen run this command, so the Remove button stops them working."

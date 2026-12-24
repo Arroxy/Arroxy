@@ -303,7 +303,14 @@ function standInMain() {
       if (op === "addTo") return added.push(app!) > 0 && addedTo;
       if (op !== "state" && commandRefused !== undefined) throw new Error(commandRefused);
       if (op === "install") command = { _tag: "installed", where: "/home/user/.local/bin/arroxy" };
-      if (op === "remove") command = { _tag: "removed" };
+      // Remove answers what a terminal finds after it: a package's or
+      // another's command stays, without this app's own it shadowed.
+      if (op === "remove")
+        command =
+          (command._tag === "by_package" || command._tag === "elsewhere") &&
+          command.left !== undefined
+            ? { _tag: command._tag, where: command.where }
+            : { _tag: "removed" };
       return command;
     },
     "arroxy:update": async () => {

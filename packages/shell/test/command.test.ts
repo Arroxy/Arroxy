@@ -458,6 +458,71 @@ it.skipIf(windows)(
 );
 
 it.skipIf(windows)(
+  "after the user removed the app's command, a terminal that finds the bundle's command reads as its package's, and one that finds another arroxy as elsewhere",
+  async () => {
+    const { dir, host, installer } = setup();
+    const contents = path.join(dir, "Arroxy.app", "Contents");
+    const bundled = path.join(contents, ...MAC_COMMAND);
+    fs.mkdirSync(path.dirname(bundled), { recursive: true });
+    fs.writeFileSync(bundled, "#!/bin/sh\n", { mode: 0o755 });
+    fs.mkdirSync(installer);
+    const link = path.join(installer, "arroxy");
+    const mac = {
+      ...host,
+      platform: "darwin" as const,
+      dataFolder: userDataFolder("darwin", {}, host.home),
+      runtime: path.join(contents, "MacOS", "Arroxy"),
+    };
+    const command = serveCommand(mac);
+    await command.atStart();
+    await command.remove();
+    const none = await command.state();
+    fs.symlinkSync(bundled, link);
+    const package_ = await command.state();
+    fs.rmSync(link);
+    fs.writeFileSync(link, "another arroxy", { mode: 0o755 });
+    const other = await command.state();
+    expect({ none, package_, other }).toEqual({
+      none: { _tag: "removed" },
+      package_: { _tag: "by_package", where: link },
+      other: { _tag: "elsewhere", where: link },
+    });
+  },
+);
+
+it.skipIf(windows)(
+  "where the bundle's command comes first, the app's own command from an earlier install shows as left, and Remove takes it and its PATH lines away, leaving the package's command",
+  async () => {
+    const { dir, host, installer, folders, joined, first } = setup();
+    const contents = path.join(dir, "Arroxy.app", "Contents");
+    const bundled = path.join(contents, ...MAC_COMMAND);
+    fs.mkdirSync(path.dirname(bundled), { recursive: true });
+    fs.writeFileSync(bundled, "#!/bin/sh\n", { mode: 0o755 });
+    fs.mkdirSync(installer);
+    const link = path.join(installer, "arroxy");
+    const mac = {
+      ...host,
+      platform: "darwin" as const,
+      dataFolder: userDataFolder("darwin", {}, host.home),
+      runtime: path.join(contents, "MacOS", "Arroxy"),
+    };
+    const command = serveCommand(mac);
+    // The disk-image app's own command and its PATH lines, before the cask.
+    await command.atStart();
+    joined.push(folders[0]!);
+    fs.symlinkSync(bundled, link);
+    const shadowed = await command.state();
+    const removed = await command.remove();
+    expect({ shadowed, removed, shim: fs.existsSync(first), joined }).toEqual({
+      shadowed: { _tag: "by_package", where: link, left: first },
+      removed: { _tag: "by_package", where: link },
+      shim: false,
+      joined: [],
+    });
+  },
+);
+
+it.skipIf(windows)(
   "where no folder of the user's is on the PATH, the first joins it, after the folders already there",
   async () => {
     const { host, folders, terminal, joined, first } = setup();

@@ -407,20 +407,30 @@ const removeShim = (file: string) => {
   }
 };
 
-/** Where the command stands, by what the PATH holds and the user chose. */
+/**
+ * Where the command stands, by what the PATH holds and the user chose: the
+ * first `arroxy` a terminal finds, when it is a package's or another's,
+ * whatever the user chose; else `removed` when the user removed it.
+ */
 const commandState = async (s: Setup, searched?: ReadonlyArray<string>): Promise<CommandState> => {
-  if (readChoice(s) === "removed") return { _tag: "removed" };
+  const removed = readChoice(s) === "removed";
   const looked = searched ?? (await s.place.searched());
   const mine = ours(s)[0];
-  if (looked === undefined)
+  if (looked === undefined) {
+    if (removed) return { _tag: "removed" };
     return mine === undefined ? { _tag: "unknown" } : { _tag: "unknown", where: mine };
+  }
   const first = firstOnPath(s, looked);
-  if (first !== undefined)
-    return ours(s).some((f) => same(s, first, f))
-      ? { _tag: "installed", where: first }
-      : bundled(s, first)
-        ? { _tag: "by_package", where: first }
-        : { _tag: "elsewhere", where: first };
+  if (first !== undefined) {
+    if (!ours(s).some((f) => same(s, first, f))) {
+      const left = mine === undefined ? {} : { left: mine };
+      return bundled(s, first)
+        ? { _tag: "by_package", where: first, ...left }
+        : { _tag: "elsewhere", where: first, ...left };
+    }
+    return removed ? { _tag: "removed" } : { _tag: "installed", where: first };
+  }
+  if (removed) return { _tag: "removed" };
   return mine === undefined ? { _tag: "missing" } : { _tag: "off_path", where: mine };
 };
 
@@ -470,7 +480,7 @@ const takeAway = async (s: Setup) => {
 const remove = async (s: Setup): Promise<CommandState> => {
   writeChoice(s, "removed");
   await takeAway(s);
-  return { _tag: "removed" };
+  return commandState(s);
 };
 
 /**

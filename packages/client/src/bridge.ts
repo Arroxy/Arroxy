@@ -35,22 +35,28 @@ export type CommandUnsupported =
  * `where` as its package put it there, such as Homebrew's link to the macOS
  * bundle's, which uninstalling the package takes away; `unknown` when the
  * app can't learn a new terminal's PATH (`where`: this app's command, if it
- * wrote one); `removed` by the user, so no start adds it back; `missing`
+ * wrote one); `removed` by the user, so no start adds it back, when no
+ * terminal finds a package's or another's `arroxy` first, which shows as
+ * `by_package` or `elsewhere` whatever the user chose; `missing`
  * when none is there, such as one someone deleted; `unsupported` where this
  * install has none.
  *
  * Install puts it where a new terminal looks, or tries again where it sits
  * off the PATH; Remove takes this app's own away until the user's next
  * Install. So Install changes `removed`, `missing`, `off_path` and an
- * `unknown` with no `where`; Remove changes `installed`, `off_path` and an
- * `unknown` at a `where`; the window offers neither for `elsewhere`, which
- * isn't this app's, `by_package`, which is its package's, nor `unsupported`.
+ * `unknown` with no `where`; Remove changes `installed`, `off_path`, an
+ * `unknown` at a `where`, and a `by_package` or `elsewhere` with `left`:
+ * this app's own command, from an earlier install, which the first one
+ * shadows.  Remove takes that one away with the lines this app added to the
+ * shell's startup file, leaving the same tag without `left`.  The window
+ * offers neither for any other `elsewhere`, which isn't this app's,
+ * `by_package`, which is its package's, nor `unsupported`.
  */
 export type CommandState =
   | { readonly _tag: "installed"; readonly where: string }
   | { readonly _tag: "off_path"; readonly where: string }
-  | { readonly _tag: "elsewhere"; readonly where: string }
-  | { readonly _tag: "by_package"; readonly where: string }
+  | { readonly _tag: "elsewhere"; readonly where: string; readonly left?: string }
+  | { readonly _tag: "by_package"; readonly where: string; readonly left?: string }
   | { readonly _tag: "unknown"; readonly where?: string }
   | { readonly _tag: "removed" }
   | { readonly _tag: "missing" }

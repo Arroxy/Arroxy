@@ -681,6 +681,49 @@ test.each([
   },
 );
 
+// A disk-image install's own command stays behind once a package's comes
+// first on the PATH, unseen unless Settings shows it.
+test("in the app, where a package's command comes first, This computer says where the app's own command from an earlier install is, that agent apps may use it, and offers Remove, after which it offers nothing", async () => {
+  const { page: p } = await journey(browser, "fresh", { shell: true });
+  await answer(p, {
+    command: {
+      _tag: "by_package",
+      where: "/opt/homebrew/bin/arroxy",
+      left: "/Users/user/.local/bin/arroxy",
+    },
+  });
+  await thisComputer(p);
+  const row = p.locator('[data-found="Command line"]');
+  const package_ =
+    "A terminal runs this Arroxy's arroxy from /opt/homebrew/bin/arroxy. The package you installed Arroxy with put it there, and uninstalling Arroxy removes it.";
+  await expect(row).toContainText(
+    `${package_} This Arroxy's own command is also at /Users/user/.local/bin/arroxy, from an earlier install. Remove deletes it and the lines Arroxy added to your shell's startup file. Agent apps added from Agents start Arroxy through this command, so removing it stops them until it is installed again.`,
+  );
+  await row.getByRole("button", { name: "Remove the command line" }).click();
+  await expect(row).not.toContainText("earlier install");
+  await expect(row).toContainText(package_);
+  await expect(row.getByRole("button")).toHaveCount(0);
+});
+
+// Another program's command first: Remove takes this Arroxy's own, the one
+// a terminal would run once the other is gone, so the row says which.
+test("in the app, where another program's arroxy comes first, This computer says this Arroxy's own runs once that one is gone and that Remove deletes this Arroxy's own", async () => {
+  const { page: p } = await journey(browser, "fresh", { shell: true });
+  await answer(p, {
+    command: {
+      _tag: "elsewhere",
+      where: "/usr/local/bin/arroxy",
+      left: "/Users/user/.local/bin/arroxy",
+    },
+  });
+  await thisComputer(p);
+  const row = p.locator('[data-found="Command line"]');
+  await expect(row).toContainText(
+    "A terminal runs another arroxy first, at /usr/local/bin/arroxy. This Arroxy's own is at /Users/user/.local/bin/arroxy and runs once that one is gone. Remove deletes this Arroxy's own and the lines Arroxy added to your shell's startup file. Agent apps added from Agents start Arroxy through this command, so removing it stops them until it is installed again.",
+  );
+  await expect(row.getByRole("button")).toHaveText(["Remove"]);
+});
+
 test.each([true, false])(
   "in the app, This computer offers to keep downloading after closing the window where the desktop shows the tray icon, which once turned off Reset turns on again, and says closing quits where it doesn't (tray: %s)",
   async (tray) => {

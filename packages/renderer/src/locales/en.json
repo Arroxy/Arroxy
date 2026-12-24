@@ -1361,6 +1361,8 @@
     "cliNotRead": "Arroxy couldn't tell how the command line stands: {reason}",
     "cliRemove": "Remove",
     "cliRemoveName": "Remove the command line",
+    "cliLeft": "This Arroxy's own command is also at {where}, from an earlier install. Remove deletes it and the lines Arroxy added to your shell's startup file.",
+    "cliElsewhereLeft": "A terminal runs another {arroxy} first, at {where}. This Arroxy's own is at {left} and runs once that one is gone. Remove deletes this Arroxy's own and the lines Arroxy added to your shell's startup file.",
     "cliAgentsUse": "Agent apps added from Agents start Arroxy through this command, so removing it stops them until it is installed again.",
     "cliInstall": "Install",
     "cliInstallName": "Install the command line",
