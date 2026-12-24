@@ -63,9 +63,11 @@ import { type Size, sizeSkipped, sizeYes } from "@/view/size";
 import { useSizeAsk } from "@/components/size-ask";
 import {
   type Unsaved,
+  unsaved,
   unsavedBesideSize,
   unsavedBy,
   unsavedIn,
+  unsavedToast,
   useUnsavedText,
 } from "@/view/refused";
 import { Spinner } from "@/components/ui/spinner";
@@ -1068,7 +1070,10 @@ export function QuestionView({
                           ends: true,
                           disabled: sending,
                           onClick: () => {
-                            void s.send(discard);
+                            // The view closes at once, so a toast says one that didn't go through.
+                            void unsaved(s.send(discard)).then(
+                              (why) => why && s.toast(unsavedToast(why)),
+                            );
                             done();
                           },
                         },
