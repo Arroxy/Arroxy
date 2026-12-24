@@ -222,11 +222,12 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     said: true,
   },
   // The OS refusing yt-dlp its own file, as in a folder it may not write to
-  // or on a read-only drive: no wait changes that.  Only of a line about a
+  // or on a read-only drive, or a file larger than its drive takes (27), as
+  // one over 4 GB on FAT32: no wait changes that.  Only of a line about a
   // file, since a refused connection has the same numbers.
   {
     match:
-      /unable to write data: \[(?:Errno (?:1|13|30)|WinError (?:5|19))\]|\[(?:Errno (?:1|13|30)|WinError (?:5|19))\] [^:]*: <file>$/i,
+      /unable to write data: \[(?:Errno (?:1|13|27|30)|WinError (?:5|19))\]|\[(?:Errno (?:1|13|30)|WinError (?:5|19))\] [^:]*: <file>$/i,
     code: "write_refused",
     outcome: final,
     keepsLine: true,

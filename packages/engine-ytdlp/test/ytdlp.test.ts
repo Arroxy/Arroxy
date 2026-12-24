@@ -3552,12 +3552,14 @@ describe("error table", () => {
   // trouble, and a folder's name could name the trouble.  Hand-written from
   // yt-dlp's source (`UnavailableVideoError`, downloader/http.py) and
   // Python's words for an `OSError` with a path.
-  it("a refused write is final and says where, whatever its folder is called; a file error of another kind is read without its path", () => {
+  it("a refused write, or one past what the drive takes, is final and says where, whatever its folder is called; a file error of another kind is read without its path", () => {
     for (const line of [
       "ERROR: \rUnable to download video: [Errno 13] Permission denied: '/Users/jo/captcha/a.mp4.part'",
       `ERROR: unable to open for writing: [Errno 30] Read-only file system: "/Volumes/Jo's copyright free/a.part"`,
       "ERROR: Unable to download video: [WinError 5] Access is denied: 'C:\\\\Private video\\\\a.mp4.part'",
       "ERROR: unable to write data: [Errno 13] Permission denied",
+      // Bug: a file over 4 GB on a FAT32 stick was fetched again from 1 GB back, without end.
+      "ERROR: unable to write data: [Errno 27] File too large",
     ])
       expect(classify([line])).toMatchObject({
         code: "write_refused",
