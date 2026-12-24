@@ -6546,12 +6546,13 @@ export const makeLibrary = (
       yield* Effect.forkChild(runSearches(searchQueue));
       // What the watch tells: paths that changed, or to watch again.
       const told = yield* Queue.unbounded<ReadonlyArray<string> | "rewatch">();
+      const volumes = Effect.map(
+        sql<{ volume: string }>`SELECT DISTINCT volume FROM library_files`,
+        (rows) => rows.map((r) => r.volume),
+      );
       const where = Effect.gen(function* () {
         const at = new Map<string, string | undefined>();
-        for (const { volume } of yield* sql<{
-          volume: string;
-        }>`SELECT DISTINCT volume FROM library_files`)
-          at.set(volume, yield* host.mountOf(volume));
+        for (const v of yield* volumes) at.set(v, yield* host.mountOf(v));
         return at;
       });
       // The results to check on the volumes of `of` that are mounted.
@@ -6631,7 +6632,13 @@ export const makeLibrary = (
                 // none in a work folder, the trash or a hidden folder.
                 const indexing = yield* indexable(paths);
                 if (indexing.length > 0) askSearch({ _tag: "paths", paths: indexing });
-                const results = yield* resultsAt(before, paths);
+                // With the volumes whose first file came since the last look;
+                // `before` stays without them, for the next mount change to
+                // tell of them.
+                const known = new Map(before);
+                for (const v of yield* volumes)
+                  if (!known.has(v)) known.set(v, yield* host.mountOf(v));
+                const results = yield* resultsAt(known, paths);
                 const at = yield* now;
                 for (const r of results) checkedAt.set(r, at);
                 for (let i = 0; i < results.length; i += CHECK_CHUNK)

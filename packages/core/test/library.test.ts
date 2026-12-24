@@ -1889,6 +1889,30 @@ it.effect(
     }),
 );
 
+// Bug: until the next start, Library checked no file on a drive that held
+// none when it started, as every drive at a person's first start.
+it.effect(
+  "a file deleted after the first download since a new start, or the first to a drive, is found gone by the watch",
+  () =>
+    Effect.gen(function* () {
+      const { library, making, deliver, published, watches } = yield* setup;
+      const armed = Promise.withResolvers<void>();
+      watches.armed.push(armed.resolve);
+      yield* Effect.forkChild(library.runChecks);
+      yield* Effect.promise(() => armed.promise);
+      yield* library.begin(making("t1"), 1);
+      const d = yield* deliver("t1");
+      const gone = Promise.withResolvers<void>();
+      published.on = (c) => {
+        if (c.type === "result" && c.key === d.result) gone.resolve();
+      };
+      fs.rmSync(d.files[0]!.path);
+      watches.tell([d.files[0]!.path]);
+      yield* Effect.promise(() => gone.promise);
+      expect((yield* library.resultRecord(d.result))!["state"]).toBe("not_found");
+    }),
+);
+
 // A task's folder is watched before its first file lands there.
 it.effect(
   "Library watches again when a task begins in a folder it doesn't watch, and not for one under a folder it watches",
