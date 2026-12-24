@@ -832,9 +832,9 @@ interface RowData {
   readonly unshown?: true;
   // An answer kept it outside the list's places, which added one to the
   // list's stored budget (`placesOver`'s shift, `screenOne`): turned away
-  // later, by its entry probe's outcome say, it takes that one back
-  // (`decide`), so the room for the entries listed later stays the how
-  // many less what was kept.
+  // later, by its entry probe's outcome say, or set aside at a refused site,
+  // it takes that one back (`decide`, `setAside`), so the room for the
+  // entries listed later stays the how many less what was kept.
   readonly outside?: true;
   // An answer kept it while its entry probe ran, which decides it when that
   // ends, a paused walk included: its task copies the pause as any the answer
@@ -1864,11 +1864,14 @@ export const makeLists = (deps: ListsDeps) => {
     deps.sites().refuses(d.link) ||
     (d.outcome?._tag === "failed" && d.outcome.failure.code === "site_refused");
   // Sets an undecided row at a refused site aside, answering whether it did.
+  // It counts toward nothing, so a place it was kept outside of goes back.
   const setAside = (c: WalkContext, r: WalkedDb) =>
     Effect.gen(function* () {
       const d = rowDataOf(r);
       if ((yield* decisionDb(c.add, r.entry)) !== undefined || !atRefused(d)) return false;
-      yield* setRow(r, "refused", d);
+      const { outside, ...rest } = d;
+      if (outside === true) yield* moveBudget(c.add, keyOf(r.list_site, r.list_id), -1);
+      yield* setRow(r, "refused", rest);
       return true;
     });
   // The list's `sites_refused` notice, kept to the count of its rows set
