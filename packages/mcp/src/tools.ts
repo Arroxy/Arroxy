@@ -380,7 +380,7 @@ const wait: Tool = {
   ...read(
     "wait",
     "wait",
-    `Wait for a download, or for the downloads of an add, to settle: done, failed, asking you something, or waiting for what may take hours or weeks, such as a newer downloader or a site that refused this connection; that one goes on by itself. Returns within ${WAIT_LIMIT_MS / 1000} seconds, settled or not, naming the next call.`,
+    `Wait for a download, or for the downloads of an add, to settle: done, failed, asking you something, or waiting for what may take hours or weeks, such as a newer downloader or a site that refused this connection; that one goes on by itself. Returns within ${WAIT_LIMIT_MS / 1000} seconds, settled or not, naming the next call. When many downloads need someone, onPerson's count says how many, and what it lists and finds may be the first of them: wait again for the rest once those are dealt with.`,
     {
       required: ["ref"],
       // The cap is this tool's own, under a host's tool timeout.

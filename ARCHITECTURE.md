@@ -1255,6 +1255,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A black-box journey fails if a site's text reaches any read tool's output outside an `untrusted` value.
   Why: Anthropic's guidance against prompt injection is to send third-party text as JSON data, never in prose, and MCP has no flag for it.
 - **A wait through MCP returns within 50 seconds and names the next call, by the answer's shape alone:** `wait` again while unsettled, else `find` on the tasks that wait on a person when there are any, else `find` on the waited tasks.
+  An answer past one result leaves out its groups' refs and names only the first of the tasks that need someone, never leaving out whether it settled, its counts or that next call (`packages/mcp/src/wait.ts`).
   Why: agent hosts end a tool call after about 60 seconds, and an agent that knows the next call never polls blindly.
 - **A question reaches the person through the agent host's form where it fits one, and the agent always:** `wait` answers with MCP's `input_required`, one question a round, when the host takes forms and the prompts that act under the preselection fit a flat form, and asks in another round the prompts the person's picks turn on.
   Otherwise it hands the agent the question, without its plan, which would pass a result.

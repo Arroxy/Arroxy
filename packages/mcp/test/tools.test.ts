@@ -290,6 +290,53 @@ describe("the reads", () => {
     });
   });
 
+  // Bug: past one result, the whole answer was replaced with too_big.
+  it("a wait on more downloads than one result holds still says whether it settled and how many need someone, and lists and finds the first of them", async () => {
+    // Hand-written, modeled on the core's wait on downloads held for one sign-in.
+    const n = 1_000;
+    const ids = Array.from({ length: n }, (_, i) => `task-${i}`);
+    const fixes = Array.from({ length: 2 }, () => ({ code: "sign_in", message: "x".repeat(400) }));
+    const answer = {
+      settled: true,
+      groups: [
+        {
+          key: { state: "queued", hold: "sign_in" },
+          count: n,
+          of: { _tag: "task", where: { ids } },
+        },
+      ],
+      onPerson: {
+        count: n,
+        of: { _tag: "task", where: { ids } },
+        tasks: ids.slice(0, 20).map((id) => ({
+          ref: { _tag: "task", id },
+          title: id,
+          message: "",
+          state: { _tag: "queued", wait: { _tag: "hold", hold: { code: "sign_in", fixes } } },
+        })),
+      },
+    };
+    const { result } = await run(
+      "wait",
+      { ref: { _tag: "add", key: "a1" } },
+      recording(() => answer).core,
+    );
+    expect(result.isError).not.toBe(true);
+    const got = result.structuredContent as any;
+    expect(JSON.stringify(got).length).toBeLessThanOrEqual(RESULT_LIMIT);
+    expect(got).toMatchObject({
+      settled: true,
+      groups: [{ key: { state: "queued", hold: "sign_in" }, count: n }],
+      onPerson: { count: n },
+      next: { tool: "find", arguments: { of: got.onPerson.of } },
+    });
+    const found = got.onPerson.of.where.ids;
+    expect(found.length).toBeGreaterThan(100);
+    expect(found).toEqual(ids.slice(0, found.length));
+    expect(got.onPerson.tasks.length).toBeGreaterThan(5);
+    expect(got.onPerson.tasks[0].ref).toEqual({ _tag: "task", id: "task-0" });
+  });
+
   it("wait in steps when the host takes progress, sending the counts after each", async () => {
     let calls = 0;
     const { core, sent } = recording(() =>

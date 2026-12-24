@@ -145,24 +145,61 @@ const outcome = (s: State, what: string, more: Obj = {}, open = false): Obj => (
     : { tool: "wait", arguments: { ref: s.ref } },
 });
 
+const size = (v: unknown) => JSON.stringify(v).length;
+
+// `of` cut to its first ids that fit in `room` characters, one at least.
+const firstOf = (of: Obj, room: number): Obj => {
+  const where = of["where"] as Obj | undefined;
+  const ids = where?.["ids"];
+  if (!Array.isArray(ids)) return of;
+  let left = room;
+  const past = ids.findIndex((id) => (left -= size(id) + 1) < 0);
+  return past < 0 ? of : { ...of, where: { ...where, ids: ids.slice(0, Math.max(1, past)) } };
+};
+
+// A wait's answer in `room` characters, whole where it fits.  Else its
+// groups come without the refs that name each task, and what `onPerson`
+// lists and finds, and `next` with it, are the first of the tasks that need
+// someone, `count` still counting them all: the agent deals with those and
+// waits again.  No filter finds just these tasks, so they go by their ids.
+const fitted = (out: Obj, ref: Obj, room: number): Obj => {
+  if (size(out) <= room) return out;
+  const groups = ((out["groups"] as ReadonlyArray<Obj> | undefined) ?? []).map((g) => ({
+    key: g["key"],
+    count: g["count"],
+  }));
+  const on = out["onPerson"] as Obj | undefined;
+  if (on === undefined) return { ...out, groups };
+  // The ids go out twice, here and in `next`: half the room for both, and
+  // the rest for the tasks as listed.
+  const onPerson: Obj = { ...on, of: firstOf(on["of"] as Obj, room / 4), tasks: [] };
+  const short = { ...out, groups, onPerson, next: nextOf({ ...out, onPerson }, ref) };
+  let left = room - size(short);
+  const listed = (on["tasks"] as ReadonlyArray<Obj> | undefined) ?? [];
+  const past = listed.findIndex((task) => (left -= size(task) + 1) < 0);
+  return { ...short, onPerson: { ...onPerson, tasks: past < 0 ? listed : listed.slice(0, past) } };
+};
+
 // The question for the agent to answer: its prompts and the actions that
 // answer it, as the task's record holds them.  The record's whole question
 // passes what one result holds (its plan about 17,000 of 20,000 characters
 // for one video, and an offer lists every format and part), and a client
-// answers from the prompts and slots alone; when even these pass, the agent
-// is told so, with the rest of the wait's answer intact.  Its site text is
-// wrapped as in the task's record (`untrusted.ts`).
-const handed = (result: Obj, asked: Obj, record: Obj): Obj => {
+// answers from the prompts and slots alone.  The rest of the answer makes
+// room for these (`fit`); when they pass it even so, the agent is told.  Its
+// site text is wrapped as in the task's record (`untrusted.ts`).
+const handed = (fit: (room: number) => Obj, asked: Obj, record: Obj): Obj => {
   const q = questionOf(wrap(record, answerOf("get")) as Obj) ?? {};
   const question = Object.fromEntries(
     ["step", "opened", "prompts", "unasked", "answer", "savedAnswer", "actions"].flatMap((k) =>
       q[k] === undefined ? [] : [[k, q[k]]],
     ),
   );
-  const whole = { ...result, asked: { ...asked, question } };
-  return JSON.stringify(whole).length <= RESULT_LIMIT
-    ? whole
-    : { ...result, asked: { ...asked, question: { too_big: true } } };
+  const beside = (q: Obj): Obj => {
+    const of = { asked: { ...asked, question: q } };
+    return { ...fit(RESULT_LIMIT - size(of)), ...of };
+  };
+  const whole = beside(question);
+  return size(whole) <= RESULT_LIMIT ? whole : beside({ too_big: true });
 };
 
 /** Waits, names the next call, and asks the person a task's question where the host shows forms. */
@@ -173,11 +210,13 @@ export const waitRun = async (args: Obj, core: Core, host: Host): Promise<Obj | 
   const asked = typeof args["timeout"] === "number" ? args["timeout"] : WAIT_LIMIT_MS;
   const limit = Math.min(asked, WAIT_LIMIT_MS);
   const answer = await waited(args, core, host, limit);
-  const out = {
+  const whole = {
     ...(wrap(answer, answerOf("wait")) as Obj),
     ...(asked > limit ? { cutTo: limit } : {}),
     next: nextOf(answer, ref),
   };
+  const fit = (room: number) => fitted(whole, ref, room);
+  const out = fit(RESULT_LIMIT);
   const on = answer["onPerson"] as Obj | undefined;
   if (on === undefined) return out;
   const asking = ((on["tasks"] as ReadonlyArray<Obj> | undefined) ?? []).find(
@@ -188,7 +227,7 @@ export const waitRun = async (args: Obj, core: Core, host: Host): Promise<Obj | 
   const q = questionOf(record);
   if (q === undefined || q["pending"] === true || q["answer"] === undefined) return out;
   const task = asking["ref"];
-  if (host.forms !== true) return handed(out, { task, outcome: "agent" }, record);
+  if (host.forms !== true) return handed(fit, { task, outcome: "agent" }, record);
   const entries = needsEntries(q)
     ? await Effect.runPromise(
         listedEntries(q, (method, payload) =>
@@ -198,14 +237,14 @@ export const waitRun = async (args: Obj, core: Core, host: Host): Promise<Obj | 
     : [];
   const title = String(asking["title"] ?? "") || "a download";
   const round = roundOf(q, entries, title, [], []);
-  if ("unfit" in round) return handed(out, { task, outcome: "unfit", unfit: round.unfit }, record);
+  if ("unfit" in round) return handed(fit, { task, outcome: "unfit", unfit: round.unfit }, record);
   if ("done" in round) return out;
   const discard = actionOf(q, "discard");
   return new Ask(round.form, {
     ref,
     task: asking["ref"] as Obj,
     opened: q["opened"],
-    of: on["of"] as Obj,
+    of: (out["onPerson"] as Obj)["of"] as Obj,
     title,
     answer: q["answer"] as Obj,
     ...(discard === undefined ? {} : { discard }),
@@ -256,7 +295,7 @@ const answered = async (core: Core, host: Host, s: State, r: Response): Promise<
     // answer, the person's picks already in its fills, with that slot filled.
     if ("unfit" in more)
       return handed(
-        {
+        () => ({
           next: {
             tool: "write",
             // The call as the agent reads it, its site text wrapped; `write` takes the wrapping off.
@@ -267,7 +306,7 @@ const answered = async (core: Core, host: Host, s: State, r: Response): Promise<
               fill: fills,
             },
           },
-        },
+        }),
         { task: s.task, outcome: "unfit", unfit: more.unfit },
         record,
       );
