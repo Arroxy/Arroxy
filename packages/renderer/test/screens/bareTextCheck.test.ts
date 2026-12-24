@@ -14,7 +14,7 @@ afterAll(async () => {
   await browser?.close();
 });
 
-test("the check names a plain-text button under a section, at a row's end beside its words, muted or not, under a shadow that draws nothing or opening a menu, and passes an outlined, ringed or filled one, a link in a sentence, an icon whose words only a screen reader hears, a row of a list, a disclosure, a place in a nav, a name that opens what it names and DESIGN.md's two exceptions", async () => {
+test("the check names a plain-text button under a section, at a row's end beside its words, muted or not, under a shadow that draws nothing, opening a menu, in a filled bar or in a pair with no fill of its own, and passes an outlined, ringed or filled one, two that share one fill, a link in a sentence, an icon whose words only a screen reader hears, a row of a list, a disclosure, a place in a nav, a name that opens what it names and DESIGN.md's two exceptions", async () => {
   const page = await browser.newPage();
   onTestFinished(() => page.close());
   await page.setContent(`<style>
@@ -28,9 +28,12 @@ test("the check names a plain-text button under a section, at a row's end beside
   <div style="display:flex;gap:8px"><span>1 cookie</span><button class="bare" style="color:gray">Muted at a row's end</button></div>
   <div><button class="bare" style="box-shadow:0 0 0 0 transparent">Under a clear shadow</button></div>
   <div><button class="bare" aria-haspopup="menu" aria-expanded="false">Opens a menu</button></div>
+  <div style="display:flex;padding:8px;background:#ddd"><button class="bare">In a filled bar</button><button class="bare" aria-label="More"></button></div>
+  <div style="display:flex;width:fit-content"><button class="bare">In a pair without a fill</button><button style="border:0;background:blue" aria-label="More">v</button></div>
   <div><button style="border:1px solid #888;background:none">Outlined</button></div>
   <div><button class="bare" style="box-shadow:0 0 0 1px #888">Ringed</button></div>
   <div><button style="border:0;background:rgb(0, 0, 0);color:white">Filled black</button></div>
+  <div style="display:flex;width:fit-content;background:linear-gradient(blue, purple)"><button class="bare" style="color:white">On a shared fill</button><button class="bare" style="color:white">Its other half</button></div>
   <p>Some words, then <button class="link">a link in the sentence</button>, then more.</p>
   <p style="display:flex;gap:8px"><span>Your link starts at 3:52</span><button class="link">A link in a flex line</button></p>
   <div><button class="bare"><svg width="16" height="16"></svg><span style="position:absolute;width:1px;height:1px;overflow:hidden">Close</span></button></div>
@@ -46,5 +49,7 @@ test("the check names a plain-text button under a section, at a row's end beside
     "Muted at a row's end",
     "Under a clear shadow",
     "Opens a menu",
+    "In a filled bar",
+    "In a pair without a fill",
   ]);
 });

@@ -13,7 +13,8 @@ import type { Page } from "playwright";
  * holds it), a disclosure (shows or hides what follows it, opening no
  * popup), a choice in a list, menu, tabs or group of radios, a place in a
  * nav or the sidebar, a name that opens or edits what it names
- * (`data-names`), and DESIGN.md's one exception, the add bar
+ * (`data-names`), a part of one filled shape that buttons share, as a main
+ * button and its arrow do on glass, and DESIGN.md's one exception, the add bar
  * (`data-add-bar`).  A web link (`<a href>`) isn't a button and isn't
  * judged.  A button the pointer rests on or the keyboard has focused draws
  * its hover fill or focus ring, so it passes in that state.  Each is named
@@ -43,11 +44,25 @@ export const bareTextButtons = (page: Page): Promise<ReadonlyArray<string>> =>
         )?.[1];
         return colour === undefined || !clear(colour);
       });
-    const drawnBox = (s: CSSStyleDeclaration) =>
-      bordered(s) ||
-      !clear(s.backgroundColor) ||
-      s.backgroundImage !== "none" ||
-      shadowed(s.boxShadow);
+    const filled = (s: CSSStyleDeclaration) =>
+      !clear(s.backgroundColor) || s.backgroundImage !== "none";
+    const drawnBox = (s: CSSStyleDeclaration) => bordered(s) || filled(s) || shadowed(s.boxShadow);
+    // One fill under several buttons: on a box that holds them alone and whose
+    // edges are theirs, so a card or a bar with room around its buttons isn't one.
+    const sharesFill = (el: Element) => {
+      const host = el.parentElement;
+      if (!host || host.children.length < 2 || !filled(getComputedStyle(host))) return false;
+      const parts = [...host.children];
+      if (!parts.every((p) => p.matches("button, [role=button]"))) return false;
+      const own = host.getBoundingClientRect();
+      const boxes = parts.map((p) => p.getBoundingClientRect());
+      return (
+        Math.min(...boxes.map((b) => b.left)) - own.left < 2 &&
+        Math.min(...boxes.map((b) => b.top)) - own.top < 2 &&
+        own.right - Math.max(...boxes.map((b) => b.right)) < 2 &&
+        own.bottom - Math.max(...boxes.map((b) => b.bottom)) < 2
+      );
+    };
     // Text nodes under `root` that are drawn: not in a box of a pixel or less (`sr-only`).
     const drawn = (root: Element, skip: (n: Text) => boolean) => {
       const out: Text[] = [];
@@ -107,7 +122,7 @@ export const bareTextButtons = (page: Page): Promise<ReadonlyArray<string>> =>
         .map((n) => n.textContent)
         .join("")
         .trim();
-      if (words === "" || drawnBox(s)) return [];
+      if (words === "" || drawnBox(s) || sharesFill(el)) return [];
       if (row(el) || inLine(el, s)) return [];
       return [`"${words}": ${el.outerHTML.slice(0, 140)}`];
     });
