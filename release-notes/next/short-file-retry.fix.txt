@@ -1,0 +1,1 @@
+When a download fails because its file came out shorter than the video, Retry now downloads the file again instead of failing the same way each time.

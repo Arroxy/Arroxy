@@ -6038,6 +6038,31 @@ it.effect("leaves no pass output behind a Retry that carries nothing", () =>
   }),
 );
 
+// Bug: Retry kept the file that had come short, so it failed the same way
+// every time and only a new download got past it.
+it.effect("Retry after a file came out short fetches its files again", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const { id } = yield* h.add();
+    yield* h.probe(combined("18", 360));
+    h.fail.with = { code: "short_output", params: { tool: "ffmpeg", asked: 60, got: 18 } };
+    yield* h.fetched(yield* Queue.take(h.fetches));
+    yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+    yield* h.write(id, { retry: true });
+    yield* h.probe(combined("18", 360));
+    const next = yield* Effect.raceFirst(
+      Queue.take(h.fetches),
+      Effect.as(
+        h.until(id, (r) => r["state"]["_tag"] === "done"),
+        undefined,
+      ),
+    );
+    expect(next?.picks).toMatchObject([{ format: "18" }]);
+    yield* h.fetched(next!);
+    yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+  }),
+);
+
 // Bug: the inputs a pass found corrupt were counted in memory, so a
 // restart allowed another fetch of a file that came corrupt again.
 it.effect(

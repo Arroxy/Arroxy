@@ -10528,10 +10528,23 @@ export const makeTasks = (
       (held) => toolSetChanged([...also, ...held]),
     );
 
+  // Deletes the files the task's fetches finished, for a restart that must
+  // fetch them again; one that can't go now stays, and is carried.
+  const dropFetched = (id: string) =>
+    Effect.gen(function* () {
+      const wf = yield* workFolderOf(id);
+      const at = wf === undefined ? undefined : yield* workAt(wf);
+      if (at?._tag !== "mounted") return;
+      for (const r of yield* sql<{ path: string }>`
+        SELECT DISTINCT path FROM tasks_files WHERE task = ${id} AND step = 'fetch'`)
+        yield* Effect.ignore(files.remove(path.join(at.path, r.path)));
+    });
   // A restart (ARCHITECTURE.md, Tasks, "A restart is a fresh attempt
   // epoch", and "The folder is fixed at `begin`"), at the current versions,
   // Library's `begin` answering for what the task already delivered.  Retry
-  // carries the files its fetches finished, with what they fix; Start over
+  // carries the files its fetches finished, with what they fix, but none
+  // after `short_output`: one of them may have broken off where nothing says
+  // which, and carried it would fail each Retry the same way.  Start over
   // (`fresh`) stops the task and discards them, so the new epoch takes what
   // its choices give now.  The stored library type pick stays.  Download
   // again (`again`) makes what the task made before another copy, which
@@ -10557,6 +10570,9 @@ export const makeTasks = (
         // stays with its record, so the folder never holds a file no record
         // names.
         // A volume that isn't mounted keeps its records too.
+        // After a short output the fetched files go too, and their records
+        // below, where their files are missed.
+        if (t.failure_code === "short_output") yield* dropFetched(id);
         const kept: Array<string> = [];
         const wf = yield* workFolderOf(id);
         const at = wf === undefined ? undefined : yield* workAt(wf);
