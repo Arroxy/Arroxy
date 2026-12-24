@@ -173,8 +173,8 @@ const pick = <T extends string>(v: unknown, values: ReadonlyArray<T>): T | undef
   values.find((x) => x === v);
 const canon = (v: unknown) => JSON.stringify(v ?? null);
 
-// Whether the contract takes `json` for this patch shape.
-const takes = (def: Def, json: Obj) => Result.isSuccess(decodeStrict(def, json));
+/** Whether the contract takes `json` for this layer or patch shape. */
+export const takes = (def: Def, json: Obj) => Result.isSuccess(decodeStrict(def, json));
 
 // ---- Paths, compared as the OS compares them.
 
@@ -251,12 +251,14 @@ const listTokens: ReadonlySet<string> = new Set([
   "playlist_id",
 ]);
 const OLD_TEMPLATE = "{title} [{id}]";
-// A template in the new vocabulary, or undefined when it doesn't fit.  A
-// leading `{playlist_title}/` goes, since General's list level makes that
-// folder already and old Arroxy dropped it for a single video; a list
-// token in any other folder has no place, nor has a track beside a title,
-// which would say the title twice.
-const template = (old: string): string | undefined => {
+/**
+ * A template in the new vocabulary, or undefined when it doesn't fit.  A
+ * leading `{playlist_title}/` goes, since General's list level makes that
+ * folder already and old Arroxy dropped it for a single video; a list
+ * token in any other folder has no place, nor has a track beside a title,
+ * which would say the title twice.
+ */
+export const template = (old: string): string | undefined => {
   if (old.includes("{track}") && old.includes("{title}")) return undefined;
   const t = old.startsWith("{playlist_title}/") ? old.slice("{playlist_title}/".length) : old;
   let out = "";
@@ -568,14 +570,17 @@ export const mediaChoices = (raw: unknown): Readonly<Record<string, unknown>> =>
   return out;
 };
 
-const mapProfile = (p: Obj, label: string, ctx: Context): Mapped => {
+/**
+ * The choices a profile's `subtitles`, `sponsorBlock` and `embed`, or a
+ * queued download's written in that shape, stand for in media of `kind`.
+ * What isn't there, or can't be read, is left out.
+ */
+export const extraChoices = (
+  p: Obj,
+  kind: ReturnType<typeof mediaKind>,
+): Readonly<Record<string, unknown>> => {
   const out: Record<string, unknown> = {};
-  const lines: Array<Left> = [];
-  const m = media(obj(p["media"]));
-  const kind = mediaKind(m);
   const video = kind === "video-audio" || kind === "video-only";
-  Object.assign(out, mediaChoices(m));
-
   const s = obj(p["subtitles"]);
   const on = kind === "subtitles-only" ? true : bool(s?.["enabled"]);
   if (on === false) {
@@ -621,6 +626,16 @@ const mapProfile = (p: Obj, label: string, ctx: Context): Mapped => {
   }
   flag("extras.description", e?.["description"]);
   flag("extras.thumbnail", e?.["thumbnailSidecar"]);
+  return out;
+};
+
+const mapProfile = (p: Obj, label: string, ctx: Context): Mapped => {
+  const out: Record<string, unknown> = {};
+  const lines: Array<Left> = [];
+  const m = media(obj(p["media"]));
+  const kind = mediaKind(m);
+  Object.assign(out, mediaChoices(m));
+  Object.assign(out, extraChoices(p, kind));
 
   const output = obj(p["output"]);
   let folder: string | undefined;

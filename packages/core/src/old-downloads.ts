@@ -14,11 +14,12 @@
 import * as path from "node:path";
 import { Duration, Effect, Option } from "effect";
 import type { SqlClient } from "effect/sql";
+import { Layer } from "@arroxy/contract/choices";
 import { audioContainers, videoContainers } from "./containers.ts";
 import type { Files } from "./files.ts";
 import { idFrom } from "./ids.ts";
 import type { Library } from "./library.ts";
-import { mediaChoices } from "./old-arroxy.ts";
+import { extraChoices, mediaChoices, takes, template } from "./old-arroxy.ts";
 import type { Look, OldDataParts, OldDownloadsFound } from "./old-data.ts";
 import { pictureSize } from "./ranking.ts";
 import { saidOf } from "./redaction.ts";
@@ -66,7 +67,11 @@ export interface OldDownload {
       }
     | {
         readonly _tag: "unfinished";
-        /** What it was to have, as choices, where the row says it: its quality, and its part of the item. The rest is the profile's. */
+        /**
+         * What it was to have, as choices, where its job says it: its quality, its part of the
+         * item, its subtitles and other extras, and its name. The rest is the profile's, as is
+         * all of a row from before 0.3.0 but its sound format and quality.
+         */
         readonly choices?: Readonly<Record<string, unknown>>;
         /** Why it had failed: old Arroxy's code, and the tool's own line for it. */
         readonly failed?: { readonly code: string; readonly said?: string };
@@ -202,6 +207,140 @@ const partOf = (job: Obj | undefined): Readonly<Record<string, unknown>> => {
   };
 };
 
+// A subtitle key's language, without what follows it: the site's own name for
+// a further track (`en-nP7-2PuUl7o`), or the `-orig` of YouTube's captions.
+const languageOf = (key: string): string | undefined =>
+  /^([a-z]{2,3}(?:-[a-z]{4})?(?:-(?:[a-z]{2}|\d{3}))?)(?:-.+)?$/i.exec(
+    key.replace(/_/g, "-").replace(/-orig$/, ""),
+  )?.[1];
+
+// A row's subtitles as a profile says them.  A track is known here only once
+// its item is looked up again, so the tracks picked by hand are asked for by
+// their languages, which may take a regional one beside it.  Before 0.7.3 a row
+// held keys beside the tool's flags, read here as 0.7.4 read them: with both
+// sources on, a key is either's, and an `-orig` one always automatic.
+const subtitlesOf = (job: Obj): Obj | undefined => {
+  const s = obj(job["subtitles"]);
+  // Every media job since 0.3.0 says what it embeds; with no subtitles beside it, it has none.
+  if (s === undefined) return obj(job["embed"]) === undefined ? undefined : { enabled: false };
+  const texts = (v: unknown) => (Array.isArray(v) ? v : []).flatMap((k) => text(k) ?? []);
+  const said = { enabled: true, mode: s["mode"], format: s["format"] };
+  const request = obj(s["request"]);
+  if (request?.["kind"] === "languages")
+    return { ...said, languages: texts(request["languages"]), source: request["source"] };
+  const old = texts(s["languages"]);
+  const both = s["writeAuto"] === true && s["autoOnly"] !== true;
+  if (request === undefined && s["languagesAreCodes"] === true)
+    return {
+      ...said,
+      languages: old,
+      source: !both
+        ? s["writeAuto"] === true
+          ? "auto-only"
+          : "manual-only"
+        : s["autoAlongsideManual"] === true
+          ? "manual-and-auto"
+          : "manual-first",
+    };
+  const picked = (Array.isArray(request?.["tracks"]) ? request["tracks"] : []).map(
+    (t) => obj(t) ?? {},
+  );
+  const keysOf = (auto: boolean) =>
+    request === undefined
+      ? old.filter((k) =>
+          auto ? s["writeAuto"] === true : both ? !k.endsWith("-orig") : s["writeAuto"] !== true,
+        )
+      : texts(picked.filter((t) => (t["auto"] === true) === auto).map((t) => t["key"]));
+  const uploaded = keysOf(false);
+  const automatic = keysOf(true);
+  const languages = (keys: ReadonlyArray<string>) =>
+    new Set(keys.flatMap((k) => languageOf(k) ?? []));
+  const fromSite = languages(uploaded);
+  return {
+    ...said,
+    languages: [...languages([...uploaded, ...automatic])],
+    source:
+      automatic.length === 0
+        ? "manual-only"
+        : uploaded.length === 0
+          ? "auto-only"
+          : automatic.some((k) => !uploaded.includes(k) && fromSite.has(languageOf(k) ?? ""))
+            ? "manual-and-auto"
+            : "manual-first",
+  };
+};
+
+// The subtitles, SponsorBlock choice, embeds and other files a row was to
+// have.  One format with no file may be a video or a sound: it says what a
+// video would, and a sound has no use for the rest.
+const extrasOf = (
+  job: Obj | undefined,
+  kind: OldKind | undefined,
+): Readonly<Record<string, unknown>> =>
+  job === undefined || job["kind"] === "unresolved"
+    ? {}
+    : extraChoices(
+        { ...job, subtitles: subtitlesOf(job) },
+        kind === "subtitles"
+          ? "subtitles-only"
+          : kind === "audio"
+            ? "audio-only"
+            : kind === "picture"
+              ? "video-only"
+              : "video-audio",
+      );
+
+// The two names releases before 0.4.5 gave, in the tool's words.
+const toolNames: { readonly [template: string]: string } = {
+  "%(title).200B [%(id)s].%(ext)s": "{title} [{id}]",
+  "%(title).200B.%(ext)s": "{title}",
+};
+// The shortest start of a title that is taken for it, and the most text a name
+// keeps as written: this core shortens a title to fit, never a name's own text.
+const TITLE_START = 16;
+const NAME_TEXT_MAX = 100;
+// The name a row's file was to have, as a template.  Old Arroxy wrote it out
+// with what it knew of the item, the title cut short to fit, leaving only
+// fields it didn't know.  The title is found in it and named again, or else
+// the id, as an item's name must hold one of them; the rest stays as written,
+// which is right for this one item.  The range of a part goes, since a part's
+// name gets it here anyway.  None, so the profile's name, where neither is found.
+const nameOf = (job: Obj | undefined, title: string | undefined, url: string) => {
+  const kept = text(job?.["filenameTemplate"]) ?? toolNames[String(job?.["outputTemplate"])];
+  if (kept === undefined) return {};
+  const written =
+    obj(job?.["videoPart"]) === undefined ? kept : kept.replace(/ \[[\dhms]+-[\dhms]+\]$/, "");
+  // The title as old Arroxy cleaned it for a file's name.
+  const cleaned = [
+    ...(title ?? "")
+      .replace(/[<>:"/\\|?*{}\p{Cc}]/gu, "_")
+      .replace(/\s+/g, " ")
+      .trim(),
+  ];
+  const word = /[\p{L}\p{N}]/u;
+  const titled = () => {
+    if (written.includes("{title}")) return written;
+    for (let n = cleaned.length; n > 0; n = n > TITLE_START ? n - 1 : 0) {
+      const start = cleaned.slice(0, n).join("").trimEnd();
+      const at = written.indexOf(start);
+      if (at < 0) continue;
+      const [before, after] = [written.slice(0, at), written.slice(at + start.length)];
+      // A short title may stand inside another word.
+      if (n < TITLE_START && (word.test(before.slice(-1)) || word.test(after.slice(0, 1))))
+        continue;
+      return `${before}{title}${after}`;
+    }
+    // The last brackets, as others may be the uploader's or the site's.
+    return written.replace(/\[([^[\]{}]+)\](?=[^[\]]*$)/, (all, id: string) =>
+      url.includes(id) ? "[{id}]" : all,
+    );
+  };
+  const name = template(titled());
+  return name === undefined || Buffer.byteLength(name.replace(/\{[^}]*\}/g, "")) > NAME_TEXT_MAX
+    ? {}
+    : { "names.item": name };
+};
+
 const rowOf = (v: unknown): OldDownload | "given_up" | undefined => {
   const row = obj(v);
   if (row === undefined) return undefined;
@@ -235,7 +374,16 @@ const rowOf = (v: unknown): OldDownload | "given_up" | undefined => {
   const added = time(row["addedAt"]);
   const at = time(row["finishedAt"]);
   const folder = text(row["outputDir"]);
-  const choices = finished ? {} : { ...qualityOf(job, row), ...partOf(job) };
+  const choices = finished
+    ? {}
+    : Object.fromEntries(
+        Object.entries({
+          ...qualityOf(job, row),
+          ...partOf(job),
+          ...extrasOf(job, kind),
+          ...nameOf(job, title, url),
+        }).filter(([key, value]) => takes(Layer, { [key]: value })),
+      );
   return {
     id,
     link: url,

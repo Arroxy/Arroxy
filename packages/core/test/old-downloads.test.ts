@@ -212,14 +212,143 @@ it.each<[string, object, object | undefined]>([
     { "container.audio": "mp3", "section.range": { from: 0, to: 5_000 }, cut: "keyframes" },
   ],
   [
+    "one video with its own extras and name",
+    {
+      title: "A/B: 100% {real}",
+      job: {
+        kind: "single-format",
+        filenameTemplate: "Ann - A_B_ 100% _real_ {resolution} [dQw4w9WgXcQ] [1m1s-1m30s]",
+        subtitles: {
+          request: {
+            kind: "tracks",
+            tracks: [
+              { key: "en-orig", auto: true },
+              { key: "pt-BR", auto: true },
+            ],
+          },
+          mode: "subfolder",
+          format: "vtt",
+        },
+        sponsorBlock: { mode: "off" },
+        embed: {
+          chapters: true,
+          metadata: false,
+          thumbnail: false,
+          description: true,
+          thumbnailSidecar: false,
+        },
+        videoPart: { startSeconds: 61, endSeconds: 90, exactCut: true },
+      },
+    },
+    {
+      "section.range": { from: 61_000, to: 90_000 },
+      cut: "exact",
+      "extras.subtitles": true,
+      "embed.subtitles": false,
+      "subtitles.place": "folder",
+      "subtitles.languages": ["en", "pt-BR"],
+      "subtitles.sources": "automatic",
+      "subtitles.format": "vtt",
+      "sponsorBlock.mode": "off",
+      "embed.chapters": true,
+      "embed.tags": false,
+      "embed.cover": false,
+      "extras.description": true,
+      "extras.thumbnail": false,
+      "names.item": "Ann - {title} {resolution} [dQw4w9WgXcQ]",
+    },
+  ],
+  [
+    "a video with no subtitles, whose sponsors are cut out and whose long title was cut short",
+    {
+      title: "a long title ".repeat(40),
+      job: {
+        kind: "single-format",
+        filenameTemplate: `${"a long title ".repeat(15)}a [dQw4w9WgXcQ]`,
+        sponsorBlock: { mode: "remove", categories: ["selfpromo", "sponsor"] },
+        embed: {},
+      },
+    },
+    {
+      "extras.subtitles": false,
+      "embed.subtitles": false,
+      "sponsorBlock.mode": "cut",
+      "sponsorBlock.categories": ["sponsor", "selfpromo"],
+      "names.item": "{title} [dQw4w9WgXcQ]",
+    },
+  ],
+  [
+    "a profile's subtitles inside the video, and a name of its id",
+    {
+      title: "Go",
+      job: {
+        kind: "single-format",
+        filenameTemplate: "Google [dQw4w9WgXcQ]",
+        subtitles: {
+          request: { kind: "languages", languages: ["de"], source: "manual-and-auto" },
+          mode: "embed",
+          format: "srt",
+        },
+      },
+    },
+    {
+      "extras.subtitles": false,
+      "embed.subtitles": true,
+      "subtitles.languages": ["de"],
+      "subtitles.sources": "both",
+      "subtitles.format": "srt",
+      "names.item": "Google [{id}]",
+    },
+  ],
+  [
+    "automatic captions alone as before 0.7.3",
+    {
+      job: {
+        kind: "subtitle-only",
+        subtitles: { languages: ["en-orig"], mode: "sidecar", format: "srt", writeAuto: true },
+      },
+    },
+    {
+      "subtitles.place": "beside",
+      "subtitles.languages": ["en"],
+      "subtitles.sources": "automatic",
+      "subtitles.format": "srt",
+    },
+  ],
+  [
+    "subtitles alone as before 0.7.3, uploaded or automatic",
+    {
+      job: {
+        kind: "subtitle-only",
+        outputTemplate: "%(title).200B.%(ext)s",
+        subtitles: {
+          languages: ["de", "en-GB-sdh"],
+          mode: "sidecar",
+          format: "srt",
+          writeAuto: true,
+        },
+      },
+    },
+    {
+      "subtitles.place": "beside",
+      "subtitles.languages": ["de", "en-GB"],
+      "subtitles.sources": "uploaded_first",
+      "subtitles.format": "srt",
+      "names.item": "{title}",
+    },
+  ],
+  [
     "a part that ends before it starts",
     { job: { kind: "single-format", videoPart: { startSeconds: 9, endSeconds: 5 } } },
     undefined,
   ],
-])("an unfinished row says the quality and the part it was to have, by %s", (_, more, choices) => {
-  const state = one({ status: "pending", artifacts: [], ...more })?.state;
-  expect(state?._tag === "unfinished" ? state.choices : state).toEqual(choices);
-});
+])(
+  "an unfinished row says the quality, part, extras and name it was to have, by %s",
+  (_, more, choices) => {
+    const state = one({ status: "pending", artifacts: [], ...more })?.state;
+    expect(state?._tag === "unfinished" ? state.choices : state).toEqual(choices);
+  },
+);
 
 it("a trimmed copy is a part of its item, never the whole", () => {
   const job = { kind: "ranged-format", videoPart: { startSeconds: 1, endSeconds: 5 } };
