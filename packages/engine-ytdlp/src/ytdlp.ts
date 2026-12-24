@@ -1501,6 +1501,27 @@ const fetchable = (route: Route) => (f: Obj) =>
   !(f["vcodec"] === "none" && f["acodec"] === "none") &&
   (route._tag === "direct" || OVER_HTTP.has(protocolOf(f) ?? ""));
 
+// A format that is a short piece of the item: SoundCloud's 30 seconds of a
+// Go+ track, which yt-dlp marks in its id alone and downloads as if whole.
+const isPreview = (info: Obj) => {
+  const soundcloud = /^soundcloud/i.test(str(info, "extractor") ?? "");
+  return (f: Obj) => soundcloud && /(?:^|_)preview(?:-\d+)?$/.test(str(f, "format_id") ?? "");
+};
+// Whether the site gave only a preview of the item: every format is one, or
+// yt-dlp warned so, as of Bilibili's supporter-only videos and its episodes
+// for premium members (bilibili.py, 2026.12.12).
+const onlyPreview = (info: Obj, stderr: ReadonlyArray<string>) => {
+  const formats = objs(info, "formats");
+  return (
+    (formats.length > 0 && formats.every(isPreview(info))) ||
+    stderr.some((l) =>
+      /^WARNING: \[Bili.*(?:only the preview will be extracted|Only preview format is available)/i.test(
+        l,
+      ),
+    )
+  );
+};
+
 // The extractors that read each artist from a field or a separator of the
 // site's own.  Any other's `artists` may be a line cut at its commas, by
 // yt-dlp (`_deprecated_multivalue_fields`) or by the extractor, as TikTok's
@@ -1843,7 +1864,9 @@ export const offerOf = (info: Obj, link: string, route: Route): Offer => {
   const sounds = new Map<string, SoundTrack>();
   let picture = false;
   let vr = false;
-  for (const f of objs(info, "formats").filter(fetchable(route)).map(filledSound(info))) {
+  const preview = isPreview(info);
+  const fetched = objs(info, "formats").filter((f) => !preview(f) && fetchable(route)(f));
+  for (const f of fetched.map(filledSound(info))) {
     const id = str(f, "format_id");
     if (id === undefined) continue;
     const note = str(f, "format_note") ?? "";
@@ -2144,13 +2167,14 @@ const askedItemOf = (info: Obj, own: string): Effect.Effect<Obj, DownloaderError
 // What one -J dump means: an item's offer, a list's own offer with nothing
 // listed, or an error for what this release doesn't download yet.  A live
 // stream is an offer only when `watching` (the probe's), its offer marked
-// live.
+// live.  `stderr`, what the run said, may tell of a preview alone.
 const probedOf = (
   info: Obj,
   link: string,
   dump: Dump,
   route: Route,
-  watching = false,
+  watching: boolean,
+  stderr: ReadonlyArray<string>,
 ): Effect.Effect<Probed, DownloaderError> => {
   const type = str(info, "_type");
   if (type === "playlist" || type === "multi_video")
@@ -2165,6 +2189,8 @@ const probedOf = (
       engineError("upcoming", at === undefined ? { _tag: "not_yet" } : { _tag: "not_yet", at }),
     );
   }
+  if (onlyPreview(info, stderr))
+    return Effect.fail(engineError("preview_only", { _tag: "wall", reason: "preview" }));
   const { whole, section } = unclipped(info);
   const staleAt = staleAtOf(whole, route);
   const offer = { ...offerOf(whole, link, route), ...(section === undefined ? {} : { section }) };
@@ -4162,6 +4188,8 @@ const listProbe = (l: Listing) =>
     let item: Obj | undefined;
     let closing: Obj | undefined;
     let missingTab = false;
+    // What the runs said on stderr.
+    const told: Array<string> = [];
 
     // One run of `target` from position `from`; `check`, the row that
     // must come first, which yt-dlp prints first when it is still there.
@@ -4253,6 +4281,7 @@ const listProbe = (l: Listing) =>
           Effect.catchTag("stop", (s) => Effect.succeed({ stopped: s.reason })),
         );
         if (ran.stopped !== undefined) return ran.stopped;
+        told.push(...ran.stderr);
         if (ran.exit !== 0) {
           if (!errorLines(ran.stderr).some((e) => MISSING_TAB.test(e)))
             return yield* Effect.fail(probeFailed(ran));
@@ -4309,7 +4338,7 @@ const listProbe = (l: Listing) =>
 
     if (header === undefined) {
       if (item !== undefined) {
-        const probed = yield* probedOf(item, l.link, l.dump, l.route, l.watching);
+        const probed = yield* probedOf(item, l.link, l.dump, l.route, l.watching, told);
         return { _tag: "probed" as const, probed, appliedAtSite: [] };
       }
       const empty: ListHeader | undefined =
@@ -4354,7 +4383,7 @@ const instagramPost = (
     const videos = rows.filter((r) => objs(r, "formats").length > 0);
     const probed = (p: Probed) => ({ _tag: "probed" as const, probed: p, appliedAtSite: [] });
     if (rows.length === 0 && stills.length === 0)
-      return probed(yield* probedOf(info, link, dump, route));
+      return probed(yield* probedOf(info, link, dump, route, false, []));
     // An entry that is neither a picture nor a video with a format, such as
     // a video the extractor found no format for, would be left out of the
     // post without a word, so the post is not read signed out: Instagram
@@ -4367,7 +4396,7 @@ const instagramPost = (
         }),
       );
     if (stills.length === 0 && videos.length === 1)
-      return probed(yield* probedOf(videos[0]!, link, dump, route));
+      return probed(yield* probedOf(videos[0]!, link, dump, route, false, []));
     const staleAt = staleAtOfUrls(stills.map((s) => str(s.thumbnail, "url")));
     const item = stills.length === 0 ? undefined : stillsOffer(info, link, stills);
     const data = stillsData(info, stills, dump);
@@ -4790,7 +4819,7 @@ const instance = (
       // is probed, and with no entry requested, so none is listed.
       if (own === undefined) {
         const info = yield* dumpOf(["--flat-playlist", "--playlist-items", "0"]);
-        const probed = yield* probedOf(info, link, dump, route, watching === true);
+        const probed = yield* probedOf(info, link, dump, route, watching === true, told);
         return { _tag: "probed" as const, probed, appliedAtSite: [] };
       }
       // Given `own`, a flat pass finds which entry it is, and only that
@@ -4836,7 +4865,10 @@ const instance = (
         const reason = ready ? undefined : reasonOf(stderr);
         if (reason !== undefined) return yield* Effect.fail(reason);
         const item = ready ? flat : yield* dumpOf([]);
-        const probed = withGives(yield* probedOf(item, link, dump, route, watching === true), item);
+        const probed = withGives(
+          yield* probedOf(item, link, dump, route, watching === true, told),
+          item,
+        );
         return { _tag: "probed" as const, probed, appliedAtSite: [] };
       }
       const entries = flat["entries"].filter(isObj);
@@ -4855,7 +4887,10 @@ const instance = (
                 () => Effect.flatMap(dumpOf([]), (all) => askedItemOf(all, own)),
               ),
             );
-      const probed = withGives(yield* probedOf(one, link, dump, route, watching === true), one);
+      const probed = withGives(
+        yield* probedOf(one, link, dump, route, watching === true, told),
+        one,
+      );
       return { _tag: "probed" as const, probed, appliedAtSite: [] };
     }),
 
@@ -4873,6 +4908,9 @@ const instance = (
       for (const p of picks)
         if ("thumbnail" in p) thumbnails.add(p.thumbnail);
         else (SUBTITLE_FORMAT.test(p.format) ? subtitles : media).push(p);
+      // Data an older core kept may offer a preview as the item.
+      if (media.some((p) => isPreview(data)({ format_id: p.format })))
+        return yield* Effect.fail(engineError("format_unavailable", reprobe));
       if (thumbnails.size > 1)
         return yield* Effect.fail(
           engineError("bad_pick", notReadable, { params: { thumbnails: [...thumbnails] } }),

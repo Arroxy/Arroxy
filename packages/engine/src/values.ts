@@ -149,8 +149,9 @@ export type DownloaderClass =
   | { readonly _tag: "not_yet"; readonly at?: string; readonly liveRecording?: true };
 // What the site said it serves only to some signed-in accounts: anyone
 // signed in, one old enough, its members, those who pay the site for more,
-// the accounts its owner lets in.
-export type WallReason = "sign_in" | "age" | "members" | "premium" | "private";
+// the accounts its owner lets in; `preview`, it gave only a short piece of
+// the item, the whole being for those who pay.
+export type WallReason = "sign_in" | "age" | "members" | "premium" | "private" | "preview";
 // Why a downloader couldn't, as its adapter tells it, or Sites for a
 // ceiling it stopped the probe at:
 // - `no_reader`: it doesn't read this link, and no request went out;

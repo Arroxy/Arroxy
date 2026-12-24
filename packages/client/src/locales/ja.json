@@ -253,6 +253,7 @@
     "drm": "{site}はこれをコピー保護付きでのみ提供しているため、Arroxyではダウンロードできません",
     "streamed_only": "{site} はこのアイテムをダウンローダーでまだ読み取れない形式でのみ送信しました。しばらくしてからもう一度お試しください。",
     "gone_or_closed": "{site} はこれを表示しません（削除されたか、このネットワークには公開されていない可能性があります）",
+    "preview_only": "{site}では、これのプレビューしか提供されませんでした",
     "password_needed": "所有者がパスワードで保護していますが、Arroxy はまだパスワードの入力に対応していません",
     "token_sign_in_not_supported_yet": "このリリースは{site}のログインに対応していません。{site}はArroxyがログインに使うCookieを受け付けません",
     "reddit_list_refused": "Redditはログインしていてもこのリストを表示しません。「Top」と「Best」のリストは使用できます",
@@ -894,6 +895,7 @@
     "server_error": "「今すぐ再試行」は失敗しました：{site} がエラーを返しました"
   },
   "failure_help": {
+    "preview_only": "{signedIn, select, true {ログイン中のアカウントでは、プレビューしか提供されません。別のアカウントでログインしてから、「再試行」を押してください。} other {完全版は有料会員向けです。会員の場合は、そのアカウントでログインしてから、「再試行」を押してください。}}",
     "not_read": "ページが変更された可能性があります。新しいダウンローダーが公開されると、Arroxyに順次取り込まれます。"
   },
   "tried": {
@@ -916,6 +918,7 @@
     "age": "{identity, select, signed_in {ログインあり：{engine}は{site}から、これは年齢制限付きだと伝えられました。} other {ログインなし：{engine}は{site}から、これは年齢制限付きだと伝えられました。}}",
     "members": "{identity, select, signed_in {ログインあり：{engine}は{site}から、これは所有者が許可したアカウント向けだと伝えられました。} other {ログインなし：{engine}は{site}から、これは所有者が許可したアカウント向けだと伝えられました。}}",
     "premium": "{identity, select, signed_in {ログインあり：{engine}は{site}から、Premiumメンバー向けのコンテンツだと伝えられました。} other {ログインなし：{engine}は{site}から、Premiumメンバー向けのコンテンツだと伝えられました。}}",
+    "preview": "{identity, select, signed_in {ログインあり：{engine}は{site}からプレビューしか提供されませんでした。} other {ログインなし：{engine}は{site}からプレビューしか提供されませんでした。}}",
     "private": "{identity, select, signed_in {ログインあり：{engine}は{site}から、これは所有者が許可したアカウント向けだと伝えられました。} other {ログインなし：{engine}は{site}から、これは所有者が許可したアカウント向けだと伝えられました。}}"
   },
   "failure_said": "{tool} のメッセージ：「{said}」",

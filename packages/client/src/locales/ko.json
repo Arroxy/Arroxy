@@ -253,6 +253,7 @@
     "drm": "{site}에서 이 항목을 복사 방지 기술로만 제공하므로 Arroxy에서 다운로드할 수 없습니다",
     "streamed_only": "{site}에서 이 항목을 다운로더가 아직 읽을 수 없는 형태로만 보냈습니다. 나중에 다시 시도하세요",
     "gone_or_closed": "{site}에서 이 항목을 표시하지 않습니다(삭제되었거나 이 네트워크에서의 접근이 차단되었을 수 있음)",
+    "preview_only": "{site}에서 이 콘텐츠의 미리보기만 제공했습니다",
     "password_needed": "소유자가 비밀번호로 보호한 항목이며, Arroxy에서는 아직 비밀번호를 입력할 수 없습니다",
     "token_sign_in_not_supported_yet": "이 릴리스에서는 {site} 로그인을 지원하지 않습니다: 이 사이트는 Arroxy에서 로그인에 사용하는 쿠키를 받지 않습니다",
     "reddit_list_refused": "Reddit에서는 로그인해도 이 목록을 표시하지 않습니다. Top 및 Best 목록은 사용할 수 있습니다",
@@ -894,6 +895,7 @@
     "server_error": "“지금 시도”가 통하지 않았습니다: {site}에서 오류를 반환했습니다"
   },
   "failure_help": {
+    "preview_only": "{signedIn, select, true {로그인한 계정에는 미리보기만 제공됩니다. 다른 계정으로 로그인한 다음 “다시 시도”를 누르세요.} other {전체 버전은 유료 회원용입니다. 멤버십이 있다면 해당 계정으로 로그인한 다음 “다시 시도”를 누르세요.}}",
     "not_read": "페이지가 변경되었을 수 있습니다. Arroxy에는 다운로더의 새 버전이 나오는 대로 포함됩니다."
   },
   "tried": {
@@ -916,6 +918,7 @@
     "age": "{identity, select, signed_in {로그인한 상태로 시도하자 {site}에서 {engine}에 연령 제한 콘텐츠라고 응답했습니다.} other {로그인하지 않은 상태로 시도하자 {site}에서 {engine}에 연령 제한 콘텐츠라고 응답했습니다.}}",
     "members": "{identity, select, signed_in {로그인한 상태로 시도하자 {site}에서 {engine}에 소유자가 허용한 계정만 볼 수 있는 콘텐츠라고 응답했습니다.} other {로그인하지 않은 상태로 시도하자 {site}에서 {engine}에 소유자가 허용한 계정만 볼 수 있는 콘텐츠라고 응답했습니다.}}",
     "premium": "{identity, select, signed_in {로그인한 상태로 시도하자 {site}에서 {engine}에 Premium 회원 전용 콘텐츠라고 응답했습니다.} other {로그인하지 않은 상태로 시도하자 {site}에서 {engine}에 Premium 회원 전용 콘텐츠라고 응답했습니다.}}",
+    "preview": "{identity, select, signed_in {로그인한 상태로 시도하자 {site}에서 {engine}에 미리보기만 제공했습니다.} other {로그인하지 않은 상태로 시도하자 {site}에서 {engine}에 미리보기만 제공했습니다.}}",
     "private": "{identity, select, signed_in {로그인한 상태로 시도하자 {site}에서 {engine}에 소유자가 허용한 계정만 볼 수 있는 콘텐츠라고 응답했습니다.} other {로그인하지 않은 상태로 시도하자 {site}에서 {engine}에 소유자가 허용한 계정만 볼 수 있는 콘텐츠라고 응답했습니다.}}"
   },
   "failure_said": "{tool} 메시지: “{said}”",

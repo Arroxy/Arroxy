@@ -253,6 +253,7 @@
     "drm": "{site} 仅提供带复制保护的版本，Arroxy 无法下载",
     "streamed_only": "{site} 仅以下载器暂时无法读取的形式发送了此项目；请稍后重试",
     "gone_or_closed": "{site} 拒绝显示此内容：内容可能已被移除，或不对当前网络开放",
+    "preview_only": "{site} 仅提供了此内容的预览片段",
     "password_needed": "所有者为此内容设置了密码保护，而 Arroxy 目前还无法输入密码",
     "token_sign_in_not_supported_yet": "此版本不支持 {site} 登录：它不接受 Arroxy 用于登录的 Cookie",
     "reddit_list_refused": "Reddit 不显示此列表，即使已登录也不行。其 Top 和 Best 列表可用",
@@ -894,6 +895,7 @@
     "server_error": "“立即重试”未能成功：{site} 返回了错误"
   },
   "failure_help": {
+    "preview_only": "{signedIn, select, true {你登录的账号只能获取预览片段。请使用其他账号登录，然后点击“重试”。} other {完整版仅面向付费会员。如果你是会员，请登录相应账号，然后点击“重试”。}}",
     "not_read": "页面可能已更改。新版下载器推出后，Arroxy 会获取它们。"
   },
   "tried": {
@@ -916,6 +918,7 @@
     "age": "{identity, select, signed_in {已登录：{site} 告知 {engine} 此内容有年龄限制。} other {未登录：{site} 告知 {engine} 此内容有年龄限制。}}",
     "members": "{identity, select, signed_in {已登录：{site} 告知 {engine} 此内容仅限其所有者允许的账号。} other {未登录：{site} 告知 {engine} 此内容仅限其所有者允许的账号。}}",
     "premium": "{identity, select, signed_in {已登录：{site} 告知 {engine} 此内容仅限 Premium 会员。} other {未登录：{site} 告知 {engine} 此内容仅限 Premium 会员。}}",
+    "preview": "{identity, select, signed_in {已登录：{site} 仅向 {engine} 提供了预览片段。} other {未登录：{site} 仅向 {engine} 提供了预览片段。}}",
     "private": "{identity, select, signed_in {已登录：{site} 告知 {engine} 此内容仅限其所有者允许的账号。} other {未登录：{site} 告知 {engine} 此内容仅限其所有者允许的账号。}}"
   },
   "failure_said": "{tool} 提示：“{said}”",

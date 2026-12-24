@@ -253,6 +253,7 @@
     "drm": "{site} 只提供含防拷保護的版本，Arroxy 無法下載",
     "streamed_only": "{site} 只以下載器目前還無法讀取的形式傳送此項目；請稍後再試",
     "gone_or_closed": "{site} 拒絕顯示此內容：內容可能已遭移除，或不對目前的網路開放",
+    "preview_only": "{site} 只提供了此內容的預覽片段",
     "password_needed": "擁有者以密碼保護此內容，而 Arroxy 目前還無法輸入密碼",
     "token_sign_in_not_supported_yet": "此版本不支援 {site} 的登入：{site} 不接受 Arroxy 用來登入的 Cookie",
     "reddit_list_refused": "即使登入，Reddit 也不會顯示此清單。其 Top 和 Best 清單可以使用",
@@ -894,6 +895,7 @@
     "server_error": "「立即嘗試」未成功：{site} 傳回錯誤"
   },
   "failure_help": {
+    "preview_only": "{signedIn, select, true {您登入的帳戶只能取得預覽片段。請使用其他帳戶登入，然後按一下「重試」。} other {完整版僅供付費會員使用。如果您是會員，請使用該帳戶登入，然後按一下「重試」。}}",
     "not_read": "此頁面可能已經變更。Arroxy 會在新版下載器推出時取得更新。"
   },
   "tried": {
@@ -916,6 +918,7 @@
     "age": "{identity, select, signed_in {已登入時，{site} 告知 {engine} 此內容有年齡限制。} other {未登入時，{site} 告知 {engine} 此內容有年齡限制。}}",
     "members": "{identity, select, signed_in {已登入時，{site} 告知 {engine} 此內容僅供擁有者允許的帳戶觀看。} other {未登入時，{site} 告知 {engine} 此內容僅供擁有者允許的帳戶觀看。}}",
     "premium": "{identity, select, signed_in {已登入時，{site} 告知 {engine} 此內容僅限 Premium 會員。} other {未登入時，{site} 告知 {engine} 此內容僅限 Premium 會員。}}",
+    "preview": "{identity, select, signed_in {已登入時，{site} 只向 {engine} 提供了預覽片段。} other {未登入時，{site} 只向 {engine} 提供了預覽片段。}}",
     "private": "{identity, select, signed_in {已登入時，{site} 告知 {engine} 此內容僅供擁有者允許的帳戶觀看。} other {未登入時，{site} 告知 {engine} 此內容僅供擁有者允許的帳戶觀看。}}"
   },
   "failure_said": "{tool} 回報：「{said}」",

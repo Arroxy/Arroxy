@@ -253,6 +253,7 @@
     "drm": "{site} ne diffuse ce contenu qu'avec une protection anticopie : Arroxy ne peut donc pas le télécharger",
     "streamed_only": "{site} n'a envoyé cet élément que sous une forme que le téléchargeur ne sait pas encore lire ; réessayez plus tard",
     "gone_or_closed": "{site} refuse d’afficher cet élément : il a peut-être été supprimé ou bloqué pour ce réseau",
+    "preview_only": "{site} n'a fourni qu'un extrait de ce contenu",
     "password_needed": "Le propriétaire a protégé cet élément par un mot de passe, qu’Arroxy ne peut pas encore saisir",
     "token_sign_in_not_supported_yet": "La connexion à {site} n'est pas prise en charge dans cette version : le site n'accepte pas les cookies avec lesquels Arroxy se connecte",
     "reddit_list_refused": "Reddit n'affiche pas cette liste, même si vous êtes connecté. Ses listes Top et Best fonctionnent",
@@ -894,6 +895,7 @@
     "server_error": "« Réessayer maintenant » n’a pas abouti : {site} a répondu par une erreur"
   },
   "failure_help": {
+    "preview_only": "{signedIn, select, true {Le compte utilisé pour vous connecter ne reçoit que l'extrait. Connectez-vous avec un autre compte, puis appuyez sur « Réessayer ».} other {La version complète est destinée aux abonnés payants. Si vous avez un abonnement, connectez-vous avec le compte correspondant, puis appuyez sur « Réessayer ».}}",
     "not_read": "La page a peut-être changé. Arroxy reçoit les nouvelles versions des téléchargeurs dès leur sortie."
   },
   "tried": {
@@ -916,6 +918,7 @@
     "age": "{identity, select, signed_in {Avec votre compte : {site} a indiqué à {engine} que ce contenu est soumis à une limite d'âge.} other {Sans compte : {site} a indiqué à {engine} que ce contenu est soumis à une limite d'âge.}}",
     "members": "{identity, select, signed_in {Avec votre compte : {site} a indiqué à {engine} que ce contenu est réservé aux comptes autorisés par son propriétaire.} other {Sans compte : {site} a indiqué à {engine} que ce contenu est réservé aux comptes autorisés par son propriétaire.}}",
     "premium": "{identity, select, signed_in {Connecté : {site} a indiqué à {engine} que ce contenu est réservé aux abonnés Premium.} other {Non connecté : {site} a indiqué à {engine} que ce contenu est réservé aux abonnés Premium.}}",
+    "preview": "{identity, select, signed_in {Connecté : {site} n’a fourni qu’un extrait à {engine}.} other {Non connecté : {site} n’a fourni qu’un extrait à {engine}.}}",
     "private": "{identity, select, signed_in {Avec votre compte : {site} a indiqué à {engine} que ce contenu est réservé aux comptes autorisés par son propriétaire.} other {Sans compte : {site} a indiqué à {engine} que ce contenu est réservé aux comptes autorisés par son propriétaire.}}"
   },
   "failure_said": "{tool} a indiqué : « {said} »",

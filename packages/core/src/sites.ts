@@ -3274,7 +3274,7 @@ const namedOf = (x: DownloaderError, site: string, signedIn: boolean): Failed | 
 // again; only another account lifts it.
 export interface SignInWhy {
   readonly why:
-    | WallReason
+    | HeldWall
     | "connection"
     | "unknown"
     | "own_list"
@@ -3436,7 +3436,8 @@ const wireTried = (turns: ReadonlyArray<Tried>) =>
 //   signed in, waiting for a sign-in where the site has none; `why`, the
 //   wall's reason where the site said one, `connection` where it turned the
 //   connection away, else `unknown`; `or`: how it ends with no working
-//   sign-in, where the downloaders understood the site and none was refused.
+//   sign-in, where the downloaders understood the site and none was refused,
+//   or it gave only a preview.
 //   Only the task's own probe goes signed in for a page read empty, not read
 //   or gone, or an answer no rule knows; an entry's probe, or a task a list
 //   added, only for a refusal or the site's wall, so a downloader that
@@ -3447,7 +3448,8 @@ const wireTried = (turns: ReadonlyArray<Tried>) =>
 // - `failed`: a person must act: `refusal`, the account tried and was
 //   refused, as before the ladder (a wait for another account, or a
 //   wall's reason, unless the site turned away the connection alone);
-//   `answered`, a downloader understood the site, which gave no item for a
+//   `preview`, the site gave only a preview, to the account too where one
+//   tried; `answered`, a downloader understood the site, which gave no item for a
 //   reason no rule knows, and none was refused; `nothing`, every one read
 //   the page and found nothing to download; `off`, the site's sign-in is
 //   Off and a sign-in might have changed an answer; else `not_read`, or the
@@ -3460,15 +3462,23 @@ export type LadderEnd =
   | { readonly _tag: "unsupported_link" | "allowance" | "gone" | "backoff" }
   | {
       readonly _tag: "sign_in";
-      readonly why: WallReason | "connection" | "unknown";
-      readonly or?: "gone" | "answered" | "nothing";
+      readonly why: HeldWall | "connection" | "unknown";
+      readonly or?: "gone" | "preview" | "answered" | "nothing";
     }
   | {
       readonly _tag: "failed";
-      readonly on: "refusal" | "answered" | "nothing" | "off" | "not_read";
+      readonly on: "refusal" | "preview" | "answered" | "nothing" | "off" | "not_read";
     };
 const isWallReason = (a: Tried["answer"]): a is WallReason =>
-  a === "sign_in" || a === "age" || a === "members" || a === "premium" || a === "private";
+  a === "sign_in" ||
+  a === "age" ||
+  a === "members" ||
+  a === "premium" ||
+  a === "private" ||
+  a === "preview";
+// The walls a wait for a sign-in names.  A preview's never waits: a person
+// with no membership would have a wait nothing lifts.
+type HeldWall = Exclude<WallReason, "preview">;
 const isRefusal = (a: Tried["answer"]) =>
   a === "refused" || a === "turned_away" || a === "bot_check" || isWallReason(a);
 // What a sign-in may change: a refusal, a page read empty or not read, an
@@ -3485,7 +3495,7 @@ const asksIfBot = (e: DownloaderError) =>
 // Why a ladder's answers ask for a sign-in: the wall's reason where the site
 // said one, `connection` where it turned the connection away, else `unknown`.
 const whyOfAnswers = (answers: ReadonlyArray<Tried["answer"]>) =>
-  answers.find(isWallReason) ??
+  answers.find((a): a is HeldWall => isWallReason(a) && a !== "preview") ??
   (answers.some((a) => a === "bot_check" || a === "turned_away") ? "connection" : "unknown");
 export const endOf = (
   trail: ReadonlyArray<Tried>,
@@ -3507,13 +3517,15 @@ export const endOf = (
   const gone = answers.every((a) => a === "gone");
   const or = gone
     ? "gone"
-    : refusal
-      ? undefined
-      : answers.includes("answered")
-        ? "answered"
-        : answers.every((a) => a === "nothing")
-          ? "nothing"
-          : undefined;
+    : answers.includes("preview")
+      ? "preview"
+      : refusal
+        ? undefined
+        : answers.includes("answered")
+          ? "answered"
+          : answers.every((a) => a === "nothing")
+            ? "nothing"
+            : undefined;
   // Where one was shown the post's files, the page wasn't empty for any, and
   // no sign-in makes those files ones Arroxy can take.
   const shown = turns.some((t) => t.unusable === true);
@@ -6147,7 +6159,10 @@ export const makeSites = Effect.fn(function* (deps: {
         // other (ARCHITECTURE.md, Sign-ins).
         if (!who.switched) {
           const switchedFor: SignInWhy = why ?? {
-            why: e._tag === "engine_error" && e.class._tag === "wall" ? e.class.reason : "unknown",
+            why:
+              e._tag === "engine_error" && e.class._tag === "wall"
+                ? whyOfAnswers([e.class.reason])
+                : "unknown",
             tried: [],
           };
           yield* switchWho(step, who, at, { ...switchedFor, ...refusedNow });
@@ -6306,8 +6321,20 @@ export const makeSites = Effect.fn(function* (deps: {
         const signedOutOnly =
           own && a.identity === "anonymous" && !who.switched && takesSignIn(site);
         const understood = (
-          how: "answered" | "nothing",
+          how: "preview" | "answered" | "nothing",
         ): { readonly _tag: "failed"; readonly failure: Failed } => {
+          if (how === "preview")
+            return {
+              _tag: "failed",
+              failure: {
+                code: "preview_only",
+                params: {
+                  site,
+                  signedIn:
+                    a.identity === "signed_in" || turns.some((t) => t.identity === "signed_in"),
+                },
+              },
+            };
           const said = mine.findLast((t) => t.answer === "answered")?.said;
           return {
             _tag: "failed",
@@ -6365,7 +6392,8 @@ export const makeSites = Effect.fn(function* (deps: {
                   : { orFails: without.failure }),
             });
           case "failed":
-            if (end.on === "answered" || end.on === "nothing") return understood(end.on);
+            if (end.on === "preview" || end.on === "answered" || end.on === "nothing")
+              return understood(end.on);
             if (end.on === "off" && waiting !== undefined)
               return yield* waits(waiting, "signed_in");
             if (end.on === "refusal" && waiting !== undefined && (yield* connectionAlone))

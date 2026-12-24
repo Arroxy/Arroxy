@@ -291,6 +291,7 @@ export const TryAnswer = enumOf("TryAnswer", {
   members: "The site told the downloader that this is for members",
   premium: "The site told the downloader that this is for Premium members",
   private: "The site told the downloader that this is private",
+  preview: "The site gave the downloader only a preview",
 });
 // Why a step goes on signed in, and a sign-in is waited for: the site said
 // so (`sign_in`, `age`, `members`, `premium`, `private`), every downloader had its turn
@@ -569,6 +570,10 @@ export const failures = {
     ...siteReason,
     ...triedMaybe,
   }),
+  // The site gave only a short piece of the item, as SoundCloud does of a Go+
+  // track, and no identity left got it whole.  Never downloaded: a preview
+  // kept as the item would read as finished, and as had already.
+  preview_only: fl("sign_in", "{site} gave only a preview of this", siteReason),
   // The tool's file keeps disappearing right after it is installed, as
   // antivirus quarantine does.
   tool_blocked: fl("tool", toolBlocked.message, toolBlocked.params),

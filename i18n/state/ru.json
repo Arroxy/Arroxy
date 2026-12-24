@@ -1060,7 +1060,7 @@
       "back": "No subscriptions are left; Arroxy still starts when you log in"
     },
     "notice.usage_reports_unanswered": {
-      "hash": "8be03c66e6c97820",
+      "hash": "3432a119e38139cd",
       "meaning": "30715edb350afa73",
       "terms": {
         "download": "загрузка",
@@ -1090,7 +1090,7 @@
       "meaning": "015a1b702591fe0c"
     },
     "notice.usage_reports_on": {
-      "hash": "db4fa3431a7557ff",
+      "hash": "30912181cabe1686",
       "meaning": "713068c530c09638",
       "terms": {
         "download": "загрузка",
@@ -7544,7 +7544,7 @@
       "back": "Send anonymous usage reports"
     },
     "setting.usage_reportsHint": {
-      "hash": "1293bc3c731fcd60",
+      "hash": "41e584068c3fcde1",
       "meaning": "d38234e30bb4fe70",
       "terms": {
         "download": "загрузка",
@@ -13375,6 +13375,30 @@
       "meaning": "b925b8059747fee9",
       "review": "ok",
       "back": "Exactly at the set time (slower)"
+    },
+    "failure.preview_only": {
+      "hash": "f4ed71ccf321c32b",
+      "meaning": "2749ea84f9c849cc",
+      "review": "ok",
+      "back": "{site} provided only a sample excerpt."
+    },
+    "failure_help.preview_only": {
+      "hash": "4c2005fc68a3f2cd",
+      "meaning": "a111a23d0a6daf00",
+      "terms": {
+        "retry": "повторить",
+        "account": "аккаунт"
+      },
+      "review": "ok",
+      "back": "{signedIn, select, true {Only a sample excerpt is available to the account you logged in to. Log in to a different account, then click Retry.} other {The full version is available only to paid subscribers. If you have a paid subscription, log in to the account it belongs to, then click Retry.}}",
+      "notes": "Use «В аккаунте, в который вы вошли, доступен только ознакомительный фрагмент» for a more natural first sentence."
+    },
+    "tried.preview": {
+      "hash": "ed02bfdaa8052841",
+      "meaning": "a417c9c0a3ce380f",
+      "review": "ok",
+      "back": "{identity, select, signed_in {With sign-in: {engine} received only a sample excerpt from {site}.} other {Without sign-in: {engine} received only a sample excerpt from {site}.}}",
+      "notes": "Use «После входа» and «Без входа» for more natural status labels."
     }
   },
   "renderer": {
@@ -14502,20 +14526,6 @@
       "review": "ok",
       "back": "Arroxy sends its version, your system and language, and information on how and when Arroxy was installed, how often downloads succeeded from each site and whether you were signed in there, and how preparing Arroxy's tools went. It also sends only the names of the features used, including the command",
       "notes": "Use «и помогают быстрее их исправить» to attach the faster fixes directly to the reports."
-    },
-    "firstStart.allowReports": {
-      "hash": "149bb4286e0af624",
-      "meaning": "cf6061d65752f0ba",
-      "terms": {
-        "usage reports": "отчёты об использовании"
-      },
-      "review": "ok",
-      "back": "Allow usage reports"
-    },
-    "firstStart.declineReports": {
-      "hash": "358acdac0382b1e3",
-      "review": "ok",
-      "meaning": "689867ababbbdd1d"
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",
@@ -23083,7 +23093,7 @@
       "meaning": "25c065c361d54b6f"
     },
     "coming.stage.soon": {
-      "hash": "8d1a6f287c5de2e5",
+      "hash": "bf35a4a2209313e2",
       "review": "ok",
       "meaning": "350fccdc964d341b"
     },
@@ -23674,7 +23684,7 @@
       "meaning": "765e189f3e935300"
     },
     "picker.kHz": {
-      "hash": "c323ba9d1c9debfb",
+      "hash": "d0ca49cfb5f6a7b3",
       "review": "ok",
       "meaning": "f99abd316e776504"
     },
@@ -28562,7 +28572,7 @@
     }
   },
   "models": {
-    "review": "codex",
+    "review": "gpt-6.2-sol",
     "translate": "default"
   },
   "glossary": {

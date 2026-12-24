@@ -253,6 +253,7 @@
     "drm": "{site} udostępnia to tylko z ochroną przed kopiowaniem, więc Arroxy nie może tego pobrać",
     "streamed_only": "{site} wysyła ten element tylko w formie, której silnik pobierania nie umie jeszcze odczytać; spróbuj ponownie później",
     "gone_or_closed": "Witryna {site} tego nie pokazuje: być może materiał został usunięty lub jest zablokowany dla tej sieci",
+    "preview_only": "Witryna {site} udostępniła tylko krótki fragment",
     "password_needed": "Właściciel zabezpieczył to hasłem, którego Arroxy na razie nie może wprowadzić",
     "token_sign_in_not_supported_yet": "Logowanie do {site} nie jest obsługiwane w tej wersji: nie przyjmuje plików cookie, którymi loguje się Arroxy",
     "reddit_list_refused": "Reddit nie pokazuje tej listy, nawet po zalogowaniu. Listy Top i Best działają",
@@ -894,6 +895,7 @@
     "server_error": "„Spróbuj teraz” nie zadziałało: witryna {site} zwróciła błąd"
   },
   "failure_help": {
+    "preview_only": "{signedIn, select, true {Konto, na które się logujesz, daje dostęp tylko do krótkiego fragmentu. Zaloguj się na inne konto, a potem wybierz „Ponów”.} other {Pełna wersja jest dostępna dla osób z płatną subskrypcją. Jeśli masz taką subskrypcję, zaloguj się na powiązane z nią konto, a potem wybierz „Ponów”.}}",
     "not_read": "Strona mogła się zmienić. Arroxy otrzymuje nowsze silniki pobierania, gdy tylko się pojawiają."
   },
   "tried": {
@@ -916,6 +918,7 @@
     "age": "{identity, select, signed_in {Po zalogowaniu {engine} otrzymał od {site} informację, że to treść z ograniczeniem wiekowym.} other {Bez logowania {engine} otrzymał od {site} informację, że to treść z ograniczeniem wiekowym.}}",
     "members": "{identity, select, signed_in {Po zalogowaniu {engine} otrzymał od {site} informację, że to tylko dla kont dopuszczonych przez właściciela.} other {Bez logowania {engine} otrzymał od {site} informację, że to tylko dla kont dopuszczonych przez właściciela.}}",
     "premium": "{identity, select, signed_in {Po zalogowaniu {engine} otrzymał od {site} informację, że to tylko dla użytkowników Premium.} other {Bez logowania {engine} otrzymał od {site} informację, że to tylko dla użytkowników Premium.}}",
+    "preview": "{identity, select, signed_in {Po zalogowaniu {engine} otrzymał od {site} tylko krótki fragment.} other {Bez logowania {engine} otrzymał od {site} tylko krótki fragment.}}",
     "private": "{identity, select, signed_in {Po zalogowaniu {engine} otrzymał od {site} informację, że to tylko dla kont dopuszczonych przez właściciela.} other {Bez logowania {engine} otrzymał od {site} informację, że to tylko dla kont dopuszczonych przez właściciela.}}"
   },
   "failure_said": "{tool} zgłasza: „{said}”",

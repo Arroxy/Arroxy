@@ -1131,7 +1131,7 @@
       "back": "No subscriptions remain. Arroxy will still start at login."
     },
     "notice.usage_reports_unanswered": {
-      "hash": "8be03c66e6c97820",
+      "hash": "3432a119e38139cd",
       "meaning": "30715edb350afa73",
       "terms": {
         "download": "下載",
@@ -1166,7 +1166,7 @@
       "polished": true
     },
     "notice.usage_reports_on": {
-      "hash": "db4fa3431a7557ff",
+      "hash": "30912181cabe1686",
       "meaning": "713068c530c09638",
       "terms": {
         "download": "下載",
@@ -8888,7 +8888,7 @@
       "back": "Send anonymous usage reports."
     },
     "setting.usage_reportsHint": {
-      "hash": "1293bc3c731fcd60",
+      "hash": "41e584068c3fcde1",
       "meaning": "d38234e30bb4fe70",
       "terms": {
         "download": "下載",
@@ -14302,6 +14302,29 @@
       "meaning": "b925b8059747fee9",
       "review": "ok",
       "back": "Cut at the exact time points (slower)"
+    },
+    "failure.preview_only": {
+      "hash": "f4ed71ccf321c32b",
+      "meaning": "2749ea84f9c849cc",
+      "review": "ok",
+      "back": "{site} provided only a preview clip of this content."
+    },
+    "failure_help.preview_only": {
+      "hash": "4c2005fc68a3f2cd",
+      "meaning": "a111a23d0a6daf00",
+      "terms": {
+        "retry": "重試",
+        "account": "帳戶"
+      },
+      "review": "ok",
+      "back": "{signedIn, select, true {The account you're signed in with can only get the preview clip. Please sign in with another account and then click Retry.} other {The full version is available only to paid members. If you're a member, please sign in with that account and then click Retry.}}"
+    },
+    "tried.preview": {
+      "hash": "ed02bfdaa8052841",
+      "meaning": "a417c9c0a3ce380f",
+      "review": "ok",
+      "back": "{identity, select, signed_in {While signed in, {site} provided {engine} with only a preview clip.} other {While not signed in, {site} provided {engine} with only a preview clip.}}",
+      "notes": "Use 「已登入：」 and 「未登入：」 as compact status labels."
     }
   },
   "renderer": {
@@ -15708,21 +15731,6 @@
       "review": "ok",
       "back": "Arroxy sends its version, the installation method and time, your system and language, how often downloads succeeded on each site and whether you were logged into that site at the time, and the results of preparing its tools. It sends only the names of the features you used, including the command lin",
       "notes": "Use 「工具準備得如何」 for a more natural description of how tool setup went."
-    },
-    "firstStart.allowReports": {
-      "hash": "149bb4286e0af624",
-      "meaning": "cf6061d65752f0ba",
-      "terms": {
-        "usage reports": "使用情況報告"
-      },
-      "review": "ok",
-      "back": "Allow sending usage reports"
-    },
-    "firstStart.declineReports": {
-      "hash": "358acdac0382b1e3",
-      "meaning": "689867ababbbdd1d",
-      "review": "ok",
-      "back": "Don't allow"
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",
@@ -25078,7 +25086,7 @@
       "back": "Mono"
     },
     "picker.kHz": {
-      "hash": "c323ba9d1c9debfb",
+      "hash": "d0ca49cfb5f6a7b3",
       "meaning": "f99abd316e776504",
       "review": "ok",
       "back": "{n} kHz"
@@ -26127,7 +26135,7 @@
       "polished": true
     },
     "coming.stage.soon": {
-      "hash": "8d1a6f287c5de2e5",
+      "hash": "bf35a4a2209313e2",
       "meaning": "350fccdc964d341b",
       "review": "ok",
       "back": "Near term"
@@ -30371,7 +30379,7 @@
     }
   },
   "models": {
-    "review": "codex",
+    "review": "gpt-6.2-sol",
     "translate": "default"
   },
   "glossary": {

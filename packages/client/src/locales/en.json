@@ -254,6 +254,7 @@
     "drm": "{site} serves this only with copy protection, which Arroxy can't download",
     "streamed_only": "{site} sent this item only in a form the downloader can't read yet; try again later",
     "gone_or_closed": "{site} won't show this: it may be removed, or closed to this network",
+    "preview_only": "{site} gave only a preview of this",
     "password_needed": "Its owner protected this with a password, which Arroxy can't enter yet",
     "token_sign_in_not_supported_yet": "{site} sign-in isn't supported in this release: it doesn't take the cookies Arroxy signs in with",
     "reddit_list_refused": "Reddit won't show this list, even signed in. Its Top and Best lists work",
@@ -901,6 +902,7 @@
     "server_error": "Try now didn't get through: {site} answered with an error"
   },
   "failure_help": {
+    "preview_only": "{signedIn, select, true {The account you're signed in with gets only the preview. Sign in with another account, then press Retry.} other {The full version is for paying members. If you have a membership, sign in with that account, then press Retry.}}",
     "not_read": "The page may have changed. Arroxy gets newer downloaders as they come out."
   },
   "tried": {
@@ -923,6 +925,7 @@
     "age": "{identity, select, signed_in {Signed in, {engine} was told by {site} that this is age-restricted.} other {Not signed in, {engine} was told by {site} that this is age-restricted.}}",
     "members": "{identity, select, signed_in {Signed in, {engine} was told by {site} that this is for accounts its owner lets in.} other {Not signed in, {engine} was told by {site} that this is for accounts its owner lets in.}}",
     "premium": "{identity, select, signed_in {Signed in, {engine} was told by {site} that this is for Premium members.} other {Not signed in, {engine} was told by {site} that this is for Premium members.}}",
+    "preview": "{identity, select, signed_in {Signed in, {engine} was given only a preview by {site}.} other {Not signed in, {engine} was given only a preview by {site}.}}",
     "private": "{identity, select, signed_in {Signed in, {engine} was told by {site} that this is for accounts its owner lets in.} other {Not signed in, {engine} was told by {site} that this is for accounts its owner lets in.}}"
   },
   "failure_said": "{tool} said: “{said}”",

@@ -253,6 +253,7 @@
     "drm": "{site} solo ofrece esto con protección anticopia, así que Arroxy no puede descargarlo",
     "streamed_only": "{site} envió este elemento solo de una forma que el descargador aún no puede leer; vuelve a intentarlo más tarde",
     "gone_or_closed": "{site} no muestra esto: puede que se haya eliminado o que esté bloqueado para esta red",
+    "preview_only": "{site} solo ofreció una vista previa de esto",
     "password_needed": "El propietario protegió esto con una contraseña, y Arroxy todavía no puede ingresarla",
     "token_sign_in_not_supported_yet": "El inicio de sesión de {site} no es compatible con esta versión: no acepta las cookies con las que Arroxy inicia sesión",
     "reddit_list_refused": "Reddit no muestra esta lista, ni siquiera con la sesión iniciada. Sus listas Top y Best funcionan",
@@ -894,6 +895,7 @@
     "server_error": "«Intentar ahora» no tuvo éxito: {site} respondió con un error"
   },
   "failure_help": {
+    "preview_only": "{signedIn, select, true {La cuenta con la que iniciaste sesión solo recibe la vista previa. Inicia sesión con otra cuenta y luego haz clic en Reintentar.} other {La versión completa es para miembros de pago. Si tienes una membresía, inicia sesión con esa cuenta y luego haz clic en Reintentar.}}",
     "not_read": "Puede que la página haya cambiado. Arroxy recibe versiones más recientes de sus descargadores a medida que salen."
   },
   "tried": {
@@ -916,6 +918,7 @@
     "age": "{identity, select, signed_in {Con la sesión iniciada, {engine} recibió de {site} el aviso de que esto tiene restricción de edad.} other {Sin sesión iniciada, {engine} recibió de {site} el aviso de que esto tiene restricción de edad.}}",
     "members": "{identity, select, signed_in {Con la sesión iniciada, {engine} recibió de {site} el aviso de que esto es solo para las cuentas que su propietario admite.} other {Sin sesión iniciada, {engine} recibió de {site} el aviso de que esto es solo para las cuentas que su propietario admite.}}",
     "premium": "{identity, select, signed_in {Con la sesión iniciada, {engine} recibió de {site} el aviso de que esto es solo para miembros Premium.} other {Sin sesión iniciada, {engine} recibió de {site} el aviso de que esto es solo para miembros Premium.}}",
+    "preview": "{identity, select, signed_in {Con la sesión iniciada, {engine} recibió de {site} solo una vista previa.} other {Sin iniciar sesión, {engine} recibió de {site} solo una vista previa.}}",
     "private": "{identity, select, signed_in {Con la sesión iniciada, {engine} recibió de {site} el aviso de que esto es solo para las cuentas que su propietario admite.} other {Sin sesión iniciada, {engine} recibió de {site} el aviso de que esto es solo para las cuentas que su propietario admite.}}"
   },
   "failure_said": "Mensaje de {tool}: «{said}»",

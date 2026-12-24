@@ -2461,8 +2461,13 @@ it.effect.each([
     extra: { signedIn: true },
     fixes: ["get_access", "sign_in_other_account", ...elsewhere],
   },
+  {
+    code: "preview_only",
+    extra: { signedIn: true },
+    fixes: ["sign_in_other_account", ...elsewhere],
+  },
 ] as const)(
-  "a task an older core failed $code still reads with its sign-in fixes, and its Retry runs it again",
+  "a task failed $code with an account tried, as an older core failed some too, reads with its sign-in fixes, and its Retry runs it again",
   ({ code, extra, fixes }) =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -2486,7 +2491,7 @@ it.effect.each([
 );
 
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
-it.effect.each(["site_answered", "nothing_signed_out"] as const)(
+it.effect.each(["site_answered", "nothing_signed_out", "preview_only"] as const)(
   "a task failed %s, which no account tried, offers a sign-in where the site's comes from, and turning it on while it is Off",
   (code) =>
     Effect.gen(function* () {
@@ -2494,7 +2499,11 @@ it.effect.each(["site_answered", "nothing_signed_out"] as const)(
       const { id } = yield* h.add();
       yield* h.probe(separate);
       const f = yield* Queue.take(h.fetches);
-      const params = { site: "fake", ...(code === "site_answered" ? { signIn: true } : {}) };
+      const params = {
+        site: "fake",
+        ...(code === "site_answered" ? { signIn: true } : {}),
+        ...(code === "preview_only" ? { signedIn: false } : {}),
+      };
       yield* f.end({ _tag: "failed", failure: { code, params } } as never);
       yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
       const failure = Effect.map(h.record(id), (r) => r["state"]["failure"] as Rec);
@@ -2506,6 +2515,32 @@ it.effect.each(["site_answered", "nothing_signed_out"] as const)(
       expect(shown["actions"][0]["params"]["source"]).toEqual({ _tag: "browser" });
       yield* mode("off");
       expect(codesOf(yield* failure)).toEqual(["turn_on_sign_in"]);
+    }),
+);
+
+it.effect(
+  "songs of a playlist their site gave only a preview of are one group, which offers one sign-in and one Retry for all",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      for (const item of ["a", "b"]) {
+        const { id } = yield* h.add();
+        yield* h.probe(separate, "fake", item);
+        yield* (yield* Queue.take(h.fetches)).end({
+          _tag: "failed",
+          failure: { code: "preview_only", params: { site: "fake", signedIn: false } },
+        });
+        yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+      }
+      yield* h.call("edit", {
+        batch: [{ ref: { _tag: "signin", site: "fake" }, patch: { mode: "browser" } }],
+      });
+      const { actions } = yield* h.tasks.setActions({
+        trouble: [{ of: "failure", code: "preview_only", about: "fake" }],
+      });
+      const offered = (code: string) => actions.filter((a: Rec) => a["code"] === code);
+      expect(offered("sign_in")).toHaveLength(1);
+      expect(offered("retry")).toMatchObject([{ reach: { count: 2 } }]);
     }),
 );
 

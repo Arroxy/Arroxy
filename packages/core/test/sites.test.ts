@@ -3564,7 +3564,10 @@ const toolSetup = Effect.gen(function* () {
   // The task's probe a minute on, past the site's spacing.
   const offered = (
     task: string,
-    { link = at(task), ...x }: { readonly tryAt?: number; readonly link?: string } = {},
+    {
+      link = at(task),
+      ...x
+    }: { readonly tryAt?: number; readonly link?: string; readonly fromList?: true } = {},
   ) => Effect.andThen(TestClock.adjust("1 minute"), h.probe(task, link, x));
   // Its probe goes out signed out: gallery-dl doesn't read the link, which
   // says nothing of the page, and yt-dlp answers `end`.
@@ -3785,6 +3788,34 @@ it.effect(
         failure: { code: "site_answered", params: { said: "Members of the channel only" } },
       });
       expect(e).not.toMatchObject({ failure: { params: { signIn: true } } });
+    }),
+);
+
+// Bug: SoundCloud's 30 seconds of a Go+ track downloaded as the track, and
+// read as finished.
+it.effect(
+  "an item the site gives only a preview of ends at once, offering a sign-in; with a working one it goes once more with the account, one a list added too, and ends the same where the account gets no more",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      const preview = { error: failing({ _tag: "wall", reason: "preview" }) } as const;
+      const ends = (signedIn: boolean) => ({
+        e: {
+          _tag: "failed",
+          failure: { code: "preview_only", params: { site: "example.org", signedIn } },
+        },
+      });
+      expect(yield* h.tries("a", preview)).toMatchObject(ends(false));
+      yield* signedInAt(h, "example.org");
+      h.signInSettings.use = "needed";
+      for (const [task, x] of [
+        ["b", {}],
+        ["c", { fromList: true }],
+      ] as const) {
+        yield* h.tries(task, preview, x);
+        expect(yield* h.offered(task, x)).toEqual({ _tag: "started" });
+        expect(yield* h.answers(preview, true)).toMatchObject(ends(true));
+      }
     }),
 );
 

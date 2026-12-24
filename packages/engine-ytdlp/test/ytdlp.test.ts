@@ -3410,6 +3410,70 @@ describe("browser read", () => {
   );
 });
 
+// Captured: what yt-dlp 2026.12.12 gave for a public Go+ track, signed out
+// (`-J`, 2026-12-24), its links left out, which yt-dlp then downloaded with no
+// warning.  The whole format and Bilibili's lines are hand-written from
+// soundcloud.py and bilibili.py.
+it.effect(
+  "an item the site gives only a preview of is refused as one, by SoundCloud's formats or Bilibili's warnings, as a list's item and as a pasted link, one with whole formats beside a preview offers those alone, and a preview picked before is looked up again",
+  () =>
+    Effect.gen(function* () {
+      const format = (format_id: string, protocol: string) => ({
+        format_id,
+        ext: "mp3",
+        acodec: "mp3",
+        vcodec: "none",
+        protocol,
+        abr: 128,
+        preference: format_id.endsWith("preview") ? -10 : null,
+        quality: -1,
+        url: "https://example.org/a.mp3",
+      });
+      const previews = [
+        format("hls_mp3_0_1_preview", "m3u8_native"),
+        format("http_mp3_0_1_preview", "http"),
+      ];
+      const track = {
+        id: "315137496",
+        title: "HUMBLE.",
+        duration: 30,
+        extractor: "soundcloud",
+        extractor_key: "Soundcloud",
+        formats: previews,
+      };
+      const ways = [{ own: "315137496" }, { walk: { filters: [] } }];
+      const probed = (
+        info: object,
+        way: (typeof ways)[number],
+        stderr: ReadonlyArray<string> = [],
+      ) => Effect.map(probeWith({ stdout: [JSON.stringify(info)], stderr }, way), (r) => r.result);
+      const refused = { code: "preview_only", class: { _tag: "wall", reason: "preview" } };
+      const whole = { ...track, formats: [...previews, format("http_mp3_1_0", "http")] };
+      const bilibili = { ...whole, extractor: "BiliBili", formats: [format("30280", "https")] };
+      for (const way of ways) {
+        expect(errorOf(yield* probed(track, way))).toMatchObject(refused);
+        const offered = yield* probed(whole, way);
+        expect(
+          offered._tag === "Success" && offered.value._tag === "probed"
+            ? offered.value.probed.offer.formats.map((f) => f.id)
+            : offered,
+        ).toEqual(["http_mp3_1_0"]);
+        for (const said of [
+          "WARNING: [BiliBili] 315137496: This is a supporter-only video, only the preview will be extracted: 充电. Use --cookies-from-browser or --cookies for the authentication.",
+          "WARNING: [BiliBiliBangumi] Only preview format is available, you have to become a premium member to access full video. Use --cookies-from-browser or --cookies for the authentication.",
+        ])
+          expect(errorOf(yield* probed(bilibili, way, [said]))).toMatchObject(refused);
+      }
+      const { result } = yield* fetchWith(
+        "/data/downloads",
+        [],
+        [{ format: "http_mp3_0_1_preview", parts: ["audio"] }],
+        { info: track },
+      );
+      expect(errorOf(result)).toMatchObject({ class: { _tag: "reprobe" } });
+    }),
+);
+
 // What yt-dlp's own words say a signed-in account would get beyond the
 // offer, or that a site proof it had none for left out of it: the lines are those of yt-dlp 2026.11.23's extractors (youtube/_video.py,
 // soundcloud.py, bilibili.py), hand-written from their source.

@@ -253,6 +253,7 @@
     "drm": "{site} biedt dit alleen met kopieerbeveiliging aan, dus Arroxy kan het niet downloaden",
     "streamed_only": "{site} heeft dit item alleen in een vorm aangeleverd die de downloader nog niet kan lezen. Probeer het later opnieuw",
     "gone_or_closed": "{site} toont dit niet: misschien is het verwijderd of afgesloten voor dit netwerk",
+    "preview_only": "{site} gaf hiervan alleen een fragment",
     "password_needed": "De eigenaar heeft dit beveiligd met een wachtwoord, dat Arroxy nog niet kan invoeren",
     "token_sign_in_not_supported_yet": "Aanmelden bij {site} wordt in deze versie niet ondersteund: de site accepteert de cookies niet waarmee Arroxy zich aanmeldt",
     "reddit_list_refused": "Reddit toont deze lijst niet, ook niet als je bent aangemeld. De lijsten Top en Best werken wel",
@@ -894,6 +895,7 @@
     "server_error": "“Nu proberen” kwam er niet door: {site} gaf een foutmelding"
   },
   "failure_help": {
+    "preview_only": "{signedIn, select, true {Het account waarmee je bent aangemeld, krijgt alleen het fragment. Meld je aan met een ander account en druk daarna op “Opnieuw proberen”.} other {De volledige versie is voor betalende leden. Heb je een lidmaatschap, meld je dan aan met dat account en druk daarna op “Opnieuw proberen”.}}",
     "not_read": "De pagina is misschien gewijzigd. Arroxy krijgt nieuwere downloaders zodra ze verschijnen."
   },
   "tried": {
@@ -916,6 +918,7 @@
     "age": "{identity, select, signed_in {Aangemeld: {site} meldde {engine} dat dit een leeftijdsgrens heeft.} other {Niet aangemeld: {site} meldde {engine} dat dit een leeftijdsgrens heeft.}}",
     "members": "{identity, select, signed_in {Aangemeld: {site} meldde {engine} dat dit voor accounts is die de eigenaar toelaat.} other {Niet aangemeld: {site} meldde {engine} dat dit voor accounts is die de eigenaar toelaat.}}",
     "premium": "{identity, select, signed_in {Aangemeld: {site} meldde {engine} dat dit voor Premium-leden is.} other {Niet aangemeld: {site} meldde {engine} dat dit voor Premium-leden is.}}",
+    "preview": "{identity, select, signed_in {Aangemeld: {engine} kreeg van {site} alleen een fragment.} other {Niet aangemeld: {engine} kreeg van {site} alleen een fragment.}}",
     "private": "{identity, select, signed_in {Aangemeld: {site} meldde {engine} dat dit voor accounts is die de eigenaar toelaat.} other {Niet aangemeld: {site} meldde {engine} dat dit voor accounts is die de eigenaar toelaat.}}"
   },
   "failure_said": "{tool} meldde: ‘{said}’",

@@ -936,7 +936,7 @@
       "back": "There are no subscriptions left. Arroxy still starts at login"
     },
     "notice.usage_reports_unanswered": {
-      "hash": "8be03c66e6c97820",
+      "hash": "3432a119e38139cd",
       "meaning": "30715edb350afa73",
       "terms": {
         "download": "다운로드",
@@ -967,7 +967,7 @@
       "back": "Do you like Arroxy? Clicking Star on GitHub helps others find Arroxy."
     },
     "notice.usage_reports_on": {
-      "hash": "db4fa3431a7557ff",
+      "hash": "30912181cabe1686",
       "meaning": "713068c530c09638",
       "terms": {
         "download": "다운로드",
@@ -7241,7 +7241,7 @@
       "back": "Send anonymous usage reports"
     },
     "setting.usage_reportsHint": {
-      "hash": "1293bc3c731fcd60",
+      "hash": "41e584068c3fcde1",
       "meaning": "d38234e30bb4fe70",
       "terms": {
         "download": "다운로드",
@@ -13129,6 +13129,29 @@
       "meaning": "b925b8059747fee9",
       "review": "ok",
       "back": "Cut at the exact times (slow)"
+    },
+    "failure.preview_only": {
+      "hash": "f4ed71ccf321c32b",
+      "meaning": "2749ea84f9c849cc",
+      "review": "ok",
+      "back": "{site} provided only a preview of this content"
+    },
+    "failure_help.preview_only": {
+      "hash": "4c2005fc68a3f2cd",
+      "meaning": "a111a23d0a6daf00",
+      "terms": {
+        "retry": "다시 시도",
+        "account": "계정"
+      },
+      "review": "ok",
+      "back": "{signedIn, select, true {The account used to sign in is offered only the preview. Log in with a different account and then press “Retry”.} other {The full version is for paid members. If you have a membership, log in with the corresponding account and then press “Retry”.}}"
+    },
+    "tried.preview": {
+      "hash": "ed02bfdaa8052841",
+      "meaning": "a417c9c0a3ce380f",
+      "review": "ok",
+      "back": "{identity, select, signed_in {When the attempt was made while logged in, {site} provided {engine} with just a preview.} other {When the attempt was made without logging in, {site} provided {engine} with just a preview.}}",
+      "notes": "Use «로그인 상태에서» and «로그인하지 않은 상태에서» for a more concise status line."
     }
   },
   "renderer": {
@@ -14132,20 +14155,6 @@
       },
       "review": "ok",
       "back": "Arroxy sends its own version, the installation method and time, the user's system and language, download success frequency and login status by site, and the results of preparing the tools. It sends only the names of the features used, including the command line and AI agent apps, and the settings ch"
-    },
-    "firstStart.allowReports": {
-      "hash": "149bb4286e0af624",
-      "meaning": "cf6061d65752f0ba",
-      "terms": {
-        "usage reports": "사용 현황 보고"
-      },
-      "review": "ok",
-      "back": "Allow usage reports"
-    },
-    "firstStart.declineReports": {
-      "hash": "358acdac0382b1e3",
-      "review": "ok",
-      "meaning": "689867ababbbdd1d"
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",
@@ -21668,7 +21677,7 @@
       "meaning": "43a12a5605c838bd"
     },
     "picker.kHz": {
-      "hash": "c323ba9d1c9debfb",
+      "hash": "d0ca49cfb5f6a7b3",
       "review": "ok",
       "meaning": "f99abd316e776504"
     },
@@ -22602,7 +22611,7 @@
       "meaning": "25c065c361d54b6f"
     },
     "coming.stage.soon": {
-      "hash": "8d1a6f287c5de2e5",
+      "hash": "bf35a4a2209313e2",
       "review": "ok",
       "meaning": "350fccdc964d341b"
     },
@@ -28214,7 +28223,7 @@
     }
   },
   "models": {
-    "review": "codex",
+    "review": "gpt-6.2-sol",
     "translate": "default"
   },
   "glossary": {

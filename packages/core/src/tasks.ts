@@ -10420,6 +10420,7 @@ export const makeTasks = (
   // that left it out, is that task's alone.
   const setFixable: ReadonlySet<string> = new Set([
     "sign_in",
+    "preview_only",
     "page_unread",
     "turned_away",
     "blocked",
@@ -14361,6 +14362,10 @@ export const makeTasks = (
     members_only: (p, t, _plan, off, src, offers) => siteReasonFixes(p, t, off, src, offers),
     site_answered: (p, ...rest) => (p["signIn"] === true ? signInHere(p, ...rest) : []),
     nothing_signed_out: signInHere,
+    preview_only: (p, t, plan, off, src, offers) =>
+      off || p["signedIn"] !== true
+        ? signInHere(p, t, plan, off, src, offers)
+        : [signInAction("sign_in_other_account", p, src), ...offers(String(p["site"]))],
   } satisfies { readonly [code in keyof typeof failures]?: Fixes };
   const signInFailures: ReadonlySet<string> = new Set(Object.keys(signInFailureFixes));
   const failureFixes: { readonly [code in keyof typeof failures]: Fixes } = {

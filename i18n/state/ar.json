@@ -861,7 +861,7 @@
       "polished": true
     },
     "notice.usage_reports_unanswered": {
-      "hash": "8be03c66e6c97820",
+      "hash": "3432a119e38139cd",
       "meaning": "30715edb350afa73",
       "terms": {
         "download": "تنزيل",
@@ -888,7 +888,7 @@
       "meaning": "015a1b702591fe0c"
     },
     "notice.usage_reports_on": {
-      "hash": "db4fa3431a7557ff",
+      "hash": "30912181cabe1686",
       "meaning": "713068c530c09638",
       "terms": {
         "download": "تنزيل",
@@ -6332,7 +6332,7 @@
       "back": "Send anonymous usage reports"
     },
     "setting.usage_reportsHint": {
-      "hash": "1293bc3c731fcd60",
+      "hash": "41e584068c3fcde1",
       "meaning": "d38234e30bb4fe70",
       "terms": {
         "download": "تنزيل",
@@ -11979,6 +11979,29 @@
       "meaning": "b925b8059747fee9",
       "review": "ok",
       "back": "At exactly the specified times (slower)"
+    },
+    "failure.preview_only": {
+      "hash": "f4ed71ccf321c32b",
+      "meaning": "2749ea84f9c849cc",
+      "review": "ok",
+      "back": "{site} supplied nothing but a preview of this content"
+    },
+    "failure_help.preview_only": {
+      "hash": "4c2005fc68a3f2cd",
+      "meaning": "a111a23d0a6daf00",
+      "terms": {
+        "retry": "إعادة المحاولة",
+        "account": "حساب"
+      },
+      "review": "ok",
+      "back": "{signedIn, select, true {The account used to log in receives nothing but the preview. Please log in using a different account, then press “Retry”.} other {The full version is reserved for people with paid memberships. If you have a membership, please log in with its account, then press “Retry”.}}",
+      "notes": "Use «لا تتوفر سوى المعاينة عند تسجيل الدخول بهذا الحساب» for a smoother opening."
+    },
+    "tried.preview": {
+      "hash": "ed02bfdaa8052841",
+      "meaning": "a417c9c0a3ce380f",
+      "review": "ok",
+      "back": "{identity, select, signed_in {With a login, {site} supplied the tool {engine} with nothing but a preview.} other {Without a login, {site} supplied the tool {engine} with nothing but a preview.}}"
     }
   },
   "renderer": {
@@ -19665,7 +19688,7 @@
       "meaning": "25c065c361d54b6f"
     },
     "coming.stage.soon": {
-      "hash": "8d1a6f287c5de2e5",
+      "hash": "bf35a4a2209313e2",
       "review": "ok",
       "meaning": "350fccdc964d341b"
     },
@@ -20499,20 +20522,6 @@
       "review": "ok",
       "back": "Arroxy sends its version, how it was installed and when, your system and language, information about how often downloads succeeded on each site and whether you had signed in there, and how setting up Arroxy's tools went. As for the features you used, including the command line and AI agent apps, and"
     },
-    "firstStart.allowReports": {
-      "hash": "149bb4286e0af624",
-      "meaning": "cf6061d65752f0ba",
-      "terms": {
-        "usage reports": "تقارير الاستخدام"
-      },
-      "review": "ok",
-      "back": "Allow usage reports"
-    },
-    "firstStart.declineReports": {
-      "hash": "358acdac0382b1e3",
-      "review": "ok",
-      "meaning": "689867ababbbdd1d"
-    },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",
       "review": "ok",
@@ -20604,7 +20613,7 @@
       "meaning": "e11812209c1743d0"
     },
     "picker.kHz": {
-      "hash": "c323ba9d1c9debfb",
+      "hash": "d0ca49cfb5f6a7b3",
       "meaning": "f99abd316e776504",
       "review": "ok",
       "back": "{n} kHz",
@@ -25557,7 +25566,7 @@
     }
   },
   "models": {
-    "review": "codex",
+    "review": "gpt-6.2-sol",
     "translate": "default"
   },
   "glossary": {

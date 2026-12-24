@@ -958,7 +958,7 @@
       "refused": "writes «bij het aanmelden» for \"login\": use the glossary's «inloggen», in the form the sentence needs"
     },
     "notice.usage_reports_unanswered": {
-      "hash": "8be03c66e6c97820",
+      "hash": "3432a119e38139cd",
       "meaning": "30715edb350afa73",
       "terms": {
         "download": "download",
@@ -988,7 +988,7 @@
       "meaning": "015a1b702591fe0c"
     },
     "notice.usage_reports_on": {
-      "hash": "db4fa3431a7557ff",
+      "hash": "30912181cabe1686",
       "meaning": "713068c530c09638",
       "terms": {
         "download": "download",
@@ -7394,7 +7394,7 @@
       "back": "Send anonymous usage reports"
     },
     "setting.usage_reportsHint": {
-      "hash": "1293bc3c731fcd60",
+      "hash": "41e584068c3fcde1",
       "meaning": "d38234e30bb4fe70",
       "terms": {
         "download": "download",
@@ -13346,6 +13346,28 @@
       "meaning": "b925b8059747fee9",
       "review": "ok",
       "back": "At the exact times (slower)"
+    },
+    "failure.preview_only": {
+      "hash": "f4ed71ccf321c32b",
+      "meaning": "2749ea84f9c849cc",
+      "review": "ok",
+      "back": "{site} gave only an excerpt of this."
+    },
+    "failure_help.preview_only": {
+      "hash": "4c2005fc68a3f2cd",
+      "meaning": "a111a23d0a6daf00",
+      "terms": {
+        "retry": "opnieuw proberen",
+        "account": "account"
+      },
+      "review": "ok",
+      "back": "{signedIn, select, true {The account you're signed in with gets only the excerpt. Sign in with a different account and then press Retry.} other {The full version is for paying members. If you have a membership, sign in with that account and then press Retry.}}"
+    },
+    "tried.preview": {
+      "hash": "ed02bfdaa8052841",
+      "meaning": "a417c9c0a3ce380f",
+      "review": "ok",
+      "back": "{identity, select, signed_in {Signed in: {engine} got only an excerpt from {site}.} other {Not signed in: {engine} got only an excerpt from {site}.}}"
     }
   },
   "renderer": {
@@ -14846,20 +14868,6 @@
       },
       "review": "ok",
       "back": "Arroxy sends its version and your system and language, and reports how and when it was installed, how often downloads succeeded on each site, whether you were signed in there, and how getting its utilities ready went. It sends only the names of the features you used, including the command line and A"
-    },
-    "firstStart.allowReports": {
-      "hash": "149bb4286e0af624",
-      "meaning": "cf6061d65752f0ba",
-      "terms": {
-        "usage reports": "gebruiksrapporten"
-      },
-      "review": "ok",
-      "back": "Allow usage reports"
-    },
-    "firstStart.declineReports": {
-      "hash": "358acdac0382b1e3",
-      "review": "ok",
-      "meaning": "689867ababbbdd1d"
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",
@@ -22394,7 +22402,7 @@
       "meaning": "43a12a5605c838bd"
     },
     "picker.kHz": {
-      "hash": "c323ba9d1c9debfb",
+      "hash": "d0ca49cfb5f6a7b3",
       "review": "ok",
       "meaning": "f99abd316e776504"
     },
@@ -23329,7 +23337,7 @@
       "meaning": "25c065c361d54b6f"
     },
     "coming.stage.soon": {
-      "hash": "8d1a6f287c5de2e5",
+      "hash": "bf35a4a2209313e2",
       "review": "ok",
       "meaning": "350fccdc964d341b"
     },
@@ -28831,7 +28839,7 @@
     }
   },
   "models": {
-    "review": "codex",
+    "review": "gpt-6.2-sol",
     "translate": "default"
   },
   "glossary": {

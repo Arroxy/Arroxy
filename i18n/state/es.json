@@ -302,7 +302,7 @@
       "back": "No subscription remains anymore; Arroxy keeps opening at sign-in"
     },
     "notice.usage_reports_unanswered": {
-      "hash": "8be03c66e6c97820",
+      "hash": "3432a119e38139cd",
       "meaning": "30715edb350afa73",
       "terms": {
         "download": "descarga",
@@ -333,7 +333,7 @@
       "meaning": "015a1b702591fe0c"
     },
     "notice.usage_reports_on": {
-      "hash": "db4fa3431a7557ff",
+      "hash": "30912181cabe1686",
       "meaning": "713068c530c09638",
       "terms": {
         "download": "descarga",
@@ -7551,7 +7551,7 @@
       "back": "Send anonymous usage reports"
     },
     "setting.usage_reportsHint": {
-      "hash": "1293bc3c731fcd60",
+      "hash": "41e584068c3fcde1",
       "meaning": "d38234e30bb4fe70",
       "terms": {
         "download": "descarga",
@@ -13373,6 +13373,29 @@
       "meaning": "b925b8059747fee9",
       "review": "ok",
       "back": "At the exact times (slower)"
+    },
+    "failure.preview_only": {
+      "hash": "f4ed71ccf321c32b",
+      "meaning": "2749ea84f9c849cc",
+      "review": "ok",
+      "back": "{site} offered only a preview of this."
+    },
+    "failure_help.preview_only": {
+      "hash": "4c2005fc68a3f2cd",
+      "meaning": "a111a23d0a6daf00",
+      "terms": {
+        "retry": "reintentar",
+        "account": "cuenta"
+      },
+      "review": "ok",
+      "back": "{signedIn, select, true {The account you used to sign in receives only the preview. Sign in with another account and then click Retry.} other {The full version is for paying members. If you have a membership, sign in with that account and then click Retry.}}",
+      "notes": "Use «solo tiene acceso a la vista previa» to make the first sentence sound more natural."
+    },
+    "tried.preview": {
+      "hash": "ed02bfdaa8052841",
+      "meaning": "a417c9c0a3ce380f",
+      "review": "ok",
+      "back": "{identity, select, signed_in {With the session signed in, {engine} received only a preview from {site}.} other {Without signing in, {engine} received only a preview from {site}.}}"
     }
   },
   "renderer": {
@@ -15087,20 +15110,6 @@
       "review": "ok",
       "back": "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you had signed in there, how preparing Arroxy's tools turned out, and, by name alone, the features you used, including the command line and AI agent apps, and the se",
       "notes": "Use «configuración» in place of «ajuste» to match the requested Latin American wording."
-    },
-    "firstStart.allowReports": {
-      "hash": "149bb4286e0af624",
-      "meaning": "cf6061d65752f0ba",
-      "terms": {
-        "usage reports": "informes de uso"
-      },
-      "review": "ok",
-      "back": "Allow usage reports"
-    },
-    "firstStart.declineReports": {
-      "hash": "358acdac0382b1e3",
-      "review": "ok",
-      "meaning": "689867ababbbdd1d"
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",
@@ -22295,7 +22304,7 @@
       "meaning": "43a12a5605c838bd"
     },
     "picker.kHz": {
-      "hash": "c323ba9d1c9debfb",
+      "hash": "d0ca49cfb5f6a7b3",
       "review": "ok",
       "meaning": "f99abd316e776504"
     },
@@ -23241,7 +23250,7 @@
       "meaning": "25c065c361d54b6f"
     },
     "coming.stage.soon": {
-      "hash": "8d1a6f287c5de2e5",
+      "hash": "bf35a4a2209313e2",
       "review": "ok",
       "meaning": "350fccdc964d341b"
     },
@@ -28676,7 +28685,7 @@
     }
   },
   "models": {
-    "review": "codex",
+    "review": "gpt-6.2-sol",
     "translate": "default"
   },
   "glossary": {

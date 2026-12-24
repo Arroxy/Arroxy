@@ -253,6 +253,7 @@
     "drm": "{site} stellt dies nur mit Kopierschutz bereit, daher kann Arroxy es nicht herunterladen",
     "streamed_only": "{site} hat dieses Element nur in einer Form gesendet, die der Downloader noch nicht lesen kann; versuchen Sie es später erneut",
     "gone_or_closed": "{site} zeigt dies nicht an: Möglicherweise wurde es entfernt oder ist für dieses Netzwerk gesperrt",
+    "preview_only": "{site} hat hiervon nur eine Vorschau bereitgestellt",
     "password_needed": "Der Eigentümer hat dies mit einem Passwort geschützt, das Arroxy noch nicht eingeben kann",
     "token_sign_in_not_supported_yet": "Die Anmeldung bei {site} wird in dieser Version nicht unterstützt: Die Website akzeptiert die Cookies nicht, mit denen sich Arroxy anmeldet",
     "reddit_list_refused": "Reddit zeigt diese Liste nicht an, auch nicht mit Anmeldung. Die Listen „Top“ und „Best“ funktionieren",
@@ -894,6 +895,7 @@
     "server_error": "„Jetzt versuchen“ kam nicht durch: {site} hat mit einem Fehler geantwortet"
   },
   "failure_help": {
+    "preview_only": "{signedIn, select, true {Das Konto, mit dem Sie angemeldet sind, erhält nur die Vorschau. Melden Sie sich mit einem anderen Konto an und klicken Sie dann auf „Wiederholen“.} other {Die vollständige Version ist zahlenden Mitgliedern vorbehalten. Wenn Sie eine Mitgliedschaft haben, melden Sie sich mit dem zugehörigen Konto an und klicken Sie dann auf „Wiederholen“.}}",
     "not_read": "Die Seite hat sich möglicherweise geändert. Arroxy erhält neuere Downloader, sobald sie erscheinen."
   },
   "tried": {
@@ -916,6 +918,7 @@
     "age": "{identity, select, signed_in {Angemeldet: {site} hat {engine} mitgeteilt, dass dies altersbeschränkt ist.} other {Nicht angemeldet: {site} hat {engine} mitgeteilt, dass dies altersbeschränkt ist.}}",
     "members": "{identity, select, signed_in {Angemeldet: {site} teilte {engine} mit, dass dies nur für Konten bestimmt ist, denen der Inhaber Zugriff gewährt hat.} other {Nicht angemeldet: {site} teilte {engine} mit, dass dies nur für Konten bestimmt ist, denen der Inhaber Zugriff gewährt hat.}}",
     "premium": "{identity, select, signed_in {Angemeldet: {site} teilte {engine} mit, dass dies nur für Premium-Mitglieder bestimmt ist.} other {Nicht angemeldet: {site} teilte {engine} mit, dass dies nur für Premium-Mitglieder bestimmt ist.}}",
+    "preview": "{identity, select, signed_in {Angemeldet: {engine} hat von {site} nur eine Vorschau erhalten.} other {Nicht angemeldet: {engine} hat von {site} nur eine Vorschau erhalten.}}",
     "private": "{identity, select, signed_in {Angemeldet: {site} teilte {engine} mit, dass dies nur für Konten bestimmt ist, denen der Inhaber Zugriff gewährt hat.} other {Nicht angemeldet: {site} teilte {engine} mit, dass dies nur für Konten bestimmt ist, denen der Inhaber Zugriff gewährt hat.}}"
   },
   "failure_said": "{tool} meldete: „{said}“",

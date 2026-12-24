@@ -253,6 +253,7 @@
     "drm": "{site} só oferece isto com proteção contra cópia, e o Arroxy não consegue fazer download de conteúdo protegido",
     "streamed_only": "{site} enviou este item apenas de um jeito que o programa de download ainda não consegue ler; tente novamente mais tarde",
     "gone_or_closed": "{site} não mostra este item: ele pode ter sido removido ou estar bloqueado para esta rede",
+    "preview_only": "{site} forneceu só uma prévia deste conteúdo",
     "password_needed": "O proprietário protegeu este item com uma senha, que o Arroxy ainda não consegue inserir",
     "token_sign_in_not_supported_yet": "O login em {site} não é suportado nesta versão: o site não aceita os cookies que o Arroxy usa para fazer login",
     "reddit_list_refused": "O Reddit não mostra esta lista, nem com login. As listas Top e Best funcionam",
@@ -894,6 +895,7 @@
     "server_error": "“Tentar agora” não deu certo: {site} respondeu com um erro"
   },
   "failure_help": {
+    "preview_only": "{signedIn, select, true {A conta com que você fez login recebe só a prévia. Faça login com outra conta e depois pressione “Tentar novamente”.} other {A versão completa é para assinantes pagantes. Se você tem uma assinatura, faça login com essa conta e depois pressione “Tentar novamente”.}}",
     "not_read": "A página pode ter mudado. O Arroxy recebe programas de download mais novos à medida que são lançados."
   },
   "tried": {
@@ -916,6 +918,7 @@
     "age": "{identity, select, signed_in {Com login, {engine} foi avisado por {site} de que isto tem restrição de idade.} other {Sem login, {engine} foi avisado por {site} de que isto tem restrição de idade.}}",
     "members": "{identity, select, signed_in {Com login, {site} disse ao {engine} que este conteúdo é só para contas autorizadas pelo dono.} other {Sem login, {site} disse ao {engine} que este conteúdo é só para contas autorizadas pelo dono.}}",
     "premium": "{identity, select, signed_in {Com login, {site} disse ao {engine} que este conteúdo é só para assinantes Premium.} other {Sem login, {site} disse ao {engine} que este conteúdo é só para assinantes Premium.}}",
+    "preview": "{identity, select, signed_in {Com login, {engine} recebeu de {site} só uma prévia.} other {Sem login, {engine} recebeu de {site} só uma prévia.}}",
     "private": "{identity, select, signed_in {Com login, {site} disse ao {engine} que este conteúdo é só para contas autorizadas pelo dono.} other {Sem login, {site} disse ao {engine} que este conteúdo é só para contas autorizadas pelo dono.}}"
   },
   "failure_said": "Mensagem de {tool}: “{said}”",

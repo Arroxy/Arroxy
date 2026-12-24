@@ -253,6 +253,7 @@
     "drm": "{site} bunu yalnızca kopya korumasıyla sunuyor ve Arroxy bunu indiremiyor",
     "streamed_only": "{site} bu öğeyi yalnızca indiricinin henüz okuyamadığı bir şekilde gönderdi; daha sonra yeniden deneyin",
     "gone_or_closed": "{site} bunu göstermiyor: kaldırılmış veya bu ağa kapatılmış olabilir",
+    "preview_only": "{site} bunun yalnızca önizlemesini verdi",
     "password_needed": "Sahibi bunu parolayla korumuş; Arroxy bu parolayı henüz giremiyor",
     "token_sign_in_not_supported_yet": "{site} sitesinde oturum açma bu sürümde desteklenmiyor: site, Arroxy'nin oturum açarken kullandığı çerezleri kabul etmiyor",
     "reddit_list_refused": "Reddit bu listeyi oturum açıkken bile göstermiyor. Top ve Best listeleri çalışıyor",
@@ -894,6 +895,7 @@
     "server_error": "“Şimdi dene” sonuç vermedi: {site} bir hatayla yanıt verdi"
   },
   "failure_help": {
+    "preview_only": "{signedIn, select, true {Oturum açtığınız hesap yalnızca önizlemeyi alabiliyor. Başka bir hesapla oturum açın, ardından “Yeniden dene” düğmesine basın.} other {Tam sürüm, ücretli üyeler içindir. Üyeliğiniz varsa o hesapla oturum açın, ardından “Yeniden dene” düğmesine basın.}}",
     "not_read": "Sayfa değişmiş olabilir. Arroxy, yeni indiriciler çıktıkça bunları alır."
   },
   "tried": {
@@ -916,6 +918,7 @@
     "age": "{identity, select, signed_in {Oturum açıkken {site}, {engine} indiricisine bunun yaş kısıtlamalı olduğunu bildirdi.} other {Oturum açık değilken {site}, {engine} indiricisine bunun yaş kısıtlamalı olduğunu bildirdi.}}",
     "members": "{identity, select, signed_in {Oturum açıkken {site}, {engine} indiricisine bunun sahibinin izin verdiği hesaplara özel olduğunu bildirdi.} other {Oturum açık değilken {site}, {engine} indiricisine bunun sahibinin izin verdiği hesaplara özel olduğunu bildirdi.}}",
     "premium": "{identity, select, signed_in {Oturum açıkken {site}, {engine} indiricisine bunun Premium üyelerine özel olduğunu bildirdi.} other {Oturum açık değilken {site}, {engine} indiricisine bunun Premium üyelerine özel olduğunu bildirdi.}}",
+    "preview": "{identity, select, signed_in {Oturum açıkken {engine}, {site} sitesinden yalnızca bir önizleme alabildi.} other {Oturum açık değilken {engine}, {site} sitesinden yalnızca bir önizleme alabildi.}}",
     "private": "{identity, select, signed_in {Oturum açıkken {site}, {engine} indiricisine bunun sahibinin izin verdiği hesaplara özel olduğunu bildirdi.} other {Oturum açık değilken {site}, {engine} indiricisine bunun sahibinin izin verdiği hesaplara özel olduğunu bildirdi.}}"
   },
   "failure_said": "{tool} şunu bildirdi: “{said}”",

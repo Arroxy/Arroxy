@@ -932,6 +932,10 @@
       "text": "{site} won't show this: it may be removed, or closed to this network",
       "note": "Error: the website refuses this item with words it uses both for a removed one and for a network (such as an office's or a VPN's) it turns away, so Arroxy can't tell which. {site} is the website's name."
     },
+    "preview_only": {
+      "text": "{site} gave only a preview of this",
+      "note": "Error: the site gave a short piece of the song or video, such as 30 seconds, and keeps the full version for paying members; Arroxy didn't download the piece. A help sentence stands under it, and Sign in beside it. {site} is the website's name."
+    },
     "password_needed": {
       "text": "Its owner protected this with a password, which Arroxy can't enter yet",
       "note": "Error: the owner of the video or album protected it with a password of its own, not an account's; Arroxy has no place to type one in this release."
@@ -3173,6 +3177,10 @@
     }
   },
   "failure_help": {
+    "preview_only": {
+      "text": "{signedIn, select, true {The account you're signed in with gets only the preview. Sign in with another account, then press Retry.} other {The full version is for paying members. If you have a membership, sign in with that account, then press Retry.}}",
+      "note": "Help sentence under a failed download of which the site gave only a preview (\"{site} gave only a preview of this\"). true: an account was tried and got only the preview too. Retry is the button beside it (action.retry)."
+    },
     "not_read": {
       "text": "The page may have changed. Arroxy gets newer downloaders as they come out.",
       "note": "Help sentence under a failed download that no downloader could read: the site's page may have changed, and later Arroxy updates may fix it. Retry is offered beside it."
@@ -3254,6 +3262,10 @@
     "premium": {
       "text": "{identity, select, signed_in {Signed in, {engine} was told by {site} that this is for Premium members.} other {Not signed in, {engine} was told by {site} that this is for Premium members.}}",
       "note": "One line of \"What Arroxy tried\" under a download's reason: what one downloader answered at one attempt; Premium is the site's paid plan, a product name. {identity} says whether the attempt used the person's sign-in; {engine} is the downloader's name, such as yt-dlp; {site} is the website's name."
+    },
+    "preview": {
+      "text": "{identity, select, signed_in {Signed in, {engine} was given only a preview by {site}.} other {Not signed in, {engine} was given only a preview by {site}.}}",
+      "note": "One line of \"What Arroxy tried\" under a download's reason: the site gave the downloader a short piece of the song or video instead of the whole. {identity} says whether the attempt used the person's sign-in; {engine} is the downloader's name, such as yt-dlp; {site} is the website's name."
     },
     "private": {
       "text": "{identity, select, signed_in {Signed in, {engine} was told by {site} that this is for accounts its owner lets in.} other {Not signed in, {engine} was told by {site} that this is for accounts its owner lets in.}}",
