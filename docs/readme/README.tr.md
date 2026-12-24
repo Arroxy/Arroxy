@@ -492,7 +492,7 @@ Ajanınız Arroxy'yi Windows, macOS ve Linux'ta kullanabilir.
 - **Claude Code**, **Codex** veya başka bir kodlama ajanı: bu satırı ajanınıza yapıştırın. Ajanınız Arroxy'yi kendisi ekler ve onu yeniden başlatmanız gerekip gerekmediğini söyler ya da önce Arroxy'yi yüklemenizi veya güncellemenizi ister.
 
   ```text
-  Arroxy'ye bağlan: `arroxy agents prompt` komutunu çalıştır ve yazdırdığı talimatları uygula. Komut bulunamazsa `~/.local/bin/arroxy agents prompt` komutunu dene. İkisi de çalışmazsa bana Arroxy'yi arroxy.com adresinden yüklememi veya güncellememi, bir kez açmamı ve seni yeniden başlatmamı söyle.
+  Arroxy'ye bağlanın: `arroxy agents prompt` komutunu çalıştırın ve yazdırdığı talimatları uygulayın. Komut bulunamazsa `~/.local/bin/arroxy agents prompt` komutunu deneyin. İkisi de çalışmazsa bana Arroxy'yi arroxy.com adresinden yüklememi veya güncellememi, bir kez açmamı ve sizi yeniden başlatmamı söyleyin.
   ```
 
   `arroxy` komutunu eklemeyen Flatpak'ı veya kendiniz indirdiğiniz bir AppImage'ı kullanıyorsanız bunun yerine Arroxy'deki **Ajanlar** ekranında **İstemi kopyala** düğmesine tıklayıp o istemi yapıştırın.

@@ -492,7 +492,7 @@ Windows 安裝程式、Linux 安裝指令碼和 Homebrew cask 會加入 `arroxy`
 - **Claude Code**、**Codex** 或其他程式設計代理程式：把下面這行文字貼給它。它會自行新增 Arroxy，並告訴您是否需要重新啟動它；或者請您先安裝或更新 Arroxy。
 
   ```text
-  連接到 Arroxy：執行 `arroxy agents prompt`，並依照它輸出的內容操作。如果找不到這個命令，請改試 `~/.local/bin/arroxy agents prompt`。如果兩者都不行，請告訴我從 arroxy.com 安裝或更新 Arroxy、開啟一次，然後重新啟動你。
+  連接到 Arroxy：執行 `arroxy agents prompt`，並依照它輸出的內容操作。如果找不到這個命令，請改試 `~/.local/bin/arroxy agents prompt`。如果兩者都不行，請告訴我，我需要從 arroxy.com 安裝或更新 Arroxy、開啟一次，然後重新啟動你。
   ```
 
   Flatpak 和您自行下載的 AppImage 不會新增 `arroxy` 命令，使用它們時，請改為在 Arroxy 的**代理程式**中按一下**複製提示詞**，再貼上複製的內容。

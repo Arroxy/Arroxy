@@ -492,7 +492,7 @@ Linux 빌드는 x64 전용이므로 Raspberry Pi 같은 ARM 컴퓨터에서는 �
 - **Claude Code**, **Codex** 등 코딩 에이전트: 다음 한 줄을 에이전트에 붙여 넣으세요. 에이전트가 알아서 Arroxy를 추가하고 에이전트를 다시 시작해야 하는지 알려 주거나, 먼저 Arroxy를 설치 또는 업데이트해 달라고 요청합니다.
 
   ```text
-  Arroxy에 연결하세요. `arroxy agents prompt` 명령을 실행하고 출력되는 내용을 따르세요. 명령을 찾을 수 없으면 `~/.local/bin/arroxy agents prompt` 명령을 실행해 보세요. 둘 다 되지 않으면 arroxy.com에서 Arroxy를 설치하거나 업데이트하고 한 번 연 다음 에이전트를 다시 시작하라고 저에게 알려 주세요.
+  Arroxy에 연결하세요. `arroxy agents prompt` 명령을 실행하고 출력되는 내용을 따르세요. 명령을 찾을 수 없으면 `~/.local/bin/arroxy agents prompt` 명령을 실행해 보세요. 둘 다 되지 않으면 arroxy.com에서 Arroxy를 설치하거나 업데이트하고 한 번 연 다음 이 에이전트를 다시 시작하라고 저에게 알려 주세요.
   ```
 
   Flatpak이나 직접 다운로드한 AppImage는 `arroxy` 명령을 추가하지 않으므로, 대신 Arroxy의 **에이전트**에서 **프롬프트 복사**를 클릭하고 그 내용을 붙여 넣으세요.

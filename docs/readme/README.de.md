@@ -492,7 +492,7 @@ Ihr Agent kann Arroxy unter Windows, macOS und Linux verwenden.
 - **Claude Code**, **Codex** oder ein anderer Coding-Agent: Fügen Sie diese Zeile in den Agenten ein. Er fügt Arroxy selbst hinzu und sagt Ihnen, ob Sie ihn neu starten müssen, oder bittet Sie, Arroxy zuerst zu installieren oder zu aktualisieren.
 
   ```text
-  Verbinde dich mit Arroxy: Führe den Befehl `arroxy agents prompt` aus und folge seiner Ausgabe. Wird der Befehl nicht gefunden, versuche `~/.local/bin/arroxy agents prompt`. Läuft keiner von beiden, sag mir, dass ich Arroxy von arroxy.com installieren oder aktualisieren, einmal öffnen und dich neu starten soll.
+  Verbinden Sie sich mit Arroxy: Führen Sie den Befehl `arroxy agents prompt` aus und folgen Sie seiner Ausgabe. Wird der Befehl nicht gefunden, versuchen Sie `~/.local/bin/arroxy agents prompt`. Läuft keiner von beiden, sagen Sie mir, dass ich Arroxy von arroxy.com installieren oder aktualisieren, einmal öffnen und Sie neu starten soll.
   ```
 
   Beim Flatpak oder bei einem selbst heruntergeladenen AppImage, die den Befehl `arroxy` nicht hinzufügen, klicken Sie stattdessen in Arroxy unter **Agenten** auf **Prompt kopieren** und fügen diesen Prompt ein.
