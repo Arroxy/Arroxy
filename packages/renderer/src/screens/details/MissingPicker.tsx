@@ -6,6 +6,7 @@
 // "Skip them" stands until one is picked: it fills nothing and the entries
 // are turned away as they were.
 import { type ReactNode, useId, useState } from "react";
+import { choiceValueText } from "@arroxy/client/text";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -15,6 +16,7 @@ import { useStore } from "@/store";
 import { profileIcon } from "@/screens/profiles/ProfileSwitcher";
 import { profileName, shownProfilesOf } from "@/view/profile";
 import { groupName, profilesByGroup } from "@/view/profileGroups";
+import { bareWords, makesText } from "@/view/value";
 import type { Prompt } from "@/view/question";
 
 type Missing = Extract<Prompt, { _tag: "missing" }>;
@@ -40,7 +42,7 @@ export function MissingPicker({
   const profiles = p.from === "profile" ? shownProfilesOf(s.profiles) : [];
   // Each option a card of its profile's icon and name, in the groups the
   // profile picker arranges; an option no profile of this window's names
-  // (a newer core's) is a plain row under them.
+  // (a newer core's), or a kind, is a plain row under them.
   const byKey = new Map<string, (typeof profiles)[number]>(profiles.map((q) => [q.ref.key, q]));
   const offered = new Set<string>(p.options.map((o) => o.value));
   const groups = profilesByGroup(
@@ -49,7 +51,7 @@ export function MissingPicker({
     { hideEmpty: true },
   );
   const grouped = new Set<string>(groups.flatMap((g) => g.profiles.map((q) => q.ref.key)));
-  const row = (value: string, name: string, icon?: ReactNode) => (
+  const row = (value: string, name: string, icon?: ReactNode, makes?: string) => (
     <Label
       key={value}
       row
@@ -57,7 +59,10 @@ export function MissingPicker({
     >
       <RadioGroupItem value={value} />
       {icon}
-      <bdi className="flex-1 truncate">{name}</bdi>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <bdi className="truncate">{name}</bdi>
+        {makes ? <span className="text-xs text-muted-foreground">{makes}</span> : null}
+      </span>
       {value === p.preselected ? (
         <Badge variant="secondary" className="text-2xs">
           {x.t("question.suggested")}
@@ -135,12 +140,17 @@ export function MissingPicker({
           <div className="rounded-lg border">
             {p.options
               .filter((o) => !grouped.has(o.value))
-              .map((o) =>
-                row(
-                  o.value,
-                  byKey.get(o.value) ? profileName(x.t, byKey.get(o.value)!) : o.message,
-                ),
-              )}
+              .map((o) => {
+                if (p.from === "choice")
+                  return row(
+                    o.value,
+                    choiceValueText(x.t, "kind", o.value, o.message),
+                    undefined,
+                    makesText(bareWords(x), "kind", o.value),
+                  );
+                const profile = byKey.get(o.value);
+                return row(o.value, profile ? profileName(x.t, profile) : o.message);
+              })}
           </div>
         ) : null}
       </RadioGroup>

@@ -1,0 +1,1 @@
+When a link lacks the kind you asked for, the kinds offered instead now read in your language, each with what it makes under its name.
