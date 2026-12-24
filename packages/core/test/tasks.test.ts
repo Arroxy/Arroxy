@@ -5404,7 +5404,7 @@ it.effect(
 // own Remove, or Retry, neither of which stops its downloads.
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
 it.effect.each(["done", "failed"] as const)(
-  "a %s list's task offers Pause, Resume and Cancel over what hasn't ended under it, a list still looked up included, counted, told as they change under a paused queue, Cancel over several asking first; sent, each reaches those it applies to alone, a Resume none given Start now",
+  "a %s list's task offers Pause, Resume and Cancel over what hasn't ended under it, a list still looked up included, counted, told as they change under a paused queue, once per write, Cancel over several asking first; sent, each reaches those it applies to alone, a Resume none given Start now",
   (end) =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -5464,7 +5464,12 @@ it.effect.each(["done", "failed"] as const)(
         ["pause", 3, false],
         ["cancel", 3, true],
       ]);
+      const before = h.hub.current();
       yield* act(going, "pause");
+      // Once, however many it moved: each telling reads the whole list.
+      expect((yield* h.changesSince(before)).filter((c) => c === `task:${list.id}`)).toHaveLength(
+        1,
+      );
       const paused = yield* told([
         ["resume", 3, false],
         ["cancel", 3, true],

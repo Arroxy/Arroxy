@@ -706,9 +706,13 @@ interface WantRow {
   readonly want_at: number | null;
   readonly ended: number | null;
 }
-// Inside `heldMovesOnce`: the adds whose pause its writes moved a download
-// into or out of.
-const HeldMoves = Context.Reference<Set<string> | undefined>("arroxy/tasks/HeldMoves", {
+// Inside `toldOnce`: the adds whose pause its writes moved a download into or
+// out of, and the lists above what they changed.
+interface ToTell {
+  readonly adds: Set<string>;
+  readonly lists: Set<string>;
+}
+const ToldOnce = Context.Reference<ToTell | undefined>("arroxy/tasks/ToldOnce", {
   defaultValue: () => undefined,
 });
 // The client an add names that no client made: the core's own, which only
@@ -3140,7 +3144,16 @@ export const makeTasks = (
     });
   const publishTasks = (ids: ReadonlyArray<string>) =>
     Effect.forEach(ids, (key) => hub.publish({ type: "task", key }), { discard: true });
-  const listsAbove = (id: string) => Effect.flatMap(ancestorsOf(id), publishTasks);
+  // Tells the lists above a task (`ancestorsOf`): at once, or, inside
+  // `toldOnce`, once its writes are done, since each tells its watchers its
+  // whole record.
+  const tellLists = (up: ReadonlyArray<string>) =>
+    Effect.flatMap(ToldOnce, (later) => {
+      if (later === undefined) return publishTasks(up);
+      for (const id of up) later.lists.add(id);
+      return Effect.void;
+    });
+  const listsAbove = (id: string) => Effect.flatMap(ancestorsOf(id), tellLists);
 
   const lastProgress = new Map<string, Micros>();
   const progressDue = new Set<string>(); // tasks whose last report waits for its window
@@ -5906,11 +5919,11 @@ export const makeTasks = (
     );
   // `Effect.forkDetach`, its fiber yielding as any other though forked
   // where yielding is off (`readiedTogether`), which a child inherits, and
-  // publishing its own pause moves, since it may outlive `heldMovesOnce`.
+  // telling at once, since it may outlive `toldOnce`.
   const forkFree = <A, E, R>(self: Effect.Effect<A, E, R>) =>
     Effect.forkDetach(
       Effect.provideService(
-        Effect.provideService(self, HeldMoves, undefined),
+        Effect.provideService(self, ToldOnce, undefined),
         References.PreventSchedulerYield,
         false,
       ),
@@ -8862,7 +8875,7 @@ export const makeTasks = (
   // does, so the add goes with its last one and the downloads it started
   // stay.  The caller holds their locks.
   const clearQuiet = (key: string, session: Session) =>
-    heldMovesOnce(
+    toldOnce(
       Effect.gen(function* () {
         for (const q of yield* quietOf(key)) {
           const t = yield* taskRow(q.id);
@@ -9540,7 +9553,7 @@ export const makeTasks = (
   const heldByAdd = (a: AddRow) => Effect.map(heldIdsOf(a), (ids) => ids.length);
   // Each download an add's pause holds counts them all (`heldByAdd`), so a
   // write that moves task `id`, as `was` read before it, into that pause or
-  // out of it publishes them again: at once, or, inside `heldMovesOnce`,
+  // out of it publishes them again: at once, or, inside `toldOnce`,
   // once its writes are done.
   const heldMoved = (was: WantRow | undefined, id: string) =>
     Effect.gen(function* () {
@@ -9564,8 +9577,8 @@ export const makeTasks = (
     });
   const heldChanged = (add: string) =>
     Effect.gen(function* () {
-      const moves = yield* HeldMoves;
-      if (moves !== undefined) moves.add(add);
+      const later = yield* ToldOnce;
+      if (later !== undefined) later.adds.add(add);
       else yield* publishHeld(add);
     });
   const publishHeld = (add: string) =>
@@ -9574,16 +9587,25 @@ export const makeTasks = (
       if (a === undefined) return;
       yield* hub.publishAll((yield* heldIdsOf(a)).map((key) => ({ type: "task" as const, key })));
     });
-  // Runs a write of many tasks so that each add whose pause it moves
-  // downloads into or out of publishes its held downloads once, at its end,
-  // not once per move.
-  const heldMovesOnce = <A, E, R>(write: Effect.Effect<A, E, R>) =>
+  // Runs a write of many tasks so that what sums them is told once, at its
+  // end, not once per task: each add whose pause it moves downloads into or
+  // out of publishes its held downloads, and each list above a task it
+  // changed its own record, which costs the list's length to read.  Never
+  // inside a transaction: what is told after its commit would come too late.
+  const toldOnce = <A, E, R>(write: Effect.Effect<A, E, R>) =>
     Effect.gen(function* () {
-      if ((yield* HeldMoves) !== undefined) return yield* write;
-      const moves = new Set<string>();
+      if ((yield* ToldOnce) !== undefined) return yield* write;
+      const later: ToTell = { adds: new Set(), lists: new Set() };
       // What it wrote before a failure is written all the same.
-      return yield* Effect.provideService(write, HeldMoves, moves).pipe(
-        Effect.ensuring(Effect.orDie(Effect.forEach(moves, publishHeld, { discard: true }))),
+      return yield* Effect.provideService(write, ToldOnce, later).pipe(
+        Effect.ensuring(
+          Effect.orDie(
+            Effect.andThen(
+              Effect.forEach(later.adds, publishHeld, { discard: true }),
+              Effect.suspend(() => publishTasks([...later.lists])),
+            ),
+          ),
+        ),
       );
     });
   // A profile as Back and Follow name it: their params, with `removed` for
@@ -10663,7 +10685,7 @@ export const makeTasks = (
       // before either's watchers hear of it.
       yield* dropAddIfDone(t.add_key);
       yield* hub.publish({ type: "task", key: id });
-      yield* publishTasks(up);
+      yield* tellLists(up);
       yield* hub.publish({ type: "add", key: t.add_key });
       yield* heldMoved(was, id);
       if (t.end_state === "failed") yield* toolSetChanged([t]);
@@ -10771,7 +10793,11 @@ export const makeTasks = (
   const dropAddIfDone = (key: string) =>
     Effect.gen(function* () {
       const a = yield* addRow(key);
-      if (a?.removing !== 1 || (yield* tasksOfAdd(key)).length > 0) return;
+      if (
+        a?.removing !== 1 ||
+        (yield* sql`SELECT 1 FROM tasks_tasks WHERE add_key = ${key} LIMIT 1`).length > 0
+      )
+        return;
       yield* sql`DELETE FROM tasks_adds WHERE key = ${key}`;
       yield* hub.publish({ type: "add", key });
     });
@@ -10812,7 +10838,7 @@ export const makeTasks = (
       const ids = (yield* tasksOfAdd(key)).map((t) => t.id);
       if (!dry) {
         yield* sql`UPDATE tasks_adds SET removing = 1 WHERE key = ${key}`;
-        yield* heldMovesOnce(
+        yield* toldOnce(
           Effect.gen(function* () {
             for (const id of ids) yield* locked(id)(removeTask(id, session));
           }),
@@ -12239,7 +12265,7 @@ export const makeTasks = (
           } as const;
         });
       const one = (m: Member) => body(m, asWritten).pipe(locked(m.id));
-      yield* heldMovesOnce(
+      yield* toldOnce(
         Effect.gen(function* () {
           for (const m of members) outcomes.set(m.id, yield* one(m));
         }),
@@ -12580,10 +12606,14 @@ export const makeTasks = (
               : (yield* sql<{
                   id: string;
                 }>`SELECT id FROM tasks_tasks WHERE ended IS NULL ORDER BY added`).map((r) => r.id);
-          for (const id of ids) {
-            yield* align(id);
-            yield* hub.publish({ type: "task", key: id });
-          }
+          yield* toldOnce(
+            Effect.gen(function* () {
+              for (const id of ids) {
+                yield* align(id);
+                yield* hub.publish({ type: "task", key: id });
+              }
+            }),
+          );
           yield* hub.publish(
             ref._tag === "add" ? { type: "add", key: ref.key } : { type: "queue", key: "" },
           );
@@ -13101,7 +13131,7 @@ export const makeTasks = (
         }
         // The links left unticked go, each as the add's Clear removes it.
         const left = yield* untickedOf(key);
-        yield* heldMovesOnce(
+        yield* toldOnce(
           Effect.gen(function* () {
             for (const u of left) {
               reach.add(u.id);
@@ -16075,7 +16105,7 @@ export const makeTasks = (
       if (told === toldIn.get(id)) return;
       if (told === undefined) toldIn.delete(id);
       else toldIn.set(id, told);
-      yield* publishTasks(up);
+      yield* tellLists(up);
     }).pipe(Effect.orDie);
 
   // What the queue's record takes from Tasks: its want, its actions, the
@@ -19164,7 +19194,7 @@ export const makeTasks = (
       // theirs is offered a step: each is cancelled, or, its files moving,
       // goes once its move finishes as `advance` resumes it.
       for (const r of yield* sql<{ key: string }>`SELECT key FROM tasks_adds WHERE removing = 1`) {
-        yield* heldMovesOnce(
+        yield* toldOnce(
           Effect.forEach(
             yield* tasksOfAdd(r.key),
             (t) => locked(t.id)(removeTask(t.id, { device: "", client: "core" })),
