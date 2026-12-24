@@ -1053,6 +1053,37 @@ describe("make embeds", () => {
       }),
   );
 
+  // Bug: an MP4 whose site text ran to some 16,000 characters couldn't be
+  // finished on Windows, whose command lines hold 32,767.
+  it.effect(
+    "a long description reaches FFmpeg in the FFMETADATA file, so no command line is too long for Windows, and a NUL in a tag is left out",
+    () =>
+      Effect.gen(function* () {
+        const dir = tempFolder("ffmpeg");
+        let written = "";
+        const { args } = yield* makeWith(
+          {
+            inputs: [{ path: "/w/a.mp4", streams: [sound(0)] }],
+            container: "m4a",
+            sound: "copy",
+            tags: { title: "Short\0", description: `${"a=b\r\n".repeat(5_000)}\\` },
+            output: path.join(dir, "out.m4a"),
+          },
+          (c) => {
+            const meta = path.join(dir, "out.m4a.meta.txt");
+            if (c.file === "ffmpeg" && fs.existsSync(meta)) written = fs.readFileSync(meta, "utf8");
+            return {};
+          },
+        );
+        expect(args!.join(" ").length).toBeLessThan(2_000);
+        expect(flag(args, "-metadata")).toContain("title=Short");
+        expect(flag(args, "-map_metadata:g")).toEqual(["1", "0"]);
+        const text = `${"a\\=b\\\r\\\n".repeat(5_000)}\\\\ `;
+        expect(written).toBe(`;FFMETADATA1\ndescription=${text}\nsynopsis=${text}\n`);
+        fs.rmSync(dir, { recursive: true, force: true });
+      }),
+  );
+
   it.effect("writes Ogg's cover as a picture block tag from the FFMETADATA file", () =>
     Effect.gen(function* () {
       const dir = tempFolder("ffmpeg");
