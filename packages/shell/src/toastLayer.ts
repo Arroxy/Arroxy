@@ -77,7 +77,15 @@ export const toastLayer = (opts: {
   };
   const make = () => {
     const v = new WebContentsView({
-      webPreferences: { preload, sandbox: true, contextIsolation: true, nodeIntegration: false },
+      webPreferences: {
+        preload,
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+        // Else it has the keyboard once its page loads, and what the user
+        // was typing goes nowhere until the first toast is gone.
+        focusOnNavigation: false,
+      },
     });
     v.setBackgroundColor("#00000000");
     v.setVisible(false);

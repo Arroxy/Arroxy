@@ -1256,7 +1256,7 @@ it("a frame that waits for its own request, as with a synchronous request, is no
   expect(synced).toEqual(["/sync"]);
 });
 
-it("the toasts' shortcut over Explore's page leaves a key typed in the page's text field to it, and Escape in the toasts gives the keyboard back to the page that had it", async () => {
+it("the first toast over Explore's page leaves the keyboard where it is; the toasts' shortcut there leaves a key typed in the page's text field to it, and Escape in the toasts gives the keyboard back to the page that had it", async () => {
   const { app, page } = await open("held-step");
   // A page with a text field and one in a shadow root, as a site's own
   // search box may keep it, which notes each Alt+T it hears and where, says
@@ -1283,6 +1283,13 @@ it("the toasts' shortcut over Explore's page leaves a key typed in the page's te
   const bounds = { x: 0, y: 0, width: 600, height: 400 };
   await explore(page, "place", { _tag: "show", bounds, home });
   await running;
+  // Whether the layer has had the keyboard since it was made.  Electron gives it only in the
+  // OS's active window, which the app's isn't in these tests on macOS.
+  await app.evaluate(({ app }) => {
+    const g = globalThis as unknown as { layerFocused?: boolean };
+    g.layerFocused = false;
+    app.once("web-contents-created", (_e, w) => w.once("focus", () => (g.layerFocused = true)));
+  });
   // The layer shows once its page says how tall its toast is.
   const tall = app.evaluate(
     ({ ipcMain }) =>
@@ -1317,6 +1324,9 @@ it("the toasts' shortcut over Explore's page leaves a key typed in the page's te
     } satisfies ExploreToasts,
   );
   await tall;
+  expect(
+    await app.evaluate(() => (globalThis as unknown as { layerFocused?: boolean }).layerFocused),
+  ).toBe(false);
   // Each step answers which of the window, the page and the layer has the
   // keyboard after it.
   type Step = "start" | "type" | "type in shadow" | "read" | "escape";
@@ -1348,6 +1358,8 @@ it("the toasts' shortcut over Explore's page leaves a key typed in the page's te
           to.sendInputEvent({ type: "keyUp", keyCode, modifiers });
         };
         if (s === "start") {
+          // From the window, as the page, which may have it already, says only when it gets it.
+          window.focus();
           const got = gets(pageWc);
           pageWc.focus();
           await got;

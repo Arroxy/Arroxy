@@ -1,0 +1,1 @@
+Typing in Explore, in a page or the address, is no longer cut off when Arroxy's first notification shows over the page.
