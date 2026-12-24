@@ -406,6 +406,10 @@ const findExtras = {
     }),
     "The order of the records",
   ),
+  reverse: optDescribed(
+    Yes,
+    "Turns the order around; the records it leaves for last still come last",
+  ),
   page: Paging,
   // Each writable record as the edit item that recreates it: its spec
   // only, so no want and no status.  `portable` strips every field that
@@ -490,7 +494,7 @@ export const FindPage = oneOf([
 // cursor, or with one from another start or older than the log: `reset`,
 // then the snapshot as `record` events, then `live`.  With groupBy,
 // `counts` instead of records.  On a set, `actions` after the snapshot and
-// whenever a verb's reach changes, each with a fresh reach, so a label and
+// whenever the set's total or a verb's reach changes, each with a fresh reach, so a label and
 // its call always agree.  Every event carries the cursor to resume from.
 // A client that reads too slowly for the log gets the same `reset`,
 // snapshot and `live` mid-stream, then goes on.

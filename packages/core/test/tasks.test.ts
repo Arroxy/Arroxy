@@ -4601,6 +4601,30 @@ it.effect(
     }),
 );
 
+it.effect(
+  "the finished part's rows are only read: an edit, a remove, a wait or a count by key that names them is refused and changes nothing",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add();
+      yield* h.write(id, { want: "cancelled" });
+      yield* h.until(id, (r) => r["state"]["_tag"] === "cancelled");
+      const ref = { _tag: "task", where: { finishedRow: true } };
+      for (const [method, payload, at] of [
+        ["edit", { batch: [{ ref, patch: { retry: true } }] }, ["batch", 0, "ref"]],
+        ["remove", { batch: [{ ref }] }, ["batch", 0, "ref"]],
+        ["wait", { ref }, ["ref"]],
+        ["find", { of: ref, groupBy: ["state"] }, ["of"]],
+      ] as const)
+        expect(yield* Effect.flip(h.call(method, payload)), method).toMatchObject({
+          _tag: "invalid",
+          problems: [{ path: [...at, "where", "finishedRow"], code: "rows_only_read" }],
+        });
+      const read = yield* h.call("find", { of: ref });
+      expect((read["records"] as Array<Rec>).map((r) => r["ref"]["id"])).toEqual([id]);
+    }),
+);
+
 // Bug: `arroxy profile show builtin.audoi` offered nothing, while a
 // write naming it offered builtin.audio.
 it.effect("answers a profile it doesn't have as absent, naming the nearest profiles", () =>

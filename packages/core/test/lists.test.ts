@@ -45,7 +45,14 @@ import { fixedMounts } from "./mounts.ts";
 import { rules, siteKeys } from "./rules.ts";
 import { makeStampClock } from "../src/clock.ts";
 import type { Playing } from "../src/playing.ts";
-import { makeTasks, type TaskPatch, type Tasks } from "../src/tasks.ts";
+import {
+  makeTasks,
+  type TaskPatch,
+  type TaskRef,
+  type Tasks,
+  type TaskSort,
+  type TaskWhere,
+} from "../src/tasks.ts";
 import { type Micros, now, rfc3339 } from "../src/time.ts";
 
 type Obj = { readonly [k: string]: unknown };
@@ -7967,5 +7974,399 @@ it.effect(
       yield* walk(c2, "CL", cl, [[dated("n1", 1, day)], [dated("n2", 2, day), ...old(3)]], true);
       yield* c2.end(listed("CL", cl));
       expect([yield* countOf("n1"), yield* countOf("n2")]).toEqual([2, 1]);
+    }),
+);
+
+// ---- Downloads' finished part (ARCHITECTURE.md, Waits, "Each finished or
+// cancelled task has one row"): the rows `finishedRow` names, and what their
+// Remove reaches.
+
+type Setup = Effect.Success<typeof setup>;
+const nameOf = (url: string) => url.slice(url.lastIndexOf("/") + 1);
+// The finished part's rows under `w`, each named by its link's last part, read
+// two to a page to the end.
+const rowsOf = (
+  h: Setup,
+  w: Omit<TaskWhere, "finishedRow"> = {},
+  sort: TaskSort = "ended",
+  reverse = false,
+) =>
+  Effect.gen(function* () {
+    const names: Array<string> = [];
+    let after: string | undefined;
+    do {
+      const p = yield* h.tasks().page({ ...w, finishedRow: true }, sort, after, 2, reverse);
+      if (p === undefined) throw new Error(`not a page: ${after}`);
+      names.push(...p.rows.map(({ t }) => nameOf((JSON.parse(t.input) as { url: string }).url)));
+      after = p.next;
+    } while (after !== undefined);
+    return names;
+  });
+// Ends the task of `v` done, a minute after what ended before it, with a
+// file of `size` bytes.
+const finished = (h: Setup, task: string, v: string, size = 5) =>
+  Effect.gen(function* () {
+    yield* TestClock.adjust("1 minute");
+    yield* (yield* h.probeOf(task)).end(imageProbed(v, v));
+    yield* h.until(task, () => h.fetches.some((f) => f.step.task === task));
+    const c = h.fetches.find((f) => f.step.task === task)!;
+    const file = path.join(c.work, "i1.jpg");
+    fs.writeFileSync(file, "x".repeat(size));
+    yield* c.end({ _tag: "done", value: [{ format: "i1", parts: ["image:1"], path: file }] });
+    yield* h.until(task, (r) => r["state"]["_tag"] === "done");
+  });
+// Cancels a task a minute after what ended before it.
+const cancelled = (h: Setup, task: string) =>
+  Effect.gen(function* () {
+    yield* TestClock.adjust("1 minute");
+    yield* h.write(task, { want: "cancelled" });
+    yield* h.until(task, (r) => r["state"]["_tag"] === "cancelled");
+  });
+// A download of `v` by itself, done.
+const alone = (h: Setup, v: string, size?: number) =>
+  Effect.gen(function* () {
+    const { id } = yield* h.add(linkOf(v));
+    yield* finished(h, id, v, size);
+    return id;
+  });
+// List `l`, titled apart from its link, walked to its end by the task
+// `id`, with the tasks of its entries by name.
+const walkedBy = (h: Setup, id: string, l: string, vs: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const c = yield* h.probeOf(id);
+    const head = header(l, { title: `The ${l} show` });
+    yield* walk(c, l, head, [items(1, vs.length, (n) => vs[n - 1]!)], true);
+    yield* c.end(listed(l, head));
+    yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+    const own = yield* h.sql<{ id: string; input: string }>`
+      SELECT t.id, t.input FROM tasks_tasks t JOIN tasks_decisions d ON d.task = t.id
+      WHERE d.walk_task = ${id}`;
+    return Object.fromEntries(
+      own.map((t) => [nameOf((JSON.parse(t.input) as { url: string }).url), t.id]),
+    ) as Readonly<Record<string, string>>;
+  });
+const listOf = (h: Setup, l: string, vs: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const { id } = yield* h.add(linkOf(l));
+    return { id, of: yield* walkedBy(h, id, l, vs) };
+  });
+
+it.effect(
+  "a list is one row of the finished part, where its last download ended, only once nothing of it is to come: its finished downloads have no row, a failed one keeps none back, and a retry takes the row away until it ends again",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id, of } = yield* listOf(h, "PL", ["v1", "v2", "v3"]);
+      yield* finished(h, of["v1"]!, "v1");
+      yield* (yield* h.probeOf(of["v3"]!)).end({ _tag: "gone" });
+      yield* h.until(of["v3"]!, (r) => r["state"]["_tag"] === "failed");
+      yield* alone(h, "one");
+      expect(yield* rowsOf(h)).toEqual(["one"]);
+      yield* cancelled(h, of["v2"]!);
+      yield* alone(h, "two");
+      expect(yield* rowsOf(h)).toEqual(["two", "PL", "one"]);
+      expect(yield* rowsOf(h, {}, "ended_oldest")).toEqual(["one", "PL", "two"]);
+      // The page's order is the end its record says.
+      expect((yield* h.record(id))["state"]["ended"]).toBe(
+        (yield* h.record(of["v2"]!))["state"]["ended"],
+      );
+      yield* h.write(of["v2"]!, { retry: true });
+      yield* h.until(of["v2"]!, (r) => r["state"]["_tag"] !== "cancelled");
+      expect(yield* rowsOf(h)).toEqual(["two", "one"]);
+      yield* cancelled(h, of["v2"]!);
+      expect(yield* rowsOf(h)).toEqual(["PL", "two", "one"]);
+      // Paused is still to come.
+      yield* h.write(of["v2"]!, { retry: true });
+      yield* h.write(of["v2"]!, { want: "paused" });
+      yield* h.until(of["v2"]!, (r) => r["section"] === "paused");
+      expect(yield* rowsOf(h)).toEqual(["two", "one"]);
+    }),
+);
+
+it.effect(
+  "a list inside a list is under the outer one's row, and once a list's task is removed what it stood for has rows of its own, which a watch of the rows hears",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const outer = yield* listOf(h, "OUT", ["v1", "IN"]);
+      const inner = yield* walkedBy(h, outer.of["IN"]!, "IN", ["n1", "n2"]);
+      yield* finished(h, inner["n1"]!, "n1");
+      yield* finished(h, outer.of["v1"]!, "v1");
+      expect(yield* rowsOf(h)).toEqual([]);
+      yield* finished(h, inner["n2"]!, "n2");
+      expect(yield* rowsOf(h)).toEqual(["OUT"]);
+      const removed = (id: string) =>
+        Effect.gen(function* () {
+          const at = h.hub.current();
+          yield* h.write(id, { remove: true });
+          return yield* changesSince(h, at);
+        });
+      const first = yield* removed(outer.id);
+      expect(yield* rowsOf(h)).toEqual(["IN", "v1"]);
+      for (const id of [outer.of["IN"]!, outer.of["v1"]!]) expect(first).toContain(`task:${id}`);
+      const second = yield* removed(outer.of["IN"]!);
+      expect(yield* rowsOf(h)).toEqual(["n2", "v1", "n1"]);
+      for (const id of [inner["n1"]!, inner["n2"]!]) expect(second).toContain(`task:${id}`);
+    }),
+);
+
+it.effect(
+  "a cancelled list has the row of a done one, moving to its last download's end; a failed list has none, nor have the downloads under it, a list that kept nothing stands for itself, and one with no download left has none",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const going = (l: string) =>
+        Effect.gen(function* () {
+          const { id, key } = yield* h.add(linkOf(l));
+          const c = yield* h.probeOf(id);
+          const own = (n: number) => `${l.toLowerCase()}${n}`;
+          yield* walk(c, l, header(l), [items(1, 2, own)]);
+          const [a, b] = yield* h.entryTasks(key, id);
+          yield* finished(h, a!.id, own(1));
+          return { id, key, c, b: b!.id };
+        });
+      const stopped = yield* going("CUT");
+      yield* cancelled(h, stopped.id);
+      yield* h.until(stopped.b, (r) => r["state"]["_tag"] === "cancelled");
+      // Picked, its Remove takes its downloads, and its Retry looks the list up again.
+      const picked = (yield* h.tasks().setActions({ ids: [stopped.id] }))
+        .actions as ReadonlyArray<Rec>;
+      const reached = (code: string) => picked.find((a) => a["code"] === code)?.["reach"]["count"];
+      expect([reached("remove"), reached("retry")]).toEqual([2, 1]);
+      const failed = yield* going("BAD");
+      yield* cancelled(h, failed.b);
+      yield* failed.c.end({ _tag: "gone" });
+      yield* h.until(failed.id, (r) => r["state"]["_tag"] === "failed");
+      yield* listOf(h, "NONE", []);
+      const emptied = yield* listOf(h, "LEFT", ["x1"]);
+      yield* finished(h, emptied.of["x1"]!, "x1");
+      expect(yield* rowsOf(h)).toEqual(["LEFT", "NONE", "CUT"]);
+      yield* h.sql`DELETE FROM tasks_tasks WHERE id = ${emptied.of["x1"]!}`;
+      expect(yield* rowsOf(h)).toEqual(["NONE", "CUT"]);
+      yield* h.write(stopped.b, { retry: true });
+      yield* h.until(stopped.b, (r) => r["state"]["_tag"] !== "cancelled");
+      expect(yield* rowsOf(h)).toEqual(["NONE"]);
+      yield* cancelled(h, stopped.b);
+      expect(yield* rowsOf(h)).toEqual(["CUT", "NONE"]);
+      // Tried again, it fails at its first look-up.
+      yield* h.write(failed.id, { retry: true });
+      yield* (yield* h.probeOf(failed.id)).end({ _tag: "gone" });
+      yield* h.until(failed.id, (r) => r["state"]["_tag"] === "failed");
+      // Once the failed list is removed, what ended under it has rows, which a watch hears.
+      const under = (yield* h.entryTasks(failed.key, failed.id)).map((t) => `task:${t.id}`);
+      const at = h.hub.current();
+      yield* h.write(failed.id, { remove: true });
+      expect(yield* changesSince(h, at)).toEqual(expect.arrayContaining(under));
+      expect((yield* rowsOf(h)).toSorted()).toEqual(["CUT", "NONE", "bad1", "bad2"]);
+    }),
+);
+
+it.effect(
+  "a filter of the finished part's rows finds a list by any finished or cancelled download under it, one that matches all of it, by the title of any list above that download too; `ids` name the rows",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      // Text is looked for in a task's own id too, which never holds an i, l, o or u.
+      const outer = yield* listOf(h, "OUT", ["v1", "v2", "lost", "IN"]);
+      const inner = yield* walkedBy(h, outer.of["IN"]!, "IN", ["inner"]);
+      yield* finished(h, outer.of["v1"]!, "v1");
+      yield* finished(h, inner["inner"]!, "inner");
+      const one = yield* alone(h, "one");
+      yield* (yield* h.probeOf(outer.of["lost"]!)).end({ _tag: "gone" });
+      yield* h.until(outer.of["lost"]!, (r) => r["state"]["_tag"] === "failed");
+      const middle = (yield* h.record(one))["state"]["ended"] as string;
+      yield* cancelled(h, outer.of["v2"]!);
+      const both = ["OUT", "one"];
+      expect(yield* rowsOf(h, { site: [SITE] })).toEqual(both);
+      expect(yield* rowsOf(h, { site: ["youtube"] })).toEqual([]);
+      expect(yield* rowsOf(h, { state: ["done"] })).toEqual(both);
+      expect(yield* rowsOf(h, { state: ["cancelled"] })).toEqual(["OUT"]);
+      expect(yield* rowsOf(h, { state: ["failed"] })).toEqual([]);
+      expect(yield* rowsOf(h, { ended: { before: middle } })).toEqual(["OUT"]);
+      expect(yield* rowsOf(h, { ended: { after: middle } })).toEqual(both);
+      // Its cancelled one ended since and its done ones before: no one download is both.
+      expect(yield* rowsOf(h, { state: ["done"], ended: { after: middle } })).toEqual(["one"]);
+      expect(yield* rowsOf(h, { text: "inner" })).toEqual(["OUT"]);
+      expect(yield* rowsOf(h, { text: "the in show" })).toEqual(["OUT"]);
+      // The failed one is no part of it, though its name is found elsewhere.
+      expect(yield* rowsOf(h, { text: "lost" })).toEqual([]);
+      const found = yield* h.tasks().select({ section: ["done"], text: "the out show" });
+      expect(found.rows.map(({ t }) => t.id).toSorted()).toEqual(
+        [outer.of["v1"]!, outer.of["v2"]!, inner["inner"]!].toSorted(),
+      );
+      expect(yield* rowsOf(h, { ids: [outer.id] })).toEqual(["OUT"]);
+      expect(yield* rowsOf(h, { ids: [outer.id], state: ["cancelled"] })).toEqual(["OUT"]);
+      expect(yield* rowsOf(h, { ids: [outer.of["v1"]!, one] })).toEqual(["one"]);
+    }),
+);
+
+it.effect(
+  "5,000 finished downloads, a list of 300 among them, page to the end with each row once, though one on a page read goes and another ends meanwhile",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id, of } = yield* listOf(h, "PL", ["v1"]);
+      yield* finished(h, of["v1"]!, "v1");
+      // Copies of the finished download: the list's own, ended before it, and the rest alone.
+      yield* h.sql`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 4999)
+        INSERT INTO tasks_tasks (id, add_key, input, pin, item_site, item_id, offer, added, ended,
+          end_state)
+        SELECT 'copy' || i, add_key, input, pin, item_site, item_id, offer, added + i, ended - i,
+          CASE WHEN i % 10 = 0 THEN 'cancelled' ELSE 'done' END
+        FROM n JOIN tasks_tasks ON id = ${of["v1"]!}`;
+      yield* h.sql`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 299)
+        INSERT INTO tasks_decisions (add_key, entry, list_site, list_id, leads_site, leads_id,
+          is_list, link, walk_task, walk_epoch, at, decision, task, position, kind)
+        SELECT add_key, 'copy' || i, list_site, list_id, leads_site, leads_id, is_list, link,
+          walk_task, walk_epoch, at, decision, 'copy' || i, position + i, kind
+        FROM n JOIN tasks_decisions ON task = ${of["v1"]!}`;
+      const page = (after: string | undefined) =>
+        Effect.map(h.tasks().page({ finishedRow: true }, "ended", after, 1000), (p) => ({
+          ids: p!.rows.map(({ t }) => t.id),
+          next: p!.next,
+        }));
+      const got = yield* page(undefined);
+      expect(got.ids.slice(0, 2)).toEqual([id, "copy300"]);
+      yield* h.write("copy300", { remove: true });
+      yield* alone(h, "later");
+      const all = [...got.ids];
+      for (let next = got.next; next !== undefined;) {
+        const p = yield* page(next);
+        all.push(...p.ids);
+        next = p.next;
+      }
+      expect(all).toEqual([id, ...Array.from({ length: 4700 }, (_, i) => `copy${300 + i}`)]);
+    }),
+);
+
+it.effect(
+  "the finished part's Remove, and that of a list's own record there, take the finished and cancelled downloads that match, a list that kept nothing among them, and count those; a failed one and what a list still going holds stay, and a list with none left has no row",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const there = (ids: ReadonlyArray<string>) =>
+        Effect.map(h.tasks().select({ ids }), ({ rows }) => rows.map(({ t }) => t.id).toSorted());
+      const removeOf = (actions: ReadonlyArray<unknown>) =>
+        (actions as ReadonlyArray<Rec>).find((a) => a["code"] === "remove")!;
+      const send = (a: Rec) =>
+        Effect.gen(function* () {
+          const ref = a["call"]["batch"][0]["ref"] as TaskRef;
+          yield* h.tasks().writeItem(ref, { remove: true }, undefined, h.session, false);
+        });
+      const removeAll = (w: Omit<TaskWhere, "finishedRow">, count: number) =>
+        Effect.gen(function* () {
+          const a = removeOf((yield* h.tasks().setActions({ ...w, finishedRow: true })).actions);
+          expect(a["reach"]["count"]).toBe(count);
+          yield* send(a);
+        });
+      const outer = yield* listOf(h, "OUT", ["v1", "v2", "v3", "IN", "NONE"]);
+      const inner = yield* walkedBy(h, outer.of["IN"]!, "IN", ["n1"]);
+      yield* walkedBy(h, outer.of["NONE"]!, "NONE", []);
+      const { v1, v2, v3, NONE } = outer.of as Record<"v1" | "v2" | "v3" | "NONE", string>;
+      yield* finished(h, v1, "v1");
+      yield* finished(h, inner["n1"]!, "n1");
+      yield* cancelled(h, v2);
+      yield* (yield* h.probeOf(v3)).end({ _tag: "gone" });
+      yield* h.until(v3, (r) => r["state"]["_tag"] === "failed");
+      const one = yield* alone(h, "one");
+      const going = yield* listOf(h, "GO", ["g1", "g2"]);
+      yield* finished(h, going.of["g1"]!, "g1");
+      expect((yield* h.tasks().setActions({ finishedRow: true })).total).toBe(2);
+      yield* removeAll({ ids: [outer.id], state: ["cancelled"] }, 1);
+      const mine = [v1, v2, v3, NONE, inner["n1"]!];
+      expect(yield* there(mine)).toEqual([v1, v3, NONE, inner["n1"]!].toSorted());
+      const own = removeOf((yield* h.record(outer.id))["actions"]);
+      expect(own["reach"]["count"]).toBe(3);
+      // A list inside it says the same of its own, by its record and picked by its id.
+      const inside = outer.of["IN"]!;
+      const reachOf = (actions: ReadonlyArray<unknown>) => removeOf(actions)["reach"]["count"];
+      expect(reachOf((yield* h.record(inside))["actions"])).toBe(1);
+      const alike = yield* h.tasks().setActions({ ids: [inside, one] });
+      expect(reachOf(alike.actions)).toBe(2);
+      // Picked beside another row, by their ids.
+      const picked = yield* h.tasks().setActions({ ids: [outer.id, one] });
+      expect(removeOf(picked.actions)["reach"]["count"]).toBe(4);
+      yield* send(own);
+      expect(yield* there(mine)).toEqual([v3]);
+      expect(yield* rowsOf(h)).toEqual(["one"]);
+      yield* removeAll({}, 1);
+      expect(yield* there([one, going.of["g1"]!])).toEqual([going.of["g1"]!]);
+      yield* h.write(v3, { remove: true });
+      expect(yield* rowsOf(h)).toEqual([]);
+    }),
+);
+
+it.effect(
+  "a Remove of a list's finished downloads leaves one that was tried again while the others went",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id, of } = yield* listOf(h, "PL", ["v1", "v2"]);
+      yield* cancelled(h, of["v1"]!);
+      yield* cancelled(h, of["v2"]!);
+      // Whichever goes first, the other runs again by then, as a retry of it from elsewhere makes it.
+      yield* h.sql`CREATE TRIGGER retried AFTER DELETE ON tasks_tasks BEGIN
+        UPDATE tasks_tasks SET ended = NULL, end_state = NULL
+        WHERE id IN (${h.sql.literal(`'${of["v1"]!}', '${of["v2"]!}'`)}) AND id <> OLD.id; END`;
+      const under = { _tag: "task", where: { under: [id], section: ["done"] } } as TaskRef;
+      const { outcomes } = yield* h
+        .tasks()
+        .writeItem(under, { remove: true }, undefined, h.session, false);
+      expect([...outcomes.values()].map((o) => o._tag).toSorted()).toEqual(["changed", "skipped"]);
+      const left = yield* h.tasks().select({ ids: [of["v1"]!, of["v2"]!] });
+      expect(left.rows).toHaveLength(1);
+    }),
+);
+
+it.effect(
+  "by size, a list stands where the files its downloads made together place it, which its record says; reversed, every order runs the other way, a row that made nothing last still",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* alone(h, "big", 9);
+      const { id, of } = yield* listOf(h, "PL", ["v1", "v2"]);
+      yield* finished(h, of["v1"]!, "v1", 4);
+      yield* finished(h, of["v2"]!, "v2", 3);
+      yield* alone(h, "small", 5);
+      yield* cancelled(h, (yield* h.add(linkOf("none"))).id);
+      expect((yield* h.record(id))["downloads"]["size"]).toBe(7);
+      const both = (sort: TaskSort) => Effect.all([rowsOf(h, {}, sort), rowsOf(h, {}, sort, true)]);
+      expect(yield* both("largest")).toEqual([
+        ["big", "PL", "small", "none"],
+        ["small", "PL", "big", "none"],
+      ]);
+      expect(yield* both("added")).toEqual([
+        ["big", "PL", "small", "none"],
+        ["none", "small", "PL", "big"],
+      ]);
+      for (const sort of ["name", "ended", "ended_oldest"] as const) {
+        const [there, back] = yield* both(sort);
+        expect(back, sort).toEqual(there!.toReversed());
+      }
+      // Downloads added at once too.
+      const at = (reverse: boolean) =>
+        Effect.map(
+          h.tasks().page({ ids: Object.values(of) }, "added", undefined, 9, reverse),
+          (p) => p!.rows.map(({ t }) => t.id),
+        );
+      expect(yield* at(false)).toEqual([of["v1"], of["v2"]]);
+      expect(yield* at(true)).toEqual([of["v2"], of["v1"]]);
+    }),
+);
+
+it.effect(
+  "a fresh watch of the finished part sends none of what had ended before it, though those rows are its members, so a client that holds only what a watch sends misses them; a page has them all",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id, of } = yield* listOf(h, "PL", ["v1"]);
+      yield* finished(h, of["v1"]!, "v1");
+      const one = yield* alone(h, "one");
+      const fresh = yield* h.tasks().watchStart({ finishedRow: true }, undefined);
+      expect(fresh.members.toSorted()).toEqual([id, one].toSorted());
+      expect(fresh.send).toEqual([]);
+      expect(yield* rowsOf(h)).toEqual(["one", "PL"]);
+      // Nor does the watch of every download, which the window holds.
+      expect((yield* h.tasks().watchStart({}, undefined)).send).toEqual([]);
     }),
 );

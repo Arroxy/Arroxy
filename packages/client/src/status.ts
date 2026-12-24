@@ -168,9 +168,9 @@ const listDone = ({ downloads: d }: Task): Status | undefined =>
  */
 export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
   const s = t.state;
-  // A list done with its entries' tasks still going reads as going, never
-  // Finished, as the core counts them.
-  if (s._tag === "done" && t.going !== undefined)
+  // A list ended with its entries' tasks still going reads as going, never
+  // Finished or Cancelled, as the core counts them.
+  if ((s._tag === "done" || s._tag === "cancelled") && t.going !== undefined)
     return (
       listDone(t) ?? { tone: "running", key: "status.listGoing", values: { count: t.going.count } }
     );

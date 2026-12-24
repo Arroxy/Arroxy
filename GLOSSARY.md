@@ -363,6 +363,9 @@ One of the Dispatcher's three ways to a ready step's offer: now, question or tur
 **Needs you**:
 The section of Downloads holding the tasks that need a person to act.
 
+**finished part**:
+What Downloads shows below the tasks still to come: the finished and cancelled ones, a list's as one row.
+
 **paused**:
 Stopped by the user, whether or not it had started, to go on later.
 

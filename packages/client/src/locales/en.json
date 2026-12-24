@@ -563,6 +563,7 @@
     "named_twice": "Named twice",
     "not_with_own_profile": "A task goes back to its add's profile or takes one of its own, not both",
     "counts_take_no_sort_or_page": "Counts take no sort or page",
+    "rows_only_read": "These rows can only be listed: to change their downloads, use an action that comes with them",
     "not_a_page_given": "Not a page this set gave out",
     "not_found": "No such record",
     "not_a_video_page": "Arroxy reads comments of a video's page only",

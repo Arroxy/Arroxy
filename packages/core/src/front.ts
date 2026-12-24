@@ -1916,6 +1916,16 @@ export const makeFront = (deps: {
         return yield* refuse(notBuilt([...at, "where", bad], `the ${bad} filter`));
       return where as TaskWhere;
     });
+  // One a write or a `wait` names, or counts by a key read, which rows that
+  // stand for several downloads can't answer (contract `TaskWhere.finishedRow`).
+  const plainTaskWhere = (where: Obj, at: Path) =>
+    where["finishedRow"] === undefined
+      ? taskWhere(where, at)
+      : refuse({
+          _tag: "invalid",
+          message: refusals.invalid.message,
+          problems: [{ path: [...at, "where", "finishedRow"], ...said("rows_only_read") }],
+        });
 
   // An add set's `where`, the same way.
   const addSetOf = (where: Obj, at: Path) =>
@@ -3204,7 +3214,7 @@ export const makeFront = (deps: {
   const taskRef = (ref: Obj, at: Path) =>
     Effect.gen(function* () {
       if (typeof ref["id"] === "string") return { _tag: "task", id: ref["id"] } as TaskRef;
-      return { _tag: "task", where: yield* taskWhere(ref["where"] as Obj, at) } as TaskRef;
+      return { _tag: "task", where: yield* plainTaskWhere(ref["where"] as Obj, at) } as TaskRef;
     });
 
   // A Back item reports where it was sent, not the choices edit it becomes:
@@ -4312,7 +4322,7 @@ export const makeFront = (deps: {
         if (bad >= 0) return yield* refuse(notBuilt(["groupBy", bad], `counts by ${groupBy[bad]}`));
         // Counts come whole and unordered: a sort or a page is never dropped
         // without a word.
-        const paged = (["sort", "page"] as const).find((k) => p[k] !== undefined);
+        const paged = (["sort", "reverse", "page"] as const).find((k) => p[k] !== undefined);
         if (paged !== undefined)
           return yield* refuse({
             _tag: "invalid",
@@ -4321,7 +4331,7 @@ export const makeFront = (deps: {
           });
         const where = (of["where"] as Obj | undefined) ?? { ids: [of["id"]] };
         const groups = yield* tasks.groups(
-          yield* taskWhere(where, ["of"]),
+          yield* plainTaskWhere(where, ["of"]),
           groupBy as ReadonlyArray<TaskGroupKey>,
         );
         return { _tag: "groups" as const, groups };
@@ -4329,7 +4339,7 @@ export const makeFront = (deps: {
       if (groupBy !== undefined && of["_tag"] === "result") {
         const bad = groupBy.findIndex((k) => !isResultKey(k));
         if (bad >= 0) return yield* refuse(notBuilt(["groupBy", bad], `counts by ${groupBy[bad]}`));
-        const paged = (["sort", "page"] as const).find((k) => p[k] !== undefined);
+        const paged = (["sort", "reverse", "page"] as const).find((k) => p[k] !== undefined);
         if (paged !== undefined)
           return yield* refuse({
             _tag: "invalid",
@@ -4354,6 +4364,9 @@ export const makeFront = (deps: {
         of["_tag"] === "task" && of["where"] !== undefined && isTaskSort(sort) ? sort : undefined;
       if (sort !== undefined && taskSort === undefined)
         return yield* refuse(notBuilt(["sort"], "find with sort"));
+      const reverse = p["reverse"] === true;
+      if (reverse && !(of["_tag"] === "task" && of["where"] !== undefined))
+        return yield* refuse(notBuilt(["reverse"], "find in reverse"));
       for (const k of ["groupBy", "export"] as const)
         if (p[k] !== undefined) return yield* refuse(notBuilt([k], `find with ${k}`));
       const fields = p["fields"] as ReadonlyArray<string> | undefined;
@@ -4417,7 +4430,7 @@ export const makeFront = (deps: {
 
       if (of["_tag"] === "task" && where !== undefined) {
         const w = yield* taskWhere(where, ["of"]);
-        const got = yield* tasks.page(w, taskSort ?? "added", after, limit);
+        const got = yield* tasks.page(w, taskSort ?? "added", after, limit, reverse);
         if (got === undefined) return yield* notAPage();
         const records = (yield* Effect.forEach(got.rows, (r) =>
           tasks.taskRecord(r.t.id, false),
@@ -4693,7 +4706,7 @@ export const makeFront = (deps: {
               _tag: "task" as const,
               where: { add: yield* tasks.addKeys(yield* addSetOf(ref["where"] as Obj, ["ref"])) },
             }
-          : { _tag: "task" as const, where: yield* taskWhere(ref["where"] as Obj, ["ref"]) };
+          : { _tag: "task" as const, where: yield* plainTaskWhere(ref["where"] as Obj, ["ref"]) };
       if (!("where" in r) && !(yield* tasks.exists(r)))
         return yield* refuse({
           _tag: "invalid",
@@ -4738,7 +4751,8 @@ export const makeFront = (deps: {
         // A set's membership as a watch reads it: a change to a record of
         // `type` matches while the record is in the set or the client was
         // last told it is, leaving once it isn't; the snapshot counts every
-        // member told, though it may send fewer.
+        // member told, though it may send fewer.  Progress moves no record in
+        // or out, so one told before is as it was, its set unread.
         const setWatch = (
           type: string,
           inSet: (key: string) => Effect.Effect<boolean, unknown>,
@@ -4750,14 +4764,18 @@ export const makeFront = (deps: {
             unknown
           > = Effect.map(select, (keys) => ({ members: keys, send: keys })),
         ) => ({
-          matches: (c: { type: string; key: string }, held: boolean) =>
+          matches: (c: Change, held: boolean) =>
             c.type !== type
               ? Effect.succeed(undefined)
-              : Effect.map(inSet(c.key), (inside) => {
-                  const was = told.get(c.key) ?? held;
-                  told.set(c.key, inside);
-                  return inside || was ? { ref: refOf(c.key), left: !inside } : undefined;
-                }),
+              : c.progress === true && told.has(c.key)
+                ? Effect.succeed(
+                    told.get(c.key) === true ? { ref: refOf(c.key), left: false } : undefined,
+                  )
+                : Effect.map(inSet(c.key), (inside) => {
+                    const was = told.get(c.key) ?? held;
+                    told.set(c.key, inside);
+                    return inside || was ? { ref: refOf(c.key), left: !inside } : undefined;
+                  }),
           members: Effect.map(select, (keys): ReadonlySet<string> => new Set(keys)),
           snapshot: Effect.map(start, ({ members, send }) => {
             for (const k of members) told.set(k, true);
@@ -4872,7 +4890,7 @@ export const makeFront = (deps: {
           const set = setWatch(
             "task",
             (key) => tasks.inSet(key, w),
-            Effect.map(tasks.select(w), ({ rows }) => rows.map((r) => r.t.id)),
+            tasks.idsOf(w),
             (id) => ({ _tag: "task", id }),
             // Membership stays the whole set, so a task the client holds,
             // sent or paged with `find`, hears it left; what the snapshot
@@ -5102,8 +5120,8 @@ export const makeFront = (deps: {
                   : { _tag: "record", cursor: cursor(seq), view: got.view, record: got.record },
               ),
           );
-        // A set's actions, sent when a verb's count changed since the last
-        // sent; the reaches of those last sent outlive any number of other
+        // A set's actions, sent when its total or a verb's count changed since
+        // the last sent; the reaches of those last sent outlive any number of other
         // reads until the watch ends.
         // A change outside the set reads only what it can move
         // (`outsideCounts`), and the whole set's counts only when that moved.

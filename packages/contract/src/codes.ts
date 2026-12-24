@@ -2701,6 +2701,9 @@ export const problems = {
     "A task goes back to its add's profile or takes one of its own, not both",
   ),
   counts_take_no_sort_or_page: e("Counts take no sort or page"),
+  rows_only_read: e(
+    "These rows can only be listed: to change their downloads, use an action that comes with them",
+  ),
   not_a_page_given: e("Not a page this set gave out"),
   not_found: e("No such record"),
   not_a_video_page: e("Arroxy reads comments of a video's page only"),

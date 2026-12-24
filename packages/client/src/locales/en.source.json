@@ -2079,6 +2079,10 @@
       "text": "Counts take no sort or page",
       "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. Short, without a final period."
     },
+    "rows_only_read": {
+      "text": "These rows can only be listed: to change their downloads, use an action that comes with them",
+      "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. Without a final period. The rows are finished downloads and lists as the Downloads screen shows them; the actions are such as Remove."
+    },
     "not_a_page_given": {
       "text": "Not a page this set gave out",
       "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. Short, without a final period."

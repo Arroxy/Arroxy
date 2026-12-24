@@ -178,7 +178,7 @@ export const Trouble = annotate(
 export const TaskWhere = where("Task", TaskId, {
   text: optDescribed(
     OwnText,
-    "Whose title, artist or uploader, the title of the list that added it, site's name, key or link contains this",
+    "Whose title, artist or uploader, the title of a list it came from, site's name, key or link contains this",
   ),
   add: optDescribed(arr(AddKey), "Made by these adds"),
   // Tasks whose origin leads to this list, or to this list's task, at any
@@ -221,6 +221,18 @@ export const TaskWhere = where("Task", TaskId, {
   ),
   // The task's own `section`, which the queue's `sections` count.
   section: optDescribed(arr(TaskSection), "In this section of Downloads"),
+  // The rows of Downloads' finished part (ARCHITECTURE.md, Waits, "Each
+  // finished or cancelled task has one row"): a finished or cancelled download
+  // by itself, or the outermost list above it, once nothing of that list is to
+  // come.  The other filters match a list by the finished and cancelled
+  // downloads under it, one of which must match them all; `ids` names the rows.
+  // For `find` and `watch`: the set's total counts the rows, and its actions
+  // reach the downloads that match, by their own refs, so a write or a `wait` names no such set, nor do counts
+  // by a key, which count downloads.
+  finishedRow: optDescribed(
+    Yes,
+    "Finished and cancelled downloads as Downloads shows them, a list's as one row once nothing of it is to come",
+  ),
   // The task's own `quietLookUp`: the queue counts by state only the tasks
   // that are not, its downloads.
   quietLookUp: optDescribed(

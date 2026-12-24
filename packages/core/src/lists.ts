@@ -4526,22 +4526,15 @@ export const makeLists = (deps: ListsDeps) => {
   // decisions alone, so a list task removed between them breaks no chain;
   // the ids of tasks removed since are the caller's to leave out.
   const under = (ids: ReadonlyArray<string>) =>
-    Effect.gen(function* () {
-      const out = new Set(ids);
-      let frontier = [...ids];
-      while (frontier.length > 0) {
-        const next: Array<string> = [];
-        for (const id of frontier)
-          for (const r of yield* sql<{ task: string }>`
-            SELECT task FROM tasks_decisions WHERE walk_task = ${id} AND task IS NOT NULL`)
-            if (!out.has(r.task)) {
-              out.add(r.task);
-              next.push(r.task);
-            }
-        frontier = next;
-      }
-      return [...out];
-    });
+    Effect.map(
+      sql<{ id: string }>`WITH RECURSIVE sub(id) AS (
+          SELECT value FROM json_each(${JSON.stringify(ids)})
+          UNION
+          SELECT d.task FROM tasks_decisions d JOIN sub ON d.walk_task = sub.id
+          WHERE d.task IS NOT NULL)
+        SELECT id FROM sub`,
+      (rows) => rows.map((r) => r.id),
+    );
 
   // The tasks whose origin leads to a list, at any depth, the list tasks
   // walking it left out; removed tasks' ids included, as for `under`.
@@ -4896,6 +4889,62 @@ export const makeLists = (deps: ListsDeps) => {
             FROM sub JOIN tasks_tasks t ON t.id = sub.id GROUP BY sub.root`,
         (rows) =>
           new Map(rows.flatMap((r) => (r.ended === null ? [] : [[r.root, r.ended] as const]))),
+      ),
+    // The outermost lists' tasks still there above each of `tasks`, reached
+    // through the removed ones too; none for a task with no list left above it.
+    outermostOver: (tasks: ReadonlyArray<string>) =>
+      Effect.map(
+        tasks.length === 0
+          ? Effect.succeed([])
+          : sql<{ task: string; walk: string; there: number }>`WITH RECURSIVE up(id) AS (
+              SELECT value FROM json_each(${JSON.stringify(tasks)})
+              UNION
+              SELECT d.walk_task FROM tasks_decisions d JOIN up ON d.task = up.id)
+            SELECT DISTINCT d.task AS task, d.walk_task AS walk,
+              EXISTS (SELECT 1 FROM tasks_tasks t WHERE t.id = d.walk_task) AS there
+            FROM tasks_decisions d JOIN up ON d.task = up.id`,
+        (rows) => {
+          const above = new Map<
+            string,
+            Array<{ readonly walk: string; readonly there: boolean }>
+          >();
+          for (const r of rows) {
+            const one = { walk: r.walk, there: r.there === 1 };
+            if (above.get(r.task)?.push(one) === undefined) above.set(r.task, [one]);
+          }
+          const known = new Map<string, ReadonlySet<string>>();
+          const over = (id: string): ReadonlySet<string> => {
+            const was = known.get(id);
+            if (was !== undefined) return was;
+            const out = new Set<string>();
+            for (const { walk, there } of above.get(id) ?? []) {
+              const higher = over(walk);
+              if (higher.size > 0) for (const x of higher) out.add(x);
+              else if (there) out.add(walk);
+            }
+            known.set(id, out);
+            return out;
+          };
+          return new Map(
+            tasks.flatMap((id) => {
+              const lists = over(id);
+              return lists.size === 0 ? [] : [[id, [...lists]] as const];
+            }),
+          );
+        },
+      ),
+    // The ended tasks still there under a list's task with none still there
+    // between: what a removed list leaves standing by itself.
+    nextUnder: (task: string) =>
+      Effect.map(
+        sql<{ id: string }>`WITH RECURSIVE sub(id) AS (
+            SELECT d.task FROM tasks_decisions d WHERE d.walk_task = ${task} AND d.task IS NOT NULL
+            UNION
+            SELECT d.task FROM tasks_decisions d JOIN sub ON d.walk_task = sub.id
+            WHERE d.task IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM tasks_tasks x WHERE x.id = sub.id))
+          SELECT t.id FROM tasks_tasks t WHERE t.id IN (SELECT id FROM sub) AND t.ended IS NOT NULL`,
+        (rows) => rows.map((r) => r.id),
       ),
     // The pins of the unended tasks under a list's task, at any depth.
     readerPins: (task: string) =>

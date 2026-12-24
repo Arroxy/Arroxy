@@ -405,7 +405,7 @@ const actionFixed = (t: TypeInfo) => [
 ];
 
 // The flags every `list` command has; the filters' come after them.
-const listFixed = ["set", "sort", "limit", "after", "count-by"];
+const listFixed = ["set", "sort", "reverse", "limit", "after", "count-by"];
 
 // What a type's noun has, for printing commands a user can run: its own
 // subcommands, which an action code with one of their names gives way to
@@ -1310,6 +1310,10 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
                   Flag.withDescription(`The order (${t.sorts.join(", ")})`),
                   Flag.optional,
                 ),
+                reverse: Flag.Boolean("reverse").pipe(
+                  Flag.withDescription("Turn the order around"),
+                  Flag.withDefault(false),
+                ),
               }),
           limit: Flag.Int("limit").pipe(Flag.withDescription("At most this many"), Flag.optional),
           after: Flag.String("after").pipe(
@@ -1349,6 +1353,7 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
             const countBy = (i["countBy"] as ReadonlyArray<string> | undefined) ?? [];
             const { json, page } = yield* findPage(t.type, where, {
               ...(sort === undefined ? {} : { sort }),
+              ...(i["reverse"] === true ? { reverse: true } : {}),
               ...(countBy.length === 0 ? {} : { groupBy: countBy }),
               ...(limit === undefined && after === undefined
                 ? {}

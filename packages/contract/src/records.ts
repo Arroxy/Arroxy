@@ -594,7 +594,7 @@ export const TaskRecord = record("task", SiteText, TaskOne, {
   origin: arr(OriginLevel), // outermost list first; empty when added directly
   live: opt(LiveKind), // a live recording or premiere, as its offer marks it
   decision: opt(Decision), // its entry decision, for a task a list added
-  // On a done list's task its entries' tasks stand for, `ended` is when the
+  // On an ended list's task its entries' tasks stand for, `ended` is when the
   // last task under it ended, at any depth, once that is later than its
   // walk's end: the list is done when its last download is.  `find`'s
   // `ended` filter and order read the same end.
@@ -606,7 +606,7 @@ export const TaskRecord = record("task", SiteText, TaskOne, {
   // task in one section"); absent where no section shows it, and
   // `quietLookUp` tells which of the two cases that is.
   section: opt(TaskSection),
-  // On a list's task that ended done, its entries' tasks standing for it:
+  // On a list's task that ended and didn't fail, its entries' tasks standing for it:
   // the downloads under it, at any depth, that haven't ended, the lists
   // under it left out, with the ref that lists them; and `own`, how many
   // downloads its own entries have, ended ones too.  Absent once no
@@ -627,7 +627,17 @@ export const TaskRecord = record("task", SiteText, TaskOne, {
   // or In line (ARCHITECTURE.md, Waits, "A list is one row in Downloads");
   // absent where it has none, each download that needs a person standing
   // for itself.
-  downloads: opt(struct({ done: Tallied, total: opt(Tallied), section: opt(TaskSection) })),
+  // `size`: the files its done downloads made, together, as the order
+  // `largest` places its row; on an ended list nothing of which is to come
+  // alone, and absent where none was made.
+  downloads: opt(
+    struct({
+      done: Tallied,
+      total: opt(Tallied),
+      section: opt(TaskSection),
+      size: opt(Bytes),
+    }),
+  ),
   // Its trouble (GLOSSARY.md, trouble): on a held task, the hold it waits
   // on, and on a failed one, the failure it ended with, each with the one
   // thing it is about, as `TaskWhere.trouble` matches it and the queue's

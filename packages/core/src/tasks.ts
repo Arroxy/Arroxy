@@ -465,11 +465,14 @@ const offersDownloadWhere = `${livePasteAdd} AND ${pasteAdd}
 // section: its Remove clears the row.
 const quietWhere = `t.covered IS NULL
   AND EXISTS (SELECT 1 FROM tasks_adds a WHERE a.key = t.add_key AND ${lookingUpWhere})`;
-// A list's task done whose walk kept an entry as a task, `t` (SQL): those
-// tasks stand for it in Downloads, from its own entry decisions,
+// A list's task done or cancelled whose walk kept an entry as a task, `t`
+// (SQL): those tasks stand for it in Downloads, from its own entry decisions,
 // which are final, so removing the tasks never brings it back.
-const headedWhere = `(t.end_state = 'done' AND EXISTS (SELECT 1 FROM tasks_decisions d
+const headedWhere = `(t.end_state IN ('done', 'cancelled') AND EXISTS (SELECT 1 FROM tasks_decisions d
   WHERE d.walk_task = t.id AND d.decision = 'kept' AND d.task IS NOT NULL))`;
+// A task in the section `done`, `t` (SQL), as `sectionOf` puts an ended one.
+const inDoneWhere = `(t.end_state IN ('done', 'cancelled') AND NOT (${quietWhere})
+  AND NOT ${headedWhere})`;
 // A task of the open paste of the device `?`, `t` (SQL): a
 // top-level task of one of its look-up adds not on its way out, no answer
 // beyond item or list having decided it, covered by no Download, not ended
@@ -782,7 +785,8 @@ export const isTaskSort = (s: unknown): s is TaskSort =>
 // by field: whether the order leaves it last, what the order is by, then the
 // newest ended first where that is another thing, and what sets apart tasks
 // alike in both: when added, and one add's tasks added at once by their turns
-// (`turnOrderOf`).  A page's token is its last row's, under its order's name.
+// (`turnOrderOf`).  Reversed, what the order is by runs the other way, in
+// `added` the turns of one add's tasks with it, and the rest as before.  A page's token is its last row's, under its order's name.
 type Place = readonly [
   last: number,
   by: number | string,
@@ -791,20 +795,22 @@ type Place = readonly [
   turn: number,
   id: string,
 ];
-const comparePlaces = (p: Place, q: Place): number => {
+const comparePlaces = (p: Place, q: Place, sort: TaskSort, reverse: boolean): number => {
+  const back = reverse ? -1 : 1;
   const by =
     p[0] - q[0] ||
     (typeof p[1] === "string" || typeof q[1] === "string"
       ? compareNames(String(p[1]), String(q[1]))
-      : p[1] - q[1]) ||
+      : p[1] - q[1]) * back ||
     p[2] - q[2] ||
     p[3] - q[3] ||
-    p[4] - q[4];
+    (p[4] - q[4]) * (sort === "added" ? back : 1);
   return by !== 0 ? by : p[5] < q[5] ? -1 : p[5] > q[5] ? 1 : 0;
 };
-const placeIn = (sort: TaskSort, token: string): Place | undefined => {
+const orderName = (sort: TaskSort, reverse: boolean) => (reverse ? `-${sort}` : sort);
+const placeIn = (sort: TaskSort, reverse: boolean, token: string): Place | undefined => {
   const given = placeOfToken(token);
-  if (given?.length !== 7 || given[0] !== sort) return undefined;
+  if (given?.length !== 7 || given[0] !== orderName(sort, reverse)) return undefined;
   const [, last, by, newest, added, turn, id] = given;
   return [last, newest, added, turn].every((n) => typeof n === "number") &&
     typeof by === (sort === "name" ? "string" : "number") &&
@@ -895,6 +901,7 @@ export interface TaskWhere {
   readonly needsPerson?: boolean;
   readonly section?: ReadonlyArray<TaskSection>;
   readonly trouble?: ReadonlyArray<Trouble>;
+  readonly finishedRow?: true;
   readonly quietLookUp?: boolean;
   readonly listTask?: boolean;
   readonly failure?: ReadonlyArray<string>;
@@ -905,7 +912,7 @@ export interface TaskWhere {
   // its key, a host, a link or its name for people (`siteKeyOfWord`); the kind
   // its plan makes; when it was added and when it ended, `after` included and
   // `before` not, an unended task matching no `ended`; and text in its title,
-  // who made it, the title of the list task whose walk added it, its site's
+  // who made it, the title of any list task above it, its site's
   // name, its id, item's id or input link, case aside, as the window's search
   // of its rows finds it.  A trouble's `about` that names a site takes it the
   // same ways, so `cooldown` about "Bramble Clips" is its site key's
@@ -939,6 +946,7 @@ export const taskWhereFields = new Set([
   "pausedBy",
   "needsPerson",
   "section",
+  "finishedRow",
   "quietLookUp",
   "listTask",
   "failure",
@@ -9966,7 +9974,7 @@ export const makeTasks = (
   // set, a reach or a list line names as one list; the want, the profile and
   // the pause rule, text and kind, each with its one rule here, and
   // `versions` over the rows it leaves.
-  const select = (w: TaskWhere) =>
+  const selectTasks = (w: Omit<TaskWhere, "finishedRow">) =>
     Effect.gen(function* () {
       const q = yield* queueRow;
       const reach = w.reach === undefined ? undefined : reachOf(w.reach);
@@ -10051,6 +10059,8 @@ export const makeTasks = (
       );
       const adds = new Map<string, AddRow>();
       const newest = new Map<string, number>();
+      // Whether each list's title, or one above it, has the text.
+      const titled = new Map<string, boolean>();
       const rows: Array<{ readonly t: TaskFacts; readonly a: AddRow; readonly f: Facts }> = [];
       const ends = w.ended === undefined ? undefined : yield* shownEndsOf(found);
       const stamped = w.pausedBy === undefined ? undefined : yield* stampedOf(found);
@@ -10114,17 +10124,30 @@ export const makeTasks = (
             if (site !== undefined && has(siteName(site))) return true;
             const summary = yield* summaryOfTask(t, offer);
             if (has(summary?.title) || has(summary?.by)) return true;
-            // The task whose walk added it, whose row the window's queue
-            // search reads (QueueScreen's `listTitle`): a channel's, for a
-            // video of one of its tabs.
-            const walk = yield* lists.parentOf(t.id);
-            const head = walk === undefined ? undefined : yield* taskRow(walk);
-            return (
-              head !== undefined &&
-              has(
-                (yield* summaryOfTask(head, parse<SiteOffer>(head.offer)))?.title ?? inputUrl(head),
-              )
-            );
+            // The lists above it: a channel's, for a video of one of its tabs.
+            const read: Array<string> = [];
+            let above = false;
+            for (
+              let up = yield* lists.parentOf(t.id);
+              up !== undefined && !above;
+              up = yield* lists.parentOf(up)
+            ) {
+              const known = titled.get(up);
+              if (known !== undefined) {
+                above = known;
+                break;
+              }
+              read.push(up);
+              const head = yield* taskRow(up);
+              above =
+                head !== undefined &&
+                has(
+                  (yield* summaryOfTask(head, parse<SiteOffer>(head.offer)))?.title ??
+                    inputUrl(head),
+                );
+            }
+            for (const id of read) titled.set(id, above);
+            return above;
           };
           if (!(yield* Effect.gen(matches))) continue;
         }
@@ -10145,6 +10168,130 @@ export const makeTasks = (
       return { q, expired: w.reach !== undefined && reach === undefined, rows };
     });
 
+  // The rows of Downloads' finished part (contract `TaskWhere.finishedRow`;
+  // ARCHITECTURE.md, Waits, "Each finished or cancelled task has one row"),
+  // in no order: each with the end its record shows and the tasks in the
+  // section `done` it stands for that match `w`'s other filters, itself where
+  // it is one.  Read from a few columns of each task, never its offer, unless
+  // another filter asks more; with `ids`, only of the tasks under those.
+  interface FinishedRow {
+    readonly id: string;
+    readonly ended: number;
+    readonly added: number;
+    readonly turn_order: number;
+    readonly finished: ReadonlyArray<string>;
+    // Every task in `done` it stands for, whatever the other filters.
+    readonly whole: ReadonlyArray<{ readonly id: string; readonly state: TaskState }>;
+  }
+  const finishedRows = (w: TaskWhere) =>
+    Effect.gen(function* () {
+      const { finishedRow: _, ids, ...rest } = w;
+      const scope = ids === undefined ? undefined : JSON.stringify(yield* lists.under(ids));
+      const inScope = scope === undefined ? "" : "AND t.id IN (SELECT value FROM json_each(?))";
+      const light = (where: string, params: ReadonlyArray<string>) =>
+        sql.unsafe<{
+          id: string;
+          epoch: number;
+          state: TaskState | null;
+          ended: number | null;
+          added: number;
+          turn_order: number;
+        }>(
+          `SELECT t.id, t.epoch, t.end_state AS state, t.ended, t.added, t.turn_order
+           FROM tasks_tasks t WHERE ${where}`,
+          params,
+        );
+      const scoped = scope === undefined ? [] : [scope];
+      const finished = yield* light(`${inDoneWhere} ${inScope}`, scoped);
+      const over = yield* lists.outermostOver(finished.map((t) => t.id));
+      const heads = new Set([...over.values()].flat());
+      const standing = new Map(
+        (yield* light(
+          "t.id IN (SELECT value FROM json_each(?)) AND t.end_state IN ('done', 'cancelled')",
+          [JSON.stringify([...heads])],
+        )).map((t) => [t.id, t]),
+      );
+      if (standing.size > 0) {
+        const unended = yield* light(
+          `t.ended IS NULL AND EXISTS (SELECT 1 FROM tasks_decisions d WHERE d.task = t.id)
+           ${inScope}`,
+          scoped,
+        );
+        const above = yield* lists.outermostOver(unended.map((t) => t.id));
+        for (const u of unended) {
+          const holds = (above.get(u.id) ?? []).filter((id) => standing.has(id));
+          if (holds.length === 0) continue;
+          const known = placed(u.id, u.epoch);
+          const [f] =
+            known === undefined ? yield* readFacts(`${withFacts} WHERE t.id = ?`, [u.id]) : [];
+          const s = known !== undefined ? known.v : f && (yield* sectionOfFacts(f));
+          if (s === "inLine" || s === "downloading" || s === "paused")
+            for (const id of holds) standing.delete(id);
+        }
+      }
+      const named = ids === undefined ? undefined : new Set(ids);
+      type Light = (typeof finished)[number];
+      const of = new Map<string, { readonly t: Light; readonly whole: Array<Light> }>();
+      for (const t of finished)
+        for (const row of over.has(t.id) ? over.get(t.id)!.map((id) => standing.get(id)) : [t]) {
+          if (row === undefined || (named !== undefined && !named.has(row.id))) continue;
+          const r = of.get(row.id) ?? of.set(row.id, { t: row, whole: [] }).get(row.id)!;
+          r.whole.push(t);
+        }
+      const matching = Object.values(rest).some((x) => x !== undefined)
+        ? new Set(
+            (yield* selectTasks({
+              ...rest,
+              ids: [...of.values()].flatMap((r) => r.whole.map((t) => t.id)),
+            })).rows.map((r) => r.t.id),
+          )
+        : undefined;
+      if (matching !== undefined)
+        for (const [id, r] of of) if (!r.whole.some((t) => matching.has(t.id))) of.delete(id);
+      const last = yield* lists.lastEndsUnder([...of.keys()].filter((id) => standing.has(id)));
+      return [...of.values()].map(({ t, whole }): FinishedRow => ({
+        id: t.id,
+        ended: Math.max(t.ended!, last.get(t.id) ?? t.ended!),
+        added: t.added,
+        turn_order: t.turn_order,
+        finished: whole.flatMap((x) => (matching?.has(x.id) === false ? [] : [x.id])),
+        whole: whole.map((x) => ({ id: x.id, state: x.state! })),
+      }));
+    });
+  // The tasks a set names, `finishedRow`'s rows included.
+  const select = (w: TaskWhere) =>
+    w.finishedRow === true
+      ? Effect.flatMap(finishedRows(w), (rows) => selectTasks({ ids: rows.map((r) => r.id) }))
+      : selectTasks(w);
+  // What a set's actions reach, and how many tasks it names: the tasks
+  // themselves, but for `finishedRow`'s rows the finished tasks they stand for.
+  // `removed`: what its Remove reaches, for a list named by its id what the
+  // list's own Remove takes (`finishedStanding`), so it never drops a list and
+  // leaves its downloads; the other verbs reach that list itself, whose Retry
+  // looks it up again.
+  const rowsReached = (w: TaskWhere) =>
+    Effect.gen(function* () {
+      if (w.finishedRow !== true) {
+        const { rows } = yield* selectTasks(w);
+        const heads = w.ids === undefined ? [] : rows.filter((r) => r.t.headed === 1);
+        const under = new Map<string, ReadonlyArray<string>>();
+        for (const { t } of heads) {
+          const ids = (yield* finishedStanding(t.id)).map((x) => x.id);
+          if (ids.length > 0) under.set(t.id, ids);
+        }
+        const named = yield* withOlder(rows);
+        if (under.size === 0) return { total: rows.length, rows: named, removed: named };
+        const reached = yield* selectTasks({
+          ids: [...new Set(rows.flatMap((r) => under.get(r.t.id) ?? [r.t.id]))],
+        });
+        return { total: rows.length, rows: named, removed: yield* withOlder(reached.rows) };
+      }
+      const named = yield* finishedRows(w);
+      const ids = [...new Set(named.flatMap((r) => r.finished))];
+      const rows = yield* withOlder((yield* selectTasks({ ids })).rows);
+      return { total: named.length, rows, removed: rows };
+    });
+
   // A set's actions: per verb, the tasks it applies to now, kept as a reach
   // whose ref its call writes to.  `counts` alone keeps none, for a watch
   // that sends actions only when a count changes.
@@ -10154,18 +10301,20 @@ export const makeTasks = (
     rows.filter((r) => r.f.held === true && !v.applies(r.f) && v.applies({ ...r.f, held: false }));
   const setCounts = (w: TaskWhere) =>
     Effect.gen(function* () {
-      const rows = yield* withOlder((yield* select(w)).rows);
+      const { total, rows, removed } = yield* rowsReached(w);
       const read = outsideCounts(w);
       const outside = read === undefined ? undefined : yield* read;
       return {
-        total: rows.length,
+        total,
         counts:
-          verbs
-            .map((v) => {
-              const left = leftOutBy(rows, v).length;
-              return `${v.code}:${rows.filter((r) => v.applies(r.f)).length}${left > 0 ? `+${left}` : ""}`;
-            })
-            .join(",") + (outside === undefined ? "" : `;${outside}`),
+          [
+            `total:${total}`,
+            ...verbs.map((v) => {
+              const of = v.code === "remove" ? removed : rows;
+              const left = leftOutBy(of, v).length;
+              return `${v.code}:${of.filter((r) => v.applies(r.f)).length}${left > 0 ? `+${left}` : ""}`;
+            }),
+          ].join(",") + (outside === undefined ? "" : `;${outside}`),
         outside,
       };
     });
@@ -10322,15 +10471,18 @@ export const makeTasks = (
     });
   const setActions = (w: TaskWhere, pins?: Set<string>) =>
     Effect.gen(function* () {
-      const rows = yield* withOlder((yield* select(w)).rows);
+      const { total, rows, removed } = yield* rowsReached(w);
       const pin = yield* settings.currentPin;
       if (pins !== undefined) unpin(pins);
       const out: Array<Obj> = [];
       for (const v of verbs) {
-        const keys = new Map(rows.filter((r) => v.applies(r.f)).map((r) => [r.t.id, r.t.revision]));
+        const members = v.code === "remove" ? removed : rows;
+        const keys = new Map(
+          members.filter((r) => v.applies(r.f)).map((r) => [r.t.id, r.t.revision]),
+        );
         // The tasks it would reach but for another remake of their result
         // that hasn't ended (`withOlder`'s `held`).
-        const left = new Map(leftOutBy(rows, v).map((r) => [r.t.id, r.t.revision]));
+        const left = new Map(leftOutBy(members, v).map((r) => [r.t.id, r.t.revision]));
         if (keys.size === 0 && left.size === 0) continue;
         const refOf = (of: ReadonlyMap<string, number>) => {
           const id = randomId("r");
@@ -10350,7 +10502,7 @@ export const makeTasks = (
         const marks = deletesMarkOver(
           call,
           keys.size,
-          rows.some((r) => keys.has(r.t.id) && remakes(r.t)) ? { remaking: new Set([0]) } : {},
+          members.some((r) => keys.has(r.t.id) && remakes(r.t)) ? { remaking: new Set([0]) } : {},
         );
         out.push({
           code: v.code,
@@ -10372,7 +10524,7 @@ export const makeTasks = (
         }
         return id;
       };
-      return { total: rows.length, actions: [...(yield* setFixes(w, rows, keep)), ...out] };
+      return { total, actions: [...(yield* setFixes(w, rows, keep)), ...out] };
     });
   // What an ended list's record offers over the tasks under it, at any
   // depth, that haven't ended, lists still walked included: Pause, Resume
@@ -10411,6 +10563,34 @@ export const makeTasks = (
           ];
         });
     });
+  // The tasks in the section `done` under a list, at any depth.
+  const finishedUnder = (id: string) =>
+    Effect.flatMap(lists.under([id]), (ids) =>
+      sql.unsafe<{ id: string; state: TaskState }>(
+        `SELECT t.id, t.end_state AS state FROM tasks_tasks t
+         WHERE t.id IN (SELECT value FROM json_each(?)) AND ${inDoneWhere}`,
+        [JSON.stringify(ids)],
+      ),
+    );
+  // Those an ended list's task stands for (`headed`) once nothing under it is
+  // to come, which its Remove then takes; none while something is.
+  const finishedStanding = (id: string) =>
+    Effect.flatMap(listSection(id, undefined, 1), (toCome) =>
+      toCome === undefined ? finishedUnder(id) : Effect.succeed([]),
+    );
+  // The Remove of those `count`.  Its call names them by a `where`, as
+  // `actionsUnder`'s do.
+  const removeFinishedUnder = (id: string, count: number): Obj => {
+    const ref = { _tag: "task", where: { under: [id], section: ["done"] } };
+    const call = { _tag: "remove", batch: [{ ref }] };
+    return {
+      code: "remove",
+      message: actionMessage("remove"),
+      reach: { count, of: ref },
+      call,
+      ...deletesMarkOver(call, count),
+    };
+  };
   // A live watch's actions, read in its scope: the reaches of those it
   // sent last stay out of eviction until it sends new ones or its scope
   // ends, since its client may send any of them however many sets others
@@ -10863,6 +11043,11 @@ export const makeTasks = (
       yield* dropAddIfDone(t.add_key);
       yield* hub.publish({ type: "task", key: id });
       yield* tellLists(up);
+      // With no list left above them, what ended under it has rows of its own,
+      // whatever became of the list itself: one whose retry failed at its
+      // first look-up no longer reads as a list.
+      const next = yield* lists.nextUnder(id);
+      if (next.length > 0 && !(yield* lists.outermostOver([id])).has(id)) yield* tellLists(next);
       yield* hub.publish({ type: "add", key: t.add_key });
       yield* heldMoved(was, id);
       if (t.end_state === "failed") yield* toolSetChanged([t]);
@@ -11814,7 +11999,8 @@ export const makeTasks = (
     dry: boolean,
   ) =>
     Effect.gen(function* () {
-      type Member = { readonly id: string; readonly revision?: number };
+      // `ended`: when a member of a `where` had ended as the set was read.
+      type Member = { readonly id: string; readonly revision?: number; readonly ended?: number };
       let members: ReadonlyArray<Member>;
       let verb: Verb | undefined;
       const outcomes = new Map<string, Outcome>();
@@ -11833,7 +12019,11 @@ export const makeTasks = (
           };
         verb = verbOf(reach.verb);
         members = [...reach.keys].map(([id, revision]) => ({ id, revision }));
-      } else members = (yield* select(ref.where)).rows.map((r) => ({ id: r.t.id }));
+      } else
+        members = (yield* select(ref.where)).rows.map((r) => ({
+          id: r.t.id,
+          ...(r.t.ended === null ? {} : { ended: r.t.ended }),
+        }));
 
       // A reach's call writes its own verb, and only that.
       if (verb !== undefined && !fits(verb, p)) return { outcomes, notBuilt, misfit: true };
@@ -11849,6 +12039,11 @@ export const makeTasks = (
               _tag: "skipped",
               code: m.revision === undefined || "id" in ref ? "not_found" : "changed_since",
             } as const;
+          // One of a set being removed that was tried again since goes on: what
+          // had ended was named, never what runs.  By its end, since removing
+          // its list may move its revision.
+          if (p.remove === true && m.ended !== undefined && m.ended !== t.ended)
+            return { _tag: "skipped", code: "changed_since" } as const;
           // A paste set aside takes no write to its links still looked up
           // but a removal until its Undo; what it started goes on as ever.
           if (a.shelved_until !== null && t.quiet === 1 && p.remove !== true)
@@ -14965,7 +15160,7 @@ export const makeTasks = (
       },
     );
   // The size each finished task's record gives its result (`result.size`); one with none is absent.
-  const sizesMade = (tasks: ReadonlyArray<TaskFacts>) =>
+  const sizesMade = (tasks: ReadonlyArray<Pick<TaskFacts, "id" | "state">>) =>
     Effect.gen(function* () {
       const made = yield* resultsMade(tasks.filter((t) => t.state === "done").map((t) => t.id));
       const sizes = yield* library.sizesOf([...made.values()].flat());
@@ -14979,6 +15174,19 @@ export const makeTasks = (
       }
       return out as ReadonlyMap<string, number>;
     });
+  // The size of what each row's finished tasks made, added up; none for a row that made nothing.
+  const sizesTogether = (rows: ReadonlyArray<Pick<FinishedRow, "id" | "whole">>) =>
+    Effect.map(sizesMade(rows.flatMap((r) => r.whole)), (sizes) => {
+      const out = new Map<string, number>();
+      for (const { id, whole } of rows)
+        for (const t of whole) {
+          const size = sizes.get(t.id);
+          if (size !== undefined) out.set(id, (out.get(id) ?? 0) + size);
+        }
+      return out as ReadonlyMap<string, number>;
+    });
+  const nameOfFacts = (t: TaskFacts) =>
+    Effect.map(summaryOfTask(t, parse<SiteOffer>(t.offer)), (s) => taskNameOf(s, t));
   // `added`: as `add` reports the task, whose wait is its question as soon
   // as one exists, pending included, so an agent learns of it before it
   // reports the add done (ARCHITECTURE.md, Adds and subscriptions, "An add
@@ -15525,7 +15733,7 @@ export const makeTasks = (
       });
       // Its trouble, as the queue's `troubles` counts it.
       const trouble = troubleOf(stateForm as Obj)?.trouble;
-      // A done list whose entries' tasks stand for it goes on while any
+      // An ended list whose entries' tasks stand for it goes on while any
       // download under it, at any depth, hasn't ended; the lists under it
       // are no downloads (contract `TaskRecord.going`).
       const unended =
@@ -15544,7 +15752,7 @@ export const makeTasks = (
           ? 0
           : (yield* sql<{ n: number }>`SELECT count(*) AS n FROM tasks_decisions d
               JOIN tasks_tasks x ON x.id = d.task
-              WHERE d.walk_task = ${t.id} AND NOT (x.end_state = 'done' AND EXISTS (
+              WHERE d.walk_task = ${t.id} AND NOT (x.end_state IN ('done', 'cancelled') AND EXISTS (
                 SELECT 1 FROM tasks_decisions k
                 WHERE k.walk_task = x.id AND k.decision = 'kept' AND k.task IS NOT NULL))`)[0]!.n;
       // How far a list is and where its row stands (contract
@@ -15558,7 +15766,8 @@ export const makeTasks = (
         via.size === 0 && t.ended === null && !quiet && question === undefined && isListTask(t)
           ? yield* walkContext(t.id)
           : undefined;
-      const settled = walked !== undefined || (via.size === 0 && t.headed === 1);
+      const settled =
+        walked !== undefined || (via.size === 0 && t.headed === 1 && state === "done");
       const adds =
         settled ||
         (via.size === 0 &&
@@ -15568,7 +15777,20 @@ export const makeTasks = (
       const counts = adds ? yield* lists.downloadsUnder(t.id, walked) : undefined;
       const far = settled || counts === undefined ? counts : { done: counts.done };
       const rowIn = far && (yield* listSection(t.id, section, far.done));
-      const downloads = far && { ...far, ...(rowIn === undefined ? {} : { section: rowIn }) };
+      // An ended list its downloads stand for, nothing of which is to come.
+      const ofRow =
+        t.headed === 1 && via.size === 0 && rowIn === undefined
+          ? yield* finishedStanding(t.id)
+          : [];
+      const size =
+        ofRow.length === 0
+          ? undefined
+          : (yield* sizesTogether([{ id: t.id, whole: ofRow }])).get(t.id);
+      const downloads = far && {
+        ...far,
+        ...(rowIn === undefined ? {} : { section: rowIn }),
+        ...(size === undefined ? {} : { size }),
+      };
       const ns = yield* sql<{ id: string; code: string; params: string; at: number }>`
         SELECT id, code, params, at FROM tasks_notices
         WHERE task = ${t.id} AND epoch = ${t.epoch} AND dismissed IS NULL`;
@@ -15642,10 +15864,18 @@ export const makeTasks = (
       });
       const taskFacts = { ...facts, pausedBy: shown(facts.pausedBy) };
       const resumes = taskFacts.pausedBy === "add" ? yield* heldByAdd(a) : undefined;
-      const ownActs = yield* followNamed(
+      const offered = yield* followNamed(
         t,
         actionsOfTask(t, a, q, taskFacts, pin, resumes, heldRemake),
       );
+      // Once nothing of a list its downloads stand for is to come, its Remove
+      // takes the finished ones it stands for, as its row's does (`finishedRow`),
+      // rather than leave each a row of its own.
+      const listRemove = ofRow.length === 0 ? undefined : removeFinishedUnder(t.id, ofRow.length);
+      const ownActs =
+        listRemove === undefined
+          ? offered
+          : offered.map((x) => (x["code"] === "remove" ? listRemove : x));
       const underActs = adds && t.ended !== null ? yield* actionsUnder(t.id, pin) : [];
       return {
         _tag: "task",
@@ -18475,10 +18705,19 @@ export const makeTasks = (
     // fresh watch.
     watchStart: (w: TaskWhere, endedSince: Micros | undefined) =>
       Effect.gen(function* () {
+        const all = w.ids !== undefined || w.add !== undefined;
+        if (w.finishedRow === true) {
+          const rows = yield* finishedRows(w);
+          return {
+            members: rows.map((r) => r.id),
+            send: rows
+              .filter((r) => all || (endedSince !== undefined && r.ended >= endedSince))
+              .map((r) => r.id),
+          };
+        }
         const { rows } = yield* select(w);
         const ends =
           endedSince === undefined ? new Map() : yield* shownEndsOf(rows.map((r) => r.t));
-        const all = w.ids !== undefined || w.add !== undefined;
         return {
           members: rows.map(({ t }) => t.id),
           send: rows
@@ -18561,38 +18800,68 @@ export const makeTasks = (
     // page's token names, so a task that left or joined the set since never
     // shifts a page (a task whose own place moves, as a Retry moves its end
     // and a look-up its name, may show twice or not at all); undefined for
-    // a token no page gave out, or one another sort gave out.
-    page: (w: TaskWhere, sort: TaskSort, after: string | undefined, limit: number) =>
+    // a token no page gave out, or one another sort gave out.  A list's row of
+    // the finished part also moves as a download under it is removed, its end or
+    // size read from those left: a watch of the rows sends it again then.
+    page: (
+      w: TaskWhere,
+      sort: TaskSort,
+      after: string | undefined,
+      limit: number,
+      reverse = false,
+    ) =>
       Effect.gen(function* () {
-        const { rows } = yield* select(w);
-        const from = after === undefined ? undefined : placeIn(sort, after);
+        const from = after === undefined ? undefined : placeIn(sort, reverse, after);
         if (after !== undefined && from === undefined) return undefined;
-        const sizes = sort === "largest" ? yield* sizesMade(rows.map((r) => r.t)) : undefined;
+        // A finished part's rows are placed before any is read whole.
+        const finished = w.finishedRow === true ? yield* finishedRows(w) : undefined;
+        const whole =
+          finished === undefined
+            ? (yield* select(w)).rows
+            : sort === "name"
+              ? (yield* selectTasks({ ids: finished.map((r) => r.id) })).rows
+              : [];
+        const facts = new Map(whole.map((r) => [r.t.id, r]));
+        const rows = finished ?? whole.map((r) => r.t);
+        const sizes =
+          sort !== "largest"
+            ? undefined
+            : finished === undefined
+              ? yield* sizesMade(whole.map((r) => r.t))
+              : yield* sizesTogether(finished);
         const ends =
-          sort === "added" ? new Map<string, number>() : yield* shownEndsOf(rows.map((r) => r.t));
-        const placed: Array<{ readonly r: (typeof rows)[number]; readonly at: Place }> = [];
-        for (const r of rows) {
-          const t = r.t;
+          sort === "added"
+            ? new Map<string, number>()
+            : finished === undefined
+              ? yield* shownEndsOf(whole.map((r) => r.t))
+              : new Map(finished.map((r) => [r.id, r.ended]));
+        const placed: Array<{ readonly id: string; readonly at: Place }> = [];
+        for (const t of rows) {
           const newest = -(ends.get(t.id) ?? 0);
           const by: readonly [0 | 1, number | string, number] =
             sort === "added"
-              ? [0, 0, 0]
+              ? [0, t.added, 0]
               : sort === "name"
-                ? [0, taskNameOf(yield* summaryOfTask(t, parse<SiteOffer>(t.offer)), t), newest]
+                ? [0, yield* nameOfFacts(facts.get(t.id)!.t), newest]
                 : sort === "largest"
                   ? [sizes!.has(t.id) ? 0 : 1, -(sizes!.get(t.id) ?? 0), newest]
                   : [t.ended === null ? 1 : 0, sort === "ended" ? newest : -newest, 0];
-          placed.push({ r, at: [...by, t.added, t.turn_order, t.id] });
+          placed.push({ id: t.id, at: [...by, t.added, t.turn_order, t.id] });
         }
-        placed.sort((x, y) => comparePlaces(x.at, y.at));
+        placed.sort((x, y) => comparePlaces(x.at, y.at, sort, reverse));
         const start =
-          from === undefined ? 0 : placed.findIndex((x) => comparePlaces(x.at, from) > 0);
+          from === undefined
+            ? 0
+            : placed.findIndex((x) => comparePlaces(x.at, from, sort, reverse) > 0);
         const page = start < 0 ? [] : placed.slice(start, start + limit);
         const last = page.at(-1);
+        if (finished !== undefined && sort !== "name")
+          for (const r of (yield* selectTasks({ ids: page.map((x) => x.id) })).rows)
+            facts.set(r.t.id, r);
         return {
-          rows: page.map((x) => x.r),
+          rows: page.flatMap((x) => facts.get(x.id) ?? []),
           ...(start >= 0 && start + limit < placed.length && last !== undefined
-            ? { next: tokenOf([sort, ...last.at]) }
+            ? { next: tokenOf([orderName(sort, reverse), ...last.at]) }
             : {}),
         };
       }),
@@ -18785,11 +19054,17 @@ export const makeTasks = (
         ? Effect.map(taskRow(ref.id), (t) => t !== undefined)
         : Effect.map(addRow(ref.key), (a) => a !== undefined),
     // Whether one task is in a set now, for `watch`.
-    inSet: (id: string, w: TaskWhere) =>
-      Effect.map(
-        select({ ...w, ids: w.ids === undefined || w.ids.includes(id) ? [id] : [] }),
-        ({ rows }) => rows.length > 0,
-      ),
+    inSet: (id: string, w: TaskWhere) => {
+      const one = { ...w, ids: w.ids === undefined || w.ids.includes(id) ? [id] : [] };
+      return w.finishedRow === true
+        ? Effect.map(finishedRows(one), (rows) => rows.length > 0)
+        : Effect.map(select(one), ({ rows }) => rows.length > 0);
+    },
+    // The ids of the tasks a set names.
+    idsOf: (w: TaskWhere) =>
+      w.finishedRow === true
+        ? Effect.map(finishedRows(w), (rows) => rows.map((r) => r.id))
+        : Effect.map(select(w), ({ rows }) => rows.map((r) => r.t.id)),
 
     // A notice Sites reports on a step's task, once its epoch, while the
     // epoch is current.
