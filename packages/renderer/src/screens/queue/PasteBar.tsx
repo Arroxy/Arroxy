@@ -50,6 +50,7 @@ import { keysText } from "@/components/shortcut";
 import { type Area, keysOf, useArea, useCommand } from "@/commands/dispatch";
 import { Hinted } from "@/components/hint";
 import { InPane, Pane } from "@/components/pane";
+import { useHeld, usePressing } from "@/components/pressing";
 import { SizeAsk } from "@/components/size-ask";
 import { type Draft, useLayerName } from "@/screens/choices/ChoiceEditor";
 import { EverydayChoices } from "@/screens/choices/EverydayChoices";
@@ -95,6 +96,7 @@ import { AddCard, missingOf } from "./AddCard";
 import { CopiedLinks } from "./CopiedLinks";
 import { DownloadTile, HowMany, PausedItem, RowTile } from "./AddTiles";
 import {
+  type AddFlow,
   type Code,
   downloadsOf,
   type Press,
@@ -125,17 +127,21 @@ export function PasteBar({
   const s = useStore();
   const x = useText();
   // The bar's work is the window's (`AddFlowProvider`): the bar shows it and passes it presses.
-  const flow = useAddFlow();
-  const flowNow = useRef(flow);
-  flowNow.current = flow;
-  const { text, paste, rows, options, mine, links, cardLink, looking, busy, said } = flow;
+  const work = useAddFlow();
+  const flowNow = useRef(work);
+  flowNow.current = work;
+  // Nothing in the panel moves, goes or turns off while a button of it is pressed: what comes
+  // meanwhile shows once the press is over.
+  const [pressing, press] = usePressing();
+  const flow = useDrawn(work, pressing);
+  const { text, paste, rows, options, links, cardLink, looking, busy, said } = flow;
   const clear = pasteActions(paste, "clear");
   const ref = useRef<HTMLTextAreaElement>(null);
   const act = useAct();
   const actionText = useActionText();
   const side = usePastePane();
   // What the work left for the bar meanwhile: the side pane, focus, Choose first's tasks.
-  useAddFlowPane(side, ref, onChoose);
+  useAddFlowPane(side, ref, onChoose, pressing);
   // A pasted link's Download in the pane waits while the bar's change is on its way.
   const { setWriting } = side;
   useEffect(() => {
@@ -211,7 +217,7 @@ export function PasteBar({
   }, []);
   useEffect(() => {
     // A mount's effects run twice in development, before the store drops the offer.
-    if (!offered.length || looking || taken.current === offered) return;
+    if (!offered.length || looking || pressing || taken.current === offered) return;
     taken.current = offered;
     s.takeCopied();
     const put = flowNow.current.offer(offered);
@@ -238,8 +244,8 @@ export function PasteBar({
         },
       }),
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `s` changes each render; only an offer or a look-up's end matters
-  }, [offered, looking]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `s` changes each render; only an offer, or a look-up's or a press's end matters
+  }, [offered, looking, pressing]);
   // The clipboard as Paste reads it; where the page may not read it, the
   // box takes focus and a toast names the keys that paste.
   const pasteClipboard = async () => {
@@ -278,7 +284,7 @@ export function PasteBar({
     named !== undefined ||
     picker ||
     side.shows === "choices";
-  const answer = usePlanWait(
+  const answered = usePlanWait(
     planned
       ? ({
           of: {
@@ -308,6 +314,7 @@ export function PasteBar({
     ]),
     true,
   );
+  const answer = useHeld(answered, pressing);
   const plans = answer.plan?.planned ?? [];
   const line = profileLine(plans, s.sites, s.allSignIns);
   // The box and the Per site popover write the paste's adds and its sites,
@@ -364,11 +371,12 @@ export function PasteBar({
   ).length;
   return (
     <AddFrame
-      root={box}
+      root={{ ...box, ...press }}
       field={
         <LinkField
           ref={ref}
-          value={text}
+          // Typed in, never held.
+          value={work.text}
           // What the user types leaves the last look-up behind, and what it left out with it.
           onChange={(e) => {
             flow.type(e.target.value, e.target.selectionEnd);
@@ -391,7 +399,7 @@ export function PasteBar({
             if (typed) window.dispatchEvent(new Event(CHOOSE));
             else flow.openCopied();
           }}
-          readOnly={looking && !mine}
+          readOnly={work.looking && !work.mine}
           rows={1}
           placeholder={x.t(narrow ? "add.placeholderNarrow" : "add.placeholder")}
         />
@@ -465,6 +473,7 @@ export function PasteBar({
         />
       ) : null}
       <Panel
+        flow={flow}
         answer={answer}
         box={box}
         field={ref}
@@ -681,10 +690,62 @@ export function AddFoot({
   );
 }
 
+// What the panel draws of the add work; the rest are its verbs, which act on what is there now.
+const DRAWN = [
+  "text",
+  "paste",
+  "rows",
+  "known",
+  "reading",
+  "mine",
+  "links",
+  "copied",
+  "cardLink",
+  "awaitedLinks",
+  "looking",
+  "busy",
+  "said",
+  "sizing",
+  "repeat",
+  "clearsPaste",
+  "can",
+] as const satisfies ReadonlyArray<keyof AddFlow>;
+
+/**
+ * The add work as the panel draws it: `now`, but while `pressing`, once what is in the panel is
+ * no longer what it was as the press began, that. A newer word on the same things, such as how
+ * far a look-up is, still shows, so an action pressed is the newest.
+ */
+function useDrawn(now: AddFlow, pressing: boolean): AddFlow {
+  const holds = JSON.stringify([
+    now.text,
+    now.cardLink,
+    now.mine,
+    now.known,
+    now.busy,
+    now.said?.key,
+    now.copied,
+    now.sizing !== undefined,
+    now.repeat !== undefined,
+    now.paste.map((a) => [a.ref.key, a.actions.map((b) => b.code)]),
+    now.rows.map((t) => [t.ref.id, t.state._tag, looksUp(t), t.summary?.list?.total]),
+  ]);
+  const was = useHeld({ now, holds }, pressing);
+  if (was.holds === holds) return now;
+  return {
+    ...now,
+    ...Object.fromEntries(DRAWN.map((k) => [k, was.now[k]])),
+    dismissSaid: was.now.dismissSaid,
+    press: (pr) => now.press(pr, was.now),
+    sendPaste: (code) => now.sendPaste(code, was.now),
+  };
+}
+
 /** What the tiles are for: what the box's link is, as its look-up found it or as the link says. */
 type Kind = "none" | "pending" | "item" | "list" | "both" | "unsaid";
 
 function Panel({
+  flow,
   answer,
   box,
   field,
@@ -694,6 +755,8 @@ function Panel({
   shown,
   profileCard,
 }: {
+  /** The window's add work, as the panel draws it (`useDrawn`). */
+  flow: AddFlow;
   /** What the core says the typed link, else the paste's, would make. */
   answer: PlanWait;
   /** The add box, where the panel's keys work. */
@@ -711,7 +774,6 @@ function Panel({
   /** The profile card beside the tiles. */
   profileCard: ReactNode;
 }) {
-  const flow = useAddFlow();
   const { text, links, copied, mine, paste, rows, reading, options, looking, busy, cardLink } =
     flow;
   const s = useStore();

@@ -709,6 +709,7 @@ A link the person already has gets the same card before any look-up, with the ti
 A download button works as soon as a link is in the box.
 Late facts fill a place kept for them and never move, remove or disable a control.
 A fact that changes what a button starts changes its label first.
+What has no place kept, such as a link copied elsewhere, waits while a button of the add bar is pressed, so the button is still there as it is let go.
 
 **Compact state markers are an icon with a hint**, not a text pill: the hint opens on hover and on keyboard focus, and the icon's accessible name carries the meaning.
 On a phone, where nothing hovers, a marker that matters shows its words.

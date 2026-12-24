@@ -163,6 +163,7 @@ export type AddFlow = {
   readonly busy: boolean;
   /** What the last look-up or press left out, and why, until dismissed, the box changes or the next look-up. */
   readonly said: Omit<Toast, "id"> | undefined;
+  /** Takes away `said`, but not a newer one. */
   readonly dismissSaid: () => void;
   /** The size question the core asked about the paste's Download, while the paste holds an add it asked about. */
   readonly sizing: SizeQuestion | undefined;
@@ -222,13 +223,16 @@ export type AddFlow = {
    * copied links, once that look-up's paste offers it. It is
    * dropped when the look-up adds none, which that look-up says; and, saying so, once that paste
    * is looked up without offering it (unless each of its links failed, which their cards say);
-   * once the box holds other links; by the next press; and by Clear.
+   * once the box holds other links; by the next press; and by Clear. `drawn`: the work as the
+   * bar still showed it, where it has moved on since (`useDrawn` in `PasteBar.tsx`): the press is
+   * for the link or the paste that held, and starts nothing, saying so, once another paste has
+   * taken that one's place.
    */
-  readonly press: (press: Press) => void;
+  readonly press: (press: Press, drawn?: AddFlow) => void;
   /** Whether a tile pressed now for `code` works: on the paste while it offers it, on a link at once. */
   readonly can: (code: Code) => boolean;
-  /** Sends the paste's own `code` now, whatever the box holds, as a paste of several's own Download does. */
-  readonly sendPaste: (code: Code) => void;
+  /** Sends the paste's own `code` now, whatever the box holds, as a paste of several's own Download does; `drawn` as `press`'s. */
+  readonly sendPaste: (code: Code, drawn?: AddFlow) => void;
   /** Whether Clear empties the paste too: while the box stands for it or holds nothing. */
   readonly clearsPaste: boolean;
   /**
@@ -265,12 +269,14 @@ export const paneOpen = () => document.querySelector("[data-pane]") !== null;
 
 /**
  * Does what the work left for the bar (`BarOp`), one at a time, in the bar's `side` pane, its link
- * box `field` and its `onChoose`; and tells the work what the pane shows. The bar calls it once.
+ * box `field` and its `onChoose`; and tells the work what the pane shows; nothing while
+ * a button of the bar is `pressing`, which a pane that opens would move. The bar calls it once.
  */
 export function useAddFlowPane(
   side: PastePane,
   field: RefObject<HTMLTextAreaElement | null>,
   onChoose: (ids: ReadonlyArray<string>, at: string) => void,
+  pressing: boolean,
 ) {
   const flow = useContext(AddFlowContext);
   if (flow === undefined) throw new Error("useAddFlowPane outside AddFlowProvider");
@@ -280,7 +286,7 @@ export function useAddFlowPane(
   const op = ops[0];
   const done = useRef<BarOp>(undefined);
   useEffect(() => {
-    if (op === undefined || done.current === op) return;
+    if (pressing || op === undefined || done.current === op) return;
     done.current = op;
     if ("hide" in op) side.hide(op.hide);
     else if ("open" in op) side.show(op.open);
@@ -294,7 +300,7 @@ export function useAddFlowPane(
     }
     taken(op);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per op
-  }, [op]);
+  }, [op, pressing]);
 }
 
 /** The paste's Undo after it was set aside: the core's `restore_paste`. */
@@ -1396,16 +1402,38 @@ export function AddFlowProvider({
     soonNow.current = to;
     setSoon(to);
   };
-  const press = (pr: Press) => {
+  // Whether the paste a press was drawn over has since given way to another: the press was for
+  // that one, so nothing starts, and `sayReplaced` says what the core says of a record changed
+  // since.
+  const replaced = (drawn: AddFlow | undefined) => {
+    if (drawn === undefined || !drawn.paste.length) return false;
+    const keys = (adds: ReadonlyArray<Add>) => adds.map((a) => a.ref.key).join();
+    return keys(drawn.paste) !== keys(pasteNow.current);
+  };
+  const sayReplaced = () => {
+    const message = "The paste changed since it was read";
+    s.toast(unsavedToast({ lines: [{ kind: "refusal", code: "stale", message }] }));
+  };
+  const press = (pr: Press, drawn?: AddFlow) => {
+    // Pressed while the box's link was being read, it is for what that look-up makes, whose links
+    // may have left the box by now.
+    const waits = drawn !== undefined && !drawn.mine && drawn.cardLink !== undefined;
+    // Once the box holds another link, it is for neither. A typed link's is for that link,
+    // whatever paste waits beside it.
+    const box = textNow.current;
+    const over = waits
+      ? box !== drawn.text && linksIn(box).length > 0
+      : !drawn?.links.length && replaced(drawn);
+    if (over) return sayReplaced();
     // Choose first on the paste before the window has read its links waits for them, as after a
     // look-up: it has no link to open yet.
     const now = mine && !("choose" in pr && !known);
-    if (now || (severalPasted && links.length === 0 && cardLink === undefined)) {
+    if (!waits && (now || (severalPasted && links.length === 0 && cardLink === undefined))) {
       // The latest press is the one that counts: one waiting for its look-up goes.
       setSoonBoth(undefined);
       return void sendNow(pr).then(after);
     }
-    const empty = !links.length && cardLink === undefined;
+    const empty = !waits && !links.length && cardLink === undefined;
     if (empty && (looking || !copiedNow.current.length)) return;
     const waiting: Soon = { press: pr };
     setSoonBoth(waiting);
@@ -1484,7 +1512,7 @@ export function AddFlowProvider({
     looking,
     busy,
     said,
-    dismissSaid: () => setSaid(undefined),
+    dismissSaid: () => setSaid((now) => (now === said ? undefined : now)),
     sizing,
     answerSize: () => {
       if (sizing === undefined) return;
@@ -1518,7 +1546,10 @@ export function AddFlowProvider({
     lookUpSeveral,
     press,
     can,
-    sendPaste: (code: Code) => void run(code).then(after),
+    sendPaste: (code: Code, drawn?: AddFlow) => {
+      if (replaced(drawn)) return sayReplaced();
+      void run(code).then(after);
+    },
     clearsPaste,
     clear,
     several,

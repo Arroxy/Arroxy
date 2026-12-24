@@ -1,0 +1,1 @@
+A press on Download counts even when a new line, such as a link you copied, appears above it at that moment.
