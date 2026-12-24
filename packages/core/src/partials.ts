@@ -17,9 +17,13 @@
 // note says what is there and nothing changes, but that a stream fetched over
 // several connections goes back to where it is proven whole (`Left.beside`).
 // After a failure that may be the drive's a stream goes back to the last note
-// made while it ran.
+// made while it ran, or to the last piece its downloader had gone on past.
 // After a crash or a power cut, or on a drive that left alone, the bytes
-// since the last note are fetched again.
+// since the last note are fetched again: a few seconds of them, and of a
+// stream also the piece being fetched.  Over several connections a join
+// counts only once a save sees a later one: the last joins and every piece
+// fetched ahead of them go too, a pause costs the last joins, and a run cut
+// off before a save sees two of them leaves the stream where it was.
 //
 // A folder with no note is one an older Arroxy left: what can be told
 // without one is, from the zeros.
@@ -33,8 +37,7 @@ import { Effect, Exit, Fiber, Option, Schedule } from "effect";
 import type { Leaves, Left } from "@arroxy/engine/downloader";
 import { type Files, refusedByOs } from "./files.ts";
 
-// How often a running fetch's files are flushed and noted: what a power cut
-// costs at most, in seconds of download, and twice that of a stream.
+// How often a running fetch's files are flushed and noted.
 const EVERY = "4 seconds";
 // How often the folder is listed between saves for a stream over several
 // connections: a piece seen there before it was joined proves the
@@ -149,9 +152,10 @@ const mend = (o: Folder, note: Note | undefined) =>
 
 // What a run's saves have learned so far: the names `seen` in the folder, and
 // the pairs that hold only once their file is longer, and whether a file
-// needs such.
+// needs such; and the names there when it began (`first`).
 interface Run {
   watch: boolean;
+  first: ReadonlySet<string>;
   readonly seen: Set<string>;
   readonly unproven: Map<string, Pair>;
 }
@@ -171,7 +175,8 @@ const lookIn = (o: Folder, run: Run) =>
 // and too short-lived to flush each time; `ended`, once it no longer does;
 // `failed`, the same after a failure that may be the drive's.  A full one can
 // keep out bytes the downloader's note counts, and ends the run, so while it
-// runs or has failed so, a pair holds only once its file is longer.
+// runs or has failed so, a pair holds only once its file is longer or the
+// downloader has gone on past it (`Left.beside`, `passed`).
 const keep = (o: Folder, before: Note, when: "start" | "running" | "ended" | "failed", run: Run) =>
   Effect.gen(function* () {
     const look = lookIn(o, run);
@@ -237,7 +242,8 @@ const keep = (o: Folder, before: Note, when: "start" | "running" | "ended" | "fa
         if (flushed === "refused" && when === "running") continue;
       }
       if (onceLonger && pair !== undefined) unproven.set(l.file, pair);
-      else note[l.file] = pair ?? { size };
+      if (!onceLonger || pair === undefined || l.beside!.passed(pair.beside.text, run.first))
+        note[l.file] = pair ?? { size };
     }
     // Only once the note is made: until then the pairs before these are what
     // the next save can prove.
@@ -269,7 +275,7 @@ export const fetchInto = <A, E, R>(o: Folder & Failures<E>, fetch: Effect.Effect
   Effect.uninterruptibleMask((restore) =>
     Effect.gen(function* () {
       let note: Note = {};
-      const run: Run = { watch: false, seen: new Set(), unproven: new Map() };
+      const run: Run = { watch: false, first: new Set(), seen: new Set(), unproven: new Map() };
       const save = (when: "start" | "running" | "ended" | "failed") =>
         Effect.suspend(() => Effect.map(keep(o, note, when, run), (n) => void (note = n)));
       yield* Effect.mapError(
@@ -281,6 +287,7 @@ export const fetchInto = <A, E, R>(o: Folder & Failures<E>, fetch: Effect.Effect
             // leaves is never taken for an older Arroxy's.
             if (was === undefined) yield* save("start");
             else note = was;
+            run.first = new Set(yield* o.files.readdir(o.folder));
           }).pipe(Effect.retry({ while: refusedByOs, ...REFUSED })),
         ),
         o.unsafe,

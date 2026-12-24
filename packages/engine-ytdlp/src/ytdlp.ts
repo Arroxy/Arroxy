@@ -4885,7 +4885,8 @@ const instance = (
 // `.part` under the others, and the next join writes its number and deletes
 // its piece for bytes that never arrived.  No join follows that one, so a
 // `.part` that grew since was open until then.  Over one connection the run
-// fails at once.
+// fails at once, and a piece is asked for only once the one before it is
+// written and flushed, so a new file of the next piece proves the number.
 const leavesOf =
   (picks: ReadonlyArray<Pick | ThumbnailPick>, connections: number): Leaves =>
   (names) => {
@@ -4921,7 +4922,22 @@ const leavesOf =
         {
           file: n,
           state: "partial",
-          beside: { file: ytdl, agrees, onceLonger: connections > 1 },
+          beside: {
+            file: ytdl,
+            agrees,
+            onceLonger: connections > 1,
+            passed: (text, first) => {
+              const joined = joinedOf(text);
+              const next = `${n}-Frag${(joined ?? 0) + 1}`;
+              return (
+                connections === 1 &&
+                joined !== undefined &&
+                own.includes(`${next}.part`) &&
+                !first.has(next) &&
+                !first.has(`${next}.part`)
+              );
+            },
+          },
         },
       ];
     });

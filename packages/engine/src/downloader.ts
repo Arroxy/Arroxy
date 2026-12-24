@@ -257,6 +257,10 @@ export interface Left {
     // Whether it is right only if the partial file is longer later in the
     // same run even when the run was stopped, not only when it failed.
     readonly onceLonger: boolean;
+    // Whether the downloader has since begun what follows what `text` counts,
+    // which it does only once the partial file holds all of that: then it is
+    // right at once.  `first`: the names in the folder when the run began.
+    readonly passed: (text: string, first: ReadonlySet<string>) => boolean;
   };
 }
 /** What a fetch would go on from or trust, by the names in its folder. */

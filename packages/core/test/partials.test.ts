@@ -229,6 +229,9 @@ describe("what a stopped fetch left", () => {
         const failing = (how: "refused" | "disk") =>
           Effect.gen(function* () {
             const t = setup();
+            // An earlier run's, over several connections: no sign that this
+            // one went on past piece 3.
+            t.put({ "hls.mp4.part-Frag4.part": "fo" });
             const noted = yield* Queue.unbounded<void>();
             const end = yield* Deferred.make<never, "refused" | "disk">();
             const fetching = yield* t.running(
@@ -255,6 +258,44 @@ describe("what a stopped fetch left", () => {
           "hls.mp4.ytdl": ytdl(2),
         });
       }),
+  );
+
+  // On a slow site a piece takes longer than the seconds between two saves.
+  it.effect("a stream stopped by a power cut in each of its pieces still gets further", () =>
+    Effect.gen(function* () {
+      const t = setup();
+      const pieces = ["", "one", "two", "three"];
+      for (let n = 1; n <= 3; n++) {
+        const text = pieces.slice(0, n).join("");
+        const noted = yield* Queue.unbounded<void>();
+        let power = true;
+        const files: Files = {
+          ...notedOn(noted),
+          readdir: (dir) => (power ? dataFolderFiles.readdir(dir) : Effect.fail("off")),
+        };
+        const fetching = yield* t.running(
+          {
+            "hls.mp4.part": text,
+            "hls.mp4.ytdl": ytdl(n - 1),
+            [`hls.mp4.part-Frag${n}.part`]: "",
+            // Longer each time, so every save makes a note.
+            "137.mp4.part": "film".repeat(n),
+          },
+          files,
+        );
+        t.joined(`${text}${pieces[n]}`, n, n);
+        t.put({ [`hls.mp4.part-Frag${n + 1}.part`]: "" });
+        yield* TestClock.adjust("4 seconds");
+        yield* Queue.take(noted);
+        power = false;
+        yield* Fiber.interrupt(fetching);
+        expect(yield* t.next).toEqual({
+          "hls.mp4.part": `${text}${pieces[n]}`,
+          "hls.mp4.ytdl": ytdl(n),
+          "137.mp4.part": "film".repeat(n),
+        });
+      }
+    }),
   );
 
   it.effect("a folder an older Arroxy left keeps what isn't zeros", () =>
