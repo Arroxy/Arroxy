@@ -204,7 +204,10 @@ export function StartupScreen({ c }: { c: NotReady }) {
   // middle of the pane; what hangs below it (an answer, the error code) grows
   // downward, so an answer appearing never moves the buttons.
   return (
-    <div className="grid h-full min-w-0 flex-1 grid-rows-[1fr_auto_1fr] justify-items-center overflow-auto bg-background p-6">
+    <div
+      data-ground="panel"
+      className="grid h-full min-w-0 flex-1 grid-rows-[1fr_auto_1fr] justify-items-center overflow-auto bg-background p-6"
+    >
       <div
         className="row-start-2 flex w-full max-w-sm flex-col items-center gap-3 text-center"
         role="status"

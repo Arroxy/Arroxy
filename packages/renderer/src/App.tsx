@@ -709,7 +709,7 @@ function Frame({
                     {s.connection._tag === "ready" ? <UpdateBar /> : null}
                     <TopArea whole>
                       {s.connection._tag !== "ready" ? (
-                        <div className="flex min-w-0 flex-1 flex-col">
+                        <div data-ground="panel" className="flex min-w-0 flex-1 flex-col">
                           <TopStrip />
                           <StartupScreen c={s.connection} />
                         </div>
