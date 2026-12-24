@@ -1,0 +1,1 @@
+Old downloads on a drive that has a new name or letter are no longer offline for good: point at one of the files, and the rest on that drive come back with it.

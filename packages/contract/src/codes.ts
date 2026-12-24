@@ -1776,8 +1776,9 @@ export const actions = {
   find_it: a("Find it"),
   // Find it with the file the user points at, on the core's computer alone
   // (`ownComputerOnly`): the edit's `locate` with the file in its slot.
-  // Offered on a result whose media file is missing or was relocated, so
-  // a wrong relocation is undone, and in Find it's report while the file
+  // Offered on a result whose media file is missing, is on a drive that
+  // never came back under its old name, or was relocated, so a wrong
+  // relocation is undone, and in Find it's report while the file
   // wasn't found.
   pick_result_file: a("Point at the file", {}, "input"),
   // Find it with a file only its name matched (`not_located`'s

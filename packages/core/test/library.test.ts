@@ -76,6 +76,11 @@ const usbVolumes = (usb: string) => {
   // Every other path is on the root volume: the drive the volume's folder
   // is on, `/` but on Windows, where a path joined under `/` loses its drive.
   const root = path.parse(usb).root;
+  // Any other volume is one never seen here, last known as `Old`.
+  const neverMounted = (within: string, since: number) => {
+    const at = path.join(root, "Old", within);
+    return { _tag: "offline", path: at, hold: folderOffline(at, since) } as const;
+  };
   const volumes = {
     follow,
     volumeOf: (p: string) =>
@@ -89,8 +94,8 @@ const usbVolumes = (usb: string) => {
     // `afterFresh` once it has answered, as a drive that goes right after.
     mountOf: (key: string, fresh?: boolean) =>
       Effect.sync(() => {
-        if (key !== "mount:usb") return root;
-        if (!state.mounted) return undefined;
+        if (key === "mount:/") return root;
+        if (key !== "mount:usb" || !state.mounted) return undefined;
         const at = state.at;
         if (fresh === true) afterFresh.shift()?.();
         return at;
@@ -99,15 +104,17 @@ const usbVolumes = (usb: string) => {
     // its path under the last mount point.
     at: (key: string, within: string, since: number) =>
       Effect.succeed(
-        key !== "mount:usb"
+        key === "mount:/"
           ? ({ _tag: "mounted", path: path.join(root, within) } as const)
-          : state.mounted
-            ? ({ _tag: "mounted", path: path.join(state.at, within) } as const)
-            : ({
-                _tag: "offline",
-                path: path.join(state.at, within),
-                hold: folderOffline(path.join(state.at, within), since),
-              } as const),
+          : key !== "mount:usb"
+            ? neverMounted(within, since)
+            : state.mounted
+              ? ({ _tag: "mounted", path: path.join(state.at, within) } as const)
+              : ({
+                  _tag: "offline",
+                  path: path.join(state.at, within),
+                  hold: folderOffline(path.join(state.at, within), since),
+                } as const),
       ),
     present: (file: string) =>
       Effect.suspend(() => {
@@ -2315,6 +2322,61 @@ it.effect(
       expect(yield* s.library.locate(own.result, undefined, false)).toMatchObject({
         files: [{ _tag: "not_located", why: "folder_offline" }],
       });
+    }),
+);
+
+// Bug: the drive an old download was on, renamed or given another letter
+// since, left its files offline for good, with no way to say where they are.
+it.effect(
+  "an old download on a drive that never came back under its name offers a pick, and one pick brings back every old download of that drive that is at the same place on the renamed one, which Remove then takes, never a file that isn't known to be its own",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      const old: Array<{ result: string; path: string }> = [];
+      for (const [task, title, folder] of [
+        ["t1", "One", "Show"],
+        ["t2", "Two", "Other"],
+        ["t3", "Three", "Other"],
+      ] as const) {
+        const item = { site: "fake", id: task, link: `https://fake.test/${task}` };
+        yield* s.library.begin(s.making(task, { item, folder: path.join(s.folder, folder) }), 1);
+        const d = yield* s.deliver(task, title, big(title));
+        old.push({ result: d.result, path: d.files[0]!.path });
+      }
+      const [one, two, three] = old as [(typeof old)[0], (typeof old)[0], (typeof old)[0]];
+      // As the import records files on a drive that is away: never seen, unread.
+      yield* s.db
+        .sql`UPDATE library_files SET volume = 'mount:old', seen = NULL, hash = '', file_id = NULL`;
+      yield* s.db.sql`UPDATE library_results SET volume = 'mount:old'`;
+      yield* s.db
+        .sql`INSERT INTO library_files (result, output, part, path, volume, size, hash, mtime)
+        SELECT result, 'subtitles', '1', replace(path, '.mp4', '.en.srt'), volume, 5, '', 0
+        FROM library_files WHERE result = ${one.result}`;
+      // Another file is where the third was, and the user's own where the subtitles were.
+      fs.writeFileSync(three.path, "another");
+      const own = one.path.replace(".mp4", ".en.srt");
+      fs.writeFileSync(own, "the user's own subtitles");
+      const record = (id: string) =>
+        Effect.map(s.library.resultRecord(id), (r) => ({
+          state: r!["state"],
+          pick: (r!["actions"] as ReadonlyArray<{ code: string }>).some(
+            (a) => a.code === "pick_result_file",
+          ),
+        }));
+      expect(yield* record(one.result)).toEqual({ state: "offline", pick: true });
+      expect(yield* s.library.locate(one.result, one.path, false)).toMatchObject({
+        files: [
+          { _tag: "relocated", to: one.path, by: "pick", changed: false },
+          { _tag: "relocated", to: two.path, by: "pick", changed: false },
+        ],
+      });
+      expect((yield* record(one.result)).state).toBe("present");
+      expect((yield* record(two.result)).state).toBe("present");
+      expect(yield* record(three.result)).toEqual({ state: "offline", pick: true });
+      expect(yield* s.library.removeResult(one.result, undefined, false, 10)).toMatchObject({
+        _tag: "removed",
+      });
+      expect([fs.existsSync(one.path), fs.existsSync(own)]).toEqual([false, true]);
     }),
 );
 
