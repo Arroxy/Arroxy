@@ -2,6 +2,7 @@
 // a removed result's file must land where Explorer can restore it, never be
 // deleted for good.  The test takes its own file back out of the bin.
 
+import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
@@ -37,6 +38,24 @@ const binned = (file: string) => {
   return undefined;
 };
 
+// Turns the bin off by the user's policy until the test ends; a computer that
+// has the policy set already keeps it as it is.
+const binOffByPolicy = () => {
+  const value = [
+    String.raw`HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer`,
+    "/v",
+    "NoRecycleFiles",
+  ];
+  const reg = (...args: ReadonlyArray<string>) =>
+    execFileSync("reg.exe", args, { stdio: ["ignore", "ignore", "pipe"] });
+  try {
+    reg("query", ...value);
+  } catch {
+    onTestFinished(() => void reg("delete", ...value, "/f"));
+    reg("add", ...value, "/t", "REG_DWORD", "/d", "1", "/f");
+  }
+};
+
 describe.runIf(process.platform === "win32")("Windows' Recycle Bin", () => {
   it("takes a file Explorer can restore", async () => {
     // Its long path, as the bin records it, though the temp folder's may be
@@ -53,6 +72,15 @@ describe.runIf(process.platform === "win32")("Windows' Recycle Bin", () => {
     expect(fs.existsSync(file)).toBe(false);
     expect(held).toBeDefined();
     expect(fs.readFileSync(held!.data, "utf8")).toBe("one");
+  });
+
+  // With this policy the shell deletes the file for good and reports success.
+  it("leaves a file where it is while the user's policy turns the bin off", async () => {
+    const file = path.join(fs.realpathSync.native(tempFolder("recycle")), "Kept.mp4");
+    fs.writeFileSync(file, "kept");
+    binOffByPolicy();
+    expect(await recycleBin(file)).toBe("no_trash");
+    expect(fs.readFileSync(file, "utf8")).toBe("kept");
   });
 
   it("fails when the shell moves nothing", async () => {

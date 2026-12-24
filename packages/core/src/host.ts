@@ -719,9 +719,12 @@ export const redact = <T>(
 // drive that isn't fixed, as a network share or a removable drive, has no
 // Recycle Bin, and on `volume` (its `{GUID}`, from the mount table, else
 // asked of `mountvol`; a volume neither names has none) the user may have
-// set theirs to delete at once, or too small to take the file.  Fails when PowerShell does, and `Offline`
-// when it gives no answer in a while, as on a drive that stopped answering;
-// PowerShell is stopped then.
+// set theirs to delete at once, or too small to take the file.  A policy, the
+// user's or the computer's (`NoRecycleFiles`, on when it isn't 0), can turn
+// every bin off.  Fails when PowerShell does, and when Windows won't let it
+// read one of these settings, since `no_trash` lets a caller delete the file
+// for good; `Offline` when it gives no answer in a while, as on a drive that
+// stopped answering; PowerShell is stopped then.
 // The call reads the bin's settings through .NET, never with a PowerShell command
 // such as `Get-ItemProperty`: to find one, PowerShell reads the installed
 // modules until one has it, which can take most of a minute where there are
@@ -772,10 +775,14 @@ export const recycleBin = (file: string, volume?: string): Promise<"trashed" | "
           "if (-not $v -and \"$(mountvol $root /L)\" -match '\\{[0-9a-fA-F-]+\\}') { $v = $Matches[0] }; " +
           `if (-not $v) { exit ${NO_RECYCLE_BIN} }; ` +
           "$k = 'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\BitBucket\\Volume\\' + $v; " +
-          "$max = [Microsoft.Win32.Registry]::GetValue($k, 'MaxCapacity', $null); " +
+          "$p = '\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer'; " +
+          "try { $max = [Microsoft.Win32.Registry]::GetValue($k, 'MaxCapacity', $null); " +
           "$nuke = [Microsoft.Win32.Registry]::GetValue($k, 'NukeOnDelete', $null); " +
+          "$off = foreach ($h in 'HKEY_CURRENT_USER', 'HKEY_LOCAL_MACHINE') " +
+          "{ [int][Microsoft.Win32.Registry]::GetValue($h + $p, 'NoRecycleFiles', $null) } } " +
+          "catch { throw }; " +
           "$cap = if ($null -ne $max) { [int64]$max * 1MB } else { [int64]($d.TotalSize / 20) }; " +
-          `if ($nuke -eq 1 -or [System.IO.FileInfo]::new($f).Length -gt $cap) { exit ${NO_RECYCLE_BIN} }; ` +
+          `if ($nuke -eq 1 -or ($off -ne 0) -or [System.IO.FileInfo]::new($f).Length -gt $cap) { exit ${NO_RECYCLE_BIN} }; ` +
           SEND_TO_BIN +
           "if ($r -ne 0) { throw ('SHFileOperation: ' + $r) }",
       ],

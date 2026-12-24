@@ -1,0 +1,1 @@
+On Windows, where a policy turns the Recycle Bin off, remaking a file keeps the old one beside it, and Move to trash keeps a file you changed, instead of deleting them for good. An unchanged download you remove there is still deleted for good.
