@@ -2892,8 +2892,8 @@
       "note": "Value name meaning the app picks the best setting itself. Shown on an option that the person has not set."
     },
     "unapplied": {
-      "text": "Not applied yet: {source}",
-      "note": "Line under an option row saying its set value is not in effect yet; the value from another source still applies. {source} describes that source, such as Your defaults: a value."
+      "text": "Not applied yet · {source}",
+      "note": "Line under an option row saying its set value is not in effect yet; the value from another source still applies. {source} says what that source gives and may hold a colon of its own, as in 'Replaces Your defaults: 1080p', so join the two with a middle dot, not a colon."
     },
     "from": {
       "text": "From {name}",

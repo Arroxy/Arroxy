@@ -795,7 +795,7 @@
     "unknown": "Arroxy couldn't work out what your unset choices give, so what they show may be out of date.",
     "askAgain": "Ask again",
     "automatic": "Automatic",
-    "unapplied": "Not applied yet: {source}",
+    "unapplied": "Not applied yet · {source}",
     "from": "From {name}",
     "builtInto": "Built into {name}",
     "overrides": "Replaces {source}: {value}",

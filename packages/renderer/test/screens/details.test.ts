@@ -77,7 +77,7 @@ test("Apply returns to Change with the new value under the old one, waiting on R
   await p.getByRole("option", { name: "Download again" }).click();
   // Undoing a value applied is a change too.
   await act(editing, "Undo this change");
-  await expect(editing).toContainText("Not applied yet: Automatic");
+  await expect(editing).toContainText("Not applied yet · Automatic");
   await expect(details.locator("footer")).toContainText("1 change");
   await expect(details.getByRole("button", { name: "Apply" })).toBeEnabled();
   // Closed, the section names the change waiting for Apply.
