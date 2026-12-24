@@ -86,8 +86,8 @@
 //     its place before any of this (see "The state" below).
 //     Refuses (3), before anything is run, a branch none of whose commits
 //     beyond `next` carries a `Reviewed: <the review>` trailer, unless it
-//     changes only docs and tests (`docsOrTest`): a fresh reviewer read the
-//     whole change, and the trailer names where.  While a branch holds a
+//     changes only docs and tests (`docsOrTest`): the trailer says what review
+//     the change had, or that it is read with the release.  While a branch holds a
 //     landed parent's commits, it needs it at its own last change of code or
 //     later (`lacksReview`).  `--unreviewed "<why>"`
 //     lands it anyway and writes `unreviewed <branch> at <commit>: <why>` to
@@ -1506,7 +1506,7 @@ const reviewGap = (
   }
   if (why === undefined) {
     d.err(
-      `refused: no commit of ${branch} has a "Reviewed: <the review>" trailer, and it changes more than docs and tests (while it holds a landed branch's commits, only a trailer at its own last change of code or later counts; a rebase on forgejo/next drops them): have a fresh reviewer read the whole change, put its line in the last paragraph of a commit message, as a trailer, push and land again; or, to land it without, pnpm land ${branch} --unreviewed "<why>", which the queue's log and flow's digest count`,
+      `refused: no commit of ${branch} has a "Reviewed: <the review>" trailer, and it changes more than docs and tests (while it holds a landed branch's commits, only a trailer at its own last change of code or later counts; a rebase on forgejo/next drops them): say what review it had, or "none of its own; read with the release", in the last paragraph of a commit message, as a trailer, push and land again; or, to land it without, pnpm land ${branch} --unreviewed "<why>", which the queue's log and flow's digest count`,
     );
     return REFUSED;
   }
