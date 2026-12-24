@@ -161,23 +161,35 @@
   padding-inline-start: calc(var(--row-pad, 0px) + var(--buttons-start));
 }
 /* The buttons at the sidebar's side are wider than its icon rail: the rail's first row then
-   belongs to the row beside it, one bar under all three, and not to the rail. */
+   belongs to the row beside it, one bar under all three, and the rail, its ground and its edge
+   with it, begins under that row. */
 :is([data-one-bar~="left"]:not([dir="rtl"]), [data-one-bar~="right"][dir="rtl"])
-  [data-slot="sidebar"][data-collapsible="icon"]
-  .top-row-sidebar {
-  /* One line, beside a row that wraps too: the rail's icons stay where they are pressed. */
-  height: 3rem;
-  /* Over the rail's own edge. */
-  margin-inline-end: -1px;
-  padding-inline: 0;
-  background: var(--background);
-  border-bottom: 1px solid var(--border);
-  > * {
-    visibility: hidden;
+  [data-slot="sidebar"][data-collapsible="icon"] {
+  [data-slot="sidebar-container"] {
+    /* One line, beside a row that wraps too: the rail's icons stay where they are pressed. */
+    padding-top: 3rem;
+    border-width: 0;
   }
-  /* What stands in for a row has no line. */
-  [data-slot="sidebar-wrapper"]:has(.top-row-start.top-strip) & {
-    border-bottom: 0;
+  [data-slot="sidebar-inner"] {
+    border-inline-end: 1px solid var(--border);
+    /* The line lies on the page, as the unfolded sidebar's does. */
+    background-clip: padding-box;
+  }
+  .top-row-sidebar {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 3rem;
+    padding-inline: 0;
+    background: var(--row-ground, var(--background));
+    --pane: var(--row-pane, none);
+    border-bottom: 1px solid var(--border);
+    > * {
+      visibility: hidden;
+    }
+    /* What stands in for a row has no line. */
+    [data-slot="sidebar-wrapper"]:has(.top-row-start.top-strip) & {
+      border-bottom: 0;
+    }
   }
 }
 /* The row moves the window, but for what in it takes a click. `app-region` is inherited and
@@ -339,9 +351,13 @@
     background: transparent;
     --pane: none;
   }
-  /* Beside the window's own buttons the folded sidebar's first row is solid, to be one bar with its neighbour; on glass the sidebar's own pane shows there. */
-  & [data-slot="sidebar"] [data-ground="nav"] .top-row-sidebar {
-    background: transparent;
+  /* The row over the icon rail beside the window's buttons is glass as the row it continues: its own pane, or the panel's it lies on. */
+  & [data-slot="sidebar-wrapper"] {
+    --row-ground: var(--glass-stage);
+    --row-pane: much;
+  }
+  & [data-slot="sidebar-wrapper"]:has([data-ground="panel"] .top-row-start) {
+    --row-ground: var(--glass-panel);
   }
   & [data-ground="stage"] {
     border: 1px solid transparent;
