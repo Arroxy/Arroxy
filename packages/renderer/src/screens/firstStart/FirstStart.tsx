@@ -51,7 +51,7 @@ import { languageName } from "@/view/language";
 import { useDark } from "@/view/theme";
 import { usePick } from "@/view/pick";
 import { usePress } from "@/view/press";
-import { unsaved } from "@/view/refused";
+import { unsaved, unsavedToast } from "@/view/refused";
 import { builtInLine, profileName, shownProfilesOf } from "@/view/profile";
 import { bareWords, valueText } from "@/view/value";
 import type { Key } from "@/view/choices";
@@ -137,14 +137,11 @@ export function FirstStart({
     if (dismiss === undefined) return;
     setLeaving(true);
     if (news) onWhatsNew(true);
-    try {
-      await s.send(dismiss, undefined, { quiet: true });
-    } catch {
-      onWhatsNew(false);
-      s.toast({ key: "firstStart.notFinished" });
-    } finally {
-      setLeaving(false);
-    }
+    const no = await unsaved(s.send(dismiss, undefined, { quiet: true }));
+    setLeaving(false);
+    if (no === undefined) return;
+    onWhatsNew(false);
+    s.toast({ key: "firstStart.notFinished" });
   };
   // Each step opens with focus on its first control, or on its title where it
   // has none (Done), so Tab and a screen reader start from the step.  The
@@ -294,11 +291,11 @@ function LanguageLine() {
             disabled={leaving}
             onClick={() => {
               setLeaving(true);
-              void s
-                .send(dismiss, undefined, { quiet: true })
-                // The line stays where its Dismiss didn't reach the core, to try again.
-                .catch(() => undefined)
-                .finally(() => setLeaving(false));
+              // The line stays where its Dismiss isn't saved, to try again.
+              void unsaved(s.send(dismiss, undefined, { quiet: true })).then((no) => {
+                setLeaving(false);
+                if (no) s.toast(unsavedToast(no));
+              });
             }}
           >
             {x.action(dismiss)}

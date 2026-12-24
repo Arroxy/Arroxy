@@ -107,7 +107,8 @@ export function ActionPane({
     setSending(true);
     try {
       const sent = await s.send(action, fills);
-      if (sent !== undefined) onClose();
+      // One not known to be taken is told by a toast, and the pane keeps its draft.
+      if (sent?.added?.length) onClose();
     } finally {
       setSending(false);
     }

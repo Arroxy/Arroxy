@@ -94,7 +94,7 @@ import { folderName } from "@/view/value";
 import { activeProfileOf, downloadHint, profileNameOf } from "@/view/profile";
 import { type PasteSite, profileLine, shownProfileOf } from "@/view/siteProfile";
 import { SaidLines } from "@/view/said";
-import { unsaved, unsavedToast } from "@/view/refused";
+import { useEdit } from "@/view/edit";
 import { column } from "@/components/page";
 import { cn } from "@/lib/utils";
 import { isListRow, looksUp, type Verdict, VerdictNote } from "./PasteRow";
@@ -337,8 +337,7 @@ export function PasteBar({
   const line = profileLine(plans, s.sites, s.allSignIns);
   // The box and the Per site popover write the paste's adds and its sites,
   // each in one call, so neither half-applies.
-  const edit = (items: ReadonlyArray<unknown>) =>
-    void unsaved(s.edit(items as never)).then((why) => why && s.toast(unsavedToast(why)));
+  const edit = useEdit();
   // Forgetting offers the core's Undo, as Sites does.
   const forget = useForget();
   const siteProfile = {
@@ -356,7 +355,7 @@ export function PasteBar({
     onSite: (q: PasteSite, profile: string | null) =>
       profile === null
         ? void forget([q])
-        : edit([{ ref: { _tag: "site", site: q.key }, patch: { profile } }]),
+        : void edit([{ ref: { _tag: "site", site: q.key }, patch: { profile } } as never]),
   };
   // What the line reads the profile's values and the save offers from: the
   // links' plans where there are links, else the options' own.

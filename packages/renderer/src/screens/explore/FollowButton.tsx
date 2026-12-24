@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { type Action, type SitePage, useStore } from "@/store";
 import { useText } from "@/i18n";
+import { unsavedIn, unsavedToast } from "@/view/refused";
 
 /**
  * Follow channel or Unfollow channel, as the page's own record offers it, for
@@ -29,7 +30,8 @@ export function FollowButton({
     if (busy) return;
     setBusy(true);
     try {
-      await s.send(act);
+      const no = unsavedIn(await s.send(act));
+      if (no) s.toast(unsavedToast(no));
       reload();
     } catch {
       s.toast({ key: "explore.view.notFollowed" });

@@ -25,7 +25,6 @@ import { profileNameOf } from "@/view/profile";
 import type { Prompt } from "@/view/question";
 import { keptLine, keptOf } from "@arroxy/client/status";
 import { hasTitle, questionOf, statusOf, titleOf, waitOf, triesFirst } from "@/view/task";
-import { unsavedBy, unsavedToast } from "@/view/refused";
 import { linkStoppedOf } from "@/view/linkStopped";
 import { looksUp, type Verdict, VerdictNote } from "./PasteRow";
 
@@ -146,9 +145,7 @@ export function AddCard({
         });
   const fix = async (value: string) => {
     if (!missing?.answer || !missing.slot) return;
-    await s
-      .send(missing.answer, [{ at: missing.slot.at, value }])
-      .catch((e: unknown) => s.toast(unsavedToast(unsavedBy(e))));
+    await act(missing.answer, [{ at: missing.slot.at, value }]);
   };
   const best = missing?.prompt.preselected ?? missing?.prompt.options[0]?.value;
   const fixText = (value: string) =>

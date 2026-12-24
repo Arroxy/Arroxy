@@ -56,6 +56,7 @@ import { useAct, useActionText } from "@/view/action";
 import { pasteActions, pasteOffers, usePasteOptions } from "@/view/paste";
 import { usePlanWait } from "@/view/plan";
 import { resolvedNow } from "@/view/question";
+import { useEdit } from "@/view/edit";
 import { type Unsaved, unsavedBy, unsavedIn, unsavedToast } from "@/view/refused";
 import { SaidLines, UnsavedLine } from "@/view/said";
 import { againFills, inDownloadsOf } from "@/view/again";
@@ -384,6 +385,7 @@ function WatchDownload({ t, add, address }: { t: Task; add: Add; address: string
   );
   const plans = answer.plan?.planned ?? [];
   const forget = useForget();
+  const edit = useEdit();
   const go = useGo();
   const [busy, setBusy] = useState(false);
   // Why the core refused the last Download, said under it until the next.
@@ -534,9 +536,7 @@ function WatchDownload({ t, add, address }: { t: Task; add: Add; address: string
             onSite: (q: PasteSite, profile: string | null) =>
               profile === null
                 ? void forget([q])
-                : void s
-                    .edit([{ ref: { _tag: "site", site: q.key }, patch: { profile } } as never])
-                    .catch((e: unknown) => s.toast(unsavedToast(unsavedBy(e)))),
+                : void edit([{ ref: { _tag: "site", site: q.key }, patch: { profile } } as never]),
           }}
           onAllChoices={undefined}
           onPicker={() => {}}

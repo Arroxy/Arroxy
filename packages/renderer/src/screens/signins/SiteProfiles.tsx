@@ -40,7 +40,7 @@ import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { type Action, type Site, type WriteReport, useStore } from "@/store";
 import { activeProfileOf, profileName, profileNameOf, shownProfilesOf } from "@/view/profile";
-import { unsaved, unsavedBy, unsavedToast } from "@/view/refused";
+import { unsaved, unsavedBy, unsavedIn, unsavedToast } from "@/view/refused";
 
 /** Writes each site's profile, `null` forgetting it, in one call. */
 function useSetSites() {
@@ -99,6 +99,8 @@ export function useForget() {
         })) as never,
       )
       .then((r) => {
+        const no = unsavedIn(r);
+        if (no) s.toast(unsavedToast(no));
         const undo = undoOf(r);
         if (undo.actions.length === 0) return;
         const hosts = undo.sites.map((k) => sites.find((q) => q.key === k)?.host ?? k);

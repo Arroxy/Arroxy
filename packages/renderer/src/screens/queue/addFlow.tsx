@@ -45,6 +45,7 @@ import { inputText, titleOf } from "@/view/task";
 import {
   refusedBy,
   type Unsaved,
+  unsaved,
   unsavedBy,
   unsavedIn,
   unsavedToast,
@@ -1046,13 +1047,9 @@ export function AddFlowProvider({
     const restored = restoredBy(back);
     // Back only until then, it doesn't take the box.
     if (restored !== undefined) gone.current.add(restored);
-    return s.send(back, [], { quiet: true }).then(
-      () => true,
-      () => {
-        if (restored !== undefined) gone.current.delete(restored);
-        return false;
-      },
-    );
+    const no = await unsaved(s.send(back, [], { quiet: true }));
+    if (no !== undefined && restored !== undefined) gone.current.delete(restored);
+    return no === undefined;
   };
   // Clears the add `key` once it shows in the paste, which it may have already, and keeps it out
   // of the box meanwhile.
@@ -1087,7 +1084,8 @@ export function AddFlowProvider({
             if (ofPaste) clearWhenBack.current.add(restored);
             else swapBack.current = { keys: new Set([restored]), open: true };
           }
-          void s.send(back).catch(() => {
+          void unsaved(s.send(back)).then((no) => {
+            if (no === undefined) return;
             if (restored !== undefined) clearWhenBack.current.delete(restored);
             if (restored !== undefined && swapBack.current?.keys.has(restored))
               swapBack.current = undefined;
@@ -1399,14 +1397,10 @@ export function AddFlowProvider({
     const a = sw ? pasteActions(paste, sw)[0]?.action : undefined;
     if (a) {
       setBusy(true);
-      try {
-        await s.send(a, []);
-      } catch (e) {
-        s.toast(unsavedToast(unsavedBy(e)));
-        return;
-      } finally {
-        setBusy(false);
-      }
+      // A keep or a switch not saved leaves the chooser shut; the toast says why.
+      const no = await unsaved(s.send(a, []));
+      setBusy(false);
+      if (no) return void s.toast(unsavedToast(no));
     }
     const ids = rows.filter((r) => r.state._tag !== "failed").map((r) => r.ref.id);
     return { chose: { ids, at: at.ref.id } };
