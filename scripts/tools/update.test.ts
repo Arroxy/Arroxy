@@ -1,12 +1,16 @@
 // What an update of the published list decides, and what its workflow keeps
 // from the job that signs.
 
+import * as crypto from "node:crypto";
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { encodeList, forCore, type Manifest } from "../../packages/manifest/src/manifest.ts";
+import { packEntries } from "../../packages/manifest/src/tar.ts";
 import { withdrawn } from "./publish.ts";
 import {
+  flaggedIn,
   isHeld,
   isNew,
   placed,
@@ -15,6 +19,7 @@ import {
   renewal,
   target,
   testedReleases,
+  unpackWindows,
 } from "./update.ts";
 
 const root = path.resolve(import.meta.dirname, "../..");
@@ -142,6 +147,10 @@ describe("who is given a new version", () => {
     expect(place(list([OLD]), built, said({ "1.0.0": true, "1.0.1": false }))).toBeUndefined();
   });
 
+  it("gives nothing when Defender's scan gave no verdict", () => {
+    expect([flaggedIn("clean"), flaggedIn("flagged")]).toEqual([false, true]);
+    expect(() => flaggedIn("")).toThrow("couldn't be asked");
+  });
   it("keeps the gated version before a new one to fall back to, in its place", () => {
     const first = place(list([OLD]), built, said({ "1.0.0": false, "1.0.1": true }))!;
     const third = "2027.01.02";
@@ -200,6 +209,51 @@ it("stops a list that a release's own reader can't read, takes as no newer, or f
     "finds no yt-dlp for linux-x64",
   );
   await expect(readBy(root, before, Buffer.from("{}"))).rejects.toThrow("can't read the list");
+});
+
+it("hands Defender the Windows files of every new build, whichever tool's and whoever it is for, and refuses one the list doesn't name", async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "unpack-"));
+  const build = async (tool: string, version: string) => {
+    const name = `${tool}-${version}-win32-x64.tar.br`;
+    await packEntries(
+      [{ path: `${tool}.exe`, kind: "file", executable: true, from: Buffer.from(version) }],
+      path.join(folder, name),
+    );
+    const bytes = fs.readFileSync(path.join(folder, name));
+    return {
+      version,
+      platforms: {
+        "win32-x64": {
+          url: `https://a.test/${name}`,
+          sha256: crypto.createHash("sha256").update(bytes).digest("hex"),
+          size: bytes.length,
+          files: { [tool]: `${tool}.exe` },
+        },
+      },
+    };
+  };
+  const served = await build("yt-dlp", OLD);
+  const [newest, ffmpeg] = [await build("yt-dlp", NEXT), await build("ffmpeg", "8.1")];
+  fs.rmSync(path.join(folder, `yt-dlp-${OLD}-win32-x64.tar.br`));
+  const next = list([], {
+    tools: {
+      "yt-dlp": { versions: [served], gated: [{ ...newest, if: { core: "1.1.0" } }] },
+      ffmpeg: { versions: [ffmpeg] },
+    },
+  });
+  const out = path.join(folder, "out");
+  expect(await unpackWindows(next, folder, out)).toBe(2);
+  expect(fs.readdirSync(out, { recursive: true }).map(String).sort()).toEqual([
+    "ffmpeg-8.1",
+    path.join("ffmpeg-8.1", "ffmpeg.exe"),
+    `yt-dlp-${NEXT}`,
+    path.join(`yt-dlp-${NEXT}`, "yt-dlp.exe"),
+  ]);
+  fs.writeFileSync(path.join(folder, "ffmpeg-8.1-win32-x64.tar.br"), "another");
+  await expect(unpackWindows(next, folder, path.join(folder, "again"))).rejects.toThrow(
+    "isn't the file the list names",
+  );
+  fs.rmSync(folder, { recursive: true });
 });
 
 // GitHub ties an environment to a branch, not to a workflow or a job, so any

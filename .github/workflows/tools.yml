@@ -1,8 +1,9 @@
 # Keeps the published tools list on yt-dlp's newest stable with no person in
 # between (scripts/tools/update.ts, whose header says what each step does):
 # every hour it looks, and when there is a newer one, it builds it, tests the
-# very files it will publish with the code of the releases people run, and
-# publishes the list to both of its hosts.  A list that expires soon it signs
+# very files it will publish with the code of the releases people run, has
+# Microsoft Defender scan the Windows ones, and publishes the list to both of
+# its hosts.  A list that expires soon it signs
 # again as it is.  Neither host is trusted: cores check every file against the
 # signed list.
 #
@@ -211,8 +212,54 @@ jobs:
         with:
           upload: verdict
           name: verdict-${{ matrix.of.release }}_${{ matrix.system }}
+  # Defender takes a file it flags away as it is written, which breaks the tool
+  # on every Windows: an upstream FFmpeg build once came flagged.  Its verdict is
+  # an artifact, as the tests' are; with none, nothing is published.
+  scan:
+    needs: [look, build]
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: checkout
+        run: *checkout
+      - name: node
+        run: bash src/scripts/ci-node.sh
+      - name: take the build
+        uses: ./src/.github/actions/run-files
+        with:
+          download: built
+          name: built
+      - name: unpack
+        id: unpack
+        env:
+          LIST_SHA256: ${{ needs.build.outputs.sha256 }}
+        run: node src/scripts/tools/update.ts unpack --folder built --out unpacked
+      - name: scan
+        env:
+          BUILDS: ${{ steps.unpack.outputs.builds }}
+        run: |
+          code=0
+          if [ "$BUILDS" = 0 ]; then
+            echo "no Windows build is new"
+          else
+            powershell -NoProfile -ExecutionPolicy Bypass -File src/scripts/defender.ps1 unpacked || code=$?
+          fi
+          mkdir verdict
+          case $code in
+            0) echo clean >verdict/defender ;;
+            3) echo flagged >verdict/defender ;;
+            *) exit "$code" ;;
+          esac
+      - name: hand on
+        uses: ./src/.github/actions/run-files
+        with:
+          upload: verdict
+          name: verdict-defender
   place:
-    needs: [look, build, test]
+    needs: [look, build, test, scan]
     if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -241,6 +288,7 @@ jobs:
             done
           {
             echo "verdicts<<END"
+            echo verdict-defender
             node -p 'JSON.parse(process.env.RELEASES).flatMap((r) => process.env.SYSTEMS.split(",").map((s) => `verdict-${r.release}_${s}`)).join("\n")'
             echo END
           } >> "$GITHUB_OUTPUT"
@@ -277,8 +325,9 @@ jobs:
           upload: verdicts
           name: ${{ steps.place.outputs.refused }}
           days: "1"
-      # Red, so it is seen: the newest release can't run this version.
-      - name: refused by the newest release's tests
+      # Red, so it is seen: the newest release can't run this version, or
+      # Defender flags a file of it.
+      - name: refused
         if: steps.place.outputs.refused != ''
         run: exit 1
   sign:

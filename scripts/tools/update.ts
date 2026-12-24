@@ -8,8 +8,10 @@
 //            the list served now (`proposed`)
 //   cache    a tools cache for this computer of what that list gives a release,
 //            for that release's own real-tool tests (ARROXY_DEV_TOOLS)
-//   place    the list to sign, from what the tests of each release said:
-//            which Arroxy may run the new version (`placed`)
+//   unpack   the Windows files of the new builds, for Microsoft Defender's scan
+//            (scripts/defender.ps1)
+//   place    the list to sign, from what that scan and the tests of each
+//            release said: which Arroxy may run the new version (`placed`)
 //   sign     signs that list and publishes it; or, with nothing built, signs
 //            the served one again: renewed, or with a version taken back, kept
 //            out or let in again; or takes a tool's files down
@@ -188,6 +190,19 @@ export const placed = (
   return { ...next, tools: { ...next.tools, [YTDLP]: { ...was, gated } } };
 };
 
+/**
+ * Whether Defender flags a Windows file of the new builds, by the scan's
+ * verdict, `clean` or `flagged`; throws on any other, so that a scan that gave
+ * none publishes nothing.
+ */
+export const flaggedIn = (verdict: string): boolean => {
+  if (verdict !== "clean" && verdict !== "flagged")
+    throw new Error(
+      "Defender couldn't be asked: this says nothing of the tools, and the next look tries again",
+    );
+  return verdict === "flagged";
+};
+
 const download = async (list: Manifest, name: string, want: string) => {
   for (const host of list.hosts) {
     const bytes = await servedHost(host)
@@ -350,6 +365,29 @@ const cache = async (folder: string, out: string, release: string, platform: Pla
 };
 
 /**
+ * Unpacks into `out`, a folder for each, every Windows build of the built list
+ * that `folder` holds, which are those no host serves yet, and answers how
+ * many there are.
+ */
+export const unpackWindows = async (list: Manifest, folder: string, out: string) => {
+  let count = 0;
+  for (const [tool, t] of Object.entries(list.tools))
+    for (const { version, platforms } of everyVersion(t)) {
+      const b = platforms["win32-x64"];
+      if (b === undefined) continue;
+      const archive = path.join(folder, path.posix.basename(new URL(b.url).pathname));
+      if (!fs.existsSync(archive)) continue;
+      if (sha256(fs.readFileSync(archive)) !== b.sha256)
+        throw new Error(`${archive} isn't the file the list names`);
+      const to = path.join(out, `${tool}-${version}`);
+      fs.mkdirSync(to, { recursive: true });
+      await unpackTarBr(archive, to);
+      count++;
+    }
+  return count;
+};
+
+/**
  * Throws unless the list reader of the release checked out at `release` takes
  * `after` as newer than `before` and finds in it a version of every tool, for
  * every platform, that it found one of in `before`: no published Arroxy may
@@ -410,7 +448,7 @@ const publishedReleases = async () =>
     return draft || version === undefined ? [] : [version];
   });
 
-/** The artifact that says a version failed the newest release's tests; it lasts a day, then they run again. */
+/** The artifact that says a version failed the newest release's tests or Defender's scan; it lasts a day, then both run again. */
 const refusalOf = (version: string, release: string) => `refused-${version}-on-${release}`;
 
 // Another run of this workflow started before this one that may still publish:
@@ -508,7 +546,7 @@ const commands: Readonly<Record<string, (args: Record<string, string>) => Promis
       : down.length > 0
         ? `${down.join(", ")} is taken down, so yt-dlp ${version} can't be tested`
         : (await refused())
-          ? `yt-dlp ${version} failed Arroxy ${newest}'s tests within the last day`
+          ? `yt-dlp ${version} was refused with Arroxy ${newest} within the last day`
           : undefined;
     const builds = what === "everything" || not === undefined;
     const why = builds ? `to build: yt-dlp ${version}` : renewal(list, others, nowMs);
@@ -551,8 +589,16 @@ const commands: Readonly<Record<string, (args: Record<string, string>) => Promis
       release ?? "",
       `${process.platform}-${process.arch}` as Platform,
     ),
+  unpack: async ({ folder = "", out = "" }) => {
+    const builds = await unpackWindows(builtList(folder), folder, path.resolve(out));
+    // Such a run builds a new yt-dlp, for Windows too.
+    if (builds === 0 && need("WHAT") === "newest")
+      throw new Error("the build holds no Windows file of the new yt-dlp to scan");
+    output({ builds: String(builds) });
+  },
   // `verdicts` holds a file for each release and system, `<release>_<system>`,
-  // saying `success` or `failure`; `releases` a checkout of each, by version.
+  // saying `success` or `failure`, and `defender`, saying `clean` or `flagged`;
+  // `releases` a checkout of each, by version.
   place: async ({ folder = "", verdicts: said = "", releases = "" }) => {
     const { list, bytes } = await fetchCarried(readShipped());
     if (String(list.sequence) !== need("BASE")) {
@@ -561,11 +607,15 @@ const commands: Readonly<Record<string, (args: Record<string, string>) => Promis
     }
     const asked = JSON.parse(need("RELEASES")) as ReadonlyArray<{ readonly release: string }>;
     const systems = need("SYSTEMS").split(",");
+    const verdictOf = (name: string) => {
+      const file = path.join(said, name);
+      return fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim() : "";
+    };
+    const flagged = flaggedIn(verdictOf("defender"));
     const verdicts = new Map<string, boolean>();
     for (const { release } of asked)
       for (const system of systems) {
-        const file = path.join(said, `${release}_${system}`);
-        const verdict = fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim() : "";
+        const verdict = verdictOf(`${release}_${system}`);
         if (verdict !== "success" && verdict !== "failure")
           throw new Error(
             `no verdict from Arroxy ${release}'s tests on ${system}: this says nothing of yt-dlp, and the next look tries again`,
@@ -573,13 +623,17 @@ const commands: Readonly<Record<string, (args: Record<string, string>) => Promis
         console.error(`Arroxy ${release} on ${system}: ${verdict}`);
         verdicts.set(release, (verdicts.get(release) ?? true) && verdict === "success");
       }
-    const next = placed(list, builtList(folder), verdicts);
-    if (next === undefined && need("WHAT") === "everything")
-      throw new Error("a release fails with a list that changes more than yt-dlp: not published");
+    const next = flagged ? undefined : placed(list, builtList(folder), verdicts);
     if (next === undefined) {
-      const name = refusalOf(need("VERSION"), asked.at(-1)!.release);
-      console.error(`yt-dlp ${need("VERSION")} fails the newest release's tests: not published`);
-      return output({ go: "false", refused: name });
+      const everything = need("WHAT") === "everything";
+      const why = flagged
+        ? "Defender flags a Windows file of a new build"
+        : everything
+          ? "a release fails with a list that changes more than yt-dlp"
+          : `yt-dlp ${need("VERSION")} fails the newest release's tests`;
+      if (everything) throw new Error(`${why}: not published`);
+      console.error(`${why}: not published`);
+      return output({ go: "false", refused: refusalOf(need("VERSION"), asked.at(-1)!.release) });
     }
     const only = next.tools[YTDLP]!.gated?.find((g) => g.version === need("VERSION"))?.if;
     // Shown on the run's page, since the run is green.
