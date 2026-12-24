@@ -1011,6 +1011,8 @@ const reportNewLink = (ref: Obj, answer: unknown, link: string) =>
     const core = yield* Core;
     const holdOf = (t: Obj) =>
       (stateOf(t).fields["wait"] as { readonly hold?: Coded & Obj } | undefined)?.hold;
+    const paused = (t: Obj) =>
+      (stateOf(t).fields["wait"] as Obj | undefined)?.["_tag"] === "paused";
     const running = (t: Obj) => ["queued", "active"].includes(stateOf(t).name ?? "");
     const overs = (t: Obj) =>
       JSON.stringify(
@@ -1024,6 +1026,7 @@ const reportNewLink = (ref: Obj, answer: unknown, link: string) =>
       const now = { overs: overs(t), done: keptOf(t as never).done };
       const hold = holdOf(t);
       if (!running(t) || hold?.["movedBy"] === "person") return true;
+      if (paused(t)) return true;
       if (checksLink(t as never)) return false;
       if (hold !== undefined) return hold.code !== "slot" && hold.code !== "pacing";
       before ??= now;
@@ -1031,19 +1034,33 @@ const reportNewLink = (ref: Obj, answer: unknown, link: string) =>
     };
     const got = yield* core.watch({ of: ref }).pipe(
       Stream.map((e) => e as Obj),
-      Stream.filter((e) => e["_tag"] === "record" && known(e["record"] as Obj)),
-      Stream.map((e) => e["record"] as Obj),
+      Stream.filter(
+        (e) => e["_tag"] === "left" || (e["_tag"] === "record" && known(e["record"] as Obj)),
+      ),
       Stream.runHead,
+      // A watch ends only when its core stops.
+      Effect.flatMap(
+        Option.match({
+          onNone: () => coreStopped(dataFolder()),
+          onSome: (e) => Effect.succeed(e),
+        }),
+      ),
       Effect.timeoutOption("2 minutes"),
     );
-    const task = Option.getOrUndefined(Option.flatten(got));
-    if (task === undefined)
-      return yield* emit("status", { code: "checking_link" }, () => say("follow.stillGoing"));
+    if (Option.isNone(got)) {
+      yield* emit("status", { code: "checking_link" }, () => say("follow.stillGoing"));
+      return yield* new Exit({ code: exitCodes.timedOut });
+    }
+    // Gone meanwhile, reading it says so, as for any task there is none of.
+    const task = (
+      got.value["_tag"] === "left" ? yield* core.call("get", { ref }) : got.value["record"]
+    ) as Obj;
     const hold = holdOf(task);
     if (hold?.code !== "link_stopped") {
       const goesOn =
         running(task) &&
         hold === undefined &&
+        !paused(task) &&
         (before === undefined || overs(task) === before.overs);
       const over = (task["notices"] as ReadonlyArray<Coded>).find((n) => n.code === "started_over");
       yield* emit("record", task, () =>
@@ -1054,6 +1071,8 @@ const reportNewLink = (ref: Obj, answer: unknown, link: string) =>
             : (w.status(task) ?? String(task["message"])),
       );
       if (hold?.["movedBy"] === "person") return yield* new Exit({ code: exitCodes.onPerson });
+      if (running(task) && (hold !== undefined || paused(task)))
+        return yield* new Exit({ code: exitCodes.waiting });
       if (["failed", "cancelled"].includes(stateOf(task).name ?? ""))
         return yield* new Exit({ code: exitCodes.failed });
       return;

@@ -191,7 +191,7 @@ const sayStopped = (
             waiting: true,
             why: stoppedText(w.code("hold", hold), hold),
           }),
-          `  ${say("follow.getNewLink", { command: "arroxy add <new link>" })}`,
+          `  ${say("follow.getNewLink", { command: `arroxy task new-link ${id} <new link>` })}`,
         ].join("\n"),
       );
     }
@@ -230,7 +230,9 @@ export const waitText = (wait: Wait, w: Wording) => {
       }),
     );
     if (stopped !== undefined) {
-      lines.push(`  ${say("follow.getNewLink", { command: "arroxy add <new link>" })}`);
+      lines.push(
+        `  ${say("follow.getNewLink", { command: `arroxy task new-link ${t.ref.id} <new link>` })}`,
+      );
       continue;
     }
     // A question is printed with the command that answers it, after this.
@@ -280,8 +282,10 @@ const restingLines = (wait: Wait, w: Wording) =>
 // offers.
 const sayingWhy = ["entries_wrong_kind", "nothing_kept"];
 // A notice is said when it says why or offers a fix.
+const ofAFile = ["started_over", "mark_not_kept"];
 const worthSaying = (n: Obj) =>
   sayingWhy.includes(String(n["code"])) ||
+  ofAFile.includes(String(n["code"])) ||
   ((n["actions"] as ReadonlyArray<Obj> | undefined) ?? []).length > 0;
 const settledNotices = (wait: Wait, w: Wording) =>
   Effect.gen(function* () {
@@ -296,7 +300,25 @@ const settledNotices = (wait: Wait, w: Wording) =>
       const page = (yield* core.call("find", {
         of: { ...of, where: { ...where, listTask: true } },
       })) as Obj;
-      for (const t of (page["records"] as ReadonlyArray<Obj> | undefined) ?? []) {
+      // What happened to a file itself, such as that it started over, where
+      // they are few enough to say for each.
+      const files =
+        g.count > 20
+          ? []
+          : (
+              (((yield* core.call("find", { of, fields: ["summary", "notices"] })) as Obj)[
+                "records"
+              ] as ReadonlyArray<Obj> | undefined) ?? []
+            )
+              .filter((t) => (t["summary"] as Obj | undefined)?.["sort"] !== undefined)
+              .map((t) => ({
+                ...t,
+                notices: (t["notices"] as ReadonlyArray<Obj>).filter((n) =>
+                  ofAFile.includes(String(n["code"])),
+                ),
+              }));
+      const lists = (page["records"] as ReadonlyArray<Obj> | undefined) ?? [];
+      for (const t of [...lists, ...files] as ReadonlyArray<Obj>) {
         const id = String((t["ref"] as Obj).id);
         if (seen.has(id)) continue;
         seen.add(id);
