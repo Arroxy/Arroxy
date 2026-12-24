@@ -3722,6 +3722,7 @@ const listKindOfLink = (link: string, list: string | undefined): ListKind | unde
 };
 // The header from a row's list fields.
 const headerOf = (row: Obj, link: string): ListHeader => {
+  const total = int(row, "playlist_count");
   const own = str(row, "playlist_webpage_url") ?? link;
   const yt = youtubeListOf(own) ?? youtubeListOf(link);
   const kind = yt?.kind ?? (feedRow(row) ? "feed" : "playlist");
@@ -3733,7 +3734,8 @@ const headerOf = (row: Obj, link: string): ListHeader => {
     kind,
     newestFirst: newestFirstOf(kind) || (yt === undefined && uploadsNewestFirst(own)),
     changes: kind === "mix" ? true : undefined,
-    total: int(row, "playlist_count"),
+    // A count below zero says nothing, and the contract refuses it anywhere.
+    total: total === undefined || total < 0 ? undefined : total,
     title,
     catalog: Object.keys(catalog).length === 0 ? undefined : catalog,
     tab: yt?.tab,
