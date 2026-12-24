@@ -2395,18 +2395,23 @@ export const makeTasks = (
           ${site === undefined ? sql`` : sql`AND json_extract(failure_params, '$.site') = ${site}`}`;
         for (const r of rows) yield* hub.publish({ type: "task", key: r.id });
       }
-      // Only an open task whose current hold is a sign-in one: its hold is
-      // in memory, so no row is read per task.  One not looked up yet may
-      // name no site.
-      const open = yield* sql<{ id: string; epoch: number }>`SELECT id, epoch FROM tasks_tasks
-        WHERE ended IS NULL ${site === undefined ? sql`` : sql`AND (item_site = ${site} OR item_site IS NULL)`}`;
-      for (const { id, epoch } of open)
+      // Only an open task a step of which, a walk's look-up included, is
+      // held on a sign-in there, or by a block one may get past, by its
+      // hold's own site, since a link not looked up yet has none: its holds
+      // are in memory, so no row is read per task.
+      const open = yield* sql<{ id: string }>`SELECT id FROM tasks_tasks WHERE ended IS NULL`;
+      for (const { id } of open)
         if (
-          stepKeys.some((k) => {
-            const step = refOf(id, epoch, k);
-            const h = dispatcher().lastHold(step);
-            return h !== undefined && (offersSignIn(h) || mayWantSignIn(step, h));
-          })
+          dispatcher()
+            .readyOf(id)
+            .some((step) => {
+              const h = dispatcher().lastHold(step);
+              return (
+                h !== undefined &&
+                (offersSignIn(h) || mayWantSignIn(step, h)) &&
+                (site === undefined || (h.params as Obj)["site"] === site)
+              );
+            })
         )
           yield* hub.publish({ type: "task", key: id });
     }).pipe(Effect.orDie);
@@ -15259,11 +15264,14 @@ export const makeTasks = (
       const next = yield* nextSteps(t, w);
       const kept = yield* lists.decisionOf(t.id);
       const decision = kept === undefined ? undefined : yield* entries.decisionView(kept);
+      // Its walk's look-ups, which its steps show too.
+      const walkRows = isListTask(t) ? yield* lists.walkSteps(t.id, t.epoch) : undefined;
+      const refs = [...stepKeys.map((k) => stepRef(t, k)), ...(walkRows ?? []).map((x) => x.ref)];
       // The tasks its steps' holds wait on, each with its actions that move
       // it and who moves it next, which is its own wait's.
       const waitedOn = new Map<string, Moves>();
-      for (const k of stepKeys) {
-        const other = heldOn(d.lastHold(stepRef(t, k)));
+      for (const ref of refs) {
+        const other = heldOn(d.lastHold(ref));
         if (other !== undefined && !waitedOn.has(other))
           waitedOn.set(other, yield* movesShown(other, new Set([...via, t.id])));
       }
@@ -15272,10 +15280,7 @@ export const makeTasks = (
       // The plan's folder, not the hold's path, which may be the work folder.
       // Where each site a sign-in fix below is about gets its sign-in,
       // looked at only for a task that has such a fix.
-      const holds = stepKeys.flatMap((k) => {
-        const ref = stepRef(t, k);
-        return [d.lastHold(ref), againOf(ref)];
-      });
+      const holds = refs.flatMap((ref) => [d.lastHold(ref), againOf(ref)]);
       const signInFixes =
         holds.some((h) => h !== undefined && offersSignIn(h)) ||
         (t.failure_code !== null && signInFailures.has(t.failure_code));
@@ -15299,12 +15304,10 @@ export const makeTasks = (
         if (h !== undefined && offersSignIn(h) && "site" in h.params)
           if (yield* signIns.isOff(h.params.site)) off.add(h.params.site);
       const unused = new Set<string>();
-      for (const k of stepKeys) {
-        const step = stepRef(t, k);
+      for (const step of refs)
         for (const h of [d.lastHold(step), againOf(step)])
           if (h !== undefined && mayWantSignIn(step, h) && (yield* signIns.unused(h.params.site)))
             unused.add(h.params.site);
-      }
       const held: HoldCtx = {
         sources,
         offers,
@@ -15439,39 +15442,37 @@ export const makeTasks = (
       const ownOuts = w?.outputs ?? [];
       // A list task's steps are its walk's: each list's listing and each
       // entry probe, all feeding the walk.
-      const walkViewed = !isListTask(t)
-        ? undefined
-        : (yield* lists.walkSteps(t.id, t.epoch)).map((x) => {
-            const running = runningStep(x.ref);
-            const hold = d.lastHold(x.ref);
-            const progress = sites().progressOf(x.ref);
-            const attempt = sites().attemptOf(x.ref);
-            const tried = sites().triedOf(x.ref);
-            const again = againOf(x.ref);
-            return {
-              id: stepId(x.ref),
-              kind: x.listing ? "probe" : "entry_probe",
-              state:
-                x.state === "done"
-                  ? "done"
-                  : x.state === "failed"
-                    ? "failed"
-                    : running
-                      ? "running"
-                      : d.isReady(x.ref)
-                        ? "waiting"
-                        : "planned",
-              outputs: [] as ReadonlyArray<string>,
-              resource: "probe",
-              ...(progress === undefined ? {} : { progress }),
-              ...(attempt === undefined ? {} : { attempt }),
-              ...(tried.length === 0 ? {} : { tried }),
-              ...(hold === undefined || running ? {} : { hold: holdView(hold, t, held) }),
-              ...(again === undefined ? {} : { again: holdView(again, t, held) }),
-              ref: x.ref,
-              main: true,
-            };
-          });
+      const walkViewed = walkRows?.map((x) => {
+        const running = runningStep(x.ref);
+        const hold = d.lastHold(x.ref);
+        const progress = sites().progressOf(x.ref);
+        const attempt = sites().attemptOf(x.ref);
+        const tried = sites().triedOf(x.ref);
+        const again = againOf(x.ref);
+        return {
+          id: stepId(x.ref),
+          kind: x.listing ? "probe" : "entry_probe",
+          state:
+            x.state === "done"
+              ? "done"
+              : x.state === "failed"
+                ? "failed"
+                : running
+                  ? "running"
+                  : d.isReady(x.ref)
+                    ? "waiting"
+                    : "planned",
+          outputs: [] as ReadonlyArray<string>,
+          resource: "probe",
+          ...(progress === undefined ? {} : { progress }),
+          ...(attempt === undefined ? {} : { attempt }),
+          ...(tried.length === 0 ? {} : { tried }),
+          ...(hold === undefined || running ? {} : { hold: holdView(hold, t, held) }),
+          ...(again === undefined ? {} : { again: holdView(again, t, held) }),
+          ref: x.ref,
+          main: true,
+        };
+      });
       // Each of Media's outputs is a step of its own, in the plan's order.
       const outputViews = [...new Set(ownOuts.map((x) => outputKeyOf(x.o)))].flatMap((k) => {
         const of = ownOuts.filter((x) => outputKeyOf(x.o) === k);

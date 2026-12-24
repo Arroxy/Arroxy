@@ -1,0 +1,1 @@
+When a list inside a list or a channel's tab waits for a sign-in, Arroxy offers the fix that fits that site's sign-in as it is now, such as turning it on where it is off.
