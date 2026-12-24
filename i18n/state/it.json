@@ -969,8 +969,8 @@
       "back": "No subscription remains; Arroxy still starts at login"
     },
     "notice.usage_reports_unanswered": {
-      "hash": "4f51f93c6fb07420",
-      "meaning": "46b4585ffd25c101",
+      "hash": "8be03c66e6c97820",
+      "meaning": "30715edb350afa73",
       "terms": {
         "download": "download",
         "sign-in": "accesso",
@@ -983,8 +983,8 @@
         "usage reports": "report di utilizzo"
       },
       "review": "ok",
-      "back": "Do you want to allow anonymous usage reports? Arroxy sends its version, your system and your language, and states how and when Arroxy was installed, how frequently downloads worked on each site, whether you had signed in there and how the setup of its tools went. Of the features you used (including ",
-      "polished": true
+      "back": "Do you want to allow anonymous usage reports? Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloading worked on each site, whether you had signed in there, and how configuring its tools went. It sends just the names of the featur",
+      "notes": "Lead with «Invia solo i nomi» to make the sentence about features and settings easier to read."
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -1000,8 +1000,8 @@
       "meaning": "015a1b702591fe0c"
     },
     "notice.usage_reports_on": {
-      "hash": "aff52d7855a91e02",
-      "meaning": "8208605ff7e3cfcb",
+      "hash": "db4fa3431a7557ff",
+      "meaning": "713068c530c09638",
       "terms": {
         "download": "download",
         "sign-in": "accesso",
@@ -1013,8 +1013,8 @@
         "usage reports": "report di utilizzo"
       },
       "review": "ok",
-      "back": "Anonymous usage reports are on. Arroxy sends its version, your system and your language, and states how and when Arroxy was installed, how frequently downloads worked on each site, whether you had signed in there and how the setup of its tools went. Of the features you used (including the command li",
-      "polished": true
+      "back": "Anonymous usage reports are active. Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloading worked on each site, whether you had signed in there, and how configuring its tools went. It sends just the names of the features you use",
+      "notes": "Lead with «Invia solo i nomi» to make the sentence about features and settings easier to read."
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -7821,8 +7821,8 @@
       }
     },
     "setting.usage_reportsHint": {
-      "hash": "0da9e2d6a7db334a",
-      "meaning": "5c2e93c702f08a58",
+      "hash": "1293bc3c731fcd60",
+      "meaning": "d38234e30bb4fe70",
       "terms": {
         "download": "download",
         "sign-in": "accesso",
@@ -7833,12 +7833,12 @@
         "command line": "riga di comando"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, your system and your language, and states how and when Arroxy was installed, how frequently downloads worked on each site, whether you had signed in there and how the setup of its tools went. Of the features you used (including the command line and AI agent apps) and the se",
-      "polished": true
+      "back": "Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloading worked on each site, whether you had signed in there, and how configuring its tools went. It sends just the names of the features you used, including the command line and AI",
+      "notes": "Lead with «Invia solo i nomi» to make the sentence about features and settings easier to read."
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "50e31118ac22b73e",
-      "meaning": "7e96d444ddd8a8bd",
+      "hash": "81f2195fa9f33fb7",
+      "meaning": "9e39f26f2124824a",
       "terms": {
         "download": "download",
         "sign-in": "accesso",
@@ -7849,8 +7849,8 @@
         "command line": "riga di comando"
       },
       "review": "ok",
-      "back": "You have not answered yet, so nothing is sent. Arroxy sends its version, your system and your language, and states how and when Arroxy was installed, how frequently downloads worked on each site, whether you had signed in there and how the setup of its tools went. Of the features you used (including",
-      "polished": true
+      "back": "You have not answered yet, so nothing is being sent. Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloading worked on each site, whether you had signed in there, and how configuring its tools went. It sends just the names of the",
+      "notes": "Lead with «Invia solo i nomi» to make the sentence about features and settings easier to read."
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -12855,8 +12855,8 @@
       "back": "(Profile {profiles} sets a value of its own / # profiles set a value of their own: {profiles})"
     },
     "notice.usage_reports_uses_unanswered": {
-      "hash": "b392e965f7b3dae0",
-      "meaning": "01e642f6f1787c97",
+      "hash": "da8069b6067f0127",
+      "meaning": "ee3d7b3460f01ac7",
       "terms": {
         "download": "download",
         "sign-in": "accesso",
@@ -12868,8 +12868,8 @@
         "usage reports": "report di utilizzo"
       },
       "review": "ok",
-      "back": "Usage reports now contain more information. Do you want to keep allowing them? Arroxy sends its version, your system and your language, and states how and when Arroxy was installed, how frequently downloads worked on each site, whether you had signed in there and how the setup of its tools went. Of ",
-      "polished": true
+      "back": "Usage reports now contain more information. Do you want to keep allowing them? Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloading worked on each site, whether you had signed in there, and how configuring its tools went. It s",
+      "notes": "Lead with «Invia solo i nomi» to make the sentence about features and settings easier to read."
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -14641,8 +14641,8 @@
       "meaning": "6d1765c828aa0aa5"
     },
     "firstStart.reportsWhat": {
-      "hash": "e226419f22d40884",
-      "meaning": "fcab687a6d9b9816",
+      "hash": "17c5f8996a3deb39",
+      "meaning": "d0d7fc48adecb822",
       "terms": {
         "download": "download",
         "sign-in": "accesso",
@@ -14655,8 +14655,8 @@
         "Downloads": "Download"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, your system and your language, and states how and when Arroxy was installed, how frequently downloads worked on each site, whether you had signed in there and how the setup of its tools went. Of the features you used (including the command line and AI agent apps) and the se",
-      "polished": true
+      "back": "Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloading worked on each site, whether you had signed in there, and how configuring its tools went. It sends just the names of the features you used, including the command line and AI",
+      "notes": "Lead with «Invia solo i nomi» to make the sentence about features and settings easier to read."
     },
     "firstStart.allowReports": {
       "hash": "149bb4286e0af624",

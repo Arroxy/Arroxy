@@ -1210,7 +1210,7 @@ const ownToolMessage = (tool: keyof typeof ownToolWords) =>
  * each part goes is in reports.ts.
  */
 export const usageReportsSend =
-  "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. Never your links, files, sign-ins or a setting's value";
+  "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value";
 export const settingKeyMessages = {
   load_limit: "How many entries a list's walk or question takes at a time",
   speed_limit: "The download speed limit, in bytes per second",

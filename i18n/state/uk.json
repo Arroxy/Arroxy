@@ -839,8 +839,8 @@
       "back": "No subscriptions are left; Arroxy still starts when you sign in to the system"
     },
     "notice.usage_reports_unanswered": {
-      "hash": "4f51f93c6fb07420",
-      "meaning": "46b4585ffd25c101",
+      "hash": "8be03c66e6c97820",
+      "meaning": "30715edb350afa73",
       "terms": {
         "download": "завантаження",
         "sign-in": "вхід",
@@ -853,7 +853,7 @@
         "usage reports": "звіти про використання"
       },
       "review": "ok",
-      "back": "Allow anonymous usage reports? Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloads from each site succeeded and whether you were signed in there, how the preparation of Arroxy's tools went, and also only the names of the features "
+      "back": "Allow anonymous usage reports? Arroxy sends its version, your system and language, and information on how and when Arroxy was installed, how often downloads from each site were successful and whether you were logged in to that site, and how preparing Arroxy's tools went. It also sends only the names"
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -866,8 +866,8 @@
       "meaning": "015a1b702591fe0c"
     },
     "notice.usage_reports_on": {
-      "hash": "aff52d7855a91e02",
-      "meaning": "8208605ff7e3cfcb",
+      "hash": "db4fa3431a7557ff",
+      "meaning": "713068c530c09638",
       "terms": {
         "download": "завантаження",
         "sign-in": "вхід",
@@ -879,7 +879,7 @@
         "usage reports": "звіти про використання"
       },
       "review": "ok",
-      "back": "Anonymous usage reports are on. Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloads from each site succeeded and whether you were signed in there, how the preparation of Arroxy's tools went, and also only the names of the features"
+      "back": "Anonymous usage reports are enabled. Arroxy sends its version, your system and language, and information on how and when Arroxy was installed, how often downloads from each site were successful and whether you were logged in to that site, and how preparing Arroxy's tools went. It also sends only the"
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -6381,8 +6381,8 @@
       "back": "Send anonymous usage reports"
     },
     "setting.usage_reportsHint": {
-      "hash": "0da9e2d6a7db334a",
-      "meaning": "5c2e93c702f08a58",
+      "hash": "1293bc3c731fcd60",
+      "meaning": "d38234e30bb4fe70",
       "terms": {
         "download": "завантаження",
         "sign-in": "вхід",
@@ -6393,11 +6393,11 @@
         "command line": "командний рядок"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloads from each site succeeded and whether you were signed in there, how the preparation of Arroxy's tools went, and also only the names of the features used (including the command lin"
+      "back": "Arroxy sends its version, your system and language, and information on how and when Arroxy was installed, how often downloads from each site were successful and whether you were logged in to that site, and how preparing Arroxy's tools went. It also sends only the names of the features used, includin"
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "50e31118ac22b73e",
-      "meaning": "7e96d444ddd8a8bd",
+      "hash": "81f2195fa9f33fb7",
+      "meaning": "9e39f26f2124824a",
       "terms": {
         "download": "завантаження",
         "sign-in": "вхід",
@@ -6408,7 +6408,7 @@
         "command line": "командний рядок"
       },
       "review": "ok",
-      "back": "You have not answered yet, so nothing is sent. Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloads from each site succeeded and whether you were signed in there, how the preparation of Arroxy's tools went, and also only the names "
+      "back": "You have not replied yet, so nothing is being sent. Arroxy sends its version, your system and language, and information on how and when Arroxy was installed, how often downloads from each site were successful and whether you were logged in to that site, and how preparing Arroxy's tools went. It also"
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -11198,8 +11198,8 @@
       "back": "(Profile {profiles} sets its own value / # profiles set their own values: {profiles})"
     },
     "notice.usage_reports_uses_unanswered": {
-      "hash": "b392e965f7b3dae0",
-      "meaning": "01e642f6f1787c97",
+      "hash": "da8069b6067f0127",
+      "meaning": "ee3d7b3460f01ac7",
       "terms": {
         "download": "завантаження",
         "sign-in": "вхід",
@@ -11211,7 +11211,7 @@
         "usage reports": "звіти про використання"
       },
       "review": "ok",
-      "back": "Usage reports now contain more information. Keep allowing them? Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloads from each site succeeded and whether you were signed in there, how the preparation of Arroxy's tools went, and als"
+      "back": "Usage reports now contain more information. Keep allowing them? Arroxy sends its version, your system and language, and information on how and when Arroxy was installed, how often downloads from each site were successful and whether you were logged in to that site, and how preparing Arroxy's tools w"
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -20467,8 +20467,8 @@
       "meaning": "6d1765c828aa0aa5"
     },
     "firstStart.reportsWhat": {
-      "hash": "e226419f22d40884",
-      "meaning": "fcab687a6d9b9816",
+      "hash": "17c5f8996a3deb39",
+      "meaning": "d0d7fc48adecb822",
       "terms": {
         "download": "завантаження",
         "sign-in": "вхід",
@@ -20481,7 +20481,7 @@
         "Downloads": "Завантаження"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloads from each site succeeded and whether you were signed in there, how the preparation of Arroxy's tools went, and also only the names of the features used (including the command lin"
+      "back": "Arroxy sends its version, your system and language, and information on how and when Arroxy was installed, how often downloads from each site were successful and whether you were logged in to that site, and how preparing Arroxy's tools went. It also sends only the names of the features used, includin"
     },
     "firstStart.allowReports": {
       "hash": "149bb4286e0af624",

@@ -1114,8 +1114,8 @@
       "back": "No subscriptions remain, and Arroxy still starts at system login."
     },
     "notice.usage_reports_unanswered": {
-      "hash": "4f51f93c6fb07420",
-      "meaning": "46b4585ffd25c101",
+      "hash": "8be03c66e6c97820",
+      "meaning": "30715edb350afa73",
       "terms": {
         "download": "pobieranie",
         "sign-in": "logowanie",
@@ -1128,7 +1128,8 @@
         "usage reports": "statystyki użytkowania"
       },
       "review": "ok",
-      "back": "Allow anonymous usage statistics to be sent? Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloading worked on the individual sites and whether it was done while signed in, and how the setup of Arroxy's tools went, and also just the"
+      "back": "Allow anonymous usage statistics to be sent? Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloading worked on each site and whether downloads took place after signing in, and how Arroxy's tool setup went. It also sends just the nam",
+      "notes": "Shorten «czy odbywało się po zalogowaniu» to «czy pobierano po zalogowaniu» for a smoother list."
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -1146,8 +1147,8 @@
       "back": "Do you like Arroxy? A GitHub star helps others find Arroxy."
     },
     "notice.usage_reports_on": {
-      "hash": "aff52d7855a91e02",
-      "meaning": "8208605ff7e3cfcb",
+      "hash": "db4fa3431a7557ff",
+      "meaning": "713068c530c09638",
       "terms": {
         "download": "pobieranie",
         "sign-in": "logowanie",
@@ -1159,7 +1160,8 @@
         "usage reports": "statystyki użytkowania"
       },
       "review": "ok",
-      "back": "Anonymous usage statistics are on. Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloading worked on the individual sites and whether it was done while signed in, and how the setup of Arroxy's tools went, and also just the names of "
+      "back": "Anonymous usage statistics are enabled. Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloading worked on each site and whether downloads took place after signing in, and how Arroxy's tool setup went. It also sends just the names of",
+      "notes": "Shorten «czy odbywało się po zalogowaniu» to «czy pobierano po zalogowaniu» for a smoother list."
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -8892,8 +8894,8 @@
       "back": "Send anonymous usage statistics."
     },
     "setting.usage_reportsHint": {
-      "hash": "0da9e2d6a7db334a",
-      "meaning": "5c2e93c702f08a58",
+      "hash": "1293bc3c731fcd60",
+      "meaning": "d38234e30bb4fe70",
       "terms": {
         "download": "pobieranie",
         "sign-in": "logowanie",
@@ -8904,11 +8906,12 @@
         "command line": "wiersz polecenia"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloading worked on the individual sites and whether it was done while signed in, and how the setup of Arroxy's tools went, and also just the names of the features used (including the co"
+      "back": "Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloading worked on each site and whether downloads took place after signing in, and how Arroxy's tool setup went. It also sends just the names of the features used, including the comman",
+      "notes": "Shorten «czy odbywało się po zalogowaniu» to «czy pobierano po zalogowaniu» for a smoother list."
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "50e31118ac22b73e",
-      "meaning": "7e96d444ddd8a8bd",
+      "hash": "81f2195fa9f33fb7",
+      "meaning": "9e39f26f2124824a",
       "terms": {
         "download": "pobieranie",
         "sign-in": "logowanie",
@@ -8919,7 +8922,8 @@
         "command line": "wiersz polecenia"
       },
       "review": "ok",
-      "back": "No answer has been given yet, so nothing is sent. Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloading worked on the individual sites and whether it was done while signed in, and how the setup of Arroxy's tools went, and also jus"
+      "back": "No answer has been given yet, so nothing is being sent. Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloading worked on each site and whether downloads took place after signing in, and how Arroxy's tool setup went. It also sends j",
+      "notes": "Shorten «czy odbywało się po zalogowaniu» to «czy pobierano po zalogowaniu» for a smoother list."
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -13423,8 +13427,8 @@
       "back": "(Profile {profiles} sets its own value / # profiles set their own values: {profiles})"
     },
     "notice.usage_reports_uses_unanswered": {
-      "hash": "b392e965f7b3dae0",
-      "meaning": "01e642f6f1787c97",
+      "hash": "da8069b6067f0127",
+      "meaning": "ee3d7b3460f01ac7",
       "terms": {
         "download": "pobieranie",
         "sign-in": "logowanie",
@@ -13436,7 +13440,8 @@
         "usage reports": "statystyki użytkowania"
       },
       "review": "ok",
-      "back": "Usage statistics now contain more information. Still allow them? Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloading worked on the individual sites and whether it was done while signed in, and how the setup of Arroxy's tools wen"
+      "back": "Usage statistics now contain more information. Keep allowing them? Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloading worked on each site and whether downloads took place after signing in, and how Arroxy's tool setup went. It a",
+      "notes": "Shorten «czy odbywało się po zalogowaniu» to «czy pobierano po zalogowaniu» for a smoother list."
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -15618,8 +15623,8 @@
       "back": "Two things the previous version of Arroxy didn't have:"
     },
     "firstStart.reportsWhat": {
-      "hash": "e226419f22d40884",
-      "meaning": "fcab687a6d9b9816",
+      "hash": "17c5f8996a3deb39",
+      "meaning": "d0d7fc48adecb822",
       "terms": {
         "download": "pobieranie",
         "sign-in": "logowanie",
@@ -15632,7 +15637,8 @@
         "Downloads": "Pobieranie"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloading worked on the individual sites and whether it was done while signed in, and how the setup of Arroxy's tools went, and also just the names of the features used (including the co"
+      "back": "Arroxy sends its version, your system and language, information on how and when Arroxy was installed, how often downloading worked on each site and whether downloads took place after signing in, and how Arroxy's tool setup went. It also sends just the names of the features used, including the comman",
+      "notes": "Shorten «czy odbywało się po zalogowaniu» to «czy pobierano po zalogowaniu» for a smoother list."
     },
     "firstStart.allowReports": {
       "hash": "149bb4286e0af624",

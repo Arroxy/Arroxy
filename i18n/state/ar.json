@@ -861,8 +861,8 @@
       "polished": true
     },
     "notice.usage_reports_unanswered": {
-      "hash": "4f51f93c6fb07420",
-      "meaning": "46b4585ffd25c101",
+      "hash": "8be03c66e6c97820",
+      "meaning": "30715edb350afa73",
       "terms": {
         "download": "تنزيل",
         "sign-in": "تسجيل الدخول",
@@ -875,8 +875,7 @@
         "usage reports": "تقارير الاستخدام"
       },
       "review": "ok",
-      "back": "Allow anonymous usage reports? Arroxy sends its version, how it was installed and when, your system and language, and information on how often downloads succeeded on each site and whether you had signed in to it, and on how setting up Arroxy's tools went. As for the features you used (including the ",
-      "polished": true
+      "back": "Allow anonymous usage reports? Arroxy sends its version, how it was installed and when, your system and language, information about how often downloads succeeded on each site and whether you had signed in there, and how setting up Arroxy's tools went. As for the features you used, including the comm"
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -889,8 +888,8 @@
       "meaning": "015a1b702591fe0c"
     },
     "notice.usage_reports_on": {
-      "hash": "aff52d7855a91e02",
-      "meaning": "8208605ff7e3cfcb",
+      "hash": "db4fa3431a7557ff",
+      "meaning": "713068c530c09638",
       "terms": {
         "download": "تنزيل",
         "sign-in": "تسجيل الدخول",
@@ -902,8 +901,7 @@
         "usage reports": "تقارير الاستخدام"
       },
       "review": "ok",
-      "back": "Anonymous usage reports are on. Arroxy sends its version, how it was installed and when, your system and language, and information on how often downloads succeeded on each site and whether you had signed in to it, and on how setting up Arroxy's tools went. As for the features you used (including the",
-      "polished": true
+      "back": "Anonymous usage reports are enabled. Arroxy sends its version, how it was installed and when, your system and language, information about how often downloads succeeded on each site and whether you had signed in there, and how setting up Arroxy's tools went. As for the features you used, including th"
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -6334,8 +6332,8 @@
       "back": "Send anonymous usage reports"
     },
     "setting.usage_reportsHint": {
-      "hash": "0da9e2d6a7db334a",
-      "meaning": "5c2e93c702f08a58",
+      "hash": "1293bc3c731fcd60",
+      "meaning": "d38234e30bb4fe70",
       "terms": {
         "download": "تنزيل",
         "sign-in": "تسجيل الدخول",
@@ -6346,12 +6344,11 @@
         "command line": "سطر الأوامر"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, how it was installed and when, your system and language, and information on how often downloads succeeded on each site and whether you had signed in to it, and on how setting up Arroxy's tools went. As for the features you used (including the command line and AI agent apps)",
-      "polished": true
+      "back": "Arroxy sends its version, how it was installed and when, your system and language, information about how often downloads succeeded on each site and whether you had signed in there, and how setting up Arroxy's tools went. As for the features you used, including the command line and AI agent apps, and"
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "50e31118ac22b73e",
-      "meaning": "7e96d444ddd8a8bd",
+      "hash": "81f2195fa9f33fb7",
+      "meaning": "9e39f26f2124824a",
       "terms": {
         "download": "تنزيل",
         "sign-in": "تسجيل الدخول",
@@ -6362,8 +6359,7 @@
         "command line": "سطر الأوامر"
       },
       "review": "ok",
-      "back": "No answer has been given yet, so nothing is sent. Arroxy sends its version, how it was installed and when, your system and language, and information on how often downloads succeeded on each site and whether you had signed in to it, and on how setting up Arroxy's tools went. As for the features you u",
-      "polished": true
+      "back": "No answer has been given yet, so nothing is being sent. Arroxy sends its version, how it was installed and when, your system and language, information about how often downloads succeeded on each site and whether you had signed in there, and how setting up Arroxy's tools went. As for the features you"
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -11149,8 +11145,8 @@
       "polished": true
     },
     "notice.usage_reports_uses_unanswered": {
-      "hash": "b392e965f7b3dae0",
-      "meaning": "01e642f6f1787c97",
+      "hash": "da8069b6067f0127",
+      "meaning": "ee3d7b3460f01ac7",
       "terms": {
         "download": "تنزيل",
         "sign-in": "تسجيل الدخول",
@@ -11162,8 +11158,8 @@
         "usage reports": "تقارير الاستخدام"
       },
       "review": "ok",
-      "back": "Usage reports now include more information. Do you want to keep allowing them? Arroxy sends its version, how it was installed and when, your system and language, and information on how often downloads succeeded on each site and whether you had signed in to it, and on how setting up Arroxy's tools we",
-      "polished": true
+      "back": "Usage reports now include more information. Do you want to continue allowing them? Arroxy sends its version, how it was installed and when, your system and language, information about how often downloads succeeded on each site and whether you had signed in there, and how setting up Arroxy's tools we",
+      "notes": "Use «مواصلة السماح بها؟» for a shorter, ungendered question."
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -20455,8 +20451,8 @@
       "meaning": "6d1765c828aa0aa5"
     },
     "firstStart.reportsWhat": {
-      "hash": "e226419f22d40884",
-      "meaning": "fcab687a6d9b9816",
+      "hash": "17c5f8996a3deb39",
+      "meaning": "d0d7fc48adecb822",
       "terms": {
         "download": "تنزيل",
         "sign-in": "تسجيل الدخول",
@@ -20469,8 +20465,7 @@
         "Downloads": "التنزيلات"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, how it was installed and when, your system and language, and information on how often downloads succeeded on each site and whether you had signed in to it, and on how setting up Arroxy's tools went. As for the features you used (including the command line and AI agent apps)",
-      "polished": true
+      "back": "Arroxy sends its version, how it was installed and when, your system and language, information about how often downloads succeeded on each site and whether you had signed in there, and how setting up Arroxy's tools went. As for the features you used, including the command line and AI agent apps, and"
     },
     "firstStart.allowReports": {
       "hash": "149bb4286e0af624",

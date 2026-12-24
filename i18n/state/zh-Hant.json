@@ -1131,8 +1131,8 @@
       "back": "No subscriptions remain. Arroxy will still start at login."
     },
     "notice.usage_reports_unanswered": {
-      "hash": "4f51f93c6fb07420",
-      "meaning": "46b4585ffd25c101",
+      "hash": "8be03c66e6c97820",
+      "meaning": "30715edb350afa73",
       "terms": {
         "download": "下載",
         "sign-in": "登入",
@@ -1145,7 +1145,8 @@
         "usage reports": "使用情況報告"
       },
       "review": "ok",
-      "back": "Allow anonymous usage reports to be sent? Arroxy sends its version, how and when it was installed, your system and language, how frequently downloads succeeded on each site and whether you were signed in to that site at the time, and the result of preparing its tools; for the features you used (incl"
+      "back": "Allow anonymous usage reports to be sent? Arroxy sends its version, the installation method and time, your system and language, how often downloads succeeded on each site and whether you were logged into that site at the time, and the results of preparing its tools. It sends only the names of the fe",
+      "notes": "Use 「工具準備得如何」 for a more natural description of how tool setup went."
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -1165,8 +1166,8 @@
       "polished": true
     },
     "notice.usage_reports_on": {
-      "hash": "aff52d7855a91e02",
-      "meaning": "8208605ff7e3cfcb",
+      "hash": "db4fa3431a7557ff",
+      "meaning": "713068c530c09638",
       "terms": {
         "download": "下載",
         "sign-in": "登入",
@@ -1178,7 +1179,8 @@
         "usage reports": "使用情況報告"
       },
       "review": "ok",
-      "back": "Anonymous usage reports are on. Arroxy sends its version, how and when it was installed, your system and language, how frequently downloads succeeded on each site and whether you were signed in to that site at the time, and the result of preparing its tools; for the features you used (including the "
+      "back": "Anonymous usage reports are on. Arroxy sends its version, the installation method and time, your system and language, how often downloads succeeded on each site and whether you were logged into that site at the time, and the results of preparing its tools. It sends only the names of the features you",
+      "notes": "Use 「工具準備得如何」 for a more natural description of how tool setup went."
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -8886,8 +8888,8 @@
       "back": "Send anonymous usage reports."
     },
     "setting.usage_reportsHint": {
-      "hash": "0da9e2d6a7db334a",
-      "meaning": "5c2e93c702f08a58",
+      "hash": "1293bc3c731fcd60",
+      "meaning": "d38234e30bb4fe70",
       "terms": {
         "download": "下載",
         "sign-in": "登入",
@@ -8898,11 +8900,12 @@
         "command line": "命令列"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, how and when it was installed, your system and language, how frequently downloads succeeded on each site and whether you were signed in to that site at the time, and the result of preparing its tools; for the features you used (including the command line and AI agent apps) "
+      "back": "Arroxy sends its version, the installation method and time, your system and language, how often downloads succeeded on each site and whether you were logged into that site at the time, and the results of preparing its tools. It sends only the names of the features you used, including the command lin",
+      "notes": "Use 「工具準備得如何」 for a more natural description of how tool setup went."
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "50e31118ac22b73e",
-      "meaning": "7e96d444ddd8a8bd",
+      "hash": "81f2195fa9f33fb7",
+      "meaning": "9e39f26f2124824a",
       "terms": {
         "download": "下載",
         "sign-in": "登入",
@@ -8913,7 +8916,8 @@
         "command line": "命令列"
       },
       "review": "ok",
-      "back": "Not answered yet, so nothing is sent. Arroxy sends its version, how and when it was installed, your system and language, how frequently downloads succeeded on each site and whether you were signed in to that site at the time, and the result of preparing its tools; for the features you used (includin"
+      "back": "There is no answer yet, so nothing will be sent. Arroxy sends its version, the installation method and time, your system and language, how often downloads succeeded on each site and whether you were logged into that site at the time, and the results of preparing its tools. It sends only the names of",
+      "notes": "Use 「工具準備得如何」 for a more natural description of how tool setup went."
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -13467,8 +13471,8 @@
       "back": "(Profile {profiles} has its own setting / # profiles have their own settings: {profiles})"
     },
     "notice.usage_reports_uses_unanswered": {
-      "hash": "b392e965f7b3dae0",
-      "meaning": "01e642f6f1787c97",
+      "hash": "da8069b6067f0127",
+      "meaning": "ee3d7b3460f01ac7",
       "terms": {
         "download": "下載",
         "sign-in": "登入",
@@ -13480,7 +13484,8 @@
         "usage reports": "使用情況報告"
       },
       "review": "ok",
-      "back": "Usage reports now contain more. Still allow them to be sent? Arroxy sends its version, how and when it was installed, your system and language, how frequently downloads succeeded on each site and whether you were signed in to that site at the time, and the result of preparing its tools; for the feat"
+      "back": "Usage reports now include more information. Still allow them to be sent? Arroxy sends its version, the installation method and time, your system and language, how often downloads succeeded on each site and whether you were logged into that site at the time, and the results of preparing its tools. It",
+      "notes": "Use 「工具準備得如何」 for a more natural description of how tool setup went."
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -15635,8 +15640,8 @@
       "back": "Here are two things the old Arroxy didn't have:"
     },
     "firstStart.reportsWhat": {
-      "hash": "e226419f22d40884",
-      "meaning": "fcab687a6d9b9816",
+      "hash": "17c5f8996a3deb39",
+      "meaning": "d0d7fc48adecb822",
       "terms": {
         "download": "下載",
         "sign-in": "登入",
@@ -15649,7 +15654,8 @@
         "Downloads": "下載"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, how and when it was installed, your system and language, how frequently downloads succeeded on each site and whether you were signed in to that site at the time, and the result of preparing its tools; for the features you used (including the command line and AI agent apps) "
+      "back": "Arroxy sends its version, the installation method and time, your system and language, how often downloads succeeded on each site and whether you were logged into that site at the time, and the results of preparing its tools. It sends only the names of the features you used, including the command lin",
+      "notes": "Use 「工具準備得如何」 for a more natural description of how tool setup went."
     },
     "firstStart.allowReports": {
       "hash": "149bb4286e0af624",

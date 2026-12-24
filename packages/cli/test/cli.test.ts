@@ -8718,7 +8718,7 @@ it("setting show and setting list say a setting's value line in the terminal's l
 it("setting show and setting list print under a setting the line Settings shows under it, the one that says nothing is sent while usage reports wait for an answer, and none where this computer can't apply the setting", async () => {
   // Settings' line under the usage reports switch (the window's catalog).
   const sends =
-    "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. Never your links, files, sign-ins or a setting's value.";
+    "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value.";
   const show = async (record: Obj) =>
     (await run(["setting", "show", "usage_reports"], () => record)).printed;
   expect(await show(unsetSetting("usage_reports", true))).toContain(
