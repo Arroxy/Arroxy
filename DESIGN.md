@@ -828,6 +828,11 @@ A search over rows forgives a typing slip, but shows a guess only where nothing 
 
 **Menus, popovers and tooltips render outside their container** (a portal), so a scrolling list never clips them.
 
+**Explore's toolbar never freezes the page for a hint.**
+The page is a native view, drawn over everything of the window's, so whatever opens over it first turns it into a still picture.
+A menu may; a hint may not, since the pointer passes over the toolbar all the time while a video plays.
+So there the pointer gets the computer's own hint (`title`), and the keyboard gets the usual one beside its button, over the toolbar, on one line that is cut where the toolbar ends.
+
 **A tooltip is dark in both themes**: the foreground colour as its fill in the light theme, the popover colour with a thin border in the dark one, and the arrow matches.
 
 **The mascot** stands beside words that say the same, never in their place, so he has no name for a screen reader.

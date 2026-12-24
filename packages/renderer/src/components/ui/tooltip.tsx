@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 import { cn } from "@/lib/utils";
 import { usePortalContainer } from "@/components/portal-container";
@@ -8,6 +8,19 @@ import { usePortalContainer } from "@/components/portal-container";
 function TooltipProvider({ delay = 0, ...props }: TooltipPrimitive.Provider.Props) {
   return <TooltipPrimitive.Provider data-slot="tooltip-provider" delay={delay} {...props} />;
 }
+
+/**
+ * True around controls a native page lies under, as Explore's toolbar: the
+ * window can't draw over the page without freezing it into a picture, so
+ * under the pointer the computer's own hint shows instead (`useNativeHint`),
+ * and from the keyboard a hint opens beside its control, on one line cut
+ * where the row ends, so it lies over the row and never over the page.  A
+ * popover, which covers the page itself, ends it for what it holds.
+ */
+export const OverPage = createContext(false);
+
+/** The `title` a control takes for `hint`, its tooltip's words, under `OverPage`; none elsewhere. */
+export const useNativeHint = (hint: string) => (useContext(OverPage) ? hint : undefined);
 
 /**
  * A hint is no level of its own: Escape closes it and still reaches the
@@ -21,11 +34,13 @@ function Tooltip({
   ...props
 }: TooltipPrimitive.Root.Props) {
   const [own, setOwn] = useState(defaultOpen);
+  const overPage = useContext(OverPage);
   return (
     <TooltipPrimitive.Root
       data-slot="tooltip"
       open={open ?? own}
       onOpenChange={(next, details) => {
+        if (next && overPage && details.reason === "trigger-hover") return details.cancel();
         if (!next && details.reason === "escape-key") {
           details.cancel();
           details.allowPropagation();
@@ -44,7 +59,7 @@ function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
 
 function TooltipContent({
   className,
-  side = "top",
+  side,
   sideOffset = 4,
   align = "center",
   alignOffset = 0,
@@ -53,14 +68,17 @@ function TooltipContent({
 }: TooltipPrimitive.Popup.Props &
   Pick<TooltipPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">) {
   const container = usePortalContainer();
+  const overPage = useContext(OverPage);
   return (
     <TooltipPrimitive.Portal container={container}>
       <TooltipPrimitive.Positioner
         align={align}
         alignOffset={alignOffset}
-        side={side}
+        side={side ?? (overPage ? "inline-end" : "top")}
         sideOffset={sideOffset}
-        className="isolate z-50"
+        {...(overPage ? { collisionAvoidance: { fallbackAxisSide: "none" as const } } : {})}
+        // Over the next controls, whose clicks it leaves them.
+        className={cn("isolate z-50", overPage && "pointer-events-none *:pointer-events-none")}
       >
         <TooltipPrimitive.Popup
           data-slot="tooltip-content"

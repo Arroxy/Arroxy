@@ -1,8 +1,14 @@
 // A control's hint: on hover and on keyboard focus, what it does and, when
 // it has one, its shortcut (DESIGN.md: shortcuts are named in tooltips).
-import type { ComponentProps, ReactElement, ReactNode } from "react";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { Shortcut } from "@/components/shortcut";
+import { useContext, type ComponentProps, type ReactElement, type ReactNode } from "react";
+import {
+  OverPage,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  useNativeHint,
+} from "@/components/ui/tooltip";
+import { Shortcut, keysText } from "@/components/shortcut";
 import type { Keys } from "@/commands/keys";
 import { cn } from "@/lib/utils";
 import { boundedHint, hintBox } from "@/lib/hint-text";
@@ -24,20 +30,28 @@ export function Hinted({
   open?: boolean | undefined;
   children: ReactNode;
 }) {
+  const oneLine = useContext(OverPage);
+  const native = useNativeHint(boundedHint(hint) + (keys ? ` (${keysText(keys)})` : ""));
   return (
     <Tooltip open={open}>
-      <TooltipTrigger render={render}>{children}</TooltipTrigger>
+      <TooltipTrigger render={render} title={native}>
+        {children}
+      </TooltipTrigger>
       <TooltipContent
         side={side}
         className="flex items-center gap-2"
         style={{
-          maxWidth: `calc(${hintBox.width}px * var(--text-scale))`,
+          maxWidth: oneLine
+            ? "var(--available-width)"
+            : `calc(${hintBox.width}px * var(--text-scale))`,
           paddingInline: hintBox.padding / 2,
           fontSize: `max(10px, calc(${hintBox.fontSize}px * var(--text-scale)))`,
         }}
       >
         {/* A long path or link breaks anywhere rather than overflowing. */}
-        <span className="min-w-0 [overflow-wrap:anywhere]">{boundedHint(hint)}</span>
+        <span className={cn("min-w-0", oneLine ? "truncate" : "[overflow-wrap:anywhere]")}>
+          {boundedHint(hint)}
+        </span>
         {keys ? <Shortcut keys={keys} /> : null}
       </TooltipContent>
     </Tooltip>

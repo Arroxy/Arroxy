@@ -2,6 +2,7 @@ import * as React from "react";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { cn } from "@/lib/utils";
 import { useCoverable } from "@/components/cover";
+import { OverPage } from "@/components/ui/tooltip";
 
 function Popover({ actionsRef, ...props }: PopoverPrimitive.Root.Props) {
   const cover = useCoverable(actionsRef, undefined);
@@ -20,6 +21,7 @@ function PopoverContent({
   sideOffset = 4,
   capped = false,
   finalFocus,
+  children,
   ...props
 }: PopoverPrimitive.Popup.Props &
   Pick<PopoverPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset"> & {
@@ -53,7 +55,9 @@ function PopoverContent({
             className,
           )}
           {...props}
-        />
+        >
+          <OverPage.Provider value={false}>{children}</OverPage.Provider>
+        </PopoverPrimitive.Popup>
       </PopoverPrimitive.Positioner>
     </PopoverPrimitive.Portal>
   );

@@ -83,6 +83,8 @@ export type Answer = {
   readonly caught?: true;
   /** The cookies Explore's session holds now, names only. */
   readonly cookies?: ReadonlyArray<ExploreCookie>;
+  /** Whether the shell answers the window's ask for a picture of Explore's page: `never` leaves it waiting, `refused` rejects it, as Electron's `capturePage` can. */
+  readonly shots?: "answers" | "never" | "refused";
   /** The app's menu opens this place in the window, as Help's Feedback does with `feedback`. */
   readonly menu?: string;
   /** The PNG (base64) the window's own picture answers, in place of the 1x1 one. */
@@ -164,6 +166,7 @@ function standInMain() {
   let jar: Array<ExploreCookie> = [];
   const places: Array<ExplorePlace> = [];
   const verbs: Array<ExploreVerb> = [];
+  let shots: "answers" | "never" | "refused" = "answers";
   let over: ExploreToasts | undefined;
   // What the window asked the file manager to show; the shell answers
   // `missing` for a file that isn't there, as every one is to this stand-in.
@@ -261,10 +264,13 @@ function standInMain() {
       over = t;
     },
     // A plain picture, for the window to show while it covers the page.
-    shot: async () =>
-      state.url === ""
+    shot: async () => {
+      if (shots === "never") return new Promise<undefined>(() => {});
+      if (shots === "refused") throw new Error("The page's picture couldn't be taken");
+      return state.url === ""
         ? undefined
-        : "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E",
+        : "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E";
+    },
   };
   // Each channel as the shell's main process answers it (main.ts, window.ts).
   const answers: Record<string, (...args: Array<any>) => unknown> = {
@@ -444,6 +450,7 @@ function standInMain() {
         if (a.hotkeyRead !== undefined) hotkeyRead = a.hotkeyRead;
         if (a.caught) send("arroxy:hotkey-caught");
         if (a.copy !== undefined) send("arroxy:clipboard", a.copy);
+        if (a.shots !== undefined) shots = a.shots;
         if (a.capture !== undefined) capture = a.capture;
         if ("captureRefused" in a) captureRefused = a.captureRefused;
         if (a.menu !== undefined) send("arroxy:menu", a.menu);

@@ -6,8 +6,8 @@ import { RotateCcw } from "lucide-react";
 import { FindScope, hideWhenEmpty, useFind, useFound } from "@/components/find";
 import { Button } from "@/components/ui/button";
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { Shortcut } from "@/components/shortcut";
+import { Tooltip, TooltipContent, TooltipTrigger, useNativeHint } from "@/components/ui/tooltip";
+import { Shortcut, keysText } from "@/components/shortcut";
 import { useText } from "@/i18n";
 import { useTopRow } from "@/view/topRow";
 import { cn } from "@/lib/utils";
@@ -32,6 +32,7 @@ export function SidebarToggle() {
   const [hint, setHint] = useState(false);
   const shown = isMobile ? openMobile : state !== "collapsed";
   const label = x.t(shown ? "nav.hideSidebar" : "nav.showSidebar");
+  const native = useNativeHint(`${label} (${keysText(keysOf("sidebar.toggle"))})`);
   return (
     <Tooltip
       open={hint}
@@ -39,7 +40,7 @@ export function SidebarToggle() {
         setHint(next && !(d.reason === "trigger-focus" && fromSheet(d.event)))
       }
     >
-      <TooltipTrigger render={<SidebarTrigger aria-label={label} />} />
+      <TooltipTrigger render={<SidebarTrigger aria-label={label} />} title={native} />
       <TooltipContent className="flex items-center gap-2">
         {label}
         <Shortcut keys={keysOf("sidebar.toggle")} />

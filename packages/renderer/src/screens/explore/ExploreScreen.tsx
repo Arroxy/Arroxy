@@ -35,7 +35,13 @@ import {
 } from "lucide-react";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  OverPage,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  useNativeHint,
+} from "@/components/ui/tooltip";
 import { Hinted } from "@/components/hint";
 import { usePlanWait } from "@/view/plan";
 import { ToastPlace } from "@/view/said";
@@ -132,6 +138,7 @@ function PageZoom({ zoom, set }: { zoom: number; set: (z: number) => void }) {
     if (z !== undefined) set(z);
   };
   const label = x.t("explore.pageZoom", { zoom: x.percent(zoom / 100) });
+  const native = useNativeHint(label);
   return (
     <Popover>
       <Tooltip>
@@ -147,6 +154,7 @@ function PageZoom({ zoom, set }: { zoom: number; set: (z: number) => void }) {
               }
             />
           }
+          title={native}
         >
           <ZoomIn aria-hidden />
         </TooltipTrigger>
@@ -196,6 +204,9 @@ const spareSeen = () => {
 // own element). A native page is drawn above them all; the window's toasts
 // show over it in the shell's layer meanwhile (ToastPlace).
 const overlays = "[data-base-ui-portal] > *";
+// How long what covers the page waits for its picture, in ms: longer than most
+// captures take, shorter than a person takes for a press that did nothing.
+const PICTURE_WAIT = 300;
 const meets = (a: DOMRect, b: DOMRect) =>
   a.width > 0 && a.height > 0 && a.x < b.right && a.right > b.x && a.y < b.bottom && a.bottom > b.y;
 
@@ -203,8 +214,9 @@ const meets = (a: DOMRect, b: DOMRect) =>
  * Lays Explore's page over `area` while the screen is shown, following its
  * size and its side, and hides it when the screen goes. While anything the window draws
  * is over the area, the page hides with its sound playing on, and the area
- * shows the picture this answers in its place, so nothing blinks. Not
- * `active`, as while the Arroxy view shows, the page is placed nowhere.
+ * shows the picture this answers in its place, so nothing blinks; a picture
+ * that is late, fails or can't be taken never keeps the page over what was
+ * opened. Not `active`, as while the Arroxy view shows, the page is placed nowhere.
  * It tells `ToastPlace` whether the page shows.
  */
 function usePage(
@@ -234,26 +246,41 @@ function usePage(
     };
     const cover = async () => {
       const n = ++covers;
-      const picture = await explore.shot();
-      if (gone || n !== covers) return;
+      const over = () => gone || n !== covers;
+      const hide = () => {
+        if (over()) return;
+        shows(false);
+        void send({ _tag: "cover" });
+      };
+      const late = setTimeout(() => {
+        // Never the picture an earlier cover left, perhaps of another page.
+        if (!over()) setShot(undefined);
+        hide();
+      }, PICTURE_WAIT);
+      const picture = await explore.shot().catch(() => undefined);
+      clearTimeout(late);
+      if (over()) return;
       setShot(picture);
       // The page goes once its picture is painted in its place.
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          if (gone || n !== covers) return;
-          shows(false);
-          void send({ _tag: "cover" });
-        }),
-      );
+      if (picture === undefined) hide();
+      else requestAnimationFrame(() => requestAnimationFrame(hide));
     };
-    // Measured a frame after a change, once popups have found their place.
+    // The popups watched for a move or a change of size of their own: one is
+    // drawn before it has its place, and Home's menu grows as its counts come.
+    const watched = new WeakSet<Element>();
+    // Measured a frame after a change.
     const update = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const box = el.getBoundingClientRect();
-        const over = [...document.querySelectorAll(overlays)].some((o) =>
-          meets(o.getBoundingClientRect(), box),
-        );
+        const popups = [...document.querySelectorAll(overlays)];
+        for (const o of popups)
+          if (!watched.has(o)) {
+            watched.add(o);
+            sized.observe(o);
+            drawn.observe(o, { attributeFilter: ["style"] });
+          }
+        const over = popups.some((o) => meets(o.getBoundingClientRect(), box));
         if (over) {
           if (!covered) void cover();
           covered = true;
@@ -272,10 +299,10 @@ function usePage(
         );
       });
     };
-    update();
     const sized = new ResizeObserver(update);
     sized.observe(el);
     const drawn = new MutationObserver(update);
+    update();
     drawn.observe(document.body, { childList: true, subtree: true });
     // A language written the other way mirrors the window: the area moves and
     // keeps its size.
@@ -478,6 +505,7 @@ function ViewSwitch({
 }) {
   const x = useText();
   const none = x.t("explore.view.none");
+  const native = useNativeHint(none);
   const group = (
     <ToggleGroup
       value={[value]}
@@ -509,7 +537,9 @@ function ViewSwitch({
     group
   ) : (
     <Tooltip>
-      <TooltipTrigger render={<span className="shrink-0" />}>{group}</TooltipTrigger>
+      <TooltipTrigger render={<span className="shrink-0" />} title={native}>
+        {group}
+      </TooltipTrigger>
       <TooltipContent>{none}</TooltipContent>
     </Tooltip>
   );
@@ -863,220 +893,222 @@ export function ExploreScreen() {
     <div ref={root} className="flex min-h-0 min-w-0 flex-1 flex-col">
       <h1 className="sr-only">{x.t("nav.explore")}</h1>
       {/* On a narrow toolbar the address keeps room to be read beside the navigation buttons, and the rest of the controls wrap to a second line, in the order they are read. */}
-      <div
-        ref={tall}
-        className={cn(
-          // Its own least height, whatever it tells the rows beside it.
-          "[--top-row-height:3rem] @container/bar flex min-h-12 flex-wrap items-center gap-1 border-b px-(--row-pad) py-1.5 [--row-pad:0.5rem]",
-          top,
-        )}
-        role="toolbar"
-      >
-        <SidebarToggle />
-        <HomeMenu
-          engine={s.prefs.searchEngine}
-          go={(url) => void navigate(url)}
-          following={
-            viewOn
-              ? () => {
-                  pick("arroxy");
-                  arroxyView.visit({ following: true });
-                }
-              : undefined
-          }
-        />
-        {/* Back, Forward and Reload act on what shows: the view's own places, or the shell's page. */}
-        <IconButton
-          hint={x.t("explore.back")}
-          disabled={arroxy ? !canBack(history) : !(e.canBack || returnable)}
-          onClick={() => {
-            if (arroxy) return arroxyView.back();
-            if (!returnable) return void explore.do({ _tag: "back" });
-            pick("arroxy");
-            arroxyView.resume();
-          }}
+      <OverPage.Provider value={!arroxy && off !== undefined}>
+        <div
+          ref={tall}
+          className={cn(
+            // Its own least height, whatever it tells the rows beside it.
+            "[--top-row-height:3rem] @container/bar flex min-h-12 flex-wrap items-center gap-1 border-b px-(--row-pad) py-1.5 [--row-pad:0.5rem]",
+            top,
+          )}
+          role="toolbar"
         >
-          <ArrowLeft className="rtl:-scale-x-100" aria-hidden />
-        </IconButton>
-        <IconButton
-          hint={x.t("explore.forward")}
-          disabled={arroxy ? !canForward(history) : !e.canForward}
-          onClick={() => (arroxy ? arroxyView.forward() : explore.do({ _tag: "forward" }))}
-        >
-          <ArrowRight className="rtl:-scale-x-100" aria-hidden />
-        </IconButton>
-        <IconButton
-          hint={x.t("explore.reload")}
-          onClick={() => (arroxy ? arroxyView.reload() : explore.do({ _tag: "reload" }))}
-        >
-          <RefreshCw className={!arroxy && e.loading ? "animate-spin" : ""} aria-hidden />
-        </IconButton>
-        <form
-          className="relative mx-1 min-w-[min(22rem,calc(100%-0.5rem))] flex-1"
-          // An address reads left to right in every language, its lock beside its start.
-          dir="ltr"
-          onSubmit={(ev) => {
-            ev.preventDefault();
-            const text = new FormData(ev.currentTarget).get("address");
-            void navigate(
-              addressOf(
-                String(text ?? ""),
-                s.prefs.searchEngine,
-                s.allSignIns.flatMap((r) => r.hosts),
-              ),
-            );
-          }}
-        >
-          {address.startsWith("https://") ? (
-            <Lock
-              className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
-              aria-hidden
+          <SidebarToggle />
+          <HomeMenu
+            engine={s.prefs.searchEngine}
+            go={(url) => void navigate(url)}
+            following={
+              viewOn
+                ? () => {
+                    pick("arroxy");
+                    arroxyView.visit({ following: true });
+                  }
+                : undefined
+            }
+          />
+          {/* Back, Forward and Reload act on what shows: the view's own places, or the shell's page. */}
+          <IconButton
+            hint={x.t("explore.back")}
+            disabled={arroxy ? !canBack(history) : !(e.canBack || returnable)}
+            onClick={() => {
+              if (arroxy) return arroxyView.back();
+              if (!returnable) return void explore.do({ _tag: "back" });
+              pick("arroxy");
+              arroxyView.resume();
+            }}
+          >
+            <ArrowLeft className="rtl:-scale-x-100" aria-hidden />
+          </IconButton>
+          <IconButton
+            hint={x.t("explore.forward")}
+            disabled={arroxy ? !canForward(history) : !e.canForward}
+            onClick={() => (arroxy ? arroxyView.forward() : explore.do({ _tag: "forward" }))}
+          >
+            <ArrowRight className="rtl:-scale-x-100" aria-hidden />
+          </IconButton>
+          <IconButton
+            hint={x.t("explore.reload")}
+            onClick={() => (arroxy ? arroxyView.reload() : explore.do({ _tag: "reload" }))}
+          >
+            <RefreshCw className={!arroxy && e.loading ? "animate-spin" : ""} aria-hidden />
+          </IconButton>
+          <form
+            className="relative mx-1 min-w-[min(22rem,calc(100%-0.5rem))] flex-1"
+            // An address reads left to right in every language, its lock beside its start.
+            dir="ltr"
+            onSubmit={(ev) => {
+              ev.preventDefault();
+              const text = new FormData(ev.currentTarget).get("address");
+              void navigate(
+                addressOf(
+                  String(text ?? ""),
+                  s.prefs.searchEngine,
+                  s.allSignIns.flatMap((r) => r.hosts),
+                ),
+              );
+            }}
+          >
+            {address.startsWith("https://") ? (
+              <Lock
+                className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
+            ) : null}
+            <Input
+              key={address}
+              name="address"
+              defaultValue={address}
+              className="h-8 ps-8 font-mono text-xs"
+              aria-label={x.t("explore.address")}
+            />
+          </form>
+          {viewOn ? (
+            <ViewSwitch
+              value={arroxy ? "arroxy" : "original"}
+              enabled={arroxy || nativeViewable}
+              onPick={flip}
             />
           ) : null}
-          <Input
-            key={address}
-            name="address"
-            defaultValue={address}
-            className="h-8 ps-8 font-mono text-xs"
-            aria-label={x.t("explore.address")}
-          />
-        </form>
-        {viewOn ? (
-          <ViewSwitch
-            value={arroxy ? "arroxy" : "original"}
-            enabled={arroxy || nativeViewable}
-            onPick={flip}
-          />
-        ) : null}
-        <IconButton
-          hint={x.t(e.adBlock ? "explore.adBlockOn" : "explore.adBlockOff")}
-          label={x.t("explore.adBlock")}
-          pressed={e.adBlock}
-          onClick={() => explore.do({ _tag: "adBlock", on: !e.adBlock })}
-        >
-          {e.adBlock ? <Shield aria-hidden /> : <ShieldOff aria-hidden />}
-        </IconButton>
-        <PageZoom zoom={e.pageZoom} set={(z) => explore.do({ _tag: "pageZoom", pageZoom: z })} />
-        {/* On a narrow toolbar the two adds show only their icons (their words stay for readers), so it stays one line. */}
-        <ButtonGroup className="ms-1 shrink-0">
-          {item && list ? (
-            <>
+          <IconButton
+            hint={x.t(e.adBlock ? "explore.adBlockOn" : "explore.adBlockOff")}
+            label={x.t("explore.adBlock")}
+            pressed={e.adBlock}
+            onClick={() => explore.do({ _tag: "adBlock", on: !e.adBlock })}
+          >
+            {e.adBlock ? <Shield aria-hidden /> : <ShieldOff aria-hidden />}
+          </IconButton>
+          <PageZoom zoom={e.pageZoom} set={(z) => explore.do({ _tag: "pageZoom", pageZoom: z })} />
+          {/* On a narrow toolbar the two adds show only their icons (their words stay for readers), so it stays one line. */}
+          <ButtonGroup className="ms-1 shrink-0">
+            {item && list ? (
+              <>
+                <Hinted
+                  hint={hint}
+                  render={
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={adding}
+                      onClick={onPress(() => add(again ?? item))}
+                    />
+                  }
+                >
+                  <Download aria-hidden />
+                  <span className="@max-[38rem]/bar:sr-only">{x.action(again ?? item)}</span>
+                </Hinted>
+                <Hinted
+                  hint={x.t("explore.listHint", {
+                    action: x.action(list),
+                    profile: profile ? profileName(x.t, profile) : "",
+                  })}
+                  render={<Button size="sm" disabled={adding} onClick={onPress(() => add(list))} />}
+                >
+                  <ListVideo aria-hidden />
+                  <span className="@max-[38rem]/bar:sr-only">{x.action(list)}</span>
+                  {changed}
+                </Hinted>
+              </>
+            ) : (
               <Hinted
-                hint={hint}
+                hint={
+                  watched
+                    ? x.t("explore.watch.toolbarHint")
+                    : page && !plain
+                      ? x.t("explore.notTaken")
+                      : hint
+                }
                 render={
                   <Button
+                    ref={downloadButton}
                     size="sm"
-                    variant="outline"
-                    disabled={adding}
-                    onClick={onPress(() => add(again ?? item))}
+                    disabled={adding || !(watched ?? plain)}
+                    onClick={onPress(() => (watched ? pressWatched(watched) : add(plain)))}
                   />
                 }
               >
-                <Download aria-hidden />
-                <span className="@max-[38rem]/bar:sr-only">{x.action(again ?? item)}</span>
+                {watched ? (
+                  <Download className="@max-[48rem]/bar:hidden" aria-hidden />
+                ) : (
+                  <ProfileIcon className="@max-[48rem]/bar:hidden" aria-hidden />
+                )}
+                {shownAgain ? x.action(shownAgain) : x.t("explore.download")}
+                {watched ? null : changed}
               </Hinted>
-              <Hinted
-                hint={x.t("explore.listHint", {
-                  action: x.action(list),
-                  profile: profile ? profileName(x.t, profile) : "",
-                })}
-                render={<Button size="sm" disabled={adding} onClick={onPress(() => add(list))} />}
-              >
-                <ListVideo aria-hidden />
-                <span className="@max-[38rem]/bar:sr-only">{x.action(list)}</span>
-                {changed}
-              </Hinted>
-            </>
-          ) : (
-            <Hinted
-              hint={
-                watched
-                  ? x.t("explore.watch.toolbarHint")
-                  : page && !plain
-                    ? x.t("explore.notTaken")
-                    : hint
-              }
-              render={
-                <Button
-                  ref={downloadButton}
-                  size="sm"
-                  disabled={adding || !(watched ?? plain)}
-                  onClick={onPress(() => (watched ? pressWatched(watched) : add(plain)))}
-                />
-              }
-            >
-              {watched ? (
-                <Download className="@max-[48rem]/bar:hidden" aria-hidden />
-              ) : (
-                <ProfileIcon className="@max-[48rem]/bar:hidden" aria-hidden />
-              )}
-              {shownAgain ? x.action(shownAgain) : x.t("explore.download")}
-              {watched ? null : changed}
-            </Hinted>
-          )}
-          {watched ? null : (
-            <ProfileSwitcher
-              onOpenChange={(open) => {
-                pickerOpen.current = open;
-                if (open) setOwnDownload(true);
-              }}
-              own={{
-                value: profile?.ref.key ?? "",
-                onPick: setPicked,
-                downloads: 1,
-                title: x.t("add.site.title", coversValues(1)),
-                scope: x.t("add.site.scopeNoSite", coversValues(1)),
-              }}
-              trigger={
-                <Button
-                  size="icon-sm"
-                  aria-label={menuName}
-                  title={menuName}
-                  // Over the group's own border-s-0 for a button after another.
-                  className="border-s! border-primary-foreground/20"
-                />
-              }
-              once={() => (
-                <OneTimeChanges
-                  values={once}
-                  onChange={setOnce}
-                  resolved={planned?.choices}
-                  saves={planned?.actions ?? []}
-                  downloads={list && !item ? "list" : 1}
-                  profile={profile?.ref.key}
-                />
-              )}
-              foot={
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={adding || !paused}
-                  onClick={onPress(() => add(paused))}
-                >
-                  <ListPlus aria-hidden />
-                  {againPaused ? x.action(againPaused) : x.t("add.paused")}
-                </Button>
-              }
-            />
-          )}
-        </ButtonGroup>
-        {/* Choose… beside Download, not in its menu. */}
-        <Hinted
-          hint={x.t("explore.chooseHint")}
-          render={
-            <Button
-              size="icon-sm"
-              variant="outline"
-              className="shrink-0 rounded-full"
-              aria-label={x.t("add.choose")}
-              disabled={adding || !ask}
-              onClick={onPress(() => add(ask))}
-            />
-          }
-        >
-          <Wand2 aria-hidden />
-        </Hinted>
-      </div>
+            )}
+            {watched ? null : (
+              <ProfileSwitcher
+                onOpenChange={(open) => {
+                  pickerOpen.current = open;
+                  if (open) setOwnDownload(true);
+                }}
+                own={{
+                  value: profile?.ref.key ?? "",
+                  onPick: setPicked,
+                  downloads: 1,
+                  title: x.t("add.site.title", coversValues(1)),
+                  scope: x.t("add.site.scopeNoSite", coversValues(1)),
+                }}
+                trigger={
+                  <Button
+                    size="icon-sm"
+                    aria-label={menuName}
+                    title={menuName}
+                    // Over the group's own border-s-0 for a button after another.
+                    className="border-s! border-primary-foreground/20"
+                  />
+                }
+                once={() => (
+                  <OneTimeChanges
+                    values={once}
+                    onChange={setOnce}
+                    resolved={planned?.choices}
+                    saves={planned?.actions ?? []}
+                    downloads={list && !item ? "list" : 1}
+                    profile={profile?.ref.key}
+                  />
+                )}
+                foot={
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={adding || !paused}
+                    onClick={onPress(() => add(paused))}
+                  >
+                    <ListPlus aria-hidden />
+                    {againPaused ? x.action(againPaused) : x.t("add.paused")}
+                  </Button>
+                }
+              />
+            )}
+          </ButtonGroup>
+          {/* Choose… beside Download, not in its menu. */}
+          <Hinted
+            hint={x.t("explore.chooseHint")}
+            render={
+              <Button
+                size="icon-sm"
+                variant="outline"
+                className="shrink-0 rounded-full"
+                aria-label={x.t("add.choose")}
+                disabled={adding || !ask}
+                onClick={onPress(() => add(ask))}
+              />
+            }
+          >
+            <Wand2 aria-hidden />
+          </Hinted>
+        </div>
+      </OverPage.Provider>
       <div data-ground="panel">
         {e.problem ? (
           <Problem problem={e.problem} reload={() => void explore.do({ _tag: "reload" })} />

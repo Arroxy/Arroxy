@@ -13,8 +13,10 @@ import {
   pasteLinks,
   routeCore,
   setDeviceLanguage,
+  tabTo,
 } from "./journey.ts";
 import {
+  answer,
   asked,
   hold,
   lastShown,
@@ -237,13 +239,67 @@ test("a menu over the page hides it, sound on, with its picture in its place, un
   expect((await asked(p)).places).toEqual(before);
   await bar.getByRole("button", { name: /^Profile: .*Switch profile$/ }).click();
   await p.getByRole("dialog", { name: "Profile for this download" }).waitFor();
-  const picture = p.locator('img[src^="data:"]');
+  const picture = p.locator('img.absolute[src^="data:"]');
   await picture.waitFor();
   await placedLast(p, "cover");
   await p.keyboard.press("Escape");
   await placedLast(p, "show");
   await picture.waitFor({ state: "detached" });
   expect((await asked(p)).places.slice(before.length)).not.toContain("leave");
+});
+
+test("Explore's Home and profile menus show over the page though no picture of it comes, whether the wait never ends or the picture is refused, and the page is back once Escape closes them", async () => {
+  const p = await open();
+  const bar = await openExplore(p);
+  const before = (await asked(p)).places.length;
+  for (const shots of ["never", "refused"] as const) {
+    await answer(p, { shots });
+    for (const name of ["Home", /^Profile: .*Switch profile$/]) {
+      await bar.getByRole("button", { name }).click();
+      await placedLast(p, "cover");
+      await p.keyboard.press("Escape");
+      await p.mouse.move(0, 0);
+      await placedLast(p, "show");
+    }
+  }
+  expect((await asked(p)).places.slice(before)).not.toContain("leave");
+});
+
+test("a popup that gets its place or grows after it is drawn hides Explore's page as soon as it lies over it, and lets it back as soon as it doesn't", async () => {
+  const p = await open();
+  await openExplore(p);
+  // Hand-made in the shape of a popup's portal, so it moves by its style alone.
+  const place = (style: string) =>
+    p.evaluate((s) => {
+      const popup =
+        document.querySelector<HTMLElement>("#late > div") ??
+        document.body
+          .appendChild(
+            Object.assign(document.createElement("div"), {
+              id: "late",
+              innerHTML: "<div></div>",
+            }),
+          )
+          .querySelector<HTMLElement>("div")!;
+      popup.parentElement!.setAttribute("data-base-ui-portal", "");
+      popup.setAttribute("style", `position: fixed; left: 400px; ${s}`);
+    }, style);
+  const frames = () =>
+    p.evaluate(
+      () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(0)))),
+    );
+  await place("top: 0; width: 40px; height: 20px");
+  // A cover takes a frame to measure and two to show its picture.
+  await frames();
+  await frames();
+  await frames();
+  expect((await asked(p)).places.at(-1)).toBe("show");
+  await place("top: 300px; width: 40px; height: 20px");
+  await placedLast(p, "cover");
+  await place("top: 0; width: 40px; height: 20px");
+  await placedLast(p, "show");
+  await place("top: 0; width: 40px; height: 400px");
+  await placedLast(p, "cover");
 });
 
 test("switching the app to Arabic and back lays the page over its area again, on the other side of the sidebar and back, with the window's size as it was", async () => {
@@ -629,7 +685,7 @@ test("a toast raised on another screen moves over Explore's page once Explore sh
   await expect(windowToasts).toHaveCount(0, { timeout: SOON_MS });
 });
 
-test("an add made with Download's tooltip open says what it added over the page: a tooltip over the toolbar alone leaves the page showing", async () => {
+test("a hint of Explore's toolbar never covers the page: under the pointer it is the computer's own, from the keyboard the usual one beside its button, and an add then says what it added over the page", async () => {
   const p = await open();
   const bar = await openExplore(p);
   await visit(p, "http://fixture.test/item/q001");
@@ -637,9 +693,21 @@ test("an add made with Download's tooltip open says what it added over the page:
   await p.getByText("Looked up, ready to download").waitFor();
   await original(p);
   const download = bar.getByRole("button", { name: "Download", exact: true });
+  const hint = p.locator("[data-slot=tooltip-content][data-open]");
+  await tabTo(p, bar.getByRole("button", { name: "Home" }), "Home");
+  await expect(hint).toHaveText("Home");
+  // Its longest hint, which elsewhere takes two lines.
+  await tabTo(p, bar.getByRole("button", { name: "Choose…" }), "Choose…");
+  await expect(hint).toHaveText(/^Look this page up first/);
+  const end = async (l: typeof hint) => {
+    const box = await l.boundingBox();
+    return box === null ? NaN : box.y + box.height;
+  };
+  await expect.poll(async () => (await end(hint)) < (await end(bar))).toBe(true);
   await download.hover();
-  await p.locator("[data-base-ui-portal]").getByText("Download this page with").waitFor();
+  await expect(download).toHaveAttribute("title", /^Download this page with/);
   await download.click();
+  await expect(hint).toHaveCount(0);
   await toastOver(p, "Added 1 download");
   expect((await asked(p)).places).not.toContain("cover");
   expect(await p.locator("[data-sonner-toast]").count()).toBe(0);
