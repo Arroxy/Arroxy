@@ -46,7 +46,6 @@ import type {
   ExploreVerb,
 } from "@arroxy/client/explore";
 import type { Page } from "playwright";
-import { SOON_MS } from "./window.ts";
 
 /** What the stand-in's file dialog picks (none: a cancel), and how its Install answers. */
 export type Answer = {
@@ -96,7 +95,7 @@ export type Answer = {
 };
 
 /** What a check reads and drives on the stand-in's Explore. */
-export type StandIn = {
+type StandIn = {
   readonly places: ReadonlyArray<ExplorePlace>;
   readonly verbs: ReadonlyArray<ExploreVerb>;
   readonly tell: (s: Partial<ExploreState>) => void;
@@ -463,9 +462,6 @@ function standInMain() {
 // Each runs in the page, where the stand-in is `window.standIn`.
 type G = { standIn: StandIn };
 
-/** Sets part of the stand-in Explore's state, as the shell would push it. */
-export const tell = (p: Page, state: Partial<ExploreState>) =>
-  p.evaluate((st) => (globalThis as unknown as G).standIn.tell(st), state);
 /** The toasts the window last asked Explore to show over its page. */
 export const toastsOver = (p: Page) =>
   p.evaluate(() => (globalThis as unknown as G).standIn.over());
@@ -477,14 +473,6 @@ export const toastOver = async (p: Page, text: string) => {
   );
   return (await toastsOver(p)).find((o) => o.text === text)!;
 };
-/** Waits until the window shows no toast over Explore's page. */
-export const noToastsOver = (p: Page) =>
-  p.waitForFunction(() => (globalThis as unknown as G).standIn.over().length === 0, undefined, {
-    timeout: SOON_MS,
-  });
-/** Tells the window what became of a toast over Explore's page, as the layer there does. */
-export const toastDid = (p: Page, e: ExploreToastEvent) =>
-  p.evaluate((x) => (globalThis as unknown as G).standIn.toast(x), e);
 /** Holds Explore's next push of its cookies until `release`. */
 export const hold = (p: Page) => p.evaluate(() => (globalThis as unknown as G).standIn.hold());
 /** Lets a held push through, or fails it. */
@@ -502,18 +490,6 @@ export const revealed = (p: Page) =>
 /** Waits until the window last placed Explore's page as `tag`. */
 export const placedLast = (p: Page, tag: string) =>
   p.waitForFunction((t) => (globalThis as unknown as G).standIn.places.at(-1)?._tag === t, tag);
-/** Where the window last laid Explore's page, in CSS pixels; none when it last hid it. */
-export const lastShown = (p: Page) =>
-  p.evaluate(() => {
-    const last = (globalThis as unknown as G).standIn.places.at(-1);
-    return last?._tag === "show" ? last.bounds : undefined;
-  });
-/** The tools the window asked the shell to install, in order. */
-export const installs = (p: Page) =>
-  p.evaluate(() => [...(globalThis as unknown as G).standIn.installs]);
-/** The apps the window asked the shell to add Arroxy to, in order. */
-export const addedTo = (p: Page) =>
-  p.evaluate(() => [...(globalThis as unknown as G).standIn.addedTo]);
 /** What the window asked the shell's file dialog for, in order. */
 export const picks = (p: Page) => p.evaluate(() => [...(globalThis as unknown as G).standIn.picks]);
 /** Sets what the shell's file dialog picks and how its Install answers. */
@@ -522,19 +498,3 @@ export const answer = (p: Page, a: Answer) =>
 /** Waits until the window has asked the shell to restart to update `n` times. */
 export const restartedToUpdate = (p: Page, n: number) =>
   p.waitForFunction((k) => (globalThis as unknown as G).standIn.updates === k, n);
-/** The app's verbs the window asked for, in order, once it asked for `n`. */
-export const appAsked = async (p: Page, n: number) => {
-  await p.waitForFunction((k) => (globalThis as unknown as G).standIn.app.length >= k, n);
-  return p.evaluate(() => [...(globalThis as unknown as G).standIn.app]);
-};
-
-/** Waits until the window's pauses of the download shortcut, in order, are `pauses`. */
-export const hotkeyPaused = (p: Page, pauses: ReadonlyArray<boolean>) =>
-  p.waitForFunction(
-    (want) => JSON.stringify((globalThis as unknown as G).standIn.hotkeyPauses) === want,
-    JSON.stringify(pauses),
-  );
-
-/** Waits until the window has asked for the download shortcut as the user's act `n` times. */
-export const hotkeyAsked = (p: Page, n: number) =>
-  p.waitForFunction((k) => (globalThis as unknown as G).standIn.hotkeyAsks === k, n);

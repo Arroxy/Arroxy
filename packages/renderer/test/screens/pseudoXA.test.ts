@@ -1,4 +1,4 @@
 // Shows: every screen.
 import { pseudoJourney } from "./pseudo.ts";
 
-pseudoJourney("ar-XB", 4);
+pseudoJourney("en-XA");

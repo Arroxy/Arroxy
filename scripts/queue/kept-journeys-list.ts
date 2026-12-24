@@ -1,103 +1,102 @@
 // The trial's kept window journeys (kept-journeys.ts), and nothing else: a
 // branch that renames one mends this list, which the landing queue doesn't
-// count as its own code (land.ts, `landCode`), as it holds no rule.
+// count as its own code (land.ts, `landCode`), as it holds no rule.  Since the
+// cut these are every window journey but the pseudo-locale walks (pseudo.ts).
 
 /**
  * Each kept journey, by its file (without `.test.ts`) and how its name
  * begins, enough of it to name one test.
  */
 export const KEPT: Readonly<Record<string, ReadonlyArray<string>>> = {
-  // Paste and add: from a link to its Download, and the races around a look-up.
+  addChoose: ["a pasted video's Choose first… pane has its file's name"],
+  addList: [
+    "a pasted link that names a video and its list shows the",
+    "a pasted list's pane keeps only the list's own, its profile",
+  ],
   addLookUp: [
-    "a second link typed after the first by keys alone",
-    "a link typed into the box starts nothing",
     "an option changed while the links are being looked up",
+    "a link typed into the box starts nothing, not even a",
+  ],
+  addOneLink: [
+    "links copied one at a time join one row: the first fills an",
+    "Download, pressed as",
   ],
   addPaste: [
-    "Paste, reached and pressed by keys alone",
+    "Paste, reached and pressed by keys alone, looks the copied",
     "a Download pressed while its link is looked up starts it",
-    "Clear, pressed after a Download while the pasted link is looked up",
-    "a Download pressed while its link's paste is on its way is dropped",
-    "a link pasted in another window while a cleared look-up",
+    "Clear, pressed after a Download while the pasted link is",
   ],
-  addList: ["The playlist, on a pasted video in a list, downloads every video"],
-  addSeveral: ["the Several links tile's hint says it takes a list"],
-  pastePane: [
-    "a paste of several links looked up from the window",
-    "a new paste over a paste with a link unticked replaces it",
-  ],
-  // Choosing: from a list, among formats, a part.
-  addChoose: ["a pasted list's chooser keeps only Add without starting"],
+  addSeveral: ["the Several links tile's hint says it takes a list or a"],
   chooser: [
-    "Download keeps every video but the one unticked",
-    "a video unticked stays out while the videos of the ticked rest",
+    "Download keeps every video but the one unticked, once more",
+    "a list's Download that would start an unknown number of",
   ],
-  keyboard: [
-    "Download, Cmd+Enter and Cmd+Alt+Enter (paused)",
-    "closing the details beside the queue, by answering or by Escape",
-  ],
-  picker: ["Video codec opens the Picture section as buttons"],
-  part: ["ticking a chapter and then one further away"],
-  // Details and questions.
-  oneEditor: ["720p and Audio only picked in asked rows wait for Download"],
+  coming: ["I want this asks first, and a vote reaches Feedback only"],
+  crash: ["a screen that fails while drawing says so in its place"],
   details: [
-    "Change for this download opens in the pane on its title",
-    "a failed download leads its details' footer with its failure's fix",
-    "a list's row pauses the whole list by its button",
-    "a download held for a sign-in says in its details what to do",
-  ],
-  // Downloads and Done.
-  queue: [
-    "the queue shows a download that failed under Needs you",
-    "Cmd+F goes to Downloads' Find from anywhere",
-    "with its troubles unfolded into over 150 rows, the queue draws",
-    "a download the queue pauses says so on its row",
+    "Apply returns to Change with the new value under the old",
+    "a download held for a sign-in says in its details what to",
+    "in the app, a failed download's Pick a folder opens the",
+    "a download's quality grid starts at the formats the quality",
+    "a list's row pauses the whole list by its button, moving to",
   ],
   done: [
     "Done lists every download that finished or was cancelled",
-    "Clear… in Done, confirmed, removes every download its filter shows",
+    "Clear… in Done, confirmed, removes every download its",
+    "a finished download opens on a double-click and shows in",
   ],
-  // Profiles and sites.
-  profiles: [
-    "a renamed built-in offers Use Arroxy's name",
-    "a deleted profile stays in the list marked Deleted",
-  ],
-  siteProfile: [
-    "Remember for the site keeps the bar's profile",
-    "a profile picked while a link is being looked up",
-    "Per site's popover, opened while the pasted links are looked up, stays open",
-  ],
-  // Settings, first start and an upgrade.
-  settings: [
-    "the speed limit takes a number with its unit",
-    "a setting the user changed offers Reset",
-    "in the app, a newer Arroxy downloads on Update",
-    "Settings, picking a language whose words can't be fetched",
-  ],
-  updateBar: ["an update shows in a bar on every screen"],
-  firstStart: [
-    "a new user's first start walks language and look",
-    "after an earlier Arroxy, the import comes first",
-  ],
-  upgrade: ["after an earlier Arroxy, See what's new lists the running version's notes"],
-  // Explore and Watch.
   explore: [
+    "Explore's Home and profile menus show over the page though",
     "Download waits until Explore's sign-ins reach the core",
-    "Download on a page of a video you have reads Download again",
-    "a toast over Explore's page carries its lines and buttons",
+    "the toolbar's Download on a page of a video you have reads",
+    "a site's Sign in opens its page in Explore, saying which",
   ],
-  watch: ["a video opened from a list shows its page at once"],
-  // When things break.
-  startup: ["in the app, once its core dies, the window says Arroxy stopped"],
-  crash: ["a screen that fails while drawing says so in its place"],
-  // Layout: one phone's width; then, of the pseudo-locale walks, long words on
-  // four full screens and right to left on three.
-  pasteRow: ["at 390 px a look-up whose site has stopped answering"],
-  pseudoXA1: ["fresh's window in en-XA keeps its text in its boxes on every other"],
-  pseudoXA2: ["busy-queue's window in en-XA keeps its text in its boxes on its first"],
-  pseudoXA3: ["ended-downloads's window in en-XA keeps its text in its boxes on its first"],
-  pseudoXA6: ["item-question's window in en-XA keeps its text in its boxes on its first"],
-  pseudoXB2: ["busy-queue's window in ar-XB keeps its text in its boxes on its first"],
-  pseudoXB3: ["ended-downloads's window in ar-XB keeps its text in its boxes on its first"],
-  pseudoXB6: ["item-question's window in ar-XB keeps its text in its boxes on its first"],
+  exploreData: ["Clear Explore's data asks first, then removes everything"],
+  feedback: [
+    "Feedback sends the words written, the diagnostics shown",
+    "after Send, the form asks whether the downloads' links go",
+  ],
+  firstStart: [
+    "a new user's first start walks language and look, downloads",
+    "Bring over leaves what is new, then the usage reports",
+    "first start's usage reports step takes an answer changed",
+  ],
+  keyboard: ["Download, Cmd+Enter and Cmd+Alt+Enter (paused) in the link"],
+  oldData: [
+    "someone who had turned Explore off finds the sign-ins",
+    "old downloads come over from the question to their places",
+  ],
+  oneBar: ["in "],
+  oneEditor: ["720p and Audio only picked in asked rows wait for Download"],
+  part: ["ticking a chapter and then one further away takes every"],
+  pastePane: [
+    "a paste of several links looked up from the window shows in",
+    "Download of a paste with a link unticked starts the rest",
+  ],
+  pasteRow: ["a pasted video you have already downloaded makes another"],
+  picker: ["ticking automatic English and German by people takes"],
+  places: ["Settings' Folder is one field that opens Save to: the usual"],
+  profiles: [
+    "a deleted profile stays in the list marked Deleted, since",
+    "a yes/no choice is on, off, asked or Automatic: Off after",
+  ],
+  queue: [
+    "with every download paused by its add, the queue's line",
+    "opening Downloads with over 150 downloads waiting asks for",
+  ],
+  queueScaleRetry: ["with about 150 downloads, Retry all failed on the Needs you"],
+  released: ["on a core that turns off what a release does, Explore shows"],
+  settings: [
+    "Settings, picking a language whose words can't be fetched",
+    "the speed limit takes a number with its unit, on Enter",
+    "in the app, a newer Arroxy downloads on Update and installs",
+    "where the law only asks that the user is told, Downloads",
+  ],
+  signins: ["in the app, Choose… sets the cookies.txt file to the file"],
+  siteProfile: [
+    "Remember for the site keeps the bar's profile for the",
+    "a profile picked while a link is being looked up is the one",
+  ],
+  updateBar: ["an update shows in a bar on every screen and not as a line"],
+  upgrade: ["after an earlier Arroxy, What's new asks in place of"],
 };

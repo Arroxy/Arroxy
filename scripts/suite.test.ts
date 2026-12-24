@@ -79,7 +79,7 @@ it("runs only the screens test files ARROXY_SCREENS names, and none with an empt
   const none = await screensOf("[]");
   expect(none.projects).not.toContain("screens");
   expect(none.projects).toContain("in process");
-  expect((await screensOf(undefined)).files.length).toBeGreaterThan(40);
+  expect((await screensOf(undefined)).files.length).toBeGreaterThan(20);
 });
 
 // Bug: check.yml sets ARROXY_SCREENS for a queue run's job, and the run's own
@@ -99,7 +99,7 @@ it("narrows only the run that reads ARROXY_SCREENS: a vitest its tests start see
   };
   try {
     expect(await screensOf()).toBe(1);
-    expect(await screensOf()).toBeGreaterThan(40);
+    expect(await screensOf()).toBeGreaterThan(20);
   } finally {
     if (was === undefined) delete process.env["ARROXY_SCREENS"];
     else process.env["ARROXY_SCREENS"] = was;

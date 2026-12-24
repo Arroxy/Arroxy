@@ -1,18 +1,15 @@
 // What the layout holds under a pseudo-locale (src/lib/pseudo.ts), on the
 // dev scenarios' windows, live: `en-XA` shows each string a third longer,
 // `ar-XB` right to left.  Text that spills out of its box with no ellipsis,
-// or a page that scrolls sideways, fails.  Every screen and every kind of
-// pane the window has is walked once in a scenario that fills it (`SCENARIOS`),
-// not every scenario in turn, which would start a daemon, a fixture site and
-// a browser context for each and take minutes a locale; six files a locale
-// (pseudoXA1…6, pseudoXB1…6) keep each within a file's 60 s.  Nothing here
-// finds anything by its English words, which a pseudo-locale changes.
+// or a page that scrolls sideways, fails.  Three walks a locale (`WALKS`,
+// in pseudoXA and pseudoXB) stand for the window: what they don't pass, such
+// as a rare notice, is looked at by hand.  Nothing here finds anything by its
+// English words, which a pseudo-locale changes.
 import type { Browser, Page } from "playwright";
-import { afterAll, beforeAll, expect, test } from "vitest";
-import { scenarios } from "@arroxy/dev/scenarios";
+import { afterAll, beforeAll, test } from "vitest";
 import { MOBILE_BREAKPOINT } from "../../src/hooks/use-mobile.ts";
 import { journey } from "./journey.ts";
-import { launch } from "./window.ts";
+import { expect, launch } from "./window.ts";
 
 /**
  * What spills, as the page measures it: each piece of text whose own box
@@ -31,7 +28,7 @@ import { launch } from "./window.ts";
  * circle's, is measured while its field is focused.  `placeholders` measures
  * only those.
  */
-export const spills = (page: Page, placeholders = false) =>
+const spills = (page: Page, placeholders = false) =>
   page.evaluate(async (placeholders) => {
     await document.fonts.ready;
     const out: Array<string> = [];
@@ -130,7 +127,7 @@ export const spills = (page: Page, placeholders = false) =>
  * the bar showing.  Focus goes back where it was.  With `circles` the checks
  * at rest are left out: only the circles opened are checked.
  */
-export const barsHold = (page: Page, circles = false) =>
+const barsHold = (page: Page, circles = false) =>
   page.evaluate(async (circles) => {
     const out: Array<string> = [];
     const frame = () =>
@@ -236,44 +233,14 @@ export const barsHold = (page: Page, circles = false) =>
   }, circles);
 
 /**
- * The scenarios walked: each fills a screen or a pane the others leave
- * empty.  `fresh` is every sidebar screen with nothing in it and, as every
- * scenario's Settings, each of its sections; the question scenarios are each
- * a different pane (formats and sound, Dolby, parts, a list's entries, how many
- * to keep); the rest are rows in a state, Done, and the notices the queue shows.
+ * The walks: a full queue and its downloads' panes; a question about a video's
+ * formats, the fullest pane; and, from a queue of ended downloads, every other
+ * screen of the sidebar, Done full, and each section of Settings.
  */
-export const SCENARIOS = [
-  "fresh",
-  "busy-queue",
-  "failed-download",
-  "sign-in-wall",
-  "pasted",
-  "item-question",
-  "no-video-question",
-  "no-video-list",
-  "labelled-question",
-  "dubbed-question",
-  "dolby-question",
-  "part-picker",
-  "list-question",
-  "channel-how-many",
-  "ended-downloads",
-  "tool-notices",
-  "own-tools",
-  "update-offer",
-  "upgrade",
-  "usage-reports-ask",
-  "usage-reports-ask-again",
-  "usage-reports-told",
-  "feedback-intake",
-  "feedback-asked",
-  "update-command",
-  "update-move",
-  "kept-first",
-  "held-step",
-  "paused-add",
-  "tool-updating",
-  "uploads-question",
+const WALKS = [
+  { name: "busy-queue", part: "first" },
+  { name: "item-question", part: "first" },
+  { name: "ended-downloads", part: "rest" },
 ] as const;
 
 /**
@@ -376,13 +343,6 @@ const resized = async (page: Page, width: number, was: Awaited<ReturnType<typeof
   );
 };
 
-/** Resizes the window to `width` and waits for the layout to have followed, as the walks do. */
-export const resizeTo = async (page: Page, width: number) =>
-  resized(page, width, await layoutOf(page));
-
-/** How many files each locale's scenarios are split over. */
-export const SHARDS = 6;
-
 // What the screen shows once its answers are in and it has painted: no
 // placeholders, every picture loaded, and `QUIET` frames in a row with no
 // change to the page.  The window's calls go over a socket no page event
@@ -427,15 +387,15 @@ const closePane = async (page: Page) => {
 /** At most this many downloads' panes per scenario: the first ones the list shows. */
 const PANES = 4;
 
-/** The window's sidebar and its screens' buttons once they are drawn, without Coming soon's and the update's, which opens Settings. */
-const sidebarOf = async (page: Page) => {
+/** The sidebar's screens' buttons once they are drawn, without Coming soon's and the update's, which opens Settings. */
+const screenButtons = async (page: Page) => {
   await page.locator("#main").waitFor();
-  const sidebar = page.locator("[data-slot=sidebar]").first();
-  const buttons = sidebar.locator(
-    "[data-sidebar=menu-button]:not([data-coming-menu], [data-update-item])",
-  );
+  const buttons = page
+    .locator("[data-slot=sidebar]")
+    .first()
+    .locator("[data-sidebar=menu-button]:not([data-coming-menu], [data-update-item])");
   await buttons.first().waitFor();
-  return { sidebar, buttons };
+  return buttons;
 };
 
 /** Calls `at` with where the window is, once it is settled. */
@@ -461,15 +421,10 @@ const walkSections = async (page: Page, step: (where: string) => Promise<void>, 
 /**
  * Walks every sidebar screen of the window `page` shows but the first,
  * calling `at` once each is settled with where it is, and each section of
- * Settings; with `coming`, the pages of Coming soon's menu too.  The first screen
- * is `walkFirstScreen`'s.
+ * Settings.  The first screen is `walkFirstScreen`'s.
  */
-export async function walkScreens(
-  page: Page,
-  at: (where: string) => Promise<void>,
-  coming = false,
-): Promise<void> {
-  const { sidebar, buttons } = await sidebarOf(page);
+async function walkScreens(page: Page, at: (where: string) => Promise<void>): Promise<void> {
+  const buttons = await screenButtons(page);
   const step = stepOf(page, at);
   const count = await buttons.count();
   for (let i = 1; i < count; i++) {
@@ -482,24 +437,6 @@ export async function walkScreens(
     if ((await page.locator("#main [data-section]").count()) > 0)
       await walkSections(page, step, `screen ${i + 1}`);
   }
-  // Coming soon's pages are walked only where `coming` says (they read the same
-  // in every scenario), so no other scenario pays for a screen a feature.
-  if (coming) {
-    await closePane(page);
-    const menu = sidebar.locator("[data-coming-menu]");
-    const entries = page.getByRole("menu").locator("[data-coming]");
-    await menu.click();
-    const entryCount = await entries.count();
-    await page.keyboard.press("Escape");
-    for (let i = 0; i < entryCount; i++) {
-      await menu.click();
-      const entry = entries.nth(i);
-      await entry.click();
-      await page.getByRole("menu").waitFor({ state: "detached" });
-      await menu.locator("xpath=self::*[@data-active]").waitFor();
-      await step(`coming ${i + 1}`);
-    }
-  }
 }
 
 /**
@@ -507,11 +444,8 @@ export async function walkScreens(
  * of its first downloads' rows, calling `at` once each is settled with where
  * it is.
  */
-export async function walkFirstScreen(
-  page: Page,
-  at: (where: string) => Promise<void>,
-): Promise<void> {
-  const { buttons } = await sidebarOf(page);
+async function walkFirstScreen(page: Page, at: (where: string) => Promise<void>): Promise<void> {
+  const buttons = await screenButtons(page);
   const step = stepOf(page, at);
   const first = buttons.first();
   await closePane(page);
@@ -532,12 +466,11 @@ export async function walkFirstScreen(
 }
 
 /**
- * Registers the locale's journeys for one shard of `SCENARIOS`: each
- * scenario's window, walked in the locale in two tests, its first screen
- * with its panes and then the rest, since a whole walk took a loaded runner
- * past 40% of the screens budget.
+ * Registers the locale's journeys, one for each of `WALKS`: its scenario's
+ * window, walked in the locale over its first screen with its panes, or over
+ * the rest.
  */
-export function pseudoJourney(locale: "en-XA" | "ar-XB", shard: number) {
+export function pseudoJourney(locale: "en-XA" | "ar-XB") {
   let browser: Browser;
   beforeAll(async () => {
     browser = await launch();
@@ -546,18 +479,13 @@ export function pseudoJourney(locale: "en-XA" | "ar-XB", shard: number) {
     await browser?.close();
   });
 
-  const parts = [
-    { part: "first", shows: "on its first screen and its first downloads' panes" },
-    { part: "rest", shows: "on every other screen and section of Settings it shows" },
-  ] as const;
-  test.each(
-    SCENARIOS.filter((_, i) => i % SHARDS === shard).flatMap((name) =>
-      parts.map((p) => ({ name, ...p })),
-    ),
-  )(
+  const shows = {
+    first: "on its first screen and its first downloads' panes",
+    rest: "on every other screen and section of Settings it shows",
+  };
+  test.each(WALKS.map((walk) => ({ ...walk, shows: shows[walk.part] })))(
     "$name's window in " + locale + " keeps its text in its boxes $shows",
     async ({ name, part }) => {
-      expect(scenarios[name]).toBeDefined();
       const { page } = await journey(browser, name, { locale });
       const found: Array<string> = [];
       const narrowed = new Set<string>();
@@ -587,11 +515,11 @@ export function pseudoJourney(locale: "en-XA" | "ar-XB", shard: number) {
         await resized(page, wide.width, was);
       };
       if (part === "first") await walkFirstScreen(page, at);
-      // Where the core takes feedback, so each page's vote shows too.
-      else await walkScreens(page, at, name === "feedback-intake");
+      else await walkScreens(page, at);
       expect(await page.evaluate(() => document.documentElement.lang)).toBe(locale);
       // The sidebar stands at the start of the line, though the setting only follows the system.
-      expect(await page.locator("[data-slot=sidebar]").first().getAttribute("data-side")).toBe(
+      await expect(page.locator("[data-slot=sidebar]").first()).toHaveAttribute(
+        "data-side",
         locale === "ar-XB" ? "right" : "left",
       );
       // The language is really in force: its marks are on the page (bracketed

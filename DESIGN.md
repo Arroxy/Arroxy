@@ -727,7 +727,7 @@ Secondary actions share one style, the outlined button.
 No bare-text button: an action that stands on its own, at a row's end or under a section, is an outlined button, and a link-styled one sits only inside a line of text, where it reads as part of the sentence.
 A row as wide as its list, a disclosure (a control that shows or hides what follows it), a choice in a list, menu or tabs, a place in a nav or a breadcrumb and a name that opens or edits what it names (a channel's name, a profile's name over its choices, the profile a picker shows) are not actions of this kind and keep their own look.
 One exception keeps bare text: the add bar keeps old Arroxy's look, so the people who come from it find its front door unchanged.
-Every state a screen test checks fails on any other bare-text button (`packages/renderer/test/screens/bareText.ts`).
+The screen tests, run by hand with `ARROXY_BARE_TEXT=1`, fail on any other bare-text button in the states they check (`packages/renderer/test/screens/bareText.ts`).
 Every choice of one of several (a list's filters, first start's light or dark, a list's one profile or several) is one joined track of outlined toggles, the `ToggleGroup` with `variant="outline"`, so it reads as one choice rather than as actions; the selected one is tinted blue with a blue ring.
 What is picked by its looks, light or dark and a theme, is picked from small drawings in its own colours instead: the picked one has a blue ring and a mark beside it (a check, a sun, a moon), so colour isn't its only sign.
 Rare actions (duplicate, reorder; a choice row's Undo this change, Make … your default, Follow your defaults) go into one "…" menu, as on a queue row.

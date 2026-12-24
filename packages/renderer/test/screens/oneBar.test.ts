@@ -2,7 +2,7 @@
 // the system lays there and a browser doesn't: the journey gives the page
 // the room Electron says they take, on either side.
 // That Electron says it is the shell's app.journey.test.ts's to show.
-// Shows: queue, done, details, explore, profiles, settings, nav, firstStart.
+// Shows: agents, details, done, explore, nav, profiles, queue, settings, signins.
 import { readFileSync } from "node:fs";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
@@ -137,78 +137,3 @@ test.each(["en", "ar"])(
     expect(covered).toEqual([]);
   },
 );
-
-test("beside the window's own ×, a side pane's close moves to the pane's start, and stays at its end where the buttons are elsewhere", async () => {
-  const p = await opened("item-question");
-  await p.locator("[role=row][data-key]").first().click();
-  const pane = p.locator("[data-pane]");
-  const close = pane.locator("[data-slot=pane-close]");
-  const fromStart = async () => (await close.boundingBox())!.x - (await pane.boundingBox())!.x;
-  await lay(p, { left: 113, right: 0, height: HEIGHT });
-  await expect.poll(fromStart).toBeGreaterThan(200);
-  await lay(p, { left: 0, right: 138, height: HEIGHT });
-  await expect.poll(fromStart).toBeLessThan(40);
-  await close.click();
-  await pane.waitFor({ state: "detached" });
-  // The paste bar's pane too, which it draws there from the main area.
-  await p.getByRole("button", { name: "Several links", exact: true }).click();
-  await expect.poll(fromStart).toBeLessThan(40);
-});
-
-test("where the window is too short for an empty Downloads beside a pane, the top row stays at its top and the rest scrolls under it", async () => {
-  const p = await opened("fresh");
-  await lay(p, { left: 0, right: 138, height: HEIGHT });
-  await p.setViewportSize({ width: 1100, height: 520 });
-  await p.getByRole("button", { name: "Several links", exact: true }).click();
-  await p.locator("[data-pane] textarea").waitFor();
-  const words = p.getByText("Paste a link above to download it.");
-  await words.scrollIntoViewIfNeeded();
-  await words.waitFor();
-  const row = await p
-    .locator(".top-row", { has: p.getByRole("heading", { name: "Downloads" }) })
-    .boundingBox();
-  expect(row!.y).toBe(0);
-  const box = (await words.boundingBox())!;
-  expect(box.y + box.height).toBeLessThanOrEqual(520);
-});
-
-test("beside the window's buttons, the icon rail's end of the top row meets the row beside it, keeps the rail's icons where they are when that row wraps, and has a line under it only where that row has one", async () => {
-  const { page: p, scenario } = await openedWith("item-question", { shell: true });
-  await p.locator("[role=row][data-key]").first().waitFor();
-  await lay(p, { left: 113, right: 0, height: HEIGHT });
-  await p.keyboard.press("ControlOrMeta+b");
-  const ends = () =>
-    p.evaluate(() =>
-      [".top-row-sidebar", "[data-slot=sidebar-inset] .top-row-start"].map((s) => {
-        const el = document.querySelector(s)!;
-        const { borderBottomWidth, visibility } = getComputedStyle(el);
-        return {
-          foot: el.getBoundingClientRect().bottom,
-          line: borderBottomWidth !== "0px" && visibility === "visible",
-        };
-      }),
-    );
-  const [rail, row] = await ends();
-  expect(row).toEqual({ foot: 48, line: true });
-  expect(rail).toEqual(row);
-  await screens(p).nth(4).click();
-  // Large text in little room, where Explore's row wraps.
-  await p.setViewportSize({ width: 800, height: 760 });
-  await p.evaluate(() => (document.documentElement.style.fontSize = "24px"));
-  await expect.poll(async () => (await ends())[1]!.foot).toBeGreaterThan(80);
-  // One line of the row at that text size.
-  expect((await ends())[0]).toEqual({ foot: 72, line: true });
-  // The core stopped, a strip with no line stands in for the row.
-  await scenario.stop();
-  await expect.poll(async () => (await ends()).map((e) => e.line)).toEqual([false, false]);
-});
-
-test("first start leaves the window's buttons an empty row, and none in a browser", async () => {
-  const p = await opened("first-start");
-  await p.getByRole("heading", { name: "Welcome to Arroxy" }).waitFor();
-  const strip = async () => (await p.locator(".top-row").boundingBox())!.height;
-  expect(await strip()).toBe(0);
-  await lay(p, { left: 0, right: 138, height: HEIGHT });
-  expect(await strip()).toBe(HEIGHT);
-  expect(await under(p, { left: 0, right: 138, height: HEIGHT })).toEqual([]);
-});

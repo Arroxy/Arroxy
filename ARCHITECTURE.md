@@ -1328,7 +1328,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **The CLI words its own messages in that language, and keeps command names, flags, the help built from the core's schema and `--json` output in English.**
   The MCP adapter is English throughout, with the codes' stable names, since the user's agent talks to the user in their language.
   Ruled out: translated help, which needs a key for every schema field and has an agent read help in the machine's language.
-- **Layout holds in every language by tests, not by looking:** logical CSS only, directional icons mirror under `rtl:`, user text is isolated in `<bdi>`, and every screen journey of the catalog runs in `en-XA` (longer) and `ar-XB` (right to left), failing on text a box clips with no ellipsis and on a page that scrolls sideways.
+- **Layout holds in every language by rule:** logical CSS only, directional icons mirror under `rtl:`, and user text is isolated in `<bdi>`.
+  Three walks of the fullest screens run in `en-XA` (longer) and `ar-XB` (right to left), failing on text a box clips with no ellipsis and on a page that scrolls sideways; other screens are looked at by hand.
   Fonts are in DESIGN.md, Typography.
 
 ## Subprocesses and files

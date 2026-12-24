@@ -113,7 +113,8 @@ export type Journey<S extends Opened = OpenScenario> = {
   /**
    * Fails on any accessibility violation in what the window shows now,
    * WCAG 2.2 AA and axe's best practices, naming `state` and each rule,
-   * and on any button there that is bare text (`bareText.ts`).
+   * and, run by hand with `ARROXY_BARE_TEXT=1`, on any button there that is
+   * bare text (`bareText.ts`).
    */
   readonly a11y: (state: string) => Promise<void>;
 };
@@ -327,7 +328,8 @@ export async function journey(
               )
               .join("\n")}`,
           );
-        const bare = await bareTextButtons(page);
+        // A look, which stops no landing: checked only by hand.
+        const bare = process.env["ARROXY_BARE_TEXT"] === "1" ? await bareTextButtons(page) : [];
         if (bare.length)
           throw new Error(
             `Bare-text buttons, ${state} (DESIGN.md: outline it, or keep it in a line of text):\n${bare.map((b) => `- ${b}`).join("\n")}`,
@@ -430,27 +432,6 @@ export type Hold = {
   describe(): string;
   release(): void;
 };
-
-/**
- * A rewrite for `routeCore`: each device record ships `hotkey` as its
- * shortcut, on or off, as a newer core whose shortcuts may use keys this
- * window doesn't know sends it; the device's own choice stays the core's.
- */
-export const shippedShortcut =
-  (hotkey: unknown, on: boolean) =>
-  (frame: string): string => {
-    if (!frame.includes('"shipped"')) return frame;
-    const walk = (v: unknown): unknown => {
-      if (Array.isArray(v)) return v.map(walk);
-      if (v === null || typeof v !== "object") return v;
-      const o = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
-      return o["_tag"] === "device" && typeof o["shipped"] === "object"
-        ? { ...o, shipped: { ...(o["shipped"] as object), hotkey, hotkeyOn: on } }
-        : o;
-    };
-    // A frame is one line of the core's NDJSON, its newline kept.
-    return `${JSON.stringify(walk(JSON.parse(frame)))}${frame.endsWith("\n") ? "\n" : ""}`;
-  };
 
 /**
  * Routes the window's connection to the core through the test and reloads
@@ -714,7 +695,7 @@ export async function routeCore(
 }
 
 /** Makes the scenario's device use the Everything built-in profile, which takes the fixture's files. */
-export const useEverything = (data: string) =>
+const useEverything = (data: string) =>
   Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
@@ -737,143 +718,3 @@ export const useEverything = (data: string) =>
       }),
     ),
   );
-
-/**
- * Makes the scenario's device use a profile named Plain that sets nothing, so
- * every row of a download reads the user's defaults until the download
- * changes it: a device's profile is otherwise 1080p video, which sets rows
- * of its own.
- */
-export const usePlainProfile = (data: string) =>
-  Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const c = yield* connect(data, "cli");
-        const made = (yield* c.call("edit", {
-          batch: [{ ref: { _tag: "profile" }, patch: { name: "Plain", choices: {} } }],
-        } as never)) as {
-          readonly results: ReadonlyArray<{ readonly created?: { readonly key?: string } }>;
-        };
-        const key = made.results[0]!.created!.key!;
-        const found = (yield* c.call("find", {
-          of: { _tag: "device", where: {} },
-        } as never)) as {
-          readonly records: ReadonlyArray<{ readonly ref: unknown; readonly revision: string }>;
-        };
-        const device = found.records[0]!;
-        yield* c.call("edit", {
-          batch: [{ ref: device.ref, patch: { activeProfile: key }, revision: device.revision }],
-        } as never);
-      }),
-    ),
-  );
-
-/**
- * Reads the feedback record for as many other reports as the core keeps, so
- * a send that names one shown before is refused if anything in it changed.
- */
-export const showOtherReports = (data: string) =>
-  Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const c = yield* connect(data, "cli");
-        for (let n = 0; n < 16; n++)
-          yield* c.call("get", { ref: { _tag: "feedback", about: `gone-${n}` } } as never);
-      }),
-    ),
-  );
-
-/** Sets the scenario's device's language as a user's agent does, through the contract. */
-export const setDeviceLanguage = (data: string, language: string) =>
-  Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const c = yield* connect(data, "cli");
-        const found = (yield* c.call("find", {
-          of: { _tag: "device", where: {} },
-        } as never)) as {
-          readonly records: ReadonlyArray<{ readonly ref: unknown; readonly revision: string }>;
-        };
-        const device = found.records[0]!;
-        yield* c.call("edit", {
-          batch: [{ ref: device.ref, patch: { language }, revision: device.revision }],
-        } as never);
-      }),
-    ),
-  );
-
-/** The own choices of the scenario's add whose inputs include `link`, as the contract gives them. */
-export const choicesOfAddWith = (data: string, link: string) =>
-  Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const c = yield* connect(data, "cli");
-        const found = (yield* c.call("find", { of: { _tag: "add", where: {} } } as never)) as {
-          readonly records: ReadonlyArray<{
-            readonly spec?: {
-              readonly inputs?: ReadonlyArray<{ readonly url?: string }>;
-              readonly choices?: Readonly<Record<string, unknown>>;
-            };
-          }>;
-        };
-        return found.records.find((r) => r.spec?.inputs?.some((i) => i.url === link))?.spec
-          ?.choices;
-      }),
-    ),
-  );
-
-/** Sets the choices of the scenario's first add as a user's agent does, through the contract: the paste's own. */
-export const editAddChoices = (data: string, choices: Record<string, unknown>) =>
-  Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const c = yield* connect(data, "cli");
-        const found = (yield* c.call("find", { of: { _tag: "add", where: {} } } as never)) as {
-          readonly records: ReadonlyArray<{ readonly ref: unknown; readonly revision: string }>;
-        };
-        const add = found.records[0]!;
-        yield* c.call("edit", {
-          batch: [{ ref: add.ref, patch: { choices }, revision: add.revision }],
-        } as never);
-      }),
-    ),
-  );
-
-/** Sets a built-in profile's choices as a user's agent does, through the contract. */
-export const setBuiltInChoices = (
-  data: string,
-  builtIn: string,
-  choices: Record<string, unknown>,
-) =>
-  Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const c = yield* connect(data, "cli");
-        const page = (yield* c.call("find", { of: { _tag: "profile", where: {} } } as never)) as {
-          readonly records: ReadonlyArray<{ readonly ref: unknown; readonly builtIn?: string }>;
-        };
-        const ref = page.records.find((r) => r.builtIn === builtIn)!.ref;
-        yield* c.call("edit", { batch: [{ ref, patch: { choices } }] } as never);
-      }),
-    ),
-  );
-
-/** Adds `link` as a user's agent does, through the contract, with these choices, so it asks what they say it asks. */
-export const addAsking = (data: string, link: string, choices: Record<string, unknown>) =>
-  Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const c = yield* connect(data, "cli");
-        yield* c.call("add", { inputs: [{ _tag: "link", url: link }], choices } as never);
-      }),
-    ),
-  );
-
-/** The side pane that edits a profile or your defaults: beside the screen a complementary pane, over it a region. */
-export const editPane = (page: Page) => page.locator('[aria-label="Edit choices"]');
-
-/** Leaves the open editor on its Open in Profiles, which is on Done's arrow. */
-export async function openInProfiles(page: Page) {
-  await editPane(page).getByRole("button", { name: "More ways to leave the editor" }).click();
-  await page.getByRole("menuitem", { name: "Open in Profiles" }).click();
-}

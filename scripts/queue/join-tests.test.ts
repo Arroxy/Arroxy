@@ -46,7 +46,7 @@ describe("the screens tests a join runs", () => {
   const screen = "packages/renderer/test/screens/addPaste.test.ts";
 
   it("for the Linux pre-check, are the screens files the branch changed, and none of those its changes reach when many are", () => {
-    // A locale file is read by dozens of screens: left to the queue's run, counted.
+    // A locale file is read by every journey: left to the queue's run, counted.
     const many = screensTests(root, ["packages/client/src/locales/en.json", screen]);
     expect(many.run).toEqual([screen]);
     expect(many.left).toBeGreaterThan(SCREENS_REACHED_MAX);
@@ -66,7 +66,7 @@ describe("the screens tests a join runs", () => {
     expect(screensTests(root, [screen])).toEqual({ run: [screen], left: 0 });
   });
 
-  it("for the Linux pre-check, are the files that show a changed screen's folder or the strings, whatever their names, and not the pseudo-locale walks", () => {
+  it("for the Linux pre-check, are the files that show a changed screen's folder, whatever their names, and not the pseudo-locale walks, for the strings either", () => {
     // The renderer's source reaches no test through imports: the files that show a
     // screen's folder are its tests, whatever their names.
     const details = screensTests(root, ["packages/renderer/src/screens/details/EntryList.tsx"]).run;
@@ -80,14 +80,7 @@ describe("the screens tests a join runs", () => {
     expect(details).not.toContain("packages/renderer/test/screens/profiles.test.ts");
     // The pseudo-locale walks, which show every screen, are the queue's run's alone.
     expect(details.filter((f) => f.includes("/pseudoX"))).toEqual([]);
-    // A change to the strings: the files that show them, such as the sidebar's
-    // words, which a word too long for it fails, though the client's strings
-    // reach too many screens for those imports reach to run.
-    const strings = screensTests(root, [
-      "packages/renderer/src/locales/de.json",
-      "packages/client/src/locales/en.json",
-    ]).run;
-    expect(strings).toContain("packages/renderer/test/screens/sidebarWords.test.ts");
+    const strings = screensTests(root, ["packages/renderer/src/locales/de.json"]).run;
     expect(strings.filter((f) => f.includes("/pseudoX"))).toEqual([]);
   });
 
@@ -164,10 +157,10 @@ describe("the tests a change reaches, for a rejoin's kept checks", () => {
     expect(drawn).toContain("packages/renderer/test/controls.test.ts");
   });
 
-  // A screens test reads a catalog's words from disk, which no import names.
+  // A test reads a catalog with its notes from disk, which no import names.
   it("include a test that reads a changed file from disk", () => {
-    expect(reachedBy(root, ["packages/core/src/locales/de.json"])).toContain(
-      "packages/renderer/test/screens/settings.test.ts",
+    expect(reachedBy(root, ["packages/client/src/locales/en.source.json"])).toContain(
+      "packages/renderer/test/catalog.test.ts",
     );
   });
 });

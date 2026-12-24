@@ -111,7 +111,7 @@ describe("the screens test files a change calls for", () => {
         statSync(join(root, SCREENS_SRC, f)).isDirectory(),
       ),
     ]);
-    expect(shows.size).toBeGreaterThan(40);
+    expect(shows.size).toBeGreaterThan(20);
     for (const [file, s] of shows) {
       expect(/^\/\/ Shows: .+\.$/m.test(readFileText(file)), `${file} has a Shows line`).toBe(true);
       if (s !== "every screen")

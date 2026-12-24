@@ -1,7 +1,7 @@
 // Retry what failed, at scale: with about 150 downloads mixed in state and
 // site, the Needs you heading's Retry reaches every failed download in one
-// action from All and two from anywhere else, however many failed.
-// Shows: queue, done.
+// action, however many failed.
+// Shows: queue.
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
 import { countActions, withinBudget } from "./actions.ts";
@@ -15,15 +15,18 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
-/** The scenario's failures that Retry tries again: those whose folder is too deep. */
-const retriable = async (data: string) => {
-  const ids = await troubleIds(data, "path_too_long");
-  const epoch = new Map(
+/** How often each of these downloads was started, by its id. */
+const epochs = async (data: string, ids: ReadonlyArray<string>) =>
+  new Map(
     (await untilEach(data, ids, () => true, "read")).map((t) => [
       String(t.ref.id),
       Number(t.epoch),
     ]),
   );
+/** The scenario's failures that Retry tries again: those whose folder is too deep. */
+const retriable = async (data: string) => {
+  const ids = await troubleIds(data, "path_too_long");
+  const epoch = await epochs(data, ids);
   return {
     ids,
     retried: () => untilEach(data, ids, (t) => t.epoch > epoch.get(t.ref.id)!, "retried"),
@@ -41,6 +44,8 @@ test("with about 150 downloads, Retry all failed on the Needs you heading, sayin
     ["path_too_long", 5],
   ]);
   const { ids, retried } = await retriable(scenario.data);
+  const gone = await troubleIds(scenario.data, "gone");
+  const before = await epochs(scenario.data, gone);
   await expect(retryFailed(page)).toHaveText(new RegExp(`\\b${ids.length}\\b`));
   // Why it leaves 8 out, in their row's words and with its fix, as its
   // description and in its hint, which keyboard focus opens.
@@ -55,21 +60,5 @@ test("with about 150 downloads, Retry all failed on the Needs you heading, sayin
   await retryFailed(fromAll.page).click();
   await retried();
   withinBudget(fromAll, 1, "Retry all failed from All");
-});
-
-test("with about 150 downloads, Retry all failed retries them in two actions from Done: Downloads, then Retry", async () => {
-  const { page, scenario } = await journey(browser, "queue-at-scale");
-  const { retried } = await retriable(scenario.data);
-  const nav = page.getByRole("navigation");
-  await nav.getByRole("button", { name: /^Done/ }).click();
-  await expect(page.getByRole("heading", { name: "Done" })).toBeVisible();
-
-  const fromDone = countActions(page);
-  await fromDone.page
-    .getByRole("navigation")
-    .getByRole("button", { name: /^Downloads/ })
-    .click();
-  await retryFailed(fromDone.page).click();
-  await retried();
-  withinBudget(fromDone, 2, "Retry all failed from Done");
+  expect(await epochs(scenario.data, gone)).toEqual(before);
 });

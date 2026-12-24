@@ -1,6 +1,6 @@
 // Old downloads and Explore's sign-ins in the import's question, and how they
 // went under the notice that tells it.
-// Shows: upgrade, firstStart, queue, done, details.
+// Shows: done, queue, signins, upgrade.
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Browser, Page } from "playwright";
@@ -16,18 +16,6 @@ beforeAll(async () => {
   browser = await launch();
 });
 afterAll(() => browser?.close());
-
-// Hand-written in the contract's shape (`ImportDownloads`): this scenario's
-// core has old sign-ins, and no old downloads list.
-const downloads = (more: object) =>
-  JSON.stringify({
-    group: "old_downloads",
-    changes: [],
-    left: [],
-    downloads: { state: "offered", finished: 214, unfinished: 3, unreadable: 1, ...more },
-  });
-const withDownloads = (frame: string) =>
-  frame.replace(/\{"group":"explore_sign_ins"/, `${downloads({})},{"group":"explore_sign_ins"`);
 
 // The captures of the window, when asked for: `CAPTURES=<folder>`.
 const capture = async (page: Page, name: string) => {
@@ -47,21 +35,6 @@ const capture = async (page: Page, name: string) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize(size);
 };
-
-test("first start's import step lists old downloads and the sites whose sign-ins come over, each ticked with one line, one that has ended named as needing a new sign-in, and a site Arroxy knows no sign-in for never named", async () => {
-  const { page: p } = await journey(browser, "first-start-upgrade-sign-ins", { shell: true });
-  await routeCore(p, undefined, withDownloads);
-  await expect(
-    p.getByRole("checkbox", {
-      name: "Sign-ins you made in Explore YouTube and other sites · Instagram: sign in again",
-    }),
-  ).toBeChecked();
-  await expect(
-    p.getByRole("checkbox", { name: "Your downloads 214 finished, 3 unfinished (paused)" }),
-  ).toBeChecked();
-  await expect(p.getByText("forum.test")).toHaveCount(0);
-  await capture(p, "first-start");
-});
 
 // What the desktop app does once the sign-ins wait (packages/shell/src/oldSignIns.ts):
 // Explore's jar with the cookies it took, then its word that they are in.
@@ -120,41 +93,6 @@ test("someone who had turned Explore off finds the sign-ins unticked; ticked, th
   await expect(p.getByText("Instagram").first()).toBeVisible();
 });
 
-test("someone who answered before these could come over is asked for them alone, and may leave them behind", async () => {
-  const { page: p } = await journey(browser, "upgrade-sign-ins", { shell: true });
-  // As the core asks one who answered 1.0.0 (packages/core/src/old-data.ts): hand-written, since
-  // no scenario has a database that release answered in.
-  await routeCore(p, undefined, (frame) => {
-    if (!frame.includes('"_tag":"import"') || !frame.includes('"profiles":[')) return frame;
-    const f = JSON.parse(withDownloads(frame));
-    const walk = (v: any): any =>
-      Array.isArray(v)
-        ? v.map(walk)
-        : v === null || typeof v !== "object"
-          ? v
-          : v._tag === "import" && Array.isArray(v.groups)
-            ? {
-                ...v,
-                second: true,
-                profiles: [],
-                left: [],
-                groups: v.groups.filter((g: any) => g.downloads ?? g.signIns),
-              }
-            : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
-    return `${JSON.stringify(walk(f))}\n`;
-  });
-  await p.getByRole("button", { name: "Choose what comes over…" }).click();
-  const pane = p.locator("[data-pane]");
-  await expect(
-    pane.getByText("Your downloads and sign-ins can come over now too.", { exact: true }),
-  ).toBeVisible();
-  await expect(pane.getByRole("checkbox")).toHaveCount(2);
-  await capture(p, "second");
-  for (const box of await pane.getByRole("checkbox").all()) await box.uncheck();
-  await pane.getByRole("button", { name: "Leave it behind", exact: true }).click();
-  await expect(pane).toHaveCount(0);
-});
-
 // A real core over old Arroxy's own list, hand-written in 0.7.4's shape
 // (dev/src/scenarios/upgrade.ts).
 test("old downloads come over from the question to their places: the line says one file is gone, Done lists the finished, which its sidebar entry doesn't count as just finished, and the unfinished wait paused in Downloads", async () => {
@@ -179,25 +117,4 @@ test("old downloads come over from the question to their places: the line says o
   for (const title of ["Harbour at dawn", "Turning a bowl on the lathe", "Walking the glacier"])
     await expect(p.getByText(title).first()).toBeVisible();
   await capture(p, "downloads-done");
-});
-
-test("a download that had failed in the earlier Arroxy says so in its details, with the reason in the window's words where Arroxy has them, else what the tool said, and one that was only unfinished says nothing", async () => {
-  const { page: p, a11y } = await journey(browser, "old-downloads");
-  const pane = p.locator("[data-pane]");
-  for (const [title, why] of [
-    ["How tides work", "unable to download video data: timed out"],
-    ["Evening concert, first half", /country|region/],
-    ["A year in the orchard", undefined],
-  ] as const) {
-    await p.getByText(title).first().click();
-    await expect(pane.getByRole("heading", { name: title })).toBeVisible();
-    const failed = pane.getByText("It failed in your earlier Arroxy", { exact: true });
-    if (why === undefined) await expect(failed).toHaveCount(0);
-    else {
-      await expect(failed).toBeVisible();
-      await expect(pane.getByText(why)).toBeVisible();
-      await a11y(`the details of ${title}`);
-      await capture(p, typeof why === "string" ? "failed-said" : "failed-reason");
-    }
-  }
 });

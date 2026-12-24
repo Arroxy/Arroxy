@@ -59,7 +59,7 @@ Whoever built a surface knows the contract, so it can't see the jargon and gaps 
 - Top-level help shows a copyable example of the everyday job.
 - An error comes first, short, and ends with the command that shows the full help instead of printing it; with no core running, it says how to start one.
   Report the commands you ran.
-- At scale too: a screen that lists tasks, entries or files is also used with hundreds, mixed in state and site, and each recovery job (retry what failed, act on one site's or one cause's tasks, carry on after a fix) has an action budget a screen test counts. A job that takes one action per task fails it.
+- At scale too: a screen that lists tasks, entries or files is also used with hundreds, mixed in state and site, and each recovery job (retry what failed, act on one site's or one cause's tasks, carry on after a fix) has an action budget: a window test counts Retry's, and the others are counted by hand. A job that takes one action per task fails it.
 
 # Traps
 
@@ -95,6 +95,7 @@ Whoever built a surface knows the contract, so it can't see the jargon and gaps 
 - `pnpm mutants` (Stryker) shows tests that run but check nothing; run it by hand, never in the gate. Property tests stay hand-made and seeded; no property-test library.
 - Locally, run `pnpm check:static` and the tests that cover your change. On macOS a run leaves out the tests that open Arroxy's window (the shell journeys and the packaged app's) and says so: run them in a macOS VM, with `ARROXY_APP_TESTS_HERE=1`. The full suite runs on `queue`, once for a group of finished branches, on Linux and Windows, and by hand; nothing runs on `next` or on a work branch's push. Two parts of it run there on Linux alone: the renderer's screens tests, which the release gate also runs on macOS and Windows, and `pnpm land`'s own tests, since land never runs on Windows.
 - When every file a group changed is one the app can't read, such as the README (`scripts/queue/short.ts` keeps that list), its run is the source checks and the tests that read those files.
+- The window tests (`packages/renderer/test/screens`) hold the everyday jobs, where a user would lose something, and a check holds them to 64 beside the six layout walks: a new one takes the place of one that guards less. How a screen looks and reads is tried by hand before a release.
 - A new screens test file says in its `// Shows:` line which screen folders its journeys draw and act on: `pnpm land` picks by it which screens tests it runs before a branch joins.
 - `pnpm check` runs typecheck, lint, the format check and every test, for when you want the whole suite.
 

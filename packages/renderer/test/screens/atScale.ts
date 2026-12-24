@@ -10,20 +10,7 @@ import { WAIT_MS } from "./window.ts";
 type Rec = any;
 
 /** The Downloads list. */
-export const downloads = (page: Page) => page.getByRole("grid", { name: "Downloads" });
-
-/**
- * The rows that each stand for the downloads one trouble holds: those with
- * a chevron that shows them.
- */
-export const troubleRows = (page: Page) =>
-  downloads(page)
-    .getByRole("row")
-    .filter({ has: page.getByRole("button", { name: /^(Show|Hide) these downloads$/ }) });
-
-/** The trouble row whose words say `words`. */
-export const troubleRow = (page: Page, words: string | RegExp) =>
-  troubleRows(page).filter({ hasText: words });
+const downloads = (page: Page) => page.getByRole("grid", { name: "Downloads" });
 
 /** The Needs you heading's Retry all failed, which says how many failed downloads it retries. */
 export const retryFailed = (page: Page) =>
@@ -99,7 +86,3 @@ export const untilEach = (
     ),
   );
 };
-
-/** The hold a task's record waits on, if it waits on one. */
-export const holdOf = (t: Rec): Rec =>
-  t.state?.wait?._tag === "held" ? t.state.wait.hold : undefined;

@@ -38,23 +38,6 @@ export async function pick(row: Locator, value: string | RegExp) {
   await expect(items).toHaveCount(0);
 }
 
-/** Opens the panel of a row whose value takes more than a menu, and gives it. */
-export async function panelOf(row: Locator) {
-  await row.locator("[data-control]").click();
-  const panel = pageOf(row).getByRole("dialog", {
-    name: (await row.getAttribute("data-found"))!,
-    exact: true,
-  });
-  await expect(panel).toBeVisible();
-  return panel;
-}
-
-/** Closes the open panel as a person does, the focus back on its row. */
-export async function closePanel(panel: Locator) {
-  await pageOf(panel).keyboard.press("Escape");
-  await expect(panel).toHaveCount(0);
-}
-
 const menuOf = (row: Locator) => pageOf(row).locator("[data-slot=dropdown-menu-content]");
 /** What a row's "…" offers, none where it has no "…". */
 export async function offersOf(row: Locator): Promise<ReadonlyArray<string>> {
