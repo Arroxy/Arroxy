@@ -763,7 +763,8 @@
     "notSaved": "Nie zapisano",
     "notSavedMany": "Nie zapisano dla {count, plural, one {# pobierania} few {# pobierań} many {# pobierań} other {# pobierania}}",
     "notOpened": "Nie otwarto",
-    "addUnknown": "Nie udało się ustalić, czy te linki zostały dodane. Sprawdź swoje pobierania, zanim dodasz je ponownie."
+    "addUnknown": "Nie udało się ustalić, czy te linki zostały dodane. Sprawdź swoje pobierania, zanim dodasz je ponownie.",
+    "profileGone": "Wybrany profil został usunięty. Wybierz inny."
   },
   "problem": {
     "takes": "{problem} (oczekiwane: {expected})"

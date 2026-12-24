@@ -763,7 +763,8 @@
     "notSaved": "未保存",
     "notSavedMany": "{count, plural, other {# 个下载}}未能保存",
     "notOpened": "未打开",
-    "addUnknown": "Arroxy 无法确定这些链接是否已添加。再次添加前，请先检查你的下载列表。"
+    "addUnknown": "Arroxy 无法确定这些链接是否已添加。再次添加前，请先检查你的下载列表。",
+    "profileGone": "你选择的预设已被删除，请另选一个。"
   },
   "problem": {
     "takes": "{problem}（应为{expected}）"

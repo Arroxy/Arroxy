@@ -763,7 +763,8 @@
     "notSaved": "Nicht gespeichert",
     "notSavedMany": "{count, plural, one {# Download} other {# Downloads}} nicht gespeichert",
     "notOpened": "Nicht geöffnet",
-    "addUnknown": "Arroxy konnte nicht feststellen, ob diese Links hinzugefügt wurden. Prüfen Sie Ihre Downloads, bevor Sie sie erneut hinzufügen."
+    "addUnknown": "Arroxy konnte nicht feststellen, ob diese Links hinzugefügt wurden. Prüfen Sie Ihre Downloads, bevor Sie sie erneut hinzufügen.",
+    "profileGone": "Das ausgewählte Profil wurde entfernt. Wählen Sie ein anderes aus."
   },
   "problem": {
     "takes": "{problem} (erwartet {expected})"

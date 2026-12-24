@@ -763,7 +763,8 @@
     "notSaved": "未儲存",
     "notSavedMany": "{count, plural, other {# 個下載}}的變更未能儲存",
     "notOpened": "未開啟",
-    "addUnknown": "Arroxy 無法確定這些連結是否已新增。重新新增前，請先查看您的下載。"
+    "addUnknown": "Arroxy 無法確定這些連結是否已新增。重新新增前，請先查看您的下載。",
+    "profileGone": "您選擇的預設集已被移除，請選擇其他預設集。"
   },
   "problem": {
     "takes": "{problem}（需要{expected}）"

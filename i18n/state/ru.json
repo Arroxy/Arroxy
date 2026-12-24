@@ -27369,6 +27369,15 @@
       "review": "ok",
       "back": "This {track / post / item / video} once more"
     },
+    "toast.profileGone": {
+      "hash": "fce00f6bd482a573",
+      "meaning": "aa082a507cba54bd",
+      "terms": {
+        "profile": "профиль"
+      },
+      "review": "ok",
+      "back": "The selected profile has been deleted. Select another."
+    },
     "settings.glasses.off": {
       "hash": "d0def7d78e35535e",
       "meaning": "47b5cc9919b18a33",

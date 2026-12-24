@@ -763,7 +763,8 @@
     "notSaved": "Niet opgeslagen",
     "notSavedMany": "Niet opgeslagen voor {count, plural, one {# download} other {# downloads}}",
     "notOpened": "Niet geopend",
-    "addUnknown": "Arroxy kon niet nagaan of deze links zijn toegevoegd. Controleer je downloads voordat je ze opnieuw toevoegt."
+    "addUnknown": "Arroxy kon niet nagaan of deze links zijn toegevoegd. Controleer je downloads voordat je ze opnieuw toevoegt.",
+    "profileGone": "Het profiel dat je hebt gekozen, is verwijderd. Kies een ander profiel."
   },
   "problem": {
     "takes": "{problem} (verwacht {expected})"

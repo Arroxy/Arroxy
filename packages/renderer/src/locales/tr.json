@@ -763,7 +763,8 @@
     "notSaved": "Kaydedilmedi",
     "notSavedMany": "{count, plural, one {# indirme için kaydedilemedi} other {# indirme için kaydedilemedi}}",
     "notOpened": "Açılmadı",
-    "addUnknown": "Arroxy bu bağlantıların eklenip eklenmediğini anlayamadı. Yeniden eklemeden önce indirmelerinizi kontrol edin."
+    "addUnknown": "Arroxy bu bağlantıların eklenip eklenmediğini anlayamadı. Yeniden eklemeden önce indirmelerinizi kontrol edin.",
+    "profileGone": "Seçtiğiniz profil kaldırıldı. Başka bir profil seçin."
   },
   "problem": {
     "takes": "{problem} (beklenen: {expected})"
