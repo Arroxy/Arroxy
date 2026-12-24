@@ -7714,6 +7714,38 @@ it.effect(
     }),
 );
 
+// Bug: a list's look-ups below its own page kept going out on the route the
+// user had just left, as past a proxy just turned on.
+it.effect(
+  "a changed route stops every look-up running on the old one, a tab's listing and an entry's look-up under a list as well as a link's own, and each starts again",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add(linkOf("CH"), {
+        choices: { "filter.date": { after: "2020-01-01" } },
+      });
+      const c = yield* h.probeOf(id);
+      const ch = header("CH", { kind: "channel" });
+      yield* walk(
+        c,
+        "CH",
+        ch,
+        [[listRow("T", 1, { listKind: "tab", tab: "videos" }), ...items(2, 2)]],
+        true,
+      );
+      yield* c.end(listed("CH", ch));
+      const under = yield* h.library.entriesOf({ site: SITE, id: "CH" });
+      expect(under).toHaveLength(2);
+      const link = yield* h.add(linkOf("v9"));
+      const lookUps = [[link.id, undefined], ...under.map((e) => [id, e.id] as const)] as const;
+      const running = [];
+      for (const [task, on] of lookUps) running.push(stepId((yield* h.probeOf(task, on)).step));
+      yield* h.tasks().routeChanged;
+      expect([...h.stopped].sort()).toEqual([...running].sort());
+      for (const [task, on] of lookUps) yield* h.probeOf(task, on);
+    }),
+);
+
 it.effect(
   "a list whose look-up fails, or is tried again, still says how many of its downloads are done and where its row stands, with no total while which it keeps is open",
   () =>

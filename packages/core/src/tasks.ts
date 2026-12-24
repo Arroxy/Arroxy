@@ -5084,6 +5084,15 @@ export const makeTasks = (
       }).pipe(failOnDefect(step.task), Effect.asVoid),
     );
 
+  // Every step that may run or wait at a task's epoch: its own, and for a
+  // list's task its walk's, one probe for each list and entry it looks up,
+  // which `stepKeys` alone leaves out.
+  const stepsAt = (id: string, epoch: number) =>
+    Effect.map(lists.candidates(id, epoch), (walk): ReadonlyArray<StepRef> => [
+      ...stepKeys.map((k) => refOf(id, epoch, k)),
+      ...walk.filter((s) => s.on !== undefined),
+    ]);
+
   // Withdraws and stops every step of a list task's walk but its own probe,
   // which the loops over a task's step kinds reach.
   const stopWalk = (id: string, epoch: number) =>
@@ -19140,23 +19149,25 @@ export const makeTasks = (
         );
       }),
 
-    // A new route: every network step running on the old one stops and is
-    // readied again, spending no attempt, so nothing keeps going out the
-    // way the user just turned off (ARCHITECTURE.md, Waits).
+    // A new route: every network step running on the old one, a walk's
+    // look-ups included, stops and is readied again, spending no attempt, so
+    // nothing keeps going out the way the user just turned off
+    // (ARCHITECTURE.md, Waits).
     routeChanged: Effect.gen(function* () {
       const rows = yield* sql<{ id: string; epoch: number }>`
         SELECT id, epoch FROM tasks_tasks WHERE ended IS NULL`;
-      for (const r of rows)
-        for (const kind of ["probe", "fetch", "subtitles", "thumbnail", "segments"] as const) {
-          const step = { task: r.id, epoch: r.epoch, kind };
-          if (!sites().running(step)) continue;
-          yield* locked(r.id)(
-            Effect.gen(function* () {
-              yield* sites().stop(step);
-              yield* advanceU(r.id);
-            }),
-          );
-        }
+      for (const r of rows) {
+        const on = Effect.map(stepsAt(r.id, r.epoch), (all) =>
+          all.filter((step) => sites().running(step)),
+        );
+        if ((yield* on).length === 0) continue;
+        yield* locked(r.id)(
+          Effect.gen(function* () {
+            for (const step of yield* on) yield* sites().stop(step);
+            yield* advanceU(r.id);
+          }),
+        );
+      }
     }).pipe(Effect.orDie),
 
     // On a drain: interrupts every delivery; its journal finishes the move

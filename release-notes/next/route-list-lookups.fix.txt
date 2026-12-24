@@ -1,0 +1,1 @@
+After you change the connection Arroxy uses, such as turning a proxy on, a list still being looked up goes over to the new one at once too, instead of finishing its look-ups on the old one.
