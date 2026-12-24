@@ -624,20 +624,16 @@
       "pickFromHint": "ダウンロードする{word, select, tracks {トラック} posts {投稿} items {アイテム} other {動画}}にチェックを入れます。"
     },
     "does": {
-      "item": "ダウンロード：この1件",
       "had": "入手済みです：「もう一度ダウンロード」で別のコピーを作成します",
       "inDownloads": "すでに「ダウンロード」にあります。「もう一度ダウンロード」で別のコピーを追加します",
       "list": "ダウンロード：{does}",
-      "listAll": "すべて（{total, number}件）",
       "listFirstOf": "{total, number}件中、最初の{kept, number}件（全{total, number}件は ▾ から）",
       "listFirst": "最初の{kept, number}件",
       "listFirstSome": "先頭からの{word, select, tracks {トラック} posts {投稿} items {アイテム} other {動画}}",
       "listUpTo": "先頭から最大{limit, number}件",
-      "listWhole": "リスト全体",
       "both": "この{word, select, tracks {トラック} posts {投稿} items {アイテム} other {動画}}：これだけ · {list}：{does}",
       "unsaid": "リストかどうかはまだわかりません：{images, select, yes {「アイテム1件」は1件（ギャラリーなら最初の1件）· 「ギャラリー」は} other {「動画1本」は1本（リストなら最初の1本）· 「再生リスト」は}}{all, select, yes {すべて} no {先頭から最大{limit, number}件} other {先頭から（件数は未定）}}",
       "unsaidList": "リストです：1つ目は1件 · 2つ目は{does}",
-      "unsaidItem": "動画1本です。どちらのタイルでもこの動画をダウンロードします。",
       "missing": "「ダウンロード」を押すと、どう処理するかを選ぶまで「要対応」に残ります。"
     },
     "card": {

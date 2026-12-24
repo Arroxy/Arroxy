@@ -624,20 +624,16 @@
       "pickFromHint": "Marca cuáles de sus {word, select, tracks {pistas} posts {publicaciones} items {elementos} other {videos}} descargar"
     },
     "does": {
-      "item": "Descargar: solo este",
       "had": "Ya lo tienes: «Descargar de nuevo» hace otra copia",
       "inDownloads": "Ya está en Descargas: «Descargar de nuevo» agrega otra copia",
       "list": "Descargar: {does}",
-      "listAll": "todos ({total, number})",
       "listFirstOf": "los primeros {kept, number} de {total, number} («Todos ({total, number})» en el menú ▾)",
       "listFirst": "los primeros {kept, number}",
       "listFirstSome": "{word, select, tracks {sus primeras pistas} posts {sus primeras publicaciones} items {sus primeros elementos} other {sus primeros videos}}",
       "listUpTo": "hasta los primeros {limit, number}",
-      "listWhole": "la lista completa",
       "both": "{word, select, tracks {Esta pista: solo esta} posts {Esta publicación: solo esta} items {Este elemento: solo este} other {Este video: solo este}} · {list}: {does}",
       "unsaid": "Todavía no se sabe si es una lista: {images, select, yes {«Un elemento» descarga uno (el primero de una galería) · «Una galería» descarga} other {«Un video» descarga uno (el primero de una lista) · «Una lista de reproducción» descarga}} {all, select, yes {todas sus entradas} no {hasta las primeras {limit, number}} other {sus primeras entradas}}",
       "unsaidList": "Es una lista: el primer botón descarga uno · el segundo, {does}",
-      "unsaidItem": "Un video: los dos botones lo descargan",
       "missing": "«Descargar» lo deja en «Te necesitan» hasta que elijas qué hacer con él"
     },
     "card": {

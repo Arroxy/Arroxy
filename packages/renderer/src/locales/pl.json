@@ -624,20 +624,16 @@
       "pickFromHint": "Zaznacz, które {word, select, tracks {utwory} posts {posty} items {elementy} other {filmy}} pobrać"
     },
     "does": {
-      "item": "Pobierz: tylko ten jeden",
       "had": "Już to masz: „Pobierz ponownie” utworzy kolejną kopię",
       "inDownloads": "Już jest na liście „Pobieranie”: „Pobierz ponownie” doda kolejną kopię",
       "list": "Pobierz: {does}",
-      "listAll": "wszystkie {total, number}",
       "listFirstOf": "pierwsze {kept, number} z {total, number} („Wszystkie {total, number}” pod ▾)",
       "listFirst": "pierwsze {kept, number}",
       "listFirstSome": "pierwsze {word, select, tracks {utwory} posts {posty} items {elementy} other {filmy}}",
       "listUpTo": "do {limit, number} pierwszych pozycji",
-      "listWhole": "całą listę",
       "both": "Ten {word, select, tracks {utwór} posts {post} items {element} other {film}}: tylko ten jeden · {list}: {does}",
       "unsaid": "Jeszcze nie wiadomo, czy to lista: {images, select, yes {„Jeden element” pobiera jeden (pierwszy z galerii) · „Galeria” pobiera} other {„Jeden film” pobiera jeden (pierwszy z listy) · „Playlista” pobiera}} {all, select, yes {całość} no {do {limit, number} pierwszych pozycji} other {pierwsze pozycje}}",
       "unsaidList": "To lista: pierwszy przycisk pobiera jedną pozycję · drugi pobiera {does}",
-      "unsaidItem": "Jeden film: oba przyciski go pobierają",
       "missing": "„Pobierz” zostawi to pobieranie w „Czeka na Ciebie”, dopóki nie wybierzesz, co z nim zrobić"
     },
     "card": {

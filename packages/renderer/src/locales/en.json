@@ -628,20 +628,16 @@
       "pickFromHint": "Tick which of its {word, select, tracks {tracks} posts {posts} items {items} other {videos}} to download"
     },
     "does": {
-      "item": "Download: this one",
       "had": "You have it: Download again makes another copy",
       "inDownloads": "Already in Downloads: Download again adds another copy",
       "list": "Download: {does}",
-      "listAll": "all {total, number}",
       "listFirstOf": "the first {kept, number} of {total, number} (All {total, number} in its ▾)",
       "listFirst": "the first {kept, number}",
       "listFirstSome": "its first {word, select, tracks {tracks} posts {posts} items {items} other {videos}}",
       "listUpTo": "up to the first {limit, number}",
-      "listWhole": "the whole list",
       "both": "This {word, select, tracks {track} posts {post} items {item} other {video}}: just this one · {list}: {does}",
       "unsaid": "Not known yet if it's a list: {images, select, yes {One item takes one (a gallery's first) · A gallery takes} other {One video takes one (a list's first) · A playlist takes}} {all, select, yes {all of it} no {up to the first {limit, number}} other {its first ones}}",
       "unsaidList": "It's a list: the first tile takes one · the second {does}",
-      "unsaidItem": "One video: both tiles download it",
       "missing": "Download leaves it in Needs you until you pick what to make of it"
     },
     "card": {

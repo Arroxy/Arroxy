@@ -624,20 +624,16 @@
       "pickFromHint": "Spunta {word, select, tracks {i brani} posts {i post} items {i contenuti} other {i video}} da scaricare"
     },
     "does": {
-      "item": "Scarica: questo",
       "had": "Ce l'hai già: «Scarica di nuovo» ne crea un'altra copia",
       "inDownloads": "Già in Download: «Scarica di nuovo» ne aggiunge un'altra copia",
       "list": "Scarica: {does}",
-      "listAll": "tutti ({total, number})",
       "listFirstOf": "i primi {kept, number} su {total, number} («Tutti ({total, number})» nel menu ▾)",
       "listFirst": "i primi {kept, number}",
       "listFirstSome": "i primi {word, select, tracks {brani} posts {post} items {contenuti} other {video}}",
       "listUpTo": "fino ai primi {limit, number}",
-      "listWhole": "tutto l'elenco",
       "both": "Questo {word, select, tracks {brano} posts {post} items {contenuto} other {video}}: solo questo · {list}: {does}",
       "unsaid": "Non si sa ancora se è un elenco: {images, select, yes {«Un contenuto» ne scarica uno (il primo di una galleria) · «Una galleria» scarica} other {«Un video» ne scarica uno (il primo di un elenco) · «Una playlist» scarica}} {all, select, yes {tutto} no {fino ai primi {limit, number}} other {i primi}}",
       "unsaidList": "È un elenco: il primo riquadro ne scarica uno · il secondo {does}",
-      "unsaidItem": "Un video: entrambi i riquadri lo scaricano",
       "missing": "Scarica lo lascia in «Da gestire» finché non scegli cosa farne"
     },
     "card": {

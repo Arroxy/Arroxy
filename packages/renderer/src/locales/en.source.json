@@ -2297,10 +2297,6 @@
       }
     },
     "does": {
-      "item": {
-        "text": "Download: this one",
-        "note": "Line under the add bar's tiles saying what Download will do: download the one video or file the link is."
-      },
       "had": {
         "text": "You have it: Download again makes another copy",
         "note": "Line under the tiles when the library already has the link's video."
@@ -2312,10 +2308,6 @@
       "list": {
         "text": "Download: {does}",
         "note": "Line under the tiles for a list: what Download will take of it. {does} is one of the list phrases, such as 'the first 100 of 300 (All 300 in its ▾)'."
-      },
-      "listAll": {
-        "text": "all {total, number}",
-        "note": "Phrase inside the line under the tiles: Download takes every entry of the list. Starts lowercase; it follows 'Download:'."
       },
       "listFirstOf": {
         "text": "the first {kept, number} of {total, number} (All {total, number} in its ▾)",
@@ -2333,10 +2325,6 @@
         "text": "up to the first {limit, number}",
         "note": "Phrase inside the line under the tiles before the list's look-up has counted it: Download keeps at most its first {limit} entries."
       },
-      "listWhole": {
-        "text": "the whole list",
-        "note": "Phrase inside the line under the tiles, where the person's how many takes every entry."
-      },
       "both": {
         "text": "This {word, select, tracks {track} posts {post} items {item} other {video}}: just this one · {list}: {does}",
         "note": "Line under the two tiles of a link to a video inside a list: what each tile takes. {list} is the second tile's title, such as 'The playlist'; {does} a list phrase, such as 'the first 100 of 300 (All 300 in its ▾)'."
@@ -2348,10 +2336,6 @@
       "unsaidList": {
         "text": "It's a list: the first tile takes one · the second {does}",
         "note": "Line under the two tiles once the look-up found the link is a list. {does} is a list phrase, such as 'all 24'."
-      },
-      "unsaidItem": {
-        "text": "One video: both tiles download it",
-        "note": "Line under the two tiles once the look-up found the link is one video."
       },
       "missing": {
         "text": "Download leaves it in Needs you until you pick what to make of it",

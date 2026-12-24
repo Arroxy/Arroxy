@@ -624,20 +624,16 @@
       "pickFromHint": "تحديد {word, select, tracks {المقطوعات} posts {المنشورات} items {العناصر} other {الفيديوهات}} المطلوب تنزيلها"
     },
     "does": {
-      "item": "تنزيل: هذا العنصر فقط",
       "had": "موجود لديك: «التنزيل مرة أخرى» يُنشئ نسخة أخرى",
       "inDownloads": "موجود بالفعل في «التنزيلات»: «التنزيل مرة أخرى» يضيف نسخة أخرى",
       "list": "تنزيل: {does}",
-      "listAll": "الكل ({total, number})",
       "listFirstOf": "أول {kept, number} من {total, number} (الكل {total, number} عبر ▾)",
       "listFirst": "أول {kept, number}",
       "listFirstSome": "أول {word, select, tracks {المقطوعات} posts {المنشورات} items {العناصر} other {الفيديوهات}}",
       "listUpTo": "حتى أول {limit, number}",
-      "listWhole": "القائمة كاملة",
       "both": "{word, select, tracks {هذه المقطوعة: هذه فقط} posts {هذا المنشور: هذا فقط} items {هذا العنصر: هذا فقط} other {هذا الفيديو: هذا فقط}} · {list}: {does}",
       "unsaid": "غير معروف بعد إن كان قائمة: {images, select, yes {«عنصر واحد» يُنزّل عنصرًا واحدًا (أول عنصر في المعرض) · «معرض» يُنزّل} other {«فيديو واحد» يُنزّل فيديو واحدًا (أول فيديو في القائمة) · «قائمة تشغيل» تُنزّل}} {all, select, yes {الكل} no {حتى أول {limit, number}} other {أول العناصر}}",
       "unsaidList": "إنها قائمة: الزر الأول يُنزّل عنصرًا واحدًا · والثاني {does}",
-      "unsaidItem": "فيديو واحد: كلا الزرين يُنزّله",
       "missing": "«تنزيل» يتركه في «بانتظار إجراء» إلى أن يتم اختيار طريقة التعامل معه"
     },
     "card": {

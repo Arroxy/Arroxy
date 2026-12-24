@@ -624,20 +624,16 @@
       "pickFromHint": "Markieren Sie, welche {word, select, tracks {Titel} posts {Beiträge} items {Elemente} other {Videos}} heruntergeladen werden sollen"
     },
     "does": {
-      "item": "Herunterladen: nur dieses",
       "had": "Bereits vorhanden: „Erneut herunterladen“ erstellt eine weitere Kopie",
       "inDownloads": "Bereits in „Downloads“: „Erneut herunterladen“ fügt eine weitere Kopie hinzu",
       "list": "Herunterladen: {does}",
-      "listAll": "alle {total, number}",
       "listFirstOf": "die ersten {kept, number} von {total, number} (alle {total, number} über ▾)",
       "listFirst": "die ersten {kept, number}",
       "listFirstSome": "die ersten {word, select, tracks {Titel} posts {Beiträge} items {Elemente} other {Videos}}",
       "listUpTo": "höchstens die ersten {limit, number}",
-      "listWhole": "die ganze Liste",
       "both": "{word, select, tracks {Dieser Titel: nur dieser} posts {Dieser Beitrag: nur dieser} items {Dieses Element: nur dieses} other {Dieses Video: nur dieses}} · {list}: {does}",
       "unsaid": "Noch unklar, ob es eine Liste ist: {images, select, yes {„Ein Element“ nimmt eines (das erste einer Galerie) · „Eine Galerie“ nimmt} other {„Ein Video“ nimmt eines (das erste einer Liste) · „Eine Playlist“ nimmt}} {all, select, yes {alles} no {höchstens die ersten {limit, number}} other {die ersten}}",
       "unsaidList": "Es ist eine Liste: Die erste Kachel nimmt eines · die zweite {does}",
-      "unsaidItem": "Ein Video: Beide Kacheln laden es herunter",
       "missing": "„Herunterladen“ lässt es unter „Wartet auf Sie“, bis Sie entscheiden, was daraus werden soll"
     },
     "card": {

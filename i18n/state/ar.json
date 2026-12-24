@@ -22556,15 +22556,6 @@
       "review": "ok",
       "back": "Select the tracks, posts, items, or videos to download"
     },
-    "add.does.item": {
-      "hash": "e98d86e845feeab5",
-      "meaning": "0567b8be1c036928",
-      "terms": {
-        "download": "تنزيل"
-      },
-      "review": "ok",
-      "back": "Download this item only"
-    },
     "add.does.had": {
       "hash": "08ca684e6f1368bd",
       "meaning": "a3b14e14eb603686",
@@ -22592,12 +22583,6 @@
       },
       "review": "ok",
       "back": "Download the indicated selection"
-    },
-    "add.does.listAll": {
-      "hash": "14146f07bd1fb277",
-      "meaning": "3e0bf9b3c1755d02",
-      "review": "ok",
-      "back": "All (the stated total)"
     },
     "add.does.listFirstOf": {
       "hash": "74af3928be048df1",
@@ -22630,15 +22615,6 @@
       "meaning": "43e0dca8b44dfb8f",
       "review": "ok",
       "back": "Up to the stated number of entries from the start"
-    },
-    "add.does.listWhole": {
-      "hash": "c81fbc8463aa773f",
-      "meaning": "03f84b1272d1068e",
-      "terms": {
-        "list": "قائمة"
-      },
-      "review": "ok",
-      "back": "The entire list"
     },
     "add.does.both": {
       "hash": "87db2f27dbb8eed1",
@@ -22673,16 +22649,6 @@
       },
       "review": "ok",
       "back": "It is a list. The first button downloads one item, and the second takes the indicated selection."
-    },
-    "add.does.unsaidItem": {
-      "hash": "0ea881200224903d",
-      "meaning": "0db2419909abf2ab",
-      "terms": {
-        "download": "تنزيل",
-        "video": "فيديو"
-      },
-      "review": "ok",
-      "back": "One video. Both buttons download it."
     },
     "add.does.missing": {
       "hash": "840cb0a517e468d3",

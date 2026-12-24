@@ -624,20 +624,16 @@
       "pickFromHint": "Hangi {word, select, tracks {şarkıların} posts {gönderilerin} items {öğelerin} other {videoların}} indirileceğini işaretleyin"
     },
     "does": {
-      "item": "İndir: yalnızca bu",
       "had": "Zaten sizde var: “Yeniden indir” başka bir kopya oluşturur",
       "inDownloads": "Zaten İndirmeler ekranında: “Yeniden indir” bir kopya daha ekler",
       "list": "İndir: {does}",
-      "listAll": "tümü ({total, number})",
       "listFirstOf": "{total, number} içinden ilk {kept, number} (▾ içinde tümü: {total, number})",
       "listFirst": "ilk {kept, number}",
       "listFirstSome": "ilk {word, select, tracks {şarkıları} posts {gönderileri} items {öğeleri} other {videoları}}",
       "listUpTo": "en fazla ilk {limit, number}",
-      "listWhole": "listenin tamamı",
       "both": "Bu {word, select, tracks {şarkı} posts {gönderi} items {öğe} other {video}}: yalnızca bu · {list}: {does}",
       "unsaid": "Liste olup olmadığı henüz bilinmiyor: {images, select, yes {“Tek öğe” bir tane alır (galerinin ilkini) · “Galeri”} other {“Tek video” bir tane alır (listenin ilkini) · “Oynatma listesi”}} {all, select, yes {tümünü alır} no {en fazla ilk {limit, number} tanesini alır} other {ilk olanları alır}}",
       "unsaidList": "Bu bir liste: ilk kutucuk bir tane alır · ikincisi: {does}",
-      "unsaidItem": "Tek video: iki kutucuk da onu indirir",
       "missing": "“İndir”, ne yapılacağını siz seçene kadar bunu “Sizi bekleyenler” içinde bırakır"
     },
     "card": {

@@ -226,10 +226,14 @@ test("The box's link is typed again, its card gone, when the core has no paste f
 
 test("a link typed into the box starts nothing, not even a look-up, until a tile: its Download then looks it up and starts it", async () => {
   const { page, scenario } = await journey(browser, "fresh");
+  const core = await routeCore(page);
   const box = page.getByRole("textbox", { name: "Links to download" });
   await box.fill("http://fixture.test/item/q001");
   // Read without asking its site: its tiles work, and no card waits on a look-up.
-  await expect(page.getByText("Download: this one", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Download", exact: true })).toBeEnabled();
+  await expect
+    .poll(() => core.requests().some((r) => r.startsWith('{"method":"plan"') && r.includes("q001")))
+    .toBe(true);
   await expect(pasteRow(page, "q001")).toHaveCount(0);
   expect(await adds(scenario.data)).toBe(0);
   await page.getByRole("button", { name: "Download", exact: true }).click();

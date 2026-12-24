@@ -25084,15 +25084,6 @@
       "review": "ok",
       "back": "Tick which tracks, posts, items, or videos to download"
     },
-    "add.does.item": {
-      "hash": "e98d86e845feeab5",
-      "meaning": "0567b8be1c036928",
-      "terms": {
-        "download": "İndirme"
-      },
-      "review": "ok",
-      "back": "Download: just this one"
-    },
     "add.does.had": {
       "hash": "08ca684e6f1368bd",
       "meaning": "a3b14e14eb603686",
@@ -25123,12 +25114,6 @@
       "review": "ok",
       "back": "Download: {does}"
     },
-    "add.does.listAll": {
-      "hash": "14146f07bd1fb277",
-      "meaning": "3e0bf9b3c1755d02",
-      "review": "ok",
-      "back": "All of them ({total})"
-    },
     "add.does.listFirstOf": {
       "hash": "74af3928be048df1",
       "meaning": "334e24bc3e54217a",
@@ -25158,15 +25143,6 @@
       "meaning": "43e0dca8b44dfb8f",
       "review": "ok",
       "back": "At most the first {limit}"
-    },
-    "add.does.listWhole": {
-      "hash": "c81fbc8463aa773f",
-      "meaning": "03f84b1272d1068e",
-      "terms": {
-        "list": "Liste"
-      },
-      "review": "ok",
-      "back": "The entire list"
     },
     "add.does.both": {
       "hash": "87db2f27dbb8eed1",
@@ -25202,16 +25178,6 @@
       },
       "review": "ok",
       "back": "It is a list: the first tile takes one · the second: {does}."
-    },
-    "add.does.unsaidItem": {
-      "hash": "0ea881200224903d",
-      "meaning": "0db2419909abf2ab",
-      "terms": {
-        "download": "İndirme",
-        "video": "Video"
-      },
-      "review": "ok",
-      "back": "One video: both tiles download it."
     },
     "add.does.missing": {
       "hash": "840cb0a517e468d3",

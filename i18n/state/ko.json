@@ -25213,15 +25213,6 @@
       "review": "ok",
       "back": "Select the tracks, posts, items, or videos to download"
     },
-    "add.does.item": {
-      "hash": "e98d86e845feeab5",
-      "meaning": "0567b8be1c036928",
-      "terms": {
-        "download": "다운로드"
-      },
-      "review": "ok",
-      "back": "Download this item"
-    },
     "add.does.had": {
       "hash": "08ca684e6f1368bd",
       "meaning": "a3b14e14eb603686",
@@ -25251,12 +25242,6 @@
       },
       "review": "ok",
       "back": "Download the indicated selection"
-    },
-    "add.does.listAll": {
-      "hash": "14146f07bd1fb277",
-      "meaning": "3e0bf9b3c1755d02",
-      "review": "ok",
-      "back": "The whole stated number"
     },
     "add.does.listFirstOf": {
       "hash": "74af3928be048df1",
@@ -25293,15 +25278,6 @@
       "back": "up to {limit} from the beginning",
       "polished": true
     },
-    "add.does.listWhole": {
-      "hash": "c81fbc8463aa773f",
-      "meaning": "03f84b1272d1068e",
-      "terms": {
-        "list": "목록"
-      },
-      "review": "ok",
-      "back": "The whole list"
-    },
     "add.does.both": {
       "hash": "87db2f27dbb8eed1",
       "meaning": "1095aff73d001b4e",
@@ -25337,17 +25313,6 @@
       },
       "review": "ok",
       "back": "It is a list. The first tile takes one, and the second tile takes the indicated selection."
-    },
-    "add.does.unsaidItem": {
-      "hash": "0ea881200224903d",
-      "meaning": "0db2419909abf2ab",
-      "terms": {
-        "download": "다운로드",
-        "video": "동영상"
-      },
-      "review": "ok",
-      "back": "It's one video. Both tiles download this video.",
-      "polished": true
     },
     "add.does.missing": {
       "hash": "840cb0a517e468d3",

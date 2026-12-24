@@ -659,39 +659,22 @@ export function TilesRow({
   );
 }
 
-/** What the filled tile will start, said on the bar under the tiles, never only in a hint. */
-export function DoesLine({ children }: { children: ReactNode }) {
+/**
+ * What pressing Download does that neither the tiles nor the card say, never only in a hint. With
+ * nothing to say it takes no room but stays, since a screen reader may miss a status that comes
+ * with its words.
+ */
+function DoesLine({ children }: { children: ReactNode }) {
   return (
-    <p className="px-1 text-xs text-muted-foreground" role="status">
+    <p className={children ? "px-1 text-xs text-muted-foreground" : "sr-only"} role="status">
       {children}
     </p>
   );
 }
 
-/**
- * The bar's last row: what the filled tile will start (`says`), then the row
- * tiles at its end, on one row where the bar has room, else the words on a
- * line of their own over the tiles, kept while there are none yet. Before any link (`empty`), with nothing to say, the tiles share
- * the width; from the link on they keep their places, whatever is said.
- */
-export function AddFoot({
-  says,
-  empty,
-  children,
-}: {
-  says: ReactNode;
-  empty: boolean;
-  children: ReactNode;
-}) {
-  const wide = empty && !says;
-  return (
-    <div className="flex flex-col gap-x-3 gap-y-1 @2xl/paste:min-h-8 @2xl/paste:flex-row @2xl/paste:items-center">
-      {wide ? null : <div className="min-h-[calc(1rem*var(--words))] min-w-0 flex-1">{says}</div>}
-      <div className={cn("grid min-w-0 gap-2 @sm/paste:grid-cols-2", wide && "flex-1")}>
-        {children}
-      </div>
-    </div>
-  );
+/** The bar's last row: the row tiles, which share its width whatever the box holds. */
+export function AddFoot({ children }: { children: ReactNode }) {
+  return <div className="grid min-w-0 gap-2 @sm/paste:grid-cols-2">{children}</div>;
 }
 
 // What the panel draws of the add work; the rest are its verbs, which act on what is there now.
@@ -910,18 +893,26 @@ function Panel({
 
   // The words of the list, its tile and its how many.
   const theList = x.t("add.bar.theList", { kind: listKind ?? "playlist" });
+  // Whether what Download keeps is the list's first: with fewer than its limit, the profile or the
+  // person leaves some out.
+  const itsFirst = kept !== undefined && kept === limit;
   const keptOf = (n: number | undefined) =>
     total !== undefined && n !== undefined
       ? n >= total
-        ? x.t("add.does.listAll", { total })
-        : x.t("add.does.listFirstOf", { kept: n, total })
+        ? undefined
+        : itsFirst
+          ? x.t("add.does.listFirstOf", { kept: n, total })
+          : x.t("pastePane.door", { all: "no", takes: n, of: total })
       : n !== undefined && kept !== undefined
-        ? x.t("add.does.listFirst", { kept: n })
+        ? itsFirst
+          ? x.t("add.does.listFirst", { kept: n })
+          : x.number(n)
         : limit === "all"
-          ? x.t("add.does.listWhole")
+          ? undefined
           : limit === undefined
             ? x.t("add.does.listFirstSome", { word })
             : x.t("add.does.listUpTo", { limit });
+  // Which part of the list Download takes; none when it takes the whole, which goes unsaid.
   const listClause = keptOf(kept);
   type PausedCode =
     | "answer_paused"
@@ -1022,7 +1013,7 @@ function Panel({
         "list",
       ),
     ];
-    does = x.t("add.does.both", { word, list: theList, does: listClause });
+    does = listClause && x.t("add.does.both", { word, list: theList, does: listClause });
   } else if (kind === "unsaid") {
     const isList = found && isListRow(t);
     const isItem = found && !isList;
@@ -1046,7 +1037,7 @@ function Panel({
           title: isList
             ? total !== undefined && kept !== undefined && kept >= total
               ? x.t("add.bar.allN", { count: total })
-              : kept !== undefined
+              : itsFirst
                 ? x.t("add.bar.firstN", { count: kept })
                 : x.t("add.bar.aList", { images: listKind === "gallery" ? "yes" : "no" })
             : isItem
@@ -1061,9 +1052,9 @@ function Panel({
       ),
     ];
     does = isList
-      ? x.t("add.does.unsaidList", { does: listClause })
+      ? listClause && x.t("add.does.unsaidList", { does: listClause })
       : isItem
-        ? x.t("add.does.unsaidItem")
+        ? null
         : x.t("add.does.unsaid", {
             images: listKind === "gallery" ? "yes" : "no",
             limit: typeof limit === "number" ? limit : 0,
@@ -1084,11 +1075,11 @@ function Panel({
     );
     does =
       kind === "list"
-        ? x.t("add.does.list", { does: listClause })
+        ? listClause && x.t("add.does.list", { does: listClause })
         : kind === "item"
           ? again
             ? x.t(inDownloads ? "add.does.inDownloads" : "add.does.had")
-            : x.t("add.does.item")
+            : null
           : null;
   }
   if (missing) does = x.t("add.does.missing");
@@ -1097,7 +1088,7 @@ function Panel({
   // A link you have gets the card before any press: its title and picture say what you have.
   const typedHad = typedOne?._tag === "verdict" && typedOne.verdict._tag === "had";
   // What the core left out of the last Download: in the paste's pane while it is open, as it
-  // covers the bar on a narrow window, else under the tiles.
+  // covers the bar on a narrow window, else at the bar's foot.
   // When it is about the card's own verdict, one line: the card leaves its own Already in
   // Downloads to this one, whose Add it again repeats the press refused.
   const ownVerdict =
@@ -1164,16 +1155,7 @@ function Panel({
           profile={profileCard}
         />
       )}
-      <AddFoot
-        empty={kind === "none"}
-        says={
-          repeatNote && !paneSays ? (
-            <DoesLine>{repeatNote}</DoesLine>
-          ) : does && !sizing ? (
-            <DoesLine>{does}</DoesLine>
-          ) : null
-        }
-      >
+      <AddFoot>
         {kind === "both" ? (
           <ChooseWhich
             open={which}
@@ -1224,6 +1206,8 @@ function Panel({
       ) : reading && mine ? null : reading ? (
         <ReadingLinks />
       ) : null}
+      {/* Last, so its coming moves no button. */}
+      <DoesLine>{repeatNote && !paneSays ? repeatNote : sizing ? null : does}</DoesLine>
       {notes.profile ? <p className="px-1 text-xs font-medium">{notes.profile}</p> : null}
     </>
   );

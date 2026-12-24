@@ -25064,15 +25064,6 @@
       "back": "Check the tracks, posts, items, or videos you want to download.",
       "polished": true
     },
-    "add.does.item": {
-      "hash": "e98d86e845feeab5",
-      "meaning": "0567b8be1c036928",
-      "terms": {
-        "download": "ダウンロード"
-      },
-      "review": "ok",
-      "back": "Download this one item"
-    },
     "add.does.had": {
       "hash": "08ca684e6f1368bd",
       "meaning": "a3b14e14eb603686",
@@ -25103,12 +25094,6 @@
       },
       "review": "ok",
       "back": "Download the indicated selection"
-    },
-    "add.does.listAll": {
-      "hash": "14146f07bd1fb277",
-      "meaning": "3e0bf9b3c1755d02",
-      "review": "ok",
-      "back": "All (the stated total count)"
     },
     "add.does.listFirstOf": {
       "hash": "74af3928be048df1",
@@ -25142,15 +25127,6 @@
       "review": "ok",
       "back": "up to {limit} entries from the beginning",
       "polished": true
-    },
-    "add.does.listWhole": {
-      "hash": "c81fbc8463aa773f",
-      "meaning": "03f84b1272d1068e",
-      "terms": {
-        "list": "リスト"
-      },
-      "review": "ok",
-      "back": "The entire list"
     },
     "add.does.both": {
       "hash": "87db2f27dbb8eed1",
@@ -25188,17 +25164,6 @@
       "review": "ok",
       "back": "It's a list. One from the first · {does} from the second.",
       "notes": "Give the sentence a polite ending while keeping the two options parallel.",
-      "polished": true
-    },
-    "add.does.unsaidItem": {
-      "hash": "0ea881200224903d",
-      "meaning": "0db2419909abf2ab",
-      "terms": {
-        "download": "ダウンロード",
-        "video": "動画"
-      },
-      "review": "ok",
-      "back": "It's one video. Either tile downloads this video.",
       "polished": true
     },
     "add.does.missing": {

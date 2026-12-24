@@ -84,7 +84,7 @@ test("a tile pressed before its link is looked up is for that link alone: Downlo
   await expect(page.locator("[role=row][data-key]")).toHaveCount(0);
 });
 
-test("a pasted link that names a video and its list shows the video on its card, with the list it is in and that list's size, and two tiles, This video and The playlist, each ▾ holding Add without starting and The playlist's How many too; This video, by keys, downloads the video alone, focus going back to the link box, and The playlist downloads the list", async () => {
+test("a pasted link that names a video and its list shows the video on its card, with the list it is in and that list's size, and two tiles, This video and The playlist, each ▾ holding Add without starting and The playlist's How many too; This video, by keys, downloads the video alone, focus going back to the link box, and The playlist downloads the list; a line says what of the list that takes only where it isn't all of it", async () => {
   const { page, a11y } = await journey(browser, "fresh", { everything: true });
   const box = page.getByRole("textbox", { name: "Links to download" });
   const grid = page.getByRole("grid", { name: "Downloads" });
@@ -92,7 +92,8 @@ test("a pasted link that names a video and its list shows the video on its card,
   // The fixture's playlist holds 5 videos; the pasted one is its second.
   const card = pasteRow(page, "Fixture p002");
   await expect(card).toContainText("In the playlist Fixture playlist · 5 videos");
-  await expect(page.getByText("This video: just this one · The playlist: all 5")).toBeVisible();
+  // The playlist is taken whole, so no line says what of it.
+  await expect(page.getByText(/just this one/)).toHaveCount(0);
   await a11y("a pasted link naming a video and its list");
   await more(page, "This video").click();
   await expect(page.getByRole("dialog").getByRole("button")).toHaveText([/^Add without starting/]);
@@ -126,9 +127,17 @@ test("a pasted link that names a video and its list shows the video on its card,
   await tile(page, "The playlist").click();
   await expect(grid.getByText("Fixture playlist").first()).toBeVisible();
   await expect(card).toHaveCount(0);
+
+  await pasteLinks(page, "http://fixture.test/item/p002?list=big-list");
+  await expect(
+    page.getByText(
+      "This video: just this one · The playlist: the first 100 of 300 (All 300 in its ▾)",
+      { exact: true },
+    ),
+  ).toBeVisible();
 });
 
-test("a pasted channel's How many names it a channel, and under How many 10 the line under the tiles says Download takes all 3, all its site says it has", async () => {
+test("a pasted channel's How many names it a channel, and under How many 10, more than the 3 its site says it has, no line says Download takes a part of it", async () => {
   // Under a profile that takes its videos, which are plain files.
   const { page } = await journey(browser, "fresh", { everything: true });
   await pasteLinks(page, "http://fixture.test/list/channel");
@@ -137,8 +146,8 @@ test("a pasted channel's How many names it a channel, and under How many 10 the 
   await expect(page.getByRole("dialog")).toContainText("How many from this channel");
   await page.keyboard.press("Escape");
   await howMany(page, "10");
-  await expect(page.getByText("Download: all 3", { exact: true })).toBeVisible();
   await expect(tile(page, "Download")).toBeEnabled();
+  await expect(page.getByText(/^Download: /)).toHaveCount(0);
 });
 
 test("Choose first… on a pasted video in a list asks which; Pick from the playlist opens the list's chooser in the side pane with every video ticked, and Download there starts as many as are left ticked", async () => {
@@ -236,7 +245,7 @@ test("Pick from the playlist, on a pasted video in a list, opens the list's pane
   await expect(page.getByText("5 downloads finished.")).toBeVisible();
 });
 
-test("a pasted list whose site says its total says on its card it is looking up the playlist while its later pages are listed, naming that count from its first page on, and its Download doesn't wait for the listing; a 300-entry list's line says Download keeps its first 100 of 300", async () => {
+test("a pasted list whose site says its total says on its card it is looking up the playlist while its later pages are listed, naming that count from its first page on, and its Download doesn't wait for the listing; its line says how many of it the profile takes, and a 300-entry list's that Download keeps its first 100 of 300", async () => {
   const { page, scenario } = await journey(browser, "fresh");
   await pasteLinks(page, "http://fixture.test/list/slow-list");
   // Its first page is in, with its title and its 5; the rest are held.
@@ -251,7 +260,8 @@ test("a pasted list whose site says its total says on its card it is looking up 
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await scenario.pull("release", "slow-list");
-  await expect(page.getByText("Download: all 5", { exact: true })).toBeVisible();
+  // Its videos are plain files, none of which the video profile takes.
+  await expect(page.getByText("Download: 0 of 5", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Clear the pasted links" }).click();
   await pasteLinks(page, "http://fixture.test/list/big-list");

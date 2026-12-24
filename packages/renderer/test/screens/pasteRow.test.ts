@@ -777,7 +777,7 @@ async function tilesStay(
   expect(new Set(tops)).toEqual(new Set([Math.round(at[0]!.y)]));
 }
 
-test("a link that doesn't say whether it is a video or a list gets One video and A playlist, which keep their places and sizes when its look-up answers, only their titles and the line under them changing; at 390 px a song under a video profile keeps its Download in place as its card's note and fix come, with Choose first… and Several links stacked at full height", async () => {
+test("a link that doesn't say whether it is a video or a list gets One video and A playlist, which keep their places and sizes when its look-up answers, only their titles changing, and the line that said so gone once it is one video; at 390 px a song under a video profile keeps its Download in place as its card's note and fix come, with Choose first… and Several links stacked at full height", async () => {
   const { page } = await journey(browser, "fresh", { everything: true });
   const link = "http://open.test/embed/q001";
   // Typed, it is read without asking its site: it doesn't say.
@@ -792,7 +792,7 @@ test("a link that doesn't say whether it is a video or a list gets One video and
     ["Download", "One video: it's not a list"],
     "A page · 1 video",
   );
-  await expect(page.getByText("One video: both tiles download it")).toBeVisible();
+  await expect(page.getByText(/^Not known yet if it's a list/)).toHaveCount(0);
 
   const narrow = await journey(browser, "fresh", { width: 390, height: 844 });
   await tilesStay(

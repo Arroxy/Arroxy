@@ -624,20 +624,16 @@
       "pickFromHint": "Vink aan welke {word, select, tracks {nummers} posts {posts} items {items} other {video's}} je wilt downloaden"
     },
     "does": {
-      "item": "Downloaden: alleen deze",
       "had": "Heb je al: ‘Opnieuw downloaden’ maakt nog een kopie",
       "inDownloads": "Staat al in Downloads: ‘Opnieuw downloaden’ voegt nog een kopie toe",
       "list": "Downloaden: {does}",
-      "listAll": "alle {total, number}",
       "listFirstOf": "de eerste {kept, number} van {total, number} (alle {total, number} via ▾)",
       "listFirst": "de eerste {kept, number}",
       "listFirstSome": "de eerste {word, select, tracks {nummers} posts {posts} items {items} other {video's}}",
       "listUpTo": "maximaal de eerste {limit, number}",
-      "listWhole": "de hele lijst",
       "both": "{word, select, tracks {Dit nummer: alleen dit} posts {Deze post: alleen deze} items {Dit item: alleen dit} other {Deze video: alleen deze}} · {list}: {does}",
       "unsaid": "Nog niet bekend of het een lijst is: {images, select, yes {‘Eén item’ neemt er één (de eerste van een galerij) · ‘Een galerij’ neemt} other {‘Eén video’ neemt er één (de eerste van een lijst) · ‘Een afspeellijst’ neemt}} {all, select, yes {alles} no {maximaal de eerste {limit, number}} other {de eerste}}",
       "unsaidList": "Het is een lijst: de eerste tegel neemt er één · de tweede {does}",
-      "unsaidItem": "Eén video: beide tegels downloaden hem",
       "missing": "‘Downloaden’ laat het bij ‘Wacht op jou’ staan tot je kiest wat je ermee doet"
     },
     "card": {

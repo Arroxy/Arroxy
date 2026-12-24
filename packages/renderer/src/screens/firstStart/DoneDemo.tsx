@@ -28,14 +28,7 @@ import { useReducedMotion } from "@/lib/reducedMotion";
 import { activeProfileOf, downloadHint } from "@/view/profile";
 import { useText } from "@/i18n";
 import { ClipboardList, SlidersHorizontal } from "lucide-react";
-import {
-  AddFoot,
-  AddFrame,
-  DoesLine,
-  LinkField,
-  PasteButton,
-  TilesRow,
-} from "@/screens/queue/PasteBar";
+import { AddFoot, AddFrame, LinkField, PasteButton, TilesRow } from "@/screens/queue/PasteBar";
 import { AddCard } from "@/screens/queue/AddCard";
 import { DownloadTile, RowTile } from "@/screens/queue/AddTiles";
 import { QuickSettings } from "@/screens/queue/QuickSettings";
@@ -298,14 +291,7 @@ export function DoneDemo() {
                       />
                     }
                   />
-                  <AddFoot
-                    empty={shown !== "reading" && shown !== "pasted"}
-                    says={
-                      shown === "reading" || shown === "pasted" ? (
-                        <DoesLine>{x.t("add.does.item")}</DoesLine>
-                      ) : null
-                    }
-                  >
+                  <AddFoot>
                     <RowTile
                       icon={SlidersHorizontal}
                       title={x.t("add.bar.chooseFirst")}
