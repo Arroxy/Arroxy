@@ -1,0 +1,1 @@
+Cancel and Remove work while another program, such as a video player, has a download's unfinished file open, and your other downloads go on the next time Arroxy starts. Once that program closes the file, Arroxy deletes it, at its next start at the latest.

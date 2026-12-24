@@ -105,7 +105,7 @@ import {
   type ThumbnailPick,
 } from "@arroxy/engine/values";
 import type { Dispatcher, Lane, Offered, Reply } from "./dispatcher.ts";
-import { type Files, orOffline } from "./files.ts";
+import { type Files, isOffline, orOffline } from "./files.ts";
 import { type FolderState, folderOffline, type Host, joinRecorded, slotKey } from "./host.ts";
 import { type Change, type Hub, isBehind, itemKeyOf, itemOfKey } from "./hub.ts";
 import { randomId } from "./ids.ts";
@@ -2024,6 +2024,10 @@ const READY_CHUNK = 64;
 // back; at each start it deletes every recorded work folder no task owns.
 // Why: a crash or a cleared history never leaves partial downloads behind,
 // and a paused torrent seeds again from its own copy.
+// One that can't be deleted, as while another program holds a file in it,
+// stays recorded for a later sweep, and nothing fails for it.  Its task,
+// run again, makes its next one under this name and a number
+// (`newWorkFolder`).
 const workPathOf = (folder: string, task: string) => path.join(folder, `.arroxy-${task}`);
 
 export const makeTasks = (
@@ -2294,10 +2298,12 @@ export const makeTasks = (
   // engine may join a name with `/` on Windows, as yt-dlp's subtitles and
   // thumbnails do, so the path is taken apart in the OS's own form.
   const relInWork = (task: string, file: string) => {
-    const own = path.normalize(file);
-    const marker = `${path.sep}.arroxy-${task}${path.sep}`;
-    const i = own.lastIndexOf(marker);
-    return i < 0 ? undefined : own.slice(i + marker.length);
+    const name = path.basename(workPathOf("", task));
+    const dirs = path.normalize(file).split(path.sep);
+    const i = dirs.findLastIndex(
+      (d, n) => n < dirs.length - 1 && (d === name || d.startsWith(`${name}-`)),
+    );
+    return i < 0 ? undefined : dirs.slice(i + 1).join(path.sep);
   };
   const inWork = (task: string, file: string) => {
     const rel = relInWork(task, file);
@@ -5042,8 +5048,8 @@ export const makeTasks = (
       // keeps what its steps started with: what it made.
       const carries = state === "failed" && (yield* holdsFiles(id));
       // What it holds goes before the end is committed, so no one reads the
-      // task ended with its work folder still there; the sweep after drops
-      // the record, or keeps it while the drive doesn't answer.
+      // task ended with its work folder still there, unless it can't go now;
+      // the sweep after drops the record, or keeps it with the folder.
       if (!carries) {
         const going = yield* workFolderOf(id);
         if (going !== undefined) yield* workFolders.withPermits(1)(emptyWorkFolder(going));
@@ -5131,51 +5137,76 @@ export const makeTasks = (
   const workFolders = Semaphore.makeUnsafe(1);
   type WorkKey = Pick<WorkFolder, "volume" | "path" | "made_by">;
   const sweepWorkFolder = (wf: WorkKey) => workFolders.withPermits(1)(sweepWhileHeld(wf));
-  // Deletes a work folder no task owns, and its record, unless its drive is
-  // offline: the record then stays, and the folder goes at the next sweep,
-  // at the next start, after a delivery lands or before its path is reused
-  // (`workPathOf`), never on the drive's return, which keeps no watch going
-  // for it.  Its caller holds `workFolders`.
+  // Deletes a work folder no task owns, and its record, unless it can't go
+  // now (`emptyWorkFolder`): the record then stays, and the folder goes at
+  // the next sweep, at the next start, after a delivery lands or before its
+  // path is reused (`workPathOf`), never on a drive's return, which keeps no
+  // watch going for it.  Whether no such folder is left there.  Its caller
+  // holds `workFolders`.
   const sweepWhileHeld = (wf: WorkKey) =>
     Effect.gen(function* () {
       const owner = yield* sql<{ task: string | null }>`
         SELECT task FROM tasks_work_folders WHERE volume = ${wf.volume} AND path = ${wf.path}`;
-      if (owner[0] === undefined || owner[0].task !== null) return;
-      if (!(yield* emptyWorkFolder(wf))) return;
+      if (owner[0] === undefined || owner[0].task !== null) return true;
+      if (!(yield* emptyWorkFolder(wf))) return false;
       yield* sql`DELETE FROM tasks_work_folders
         WHERE volume = ${wf.volume} AND path = ${wf.path} AND task IS NULL`;
+      return true;
     });
   // Deletes a work folder, its record kept, unless its volume isn't mounted
-  // or is offline, or Library still moves files out of it (the delivery of
-  // the task that made it), which it goes once they land.  Whether it is
-  // gone.  Its caller holds `workFolders`.
+  // or is offline, Library still moves files out of it (the delivery of
+  // the task that made it), which it goes once they land, or the system
+  // refuses (`removed`).  Whether it is gone.  Its caller holds
+  // `workFolders`.
   const emptyWorkFolder = (wf: WorkKey) =>
     Effect.gen(function* () {
       const at = yield* workAt(wf);
       if (at._tag === "offline") return false;
       if (yield* library.delivering(wf.made_by)) return false;
-      return yield* orOffline(Effect.as(files.remove(at.path), true), false);
+      return yield* removed(at.path);
     });
+  // Deletes something of a work folder's.  Whether it is gone: false on a
+  // drive that doesn't answer, or when the system refuses, as Windows does
+  // while another program holds a file open, and then its record must stay
+  // too.  Never a failure: what is left over stops no task and no start.
+  const removed = (p: string) =>
+    files.remove(p).pipe(
+      Effect.as(true),
+      Effect.catch((e) =>
+        isOffline(e)
+          ? Effect.succeed(false)
+          : Effect.as(Effect.logWarning("a work folder's files can't be deleted yet", e), false),
+      ),
+    );
   const sweepUnowned = Effect.gen(function* () {
     for (const w of yield* sql<WorkKey>`
       SELECT volume, path, made_by FROM tasks_work_folders WHERE task IS NULL`)
       yield* sweepWorkFolder(w);
   });
-  // Records a new work folder for a task, made on a drive that is there
-  // now: one an earlier attempt left at the same path while the drive was
-  // away goes first.  A drive that doesn't answer answers its folder's
-  // offline hold, the work folder recorded all the same: each step's gate
-  // makes it again (`workFolderHeld`).
-  const newWorkFolder = (task: string, wf: string, folder: string, libraryType: string) =>
+  // Records a new work folder for a task, in `where`, made on a drive that
+  // is there now, and answers its path: one an earlier attempt left at the
+  // same path goes first, and where it can't, the new one takes the next
+  // number, so no file left in it is ever taken for one this attempt
+  // fetched.  A drive that doesn't answer answers its folder's offline
+  // hold, the work folder recorded all the same: each step's gate makes it
+  // again (`workFolderHeld`).
+  const newWorkFolder = (task: string, where: string, folder: string, libraryType: string) =>
     Effect.gen(function* () {
-      const v = yield* env.volumeOf(wf);
-      yield* sweepWhileHeld({ volume: v.key, path: v.within, made_by: task });
+      const first = workPathOf(where, task);
+      let wf = first;
+      let v = yield* env.volumeOf(wf);
+      for (let n = 2; ; n++) {
+        if (yield* sweepWhileHeld({ volume: v.key, path: v.within, made_by: task })) break;
+        if (!(yield* orOffline(files.exists(wf), true))) break;
+        wf = `${first}-${n}`;
+        v = yield* env.volumeOf(wf);
+      }
       const made = yield* orOffline(Effect.as(files.mkdir(wf), true), false);
       yield* sql`INSERT INTO tasks_work_folders (volume, path, task, made_by, folder, library_type)
         VALUES (${v.key}, ${v.within}, ${task}, ${task}, ${folder}, ${libraryType})
         ON CONFLICT (volume, path) DO UPDATE SET task = excluded.task, made_by = excluded.made_by,
           folder = excluded.folder, library_type = excluded.library_type`;
-      if (made) return undefined;
+      if (made) return { _tag: "go", work: wf } as const;
       return { _tag: "hold", hold: folderOffline(folder, yield* now) } as const;
     }).pipe(workFolders.withPermits(1));
 
@@ -5767,12 +5798,10 @@ export const makeTasks = (
       for (const c of carried)
         if (c.format !== null && picked.has(c.format))
           yield* sql`UPDATE tasks_files SET epoch = ${t.epoch} WHERE task = ${t.id} AND path = ${c.path}`;
-        // On a drive that doesn't answer or isn't mounted, it and its record
-        // stay for the next restart to settle.
-        else if (
-          at?._tag === "mounted" &&
-          (yield* orOffline(Effect.as(files.remove(path.join(at.path, c.path)), true), false))
-        )
+        // On a drive that doesn't answer or isn't mounted, or while the
+        // system refuses, it and its record stay for the next restart to
+        // settle.
+        else if (at?._tag === "mounted" && (yield* removed(path.join(at.path, c.path))))
           yield* sql`DELETE FROM tasks_files WHERE task = ${t.id} AND path = ${c.path}`;
       if (!(yield* holdsFiles(t.id))) {
         yield* dropWorkFolder(t.id);
@@ -6248,7 +6277,17 @@ export const makeTasks = (
           // Gone before its record, so a crash between never leaves it in
           // the folder unrecorded, where a downloader would take it as
           // fetched; on a drive that doesn't answer, the pass waits for it.
-          if (!(yield* orOffline(Effect.as(files.remove(e.path), true), false)))
+          // One the system refuses to delete can't be fetched again.
+          const gone = yield* orOffline(
+            Effect.catchIf(
+              Effect.as(files.remove(e.path), true),
+              (x) => !isOffline(x),
+              () => Effect.succeed(undefined),
+            ),
+            false,
+          );
+          if (gone === undefined) return yield* end(t.id, "failed", e.failure);
+          if (!gone)
             return yield* readyHeld(t, step, folderOffline(path.dirname(e.path), yield* now));
           yield* sql.withTransaction(
             Effect.andThen(
@@ -6779,9 +6818,7 @@ export const makeTasks = (
         yield* advanceU(t.id);
         return { _tag: "ended" } as const;
       }
-      const work = workPathOf(g.where, t.id);
-      const held = yield* newWorkFolder(t.id, work, target.folder, target.libraryType);
-      return held ?? ({ _tag: "go", work } as const);
+      return yield* newWorkFolder(t.id, g.where, target.folder, target.libraryType);
     });
 
   // `begin` before each step that makes the main output, so a resumed pass
@@ -6914,12 +6951,12 @@ export const makeTasks = (
             yield* dropWorkFolder(t.id);
           }
           if (wf === undefined || elsewhere) {
-            const held = yield* newWorkFolder(t.id, workPathOf(dir, t.id), dir, libraryType);
-            if (held !== undefined) {
+            const made = yield* newWorkFolder(t.id, dir, dir, libraryType);
+            if (made._tag === "hold") {
               // Kept, it would tie the task to this result's folder, though
               // by the next gate the task may download a file of its own.
               yield* dropWorkFolder(t.id);
-              if (!elsewhere) return held;
+              if (!elsewhere) return made;
               // What the steps started with goes with the folder it was for
               // ("Started values", above).  This very step was withdrawn
               // above, and its hold with it: it is readied again, and held
@@ -6964,9 +7001,9 @@ export const makeTasks = (
         if (g._tag === "hold") return g;
         folder = g.work;
       } else {
-        folder = workPathOf(begun.where, t.id);
-        const made = yield* newWorkFolder(t.id, folder, begun.folder, libraryType);
-        if (made !== undefined) return made;
+        const made = yield* newWorkFolder(t.id, begun.where, begun.folder, libraryType);
+        if (made._tag === "hold") return made;
+        folder = made.work;
       }
       yield* recordStarted(t.id, "begin", w.plan);
       return { _tag: "go", work: folder } as const;
@@ -6985,14 +7022,7 @@ export const makeTasks = (
       }
       const wf = yield* workFolderOf(t.id);
       if (wf !== undefined) return yield* workFolderGate(wf);
-      const folder = workPathOf(dir, t.id);
-      const held = yield* newWorkFolder(
-        t.id,
-        folder,
-        dir,
-        t.wf_type ?? t.library_type ?? "general",
-      );
-      return held ?? ({ _tag: "go", work: folder } as const);
+      return yield* newWorkFolder(t.id, dir, dir, t.wf_type ?? t.library_type ?? "general");
     });
 
   // The file an action reads, checked now (Library's `check` runs first):
@@ -10012,8 +10042,8 @@ export const makeTasks = (
         yield* dropWorkFolder(id);
       } else {
         // A pass's output goes with its record; one that is a fetched file
-        // as it was stays as that file.  On a drive that doesn't answer it
-        // and its record stay, so the folder never holds a file no record
+        // as it was stays as that file.  One that can't go now (`removed`)
+        // stays with its record, so the folder never holds a file no record
         // names.
         // A volume that isn't mounted keeps its records too.
         const kept: Array<string> = [];
@@ -10023,10 +10053,7 @@ export const makeTasks = (
           SELECT path FROM tasks_files f WHERE task = ${id} AND step <> 'fetch'
             AND NOT EXISTS (SELECT 1 FROM tasks_files g
               WHERE g.task = f.task AND g.step = 'fetch' AND g.path = f.path)`)
-          if (
-            at?._tag !== "mounted" ||
-            !(yield* orOffline(Effect.as(files.remove(path.join(at.path, r.path)), true), false))
-          )
+          if (at?._tag !== "mounted" || !(yield* removed(path.join(at.path, r.path))))
             kept.push(r.path);
         yield* sql`DELETE FROM tasks_files WHERE task = ${id} AND (step <> 'fetch' OR complete = 0)
           AND path NOT IN (SELECT value FROM json_each(${JSON.stringify(kept)}))`;

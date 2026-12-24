@@ -993,6 +993,9 @@ const setup = Effect.gen(function* () {
   // `Offline`, as Host's guard answers.
   const offline = new Set<string>();
   const quiet = new Set<string>();
+  // Files another program holds open: Tasks can't delete them, nor a folder
+  // with one in it, as on Windows.
+  const inUse = new Set<string>();
   // Folders the user must pick again: each reads as one Host fails.
   const broken = new Set<string>();
   const under = (set: Set<string>, p: string) =>
@@ -1081,6 +1084,12 @@ const setup = Effect.gen(function* () {
         }),
         plain.exists(p),
       ),
+    remove: (p: string) =>
+      [...inUse].some((f) => under(new Set([p]), f))
+        ? Effect.fail(
+            Object.assign(new Error(`EBUSY: resource busy, rm '${p}'`), { code: "EBUSY" }),
+          )
+        : plain.remove(p),
     mkdir: (dir: string, mode?: number) =>
       under(quiet, dir)
         ? Effect.fail(new Offline({ path: dir }))
@@ -1690,6 +1699,7 @@ const setup = Effect.gen(function* () {
     drive,
     offline,
     quiet,
+    inUse,
     slowFolder,
     broken,
     afterFreshAt,
@@ -13685,6 +13695,66 @@ it.effect.each(["cancel", "remove"] as const)(
       const later = yield* h.add({ choices: { folder } });
       yield* h.probe(combined("18", 360));
       expect((yield* Queue.take(h.fetches)).step.task).toBe(later.id);
+    }),
+);
+
+// Bug: a work folder with a file another program held open failed whatever
+// deleted it: Cancel, and each start for as long as the file was held, so
+// no download went on.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each(["its drive didn't answer", "the file was in use"] as const)(
+  "a start goes on with the downloads though a download cancelled while %s has a file in use in its work folder, and a start once it is let go deletes the folder",
+  (left) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const { id } = yield* h.add({ choices: { folder } });
+      yield* h.probe(separate);
+      const { work } = yield* Queue.take(h.fetches);
+      const file = path.join(work, "part");
+      fs.writeFileSync(file, "x");
+      if (left === "the file was in use") h.inUse.add(file);
+      else h.quiet.add(folder);
+      // Whatever Cancel itself answers, the start is what is tested here.
+      yield* Effect.exit(h.write(id, { want: "cancelled" }));
+      h.quiet.clear();
+      h.inUse.add(file);
+      const other = yield* h.add({ inputs: [{ _tag: "link", url: "https://fake.test/two" }] });
+      // Its fetch holds, so the start finds none running.
+      h.fetchHolds.next = toolHold;
+      yield* h.probe(separate, "fake", "two");
+      yield* h.until(other.id, (r) => r["state"]["wait"]?.["_tag"] === "held");
+      yield* h.restart;
+      expect((yield* Queue.take(h.fetches)).step.task).toBe(other.id);
+      expect((yield* h.record(id))?.["state"]["_tag"]).toBe("cancelled");
+      expect(workFoldersIn(folder)).toEqual([path.basename(work)]);
+      h.inUse.clear();
+      yield* h.restart;
+      expect(workFoldersIn(folder)).toEqual([]);
+    }),
+);
+it.effect(
+  "Cancel ends a download whose work folder has a file in use, and its Retry fetches into a new folder, without what the old one holds",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const { id } = yield* h.add({ choices: { folder } });
+      yield* h.probe(separate);
+      const f = yield* Queue.take(h.fetches);
+      const file = path.join(f.work, "part");
+      fs.writeFileSync(file, "x");
+      h.inUse.add(file);
+      yield* h.write(id, { want: "cancelled" });
+      expect(yield* h.ending(id)).toBe("cancelled");
+      yield* h.write(id, { retry: true });
+      yield* h.probe(separate);
+      const again = yield* Queue.take(h.fetches);
+      expect(fs.readdirSync(again.work)).toEqual([]);
+      yield* h.fetched(again);
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      expect(tree(folder)).toHaveLength(1);
+      expect(workFoldersIn(folder)).toEqual([path.basename(f.work)]);
     }),
 );
 
