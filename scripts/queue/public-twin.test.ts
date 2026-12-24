@@ -184,9 +184,9 @@ describe("a stack's twin for GitHub", () => {
     expect(r.twin(last, r.main, last, [...reviewed, { ...child, on: docs }, d])).toEqual({
       refused: "feat/c changes code unreviewed",
     });
-    // Whose commits begin where isn't on record: its parent's review may be all there is.
+    // Whose commits begin where isn't on record: the review among them is its parent's.
     expect(r.twin(last, r.main, last, [...reviewed, child, d])).toEqual({
-      refused: expect.stringContaining("doesn't say which branches"),
+      refused: "feat/c changes code unreviewed",
     });
     expect(r.twin(docs, r.main, docs, [])).toEqual({
       refused: expect.stringContaining("doesn't say which branches"),
@@ -223,6 +223,37 @@ describe("a stack's twin for GitHub", () => {
         { branch: "feat/c", base: r.next, after: "feat/b", on: anew, vetted: child },
       ]),
     ).toEqual({ refused: "feat/c has joined again since, on another commit" });
+  });
+
+  // The queue then records no commit of the parent.
+  it("takes a branch built beside the parent it waits behind when it is reviewed itself, and refuses it for a parent that isn't", () => {
+    const r = repo();
+    const on = (start: string) => r.git("checkout", "-q", "--detach", start);
+    const beside = { branch: "feat/c", base: r.next, after: "feat/b" };
+    const judged = (parent: string, child: string) => {
+      on(parent);
+      r.git("cherry-pick", `${r.next}..${child}`);
+      const stack = r.git("rev-parse", "HEAD");
+      return r.twin(stack, r.main, stack, [
+        { branch: "feat/b", base: r.next, vetted: parent },
+        { ...beside, vetted: child },
+      ]);
+    };
+    const parent = r.commit("b.ts", "b\n", "feat: b");
+    on(r.next);
+    const unreviewedParent = r.bare("b.ts", "b\n", "feat: b");
+    on(r.next);
+    const unreviewed = r.bare("c.ts", "c\n", "feat: c");
+    on(r.next);
+    r.bare("c.ts", "c\n", "feat: c");
+    r.commit("d.ts", "d\n", "feat: d");
+    const reviewed = r.bare("d.test.ts", "d\n", "test: d");
+
+    expect(judged(parent, reviewed)).toMatchObject({ commits: 4 });
+    expect(judged(parent, unreviewed)).toEqual({ refused: "feat/c changes code unreviewed" });
+    expect(judged(unreviewedParent, reviewed)).toEqual({
+      refused: "feat/b changes code unreviewed",
+    });
   });
 
   it("is refused once one of its branches has left the queue without landing", () => {

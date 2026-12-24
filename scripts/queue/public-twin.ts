@@ -49,6 +49,24 @@ const messageOf = (cwd: string, sha: string): string => {
 const people = (cwd: string, revs: string): ReadonlySet<string> =>
   new Set(lines(git(["log", "--format=%an <%ae>%n%cn <%ce>", revs], cwd)));
 
+/** The files that differ between the two commits, a moved one under both its names. */
+const changed = (cwd: string, from: string, to: string): ReadonlyArray<string> =>
+  diffNames([from, to], cwd).flatMap((n) => [n.path, ...(n.from === undefined ? [] : [n.from])]);
+
+/**
+ * The commit after which `e`'s own review is looked for, when it waits behind
+ * a parent and names no commit of it: built beside the parent, or on one made
+ * anew since, whose commits and review are then among its own.  Those come
+ * before what `e` added, so its last commit that changes code, or a later one,
+ * must carry the review.  As for any branch, a reviewed commit copied from
+ * elsewhere onto its end counts as its own.
+ */
+const reviewFrom = (cwd: string, e: Pick<Entry, "base" | "vetted">): string => {
+  const commits = lines(git(["rev-list", `${e.base}..${e.vetted}`], cwd));
+  const last = commits.find((c) => !changed(cwd, `${c}^`, c).every(docsOrTest));
+  return last === undefined ? e.base : `${last}^`;
+};
+
 /**
  * Why the branches `stack` was built of keep it off GitHub, if they do.  Each
  * is judged by its commits as it joined, as `pnpm land` judged it: replayed
@@ -61,20 +79,19 @@ const unfit = (cwd: string, stack: string, record: Stack["record"]): string | un
   if (ids.length === 0) return unknown;
   for (const id of ids) {
     const e = record.entries.find((x) => x.id === id);
+    if (e === undefined) return unknown;
     // Behind a parent, its own commits start at the one it joined on.
-    const from = e?.after === undefined ? e?.base : e.on;
-    if (e === undefined || from === undefined) return unknown;
+    const from = e.after === undefined ? e.base : (e.on ?? reviewFrom(cwd, e));
     if (e.outcome !== undefined && e.outcome.kind !== "landed")
       return `${e.branch} left the queue without landing`;
     // Joined again on a rewritten parent, it keeps the old commit until this
     // stack is through, whose range from the new one takes in the old parent's.
     if (!gitOk(["merge-base", "--is-ancestor", from, e.vetted], cwd))
       return `${e.branch} has joined again since, on another commit`;
-    const paths = diffNames([from, e.vetted], cwd).flatMap((n) => [
-      n.path,
-      ...(n.from === undefined ? [] : [n.from]),
-    ]);
-    if (reviewTrailers(cwd, from, e.vetted).length === 0 && !paths.every(docsOrTest))
+    if (
+      reviewTrailers(cwd, from, e.vetted).length === 0 &&
+      !changed(cwd, from, e.vetted).every(docsOrTest)
+    )
       return `${e.branch} changes code unreviewed`;
   }
   return undefined;
