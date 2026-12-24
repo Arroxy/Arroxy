@@ -123,10 +123,11 @@ jobs:
         working-directory: src
         run: bash scripts/ci-node.sh
       # The image's rustup with a pinned toolchain and Windows' standard
-      # library, so a build of one commit always makes the same module, and
-      # Ubuntu's MinGW; the crates Cargo.lock names are fetched first, since
-      # the build is offline.  A failure here leaves no module on the draft,
-      # which the Windows build's own step then names.
+      # library, and a pinned MinGW, so a build of one commit always uses the
+      # same compilers; the crates Cargo.lock names are fetched first, since the
+      # build is offline.  MinGW's script is this run's own copy, since a
+      # commit older than it has none.  A failure here leaves no module on the
+      # draft, which the Windows build's own step then names.
       - name: build
         continue-on-error: true
         working-directory: src
@@ -136,8 +137,9 @@ jobs:
           RUSTUP_TOOLCHAIN: "1.99.1"
         run: |
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target x86_64-pc-windows-gnu
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends gcc-mingw-w64-x86-64
+          git fetch -q --depth 1 origin "$GITHUB_SHA"
+          git show FETCH_HEAD:scripts/ci-mingw.sh >"$RUNNER_TEMP/ci-mingw.sh"
+          bash "$RUNNER_TEMP/ci-mingw.sh"
           (cd packages/shell/native && cargo fetch --locked)
           mkdir "$RUNNER_TEMP/session"
           node packages/shell/native/build.ts "$RUNNER_TEMP/session/session.node"
