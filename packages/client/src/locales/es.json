@@ -245,6 +245,7 @@
     "members_only": "{site} solo muestra esto a los miembros del canal",
     "tool_blocked": "Algo en este equipo elimina {tool} de {path}",
     "tool_changed": "Algo en este equipo sigue modificando {tool} en {path}",
+    "tool_refused": "{windows, select, true {Windows no permite ejecutar {tool}. Es posible que Control Inteligente de Aplicaciones o un antivirus lo esté bloqueando} other {Este equipo no permite ejecutar {tool}}}",
     "tool_check_failed": "{tool} sigue llegando dañado",
     "no_tool_for_platform": "{tool} no tiene versión para este equipo",
     "not_live": "Este canal no está en vivo ahora",
@@ -1145,6 +1146,7 @@
         "chapters": "secciones marcas de tiempo timestamps"
       },
       "extras": {
+        "subtitles": "subs srt cc captions letra letras lyrics lrc",
         "thumbnail": "portada carátula imagen foto thumbnail",
         "description": "texto info información txt",
         "transcript": "texto voz transcribir pasar a texto"

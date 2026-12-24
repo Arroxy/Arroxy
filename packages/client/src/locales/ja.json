@@ -245,6 +245,7 @@
     "members_only": "{site}では、これはチャンネルのメンバーにのみ表示されます",
     "tool_blocked": "このコンピューター上の何かが{path}から{tool}を削除しています",
     "tool_changed": "このコンピューター上の何かが{path}内の{tool}を繰り返し変更しています",
+    "tool_refused": "{windows, select, true {Windowsが{tool}の実行を拒否しています。スマート アプリ コントロールまたはウイルス対策ソフトがブロックしている可能性があります} other {このコンピューターが{tool}の実行を拒否しています}}",
     "tool_check_failed": "{tool} をダウンロードするたびにファイルが破損しています",
     "no_tool_for_platform": "{tool}にはこのコンピューター用のビルドがありません",
     "not_live": "このチャンネルは現在ライブ配信していません",
@@ -1145,6 +1146,7 @@
         "chapters": "チャプター 目次 タイムスタンプ 区切り"
       },
       "extras": {
+        "subtitles": "キャプション srt vtt 字幕ファイル 歌詞 lyrics lrc",
         "thumbnail": "サムネ カバー 画像 表紙",
         "description": "概要欄 テキスト 情報 説明文",
         "transcript": "テキスト 書き起こし 文字化 音声認識 スピーチ"

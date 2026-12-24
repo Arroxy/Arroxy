@@ -245,6 +245,7 @@
     "members_only": "{site} bunu yalnızca kanalın üyelerine gösteriyor",
     "tool_blocked": "Bu bilgisayardaki bir şey {tool} aracını {path} konumundan kaldırıyor",
     "tool_changed": "Bu bilgisayardaki bir şey {path} konumundaki {tool} aracını sürekli değiştiriyor",
+    "tool_refused": "{windows, select, true {Windows, {tool} aracının çalıştırılmasına izin vermiyor. Akıllı Uygulama Denetimi veya bir virüsten koruma programı engelliyor olabilir} other {Bu bilgisayar {tool} aracının çalıştırılmasına izin vermiyor}}",
     "tool_check_failed": "{tool} sürekli hasarlı geliyor",
     "no_tool_for_platform": "{tool} aracının bu bilgisayar için bir sürümü yok",
     "not_live": "Bu kanal şu anda canlı yayında değil",
@@ -1145,6 +1146,7 @@
         "chapters": "kısımlar zaman damgası"
       },
       "extras": {
+        "subtitles": "alt yazı srt şarkı sözleri sözü lyrics lrc",
         "thumbnail": "kapak fotoğrafı görsel thumbnail",
         "description": "metin yazı bilgi",
         "transcript": "metin konuşma yazıya dök deşifre"

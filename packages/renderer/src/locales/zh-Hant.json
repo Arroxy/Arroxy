@@ -1259,6 +1259,7 @@
     },
     "trash": {
       "title": "{count, plural, other {要將 # 項下載的檔案移到垃圾桶嗎？}}",
+      "counting": "要將這些下載的檔案移到垃圾桶嗎？",
       "body": "這些下載會保留在清單中。"
     },
     "forGood": {

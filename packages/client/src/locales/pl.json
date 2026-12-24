@@ -245,6 +245,7 @@
     "members_only": "{site} pokazuje to tylko członkom kanału",
     "tool_blocked": "Coś na tym komputerze usuwa {tool} z {path}",
     "tool_changed": "Coś na tym komputerze ciągle zmienia {tool} w {path}",
+    "tool_refused": "{windows, select, true {Windows nie pozwala uruchomić {tool}. Może to blokować Inteligentna kontrola aplikacji lub program antywirusowy} other {Ten komputer nie pozwala uruchomić {tool}}}",
     "tool_check_failed": "Narzędzie {tool} ciągle pobiera się w uszkodzonej postaci",
     "no_tool_for_platform": "Brak wersji {tool} dla tego komputera",
     "not_live": "Ten kanał nie nadaje teraz na żywo",
@@ -1145,6 +1146,7 @@
         "chapters": "sekcje znaczniki czasu timestampy"
       },
       "extras": {
+        "subtitles": "suby srt tekst piosenki teksty piosenek słowa lyrics lrc",
         "thumbnail": "okładka obrazek zdjęcie",
         "description": "tekst informacje info",
         "transcript": "tekst mowa transkrypt rozpoznawanie"

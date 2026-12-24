@@ -245,6 +245,7 @@
     "members_only": "{site} 只向頻道會員顯示此內容",
     "tool_blocked": "這台電腦上的某個程式會從 {path} 移除 {tool}",
     "tool_changed": "這台電腦上的某個程式不斷變更 {path} 中的 {tool}",
+    "tool_refused": "{windows, select, true {Windows 拒絕執行 {tool}。可能是智慧型應用程式控制或防毒軟體封鎖了它} other {這台電腦拒絕執行 {tool}}}",
     "tool_check_failed": "下載的 {tool} 每次都損毀",
     "no_tool_for_platform": "{tool} 沒有適用於這台電腦的版本",
     "not_live": "這個頻道目前沒有直播",
@@ -1145,6 +1146,7 @@
         "chapters": "分段 時間戳 時間軸 目錄"
       },
       "extras": {
+        "subtitles": "外掛字幕 字幕檔 srt vtt cc 歌詞 歌詞檔 動態歌詞 lrc",
         "thumbnail": "封面 封面圖 圖片 預覽圖",
         "description": "文字 資訊 描述 資訊欄 影片介紹",
         "transcript": "文字 語音轉文字 逐字稿 文字稿 聽打 語音辨識"

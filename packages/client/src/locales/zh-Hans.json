@@ -245,6 +245,7 @@
     "members_only": "{site} 仅向该频道的会员显示此内容",
     "tool_blocked": "这台电脑上的某个程序会从 {path} 中删除 {tool}",
     "tool_changed": "这台电脑上的某个程序不断修改 {path} 中的 {tool}",
+    "tool_refused": "{windows, select, true {Windows 拒绝运行 {tool}。可能是智能应用控制或杀毒软件阻止了它} other {这台电脑拒绝运行 {tool}}}",
     "tool_check_failed": "{tool} 每次下载到的都是损坏的文件",
     "no_tool_for_platform": "{tool} 没有适用于这台电脑的版本",
     "not_live": "此频道当前没有直播",
@@ -1145,6 +1146,7 @@
         "chapters": "分段 时间戳 时间点 目录"
       },
       "extras": {
+        "subtitles": "外挂字幕 字幕文件 srt vtt cc 歌词 歌词文件 lrc",
         "thumbnail": "封面 封面图 图片 预览图",
         "description": "文字 信息 描述 视频介绍 文案",
         "transcript": "文字 语音转文字 文字稿 逐字稿 听写 语音识别"

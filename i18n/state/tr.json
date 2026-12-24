@@ -12385,10 +12385,10 @@
       "back": "parts, timestamp"
     },
     "value.ChoiceAlso.extras.subtitles": {
-      "hash": "c527f01f80a35909",
-      "meaning": "f72885d82cbc3f97",
+      "hash": "3498cf9e2863bf97",
+      "meaning": "1dc7383be69fd78e",
       "review": "ok",
-      "back": "subtitles, srt"
+      "back": "subtitles, srt, song lyrics, lyrics or words (singular), lyrics, lrc"
     },
     "value.ChoiceAlso.extras.thumbnail": {
       "hash": "9cbf1b4d02e0f7e1",
@@ -13333,6 +13333,17 @@
       "meaning": "a417c9c0a3ce380f",
       "review": "ok",
       "back": "{identity, select, signed_in {While logged in, {engine} could only get a preview from the site {site}.} other {While logged out, {engine} could only get a preview from the site {site}.}}"
+    },
+    "failure.tool_refused": {
+      "hash": "de6af9c8441d846c",
+      "meaning": "404036e739dd0ae5",
+      "terms": {
+        "app": "Uygulama",
+        "computer": "Bilgisayar"
+      },
+      "review": "ok",
+      "back": "Windows: Windows does not allow the tool to run. Smart App Control or an antivirus program may be blocking it. Other systems: This computer does not allow the tool to run.",
+      "polished": true
     }
   },
   "renderer": {
@@ -27972,6 +27983,15 @@
       "meaning": "f0ea7e7ae2fa2700",
       "review": "ok",
       "back": "It was cancelled"
+    },
+    "confirm.trash.counting": {
+      "hash": "dee5a3800f7e44b5",
+      "meaning": "b3c5a5e151bd422a",
+      "terms": {
+        "download": "İndirme"
+      },
+      "review": "ok",
+      "back": "Should the files for these downloads be moved to the trash?"
     }
   },
   "core": {

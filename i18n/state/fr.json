@@ -12707,10 +12707,10 @@
       "back": "sections timestamping timestamps timing"
     },
     "value.ChoiceAlso.extras.subtitles": {
-      "hash": "c527f01f80a35909",
-      "meaning": "f72885d82cbc3f97",
+      "hash": "3498cf9e2863bf97",
+      "meaning": "1dc7383be69fd78e",
       "review": "ok",
-      "back": "subs srt subtitles"
+      "back": "subs, srt, subtitles (abbreviation), song lyrics, lyrics, lrc"
     },
     "value.ChoiceAlso.extras.thumbnail": {
       "hash": "9cbf1b4d02e0f7e1",
@@ -13528,6 +13528,16 @@
       "review": "ok",
       "back": "Signed in: {site} gave {engine} only an excerpt. Not signed in: {site} gave {engine} only an excerpt.",
       "refused": "read as a different meaning: The unsigned branch says the attempt was made without an account, which can imply the user has no account. (read back as: {identity, select, signed_in {With your account: {engine} got only an excerpt from {site}.} other {Without an account: {engine}  / The second branch says there was no account, while the English only says the attempt was made without signing in. (read back as: {identity, select, signed_in {With your account: {engine} received only an excerpt from {site}.} other {Without an accoun"
+    },
+    "failure.tool_refused": {
+      "hash": "de6af9c8441d846c",
+      "meaning": "404036e739dd0ae5",
+      "terms": {
+        "app": "application",
+        "computer": "ordinateur"
+      },
+      "review": "ok",
+      "back": "On Windows: Windows refuses to run {tool}. Smart App Control or an antivirus program may be blocking it. Otherwise: This computer refuses to run {tool}."
     }
   },
   "renderer": {
@@ -28569,6 +28579,17 @@
       "meaning": "f0ea7e7ae2fa2700",
       "review": "ok",
       "back": "Cancelled"
+    },
+    "confirm.trash.counting": {
+      "hash": "dee5a3800f7e44b5",
+      "meaning": "b3c5a5e151bd422a",
+      "terms": {
+        "download": "téléchargement"
+      },
+      "review": "ok",
+      "back": "Put the files associated with these downloads in the trash?",
+      "notes": "Use a nonbreaking space before the question mark.",
+      "polished": true
     }
   },
   "core": {

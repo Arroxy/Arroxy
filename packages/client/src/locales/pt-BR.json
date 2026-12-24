@@ -245,6 +245,7 @@
     "members_only": "{site} só mostra isto para membros do canal",
     "tool_blocked": "Algo neste computador remove {tool} de {path}",
     "tool_changed": "Algo neste computador continua alterando {tool} em {path}",
+    "tool_refused": "{windows, select, true {O Windows não permite executar {tool}. O Controle Inteligente de Aplicativos ou um antivírus pode estar bloqueando} other {Este computador não permite executar {tool}}}",
     "tool_check_failed": "{tool} continua chegando corrompido",
     "no_tool_for_platform": "{tool} não tem versão para este computador",
     "not_live": "Este canal não está ao vivo agora",
@@ -1145,6 +1146,7 @@
         "chapters": "seções minutagem marcações timestamps"
       },
       "extras": {
+        "subtitles": "legendado srt cc letra letras lyrics lrc",
         "thumbnail": "capa thumb thumbnail imagem foto",
         "description": "texto info informações txt",
         "transcript": "texto fala voz transcrever"

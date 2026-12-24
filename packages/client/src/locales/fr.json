@@ -245,6 +245,7 @@
     "members_only": "{site} ne montre ceci qu'aux membres de la chaîne",
     "tool_blocked": "Un logiciel de cet ordinateur supprime {tool} de {path}",
     "tool_changed": "Un logiciel de cet ordinateur modifie sans cesse {tool} dans {path}",
+    "tool_refused": "{windows, select, true {Windows refuse d’exécuter {tool}. Smart App Control ou un antivirus le bloque peut-être} other {Cet ordinateur refuse d’exécuter {tool}}}",
     "tool_check_failed": "{tool} arrive endommagé à chaque fois",
     "no_tool_for_platform": "{tool} n'existe pas pour cet ordinateur",
     "not_live": "Cette chaîne n’est pas en direct en ce moment",
@@ -1145,6 +1146,7 @@
         "chapters": "sections horodatage timestamps minutage"
       },
       "extras": {
+        "subtitles": "subs srt st paroles lyrics lrc",
         "thumbnail": "vignette cover image aperçu thumbnail",
         "description": "texte infos descriptif",
         "transcript": "texte parole retranscription transcrire"

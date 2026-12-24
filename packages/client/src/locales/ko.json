@@ -245,6 +245,7 @@
     "members_only": "{site}에서는 이 항목을 채널 멤버에게만 표시합니다",
     "tool_blocked": "이 컴퓨터의 어떤 프로그램이 {path}에서 {tool} 파일을 제거합니다",
     "tool_changed": "이 컴퓨터의 어떤 프로그램이 {path}의 {tool} 파일을 계속 변경합니다",
+    "tool_refused": "{windows, select, true {Windows에서 {tool} 실행을 거부합니다. 스마트 앱 컨트롤이나 바이러스 백신 프로그램이 차단하고 있을 수 있습니다} other {이 컴퓨터에서 {tool} 실행을 거부합니다}}",
     "tool_check_failed": "{tool} 다운로드 파일이 매번 손상된 상태입니다",
     "no_tool_for_platform": "이 컴퓨터용 {tool} 빌드가 없습니다",
     "not_live": "지금 이 채널에는 라이브 스트림이 없습니다",
@@ -1145,6 +1146,7 @@
         "chapters": "구간 타임스탬프 목차"
       },
       "extras": {
+        "subtitles": "srt cc 캡션 따로 가사 노래가사 싱크가사 lrc",
         "thumbnail": "섬네일 커버 표지 이미지 사진",
         "description": "설명란 더보기 텍스트 정보 txt",
         "transcript": "텍스트 받아쓰기 음성인식 대본 녹취"

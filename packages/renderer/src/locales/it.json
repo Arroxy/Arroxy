@@ -1259,6 +1259,7 @@
     },
     "trash": {
       "title": "{count, plural, one {Spostare i file di questo download nel cestino?} many {Spostare i file di # di download nel cestino?} other {Spostare i file di # download nel cestino?}}",
+      "counting": "Spostare i file di questi download nel cestino?",
       "body": "I download restano nell'elenco."
     },
     "forGood": {

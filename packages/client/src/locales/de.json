@@ -245,6 +245,7 @@
     "members_only": "{site} zeigt dies nur Mitgliedern des Kanals",
     "tool_blocked": "Etwas auf diesem Computer entfernt {tool} aus {path}",
     "tool_changed": "Etwas auf diesem Computer ändert {tool} in {path} ständig",
+    "tool_refused": "{windows, select, true {Windows lässt {tool} nicht starten. Möglicherweise wird es von Smart App Control oder einem Antivirenprogramm blockiert} other {Dieser Computer lässt {tool} nicht starten}}",
     "tool_check_failed": "{tool} kommt immer wieder beschädigt an",
     "no_tool_for_platform": "Für diesen Computer gibt es keinen Build von {tool}",
     "not_live": "Dieser Kanal ist gerade nicht live",
@@ -1145,6 +1146,7 @@
         "chapters": "abschnitte zeitstempel sprungmarken timestamps"
       },
       "extras": {
+        "subtitles": "subs srt ut captions lyrics songtext liedtext lrc",
         "thumbnail": "cover bild thumbnail thumb",
         "description": "text info infos videobeschreibung",
         "transcript": "text mitschrift abschrift sprache transkription"

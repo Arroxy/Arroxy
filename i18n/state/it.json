@@ -13017,10 +13017,10 @@
       "back": "sections timestamp timing"
     },
     "value.ChoiceAlso.extras.subtitles": {
-      "hash": "c527f01f80a35909",
-      "meaning": "f72885d82cbc3f97",
+      "hash": "3498cf9e2863bf97",
+      "meaning": "1dc7383be69fd78e",
       "review": "ok",
-      "back": "sub subs srt"
+      "back": "sub, subs, srt, song lyrics (singular and plural forms), lyrics, lrc"
     },
     "value.ChoiceAlso.extras.thumbnail": {
       "hash": "9cbf1b4d02e0f7e1",
@@ -13840,6 +13840,16 @@
       "review": "ok",
       "back": "{identity, select, signed_in {With sign-in completed, {engine} received only a preview from {site}.} other {Without having signed in, {engine} received only a preview from {site}.}}",
       "notes": "Shorten the status phrases to «Dopo l'accesso» and «Senza accesso» for a more concise activity log."
+    },
+    "failure.tool_refused": {
+      "hash": "de6af9c8441d846c",
+      "meaning": "404036e739dd0ae5",
+      "terms": {
+        "app": "app",
+        "computer": "computer"
+      },
+      "review": "ok",
+      "back": "On Windows: Windows does not allow {tool} to run. It may be blocked by Smart App Control or an antivirus program. Otherwise: This computer does not allow {tool} to run."
     }
   },
   "renderer": {
@@ -28573,6 +28583,15 @@
       "meaning": "f0ea7e7ae2fa2700",
       "review": "ok",
       "back": "Cancelled"
+    },
+    "confirm.trash.counting": {
+      "hash": "dee5a3800f7e44b5",
+      "meaning": "b3c5a5e151bd422a",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "Move these downloads’ files to the trash?"
     }
   },
   "core": {

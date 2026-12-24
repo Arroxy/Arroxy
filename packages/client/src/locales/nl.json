@@ -245,6 +245,7 @@
     "members_only": "{site} toont dit alleen aan leden van het kanaal",
     "tool_blocked": "Iets op deze computer verwijdert {tool} uit {path}",
     "tool_changed": "Iets op deze computer wijzigt steeds {tool} in {path}",
+    "tool_refused": "{windows, select, true {Windows weigert {tool} uit te voeren. Mogelijk blokkeert Smart App Control of een antivirusprogramma het} other {Deze computer weigert {tool} uit te voeren}}",
     "tool_check_failed": "{tool} komt steeds beschadigd aan",
     "no_tool_for_platform": "{tool} heeft geen versie voor deze computer",
     "not_live": "Dit kanaal is nu niet live",
@@ -1145,6 +1146,7 @@
         "chapters": "secties tijdstempels timestamps"
       },
       "extras": {
+        "subtitles": "ondertitels subs srt captions lyrics songtekst liedtekst lrc",
         "thumbnail": "thumbnail cover plaatje afbeelding voorbeeld",
         "description": "tekst info omschrijving",
         "transcript": "tekst spraak uitschrijven transcriptie"

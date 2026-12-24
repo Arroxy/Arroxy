@@ -245,6 +245,7 @@
     "members_only": "{site} mostra questo contenuto solo ai membri del canale",
     "tool_blocked": "Qualcosa su questo computer rimuove {tool} da {path}",
     "tool_changed": "Qualcosa su questo computer continua a modificare {tool} in {path}",
+    "tool_refused": "{windows, select, true {Windows non consente di eseguire {tool}. Potrebbe essere bloccato da Controllo intelligente delle app o da un antivirus} other {Questo computer non consente di eseguire {tool}}}",
     "tool_check_failed": "{tool} continua ad arrivare danneggiato",
     "no_tool_for_platform": "Non esiste una versione di {tool} per questo computer",
     "not_live": "Questo canale non è in diretta al momento",
@@ -1145,6 +1146,7 @@
         "chapters": "sezioni timestamp minutaggio"
       },
       "extras": {
+        "subtitles": "sub subs srt testo canzone testi canzoni lyrics lrc",
         "thumbnail": "copertina cover immagine anteprima thumbnail",
         "description": "testo info informazioni",
         "transcript": "testo parlato trascrivere sbobinare"

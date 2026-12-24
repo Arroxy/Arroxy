@@ -245,6 +245,7 @@
     "members_only": "لا يعرض {site} هذا إلا لأعضاء القناة",
     "tool_blocked": "هناك شيء على هذا الكمبيوتر يزيل {tool} من {path}",
     "tool_changed": "هناك شيء على هذا الكمبيوتر يغيّر {tool} في {path} باستمرار",
+    "tool_refused": "{windows, select, true {يرفض Windows تشغيل {tool}. ربما يحظره التحكم الذكي في التطبيقات أو برنامج مكافحة فيروسات} other {يرفض هذا الكمبيوتر تشغيل {tool}}}",
     "tool_check_failed": "يصل {tool} تالفًا في كل مرة",
     "no_tool_for_platform": "لا يتوفر إصدار من {tool} لهذا الكمبيوتر",
     "not_live": "لا يوجد بث مباشر على هذه القناة الآن",
@@ -1145,6 +1146,7 @@
         "chapters": "أقسام توقيت طوابع زمنية"
       },
       "extras": {
+        "subtitles": "سبتايتل ترجمات srt cc كلمات الأغاني الأغنية lyrics lrc",
         "thumbnail": "غلاف بوستر ثمبنيل صورة",
         "description": "نص معلومات txt",
         "transcript": "تفريغ نصي كلام كتابة تحويل الصوت إلى نص"

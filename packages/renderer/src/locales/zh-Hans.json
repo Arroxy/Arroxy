@@ -1259,6 +1259,7 @@
     },
     "trash": {
       "title": "{count, plural, other {将 # 项下载的文件移到回收站？}}",
+      "counting": "将这些下载的文件移到回收站？",
       "body": "这些下载会保留在列表中。"
     },
     "forGood": {

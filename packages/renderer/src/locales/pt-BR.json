@@ -1259,6 +1259,7 @@
     },
     "trash": {
       "title": "{count, plural, =1 {Mover os arquivos deste download para a lixeira?} one {Mover os arquivos de # downloads para a lixeira?} many {Mover os arquivos de # de downloads para a lixeira?} other {Mover os arquivos de # downloads para a lixeira?}}",
+      "counting": "Mover os arquivos destes downloads para a lixeira?",
       "body": "Os downloads continuam na lista."
     },
     "forGood": {
