@@ -2634,11 +2634,12 @@ export const makeFront = (deps: {
       // until the modules have taken what it wrote, as a settings write's;
       // the route and the sign-in source move only with their groups.
       const ticks = (g: string) => ticked === "everything" || ticked.groups.includes(g);
-      // Settings announces each write as its own savepoint ends, which here
-      // is inside Host's transaction, before the answer commits: a watcher
-      // reading on its own snapshot then still sees the values before, and
-      // hears nothing more.  So each record the import may write is
-      // announced again once the answer has landed.
+      // Settings announces what the import writes.  A record that follows
+      // the answer itself, as a device's first start, which moves on with
+      // it, or another record's change, as how many devices a profile has,
+      // isn't written, so each that may is announced once the answer has
+      // landed.  Without it, a window whose answer writes no setting, as
+      // Start fresh, stays on the import's step.
       const announced = Effect.gen(function* () {
         const changes: ReadonlyArray<Change> = [
           ...everyDefaults,

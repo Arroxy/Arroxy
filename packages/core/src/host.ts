@@ -1301,7 +1301,7 @@ export const makeHost = (
   const oldLookNotices = Effect.gen(function* () {
     const t = yield* toldNow;
     const look = Option.getOrUndefined(t.upgrade)?.look;
-    if (options.oldLook === undefined || look === undefined) return [];
+    if (options.oldLook === undefined || (look !== "given" && look !== "offered")) return [];
     const { id: device, wears } = yield* options.oldLook.device;
     if (!tellsLook(look, wears)) return [];
     return [

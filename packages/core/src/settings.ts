@@ -2302,7 +2302,9 @@ export const makeSettings = (
   });
   // One batch in one transaction, items in order, each seeing the ones
   // before it; an atomic batch with an item read at a stale revision is
-  // rolled back and refused whole.  Events go out once it commits.  A
+  // rolled back and refused whole.  Events go out once it commits, or, inside
+  // another owner's transaction, once that one does: told sooner, a window
+  // reads the values before and hears nothing more.  A
   // profile's or group's record offers Move up and Move down beside its
   // neighbours, so a batch that moves, adds, hides or regroups one tells of
   // each other whose neighbours it changed.
@@ -2334,7 +2336,7 @@ export const makeSettings = (
       return { _tag: "done", results } as const;
     }).pipe(
       sql.withTransaction,
-      Effect.tap(() => Effect.forEach(changes, (c) => hub.publish(c), { discard: true })),
+      Effect.tap(() => sql.afterCommit(Effect.asVoid(hub.publishAll(changes)))),
       // A site's own key, once saved, ends the shared key's spent allowances.
       Effect.tap(() =>
         Effect.forEach(
