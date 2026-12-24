@@ -11,7 +11,7 @@ import { formatBytes } from "@arroxy/client/bytes";
 import { soundTilesOf, unusualSound } from "@arroxy/client/formats";
 import { lengthText, lengthTyped } from "@arroxy/client/length";
 import { linksFoundIn, typedLink } from "@arroxy/client/links";
-import { actsUnder } from "@arroxy/client/question";
+import { actsUnder, wholeOver } from "@arroxy/client/question";
 import type { SchemaView } from "@arroxy/client/schema";
 import { answerSlot, type Fill, listedEntries, slotNeeding } from "@arroxy/client/slots";
 import { type Coded, codeKey } from "@arroxy/client/text";
@@ -1043,7 +1043,8 @@ export const sendAnswer = (action: Obj, fills: ReadonlyArray<Fill>, yes: boolean
   });
 
 // Asks one task's question in the terminal, prompt by prompt (an empty line
-// keeps what is preselected), skipping one the picks before it leave acting
+// keeps what is preselected, but a part left empty at both ends is the whole
+// item), skipping one the picks before it leave acting
 // on nothing, and sends the answer the core composed.
 const askInTerminal = (task: Obj) =>
   Effect.gen(function* () {
@@ -1086,11 +1087,14 @@ const askInTerminal = (task: Obj) =>
         // A part is two times a person can say; both empty is the whole.
         const from = yield* askTime(promptName(p, w), "from");
         const to = yield* askTime(promptName(p, w), "to");
-        if (from !== undefined || to !== undefined) {
-          const value = {
-            ...(from === undefined ? {} : { from }),
-            ...(to === undefined ? {} : { to }),
-          };
+        const value =
+          from === undefined && to === undefined
+            ? wholeOver(p["preselected"])
+            : {
+                ...(from === undefined ? {} : { from }),
+                ...(to === undefined ? {} : { to }),
+              };
+        if (value !== undefined) {
           picked.set("section.range", value);
           fills.push({ at, value });
         }

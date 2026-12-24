@@ -3,6 +3,8 @@
 // core writes them from its own rule (planner.ts, `actsWhileOf`) and never
 // evaluates them, so every client reads them here, the same way.
 
+import { takesNone } from "@arroxy/contract/choices";
+
 type Condition = { readonly choice: string; readonly values?: ReadonlyArray<unknown> };
 // A prompt as a client holds it, a decoded record's or plain JSON.
 interface PromptLike {
@@ -18,7 +20,8 @@ interface PromptLike {
  * of its terms, each met when all its conditions are.  A condition on a
  * choice `prompts` asks reads that choice as `picked(choice)` gives it, the
  * client's pick so far, else as its prompt preselects it, `null` when
- * neither; `values` compared as JSON, and absent meaning any but `null`.
+ * neither, and `none` on a choice that takes it as `null`, since both are no
+ * value; `values` compared as JSON, and absent meaning any but `null`.
  * A condition on a choice the question doesn't ask is met.
  */
 export const actsUnder = (
@@ -31,12 +34,22 @@ export const actsUnder = (
   const met = (c: Condition) => {
     const asked = prompts.find((x) => x._tag === "choice" && x.choice === c.choice);
     if (asked === undefined) return true;
-    const v = (picked(c.choice) ?? { value: asked.preselected }).value ?? null;
+    const answered = (picked(c.choice) ?? { value: asked.preselected }).value ?? null;
+    const v = answered === "none" && takesNone(c.choice) ? null : answered;
     if (c.values === undefined) return v !== null;
     return c.values.some((x) => JSON.stringify(x) === JSON.stringify(v));
   };
   return terms.some((t) => t.every(met));
 };
+
+/**
+ * What a question answers for the whole item, given the part the layers
+ * beneath the answer give: no answer where they give none, else `none`, the
+ * part turned off, since no answer gives theirs, as a clip's stretch, which
+ * Arroxy picks for a clip's link beneath every layer.
+ */
+export const wholeOver = (beneath: unknown): "none" | undefined =>
+  beneath == null ? undefined : "none";
 
 /**
  * Whether `choice`, which the question doesn't ask, acts under the draft:

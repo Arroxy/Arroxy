@@ -1,6 +1,7 @@
-// Three interactive adds waiting on their questions, where the part to
+// Four interactive adds waiting on their questions, where the part to
 // download is asked: a talk of 42:17 with no chapters; a video whose site
-// gives no length; and a course of 3:22:50 in 19 chapters, pasted with a
+// gives no length; a clip, whose link names 1:30 to 1:45 of a 12:00 stream;
+// and a course of 3:22:50 in 19 chapters, pasted with a
 // start in its link (`t=232`, 3:52, as a video site's share link carries
 // one), the one the window opens on.
 
@@ -10,7 +11,7 @@ import { type Scenario, waitsOn } from "../build.ts";
 
 export const partPicker: Scenario = {
   about:
-    "three videos waiting on their questions, to pick a part of: one with chapters and a start in its link, one with a length alone, one with neither",
+    "four videos waiting on their questions, to pick a part of: one with chapters and a start in its link, one with a length alone, one with neither, and a clip of one",
   shows: { details: 1 },
   build: (ctx) =>
     Effect.gen(function* () {
@@ -18,6 +19,7 @@ export const partPicker: Scenario = {
       for (const url of [
         fixture.link("talk"),
         fixture.link("nolength"),
+        fixture.link("clip"),
         `${fixture.link("course")}?t=232`,
       ]) {
         const added = yield* ctx.call("add", {

@@ -222,6 +222,31 @@ describe("the form's answer", () => {
     ]);
   });
 
+  // A clip's link gives its stretch as the part, which no answer keeps.
+  it("takes the whole video of a clip for a start of 0 with no end, and its own part for both left empty", () => {
+    const clip = { ...prompts[2]!, preselected: { from: 90_000, to: 105_000 } };
+    const r = roundOf(
+      {
+        ...question,
+        prompts: [clip],
+        answer: { ...question.answer, slots: [{ ...slots[2]!, prompt: 0 }] },
+      },
+      [],
+      "A clip",
+      [],
+      [],
+    );
+    if (!("form" in r)) throw new Error("no form");
+    const { fields } = r.form;
+    const value = (from: string, to: string) =>
+      readForm(fields, { p0_from: from, p0_to: to }).fills.map((f) => f.value);
+    expect(value("0", "")).toEqual(["none"]);
+    expect(value("", "")).toEqual([]);
+    expect(value("0", "1:00")).toEqual([{ from: 0, to: 60_000 }]);
+    // An end that is no time is asked again, and says nothing of the whole.
+    expect(value("0", "soon")).not.toContain("none");
+  });
+
   it("keeps the entries ticked: all but the unticked under a preselection that takes the rest, that preselection less the unticked and with the ticked it left out when a how many caps it, none when none is ticked", () => {
     const entriesOf = (p4: unknown) => readForm(form.fields, { p4 }).fills;
     expect(entriesOf(["e1", "e3"])).toEqual([

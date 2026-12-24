@@ -1,16 +1,17 @@
 // "Part to download" in a download's question, on a real core, for the
-// `part-picker` scenario's three videos: the course, 3:22:50 in 19
+// `part-picker` scenario's four videos: the course, 3:22:50 in 19
 // chapters, the first "Introduction" and the rest numbered 01 to 18 in
 // their titles (02 "Levels & Sub Levels" from 37:19, 04 from 1:02:01 to
 // 1:25:53, 05 "Nanite" from 1:25:53 to 1:30:54), pasted with `?t=232`;
-// the talk, 42:17 with no chapters; and a video whose site gives no length.
+// the talk, 42:17 with no chapters; a video whose site gives no length;
+// and a clip, whose link names 1:30 to 1:45 of a 12:00 stream.
 // "Recorded" is the task's own layer after Download.
-// Shows: choices, details.
+// Shows: choices, details, queue.
 import type { Browser, Locator, Page } from "playwright";
 import { Effect } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
-import { journey, openDetails, routeCore } from "./journey.ts";
+import { journey, openDetails, pasteLinks, pasteRow, routeCore } from "./journey.ts";
 import { expect, launch } from "./window.ts";
 
 let browser: Browser;
@@ -23,6 +24,7 @@ const titles = {
   course: "Unreal Engine 5 for Beginners: full course",
   talk: "A talk with no chapters",
   nolength: "A video whose length its site doesn't say",
+  clip: "A clip of a stream",
 } as const;
 type Which = keyof typeof titles;
 
@@ -313,6 +315,52 @@ test("Whole video instead clears the part and its cut together and closes to the
   const choices = await recorded(scenario.data, "course");
   expect(choices["section.range"]).toBe("accepted");
   expect(choices["cut"]).toBe("accepted");
+});
+
+test("a clip opens on its stretch, and the whole video, typed or by Whole video instead, turns the part off, so Download records it off and the cut as the layers give it", async () => {
+  const { page, scenario } = await journey(browser, "part-picker");
+  const sent = plansSent(page);
+  await page.reload();
+  const { details, part } = await partOf(page, "clip");
+  await expect(summaryOf(part)).toHaveText(
+    /^Part · 1:30 to 1:45 · 0:15 of 12:00 · about \S+ [kMG]B$/,
+  );
+  await startField(part).fill("0:00");
+  await startField(part).blur();
+  await endField(part).fill("12:00");
+  await endField(part).blur();
+  await expect(summaryOf(part)).toHaveText("Whole video · 12:00");
+  await expect.poll(() => sent.at(-1)).toBe('"none"');
+  await startField(part).fill("1:00");
+  await startField(part).blur();
+  await expect(summaryOf(part)).toHaveText(/^Part · 1:00 to 12:00 · /);
+  await part.getByRole("button", { name: "Whole video instead" }).click();
+  await expect(part).toContainText("Whole video · 12:00");
+  await download(details);
+  const choices = await recorded(scenario.data, "clip");
+  expect(choices["section.range"]).toBe("none");
+  expect(choices["cut"]).toBe("accepted");
+});
+
+// A paste's saved answer can't turn a part off, so its pane never says the
+// whole video is what comes.
+test("a clip in a paste of several keeps its stretch: its pane offers no whole video, and times typed out to the whole leave the stretch as the part", async () => {
+  const { page } = await journey(browser, "fresh");
+  await pasteLinks(page, "http://fixture.test/item/clip\nhttp://fixture.test/item/q002");
+  const row = pasteRow(page, titles.clip);
+  await expect(row).toContainText("Looked up, ready to download");
+  await row.getByRole("button", { name: /^Choose.*A clip of a stream/ }).click();
+  const part = page.getByRole("region", { name: /^Part to download/ });
+  await expect(summaryOf(part)).toHaveText(/^Part · 1:30 to 1:45 · 0:15 of 12:00/);
+  await expect(part.getByRole("button", { name: "Whole video instead" })).toHaveCount(0);
+  await startField(part).fill("0:00");
+  await startField(part).blur();
+  await expect(summaryOf(part)).toHaveText(/^Part · 0:00 to 1:45 · /);
+  await endField(part).fill("12:00");
+  await endField(part).blur();
+  await expect(summaryOf(part)).toHaveText(/^Part · 1:30 to 1:45 · 0:15 of 12:00/);
+  await expect(startField(part)).toHaveValue("1:30");
+  await expect(endField(part)).toHaveValue("1:45");
 });
 
 test("the link's start, as the core reads it, is offered and never applied; Use as start takes the part from there to the end", async () => {

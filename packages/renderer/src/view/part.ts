@@ -57,6 +57,10 @@ export const spanOf = (r: Range | undefined, length: number | undefined): Span |
 export const isWhole = (p: Span | undefined, length: number | undefined) =>
   p === undefined || (p.from <= 0 && (p.to === OPEN || p.to === length));
 
+/** The part a `section.range` value names: none for `none`, which is the whole item. */
+export const partIn = (v: unknown): Range | undefined =>
+  v == null || v === "none" ? undefined : (v as Range);
+
 /**
  * What the core is sent for a span: nothing for the whole item; a start
  * only above 0 and no end at the length, so a part to the end stays to the

@@ -2615,8 +2615,9 @@ const resolveAll = (layers: Layers, offer: Offer | undefined, known: Known): Pla
       : reasonOf(g, type);
   // The stretch an offer names (`Offer.section`, a clip's) is Arroxy's
   // pick for the part, beneath every layer a person sets, where the shipped
-  // value stands, so clearing the part gives the whole item; while that
-  // stretch is the part, it is cut exactly.
+  // value stands: `none` over it gives the whole item, and unsetting a
+  // person's part gives the stretch again. While that stretch is the part,
+  // it is cut exactly.
   const offered = offer?.section;
   // A part a person set, or none, over it; the stretch a started step read
   // stays Arroxy's.

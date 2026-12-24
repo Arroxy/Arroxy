@@ -7898,6 +7898,20 @@ it("shows under a prompt the answers it acts under, and in a terminal asks it on
       },
     },
   ]);
+  // A clip's link gives its stretch as the part: both times left empty are
+  // the whole video, as the prompts say, so the part is turned off, and how
+  // cuts are made isn't asked.
+  const clip = [
+    { ...prompts[0]!, preselected: { from: 90_000, to: 105_000 } },
+    ...prompts.slice(3),
+  ];
+  expect(
+    await answeredInTerminal(choicesAsked(clip), [
+      [next, ""],
+      [next, ""],
+      ["Folder: ", ""],
+    ]),
+  ).toEqual([{ choices: { "section.range": "none", cut: "accepted", folder: "accepted" } }]);
 });
 
 it("a question that asks the part says how long the item runs, where its link starts and each chapter with the part's flags that take it, or that only times can be typed", async () => {

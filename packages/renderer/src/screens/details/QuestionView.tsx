@@ -26,6 +26,8 @@ import { fromAnswer } from "@/view/ticks";
 import { inDownloadsOf } from "@/view/again";
 import { useActionText } from "@/view/action";
 import { useGo } from "@/view/nav";
+import { wholeOver } from "@arroxy/client/question";
+import { partIn } from "@/view/part";
 import { VerdictNote } from "@/screens/queue/PasteRow";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -548,7 +550,12 @@ export function QuestionView({
   // plan, like a waiting one, holds nothing: the core judges at Accept.
   const sectionAt = choiceAt("section.range");
   const cutAt = choiceAt("cut");
-  const partPicked = sectionAt >= 0 && picks[sectionAt]?.value != null;
+  const partGiven = partIn((q.prompts[sectionAt] as ChoicePrompt | undefined)?.preselected);
+  // The part the answer holds: the pick, else the one given, as a clip's stretch, which a
+  // paste's saved answer can't turn off.
+  const partNow =
+    partIn(picks[sectionAt]?.value) ?? (save || !picks[sectionAt] ? partGiven : undefined);
+  const partPicked = partNow !== undefined;
   const ofNow = draftWait.waiting || planFailed ? undefined : drafted;
   const partRefused = partPicked
     ? (ofNow?.choices as Readonly<Record<string, { refused?: Coded }>> | undefined)?.[
@@ -1083,7 +1090,7 @@ export function QuestionView({
                 key={i}
                 name={x.t(codeKey("value", "ChoiceKey.section.range"))}
                 offer={q.offer}
-                current={((picks[i] ? picks[i].value : p.preselected) ?? undefined) as never}
+                current={partNow}
                 typed={picks[i]?.state as never}
                 cut={
                   cutAt >= 0 && q.prompts[cutAt]?._tag === "choice"
@@ -1098,16 +1105,25 @@ export function QuestionView({
                 }
                 refused={partRefused}
                 size={partPicked ? ofNow?.size : undefined}
-                onPick={set(i)}
-                // The part and its cut in one write: two would each start from the same picks.
-                onWhole={() =>
-                  setPicks(
-                    Object.assign([...picks], {
-                      [i]: undefined,
-                      ...(cutAt >= 0 ? { [cutAt]: undefined } : {}),
-                    }),
+                // A paste's saved answer can't turn a part off, so there a clip's stays.
+                stays={save ? partGiven : undefined}
+                onPick={(a) =>
+                  set(i)(
+                    a.value === undefined && !a.blocked && !save
+                      ? { ...a, value: wholeOver(p.preselected) }
+                      : a,
                   )
                 }
+                // The part and its cut in one write: two would each start from the same picks.
+                onWhole={() => {
+                  const whole = wholeOver(p.preselected);
+                  setPicks(
+                    Object.assign([...picks], {
+                      [i]: whole === undefined ? undefined : { value: whole },
+                      ...(cutAt >= 0 ? { [cutAt]: undefined } : {}),
+                    }),
+                  );
+                }}
               />
             ) : p.choice === "subtitles.tracks" ? (
               // Inside the formats picker where the question asks the formats too.

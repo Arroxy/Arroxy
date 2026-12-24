@@ -9,7 +9,7 @@
 // list past `ENTRIES_LIMIT`, doesn't fit, and the question stays the
 // agent's.
 
-import { actsUnder } from "@arroxy/client/question";
+import { actsUnder, wholeOver } from "@arroxy/client/question";
 import { lengthText, lengthTyped } from "@arroxy/client/length";
 import { answerSlot, type Fill, type SlotAt } from "@arroxy/client/slots";
 import { codeKey, type Coded, skipText, text } from "@arroxy/client/text";
@@ -42,6 +42,8 @@ export type Field =
       readonly name: string;
       readonly at: SlotAt;
       readonly choice: string;
+      /** What the whole item is answered with, where no answer gives a clip's part. */
+      readonly over?: "none";
       /** The end an earlier form read, when only the other is asked again. */
       readonly given?: { readonly [end: string]: number };
     }
@@ -175,12 +177,20 @@ const fieldsOf = (
     const choice = typeof p["choice"] === "string" ? p["choice"] : undefined;
     if (p["_tag"] === "choice" && p["options"] === undefined) {
       // A part of the item: its start and end, each a time a person types.
-      fields.push({ kind: "range", name, at, choice: choice! });
+      const over = wholeOver(p["preselected"]);
+      const clips = over === undefined ? "" : ", 0 with no end for the whole video";
+      fields.push({
+        kind: "range",
+        name,
+        at,
+        choice: choice!,
+        ...(over === undefined ? {} : { over }),
+      });
       for (const end of ["from", "to"] as const)
         properties[`${name}_${end}`] = {
           type: "string",
           title: `${title}: ${end === "from" ? "start" : "end"}`,
-          description: "A time such as 1:30; empty for the item's own",
+          description: `A time such as 1:30; empty for the item's own${end === "from" ? clips : ""}`,
         };
       continue;
     }
@@ -369,8 +379,12 @@ export const readForm = (
         else if (read.value !== undefined) ends[end] = read.value;
       }
       if (Object.keys(ends).length > 0) {
-        fills.push({ at: f.at, value: ends });
-        picks.push([f.choice, ends]);
+        // An end that reads as no time leaves the part unsaid: the ask again takes the rest.
+        const unread = bad.includes(`${f.name}_from`) || bad.includes(`${f.name}_to`);
+        const whole =
+          !unread && ends["from"] === 0 && ends["to"] === undefined ? f.over : undefined;
+        fills.push({ at: f.at, value: whole ?? ends });
+        picks.push([f.choice, whole ?? ends]);
       }
       continue;
     }

@@ -66,7 +66,8 @@ const shown = (i: number) => ({
 // Videos to pick a part of: a course of 3:22:50 in 19 chapters, as a video
 // site lists a long one, the first unnumbered and the rest numbered in
 // their titles (modeled on a real course's description); a talk of 42:17
-// with no chapters; and a video whose site gives no length.
+// with no chapters; a video whose site gives no length; and a clip, 1:30 to
+// 1:45 of a 12:00 stream, as a video site's clip link names its stretch.
 const clock = (t: string) =>
   t
     .split(":")
@@ -110,6 +111,12 @@ const partItems = (): ReadonlyArray<fixture.Item> => [
   },
   { ...fixture.video("talk"), title: "A talk with no chapters", duration: clock("42:17") },
   { ...fixture.video("nolength"), title: "A video whose length its site doesn't say" },
+  {
+    ...fixture.video("clip"),
+    title: "A clip of a stream",
+    duration: clock("12:00"),
+    clip: { start: 90, end: 105 },
+  },
 ];
 
 // What the README's screenshots show (scenarios/readme.ts): plain titles and

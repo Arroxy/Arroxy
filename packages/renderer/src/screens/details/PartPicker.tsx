@@ -63,6 +63,7 @@ export function PartPicker({
   cut,
   refused,
   size,
+  stays,
   onPick,
   onWhole,
 }: {
@@ -78,6 +79,8 @@ export function PartPicker({
   refused: Coded | undefined;
   /** The answer's size as the core plans it, while a part is picked. */
   size: Size | undefined;
+  /** The part that stands whenever none is picked, where the answer can't take the whole item. */
+  stays?: Range | undefined;
   onPick: (p: PartPick) => void;
   /** Clears the part and how it is cut in one change. */
   onWhole: () => void;
@@ -120,12 +123,14 @@ export function PartPicker({
 
   // `send` false: drawn only, as while a drag goes on; the pick is sent on release.
   const apply = (p: Span | undefined, send = true) => {
-    const whole = isWhole(p, L) ? undefined : p;
-    setPart(whole);
-    setText(textOf(whole));
+    const whole = isWhole(p, L);
+    // Under a drag the edges stay where they are held: `stays` stands from the release.
+    const now = whole && (send || stays === undefined) ? spanOf(stays, L) : p;
+    setPart(now);
+    setText(textOf(now));
     setSaid(false);
     setDrawing(!send);
-    if (send) onPick({ value: rangeOf(whole, L) });
+    if (send) onPick({ value: whole ? undefined : rangeOf(p, L) });
   };
   const alone = (i: number) => {
     setAnchor(i);
@@ -147,7 +152,7 @@ export function PartPicker({
     const t = typedPart(next, L);
     if ("wrong" in t) return onPick({ value: undefined, blocked: true, state: next });
     const p = "span" in t ? t.span : undefined;
-    setPart(p);
+    setPart(isWhole(p, L) ? (spanOf(stays, L) ?? p) : p);
     setDrawing(false);
     onPick({ value: rangeOf(p, L), state: next });
   };
@@ -292,6 +297,9 @@ export function PartPicker({
           setSaid(true);
           // A good time reads back as h:mm:ss once its field is left; an empty one stays empty.
           const t = typedPart(text, L);
+          // Times left at the whole read as the part that stands instead.
+          if (stays && !("wrong" in t) && isWhole("span" in t ? t.span : undefined, L))
+            return apply(undefined);
           if ("span" in t && text[end].trim() !== "")
             setText((was) => ({ ...was, [end]: textOf(t.span)[end] }));
         }}
@@ -303,7 +311,7 @@ export function PartPicker({
     <section className="flex flex-col gap-3" aria-labelledby={`${id}-name`}>
       <div className="flex items-center justify-between gap-3">
         {heading}
-        {L !== undefined ? (
+        {L !== undefined && stays === undefined ? (
           <Button variant="outline" size="xs" onClick={whole}>
             {x.t("question.section.wholeInstead")}
           </Button>

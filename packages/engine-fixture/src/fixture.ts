@@ -350,6 +350,14 @@ const chaptersOf = (body: Obj): ReadonlyArray<Chapter> | undefined => {
   });
 };
 
+// The stretch a clip's link names, as the offer's `section`.
+const clipOf = (body: Obj): Range | undefined => {
+  const c = body["clip"];
+  return isObj(c)
+    ? compact<Range>({ from: ms(num(c, "start")), to: ms(num(c, "end")) })
+    : undefined;
+};
+
 // The offer and the fetch's data of an item the site described, or
 // undefined for a description it doesn't understand.  A format with a
 // picture carries the picture part, one with sound its language's sound
@@ -509,6 +517,7 @@ const probedOf = (
       description,
       duration: ms(num(body, "duration")),
       chapters: chaptersOf(body),
+      section: clipOf(body),
       thumbnails: thumbnails.length === 0 ? undefined : thumbnails,
       live: body["live"] === true ? "live" : undefined,
     }),

@@ -8,7 +8,8 @@
 //
 // The site's API, which the fixture downloader speaks:
 //   GET /item/<id>                 the item, as JSON: { id, title, catalog,
-//                                  description?, duration?, chapters?, sections?, vr?, live?,
+//                                  description?, duration?, chapters?, clip?, sections?, vr?,
+//                                  live?,
 //                                  formats: [{ id, ext, type, size, url, video?, audio?,
 //                                    image?, segmented?, premium?, flaw?, listedSize? }] (its best
 //                                    first),
@@ -273,6 +274,9 @@ export interface Item {
   readonly description?: string;
   readonly duration?: number; // seconds
   readonly chapters?: ReadonlyArray<Chapter>;
+  // A clip of it, in seconds: the stretch its link names, as a video site's
+  // clip link names one of the video it is cut from.
+  readonly clip?: { readonly start: number; readonly end: number };
   readonly subtitles?: ReadonlyArray<SubtitleTrack>;
   readonly thumbnails?: ReadonlyArray<Thumbnail>; // the best last
   readonly vr?: true; // a 360° picture
@@ -2128,6 +2132,7 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
         ...(it.description === undefined ? {} : { description: it.description }),
         ...(it.duration === undefined ? {} : { duration: it.duration }),
         ...(it.chapters === undefined ? {} : { chapters: it.chapters }),
+        ...(it.clip === undefined ? {} : { clip: it.clip }),
         ...(it.sections === true ? { sections: true } : {}),
         ...(it.expiresPlay === true ? { expiresPlay: true } : {}),
         ...(it.live === true ? { live: true } : {}),
