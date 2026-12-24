@@ -6,10 +6,14 @@
 # changed, and the tools cache is built once per pins.json, shared by every
 # worktree.  CI stays the gate; this is the quick loop.
 #
-# Each run deletes the copies no run used for a day whose worktree is gone;
-# the day keeps the one `pnpm red` comes back to, and any still in use.  To
-# delete one by hand, delete its `~/work/.<name>.lock` too: a lock without its
-# copy makes the next run skip `pnpm install` and fail.
+# Each run first deletes the copies no run used for two hours whose worktree is
+# gone; the two hours keep the one `pnpm red` comes back to, and any still in
+# use.  To delete one by hand, delete its `~/work/.<name>.lock` too: a lock
+# without its copy makes the next run skip `pnpm install` and fail.
+#
+# A run refuses to start, with exit code 75, while the sandbox has under 2 GB
+# free: a full disk fails every worktree's tests there, in ways that don't
+# name it.  It reserves nothing, so runs that start together can still fill it.
 #
 #   scripts/sbx-test.sh [vitest args]       e.g.
 #   scripts/sbx-test.sh packages/blackbox/test/media.tools.test.ts -t 'pauses a DASH'
@@ -23,25 +27,20 @@ wt=$(git rev-parse --show-toplevel)
 name=$(basename "$wt")-$(printf %s "$wt" | shasum | cut -c1-8)
 cd "$wt"
 
-# Prints a line for each copy no run used for a day: its name, which has no
-# slash, then its worktree's path.
-copies=$(git ls-files -co --exclude-standard -z |
-  COPYFILE_DISABLE=1 /usr/bin/tar --no-xattrs --no-mac-metadata --null -T - -czf - |
-  sbx exec -i "$sbx" bash -lc '
-    set -eu
-    d=~/work/$1; s=$(mktemp -d)
-    trap "rm -rf \"\$s\"" EXIT
-    mkdir -p "$d"
-    printf "%s\n" "$2" >~/work/."$1".from
-    tar -xzf - -C "$s"
-    # Unchanged files keep their times, so caches keyed on them stay warm.
-    rsync -a --delete --exclude node_modules "$s"/ "$d"/ >&2
-    cd ~/work
-    find . -maxdepth 1 -name ".*.from" -mmin +1440 | while IFS= read -r f; do
-      n=${f#./.}
-      printf "arroxy-copy=%s%s\n" "${n%.from}" "$(cat "$f")"
-    done
-  ' _ "$name" "$wt")
+# Prints a line for each copy no run used for `idle` minutes: its name, which
+# has no slash, then its worktree's path.  What an interrupted delete left
+# goes here, since its note is gone.
+idle=120
+copies=$(sbx exec "$sbx" bash -lc '
+  mkdir -p ~/work
+  cd ~/work
+  find . -maxdepth 1 -name ".gone-*" -cmin +"$1" \
+    -exec chmod -R u+w {} \; -exec rm -rf {} \; >&2 || true
+  find . -maxdepth 1 -name ".*.from" -mmin +"$1" | while IFS= read -r f; do
+    n=${f#./.}
+    printf "arroxy-copy=%s%s\n" "${n%.from}" "$(cat "$f")"
+  done
+' _ "$idle" </dev/null)
 
 # sbx may print lines of its own, so a copy's line is known by its marker; one
 # without a path, from a note a full disk left empty, is no copy to delete.
@@ -49,20 +48,41 @@ printf '%s\n' "$copies" | sed -n 's/^arroxy-copy=\(.*\/\)/\1/p' | while IFS= rea
   if [ -d "/${copy#*/}" ]; then continue; fi
   # A run may come back to this copy at any moment, as `pnpm red` does: the
   # copy is moved aside first, so that run starts on an empty folder without a
-  # lock.  A test can leave folders nobody may write to, which `rm` can't empty.
+  # lock; a move also works on a full disk.  A test can leave folders nobody may
+  # write to, which `rm` can't empty.
   sbx exec "$sbx" sh -c '
     set -e
     cd ~/work
-    [ -n "$(find ".$1.from" -mmin +1440)" ] || exit 0
+    [ -n "$(find ".$1.from" -mmin +"$2")" ] || exit 0
     rm -f ".$1.lock"
-    aside=$(mktemp -d ./.gone-XXXXXX)
-    [ ! -d "$1" ] || mv "$1" "$aside"
+    [ ! -d "$1" ] || mv "$1" ".gone-$1"
     rm -f ".$1.from"
-    chmod -R u+w "$aside"
-    rm -rf "$aside"
-  ' _ "${copy%%/*}" </dev/null >&2 ||
+    [ ! -d ".gone-$1" ] || chmod -R u+w ".gone-$1"
+    rm -rf ".gone-$1"
+  ' _ "${copy%%/*}" "$idle" </dev/null >&2 ||
     echo "sbx-test: couldn't delete ~/work/${copy%%/*}, whose worktree is gone" >&2
 done
+
+git ls-files -co --exclude-standard -z |
+  COPYFILE_DISABLE=1 /usr/bin/tar --no-xattrs --no-mac-metadata --null -T - -czf - |
+  sbx exec -i "$sbx" bash -lc '
+    set -eu
+    free=$(df -Pm ~/work | awk "NR == 2 { print \$4 }")
+    if [ "$free" -lt 2048 ]; then
+      cat >/dev/null
+      echo "sbx-test: not started: the sandbox \"$3\" has $free MB free, and a run needs 2048."
+      echo "Delete only what is yours, as the top of scripts/sbx-test.sh says. The largest:"
+      echo "  sbx exec $3 sh -c \"du -sm ~/work/* ~/work/.gone-* ~/dev-tools/* /tmp/* 2>/dev/null | sort -n | tail -20\""
+      exit 75
+    fi
+    d=~/work/$1; s=$(mktemp -d)
+    trap "rm -rf \"\$s\"" EXIT
+    mkdir -p "$d"
+    printf "%s\n" "$2" >~/work/."$1".from
+    tar -xzf - -C "$s"
+    # Unchanged files keep their times, so caches keyed on them stay warm.
+    rsync -a --delete --exclude node_modules "$s"/ "$d"/
+  ' _ "$name" "$wt" "$sbx" >&2
 
 if [ "${1:-}" = "--" ]; then shift; else set -- npx vitest run "$@"; fi
 exec sbx exec "$sbx" bash -lc '
