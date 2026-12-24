@@ -621,10 +621,9 @@ const chapters = [
   { start: 5_000, title: "Middle" },
   { start: 9_000, title: "End" },
 ];
-const splitInto = (more: Partial<SplitInput>) =>
+const splitEnd = (more: Partial<SplitInput>, work = tempFolder("work")) =>
   Effect.gen(function* () {
     const m = yield* media;
-    const work = tempFolder("work");
     const ended = yield* Deferred.make<Ended<Split>>();
     const started = yield* m.split(
       { task: "t1", epoch: 1, kind: "split" },
@@ -641,14 +640,19 @@ const splitInto = (more: Partial<SplitInput>) =>
       (e) => Deferred.succeed(ended, e as Ended<Split>),
     );
     expect(started).toEqual({ _tag: "started" });
-    const e = yield* Deferred.await(ended);
+    return yield* Deferred.await(ended);
+  }).pipe(Effect.scoped);
+const splitInto = (more: Partial<SplitInput>) =>
+  Effect.gen(function* () {
+    const work = tempFolder("work");
+    const e = yield* splitEnd(more, work);
     if (e._tag !== "done") throw new Error(`the split ended ${JSON.stringify(e)}`);
     // Only the chapters' files are left in the work folder.
     expect(fs.readdirSync(work).toSorted()).toEqual(
       e.value.files.map((f) => path.basename(f.path)).toSorted(),
     );
     return e.value;
-  }).pipe(Effect.scoped);
+  });
 const seconds = (file: string) => Number(probe(file)["format"]["duration"]);
 
 const files = (input: (work: string) => OutputInput) =>
@@ -903,8 +907,20 @@ describe("Media with the real FFmpeg", () => {
       { section: { from: 102_000, to: 198_000, cut: "keyframes" } } satisfies Partial<PassInput>,
       100_000,
     ],
+    [
+      "a section of a Matroska fetched as a part of the video, cut exactly",
+      "mkv",
+      { section: { from: 102_000, to: 198_000, cut: "exact" } } satisfies Partial<PassInput>,
+      100_000,
+    ],
+    [
+      "a section with no end of a Matroska fetched as a part of the video, cut exactly",
+      "mkv",
+      { section: { from: 102_000, cut: "exact" } } satisfies Partial<PassInput>,
+      100_000,
+    ],
   ] as const)(
-    "ends a merge whose picture's file broke off long before a cut on keyframes as that file's: %s",
+    "ends a merge whose picture's file broke off long before the end of a cut as that file's: %s",
     ([, ext, more, starts]) =>
       Effect.gen(function* () {
         const cut = s(`long-cut.${ext}`);
@@ -924,6 +940,49 @@ describe("Media with the real FFmpeg", () => {
           ...more,
         });
         expect(e).toMatchObject({ _tag: "corrupt", path: cut, failure: { code: "short_output" } });
+      }),
+  );
+  // Bug: the chapters past the place a file broke off were left out, unsaid.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.live.each
+  it.live.each(["keyframes", "exact"] as const)(
+    "ends the split of a file that broke off before its last chapter as short, cut %s",
+    (cut) =>
+      Effect.gen(function* () {
+        const file = s(`split-${cut}.mp4`);
+        const coded = "-c:v libx264 -g 50 -pix_fmt yuv420p".split(" ");
+        const picture = ["-f", "lavfi", "-i", "testsrc=s=160x90:r=10:d=100"];
+        const sound = ["-f", "lavfi", "-i", "sine=d=100", "-c:a", "aac"];
+        run([...picture, ...sound, ...coded, "-movflags", "+faststart", file]);
+        const bytes = fs.readFileSync(file);
+        fs.writeFileSync(file, bytes.subarray(0, Math.floor(bytes.length * 0.45)));
+        const e = yield* splitEnd({
+          path: file,
+          cut,
+          duration: 100_000,
+          chapters: [0, 20_000, 80_000].map((start) => ({ start, title: String(start) })),
+        });
+        expect(e).toMatchObject({ _tag: "failed", failure: { code: "short_output" } });
+      }),
+  );
+  // Bug: the length asked counted the part of the file before the section, up
+  // to a keyframe's distance, or past the file's end, so a whole file read as short.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.live.each
+  it.live.each([
+    ["no end", undefined],
+    ["an end past the video's", 250_000],
+  ] as const)(
+    "makes an exact section with %s from a file fetched as a part of the video",
+    ([, to]) =>
+      Effect.gen(function* () {
+        const starts = 100_000;
+        const { e } = yield* passEnd({
+          files: [
+            { path: s("picture.mp4"), parts: ["picture"], starts },
+            { path: s("sound.m4a"), parts: ["sound:en"], starts },
+          ],
+          section: { from: starts + 1_500, ...(to === undefined ? {} : { to }), cut: "exact" },
+        });
+        expect(e._tag).toBe("done");
       }),
   );
   it.live("makes a merge whose picture's file lacks its last frame, beside a shorter sound", () =>

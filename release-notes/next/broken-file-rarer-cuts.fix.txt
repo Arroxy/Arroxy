@@ -1,0 +1,1 @@
+When a video's file broke off part way, an exact cut of a part of it and most splits into chapters now say so instead of saving less than you asked for. And an exact cut that runs to the video's end no longer fails when the file is whole.

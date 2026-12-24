@@ -1196,8 +1196,27 @@ export const decide = (
       ],
     }))
     .filter((x) => x.streams.length > 0);
+  // How much of what a file holds is kept, in its own time.
+  const heldOf = (file: number, end: number) => {
+    const keep = keepOf(file)?.map((k) => ({ ...k, to: Math.min(k.to ?? end, end) }));
+    return keep === undefined ? end : (keptLength(keep) ?? end);
+  };
+  // No whole file says how long the item is, so a cut of ranged ones is as
+  // long as the most any of them holds of it: each starts before the
+  // section does, and may end before it.
+  const mostKept = Math.max(
+    0,
+    ...inspected.map((i, file) => {
+      const end = lengthOf([i]);
+      return end === undefined ? 0 : heldOf(file, end);
+    }),
+  );
   const length =
-    (kept === undefined ? durationMs : keptLength(kept, durationMs)) ?? lengthOf(inspected);
+    (kept === undefined
+      ? durationMs
+      : durationMs === undefined && mostKept > 0
+        ? mostKept
+        : keptLength(kept, durationMs)) ?? lengthOf(inspected);
   // Whether the pass keeps every picture and sound stream of its inputs, so
   // its file is as long as the longest input unless it is cut: only then is a
   // shorter file a sign of a truncated source (`shortBy`).
@@ -1218,11 +1237,8 @@ export const decide = (
           const { kind } = t.stream;
           if (kind !== "picture" && kind !== "sound") return [];
           const seconds = secondsOf(t);
-          if (f.starts !== undefined || seconds === undefined) return [{ path: f.path, kind }];
-          const end = seconds * 1000;
-          const kept = keepOf(file)?.map((k) => ({ ...k, to: Math.min(k.to ?? end, end) }));
-          const lasts = kept === undefined ? end : (keptLength(kept) ?? end);
-          return [{ path: f.path, kind, seconds: lasts / 1000 }];
+          if (seconds === undefined) return [{ path: f.path, kind }];
+          return [{ path: f.path, kind, seconds: heldOf(file, seconds * 1000) / 1000 }];
         }),
     ),
     make: {
@@ -2421,7 +2437,8 @@ export const makeMedia = Effect.fn(function* (
     // `split`): each a make of one stretch of it, copied and cut on its
     // keyframes or cut exactly as `cut` says, its tracks written again for
     // its stretch, tagged with its chapter's title, and measured on its own
-    // for even loudness.  Only an exact cut takes a CPU slot.  It runs again
+    // for even loudness.  A file that broke off fails it as `short_output`
+    // where FFmpeg says it ended early.  Only an exact cut takes a CPU slot.  It runs again
     // whole from the pass's file, which it never changes.
     split: (
       step: StepRef,
@@ -2584,7 +2601,7 @@ export const makeMedia = Effect.fn(function* (
             const temp = path.join(input.work, `chapter.${c.number}.pass.${ext}`);
             temps.push(temp);
             yield* disk(files.remove(temp));
-            yield* inst.make({
+            const cut = yield* inst.make({
               make: {
                 inputs: [
                   {
@@ -2611,6 +2628,11 @@ export const makeMedia = Effect.fn(function* (
               run,
               report: quiet,
             });
+            if (cut.endedEarly?.includes(input.path) === true) {
+              const got = (yield* inst.inspect({ path: temp, run })).duration ?? 0;
+              const by = shortBy(span === undefined ? undefined : span / 1000, got);
+              if (by !== undefined) return yield* Effect.fail({ _tag: "short", ...by } as const);
+            }
             // Even loudness: each sound track measured, then tagged in a copy
             // of the file; a chapter none can be measured of stays untagged.
             const own =
