@@ -2531,7 +2531,7 @@ export const makeLibrary = (
         // made file, never its place, which a drive leaving may have taken.
         const at = mtime ?? (yield* placedOf(dest)).mtime;
         const seen = yield* now;
-        yield* sql.withTransaction(
+        const lists = yield* sql.withTransaction(
           Effect.gen(function* () {
             yield* sql`
               UPDATE library_files SET path = ${rel}, size = ${j.size}, hash = ${j.new_hash},
@@ -2542,8 +2542,10 @@ export const makeLibrary = (
               WHERE id = ${result}`;
             yield* changed({ type: "result", key: result });
             yield* sql`DELETE FROM library_making_files WHERE task = ${j.task} AND source = ${src.within}`;
+            return rel === j.old ? [] : yield* markPlaylistsOf(result);
           }),
         );
+        yield* writeDue(lists);
         // The records follow the remade file first, so a drive going now can't
         // leave them on the old one; then the old file goes to the trash; one
         // the trash refuses, or whose volume has none, stays beside the new
@@ -2668,9 +2670,10 @@ export const makeLibrary = (
   // A list's `.m3u` is a view over the library, one per list and kind: once
   // a task of the list delivers it as an extra, Library keeps it until its
   // record is removed and rewrites it whenever the library records a result
-  // of that kind for one of its entries.  The result marks it in the
-  // transaction that records the result (`markPlaylists`), and its delivery
-  // waits for its own lists' rewrite (`writeDue`), which writes every mark
+  // of that kind for one of its entries, or a new path for one's file.  The
+  // result marks it in the transaction that records either
+  // (`markPlaylists`), and its delivery waits for its own lists' rewrite
+  // (`writeDue`), which writes every mark
   // that piled up for the list, under a lock of the list's own; a mark a
   // crash, an offline drive or a refused write left is written at the next
   // start or the list's next result.  It lists each entry's file of that
@@ -3902,16 +3905,7 @@ export const makeLibrary = (
           for (const result of new Set(landed.map((r) => r.m.result))) {
             yield* sql`UPDATE library_results SET revision = revision + 1 WHERE id = ${result}`;
             yield* changed({ type: "result", key: result });
-            const r = (yield* sql<{
-              item_site: string;
-              item_id: string;
-              kind: string;
-              part_copy: number;
-            }>`SELECT item_site, item_id, kind, part_copy FROM library_results
-              WHERE id = ${result}`)[0];
-            if (r === undefined || r.part_copy !== 0) continue;
-            for (const l of yield* markPlaylists({ site: r.item_site, id: r.item_id }, r.kind))
-              lists.set(`${l.site}/${l.id}`, l);
+            for (const l of yield* markPlaylistsOf(result)) lists.set(`${l.site}/${l.id}`, l);
           }
           return { landed, lists: [...lists.values()] };
         }),
@@ -4908,6 +4902,21 @@ export const makeLibrary = (
         marked.some((l) => l.site === own.list.site && l.id === own.list.id)
         ? marked
         : [own.list, ...marked];
+    });
+
+  // `markPlaylists` for a recorded result whose file took another path.
+  const markPlaylistsOf = (result: string) =>
+    Effect.gen(function* () {
+      const r = (yield* sql<{
+        item_site: string;
+        item_id: string;
+        kind: string;
+        part_copy: number;
+      }>`SELECT item_site, item_id, kind, part_copy FROM library_results
+        WHERE id = ${result}`)[0];
+      return r === undefined || r.part_copy !== 0
+        ? []
+        : yield* markPlaylists({ site: r.item_site, id: r.item_id }, r.kind);
     });
 
   // Writes every playlist marked for each of `lists`, under its

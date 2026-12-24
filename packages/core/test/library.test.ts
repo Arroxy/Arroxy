@@ -1497,6 +1497,24 @@ it.effect(
     }),
 );
 
+// Bug: it went on naming the old file, which was in the trash.
+it.effect(
+  "a list's .m3u names an entry's file by its new name once another container replaces it",
+  () =>
+    Effect.gen(function* () {
+      const { library, folder, making, work, dir } = yield* setup;
+      yield* listed(library, five, "Five", ["a"]);
+      yield* library.begin(entryOf(making, "t1", "a", five, "Five"), 1);
+      const d = yield* deliverEntry(library, work, "t1", "a");
+      if (d._tag !== "delivered") return expect.fail(d._tag);
+      yield* library.replace("t1", d.result, remake(dir, "mkv"), reworked);
+      expect(filesIn(path.join(folder, "Five"))).toEqual(["Five.m3u", "Title a.mkv"]);
+      expect(fs.readFileSync(path.join(folder, "Five", "Five.m3u"), "utf8")).toBe(
+        m3u([-1, "Title a", "Title a.mkv"]),
+      );
+    }),
+);
+
 // A playlist's rewrite is marked with the result it lists, so a write
 // the file system refused, or one its drive was unplugged for, is made at
 // the next start, with no new result.
