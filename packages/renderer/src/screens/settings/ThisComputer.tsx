@@ -1,5 +1,6 @@
 // Settings' This computer: what the desktop app does on the computer it
-// runs on, which its shell carries out and a browser window has none of.
+// runs on, which its shell carries out and a browser window has none of but
+// the last group, the questions that may stop asking (Questions.tsx).
 // Keeping downloads after the window closes, where the desktop shows the
 // tray icon; the OS notifications, which on macOS start on before macOS has
 // asked, so the row says macOS asks at the first one; the download shortcut, whose keys are
@@ -45,6 +46,7 @@ import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { useLineText } from "@/view/refused";
 import { usePrefReset } from "./device";
+import { Questions } from "./Questions";
 
 /** A notifications hint with the button that opens macOS's Notifications pane. */
 export function SystemSettingsHint({
@@ -144,6 +146,7 @@ export function ThisComputer({ shell, children }: { shell: Shell; children: Reac
       <Group title={x.t("settings.commandLine")}>
         <CommandRow shell={shell} />
       </Group>
+      <Questions />
     </>
   );
 }

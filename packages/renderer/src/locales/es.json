@@ -1232,7 +1232,9 @@
       "title": "{count, plural, one {¿Quitar # descarga de la lista?} many {¿Quitar # de descargas de la lista?} other {¿Quitar # descargas de la lista?}}",
       "body": "{count, plural, one {Sus archivos se quedan donde están.} many {Sus archivos se quedan donde están.} other {Sus archivos se quedan donde están.}}",
       "bodyFailed": "{count, plural, one {Se eliminan sus archivos incompletos.} many {Se eliminan los archivos incompletos de las descargas fallidas. Los archivos terminados se quedan donde están.} other {Se eliminan los archivos incompletos de las descargas fallidas. Los archivos terminados se quedan donde están.}}"
-    }
+    },
+    "never": "No volver a preguntar",
+    "neverHint": "Puedes volver a activar la pregunta en Configuración › Este equipo."
   },
   "profiles": {
     "title": "Perfiles",
@@ -1548,12 +1550,23 @@
       "field": "{encoder}: {word}",
       "restoreAll": "Restaurar los números de Arroxy en todos los codificadores"
     },
-    "askVote": "Preguntar antes de enviar un voto",
-    "askVoteHint": "Desactivado: un clic envía el voto al instante.",
     "siteKeySet": "Definida",
     "siteKeyField": "Tu clave",
     "siteKeySave": "Guardar",
-    "siteKeyReplace": "Reemplazar"
+    "siteKeyReplace": "Reemplazar",
+    "asks": {
+      "title": "Preguntas que hace Arroxy",
+      "hint": "Si se desactiva, Arroxy lo hace al instante.",
+      "removeKey": "Antes de quitar una descarga de la lista con la tecla Supr",
+      "removeKeyHint": "Sus archivos se quedan donde están.",
+      "removeSeveral": "Antes de quitar varias descargas de la lista",
+      "removeSeveralHint": "Sus archivos se quedan donde están. “Borrar” en Terminadas siempre pregunta antes.",
+      "vote": "Antes de enviar un voto",
+      "voteHint": "Por una función futura o por tener Arroxy en tu idioma.",
+      "all": "Volver a activar todas las preguntas",
+      "always": "Las preguntas sobre eliminar archivos o enviar tus enlaces no se pueden desactivar.",
+      "allButton": "Reactivar todas"
+    }
   },
   "sites": {
     "profileFor": "Perfil para {site}",
@@ -2179,8 +2192,7 @@
       "retry": "Reintentar",
       "thumb": "Votar por {feature}",
       "sentLabel": "Voto por {feature} enviado",
-      "never": "No volver a preguntar: enviar mis próximos votos con un clic. Puedes volver a activar la pregunta en Configuración › Acerca de. No se aplica si eliges “Ahora no”.",
-      "offNote": "Un clic envía tu voto al instante. Para que Arroxy vuelva a preguntarte antes, activa “Preguntar antes de enviar un voto” en Configuración › Acerca de.",
+      "offNote": "Un clic envía tu voto al instante. Para que Arroxy vuelva a preguntarte antes, activa “Antes de enviar un voto” en Configuración › Este equipo.",
       "openSettings": "Abrir Configuración"
     },
     "library": {

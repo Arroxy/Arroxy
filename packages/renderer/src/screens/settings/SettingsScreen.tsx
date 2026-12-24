@@ -51,7 +51,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { setAskBefore, useVotes } from "@/view/votes";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Group, Row, rowControl, SidebarToggle } from "@/components/page";
 import { NoticeLine } from "@/components/notice";
@@ -74,6 +73,7 @@ import { ProfileSwitcher } from "@/screens/profiles/ProfileSwitcher";
 import { activeProfileOf, profileName } from "@/view/profile";
 import { TopRow } from "@/view/topRow";
 import { usePrefReset, useRestorable } from "./device";
+import { Questions } from "./Questions";
 import { ThisComputer, useHotkeyReading } from "./ThisComputer";
 import { APP_LINKS } from "@arroxy/client/appLinks";
 import { codeKey, settingHintText } from "@arroxy/client/text";
@@ -131,7 +131,7 @@ const placed = new Set([
   "library.look_in",
 ]);
 
-/** `at`: `defaults` opens the Downloads section, which shows the user's defaults; `route`, the proxy's row; `about` and `updates`, their sections; `site_key.<site>`, that key's row. */
+/** `at`: `defaults` opens the Downloads section, which shows the user's defaults; `route`, the proxy's row; `about` and `updates`, their sections; `asks.vote`, the row that turns a vote's question on and off; `site_key.<site>`, that key's row. */
 export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
   const x = useText();
   const s = useStore();
@@ -142,9 +142,11 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
         ? "network"
         : open === "about"
           ? "about"
-          : open === "updates" || open?.startsWith("site_key.")
-            ? "updates"
-            : "appearance",
+          : open === "asks.vote"
+            ? "computer"
+            : open === "updates" || open?.startsWith("site_key.")
+              ? "updates"
+              : "appearance",
   );
   const [find, setFind] = useState("");
   // In less room, whether the section's page covers the list; while finding, the found rows do.
@@ -168,6 +170,7 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
   // defaults, for this choice.
   const [jump, setJump] = useState<{ label: string; choice?: string | undefined } | undefined>(
     () => {
+      if (open === "asks.vote") return { label: x.t("settings.asks.vote") };
       const key =
         open === "route"
           ? "route"
@@ -542,18 +545,7 @@ function ExploreSettings() {
   );
 }
 
-/** Whether a vote, for a coming feature or a language, asks before it is sent: this device's own convenience. */
-function AskVote() {
-  const x = useText();
-  const { ask } = useVotes();
-  return (
-    <Row label={x.t("settings.askVote")} hint={x.t("settings.askVoteHint")}>
-      <Switch checked={ask} onCheckedChange={setAskBefore} aria-label={x.t("settings.askVote")} />
-    </Row>
-  );
-}
-
-/** What the desktop app does on its own computer; a browser has none of it. */
+/** What the desktop app does on its own computer, of which a browser has only the questions this device asks. */
 function Computer() {
   const s = useStore();
   const x = useText();
@@ -562,7 +554,10 @@ function Computer() {
       <LoginRow shell={s.shell} />
     </ThisComputer>
   ) : (
-    <p className="text-sm text-muted-foreground">{x.t("settings.desktopOnlyComputer")}</p>
+    <>
+      <Questions />
+      <p className="text-sm text-muted-foreground">{x.t("settings.desktopOnlyComputer")}</p>
+    </>
   );
 }
 
@@ -1029,7 +1024,6 @@ function About() {
       </Group>
       <Group title={x.t("settings.privacy")}>
         <SettingRow k="usage_reports" />
-        <AskVote />
       </Group>
     </>
   );

@@ -464,7 +464,7 @@
     "siteLine": "{count, plural, one {# téléchargement} many {# de téléchargements} other {# téléchargements}} · dernier : {when}",
     "siteCount": "{count, plural, one {# téléchargement} many {# de téléchargements} other {# téléchargements}}",
     "latestOn": "{day} à {time}",
-    "footer": "D'autres téléchargements s'affichent au défilement · {count, number} au total",
+    "footer": "D'autres téléchargements s'affichent quand vous faites défiler la liste · {count, number} au total",
     "footerAll": "{count, number} au total",
     "goDownloads": "Aller à « Téléchargements »"
   },
@@ -813,7 +813,7 @@
       }
     },
     "mixed": "Diffère selon le lien",
-    "automaticPending": "Automatique : décidé une fois le lien analysé par Arroxy",
+    "automaticPending": "Automatique : Arroxy décidera après avoir analysé le lien",
     "use": "{source} : {value}",
     "source": {
       "automatic": "Automatique",
@@ -909,7 +909,7 @@
     "keptShow": "Afficher",
     "keptHide": "Masquer",
     "appliesTo": "S'applique quand un téléchargement est de type {kinds}",
-    "alsoMore": "+{count} de plus",
+    "alsoMore": "{count} de plus",
     "asks": "{by, select, profile {Demandé par votre profil} defaults {Demandé par vos valeurs par défaut} other {Demandé pour ce téléchargement}}",
     "pinned": "Épinglées",
     "pinsBack": "Revenir aux options épinglées d'origine",
@@ -925,7 +925,7 @@
     "exactTracks": "Les pistes choisies",
     "videosOnly": "Vidéos, sans les Shorts",
     "bySwitches": "D’après les options de la section « Sous-titres »",
-    "tickInstead": "Actuellement : {value}. Cochez pour choisir plutôt ici.",
+    "tickInstead": "Actuellement : {value}. Cochez des cases pour choisir ici à la place.",
     "pickLanguages": "Ou cochez des langues :",
     "panelHint": {
       "filter": {
@@ -1232,7 +1232,9 @@
       "title": "{count, plural, one {Retirer # téléchargement de la liste ?} many {Retirer # de téléchargements de la liste ?} other {Retirer # téléchargements de la liste ?}}",
       "body": "{count, plural, =1 {Ses fichiers restent là où ils sont.} one {Leurs fichiers restent là où ils sont.} many {Leurs fichiers restent là où ils sont.} other {Leurs fichiers restent là où ils sont.}}",
       "bodyFailed": "{count, plural, =1 {Ses fichiers incomplets sont supprimés.} one {Les fichiers incomplets des téléchargements en échec sont supprimés. Les fichiers terminés restent là où ils sont.} many {Les fichiers incomplets des téléchargements en échec sont supprimés. Les fichiers terminés restent là où ils sont.} other {Les fichiers incomplets des téléchargements en échec sont supprimés. Les fichiers terminés restent là où ils sont.}}"
-    }
+    },
+    "never": "Ne plus demander",
+    "neverHint": "Vous pouvez réactiver la question dans Paramètres › Cet ordinateur."
   },
   "profiles": {
     "title": "Profils",
@@ -1548,12 +1550,23 @@
       "field": "{encoder} : {word}",
       "restoreAll": "Rétablir les valeurs d'Arroxy pour tous les encodeurs"
     },
-    "askVote": "Demander avant d'envoyer un vote",
-    "askVoteHint": "Désactivé : un clic envoie le vote immédiatement.",
     "siteKeySet": "Définie",
     "siteKeyField": "Votre clé",
     "siteKeySave": "Enregistrer",
-    "siteKeyReplace": "Remplacer"
+    "siteKeyReplace": "Remplacer",
+    "asks": {
+      "title": "Questions posées par Arroxy",
+      "hint": "Question désactivée : Arroxy agit immédiatement.",
+      "removeKey": "Avant de retirer un téléchargement de la liste avec la touche Suppr",
+      "removeKeyHint": "Ses fichiers restent là où ils sont.",
+      "removeSeveral": "Avant de retirer plusieurs téléchargements de la liste",
+      "removeSeveralHint": "Leurs fichiers restent là où ils sont. « Effacer » dans « Terminés » demande toujours confirmation.",
+      "vote": "Avant d'envoyer un vote",
+      "voteHint": "Pour une fonctionnalité à venir ou pour Arroxy dans votre langue.",
+      "all": "Réactiver toutes les questions",
+      "always": "Les questions sur la suppression de fichiers ou l'envoi de vos liens ne peuvent pas être désactivées.",
+      "allButton": "Tout réactiver"
+    }
   },
   "sites": {
     "profileFor": "Profil pour {site}",
@@ -2179,8 +2192,7 @@
       "retry": "Réessayer",
       "thumb": "Voter pour {feature}",
       "sentLabel": "Vote pour {feature} envoyé",
-      "never": "Ne plus demander : envoyer mes prochains votes en un clic. Vous pouvez réactiver la question dans Paramètres › À propos. Sans effet si vous choisissez « Pas maintenant ».",
-      "offNote": "Un clic envoie votre vote immédiatement. Pour qu'Arroxy vous pose à nouveau la question avant l'envoi, activez « Demander avant d'envoyer un vote » dans Paramètres › À propos.",
+      "offNote": "Un clic envoie votre vote immédiatement. Pour qu'Arroxy vous pose à nouveau la question avant l'envoi, activez « Avant d'envoyer un vote » dans Paramètres › Cet ordinateur.",
       "openSettings": "Ouvrir Paramètres"
     },
     "library": {

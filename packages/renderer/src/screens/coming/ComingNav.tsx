@@ -23,6 +23,7 @@ import {
 import { useText } from "@/i18n";
 import { COMING, inStage, STAGES } from "@/view/coming";
 import type { At, Screen } from "@/view/nav";
+import { useAsks } from "@/view/asking";
 import { useVote, useVotes, useVoting, voteKey } from "@/view/votes";
 
 /**
@@ -41,7 +42,8 @@ function MenuEntry({
   go: (s: Screen, at?: At) => void;
 }) {
   const x = useText();
-  const { sent, ask, noted } = useVotes();
+  const { sent, noted } = useVotes();
+  const ask = useAsks()("vote");
   const voting = useVoting();
   const { busy, vote } = useVote({ kind: "feature", id });
   const name = x.t(`coming.${id}.name`);

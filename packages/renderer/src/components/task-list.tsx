@@ -2,7 +2,7 @@
 // the tasks a list added kept together under the list's row, picked one or
 // several at a time, with a bar for what a selection can do. Every button
 // is an action the core sent, on a task or on a set of them; one marked
-// `confirm` asks first.
+// `confirm` asks first, unless the person turned that question off.
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import {
   createContext,
@@ -99,7 +99,7 @@ import { siteLinkOf } from "@/view/link";
 import { useActionPane } from "@/view/nav";
 import { ActionIcon, actionIcons } from "@/components/action-icon";
 import { fileActions } from "@/view/fileActions";
-import { type Run, useRunner } from "@/view/run";
+import { type Run, useAsked, useRunner } from "@/view/run";
 
 /** The action as if on one thing, so its label names no count. */
 export const unreached = (a: Action): Action => {
@@ -399,8 +399,7 @@ const flip = (set: ReadonlySet<string>, key: string) => {
  * picked whole keeps its pick while hidden; `all`: the tasks the screen
  * read, where a list's row finds its head. A pick `all` doesn't hold, such
  * as one a filter the core applies hides, is kept while the core still
- * has its task. Render `dialog`, which asks before an action the core
- * marked `confirm`.
+ * has its task. Render `dialog`, which asks before an action that asks first.
  */
 export function useTaskList({
   groups,
@@ -501,7 +500,11 @@ export function useTaskList({
   }, [begun, sel.picked.size]);
   const bulk =
     sel.picked.size > 0 && (begun === "press" || (begun !== "menu" && !shows(sel, selected)));
-  const setActions = useSetActions(bulk ? [...sel.picked] : []);
+  const pickedTasks = known.filter((t) => sel.picked.has(t.ref.id));
+  const asked = useAsked();
+  const setActions = useSetActions(bulk ? [...sel.picked] : []).map((a) =>
+    asked(a, { tasks: pickedTasks }),
+  );
   const [menu, setMenu] = useState<ListMenu>();
   const [removes] = useState(() => new Map<string, Action>());
   // A menu whose row or selection has gone closes for good, so neither brings it back by itself.
@@ -588,7 +591,6 @@ export function useTaskList({
         !document.activeElement?.closest("[role=dialog]") &&
         (rowOf(grid.current, at.row) ?? true),
     };
-  const pickedTasks = known.filter((t) => sel.picked.has(t.ref.id));
   return {
     selected,
     /** Whether every list's task still there was read, so one missing is gone. */
@@ -1936,6 +1938,7 @@ function RowMenu({
       .then((copied) => s.toast({ key: copied ? "task.linkCopied" : "task.linkNotCopied" }));
   const { menu, setMenu, place, removes } = useContext(MenuCtx);
   const remove = actions.find((a) => a.code === "remove");
+  const asked = useAsked();
   useEffect(() => {
     if (!remove) return;
     removes.set(rowKey, remove);
@@ -2000,37 +2003,39 @@ function RowMenu({
         <MoreHorizontal aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52" {...place(at)}>
-        {actions.map((a) => (
-          <DropdownMenuItem
-            key={a.code}
-            variant={a.deletes ? "destructive" : "default"}
-            disabled={isHeld(a)}
-            title={isHeld(a) ? x.code("skip", heldWhy) : undefined}
-            // Its words and its hint's, as one name.
-            aria-label={
-              hints?.[a.code] === undefined
-                ? undefined
-                : `${named?.[a.code] ?? text(a)}: ${hints[a.code]}`
-            }
-            aria-keyshortcuts={keys?.[a.code] === undefined ? undefined : ariaKeys(keys[a.code]!)}
-            onClick={() => run(a, undefined, { tasks })}
-          >
-            <ActionIcon code={a.code} />
-            {hints?.[a.code] === undefined ? (
-              (named?.[a.code] ?? text(a))
-            ) : (
-              <span className="flex flex-col">
-                <span>{named?.[a.code] ?? text(a)}</span>
-                <span className="text-xs text-muted-foreground">{hints[a.code]}</span>
-              </span>
-            )}
-            {keys?.[a.code] === undefined ? null : (
-              <DropdownMenuShortcut dir="ltr" aria-hidden>
-                {keysText(keys[a.code]!)}
-              </DropdownMenuShortcut>
-            )}
-          </DropdownMenuItem>
-        ))}
+        {actions
+          .map((a) => asked(a, { tasks }))
+          .map((a) => (
+            <DropdownMenuItem
+              key={a.code}
+              variant={a.deletes ? "destructive" : "default"}
+              disabled={isHeld(a)}
+              title={isHeld(a) ? x.code("skip", heldWhy) : undefined}
+              // Its words and its hint's, as one name.
+              aria-label={
+                hints?.[a.code] === undefined
+                  ? undefined
+                  : `${named?.[a.code] ?? text(a)}: ${hints[a.code]}`
+              }
+              aria-keyshortcuts={keys?.[a.code] === undefined ? undefined : ariaKeys(keys[a.code]!)}
+              onClick={() => run(a, undefined, { tasks })}
+            >
+              <ActionIcon code={a.code} />
+              {hints?.[a.code] === undefined ? (
+                (named?.[a.code] ?? text(a))
+              ) : (
+                <span className="flex flex-col">
+                  <span>{named?.[a.code] ?? text(a)}</span>
+                  <span className="text-xs text-muted-foreground">{hints[a.code]}</span>
+                </span>
+              )}
+              {keys?.[a.code] === undefined ? null : (
+                <DropdownMenuShortcut dir="ltr" aria-hidden>
+                  {keysText(keys[a.code]!)}
+                </DropdownMenuShortcut>
+              )}
+            </DropdownMenuItem>
+          ))}
         {onFile.length ? (
           <>
             <DropdownMenuSeparator />

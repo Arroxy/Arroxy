@@ -651,7 +651,7 @@
       "title": "{count, plural, one {# link copiado} many {# de links copiados} other {# links copiados}}",
       "label": "{count, plural, one {# link copiado, de {sites}} many {# de links copiados, de {sites}} other {# links copiados, de {sites}}}",
       "open": "Ver",
-      "drop": "{count, plural, =1 {Dispensar o link copiado} one {Dispensar os links copiados} many {Dispensar os links copiados} other {Dispensar os links copiados}}"
+      "drop": "{count, plural, =1 {Ignorar o link copiado} one {Ignorar os links copiados} many {Ignorar os links copiados} other {Ignorar os links copiados}}"
     }
   },
   "pastePane": {
@@ -1232,7 +1232,9 @@
       "title": "{count, plural, =1 {Remover # download da lista?} one {Remover # downloads da lista?} many {Remover # de downloads da lista?} other {Remover # downloads da lista?}}",
       "body": "{count, plural, one {Os arquivos ficam onde estão.} many {Os arquivos ficam onde estão.} other {Os arquivos ficam onde estão.}}",
       "bodyFailed": "{count, plural, =1 {Os arquivos incompletos são excluídos.} one {Os arquivos incompletos dos downloads com falha são excluídos. Os arquivos concluídos ficam onde estão.} many {Os arquivos incompletos dos downloads com falha são excluídos. Os arquivos concluídos ficam onde estão.} other {Os arquivos incompletos dos downloads com falha são excluídos. Os arquivos concluídos ficam onde estão.}}"
-    }
+    },
+    "never": "Não perguntar novamente",
+    "neverHint": "Você pode reativar a pergunta em Configurações › Este computador."
   },
   "profiles": {
     "title": "Perfis",
@@ -1548,12 +1550,23 @@
       "field": "{encoder}: {word}",
       "restoreAll": "Restaurar os números do Arroxy em todos os codificadores"
     },
-    "askVote": "Perguntar antes de enviar um voto",
-    "askVoteHint": "Desligado: um clique envia o voto na hora.",
     "siteKeySet": "Definida",
     "siteKeyField": "Sua chave",
     "siteKeySave": "Salvar",
-    "siteKeyReplace": "Substituir"
+    "siteKeyReplace": "Substituir",
+    "asks": {
+      "title": "Perguntas que o Arroxy faz",
+      "hint": "Se a pergunta estiver desativada, o Arroxy faz isso na hora.",
+      "removeKey": "Antes de remover um download da lista com a tecla Delete",
+      "removeKeyHint": "Os arquivos ficam onde estão.",
+      "removeSeveral": "Antes de remover vários downloads da lista",
+      "removeSeveralHint": "Os arquivos ficam onde estão. “Limpar” em Concluídos sempre pergunta antes.",
+      "vote": "Antes de enviar um voto",
+      "voteHint": "Para um recurso a caminho ou para ter o Arroxy no seu idioma.",
+      "all": "Reativar todas as perguntas",
+      "always": "As perguntas sobre excluir arquivos ou enviar seus links não podem ser desativadas.",
+      "allButton": "Reativar todas"
+    }
   },
   "sites": {
     "profileFor": "Perfil de {site}",
@@ -2179,8 +2192,7 @@
       "retry": "Tentar novamente",
       "thumb": "Votar em {feature}",
       "sentLabel": "Voto em {feature} enviado",
-      "never": "Não perguntar novamente: enviar meus próximos votos com um clique. Você pode reativar a pergunta em Configurações › Sobre. Não tem efeito se você escolher “Agora não”.",
-      "offNote": "Um clique envia seu voto na hora. Para que o Arroxy volte a perguntar antes, ative “Perguntar antes de enviar um voto” em Configurações › Sobre.",
+      "offNote": "Um clique envia seu voto na hora. Para que o Arroxy volte a perguntar antes, ative “Antes de enviar um voto” em Configurações › Este computador.",
       "openSettings": "Abrir Configurações"
     },
     "library": {

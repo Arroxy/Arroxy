@@ -61,7 +61,7 @@ import {
   useReveal,
   useTellReport,
 } from "@/view/action";
-import { useRunner } from "@/view/run";
+import { useAsked, useRunner } from "@/view/run";
 import { useDoubleClick } from "@/components/list-grid";
 import { unsavedBy, unsavedToast, useUnsavedText } from "@/view/refused";
 import { describedByHeld, heldWhy, heldWhyId, isHeld } from "@/view/held";
@@ -161,8 +161,10 @@ export function TaskDetails({
     if (a.deletes && !overDownloads(t, a)) onClose();
   };
   const runner = useRunner(ran);
+  const offered = useAsked();
+  const reached = { tasks: [t, ...under] };
   const act = (a: Action) => {
-    if (a.confirm) return void runner.run(a, undefined, { tasks: [t, ...under] });
+    if (a.confirm) return void runner.run(a, undefined, reached);
     // Where the fix sits, which words what follows a sign-in fix done elsewhere.
     const on =
       t.state._tag === "failed" && t.state.failure.actions.some((f) => f.code === a.code)
@@ -185,11 +187,13 @@ export function TaskDetails({
   const origin = t.origin.at(-1);
   // The record's own actions, less those its failure already offers and the
   // Choices tab's profile row, which holds the way back to its list's, else its add's profile.
-  const own = ofList(t.actions).filter(
-    (a) =>
-      !isFollow(a) &&
-      (t.state._tag !== "failed" || !t.state.failure.actions.some((f) => f.code === a.code)),
-  );
+  const own = ofList(t.actions)
+    .filter(
+      (a) =>
+        !isFollow(a) &&
+        (t.state._tag !== "failed" || !t.state.failure.actions.some((f) => f.code === a.code)),
+    )
+    .map((a) => offered(a, reached));
   // The list it came from, ended or not.
   const from = useNamedTasks({ ids: origin ? [origin.task] : [] });
   const list = from.tasks[0];

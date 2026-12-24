@@ -599,7 +599,7 @@ Why one entry: eleven entries under six working screens made the sidebar read as
 An entry opens a page: the mascot, a muted line for the stage, a heading that says what the feature will do (never its name, which the sidebar already shows), muted text, one outline button, "I want this", and links to the stage's other entries.
 A thumbs-up beside each entry of the menu votes for it: a voted entry keeps a small filled thumb.
 A first vote asks, on the entry's page, and says what a vote carries; it sends only on the user's yes, and "Don't ask again" in it makes later votes one click.
-A vote sent says "Noted" for a few seconds in a chip in the entry's row of the menu, which stays open for it, never a toast and with no count; a vote that fails does say so in a toast. A vote is sent once: while it is on its way its thumb is disabled wherever the entry shows. The page says where asking is turned back on: Settings, Privacy, "Ask before sending a vote".
+A vote sent says "Noted" for a few seconds in a chip in the entry's row of the menu, which stays open for it, never a toast and with no count; a vote that fails does say so in a toast. A vote is sent once: while it is on its way its thumb is disabled wherever the entry shows. The page says where asking is turned back on: Settings, This computer, "Before sending a vote".
 Where the core can send no feedback there are no thumbs and no button.
 A language Arroxy has no words for gets the same vote as a small outline button, "Ask for {language}", at the end of the line that says so (Settings, Language; the import's preview).
 First start offers it once, as a line of its own, "Want Arroxy in {language}?", with Dismiss, while its Language row says the rest.
@@ -801,7 +801,7 @@ Nothing is reachable only by hover or drag: a row's actions take focus, a border
   A finished download's file opens on a double-click and Cmd/Ctrl+O, and shows in its folder on Cmd/Ctrl+double-click and Cmd/Ctrl+Enter, as in Finder, Spotlight and Everything; a file's row in its details takes the same double-clicks, and a phone's double-tap does nothing more than its taps.
   Both clicks count for the row the first was on, even if the details that open have moved something else under the pointer.
   A right click on a row, or the keyboard's menu key, opens the row's ⋯ menu at the pointer; on a row of a selection it opens what the bulk bar can do (a trouble's row picked alone keeps its own), and any other row it picks alone first, opening no details and no bulk bar, so what is picked is always what the menu acts on.
-  Delete (⌫ on a Mac) runs the Remove of what is picked, as its menu or the bulk bar does, but asks first even for one download, since a key takes one stray press and nothing brings the row back: Enter goes ahead, and Escape keeps the pick. It does nothing on a row that only has the focus, in a text field, or while a menu or dialog is open.
+  Delete (⌫ on a Mac) runs the Remove of what is picked, as its menu or the bulk bar does, but asks first even for one download, until the user turns that question off, since a key takes one stray press and nothing brings the row back: Enter goes ahead, and Escape keeps the pick. It does nothing on a row that only has the focus, in a text field, or while a menu or dialog is open.
   In a row, the right arrow moves into its buttons and the left arrow back.
   Focus shows, and stays on its row when the list changes; when that row goes, it moves to the one that takes its place.
 - _Screen readers._
@@ -853,6 +853,13 @@ He is the brand's character in a mood: a pose fits the words it stands beside, w
 
 **A dialog is the last resort**: only for something that must stop everything else or destroys data.
 Everything else keeps the rule: inline, a popover or a panel comes first.
+
+**A question may stop asking, unless something would be lost or leave the computer.**
+A question met again and again has "Don't ask again", kept only when the person goes ahead, never on Cancel.
+Settings, This computer, lists each such question by what it asks about, with a switch, and one button turns them all back on.
+One about deleting files, or about sending something private, never has it: with the question before a Remove turned off, it still comes when a failed download is among those removed, whose unfinished files would go.
+Clear in Done always asks too, since it takes the whole list.
+Why: a question answered the same way every time teaches people to press yes unread, and then the one that matters is pressed unread too.
 
 **A wait shows by how long it lasts**, so a quick look-up never flashes a spinner and a slow one never sits silent:
 

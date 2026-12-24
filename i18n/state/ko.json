@@ -16308,8 +16308,8 @@
         "link": "링크"
       },
       "review": "ok",
-      "back": "Added the clipboard link",
-      "notes": "Use «클립보드에서» for a more idiomatic way to name the source."
+      "back": "Added a link from the clipboard",
+      "polished": true
     },
     "toast.answered": {
       "hash": "941e9bd54ce732c9",
@@ -19843,17 +19843,6 @@
       "back": "Restore the values for all encoders to Arroxy's defaults.",
       "polished": true
     },
-    "settings.askVote": {
-      "hash": "30cedb2c5ab9d624",
-      "review": "ok",
-      "meaning": "a171407b119138ab"
-    },
-    "settings.askVoteHint": {
-      "hash": "4ee320018d1f339b",
-      "meaning": "e62a30dae3881502",
-      "review": "ok",
-      "back": "Off: clicking once sends the vote immediately."
-    },
     "settings.siteKeySet": {
       "hash": "b37702d7acf895d4",
       "review": "ok",
@@ -22671,24 +22660,15 @@
       "review": "ok",
       "meaning": "b223249ee2f5b192"
     },
-    "coming.vote.never": {
-      "hash": "90aa77cc215a81a2",
-      "meaning": "dd9967ede9055773",
-      "terms": {
-        "Settings": "설정"
-      },
-      "review": "ok",
-      "back": "Don't ask again: from next time, sends votes with one click. You can set it to ask again in Settings › About. Not applied if you choose \"Later\"."
-    },
     "coming.vote.offNote": {
-      "hash": "84917befe0499a87",
-      "meaning": "3c96adfe21fa288b",
+      "hash": "8e948ce4334e7314",
+      "meaning": "8ee5aeaee4d35947",
       "terms": {
+        "computer": "컴퓨터",
         "Settings": "설정"
       },
       "review": "ok",
-      "back": "When you click, the vote is sent right away. To have it ask again before sending, turn on “Confirm before sending a vote” in Settings › About.",
-      "polished": true
+      "back": "Clicking sends the vote right away. To have it ask again before sending, turn on “Before sending a vote” in Settings › This computer."
     },
     "coming.vote.openSettings": {
       "hash": "9d94b0309a00c962",
@@ -26744,7 +26724,7 @@
       "meaning": "99eb75c37539603e",
       "review": "ok",
       "back": "Revert to the suggested value",
-      "notes": "Use the more idiomatic «제안된 값으로 되돌리기» for the menu label."
+      "polished": true
     },
     "choices.exactTracks": {
       "hash": "ca4938f89cc47df9",
@@ -26852,8 +26832,8 @@
         "choice": "옵션"
       },
       "review": "ok",
-      "back": "No choices match “{query}”.",
-      "notes": "Use «검색어 “{query}”와 일치하는 옵션이 없습니다» to make the sentence flow naturally."
+      "back": "No option corresponds to “{query}”.",
+      "polished": true
     },
     "choices.search.closest": {
       "hash": "1f616d0bc171c1e6",
@@ -27630,6 +27610,114 @@
       },
       "review": "ok",
       "back": "The uncompleted files of failed downloads are deleted. Completed files remain as they are in their current location."
+    },
+    "confirm.never": {
+      "hash": "6d1ac9bb57b3d53f",
+      "meaning": "202228ee6064df0f",
+      "review": "ok",
+      "back": "Do not ask again."
+    },
+    "confirm.neverHint": {
+      "hash": "173199635ea8ee96",
+      "meaning": "d45c046795d87232",
+      "terms": {
+        "computer": "컴퓨터",
+        "Settings": "설정"
+      },
+      "review": "ok",
+      "back": "You can turn this question back on in Settings › This computer."
+    },
+    "settings.asks.title": {
+      "hash": "321942d896681a75",
+      "meaning": "14ac91662779f938",
+      "terms": {
+        "question": "질문"
+      },
+      "review": "ok",
+      "back": "Arroxy's confirmation questions"
+    },
+    "settings.asks.hint": {
+      "hash": "1eb75143fb3fc589",
+      "meaning": "4b0fc8e4e041cca2",
+      "review": "ok",
+      "back": "If you turn it off, Arroxy acts right away without asking."
+    },
+    "settings.asks.removeKey": {
+      "hash": "07356294955b4e9b",
+      "meaning": "d20f02c22a0bade3",
+      "terms": {
+        "download": "다운로드",
+        "list": "목록"
+      },
+      "review": "ok",
+      "back": "Before removing a download from the list with the Delete key"
+    },
+    "settings.asks.removeKeyHint": {
+      "hash": "8b34058c88d20fd8",
+      "meaning": "737b3cb9947b3c51",
+      "review": "ok",
+      "back": "The files remain in their current location."
+    },
+    "settings.asks.removeSeveral": {
+      "hash": "9cff9c746ddba6fe",
+      "meaning": "3ac8d612aa34d34e",
+      "terms": {
+        "download": "다운로드",
+        "list": "목록"
+      },
+      "review": "ok",
+      "back": "Before removing multiple downloads from the list"
+    },
+    "settings.asks.removeSeveralHint": {
+      "hash": "af9cfb70fd1e50a1",
+      "meaning": "52693181b40f8888",
+      "terms": {
+        "Done": "완료"
+      },
+      "review": "ok",
+      "back": "The files stay in their current location. “Clear” in “Done” always asks first."
+    },
+    "settings.asks.vote": {
+      "hash": "0fe70980da968392",
+      "meaning": "8120fc163283343a",
+      "review": "ok",
+      "back": "Before sending a vote"
+    },
+    "settings.asks.voteHint": {
+      "hash": "2645960882c990ff",
+      "meaning": "0e4c27d0b20e2f35",
+      "terms": {
+        "language": "언어"
+      },
+      "review": "ok",
+      "back": "This is a vote to request an upcoming feature or ask Arroxy to support my language.",
+      "notes": "Use a reader-facing expression such as «사용하시는 언어» in place of «내 언어».",
+      "polished": true
+    },
+    "settings.asks.all": {
+      "hash": "053fb92c1754255f",
+      "meaning": "8da60de65af17907",
+      "terms": {
+        "question": "질문"
+      },
+      "review": "ok",
+      "back": "Turn all questions back on"
+    },
+    "settings.asks.always": {
+      "hash": "8585f96672c509ff",
+      "meaning": "6210ae20658ad643",
+      "terms": {
+        "link": "링크",
+        "question": "질문"
+      },
+      "review": "ok",
+      "back": "Questions about deleting files or sending links cannot be turned off."
+    },
+    "settings.asks.allButton": {
+      "hash": "049a8161de0750eb",
+      "meaning": "ac9bc37e792587e6",
+      "review": "ok",
+      "back": "Ask all again"
     }
   },
   "core": {
@@ -28046,7 +28134,7 @@
     }
   },
   "models": {
-    "review": "claude-opus",
+    "review": "codex",
     "translate": "default"
   },
   "glossary": {

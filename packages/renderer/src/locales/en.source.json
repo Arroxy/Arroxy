@@ -4391,6 +4391,14 @@
         "text": "{count, plural, one {Its unfinished files are deleted.} other {Unfinished files of failed downloads are deleted. Finished files stay where they are.}}",
         "note": "Explanation in the dialog about removing downloads from the list, shown instead of 'Their files stay where they are.' when at least one of them failed: the partial files a failed download had kept for another try are deleted, while downloaded files are not deleted and stay in their folder. {count} is how many downloads: the first wording is about one download, which failed, and 'its' means that download's, which may be one file or several; the second about several, of which some may have finished."
       }
+    },
+    "never": {
+      "text": "Don't ask again",
+      "note": "Checkbox in a question Arroxy asks before it goes ahead, such as before removing downloads from the list or before sending a vote for a coming feature. It counts only when the person goes ahead: this question is then no longer asked."
+    },
+    "neverHint": {
+      "text": "Turn it back on in Settings › This computer.",
+      "note": "Small line under the checkbox Don't ask again. 'It' is the question. Settings and This computer are names from the Settings screen: keep them as they are there."
     }
   },
   "profiles": {
@@ -5568,14 +5576,6 @@
         "note": "Button that resets all encoder numbers to the app's own values."
       }
     },
-    "askVote": {
-      "text": "Ask before sending a vote",
-      "note": "Name of a switch in Settings, in the Privacy group. On, a vote for a coming feature, or a request for a translation into a language the app lacks, is sent only after the person says yes to what it carries; off, one click sends it at once."
-    },
-    "askVoteHint": {
-      "text": "Off: one click sends a vote at once.",
-      "note": "Hint under the Ask before sending a vote switch in Settings, in the Privacy group. The switch's name says what On does; this says what Off does: a vote for a coming feature or a language goes with one click, without asking first."
-    },
     "siteKeySet": {
       "text": "Set",
       "note": "Small label beside a secret key field: a key of the person's own is already set. The key itself is never shown."
@@ -5591,6 +5591,53 @@
     "siteKeyReplace": {
       "text": "Replace",
       "note": "Button that replaces the key already set with the one typed in the masked field beside it."
+    },
+    "asks": {
+      "title": {
+        "text": "Questions Arroxy asks",
+        "note": "Heading of a group in Settings, in the section This computer. Under it, one switch for each question Arroxy asks before it does something; the question itself can be turned off with its checkbox Don't ask again."
+      },
+      "hint": {
+        "text": "Off: Arroxy does it at once.",
+        "note": "Line under the heading Questions Arroxy asks. It says what a switch below does when it is off: Arroxy does the thing without asking first."
+      },
+      "removeKey": {
+        "text": "Before the Delete key removes a download from the list",
+        "note": "Name of a switch under the heading Questions Arroxy asks. On, Arroxy asks before the Delete key on the keyboard removes a download from the list. It continues the heading: Arroxy asks before this happens."
+      },
+      "removeKeyHint": {
+        "text": "Its files stay where they are.",
+        "note": "Hint under the switch about the Delete key: 'its' means the download's, which may be one file or several. Removing a download from the list doesn't delete its files."
+      },
+      "removeSeveral": {
+        "text": "Before removing several downloads from the list",
+        "note": "Name of a switch under the heading Questions Arroxy asks. On, Arroxy asks before it removes more than one download from the list at once."
+      },
+      "removeSeveralHint": {
+        "text": "Their files stay where they are. Clear in Done always asks.",
+        "note": "Hint under the switch about removing several downloads: 'their' means the downloads'. Removing them from the list doesn't delete their files. Clear is the button on the screen Done that removes every download shown there: use the button's word. That button asks first whatever this switch says."
+      },
+      "vote": {
+        "text": "Before sending a vote",
+        "note": "Name of a switch under the heading Questions Arroxy asks. On, Arroxy asks before it sends the person's vote to its makers. The note coming.vote.offNote quotes this name."
+      },
+      "voteHint": {
+        "text": "For a coming feature, or for Arroxy in your language.",
+        "note": "Hint under the switch Before sending a vote: what a vote can be for, a feature that is planned, or a translation of Arroxy into the person's language."
+      },
+      "all": {
+        "text": "Turn every question back on",
+        "note": "Name of the last row under the heading Questions Arroxy asks. Its button, Ask all again, turns on every switch above it."
+      },
+      "always": {
+        "text": "Questions about deleting files or sending your links can't be turned off.",
+        "note": "Hint in the last row under the heading Questions Arroxy asks: Arroxy always asks before it deletes files from the disk, and before it sends the person's links to its makers in a report."
+      },
+      "allButton": {
+        "text": "Ask all again",
+        "note": "Button that turns every question of the group Questions Arroxy asks back on, so Arroxy asks each of them again.",
+        "limit": 24
+      }
     }
   },
   "sites": {
@@ -7827,13 +7874,9 @@
         "text": "Vote for {feature} sent",
         "note": "Accessible name of the small filled thumbs-up shown beside a coming feature the person has already voted for; it is a mark, not a button. {feature} is the feature's name."
       },
-      "never": {
-        "text": "Don't ask again: send my later votes with one click. Turn asking back on in Settings › About. Ignored if you choose Not now.",
-        "note": "Checkbox in the question that asks whether to send a vote for a coming feature. Ticking it and sending makes later votes go with one click. Settings › About is where the person turns the question back on; keep those names as they are in the Settings screen. The last sentence says the tick does nothing when the person picks Not now."
-      },
       "offNote": {
-        "text": "A click sends your vote at once. To be asked first again, turn on “Ask before sending a vote” in Settings › About.",
-        "note": "Note on a coming feature's page after the person turned off the question that asks before a vote is sent. Ask before sending a vote and Settings › About are names from the Settings screen."
+        "text": "A click sends your vote at once. To be asked first again, turn on “Before sending a vote” in Settings › This computer.",
+        "note": "Note on a coming feature's page after the person turned off the question that asks before a vote is sent. Before sending a vote, Settings and This computer are names from the Settings screen: keep them as they are there."
       },
       "openSettings": {
         "text": "Open Settings",

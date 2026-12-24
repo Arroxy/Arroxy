@@ -756,7 +756,7 @@
   "toast": {
     "inDownloads": "변경되지 않음: 이 동영상은 이미 “다운로드”에 있습니다",
     "added": "{count, plural, other {다운로드 #개를 추가했습니다}}",
-    "copiedAdded": "클립보드의 링크를 추가했습니다",
+    "copiedAdded": "클립보드에서 링크를 추가했습니다",
     "answered": "옵션을 저장했습니다",
     "entriesAdded": "{count, plural, other {항목 #개를 추가했습니다}}",
     "retrying": "{count, plural, other {다운로드 #개를 다시 시도하는 중}}",
@@ -921,7 +921,7 @@
     "listsOnly": "재생목록이나 채널 같은 목록에만 사용됩니다",
     "moreFor": "{name} 추가 작업",
     "undoThis": "이 변경 실행 취소",
-    "backToSuggestion": "제안 값으로 되돌리기",
+    "backToSuggestion": "제안된 값으로 되돌리기",
     "exactTracks": "선택한 트랙",
     "videosOnly": "동영상만, Shorts 제외",
     "bySwitches": "“자막” 섹션의 옵션에서 가져옴",
@@ -943,7 +943,7 @@
       "name": "옵션 검색",
       "hint": "옵션 검색: MP3, Shorts, H.265…",
       "clear": "검색어 지우기",
-      "none": "“{query}”에 일치하는 옵션이 없습니다.",
+      "none": "“{query}”에 해당하는 옵션이 없습니다.",
       "closest": "“{query}”에 가장 가까운 옵션:",
       "found": "{count, plural, other {옵션 #개를 찾았습니다}}",
       "foundBy": "{section} · “{value}” 포함"
@@ -1232,7 +1232,9 @@
       "title": "{count, plural, other {목록에서 다운로드 #개를 제거하시겠습니까?}}",
       "body": "{count, plural, other {파일은 현재 위치에 그대로 남습니다.}}",
       "bodyFailed": "{count, plural, other {실패한 다운로드의 완료되지 않은 파일은 삭제됩니다. 완료된 파일은 현재 위치에 그대로 남습니다.}}"
-    }
+    },
+    "never": "다시 묻지 않음",
+    "neverHint": "설정 › 이 컴퓨터에서 이 질문을 다시 켤 수 있습니다."
   },
   "profiles": {
     "title": "프로필",
@@ -1548,12 +1550,23 @@
       "field": "{encoder}: {word}",
       "restoreAll": "모든 인코더의 수치를 Arroxy 기본값으로 복원"
     },
-    "askVote": "투표 전송 전에 확인",
-    "askVoteHint": "끔: 한 번 클릭하면 바로 투표가 전송됩니다.",
     "siteKeySet": "설정됨",
     "siteKeyField": "내 키",
     "siteKeySave": "저장",
-    "siteKeyReplace": "바꾸기"
+    "siteKeyReplace": "바꾸기",
+    "asks": {
+      "title": "Arroxy의 확인 질문",
+      "hint": "끄면 Arroxy가 묻지 않고 바로 실행합니다.",
+      "removeKey": "Delete 키로 목록에서 다운로드를 제거하기 전",
+      "removeKeyHint": "파일은 현재 위치에 그대로 남습니다.",
+      "removeSeveral": "목록에서 여러 다운로드를 제거하기 전",
+      "removeSeveralHint": "파일은 현재 위치에 그대로 남습니다. “완료”의 “지우기”는 항상 먼저 묻습니다.",
+      "vote": "투표를 보내기 전",
+      "voteHint": "출시 예정 기능을 요청하거나 Arroxy가 내 언어를 지원하도록 요청하는 투표입니다.",
+      "all": "모든 질문 다시 켜기",
+      "always": "파일 삭제나 링크 전송에 관한 질문은 끌 수 없습니다.",
+      "allButton": "모두 다시 묻기"
+    }
   },
   "sites": {
     "profileFor": "{site}의 프로필",
@@ -2179,8 +2192,7 @@
       "retry": "다시 시도",
       "thumb": "{feature} 기능에 투표",
       "sentLabel": "{feature} 기능에 투표함",
-      "never": "다시 묻지 않음: 다음부터는 클릭 한 번으로 투표를 보냅니다. 설정 › 정보에서 다시 묻도록 설정할 수 있습니다. “나중에”를 선택하면 적용되지 않습니다.",
-      "offNote": "클릭하면 바로 투표가 전송됩니다. 보내기 전에 다시 묻도록 하려면 설정 › 정보에서 “투표 전송 전에 확인”을 켜세요.",
+      "offNote": "클릭하면 바로 투표가 전송됩니다. 보내기 전에 다시 묻도록 하려면 설정 › 이 컴퓨터에서 “투표를 보내기 전”을 켜세요.",
       "openSettings": "설정 열기"
     },
     "library": {

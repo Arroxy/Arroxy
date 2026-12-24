@@ -1,16 +1,15 @@
 // "Ask for {language}": a vote for a language Arroxy has no words for, beside
 // the line that says so (Settings › Language, first start, the import's
 // preview). The core says which language that is and keeps the votes sent;
-// asking first is this device's (view/votes.ts), as for a coming feature's
+// asking first is this device's (view/asking.ts), as for a coming feature's
 // vote: the first asks in a popover what the vote carries, with "Don't ask
 // again", then one click. A vote that went says "Noted" for a few seconds,
 // then "Asked", with no count. Nothing is sent before a yes the person gave,
 // here or once for all.
 import { useRef, useState } from "react";
 import { CircleCheck } from "lucide-react";
+import { DontAskAgain } from "@/components/dont-ask";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import {
   Popover,
   PopoverContent,
@@ -20,6 +19,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { useText } from "@/i18n";
 import type { Action } from "@/store";
+import { useAsks } from "@/view/asking";
 import { windowName } from "@/view/language";
 import { useVote, useVotes, useVoting, voteKey } from "@/view/votes";
 
@@ -38,7 +38,8 @@ export function AskLanguage({
   const x = useText();
   const vote = { kind: "language", code: language } as const;
   const key = voteKey(vote);
-  const { sent, ask, noted, gone } = useVotes();
+  const { sent, noted, gone } = useVotes();
+  const ask = useAsks()("vote");
   const voting = useVoting();
   const { busy, vote: send } = useVote(vote, action);
   const [open, setOpen] = useState(false);
@@ -73,10 +74,7 @@ export function AskLanguage({
         <PopoverDescription className="text-sm text-popover-foreground">
           {x.t("askLanguage.ask", { language: name })}
         </PopoverDescription>
-        <Label row className="cursor-pointer items-start text-xs font-normal text-muted-foreground">
-          <Checkbox className="mt-0.5" checked={never} onCheckedChange={(c) => setNever(c)} />
-          {x.t("coming.vote.never")}
-        </Label>
+        <DontAskAgain checked={never} onChange={setNever} />
         <div className="flex flex-wrap gap-2">
           <Button
             ref={yes}

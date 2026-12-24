@@ -942,9 +942,9 @@
     "search": {
       "name": "Optionen durchsuchen",
       "hint": "Optionen durchsuchen: MP3, Shorts, H.265…",
-      "clear": "Suche leeren",
+      "clear": "Suche löschen",
       "none": "Keine Option passt zu „{query}“.",
-      "closest": "Am nächsten an „{query}“:",
+      "closest": "Ähnlichste Treffer zu „{query}“:",
       "found": "{count, plural, one {# Option gefunden} other {# Optionen gefunden}}",
       "foundBy": "{section} · enthält „{value}“"
     }
@@ -1232,7 +1232,9 @@
       "title": "{count, plural, one {# Download aus der Liste entfernen?} other {# Downloads aus der Liste entfernen?}}",
       "body": "{count, plural, one {Die Dateien bleiben, wo sie sind.} other {Die Dateien bleiben, wo sie sind.}}",
       "bodyFailed": "{count, plural, one {Die unvollständigen Dateien werden gelöscht.} other {Unvollständige Dateien fehlgeschlagener Downloads werden gelöscht. Fertige Dateien bleiben, wo sie sind.}}"
-    }
+    },
+    "never": "Nicht mehr fragen",
+    "neverHint": "Die Frage lässt sich unter „Einstellungen › Dieser Computer“ wieder aktivieren."
   },
   "profiles": {
     "title": "Profile",
@@ -1548,12 +1550,23 @@
       "field": "{encoder}: {word}",
       "restoreAll": "Werte von Arroxy für alle Encoder wiederherstellen"
     },
-    "askVote": "Vor dem Senden einer Stimme fragen",
-    "askVoteHint": "Aus: Mit einem Klick wird die Stimme sofort gesendet.",
     "siteKeySet": "Festgelegt",
     "siteKeyField": "Ihr Schlüssel",
     "siteKeySave": "Speichern",
-    "siteKeyReplace": "Ersetzen"
+    "siteKeyReplace": "Ersetzen",
+    "asks": {
+      "title": "Fragen, die Arroxy stellt",
+      "hint": "Deaktiviert: Arroxy führt die Aktion sofort aus.",
+      "removeKey": "Vor dem Entfernen eines Downloads aus der Liste mit der Entf-Taste",
+      "removeKeyHint": "Die Dateien bleiben, wo sie sind.",
+      "removeSeveral": "Vor dem Entfernen mehrerer Downloads aus der Liste",
+      "removeSeveralHint": "Die Dateien bleiben, wo sie sind. „Leeren“ unter „Erledigt“ fragt immer nach.",
+      "vote": "Vor dem Senden einer Stimme",
+      "voteHint": "Für eine geplante Funktion oder für Arroxy in Ihrer Sprache.",
+      "all": "Alle Fragen wieder aktivieren",
+      "always": "Fragen zum Löschen von Dateien oder zum Senden Ihrer Links lassen sich nicht deaktivieren.",
+      "allButton": "Alle wieder aktivieren"
+    }
   },
   "sites": {
     "profileFor": "Profil für {site}",
@@ -2179,8 +2192,7 @@
       "retry": "Erneut versuchen",
       "thumb": "Für {feature} stimmen",
       "sentLabel": "Stimme für {feature} gesendet",
-      "never": "Nicht mehr fragen: meine künftigen Stimmen mit einem Klick senden. Die Nachfrage lässt sich unter „Einstellungen › Über Arroxy“ wieder aktivieren. Ohne Wirkung, wenn Sie „Nicht jetzt“ wählen.",
-      "offNote": "Ein Klick sendet Ihre Stimme sofort. Damit Arroxy vorher wieder nachfragt, aktivieren Sie „Vor dem Senden einer Stimme fragen“ unter „Einstellungen › Über Arroxy“.",
+      "offNote": "Ein Klick sendet Ihre Stimme sofort. Damit Arroxy vorher wieder nachfragt, aktivieren Sie „Vor dem Senden einer Stimme“ unter „Einstellungen › Dieser Computer“.",
       "openSettings": "Einstellungen öffnen"
     },
     "library": {

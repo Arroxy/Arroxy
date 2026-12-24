@@ -17251,8 +17251,8 @@
         "link": "link"
       },
       "review": "ok",
-      "back": "Automatic: determined once Arroxy has looked up the link",
-      "notes": "Use an active sentence with Arroxy as the subject for a smoother menu explanation."
+      "back": "Automatic: Arroxy determines this as soon as the link has been looked up",
+      "polished": true
     },
     "choices.source.automatic": {
       "hash": "8ff6d627e96398dc",
@@ -20533,17 +20533,6 @@
       "review": "ok",
       "meaning": "9445c3f68e6d41a3"
     },
-    "settings.askVote": {
-      "hash": "30cedb2c5ab9d624",
-      "review": "ok",
-      "meaning": "a171407b119138ab"
-    },
-    "settings.askVoteHint": {
-      "hash": "4ee320018d1f339b",
-      "meaning": "e62a30dae3881502",
-      "review": "ok",
-      "back": "Off: with one click, a vote is sent immediately."
-    },
     "settings.siteKeySet": {
       "hash": "b37702d7acf895d4",
       "review": "ok",
@@ -23395,24 +23384,15 @@
       "review": "ok",
       "meaning": "b223249ee2f5b192"
     },
-    "coming.vote.never": {
-      "hash": "90aa77cc215a81a2",
-      "meaning": "dd9967ede9055773",
-      "terms": {
-        "Settings": "Instellingen"
-      },
-      "review": "ok",
-      "back": "Don't ask any more: send my next votes with one click. You turn the question back on via Settings › About. Has no effect if you choose “Not now”."
-    },
     "coming.vote.offNote": {
-      "hash": "84917befe0499a87",
-      "meaning": "3c96adfe21fa288b",
+      "hash": "8e948ce4334e7314",
+      "meaning": "8ee5aeaee4d35947",
       "terms": {
+        "computer": "computer",
         "Settings": "Instellingen"
       },
       "review": "ok",
-      "back": "One click sends your vote right away. If you want Arroxy to ask first again, turn on “Ask before a vote is sent” via Settings › About.",
-      "polished": true
+      "back": "One click sends your vote immediately. If you want Arroxy to ask about it first again, switch on “Before a vote is sent” via Settings › This computer."
     },
     "coming.vote.openSettings": {
       "hash": "9d94b0309a00c962",
@@ -27460,8 +27440,8 @@
         "choice": "keuze"
       },
       "review": "ok",
-      "back": "Search for choices",
-      "notes": "Use ‘Keuzes doorzoeken’ to make the scope of the search read more naturally."
+      "back": "Search through the choices",
+      "polished": true
     },
     "choices.search.hint": {
       "hash": "1cfdac41b0308504",
@@ -27470,8 +27450,8 @@
         "choice": "keuze"
       },
       "review": "ok",
-      "back": "Search for choices: MP3, Shorts, H.265…",
-      "notes": "Use the same search wording as the field's accessible name."
+      "back": "Search through the choices: MP3, Shorts, H.265…",
+      "polished": true
     },
     "choices.search.clear": {
       "hash": "23e1548e6da056cd",
@@ -27493,7 +27473,7 @@
       "meaning": "2d6d672a65b2f655",
       "review": "ok",
       "back": "Most similar to “{query}”:",
-      "notes": "Use a plural heading for the list of similar results."
+      "polished": true
     },
     "choices.search.found": {
       "hash": "ca569420f4213869",
@@ -28249,6 +28229,113 @@
       },
       "review": "ok",
       "back": "1: The unfinished files are deleted. Several: Unfinished files of failed downloads are deleted. Finished files stay where they are."
+    },
+    "confirm.never": {
+      "hash": "6d1ac9bb57b3d53f",
+      "meaning": "202228ee6064df0f",
+      "review": "ok",
+      "back": "Don't ask anymore."
+    },
+    "confirm.neverHint": {
+      "hash": "173199635ea8ee96",
+      "meaning": "d45c046795d87232",
+      "terms": {
+        "computer": "computer",
+        "Settings": "Instellingen"
+      },
+      "review": "ok",
+      "back": "You turn the question back on via Settings › This computer."
+    },
+    "settings.asks.title": {
+      "hash": "321942d896681a75",
+      "meaning": "14ac91662779f938",
+      "terms": {
+        "question": "vraag"
+      },
+      "review": "ok",
+      "back": "Questions Arroxy asks"
+    },
+    "settings.asks.hint": {
+      "hash": "1eb75143fb3fc589",
+      "meaning": "4b0fc8e4e041cca2",
+      "review": "ok",
+      "back": "Off: Arroxy does it right away."
+    },
+    "settings.asks.removeKey": {
+      "hash": "07356294955b4e9b",
+      "meaning": "d20f02c22a0bade3",
+      "terms": {
+        "download": "download",
+        "list": "lijst"
+      },
+      "review": "ok",
+      "back": "Before a download is taken off the list with the Delete key"
+    },
+    "settings.asks.removeKeyHint": {
+      "hash": "8b34058c88d20fd8",
+      "meaning": "737b3cb9947b3c51",
+      "review": "ok",
+      "back": "The files stay where they are."
+    },
+    "settings.asks.removeSeveral": {
+      "hash": "9cff9c746ddba6fe",
+      "meaning": "3ac8d612aa34d34e",
+      "terms": {
+        "download": "download",
+        "list": "lijst"
+      },
+      "review": "ok",
+      "back": "Before several downloads are taken off the list"
+    },
+    "settings.asks.removeSeveralHint": {
+      "hash": "af9cfb70fd1e50a1",
+      "meaning": "52693181b40f8888",
+      "terms": {
+        "Done": "Voltooid"
+      },
+      "review": "ok",
+      "back": "Their files stay where they are. “Clear” in Done always asks for confirmation."
+    },
+    "settings.asks.vote": {
+      "hash": "0fe70980da968392",
+      "meaning": "8120fc163283343a",
+      "review": "ok",
+      "back": "Before a vote is sent"
+    },
+    "settings.asks.voteHint": {
+      "hash": "2645960882c990ff",
+      "meaning": "0e4c27d0b20e2f35",
+      "terms": {
+        "language": "taal"
+      },
+      "review": "ok",
+      "back": "For a feature on the way or for Arroxy in your language."
+    },
+    "settings.asks.all": {
+      "hash": "053fb92c1754255f",
+      "meaning": "8da60de65af17907",
+      "terms": {
+        "question": "vraag"
+      },
+      "review": "ok",
+      "back": "Turn all the questions back on"
+    },
+    "settings.asks.always": {
+      "hash": "8585f96672c509ff",
+      "meaning": "6210ae20658ad643",
+      "terms": {
+        "link": "link",
+        "question": "vraag"
+      },
+      "review": "ok",
+      "back": "You cannot turn off questions about deleting files or sending your links."
+    },
+    "settings.asks.allButton": {
+      "hash": "049a8161de0750eb",
+      "meaning": "ac9bc37e792587e6",
+      "review": "ok",
+      "back": "Turn everything back on",
+      "polished": true
     }
   },
   "core": {
@@ -28666,7 +28753,7 @@
     }
   },
   "models": {
-    "review": "claude-opus",
+    "review": "codex",
     "translate": "default"
   },
   "glossary": {

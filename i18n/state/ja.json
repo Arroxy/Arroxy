@@ -19742,17 +19742,6 @@
       "review": "ok",
       "meaning": "9445c3f68e6d41a3"
     },
-    "settings.askVote": {
-      "hash": "30cedb2c5ab9d624",
-      "review": "ok",
-      "meaning": "a171407b119138ab"
-    },
-    "settings.askVoteHint": {
-      "hash": "4ee320018d1f339b",
-      "meaning": "e62a30dae3881502",
-      "review": "ok",
-      "back": "Off: just one click submits your vote immediately."
-    },
     "settings.siteKeySet": {
       "hash": "b37702d7acf895d4",
       "review": "ok",
@@ -22673,23 +22662,16 @@
       "review": "ok",
       "meaning": "b223249ee2f5b192"
     },
-    "coming.vote.never": {
-      "hash": "90aa77cc215a81a2",
-      "meaning": "dd9967ede9055773",
-      "terms": {
-        "Settings": "設定"
-      },
-      "review": "ok",
-      "back": "Don't confirm from now on: from next time, sends votes with one click. You can turn confirmation back on in \"Settings › About\". If you choose \"Not now\", this check is not applied."
-    },
     "coming.vote.offNote": {
-      "hash": "84917befe0499a87",
-      "meaning": "3c96adfe21fa288b",
+      "hash": "8e948ce4334e7314",
+      "meaning": "8ee5aeaee4d35947",
       "terms": {
+        "computer": "コンピューター",
         "Settings": "設定"
       },
       "review": "ok",
-      "back": "Clicking sends the vote immediately. To have it confirm again before sending, turn on \"Confirm before sending a vote\" in \"Settings › About\"."
+      "back": "Clicking sends the vote immediately. To show the confirmation again before sending, turn on “Before sending a vote” under “Settings › This computer.”",
+      "polished": true
     },
     "coming.vote.openSettings": {
       "hash": "9d94b0309a00c962",
@@ -26356,8 +26338,8 @@
         "link": "リンク"
       },
       "review": "ok",
-      "back": "Links you copied: # ({sites})",
-      "notes": "Introduce the site names with 「サイトは」 for a smoother screen-reader announcement."
+      "back": "{count, plural, other {# copied links, sites: {sites}}}",
+      "polished": true
     },
     "add.copied.open": {
       "hash": "99f4871366978e4e",
@@ -27481,6 +27463,114 @@
       },
       "review": "ok",
       "back": "The uncompleted files of failed downloads are deleted. Completed files remain as they are in their present location."
+    },
+    "confirm.never": {
+      "hash": "6d1ac9bb57b3d53f",
+      "meaning": "202228ee6064df0f",
+      "review": "ok",
+      "back": "Don't ask for confirmation from now on."
+    },
+    "confirm.neverHint": {
+      "hash": "173199635ea8ee96",
+      "meaning": "d45c046795d87232",
+      "terms": {
+        "computer": "コンピューター",
+        "Settings": "設定"
+      },
+      "review": "ok",
+      "back": "You can turn this question back on in Settings › This computer."
+    },
+    "settings.asks.title": {
+      "hash": "321942d896681a75",
+      "meaning": "14ac91662779f938",
+      "terms": {
+        "question": "質問"
+      },
+      "review": "ok",
+      "back": "Questions from Arroxy",
+      "polished": true
+    },
+    "settings.asks.hint": {
+      "hash": "1eb75143fb3fc589",
+      "meaning": "4b0fc8e4e041cca2",
+      "review": "ok",
+      "back": "When off, Arroxy runs the action immediately without confirming."
+    },
+    "settings.asks.removeKey": {
+      "hash": "07356294955b4e9b",
+      "meaning": "d20f02c22a0bade3",
+      "terms": {
+        "download": "ダウンロード",
+        "list": "リスト"
+      },
+      "review": "ok",
+      "back": "Before deleting a download from the list with the Delete key"
+    },
+    "settings.asks.removeKeyHint": {
+      "hash": "8b34058c88d20fd8",
+      "meaning": "737b3cb9947b3c51",
+      "review": "ok",
+      "back": "The files stay right where they are now."
+    },
+    "settings.asks.removeSeveral": {
+      "hash": "9cff9c746ddba6fe",
+      "meaning": "3ac8d612aa34d34e",
+      "terms": {
+        "download": "ダウンロード",
+        "list": "リスト"
+      },
+      "review": "ok",
+      "back": "Before deleting multiple downloads from the list"
+    },
+    "settings.asks.removeSeveralHint": {
+      "hash": "af9cfb70fd1e50a1",
+      "meaning": "52693181b40f8888",
+      "terms": {
+        "Done": "完了"
+      },
+      "review": "ok",
+      "back": "The files stay right where they are. “Clear” in “Done” always shows a confirmation prompt."
+    },
+    "settings.asks.vote": {
+      "hash": "0fe70980da968392",
+      "meaning": "8120fc163283343a",
+      "review": "ok",
+      "back": "Before submitting a vote"
+    },
+    "settings.asks.voteHint": {
+      "hash": "2645960882c990ff",
+      "meaning": "0e4c27d0b20e2f35",
+      "terms": {
+        "language": "言語"
+      },
+      "review": "ok",
+      "back": "This is a vote for an upcoming feature or for Arroxy to support the language you use.",
+      "polished": true
+    },
+    "settings.asks.all": {
+      "hash": "053fb92c1754255f",
+      "meaning": "8da60de65af17907",
+      "terms": {
+        "question": "質問"
+      },
+      "review": "ok",
+      "back": "Turn all questions back on"
+    },
+    "settings.asks.always": {
+      "hash": "8585f96672c509ff",
+      "meaning": "6210ae20658ad643",
+      "terms": {
+        "link": "リンク",
+        "question": "質問"
+      },
+      "review": "ok",
+      "back": "Questions about deleting files or sending links cannot be disabled."
+    },
+    "settings.asks.allButton": {
+      "hash": "049a8161de0750eb",
+      "meaning": "ac9bc37e792587e6",
+      "review": "ok",
+      "back": "Turn all back on"
     }
   },
   "core": {
@@ -27899,7 +27989,7 @@
     }
   },
   "models": {
-    "review": "claude-opus",
+    "review": "codex",
     "translate": "default"
   },
   "glossary": {

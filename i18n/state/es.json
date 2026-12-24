@@ -20350,17 +20350,6 @@
       "review": "ok",
       "meaning": "9445c3f68e6d41a3"
     },
-    "settings.askVote": {
-      "hash": "30cedb2c5ab9d624",
-      "review": "ok",
-      "meaning": "a171407b119138ab"
-    },
-    "settings.askVoteHint": {
-      "hash": "4ee320018d1f339b",
-      "meaning": "e62a30dae3881502",
-      "review": "ok",
-      "back": "Off: one click sends the vote instantly."
-    },
     "settings.siteKeySet": {
       "hash": "b37702d7acf895d4",
       "review": "ok",
@@ -23309,23 +23298,15 @@
       "review": "ok",
       "meaning": "b223249ee2f5b192"
     },
-    "coming.vote.never": {
-      "hash": "90aa77cc215a81a2",
-      "meaning": "dd9967ede9055773",
-      "terms": {
-        "Settings": "Configuración"
-      },
-      "review": "ok",
-      "back": "Don't ask again: send my next votes with one click. You can turn the question back on in Settings › About. Does not apply if you choose “Not now”."
-    },
     "coming.vote.offNote": {
-      "hash": "84917befe0499a87",
-      "meaning": "3c96adfe21fa288b",
+      "hash": "8e948ce4334e7314",
+      "meaning": "8ee5aeaee4d35947",
       "terms": {
+        "computer": "equipo",
         "Settings": "Configuración"
       },
       "review": "ok",
-      "back": "One click sends your vote instantly. For Arroxy to ask you again beforehand, turn on “Ask before sending a vote” in Settings › About."
+      "back": "One click sends your vote immediately. To have Arroxy ask you beforehand again, turn on “Before sending a vote” in Settings › This computer."
     },
     "coming.vote.openSettings": {
       "hash": "9d94b0309a00c962",
@@ -28095,6 +28076,114 @@
       },
       "review": "ok",
       "back": "1: Its incomplete files are deleted. Several: The incomplete files of failed downloads are deleted. Finished files stay where they are."
+    },
+    "confirm.never": {
+      "hash": "6d1ac9bb57b3d53f",
+      "meaning": "202228ee6064df0f",
+      "review": "ok",
+      "back": "Don't ask again."
+    },
+    "confirm.neverHint": {
+      "hash": "173199635ea8ee96",
+      "meaning": "d45c046795d87232",
+      "terms": {
+        "computer": "equipo",
+        "Settings": "Configuración"
+      },
+      "review": "ok",
+      "back": "You can turn the question back on in Settings › This computer."
+    },
+    "settings.asks.title": {
+      "hash": "321942d896681a75",
+      "meaning": "14ac91662779f938",
+      "terms": {
+        "question": "pregunta"
+      },
+      "review": "ok",
+      "back": "Questions Arroxy asks"
+    },
+    "settings.asks.hint": {
+      "hash": "1eb75143fb3fc589",
+      "meaning": "4b0fc8e4e041cca2",
+      "review": "ok",
+      "back": "If turned off, Arroxy does it immediately."
+    },
+    "settings.asks.removeKey": {
+      "hash": "07356294955b4e9b",
+      "meaning": "d20f02c22a0bade3",
+      "terms": {
+        "download": "descarga",
+        "list": "lista"
+      },
+      "review": "ok",
+      "back": "Before taking a download off the list with the Del key"
+    },
+    "settings.asks.removeKeyHint": {
+      "hash": "8b34058c88d20fd8",
+      "meaning": "737b3cb9947b3c51",
+      "review": "ok",
+      "back": "Its files stay where they are."
+    },
+    "settings.asks.removeSeveral": {
+      "hash": "9cff9c746ddba6fe",
+      "meaning": "3ac8d612aa34d34e",
+      "terms": {
+        "download": "descarga",
+        "list": "lista"
+      },
+      "review": "ok",
+      "back": "Before taking several downloads off the list"
+    },
+    "settings.asks.removeSeveralHint": {
+      "hash": "af9cfb70fd1e50a1",
+      "meaning": "52693181b40f8888",
+      "terms": {
+        "Done": "Terminadas"
+      },
+      "review": "ok",
+      "back": "Their files stay where they are. “Clear” in Done always asks beforehand."
+    },
+    "settings.asks.vote": {
+      "hash": "0fe70980da968392",
+      "meaning": "8120fc163283343a",
+      "review": "ok",
+      "back": "Before sending a vote"
+    },
+    "settings.asks.voteHint": {
+      "hash": "2645960882c990ff",
+      "meaning": "0e4c27d0b20e2f35",
+      "terms": {
+        "language": "idioma"
+      },
+      "review": "ok",
+      "back": "For a future feature or to have Arroxy in your language.",
+      "polished": true
+    },
+    "settings.asks.all": {
+      "hash": "053fb92c1754255f",
+      "meaning": "8da60de65af17907",
+      "terms": {
+        "question": "pregunta"
+      },
+      "review": "ok",
+      "back": "Turn all the questions back on"
+    },
+    "settings.asks.always": {
+      "hash": "8585f96672c509ff",
+      "meaning": "6210ae20658ad643",
+      "terms": {
+        "link": "enlace",
+        "question": "pregunta"
+      },
+      "review": "ok",
+      "back": "The questions about deleting files or sending your links cannot be turned off."
+    },
+    "settings.asks.allButton": {
+      "hash": "049a8161de0750eb",
+      "meaning": "ac9bc37e792587e6",
+      "review": "ok",
+      "back": "Turn them all back on",
+      "polished": true
     }
   },
   "core": {
@@ -28511,7 +28600,7 @@
     }
   },
   "models": {
-    "review": "claude-opus",
+    "review": "codex",
     "translate": "default"
   },
   "glossary": {

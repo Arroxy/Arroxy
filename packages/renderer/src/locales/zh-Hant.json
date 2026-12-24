@@ -935,7 +935,7 @@
     "subtitlesWhere": "字幕要放在影片旁邊、嵌入影片，還是兩者都要，由「字幕」區段決定。",
     "tag": {
       "profile": "您的變更",
-      "download": "此下載",
+      "download": "這項下載",
       "downloads": "這些下載"
     },
     "any": "不限",
@@ -1232,7 +1232,9 @@
       "title": "{count, plural, other {要從清單中移除 # 個下載嗎？}}",
       "body": "{count, plural, other {檔案會留在原處。}}",
       "bodyFailed": "{count, plural, other {下載失敗後留下的未完成檔案會被刪除，已完成的檔案會留在原處。}}"
-    }
+    },
+    "never": "不再詢問",
+    "neverHint": "您可以在「設定 › 這台電腦」中重新開啟此提問。"
   },
   "profiles": {
     "title": "預設集",
@@ -1548,12 +1550,23 @@
       "field": "{encoder}：{word}",
       "restoreAll": "將每個編碼器的數值還原為 Arroxy 的預設數值"
     },
-    "askVote": "傳送投票前先詢問",
-    "askVoteHint": "關閉：按一下就會立即傳送投票。",
     "siteKeySet": "已設定",
     "siteKeyField": "您的金鑰",
     "siteKeySave": "儲存",
-    "siteKeyReplace": "取代"
+    "siteKeyReplace": "取代",
+    "asks": {
+      "title": "Arroxy 的提問",
+      "hint": "關閉後，Arroxy 會直接執行，不再詢問。",
+      "removeKey": "按 Delete 鍵從清單中移除下載前",
+      "removeKeyHint": "檔案會留在原處。",
+      "removeSeveral": "從清單中移除多個下載前",
+      "removeSeveralHint": "檔案會留在原處。「已完成」中的「清除」一律會先詢問。",
+      "vote": "傳送投票前",
+      "voteHint": "為即將推出的功能投票，或為 Arroxy 支援您的語言投票。",
+      "all": "重新開啟所有提問",
+      "always": "刪除檔案或傳送您的連結前的提問無法關閉。",
+      "allButton": "恢復所有提問"
+    }
   },
   "sites": {
     "profileFor": "{site} 的預設集",
@@ -2179,8 +2192,7 @@
       "retry": "再試一次",
       "thumb": "為「{feature}」投票",
       "sentLabel": "已為「{feature}」投票",
-      "never": "不再詢問：之後只要按一下就會傳送我的投票。您可以在「設定 › 關於」中重新開啟詢問。如果選擇「稍後再說」，此選項不會生效。",
-      "offNote": "按一下就會立即傳送您的投票。如要恢復傳送前先詢問，請在「設定 › 關於」中開啟「傳送投票前先詢問」。",
+      "offNote": "按一下就會立即傳送您的投票。如要恢復傳送前先詢問，請在「設定 › 這台電腦」中開啟「傳送投票前」。",
       "openSettings": "開啟「設定」"
     },
     "library": {

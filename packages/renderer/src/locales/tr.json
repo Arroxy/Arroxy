@@ -946,7 +946,7 @@
       "none": "“{query}” ile eşleşen seçenek yok.",
       "closest": "“{query}” için en yakın sonuçlar:",
       "found": "{count, plural, one {# seçenek bulundu} other {# seçenek bulundu}}",
-      "foundBy": "{section} · “{value}” içeriyor"
+      "foundBy": "{section} · “{value}” değerini içeriyor"
     }
   },
   "details": {
@@ -1232,7 +1232,9 @@
       "title": "{count, plural, one {# indirme listeden kaldırılsın mı?} other {# indirme listeden kaldırılsın mı?}}",
       "body": "{count, plural, one {Dosyaları oldukları yerde kalır.} other {Dosyaları oldukları yerde kalır.}}",
       "bodyFailed": "{count, plural, one {Tamamlanmamış dosyaları silinir.} other {Başarısız indirmelerin tamamlanmamış dosyaları silinir. Tamamlanan dosyalar oldukları yerde kalır.}}"
-    }
+    },
+    "never": "Bir daha sorma",
+    "neverHint": "Bu soruyu Ayarlar › Bu bilgisayar bölümünden yeniden açabilirsiniz."
   },
   "profiles": {
     "title": "Profiller",
@@ -1548,12 +1550,23 @@
       "field": "{encoder}: {word}",
       "restoreAll": "Tüm kodlayıcılar için Arroxy'nin değerlerini geri yükle"
     },
-    "askVote": "Oy göndermeden önce sor",
-    "askVoteHint": "Kapalı: oy, tek tıklamayla hemen gönderilir.",
     "siteKeySet": "Ayarlandı",
     "siteKeyField": "Anahtarınız",
     "siteKeySave": "Kaydet",
-    "siteKeyReplace": "Değiştir"
+    "siteKeyReplace": "Değiştir",
+    "asks": {
+      "title": "Arroxy'nin sorduğu sorular",
+      "hint": "Kapalıysa Arroxy bunu sormadan hemen yapar.",
+      "removeKey": "Delete tuşuyla listeden bir indirmeyi kaldırmadan önce",
+      "removeKeyHint": "Dosyaları oldukları yerde kalır.",
+      "removeSeveral": "Listeden birden fazla indirmeyi kaldırmadan önce",
+      "removeSeveralHint": "Dosyaları oldukları yerde kalır. “Tamamlananlar” ekranındaki “Temizle” düğmesi her zaman önce sorar.",
+      "vote": "Oy göndermeden önce",
+      "voteHint": "Yaklaşan bir özellik veya Arroxy'nin sizin dilinizde sunulması için.",
+      "all": "Tüm soruları yeniden aç",
+      "always": "Dosyaların silinmesi veya bağlantılarınızın gönderilmesiyle ilgili sorular kapatılamaz.",
+      "allButton": "Hepsini yeniden sor"
+    }
   },
   "sites": {
     "profileFor": "{site} için profil",
@@ -2179,8 +2192,7 @@
       "retry": "Yeniden dene",
       "thumb": "{feature} için oy ver",
       "sentLabel": "{feature} için oy gönderildi",
-      "never": "Bir daha sorma: sonraki oylarımı tek tıklamayla gönder. Bu sorunun yeniden sorulmasını Ayarlar › Hakkında bölümünden açabilirsiniz. “Şimdi değil” seçeneğini seçerseniz dikkate alınmaz.",
-      "offNote": "Tek tıklamayla oyunuz hemen gönderilir. Göndermeden önce yeniden sorulmasını istiyorsanız Ayarlar › Hakkında bölümünde “Oy göndermeden önce sor” seçeneğini açın.",
+      "offNote": "Tek tıklamayla oyunuz hemen gönderilir. Göndermeden önce yeniden sorulmasını istiyorsanız Ayarlar › Bu bilgisayar bölümünde “Oy göndermeden önce” seçeneğini açın.",
       "openSettings": "Ayarlar ekranını aç"
     },
     "library": {

@@ -20988,18 +20988,6 @@
       "review": "ok",
       "meaning": "9445c3f68e6d41a3"
     },
-    "settings.askVote": {
-      "hash": "30cedb2c5ab9d624",
-      "review": "ok",
-      "meaning": "a171407b119138ab"
-    },
-    "settings.askVoteHint": {
-      "hash": "4ee320018d1f339b",
-      "meaning": "e62a30dae3881502",
-      "review": "ok",
-      "back": "Off: a single click submits the vote immediately.",
-      "polished": true
-    },
     "settings.siteKeySet": {
       "hash": "b37702d7acf895d4",
       "review": "ok",
@@ -24018,23 +24006,17 @@
       "review": "ok",
       "meaning": "b223249ee2f5b192"
     },
-    "coming.vote.never": {
-      "hash": "90aa77cc215a81a2",
-      "meaning": "dd9967ede9055773",
-      "terms": {
-        "Settings": "Einstellungen"
-      },
-      "review": "ok",
-      "back": "Don't ask anymore: send my future votes with one click. The prompt can be turned back on under “Settings › About Arroxy”. No effect if you choose “Not now”."
-    },
     "coming.vote.offNote": {
-      "hash": "84917befe0499a87",
-      "meaning": "3c96adfe21fa288b",
+      "hash": "8e948ce4334e7314",
+      "meaning": "8ee5aeaee4d35947",
       "terms": {
+        "computer": "Computer",
         "Settings": "Einstellungen"
       },
       "review": "ok",
-      "back": "One click sends your vote immediately. For Arroxy to ask beforehand again, turn on “Ask before sending a vote” under “Settings › About Arroxy”."
+      "back": "One click sends your vote immediately. To have Arroxy ask again beforehand, enable “Before sending a vote” under Settings › This computer.",
+      "notes": "Use «Ihre Stimme abgeben» for the one-click action and quote the revised switch wording verbatim.",
+      "polished": true
     },
     "coming.vote.openSettings": {
       "hash": "9d94b0309a00c962",
@@ -27982,8 +27964,8 @@
       "hash": "9edd4183a6296b09",
       "meaning": "2d62ec632b913d33",
       "review": "ok",
-      "back": "More about {name}",
-      "notes": "Use „Weitere Optionen für {name}“ for the menu button."
+      "back": "More actions for {name}",
+      "polished": true
     },
     "choices.undoThis": {
       "hash": "c7106e2b7c5f8c44",
@@ -28094,8 +28076,8 @@
       "hash": "23e1548e6da056cd",
       "meaning": "79f7199f60847b13",
       "review": "ok",
-      "back": "Clear search",
-      "notes": "Use „Suche löschen“ as the more familiar label for clearing the search field."
+      "back": "Clear the search",
+      "polished": true
     },
     "choices.search.none": {
       "hash": "ee7bc729e3835e7d",
@@ -28110,8 +28092,8 @@
       "hash": "1f616d0bc171c1e6",
       "meaning": "2d6d672a65b2f655",
       "review": "ok",
-      "back": "Results most similar to “{query}”:",
-      "notes": "Use „Ähnlichste Treffer zu …“ to make the search heading read naturally."
+      "back": "Most similar results for “{query}”:",
+      "polished": true
     },
     "choices.search.found": {
       "hash": "ca569420f4213869",
@@ -28867,6 +28849,114 @@
       },
       "review": "ok",
       "back": "1: The incomplete files are deleted. Several: The incomplete files of failed downloads are deleted. Finished files stay where they are."
+    },
+    "confirm.never": {
+      "hash": "6d1ac9bb57b3d53f",
+      "meaning": "202228ee6064df0f",
+      "review": "ok",
+      "back": "Don't ask any more."
+    },
+    "confirm.neverHint": {
+      "hash": "173199635ea8ee96",
+      "meaning": "d45c046795d87232",
+      "terms": {
+        "computer": "Computer",
+        "Settings": "Einstellungen"
+      },
+      "review": "ok",
+      "back": "The question can be reactivated under Settings › This computer."
+    },
+    "settings.asks.title": {
+      "hash": "321942d896681a75",
+      "meaning": "14ac91662779f938",
+      "terms": {
+        "question": "Frage"
+      },
+      "review": "ok",
+      "back": "Questions Arroxy asks"
+    },
+    "settings.asks.hint": {
+      "hash": "1eb75143fb3fc589",
+      "meaning": "4b0fc8e4e041cca2",
+      "review": "ok",
+      "back": "Disabled: Arroxy carries out the action immediately."
+    },
+    "settings.asks.removeKey": {
+      "hash": "07356294955b4e9b",
+      "meaning": "d20f02c22a0bade3",
+      "terms": {
+        "download": "Download",
+        "list": "Liste"
+      },
+      "review": "ok",
+      "back": "Before removing a download from the list with the Del key"
+    },
+    "settings.asks.removeKeyHint": {
+      "hash": "8b34058c88d20fd8",
+      "meaning": "737b3cb9947b3c51",
+      "review": "ok",
+      "back": "The files stay where they are."
+    },
+    "settings.asks.removeSeveral": {
+      "hash": "9cff9c746ddba6fe",
+      "meaning": "3ac8d612aa34d34e",
+      "terms": {
+        "download": "Download",
+        "list": "Liste"
+      },
+      "review": "ok",
+      "back": "Before removing several downloads from the list"
+    },
+    "settings.asks.removeSeveralHint": {
+      "hash": "af9cfb70fd1e50a1",
+      "meaning": "52693181b40f8888",
+      "terms": {
+        "Done": "Erledigt"
+      },
+      "review": "ok",
+      "back": "The files stay where they are. “Clear” under “Done” always prompts you."
+    },
+    "settings.asks.vote": {
+      "hash": "0fe70980da968392",
+      "meaning": "8120fc163283343a",
+      "review": "ok",
+      "back": "Before sending a vote",
+      "notes": "Use the usual voting term «Stimmabgabe» and carry the revised switch label into the vote note.",
+      "polished": true
+    },
+    "settings.asks.voteHint": {
+      "hash": "2645960882c990ff",
+      "meaning": "0e4c27d0b20e2f35",
+      "terms": {
+        "language": "Sprache"
+      },
+      "review": "ok",
+      "back": "For a planned feature or for Arroxy in your language."
+    },
+    "settings.asks.all": {
+      "hash": "053fb92c1754255f",
+      "meaning": "8da60de65af17907",
+      "terms": {
+        "question": "Frage"
+      },
+      "review": "ok",
+      "back": "Reactivate all questions"
+    },
+    "settings.asks.always": {
+      "hash": "8585f96672c509ff",
+      "meaning": "6210ae20658ad643",
+      "terms": {
+        "link": "Link",
+        "question": "Frage"
+      },
+      "review": "ok",
+      "back": "Questions about deleting files or sending your links cannot be disabled."
+    },
+    "settings.asks.allButton": {
+      "hash": "049a8161de0750eb",
+      "meaning": "ac9bc37e792587e6",
+      "review": "ok",
+      "back": "Reactivate all"
     }
   },
   "core": {
@@ -29283,7 +29373,7 @@
     }
   },
   "models": {
-    "review": "claude-opus",
+    "review": "codex",
     "translate": "default"
   },
   "glossary": {

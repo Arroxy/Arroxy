@@ -813,7 +813,7 @@
       }
     },
     "mixed": "Zależy od linku",
-    "automaticPending": "Automatycznie: decyzja zapadnie, gdy Arroxy sprawdzi link",
+    "automaticPending": "Automatycznie: Arroxy wybierze po sprawdzeniu linku",
     "use": "{source}: {value}",
     "source": {
       "automatic": "Automatycznie",
@@ -935,8 +935,8 @@
     "subtitlesWhere": "W sekcji „Napisy” wybierasz, czy napisy mają być zapisane obok filmu, w jego pliku czy w obu miejscach.",
     "tag": {
       "profile": "Twoja zmiana",
-      "download": "To pobieranie",
-      "downloads": "Te pobierania"
+      "download": "Dla tego pobierania",
+      "downloads": "Dla tych pobierań"
     },
     "any": "Bez ograniczeń",
     "search": {
@@ -1232,7 +1232,9 @@
       "title": "{count, plural, one {Usunąć # pobieranie z listy?} few {Usunąć # pobierania z listy?} many {Usunąć # pobierań z listy?} other {Usunąć # pobierania z listy?}}",
       "body": "{count, plural, one {Jego pliki pozostaną na swoim miejscu.} few {Ich pliki pozostaną na swoim miejscu.} many {Ich pliki pozostaną na swoim miejscu.} other {Ich pliki pozostaną na swoim miejscu.}}",
       "bodyFailed": "{count, plural, one {Jego nieukończone pliki zostaną usunięte.} few {Nieukończone pliki nieudanych pobierań zostaną usunięte. Ukończone pliki pozostaną na swoim miejscu.} many {Nieukończone pliki nieudanych pobierań zostaną usunięte. Ukończone pliki pozostaną na swoim miejscu.} other {Nieukończone pliki nieudanych pobierań zostaną usunięte. Ukończone pliki pozostaną na swoim miejscu.}}"
-    }
+    },
+    "never": "Nie pytaj ponownie",
+    "neverHint": "Pytanie możesz włączyć z powrotem w sekcji „Ustawienia › Ten komputer”."
   },
   "profiles": {
     "title": "Profile",
@@ -1548,12 +1550,23 @@
       "field": "{encoder}: {word}",
       "restoreAll": "Przywróć wartości Arroxy dla wszystkich koderów"
     },
-    "askVote": "Pytaj przed wysłaniem głosu",
-    "askVoteHint": "Wyłączone: jedno kliknięcie od razu wysyła głos.",
     "siteKeySet": "Ustawiony",
     "siteKeyField": "Twój klucz",
     "siteKeySave": "Zapisz",
-    "siteKeyReplace": "Zastąp"
+    "siteKeyReplace": "Zastąp",
+    "asks": {
+      "title": "Pytania zadawane przez Arroxy",
+      "hint": "Po wyłączeniu Arroxy robi to od razu, bez pytania.",
+      "removeKey": "Przed usunięciem pobierania z listy klawiszem Delete",
+      "removeKeyHint": "Jego pliki pozostaną na swoim miejscu.",
+      "removeSeveral": "Przed usunięciem więcej niż jednego pobierania z listy",
+      "removeSeveralHint": "Ich pliki pozostaną na swoim miejscu. „Wyczyść” na ekranie „Ukończone” zawsze najpierw pyta.",
+      "vote": "Przed wysłaniem głosu",
+      "voteHint": "Na nadchodzącą funkcję lub na Arroxy w Twoim języku.",
+      "all": "Włącz ponownie wszystkie pytania",
+      "always": "Pytań o usunięcie plików i o wysłanie Twoich linków nie można wyłączyć.",
+      "allButton": "Włącz wszystkie pytania"
+    }
   },
   "sites": {
     "profileFor": "Profil dla {site}",
@@ -2179,8 +2192,7 @@
       "retry": "Spróbuj ponownie",
       "thumb": "Zagłosuj na „{feature}”",
       "sentLabel": "Wysłano głos na „{feature}”",
-      "never": "Nie pytaj ponownie: wysyłaj moje kolejne głosy jednym kliknięciem. Pytanie możesz włączyć z powrotem w sekcji „Ustawienia › Informacje”. To zaznaczenie zostanie zignorowane, jeśli wybierzesz „Nie teraz”.",
-      "offNote": "Kliknięcie od razu wysyła Twój głos. Aby pytanie znów pojawiało się przed wysłaniem, włącz „Pytaj przed wysłaniem głosu” w sekcji „Ustawienia › Informacje”.",
+      "offNote": "Kliknięcie od razu wysyła Twój głos. Aby pytanie znów pojawiało się przed wysłaniem, włącz „Przed wysłaniem głosu” w sekcji „Ustawienia › Ten komputer”.",
       "openSettings": "Otwórz „Ustawienia”"
     },
     "library": {

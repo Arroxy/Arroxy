@@ -910,7 +910,7 @@
     "keptHide": "隐藏",
     "appliesTo": "下载类型为 {kinds} 时生效",
     "alsoMore": "另有 {count} 项",
-    "asks": "{by, select, profile {来自你的预设的提问} defaults {来自你的默认设置的提问} other {此下载的提问}}",
+    "asks": "{by, select, profile {你的预设提问} defaults {你的默认设置提问} other {此下载的提问}}",
     "pinned": "已置顶",
     "pinsBack": "恢复初始置顶选项",
     "pin": {
@@ -1232,7 +1232,9 @@
       "title": "{count, plural, other {从列表中移除 # 个下载？}}",
       "body": "{count, plural, other {文件会保留在原位置。}}",
       "bodyFailed": "{count, plural, other {下载失败后留下的未完成文件会被删除，已完成的文件会保留在原位置。}}"
-    }
+    },
+    "never": "不再询问",
+    "neverHint": "可在“设置 › 这台电脑”中重新开启此提问。"
   },
   "profiles": {
     "title": "预设",
@@ -1548,12 +1550,23 @@
       "field": "{encoder}：{word}",
       "restoreAll": "将所有编码器的数值恢复为 Arroxy 的默认值"
     },
-    "askVote": "发送投票前询问",
-    "askVoteHint": "关闭时：点击一次就会立即发送投票。",
     "siteKeySet": "已设置",
     "siteKeyField": "你的密钥",
     "siteKeySave": "保存",
-    "siteKeyReplace": "替换"
+    "siteKeyReplace": "替换",
+    "asks": {
+      "title": "Arroxy 的提问",
+      "hint": "关闭后，Arroxy 会直接执行，不再询问。",
+      "removeKey": "按 Delete 键从列表中移除下载前",
+      "removeKeyHint": "文件会保留在原位置。",
+      "removeSeveral": "从列表中移除多个下载前",
+      "removeSeveralHint": "文件会保留在原位置。“已完成”中的“清除”始终会先询问。",
+      "vote": "发送投票前",
+      "voteHint": "为未来功能投票，或为 Arroxy 支持你的语言投票。",
+      "all": "重新开启所有提问",
+      "always": "删除文件或发送你的链接前的提问无法关闭。",
+      "allButton": "恢复所有提问"
+    }
   },
   "sites": {
     "profileFor": "{site} 的预设",
@@ -2179,8 +2192,7 @@
       "retry": "重试",
       "thumb": "为{feature}投票",
       "sentLabel": "已为{feature}投票",
-      "never": "不再询问：以后点击一次即可发送我的投票。可在“设置 › 关于”中重新开启询问。如果选择“暂不”，此选项不会生效。",
-      "offNote": "点击一次就会立即发送你的投票。如需恢复发送前询问，请在“设置 › 关于”中开启“发送投票前询问”。",
+      "offNote": "点击一次就会立即发送你的投票。如需恢复发送前询问，请在“设置 › 这台电脑”中开启“发送投票前”。",
       "openSettings": "打开“设置”"
     },
     "library": {

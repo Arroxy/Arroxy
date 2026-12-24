@@ -20113,18 +20113,6 @@
       "review": "ok",
       "meaning": "9445c3f68e6d41a3"
     },
-    "settings.askVote": {
-      "hash": "30cedb2c5ab9d624",
-      "review": "ok",
-      "meaning": "a171407b119138ab"
-    },
-    "settings.askVoteHint": {
-      "hash": "4ee320018d1f339b",
-      "meaning": "e62a30dae3881502",
-      "review": "ok",
-      "back": "When off, clicking once submits a vote immediately.",
-      "polished": true
-    },
     "settings.siteKeySet": {
       "hash": "b37702d7acf895d4",
       "review": "ok",
@@ -23017,23 +23005,17 @@
       "review": "ok",
       "meaning": "b223249ee2f5b192"
     },
-    "coming.vote.never": {
-      "hash": "90aa77cc215a81a2",
-      "meaning": "dd9967ede9055773",
-      "terms": {
-        "Settings": "设置"
-      },
-      "review": "ok",
-      "back": "Don't ask again: from now on, one click sends my vote. You can turn asking back on in \"Settings › About\". If you choose \"Not now\", this option does not take effect."
-    },
     "coming.vote.offNote": {
-      "hash": "84917befe0499a87",
-      "meaning": "3c96adfe21fa288b",
+      "hash": "8e948ce4334e7314",
+      "meaning": "8ee5aeaee4d35947",
       "terms": {
+        "computer": "电脑",
         "Settings": "设置"
       },
       "review": "ok",
-      "back": "One click sends your vote immediately. To bring back being asked before sending, turn on \"Ask before sending a vote\" in \"Settings › About\"."
+      "back": "Clicking once sends your vote immediately. To restore prompting before sending, switch on “Before submitting a vote” in Settings › This computer.",
+      "notes": "Use “提交投票” for the one-click action and quote the revised switch wording verbatim.",
+      "polished": true
     },
     "coming.vote.openSettings": {
       "hash": "9d94b0309a00c962",
@@ -27566,8 +27548,9 @@
         "profile": "预设"
       },
       "review": "ok",
-      "back": "{by, select, profile {Question from your profile} defaults {Question from your default settings} other {This download's question}}",
-      "notes": "The doubled 的 is heavy for a short heading; “你的预设提问”, “你的默认设置提问” would be lighter."
+      "back": "{by, select, profile {Your preset asks} defaults {Your default settings ask} other {Questions for this download}}",
+      "notes": "Use a heading such as “来自你的预设的提问” for the profile branch and the equivalent construction for defaults.",
+      "polished": true
     },
     "choices.pinned": {
       "hash": "bd63845e2d9bc4f0",
@@ -27869,6 +27852,114 @@
       },
       "review": "ok",
       "back": "Unfinished files left behind by failed downloads will be deleted; finished files will be kept in their original location."
+    },
+    "confirm.never": {
+      "hash": "6d1ac9bb57b3d53f",
+      "meaning": "202228ee6064df0f",
+      "review": "ok",
+      "back": "Don't ask again."
+    },
+    "confirm.neverHint": {
+      "hash": "173199635ea8ee96",
+      "meaning": "d45c046795d87232",
+      "terms": {
+        "computer": "电脑",
+        "Settings": "设置"
+      },
+      "review": "ok",
+      "back": "You can turn this prompt back on in Settings › This computer."
+    },
+    "settings.asks.title": {
+      "hash": "321942d896681a75",
+      "meaning": "14ac91662779f938",
+      "terms": {
+        "question": "提问"
+      },
+      "review": "ok",
+      "back": "Arroxy's prompts"
+    },
+    "settings.asks.hint": {
+      "hash": "1eb75143fb3fc589",
+      "meaning": "4b0fc8e4e041cca2",
+      "review": "ok",
+      "back": "When off, Arroxy acts directly without asking again."
+    },
+    "settings.asks.removeKey": {
+      "hash": "07356294955b4e9b",
+      "meaning": "d20f02c22a0bade3",
+      "terms": {
+        "download": "下载",
+        "list": "列表"
+      },
+      "review": "ok",
+      "back": "Before pressing Delete to remove a download from the list"
+    },
+    "settings.asks.removeKeyHint": {
+      "hash": "8b34058c88d20fd8",
+      "meaning": "737b3cb9947b3c51",
+      "review": "ok",
+      "back": "The files will stay in their original location."
+    },
+    "settings.asks.removeSeveral": {
+      "hash": "9cff9c746ddba6fe",
+      "meaning": "3ac8d612aa34d34e",
+      "terms": {
+        "download": "下载",
+        "list": "列表"
+      },
+      "review": "ok",
+      "back": "Before removing multiple downloads from the list"
+    },
+    "settings.asks.removeSeveralHint": {
+      "hash": "af9cfb70fd1e50a1",
+      "meaning": "52693181b40f8888",
+      "terms": {
+        "Done": "已完成"
+      },
+      "review": "ok",
+      "back": "The files stay in their original location. “Clear” in “Done” always asks first."
+    },
+    "settings.asks.vote": {
+      "hash": "0fe70980da968392",
+      "meaning": "8120fc163283343a",
+      "review": "ok",
+      "back": "Before submitting a vote",
+      "notes": "Use “提交投票前” as the natural label for submitting a vote and carry it into the vote note.",
+      "polished": true
+    },
+    "settings.asks.voteHint": {
+      "hash": "2645960882c990ff",
+      "meaning": "0e4c27d0b20e2f35",
+      "terms": {
+        "language": "语言"
+      },
+      "review": "ok",
+      "back": "Vote for a future feature or to have Arroxy support your language."
+    },
+    "settings.asks.all": {
+      "hash": "053fb92c1754255f",
+      "meaning": "8da60de65af17907",
+      "terms": {
+        "question": "提问"
+      },
+      "review": "ok",
+      "back": "Turn all prompts back on"
+    },
+    "settings.asks.always": {
+      "hash": "8585f96672c509ff",
+      "meaning": "6210ae20658ad643",
+      "terms": {
+        "link": "链接",
+        "question": "提问"
+      },
+      "review": "ok",
+      "back": "The prompts before deleting files or sending your links cannot be turned off."
+    },
+    "settings.asks.allButton": {
+      "hash": "049a8161de0750eb",
+      "meaning": "ac9bc37e792587e6",
+      "review": "ok",
+      "back": "Restore all prompts"
     }
   },
   "core": {
@@ -28287,7 +28378,7 @@
     }
   },
   "models": {
-    "review": "claude-opus",
+    "review": "codex",
     "translate": "default"
   },
   "glossary": {

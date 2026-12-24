@@ -813,7 +813,7 @@
       }
     },
     "mixed": "Varia in base al link",
-    "automaticPending": "Automatico: deciso dopo che Arroxy ha analizzato il link",
+    "automaticPending": "Automatico: Arroxy decide dopo aver analizzato il link",
     "use": "{source}: {value}",
     "source": {
       "automatic": "Automatico",
@@ -929,7 +929,7 @@
     "pickLanguages": "Oppure spunta le lingue:",
     "panelHint": {
       "filter": {
-        "tab": "Spunta cosa scaricare da un canale. “Automatico” prende i video e lascia fuori Shorts, dirette e playlist."
+        "tab": "Spunta cosa scaricare da un canale. “Automatico” include i video e lascia fuori Shorts, dirette e playlist."
       }
     },
     "subtitlesWhere": "Nella sezione “Sottotitoli” scegli se metterli accanto al video, al suo interno o in entrambi i posti.",
@@ -1223,7 +1223,7 @@
     }
   },
   "confirm": {
-    "keep": "{count, plural, one {Mantienilo} many {Mantienili} other {Mantienili}}",
+    "keep": "{count, plural, one {Mantieni} many {Mantieni} other {Mantieni}}",
     "cancel": {
       "title": "{count, plural, one {Annullare # download?} many {Annullare # di download?} other {Annullare # download?}}",
       "body": "I loro file incompleti vengono eliminati. I file già nella loro cartella restano."
@@ -1232,7 +1232,9 @@
       "title": "{count, plural, one {Rimuovere # download dall'elenco?} many {Rimuovere # di download dall'elenco?} other {Rimuovere # download dall'elenco?}}",
       "body": "{count, plural, one {I suoi file restano dove sono.} many {I loro file restano dove sono.} other {I loro file restano dove sono.}}",
       "bodyFailed": "{count, plural, one {I suoi file incompleti vengono eliminati.} many {I file incompleti dei download non riusciti vengono eliminati. I file completati restano dove sono.} other {I file incompleti dei download non riusciti vengono eliminati. I file completati restano dove sono.}}"
-    }
+    },
+    "never": "Non chiedere più",
+    "neverHint": "Puoi riattivare la domanda in Impostazioni › Questo computer."
   },
   "profiles": {
     "title": "Profili",
@@ -1548,12 +1550,23 @@
       "field": "{encoder}: {word}",
       "restoreAll": "Ripristina i valori predefiniti di Arroxy per tutti gli encoder"
     },
-    "askVote": "Chiedi prima di inviare un voto",
-    "askVoteHint": "Disattivato: un clic invia subito il voto.",
     "siteKeySet": "Impostata",
     "siteKeyField": "La tua chiave",
     "siteKeySave": "Salva",
-    "siteKeyReplace": "Sostituisci"
+    "siteKeyReplace": "Sostituisci",
+    "asks": {
+      "title": "Domande poste da Arroxy",
+      "hint": "Se disattivata, Arroxy procede subito.",
+      "removeKey": "Prima di rimuovere un download dall'elenco con il tasto Canc",
+      "removeKeyHint": "I suoi file restano dove sono.",
+      "removeSeveral": "Prima di rimuovere più download dall'elenco",
+      "removeSeveralHint": "I loro file restano dove sono. “Cancella” in Completati chiede sempre conferma.",
+      "vote": "Prima di inviare un voto",
+      "voteHint": "Per una funzione in arrivo o per Arroxy nella tua lingua.",
+      "all": "Riattiva tutte le domande",
+      "always": "Le domande sull'eliminazione di file o sull'invio dei tuoi link non si possono disattivare.",
+      "allButton": "Riattiva tutte"
+    }
   },
   "sites": {
     "profileFor": "Profilo per {site}",
@@ -2179,8 +2192,7 @@
       "retry": "Riprova",
       "thumb": "Vota per {feature}",
       "sentLabel": "Voto per {feature} inviato",
-      "never": "Non chiedere più: invia i miei prossimi voti con un clic. Puoi riattivare la richiesta in Impostazioni › Informazioni. Non ha effetto se scegli “Non ora”.",
-      "offNote": "Un clic invia subito il tuo voto. Per ricevere di nuovo la richiesta prima dell'invio, attiva “Chiedi prima di inviare un voto” in Impostazioni › Informazioni.",
+      "offNote": "Un clic invia subito il tuo voto. Per ripristinare la conferma prima dell'invio, attiva “Prima di inviare un voto” in Impostazioni › Questo computer.",
       "openSettings": "Apri Impostazioni"
     },
     "library": {

@@ -17384,17 +17384,6 @@
       "review": "ok",
       "meaning": "9445c3f68e6d41a3"
     },
-    "settings.askVote": {
-      "hash": "30cedb2c5ab9d624",
-      "review": "ok",
-      "meaning": "a171407b119138ab"
-    },
-    "settings.askVoteHint": {
-      "hash": "4ee320018d1f339b",
-      "meaning": "e62a30dae3881502",
-      "review": "ok",
-      "back": "Off: the vote is sent right away with one press."
-    },
     "settings.siteKeySet": {
       "hash": "b37702d7acf895d4",
       "review": "ok",
@@ -19777,23 +19766,17 @@
       "review": "ok",
       "meaning": "b223249ee2f5b192"
     },
-    "coming.vote.never": {
-      "hash": "90aa77cc215a81a2",
-      "meaning": "dd9967ede9055773",
-      "terms": {
-        "Settings": "Налаштування"
-      },
-      "review": "ok",
-      "back": "Don't ask any more: send my next votes with one click. You can turn the question back on in Settings › About. Has no effect if Not now is chosen."
-    },
     "coming.vote.offNote": {
-      "hash": "84917befe0499a87",
-      "meaning": "3c96adfe21fa288b",
+      "hash": "8e948ce4334e7314",
+      "meaning": "8ee5aeaee4d35947",
       "terms": {
+        "computer": "комп’ютер",
         "Settings": "Налаштування"
       },
       "review": "ok",
-      "back": "A click sends your vote right away. For the question to appear again before sending, turn on “Ask before sending a vote” in Settings › About."
+      "back": "Clicking sends your vote immediately. To have the question come up again before sending, turn on “Before sending a vote” in the Settings › This computer section.",
+      "notes": "Use the idiomatic «віддати голос» for casting the vote and quote the revised switch wording verbatim.",
+      "polished": true
     },
     "coming.vote.openSettings": {
       "hash": "9d94b0309a00c962",
@@ -24159,7 +24142,8 @@
       "meaning": "2d62ec632b913d33",
       "review": "ok",
       "back": "Other actions: {name}",
-      "notes": "«Інші дії для {name}» makes the accessible name flow more naturally."
+      "notes": "«Інші дії для {name}» makes the accessible name flow more naturally.",
+      "polished": true
     },
     "choices.undoThis": {
       "hash": "c7106e2b7c5f8c44",
@@ -24196,7 +24180,9 @@
       "meaning": "02854909a720f69f",
       "review": "ok",
       "back": "Currently set to {value}. Mark the options you want to make your selection here instead.",
-      "notes": "Use «Позначте потрібні варіанти, якщо хочете вибрати їх тут» for a smoother instruction."
+      "notes": "Use «Позначте потрібні варіанти, якщо хочете вибрати їх тут» for a smoother instruction.",
+      "polished": true,
+      "objection": "The instruction leaves out that the selection here replaces the current setting. (read back as: Now: {value}. To choose here, tick the options you want.)"
     },
     "choices.pickLanguages": {
       "hash": "fdb1da205193c0f7",
@@ -25045,6 +25031,114 @@
       },
       "review": "ok",
       "back": "Exactly 1: Its unfinished files will be deleted. Any other count, 21 included: The incomplete files of failed downloads will be deleted. Finished files will stay in place."
+    },
+    "confirm.never": {
+      "hash": "6d1ac9bb57b3d53f",
+      "meaning": "202228ee6064df0f",
+      "review": "ok",
+      "back": "Don't ask anymore."
+    },
+    "confirm.neverHint": {
+      "hash": "173199635ea8ee96",
+      "meaning": "d45c046795d87232",
+      "terms": {
+        "computer": "комп’ютер",
+        "Settings": "Налаштування"
+      },
+      "review": "ok",
+      "back": "You can turn the question back on in the Settings › This computer section."
+    },
+    "settings.asks.title": {
+      "hash": "321942d896681a75",
+      "meaning": "14ac91662779f938",
+      "terms": {
+        "question": "запитання"
+      },
+      "review": "ok",
+      "back": "Questions Arroxy asks"
+    },
+    "settings.asks.hint": {
+      "hash": "1eb75143fb3fc589",
+      "meaning": "4b0fc8e4e041cca2",
+      "review": "ok",
+      "back": "If off, Arroxy will do it right away, without asking."
+    },
+    "settings.asks.removeKey": {
+      "hash": "07356294955b4e9b",
+      "meaning": "d20f02c22a0bade3",
+      "terms": {
+        "download": "завантаження",
+        "list": "список"
+      },
+      "review": "ok",
+      "back": "Before removing a download from the list using the Delete key"
+    },
+    "settings.asks.removeKeyHint": {
+      "hash": "8b34058c88d20fd8",
+      "meaning": "737b3cb9947b3c51",
+      "review": "ok",
+      "back": "Its files will stay in place."
+    },
+    "settings.asks.removeSeveral": {
+      "hash": "9cff9c746ddba6fe",
+      "meaning": "3ac8d612aa34d34e",
+      "terms": {
+        "download": "завантаження",
+        "list": "список"
+      },
+      "review": "ok",
+      "back": "Before removing several downloads from the list"
+    },
+    "settings.asks.removeSeveralHint": {
+      "hash": "af9cfb70fd1e50a1",
+      "meaning": "52693181b40f8888",
+      "terms": {
+        "Done": "Завершені"
+      },
+      "review": "ok",
+      "back": "Their files will stay in place. The “Clear” button on the “Done” screen always asks for confirmation."
+    },
+    "settings.asks.vote": {
+      "hash": "0fe70980da968392",
+      "meaning": "8120fc163283343a",
+      "review": "ok",
+      "back": "Before sending a vote",
+      "notes": "Use «Перш ніж віддати голос» and carry the revised switch label into the vote note.",
+      "polished": true
+    },
+    "settings.asks.voteHint": {
+      "hash": "2645960882c990ff",
+      "meaning": "0e4c27d0b20e2f35",
+      "terms": {
+        "language": "мова"
+      },
+      "review": "ok",
+      "back": "For a future feature or for Arroxy in your language."
+    },
+    "settings.asks.all": {
+      "hash": "053fb92c1754255f",
+      "meaning": "8da60de65af17907",
+      "terms": {
+        "question": "запитання"
+      },
+      "review": "ok",
+      "back": "Turn all questions back on"
+    },
+    "settings.asks.always": {
+      "hash": "8585f96672c509ff",
+      "meaning": "6210ae20658ad643",
+      "terms": {
+        "link": "посилання",
+        "question": "запитання"
+      },
+      "review": "ok",
+      "back": "Questions about deleting files and sending your links cannot be turned off."
+    },
+    "settings.asks.allButton": {
+      "hash": "049a8161de0750eb",
+      "meaning": "ac9bc37e792587e6",
+      "review": "ok",
+      "back": "Bring back all questions"
     }
   },
   "core": {
@@ -25466,7 +25560,7 @@
     }
   },
   "models": {
-    "review": "claude-opus",
+    "review": "codex",
     "translate": "default"
   },
   "glossary": {

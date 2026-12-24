@@ -813,7 +813,7 @@
       }
     },
     "mixed": "Verschilt per link",
-    "automaticPending": "Automatisch: wordt bepaald zodra Arroxy de link heeft opgezocht",
+    "automaticPending": "Automatisch: Arroxy bepaalt dit zodra de link is opgezocht",
     "use": "{source}: {value}",
     "source": {
       "automatic": "Automatisch",
@@ -940,11 +940,11 @@
     },
     "any": "Alle",
     "search": {
-      "name": "Keuzes zoeken",
-      "hint": "Keuzes zoeken: MP3, Shorts, H.265…",
+      "name": "Keuzes doorzoeken",
+      "hint": "Keuzes doorzoeken: MP3, Shorts, H.265…",
       "clear": "Zoekopdracht wissen",
       "none": "Geen keuze komt overeen met “{query}”.",
-      "closest": "Lijkt het meest op “{query}”:",
+      "closest": "Meest vergelijkbaar met “{query}”:",
       "found": "{count, plural, one {# keuze gevonden} other {# keuzes gevonden}}",
       "foundBy": "{section} · bevat “{value}”"
     }
@@ -1232,7 +1232,9 @@
       "title": "{count, plural, one {# download uit de lijst verwijderen?} other {# downloads uit de lijst verwijderen?}}",
       "body": "{count, plural, one {De bestanden blijven waar ze zijn.} other {Hun bestanden blijven waar ze zijn.}}",
       "bodyFailed": "{count, plural, one {De onvoltooide bestanden worden verwijderd.} other {Onvoltooide bestanden van mislukte downloads worden verwijderd. Voltooide bestanden blijven waar ze zijn.}}"
-    }
+    },
+    "never": "Niet meer vragen",
+    "neverHint": "Je zet de vraag weer aan via Instellingen › Deze computer."
   },
   "profiles": {
     "title": "Profielen",
@@ -1548,12 +1550,23 @@
       "field": "{encoder}: {word}",
       "restoreAll": "De getallen van Arroxy voor elke encoder herstellen"
     },
-    "askVote": "Vragen voordat een stem wordt verzonden",
-    "askVoteHint": "Uit: met één klik wordt een stem meteen verzonden.",
     "siteKeySet": "Ingesteld",
     "siteKeyField": "Jouw sleutel",
     "siteKeySave": "Opslaan",
-    "siteKeyReplace": "Vervangen"
+    "siteKeyReplace": "Vervangen",
+    "asks": {
+      "title": "Vragen die Arroxy stelt",
+      "hint": "Uit: Arroxy doet het meteen.",
+      "removeKey": "Voordat een download met de Delete-toets uit de lijst wordt verwijderd",
+      "removeKeyHint": "De bestanden blijven waar ze zijn.",
+      "removeSeveral": "Voordat meerdere downloads uit de lijst worden verwijderd",
+      "removeSeveralHint": "Hun bestanden blijven waar ze zijn. “Wissen” in Voltooid vraagt altijd om bevestiging.",
+      "vote": "Voordat een stem wordt verstuurd",
+      "voteHint": "Voor een functie die op komst is of voor Arroxy in jouw taal.",
+      "all": "Alle vragen weer aanzetten",
+      "always": "Vragen over het verwijderen van bestanden of het versturen van je links kun je niet uitzetten.",
+      "allButton": "Alles weer aanzetten"
+    }
   },
   "sites": {
     "profileFor": "Profiel voor {site}",
@@ -2179,8 +2192,7 @@
       "retry": "Opnieuw proberen",
       "thumb": "Stemmen op {feature}",
       "sentLabel": "Stem op {feature} verstuurd",
-      "never": "Niet meer vragen: mijn volgende stemmen met één klik versturen. Je zet de vraag weer aan via Instellingen › Over. Heeft geen effect als je “Niet nu” kiest.",
-      "offNote": "Een klik verstuurt je stem meteen. Wil je dat Arroxy het weer eerst vraagt, zet dan “Vragen voordat een stem wordt verzonden” aan via Instellingen › Over.",
+      "offNote": "Een klik verstuurt je stem meteen. Wil je dat Arroxy het weer eerst vraagt, zet dan “Voordat een stem wordt verstuurd” aan via Instellingen › Deze computer.",
       "openSettings": "Instellingen openen"
     },
     "library": {

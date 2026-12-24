@@ -649,7 +649,7 @@
     },
     "copied": {
       "title": "{count, plural, other {コピーしたリンク #件}}",
-      "label": "{count, plural, other {コピーしたリンク #件（{sites}）}}",
+      "label": "{count, plural, other {コピーしたリンク #件、サイトは{sites}}}",
       "open": "表示",
       "drop": "{count, plural, other {コピーしたリンクを非表示}}"
     }
@@ -1232,7 +1232,9 @@
       "title": "{count, plural, other {# 件のダウンロードをリストから削除しますか？}}",
       "body": "{count, plural, other {ファイルは今の場所にそのまま残ります。}}",
       "bodyFailed": "{count, plural, other {失敗したダウンロードの未完了ファイルは削除されます。完了したファイルは今の場所にそのまま残ります。}}"
-    }
+    },
+    "never": "今後は確認しない",
+    "neverHint": "この質問は「設定 › このコンピューター」で再びオンにできます。"
   },
   "profiles": {
     "title": "プロファイル",
@@ -1548,12 +1550,23 @@
       "field": "{encoder}：{word}",
       "restoreAll": "すべてのエンコーダーの数値を Arroxy の初期値に戻す"
     },
-    "askVote": "投票を送信する前に確認",
-    "askVoteHint": "オフ：1 回クリックするだけで、すぐに投票が送信されます。",
     "siteKeySet": "設定済み",
     "siteKeyField": "ご自身のキー",
     "siteKeySave": "保存",
-    "siteKeyReplace": "置き換え"
+    "siteKeyReplace": "置き換え",
+    "asks": {
+      "title": "Arroxyからの質問",
+      "hint": "オフの場合、Arroxyは確認せずにすぐ実行します。",
+      "removeKey": "Deleteキーでダウンロードをリストから削除する前",
+      "removeKeyHint": "ファイルは今の場所にそのまま残ります。",
+      "removeSeveral": "複数のダウンロードをリストから削除する前",
+      "removeSeveralHint": "ファイルは今の場所にそのまま残ります。「完了」の「クリア」では、常に確認が表示されます。",
+      "vote": "投票を送信する前",
+      "voteHint": "今後の機能や、Arroxyがお使いの言語に対応することを希望する投票です。",
+      "all": "すべての質問をオンに戻す",
+      "always": "ファイルの削除やリンクの送信に関する質問は、オフにできません。",
+      "allButton": "すべてオンに戻す"
+    }
   },
   "sites": {
     "profileFor": "{site} のプロファイル",
@@ -2179,8 +2192,7 @@
       "retry": "再試行",
       "thumb": "{feature}に投票",
       "sentLabel": "{feature}への投票を送信済み",
-      "never": "今後は確認しない：次回からワンクリックで投票を送信します。確認は「設定 › バージョン情報」で再びオンにできます。「今はしない」を選んだ場合、このチェックは適用されません。",
-      "offNote": "クリックするとすぐに投票が送信されます。再び送信前に確認するようにするには、「設定 › バージョン情報」で「投票を送信する前に確認」をオンにしてください。",
+      "offNote": "クリックするとすぐに投票が送信されます。送信前の確認を再び表示するには、「設定 › このコンピューター」で「投票を送信する前」をオンにしてください。",
       "openSettings": "「設定」を開く"
     },
     "library": {

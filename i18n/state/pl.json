@@ -18572,8 +18572,8 @@
         "link": "link"
       },
       "review": "ok",
-      "back": "Automatically: the decision will be made when Arroxy looks up the link.",
-      "notes": "Use a lighter UI phrasing than „decyzja zapadnie”, such as „Arroxy wybierze po sprawdzeniu linku”."
+      "back": "Automatic: Arroxy will choose after checking the link",
+      "polished": true
     },
     "choices.use": {
       "hash": "e5a7e0a50a8d933e",
@@ -22433,18 +22433,6 @@
       "review": "ok",
       "back": "Restore Arroxy's values for all encoders"
     },
-    "settings.askVote": {
-      "hash": "30cedb2c5ab9d624",
-      "meaning": "a171407b119138ab",
-      "review": "ok",
-      "back": "Ask before sending a vote"
-    },
-    "settings.askVoteHint": {
-      "hash": "4ee320018d1f339b",
-      "meaning": "e62a30dae3881502",
-      "review": "ok",
-      "back": "Off: a single click submits the vote right away."
-    },
     "settings.siteKeySet": {
       "hash": "b37702d7acf895d4",
       "meaning": "0cd1d2a459415b81",
@@ -26256,25 +26244,15 @@
       "review": "ok",
       "back": "Your vote for “{feature}” was sent."
     },
-    "coming.vote.never": {
-      "hash": "90aa77cc215a81a2",
-      "meaning": "dd9967ede9055773",
-      "terms": {
-        "Settings": "Ustawienia"
-      },
-      "review": "ok",
-      "back": "Don't ask again: send my next votes with one click. You can turn the question back on in the “Settings › About” section. This tick will be ignored if you choose “Not now”.",
-      "refused": "read as a different meaning: “Nie ma znaczenia, jeśli wybierzesz…” reads as “it makes no difference whether you choose Not now”, so the tick seems to count anyway, while the English says it is ignored then. (read back as: Don't ask again: send my next votes with one click. You c / “Nie ma znaczenia, jeśli wybierzesz…” reads as “it makes no difference whether you choose Not now”, so the tick seems to count anyway, while the English says it is ignored then. (read back as: Don't ask again: send my next votes with one click. You c"
-    },
     "coming.vote.offNote": {
-      "hash": "84917befe0499a87",
-      "meaning": "3c96adfe21fa288b",
+      "hash": "8e948ce4334e7314",
+      "meaning": "8ee5aeaee4d35947",
       "terms": {
+        "computer": "komputer",
         "Settings": "Ustawienia"
       },
       "review": "ok",
-      "back": "A click sends your vote right away. For the question to appear again before sending, turn on “Ask before sending a vote” in the “Settings › About” section.",
-      "polished": true
+      "back": "Clicking sends your vote immediately. To show the question again before sending, turn on “Before sending a vote” in the Settings › This computer section."
     },
     "coming.vote.openSettings": {
       "hash": "9d94b0309a00c962",
@@ -28927,7 +28905,9 @@
       "meaning": "02854909a720f69f",
       "review": "ok",
       "back": "Currently: {value}. Tick a box to make the selection here instead.",
-      "notes": "Use a direct instruction with “zaznacz opcję poniżej” to avoid the awkward word order."
+      "notes": "Use a direct instruction with “zaznacz opcję poniżej” to avoid the awkward word order.",
+      "polished": true,
+      "objection": "The instruction leaves out that the selection here replaces the current setting. (read back as: Now: {value}. To choose here, tick the options below.)"
     },
     "choices.pickLanguages": {
       "hash": "fdb1da205193c0f7",
@@ -28963,8 +28943,8 @@
         "download": "pobieranie"
       },
       "review": "ok",
-      "back": "This download",
-      "notes": "Use „Dla tych pobierań” for a smoother standalone badge."
+      "back": "For this download",
+      "polished": true
     },
     "choices.tag.downloads": {
       "hash": "bcff9ccb3463ac7f",
@@ -28973,8 +28953,8 @@
         "download": "pobieranie"
       },
       "review": "ok",
-      "back": "These downloads",
-      "notes": "Use „Dla tych pobierań” for a smoother standalone badge."
+      "back": "For these downloads",
+      "polished": true
     },
     "choices.any": {
       "hash": "b0f126a738610f86",
@@ -29776,6 +29756,115 @@
       },
       "review": "ok",
       "back": "1: Its unfinished files will be deleted. Several: Unfinished files of failed downloads will be deleted. Finished files will stay in their place."
+    },
+    "confirm.never": {
+      "hash": "6d1ac9bb57b3d53f",
+      "meaning": "202228ee6064df0f",
+      "review": "ok",
+      "back": "Don't ask again."
+    },
+    "confirm.neverHint": {
+      "hash": "173199635ea8ee96",
+      "meaning": "d45c046795d87232",
+      "terms": {
+        "computer": "komputer",
+        "Settings": "Ustawienia"
+      },
+      "review": "ok",
+      "back": "You can turn the question back on in the Settings › This computer section."
+    },
+    "settings.asks.title": {
+      "hash": "321942d896681a75",
+      "meaning": "14ac91662779f938",
+      "terms": {
+        "question": "pytanie"
+      },
+      "review": "ok",
+      "back": "Questions asked by Arroxy"
+    },
+    "settings.asks.hint": {
+      "hash": "1eb75143fb3fc589",
+      "meaning": "4b0fc8e4e041cca2",
+      "review": "ok",
+      "back": "Once switched off, Arroxy does it right away without asking.",
+      "polished": true
+    },
+    "settings.asks.removeKey": {
+      "hash": "07356294955b4e9b",
+      "meaning": "d20f02c22a0bade3",
+      "terms": {
+        "download": "pobieranie",
+        "list": "lista"
+      },
+      "review": "ok",
+      "back": "Before removing a download from the list with the Delete key"
+    },
+    "settings.asks.removeKeyHint": {
+      "hash": "8b34058c88d20fd8",
+      "meaning": "737b3cb9947b3c51",
+      "review": "ok",
+      "back": "Its files will stay in place."
+    },
+    "settings.asks.removeSeveral": {
+      "hash": "9cff9c746ddba6fe",
+      "meaning": "3ac8d612aa34d34e",
+      "terms": {
+        "download": "pobieranie",
+        "list": "lista"
+      },
+      "review": "ok",
+      "back": "Before removing more than one download from the list",
+      "notes": "Use „Przed usunięciem z listy co najmniej dwóch pobierań” for smoother word order and a shorter count phrase."
+    },
+    "settings.asks.removeSeveralHint": {
+      "hash": "af9cfb70fd1e50a1",
+      "meaning": "52693181b40f8888",
+      "terms": {
+        "Done": "Ukończone"
+      },
+      "review": "ok",
+      "back": "Their files will remain in place. “Clear” on the “Done” screen always asks first."
+    },
+    "settings.asks.vote": {
+      "hash": "0fe70980da968392",
+      "meaning": "8120fc163283343a",
+      "review": "ok",
+      "back": "Before sending a vote"
+    },
+    "settings.asks.voteHint": {
+      "hash": "2645960882c990ff",
+      "meaning": "0e4c27d0b20e2f35",
+      "terms": {
+        "language": "język"
+      },
+      "review": "ok",
+      "back": "For an upcoming feature or for Arroxy in your language."
+    },
+    "settings.asks.all": {
+      "hash": "053fb92c1754255f",
+      "meaning": "8da60de65af17907",
+      "terms": {
+        "question": "pytanie"
+      },
+      "review": "ok",
+      "back": "Turn all the questions back on"
+    },
+    "settings.asks.always": {
+      "hash": "8585f96672c509ff",
+      "meaning": "6210ae20658ad643",
+      "terms": {
+        "link": "link",
+        "question": "pytanie"
+      },
+      "review": "ok",
+      "back": "Questions about deleting files and about sending your links cannot be turned off."
+    },
+    "settings.asks.allButton": {
+      "hash": "049a8161de0750eb",
+      "meaning": "ac9bc37e792587e6",
+      "review": "ok",
+      "back": "Turn on all questions",
+      "polished": true
     }
   },
   "core": {
@@ -30196,7 +30285,7 @@
     }
   },
   "models": {
-    "review": "claude-opus",
+    "review": "codex",
     "translate": "default"
   },
   "glossary": {

@@ -1,6 +1,7 @@
 // Running an action the way a screen's buttons do: one marked `confirm`
 // asks first, in a dialog the screen renders.
 import { type ReactNode, useRef, useState } from "react";
+import { DontAskAgain } from "@/components/dont-ask";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,6 +14,7 @@ import {
 import { useText } from "@/i18n";
 import type { Action, Fill, Task, WriteReport } from "@/store";
 import { useAct, useActionText } from "./action";
+import { asks, mayStop, type Question, setAsks, useAsks } from "./asking";
 
 /** What a confirming dialog says of the downloads its action reaches. */
 export type Reached = {
@@ -20,7 +22,8 @@ export type Reached = {
   readonly what?: string | undefined;
   /**
    * The downloads themselves, where a failed one may be among them: a Remove
-   * deletes its unfinished file, which the dialog then says.
+   * deletes its unfinished file, which the dialog then says. Without them all, a
+   * Remove always asks (asking.ts, `mayStop`).
    */
   readonly tasks?: ReadonlyArray<Task>;
 };
@@ -42,12 +45,30 @@ const sure = (a: Action): Action => {
   return done;
 };
 
+/** Whether the person turned off every question that stands before `a`. */
+const isOff = (a: Action, reached: Reached | undefined, byKey: boolean) => {
+  const stops = mayStop(a, reached?.tasks ?? [], byKey);
+  return stops.length > 0 && !stops.some(asks);
+};
+
+/**
+ * An action as this window offers it: without its `confirm` where the person
+ * turned its question off (asking.ts), so its label promises no question and
+ * it runs at once, as one the core never marked.
+ */
+export function useAsked(): (a: Action, reached: Reached) => Action {
+  useAsks();
+  return (a, reached) => (a.confirm && isOff(a, reached, false) ? sure(a) : a);
+}
+
 /**
  * A screen's way to run actions: `run`, and the `dialog` to render, which
- * asks before an action the core marked `confirm` and calls `after` with it
- * once the user goes ahead. `runAsking` always asks first, for a key, which one
- * stray press runs: Enter then goes ahead. Either runs the action as it was
- * when the dialog opened, so it reaches only what the dialog named.
+ * asks before an action marked `confirm` (`useAsked` takes the mark off where
+ * the person turned the question off) and calls `after` with it once the user
+ * goes ahead. `runAsking` asks before any action, for a key, which one stray
+ * press runs: Enter then goes ahead; with its question turned off it goes ahead
+ * at once, `after` included. Either runs the action as it was when the dialog
+ * opened, so it reaches only what the dialog named.
  */
 export function useRunner(after: (a: Action) => void): {
   run: Run;
@@ -61,17 +82,31 @@ export function useRunner(after: (a: Action) => void): {
     readonly a: Action;
     readonly fills: ReadonlyArray<Fill> | undefined;
     readonly reached: Reached | undefined;
-    readonly byKey?: true;
+    readonly byKey: boolean;
+    readonly stops: ReadonlyArray<Question>;
   }>();
+  const [never, setNever] = useState(false);
   const goAhead = useRef<HTMLButtonElement>(null);
   const asking = confirming?.a;
+  const ask = (
+    a: Action,
+    fills: ReadonlyArray<Fill> | undefined,
+    reached: Reached | undefined,
+    byKey: boolean,
+  ) => {
+    setNever(false);
+    setConfirming({ a, fills, reached, byKey, stops: mayStop(a, reached?.tasks ?? [], byKey) });
+  };
   const run: Run = (a, fills, reached) => {
     if (!a.confirm) return act(a, fills);
-    setConfirming({ a, fills, reached });
+    ask(a, fills, reached, false);
     return undefined;
   };
-  const runAsking = (a: Action, reached?: Reached) =>
-    setConfirming({ a, fills: undefined, reached, byKey: true });
+  const runAsking = (a: Action, reached?: Reached) => {
+    if (!isOff(a, reached, true)) return ask(a, undefined, reached, true);
+    void act(a);
+    after(a);
+  };
   const count = asking?.reach?.count ?? 1;
   const dropsFiles =
     asking?.code === "remove" &&
@@ -99,6 +134,9 @@ export function useRunner(after: (a: Action) => void): {
                 : x.t(`confirm.${asking.code}.body`, { count, defaultValue: "" })}
           </DialogDescription>
         </DialogHeader>
+        {confirming && confirming.stops.length > 0 ? (
+          <DontAskAgain checked={never} onChange={setNever} />
+        ) : null}
         <DialogFooter>
           <Button variant="outline" onClick={() => setConfirming(undefined)}>
             {x.t("confirm.keep", { count })}
@@ -109,6 +147,7 @@ export function useRunner(after: (a: Action) => void): {
             onClick={() => {
               setConfirming(undefined);
               if (!confirming) return;
+              if (never) for (const q of confirming.stops) setAsks(q, false);
               void act(confirming.a, confirming.fills);
               after(confirming.a);
             }}

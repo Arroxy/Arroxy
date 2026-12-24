@@ -35,6 +35,7 @@ export type SettingsAt =
   | "defaults"
   | "route"
   | "about"
+  | "asks.vote"
   | "encoders"
   | "updates"
   | `site_key.${string}`;

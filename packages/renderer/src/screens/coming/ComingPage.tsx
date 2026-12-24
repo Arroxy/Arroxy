@@ -7,16 +7,16 @@
 // noted and shows no count.
 import { Fragment, useEffect, useRef, useState } from "react";
 import { CircleAlert, CircleCheck, ThumbsUp } from "lucide-react";
+import { DontAskAgain } from "@/components/dont-ask";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import { Mascot } from "@/components/mascot";
 import { Page } from "@/components/page";
 import { Spinner } from "@/components/ui/spinner";
 import { useText } from "@/i18n";
+import { setAsks, useAsks } from "@/view/asking";
 import { COMING, comingOf, inStage } from "@/view/coming";
 import type { At, Screen } from "@/view/nav";
-import { setAskBefore, useSendVote, useVotes, useVoting, voteKey } from "@/view/votes";
+import { useSendVote, useVotes, useVoting, voteKey } from "@/view/votes";
 
 type Vote = "idle" | "asking" | "sending" | "failed";
 
@@ -54,7 +54,8 @@ function WantThis({
   go: (s: Screen, at?: At) => void;
 }) {
   const x = useText();
-  const { sent, ask, sending } = useVotes();
+  const { sent, sending } = useVotes();
+  const ask = useAsks()("vote");
   const voting = useVoting();
   const send = useSendVote();
   const [vote, setVote] = useState<Vote>(startAsking && ask ? "asking" : "idle");
@@ -77,9 +78,14 @@ function WantThis({
   const go_ = (stop: boolean) => {
     setVote("sending");
     void send({ kind: "feature", id }).then((end) => {
-      if (end === "went" && stop) setAskBefore(false);
+      if (end === "went" && stop) setAsks("vote", false);
       if (live.current && end !== "went") setVote("failed");
     });
+  };
+  // Not now: nothing is kept, a ticked Don't ask again included.
+  const back = () => {
+    setNever(false);
+    setVote("idle");
   };
   if (!voting) return null;
   if (sent.includes(voteKey({ kind: "feature", id })))
@@ -95,7 +101,7 @@ function WantThis({
             <Button
               variant="outline"
               size="xs"
-              onClick={() => go("settings", { settings: "about" })}
+              onClick={() => go("settings", { settings: "asks.vote" })}
             >
               {x.t("coming.vote.openSettings")}
             </Button>
@@ -131,7 +137,7 @@ function WantThis({
         // Escape steps back: nothing was sent, and nothing is.
         if (e.key !== "Escape") return;
         e.stopPropagation();
-        setVote("idle");
+        back();
       }}
     >
       {vote === "failed" ? (
@@ -144,26 +150,14 @@ function WantThis({
           <p className="text-sm text-muted-foreground">
             {x.t("coming.vote.ask", { feature: name })}
           </p>
-          <Label
-            row
-            className="cursor-pointer items-start text-xs font-normal text-muted-foreground"
-          >
-            <Checkbox className="mt-0.5" checked={never} onCheckedChange={(c) => setNever(c)} />
-            {x.t("coming.vote.never")}
-          </Label>
+          <DontAskAgain checked={never} onChange={setNever} />
         </>
       )}
       <div className="flex flex-wrap gap-2">
         <Button ref={yes} variant="outline" onClick={() => go_(never)}>
           {x.t(vote === "failed" ? "coming.vote.retry" : "coming.vote.send")}
         </Button>
-        <Button
-          variant="outline"
-          onClick={() => {
-            setNever(false);
-            setVote("idle");
-          }}
-        >
+        <Button variant="outline" onClick={back}>
           {x.t("coming.vote.cancel")}
         </Button>
       </div>

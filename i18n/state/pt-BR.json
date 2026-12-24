@@ -20373,17 +20373,6 @@
       "review": "ok",
       "meaning": "9445c3f68e6d41a3"
     },
-    "settings.askVote": {
-      "hash": "30cedb2c5ab9d624",
-      "review": "ok",
-      "meaning": "a171407b119138ab"
-    },
-    "settings.askVoteHint": {
-      "hash": "4ee320018d1f339b",
-      "meaning": "e62a30dae3881502",
-      "review": "ok",
-      "back": "Off: a click submits the vote on the spot."
-    },
     "settings.siteKeySet": {
       "hash": "b37702d7acf895d4",
       "review": "ok",
@@ -23330,23 +23319,15 @@
       "review": "ok",
       "meaning": "b223249ee2f5b192"
     },
-    "coming.vote.never": {
-      "hash": "90aa77cc215a81a2",
-      "meaning": "dd9967ede9055773",
-      "terms": {
-        "Settings": "Configurações"
-      },
-      "review": "ok",
-      "back": "Don't ask again: send my next votes with one click. You can turn the question back on in Settings › About. Has no effect if you choose “Not now”."
-    },
     "coming.vote.offNote": {
-      "hash": "84917befe0499a87",
-      "meaning": "3c96adfe21fa288b",
+      "hash": "8e948ce4334e7314",
+      "meaning": "8ee5aeaee4d35947",
       "terms": {
+        "computer": "computador",
         "Settings": "Configurações"
       },
       "review": "ok",
-      "back": "One click sends your vote right away. For Arroxy to ask beforehand again, turn on “Ask before sending a vote” in Settings › About."
+      "back": "One click sends your vote right away. To have Arroxy go back to asking beforehand, enable “Before sending a vote” in Settings › This computer."
     },
     "coming.vote.openSettings": {
       "hash": "9d94b0309a00c962",
@@ -27001,7 +26982,8 @@
       },
       "review": "ok",
       "back": "# links that were copied",
-      "notes": "Use the plural «links copiados» at zero."
+      "notes": "Use the plural «links copiados» at zero.",
+      "polished": true
     },
     "add.copied.label": {
       "hash": "62ddc8fb1e5ae828",
@@ -27011,7 +26993,8 @@
       },
       "review": "ok",
       "back": "# links that were copied, from {sites}",
-      "notes": "Use the plural «links copiados» at zero."
+      "notes": "Use the plural «links copiados» at zero.",
+      "polished": true
     },
     "add.copied.open": {
       "hash": "99f4871366978e4e",
@@ -27026,8 +27009,8 @@
         "link": "link"
       },
       "review": "ok",
-      "back": "Dismiss the copied link or links",
-      "notes": "Use «Ignorar» for a more familiar dismissal action."
+      "back": "{count, plural, =1 {Ignore the copied link} one {Ignore the copied links} many {Ignore the copied links} other {Ignore the copied links}}",
+      "polished": true
     },
     "coming.textSearch.name": {
       "hash": "1ed530cd9f65b53e",
@@ -27287,7 +27270,9 @@
       "meaning": "02854909a720f69f",
       "review": "ok",
       "back": "Now: {value}. Check to choose here instead.",
-      "notes": "Put the instruction first in the second sentence, as in «Para escolher aqui, marque as caixas»."
+      "notes": "Put the instruction first in the second sentence, as in «Para escolher aqui, marque as caixas».",
+      "polished": true,
+      "objection": "The instruction leaves out that the selection here replaces the current setting. (read back as: Now: {value}. To choose here, tick the boxes.)"
     },
     "choices.pickLanguages": {
       "hash": "fdb1da205193c0f7",
@@ -28141,6 +28126,114 @@
       },
       "review": "ok",
       "back": "Exactly 1: The incomplete files are deleted. Any other count: The incomplete files of failed downloads are deleted. Finished files stay where they are."
+    },
+    "confirm.never": {
+      "hash": "6d1ac9bb57b3d53f",
+      "meaning": "202228ee6064df0f",
+      "review": "ok",
+      "back": "Don't ask again."
+    },
+    "confirm.neverHint": {
+      "hash": "173199635ea8ee96",
+      "meaning": "d45c046795d87232",
+      "terms": {
+        "computer": "computador",
+        "Settings": "Configurações"
+      },
+      "review": "ok",
+      "back": "You can re-enable the question in Settings › This computer."
+    },
+    "settings.asks.title": {
+      "hash": "321942d896681a75",
+      "meaning": "14ac91662779f938",
+      "terms": {
+        "question": "pergunta"
+      },
+      "review": "ok",
+      "back": "Questions Arroxy asks"
+    },
+    "settings.asks.hint": {
+      "hash": "1eb75143fb3fc589",
+      "meaning": "4b0fc8e4e041cca2",
+      "review": "ok",
+      "back": "If the question is disabled, Arroxy does it right away.",
+      "polished": true
+    },
+    "settings.asks.removeKey": {
+      "hash": "07356294955b4e9b",
+      "meaning": "d20f02c22a0bade3",
+      "terms": {
+        "download": "download",
+        "list": "lista"
+      },
+      "review": "ok",
+      "back": "Before removing a download from the list with the Delete key"
+    },
+    "settings.asks.removeKeyHint": {
+      "hash": "8b34058c88d20fd8",
+      "meaning": "737b3cb9947b3c51",
+      "review": "ok",
+      "back": "The files stay where they are."
+    },
+    "settings.asks.removeSeveral": {
+      "hash": "9cff9c746ddba6fe",
+      "meaning": "3ac8d612aa34d34e",
+      "terms": {
+        "download": "download",
+        "list": "lista"
+      },
+      "review": "ok",
+      "back": "Before removing several downloads from the list"
+    },
+    "settings.asks.removeSeveralHint": {
+      "hash": "af9cfb70fd1e50a1",
+      "meaning": "52693181b40f8888",
+      "terms": {
+        "Done": "Concluídos"
+      },
+      "review": "ok",
+      "back": "The files stay where they are. “Clear” in Done always asks beforehand."
+    },
+    "settings.asks.vote": {
+      "hash": "0fe70980da968392",
+      "meaning": "8120fc163283343a",
+      "review": "ok",
+      "back": "Before sending a vote"
+    },
+    "settings.asks.voteHint": {
+      "hash": "2645960882c990ff",
+      "meaning": "0e4c27d0b20e2f35",
+      "terms": {
+        "language": "idioma"
+      },
+      "review": "ok",
+      "back": "For a feature on the way or to have Arroxy in your language."
+    },
+    "settings.asks.all": {
+      "hash": "053fb92c1754255f",
+      "meaning": "8da60de65af17907",
+      "terms": {
+        "question": "pergunta"
+      },
+      "review": "ok",
+      "back": "Reactivate all questions"
+    },
+    "settings.asks.always": {
+      "hash": "8585f96672c509ff",
+      "meaning": "6210ae20658ad643",
+      "terms": {
+        "link": "link",
+        "question": "pergunta"
+      },
+      "review": "ok",
+      "back": "The questions about deleting files or sending your links cannot be disabled."
+    },
+    "settings.asks.allButton": {
+      "hash": "049a8161de0750eb",
+      "meaning": "ac9bc37e792587e6",
+      "review": "ok",
+      "back": "Turn them all back on",
+      "polished": true
     }
   },
   "core": {
@@ -28561,7 +28654,7 @@
     }
   },
   "models": {
-    "review": "claude-opus",
+    "review": "codex",
     "translate": "default"
   },
   "glossary": {
