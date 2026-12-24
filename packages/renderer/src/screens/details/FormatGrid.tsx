@@ -45,8 +45,7 @@ export function useFormatLabel() {
 export function useFormatsText() {
   const x = useText();
   const label = useFormatLabel();
-  return (fs: ReadonlyArray<Format>) =>
-    new Intl.ListFormat(x.lang, { type: "unit" }).format(fs.map(label));
+  return (fs: ReadonlyArray<Format>) => x.lists({ type: "unit" }).format(fs.map(label));
 }
 
 /**
@@ -81,16 +80,14 @@ export function FormatCard({
     <RadioGroupCard
       value={f.id}
       render={<Button size="block" variant="outline" />}
-      title={[
+      title={x.joined([
         f.videoCodec ?? f.audioCodec,
         f.width && f.height ? `${f.width}×${f.height}` : undefined,
         f.bitrate ? x.t("code.format.kbps", { n: Math.round(f.bitrate / 1000) }) : undefined,
         f.hdr ? "HDR" : undefined,
         f.container,
         x.t("formats.id", { id: f.id }),
-      ]
-        .filter(Boolean)
-        .join(" · ")}
+      ])}
       className={cn(
         "relative w-full min-w-20 flex-col items-start gap-0 rounded-lg px-2 py-1.5 text-start hover:border-primary/60 hover:bg-primary/5",
         picked && "border-primary bg-primary/10 ring-1 ring-primary",
@@ -108,7 +105,7 @@ export function FormatCard({
       <span className="flex items-center gap-1 text-sm font-medium">{main}</span>
       <span className="text-xs text-muted-foreground tabular-nums">{sub}</span>
       {marks.length ? (
-        <span className="text-xs text-muted-foreground">{marks.join(" · ")}</span>
+        <span className="text-xs text-muted-foreground">{x.joined(marks)}</span>
       ) : null}
     </RadioGroupCard>
   );
@@ -293,13 +290,11 @@ function ConvertedGrid({
       <FormatCard
         key={c.source}
         f={f}
-        main={`${target} · ${c.converts ? x.t("formats.convertedSize", { size }) : size}`}
-        sub={[
+        main={x.joined([target, c.converts ? x.t("formats.convertedSize", { size }) : size])}
+        sub={x.joined([
           f.frameRate && f.frameRate > 30 ? x.t("code.choice.fps", { n: f.frameRate }) : undefined,
           c.converts ? x.t("formats.convertedFrom", { codec: from }) : undefined,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
+        ])}
         picked={takes(c, value)}
         suggested={takes(c, preselected)}
       />

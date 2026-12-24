@@ -31,7 +31,7 @@ export function CopiedLinks({
     const ip = plans.get(link);
     return ip?.site === undefined || isOther(ip) ? (hostOf(link) ?? link) : x.name.site(ip.site);
   });
-  const sites = new Intl.ListFormat(x.lang).format([...new Set(names)]);
+  const sites = x.lists().format([...new Set(names)]);
   const count = links.length;
   const label = x.t("add.copied.label", { count, sites });
   return (

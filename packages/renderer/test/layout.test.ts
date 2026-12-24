@@ -105,11 +105,11 @@ it("writes no English in a label, a title or a placeholder, which the catalog wo
   expect(found).toEqual([]);
 });
 
-/** The JSX elements, other than `<bdi>`, whose only child is a user's or a site's text read off a record. */
+/** The JSX elements, other than `<bdi>` and `<OneLine>`, whose only child is a user's or a site's text read off a record. */
 const unisolated = (code: string) =>
   [
     ...code.matchAll(
-      /<(?!bdi\b)[A-Za-z][\w.]*\b[^<>]*>\s*\{(?!asking\.|text\.)\w+(?:\??\.\w+)*\??\.(?:title|channel|uploader|filename|fileName)\}\s*<\//g,
+      /<(?!bdi\b|OneLine\b)[A-Za-z][\w.]*\b[^<>]*>\s*\{(?!asking\.|text\.)\w+(?:\??\.\w+)*\??\.(?:title|channel|uploader|filename|fileName)\}\s*<\//g,
     ),
   ].map(([tag]) => tag.replaceAll(/\s+/g, " ").slice(0, 70));
 

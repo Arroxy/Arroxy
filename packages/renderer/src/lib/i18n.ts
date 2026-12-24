@@ -26,6 +26,7 @@ import en from "../locales/en.json";
 import source from "../locales/en.source.json";
 import { leaves } from "@arroxy/client/catalogSource";
 import { timeParams } from "@arroxy/client/format";
+import { dirOf, filledIn, isolatedWords } from "./direction";
 import { pseudo, pseudoLocales } from "./pseudo";
 import { unformattable } from "./unformattable";
 
@@ -104,7 +105,10 @@ const backend: BackendModule = {
       mine === undefined ? {} : words(mine),
       code === undefined ? Promise.reject(new Error(`No catalog for ${lang}`)) : words(code),
     ]).then(
-      ([w, c]) => done(null, { ...w, code: c }),
+      ([w, c]) => {
+        const all = { ...w, code: c };
+        done(null, dirOf(lang) === "rtl" ? isolatedWords(all, lang) : all);
+      },
       (e: Error) => done(e, true),
     );
   },
@@ -121,11 +125,6 @@ export const i18n = i18next.createInstance();
 
 /** The language of the window's words that `tag` asks for (`pt` asks for `pt-BR`), or none when it has no words for it. */
 export const wordsFor = (tag: string): string | undefined => matchLanguage([tag], languages);
-
-/** Right-to-left scripts the app ships or may ship. */
-const rtl = new Set(["ar", "fa", "he", "ur", "ps", "sd", "yi"]);
-export const dirOf = (lang: string): "rtl" | "ltr" =>
-  rtl.has(lang.split("-")[0]!) ? "rtl" : "ltr";
 
 /**
  * The language the window shows for its Language setting (`""`: follow the
@@ -177,8 +176,25 @@ export const enablePseudo = () => {
   for (const l of pseudoLocales) if (!languages.includes(l)) languages.push(l);
 };
 
+// ICU, each sentence's values readied for its language's direction.
+type Parse = (
+  words: string,
+  params: object,
+  lang: string,
+  ...rest: ReadonlyArray<unknown>
+) => string;
+class Icu extends (ICU as unknown as new () => { parse: Parse }) {
+  static readonly type = "i18nFormat";
+  constructor() {
+    super();
+    const parse = this.parse.bind(this);
+    this.parse = (words, params, lang, ...rest) =>
+      parse(words, filledIn(params, lang), lang, ...rest);
+  }
+}
+
 void i18n
-  .use(ICU)
+  .use(Icu as unknown as typeof ICU)
   .use(backend)
   .use(initReactI18next)
   .use({

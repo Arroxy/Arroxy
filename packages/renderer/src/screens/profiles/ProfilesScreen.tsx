@@ -8,6 +8,7 @@
 // built-in: either way it is kept out of sight, never erased (see docs/adr/0009-choices-in-layers-kept-in-the-core.md), so the
 // downloads that follow it keep working and it can come back.
 import { codeKey } from "@arroxy/client/text";
+import { OneLine } from "@/components/coded";
 import { useMainFoot } from "@/components/main-foot";
 import { byOrder } from "@arroxy/client/profiles";
 import { useEffect, useId, useRef, useState } from "react";
@@ -226,7 +227,7 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
   // The sites that remember a profile, by the hosts a person knows them by.
   const sitesOf = (q: Profile) =>
     s.sites.filter((t) => t.spec.profile === q.ref.key).map((t) => t.hosts[0] ?? t.ref.site);
-  const listed = (names: ReadonlyArray<string>) => new Intl.ListFormat(x.lang).format(names);
+  const listed = (names: ReadonlyArray<string>) => x.lists().format(names);
   const sites = sitesOf(p);
   const sitesText = listed(sites);
   // Hide and Delete report what the core offers next, its Undo first, in a
@@ -300,9 +301,7 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
   const canUse = !restore && !active;
   const makeAll = makeAllDefaults(p.actions);
   const choiceNames = (keys: ReadonlyArray<string>) =>
-    new Intl.ListFormat(x.lang).format(
-      keys.map((k) => x.t(codeKey("value", `ChoiceKey.${k}`), { defaultValue: k })),
-    );
+    x.lists().format(keys.map((k) => x.t(codeKey("value", `ChoiceKey.${k}`), { defaultValue: k })));
   const makeHint =
     makeAll && x.t("choices.makeTheseDefaultsHint", { choices: choiceNames(makeRows(makeAll)) });
   // Each of the header's buttons goes once pressed, so focus moves to its menu.
@@ -832,9 +831,9 @@ function ProfileRow({
             )}
             aria-hidden
           />
-          <bdi id={`${id}-name`} className="min-w-0 flex-1 truncate">
-            {profileName(x.t, q)}
-          </bdi>
+          <span className="min-w-0 flex-1 truncate">
+            <OneLine id={`${id}-name`}>{profileName(x.t, q)}</OneLine>
+          </span>
           {marks.map((m) => (
             <Marker key={m.hint} {...m} />
           ))}
@@ -1019,7 +1018,7 @@ function GroupHeader({
             className={cn("transition-transform", open ? "rotate-90" : "rtl:-scale-x-100")}
             aria-hidden
           />
-          <bdi className="min-w-0 truncate">{name}</bdi>
+          <OneLine className="min-w-0">{name}</OneLine>
           <span className="font-normal">{count}</span>
         </Button>
       )}

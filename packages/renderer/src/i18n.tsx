@@ -31,13 +31,14 @@ import {
   formatDay,
   formatTime,
 } from "./lib/format";
-import { actionLabel, dirOf, i18n, paramWords, withProfiles } from "./lib/i18n";
+import { actionLabel, i18n, paramWords, withProfiles } from "./lib/i18n";
+import { dirOf, joined, lists } from "./lib/direction";
 import { windowName } from "./view/language";
 import { useClock, useNames, useProfileRecords } from "./store";
 
 export { i18n };
 
-export { dirOf } from "./lib/i18n";
+export { dirOf } from "./lib/direction";
 
 export type { Coded, CodeKind };
 
@@ -101,6 +102,10 @@ export function useText() {
       actionLabel(t, lang, now, a, shown, name),
     /** The core's sites and tools by their names. */
     name,
+    /** Parts of one line with " · " or `between` between them (`joined`). */
+    joined: (parts: Parameters<typeof joined>[1], between?: string) => joined(lang, parts, between),
+    /** A list in the language's words, such as "a, b and c" (`lists`). */
+    lists: (options?: Intl.ListFormatOptions) => lists(lang, options),
     bytes: (n: number) => formatBytes(lang, n),
     length: (ms: number) => formatLength(lang, ms),
     relative: (iso: string) => formatRelative(lang, iso, now),

@@ -168,10 +168,7 @@ export function SaveOffer({
           })}
         </span>
         {names.length ? (
-          <span className="text-muted-foreground">
-            {" "}
-            {new Intl.ListFormat(x.lang, { type: "unit" }).format(names)}
-          </span>
+          <span className="text-muted-foreground"> {x.lists({ type: "unit" }).format(names)}</span>
         ) : null}
       </span>
       {back || onBack ? (

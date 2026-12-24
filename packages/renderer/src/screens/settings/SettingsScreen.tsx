@@ -269,14 +269,19 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
                 placeholder={x.t("settings.search")}
                 aria-label={x.t("settings.findLabel")}
                 aria-keyshortcuts="Control+F Meta+F"
-                className="h-8 w-full ps-7 pe-10"
+                className="h-8 w-full ps-7 pe-1"
               />
               {find === "" ? (
+                // The keys show where the placeholder leaves them room: a copy of it, unseen, holds
+                // its place, and without room the keys wrap to a second line, which is cut off.
                 <span
-                  className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground"
+                  className="pointer-events-none absolute inset-y-0 start-7 end-3 flex flex-wrap items-center justify-end gap-x-2 overflow-hidden text-muted-foreground before:invisible before:me-auto before:h-8 before:text-base before:whitespace-nowrap before:content-[attr(data-placeholder)] md:before:text-sm"
+                  data-placeholder={x.t("settings.search")}
                   aria-hidden
                 >
-                  <span dir="ltr">{keysText(keysOf("find"))}</span>
+                  <span dir="ltr" className="h-8 text-xs/8">
+                    {keysText(keysOf("find"))}
+                  </span>
                 </span>
               ) : null}
             </div>
@@ -455,7 +460,7 @@ function RestoreDevice({ after }: { after: () => void }) {
           <PopoverTitle>{x.t("settings.restoreDeviceTitle")}</PopoverTitle>
           <PopoverDescription>
             {x.t("settings.restoreDeviceHint", {
-              names: new Intl.ListFormat(x.lang, { type: "conjunction" }).format(names),
+              names: x.lists({ type: "conjunction" }).format(names),
             })}
           </PopoverDescription>
         </PopoverHeader>

@@ -3,6 +3,7 @@
 // one, what Download, Add without starting and Clear send, and the
 // options it takes. The core decides which adds and tasks belong; this
 // orders and gathers them, and writes the bar's options to them.
+import { lists } from "../lib/direction";
 import { isPlace } from "@arroxy/contract/base";
 import type { Action, Add, Plan, Store, Task } from "@/store";
 import { useEffect, useRef, useState } from "react";
@@ -146,7 +147,7 @@ export const pasteNotes = (
         });
         const value = group[0]!.value;
         return x.t("add.differs", {
-          links: new Intl.ListFormat(x.lang).format(links),
+          links: lists(x.lang).format(links),
           value:
             value === undefined
               ? x.t("choices.automatic")

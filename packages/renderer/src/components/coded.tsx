@@ -216,6 +216,27 @@ export function PathEnd({ path, className }: { path: string; className?: string 
 }
 
 /**
+ * A title or another name on one line, cut at its own end: it reads in its
+ * own direction, and stands where the line starts, as the page reads. In a
+ * window that reads right to left, one with any letter of that side reads so
+ * too, so a name such as an Arabic "1080p …" isn't cut at its beginning.
+ * The line it is in must not wrap.
+ */
+export function OneLine({ children, ...props }: { children: string } & ComponentProps<"bdi">) {
+  const x = useText();
+  const own = x.dir === "rtl" && /[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(children);
+  return (
+    <bdi
+      dir={own ? "rtl" : "auto"}
+      {...props}
+      className={cn("inline-block max-w-full truncate align-bottom", props.className)}
+    >
+      {children}
+    </bdi>
+  );
+}
+
+/**
  * A task's title on one line, as `titleOf` gives it unless `title` says
  * otherwise: until the probe names it, a file's title is its path, which
  * keeps its end, whole in its hint (`PathEnd`).
@@ -224,6 +245,6 @@ export function TaskTitle({ t, title = titleOf(t) }: { t: Task; title?: string }
   return t.input._tag === "file" && title === t.input.path ? (
     <PathEnd path={title} className="block" />
   ) : (
-    <bdi>{title}</bdi>
+    <OneLine>{title}</OneLine>
   );
 }

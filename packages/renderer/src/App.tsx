@@ -260,7 +260,10 @@ function QueueFigure() {
   return (
     <>
       <div className="flex flex-col gap-1.5 px-2 pb-1 group-data-[collapsible=icon]:hidden">
-        <span className="text-xs text-pretty text-muted-foreground tabular-nums">{text}</span>
+        {/* Japanese breaks between words, not inside one, in so narrow a line. */}
+        <span className="text-xs text-pretty text-muted-foreground tabular-nums [word-break:auto-phrase]">
+          {text}
+        </span>
         {left ? (
           <span className="text-xs text-pretty text-muted-foreground tabular-nums">{left}</span>
         ) : null}

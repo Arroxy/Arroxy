@@ -58,6 +58,7 @@ import {
   UserRoundPen,
   X,
 } from "lucide-react";
+import { OneLine } from "@/components/coded";
 import { Button } from "@/components/ui/button";
 import { Checkbox, CheckMark } from "@/components/ui/checkbox";
 import {
@@ -609,7 +610,7 @@ export function EntryList({
       )
     : undefined;
   // What follows the count, quieter: what you have, and what Find or Show hides.
-  const after = [hadWords, hiddenWords].filter(Boolean).join(" · ");
+  const after = x.joined([hadWords, hiddenWords]);
   const listOrder =
     p.list.kind === "playlist"
       ? x.t("chooser.playlistOrder")
@@ -843,7 +844,7 @@ export function EntryList({
                         </DropdownMenuRadioItem>
                         {showable.map((c) => (
                           <DropdownMenuRadioItem closeOnClick key={keyText(c.key)} value={c.key}>
-                            <bdi>
+                            <bdi dir={x.dir}>
                               {x.t("chooser.showProfile", {
                                 profile: c.name,
                                 count: entries.filter((e) => profileOf(e) === c.key).length,
@@ -1143,7 +1144,7 @@ function EntryRow({
             hint={cut.why ? `${title} · ${why}` : title}
             open={(keyed || hovered) && (cut.title || cut.why)}
             render={
-              <bdi
+              <span
                 ref={titleRef}
                 className={cn("block truncate", !e.title && "text-muted-foreground italic")}
                 onPointerEnter={() => {
@@ -1154,7 +1155,7 @@ function EntryRow({
               />
             }
           >
-            <bdi>{title}</bdi>
+            <OneLine>{title}</OneLine>
           </Hinted>
           {why ? (
             // Under the title, never out of sight, its whole text in the title's hint.
@@ -1185,7 +1186,9 @@ function EntryRow({
           // pick in it turns no row.
           <span
             className={cn(
-              "flex w-36 min-w-20 shrink-[1000] justify-end",
+              // Wide enough for every built-in profile's name in every language, where there is room;
+              // with larger words it grows only as the list is wide.
+              "flex w-36 min-w-20 shrink-[1000] justify-end @min-[28rem]/rows:w-[min(calc(11.5rem*var(--words)),max(11.5rem,33cqw))]",
               // In the narrowest pane the download's own profile is a profile glyph and its
               // chevron, its name left to screen readers; another's name is cut sooner.
               quiet ? "@max-sm/rows:w-12 @max-sm/rows:min-w-12" : "@max-sm/rows:w-24",

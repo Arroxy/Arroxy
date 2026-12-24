@@ -49,7 +49,7 @@ export function DefaultsEditors({ search }: { search?: boolean }) {
           others.length > 0 &&
             x.t(many ? "choices.manySet" : "choices.othersSet", {
               count: others.length,
-              names: new Intl.ListFormat(x.lang).format(many ? others.slice(0, 2) : others),
+              names: x.lists().format(many ? others.slice(0, 2) : others),
             }),
         ]
           .filter(Boolean)
@@ -91,9 +91,7 @@ export function ProfileEditor({ p }: { p: Profile }) {
           // Video without sound is a video that lacks a part: it adds no line of its own.
           const named = acts.includes("video") ? acts.filter((k) => k !== "picture") : acts;
           notes[r.key] = x.t("choices.appliesTo", {
-            kinds: new Intl.ListFormat(x.lang, { type: "disjunction" }).format(
-              named.map((k) => show("kind", k)),
-            ),
+            kinds: x.lists({ type: "disjunction" }).format(named.map((k) => show("kind", k))),
           });
         }
       }

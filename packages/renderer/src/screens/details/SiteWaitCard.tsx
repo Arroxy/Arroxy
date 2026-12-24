@@ -37,7 +37,7 @@ export function SiteWaitCard({
     <div className="flex flex-col items-center rounded-lg border px-4 pt-5 pb-4 text-center">
       <WaitPicture mood={mood} trying={trying} rounds={roundsOf(wait)} site={site ?? ""} />
       <h3 className="mt-3 text-base font-semibold text-balance">
-        <bdi>{x.code("hold", hold)}</bdi>
+        <bdi dir={x.dir}>{x.code("hold", hold)}</bdi>
       </h3>
       <p className="mt-0.5 text-sm text-balance text-muted-foreground">
         {mood === "nap" && own !== true

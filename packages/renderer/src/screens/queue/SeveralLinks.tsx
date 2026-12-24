@@ -248,7 +248,7 @@ export function SeveralLinksPane({
   const lookUp = () => onLookUp(ticked);
   const canLookUp = ticked.length > 0 && sorting === 0 && !looking;
   const fromFiles = found.links.length - found.typed;
-  const summary = [
+  const summary = x.joined([
     x.t("several.found", { count: found.links.length }),
     ...(draft.files.length
       ? [
@@ -262,13 +262,13 @@ export function SeveralLinksPane({
     ...(found.noLink ? [x.t("several.noLink", { count: found.noLink })] : []),
     ...(had ? [x.t("several.had", { count: had })] : []),
     ...(inDownloads ? [x.t("several.inDownloads", { count: inDownloads })] : []),
-  ].join(" · ");
+  ]);
   const note = !found.links.length
     ? x.t("several.empty")
-    : [
+    : x.joined([
         ...(left > 0 ? [x.t("several.left", { count: left })] : []),
         ...(waiting > 0 ? [x.t("several.replaces", { count: waiting })] : []),
-      ].join(" · ") || undefined;
+      ]) || undefined;
   return (
     <Pane
       title={x.t("several.title")}

@@ -264,19 +264,23 @@ export function DoneScreen({
   // What Clear's dialog says it removes: the filter, span and search shown.
   const clearing = filtered
     ? x.t("done.clearWhat", {
-        what: new Intl.ListFormat(x.lang, { type: "unit", style: "long" }).format([
-          ...(view === "all" ? [] : [x.t(`done.scope.${view}`)]),
-          ...(span.span === "any" ? [] : [x.t(`done.scope.${span.span}`)]),
-          ...(text ? [x.t("done.scope.text", { text })] : []),
-          ...(site === undefined ? [] : [x.t("done.scope.site", { site: x.name.site(site) })]),
-        ]),
+        what: x
+          .lists({ type: "unit", style: "long" })
+          .format([
+            ...(view === "all" ? [] : [x.t(`done.scope.${view}`)]),
+            ...(span.span === "any" ? [] : [x.t(`done.scope.${span.span}`)]),
+            ...(text ? [x.t("done.scope.text", { text })] : []),
+            ...(site === undefined ? [] : [x.t("done.scope.site", { site: x.name.site(site) })]),
+          ]),
       })
     : x.t("done.clearAll");
   // What the downloads shown are narrowed by besides the tabs: the search and the span.
-  const shown = new Intl.ListFormat(x.lang, { type: "unit", style: "long" }).format([
-    ...(text ? [x.t("done.scope.text", { text })] : []),
-    ...(span.span === "any" ? [] : [x.t(`done.scope.${span.span}`)]),
-  ]);
+  const shown = x
+    .lists({ type: "unit", style: "long" })
+    .format([
+      ...(text ? [x.t("done.scope.text", { text })] : []),
+      ...(span.span === "any" ? [] : [x.t(`done.scope.${span.span}`)]),
+    ]);
   const total = countOf(view);
   const footer =
     total === undefined || read === undefined

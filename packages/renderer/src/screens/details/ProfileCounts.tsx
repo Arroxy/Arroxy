@@ -1,4 +1,5 @@
-import { Fragment, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { lists } from "@/lib/direction";
 import { Hinted } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import { shownIn } from "./profileLine";
@@ -37,16 +38,14 @@ export function ProfileCounts({
   }, [hovers]);
 
   const texts = groups.map((g) => g.text);
-  const whole = new Intl.ListFormat(lang, { type: "conjunction" }).format(texts);
+  const whole = lists(lang).format(texts);
+  // The groups kept, then what stands for the rest.
+  const cut = (shown: readonly number[], rest: string) =>
+    lists(lang, { type: "unit", style: "short" }).format([...shown.map((i) => texts[i]!), rest]);
   const font = box.current ? getComputedStyle(box.current).font : "";
   const widthOf = (shown: readonly number[]) => {
     const line =
-      shown.length === groups.length
-        ? whole
-        : new Intl.ListFormat(lang, { type: "unit", style: "short" }).format([
-            ...shown.map((i) => texts[i]!),
-            more(groups.length - shown.length),
-          ]);
+      shown.length === groups.length ? whole : cut(shown, more(groups.length - shown.length));
     return textWidth(line, font);
   };
   const shown =
@@ -59,35 +58,25 @@ export function ProfileCounts({
       </span>
     );
 
-  // The kept groups and the button laid out by the locale's own list punctuation.
+  // The button takes its place in the list as the language writes it.
   const marker = "\u0000";
-  const parts = new Intl.ListFormat(lang, { type: "unit", style: "short" }).formatToParts([
-    ...shown.map((i) => texts[i]!),
-    marker,
-  ]);
+  const [before, after] = cut(shown, marker).split(marker);
   return (
     <span ref={box} className={lineClass}>
       <span className="sr-only">{whole}</span>
-      {parts.map((p, i) =>
-        p.value === marker ? (
-          <Hinted
-            key={i}
-            hint={whole}
-            render={
-              <Button
-                variant="link"
-                className="h-auto min-h-0 rounded-sm p-0 text-xs font-normal text-muted-foreground underline decoration-dotted hover:text-foreground"
-              />
-            }
-          >
-            {more(groups.length - shown.length)}
-          </Hinted>
-        ) : (
-          <Fragment key={i}>
-            <span aria-hidden>{p.value}</span>
-          </Fragment>
-        ),
-      )}
+      <span aria-hidden>{before}</span>
+      <Hinted
+        hint={whole}
+        render={
+          <Button
+            variant="link"
+            className="h-auto min-h-0 rounded-sm p-0 text-xs font-normal text-muted-foreground underline decoration-dotted hover:text-foreground"
+          />
+        }
+      >
+        {more(groups.length - shown.length)}
+      </Hinted>
+      <span aria-hidden>{after}</span>
     </span>
   );
 }

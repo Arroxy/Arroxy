@@ -481,15 +481,15 @@ function SignInRow({ r, shown }: { r: SignIn; shown: boolean }) {
             r.state === "expired" ? "text-warning" : "text-muted-foreground",
           )}
         >
-          {takes ? [state, ...own].join(" · ") : <bdi dir="ltr">{state}</bdi>}
+          {takes ? x.joined([state, ...own]) : <bdi dir="ltr">{state}</bdi>}
         </p>
         {r.clearing?.length ? (
           <p className="text-xs text-muted-foreground">
             {x.t("signIns.clearing", {
               site,
-              sources: new Intl.ListFormat(x.lang).format(
-                r.clearing.map((c) => x.t(`signIns.mode.${c}`, { defaultValue: c })),
-              ),
+              sources: x
+                .lists()
+                .format(r.clearing.map((c) => x.t(`signIns.mode.${c}`, { defaultValue: c }))),
             })}
           </p>
         ) : null}
@@ -684,16 +684,12 @@ function BrowserPicker({
   const b = value as { name?: string; profile?: string } | undefined;
   const text = (a: Action) => {
     const p = a.params as { browser?: string; label?: string };
-    return [p.browser === undefined ? undefined : x.name.browser(p.browser), p.label]
-      .filter(Boolean)
-      .join(" · ");
+    return x.joined([p.browser === undefined ? undefined : x.name.browser(p.browser), p.label]);
   };
   const current = b === undefined ? undefined : pickKey({ browser: b.name, profile: b.profile });
   const matched = picks.some((a) => pickKey(a.params as never) === current);
   const now = b
-    ? [b.name === undefined ? undefined : x.name.browser(b.name), b.profile]
-        .filter(Boolean)
-        .join(" · ")
+    ? x.joined([b.name === undefined ? undefined : x.name.browser(b.name), b.profile])
     : record?.unset === undefined
       ? undefined
       : // What the core says no browser means: none read.

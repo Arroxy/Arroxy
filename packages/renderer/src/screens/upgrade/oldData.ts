@@ -8,6 +8,7 @@
 import { codeKey, importedLines, type importedText } from "@arroxy/client/text";
 import type { useText } from "@/i18n";
 import type { ImportRead } from "@/store";
+import { lists } from "../../lib/direction";
 
 type Entry = ImportRead["groups"][number];
 type Text = ReturnType<typeof useText>;
@@ -18,7 +19,7 @@ type SiteState = OldSignIns["sites"][number]["state"];
 
 const inState = (s: OldSignIns, state: SiteState) => s.sites.filter((q) => q.state === state);
 const names = (x: Text, s: OldSignIns, state: SiteState, type: "conjunction" | "unit") =>
-  new Intl.ListFormat(x.lang, { type }).format(inState(s, state).map((q) => x.name.site(q.site)));
+  lists(x.lang, { type }).format(inState(s, state).map((q) => x.name.site(q.site)));
 const reason = (x: Text, failed: string | undefined) =>
   x.t(codeKey("value", `ImportFailed.${failed ?? "error"}`), { defaultValue: failed ?? "error" });
 const some = (n: number, line: string) => (n > 0 ? [line] : []);
@@ -36,7 +37,7 @@ export const offeredLine = (x: Text, g: Entry): string | undefined => {
     // What can't be read is told with the result, unless it is all there is.
     return parts.length === 0
       ? x.t("oldData.unreadable", { count: d.unreadable })
-      : new Intl.ListFormat(x.lang, { type: "unit" }).format(parts);
+      : lists(x.lang, { type: "unit" }).format(parts);
   }
   if (s !== undefined) {
     const sites = (state: SiteState) => names(x, s, state, "unit");

@@ -303,7 +303,7 @@ export function PastePane({
     ? rows.find((t) => t.ref.id === figures.biggest!.task)
     : undefined;
   const note = figures
-    ? [
+    ? x.joined([
         total === undefined
           ? x.t("pastePane.counting")
           : biggest && figures.biggest
@@ -314,7 +314,7 @@ export function PastePane({
               })
             : total,
         ...(figures.lookingUp ? [x.t("pastePane.lookingUp", { count: figures.lookingUp })] : []),
-      ].join(" · ")
+      ])
     : undefined;
   // With a different profile for some, how many ticked links go with each profile, as the
   // chooser says it of its entries: the biggest group first.

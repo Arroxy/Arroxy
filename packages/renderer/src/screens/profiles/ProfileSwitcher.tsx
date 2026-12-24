@@ -31,7 +31,7 @@ import {
 import { type ReactElement, type ReactNode, useRef, useState } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
-import { PathEnd } from "@/components/coded";
+import { OneLine, PathEnd } from "@/components/coded";
 import {
   Popover,
   PopoverContent,
@@ -51,6 +51,7 @@ import { useGo } from "@/view/nav";
 import type { Saved } from "@/view/paste";
 import { activeProfileOf, profileName, shownProfilesOf } from "@/view/profile";
 import { groupName, profilesByGroup } from "@/view/profileGroups";
+import { unmarked } from "@/lib/direction";
 
 /** The icon codes the core accepts, in the order the icon picker lists them. */
 export const iconCodes = [
@@ -106,9 +107,9 @@ function useSummary() {
     if (p.builtIn) return "";
     const sets = new Map(setsOf(p));
     const said = [profileName(x.t, p), ...(heading ? [groupName(x.t, heading)] : [])].map((w) =>
-      w.toLocaleLowerCase(x.lang),
+      unmarked(w).toLocaleLowerCase(x.lang),
     );
-    return (["kind", "quality.height"] as const)
+    const parts = (["kind", "quality.height"] as const)
       .flatMap((k) => {
         const value = sets.get(k)?.value;
         // A group as Arroxy ships it is a kind by its code, whose words may differ from the
@@ -117,8 +118,8 @@ function useSummary() {
           k === "kind" && heading?.spec.name === undefined && heading?.starting === value;
         return value === undefined || isGroup ? [] : [show(k, value)];
       })
-      .filter((part) => !said.some((w) => w.includes(part.toLocaleLowerCase(x.lang))))
-      .join(" · ");
+      .filter((part) => !said.some((w) => w.includes(unmarked(part).toLocaleLowerCase(x.lang))));
+    return x.joined(parts);
   };
 }
 
@@ -344,9 +345,9 @@ export function ProfileSwitcher({
                     : x.t("switcher.label", { profile: name })}
             </span>
             <Icon className="size-4 shrink-0 text-primary" aria-hidden />
-            <bdi className="shrink-0 truncate font-medium" aria-hidden>
+            <OneLine className="shrink-0 font-medium" aria-hidden>
               {name}
-            </bdi>
+            </OneLine>
             {own?.chip && !own.chip.quiet ? (
               <span
                 aria-hidden

@@ -94,7 +94,7 @@ import {
   troubleStatus,
   untilApart,
 } from "@/view/task";
-import { CodedText, pathCut, StatusLine, TaskTitle } from "@/components/coded";
+import { CodedText, OneLine, pathCut, StatusLine, TaskTitle } from "@/components/coded";
 import { siteLinkOf } from "@/view/link";
 import { useActionPane } from "@/view/nav";
 import { ActionIcon, actionIcons } from "@/components/action-icon";
@@ -1203,7 +1203,7 @@ function ListRow({
             />
           </Button>
           <span className="min-w-0 truncate">
-            {head ? <TaskTitle t={head} /> : <bdi>{title}</bdi>}
+            {head ? <TaskTitle t={head} /> : <OneLine>{title}</OneLine>}
           </span>
         </span>
         <span className="block truncate text-xs text-muted-foreground">
@@ -1389,7 +1389,7 @@ function FromList({ from }: { from: Task | undefined }) {
   return from === undefined ? null : (
     <span className="min-w-0 truncate">
       {" "}
-      <bdi>{x.t("done.also", { what: titleOf(from) })}</bdi>
+      <bdi dir={x.dir}>{x.t("done.also", { what: titleOf(from) })}</bdi>
     </span>
   );
 }
@@ -1520,7 +1520,7 @@ export function TaskRow({
             >
               <bdi className="max-w-full">{parts.left}</bdi>
               <span className="flex h-0 items-start gap-x-1 whitespace-nowrap">
-                <bdi>{statusText(parts.sizes, "relative")}</bdi>
+                <bdi dir={x.dir}>{statusText(parts.sizes, "relative")}</bdi>
                 <span aria-hidden>·</span>
               </span>
             </span>
@@ -1556,24 +1556,24 @@ export function TaskRow({
               <span aria-hidden className="h-[1lh] w-0" />
               {parts ? (
                 <span className="min-w-[11ch] whitespace-nowrap">
-                  <bdi>{x.t("done.also", { what: parts.speed })}</bdi>
+                  <bdi dir={x.dir}>{x.t("done.also", { what: parts.speed })}</bdi>
                 </span>
               ) : null}
               {by ? (
                 <span className={cn("whitespace-nowrap", parts && "ms-1.5")}>
-                  <bdi>{x.t("queue.by", { by })}</bdi>
+                  <bdi dir={x.dir}>{x.t("queue.by", { by })}</bdi>
                 </span>
               ) : null}
               {site ? (
                 <span className={cn("whitespace-nowrap", by && "ms-1.5")}>
-                  <bdi>{x.t("done.also", { what: site })}</bdi>
+                  <bdi dir={x.dir}>{x.t("done.also", { what: site })}</bdi>
                 </span>
               ) : null}
             </span>
           ) : null}
           {got ? (
             <span className={cn("shrink-0", !dated && "hidden sm:inline")}>
-              <bdi>{x.t("done.also", { what: got })}</bdi>
+              <bdi dir={x.dir}>{x.t("done.also", { what: got })}</bdi>
             </span>
           ) : null}
 
@@ -1590,7 +1590,7 @@ export function TaskRow({
             <NoticeIcon code={told.code} className="size-3.5" />
             {/* Cut where the row is narrow: whole under the pointer, as the state's words are. */}
             <span className="truncate" title={x.code("notice", told)}>
-              <bdi>
+              <bdi dir={x.dir}>
                 <CodedText kind="notice" c={told} />
               </bdi>
             </span>
@@ -1716,7 +1716,7 @@ export function BulkBar({
         t.actions.some((b) => b.code === a.code && !isHeld(b) && !overDownloads(t, b)),
     );
     const shown = on.slice(0, 3);
-    const names = new Intl.ListFormat(x.lang, { type: "unit" }).format(shown.map(titleOf));
+    const names = x.lists({ type: "unit" }).format(shown.map(titleOf));
     const rest = (a.reach?.count ?? on.length) - shown.length;
     const reached = isHeld(a)
       ? undefined

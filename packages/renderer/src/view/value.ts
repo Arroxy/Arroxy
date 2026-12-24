@@ -8,6 +8,7 @@ import { choiceValueText, codeKey } from "@arroxy/client/text";
 import { parsePlace } from "@arroxy/contract/base";
 import { choiceOptions, takesNone } from "@arroxy/contract/choices";
 import { isNamesKey, parseTemplate } from "@arroxy/contract/values";
+import { lists } from "../lib/direction";
 import type { Key } from "./choices";
 import { type RangeUnit, ranges } from "./range";
 import {
@@ -119,7 +120,7 @@ export const valueText = (x: ValueWords, key: Key, v: unknown): string => {
   // code; a list of languages is `shared`'s.
   if (Array.isArray(v) && key !== "subtitles.languages" && key !== "filter.language") {
     if (!v.length) return x.t("code.choice.none");
-    return new Intl.ListFormat(x.lang).format(
+    return lists(x.lang).format(
       v.map((e) => x.t(`code.choice.${key}.${String(e)}`, { defaultValue: String(e) })),
     );
   }
@@ -160,7 +161,7 @@ export const makesText = (x: ValueWords, key: Key, v: unknown): string | undefin
 const templateText = (x: ValueWords, t: string): string => {
   const parsed = parseTemplate(t, false);
   if (parsed._tag === "invalid") return t;
-  const or = new Intl.ListFormat(x.lang, { type: "disjunction" });
+  const or = lists(x.lang, { type: "disjunction" });
   return parsed.pieces
     .map((p) =>
       "text" in p ? p.text : `‹${or.format(p.fields.map((f) => x.t(`nameField.${f}`)))}›`,
@@ -212,7 +213,7 @@ export const formatWords = (x: ValueWords, s: Seen | undefined, otherwise: strin
   return marks.length
     ? x.t("formats.marked", {
         what,
-        marks: new Intl.ListFormat(x.lang, { type: "unit" }).format(marks),
+        marks: lists(x.lang, { type: "unit" }).format(marks),
       })
     : what;
 };
@@ -236,7 +237,7 @@ export const exactText = (
   formats: ReadonlyArray<OfferFormat> = [],
 ): string => {
   if (!fs.length) return x.t("code.choice.none");
-  return new Intl.ListFormat(x.lang, { type: "unit" }).format(
+  return lists(x.lang, { type: "unit" }).format(
     fs.map((f) => {
       const offered = formats.find((g) => g.id === f.format);
       return offered ? offeredWords(x, offered) : formatWords(x, f.seen, f.format);

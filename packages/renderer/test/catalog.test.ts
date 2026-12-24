@@ -74,7 +74,9 @@ it("lists each language it has a catalog file for, holds only English's words un
     const own = JSON.parse(
       readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"),
     );
-    expect(i18n.getResourceBundle(lang, "translation")).toEqual({
+    // Without the unseen marks Arabic's values are isolated by (src/lib/direction.ts).
+    const words = JSON.stringify(i18n.getResourceBundle(lang, "translation"));
+    expect(JSON.parse(words.replace(/[\u2068\u2069]/gu, ""))).toEqual({
       ...own,
       code: catalogs[lang as keyof typeof catalogs],
     });

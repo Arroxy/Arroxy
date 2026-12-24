@@ -257,9 +257,11 @@ export function useKeyRecorder(shell: Shell) {
         ? x.t(`settings.hotkeyRefused.${refused.why}${refusedVariant(refused.why)}`, {
             keys: shown(refused.keys),
             primary: shown("Mod"),
-            hold: new Intl.ListFormat(x.lang, { type: "disjunction" }).format(
-              hotkeyCompanions(hotkeyOs).map((m) => shown(m === "shift" ? "Shift" : "Alt")),
-            ),
+            hold: x
+              .lists({ type: "disjunction" })
+              .format(
+                hotkeyCompanions(hotkeyOs).map((m) => shown(m === "shift" ? "Shift" : "Alt")),
+              ),
             alt: shown("Alt"),
           })
         : x.t("settings.hotkeyPress");

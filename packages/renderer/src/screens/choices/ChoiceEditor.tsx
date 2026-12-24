@@ -488,9 +488,7 @@ function Section({
                 <span key={tag} className="inline-flex flex-wrap items-center gap-x-1.5">
                   {tag === undefined ? null : <SourceTag tone={of[0]!.tone}>{tag}</SourceTag>}
                   <span>
-                    {new Intl.ListFormat(x.lang, { type: "unit", style: "short" }).format(
-                      of.map((l) => l.label),
-                    )}
+                    {x.lists({ type: "unit", style: "short" }).format(of.map((l) => l.label))}
                   </span>
                 </span>
               ))}
@@ -525,7 +523,7 @@ function Kept({
           {kept.length > 3
             ? x.t("choices.keptMany", { count: kept.length })
             : x.t("choices.kept", {
-                names: new Intl.ListFormat(x.lang).format(kept.map((l) => l.label)),
+                names: x.lists().format(kept.map((l) => l.label)),
                 count: kept.length,
               })}
         </span>

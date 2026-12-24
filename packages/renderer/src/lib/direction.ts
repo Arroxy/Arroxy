@@ -1,0 +1,121 @@
+// Which way a language reads, and what keeps what is put into a right-to-left
+// line whole and in its place: a title, size or path that runs the other way,
+// or starts with a number, else takes its neighbours' punctuation and changes
+// places with them.  Each is isolated by U+2068 and U+2069, which nothing
+// shows.  A left-to-right window needs none of it: its lines read in order.
+import { IntlMessageFormat } from "intl-messageformat";
+
+/** Right-to-left scripts the app ships or may ship. */
+const rtl = new Set(["ar", "fa", "he", "ur", "ps", "sd", "yi"]);
+export const dirOf = (lang: string): "rtl" | "ltr" =>
+  rtl.has(lang.split("-")[0]!) ? "rtl" : "ltr";
+
+// An isolate takes its direction from its first letter, so right-to-left words
+// that start with a Latin one, such as an Arabic "1080p …", are led by U+200F,
+// an unseen right-to-left letter, or they would read backwards.
+const led = (value: string): string => {
+  const own = value.replace(/\u2068[^\u2069]*\u2069/gu, "");
+  const first = /\p{L}/u.exec(own)?.[0];
+  return first !== undefined && !rtlLetter.test(first) && rtlLetter.test(own)
+    ? `\u200f${value}`
+    : value;
+};
+const rtlLetter = /[\p{Script=Arabic}\p{Script=Hebrew}]/u;
+
+const whole = (lang: string) => (part: string) =>
+  dirOf(lang) === "rtl" ? `\u2068${led(part)}\u2069` : part;
+
+/** The values a sentence of `lang`'s is filled in with, as its isolates (`isolated`) need them. */
+export const filledIn = <P extends object>(params: P, lang: string): P =>
+  dirOf(lang) === "rtl"
+    ? (Object.fromEntries(
+        Object.entries(params).map(([k, v]) => [k, typeof v === "string" ? led(v) : v]),
+      ) as P)
+    : params;
+
+/** A text as it is without the marks above, to copy it, compare it or find it by its first letters. */
+export const unmarked = (text: string): string => text.replace(/[\u2068\u2069\u200f]/gu, "");
+
+/** The parts there are on one line of `lang`'s, `between` them. */
+export const joined = (
+  lang: string,
+  parts: ReadonlyArray<string | false | null | undefined>,
+  between = " · ",
+): string =>
+  parts
+    .filter((p) => typeof p === "string")
+    .filter((p) => p !== "")
+    .map(whole(lang))
+    .join(between);
+
+/**
+ * `Intl.ListFormat`, for things of either direction, with something between
+ * them in every language: a `unit` list, which has no "and", has nothing but
+ * a space in Russian, Turkish, Korean, Japanese and Chinese, so there it
+ * takes what stands between the first two of a conjunction, such as ", ".
+ */
+export const lists = (lang: string, options?: Intl.ListFormatOptions) => {
+  const words = new Intl.ListFormat(lang, options);
+  const between = /^a\s*b\s*c$/.test(words.format(["a", "b", "c"]))
+    ? new Intl.ListFormat(lang).formatToParts(["a", "b", "c"])[1]!.value
+    : undefined;
+  return {
+    format: (things: Iterable<string>) => {
+      const parts = [...things].map(whole(lang));
+      return between === undefined ? words.format(parts) : parts.join(between);
+    },
+  };
+};
+
+type Element = ReturnType<IntlMessageFormat["getAst"]>[number];
+
+// An argument a person copies out of the sentence, where an isolate's
+// unseen characters would come along and break it.
+const copied = new Set(["command"]);
+
+// The offsets of the elements that stand for a value as it is given: `{name}`,
+// not the number of a plural or the word a select chooses by.
+const placesIn = (ast: ReadonlyArray<Element>): ReadonlyArray<readonly [number, number]> =>
+  ast.flatMap((e) => {
+    if (e.type === 1)
+      return copied.has(e.value) || !e.location
+        ? []
+        : [[e.location.start.offset, e.location.end.offset] as const];
+    if (e.type === 5 || e.type === 6)
+      return Object.values(e.options).flatMap((o) => placesIn(o.value));
+    return e.type === 8 ? placesIn(e.children) : [];
+  });
+
+/**
+ * An ICU message of a right-to-left language with each `{name}` it fills in
+ * isolated (U+2068, U+2069), so a title, size or path that runs the other
+ * way, or starts with a number, stays whole and in its place in the
+ * sentence. A message that can't be parsed comes back as it is.
+ */
+export const isolated = (message: string, lang: string): string => {
+  if (!message.includes("{")) return message;
+  let ast;
+  try {
+    ast = new IntlMessageFormat(message, lang, undefined, { captureLocation: true }).getAst();
+  } catch {
+    return message;
+  }
+  return placesIn(ast)
+    .toSorted(([a], [b]) => b - a)
+    .reduce((text, [from, to]) => {
+      // With the Latin letters and the "%" it touches, as in `{n}p`: a number isolated alone
+      // lands on the other side of its unit.
+      const start = from - /[A-Za-z0-9%]*$/.exec(text.slice(0, from))![0].length;
+      const end = to + /^[A-Za-z0-9%]*/.exec(text.slice(to))![0].length;
+      return `${text.slice(0, start)}\u2068${text.slice(start, end)}\u2069${text.slice(end)}`;
+    }, message);
+};
+
+/** `isolated` over a catalog's words, however deep they lie. */
+export const isolatedWords = (words: object, lang: string): object =>
+  Object.fromEntries(
+    Object.entries(words).map(([k, v]) => [
+      k,
+      typeof v === "string" ? isolated(v, lang) : isolatedWords(v as object, lang),
+    ]),
+  );

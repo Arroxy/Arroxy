@@ -35,6 +35,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { lists } from "@/lib/direction";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { type Action, type Site, type WriteReport, useStore } from "@/store";
@@ -103,7 +104,7 @@ export function useForget() {
         const hosts = undo.sites.map((k) => sites.find((q) => q.key === k)?.host ?? k);
         s.toast({
           key: "sites.forgotToast",
-          values: { count: hosts.length, sites: new Intl.ListFormat(x.lang).format(hosts) },
+          values: { count: hosts.length, sites: x.lists().format(hosts) },
           actions: undo.actions,
         });
       })
@@ -115,7 +116,7 @@ const named = (q: Site): SiteNamed => ({ key: q.ref.site, host: q.hosts[0] ?? q.
 
 /** Sites by the hosts a person knows them by, as a list in `lang`. */
 const hostsText = (lang: string, sites: ReadonlyArray<Site>) =>
-  new Intl.ListFormat(lang).format(sites.map((q) => named(q).host));
+  lists(lang).format(sites.map((q) => named(q).host));
 
 /**
  * A site's profile, its box the profile alone: "Default (‹your profile›)"

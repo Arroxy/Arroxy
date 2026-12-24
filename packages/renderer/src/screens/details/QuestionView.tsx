@@ -315,7 +315,7 @@ export function QuestionView({
         ...(dropped.length
           ? [
               x.t("question.soundPickedAgain", {
-                languages: new Intl.ListFormat(x.lang).format(dropped.map(language)),
+                languages: x.lists().format(dropped.map(language)),
               }),
             ]
           : []),

@@ -9,6 +9,7 @@
 // each site's.
 import { type ReactNode } from "react";
 import { ChevronDown, Info, Layers } from "lucide-react";
+import { OneLine } from "@/components/coded";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -165,7 +166,7 @@ export function ProfileWhy({
   let text: ReactNode;
   if (line.kind === "perSite")
     text = x.t("add.site.whyPerSite", {
-      sites: new Intl.ListFormat(x.lang, { type: "unit" }).format(
+      sites: x.lists({ type: "unit" }).format(
         line.sites.map((s) =>
           x.t(s.from === "site" ? "add.site.siteGets" : "add.site.siteGetsYours", {
             site: s.host,
@@ -251,7 +252,7 @@ function SiteProfileMenu({
         }
       >
         <Icon aria-hidden className="size-4 text-primary" />
-        <bdi className="truncate">{nameOf(site.profile)}</bdi>
+        <OneLine className="min-w-0">{nameOf(site.profile)}</OneLine>
         <ChevronDown aria-hidden className="size-4 text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-auto min-w-56">

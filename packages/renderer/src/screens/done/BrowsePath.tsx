@@ -3,6 +3,7 @@
 // and whose ✕ leaves.
 import { useEffect, useRef } from "react";
 import { ChevronRight, X } from "lucide-react";
+import { OneLine } from "@/components/coded";
 import { Button } from "@/components/ui/button";
 import { useText } from "@/i18n";
 
@@ -60,7 +61,7 @@ export function BrowsePath({
               className="size-3 shrink-0 text-muted-foreground rtl:rotate-180"
             />
             <span aria-current="location" tabIndex={-1} className={`${here} min-w-0 truncate`}>
-              <bdi>{x.name.site(site)}</bdi>
+              <OneLine>{x.name.site(site)}</OneLine>
             </span>
           </>
         )}

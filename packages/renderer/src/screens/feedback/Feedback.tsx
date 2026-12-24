@@ -41,7 +41,7 @@ import { useText } from "@/i18n";
 import { bridge } from "@/live/bridge";
 import { Retry } from "@/screens/upgrade/Retry";
 import { type Coded, type FeedbackRead, type Task, useStore } from "@/store";
-import { CodedText } from "@/components/coded";
+import { CodedText, OneLine } from "@/components/coded";
 import { titleOf } from "@/view/task";
 import { toBase64, toWebp } from "./image";
 
@@ -783,9 +783,11 @@ function About({
     <div className="flex items-center gap-2 rounded-lg border py-1.5 ps-3 pe-1.5">
       <CircleAlert className="size-4 shrink-0 text-destructive" aria-hidden />
       <span className="min-w-0 flex-1">
-        <bdi className="block truncate text-sm">{titleOf(t)}</bdi>
+        <span className="block truncate text-sm">
+          <OneLine>{titleOf(t)}</OneLine>
+        </span>
         {t.state._tag === "failed" ? (
-          <bdi className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">
+          <bdi dir={x.dir} className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">
             <CodedText kind="failure" c={t.state.failure} />
           </bdi>
         ) : null}
@@ -820,7 +822,7 @@ function Sites({ sites }: { sites: FeedbackRead["sites"] }) {
   return (
     <p className="ps-6 text-xs text-muted-foreground [overflow-wrap:anywhere]">
       {x.t("feedback.sites", {
-        sites: new Intl.ListFormat(x.lang, { type: "unit" }).format(names),
+        sites: x.lists({ type: "unit" }).format(names),
       })}
     </p>
   );
@@ -856,11 +858,11 @@ function Recent({ diagnostics }: { diagnostics: string }) {
         {rows.map((r, i) => (
           <li key={i} className="flex flex-wrap gap-x-3 px-3 py-1.5">
             <span className="grow">
-              {[
+              {x.joined([
                 r.site === undefined ? x.t("feedback.anotherSite") : x.name.site(r.site),
                 ...(r.downloader === undefined ? [] : [x.name.tool(r.downloader)]),
                 x.t("feedback.recentState", { state: r.state }),
-              ].join(" · ")}
+              ])}
             </span>
             <span className="text-muted-foreground tabular-nums">{x.dateTime(r.at)}</span>
           </li>
@@ -942,7 +944,9 @@ function AskLinks({
               <span className="min-w-0 flex-1">
                 {/* One never looked up is titled by its link. */}
                 {o.title === o.link ? null : (
-                  <bdi className="block truncate text-sm">{o.title}</bdi>
+                  <span className="block truncate text-sm">
+                    <OneLine>{o.title}</OneLine>
+                  </span>
                 )}
                 {/* Never cut short: what is written here is what goes. */}
                 <span

@@ -206,7 +206,7 @@ function answerOf(
   const picture = showPicture ? byId(now["picture"]) : undefined;
   const codecName = (kind: "video" | "audio", f: Format | undefined) =>
     columnOf(x.t, kind, kind === "video" ? f?.videoCodec : f?.audioCodec, f?.container).name;
-  const where = new Intl.ListFormat(x.lang).format(
+  const where = x.lists().format(
     [
       places.inside?.on ? x.t("picker.picked.inside") : undefined,
       places.files?.on || (places.inside === undefined && places.files === undefined)
@@ -269,7 +269,7 @@ export function pickedLine(x: ReturnType<typeof useText>, props: FormatsPickerPr
   const { said } = answerOf(x, props);
   return said.length
     ? x.t("picker.picked.line", {
-        what: said.join(", "),
+        what: x.joined(said, ", "),
         size: props.size === undefined ? "" : sizeText(x, props.size),
         sized: props.size === undefined ? "no" : "yes",
       })
@@ -552,7 +552,7 @@ function SoundSection({
       colOf(mine.find((t) => colOf(t).name === b)!).place,
   );
   const twins = mine.some((t) => t.twin !== undefined);
-  const head = (q: Part) => [nameOf(q.language), ...tagsOf(q)].join(" · ");
+  const head = (q: Part) => x.joined([nameOf(q.language), ...tagsOf(q)]);
   const trigger = shown
     ? ticked.length > 1
       ? x.t("picker.sound.more", { head: head(shown), count: ticked.length - 1 })
@@ -689,7 +689,7 @@ function SoundSection({
                             ? x.t("code.format.kbps", { n: kbps(f) })
                             : (fileTypeWords(f.container) ?? f.id)
                         }
-                        sub={[...unusualWords(f), sizeOf(f)].join(" · ")}
+                        sub={x.joined([...unusualWords(f), sizeOf(f)])}
                         picked={t === picked}
                         suggested={t === dot}
                         // A levelled copy with no plain twin says so itself.
@@ -704,7 +704,7 @@ function SoundSection({
             <p className="text-xs text-muted-foreground">
               {x.t("picker.sound.others", {
                 shown: nameOf(shown.language),
-                others: new Intl.ListFormat(x.lang, { type: "unit" }).format(others),
+                others: x.lists({ type: "unit" }).format(others),
               })}
             </p>
           ) : null}

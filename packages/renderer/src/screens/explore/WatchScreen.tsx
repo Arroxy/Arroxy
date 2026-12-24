@@ -325,7 +325,7 @@ function Failure({ t, label: area }: { t: Task; label: string }) {
     >
       <p className="flex items-center gap-2 font-medium" role="alert">
         <CircleAlert className="size-4 shrink-0 text-destructive" aria-hidden />
-        <bdi className="min-w-0 [overflow-wrap:anywhere]">
+        <bdi dir={x.dir} className="min-w-0 [overflow-wrap:anywhere]">
           <CodedText kind="failure" c={failure} />
         </bdi>
       </p>
@@ -476,7 +476,9 @@ function WatchDownload({ t, add, address }: { t: Task; add: Add; address: string
       <div className="flex flex-wrap items-center gap-2 px-2 py-2">
         <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-muted-foreground">
           <ToneIcon tone={st.tone} className="size-3.5" />
-          <bdi className="min-w-0 [overflow-wrap:anywhere]">{statusText(st)}</bdi>
+          <bdi dir={x.dir} className="min-w-0 [overflow-wrap:anywhere]">
+            {statusText(st)}
+          </bdi>
         </span>
         <span className="flex flex-wrap items-center gap-2">
           <WatchActions

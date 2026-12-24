@@ -89,9 +89,9 @@ export function MissingPicker({
         <span className="text-muted-foreground">
           {x.t(p.entries === undefined ? "question.missing.has" : "question.missing.entriesHas", {
             ...(p.entries === undefined ? {} : { count: p.entries }),
-            has: new Intl.ListFormat(x.lang).format(
-              p.has.map((k) => x.t(`question.missing.kinds.${k}`, { defaultValue: k })),
-            ),
+            has: x
+              .lists()
+              .format(p.has.map((k) => x.t(`question.missing.kinds.${k}`, { defaultValue: k }))),
           })}{" "}
           {x.t(
             p.entries !== undefined

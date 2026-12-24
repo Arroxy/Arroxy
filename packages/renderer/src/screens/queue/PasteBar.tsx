@@ -1531,11 +1531,13 @@ function PasteChoices({
                 .map((g) =>
                   x.t("add.offersGroup", {
                     links: g.plans.length,
-                    changes: new Intl.ListFormat(x.lang).format(
-                      g.changes.map((k) =>
-                        x.t(codeKey("value", `ChoiceKey.${k}`), { defaultValue: k }),
+                    changes: x
+                      .lists()
+                      .format(
+                        g.changes.map((k) =>
+                          x.t(codeKey("value", `ChoiceKey.${k}`), { defaultValue: k }),
+                        ),
                       ),
-                    ),
                   }),
                 )
                 .join(" "),

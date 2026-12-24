@@ -2,6 +2,7 @@
 // its count and when its latest ended, and above them the places last opened.
 // A click opens a site's downloads.
 import { ChevronRight } from "lucide-react";
+import { OneLine } from "@/components/coded";
 import { columnOfRows } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { useText } from "@/i18n";
@@ -81,7 +82,7 @@ export function SitesList({
               <Tile name={x.name.site(r.site)} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">
-                  <bdi>{x.name.site(r.site)}</bdi>
+                  <OneLine>{x.name.site(r.site)}</OneLine>
                 </span>
                 <span className="block truncate text-xs text-muted-foreground">
                   {r.latest === undefined

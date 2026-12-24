@@ -501,7 +501,7 @@ export function TaskDetails({
           <div className="flex flex-col gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm">
             <p className="flex items-center gap-2 font-medium" role="alert">
               <CircleAlert className="size-4 shrink-0 text-destructive" aria-hidden />
-              <bdi className="min-w-0 [overflow-wrap:anywhere]">
+              <bdi dir={x.dir} className="min-w-0 [overflow-wrap:anywhere]">
                 <CodedText kind="failure" c={t.state.failure} />
               </bdi>
             </p>
@@ -531,7 +531,7 @@ export function TaskDetails({
             role="alert"
           >
             <CircleAlert className="size-4 shrink-0 text-destructive" aria-hidden />
-            <bdi className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+            <bdi dir={x.dir} className="min-w-0 flex-1 [overflow-wrap:anywhere]">
               <CodedText kind="failure" c={t.state.failure} />
             </bdi>
             {reportButton}
@@ -860,10 +860,10 @@ function Choices({ t, onChange, back }: { t: Task; onChange: () => void; back: b
           const clearer =
             r.own && r.editable?.code !== "fixed" ? (
               <Hinted
-                hint={[
+                hint={x.joined([
                   x.t("details.clear", { choice: name(k) }),
                   ...(r.editable ? [x.code("editable", r.editable)] : []),
-                ].join(" · ")}
+                ])}
                 render={
                   <Button
                     size="icon-sm"
@@ -1029,11 +1029,11 @@ function ChoicesEditor({
           {problem}
         </span>
       ) : (
-        [
+        x.joined([
           ...(changeCount ? [x.t("details.changes", { count: changeCount })] : []),
           x.t(codeKey("value", `ChoicesReach.${t.choicesReach}`)),
           ...costs,
-        ].join(" · ")
+        ])
       ),
       actions: (
         <>

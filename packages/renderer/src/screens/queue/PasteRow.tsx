@@ -227,15 +227,15 @@ export function PasteRow({
           {searching ? (
             <span className="flex min-w-0 items-start gap-1.5 text-xs text-muted-foreground">
               <Spinner className="mt-px size-3.5 shrink-0" aria-hidden />
-              <bdi id={statusId} className="min-w-0 [overflow-wrap:anywhere]">
+              <bdi dir={x.dir} id={statusId} className="min-w-0 [overflow-wrap:anywhere]">
                 {x.t("add.lookingUpKind", { kind: listed?.kind ?? kind ?? "link" })}
               </bdi>
             </span>
           ) : lookedUp ? (
             // A looked-up list says what it holds on its facts line; a video, who made it.
             <span className="block text-xs [overflow-wrap:anywhere] text-muted-foreground">
-              <bdi id={statusId} className={facts ? "sr-only" : undefined}>
-                {facts || !t.summary?.by ? status : `${t.summary.by} · ${status}`}
+              <bdi dir={x.dir} id={statusId} className={facts ? "sr-only" : undefined}>
+                {facts || !t.summary?.by ? status : x.joined([t.summary.by, status])}
               </bdi>
             </span>
           ) : (
@@ -316,7 +316,9 @@ export function PasteRow({
           className="flex items-start gap-1.5 ps-22 pe-3 pb-1.5 text-xs text-muted-foreground"
         >
           <CopyCheck className="mt-px size-3.5 shrink-0" aria-hidden />
-          <bdi className="min-w-0 [overflow-wrap:anywhere]">{x.t("add.alsoAs", { link })}</bdi>
+          <bdi dir={x.dir} className="min-w-0 [overflow-wrap:anywhere]">
+            {x.t("add.alsoAs", { link })}
+          </bdi>
         </p>
       ))}
     </li>

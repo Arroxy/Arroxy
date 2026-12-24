@@ -73,7 +73,9 @@ export function NoticeLine({
     ) : (
       <>
         <span className="block text-xs wrap-anywhere text-muted-foreground">
-          <bdi>{"said" in why ? why.said : <CodedText kind={why.kind} c={why.reason} />}</bdi>
+          <bdi dir={"said" in why ? "auto" : x.dir}>
+            {"said" in why ? why.said : <CodedText kind={why.kind} c={why.reason} />}
+          </bdi>
         </span>
         {children}
       </>
@@ -117,7 +119,7 @@ export function NoticeLine({
           the icon): where less is left beside the actions, the actions,
           together, wrap under the words. */}
       <span className="min-w-0 flex-1 basis-[min(18rem,calc(100%-1.5rem))]">
-        <bdi>{words ?? <CodedText kind="notice" c={n} />}</bdi>
+        <bdi dir={x.dir}>{words ?? <CodedText kind="notice" c={n} />}</bdi>
       </span>
       {more ? (
         <>

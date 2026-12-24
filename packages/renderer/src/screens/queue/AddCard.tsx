@@ -14,7 +14,7 @@ import { useEffect, useId, useState } from "react";
 import { Info, ListVideo } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { CodedText, TaskTitle } from "@/components/coded";
+import { CodedText, OneLine, TaskTitle } from "@/components/coded";
 import { StatusBar, Thumb, ToneIcon, useStatusText } from "@/components/task-bits";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -200,6 +200,10 @@ export function AddCard({
   const failedNote = statusLine !== null && st?.tone === "failed";
   // Whether the note line says the status, which then is the card's description.
   const noteSays = lookingNote || failedNote || (statusLine !== null && !missing);
+  // What the link lacks takes the facts' place too on a narrow card, on two lines beside its fix,
+  // or on one over it where the fix is long: cut beside it, it lost the word that says what is
+  // missing.
+  const lacks = !lookingNote && !failedNote && missing !== undefined;
   const note = lookingNote ? (
     <>
       <Spinner className="size-3.5 shrink-0" aria-hidden />
@@ -212,12 +216,17 @@ export function AddCard({
   ) : missing ? (
     <>
       <Info className="size-3.5 shrink-0 text-primary" aria-hidden />
-      <span className="min-w-0 truncate text-foreground">
+      <span className="min-w-0 truncate text-foreground @max-2xl/paste:line-clamp-2 @max-2xl/paste:flex-1 @max-2xl/paste:basis-[min(calc(9rem*var(--words)),calc(100%-1.5rem))] @max-2xl/paste:whitespace-normal">
         <CodedText kind="reason" c={missing.prompt.why} />
       </span>
       {best !== undefined && missing.slot ? (
-        <Button size="xs" variant="outline" className="shrink-0" onClick={() => void fix(best)}>
-          {fixText(best)}
+        <Button
+          size="xs"
+          variant="outline"
+          className="max-w-full shrink-0"
+          onClick={() => void fix(best)}
+        >
+          <span className="truncate">{fixText(best)}</span>
         </Button>
       ) : null}
     </>
@@ -230,10 +239,8 @@ export function AddCard({
   // own facts; a page's embed; else who made it.
   const facts = named ? (
     <>
-      {[named.by, named.duration === undefined ? undefined : x.length(named.duration)]
-        .filter(Boolean)
-        .map((part) => `${part} · `)
-        .join("")}
+      {x.joined([named.by, named.duration === undefined ? undefined : x.length(named.duration)])}
+      {named.by || named.duration !== undefined ? " · " : null}
       <ListVideo className="inline size-3.5 align-[-0.2em]" aria-hidden />{" "}
       {/* A Mix's title says Mix already. */}
       {x.t(listed?.kind === "mix" ? "add.card.inMix" : "add.card.inList", {
@@ -301,7 +308,7 @@ export function AddCard({
               </bdi>
             ) : (
               <span className="block h-[1lh] shrink-0 truncate text-sm font-medium text-foreground">
-                <bdi>{had.title}</bdi>
+                <OneLine>{had.title}</OneLine>
               </span>
             )}
             {idle && verdict ? (
@@ -346,9 +353,9 @@ export function AddCard({
           <>
             <span className="block h-[1lh] shrink-0 truncate text-sm font-medium text-foreground">
               {named?.title !== undefined ? (
-                <bdi>{named.title}</bdi>
+                <OneLine>{named.title}</OneLine>
               ) : stands && had.title !== undefined ? (
-                <bdi>{had.title}</bdi>
+                <OneLine>{had.title}</OneLine>
               ) : (
                 <TaskTitle t={t} title={titleOf(t)} />
               )}
@@ -359,7 +366,7 @@ export function AddCard({
               <span
                 className={cn(
                   "block h-[1lh] min-w-0 truncate @2xl/paste:empty:hidden",
-                  quiet && "@max-2xl/paste:hidden",
+                  (quiet || lacks) && "@max-2xl/paste:hidden",
                 )}
               >
                 {facts}
@@ -370,6 +377,8 @@ export function AddCard({
                   facts ? "@2xl/paste:max-w-3/4" : "@2xl/paste:max-w-full",
                   quiet &&
                     "@max-2xl/paste:h-[calc(2.5rem*var(--words))] @max-2xl/paste:items-start @max-2xl/paste:pt-1",
+                  lacks &&
+                    "@max-2xl/paste:h-auto @max-2xl/paste:min-h-[calc(2.5rem*var(--words))] @max-2xl/paste:flex-wrap @max-2xl/paste:content-center @max-2xl/paste:gap-y-0",
                 )}
               >
                 {note}

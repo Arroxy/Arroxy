@@ -16,6 +16,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { How, Row } from "@/view/selection";
 import { isRendered } from "@/lib/rendered";
 import { useArea, useCommand } from "@/commands/dispatch";
+import { unmarked } from "@/lib/direction";
 
 /** The list row an element is in, by its key, for finding it again once it is redrawn. */
 export const rowKeyOf = (el: Element): string | undefined =>
@@ -355,7 +356,9 @@ export function ListGrid({
           typed.current = { text, at: e.timeStamp };
           const from = Math.max(0, i) + (text.length === 1 ? 1 : 0);
           const hit = [...rows.slice(from), ...rows.slice(0, from)].find((r) =>
-            textOf(r.key)?.toLocaleLowerCase().startsWith(text),
+            unmarked(textOf(r.key) ?? "")
+              .toLocaleLowerCase()
+              .startsWith(text),
           );
           if (hit) go(hit.key);
           return;
