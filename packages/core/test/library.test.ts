@@ -2677,8 +2677,8 @@ it.effect.each([
     }),
 );
 
-// A check at the older one's path reads the newer one's file, so both have
-// its file ID on record, and each asks for it once it moved.
+// The newer one's file took the older one's place, so only the newer one
+// has its file ID on record once it moved.
 it.effect(
   "a moved file whose name an older download once had is never taken for the older one's, so removing that one leaves it",
   () =>
@@ -2695,9 +2695,9 @@ it.effect(
         expect(yield* s.library.locate(old, undefined, false)).toMatchObject({
           files: [{ _tag: "not_located" }],
         });
-        // Edited too, nothing tells whose it is.
+        // Edited too: the older one lost the place, and with it the file's ID.
         expect(yield* s.library.locate(newer, undefined, false)).toMatchObject({
-          files: [edited ? { _tag: "not_located" } : { _tag: "relocated", to }],
+          files: [{ _tag: "relocated", to }],
         });
         expect(yield* removed(s, old)).toBe("removed");
         expect(fs.existsSync(to)).toBe(true);
@@ -3029,5 +3029,300 @@ it.effect.each([
       yield* otherFound("Two again.mp4");
       expect(yield* remove).toBe("removed");
       expect(fs.existsSync(mine)).toBe(true);
+    }),
+);
+// ---- Two results recorded at one path (ARCHITECTURE.md, Library, "Library
+// stores each recorded file's last check").
+
+// The item downloaded, its file deleted outside Arroxy, and downloaded again
+// to the same name: the first result, then the second, both at one place.
+const downloadedTwice = (s: Effect.Success<typeof setup>, content = big("new")) =>
+  Effect.gen(function* () {
+    yield* s.library.begin(s.making("t1"), 1);
+    const old = yield* s.deliver("t1", "One", big("old"));
+    fs.rmSync(old.files[0]!.path);
+    expect(yield* s.library.begin(s.making("t2"), 1)).toMatchObject({ _tag: "started" });
+    const again = yield* s.deliver("t2", "One", content);
+    const at = again.files[0]!.path;
+    expect(at).toBe(old.files[0]!.path);
+    return { old: old.result, again: again.result, at };
+  });
+// Both rows as a core before this rule stored them once it checked both: each
+// holding the file at the place, now `holder`'s, or, once it was moved away,
+// each missing it.
+const sharedAsBefore = (s: Effect.Success<typeof setup>, holder: string, missing: boolean) =>
+  s.db.sql`UPDATE library_files SET not_found = ${missing ? 5 : null},
+    file_id = (SELECT file_id FROM library_files WHERE result = ${holder})`;
+const stateOfResult = (lib: Pick<Library, "resultRecord">, id: string) =>
+  Effect.map(lib.resultRecord(id), (r) => r!["state"]);
+
+// Bug: both results held the moved file's ID, so each kept the search from
+// taking it for the other.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each(["now", "by an older core", "by an older core, and moved then"] as const)(
+  "a file downloaded again to a deleted one's name and then moved is found for the new result, the pair recorded %s",
+  (recorded) =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      const { old, again, at } = yield* downloadedTwice(s);
+      yield* s.library.check([old, again]);
+      const to = path.join(s.folder, "Moved", "Mine.mp4");
+      if (recorded !== "now")
+        yield* sharedAsBefore(s, again, recorded === "by an older core, and moved then");
+      if (recorded === "by an older core, and moved then") moveTo(at, to);
+      const { lib, until } = yield* startedOn(s);
+      yield* lib.check([old, again]);
+      if (recorded !== "by an older core, and moved then") {
+        moveTo(at, to);
+        yield* lib.check([old, again]);
+      }
+      expect(pathOf(yield* until(again, (r) => r["state"] === "present"))).toBe(to);
+      expect(yield* stateOfResult(lib, old)).toBe("not_found");
+    }),
+);
+
+it.effect(
+  "an older result's own file put back over a newer one's deleted file, both recorded by an older core, and then moved is found for the older one, and removing the newer leaves it",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      yield* s.library.begin(s.making("t1"), 1);
+      const old = yield* s.deliver("t1", "One", big("old"));
+      const at = old.files[0]!.path;
+      const kept = path.join(s.dir, "kept.mp4");
+      moveTo(at, kept);
+      yield* s.library.begin(s.making("t2"), 1);
+      const again = yield* s.deliver("t2", "One", big("newer"));
+      fs.rmSync(at);
+      moveTo(kept, at);
+      yield* s.library.check([old.result, again.result]);
+      yield* sharedAsBefore(s, old.result, false);
+      const to = path.join(s.folder, "Moved", "Mine.mp4");
+      moveTo(at, to);
+      const { lib, until } = yield* startedOn(s);
+      yield* lib.check([old.result, again.result]);
+      expect(pathOf(yield* until(old.result, (r) => r["state"] === "present"))).toBe(to);
+      expect(yield* stateOfResult(lib, again.result)).toBe("not_found");
+      yield* lib.removeResult(again.result, undefined, false, 9 as Micros);
+      expect(fs.readFileSync(to, "utf8")).toBe(big("old"));
+    }),
+);
+
+it.effect(
+  "an item whose deleted file's name another item's download took isn't had, and is downloaded again beside it",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      yield* s.library.begin(s.making("t1"), 1);
+      const one = yield* s.deliver("t1", "Song", "one");
+      fs.rmSync(one.files[0]!.path);
+      yield* s.library.begin(s.making("t2", { item: two }), 1);
+      const other = yield* s.deliver("t2", "Song", "two");
+      expect(other.files[0]!.path).toBe(one.files[0]!.path);
+      expect(yield* s.library.begin(s.making("t3"), 1)).toMatchObject({ _tag: "started" });
+      const again = yield* s.deliver("t3", "Song", "one again");
+      expect(again.files[0]!.path).toBe(path.join(s.folder, "Song (2).mp4"));
+      expect(yield* s.library.begin(s.making("t4", { item: two }), 1)).toMatchObject({
+        _tag: "had",
+        result: other.result,
+      });
+    }),
+);
+
+it.effect(
+  "a remake or an extra of an older result that takes the name of a newer result's deleted file stays the older result's",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      const w = path.join(s.folder, ".arroxy-w");
+      const made = (name: string, content: string) => {
+        fs.mkdirSync(w, { recursive: true });
+        fs.writeFileSync(path.join(w, name), content);
+        return path.join(w, name);
+      };
+      const srt = (content: string) => [
+        { output: "subtitles", parts: ["subtitle:en"], from: made("en.srt", content), tag: "en" },
+      ];
+      yield* s.library.begin(s.making("t1"), 1);
+      const older = yield* s.deliver("t1", "One", big("one"));
+      yield* s.library.begin(s.making("t2", { item: two }), 1);
+      const newer = yield* s.deliver("t2", "Two", big("two"));
+      yield* s.library.deliverBeside("t2", newer.result, srt("newer"));
+      // The newer result's files as if delivered under the older one's name.
+      yield* s.db.sql`UPDATE library_files SET path = 'One.mkv'
+        WHERE result = ${newer.result} AND output = 'media'`;
+      yield* s.db.sql`UPDATE library_files SET path = 'One.en.srt'
+        WHERE result = ${newer.result} AND output = 'subtitles'`;
+      yield* s.library.check([newer.result]);
+      expect(
+        yield* s.library.replace(
+          "t1",
+          older.result,
+          { from: made("new.mkv", big("remade")), ext: "mkv" },
+          {},
+        ),
+      ).toMatchObject({ _tag: "replaced", path: path.join(s.folder, "One.mkv") });
+      yield* s.library.deliverBeside("t1", older.result, srt("older"));
+      // Edited since, so only the order they were recorded in tells whose they are.
+      for (const f of ["One.mkv", "One.en.srt"]) fs.appendFileSync(path.join(s.folder, f), "edit");
+      yield* s.library.check([older.result, newer.result]);
+      const states = (id: string) =>
+        Effect.map(s.library.resultRecord(id), (r) =>
+          (r as Rec)["files"].map((f: Rec) => [f["output"], f["state"]]),
+        );
+      expect(yield* states(older.result)).toEqual([
+        ["media", "present"],
+        ["subtitles", "present"],
+      ]);
+      expect(yield* states(newer.result)).toEqual([
+        ["media", "not_found"],
+        ["subtitles", "not_found"],
+      ]);
+    }),
+);
+
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each(["moved", "copied, so its time is new,"] as const)(
+  "an older result's own file %s back to a path a newer result records is the older one's again, and removing the newer leaves it",
+  (back) =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      yield* s.library.begin(s.making("t1"), 1);
+      const old = yield* s.deliver("t1", "One", big("old"));
+      const at = old.files[0]!.path;
+      const kept = path.join(s.dir, "kept.mp4");
+      moveTo(at, kept);
+      yield* s.library.begin(s.making("t2"), 1);
+      const again = yield* s.deliver("t2", "One", big("newer"));
+      fs.rmSync(at);
+      yield* s.library.check([old.result, again.result]);
+      if (back === "moved") moveTo(kept, at);
+      else fs.writeFileSync(at, fs.readFileSync(kept));
+      yield* s.library.removeResult(again.result, undefined, false, 9 as Micros);
+      expect(fs.readFileSync(at, "utf8")).toBe(big("old"));
+      yield* s.library.check([old.result]);
+      expect(yield* stateOfResult(s.library, old.result)).toBe("present");
+    }),
+);
+
+it.effect(
+  "an older result's file copied back once the newer one at its name was removed is there again, and isn't downloaded once more",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      yield* s.library.begin(s.making("t1", { item: two }), 1);
+      const old = yield* s.deliver("t1", "Song", big("old"));
+      const at = old.files[0]!.path;
+      fs.rmSync(at);
+      yield* s.library.begin(s.making("t2"), 1);
+      const newer = yield* s.deliver("t2", "Song", big("newer"));
+      yield* s.library.removeResult(newer.result, undefined, false, 9 as Micros);
+      expect(fs.existsSync(at)).toBe(false);
+      fs.writeFileSync(at, big("old"));
+      expect(yield* s.library.begin(s.making("t3", { item: two }), 1)).toMatchObject({
+        _tag: "had",
+        result: old.result,
+      });
+    }),
+);
+
+// The second is a relocated file's name as a drive spelled it: é in two characters.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["by case", "Song", "SONG"],
+  ["in how an accent is written", "Cafe\u0301", "Caf\u00e9"],
+] as const)(
+  "an item isn't had on another item's file whose name differs only %s, on a drive that takes both for one",
+  ([, was, name]) =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      yield* s.library.begin(s.making("t1", { item: two }), 1);
+      const old = yield* s.deliver("t1", name, big("old"));
+      const at = old.files[0]!.path;
+      fs.rmSync(at);
+      const other = path.join(path.dirname(at), `${was}.mp4`);
+      yield* s.db.sql`UPDATE library_files SET path = replace(path, ${name}, ${was})
+        WHERE result = ${old.result}`;
+      // The drive finds one file by both names.
+      s.looks.stat = (file, stat) => stat(file === other ? at : file);
+      yield* s.library.begin(s.making("t2"), 1);
+      const newer = yield* s.deliver("t2", name, big("newer"));
+      expect(newer.files[0]!.path).toBe(at);
+      expect(yield* s.library.begin(s.making("t3", { item: two }), 1)).toMatchObject({
+        _tag: "started",
+      });
+    }),
+);
+
+it.effect(
+  "an old download whose hash was never read takes no file of its size that another result holds",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      yield* s.library.begin(s.making("t1"), 1);
+      const old = yield* s.deliver("t1", "Song", big("one"));
+      yield* s.db.sql`UPDATE library_files SET hash = '', mtime = 0, seen = NULL, file_id = NULL,
+        not_found = 5`;
+      const at = old.files[0]!.path;
+      fs.rmSync(at);
+      yield* s.library.begin(s.making("t2"), 1);
+      const again = yield* s.deliver("t2", "Song", big("two"));
+      const to = path.join(s.folder, "Moved", "Song.mp4");
+      moveTo(at, to);
+      yield* s.library.locate(again.result, undefined, false);
+      moveTo(to, at);
+      const edited = big("too");
+      fs.writeFileSync(at, edited);
+      yield* s.library.check([old.result, again.result]);
+      yield* s.library.removeResult(old.result, undefined, false, 9 as Micros);
+      expect(fs.readFileSync(at, "utf8")).toBe(edited);
+    }),
+);
+
+it.effect("a moved file whose old name a new download takes is found where it is", () =>
+  Effect.gen(function* () {
+    const s = yield* setup;
+    const changes = yield* Queue.unbounded<string>();
+    s.published.on = (c) => {
+      if (c.type === "result") Queue.offerUnsafe(changes, c.key);
+    };
+    yield* Effect.forkChild(s.library.runChecks);
+    yield* s.library.begin(s.making("t1", { item: two }), 1);
+    const old = yield* s.deliver("t1", "Song", big("old"));
+    const to = path.join(s.folder, "Moved", "Mine.mp4");
+    moveTo(old.files[0]!.path, to);
+    yield* s.library.begin(s.making("t2"), 1);
+    yield* s.deliver("t2", "Song", big("newer"));
+    while (pathOf((yield* s.library.resultRecord(old.result)) as Rec) !== to)
+      while ((yield* Queue.take(changes)) !== old.result);
+    expect(yield* stateOfResult(s.library, old.result)).toBe("present");
+  }),
+);
+
+// Bug: the older result took the file as its own once it came back, so
+// removing that result trashed the newer one's.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each(["left as it was", "edited", "another file saved where it had been"] as const)(
+  "a file downloaded to a deleted one's name, moved away, followed and moved back, %s, stays its own result's, and isn't trashed with the older one",
+  (then) =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      yield* s.library.begin(s.making("t1", { item: two }), 1);
+      const old = yield* s.deliver("t1", "Song", big("old"));
+      fs.rmSync(old.files[0]!.path);
+      yield* s.library.begin(s.making("t2"), 1);
+      const again = yield* s.deliver("t2", "Song", big("newer"));
+      const at = again.files[0]!.path;
+      const to = path.join(s.folder, "Moved", "Song.mp4");
+      moveTo(at, to);
+      yield* s.library.locate(again.result, undefined, false);
+      moveTo(to, at);
+      if (then === "edited") fs.appendFileSync(at, "more");
+      if (then === "another file saved where it had been") fs.writeFileSync(to, big("another"));
+      const held = fs.readFileSync(at, "utf8");
+      yield* s.library.check([old.result, again.result]);
+      expect(yield* stateOfResult(s.library, old.result)).toBe("not_found");
+      yield* s.library.removeResult(old.result, undefined, false, 9 as Micros);
+      expect(fs.readFileSync(at, "utf8")).toBe(held);
     }),
 );

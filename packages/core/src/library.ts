@@ -2605,6 +2605,7 @@ export const makeLibrary = (
         // made file, never its place, which a drive leaving may have taken.
         const at = mtime ?? (yield* placedOf(dest)).mtime;
         const seen = yield* now;
+        const places = (yield* spelledAt(j.volume, [{ within: rel, at: dest }]))(rel);
         const lists = yield* sql.withTransaction(
           Effect.gen(function* () {
             yield* sql`
@@ -2612,6 +2613,7 @@ export const makeLibrary = (
                 mtime = ${at}, arrived = coalesce(${j.arrived}, arrived),
                 seen = ${seen}, not_found = NULL, file_id = NULL
               WHERE result = ${result} AND output = 'media' AND path = ${j.old}`;
+            yield* takePlace(result, j.volume, places, seen);
             yield* sql`UPDATE library_results SET record = ${j.record}, revision = revision + 1
               WHERE id = ${result}`;
             yield* changed({ type: "result", key: result });
@@ -2619,6 +2621,7 @@ export const makeLibrary = (
             return rel === j.old ? [] : yield* markPlaylistsOf(result);
           }),
         );
+        yield* searchDisplaced;
         yield* writeDue(lists);
         // The records follow the remade file first, so a drive going now can't
         // leave them on the old one; then the old file goes to the trash; one
@@ -2948,6 +2951,130 @@ export const makeLibrary = (
   };
   const { fileState, stateOf, hadOf, fitUnder, placeOf } = onDrives(host);
 
+  // **A place two results record is one result's alone** (`ownerAt`;
+  // ARCHITECTURE.md, Library, "Library stores each recorded file's last
+  // check").  The other's file was deleted or moved outside Arroxy and left
+  // its name, and its row has lost the place: not found, with no file ID
+  // though it was seen once.  Such a row keeps no other file from its place,
+  // and holds it again once its own file is back.  Nothing else stores that,
+  // but 1.0 did for a remade file gone before its first check, which so
+  // comes back unless it was edited meanwhile.
+  type Placing = {
+    readonly not_found: number | null;
+    readonly seen: number | null;
+    readonly file_id: string | null;
+  };
+  const lostPlace = (r: Placing) => r.not_found !== null && r.seen !== null && r.file_id === null;
+  const keepsPlace = sql.literal(
+    "NOT (f.not_found IS NOT NULL AND f.seen IS NOT NULL AND f.file_id IS NULL)",
+  );
+  interface AtPlace extends Placing {
+    readonly size: number;
+    readonly mtime: number;
+    readonly hash: string;
+    readonly made: number;
+    readonly row: number; // its result's, in the order they were recorded
+  }
+  // Whose the file `st` at `file` is, of the rows that record the place: the
+  // one's with its size and time, else the one's with its contents, as a
+  // copy or a file put back from the trash has a new time, else, as an
+  // edited file is neither's, the one's found there last.  An old download
+  // whose hash nobody read is known by its size alone, so a file any other
+  // result is known to hold is never taken for it.  Among equals a row that
+  // has the place comes before one that lost it, then the result recorded
+  // last.  Undefined when it is none's; `unread` when its contents can't be
+  // read.
+  const ownerAt = <R extends AtPlace>(
+    rows: ReadonlyArray<R>,
+    volume: string,
+    file: string,
+    st: FileStat,
+  ): Effect.Effect<R | "unread" | undefined, unknown> =>
+    Effect.gen(function* () {
+      const has = (r: R) => (lostPlace(r) ? 0 : r.not_found !== null ? 1 : 2);
+      const byRight = rows.toSorted((a, b) => has(b) - has(a) || b.made - a.made || b.row - a.row);
+      const recorded = byRight.find((r) => r.size === st.size && r.mtime === st.mtime);
+      if (recorded !== undefined) return recorded;
+      const alike = byRight.filter((r) => r.size === st.size);
+      if (alike.length > 0) {
+        const { size, mtime } = st;
+        const ino = inoOf(st.id);
+        const hash = yield* hasher().hashOf({ volume, ino, at: file, size, mtime });
+        if (hash === undefined) return "unread" as const;
+        const same = alike.find((r) => r.hash === hash);
+        if (same !== undefined) return same;
+        const unhashed = alike.find((r) => r.hash === "");
+        if (
+          unhashed !== undefined &&
+          (yield* sql`SELECT 1 FROM library_files f JOIN library_results r ON r.id = f.result
+            WHERE r.deleted IS NULL AND r.rowid <> ${unhashed.row} AND (f.hash = ${hash}
+              OR (f.volume = ${volume} AND substr(f.file_id, instr(f.file_id, ':') + 1) = ${ino}))
+            LIMIT 1`).length === 0
+        )
+          return unhashed;
+      }
+      return byRight.find((r) => !lostPlace(r));
+    });
+  // Each of `files` on `volume`, by its path there (`within`), with that
+  // path's other spellings other results record, as `song.mp4` for
+  // `Song.mp4` or an accent written apart from its letter, where the drive
+  // finds the file by both.  Asked before the transaction that records the
+  // files, once for them all, since it reads every path recorded on the
+  // volume.
+  const spelledAt = (
+    volume: string,
+    files: ReadonlyArray<{ readonly within: string; readonly at: string }>,
+  ) =>
+    Effect.gen(function* () {
+      const out = new Map<string, Array<string>>();
+      const byKey = new Map<string, { readonly within: string; readonly at: string }>();
+      for (const f of files) {
+        out.set(f.within, [f.within]);
+        byKey.set(clashKey(f.within), f);
+      }
+      const mount = yield* host.mountOf(volume);
+      const lengths = [...new Set(files.map((f) => [...f.within].length))];
+      // Of one length in every spelling only while each is plain ASCII.
+      for (const r of yield* sql<{ path: string }>`SELECT DISTINCT path FROM library_files
+        WHERE volume = ${volume}
+          AND (length(path) IN (SELECT value FROM json_each(${JSON.stringify(lengths)}))
+            OR path GLOB '*[^ -~]*')`) {
+        const f = byKey.get(clashKey(r.path));
+        if (f === undefined || mount === undefined || out.has(r.path)) continue;
+        const other = path.join(mount, r.path);
+        const [a, b] = yield* Effect.all([disk.stat(f.at), disk.stat(other)]).pipe(
+          Effect.orElseSucceed(() => [undefined, undefined] as const),
+        );
+        if (a !== undefined && b?.id === a.id && b.size === a.size && b.mtime === a.mtime)
+          out.get(f.within)!.push(r.path);
+      }
+      return (within: string): ReadonlyArray<string> => out.get(within) ?? [within];
+    });
+  // Every other result's row at one of `places` on `volume`, spellings of the
+  // one where `result`'s file now is, loses the place.  In the transaction
+  // that records that file; `searchDisplaced` follows it, since a file whose
+  // name was taken may lie elsewhere.
+  const displaced = new Set<string>();
+  const takePlace = (result: string, volume: string, places: ReadonlyArray<string>, when: Micros) =>
+    Effect.gen(function* () {
+      for (const at of places)
+        for (const r of yield* sql<{ result: string; deleted: number | null }>`
+          SELECT f.result, r.deleted FROM library_files f JOIN library_results r ON r.id = f.result
+          WHERE f.volume = ${volume} AND f.path = ${at} AND f.result <> ${result}
+            AND ${keepsPlace}`) {
+          yield* sql`UPDATE library_files SET not_found = coalesce(not_found, ${when}),
+              seen = coalesce(seen, ${when}), file_id = NULL
+            WHERE result = ${r.result} AND volume = ${volume} AND path = ${at}`;
+          if (r.deleted !== null) continue;
+          yield* changed({ type: "result", key: r.result });
+          displaced.add(r.result);
+        }
+    });
+  const searchDisplaced = Effect.sync(() => {
+    queueSearch(displaced);
+    displaced.clear();
+  });
+
   // The paths of result `id`'s files that may hold another's file, which
   // removing `id` leaves: a file deleted outside Arroxy leaves its name to a
   // later download, and a check takes whatever lies at a path for its own
@@ -3058,7 +3185,8 @@ export const makeLibrary = (
   // seen whatever its size, with its identity on its volume, `seen` kept to
   // within `SEEN_EVERY`; one missing marked not found since now unless it
   // already was; and a `result` change for each result a file of which went
-  // missing or came back.  A file it can't read, as on a share that doesn't
+  // missing or came back.  A file that is another result's (`ownerAt`) is not
+  // found for this one, which loses the place.  A file it can't read, as on a share that doesn't
   // answer, keeps what was stored.  A result with a file newly missing is
   // searched for by Library's search fiber (`queueSearch`).  `dry` stores
   // nothing and hands nothing on.  Answers the files it found newly
@@ -3079,15 +3207,31 @@ export const makeLibrary = (
         readonly missing?: true;
         readonly write: Effect.Effect<ReadonlyArray<unknown>, unknown>;
       }> = [];
+      const loses = (result: string, f: Placing, as: Statement.Fragment) =>
+        writes.push({
+          result,
+          moves: f.not_found === null,
+          missing: true,
+          write: sql`UPDATE library_files SET not_found = coalesce(not_found, ${at}),
+              seen = coalesce(seen, ${at}), file_id = NULL
+            WHERE ${as} RETURNING 1`,
+        });
       for (const result of results) {
         const rows = yield* sql<{
           path: string;
           volume: string;
+          size: number;
+          mtime: number;
+          hash: string;
           not_found: number | null;
           seen: number | null;
           file_id: string | null;
+          made: number;
+          row: number;
         }>`
-          SELECT f.path, f.volume, f.not_found, f.seen, f.file_id FROM library_files f
+          SELECT f.path, f.volume, f.size, f.mtime, f.hash, f.not_found, f.seen, f.file_id,
+            r.made, r.rowid AS row
+          FROM library_files f
           JOIN library_results r ON r.id = f.result
           WHERE f.result = ${result} AND r.deleted IS NULL`;
         for (const f of rows) {
@@ -3100,16 +3244,42 @@ export const makeLibrary = (
             AND result IN (SELECT id FROM library_results WHERE deleted IS NULL)`;
           if (st.success === undefined) {
             if (f.not_found === null) gone.add(`${result}\0${f.path}`);
+            // Two rows a core before `takePlace` gave the one file there both
+            // keep its ID: whose it was can't be read any more, and the ID
+            // keeps the search from giving it to the wrong one (`recordedNow`).
             if (f.not_found === null)
               writes.push({
                 result,
                 moves: true,
                 missing: true,
-                write: sql`UPDATE library_files SET not_found = ${at} WHERE ${as} RETURNING 1`,
+                // Gone before its identity was read: never read as `lostPlace`.
+                write: sql`UPDATE library_files SET not_found = ${at},
+                    seen = CASE WHEN file_id IS NULL THEN NULL ELSE seen END
+                  WHERE ${as} RETURNING 1`,
               });
             continue;
           }
-          const id = st.success.id;
+          const { id } = st.success;
+          const lost = lostPlace(f);
+          if (lost || f.size !== st.success.size || f.mtime !== st.success.mtime) {
+            const others = yield* sql<AtPlace>`
+              SELECT f.size, f.mtime, f.hash, f.not_found, f.seen, f.file_id, r.made,
+                r.rowid AS row
+              FROM library_files f JOIN library_results r ON r.id = f.result
+              WHERE f.volume = ${f.volume} AND f.path = ${f.path} AND f.result <> ${result}
+                AND r.deleted IS NULL`;
+            const owner =
+              lost || others.length > 0
+                ? yield* ownerAt([f, ...others], f.volume, path.join(mount, f.path), st.success)
+                : f;
+            if (owner === "unread") continue;
+            if (owner !== f) {
+              if (lost) continue;
+              if (f.not_found === null) gone.add(`${result}\0${f.path}`);
+              loses(result, f, as);
+              continue;
+            }
+          }
           if (
             f.not_found !== null ||
             f.file_id !== id ||
@@ -3507,10 +3677,10 @@ export const makeLibrary = (
       return added;
     });
 
-  // What no search takes: every place a file a result records lies, and
-  // its file ID there; and every place a delivery is putting a file before
-  // it records it.  A file's own ID never keeps it from itself, and a
-  // removed result keeps nothing.  One file ID can be on record for two
+  // What no search takes: every place a file a result records lies, unless
+  // it lost the place (`lostPlace`), and its file ID there; and every place
+  // a delivery is putting a file before it records it.  A file's own ID
+  // never keeps it from itself, and a removed result keeps nothing.  One file ID can be on record for two
   // files, since Linux gives a deleted file's ID to the next one made, and
   // a check reads whatever lies at a result's path: the file is then only
   // the one's it still matches unchanged (`unchangedAt`), while the other's
@@ -3525,7 +3695,7 @@ export const makeLibrary = (
     const inos = new Map<string, Array<Holder>>();
     for (const r of yield* sql<Holder>`SELECT f.result, f.volume, f.path, f.file_id, f.not_found, f.size, f.mtime
       FROM library_files f
-      JOIN library_results r ON r.id = f.result WHERE r.deleted IS NULL`) {
+      JOIN library_results r ON r.id = f.result WHERE r.deleted IS NULL AND ${keepsPlace}`) {
       paths.add(pathKey(r.volume, r.path));
       if (r.file_id === null) continue;
       const k = inoKey(r.volume, inoOf(r.file_id));
@@ -3941,8 +4111,8 @@ export const makeLibrary = (
     });
   // Writes each relocation in one transaction, each guarded on its row as
   // read, its result not removed, being removed (`goingAway`) nor being
-  // reworked, and no other row or
-  // delivery holding the place, as a case-blind drive compares it (folded as
+  // reworked, and no other row or delivery keeping the place (`lostPlace`),
+  // as a case-blind drive compares it (folded as
   // the search folds names, `clashKey`), or the file it goes to, both as
   // `recordedNow` holds them, which closes a delivery's race and another
   // search's:
@@ -3984,7 +4154,7 @@ export const makeLibrary = (
               for (const f of yield* sql<{ result: string; path: string }>`
                 SELECT f.result, f.path FROM library_files f
                 JOIN library_results r ON r.id = f.result
-                WHERE f.volume = ${volume} AND r.deleted IS NULL`)
+                WHERE f.volume = ${volume} AND r.deleted IS NULL AND ${keepsPlace}`)
                 add({ result: f.result, at: f.path });
               for (const k of yield* sql<{ dest: string; was: string | null }>`
                 SELECT dest, was FROM library_making_files WHERE volume = ${volume}`) {
@@ -4647,12 +4817,14 @@ export const makeLibrary = (
     readonly destAt: (f: WorkFile, n: number) => string;
     readonly ours: (f: WorkFile) => { readonly path: string; readonly hash: string } | undefined;
     // Inside the transaction that records the delivery, so no file call:
-    // `at`, the file's path from its volume's mount point, its time, its
-    // identity on its volume, and when it was seen there.
+    // `at`, the file's path from its volume's mount point, with its other
+    // spellings there (`spelledAt`), its time, its identity on its volume,
+    // and when it was seen there.
     readonly record: (
       g: Member,
       at: {
         readonly rel: string;
+        readonly places: ReadonlyArray<string>;
         readonly mtime: number;
         readonly id: string;
         readonly seen: Micros;
@@ -4696,12 +4868,15 @@ export const makeLibrary = (
           return path.join(path.dirname(base), `${numbered(path.basename(base, ext), n)}${ext}`);
         },
         ours: () => undefined,
-        record: (g, at) => sql`
+        record: (g, at) =>
+          sql`
           INSERT OR REPLACE INTO library_files
             (result, output, part, path, volume, size, hash, mtime, arrived, seen, file_id)
           VALUES (${result}, ${g.f.output}, ${partOf(g.f)},
             ${at.rel}, ${r.volume}, ${g.size}, ${g.hash}, ${at.mtime},
-            ${g.f.arrived === undefined ? null : JSON.stringify(g.f.arrived)}, ${at.seen}, ${at.id})`,
+            ${g.f.arrived === undefined ? null : JSON.stringify(g.f.arrived)}, ${at.seen}, ${at.id})`.pipe(
+            Effect.andThen(takePlace(result, r.volume, at.places, at.seen)),
+          ),
         recorded: Effect.andThen(
           sql`UPDATE library_results SET revision = revision + 1 WHERE id = ${result}`,
           changed({ type: "result", key: result }),
@@ -5420,15 +5595,33 @@ export const makeLibrary = (
         }
         const ats = new Map<
           Member,
-          { rel: string; mtime: number; id: string; seen: Micros; source: string }
+          {
+            rel: string;
+            places: ReadonlyArray<string>;
+            mtime: number;
+            id: string;
+            seen: Micros;
+            source: string;
+          }
         >();
-        for (const g of placed)
+        const rels = new Map<Member, { readonly within: string; readonly at: string }>();
+        for (const g of placed) rels.set(g, { within: yield* relOf(g.at), at: g.at });
+        // A list's own files are recorded with the list, so take no place.
+        const beside = b.result === undefined ? undefined : placed[0];
+        const places =
+          beside === undefined
+            ? undefined
+            : yield* spelledAt((yield* host.volumeOf(beside.at)).key, [...rels.values()]);
+        for (const g of placed) {
+          const rel = rels.get(g)!.within;
           ats.set(g, {
-            rel: yield* relOf(g.at),
+            rel,
+            places: places?.(rel) ?? [],
             ...(yield* placedOf(g.at)),
             seen: yield* now,
             source: g.f.within,
           });
+        }
         yield* sql.withTransaction(
           Effect.gen(function* () {
             for (const g of placed) {
@@ -5439,6 +5632,7 @@ export const makeLibrary = (
             yield* sql`DELETE FROM library_delivering WHERE task = ${task}`;
           }),
         );
+        yield* searchDisplaced;
         return {
           _tag: "delivered",
           ...result,
@@ -6410,8 +6604,20 @@ export const makeLibrary = (
         // Every file sits beside the stem, or in a folder beside it, on its volume.
         const v = yield* host.volumeOf(path.dirname(stem));
         const rel = (p: string) => path.join(v.within, path.relative(path.dirname(stem!), p));
-        const placedAt = new Map<string, { readonly mtime: number; readonly id: string }>();
-        for (const g of group) placedAt.set(g.at, yield* placedOf(g.at));
+        const placedAt = new Map<
+          string,
+          {
+            readonly mtime: number;
+            readonly id: string;
+            readonly places: ReadonlyArray<string>;
+          }
+        >();
+        const places = yield* spelledAt(
+          v.key,
+          group.map((g) => ({ within: rel(g.at), at: g.at })),
+        );
+        for (const g of group)
+          placedAt.set(g.at, { ...(yield* placedOf(g.at)), places: places(rel(g.at)) });
         // The folder choice it was delivered under, where a moved file is
         // searched for (`lookInFolders`).
         const root = yield* host.volumeOf(base);
@@ -6425,7 +6631,7 @@ export const makeLibrary = (
                 ${v.key}, ${rel(stem!)}, ${JSON.stringify(record)}, ${root.within}, ${root.key}, ${m0.made_from})`;
             for (const p of parts)
               yield* sql`INSERT INTO library_result_parts (result, part) VALUES (${id}, ${p})`;
-            for (const g of group)
+            for (const g of group) {
               yield* sql`
                 INSERT INTO library_files
                   (result, output, part, path, volume, size, hash, mtime, arrived, seen, file_id)
@@ -6433,6 +6639,8 @@ export const makeLibrary = (
                   ${v.key}, ${g.size}, ${g.hash}, ${placedAt.get(g.at)!.mtime},
                   ${g.f.arrived === undefined ? null : JSON.stringify(g.f.arrived)},
                   ${at}, ${placedAt.get(g.at)!.id})`;
+              yield* takePlace(id, v.key, placedAt.get(g.at)!.places, at);
+            }
             yield* sql`DELETE FROM library_making WHERE task = ${task}`;
             yield* sql`DELETE FROM library_making_files WHERE task = ${task}`;
             yield* sql`DELETE FROM library_delivering WHERE task = ${task}`;
@@ -6451,6 +6659,7 @@ export const makeLibrary = (
         );
         // Its files were just seen where they were placed: a check.
         checkedAt.set(id, at);
+        yield* searchDisplaced;
         yield* wake(makingKey(m.item_site, m.item_id));
         yield* writeDue(marked);
         return {

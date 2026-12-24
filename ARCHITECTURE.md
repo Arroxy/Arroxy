@@ -602,6 +602,9 @@ A few rules describe features designed but not built yet, such as subscriptions,
   every check writes what it found, so a record and an act never disagree, and an act on a file checks it first.
   Checks run over every recorded file at the start, over a volume's files when it mounts, over a result's files when a client reads its record and they were last checked over a minute ago, before every act on a file, and over the files at or under a path a folder watch tells of.
   A file at its recorded path is seen whatever its size; whether it changed is rework's and Remove's rule.
+  A path two results record, as once a file deleted outside Arroxy left its name to a later download, is one result's alone (`ownerAt`): the one's whose size and time the file there has, else whose contents, else the one's whose file Arroxy put there last; the others' read not found and are searched for elsewhere.
+  Two spellings a drive takes for one, as in another case, are one path only when Arroxy puts a file there.
+  Else removing the older result would trash the newer one's file, and an item would count as had on another item's.
   Offline is read live from Host's mount table.
   Why: a stat per file per read can't page or count a large library and wakes a network drive's disks, while a timer finds nothing an event wouldn't.
 - **A missing media file is searched for in the look-in folders, never onto a file another result records or a delivery is placing, and relocated when it is the same file; a name alone is only a candidate** (`library.ts`, `search` and `locate`):
@@ -620,7 +623,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   then every other result's missing media file under the same old folder is tried at the same place under the new one, by the search fiber once the pick is written, so the answer never waits on it;
   the ask is recorded until the pass ends, so a core that quits meanwhile does it at its next start.
   A relocation moves the file's record to its new volume and path with its size and time, keeps its delivered hash as its identity, takes the extras that kept their names beside it, moves its result's stem, and writes its lists' `.m3u` again; rework and a remove without a trash refuse a file relocated as changed.
-  The write itself is refused while another result that wasn't removed records the place or the file, a delivery is placing one there, or the result is being reworked; a file whose ID two results record is the one's it still matches by size and time, while the other's isn't found (`library.ts`, `recordedNow`).
+  The write itself is refused while another result that wasn't removed records the place or the file, a delivery is placing one there, or the result is being reworked; a file whose ID two results record is the one's it still matches by size and time, while the other's isn't found (`library.ts`, `recordedNow`), and a result that lost the place to another's file keeps none from it.
   A volume that stops answering leaves what wasn't found unknown, never not there.
   Why: users' apps move and retag files, a content hash finds any moved file of any kind, two items can share a title, and Download again makes a second copy with the same hash, which removing one result would then trash.
 - **A folder watch is a hint, never the truth** (`host.ts`, `watchFolders`): on macOS alone, Host watches the look-in folders and those tasks begin in, on local volumes only; an event that names no file, or a watch that fails, tells the whole folder changed, and a watch that fails or can't start leaves its folder to the other checks until Library watches again, at the next mount change.
