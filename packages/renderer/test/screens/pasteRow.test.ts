@@ -43,13 +43,13 @@ test("a pasted video you have already downloaded makes another copy from its Dow
   await pasteLinks(page, link);
   await expect(pasteRow(page, "Fixture p001")).toContainText("Looked up, ready to download");
   await tile(page, "Download").click();
-  await expect(page.getByText("1 download finished.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Finished\s*1\b/ })).toBeVisible();
   await pasteLinks(page, link);
   await expect(pasteRow(page, "Fixture p001")).toContainText("You have it");
   await expect(
     page.getByText("You have it: Download again makes another copy", { exact: true }),
   ).toBeVisible();
   await tile(page, "Download again").click();
-  await expect(page.getByText("2 downloads finished.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Finished\s*2\b/ })).toBeVisible();
   await expect.poll(copies).toBe(2);
 });
