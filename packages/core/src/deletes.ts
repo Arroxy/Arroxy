@@ -46,7 +46,7 @@ const patchDeletes = (ref: Obj, patch: Obj, remakes: boolean): ReadonlyArray<Wri
         // Its downloaded part goes, and the task starts again.
         ...(patch["startOver"] === true ? [["startOver"]] : []),
         // Rework remakes a delivered file in place: the old one is renamed
-        // over, or goes to the trash, or is deleted where there is none.
+        // over, or goes to the trash, or stays beside it where there is none.
         ...(Array.isArray(patch["rework"]) && patch["rework"].length > 0 ? [["rework"]] : []),
       ];
     case "add":

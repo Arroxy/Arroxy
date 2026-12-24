@@ -3394,8 +3394,7 @@ export const makeFront = (deps: {
           let revision: string | undefined;
           for (const { id, revision: seen } of each) {
             // A client that goes, as on Ctrl-C, stops `trash` between two
-            // results, never within one: on a drive with no trash each goes
-            // for good, and one not reached stays.
+            // results, never within one, and one not reached stays.
             const removal = deps.results.removeResult(id, seen, dry, at, together);
             const r = yield* dry ? removal : whole(removal);
             // A `where` names each result it took by its id.

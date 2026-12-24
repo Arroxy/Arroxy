@@ -172,10 +172,8 @@ const setupOn = () =>
       none: false,
       // The drive refuses to read the size and time of every file, or of
       // each one the predicate picks, as a share's passing error does,
-      // while it still deletes; `offline`, it gives no answer for them, as
-      // a volume that stopped answering.
+      // while it still deletes.
       unreadable: false as boolean | ((file: string) => boolean),
-      offline: false,
       // Each file marked as downloaded, with the link it came from.
       marked: [] as Array<[string, string]>,
       at:
@@ -213,16 +211,14 @@ const setupOn = () =>
     const readStat = (file: string) =>
       !(typeof trash.unreadable === "function" ? trash.unreadable(file) : trash.unreadable)
         ? viaHost.stat(file)
-        : trash.offline
-          ? Effect.fail(new Offline({ path: file }))
-          : // Hand-written, modeled on Node's EIO from stat.
-            Effect.fail(
-              Object.assign(new Error(`EIO: i/o error, stat '${file}'`), {
-                code: "EIO",
-                syscall: "stat",
-                path: file,
-              }),
-            );
+        : // Hand-written, modeled on Node's EIO from stat.
+          Effect.fail(
+            Object.assign(new Error(`EIO: i/o error, stat '${file}'`), {
+              code: "EIO",
+              syscall: "stat",
+              path: file,
+            }),
+          );
     // The deliveries and replaces below name files by the absolute path they
     // lie at; Library takes a file by its place within its volume, which
     // each is turned into as Host's `volumeOf` tells it.  A remade file lies
@@ -718,11 +714,10 @@ it.effect(
     }),
 );
 
-// Where a drive has no trash, its files are deleted for good only
-// while every one is still as Arroxy made it, in size and modified time;
-// one the user changed stays, named, and nothing is deleted.
+// Windows' Recycle Bin takes nothing from a network share, say, and a file
+// deleted there couldn't be brought back.
 it.effect(
-  "removing a result from a drive with no trash deletes its files for good only while none changed in size or modified time or can't be read",
+  "removing a result from a drive with no trash deletes nothing and names each file it leaves",
   () =>
     Effect.gen(function* () {
       const { library, folder, making, deliver, trash } = yield* setup;
@@ -736,56 +731,17 @@ it.effect(
       ]);
       const media = path.join(folder, "One.mp4");
       const subs = path.join(folder, "One.en.srt");
-      const made = fs.statSync(media);
       trash.none = true;
-      const refusedFor = Effect.gen(function* () {
-        expect(yield* library.removeResult(d.result, undefined, false, 10)).toMatchObject({
-          _tag: "refused",
-          files: [{ path: media, why: "changed" }],
-        });
-        expect(fs.existsSync(subs)).toBe(true);
-      });
-      // Its modified time alone changed.
-      fs.utimesSync(media, made.atime, new Date(made.mtimeMs + 60_000));
-      yield* refusedFor;
-      // Its size alone changed.
-      fs.writeFileSync(media, "the user's own edit");
-      fs.utimesSync(media, made.atime, made.mtime);
-      yield* refusedFor;
-      expect(fs.readFileSync(media, "utf8")).toBe("the user's own edit");
-      // A size and time the drive won't read are never taken as
-      // unchanged: every file stays, named.
-      fs.writeFileSync(media, "fetched");
-      fs.utimesSync(media, made.atime, made.mtime);
-      trash.unreadable = true;
       expect(yield* library.removeResult(d.result, undefined, false, 10)).toMatchObject({
         _tag: "refused",
         files: [
-          { path: media, why: "changed" },
-          { path: subs, why: "changed" },
+          { path: media, why: "refused" },
+          { path: subs, why: "refused" },
         ],
       });
-      expect([fs.existsSync(media), fs.existsSync(subs)]).toEqual([true, true]);
-      // Nor while the drive gives no answer for them: they are offline.
-      trash.offline = true;
-      expect(yield* library.removeResult(d.result, undefined, false, 10)).toMatchObject({
-        _tag: "refused",
-        files: [
-          { path: media, why: "offline" },
-          { path: subs, why: "offline" },
-        ],
-      });
-      trash.unreadable = false;
-      trash.offline = false;
-      expect([fs.existsSync(media), fs.existsSync(subs)]).toEqual([true, true]);
-      // The user moves their file away: the rest goes for good, not to a trash.
-      fs.renameSync(media, path.join(folder, "Mine.mp4"));
-      expect(yield* library.removeResult(d.result, undefined, false, 10)).toMatchObject({
-        _tag: "removed",
-      });
-      expect(fs.existsSync(subs)).toBe(false);
-      expect(fs.existsSync(trash.at)).toBe(false);
-      expect(yield* library.resultRecord(d.result)).toMatchObject({ state: "deleted" });
+      expect(fs.readFileSync(media, "utf8")).toBe("fetched");
+      expect(fs.readFileSync(subs, "utf8")).toBe("en");
+      expect(yield* library.resultRecord(d.result)).toMatchObject({ state: "present" });
     }),
 );
 

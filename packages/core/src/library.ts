@@ -125,8 +125,7 @@ export interface LibraryHost {
   // The volume's name limit becomes at most `bytes`.
   readonly lowerNameLimit: (volume: string, bytes: number) => Effect.Effect<void>;
   // Moves a file to the OS's trash: `no_trash`, the file left in place,
-  // when its volume has none, so removing it would delete it for good;
-  // fails when the trash refuses it.
+  // when its volume has none; fails when the trash refuses it.
   readonly trash: (file: string) => Effect.Effect<"trashed" | "no_trash", unknown>;
   // Marks a delivered file as downloaded from the internet at `link`, as
   // browsers do; never fails.
@@ -841,7 +840,7 @@ export type RemovedResult =
       readonly revision: string;
       readonly files: ReadonlyArray<{
         readonly path: string;
-        readonly why: "offline" | "refused" | "changed";
+        readonly why: "offline" | "refused";
       }>;
     };
 // One result, as `resultView` reads it for its record.
@@ -7666,22 +7665,19 @@ export const makeLibrary = (
       }),
 
     // Removes a result: moves its files to the OS's trash, each to its own
-    // volume's trash (`trashFile`), or, where there is none, deletes them
-    // for good only while every one's size and modified time are still what
-    // Library recorded and none was relocated as changed, one it can't read
-    // counting as changed, else deletes
-    // none of them; and keeps its record as deleted once every file is gone,
-    // a file not found counting as gone, so "ever had" still sees it.  While
+    // volume's trash (`trashFile`), never deleting one for good, and keeps its
+    // record as deleted once every file is gone, a file not found counting as
+    // gone, so "ever had" still sees it.  While
     // any file's volume isn't mounted it touches nothing; a file that is
     // or may be another result's by now (`othersFiles`), one of `together`
     // apart, the results the same call removes, stays, unsaid, but
     // named, as the trash's refusals are, when it can't be read; a file the trash
-    // refuses, or whose volume goes away meanwhile, stays where it is, the
-    // others already in the trash, so removing again finishes, once the user
-    // has moved or deleted any that changed.  Each file left where it was is
+    // refuses, or whose volume has none or goes away meanwhile, stays where it
+    // is, the others already in the trash, so removing again finishes, once the
+    // user has moved or deleted those.  Each file left where it was is
     // named with why, which the report shows as `not_trashed`: `offline`, its
-    // volume not mounted or gone away meanwhile; `refused` by the trash;
-    // `changed` since Library recorded it, on a volume with no trash.
+    // volume not mounted or gone away meanwhile; `refused`, the trash
+    // refused it or its volume has none.
     // `revision`, when given, must be the record's, but a removal takes a
     // file gone missing since as gone: a set's earlier removal may have
     // trashed the file two results recorded.  A dry run checks the
@@ -7729,7 +7725,7 @@ export const makeLibrary = (
         if (c._tag !== "removed") return c;
         goingAway.add(id);
         const v = c.view;
-        const left: Array<{ path: string; why: "offline" | "refused" | "changed" }> = [];
+        const left: Array<{ path: string; why: "offline" | "refused" }> = [];
         // Each file is read again after it went: one still there was
         // refused, and one whose volume went away meanwhile is offline
         // (Host's `present`), never counted gone.
@@ -7742,37 +7738,15 @@ export const makeLibrary = (
           });
         const gone = (f: ResultFileView) =>
           Effect.map(look(f), (there) => void (took ||= there !== "present"));
-        const bare: Array<ResultFileView> = [];
         const others = yield* othersFiles(id, together);
         for (const f of v.files) {
           if (f.state !== "present") continue;
           const whose = others.get(f.path);
           if (whose === "unread") yield* look(f);
           if (whose !== undefined) continue;
-          const trashed = yield* Effect.result(host.trash(f.path));
-          if (trashed._tag === "Success" && trashed.success === "no_trash") bare.push(f);
-          else yield* gone(f);
+          yield* Effect.ignore(host.trash(f.path));
+          yield* gone(f);
         }
-        // A file whose size and time can't be read counts as changed, or
-        // offline when its volume stopped answering, so a check that didn't
-        // run never lets a deletion through.
-        const unsure: Array<{ readonly path: string; readonly why: "changed" | "offline" }> = [];
-        for (const f of bare) {
-          const st = yield* Effect.result(disk.stat(f.path));
-          if (st._tag === "Failure")
-            unsure.push({ path: f.path, why: isOffline(st.failure) ? "offline" : "changed" });
-          else if (
-            st.success !== undefined &&
-            (f.changed === true || st.success.size !== f.size || st.success.mtime !== f.mtime)
-          )
-            unsure.push({ path: f.path, why: "changed" });
-        }
-        left.push(...unsure);
-        if (unsure.length === 0)
-          for (const f of bare) {
-            yield* Effect.result(disk.remove(f.path));
-            yield* gone(f);
-          }
         if (left.length > 0) {
           // Files that did go changed what the record shows: the check
           // records them and tells clients to read it again.

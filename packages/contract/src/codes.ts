@@ -2538,9 +2538,9 @@ export const skips = {
   changed_since: e("Changed since you last saw it; look again"),
   // A result's file that removing it couldn't take away: on a volume
   // that isn't mounted, so nothing was touched, or that went away while it
-  // ran, or one the trash refused, the others already in the trash; or,
-  // where its volume has no trash, one changed since Arroxy made it, which
-  // is never deleted for good.
+  // ran, or one the trash refused or whose volume has none, the others
+  // already in the trash.  `changed` is what 1.1.0 and older say of a file on a
+  // volume with no trash, where they delete an unchanged one for good.
   not_trashed: e("{path} couldn't go to the trash: {why}", {
     path: SiteText,
     why: enumOf("NotTrashed", {

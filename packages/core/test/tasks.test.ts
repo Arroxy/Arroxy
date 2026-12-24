@@ -228,6 +228,9 @@ const setup = Effect.gen(function* () {
   // letter): unplugged, what it holds is away and its empty mount point
   // stays.
   const drive = {
+    // On Windows, whether it has a Recycle Bin, which one mounted at a folder
+    // hasn't.
+    bin: false,
     // Real, as the paths Host matches against its mounts are.
     point: path.join(fs.realpathSync(dir), "drive"),
     plugged: true,
@@ -259,6 +262,12 @@ const setup = Effect.gen(function* () {
     noApp: false,
     noDisplay: false,
   };
+  const recycle = async (file: string) => {
+    const bin = path.join(dir, "home", "Recycle Bin");
+    fs.mkdirSync(bin, { recursive: true });
+    fs.renameSync(file, path.join(bin, path.basename(file)));
+    return "trashed" as const;
+  };
   const host = makeHost(wake, undefined, {
     home: path.join(dir, "home"),
     opener: {
@@ -272,12 +281,7 @@ const setup = Effect.gen(function* () {
         opener.revealed.push(target);
       },
     },
-    recycle: async (file) => {
-      const bin = path.join(dir, "home", "Recycle Bin");
-      fs.mkdirSync(bin, { recursive: true });
-      fs.renameSync(file, path.join(bin, path.basename(file)));
-      return "trashed" as const;
-    },
+    recycle,
     mounts: Effect.sync(() => [
       { point: "/", type: "apfs", source: "/dev/disk1" },
       ...(drive.plugged ? [{ point: drive.point, type: "exfat", source: "test-drive" }] : []),
@@ -311,6 +315,10 @@ const setup = Effect.gen(function* () {
         ...host.files,
         exists: (p: string) => Effect.suspend(() => files.exists(p)),
       },
+      trash: (file) =>
+        process.platform === "win32" && drive.bin
+          ? Effect.tryPromise(() => recycle(file))
+          : host.trash(file),
       // No folder watch tells of a change: a test's own act or read starts
       // each check.  It watches the folders that are there, as Host does,
       // and `watches` keeps each set.
@@ -9898,6 +9906,7 @@ it.effect(
     Effect.gen(function* () {
       const h = yield* setup;
       const get = () => h.call("get", { ref: { _tag: "task", id } });
+      h.drive.bin = true;
       const { id, done } = yield* doneTask(h, h.drive.point);
       const results = () =>
         Effect.map(h.call("find", { of: { _tag: "result", where: {} } }), (page) =>
@@ -10083,6 +10092,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
+      h.drive.bin = true;
       const { file } = yield* doneTask(h, h.drive.point);
       const [result] = (yield* h.call("find", { of: { _tag: "result", where: {} } }))[
         "records"
@@ -10116,11 +10126,7 @@ it.effect(
           : process.platform === "win32"
             ? path.join(h.dir, "home", "Recycle Bin")
             : path.join(h.dir, "home", ".local", "share", "Trash", "files");
-      // On Windows the test's drive mounts at a folder, where there is no
-      // Recycle Bin, so the unchanged file goes for good.
-      expect(fs.existsSync(trash) ? fs.readdirSync(trash) : []).toEqual(
-        process.platform === "win32" ? [] : [path.basename(file)],
-      );
+      expect(fs.readdirSync(trash)).toEqual([path.basename(file)]);
       expect(fs.existsSync(file)).toBe(false);
       expect(yield* h.call("get", { ref })).toMatchObject({ state: "deleted", actions: [] });
       expect((yield* h.call(_tag, call))["results"][0]).toMatchObject({

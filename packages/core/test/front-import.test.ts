@@ -511,7 +511,6 @@ it.effect("an answer's settings reach every module though its client goes meanwh
   }),
 );
 
-// On a drive with no trash each goes for good.
 it.effect(
   "a removal whose client goes, as on Ctrl-C, takes nothing while it waits its turn, and no result after the one it is on",
   () =>
