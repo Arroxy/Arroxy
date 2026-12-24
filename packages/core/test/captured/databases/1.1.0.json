@@ -1,5 +1,5 @@
 {
-  "provenance": "captured: Arroxy 1.1.0's core, 2026-12-24, at commit 53b584e5f85e630f77729b13d57120dd8ca16e5e, by `node scripts/save-database.ts 1.1.0`: the dev scenario ended-downloads, then a paused add, a new profile and the gentle setting, all through the contract; the daemon stopped, the file checkpointed and VACUUMed",
+  "provenance": "captured: Arroxy 1.1.0's core, 2026-12-24, at commit e558349173673095e0b54c0d48e8b742179e408b, by `node scripts/save-database.ts 1.1.0`: the dev scenario ended-downloads, then a paused add, a new profile and the gentle setting, all through the contract; the daemon stopped, the file checkpointed and VACUUMed",
   "schema": 6,
   "migrations": [
     "c03eeb8f72751fe1aa04a83ccb0ccb05bd25e0f1b53b9f927a737605e94ce3dc",
@@ -12,31 +12,31 @@
   "inventory": {
     "tasks": [
       {
-        "id": "t_0626t4d96v3htswc",
+        "id": "t_5xbwzpp2gtdb03x6",
         "state": "done",
         "wait": null,
         "link": "http://fixture.test/item/q001"
       },
       {
-        "id": "t_0sd8s8bnfnqgmy6w",
+        "id": "t_6gcwhtbgxg8njd5q",
         "state": "done",
         "wait": null,
         "link": "http://fixture.test/item/q002"
       },
       {
-        "id": "t_gxex50gevzm3hes7",
+        "id": "t_ny33evbfdhp6z07n",
         "state": "cancelled",
         "wait": null,
         "link": "http://fixture.test/item/q003"
       },
       {
-        "id": "t_v74bm0dt977964qj",
+        "id": "t_tefcdjk2r0d95q0q",
         "state": "failed",
         "wait": null,
         "link": "http://fixture.test/item/q004"
       },
       {
-        "id": "t_0h0qs8qr9ynrf5wf",
+        "id": "t_1hy7rx9y2tkevpn3",
         "state": "queued",
         "wait": {
           "_tag": "paused",
@@ -48,7 +48,7 @@
     "results": ["Fixture q002", "Fixture q001"],
     "profiles": [
       {
-        "key": "p_g5xk75k4remyertc",
+        "key": "p_9h1ef4g0554xgtf9",
         "name": "Saved profile",
         "layer": {
           "quality.height": {

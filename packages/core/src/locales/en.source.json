@@ -130,7 +130,7 @@
         "note": "The lead-in of a highlight in Arroxy 1.1.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
       },
       "calm-choices": {
-        "text": "The few you change often come first. Search finds the rest, even with a typo.",
+        "text": "The few you change often come first, and you can pin your own. Search finds the rest, even with a typo.",
         "note": "A highlight in Arroxy 1.1.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
       },
       "compact-add_lead": {
@@ -166,7 +166,7 @@
         "note": "The lead-in of a highlight in Arroxy 1.1.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
       },
       "podcasts": {
-        "text": "They download as audio, each show in its own folder.",
+        "text": "A podcast's page on YouTube Music, or a channel's Podcasts tab, downloads each show into its own folder. Pick Audio only to get just the sound.",
         "note": "A highlight in Arroxy 1.1.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
       },
       "report-this_lead": {
@@ -176,6 +176,10 @@
       "report-this": {
         "text": "Report this opens the form, already about that download.",
         "note": "A highlight in Arroxy 1.1.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "subtitle-languages": {
+        "text": "If you had picked subtitle languages, those subtitles now download too, as files beside the video, also for downloads already waiting. Turn Subtitles off if you don't want them.",
+        "note": "A thing worth knowing in Arroxy 1.1.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
       },
       "themes_lead": {
         "text": "Themes, light and dark.",
@@ -194,7 +198,7 @@
         "note": "A highlight in Arroxy 1.1.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
       },
       "usage-marks": {
-        "text": "Anonymous usage reports can now say which features and settings you use, by name only. You can turn all reports off in Settings.",
+        "text": "Anonymous usage reports can now say which features you use and which settings you change, by name only. You can turn all reports off in Settings.",
         "note": "A thing worth knowing in Arroxy 1.1.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
       }
     }

@@ -36,7 +36,7 @@
       "aurora_lead": "O tema Aurora voltou.",
       "aurora": "Aurora boreal no modo escuro, um mar ensolarado no claro. E qualquer tema pode ter efeito de vidro.",
       "calm-choices_lead": "Opções mais enxutas.",
-      "calm-choices": "As poucas que você muda com frequência aparecem primeiro. A pesquisa encontra o resto, mesmo com erro de digitação.",
+      "calm-choices": "As poucas que você muda com frequência aparecem primeiro, e você também pode fixar as que quiser. A pesquisa encontra o resto, mesmo com erro de digitação.",
       "compact-add_lead": "Adicionar links ocupa menos espaço.",
       "compact-add": "Quando são vários, eles abrem ao lado dos seus downloads.",
       "done-sort_lead": "Ordene os downloads concluídos.",
@@ -45,14 +45,15 @@
       "file-name": "“Escolher antes” tem um campo “Nome do arquivo”.",
       "fixes": "Dezenas de correções. Entre elas: links do Wikimedia Commons não travam mais o Arroxy, o aplicativo volta a abrir quando instalado com AM ou AppMan e, no Windows, “Abrir” funciona com nomes que têm emojis ou letras de outros alfabetos.",
       "podcasts_lead": "Podcasts do YouTube.",
-      "podcasts": "Eles são baixados como áudio, cada programa em sua própria pasta.",
+      "podcasts": "Da página de um podcast no YouTube Music ou da aba Podcasts de um canal, cada programa é baixado em uma pasta só dele. Se quiser apenas o som, escolha “Só áudio”.",
       "report-this_lead": "Avise quando um download der errado.",
       "report-this": "“Relatar este problema” abre o formulário, que já indica qual foi o download.",
+      "subtitle-languages": "Se você tinha escolhido idiomas de legenda, essas legendas agora também são baixadas, em arquivos separados ao lado do vídeo, inclusive nos downloads que já estavam na fila. Se não quiser, mude “Legendas” para “Desativado”.",
       "themes_lead": "Temas claros e escuros.",
       "themes": "Escolha um para o dia e outro para a noite, com a cor de destaque, o contraste, a fonte e o tamanho de texto que preferir.",
       "time-left_lead": "Veja quanto tempo falta.",
       "time-left": "Para cada download e para todos juntos.",
-      "usage-marks": "Os relatórios de uso anônimos agora podem informar quais recursos e configurações você usa, apenas pelo nome. Você pode desativar todos os relatórios em Configurações."
+      "usage-marks": "Os relatórios de uso anônimos agora podem informar quais recursos você usa e quais configurações você altera, apenas pelo nome. Você pode desativar todos os relatórios em Configurações."
     }
   }
 }

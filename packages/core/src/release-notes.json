@@ -44,6 +44,10 @@
         "kind": "fix"
       },
       {
+        "slug": "subtitle-languages",
+        "kind": "note"
+      },
+      {
         "slug": "usage-marks",
         "kind": "note"
       }

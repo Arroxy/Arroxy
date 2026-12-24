@@ -23802,6 +23802,114 @@
                 "properties": {
                   "_tag": {
                     "type": "string",
+                    "enum": ["setting"],
+                    "x-values": {
+                      "setting": "A setting"
+                    }
+                  },
+                  "key": {
+                    "type": "string",
+                    "enum": ["pinned_choices"],
+                    "x-values": {
+                      "pinned_choices": "The choices pinned to the top of every choice editor, and the starting ones unpinned"
+                    }
+                  }
+                },
+                "required": ["_tag", "key"],
+                "additionalProperties": false
+              },
+              "patch": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "pinned": {
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/$defs/ChoiceKey"
+                            }
+                          },
+                          "unpinned": {
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/$defs/ChoiceKey"
+                            }
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "allOf": [
+                      {
+                        "description": "The choices pinned to the top of every choice editor, and the starting ones unpinned"
+                      }
+                    ]
+                  },
+                  "adopt": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  },
+                  "dismiss": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              },
+              "revision": {
+                "type": "string"
+              },
+              "review": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "choice": {
+                      "$ref": "#/$defs/ChoiceKey"
+                    },
+                    "before": {},
+                    "after": {},
+                    "saved": {
+                      "type": "object",
+                      "properties": {
+                        "layer": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "$ref": "#/$defs/Pin"
+                        }
+                      },
+                      "required": ["layer", "version"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["choice", "after"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["ref", "patch"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "object",
+                "properties": {
+                  "_tag": {
+                    "type": "string",
                     "enum": ["signin"],
                     "x-values": {
                       "signin": "A site's sign-in"
@@ -26883,7 +26991,8 @@
           "site_key.tumblr",
           "encoder",
           "encoders",
-          "library.look_in"
+          "library.look_in",
+          "pinned_choices"
         ],
         "x-values": {
           "load_limit": "How many entries a list's walk or question takes at a time",
@@ -26911,7 +27020,8 @@
           "site_key.tumblr": "Your own Tumblr key, used instead of the one gallery-dl shares",
           "encoder": "Whether pictures convert on the graphics card",
           "encoders": "What each Conversion quality and speed word means on this computer's encoders",
-          "library.look_in": "Folders Arroxy looks in for moved files"
+          "library.look_in": "Folders Arroxy looks in for moved files",
+          "pinned_choices": "The choices pinned to the top of every choice editor, and the starting ones unpinned"
         }
       },
       "SettingWhere": {
@@ -80341,6 +80451,13 @@
                                   "additionalProperties": false
                                 }
                               }
+                            },
+                            "own": {
+                              "type": "boolean",
+                              "enum": [true],
+                              "x-values": {
+                                "true": "Yes"
+                              }
                             }
                           },
                           "required": ["_tag", "message", "choice", "why"],
@@ -82411,6 +82528,13 @@
                                   "required": ["choice"],
                                   "additionalProperties": false
                                 }
+                              }
+                            },
+                            "own": {
+                              "type": "boolean",
+                              "enum": [true],
+                              "x-values": {
+                                "true": "Yes"
                               }
                             }
                           },
@@ -100245,6 +100369,211 @@
                   "items": {
                     "type": "string"
                   }
+                }
+              }
+            },
+            "required": [
+              "_tag",
+              "ref",
+              "revision",
+              "message",
+              "notices",
+              "actions",
+              "spec",
+              "userSet"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "_tag": {
+                "type": "string",
+                "enum": ["setting"],
+                "x-values": {
+                  "setting": "A setting"
+                }
+              },
+              "ref": {
+                "type": "object",
+                "properties": {
+                  "_tag": {
+                    "type": "string",
+                    "enum": ["setting"],
+                    "x-values": {
+                      "setting": "A setting"
+                    }
+                  },
+                  "key": {
+                    "type": "string",
+                    "enum": ["pinned_choices"],
+                    "x-values": {
+                      "pinned_choices": "The choices pinned to the top of every choice editor, and the starting ones unpinned"
+                    }
+                  }
+                },
+                "required": ["_tag", "key"],
+                "additionalProperties": false
+              },
+              "revision": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "notices": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Notice"
+                }
+              },
+              "actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Action"
+                }
+              },
+              "spec": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "object",
+                    "properties": {
+                      "pinned": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/ChoiceKey"
+                        }
+                      },
+                      "unpinned": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/ChoiceKey"
+                        }
+                      }
+                    },
+                    "additionalProperties": false,
+                    "allOf": [
+                      {
+                        "description": "The choices pinned to the top of every choice editor, and the starting ones unpinned"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              },
+              "managedBy": {
+                "type": "string"
+              },
+              "shipped": {
+                "type": "object",
+                "properties": {
+                  "pinned": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/ChoiceKey"
+                    }
+                  },
+                  "unpinned": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/ChoiceKey"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              },
+              "unset": {
+                "$ref": "#/$defs/UnsetMeaning"
+              },
+              "userSet": {
+                "type": "boolean"
+              },
+              "notBuilt": {
+                "type": "boolean",
+                "enum": [true],
+                "x-values": {
+                  "true": "Yes"
+                }
+              },
+              "unsupported": {
+                "$ref": "#/$defs/SettingUnsupported"
+              },
+              "computer": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "_tag": {
+                        "type": "string",
+                        "enum": ["direct"],
+                        "x-values": {
+                          "direct": "Go out directly"
+                        }
+                      }
+                    },
+                    "required": ["_tag"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "_tag": {
+                        "type": "string",
+                        "enum": ["proxy"],
+                        "x-values": {
+                          "proxy": "Go out through a proxy"
+                        }
+                      },
+                      "url": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["_tag", "url"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "_tag": {
+                        "type": "string",
+                        "enum": ["script"],
+                        "x-values": {
+                          "script": "A proxy set by a script, which Arroxy can't follow, so it goes out directly"
+                        }
+                      }
+                    },
+                    "required": ["_tag"],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "pending": {
+                "type": "boolean",
+                "enum": [true],
+                "x-values": {
+                  "true": "Yes"
+                }
+              },
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "pinned": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/ChoiceKey"
+                      }
+                    },
+                    "unpinned": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/ChoiceKey"
+                      }
+                    }
+                  },
+                  "additionalProperties": false
                 }
               }
             },

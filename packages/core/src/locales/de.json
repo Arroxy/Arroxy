@@ -36,7 +36,7 @@
       "aurora_lead": "Aurora ist zurück.",
       "aurora": "Nordlichter im dunklen Modus, ein sonniges Meer im hellen. Und jedes Design gibt es auch in Glasoptik.",
       "calm-choices_lead": "Übersichtlichere Optionen.",
-      "calm-choices": "Die wenigen, die Sie oft ändern, stehen ganz vorn. Den Rest findet die Suche, selbst mit Tippfehler.",
+      "calm-choices": "Die wenigen, die Sie oft ändern, stehen ganz vorn, und weitere können Sie selbst dort anpinnen. Den Rest findet die Suche, selbst mit Tippfehler.",
       "compact-add_lead": "Links hinzufügen braucht weniger Platz.",
       "compact-add": "Mehrere Links öffnen sich neben Ihren Downloads.",
       "done-sort_lead": "Sortieren Sie Ihre erledigten Downloads.",
@@ -45,14 +45,15 @@
       "file-name": "Unter „Erst auswählen“ gibt es das Feld „Dateiname“.",
       "fixes": "Dutzende Fehlerbehebungen. Unter anderem: Arroxy bleibt bei Links von Wikimedia Commons nicht mehr hängen, es startet wieder, wenn es mit AM oder AppMan installiert wurde, und unter Windows funktioniert „Öffnen“ auch bei Namen mit Emojis oder Buchstaben aus anderen Alphabeten.",
       "podcasts_lead": "Podcasts von YouTube.",
-      "podcasts": "Sie werden als Audio heruntergeladen, jede Sendung in einen eigenen Ordner.",
+      "podcasts": "Von der Seite eines Podcasts auf YouTube Music oder vom Tab „Podcasts“ eines Kanals wird jede Sendung in einen eigenen Ordner heruntergeladen. Wenn Sie nur das Audio möchten, wählen Sie „Nur Audio“.",
       "report-this_lead": "Melden Sie einen Download, der schiefging.",
       "report-this": "„Problem melden“ öffnet das Formular, in dem dieser Download schon angegeben ist.",
+      "subtitle-languages": "Wenn Sie Untertitelsprachen ausgewählt hatten, werden diese Untertitel jetzt auch heruntergeladen, als separate Dateien neben dem Video und auch bei bereits wartenden Downloads. Wenn Sie das nicht möchten, stellen Sie „Untertitel“ auf „Aus“.",
       "themes_lead": "Helle und dunkle Designs.",
       "themes": "Wählen Sie eins für den Tag und eins für die Nacht und passen Sie Akzentfarbe, Kontrast, Schriftart und Textgröße an.",
       "time-left_lead": "Sehen Sie, wie lange es noch dauert.",
       "time-left": "Für jeden Download einzeln und für alle zusammen.",
-      "usage-marks": "Anonyme Nutzungsberichte können jetzt angeben, welche Funktionen und Einstellungen Sie nutzen, aber nur deren Namen. Unter „Einstellungen“ können Sie alle Berichte abschalten."
+      "usage-marks": "Anonyme Nutzungsberichte können jetzt angeben, welche Funktionen Sie nutzen und welche Einstellungen Sie ändern, aber nur deren Namen. Unter „Einstellungen“ können Sie alle Berichte abschalten."
     }
   }
 }

@@ -36,7 +36,7 @@
       "aurora_lead": "Aurora geri döndü.",
       "aurora": "Koyu modda kuzey ışıkları, açık modda güneşli bir deniz. Üstelik her temaya cam görünümü verebilirsiniz.",
       "calm-choices_lead": "Daha sade seçenekler.",
-      "calm-choices": "Sık değiştirdiğiniz birkaç seçenek en başta. Gerisini arama bulur, yazım hatası yapsanız bile.",
+      "calm-choices": "Sık değiştirdiğiniz birkaç seçenek en başta; istediğiniz seçenekleri siz de oraya sabitleyebilirsiniz. Gerisini arama bulur, yazım hatası yapsanız bile.",
       "compact-add_lead": "Bağlantı eklemek daha az yer kaplıyor.",
       "compact-add": "Birden çok bağlantı, indirmelerinizin yanında açılır.",
       "done-sort_lead": "Tamamlanan indirmeleri sıralayın.",
@@ -45,14 +45,15 @@
       "file-name": "“Önce seç” bölümünde bir “Dosya adı” alanı var.",
       "fixes": "Onlarca düzeltme. Bazıları: Arroxy artık Wikimedia Commons bağlantılarında takılıp kalmıyor, AM veya AppMan ile yüklendiğinde de açılıyor ve Windows'ta “Aç”, adında emoji ya da başka alfabelerden harfler olan dosyalarda da çalışıyor.",
       "podcasts_lead": "YouTube'dan podcast'ler.",
-      "podcasts": "Ses olarak indirilir, her program kendi klasörüne kaydedilir.",
+      "podcasts": "Bir podcast'in YouTube Music'teki sayfasından veya bir kanalın “Podcast'ler” sekmesinden her program kendi klasörüne indirilir. Yalnızca sesi istiyorsanız “Yalnızca ses” seçeneğini seçin.",
       "report-this_lead": "Ters giden bir indirmeyi bildirin.",
       "report-this": "“Sorunu bildir” düğmesi, o indirmenin zaten belirtildiği formu açar.",
+      "subtitle-languages": "Daha önce altyazı dili seçtiyseniz o altyazılar da artık videonun yanına ayrı dosyalar olarak indirilir; bu, zaten sırada olan indirmeler için de geçerlidir. İstemiyorsanız “Altyazı” seçeneğini “Kapalı” yapın.",
       "themes_lead": "Açık ve koyu temalar.",
       "themes": "Gündüz için bir tane, gece için bir tane seçin; vurgu rengini, kontrastı, yazı tipini ve metin boyutunu da kendinize göre ayarlayın.",
       "time-left_lead": "Ne kadar süre kaldığını görün.",
       "time-left": "Hem her indirme için ayrı ayrı hem de tümü için.",
-      "usage-marks": "Anonim kullanım raporları artık hangi özellikleri ve ayarları kullandığınızı da bildirebilir, ancak yalnızca adlarıyla. Tüm raporları “Ayarlar” ekranından kapatabilirsiniz."
+      "usage-marks": "Anonim kullanım raporları artık hangi özellikleri kullandığınızı ve hangi ayarları değiştirdiğinizi de bildirebilir, ancak yalnızca adlarıyla. Tüm raporları “Ayarlar” ekranından kapatabilirsiniz."
     }
   }
 }

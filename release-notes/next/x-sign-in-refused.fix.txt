@@ -1,1 +1,0 @@
-When X no longer accepts your sign-in, Arroxy asks you to sign in again instead of waiting for an update. When Instagram turns you away for opening too many posts without a sign-in, the download tries again by itself.

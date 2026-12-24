@@ -36,7 +36,7 @@
       "aurora_lead": "Aurora wróciła.",
       "aurora": "Zorza polarna w trybie ciemnym, słoneczne morze w jasnym. A każdy motyw może mieć efekt szkła.",
       "calm-choices_lead": "Mniej tłoku w opcjach.",
-      "calm-choices": "Te, które często zmieniasz, są na początku. Resztę znajdzie wyszukiwarka, nawet z literówką.",
+      "calm-choices": "Te, które często zmieniasz, są na początku, a obok nich możesz przypiąć dowolne inne. Resztę znajdzie wyszukiwarka, nawet z literówką.",
       "compact-add_lead": "Dodawanie linków zajmuje mniej miejsca.",
       "compact-add": "Kilka linków naraz otwiera się obok listy pobierania.",
       "done-sort_lead": "Sortuj ukończone pobierania.",
@@ -45,14 +45,15 @@
       "file-name": "Po kliknięciu „Najpierw wybierz” znajdziesz pole „Nazwa pliku”.",
       "fixes": "Dziesiątki poprawek. Między innymi: linki z Wikimedia Commons nie zawieszają już Arroxy, aplikacja znów się otwiera, gdy zainstalowano ją przez AM lub AppMan, a w systemie Windows „Otwórz” działa też przy nazwach z emoji lub literami innych alfabetów.",
       "podcasts_lead": "Podcasty z YouTube.",
-      "podcasts": "Pobierają się jako pliki dźwiękowe, każdy podcast do własnego folderu.",
+      "podcasts": "Ze strony podcastu w YouTube Music lub z karty „Podcasty” na kanale każdy podcast pobiera się do własnego folderu. Jeśli chcesz sam dźwięk, wybierz „Tylko audio”.",
       "report-this_lead": "Zgłoś nieudane pobieranie.",
       "report-this": "„Zgłoś ten problem” otwiera formularz, w którym to pobieranie jest już wskazane.",
+      "subtitle-languages": "Jeśli masz wybrane języki napisów, te napisy też są teraz pobierane, jako osobne pliki obok filmu, także przy pobieraniach, które już czekają w kolejce. Jeśli ich nie chcesz, ustaw opcję „Napisy” na „Wyłączone”.",
       "themes_lead": "Motywy jasne i ciemne.",
       "themes": "Wybierz jeden na dzień i jeden na noc, z własnym kolorem akcentu, kontrastem, czcionką i rozmiarem tekstu.",
       "time-left_lead": "Zobacz, ile czasu zostało.",
       "time-left": "Dla każdego pobierania i dla wszystkich razem.",
-      "usage-marks": "Anonimowe statystyki użytkowania mogą teraz obejmować funkcje i ustawienia, z których korzystasz, ale tylko ich nazwy. Wszystkie statystyki możesz wyłączyć na ekranie „Ustawienia”."
+      "usage-marks": "Anonimowe statystyki użytkowania mogą teraz obejmować funkcje, z których korzystasz, i ustawienia, które zmieniasz, ale tylko ich nazwy. Wszystkie statystyki możesz wyłączyć na ekranie „Ustawienia”."
     }
   }
 }

@@ -36,7 +36,7 @@
       "aurora_lead": "Aurora is back.",
       "aurora": "Northern lights in dark, a sunny sea in light. And any theme can be glass.",
       "calm-choices_lead": "Calmer choices.",
-      "calm-choices": "The few you change often come first. Search finds the rest, even with a typo.",
+      "calm-choices": "The few you change often come first, and you can pin your own. Search finds the rest, even with a typo.",
       "compact-add_lead": "Adding links takes less room.",
       "compact-add": "Several links open beside your downloads.",
       "done-sort_lead": "Sort what's done.",
@@ -45,14 +45,15 @@
       "file-name": "Choose first has a File name field.",
       "fixes": "Dozens of fixes. Among them: links from Wikimedia Commons no longer leave Arroxy stuck, it opens again when installed with AM or AppMan, and on Windows Open works for names with emoji or other alphabets.",
       "podcasts_lead": "Podcasts from YouTube.",
-      "podcasts": "They download as audio, each show in its own folder.",
+      "podcasts": "A podcast's page on YouTube Music, or a channel's Podcasts tab, downloads each show into its own folder. Pick Audio only to get just the sound.",
       "report-this_lead": "Report a download that went wrong.",
       "report-this": "Report this opens the form, already about that download.",
+      "subtitle-languages": "If you had picked subtitle languages, those subtitles now download too, as files beside the video, also for downloads already waiting. Turn Subtitles off if you don't want them.",
       "themes_lead": "Themes, light and dark.",
       "themes": "Pick one for day and one for night, with your own accent colour, contrast, font and text size.",
       "time-left_lead": "See how long is left.",
       "time-left": "For each download, and for all of them together.",
-      "usage-marks": "Anonymous usage reports can now say which features and settings you use, by name only. You can turn all reports off in Settings."
+      "usage-marks": "Anonymous usage reports can now say which features you use and which settings you change, by name only. You can turn all reports off in Settings."
     }
   }
 }

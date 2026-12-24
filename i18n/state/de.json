@@ -28695,10 +28695,10 @@
       "back": "Clearer options."
     },
     "notes.v1_1_0.calm-choices": {
-      "hash": "cc223285fe023947",
-      "meaning": "a625abc91a5bf599",
+      "hash": "1c790fcff7b14c84",
+      "meaning": "c46fc6259a0f677b",
       "review": "ok",
-      "back": "The few you change often are right at the front. Search finds the rest, even with a typo."
+      "back": "The few you often change are right at the front, and you can pin more there yourself. Search finds the rest, even with a typo."
     },
     "notes.v1_1_0.compact-add_lead": {
       "hash": "1265460691a1eb3f",
@@ -28762,15 +28762,18 @@
       "back": "Podcasts from YouTube."
     },
     "notes.v1_1_0.podcasts": {
-      "hash": "ec946ff209edc008",
-      "meaning": "03cac50aba36426b",
+      "hash": "a6c594831332c18d",
+      "meaning": "8f65a0be60ac6238",
       "terms": {
         "download": "Download",
+        "channel": "Kanal",
+        "sound": "Audio",
         "folder": "Ordner",
+        "tab": "Tab",
         "audio": "Audio"
       },
       "review": "ok",
-      "back": "They are downloaded as audio, each show into its own folder."
+      "back": "From a podcast's page on YouTube Music or from a channel's “Podcasts” tab, each show is downloaded into a folder of its own. If you want only the audio, choose “Audio only”."
     },
     "notes.v1_1_0.report-this_lead": {
       "hash": "71d5b770101588c1",
@@ -28818,14 +28821,26 @@
       "back": "For each download individually and for all together."
     },
     "notes.v1_1_0.usage-marks": {
-      "hash": "75e57e437946e5eb",
-      "meaning": "e5be4a6ead6d8569",
+      "hash": "5d2a3c3afae39859",
+      "meaning": "cb88272bde9e9d6b",
       "terms": {
         "usage reports": "Nutzungsberichte",
         "Settings": "Einstellungen"
       },
       "review": "ok",
-      "back": "Anonymous usage reports can now state which features and settings you use, but only their names. Under \"Settings\" you can switch off all reports."
+      "back": "Anonymous usage reports can now state which features you use and which settings you change, but only their names. Under \"Settings\" you can switch off all reports."
+    },
+    "notes.v1_1_0.subtitle-languages": {
+      "hash": "2250e606a26e4d0a",
+      "meaning": "7de6445c3c5cd841",
+      "terms": {
+        "download": "Download",
+        "video": "Video",
+        "subtitles": "Untertitel",
+        "language": "Sprache"
+      },
+      "review": "ok",
+      "back": "If you had selected subtitle languages, those subtitles are now downloaded too, as separate files next to the video and also for downloads already waiting. If you don't want that, set \"Subtitles\" to \"Off\"."
     }
   },
   "models": {

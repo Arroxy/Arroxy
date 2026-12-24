@@ -24797,10 +24797,10 @@
       "back": "Less crowded options."
     },
     "notes.v1_1_0.calm-choices": {
-      "hash": "cc223285fe023947",
-      "meaning": "a625abc91a5bf599",
+      "hash": "1c790fcff7b14c84",
+      "meaning": "c46fc6259a0f677b",
       "review": "ok",
-      "back": "The few options you change a lot appear first. Search finds the rest, even with a typing mistake."
+      "back": "The few options you change a lot appear first, and you can pin options of your own choosing alongside them. Search finds the rest, even when there is a typing mistake."
     },
     "notes.v1_1_0.compact-add_lead": {
       "hash": "1265460691a1eb3f",
@@ -24864,15 +24864,18 @@
       "back": "Podcasts from YouTube."
     },
     "notes.v1_1_0.podcasts": {
-      "hash": "ec946ff209edc008",
-      "meaning": "03cac50aba36426b",
+      "hash": "a6c594831332c18d",
+      "meaning": "8f65a0be60ac6238",
       "terms": {
         "download": "تنزيل",
+        "channel": "قناة",
+        "sound": "صوت",
         "folder": "مجلد",
+        "tab": "علامة تبويب",
         "audio": "صوت"
       },
       "review": "ok",
-      "back": "They are downloaded as audio files, and each podcast has its own folder."
+      "back": "From the podcast page on YouTube Music, or from the “Podcasts” tab in a channel, each podcast is downloaded into a folder of its own. And if you want the sound alone, choose “Audio only”."
     },
     "notes.v1_1_0.report-this_lead": {
       "hash": "71d5b770101588c1",
@@ -24920,14 +24923,26 @@
       "back": "For each download separately, and for all downloads together."
     },
     "notes.v1_1_0.usage-marks": {
-      "hash": "75e57e437946e5eb",
-      "meaning": "e5be4a6ead6d8569",
+      "hash": "5d2a3c3afae39859",
+      "meaning": "cb88272bde9e9d6b",
       "terms": {
         "usage reports": "تقارير الاستخدام",
         "Settings": "الإعدادات"
       },
       "review": "ok",
-      "back": "Anonymous usage reports can now mention the features and settings you use, by their names only. You can turn off all reports from \"Settings\"."
+      "back": "Anonymous usage reports can now mention the features you use and the settings you change, by their names only. You can stop all reports from \"Settings\"."
+    },
+    "notes.v1_1_0.subtitle-languages": {
+      "hash": "2250e606a26e4d0a",
+      "meaning": "7de6445c3c5cd841",
+      "terms": {
+        "download": "تنزيل",
+        "video": "فيديو",
+        "subtitles": "ترجمة",
+        "language": "اللغة"
+      },
+      "review": "ok",
+      "back": "If you had chosen subtitle languages, those subtitles will now be downloaded too, as separate files next to the video, even for downloads already waiting their turn. If you don't want them, set \"Subtitles\" to \"Off\"."
     }
   },
   "models": {

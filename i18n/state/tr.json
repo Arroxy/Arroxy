@@ -27299,10 +27299,10 @@
       "back": "Simpler options."
     },
     "notes.v1_1_0.calm-choices": {
-      "hash": "cc223285fe023947",
-      "meaning": "a625abc91a5bf599",
+      "hash": "1c790fcff7b14c84",
+      "meaning": "c46fc6259a0f677b",
       "review": "ok",
-      "back": "The few options you change often are at the very top. Search finds the rest, even if you make a typo."
+      "back": "The few options you often change are at the very top; you too can pin the options you want there. Search finds the rest, even if you make a spelling mistake."
     },
     "notes.v1_1_0.compact-add_lead": {
       "hash": "1265460691a1eb3f",
@@ -27367,15 +27367,18 @@
       "back": "Podcasts from YouTube."
     },
     "notes.v1_1_0.podcasts": {
-      "hash": "ec946ff209edc008",
-      "meaning": "03cac50aba36426b",
+      "hash": "a6c594831332c18d",
+      "meaning": "8f65a0be60ac6238",
       "terms": {
         "download": "İndirme",
+        "channel": "Kanal",
+        "sound": "Ses",
         "folder": "Klasör",
+        "tab": "Sekme",
         "audio": "Ses"
       },
       "review": "ok",
-      "back": "They are downloaded as audio, and each show is saved to its own folder."
+      "back": "From a podcast's page on YouTube Music or a channel's “Podcasts” tab, each show is downloaded into its own folder. If you want only the sound, select the “Audio only” option."
     },
     "notes.v1_1_0.report-this_lead": {
       "hash": "71d5b770101588c1",
@@ -27424,14 +27427,26 @@
       "polished": true
     },
     "notes.v1_1_0.usage-marks": {
-      "hash": "75e57e437946e5eb",
-      "meaning": "e5be4a6ead6d8569",
+      "hash": "5d2a3c3afae39859",
+      "meaning": "cb88272bde9e9d6b",
       "terms": {
         "usage reports": "kullanım raporları",
         "Settings": "Ayarlar"
       },
       "review": "ok",
-      "back": "Anonymous usage reports can now also report which features and settings you use, but only by their names. You can turn off all reports from the \"Settings\" screen."
+      "back": "Anonymous usage reports can now also report which features you use and which settings you changed, but only by their names. You can turn off all reports from the \"Settings\" screen."
+    },
+    "notes.v1_1_0.subtitle-languages": {
+      "hash": "2250e606a26e4d0a",
+      "meaning": "7de6445c3c5cd841",
+      "terms": {
+        "download": "İndirme",
+        "video": "Video",
+        "subtitles": "Altyazı",
+        "language": "Dil"
+      },
+      "review": "ok",
+      "back": "If you previously selected a subtitle language, those subtitles are now also downloaded next to the video as separate files; this also applies to downloads already in line. If you don't want them, make the \"Subtitles\" option \"Off\"."
     }
   },
   "models": {

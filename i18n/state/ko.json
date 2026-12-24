@@ -27442,10 +27442,10 @@
       "back": "Options that are now tidier."
     },
     "notes.v1_1_0.calm-choices": {
-      "hash": "cc223285fe023947",
-      "meaning": "a625abc91a5bf599",
+      "hash": "1c790fcff7b14c84",
+      "meaning": "c46fc6259a0f677b",
       "review": "ok",
-      "back": "The few you change often come first. The rest can be found by search even with a typo."
+      "back": "The few you change often come first, and you can also pick options you want yourself and pin them alongside. The rest can be found by search even with a typo."
     },
     "notes.v1_1_0.compact-add_lead": {
       "hash": "1265460691a1eb3f",
@@ -27509,15 +27509,18 @@
       "back": "YouTube podcasts."
     },
     "notes.v1_1_0.podcasts": {
-      "hash": "ec946ff209edc008",
-      "meaning": "03cac50aba36426b",
+      "hash": "a6c594831332c18d",
+      "meaning": "8f65a0be60ac6238",
       "terms": {
         "download": "다운로드",
+        "channel": "채널",
+        "sound": "오디오",
         "folder": "폴더",
+        "tab": "탭",
         "audio": "오디오"
       },
       "review": "ok",
-      "back": "They are downloaded as audio, and a separate folder is made for each podcast."
+      "back": "From a podcast page on YouTube Music or a channel's “Podcasts” tab, each podcast is downloaded into a separate folder. If you need only the sound, select “Audio only”."
     },
     "notes.v1_1_0.report-this_lead": {
       "hash": "71d5b770101588c1",
@@ -27565,14 +27568,27 @@
       "back": "It is shown per download and for the whole."
     },
     "notes.v1_1_0.usage-marks": {
-      "hash": "75e57e437946e5eb",
-      "meaning": "e5be4a6ead6d8569",
+      "hash": "5d2a3c3afae39859",
+      "meaning": "cb88272bde9e9d6b",
       "terms": {
         "usage reports": "사용 현황 보고",
         "Settings": "설정"
       },
       "review": "ok",
-      "back": "Anonymous usage reports can now also include which features and settings you use, and only the names of the features and settings are sent. All reports can be turned off in \"Settings\"."
+      "back": "Anonymous usage reports can now also include which features you use and which settings you change, and for features and settings only the names are sent. All reports can be turned off in \"Settings\"."
+    },
+    "notes.v1_1_0.subtitle-languages": {
+      "hash": "2250e606a26e4d0a",
+      "meaning": "7de6445c3c5cd841",
+      "terms": {
+        "download": "다운로드",
+        "video": "동영상",
+        "subtitles": "자막",
+        "language": "언어"
+      },
+      "review": "ok",
+      "back": "If you have selected subtitle languages, those subtitles are now also downloaded as separate files in the same place as the video, and this applies to downloads already waiting too. If you don't want this, set “Subtitles” to “Off”.",
+      "polished": true
     }
   },
   "models": {

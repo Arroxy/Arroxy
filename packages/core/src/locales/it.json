@@ -36,7 +36,7 @@
       "aurora_lead": "Torna Aurora.",
       "aurora": "Aurora boreale in modalità scura, un mare assolato in modalità chiara. E qualsiasi tema può avere l'effetto vetro.",
       "calm-choices_lead": "Opzioni più ordinate.",
-      "calm-choices": "Le poche che cambi spesso vengono prima. La ricerca trova le altre, anche con un errore di battitura.",
+      "calm-choices": "Le poche che cambi spesso vengono prima, e puoi fissare anche quelle che vuoi tu. La ricerca trova le altre, anche con un errore di battitura.",
       "compact-add_lead": "Aggiungere link occupa meno spazio.",
       "compact-add": "Se sono più di uno, si aprono accanto ai tuoi download.",
       "done-sort_lead": "Ordina i download completati.",
@@ -45,14 +45,15 @@
       "file-name": "In “Scegli prima” c'è il campo “Nome file”.",
       "fixes": "Decine di correzioni. Tra queste: i link di Wikimedia Commons non bloccano più Arroxy, l'app si apre di nuovo se installata con AM o AppMan e su Windows “Apri” funziona con i nomi che contengono emoji o lettere di altri alfabeti.",
       "podcasts_lead": "Podcast da YouTube.",
-      "podcasts": "Si scaricano come audio, ogni programma nella propria cartella.",
+      "podcasts": "Dalla pagina di un podcast su YouTube Music, o dalla scheda Podcast di un canale, ogni podcast viene scaricato in una cartella tutta sua. Se vuoi solo il suono, scegli “Solo audio”.",
       "report-this_lead": "Segnala un download andato male.",
       "report-this": "“Segnala questo problema” apre il modulo, dove quel download è già indicato.",
+      "subtitle-languages": "Se avevi scelto delle lingue per i sottotitoli, ora vengono scaricati anche quei sottotitoli, come file separati accanto al video. Vale anche per i download già in coda. Se non li vuoi, imposta “Sottotitoli” su “Disattivato”.",
       "themes_lead": "Temi chiari e scuri.",
       "themes": "Scegline uno per il giorno e uno per la notte, con il colore d'accento, il contrasto, il carattere e la dimensione del testo che preferisci.",
       "time-left_lead": "Guarda quanto tempo manca.",
       "time-left": "Per ogni download e per tutti insieme.",
-      "usage-marks": "I report di utilizzo anonimi ora possono indicare quali funzioni e impostazioni usi, riportandone solo il nome. Puoi disattivare tutti i report in Impostazioni."
+      "usage-marks": "I report di utilizzo anonimi ora possono indicare quali funzioni usi e quali impostazioni cambi, riportandone solo il nome. Puoi disattivare tutti i report in Impostazioni."
     }
   }
 }

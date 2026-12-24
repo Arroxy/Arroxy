@@ -29605,10 +29605,10 @@
       "back": "Fresher, cleaner options."
     },
     "notes.v1_1_0.calm-choices": {
-      "hash": "cc223285fe023947",
-      "meaning": "a625abc91a5bf599",
+      "hash": "1c790fcff7b14c84",
+      "meaning": "c46fc6259a0f677b",
       "review": "ok",
-      "back": "The few items you often change come at the very front. The rest can be found by search; typos don't matter."
+      "back": "The few items you often change are placed at the very front, and you can also pick some options yourself and pin them there together. The rest can be found by searching, and typos don't matter."
     },
     "notes.v1_1_0.compact-add_lead": {
       "hash": "1265460691a1eb3f",
@@ -29672,15 +29672,18 @@
       "back": "Podcast shows on YouTube."
     },
     "notes.v1_1_0.podcasts": {
-      "hash": "ec946ff209edc008",
-      "meaning": "03cac50aba36426b",
+      "hash": "a6c594831332c18d",
+      "meaning": "8f65a0be60ac6238",
       "terms": {
         "download": "下載",
+        "channel": "頻道",
+        "sound": "音訊",
         "folder": "資料夾",
+        "tab": "分頁",
         "audio": "音訊"
       },
       "review": "ok",
-      "back": "Downloaded in audio format, each show has its own folder."
+      "back": "When downloading from a Podcast page on YouTube Music, or a channel's “Podcast” tab, each show has its own folder. If you only want the sound, choose “Audio only”."
     },
     "notes.v1_1_0.report-this_lead": {
       "hash": "71d5b770101588c1",
@@ -29728,14 +29731,28 @@
       "back": "The time left for each download, and the total time left for all downloads."
     },
     "notes.v1_1_0.usage-marks": {
-      "hash": "75e57e437946e5eb",
-      "meaning": "e5be4a6ead6d8569",
+      "hash": "5d2a3c3afae39859",
+      "meaning": "cb88272bde9e9d6b",
       "terms": {
         "usage reports": "使用情況報告",
         "Settings": "設定"
       },
       "review": "ok",
-      "back": "Anonymous usage reports can now include which features and settings you used, but only the names. You can turn off all reports in \"Settings\"."
+      "back": "Anonymous usage reports can now state which features you used and which settings you changed, but will list only the names. You can turn off all reports in “Settings”.",
+      "polished": true
+    },
+    "notes.v1_1_0.subtitle-languages": {
+      "hash": "2250e606a26e4d0a",
+      "meaning": "7de6445c3c5cd841",
+      "terms": {
+        "download": "下載",
+        "video": "影片",
+        "subtitles": "字幕",
+        "language": "語言"
+      },
+      "review": "ok",
+      "back": "If you chose subtitle languages before, those subtitles will now download too, placed beside the video as separate files, and the same goes for downloads already in line. If you don't want them, just set “Subtitles” to “Off”.",
+      "polished": true
     }
   },
   "models": {
