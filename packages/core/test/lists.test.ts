@@ -4866,6 +4866,37 @@ it.effect(
     }),
 );
 
+// Bug: a video pasted with its podcast's playlist, taken alone, stayed typed
+// as podcasts, so it was saved as sound only, among them.
+it.effect(
+  "a link naming a video and its list is typed as the one it leads to, each time it is switched to the other",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { key, ids } = yield* pasted(h, ["http://fixture.test/item/x?list=L"], {
+        itemOrList: "list",
+      });
+      const id = ids[0]!;
+      const head = header("L", { total: 3, kind: "channel" });
+      const asList = Effect.gen(function* () {
+        const c = yield* h.probeOf(id);
+        yield* walk(c, "L", head, [titled(1, 3)]);
+        yield* c.end(listed("L", head));
+        yield* openQuestion(h, id);
+      });
+      const type = Effect.map(h.record(id), (r) => r!["resolved"]["libraryType"]["value"]);
+      yield* asList;
+      expect(yield* type).toBe("channels");
+      yield* runBatch(h, yield* addActionOf(h, key, "choose_item"));
+      yield* (yield* h.probeOf(id)).end(itemProbed("x"));
+      yield* h.until(id, (x) => x["state"]["wait"]?.["_tag"] === "looked_up");
+      expect(yield* type).toBe("general");
+      yield* runBatch(h, yield* addActionOf(h, key, "choose_list"));
+      yield* asList;
+      expect(yield* type).toBe("channels");
+    }),
+);
+
 it.effect(
   "a pasted list still listing its first page, given Add without starting, goes on listing through that pause and names its list, the entries it adds held by it; one its own pause holds, though switched to its video before, stays held",
   () =>

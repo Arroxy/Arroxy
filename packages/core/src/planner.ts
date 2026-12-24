@@ -123,7 +123,8 @@ export interface Known {
   readonly language?: string; // the add's resolved language, BCP 47, for `soundTracks: auto`
   readonly siteType?: string; // the library type the site rules give the link (`recognize`)
   // The library type picked before for this top-level task, which Tasks
-  // stores and which beats a fresh pick, so a restart never changes it.
+  // stores and which beats a fresh pick, so a restart changes it only where
+  // the link then leads to the other of its video and its list.
   readonly picked?: string;
   // The item's key, which names read as `{site}` and `{id}`, the id as
   // `named` when its site shows it otherwise (Sites' `namedId`).

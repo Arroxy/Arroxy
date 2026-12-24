@@ -6296,7 +6296,8 @@ export const makeTasks = (
         if (t === undefined) return;
         if (e._tag === "done") {
           // The library type's Automatic pick is stored once per top-level
-          // task, even when a set type beats it, and kept through restarts.
+          // task, even when a set type beats it, and kept through restarts
+          // (`typeKept`).
           const a = yield* addRow(t.add_key);
           if (a === undefined) return;
           // The task for a list's own parts is an item's task whatever its
@@ -10538,6 +10539,19 @@ export const makeTasks = (
         SELECT DISTINCT path FROM tasks_files WHERE task = ${id} AND step = 'fetch'`)
         yield* Effect.ignore(files.remove(path.join(at.path, r.path)));
     });
+  // Whether the library type picked for a task still stands as it restarts
+  // at `pin`: one picked for a list is none for the video a link naming
+  // both leads to as its choices are now, nor the other way.  A Mix that
+  // turned out to be its video was taken as a list (`probeTook`).
+  const typeKept = (t: TaskFacts, pin: number) =>
+    Effect.gen(function* () {
+      const r = sites().rules.recognize(inputUrl(t));
+      if (r._tag !== "link" || r.names !== "both") return true;
+      const a = yield* addRow(t.add_key);
+      if (a === undefined) return true;
+      const list = isListTask(t) || (yield* probeTook(t)) === true;
+      return probed(t) && list === takesList((yield* planOf({ ...t, pin }, a)).choices, "both");
+    });
   // A restart (ARCHITECTURE.md, Tasks, "A restart is a fresh attempt
   // epoch", and "The folder is fixed at `begin`"), at the current versions,
   // Library's `begin` answering for what the task already delivered.  Retry
@@ -10545,7 +10559,8 @@ export const makeTasks = (
   // after `short_output`: one of them may have broken off where nothing says
   // which, and carried it would fail each Retry the same way.  Start over
   // (`fresh`) stops the task and discards them, so the new epoch takes what
-  // its choices give now.  The stored library type pick stays.  Download
+  // its choices give now.  The stored library type pick stays, unless the
+  // link now leads to the other of its item and its list (`typeKept`).  Download
   // again (`again`) makes what the task made before another copy, which
   // `begin` no longer has as the task's own.  It answers whether it began
   // the next epoch.  It doesn't when the task is gone, or when the task is
@@ -10605,6 +10620,7 @@ export const makeTasks = (
         UPDATE tasks_tasks SET epoch = epoch + 1, ended = NULL, end_state = NULL, started = NULL,
           failure_code = NULL, failure_params = NULL, offer = NULL, fetch_data = NULL,
           pin = ${pin}, started_values = ${started},
+          library_type = ${(yield* typeKept(t, pin)) ? t.library_type : null},
           rework = CASE WHEN ${remakesWhere()} THEN rework END,
           own_from = ${again ? t.epoch + 1 : t.own_from}, revision = revision + 1
         WHERE id = ${id} AND NOT (${remakesWhere()} AND EXISTS (
