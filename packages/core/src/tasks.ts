@@ -13701,6 +13701,15 @@ export const makeTasks = (
       };
     });
 
+  // What a record's one-line message says of a task with neither a wait nor
+  // a failure to say it: a queued one is then being looked up.
+  const stateWords: Readonly<Record<Exclude<TaskState, "failed">, string>> = {
+    queued: "Looking up the link",
+    active: "In progress",
+    done: "Done",
+    cancelled: "Cancelled",
+  };
+
   // As the client catalog words `wait.paused`.
   const pausedMessage: Readonly<Record<PausedBy, string>> = {
     task: "Paused",
@@ -14613,6 +14622,14 @@ export const makeTasks = (
               },
             };
       const name = taskNameOf(summary, t);
+      // A done list's own downloads may still go on.
+      const said =
+        state === "failed"
+          ? `Failed: ${failure?.message}`
+          : (wait?.message ??
+            (state === "done" && under.length > 0
+              ? "Done, its downloads still going"
+              : stateWords[state]));
       const walk = ns.some((n) => n.code === "kept_first") ? yield* walkContext(t.id) : undefined;
       const mine = (yield* ownLayerOf(t, a)).layer;
       const taskFacts = factsOf(t, a, q, {
@@ -14625,7 +14642,7 @@ export const makeTasks = (
         _tag: "task",
         ref: { _tag: "task", id: t.id },
         revision: String(t.revision),
-        message: `${name === "" ? "A task" : name}: ${state}`,
+        message: `${name === "" ? "A task" : name}: ${said}`,
         name,
         notices: yield* Effect.forEach(ns, (n) =>
           Effect.gen(function* () {
