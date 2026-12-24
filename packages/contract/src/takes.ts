@@ -32,6 +32,7 @@ export const takes = {
   positive_milliseconds: e("a positive number of milliseconds"),
   milliseconds: e("milliseconds, not negative"),
   bytes: e("bytes, not negative"),
+  bytes_per_second: e("bytes per second, above 0"),
   count_one_or_more: e("a count of one or more"),
   count: e("a count, not negative"),
   sequence_number: e("a version sequence number, not negative"),

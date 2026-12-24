@@ -329,6 +329,12 @@ export const online = (view: SchemaView, argv: ReadonlyArray<string>) => {
     Effect.provideService(Headline, headline),
     Effect.provideService(ChangedLines, (r, changed, w) => changedLines(view, r, changed, w)),
     Effect.updateService(Core, forText),
+    // A size typed anywhere in a call goes as bytes, a raw call's and an
+    // action's slot included.
+    Effect.updateService(Core, (c) => ({
+      ...c,
+      call: (method, payload) => c.call(method, view.typedBytes(method, payload)),
+    })),
     Effect.provide(CliOutput.layerPresenter(presenterFor(argv))),
     Effect.provide(cliConfig),
   );

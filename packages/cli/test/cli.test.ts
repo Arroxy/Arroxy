@@ -1042,6 +1042,22 @@ it("sets a site's own key from stdin, never from the command line, and prints no
   expect(none.calls.filter((c) => c.method === "edit")).toEqual([]);
 });
 
+it("sends a speed limit typed as 5M as 5000000 bytes per second, by its command and in a raw call", async () => {
+  const ref = { _tag: "setting", key: "speed_limit" };
+  const reply = (m: string) =>
+    m === "get"
+      ? unsetSetting("speed_limit")
+      : { dryRun: false, notices: [], results: [refReport(ref, "changed")] };
+  const batch = (value: unknown) => [{ ref, patch: { value } }];
+  for (const args of [
+    ["setting", "set", "speed_limit", "--value", "5M"],
+    ["call", "edit", JSON.stringify({ batch: batch("5M") })],
+  ]) {
+    const sent = (await run(args, reply)).calls.find((c) => c.method === "edit");
+    expect(sent?.payload, args.join(" ")).toMatchObject({ batch: batch(5_000_000) });
+  }
+});
+
 it("a raw call's payload saved with a byte order mark is read, and an empty one or one nested too deep to say where it breaks is refused saying so, sending nothing", async () => {
   const ref = '{"ref":{"_tag":"task","id":"7"}}';
   const bom = await run(["call", "get", `\uFEFF${ref}`], () => ({ _tag: "task" }));

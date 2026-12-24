@@ -10,6 +10,8 @@
 // agent sends back has the wrapping taken off (`unwrap`), so a call or a
 // ref read from a wrapped answer reaches the core as the core wrote it.
 
+import { type SchemaReader, schemaReader } from "@arroxy/client/schemaReader";
+import { typedBytes } from "@arroxy/client/typedBytes";
 import { chosen } from "@arroxy/contract/codec";
 import { served } from "@arroxy/contract/served";
 
@@ -21,114 +23,15 @@ const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !
 let doc: Obj | undefined;
 const schema = (): Obj => (doc ??= served().jsonSchema as Obj);
 
-// Keywords that only describe a schema, never shape its value.
-const describing = new Set(["description", "title", "examples", "default"]);
-const describes = (n: Node) => Object.keys(n).every((k) => describing.has(k));
-
-// The schema a node stands for: a `$ref`'s definition, and a field's schema
-// that is one schema beside its description (`allOf: [schema,
-// {description}]`, as a described field naming a definition is served)
-// that one schema, so its structure is walked as the definition's own.
-const resolve = (node: Node): Node => {
-  for (let n = node; ;) {
-    const ref = n["$ref"];
-    if (typeof ref === "string") {
-      n = (schema()["$defs"] as Obj)[ref.replace("#/$defs/", "")] as Node;
-      continue;
-    }
-    const all = n["allOf"];
-    const shaping = Array.isArray(all)
-      ? (all as ReadonlyArray<Node>).filter((a) => !describes(a))
-      : [];
-    if (shaping.length !== 1 || !Object.keys(n).every((k) => k === "allOf" || describing.has(k)))
-      return n;
-    n = shaping[0]!;
-  }
-};
+let read: SchemaReader | undefined;
+const reader = () => (read ??= schemaReader(schema(), { prefers: marked }));
+const resolve = (n: Node): Node => reader().resolve(n);
+const member = (members: ReadonlyArray<Node>, v: unknown) => reader().member(members, v);
 
 const marked = (n: Node): boolean =>
   n["x-site-text"] === true ||
   (Array.isArray(n["allOf"]) &&
     (n["allOf"] as ReadonlyArray<Node>).some((a) => marked(resolve(a))));
-
-const typeOf = (v: unknown): string =>
-  v === null
-    ? "null"
-    : Array.isArray(v)
-      ? "array"
-      : typeof v === "number"
-        ? Number.isInteger(v)
-          ? "integer"
-          : "number"
-        : typeof v;
-
-const takes = (n: Node, t: string): boolean => {
-  const type = n["type"];
-  if (type === undefined) return true;
-  const types = Array.isArray(type) ? type : [type];
-  return types.includes(t) || (t === "integer" && types.includes("number"));
-};
-
-// The constants a member names its values by, such as `_tag` and `code`.
-const discriminators = (n: Node): ReadonlyArray<readonly [string, ReadonlyArray<unknown>]> =>
-  Object.entries((n["properties"] as Obj | undefined) ?? {}).flatMap(([k, p]) => {
-    const r = resolve(p as Node);
-    const held =
-      r["const"] !== undefined ? [r["const"]] : (r["enum"] as ReadonlyArray<unknown> | undefined);
-    return held === undefined ? [] : [[k, held] as const];
-  });
-
-// The member of a union the value is: of the members it fits (else of all),
-// those whose every constant
-// the value holds (its `_tag`, its `code`), the one naming the most of them,
-// then the one whose required fields it has and which knows most of its
-// keys; for a string, the member whose constant or enum holds it, else a
-// marked one.  None when no member takes it, as a newer core's code.
-// Whether `v` is a value of `node`, looked at `depth` levels down: its
-// type, constants and required fields, and no key a closed object lacks.
-const fits = (node: Node, v: unknown, depth: number): boolean => {
-  const n = resolve(node);
-  const union = (n["anyOf"] ?? n["oneOf"]) as ReadonlyArray<Node> | undefined;
-  if (union !== undefined) return union.some((m) => fits(m, v, depth));
-  if (!takes(n, typeOf(v))) return false;
-  if (n["const"] !== undefined && n["const"] !== v) return false;
-  if (Array.isArray(n["enum"]) && !n["enum"].includes(v)) return false;
-  if (!isObj(v) || depth === 0) return true;
-  const props = (n["properties"] as Obj | undefined) ?? {};
-  if (((n["required"] as ReadonlyArray<string> | undefined) ?? []).some((k) => !(k in v)))
-    return false;
-  if (n["additionalProperties"] === false && Object.keys(v).some((k) => !(k in props)))
-    return false;
-  return Object.entries(v).every(([k, x]) => !(k in props) || fits(props[k] as Node, x, depth - 1));
-};
-
-const member = (members: ReadonlyArray<Node>, v: unknown): Node | undefined => {
-  const typed = members.map(resolve).filter((n) => takes(n, typeOf(v)));
-  if (isObj(v)) {
-    // Members told apart only below the top, as an edit's items by their ref, by how they fit.
-    const fitting = typed.filter((n) => fits(n, v, 3));
-    const ns = fitting.length > 0 ? fitting : typed;
-    const scored = ns.flatMap((n) => {
-      const ds = discriminators(n);
-      if (ds.some(([k, held]) => k in v && !held.includes(v[k]))) return [];
-      const named = ds.filter(([k]) => k in v).length;
-      const required = ((n["required"] as ReadonlyArray<string> | undefined) ?? []).every(
-        (k) => k in v,
-      );
-      if (!required && named === 0) return [];
-      const known = Object.keys(v).filter((k) => k in ((n["properties"] as Obj) ?? {})).length;
-      return [{ n, score: [named, required ? 1 : 0, known] as const }];
-    });
-    scored.sort(
-      (a, b) => b.score[0] - a.score[0] || b.score[1] - a.score[1] || b.score[2] - a.score[2],
-    );
-    return scored[0]?.n;
-  }
-  const exact = typed.find(
-    (n) => n["const"] === v || (Array.isArray(n["enum"]) && n["enum"].includes(v)),
-  );
-  return exact ?? typed.find(marked) ?? typed[0];
-};
 
 // A value the shipped schema doesn't describe, as a newer core's: every
 // string in it is a site's until known otherwise, but for the names a value
@@ -272,6 +175,9 @@ export const answerOf = (method: string | "refusal"): Node =>
   method === "refusal"
     ? ((schema()["properties"] as Obj)["refusal"] as Node)
     : partOfMethod(method, "answer");
+
+/** A call's payload for `method`, the sizes typed in it read as bytes. */
+export const sizesRead = typedBytes(schema);
 
 /**
  * A plan's payload as an agent would send it again, its site text wrapped

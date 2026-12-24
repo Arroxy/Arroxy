@@ -1,0 +1,1 @@
+In the command line and for agents, a speed or a size can be typed as 5M, 500K or 1.5G.

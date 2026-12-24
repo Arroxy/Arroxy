@@ -2564,7 +2564,7 @@ const recordText = (
         const sets =
           o === undefined
             ? ""
-            : `  ${say("tree.profileSets", { profile: String(o["profile"]), value: w.lengths(c, o["value"]) ?? valueText(o["value"]) })}`;
+            : `  ${say("tree.profileSets", { profile: String(o["profile"]), value: w.measures(c, o["value"]) ?? valueText(o["value"]) })}`;
         const others = setBy
           .filter((y) => y["choice"] === c && y["profile"] !== o?.["profile"])
           .map((y) => String(y["profile"]));
@@ -2572,7 +2572,7 @@ const recordText = (
           others.length === 0
             ? ""
             : `  ${say("tree.othersSet", { count: others.length, profiles: [...others.slice(0, 3), ...(others.length > 3 ? ["…"] : [])].join(", ") })}`;
-        lines.push(`    ${flagName(c)}: ${w.lengths(c, x) ?? valueText(x)}${sets}${theirs}`);
+        lines.push(`    ${flagName(c)}: ${w.measures(c, x) ?? valueText(x)}${sets}${theirs}`);
       }
       for (const to of new Set(handed.map((h) => h["to"]))) {
         lines.push(`  from ${layerWords(to)}:`);
@@ -2581,7 +2581,7 @@ const recordText = (
           if (h === undefined || h["to"] !== to) continue;
           const waits =
             h["waits"] === true ? "  (this download reads its own until Use current versions)" : "";
-          lines.push(`    ${flagName(c)}: ${w.lengths(c, x) ?? valueText(x)}${waits}`);
+          lines.push(`    ${flagName(c)}: ${w.measures(c, x) ?? valueText(x)}${waits}`);
         }
       }
     } else if (r["_tag"] === "setting" && k === "value") {
@@ -2622,7 +2622,7 @@ const recordText = (
       for (const [c, x] of fromIt) {
         const off = (x as Obj)["inactive"] as Coded | undefined;
         lines.push(
-          `    ${flagName(c)}: ${w.lengths(c, (x as Obj)["value"]) ?? valueText((x as Obj)["value"])}${off === undefined ? "" : `  (${w.code("inactive", off)})`}`,
+          `    ${flagName(c)}: ${w.measures(c, (x as Obj)["value"]) ?? valueText((x as Obj)["value"])}${off === undefined ? "" : `  (${w.code("inactive", off)})`}`,
         );
       }
     }
@@ -3096,7 +3096,7 @@ export const changedLines = (
     if (p.length === 2 && field === "choices" && typeof choice === "string") {
       const x = (spec["choices"] as Obj | undefined)?.[choice];
       return [
-        `${flagName(choice)}: ${x === undefined ? say("follow.notSet") : (w.lengths(choice, x) ?? valueText(x))}`,
+        `${flagName(choice)}: ${x === undefined ? say("follow.notSet") : (w.measures(choice, x) ?? valueText(x))}`,
       ];
     }
     if (p.length !== 1 || typeof field !== "string" || !fields.has(field)) return [];

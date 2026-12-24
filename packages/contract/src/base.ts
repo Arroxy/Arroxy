@@ -106,7 +106,16 @@ export const Duration = Schema.Int.check(
 export const Offset = Schema.Int.check(
   Schema.isGreaterThanOrEqualTo(0, takesNote("milliseconds")),
 ).annotate({ identifier: "Offset", description: "milliseconds from the start" });
-export const Bytes = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0, takesNote("bytes")));
+// A size in bytes, none or more.  Named, as `ByteRate` is, so a client can
+// tell such a field from any other number and take it as a person types a
+// size, such as 5M (`client`, bytes.ts).
+export const Bytes = Schema.Int.check(
+  Schema.isGreaterThanOrEqualTo(0, takesNote("bytes")),
+).annotate({ identifier: "Bytes", description: "bytes" });
+// A speed in bytes per second, more than none: a speed limit.
+export const ByteRate = Schema.Int.check(
+  Schema.isGreaterThan(0, takesNote("bytes_per_second")),
+).annotate({ identifier: "ByteRate", description: "bytes per second" });
 // How many of something a user asks for: one or more.
 export const Count = Schema.Int.check(Schema.isGreaterThan(0, takesNote("count_one_or_more")));
 // A point in the one sequence that numbers every version of every profile

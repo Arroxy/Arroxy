@@ -2325,6 +2325,7 @@
     "positive_milliseconds": "a positive number of milliseconds",
     "milliseconds": "milliseconds, not negative",
     "bytes": "bytes, not negative",
+    "bytes_per_second": "bytes per second, above 0",
     "count_one_or_more": "a count of one or more",
     "count": "a count, not negative",
     "sequence_number": "a version sequence number, not negative",

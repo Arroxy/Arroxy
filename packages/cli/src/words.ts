@@ -34,7 +34,7 @@ import {
   skipText,
   noticeWhy,
 } from "@arroxy/client/text";
-import { formatBytes } from "@arroxy/client/bytes";
+import { formatBytes, formatSpeed } from "@arroxy/client/bytes";
 import { fileFacts, type FileTask } from "@arroxy/client/file";
 import {
   formatDateTime,
@@ -116,10 +116,11 @@ export type Wording = {
   readonly format: (detail: Obj, message: string) => string;
   /**
    * A choice's value whose numbers are places in the media (the contract's
-   * `Offset`), each as a time such as 1:30, its parts by name
-   * (`from 1:30; to 2:00`), as its flags take them; undefined for any other.
+   * `Offset`) or sizes (its `Bytes`), its parts by name: a time as its flag
+   * takes it (`from 1:30; to 2:00`), a size with its bytes beside it
+   * (`min 1.5 GB (1500000000)`); undefined for any other.
    */
-  readonly lengths: (choice: string, value: unknown) => string | undefined;
+  readonly measures: (choice: string, value: unknown) => string | undefined;
   /** What the file a task's link leads straight to is (`fileFacts`), in one line; none for any other download. */
   readonly file: (task: Obj) => string | undefined;
   /** The core's sites and tools, catalog first. */
@@ -264,16 +265,34 @@ export const wordingOf = (names: Names, choices: ReadonlyArray<Field> = []): Wor
         .filter((x) => x !== undefined)
         .join(" ");
     },
-    lengths: (choice, value) => {
+    measures: (choice, value) => {
       const f = choices.find((c) => c.key === choice);
       if (f === undefined) return undefined;
-      if (f.length === true) return typeof value === "number" ? lengthText(value) : undefined;
+      const measured = (of: Field | undefined, v: unknown) =>
+        typeof v !== "number"
+          ? undefined
+          : of?.length === true
+            ? lengthText(v)
+            : of?.bytes === "size"
+              ? `${formatBytes(language(), v)} (${v})`
+              : of?.bytes === "rate"
+                ? `${formatSpeed(language(), v)} (${v})`
+                : undefined;
+      const whole = measured(f, value);
+      if (whole !== undefined) return whole;
       if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
-      const entries = Object.entries(value as Obj);
-      const timed = (k: string, v: unknown) =>
-        typeof v === "number" && f.parts?.some((p) => p.key === k && p.length === true) === true;
-      return entries.length > 0 && entries.every(([k, v]) => timed(k, v))
-        ? entries.map(([k, v]) => `${k} ${lengthText(v as number)}`).join("; ")
+      const said = Object.entries(value as Obj).map(
+        ([k, v]) =>
+          [
+            k,
+            measured(
+              f.parts?.find((p) => p.key === k),
+              v,
+            ),
+          ] as const,
+      );
+      return said.length > 0 && said.every(([, v]) => v !== undefined)
+        ? said.map(([k, v]) => `${k} ${v}`).join("; ")
         : undefined;
     },
     get name() {

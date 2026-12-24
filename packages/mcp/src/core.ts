@@ -14,7 +14,7 @@ import { catalogs } from "@arroxy/client/catalogs";
 import { ConnectError, connectFailureText, Refused, type Session } from "@arroxy/client/session";
 import { translator } from "@arroxy/client/text";
 import { thisInstall } from "@arroxy/os/installKind";
-import { answerOf, wrap } from "./untrusted.ts";
+import { answerOf, sizesRead, wrap } from "./untrusted.ts";
 
 /** The client catalog's English, which an agent reads. */
 export const english = translator("en", catalogs);
@@ -186,7 +186,7 @@ export const makeCore = (folder: string, start: Start | undefined, replaces = fa
         throw e instanceof ConnectError ? failed(e, canStart, replaces) : e;
       }
       try {
-        return await settle(o.session.call(method, payload), signal);
+        return await settle(o.session.call(method, sizesRead(method, payload)), signal);
       } catch (e) {
         // The core's refusal, its site text marked as data (`untrusted.ts`).
         if (e instanceof Refused) throw new CallFailed(wrap(e.refusal, answerOf("refusal")) as Obj);

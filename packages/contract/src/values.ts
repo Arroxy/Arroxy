@@ -7,6 +7,7 @@
 import { Schema, SchemaIssue } from "effect";
 import { takesNote, type Why, why as whyOf } from "./takes.ts";
 import {
+  ByteRate,
   Bytes,
   Count,
   Day,
@@ -1219,7 +1220,7 @@ export const settingFields = {
   // Bytes per second for downloads together, each taking an equal share per
   // network slot; link lookups and a download's thumbnail and subtitles
   // don't count.
-  speed_limit: Count,
+  speed_limit: ByteRate,
   route: Route, // for every site and Host's own downloads
   gentle: Gentle,
   sign_in_mode: GlobalSignInMode, // each site's sign-in spec may pick its own

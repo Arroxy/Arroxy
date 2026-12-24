@@ -21,6 +21,7 @@ import type { NotKilled } from "./bridge.ts";
 import type { Catalog } from "./catalogCheck.ts";
 import { SchemaAST } from "effect";
 import { IntlMessageFormat } from "intl-messageformat";
+import { formatSpeed } from "./bytes.ts";
 import en from "./locales/en.json" with { type: "json" };
 import { type Namer, languageWords, namedParams, namer, noNames, siteInMessage } from "./names.ts";
 
@@ -856,12 +857,7 @@ export const settingValueText = (
       url: typeof route.url === "string" ? route.url : "",
       defaultValue: route._tag,
     });
-  if (key === "speed_limit" && typeof value === "number")
-    return new Intl.NumberFormat(lang, {
-      style: "unit",
-      unit: "megabyte-per-second",
-      maximumFractionDigits: 3,
-    }).format(value / 1_000_000);
+  if (key === "speed_limit" && typeof value === "number") return formatSpeed(lang, value);
   return undefined;
 };
 

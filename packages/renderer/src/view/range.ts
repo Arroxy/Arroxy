@@ -2,6 +2,7 @@
 // ends are which, and each end as a person types and reads it, in its unit.
 // Whether the core takes a range (its low end at most its high one) is the
 // core's to say.
+import { bytesOf } from "@arroxy/client/bytes";
 import { lengthText, lengthTyped } from "@arroxy/client/length";
 import type { Key } from "@arroxy/client/choices";
 
@@ -58,14 +59,10 @@ export function endTyped(unit: RangeUnit, text: string): EndTyped {
       return /^\d+$/u.test(bare) ? { ok: true, value: Number(bare) } : { ok: false };
     }
     case "size": {
-      const m = /^(\d+(?:[.,]\d+)?)\s*([a-z]+)$/iu.exec(t);
-      if (!m) return { ok: false };
-      // A unit's letter alone is fine (`500M`), and bytes in words.
-      const u = m[2]!.toLowerCase();
-      const name = u === "bytes" || u === "b" ? "b" : u.length === 1 ? `${u}b` : u;
-      const by = sizeUnits.find(([n]) => n === name);
-      if (!by) return { ok: false };
-      return { ok: true, value: Math.round(number(m[1]!) * by[1]) };
+      // A number alone names no unit.  A file's size is never in bits, so
+      // `500 Mb` is taken as a person means it.
+      const n = /[a-z]$/iu.test(t) ? bytesOf(t.toLowerCase()) : undefined;
+      return n === undefined ? { ok: false } : { ok: true, value: n };
     }
   }
 }

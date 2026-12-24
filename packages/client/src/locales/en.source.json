@@ -7929,6 +7929,10 @@
       "text": "bytes, not negative",
       "note": "What a field takes, said after the word takes in a refusal that lists the field (for example a flag that got a wrong value). A phrase, no capital, no final period; several can be joined as alternatives."
     },
+    "bytes_per_second": {
+      "text": "bytes per second, above 0",
+      "note": "What a field takes, said after the word takes in a refusal that lists the field (for example a flag that got a wrong value). A phrase, no capital, no final period; several can be joined as alternatives."
+    },
     "count_one_or_more": {
       "text": "a count of one or more",
       "note": "What a field takes, said after the word takes in a refusal that lists the field (for example a flag that got a wrong value). A phrase, no capital, no final period; several can be joined as alternatives."

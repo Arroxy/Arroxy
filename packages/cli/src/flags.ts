@@ -7,6 +7,7 @@
 // reached with `--set`, and so is one that differs from such a flag only by
 // case, `-` or `_`, which a user can't tell apart.
 
+import { bytesOf } from "@arroxy/client/bytes";
 import { Option } from "effect";
 import { Flag } from "effect/cli";
 import { lengthTyped } from "@arroxy/client/length";
@@ -69,6 +70,7 @@ const lengthOf = (text: string): unknown => {
   return read.ok && read.value !== undefined ? read.value : text;
 };
 const timeHint = "a time such as 90, 1:30 or 1:02:05";
+const sizeHint = "such as 5M, 500K or 1.5G";
 const timeTyped = (text: string): Option.Option<string> => {
   const read = lengthTyped(text);
   return text === "null" || (read.ok && read.value !== undefined)
@@ -111,6 +113,7 @@ export const valueOf = (f: Field, text: string): unknown => {
   if (f.troubleOf !== undefined) return troubleTyped(f, text);
   if (f.instant === true) return instantOfDay(text, f.key === "before");
   if (f.length === true) return lengthOf(text);
+  if (f.bytes !== undefined) return bytesOf(text) ?? text;
   // The folder choice's text is a person's: a place goes as the core stores it.
   if (f.key === "folder" && f.takes.includes("string")) return folderTyped(text);
   if (f.takes.includes("integer") && /^-?\d+$/.test(text)) return Number(text);
@@ -311,9 +314,11 @@ export const fieldFlags = (
               : "or a date, from the start of that day on this computer"
             : f.length === true
               ? timeHint
-              : f.troubleOf !== undefined
-                ? troubleHint
-                : undefined;
+              : f.bytes !== undefined
+                ? sizeHint
+                : f.troubleOf !== undefined
+                  ? troubleHint
+                  : undefined;
         const description = [
           hint === undefined || f.description === undefined
             ? f.description

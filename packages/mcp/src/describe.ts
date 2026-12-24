@@ -20,7 +20,8 @@ const MANY = 200;
 // of the parts a path reaches.
 const brief = (f: Field): Obj => ({
   key: f.key,
-  takes: f.takes,
+  // The adapter reads a typed size at any byte field (untrusted.ts, `sizesRead`).
+  takes: f.bytes === undefined ? f.takes : [...f.takes, "a size such as 5M or 1.5G"],
   ...(f.list ? { list: true } : {}),
   ...(f.required ? { required: true } : {}),
   ...(f.unsets === true ? { unsets: true } : {}),

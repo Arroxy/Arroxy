@@ -12,6 +12,7 @@
 // `custom{factor}`.
 
 import { type Names, names } from "./names.ts";
+import { byteTypes, type BytesKind, typedBytes } from "./typedBytes.ts";
 
 type Node = { readonly [k: string]: unknown };
 
@@ -34,6 +35,9 @@ export interface Field {
   // Whether it is a place in the media, in milliseconds from its start (the
   // contract's `Offset`), which a person types as a time.
   readonly length?: true;
+  // Whether it is a size or a speed in bytes (the contract's `Bytes`,
+  // `ByteRate`), which a person types as 5M (bytes.ts).
+  readonly bytes?: BytesKind;
   // For a list of the contract's troubles (`Trouble`), which a person types
   // as a code and what it is about: each code's `of`, hold or failure.
   readonly troubleOf?: { readonly [code: string]: string };
@@ -105,6 +109,8 @@ export interface SchemaView {
    * and for a `value`, one per enum that has it, with that enum's name.
    */
   readonly meanings: (code: string) => ReadonlyArray<Meaning>;
+  /** A call's payload for `method`, the sizes a person typed in it read as bytes (`typedBytes`). */
+  readonly typedBytes: (method: string, payload: unknown) => unknown;
   /** The core's sites and tools by their names for people. */
   readonly names: Names;
 }
@@ -170,6 +176,7 @@ export const readSchema = (record: Node): SchemaView => {
     const name = refName(n);
     return name === undefined ? typed(n) : resolve(defs[name] ?? {});
   };
+  const bytesAs = (bytes: BytesKind | undefined) => (bytes === undefined ? {} : { bytes });
   // The simple kinds a node takes, or undefined when it isn't simple.
   const simple = (
     n: Node,
@@ -180,6 +187,7 @@ export const readSchema = (record: Node): SchemaView => {
         unsets?: true;
         instant?: true;
         length?: true;
+        bytes?: BytesKind;
         choice?: true;
       }
     | undefined => {
@@ -199,6 +207,7 @@ export const readSchema = (record: Node): SchemaView => {
         takes: ["integer"],
         words: [],
         ...(refName(n) === "Offset" ? { length: true as const } : {}),
+        ...bytesAs(byteTypes[refName(n) ?? ""]),
       };
     if (r["type"] === "number") return { takes: ["number"], words: [] };
     // A boolean only one value of which is valid, such as `true` alone,
@@ -224,6 +233,7 @@ export const readSchema = (record: Node): SchemaView => {
       ...(parts.some((p) => p!.unsets) ? { unsets: true as const } : {}),
       ...(parts.some((p) => p!.instant) ? { instant: true as const } : {}),
       ...(parts.some((p) => p!.length) ? { length: true as const } : {}),
+      ...bytesAs(parts.find((p) => p!.bytes !== undefined)?.bytes),
       ...(parts.some((p) => p!.choice) ? { choice: true as const } : {}),
     };
   };
@@ -246,9 +256,10 @@ export const readSchema = (record: Node): SchemaView => {
         ? troubleOf(r["items"] as Node)
         : undefined;
     const s = one ?? simple(n);
-    // A place in the media's own words, never its type's unit: a client
-    // takes it as a typed time.
-    const description = describe(n) ?? (s?.length === true ? undefined : describe(r));
+    // A place in the media or a size in its own words, never its type's
+    // unit: a client takes it as a typed time or size.
+    const typed = s?.length === true || s?.bytes === "size";
+    const description = describe(n) ?? (typed ? undefined : describe(r));
     // The object it takes, beside a choice's markers.
     const values = Array.isArray(r["anyOf"])
       ? (r["anyOf"] as ReadonlyArray<Node>).filter((a) => !markers.has(refName(a) ?? ""))
@@ -269,6 +280,7 @@ export const readSchema = (record: Node): SchemaView => {
       ...(s?.unsets === true ? { unsets: true as const } : {}),
       ...(s?.instant === true ? { instant: true as const } : {}),
       ...(s?.length === true ? { length: true as const } : {}),
+      ...bytesAs(s?.bytes),
       ...(s?.choice === true ? { choice: true as const } : {}),
       ...(troubles === undefined ? {} : { list: true, troubleOf: troubles }),
       ...(off ? { off: true as const } : {}),
@@ -424,6 +436,7 @@ export const readSchema = (record: Node): SchemaView => {
   );
   return {
     contract: record["contract"] as number,
+    typedBytes: typedBytes(() => doc),
     types: order.map((type) => ({
       type,
       ...(descriptions.has(type) ? { description: descriptions.get(type)! } : {}),
