@@ -2,7 +2,6 @@
 // a source line or Why this pick? show for it.
 import type { TFunction } from "i18next";
 import { formatBytes } from "@arroxy/client/bytes";
-import { languageWords } from "@arroxy/client/names";
 import { lengthText } from "@arroxy/client/length";
 import { leadWords } from "@arroxy/client/formats";
 import { choiceValueText, codeKey } from "@arroxy/client/text";
@@ -40,11 +39,18 @@ export const bareWords = (x: ValueWords): ValueWords => ({
 });
 
 export const valueText = (x: ValueWords, key: Key, v: unknown): string => {
-  const names = (ls: ReadonlyArray<string>) => {
-    const of = languageWords(x.t, x.lang);
-    return new Intl.ListFormat(x.lang).format(ls.map(of));
-  };
-  if (v === "ask") return x.t("code.choice.ask");
+  // As every client words it; a value the catalog lacks reads as the
+  // contract's message, else as its code, or a tagged value's tag.
+  const shared = () =>
+    choiceValueText(
+      x.t,
+      key,
+      v,
+      choiceOptions[key]?.find((o) => o.value === v)?.message ??
+        String((v as { readonly _tag?: unknown } | null)?._tag ?? v),
+      x.lang,
+    );
+  if (v === "ask" || v === "inherit" || typeof v === "boolean") return shared();
   // A download's none: the choice is off for it, whatever the layers below
   // set; a section off is the whole item.
   if (v === "none" && takesNone(key))
@@ -60,20 +66,7 @@ export const valueText = (x: ValueWords, key: Key, v: unknown): string => {
       },
     );
   }
-  if (v === "inherit") return x.t("code.choice.inherit");
-  if (typeof v === "boolean") return x.t(v ? "code.choice.on" : "code.choice.off");
-  if (key === "quality.height" || key === "quality.frameRate")
-    return v === "any"
-      ? x.t("code.choice.any")
-      : x.t(key === "quality.height" ? "code.choice.height" : "code.choice.fps", {
-          n: v,
-        });
   if (key === "howMany") return v === "all" ? x.t("code.choice.all") : x.number(v as number);
-  if (key === "subtitles.languages") {
-    if (v === "auto") return x.t("code.choice.subtitles.languages.auto");
-    if (!(v as ReadonlyArray<string>).length) return x.t("code.choice.none");
-    return names(v as ReadonlyArray<string>);
-  }
   if (key === "quality.formats") return exactText(x, v as Exact);
   const range = ranges[key];
   if (range && v !== null && typeof v === "object") {
@@ -87,8 +80,6 @@ export const valueText = (x: ValueWords, key: Key, v: unknown): string => {
       max: hi === undefined ? "" : endWords(x, range.unit, hi),
     });
   }
-  if (key === "filter.language" && Array.isArray(v))
-    return v.length ? names(v as ReadonlyArray<string>) : x.t("code.choice.none");
   if (key === "filter.title")
     return ((v as { matches?: ReadonlyArray<string> }).matches ?? []).join(", ");
   if (key === "fileName") return (v as { text?: string }).text ?? "";
@@ -105,35 +96,31 @@ export const valueText = (x: ValueWords, key: Key, v: unknown): string => {
     return [at === undefined ? word : `${word} (\u2066${at}\u2069)`, ...place.under].join(" / ");
   }
   if (typeof v === "string" && isNamesKey(key)) return templateText(x, v);
-  // A tagged value, such as which sound tracks: its tag's words, or the languages it names.
-  if (v !== null && typeof v === "object" && "_tag" in v) {
-    const tagged = v as {
+  if (key === "seedLimit" && v !== null && typeof v === "object") {
+    const limit = v as {
       readonly _tag: string;
-      readonly languages?: ReadonlyArray<string>;
       readonly ratio?: number;
       readonly seeded?: number;
     };
-    if (tagged.languages?.length) return names(tagged.languages);
     // A seeding time of whole days reads in days.
-    if (key === "seedLimit" && tagged.seeded !== undefined && tagged.seeded % day === 0)
-      return x.t("code.choice.seedLimit.days", { days: tagged.seeded / day });
+    if (limit.seeded !== undefined && limit.seeded % day === 0)
+      return x.t("code.choice.seedLimit.days", { days: limit.seeded / day });
     // Its own numbers go into its words: a seed ratio, a seeding time in hours.
-    return x.t(`code.choice.${key}.${tagged._tag}`, {
-      defaultValue: tagged._tag,
-      ratio: tagged.ratio,
-      hours: tagged.seeded === undefined ? undefined : tagged.seeded / 3_600_000,
+    return x.t(`code.choice.seedLimit.${limit._tag}`, {
+      defaultValue: limit._tag,
+      ratio: limit.ratio,
+      hours: limit.seeded === undefined ? undefined : limit.seeded / 3_600_000,
     });
   }
-  // A list of values, such as which segment types: each one's words, or its code.
-  if (Array.isArray(v)) {
+  // A list of values, such as which segment types: each one's words, or its
+  // code; a list of languages is `shared`'s.
+  if (Array.isArray(v) && key !== "subtitles.languages" && key !== "filter.language") {
     if (!v.length) return x.t("code.choice.none");
     return new Intl.ListFormat(x.lang).format(
       v.map((e) => x.t(`code.choice.${key}.${String(e)}`, { defaultValue: String(e) })),
     );
   }
-  // A value the catalog lacks reads as the contract's message, else as its code.
-  const message = choiceOptions[key]?.find((o) => o.value === v)?.message ?? String(v);
-  return choiceValueText(x.t, key, v, message);
+  return shared();
 };
 
 const day = 86_400_000;
