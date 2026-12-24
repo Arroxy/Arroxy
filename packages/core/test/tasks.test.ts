@@ -16368,6 +16368,27 @@ const addLink = (h: Effect.Success<typeof setup>, url: string, folder: string) =
     choices: { folder, "embed.cover": false },
   });
 
+// Bug: a link whose look-up began with no hold to lift could read "In line" in
+// Downloads until it had been looked up: nothing told its watchers it had begun.
+it.effect("a download in line is told to its watchers as its look-up begins", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    h.probeHolds.room = "room";
+    h.probeHolds.inLine = yield* Deferred.make<void>();
+    const { id } = yield* addLink(h, "https://fake.test/one", path.join(h.dir, "out"));
+    yield* Deferred.await(h.probeHolds.inLine);
+    const lookUp = Effect.map(h.record(id), (r) => [r["section"], r["steps"][0]["state"]]);
+    expect(yield* lookUp).toEqual(["inLine", "waiting"]);
+    const from = h.hub.current();
+    yield* h.wake("room");
+    yield* Queue.take(h.probes);
+    // Its turn comes once the start that runs under its lock is over.
+    yield* h.tasks.advance(id);
+    expect(yield* lookUp).toEqual(["inLine", "running"]);
+    expect(yield* h.changesSince(from)).toContain(`task:${id}`);
+  }),
+);
+
 // Bug: the figure said twice a download's size when it needed a merge: the
 // pass's weight was given as bytes.
 it.effect(

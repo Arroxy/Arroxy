@@ -8847,7 +8847,7 @@ export const makeTasks = (
             : undefined;
         const own = found === undefined ? undefined : (yield* library.known(found))?.link;
         const item = own === undefined ? yield* lists.itemOfTask(t.id) : found;
-        return yield* sites().probe(
+        const begun = yield* sites().probe(
           step,
           {
             link: linkStateOf(t).link ?? own ?? inputUrl(t),
@@ -8869,6 +8869,11 @@ export const makeTasks = (
           extra,
           tryAt,
         );
+        // A start that lifts a hold is told as the hold goes (`held`); one
+        // that met none is told here, or its record reads as in line still.
+        if (begun._tag === "started" && dispatcher().lastHold(step) === undefined)
+          yield* hub.publish({ type: "task", key: t.id });
+        return begun;
       }
       const w = yield* workOf(t);
       if (w === undefined || !(yield* nextSteps(t, w)).includes(nameOf(step)))
