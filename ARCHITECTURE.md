@@ -174,6 +174,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Library types ship places, and a Custom… folder the user picks stays the path they picked.
   Old Arroxy's folder inside a place imports as that place (`old-arroxy.ts`, "A folder in one of the computer's places").
   In the Flatpak the core offers only the places its sandbox can write (`host.ts`, "The usual folders a client may offer").
+  Any other folder is taken there only where the sandbox shares it with the computer, told by the mount it is on (`host.ts`, `inSandbox`): one it doesn't share can be written too, in memory, and goes with its files when Arroxy closes.
   Why: a profile or default means the same folder on every computer, and the places a client offers are the core's, not its device's.
 
 ## Questions

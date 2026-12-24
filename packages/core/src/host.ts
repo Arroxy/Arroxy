@@ -251,6 +251,8 @@ export type FolderState =
       readonly code: "pick_folder";
       readonly path: string;
       readonly state: "never_seen" | "invalid";
+      // The Flatpak's sandbox doesn't share it (`HostOptions.sandboxed`).
+      readonly unshared?: true;
     };
 
 // Where removable volumes mount: a missing folder right under one of these
@@ -426,6 +428,10 @@ export interface HostOptions {
   // looks at the mount table every 2 s while one is, or while a fiber waits on
   // `untilMountsChange`.
   readonly waiting?: Effect.Effect<boolean>;
+  // Whether this is Arroxy's Flatpak.  A folder its sandbox doesn't share
+  // with the computer can still be made and written there, in memory, and
+  // goes with all it holds when Arroxy closes, so `folderState` refuses it.
+  readonly sandboxed?: boolean;
   // More folders where drives mount, beside the OS's own, as a test marks one.
   readonly mountParents?: ReadonlyArray<string>;
   // How `watchFolders` watches a folder's tree, Node's by default.
@@ -1745,6 +1751,8 @@ export const makeHost = (
       const located = yield* locate(folder);
       const { abs, existing, here } = located;
       if (yield* goneAt(located)) return heldOffline(folder, at);
+      if (options.sandboxed === true && inSandbox(here))
+        return { ...failed(folder), unshared: true as const };
       if (existing === undefined) return failed(folder, "never_seen");
       if (existing !== abs && mountParents.includes(existing)) return failed(folder, "never_seen");
       const room = yield* quietly(raw.room(existing));
@@ -3147,6 +3155,13 @@ const failed = (folder: string, state: "never_seen" | "invalid" = "invalid"): Fo
   path: folder,
   state,
 });
+
+// Whether a mount is the Flatpak's sandbox's own: its root, on which it
+// makes the folders above those it shares, such as the home, or one in
+// memory, such as its `/tmp`.  Each folder it shares, by its manifest, by a
+// permission a person gave or through the system's folder picker, is a
+// mount of its own there.
+const inSandbox = (m: Mount) => m.point === "/" || m.type === "tmpfs";
 
 // Host's own calls: none when the volume doesn't answer; any other
 // failure is a defect.

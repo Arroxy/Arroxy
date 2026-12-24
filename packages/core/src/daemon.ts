@@ -674,6 +674,7 @@ export const runDaemon = (
         {
           sql,
           settings: yield* settings.host,
+          sandboxed: install.kind === "flatpak",
           ...osMounts,
           // A dev or test core starts no program on the computer that runs it:
           // Open there is judged by the same rules and starts nothing.

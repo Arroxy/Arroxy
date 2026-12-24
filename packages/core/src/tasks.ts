@@ -7099,6 +7099,12 @@ export const makeTasks = (
       const s = yield* env.folderState(at.path, yield* now);
       if (s._tag === "hold" && s.state === "offline")
         return { _tag: "hold", hold: s.hold } as const;
+      // One a version that took such a folder left: its files would be lost.
+      if (s._tag === "failed" && s.unshared === true)
+        return {
+          _tag: "hold",
+          hold: folderOffline(path.dirname(at.path), yield* now),
+        } as const;
       const made = yield* workFolders.withPermits(1)(
         Effect.gen(function* () {
           const owner = yield* sql<{ task: string | null }>`

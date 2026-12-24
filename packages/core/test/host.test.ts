@@ -338,6 +338,60 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
       }).pipe(Effect.scoped),
   );
 
+  // Bug: a download into a folder the Flatpak's sandbox doesn't share ended
+  // as done, its file in the sandbox's memory, gone when Arroxy closed.
+  // The table is a real Flatpak's (flatpak 1.16.6, `/proc/self/mountinfo`,
+  // 2026-12-24), its folders moved under the test's own.
+  it.effect(
+    "in the Flatpak, a folder is taken only where the sandbox shares it with the computer, whether by the app's permissions, one given by hand or the system's folder picker",
+    () =>
+      Effect.gen(function* () {
+        const home = tmp();
+        const under = (...at: ReadonlyArray<string>) => path.join(home, ...at);
+        const at = (point: string, type: string, source: string): Mount => {
+          fs.mkdirSync(point, { recursive: true });
+          return { point, type, source };
+        };
+        const mounts = Effect.succeed([
+          at("/", "tmpfs", "tmpfs"),
+          at(under("tmp"), "tmpfs", "tmpfs"),
+          at(under("run", "flatpak", "doc"), "fuse.portal", "portal"),
+          at(under("Downloads"), "ext4", "/dev/sda2"),
+          at(under("Documents", "Shared"), "ext4", "/dev/sda2"),
+          at(under("media", "Backup"), "exfat", "/dev/sdb1"),
+        ]);
+        fs.mkdirSync(under("run", "user", "1000"), { recursive: true });
+        fs.symlinkSync("../../flatpak/doc", under("run", "user", "1000", "doc"));
+        fs.mkdirSync(under("run", "flatpak", "doc", "df4886d2", "Talks"), { recursive: true });
+        const state = (sandboxed: boolean, folder: string) => {
+          const host = makeHost(() => Effect.void, undefined, {
+            mounts,
+            fsId: () => Effect.succeed(undefined),
+            sandboxed,
+          });
+          return Effect.map(host.ensureFolder(folder, 0), (s) => s._tag);
+        };
+        const shared = [
+          under("Downloads"),
+          under("Downloads", "New"),
+          under("Documents", "Shared", "New"),
+          under("media", "Backup", "New"),
+          under("run", "user", "1000", "doc", "df4886d2", "Talks"),
+        ];
+        const lost = [home, under("Documents"), under("Documents", "New"), under("tmp", "New")];
+        for (const folder of shared)
+          expect([folder, yield* state(true, folder)]).toEqual([folder, "ready"]);
+        for (const folder of lost) {
+          const there = fs.existsSync(folder);
+          expect([folder, yield* state(true, folder)]).toEqual([folder, "failed"]);
+          expect(fs.existsSync(folder)).toBe(there);
+        }
+        // Outside the Flatpak the same table refuses none.
+        for (const folder of [...shared, ...lost])
+          expect([folder, yield* state(false, folder)]).toEqual([folder, "ready"]);
+      }),
+  );
+
   // Bug: a folder on a network share or under an automounter was read with
   // synchronous calls, so a share that stopped answering hung the core.
   // Bug: only a path Host knew to be on a share was watched, so a drive

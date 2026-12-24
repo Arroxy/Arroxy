@@ -45,19 +45,21 @@ const icons: { readonly [place: string]: LucideIcon } = {
 
 // The order Save to lists them in, whatever order the core serves; a place
 // this list lacks follows. Home is the path `~`, which the core user's own
-// computer resolves, so every core has it.
+// computer resolves.
 const order = ["downloads", "music", "videos", "desktop", "documents", "pictures"];
 const home = "~";
 
 /**
  * The places Save to lists, in its order, from those the core serves: its
- * usual ones first, then any other it serves, then Home. Each is a list's
- * name; `placeValue` is the folder value it picks.
+ * usual ones first, then any other it serves, then Home, where the core
+ * serves every usual one. A core that leaves some out, as Arroxy's Flatpak
+ * does, can write only the ones it serves. Each is a list's name;
+ * `placeValue` is the folder value it picks.
  */
 export const folderPlaces = (served: ReadonlyArray<string>): ReadonlyArray<string> => [
   ...order.filter((p) => served.includes(p)),
   ...served.filter((p) => !order.includes(p)),
-  "home",
+  ...(order.every((p) => served.includes(p)) ? ["home"] : []),
 ];
 /** The folder value a place of `folderPlaces` picks: its name, Home's path. */
 export const placeValue = (place: string): string => (place === "home" ? home : place);
