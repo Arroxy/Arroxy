@@ -782,6 +782,7 @@
       "torrents": "Torrentler"
     },
     "loading": "Seçenekler yükleniyor",
+    "unknown": "Arroxy, ayarlamadığınız seçeneklerin hangi değerleri alacağını belirleyemedi; bu yüzden gösterilenler güncel olmayabilir.",
     "askAgain": "Yeniden sor",
     "automatic": "Otomatik",
     "unapplied": "Henüz uygulanmadı: {source}",
@@ -850,7 +851,8 @@
       "subtitles": "Bu değer burada da korunur: korunmazsa altyazılar açılır veya kapanır"
     },
     "asked": {
-      "hint": "Bu indirmenin sorusuna yanıtınız: İndir'i seçtiğinizde gönderilir. Diğer satırlar indirmeyi hemen değiştirir."
+      "hint": "Bu indirmenin sorusuna yanıtınız: İndir'i seçtiğinizde gönderilir. Diğer satırlar indirmeyi hemen değiştirir.",
+      "changed": "Değiştirildi (önerilen: {value})"
     },
     "buttons": {
       "quality": {
@@ -900,6 +902,14 @@
     "keptHide": "Gizle",
     "appliesTo": "İndirme {kinds} olduğunda etkili olur",
     "alsoMore": "ve {count} tane daha",
+    "asks": "{by, select, profile {Profiliniz soruyor} defaults {Varsayılanlarınız soruyor} other {Bu indirme için soruluyor}}",
+    "pinned": "Sabitlenenler",
+    "pinsBack": "Başlangıçta sabitlenenlere dön",
+    "pin": {
+      "name": "{name} seçeneğini sabitle",
+      "add": "En üstte tut",
+      "remove": "En üstten kaldır"
+    },
     "listsOnly": "Yalnızca oynatma listesi veya kanal gibi bir liste için kullanılır",
     "moreFor": "{name} için diğer işlemler",
     "undoThis": "Bu değişikliği geri al",

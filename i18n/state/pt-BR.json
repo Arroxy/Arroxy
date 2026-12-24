@@ -13148,6 +13148,15 @@
       "review": "ok",
       "back": "Glass effect"
     },
+    "setting.pinned_choices": {
+      "hash": "372981873ad43e9d",
+      "meaning": "b2461c7a0a83b57d",
+      "terms": {
+        "choice": "opção"
+      },
+      "review": "ok",
+      "back": "Pinned options"
+    },
     "shell.explore.downloadWith": {
       "hash": "054425321f032ccf",
       "meaning": "864808392105ea12",
@@ -27636,6 +27645,64 @@
       },
       "review": "ok",
       "back": "The “Subtitles” section defines whether they are beside the video, inside it or in both places."
+    },
+    "choices.asks": {
+      "hash": "1a8c93ed239a4ee2",
+      "meaning": "73a2a247be55df77",
+      "terms": {
+        "download": "download",
+        "profile": "perfil"
+      },
+      "review": "ok",
+      "back": "{by, select, profile {Your profile asks} defaults {Your default options ask} other {Question of this download}}",
+      "polished": true
+    },
+    "choices.pinned": {
+      "hash": "bd63845e2d9bc4f0",
+      "meaning": "50b2306a5607fa5f",
+      "review": "ok",
+      "back": "Pinned (options)"
+    },
+    "choices.pinsBack": {
+      "hash": "b3f0d47a43a6616b",
+      "meaning": "8e2103533e729188",
+      "review": "ok",
+      "back": "Go back to the original pinned options"
+    },
+    "choices.pin.name": {
+      "hash": "88f43f399b2d2a44",
+      "meaning": "789edcb43a080721",
+      "review": "ok",
+      "back": "Pin {name} at the top",
+      "polished": true
+    },
+    "choices.pin.add": {
+      "hash": "cb83b0ea1f6d8d8e",
+      "meaning": "eaa2393c6d00ab35",
+      "review": "ok",
+      "back": "Keep at the top"
+    },
+    "choices.pin.remove": {
+      "hash": "6170056477f67e9e",
+      "meaning": "809e9b32078577b4",
+      "review": "ok",
+      "back": "Take off the top"
+    },
+    "choices.asked.changed": {
+      "hash": "db9880e5f446a95c",
+      "meaning": "75fcc9e4b10f6b43",
+      "review": "ok",
+      "back": "Value changed (suggested: {value})",
+      "polished": true
+    },
+    "choices.unknown": {
+      "hash": "6124860c118d4b53",
+      "meaning": "d2b011eabb2c7107",
+      "terms": {
+        "choice": "opção"
+      },
+      "review": "ok",
+      "back": "Arroxy could not determine the values of the options you didn't set, so what they show may be out of date."
     }
   },
   "core": {

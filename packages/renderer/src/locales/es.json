@@ -782,6 +782,7 @@
       "torrents": "Torrents"
     },
     "loading": "Cargando opciones",
+    "unknown": "Arroxy no pudo determinar qué valores tendrán las opciones que no definiste, así que lo que muestran puede estar desactualizado.",
     "askAgain": "Volver a preguntar",
     "automatic": "Automático",
     "unapplied": "Aún no aplicado: {source}",
@@ -850,7 +851,8 @@
       "subtitles": "Este valor también se conserva aquí: sin él, los subtítulos se activarían o se desactivarían"
     },
     "asked": {
-      "hint": "Tu respuesta a la pregunta de esta descarga: se envía cuando eliges Descargar. Las demás filas cambian la descarga al momento."
+      "hint": "Tu respuesta a la pregunta de esta descarga: se envía cuando eliges Descargar. Las demás filas cambian la descarga al momento.",
+      "changed": "Valor cambiado (sugerido: {value})"
     },
     "buttons": {
       "quality": {
@@ -900,6 +902,14 @@
     "keptHide": "Ocultar",
     "appliesTo": "Se aplica cuando la descarga es de tipo {kinds}",
     "alsoMore": "+{count} más",
+    "asks": "{by, select, profile {Tu perfil pregunta} defaults {Tus valores predeterminados preguntan} other {Se pregunta para esta descarga}}",
+    "pinned": "Fijadas",
+    "pinsBack": "Volver a las opciones fijadas originales",
+    "pin": {
+      "name": "Fijar {name} arriba",
+      "add": "Mantener arriba",
+      "remove": "Quitar de arriba"
+    },
     "listsOnly": "Solo se usa para una lista, como una lista de reproducción o un canal",
     "moreFor": "Más acciones para {name}",
     "undoThis": "Deshacer este cambio",

@@ -782,6 +782,7 @@
       "torrents": "種子"
     },
     "loading": "正在載入選項",
+    "unknown": "Arroxy 無法判斷您未設定的選項會採用什麼值，因此顯示的內容可能不是最新的。",
     "askAgain": "重新詢問",
     "automatic": "自動",
     "unapplied": "尚未套用：{source}",
@@ -850,7 +851,8 @@
       "subtitles": "此處也會保留設定：若不保留，字幕就會開啟或關閉"
     },
     "asked": {
-      "hint": "這是您對此下載提問的回答，會在您按下「下載」時送出。其他列會立即變更下載。"
+      "hint": "這是您對此下載提問的回答，會在您按下「下載」時送出。其他列會立即變更下載。",
+      "changed": "已變更（建議值：{value}）"
     },
     "buttons": {
       "quality": {
@@ -900,6 +902,14 @@
     "keptHide": "隱藏",
     "appliesTo": "下載類型為{kinds}時生效",
     "alsoMore": "另有 {count} 項",
+    "asks": "{by, select, profile {您的預設集提問} defaults {您的預設值提問} other {此下載的提問}}",
+    "pinned": "已釘選",
+    "pinsBack": "恢復初始釘選的選項",
+    "pin": {
+      "name": "釘選「{name}」",
+      "add": "保留在頂端",
+      "remove": "從頂端移除"
+    },
     "listsOnly": "僅用於清單，例如播放清單或頻道",
     "moreFor": "{name} 的更多操作",
     "undoThis": "復原此變更",

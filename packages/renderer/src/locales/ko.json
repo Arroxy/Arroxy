@@ -782,6 +782,7 @@
       "torrents": "토렌트"
     },
     "loading": "옵션을 불러오는 중",
+    "unknown": "설정하지 않은 옵션의 실제 값을 Arroxy가 확인할 수 없어, 표시된 내용이 최신이 아닐 수 있습니다.",
     "askAgain": "다시 확인",
     "automatic": "자동",
     "unapplied": "아직 적용되지 않음: {source}",
@@ -850,7 +851,8 @@
       "subtitles": "여기서 설정한 값도 유지합니다. 이 값이 없으면 자막이 켜지거나 꺼집니다"
     },
     "asked": {
-      "hint": "이 다운로드의 질문에 대한 답변입니다. 다운로드를 선택하면 전송됩니다. 다른 행은 다운로드를 즉시 변경합니다."
+      "hint": "이 다운로드의 질문에 대한 답변입니다. 다운로드를 선택하면 전송됩니다. 다른 행은 다운로드를 즉시 변경합니다.",
+      "changed": "변경됨(제안 값: {value})"
     },
     "buttons": {
       "quality": {
@@ -900,6 +902,14 @@
     "keptHide": "숨기기",
     "appliesTo": "다운로드가 {kinds}일 때 적용",
     "alsoMore": "+{count}개 더",
+    "asks": "{by, select, profile {프로필에서 묻는 옵션} defaults {내 기본값에서 묻는 옵션} other {이 다운로드에서 묻는 옵션}}",
+    "pinned": "고정됨",
+    "pinsBack": "기본 고정 옵션으로 되돌리기",
+    "pin": {
+      "name": "{name} 맨 위에 고정",
+      "add": "맨 위에 고정",
+      "remove": "맨 위 고정 해제"
+    },
     "listsOnly": "재생목록이나 채널 같은 목록에만 사용됩니다",
     "moreFor": "{name} 추가 작업",
     "undoThis": "이 변경 실행 취소",

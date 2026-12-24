@@ -1635,6 +1635,7 @@
       "ffmpeg": "Twój własny FFmpeg, uruchamiany zamiast wersji Arroxy"
     },
     "encoders": "Co oznaczają określenia jakości i szybkości konwersji w koderach tego komputera",
+    "pinned_choices": "Przypięte opcje",
     "site_key": {
       "tumblr": "Twój własny klucz Tumblr",
       "tumblrHint": "gallery-dl używa jednego klucza Tumblr wspólnego dla wszystkich użytkowników, a Tumblr przez większość dni przestaje na niego odpowiadać. Z własnym kluczem pobierania z Tumblr nie muszą na to czekać. Uzyskaj go na tumblr.com/oauth/apps."

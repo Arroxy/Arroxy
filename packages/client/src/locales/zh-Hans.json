@@ -1635,6 +1635,7 @@
       "ffmpeg": "你自己的 FFmpeg，运行时替代 Arroxy 自带的版本"
     },
     "encoders": "“转换质量”和“速度”的每个选项在这台电脑的编码器上分别代表什么",
+    "pinned_choices": "已置顶的选项",
     "site_key": {
       "tumblr": "你自己的 Tumblr 密钥",
       "tumblrHint": "gallery-dl 的所有用户共用同一个 Tumblr 密钥，而 Tumblr 在大多数日子里都会停止响应该密钥的请求。使用你自己的密钥，Tumblr 下载就无需等待它恢复响应。请在 tumblr.com/oauth/apps 获取。"

@@ -1635,6 +1635,7 @@
       "ffmpeg": "Seu próprio FFmpeg, usado em vez da cópia do Arroxy"
     },
     "encoders": "O que significa, nos codificadores deste computador, cada termo das opções de qualidade e velocidade da conversão",
+    "pinned_choices": "Opções fixadas",
     "site_key": {
       "tumblr": "Sua própria chave do Tumblr",
       "tumblrHint": "O gallery-dl compartilha uma única chave do Tumblr entre todos que o usam, e na maioria dos dias o Tumblr para de responder a ela. Com uma chave sua, os downloads do Tumblr não ficam esperando a chave compartilhada. Obtenha uma em tumblr.com/oauth/apps."

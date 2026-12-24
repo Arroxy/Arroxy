@@ -782,6 +782,7 @@
       "torrents": "Torrents"
     },
     "loading": "Optionen werden geladen",
+    "unknown": "Arroxy konnte nicht ermitteln, welche Werte sich für Ihre nicht festgelegten Optionen ergeben. Die Anzeige ist daher möglicherweise nicht aktuell.",
     "askAgain": "Erneut fragen",
     "automatic": "Automatisch",
     "unapplied": "Noch nicht angewendet: {source}",
@@ -850,7 +851,8 @@
       "subtitles": "Der Wert bleibt auch hier erhalten: Ohne ihn würden Untertitel ein- oder ausgeschaltet"
     },
     "asked": {
-      "hint": "Ihre Antwort auf die Frage dieses Downloads: Sie wird gesendet, wenn Sie „Herunterladen“ wählen. Andere Zeilen ändern den Download sofort."
+      "hint": "Ihre Antwort auf die Frage dieses Downloads: Sie wird gesendet, wenn Sie „Herunterladen“ wählen. Andere Zeilen ändern den Download sofort.",
+      "changed": "Geändert (Vorschlag: {value})"
     },
     "buttons": {
       "quality": {
@@ -900,6 +902,14 @@
     "keptHide": "Ausblenden",
     "appliesTo": "Gilt für Downloads dieser Art: {kinds}",
     "alsoMore": "+{count} weitere",
+    "asks": "{by, select, profile {Frage aus Ihrem Profil} defaults {Frage aus Ihren Standardwerten} other {Frage zu diesem Download}}",
+    "pinned": "Angepinnt",
+    "pinsBack": "Ursprüngliche Pins wiederherstellen",
+    "pin": {
+      "name": "{name} anpinnen",
+      "add": "Immer oben anzeigen",
+      "remove": "Nicht mehr oben anzeigen"
+    },
     "listsOnly": "Wird nur bei einer Liste verwendet, etwa einer Playlist oder einem Kanal",
     "moreFor": "Mehr zu {name}",
     "undoThis": "Diese Änderung rückgängig machen",

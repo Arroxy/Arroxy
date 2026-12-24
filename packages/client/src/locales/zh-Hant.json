@@ -1635,6 +1635,7 @@
       "ffmpeg": "以您自己的 FFmpeg 取代 Arroxy 內建版本"
     },
     "encoders": "「轉換品質」和「轉換速度」的各個選項在這部電腦的編碼器上代表的數值",
+    "pinned_choices": "已釘選的選項",
     "site_key": {
       "tumblr": "您自己的 Tumblr 金鑰",
       "tumblrHint": "gallery-dl 讓所有使用者共用同一組 Tumblr 金鑰，而 Tumblr 大多數日子都會停止回應使用這組共用金鑰的要求。使用您自己的金鑰，Tumblr 下載就不必等候。請至 tumblr.com/oauth/apps 取得。"

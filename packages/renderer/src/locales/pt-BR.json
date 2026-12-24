@@ -782,6 +782,7 @@
       "torrents": "Torrents"
     },
     "loading": "Carregando opções",
+    "unknown": "O Arroxy não conseguiu determinar os valores das opções que você não definiu, então o que elas mostram pode estar desatualizado.",
     "askAgain": "Perguntar de novo",
     "automatic": "Automático",
     "unapplied": "Ainda não aplicado: {source}",
@@ -850,7 +851,8 @@
       "subtitles": "Continua definido aqui também: sem este valor, as legendas seriam ativadas ou desativadas"
     },
     "asked": {
-      "hint": "Sua resposta à pergunta deste download: ela é enviada quando você escolhe Baixar. As outras linhas mudam o download na hora."
+      "hint": "Sua resposta à pergunta deste download: ela é enviada quando você escolhe Baixar. As outras linhas mudam o download na hora.",
+      "changed": "Valor alterado (sugerido: {value})"
     },
     "buttons": {
       "quality": {
@@ -900,6 +902,14 @@
     "keptHide": "Ocultar",
     "appliesTo": "Vale para downloads do tipo {kinds}",
     "alsoMore": "mais {count}",
+    "asks": "{by, select, profile {Seu perfil pergunta} defaults {Suas opções padrão perguntam} other {Pergunta deste download}}",
+    "pinned": "Fixadas",
+    "pinsBack": "Voltar às opções fixadas originais",
+    "pin": {
+      "name": "Fixar {name} no topo",
+      "add": "Manter no topo",
+      "remove": "Tirar do topo"
+    },
     "listsOnly": "Usado apenas para uma lista, como uma playlist ou um canal",
     "moreFor": "Mais ações para {name}",
     "undoThis": "Desfazer esta alteração",

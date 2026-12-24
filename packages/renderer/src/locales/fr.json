@@ -782,6 +782,7 @@
       "torrents": "Torrents"
     },
     "loading": "Chargement des options",
+    "unknown": "Arroxy n'a pas pu déterminer les valeurs des options que vous n'avez pas définies : ce qu'elles affichent n'est peut-être plus à jour.",
     "askAgain": "Redemander",
     "automatic": "Automatique",
     "unapplied": "Pas encore appliqué : {source}",
@@ -850,7 +851,8 @@
       "subtitles": "Reste définie ici aussi : sans cette valeur, les sous-titres seraient activés ou désactivés"
     },
     "asked": {
-      "hint": "Votre réponse à la question de ce téléchargement : elle est envoyée quand vous choisissez Télécharger. Les autres lignes modifient le téléchargement aussitôt."
+      "hint": "Votre réponse à la question de ce téléchargement : elle est envoyée quand vous choisissez Télécharger. Les autres lignes modifient le téléchargement aussitôt.",
+      "changed": "Valeur modifiée (suggestion : {value})"
     },
     "buttons": {
       "quality": {
@@ -900,6 +902,14 @@
     "keptHide": "Masquer",
     "appliesTo": "S'applique quand un téléchargement est de type {kinds}",
     "alsoMore": "+{count} de plus",
+    "asks": "{by, select, profile {Demandé par votre profil} defaults {Demandé par vos valeurs par défaut} other {Demandé pour ce téléchargement}}",
+    "pinned": "Épinglées",
+    "pinsBack": "Revenir aux options épinglées d'origine",
+    "pin": {
+      "name": "Épingler {name}",
+      "add": "Garder en haut de la liste",
+      "remove": "Retirer du haut de la liste"
+    },
     "listsOnly": "Utilisé uniquement pour une liste, comme une playlist ou une chaîne",
     "moreFor": "Plus d'actions pour {name}",
     "undoThis": "Annuler cette modification",

@@ -782,6 +782,7 @@
       "torrents": "Torrent"
     },
     "loading": "Caricamento delle opzioni",
+    "unknown": "Arroxy non è riuscito a determinare i valori delle opzioni che non hai impostato, quindi quelli mostrati potrebbero non essere aggiornati.",
     "askAgain": "Chiedi di nuovo",
     "automatic": "Automatico",
     "unapplied": "Non ancora applicata: {source}",
@@ -850,7 +851,8 @@
       "subtitles": "Resta impostato anche qui: senza questo valore, i sottotitoli verrebbero attivati o disattivati"
     },
     "asked": {
-      "hint": "La tua risposta alla domanda di questo download: viene inviata quando scegli Scarica. Le altre righe modificano subito il download."
+      "hint": "La tua risposta alla domanda di questo download: viene inviata quando scegli Scarica. Le altre righe modificano subito il download.",
+      "changed": "Valore modificato (suggerito: {value})"
     },
     "buttons": {
       "quality": {
@@ -900,6 +902,14 @@
     "keptHide": "Nascondi",
     "appliesTo": "Si applica quando il download è di tipo {kinds}",
     "alsoMore": "+{count} in più",
+    "asks": "{by, select, profile {Chiesto dal tuo profilo} defaults {Chiesto dalle tue opzioni predefinite} other {Chiesto per questo download}}",
+    "pinned": "Fissate",
+    "pinsBack": "Torna alle opzioni fissate iniziali",
+    "pin": {
+      "name": "Fissa {name} in alto",
+      "add": "Tieni in alto",
+      "remove": "Non tenere più in alto"
+    },
     "listsOnly": "Si usa solo per un elenco, come una playlist o un canale",
     "moreFor": "Altro per {name}",
     "undoThis": "Annulla questa modifica",

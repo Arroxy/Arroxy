@@ -1635,6 +1635,7 @@
       "ffmpeg": "Arroxy의 FFmpeg 대신 실행할 내 FFmpeg"
     },
     "encoders": "이 컴퓨터의 인코더에서 각 변환 품질 및 속도 단계가 의미하는 값",
+    "pinned_choices": "고정된 옵션",
     "site_key": {
       "tumblr": "내 Tumblr 키",
       "tumblrHint": "gallery-dl 사용자 모두가 Tumblr 키 하나를 함께 쓰며, 대부분의 날에는 Tumblr에서 이 키에 대한 응답이 없습니다. 직접 받은 키가 있으면 Tumblr 다운로드가 공유 키를 기다리지 않습니다. 키는 tumblr.com/oauth/apps에서 받을 수 있습니다."

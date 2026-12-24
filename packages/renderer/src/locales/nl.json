@@ -782,6 +782,7 @@
       "torrents": "Torrents"
     },
     "loading": "Keuzes worden geladen",
+    "unknown": "Arroxy kon niet bepalen welke waarden gelden voor de keuzes die je niet hebt ingesteld, dus wat ze tonen is mogelijk verouderd.",
     "askAgain": "Opnieuw vragen",
     "automatic": "Automatisch",
     "unapplied": "Nog niet toegepast: {source}",
@@ -850,7 +851,8 @@
       "subtitles": "Blijft ook hier ingesteld: zonder deze waarde zou de ondertiteling worden in- of uitgeschakeld"
     },
     "asked": {
-      "hint": "Je antwoord op de vraag voor deze download: het wordt verstuurd wanneer je Downloaden kiest. Andere rijen wijzigen de download meteen."
+      "hint": "Je antwoord op de vraag voor deze download: het wordt verstuurd wanneer je Downloaden kiest. Andere rijen wijzigen de download meteen.",
+      "changed": "Gewijzigd (voorstel: {value})"
     },
     "buttons": {
       "quality": {
@@ -900,6 +902,14 @@
     "keptHide": "Verbergen",
     "appliesTo": "Werkt bij downloads van het type {kinds}",
     "alsoMore": "en nog {count}",
+    "asks": "{by, select, profile {Je profiel vraagt dit} defaults {Je standaardinstellingen vragen dit} other {Gevraagd voor deze download}}",
+    "pinned": "Vastgezet",
+    "pinsBack": "Terug naar de oorspronkelijke vastgezette keuzes",
+    "pin": {
+      "name": "{name} bovenaan vastzetten",
+      "add": "Bovenaan houden",
+      "remove": "Niet meer bovenaan houden"
+    },
     "listsOnly": "Wordt alleen gebruikt voor een lijst, zoals een afspeellijst of een kanaal",
     "moreFor": "Meer voor {name}",
     "undoThis": "Deze wijziging ongedaan maken",

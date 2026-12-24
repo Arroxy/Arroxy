@@ -1635,6 +1635,7 @@
       "ffmpeg": "Je eigen FFmpeg, uitgevoerd in plaats van die van Arroxy"
     },
     "encoders": "Wat elk woord voor conversiekwaliteit en -snelheid betekent bij de encoders van deze computer",
+    "pinned_choices": "Vastgezette keuzes",
     "site_key": {
       "tumblr": "Je eigen Tumblr-sleutel",
       "tumblrHint": "gallery-dl deelt één Tumblr-sleutel met iedereen die het gebruikt, en Tumblr reageert daar de meeste dagen niet meer op. Met een eigen sleutel hoeven Tumblr-downloads daar niet op te wachten. Vraag er een aan op tumblr.com/oauth/apps."

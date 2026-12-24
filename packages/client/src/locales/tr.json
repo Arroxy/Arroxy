@@ -1635,6 +1635,7 @@
       "ffmpeg": "Arroxy'ninki yerine çalışan kendi FFmpeg'iniz"
     },
     "encoders": "Dönüştürme kalitesi ve hız sözcüklerinin bu bilgisayarın kodlayıcılarında ne anlama geldiği",
+    "pinned_choices": "Sabitlenen seçenekler",
     "site_key": {
       "tumblr": "Kendi Tumblr anahtarınız",
       "tumblrHint": "gallery-dl, tüm gallery-dl kullanıcılarının paylaştığı tek bir Tumblr anahtarı kullanır ve Tumblr çoğu gün bu anahtara yanıt vermeyi bırakır. Kendi anahtarınızla Tumblr indirmeleri bu ortak anahtarı beklemez. Anahtarı tumblr.com/oauth/apps adresinden alın."

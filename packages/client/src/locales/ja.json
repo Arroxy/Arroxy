@@ -1635,6 +1635,7 @@
       "ffmpeg": "ご自身の FFmpeg（Arroxy 付属のものの代わりに実行）"
     },
     "encoders": "変換の品質と速度の各段階が、このコンピューターの各エンコーダーで意味する値",
+    "pinned_choices": "ピン留めした設定項目",
     "site_key": {
       "tumblr": "独自の Tumblr キー",
       "tumblrHint": "gallery-dl は 1 つの Tumblr キーをすべての利用者で共有しており、Tumblr は、ほとんどの日はそのキーへ応答しなくなります。自分のキーがあれば、Tumblr のダウンロードがその応答を待つことはありません。キーは tumblr.com/oauth/apps で取得できます。"

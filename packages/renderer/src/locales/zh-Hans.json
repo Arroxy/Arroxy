@@ -782,6 +782,7 @@
       "torrents": "种子"
     },
     "loading": "正在加载选项",
+    "unknown": "Arroxy 无法确定你未设置的选项会采用什么值，因此显示的内容可能不是最新的。",
     "askAgain": "重新询问",
     "automatic": "自动",
     "unapplied": "尚未生效：{source}",
@@ -850,7 +851,8 @@
       "subtitles": "此值也保留在这里：如果不保留该值，字幕就会开启或关闭"
     },
     "asked": {
-      "hint": "这是你对这项下载中提问的回答：在你选择“下载”时发送。其他行会立即更改这项下载。"
+      "hint": "这是你对这项下载中提问的回答：在你选择“下载”时发送。其他行会立即更改这项下载。",
+      "changed": "已更改（建议值：{value}）"
     },
     "buttons": {
       "quality": {
@@ -900,6 +902,14 @@
     "keptHide": "隐藏",
     "appliesTo": "下载类型为 {kinds} 时生效",
     "alsoMore": "另有 {count} 项",
+    "asks": "{by, select, profile {来自你的预设的提问} defaults {来自你的默认设置的提问} other {此下载的提问}}",
+    "pinned": "已置顶",
+    "pinsBack": "恢复初始置顶选项",
+    "pin": {
+      "name": "置顶 {name}",
+      "add": "保持在顶部",
+      "remove": "不再保持在顶部"
+    },
     "listsOnly": "仅用于列表，例如播放列表或频道",
     "moreFor": "{name} 的更多操作",
     "undoThis": "撤销此更改",

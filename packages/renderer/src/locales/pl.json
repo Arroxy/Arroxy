@@ -782,6 +782,7 @@
       "torrents": "Torrenty"
     },
     "loading": "Wczytywanie opcji",
+    "unknown": "Arroxy nie może ustalić, jakie wartości przyjmą nieustawione opcje, więc to, co pokazują, może być nieaktualne.",
     "askAgain": "Zapytaj ponownie",
     "automatic": "Automatycznie",
     "unapplied": "Jeszcze niezastosowane: {source}",
@@ -850,7 +851,8 @@
       "subtitles": "Pozostaje ustawiona także tutaj: bez niej napisy zostałyby włączone lub wyłączone"
     },
     "asked": {
-      "hint": "Twoja odpowiedź na pytanie tego pobierania: zostanie wysłana po wybraniu „Pobierz”. Pozostałe wiersze zmieniają pobieranie od razu."
+      "hint": "Twoja odpowiedź na pytanie tego pobierania: zostanie wysłana po wybraniu „Pobierz”. Pozostałe wiersze zmieniają pobieranie od razu.",
+      "changed": "Zmieniono (sugerowano: {value})"
     },
     "buttons": {
       "quality": {
@@ -900,6 +902,14 @@
     "keptHide": "Ukryj",
     "appliesTo": "Działa, gdy rodzaj pobierania to {kinds}",
     "alsoMore": "i jeszcze {count}",
+    "asks": "{by, select, profile {Twój profil pyta} defaults {Twoje ustawienia domyślne pytają} other {Pytanie do tego pobierania}}",
+    "pinned": "Przypięte",
+    "pinsBack": "Przywróć początkowo przypięte",
+    "pin": {
+      "name": "Przypnij: {name}",
+      "add": "Trzymaj na górze",
+      "remove": "Nie trzymaj już na górze"
+    },
     "listsOnly": "Używane tylko w przypadku listy, np. playlisty lub kanału",
     "moreFor": "Więcej: {name}",
     "undoThis": "Cofnij tę zmianę",
