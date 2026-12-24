@@ -690,8 +690,8 @@ describe.runIf(process.platform === "win32")("Windows drives", () => {
   it.effect("a fresh look at the system drive's volume starts no mount read", () =>
     Effect.gen(function* () {
       const system = process.env["SystemDrive"] ?? "C:";
-      const folder = tmp();
-      expect(path.parse(folder).root.toUpperCase()).toBe(`${system}\\`.toUpperCase());
+      // Windows' own: the temp folder may be on another drive.
+      const folder = process.env["SystemRoot"] ?? `${system}\\Windows`;
       let reads = 0;
       const host = makeHost(() => Effect.void, undefined, {
         mounts: Effect.suspend(() => {
