@@ -1080,23 +1080,34 @@ export function useListName(
   return typeof r?.message === "string" ? r.message : undefined;
 }
 
+const tasksIn = (sets: ReadonlyArray<LiveState["sets"][string]>): ReadonlyArray<Task> =>
+  sets.flatMap((w) =>
+    ([...w.records.values()] as unknown as ReadonlyArray<Task>).filter((r) => r._tag === "task"),
+  );
+
 /**
  * The tasks `where` names, by their ids or their adds, ended ones too,
  * followed while the calling screen shows them, newest added first. The
  * window's base watch holds only tasks not ended, or ended
  * since its last start, so a screen that shows a task it was given,
  * such as the selected one or an ended list, reads
- * it here. Until this watch's first snapshot, those the base watch or the
- * caller's last watch holds, and `complete` is false: a named task missing
- * then may still come. After it, this watch alone says which tasks there are;
+ * it here. Until this watch's first snapshot, those any watch of the window
+ * holds, such as the list a task was picked in, or the caller's last watch
+ * held, and `complete` is false: a named task missing then may still come.
+ * After it, this watch alone says which tasks there are;
  * a record's copy is the newest the window holds, whichever watch sent it
- * (live.ts, `newest`).
+ * (live.ts, `newest`). `reading`: the core has neither answered this watch
+ * nor refused it.
  */
 export function useNamedTasks(where: {
   readonly ids?: ReadonlyArray<string>;
   readonly add?: ReadonlyArray<string>;
   readonly quietLookUp?: boolean;
-}): { readonly tasks: ReadonlyArray<Task>; readonly complete: boolean } {
+}): {
+  readonly tasks: ReadonlyArray<Task>;
+  readonly complete: boolean;
+  readonly reading: boolean;
+} {
   const c = useContext(Ctx);
   if (!c) throw new Error("useNamedTasks outside StoreProvider");
   const l = c.core;
@@ -1116,18 +1127,18 @@ export function useNamedTasks(where: {
     [l, name, named],
   );
   const set = useSyncExternalStore(l.subscribe, () => l.get().sets[name]);
-  // The base watch only until this one answers, so its progress alone
+  // The window's other watches only until this one answers, so their progress
   // re-renders no caller after that.
-  const held = useSyncExternalStore(l.subscribe, () => {
-    const g = l.get();
-    const own = g.sets[name];
-    return own === undefined || own.refused !== undefined ? g.sets["tasks"] : undefined;
+  const others = useSyncExternalStore(l.subscribe, () => {
+    const { sets } = l.get();
+    const own = sets[name];
+    return named && (own === undefined || own.refused !== undefined) ? sets : undefined;
   });
   // The last watch's tasks: while a new name waits for its snapshot, a task
-  // both name keeps showing, though the base watch never held it.
+  // both name keeps showing, though no other watch holds it.
   const last = useRef<ReadonlyArray<Task>>([]);
   const shown = useMemo(() => {
-    if (!named) return { tasks: [], complete: true };
+    if (!named) return { tasks: [], complete: true, reading: false };
     const ids = of.where.ids && new Set(of.where.ids);
     const adds = of.where.add && new Set(of.where.add);
     const fits = (t: Task) =>
@@ -1136,22 +1147,26 @@ export function useNamedTasks(where: {
       (where.quietLookUp === undefined || t.quietLookUp === where.quietLookUp);
     // A watch the core refused has answered nothing: the stand-in stays.
     const answered = set !== undefined && set.refused === undefined;
+    // A later copy replaces an earlier one: a page's stays as it was read until its own watch
+    // sends it again, so the others' come after it.
+    const sets = Object.values(others ?? {});
     const from = answered
       ? ([...set.records.values()] as unknown as ReadonlyArray<Task>)
       : [
           ...new Map(
             [
+              ...tasksIn(sets.filter((w) => w.more !== undefined)),
               ...last.current,
-              ...((held ? [...held.records.values()] : []) as unknown as ReadonlyArray<Task>),
+              ...tasksIn(sets.filter((w) => w.more === undefined)),
             ].map((t) => [t.ref.id, t]),
           ).values(),
         ];
     const tasks = from
       .filter(fits)
       .sort((a, b) => String(b.added.at).localeCompare(String(a.added.at)));
-    return { tasks, complete: answered };
+    return { tasks, complete: answered, reading: set === undefined };
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `where`
-  }, [set, held, name, named]);
+  }, [set, others, name, named]);
   useEffect(() => {
     if (shown.complete) last.current = shown.tasks;
   }, [shown]);

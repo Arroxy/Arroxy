@@ -59,7 +59,7 @@ import { SidebarAsk } from "@/screens/feedback/AskCard";
 import { StartupScreen } from "@/screens/startup/StartupScreen";
 import { FirstStart, welcomeOf } from "@/screens/firstStart/FirstStart";
 import { Gallery } from "@/screens/startup/Gallery";
-import { type Came, type Step, TaskDetails } from "@/screens/details/TaskDetails";
+import { type Came, DetailsReading, type Step, TaskDetails } from "@/screens/details/TaskDetails";
 import { type PasteShows, PastePaneContext, PastePaneSlot } from "@/screens/queue/pastePane";
 import { AddFlowProvider } from "@/screens/queue/addFlow";
 import { type Answered, nextAsking, noteAnswered } from "@/view/steps";
@@ -610,6 +610,12 @@ function Frame({
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- runs as the step's task goes
   }, [gone]);
   const picked = selected === undefined ? undefined : taskOf(selected);
+  // A side pane already open stays open, empty, while a picked download no list here holds is
+  // read, so picking another never closes the pane; that it is gone, or can't be read, does.
+  // A closed one waits, since the download may be gone.
+  const sideOpen = useRef(false);
+  const reading =
+    sideOpen.current && selected !== undefined && picked === undefined && shown.reading;
   // Answered: the next still asking, after this one and then from the start;
   // with none left, the details stay on this download. A download not
   // opened among a paste's questions answers like that only when it is a list,
@@ -636,6 +642,19 @@ function Frame({
   const [open, setOpen] = useState(() => window.innerWidth >= MOBILE_BREAKPOINT && sidebarOpen());
   useEffect(() => setOpen(small ? false : sidebarOpen()), [small]);
   const unseen = useFinishedUnseen(screen === "done");
+  const sideShows =
+    edit.shown !== undefined ||
+    feedbackOpen ||
+    importOpen ||
+    goBackOpen ||
+    notesOpen ||
+    actionShown !== undefined ||
+    picked !== undefined ||
+    reading ||
+    (pasteShows !== undefined && screen === "queue");
+  useEffect(() => {
+    sideOpen.current = sideShows;
+  });
 
   return (
     <EditLayerCtx.Provider value={edit.open}>
@@ -800,14 +819,7 @@ function Frame({
                               </CrashGuard>
                             }
                             side={
-                              !edit.shown &&
-                              !feedbackOpen &&
-                              !importOpen &&
-                              !goBackOpen &&
-                              !notesOpen &&
-                              !actionShown &&
-                              !picked &&
-                              !(pasteShows && screen === "queue") ? null : (
+                              !sideShows ? null : (
                                 <>
                                   {/* Under the editor, the pane it covers stays as it is, out of reach. */}
                                   <div
@@ -827,7 +839,7 @@ function Frame({
                                                 ? "pane:notes"
                                                 : actionShown
                                                   ? "pane:action"
-                                                  : picked
+                                                  : picked || reading
                                                     ? "pane:details"
                                                     : "pane:paste"
                                       }
@@ -870,6 +882,8 @@ function Frame({
                                           onAnswered={answered}
                                           came={steps?.came}
                                         />
+                                      ) : reading ? (
+                                        <DetailsReading onClose={() => select(undefined)} />
                                       ) : pasteShows && screen === "queue" ? (
                                         <PastePaneSlot
                                           setSlot={setThisSlot}

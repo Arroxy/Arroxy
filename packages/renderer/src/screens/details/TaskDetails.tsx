@@ -32,7 +32,8 @@ import { SetMark } from "@/screens/choices/SetMark";
 import { useLayerName, useValueText } from "@/screens/choices/words";
 import { type Draft } from "@/view/choices";
 import { beneathFrom, choiceGroups, type Key, layerPatch, withoutAccepted } from "@/view/choices";
-import { usePlanWait } from "@/view/plan";
+import { usePlanWait, useWaited } from "@/view/plan";
+import { Spinner } from "@/components/ui/spinner";
 import {
   byOf,
   filesGone,
@@ -102,6 +103,21 @@ const unread = new Set([
   "streamed_only",
   "files_unsupported",
 ]);
+
+/** The details' pane while the record it shows is read: its frame, with nothing of another's to press. */
+export function DetailsReading({ onClose }: { onClose: () => void }) {
+  const x = useText();
+  const long = useWaited(true, 1000);
+  return (
+    <Pane
+      title={<span className="sr-only">{x.t("details.label")}</span>}
+      closeLabel={x.t("details.close")}
+      onClose={onClose}
+    >
+      {long ? <Spinner className="m-4" /> : null}
+    </Pane>
+  );
+}
 
 /**
  * A task's details. `onAnswered`: opened from a paste's questions, what an
