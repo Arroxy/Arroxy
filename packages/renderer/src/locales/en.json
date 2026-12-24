@@ -1139,10 +1139,10 @@
     "choice": "Choose: {name}",
     "section": {
       "optional": "Optional",
-      "whole": "Whole video · {length}",
-      "wholeChapters": "Whole video · {length} · {count, plural, one {# chapter} other {# chapters}}",
+      "whole": "Whole file · {length}",
+      "wholeChapters": "Whole file · {length} · {count, plural, one {# chapter} other {# chapters}}",
       "pick": "Pick a part…",
-      "wholeInstead": "Whole video instead",
+      "wholeInstead": "Whole file instead",
       "linkStart": "Your link starts at {at}",
       "useAsStart": "Use as start",
       "timelineHint": "{chapters, select, yes {Click a chapter, drag across chapters for several, or drag the part's edges to any second (they stick to chapter edges).} other {Drag across the bar to mark a part, then fine-tune the edges or type the times.}}",

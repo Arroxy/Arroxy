@@ -552,8 +552,8 @@
     "this_device_only": "Set only on the computer Arroxy runs on: there, run {command}",
     "no_file_at": "Arroxy can't read cookies from {path}: {why, select, missing {nothing is there} not_a_file {it isn't a file} other {{why}}}",
     "not_a_tool_file": "{path} isn't a file Arroxy can run: {why, select, missing {nothing is there} not_a_file {it isn't a file} not_executable {it can't be run} relative {it isn't a full path} no_ffprobe {no ffprobe is beside it} other {{why}}}",
-    "part_past_end": "The part runs past the end of the video",
-    "no_part_format": "No format of this video can be fetched in part: {reason, select, no_index {the file has no index to find the bytes of a time in} unsupported {its protocol or downloader doesn't fetch a part} other {{reason}}}",
+    "part_past_end": "The part runs past the end",
+    "no_part_format": "Nothing here can be fetched in part: {reason, select, no_index {the file has no index to find the bytes of a time in} unsupported {its protocol or downloader doesn't fetch a part} other {{reason}}}",
     "no_sound_track": "A download with sound needs at least one sound language"
   },
   "problem": {
@@ -1388,7 +1388,7 @@
   },
   "choice": {
     "section": {
-      "whole": "The whole thing",
+      "whole": "Whole file",
       "from": "From {from}",
       "to": "Up to {to}",
       "both": "{from} to {to}"

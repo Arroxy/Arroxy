@@ -7936,6 +7936,13 @@ export const makeLibrary = (
         const ref = { _tag: "result", id };
         const revision = shownRevision(v);
         const main = v.files.find((f) => f.output === "media");
+        // A split result's files are each a part of the item, none its end.
+        const [media, ...others] = v.files.filter((f) => f.output === "media");
+        const seconds =
+          others.length > 0
+            ? undefined
+            : (media?.arrived as { readonly duration?: number } | undefined)?.duration;
+        const fileEnd = seconds ? Math.round(seconds * 1000) : Number.POSITIVE_INFINITY;
         return {
           _tag: "result",
           ref,
@@ -8046,11 +8053,13 @@ export const makeLibrary = (
             v.formats.length === 0 ? [] : [{ output: "media", formats: v.formats.map(formatView) }],
           // In whole ms from the file's start, as the contract's offsets are:
           // a fast cut's keyframe moves them by fractions of one, and a site
-          // may start the first before it.
+          // may start the first before it.  None ends past the file's own
+          // end, as the last does where the site rounds the length up: a
+          // part to there would be refused.
           ...((held) => (held.length === 0 ? {} : { chapters: held }))(
             (v.chapters ?? []).flatMap((c) => {
               const start = Math.max(0, Math.round(c.start));
-              const end = c.end === undefined ? undefined : Math.round(c.end);
+              const end = c.end === undefined ? undefined : Math.min(Math.round(c.end), fileEnd);
               return end === undefined || end <= start
                 ? []
                 : [{ ...(c.title === "" ? {} : { title: c.title }), start, end }];

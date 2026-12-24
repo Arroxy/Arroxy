@@ -63,6 +63,8 @@ export function ActionPane({
   const layerName = useLayerName();
   const [draft, setDraft] = useState<Draft>({});
   const [sending, setSending] = useState(false);
+  // The times typed for the part are no answer, so nothing is made of them.
+  const [wrongTimes, setWrongTimes] = useState(false);
   const { fills, plan, shown } = actionDraft(action, draft);
   const answer = usePlanWait(plan as never);
   const planned = answer.plan?.planned[0];
@@ -75,10 +77,13 @@ export function ActionPane({
   const media = result.files.find((f) => f.output === "media") ?? result.files[0];
   const file = media ? fileName(media.path) : result.message;
   // The choices the action is about, as the core names them; the part has
-  // its own picker.
+  // its own picker, open from the start when the part is all the action asks.
   const keys = (slotOf(action, "choices")?.keys ?? []) as ReadonlyArray<Key>;
   const part = keys.includes("section.range" as Key);
   const first = keys.filter((k) => k !== "section.range" && k !== "cut");
+  // No part picked yet where that is all the action asks: the open picker says
+  // what to do.
+  const unpicked = part && first.length === 0 && draft["section.range" as Key] === undefined;
   // A pass whose choices the editor above shows is changed there.
   const also = alsoShown(planned?.also ?? [], first, ownChoices(action), draft);
   const turn = (r: (typeof also)[number]) => setDraft(turned(draft, r) as Draft);
@@ -130,7 +135,13 @@ export function ActionPane({
       actions={
         <Button
           size="sm"
-          disabled={sending || why !== undefined || (outcome !== "copy" && outcome !== "in_place")}
+          disabled={
+            sending ||
+            why !== undefined ||
+            wrongTimes ||
+            partRefused !== undefined ||
+            (outcome !== "copy" && outcome !== "in_place")
+          }
           aria-describedby={why === undefined ? undefined : whyId}
           variant={outcome === "in_place" ? "destructive" : "default"}
           onClick={() => void send()}
@@ -140,7 +151,7 @@ export function ActionPane({
       }
     >
       <div className="flex flex-col gap-4 p-3 text-sm">
-        {outcome === "nothing" || outcome === "not_built" ? (
+        {(outcome === "nothing" && !unpicked) || outcome === "not_built" ? (
           <p className="rounded-lg border p-3 text-muted-foreground">
             {outcome === "nothing"
               ? x.code("ignored", {
@@ -163,18 +174,27 @@ export function ActionPane({
             offer={
               seconds === undefined
                 ? undefined
-                : { duration: seconds * 1000, chapters: result.chapters }
+                : { duration: Math.round(seconds * 1000), chapters: result.chapters }
             }
             current={draft["section.range" as Key] as Range | undefined}
             typed={undefined}
-            cut={{
-              exact: draft["cut" as Key] === "exact",
-              set: (exact) => set("cut", exact ? "exact" : "keyframes"),
-            }}
+            cut={
+              keys.includes("cut" as Key)
+                ? {
+                    exact: draft["cut" as Key] === "exact",
+                    set: (exact) => set("cut", exact ? "exact" : "keyframes"),
+                  }
+                : undefined
+            }
             refused={partRefused}
             size={planned?.size}
-            onPick={(p) => set("section.range", p.value)}
+            onlyChoice={first.length === 0}
+            onPick={(p) => {
+              setWrongTimes(p.blocked === true);
+              set("section.range", p.value);
+            }}
             onWhole={() => {
+              setWrongTimes(false);
               const n: Record<string, unknown> = { ...draft };
               delete n["section.range"];
               delete n["cut"];

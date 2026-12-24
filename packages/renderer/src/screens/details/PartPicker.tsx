@@ -1,13 +1,14 @@
-// A question's "Part to download", drawn from the offer's length, chapters
-// and the link's start. With a length known it closes to one line until
-// opened: then a summary, a timeline of the whole item, the chapter list
-// when there are chapters, and the two time fields, all one part, each
+// A question's "Part to download", or an action's part to keep, drawn from
+// the offer's length, chapters and the link's start. With a length known it
+// closes to one line until opened, unless it is all that is asked
+// (`onlyChoice`): then a summary, a timeline of the whole item, the chapter
+// list when there are chapters, and the two time fields, all one part, each
 // following the others. With no length known only the fields show. A click
 // on a chapter, on the timeline or in the list, takes it alone; a tick or a
 // Shift-click takes every chapter between. While a drag goes on nothing is
-// sent: the part is picked on release. Whether the part fits the item is
-// the core's to say (`refused`), shown in its words; the core's plan gives
-// the part's size. While a part is picked, how it is cut is answered here.
+// sent: the part is picked on release. Whether the part fits the item is the
+// core's to say (`refused`), shown in its words; the core's plan gives the
+// part's size. While a part is picked, how it is cut is answered here.
 import { SectionIcon } from "@/screens/choices/SectionIcon";
 import { lengthText } from "@arroxy/client/length";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
@@ -66,6 +67,7 @@ export function PartPicker({
   stays,
   onPick,
   onWhole,
+  onlyChoice = false,
 }: {
   name: string;
   offer: PartOffer | undefined;
@@ -84,6 +86,11 @@ export function PartPicker({
   onPick: (p: PartPick) => void;
   /** Clears the part and how it is cut in one change. */
   onWhole: () => void;
+  /**
+   * The part is all that is asked: it opens unfolded, stays so, and isn't
+   * marked optional.
+   */
+  onlyChoice?: boolean;
 }) {
   const x = useText();
   const id = useId();
@@ -97,7 +104,8 @@ export function PartPicker({
   });
   const [part, setPart] = useState<Span | undefined>(() => spanOf(current, L));
   const [text, setText] = useState<Typed>(() => typed ?? textOf(spanOf(current, L)));
-  const [open, setOpen] = useState(current !== undefined || typed !== undefined);
+  const [opened, setOpen] = useState(current !== undefined || typed !== undefined);
+  const open = onlyChoice || opened;
   const [said, setSaid] = useState(false);
   const [anchor, setAnchor] = useState<number>();
   // The list's row the keyboard is on.
@@ -161,9 +169,12 @@ export function PartPicker({
     setText(textOf(undefined));
     setSaid(false);
     setOpen(false);
+    // The button just pressed goes, so the keyboard stays beside where it was.
+    if (onlyChoice) title.current?.focus();
     onWhole();
   };
 
+  const title = useRef<HTMLHeadingElement>(null);
   // The list keeps the part's first chapter in view, whichever control moved it.
   const list = useRef<HTMLDivElement>(null);
   const first = touchedBy(chapters, picked)?.[0];
@@ -199,12 +210,19 @@ export function PartPicker({
       </p>
     ) : null;
   const heading = (
-    <h3 className="text-sm font-semibold" id={`${id}-name`}>
+    <h3
+      ref={title}
+      tabIndex={onlyChoice ? -1 : undefined}
+      className="rounded-sm text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      id={`${id}-name`}
+    >
       <SectionIcon id="part" className="me-1.5 inline-block align-text-bottom" />
       {name}
-      <span className="ms-1.5 text-xs font-normal text-muted-foreground">
-        {x.t("question.section.optional")}
-      </span>
+      {onlyChoice ? null : (
+        <span className="ms-1.5 text-xs font-normal text-muted-foreground">
+          {x.t("question.section.optional")}
+        </span>
+      )}
     </h3>
   );
 
@@ -309,9 +327,13 @@ export function PartPicker({
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby={`${id}-name`}>
-      <div className="flex items-center justify-between gap-3">
+      {/* As high as its button, which comes with the first pick. */}
+      <div className="flex min-h-6 items-center justify-between gap-3">
         {heading}
-        {L !== undefined && stays === undefined ? (
+        {/* Unfolded with the whole item kept, there is nothing to go back to. */}
+        {L !== undefined &&
+        stays === undefined &&
+        !(onlyChoice && picked === undefined && wrong === undefined) ? (
           <Button variant="outline" size="xs" onClick={whole}>
             {x.t("question.section.wholeInstead")}
           </Button>

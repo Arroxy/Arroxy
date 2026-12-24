@@ -235,7 +235,12 @@ export const resultActs = (r: {
   const picture = r.parts.some((p) => p.startsWith("picture"));
   const sound = r.parts.some((p) => p.startsWith("sound"));
   const acts: Array<ResultAct> = [
-    { code: "trim", outcome: "copy", keys: ["section.range", "cut"] },
+    // A sound is always cut at the times asked, so only a picture asks how.
+    {
+      code: "trim",
+      outcome: "copy",
+      keys: ["section.range", ...(picture ? ["cut" as const] : [])],
+    },
   ];
   if (r.kind === "video" && picture && sound)
     acts.push({

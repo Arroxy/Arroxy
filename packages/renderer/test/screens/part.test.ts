@@ -71,9 +71,9 @@ async function download(details: Locator) {
 test("ticking a chapter and then one further away takes every chapter between, which the summary names and Download records, the cut left as the layers give it", async () => {
   const { page, scenario, a11y } = await journey(browser, "part-picker");
   const { details, part } = await partOf(page, "course");
-  await expect(part).toContainText("Whole video · 3:22:50 · 19 chapters");
+  await expect(part).toContainText("Whole file · 3:22:50 · 19 chapters");
   await part.getByRole("button", { name: "Pick a part…" }).click();
-  await expect(summaryOf(part)).toHaveText("Whole video · 3:22:50");
+  await expect(summaryOf(part)).toHaveText("Whole file · 3:22:50");
   // The timeline says how to use it, and the chapters' own hint is its own.
   await expect(part).toContainText(
     "Click a chapter, drag across chapters for several, or drag the part's edges to any second (they stick to chapter edges).",

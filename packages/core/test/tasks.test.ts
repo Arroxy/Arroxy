@@ -11124,7 +11124,7 @@ it.effect(
 );
 
 it.effect(
-  "splits a download with chapters after its pass into one file per chapter, in a folder named after it, and having it split is having it",
+  "splits a download with chapters after its pass into one file per chapter, in a folder named after it, its record naming each, and having it split is having it",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -11146,6 +11146,8 @@ it.effect(
         path.join("One [one]", "01 - A.mp4"),
         path.join("One [one]", "02 - B.mp4"),
       ]);
+      const split = yield* h.call("get", { ref: done["result"]["ref"] });
+      expect((split["chapters"] as ReadonlyArray<Rec>).map((c) => c["title"])).toEqual(["A", "B"]);
       // Clients see the split as a pass after the main one.
       expect(
         (done["steps"] as ReadonlyArray<Rec>).filter((x) => x.kind === "pass").map((x) => x.state),
@@ -12599,6 +12601,38 @@ it.effect(
       expect((yield* run({})).notices).not.toContain("duplicate");
       const whole = yield* run({ "section.range": "none" });
       expect([whole.range, whole.cut.filter((c) => c !== undefined)]).toEqual([undefined, []]);
+    }),
+);
+
+// Bug: a site that rounds a video's length up, as YouTube does to the second,
+// ends its last chapter past the file's own end, and Trim to it was refused.
+it.effect(
+  "a finished video's last chapter ends no later than its file, so a trim to it is taken",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add({
+        choices: { folder: path.join(h.dir, "out"), "embed.cover": false },
+      });
+      h.passArrived.next = { duration: 119.4, height: 1080 };
+      yield* h.probe(rich(), "fixture");
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      const file = yield* h.call("get", { ref: done["result"]["ref"] });
+      expect(file["chapters"]).toEqual([
+        { title: "A", start: 0, end: 60_000 },
+        { title: "B", start: 60_000, end: 119_400 },
+      ]);
+      const last = (file["chapters"] as ReadonlyArray<Rec>)[1]!;
+      const trim = (file["actions"] as ReadonlyArray<Rec>).find((a) => a["code"] === "trim")!;
+      const { _tag, ...call } = trim["call"];
+      const range = { from: last["start"], to: last["end"] };
+      const answer = yield* h.call("plan", {
+        of: { _tag, ...call, choices: { "section.range": range } },
+      });
+      const planned = answer["planned"][0];
+      expect(planned["choices"]["section.range"]).not.toHaveProperty("refused");
+      expect(planned["outcome"]).toBe("copy");
     }),
 );
 

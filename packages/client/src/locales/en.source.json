@@ -2042,12 +2042,12 @@
       "note": "Error when a chosen file cannot serve as a helper program. {path} is the file; {why} says: missing, not a file, not runnable, not a full path, or the companion ffprobe program is not next to it."
     },
     "part_past_end": {
-      "text": "The part runs past the end of the video",
-      "note": "Reason a download of a time range was refused: the chosen section extends beyond the end of the video."
+      "text": "The part runs past the end",
+      "note": "Reason a download of a time range was refused: the chosen section extends beyond the end of the video or sound. It may be a sound with no picture, so it names neither."
     },
     "no_part_format": {
-      "text": "No format of this video can be fetched in part: {reason, select, no_index {the file has no index to find the bytes of a time in} unsupported {its protocol or downloader doesn't fetch a part} other {{reason}}}",
-      "note": "Reason a section of a video cannot be downloaded alone. {reason} says why: the file has no index for finding times, or its streaming type or downloader cannot fetch a section."
+      "text": "Nothing here can be fetched in part: {reason, select, no_index {the file has no index to find the bytes of a time in} unsupported {its protocol or downloader doesn't fetch a part} other {{reason}}}",
+      "note": "Reason a section of a video or a sound cannot be downloaded alone. It may be a sound with no picture, so it names neither. {reason} says why: the file has no index for finding times, or its streaming type or downloader cannot fetch a section."
     },
     "no_sound_track": {
       "text": "A download with sound needs at least one sound language",
@@ -4729,16 +4729,16 @@
   "choice": {
     "section": {
       "whole": {
-        "text": "The whole thing",
-        "note": "Option text for which part of a video to download (a time span): the entire video, with no start or end cut. Shown as the current value of that setting."
+        "text": "Whole file",
+        "note": "Option text for which part of a video or a sound to download or keep (a time span): all of it, with no start or end cut. It may be a sound with no picture, so it names neither video nor audio. Shown as the current value of that setting."
       },
       "from": {
         "text": "From {from}",
-        "note": "Summary of a time span that has a start but no end. {from} is a position in the video such as 1:30. Reads like 'From 1:30', meaning to the end of the video."
+        "note": "Summary of a time span that has a start but no end. {from} is a position in the video or sound such as 1:30. Reads like 'From 1:30', meaning to the end."
       },
       "to": {
         "text": "Up to {to}",
-        "note": "Summary of a time span that has an end but no start. {to} is a position in the video such as 5:00. Reads like 'Up to 5:00', meaning from the beginning."
+        "note": "Summary of a time span that has an end but no start. {to} is a position in the video or sound such as 5:00. Reads like 'Up to 5:00', meaning from the beginning."
       },
       "both": {
         "text": "{from} to {to}",

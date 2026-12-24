@@ -2631,11 +2631,11 @@ export const skips = {
   // An edit or an answer setting a value the item can't take: a part that
   // runs past the item's end (its length in ms), once the offer says it, or
   // sound tracks naming no language for a kind with sound.
-  part_past_end: e("The part runs past the end of the video", { duration: Duration }),
+  part_past_end: e("The part runs past the end", { duration: Duration }),
   // A part of an item whose formats, for a part it takes, are all ones with
   // no index of their pieces: a part is never fetched from the whole, so
   // none can be made.
-  no_part_format: e("No format of this video can be fetched in part: {reason}", noPart),
+  no_part_format: e("Nothing here can be fetched in part: {reason}", noPart),
   no_sound_track: e("A download with sound takes at least one sound track"),
   // Changed since the call's revision or its set's reach was read: skipped,
   // never applied over a change the caller didn't see.  An `atomic` call is

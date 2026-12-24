@@ -4025,23 +4025,23 @@
     "section": {
       "optional": {
         "text": "Optional",
-        "note": "Small heading above the optional control for downloading only part of a video."
+        "note": "Small heading above the optional control for downloading only part of a video or a sound."
       },
       "whole": {
-        "text": "Whole video · {length}",
-        "note": "Summary meaning the entire video will be downloaded. {length} is the video's duration, such as 1:23:45."
+        "text": "Whole file · {length}",
+        "note": "Summary meaning all of it will be downloaded or kept, not a part. It may be a video or a sound with no picture, so it names neither; same words as the part option's value 'Whole file'. {length} is its duration, such as 1:23:45."
       },
       "wholeChapters": {
-        "text": "Whole video · {length} · {count, plural, one {# chapter} other {# chapters}}",
-        "note": "Summary meaning the entire video will be downloaded. {length} is its duration; {count} is how many chapters it has."
+        "text": "Whole file · {length} · {count, plural, one {# chapter} other {# chapters}}",
+        "note": "Summary meaning all of it will be downloaded or kept, not a part. It may be a video or a sound with no picture, so it names neither; same words as the part option's value 'Whole file'. {length} is its duration; {count} is how many chapters it has."
       },
       "pick": {
         "text": "Pick a part…",
-        "note": "Button that opens the control for choosing only a part of the video to download instead of all of it."
+        "note": "Button that opens the control for choosing only a part of the video or sound instead of all of it."
       },
       "wholeInstead": {
-        "text": "Whole video instead",
-        "note": "Button that cancels the chosen part and goes back to downloading the entire video."
+        "text": "Whole file instead",
+        "note": "Button that cancels the chosen part and goes back to all of it. It may be a video or a sound with no picture, so it names neither; same words as the part option's value 'Whole file'."
       },
       "linkStart": {
         "text": "Your link starts at {at}",
@@ -4144,7 +4144,7 @@
       },
       "times": {
         "text": "{from} to {to} · {length} of {total}",
-        "note": "Summary of the chosen part's time range after its name. {from} and {to} are times such as 1:30; {length} is the part's duration; {total} is the whole video's duration."
+        "note": "Summary of the chosen part's time range after its name. {from} and {to} are times such as 1:30; {length} is the part's duration; {total} is the duration of all of it, a video or a sound."
       },
       "startEdge": {
         "text": "Start of the part",

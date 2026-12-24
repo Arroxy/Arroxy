@@ -145,17 +145,33 @@ test("a finished video's menu lists its copies, then what changes this file, and
   await a11y("Change container to MKV");
 });
 
-test("Trim offers a finished video's chapters and puts a copy of one beside it in Downloads", async () => {
+test("Trim opens on a finished video's chapters, ready to pick one and not marked optional, makes nothing of times it can't read, and puts a copy of the chapter beside it in Downloads", async () => {
   const { page, a11y } = await journey(browser, { name: "actions-tools-trim", open });
-  // The file's two chapters, the second kept.
+  // The file's two chapters, listed as the pane opens, the second kept.
   await (await menuOf(page)).getByRole("menuitem", { name: "Trim" }).click();
   const pane = page.locator("[data-pane]");
   const part = pane.getByRole("region", { name: /^Part to keep/ });
-  await expect(part).toContainText("2 chapters");
-  await part.getByRole("button", { name: "Pick a part…" }).click();
+  await expect(part.getByRole("heading")).toHaveText("Part to keep");
+  await expect(part.getByRole("option")).toHaveText([/Intro/, /Outro/]);
+  await expect(
+    part.getByRole("button", { name: /^(Pick a part…|Whole file instead)$/ }),
+  ).toHaveCount(0);
   await part.getByRole("option").filter({ hasText: "Outro" }).click();
   await expect(part.getByRole("status")).toHaveText(/^Chapter “Outro”/);
   await a11y("Trim of a chapter");
-  await pane.getByRole("button", { name: "Make copy" }).click();
+  // The whole file again keeps the picker open, with nothing to go back to
+  // and the keyboard still there.
+  await part.getByRole("button", { name: "Whole file instead" }).click();
+  await expect(part.getByRole("option")).toHaveText([/Intro/, /Outro/]);
+  await expect(part.getByRole("button", { name: "Whole file instead" })).toHaveCount(0);
+  await expect(part.getByRole("heading")).toBeFocused();
+  // The defaults' loudness would still make a copy, of the whole file.
+  const makeCopy = pane.getByRole("button", { name: "Make copy" });
+  await expect(makeCopy).toBeEnabled();
+  await part.getByRole("textbox", { name: "Start" }).fill("soon");
+  await expect(makeCopy).toBeDisabled();
+  await part.getByRole("option").filter({ hasText: "Outro" }).click();
+  await expect(part.getByRole("status")).toHaveText(/^Chapter “Outro”/);
+  await makeCopy.click();
   await expect(doneRows(page)).toHaveCount(2);
 });
