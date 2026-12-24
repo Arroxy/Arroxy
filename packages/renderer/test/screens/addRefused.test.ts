@@ -123,7 +123,7 @@ test("The paste's choices whose Automatic values the core refuses to work out sa
   await allChoices(page);
   const alert = page.getByRole("alert").filter({ hasText: "unset choices" });
   await expect(alert).toHaveText(
-    /^Arroxy couldn't work out what your unset choices give, so they read Automatic for now\.\s*Not a value this core accepts\s*Ask again$/,
+    /^Arroxy couldn't work out what your unset choices give, so what they show may be out of date\.\s*Not a value this core accepts\s*Ask again$/,
   );
   const height = page.getByRole("combobox", { name: "Highest quality" });
   // Its row keeps what the look-up's own answer gave.
