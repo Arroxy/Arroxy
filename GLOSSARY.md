@@ -382,7 +382,7 @@ The `retry` intent on an ended task, which restarts it in a new attempt epoch.
 Letting a step's next attempt through a backoff or a cooldown now.
 
 **trial**:
-The one step Try now lets through a cooldown at a time, whose end decides for every step the cooldown holds: it succeeding ends the cooldown, it failing starts it again, longer.
+The one step Try now lets through a cooldown at a time, whose end decides for every step the cooldown holds: it succeeding ends the cooldown, the site asking to slow down again or refusing the network again starts it again, longer, and an error or no answer leaves it as long.
 
 **error**:
 A code with parameters for something that didn't succeed: an attempt, or a call the core refuses.

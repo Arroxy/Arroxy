@@ -44,7 +44,7 @@ import { linkHostMissing, type Unresolved } from "./hostNames.ts";
 import { readProxyAddress } from "./proxyAddress.ts";
 import type { Route } from "./settings.ts";
 import type { Hold } from "./model.ts";
-import type { Micros } from "./time.ts";
+import { type Micros, now } from "./time.ts";
 
 // The key a route's state goes by: one per proxy URL.
 export const routeKey = (r: Route) => (r._tag === "direct" ? "direct" : r.url);
@@ -208,18 +208,20 @@ export const makeRoutes = (
     ...(q.trial === undefined ? { until: (q.checked + QUIET_WAITS[q.wait]!) as Micros } : {}),
     keys: [hostUpKey(key), trialKey(key), ROUTE_KEY],
   });
-  // The trial a step holds ends with no word on its host: the next step
-  // offered checks the host again.
+  // The trial a step holds ends with no word on its host: its wait is over
+  // now, so the next step offered checks the host again.
   const freeTrial = (step: string) =>
-    Effect.forEach(
-      [...quiet].filter(([, q]) => q.trial === step),
-      ([key, q]) => {
-        q.trial = undefined;
-        q.checked = -Infinity as Micros;
-        q.stamp = -Infinity as Micros;
-        return onKey(trialKey(key));
-      },
-      { discard: true },
+    Effect.flatMap(now, (at) =>
+      Effect.forEach(
+        [...quiet].filter(([, q]) => q.trial === step),
+        ([key, q]) => {
+          q.trial = undefined;
+          q.checked = at - QUIET_WAITS[q.wait]!;
+          q.stamp = -Infinity as Micros;
+          return onKey(trialKey(key));
+        },
+        { discard: true },
+      ),
     );
   const down = new Map<string, { since: Micros; checked: Micros }>();
   const upKey = (key: string) => `route-up:${key}`;

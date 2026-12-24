@@ -1,0 +1,1 @@
+Pausing a download while its site isn't answering no longer keeps Downloads from loading for a moment.
