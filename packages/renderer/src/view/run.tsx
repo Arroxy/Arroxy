@@ -87,6 +87,7 @@ export function useRunner(after: (a: Action) => void): {
   }>();
   const [never, setNever] = useState(false);
   const goAhead = useRef<HTMLButtonElement>(null);
+  const keep = useRef<HTMLButtonElement>(null);
   const asking = confirming?.a;
   const ask = (
     a: Action,
@@ -113,7 +114,7 @@ export function useRunner(after: (a: Action) => void): {
     confirming?.reached?.tasks?.some((t) => t.state._tag === "failed") === true;
   const dialog = (
     <Dialog open={asking !== undefined} onOpenChange={(o) => !o && setConfirming(undefined)}>
-      <DialogContent {...(confirming?.byKey ? { initialFocus: goAhead } : {})}>
+      <DialogContent initialFocus={confirming?.byKey ? goAhead : keep}>
         <DialogHeader>
           <DialogTitle>
             {asking
@@ -138,7 +139,7 @@ export function useRunner(after: (a: Action) => void): {
           <DontAskAgain checked={never} onChange={setNever} />
         ) : null}
         <DialogFooter>
-          <Button variant="outline" onClick={() => setConfirming(undefined)}>
+          <Button ref={keep} variant="outline" onClick={() => setConfirming(undefined)}>
             {x.t("confirm.keep", { count })}
           </Button>
           <Button
