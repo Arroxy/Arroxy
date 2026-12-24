@@ -2577,10 +2577,13 @@ it.effect("removing the newer of two results at one path sends its file to the t
     const s = yield* setup;
     const { old, newer, at } = yield* nameTakenOver(s);
     yield* s.library.check([old, newer]);
+    const read = (yield* s.library.resultRecord(old))!["revision"];
     expect(yield* removed(s, newer)).toBe("removed");
     expect(fs.existsSync(at)).toBe(false);
     expect(fs.readdirSync(s.trash.at)).toEqual([path.basename(at)]);
-    expect(yield* removed(s, old)).toBe("removed");
+    // Read while the file was there, as when one Remove takes both.
+    const older = yield* s.library.removeResult(old, read, false, 9 as Micros);
+    expect(older._tag).toBe("removed");
   }),
 );
 

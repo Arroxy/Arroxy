@@ -3322,8 +3322,9 @@ export const makeFront = (deps: {
   // caller read, giving its report when it is a dry run; otherwise `trash`,
   // run once `writes` is released, since a file on a slow drive must not
   // hold every other client's write, takes the files of each result the
-  // check passed, against that revision again: a search may have found a
-  // file at another place since, which the caller never saw.
+  // check passed, against the revision its check found: a file may have
+  // been put back, or found at another place, since, which the caller never
+  // saw.
   const resultRemoval = (
     x: Extract<Planned, { _tag: "resultRemove" }>,
     dryRun: boolean,
@@ -3383,17 +3384,12 @@ export const makeFront = (deps: {
       );
       const report = removalReport(checked.passed.length, checked.skipped, checked.revision);
       if (dryRun || checked.passed.length === 0) return { report };
-      const trash = Effect.map(
-        removeEach(
-          checked.passed.map((r) => ({ id: r.id, revision: seen })),
-          false,
+      const trash = Effect.map(removeEach(checked.passed, false), (done) =>
+        removalReport(
+          done.passed.length,
+          [...checked.skipped, ...done.skipped],
+          done.revision ?? checked.revision,
         ),
-        (done) =>
-          removalReport(
-            done.passed.length,
-            [...checked.skipped, ...done.skipped],
-            done.revision ?? checked.revision,
-          ),
       );
       return { report, trash };
     });

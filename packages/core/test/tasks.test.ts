@@ -9356,6 +9356,59 @@ it.effect(
     }),
 );
 
+// A Remove is judged under the writes lock and its files taken once the
+// lock is let go, so a slow drive holds no other client's write; a file
+// restored in between is one the caller never saw there.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["one result, at the revision shown", (ref: unknown, revision: string) => ({ ref, revision })],
+  ["every result a set names", () => ({ ref: { _tag: "result", where: {} } })],
+] as const)(
+  "Remove of %s leaves a file put back between its check and its trash run, answering that the result changed",
+  ([, asked]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { file } = yield* doneTask(h, h.drive.point);
+      const [result] = (yield* h.call("find", { of: { _tag: "result", where: {} } }))[
+        "records"
+      ] as ReadonlyArray<Rec>;
+      // Outside every look-in folder, so no search relocates the result to it.
+      const away = path.join(h.dir, "away.mp4");
+      fs.renameSync(file, away);
+      // A dry run checks the files, so the revision it answers is the one
+      // that shows the file missing.
+      const dry = yield* h.call("remove", { batch: [{ ref: result!["ref"] }], dryRun: true });
+      expect(yield* h.call("get", { ref: result!["ref"] })).toMatchObject({ state: "not_found" });
+      // The remove's check finds it missing, and the person puts it back
+      // just after.
+      const real = fs.promises.stat;
+      let restored = false;
+      fs.promises.stat = (async (p: fs.PathLike, o?: fs.StatOptions) => {
+        try {
+          return await real(p, o);
+        } finally {
+          // By its name: the core reaches it through its drive's mount.
+          if (!restored && path.basename(String(p)) === path.basename(file)) {
+            restored = true;
+            fs.renameSync(away, file);
+          }
+        }
+      }) as typeof real;
+      const removed = yield* h
+        .call("remove", {
+          batch: [asked(result!["ref"], dry["results"][0]["revision"])],
+        })
+        .pipe(Effect.ensuring(Effect.sync(() => void (fs.promises.stat = real))));
+      expect(restored).toBe(true);
+      expect(removed["results"][0]).toMatchObject({
+        outcome: "refused",
+        skipped: [{ code: "changed_since" }],
+      });
+      expect(fs.existsSync(file)).toBe(true);
+      expect(yield* h.call("get", { ref: result!["ref"] })).toMatchObject({ state: "present" });
+    }),
+);
+
 // A link downloaded before, gone at its site when added again: Library
 // marks the item its link names gone though the new task found no item.
 // Found again under a new title, its result's record takes the new title.

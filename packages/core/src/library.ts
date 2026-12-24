@@ -875,6 +875,19 @@ const shownRevision = (v: Pick<ResultView, "revision" | "files">): string =>
   v.files.every((f) => f.state === "present" || f.state === "deleted")
     ? String(v.revision)
     : `${v.revision}:${v.files.map((f) => f.state).join(",")}`;
+// Whether a result is as `seen`, a revision it showed, but for files gone missing since.
+const onlyLostSince = (seen: string, v: Pick<ResultView, "revision" | "files">): boolean => {
+  const [revision, states] = seen.split(":");
+  const then = states?.split(",");
+  return (
+    revision === String(v.revision) &&
+    v.files.every(
+      (f, i) =>
+        f.state === "not_found" ||
+        (then === undefined ? f.state === "present" || f.state === "deleted" : f.state === then[i]),
+    )
+  );
+};
 
 // ---- Lists and their entries (ARCHITECTURE.md, Lists, "Library keeps every
 // list a task found" and "An entry's numbers are fixed")
@@ -6976,7 +6989,9 @@ export const makeLibrary = (
     // named with why, which the report shows as `not_trashed`: `offline`, its
     // volume not mounted or gone away meanwhile; `refused` by the trash;
     // `changed` since Library recorded it, on a volume with no trash.
-    // `revision`, when given, must be the record's.  A dry run checks the
+    // `revision`, when given, must be the record's, but a removal takes a
+    // file gone missing since as gone: a set's earlier removal may have
+    // trashed the file two results recorded.  A dry run checks the
     // files (`check`) and changes nothing else; a removal holds the result's
     // lock, so no replace or extra lands in its folder meanwhile, and once
     // its verdict passed, first finishes a replace a drive cut short, so the
@@ -6992,7 +7007,7 @@ export const makeLibrary = (
           const v = yield* resultView(id);
           if (v === undefined) return { _tag: "not_found" } as const;
           const now = shownRevision(v);
-          if (revision !== undefined && revision !== now)
+          if (revision !== undefined && revision !== now && (dryRun || !onlyLostSince(revision, v)))
             return { _tag: "changed_since", revision: now } as const;
           if (v.state === "deleted") return { _tag: "unchanged", revision: now } as const;
           const offline = v.files.filter((f) => f.state === "offline");
