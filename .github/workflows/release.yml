@@ -12,8 +12,8 @@
 # publish a release draft: the repository's ruleset keeps `v*` tags to the
 # maintainer.  Only the `build` and `mac` jobs enter the environment, and only
 # their build step sees its keys, each OS's own.  No actions and no cache,
-# so nothing outside this repository runs with the keys; each step is a
-# call to the script.
+# so nothing outside this repository runs with the keys; each step of a
+# build is a call to the script.
 #
 # GitHub is often short of one kind of Mac and not of another, gives a job 15
 # minutes to get one, and can't be asked for whichever is free.  So `mac` asks
@@ -255,14 +255,14 @@ jobs:
         run: |
           api() { curl -sS -m 60 -H "Authorization: Bearer $GITHUB_TOKEN" "$@"; }
           assets="repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets"
-          for try in 1 2 3 4 5; do
-            api -o /dev/null -X POST -H "Content-Type: text/plain" --data-binary "$MAC" \
-              "https://uploads.github.com/$assets?name=mac-claim&label=$MAC" || true
+          for try in 1 2 3 4 5 6 7 8; do
             first=$(api "$GITHUB_API_URL/$assets?per_page=100" | jq -r '
               if any(.[]; .name == "SHA256SUMS") then "finished"
               else .[] | select(.name == "mac-claim") | .label // empty end') || first=
             [ -z "$first" ] || break
-            sleep 5
+            api -o /dev/null -X POST -H "Content-Type: text/plain" --data-binary "$MAC" \
+              "https://uploads.github.com/$assets?name=mac-claim&label=$MAC" || true
+            sleep 3
           done
           # Someone ran a Mac's job again after `sums`: the files are built.
           [ "$first" != finished ] || { echo "this draft is finished; start a new build" >&2; exit 1; }
@@ -374,7 +374,9 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           RELEASE_ID: ${{ needs.draft.outputs.id }}
         run: node scripts/release-build.ts sums
-      # The draft holds only what the gate reads or a release publishes.
+      # The draft holds only what the gate reads or a release publishes.  Here
+      # and not in the script, since the built commit's may be older than the
+      # claim.
       - name: claim
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -383,5 +385,4 @@ jobs:
           api() { curl -fsS -m 60 --retry 3 -H "Authorization: Bearer $GITHUB_TOKEN" "$@"; }
           assets="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases"
           id=$(api "$assets/$RELEASE_ID/assets?per_page=100" | jq -r '.[] | select(.name == "mac-claim") | .id')
-          [ -n "$id" ] || { echo "no mac-claim on the draft" >&2; exit 1; }
-          api -X DELETE "$assets/assets/$id"
+          [ -z "$id" ] || api -X DELETE "$assets/assets/$id"
