@@ -553,7 +553,10 @@ it.live.each(["paused and resumed", "cut off, which yt-dlp goes on from by itsel
       const run = { ...runOf(), http };
       const probed = yield* inst.probe({ link: fixture.mediaLink("clip.mp4"), run, report: quiet });
       if (probed._tag !== "probed") throw new Error(`probed ${probed._tag}`);
-      const { offer, data } = probed.probed;
+      const { offer } = probed.probed;
+      // As the video of a page, since a run of a link straight to a file ends
+      // with its connection.
+      const data = { ...(probed.probed.data as object), direct: false } as never;
       // Enough that yt-dlp, which writes in blocks, has some of it in the file.
       const begun = yield* Deferred.make<void>();
       const fetch = inst.fetch({
@@ -586,6 +589,59 @@ it.live.each(["paused and resumed", "cut off, which yt-dlp goes on from by itsel
       }
       expect(fs.readFileSync(fetched[0]!.path).equals(changed)).toBe(true);
     }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeFileSystem.layer, spawner))),
+);
+
+// Bug: asked again after a dropped connection, a link that had expired into a
+// web page had the page written over what was there.
+it.live("a link that expires into a web page while it is downloaded keeps what came", () =>
+  Effect.gen(function* () {
+    const file = "/media/clip.mp4";
+    const whole = fs.readFileSync(path.join(mediaDir, "clip.mp4"));
+    yield* Effect.addFinalizer(() => Effect.sync(() => site.behave(file)));
+    const inst = yield* ytdlp.open({
+      identity: { _tag: "anonymous" },
+      route: { _tag: "proxy", url: site.proxy },
+    });
+    const run = { ...runOf(), http: yield* viaProxy };
+    const probed = yield* inst.probe({ link: fixture.mediaLink("clip.mp4"), run, report: quiet });
+    if (probed._tag !== "probed") throw new Error(`probed ${probed._tag}`);
+    const { offer, data } = probed.probed;
+    const folder = tempFolder("expired");
+    // Enough that yt-dlp, which writes in blocks, has some of it in the file.
+    const begun = yield* Deferred.make<void>();
+    const fetch = Effect.scoped(
+      inst.fetch({
+        data,
+        picks: offer.formats.map((f) => ({ format: f.id, parts: f.carries })),
+        folder,
+        run,
+        ending: Effect.never,
+        report: {
+          ...quiet,
+          progress: (p) =>
+            (p.done ?? 0) > 65_536 ? Deferred.succeed(begun, undefined) : Effect.void,
+        },
+      }),
+    );
+    site.misbehave(file, { _tag: "stall", at: whole.length >> 1 });
+    const first = yield* Effect.forkChild(Effect.exit(fetch));
+    yield* Effect.promise(() => site.reached(file));
+    yield* Deferred.await(begun);
+    // A page made on the spot: 200, whatever range is asked for.
+    fs.writeFileSync(path.join(mediaDir, "expired.html"), "<!doctype html><title>Expired</title>");
+    site.misbehave("/media/expired.html", { _tag: "ignore_range" });
+    site.misbehave(file, { _tag: "redirect", to: "/media/expired.html" });
+    site.cut(file);
+    expect((yield* Fiber.join(first))._tag).toBe("Failure");
+    for (let i = 0; i < 2; i++) expect((yield* Effect.exit(fetch))._tag).toBe("Failure");
+    const part = fs.readdirSync(folder).find((n) => n.endsWith(".part"))!;
+    const got = fs.readFileSync(path.join(folder, part));
+    expect(got.length).toBeGreaterThan(0);
+    expect(got.equals(whole.subarray(0, got.length))).toBe(true);
+    site.behave(file);
+    const fetched = yield* fetch;
+    expect(fs.readFileSync(fetched[0]!.path).equals(whole)).toBe(true);
+  }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeFileSystem.layer, spawner))),
 );
 
 // What a part of 5–8 s of the clip costs: only the pieces that cover it, each

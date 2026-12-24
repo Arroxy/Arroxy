@@ -1935,6 +1935,95 @@ describe("fetch", () => {
     }),
   );
 
+  // A link straight to a file, as yt-dlp's look-up gives one.
+  const image = {
+    extractor_key: "Generic",
+    direct: true,
+    formats: [
+      {
+        format_id: "0",
+        ext: "unknown_video",
+        url: "https://files.example.org/harbor.iso",
+        protocol: "https",
+      },
+    ],
+  };
+  const imageOf = [{ format: "0", parts: ["file:1"] }];
+
+  // Bug: a page that an expired link led to was written over what was there.
+  it.effect("yt-dlp never goes on with a link straight to a file that gives a web page", () =>
+    Effect.gen(function* () {
+      const folder = yield* tempFolder;
+      const part = `${folder}/0.unknown_video.part`;
+      nodeFs.writeFileSync(part, kept);
+      nodeFs.writeFileSync(
+        `${folder}/sizes.json`,
+        JSON.stringify({ "0": { size: 1_000_000, at: image.formats[0]!.url, tag: '"a"' } }),
+      );
+      for (let i = 0; i < 3; i++) {
+        const { commands, result } = yield* fetchWith(
+          folder,
+          { started: () => nodeFs.writeFileSync(part, "<!doctype html>") },
+          imageOf,
+          { http: siteAnswering(page(200)), info: image },
+        );
+        expect(errorOf(result)).toMatchObject({ code: "media_url_refused" });
+        expect(commands).toEqual([]);
+      }
+      expect(new Uint8Array(nodeFs.readFileSync(part))).toEqual(kept);
+    }),
+  );
+
+  // Bug: of a link good for its look-up alone, the page came out as the file.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each(["\n<!DOCTYPE html><title>Expired</title>", "<title>Expired</title>"])(
+    "a page that comes for a link straight to a file is never the file: %j",
+    (text) =>
+      Effect.gen(function* () {
+        const folder = yield* tempFolder;
+        const file = `${folder}/0.unknown_video`;
+        const { result } = yield* fetchWith(
+          folder,
+          {
+            stdout: [`ARXFILE "0" ${JSON.stringify(file)}`],
+            contents: [[file, new TextEncoder().encode(text)]],
+          },
+          imageOf,
+          { http: siteAnswering(page(200)), info: image },
+        );
+        expect(errorOf(result)).toMatchObject({
+          code: "media_url_refused",
+          class: { _tag: "reprobe" },
+        });
+        expect(nodeFs.existsSync(file)).toBe(false);
+      }),
+  );
+
+  // A drop ends the run of such a link, and a file of gigabytes meets many.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    ["a second where bytes had come", true, { _tag: "backoff", after: 1000 }],
+    ["as after any failure where none had", false, { _tag: "backoff", noAnswer: true }],
+  ] as const)("after a dropped connection a link straight to a file waits %s", ([, came, kind]) =>
+    Effect.gen(function* () {
+      const { result } = yield* fetchWith(
+        yield* tempFolder,
+        {
+          stdout: came
+            ? [
+                `ARXPROG {"status": "downloading", "downloaded_bytes": 9, "total_bytes": 1000000} "0"`,
+              ]
+            : [],
+          stderr: ["ERROR: \r[download] Got error: Connection reset by peer"],
+          exit: 1,
+        },
+        imageOf,
+        { info: image },
+      );
+      expect(errorOf(result)).toHaveProperty("class", kind);
+    }),
+  );
+
   // Noted as the download began.  yt-dlp may have gone on by
   // itself, so a finished file is compared once more.
   // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
@@ -3180,6 +3269,12 @@ const errorLines: ReadonlyArray<readonly [string, string, string | DownloaderCla
     noAnswer,
   ],
   ["ERROR: The read operation timed out. Giving up after 10 retries", "network", noAnswer],
+  // yt-dlp 2026.12.12 given no retries, its connection cut in the middle.
+  [
+    "ERROR: \r[download] Got error: 2097152 bytes read, 1048576 more expected",
+    "network",
+    "backoff",
+  ],
   // Hand-written from yt-dlp 2026.11.23's requests handler, which raises a
   // TLS failure as CertificateVerifyError and a refused tunnel as
   // ProxyError, each with requests' own text: a network that intercepts

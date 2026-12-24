@@ -867,9 +867,10 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     outcome: noAnswer,
   },
   // Any other trouble getting the data, which may follow the site's own
-  // answers, as fragments a CDN answered 503 to.
+  // answers, as fragments a CDN answered 503 to, or one connection cut short.
   {
-    match: /Unable to download|Giving up after|fragment \d+ not found|Did not get any data blocks/i,
+    match:
+      /Unable to download|Giving up after|\[download\] Got error: |fragment \d+ not found|Did not get any data blocks/i,
     code: "network",
     outcome: backoff,
     keepsLine: true,
@@ -2463,6 +2464,8 @@ const inPieces = (info: Obj, ids: ReadonlyArray<string>) =>
     (f) => ids.includes(str(f, "format_id") ?? "") && SEGMENTED.has(protocolOf(f) ?? ""),
   );
 
+// How long a file waits after its connection dropped, ms.
+const DROPPED = 1000;
 // What `sizes.json` notes for a file whose site sent no length.
 const NO_LENGTH = -1;
 
@@ -2630,9 +2633,10 @@ const clear = (fs: FileSystem.FileSystem, file: string) =>
 // or lets nobody ask much, so the file goes on unchecked from then on (`spent`),
 // as does one whose link serves a single request, which the check used up.
 // Then only its size tells of a change, which yt-dlp reports, and the check at
-// its end, where that gets through.
+// its end, where that gets through.  A web page in the place of a file its link
+// leads straight to is never gone on past.
 const goesOn = (
-  c: { readonly fs: FileSystem.FileSystem; readonly run: Run },
+  c: Call,
   { sizes, seen, tried, mixed, spent, unsure, keep }: Notes,
   id: string,
   format: Obj,
@@ -2672,10 +2676,12 @@ const goesOn = (
     }
     return is;
   }).pipe(
-    Effect.catchTag("NotServed", ({ status, agreed }) => {
+    Effect.catchTag("NotServed", ({ status, page, agreed }) => {
       const refused = classify([
         `ERROR: unable to download video data: HTTP Error ${status}: refused`,
       ]);
+      // Given the page too, yt-dlp would write it over what is there.
+      if (page === true && straight(c.data)) return Effect.fail(refused);
       if (agreed !== true) return passing(refused);
       // All it told was the kept file's, and the link still serves it.
       if (!usedUp(status)) return Effect.succeed("yes" as const);
@@ -2697,6 +2703,20 @@ const goesOn = (
     ),
   );
 };
+
+// Whether the link led straight to a file's bytes, with no page of a site's.
+const straight = (info: Obj) => info["direct"] === true;
+
+// Whether what came begins as a page does.  yt-dlp takes a link's bytes for a
+// file only where they don't, so of a link straight to a file it is no file,
+// but what the site says of a link that stopped working since.
+const cameAsPage = (fs: FileSystem.FileSystem, file: string) =>
+  keptAs(fs, file).pipe(
+    Effect.flatMap((f) => f.read(0, Math.min(f.size, 1024))),
+    Effect.map((bytes) => /^\s*</.test(new TextDecoder().decode(bytes))),
+    // Whoever takes the file next says so.
+    Effect.orElseSucceed(() => false),
+  );
 
 // Whether a refusal is the link's, not a busy site's.
 const usedUp = (status: number) =>
@@ -2726,6 +2746,12 @@ const fetchFormats = (c: Call, picks: ReadonlyArray<Pick>) =>
       "-o",
       `${c.folder.replace(/%/g, "%%")}/${"%(format_id)s"}.%(ext)s`,
       ...rateArgs(c, inPieces(c.data, ids), rate),
+      // After a dropped connection yt-dlp asks for the rest by itself, and
+      // writes an answer that isn't the rest, as the page a link expired into,
+      // over what is there (yt-dlp 2026.12.12, `downloader/http.py`).  A link
+      // straight to a file often expires so: each drop ends its run, and what
+      // is there is compared before the next (`goesOn`).
+      ...(straight(c.data) ? ["--retries", "0"] : []),
       // `-O` makes yt-dlp quiet, and it starts FFmpeg with `-loglevel quiet`;
       // FFmpeg's arguments given after win, so its reason for stopping,
       // such as a certificate it can't verify, reaches stderr.
@@ -2793,7 +2819,7 @@ const fetchFormats = (c: Call, picks: ReadonlyArray<Pick>) =>
           Effect.map((i) => Number(i.size)),
           Effect.orElseSucceed(() => 0),
         );
-        if ((yield* goesOn({ fs: c.fs, run }, notes, id, format, at(part))) === "yes") {
+        if ((yield* goesOn({ ...c, run }, notes, id, format, at(part))) === "yes") {
           had.set(id, size);
           continue;
         }
@@ -2881,6 +2907,17 @@ const fetchFormats = (c: Call, picks: ReadonlyArray<Pick>) =>
           notes.spent.add(at);
           yield* notes.keep;
         }
+        // A drop of a run that got further, which yt-dlp was given no retry for:
+        // the site answers, so the next needs no long wait.
+        if (
+          straight(c.data) &&
+          at !== undefined &&
+          came.has(at) &&
+          error._tag === "engine_error" &&
+          error.code === "network" &&
+          error.class._tag === "backoff"
+        )
+          return yield* Effect.fail({ ...error, class: { ...backoff, after: DROPPED } });
         return yield* Effect.fail(error);
       }
 
@@ -2892,6 +2929,13 @@ const fetchFormats = (c: Call, picks: ReadonlyArray<Pick>) =>
             raw: ran.stderr.slice(-5).join("\n"),
           }),
         );
+      if (straight(c.data))
+        for (const id of ids)
+          if (yield* cameAsPage(c.fs, files.get(id)!)) {
+            yield* drop(id);
+            yield* notes.keep;
+            return yield* Effect.fail(engineError("media_url_refused", reprobe));
+          }
       const stitched: Array<string> = [];
       for (const id of ids) {
         const from = asked(id);
