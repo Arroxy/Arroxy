@@ -10711,22 +10711,27 @@ export const makeTasks = (
     dispatcher()
       .readyOf(t.id)
       .filter((step) => step.epoch === t.epoch);
-  // Whether a task only waits on a hold of `codes`.
-  const onlyHeldOn = (codes: ReadonlySet<string>) => (id: string) => {
-    const steps = dispatcher().readyOf(id);
-    return steps.length > 0 && steps.every((s) => codes.has(dispatcher().lastHold(s)?.code ?? ""));
-  };
+  // Whether a task only waits on a hold of `codes`: every step it has
+  // waiting is on one, and none runs, a walk's look-up included.
+  const onlyHeldOn = (codes: ReadonlySet<string>) => (id: string) =>
+    Effect.gen(function* () {
+      const steps = dispatcher().readyOf(id);
+      // Nearly every task answers here, with no read of its walk.
+      if (!steps.every((s) => codes.has(dispatcher().lastHold(s)?.code ?? ""))) return false;
+      const [first] = steps;
+      return first !== undefined && !(yield* stepsAt(id, first.epoch)).some(runningStep);
+    }).pipe(Effect.orDie);
   const resting = onlyHeldOn(restingHolds);
   // The tasks the lists above were last told rest, and tells them where `id`
   // does otherwise now.
   const rests = new Set<string>();
   const restingTold = (id: string) =>
-    Effect.suspend(() => {
-      const now_ = resting(id);
-      if (now_ === rests.has(id)) return Effect.void;
+    Effect.gen(function* () {
+      const now_ = yield* resting(id);
+      if (now_ === rests.has(id)) return;
       if (now_) rests.add(id);
       else rests.delete(id);
-      return Effect.orDie(listsAbove(id));
+      yield* Effect.orDie(listsAbove(id));
     });
   const slow = onlyHeldOn(slowHolds);
   const tryable = (t: { readonly id: string; readonly epoch: number }) =>
@@ -15782,7 +15787,7 @@ export const makeTasks = (
       // are no downloads (contract `TaskRecord.going`).
       const unended =
         t.headed !== 1 ? [] : (yield* lists.readersUnder(t.id, false)).filter((r) => r.lists === 0);
-      const under = unended.filter((r) => !resting(r.id));
+      const under = yield* Effect.filter(unended, (r) => Effect.map(resting(r.id), (x) => !x));
       // Named one by one where some rest, which no filter tells.
       const goingWhere: TaskWhere =
         under.length < unended.length
@@ -16440,7 +16445,7 @@ export const makeTasks = (
           dropped.add(t.id);
         else if (t.ended !== null && t.end_state === "done" && batch.holds(t.id))
           endedDone.push(t.id);
-        else if (t.ended === null && isDownload(t) && resting(t.id)) dropped.add(t.id);
+        else if (t.ended === null && isDownload(t) && (yield* resting(t.id))) dropped.add(t.id);
         else if (t.ended === null && isDownload(t)) {
           const w = yield* weigh(t);
           // One that waits on a person, paused or in Needs you, says so, and
@@ -16622,6 +16627,12 @@ export const makeTasks = (
     const adds = new Map<string, AddRow | undefined>();
     for (const t of started)
       if (!adds.has(t.add_key)) adds.set(t.add_key, yield* addRow(t.add_key));
+    const running: Array<string> = [];
+    for (const t of started) {
+      const a = adds.get(t.add_key);
+      if (a === undefined || pausedOf(t, a, q) !== undefined || idle.has(t.id)) continue;
+      if (!(yield* resting(t.id))) running.push(t.id);
+    }
     const { figure: progress, waiting, unsized } = yield* figureOf(rows);
     return {
       revision: String(q.revision),
@@ -16654,15 +16665,7 @@ export const makeTasks = (
           },
           ...(g.until === undefined ? {} : { until: g.until }),
         })),
-      running: started.flatMap((t) => {
-        const a = adds.get(t.add_key);
-        return a !== undefined &&
-          pausedOf(t, a, q) === undefined &&
-          !resting(t.id) &&
-          !idle.has(t.id)
-          ? [t.id]
-          : [];
-      }),
+      running,
       ...(progress === undefined ? {} : { progress }),
       ...(unsized === undefined ? {} : { unsized }),
       ...(waiting === undefined ? {} : { waiting }),
@@ -16711,8 +16714,14 @@ export const makeTasks = (
         g.of.push(r.ref.id);
         groups.set(k, g);
       }
+      let settled = true;
+      for (const r of recs)
+        if (!("ended" in r.state) && !onPerson.includes(r) && !(yield* slow(r.ref.id))) {
+          settled = false;
+          break;
+        }
       return {
-        settled: recs.every((r) => "ended" in r.state || onPerson.includes(r) || slow(r.ref.id)),
+        settled,
         groups: [...groups.values()].map((g) => ({
           key: g.key,
           count: g.of.length,
