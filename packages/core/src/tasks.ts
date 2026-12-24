@@ -6807,27 +6807,7 @@ export const makeTasks = (
       // A list's entry decision records what its task passed `begin` for.
       yield* lists.noteParts(t.id, kind, w.plan.parts ?? []);
       if (begun._tag === "had") {
-        // What `begin` read is as fixed as when it starts a fetch.
-        yield* recordStarted(t.id, "begin", w.plan);
         const at = yield* now;
-        yield* sql`
-          INSERT OR IGNORE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
-          VALUES (${t.id}, ${t.epoch}, 'media', '', 1, 'delivered', ${begun.result}, ${at})`;
-        // A subtitles-only task's media is its tracks: those the result
-        // records are delivered, and one it was made without stays not made.
-        const own = w.outputs.filter((x) => x.o.output === "media");
-        const tracks = new Set(
-          own.length === 0
-            ? []
-            : (yield* library.filesOf(begun.result)).map((f) => outKey(f.output, f.part)),
-        );
-        for (const x of own) {
-          const has = tracks.has(outKey(x.o.output, x.o.part));
-          yield* sql`
-            INSERT OR IGNORE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
-            VALUES (${t.id}, ${t.epoch}, 'media', ${x.o.part ?? ""}, 1,
-              ${has ? "delivered" : "not_made"}, ${has ? begun.result : null}, ${at})`;
-        }
         // The extras the result lacks, made beside its files while they
         // are present; otherwise none, each a notice of an extra not made.
         const has = new Set(
@@ -6840,13 +6820,39 @@ export const makeTasks = (
             x.state !== "delivered" &&
             x.state !== "not_made",
         );
-        for (const x of w.outputs)
-          if (x.o.output !== "media" && has.has(outKey(x.o.output, x.o.part)))
+        const making = lacking.length > 0 && begun.present;
+        // What `begin` read is as fixed as when it starts a fetch: the
+        // result it had is the task's media, and so is each extra it has.
+        const recordHad = Effect.gen(function* () {
+          yield* recordStarted(t.id, "begin", w.plan);
+          yield* sql`
+            INSERT OR IGNORE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
+            VALUES (${t.id}, ${t.epoch}, 'media', '', 1, 'delivered', ${begun.result}, ${at})`;
+          // A subtitles-only task's media is its tracks: those the result
+          // records are delivered, and one it was made without stays not made.
+          const own = w.outputs.filter((x) => x.o.output === "media");
+          const tracks = new Set(
+            own.length === 0
+              ? []
+              : (yield* library.filesOf(begun.result)).map((f) => outKey(f.output, f.part)),
+          );
+          for (const x of own) {
+            const made = tracks.has(outKey(x.o.output, x.o.part));
             yield* sql`
               INSERT OR IGNORE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
-              VALUES (${t.id}, ${t.epoch}, ${x.o.output}, ${x.o.part ?? ""}, 0, 'delivered',
-                ${begun.result}, ${at})`;
-        const making = lacking.length > 0 && begun.present;
+              VALUES (${t.id}, ${t.epoch}, 'media', ${x.o.part ?? ""}, 1,
+                ${made ? "delivered" : "not_made"}, ${made ? begun.result : null}, ${at})`;
+          }
+          for (const x of w.outputs)
+            if (x.o.output !== "media" && has.has(outKey(x.o.output, x.o.part)))
+              yield* sql`
+                INSERT OR IGNORE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
+                VALUES (${t.id}, ${t.epoch}, ${x.o.output}, ${x.o.part ?? ""}, 0, 'delivered',
+                  ${begun.result}, ${at})`;
+        });
+        // Every hold comes before the gate writes what `begin` read: a step
+        // whose media is recorded delivered is not gated again when its
+        // hold lifts, which would leave the extras unmade.
         if (making) {
           // A work folder beside the result's files, which the extras go to,
           // so their delivery is a rename on one drive: a carried one on
@@ -6860,19 +6866,36 @@ export const makeTasks = (
           // takes a work folder on no volume.
           if (v._tag === "hold") return { _tag: "hold", hold: v.hold } as const;
           if (v._tag === "failed") {
+            yield* recordHad;
             yield* end(t.id, "failed", { code: v.code, params: { path: dir } });
             return { _tag: "ended" } as const;
           }
-          if (wf !== undefined && wf.volume !== v.volume) {
+          const elsewhere = wf !== undefined && wf.volume !== v.volume;
+          if (elsewhere) {
             yield* stopAll(t.id, t.epoch);
             yield* dropWorkFolder(t.id);
           }
-          const held =
-            wf === undefined || wf.volume !== v.volume
-              ? yield* newWorkFolder(t.id, workPathOf(dir, t.id), dir, libraryType)
-              : yield* workFolderGate(wf);
-          if (held !== undefined && held._tag === "hold") return held;
+          if (wf === undefined || elsewhere) {
+            const held = yield* newWorkFolder(t.id, workPathOf(dir, t.id), dir, libraryType);
+            if (held !== undefined) {
+              // Kept, it would tie the task to this result's folder, though
+              // by the next gate the task may download a file of its own.
+              yield* dropWorkFolder(t.id);
+              if (!elsewhere) return held;
+              // What the steps started with goes with the folder it was for
+              // ("Started values", above).  This very step was withdrawn
+              // above, and its hold with it: it is readied again, and held
+              // by its next gate.
+              yield* writeStarted(t.id, t.epoch, undefined);
+              yield* advanceU(t.id);
+              return { _tag: "ended" } as const;
+            }
+          } else {
+            const held = yield* workFolderGate(wf);
+            if (held._tag === "hold") return held;
+          }
         }
+        yield* recordHad;
         if (!begun.own) yield* notice(t.id, t.epoch, "duplicate", { kind });
         if (lacking.length > 0 && !making) yield* notMadeOutputs(t, w, lacking, { code: "had" });
         else if (making) {

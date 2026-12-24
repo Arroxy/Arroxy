@@ -11939,6 +11939,49 @@ it.effect("makes a rework's pass again when its file is gone from a drive still 
   }),
 );
 
+// Bug: the task held on its folder with its media recorded delivered, which
+// no wake gates again, so the extra was never made.
+it.effect(
+  "holds a task whose had result's folder doesn't answer, making no work folder, and makes the extra once it does",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const first = yield* h.add({ choices: { folder, "embed.cover": false } });
+      yield* h.probe(rich());
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(first.id, (r) => r["state"]["_tag"] === "done");
+      h.quiet.add(folder);
+      const second = yield* h.add({
+        choices: {
+          folder: path.join(h.dir, "other"),
+          "embed.cover": false,
+          "extras.description": true,
+        },
+      });
+      yield* h.probe(rich());
+      const held = yield* h.until(second.id, (r) =>
+        (r["steps"] as ReadonlyArray<Rec>).some((s) => s["hold"]?.["code"] === "folder_offline"),
+      );
+      expect(
+        (held["steps"] as ReadonlyArray<Rec>).find((s) => s["hold"] !== undefined)?.["hold"],
+      ).toMatchObject({ code: "folder_offline", params: { path: folder } });
+      expect(workFoldersIn(folder)).toEqual([]);
+      expect(workFoldersIn(path.join(h.dir, "other"))).toEqual([]);
+      h.quiet.delete(folder);
+      yield* h.wake(mountsKey);
+      const done = yield* h.until(second.id, (r) => r["state"]["_tag"] === "done");
+      expect((done["outputs"] as ReadonlyArray<Rec>).map((o) => [o["output"], o["state"]])).toEqual(
+        [
+          ["media", "delivered"],
+          ["description", "delivered"],
+        ],
+      );
+      expect(noticeCodes(done)).toEqual(["duplicate"]);
+      expect(tree(folder)).toEqual(["One [one].description.txt", "One [one].mp4"]);
+    }),
+);
+
 // Bug: a rework's replace renamed over the delivered file without
 // comparing it with what Library recorded, so a change the user made after
 // the rework was sent was lost.
