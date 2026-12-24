@@ -14583,6 +14583,15 @@ it.effect("a Cancel while a delivery still hashes its files delivers nothing", (
   }),
 );
 
+// Ends `waits` once a task waits for the database to take a write.
+const whenWaiting = (waits: Deferred.Deferred<void>) =>
+  Logger.layer([
+    Logger.make((o) => {
+      if (String([o.message].flat()[0]).includes("waits for the database"))
+        Deferred.doneUnsafe(waits, Exit.void);
+    }),
+  ]);
+
 // Bug: with the disk that holds Arroxy's database full, a download whose
 // file had come stayed as it was until the next start.
 it.effect(
@@ -14602,6 +14611,39 @@ it.effect(
       yield* h.fetched(yield* Queue.take(h.fetches));
       yield* h.until(id, (r) => r["state"]["_tag"] === "done");
     }),
+);
+
+// Bug: the pass's file was written before what it had cut, so a disk that
+// filled between the two delivered a cut file recorded as whole.
+it.effect(
+  "a cut whose end only half fits the database is made again once it takes a write, and its file is known as cut",
+  () => {
+    const waits = Deferred.makeUnsafe<void>();
+    return Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add({
+        choices: { "sponsorBlock.mode": "cut", cut: "exact", "embed.cover": false },
+      });
+      yield* h.probe(rich(), "fixture");
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      const segments = [{ start: 10_000, end: 20_000, category: "sponsor" }];
+      const got = yield* Queue.take(h.segmentCalls);
+      yield* h.sql`CREATE TEMP TRIGGER full_end BEFORE UPDATE OF end_state ON tasks_tasks
+        BEGIN SELECT RAISE(ABORT, 'disk full'); END`;
+      yield* h.sql`CREATE TEMP TRIGGER full_pass BEFORE INSERT ON tasks_steps
+        WHEN NEW.step = 'pass' BEGIN SELECT RAISE(ABORT, 'disk full'); END`;
+      yield* got.end({ _tag: "done", value: { segments } });
+      yield* Deferred.await(waits);
+      yield* h.sql`DROP TRIGGER full_end`;
+      yield* h.sql`DROP TRIGGER full_pass`;
+      yield* TestClock.adjust("30 seconds");
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      const again = yield* h.write(id, { retry: true, rework: ["media"] });
+      expect(again.skipped).toEqual([
+        { code: "rework_refused", ids: [id], params: { why: "cut" } },
+      ]);
+    }).pipe(Effect.provide(whenWaiting(waits)));
+  },
 );
 
 it.effect(
@@ -14649,16 +14691,7 @@ it.effect(
       yield* TestClock.adjust("30 seconds");
       yield* h.until(id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
       expect(h.passes).toHaveLength(passes + 1);
-    }).pipe(
-      Effect.provide(
-        Logger.layer([
-          Logger.make((o) => {
-            if (String([o.message].flat()[0]).includes("waits for the database"))
-              Deferred.doneUnsafe(waits, Exit.void);
-          }),
-        ]),
-      ),
-    );
+    }).pipe(Effect.provide(whenWaiting(waits)));
   },
 );
 

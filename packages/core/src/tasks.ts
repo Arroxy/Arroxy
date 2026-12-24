@@ -6599,54 +6599,60 @@ export const makeTasks = (
         // A rework pass that changed nothing returns the result's own file,
         // which no work folder holds: its end says so, with no row.
         const own = w?.rework !== undefined && e.value.unchanged === true;
-        if (!own)
-          yield* sql`
+        // One write: a pass's file alone counts as the pass done, so one kept
+        // without its end would be delivered with nothing saying what was cut.
+        yield* sql.withTransaction(
+          Effect.gen(function* () {
+            if (!own)
+              yield* sql`
             INSERT INTO tasks_files (task, epoch, step, path, parts, container, complete, arrived)
             VALUES (${t.id}, ${t.epoch}, 'pass', ${inWork(t.id, e.value.path)},
               ${JSON.stringify(w?.rework?.parts ?? w?.plan.parts ?? [])},
               ${e.value.container}, 1, ${JSON.stringify(e.value.arrived)})
             ON CONFLICT (task, epoch, step, path) DO UPDATE SET container = excluded.container,
               complete = 1, arrived = excluded.arrived`;
-        yield* setStepEnd(t.id, t.epoch, "pass", "done", {
-          container: e.value.container,
-          embedded: e.value.embedded,
-          cut: e.value.cut,
-          ...(own ? { unchanged: true } : {}),
-        });
-        // What the pass did and on which encoder, which its step shows once
-        // ended, after a restart too; apart from its end, which the result
-        // records.
-        const op = media().opOf(step);
-        const encoder = media().encoderOf(step);
-        const began = passStarted.get(stepId(step));
-        passStarted.delete(stepId(step));
-        const sizes = e.value.converted;
-        const converted: Converted | undefined =
-          sizes === undefined
-            ? undefined
-            : {
-                ...(began === undefined
-                  ? {}
-                  : { took: Math.max(1, Math.round(((yield* now) - began) / 1000)) }),
-                ...sizes,
-                ...(e.value.notices.some((n) => n.code === "made_sdr")
-                  ? { sdr: true as const }
-                  : {}),
-                ...(e.value.notices.some((n) => n.code === "encoder_fallback")
-                  ? { fellBack: true as const }
-                  : {}),
-              };
-        if (op !== undefined || encoder !== undefined)
-          yield* setStepEnd(t.id, t.epoch, "pass:shown", "done", {
-            ...(op === undefined ? {} : { op }),
-            ...(encoder === undefined ? {} : { encoder }),
-            ...(converted === undefined ? {} : { converted }),
-          });
-        if (e.value.replaced !== undefined)
-          yield* notice(t.id, t.epoch, "container_replaced", { ...e.value.replaced });
-        for (const n of e.value.notices) yield* notice(t.id, t.epoch, n.code, n.params);
-        if (!rework && w !== undefined && lacksH264(w, e.value.arrived.videoCodec))
-          yield* notice(t.id, t.epoch, "no_h264", {});
+            yield* setStepEnd(t.id, t.epoch, "pass", "done", {
+              container: e.value.container,
+              embedded: e.value.embedded,
+              cut: e.value.cut,
+              ...(own ? { unchanged: true } : {}),
+            });
+            // What the pass did and on which encoder, which its step shows once
+            // ended, after a restart too; apart from its end, which the result
+            // records.
+            const op = media().opOf(step);
+            const encoder = media().encoderOf(step);
+            const began = passStarted.get(stepId(step));
+            passStarted.delete(stepId(step));
+            const sizes = e.value.converted;
+            const converted: Converted | undefined =
+              sizes === undefined
+                ? undefined
+                : {
+                    ...(began === undefined
+                      ? {}
+                      : { took: Math.max(1, Math.round(((yield* now) - began) / 1000)) }),
+                    ...sizes,
+                    ...(e.value.notices.some((n) => n.code === "made_sdr")
+                      ? { sdr: true as const }
+                      : {}),
+                    ...(e.value.notices.some((n) => n.code === "encoder_fallback")
+                      ? { fellBack: true as const }
+                      : {}),
+                  };
+            if (op !== undefined || encoder !== undefined)
+              yield* setStepEnd(t.id, t.epoch, "pass:shown", "done", {
+                ...(op === undefined ? {} : { op }),
+                ...(encoder === undefined ? {} : { encoder }),
+                ...(converted === undefined ? {} : { converted }),
+              });
+            if (e.value.replaced !== undefined)
+              yield* notice(t.id, t.epoch, "container_replaced", { ...e.value.replaced });
+            for (const n of e.value.notices) yield* notice(t.id, t.epoch, n.code, n.params);
+            if (!rework && w !== undefined && lacksH264(w, e.value.arrived.videoCodec))
+              yield* notice(t.id, t.epoch, "no_h264", {});
+          }),
+        );
         yield* hub.publish({ type: "task", key: t.id });
         yield* advanceU(t.id);
       }).pipe(failOnDefect(step.task), Effect.asVoid),
@@ -6685,21 +6691,25 @@ export const makeTasks = (
             });
           if (e._tag !== "done") return yield* end(t.id, "failed", e.failure);
           const w = yield* workOf(t);
-          for (const f of e.value.files)
-            yield* sql`
+          yield* sql.withTransaction(
+            Effect.gen(function* () {
+              for (const f of e.value.files)
+                yield* sql`
             INSERT INTO tasks_files (task, epoch, step, path, parts, container, complete, arrived)
             VALUES (${t.id}, ${t.epoch}, 'split', ${inWork(t.id, f.path)},
               ${JSON.stringify(w?.plan.parts ?? [])}, ${path.extname(f.path).slice(1)}, 1,
               ${JSON.stringify(f.arrived)})
             ON CONFLICT (task, epoch, step, path) DO UPDATE SET complete = 1, arrived = excluded.arrived`;
-          yield* setStepEnd(t.id, t.epoch, "split", "done", {
-            files: e.value.files.map((f) => ({
-              path: inWork(t.id, f.path),
-              number: f.number,
-              title: f.title,
-            })),
-          });
-          for (const n of e.value.notices) yield* notice(t.id, t.epoch, n.code, n.params);
+              yield* setStepEnd(t.id, t.epoch, "split", "done", {
+                files: e.value.files.map((f) => ({
+                  path: inWork(t.id, f.path),
+                  number: f.number,
+                  title: f.title,
+                })),
+              });
+              for (const n of e.value.notices) yield* notice(t.id, t.epoch, n.code, n.params);
+            }),
+          );
           yield* hub.publish({ type: "task", key: t.id });
           yield* advanceU(t.id);
         }).pipe(failOnDefect(step.task), Effect.asVoid),
