@@ -14,15 +14,23 @@ export interface Launch {
   readonly shell: boolean;
 }
 
+const quoted = (word: string) => `"${word.replaceAll('"', '""')}"`;
+
 /**
  * `program` and `args` as `spawn` takes them.  On Windows cmd.exe runs the
- * whole command, each word quoted, the program's too, whose path may hold a
- * space; elsewhere the program runs as itself, with no shell.
+ * whole command, each argument quoted, and the program where it is a path,
+ * which may hold a space: a `.cmd` found on the PATH by a quoted name reads
+ * its own folder (`%~dp0`) as the current one, so pnpm's for a package's
+ * program finds nothing to run.  Elsewhere the program runs as itself, with
+ * no shell.
  */
 export const launch = (program: string, args: ReadonlyArray<string>): Launch =>
   process.platform === "win32"
     ? {
-        file: [program, ...args].map((a) => `"${a.replaceAll('"', '""')}"`).join(" "),
+        file: [
+          /^[\w.@-]+$/.test(program) ? program : quoted(program),
+          ...args.map((a) => quoted(a)),
+        ].join(" "),
         args: [],
         shell: true,
       }
