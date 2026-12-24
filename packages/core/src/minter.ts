@@ -95,7 +95,13 @@ export const makeMinters = Effect.fn(function* (deps: {
   const failedNow = (key: string, w: Warm, why: string, stderr: ReadonlyArray<string>) =>
     Effect.gen(function* () {
       failed.set(key, { until: (yield* now) + FAILED_FOR, version: w.version });
-      yield* Effect.logWarning(`site proof minter ${key} failed: ${why}`, stderr.join("\n"));
+      // The key's route is a proxy's address, which may hold a password.
+      const site = key.slice(0, key.indexOf(":"));
+      const by = key === `${site}:direct` ? "directly" : "through a proxy";
+      yield* Effect.logWarning(
+        `site proof minter of ${site}, ${by}, failed: ${why}`,
+        stderr.join("\n"),
+      );
       yield* stop(key, w);
     });
 
