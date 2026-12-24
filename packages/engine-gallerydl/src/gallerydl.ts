@@ -28,7 +28,9 @@
 // - A failed download logs `[downloader.http][warning] '<status> <reason>'
 //   for '<url>'` and `[download][error] Failed to download …` on stderr and
 //   exits with a bit mask: 4 for a failed extraction or download, 16 for
-//   an account's, 64 for a link no extractor takes.
+//   an account's, 64 for a link no extractor takes.  One whose request got
+//   no answer logs the error's words in place of the status, then ` (1/1)`
+//   (downloader/http.py).
 // - An extraction error logs `[<category>][error] <Class>: <message>`; an
 //   `HttpError`'s message is `'<status> <reason>' for '<url>'`.
 // - `-v` logs at debug level as well: gallery-dl's own lines, each
@@ -635,6 +637,22 @@ const BROKE =
 const wordsOf = (message: string) =>
   message === "None" ? "" : message.replace(/^https?:\/\/\S+: /, "").replace(/^'(.*)'$/s, "$1");
 
+// The class of an error text of a request that got no answer: a name that
+// didn't resolve, as of a host that doesn't exist or with no network, no
+// connection, one cut short, a TLS handshake a network intercepted (cut
+// short, or signed by a root the computer doesn't know), or a proxy that
+// refused the tunnel, as a network that blocks the site does.  A site's own
+// TLS fault, such as an expired certificate, is no sign of the network.
+const noAnswerIn = (raw: string): DownloaderError | undefined => {
+  const unresolved = unresolvedIn(raw);
+  if (unresolved !== undefined) return engineError("unresolved", unresolved, raw);
+  return /ConnectionError|ConnectTimeout|ReadTimeout|timed out|Connection (?:reset|aborted|broken)|IncompleteRead|Response ended prematurely|self-signed certificate in certificate chain|unable to get local issuer certificate|EOF occurred in violation of protocol|UNEXPECTED_EOF_WHILE_READING|ProxyError/i.test(
+    raw,
+  )
+    ? engineError("connection", { _tag: "backoff", noAnswer: true }, raw)
+    : undefined;
+};
+
 // An error gallery-dl reported, by its class and message.  One no rule knows
 // is the site's answer where gallery-dl gave up on purpose
 // (`AbortExtraction`), and its own breakage as any other class, such as
@@ -801,20 +819,8 @@ export const classify = (
     return engineError("challenge", { _tag: "downloader", why: "bot_check" }, raw);
   const status = /'(\d{3}) /.exec(message)?.[1];
   if (status !== undefined) return byStatus(Number(status), raw);
-  // A name that didn't resolve: a host that doesn't exist, or no network.
-  const unresolved = unresolvedIn(raw);
-  if (unresolved !== undefined) return engineError("unresolved", unresolved, raw);
-  // A request that got no answer: no connection, one cut short, a TLS
-  // handshake a network intercepted (cut short, or signed by a root the
-  // computer doesn't know), or a proxy that refused the tunnel, as a network
-  // that blocks the site does.  A site's own TLS fault, such as an expired
-  // certificate, is no sign of the network.
-  if (
-    /ConnectionError|ConnectTimeout|ReadTimeout|timed out|Connection (?:reset|aborted)|self-signed certificate in certificate chain|unable to get local issuer certificate|EOF occurred in violation of protocol|UNEXPECTED_EOF_WHILE_READING|ProxyError/i.test(
-      raw,
-    )
-  )
-    return engineError("connection", { _tag: "backoff", noAnswer: true }, raw);
+  const unanswered = noAnswerIn(raw);
+  if (unanswered !== undefined) return unanswered;
   if (error === "NoExtractorError" || /Unsupported URL/i.test(message))
     return engineError("unsupported", noReader, raw);
   return error === "AbortExtraction" && !BROKE.test(message)
@@ -829,7 +835,8 @@ const extractorError = /^\[(?!download\]|gallery-dl\])[^\]]+\]\[error\] /;
 const isGeneric = (e: DownloaderError) => e._tag === "engine_error" && e.code === "gallery_dl";
 
 // A failed run's error from what it logged: the last error line's class
-// and message, or the last HTTP status a download met.
+// and message, or the last HTTP status a download met or request of one that
+// got no answer.
 export const classifyLog = (
   stderr: ReadonlyArray<string>,
   exit: number,
@@ -847,6 +854,9 @@ export const classifyLog = (
     }
     const w = /^\[downloader\.\w+\]\[warning\] (.*'(\d{3}) .*)$/.exec(line);
     if (w !== null) return byStatus(Number(w[2]), w[1]!);
+    const silent = /^\[downloader\.\w+\]\[warning\] (.*)$/.exec(line);
+    const unanswered = silent === null ? undefined : noAnswerIn(silent[1]!);
+    if (unanswered !== undefined) return unanswered;
     // What an extractor only warned of before it gave up (common.py,
     // `request`): the site asking to slow down, in trouble or silent, which
     // its last words, as Pinterest's "API request failed", leave out.

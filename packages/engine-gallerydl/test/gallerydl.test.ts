@@ -373,7 +373,7 @@ describe("errors", () => {
     });
   });
 
-  it("reads a failed fetch from its log: the download's status, an extraction's error, else the exit's bits", () => {
+  it("reads a failed fetch from its log: the download's status, that its request got no answer, an extraction's error, else the exit's bits", () => {
     expect(
       classifyLog(
         [
@@ -383,6 +383,23 @@ describe("errors", () => {
         4,
       ),
     ).toEqual({ _tag: "gone" });
+    // Hand-written from downloader/http.py at the pinned commit, with urllib3
+    // 2's words: no connection, a body cut short, and one reset on Windows,
+    // which names the reset in words of its own.
+    for (const words of [
+      "NewConnectionError: Failed to establish a new connection: [Errno 61] Connection refused",
+      "('Connection broken: IncompleteRead(4096 bytes read, 9000 more expected)', IncompleteRead(4096 bytes read, 9000 more expected))",
+      "('Connection broken: ConnectionResetError(10054, 'An existing connection was forcibly closed by the remote host', None, 10054, None)', ConnectionResetError(10054, 'An existing connection was forcibly closed by the remote host', None, 10054, None))",
+    ])
+      expect(
+        classifyLog(
+          [
+            `[downloader.http][warning] ${words} (1/1)`,
+            "[download][error] Failed to download sky.jpg",
+          ],
+          4,
+        ),
+      ).toMatchObject({ class: { _tag: "backoff", noAnswer: true } });
     expect(
       classifyLog(["[twitter][error] HttpError: '429 Too Many Requests' for 'https://x'"], 4),
     ).toMatchObject({ class: { _tag: "cooldown" } });
