@@ -1145,7 +1145,6 @@
         "chapters": "구간 타임스탬프 목차"
       },
       "extras": {
-        "subtitles": "srt cc 캡션 따로",
         "thumbnail": "섬네일 커버 표지 이미지 사진",
         "description": "설명란 더보기 텍스트 정보 txt",
         "transcript": "텍스트 받아쓰기 음성인식 대본 녹취"

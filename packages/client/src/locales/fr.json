@@ -1145,7 +1145,6 @@
         "chapters": "sections horodatage timestamps minutage"
       },
       "extras": {
-        "subtitles": "subs srt st",
         "thumbnail": "vignette cover image aperçu thumbnail",
         "description": "texte infos descriptif",
         "transcript": "texte parole retranscription transcrire"

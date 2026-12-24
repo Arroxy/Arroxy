@@ -903,6 +903,7 @@ function SubtitlesSection({
                   ["srt", "SRT"],
                   ["vtt", "VTT"],
                   ["ass", "ASS"],
+                  ["lrc", "LRC"],
                 ],
                 (v) => onChoices({ "subtitles.format": v }),
               )

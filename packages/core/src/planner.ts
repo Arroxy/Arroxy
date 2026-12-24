@@ -1148,7 +1148,7 @@ export interface Subtitles {
   readonly files: boolean; // delivered as files of their own
   readonly embed: boolean; // embedded by the pass
   // The files' format; embedding converts to what the container holds.
-  readonly format: "srt" | "vtt" | "ass";
+  readonly format: "srt" | "vtt" | "ass" | "lrc";
   readonly place: "beside" | "folder";
 }
 // What the pass embeds into the media file, each only where there is

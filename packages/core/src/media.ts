@@ -6,8 +6,8 @@
 // SponsorBlock's segments, cut a section.  Its split into chapters
 // (`split`), a step after it that copies each chapter of its file into a
 // file of its own.  And the files of their own, each an output made as
-// `outputMakers` (media-outputs.ts) declares it: subtitles as SRT, WebVTT or
-// ASS, the thumbnail as JPEG, the description and NFOs.  It hides FFmpeg (and, once built, `vibe-server`,
+// `outputMakers` (media-outputs.ts) declares it: subtitles as SRT, WebVTT, ASS
+// or LRC, the thumbnail as JPEG, the description and NFOs.  It hides FFmpeg (and, once built, `vibe-server`,
 // taggers and `.cbz`), container quirks and the container table's use,
 // folding work into few passes, tags, how subtitles are read and written,
 // and when a pass needs a CPU slot.
@@ -558,13 +558,15 @@ export const tagsOf = (t: TagSource, own: SongTags = {}): Tags => {
   ) as Tags;
 };
 
+// What an embedded track is written in: no container holds LRC.
+type EmbedFormat = Exclude<SubtitleFormat, "lrc"> | "as_served";
 // The format a subtitle track is written in to be embedded in `container`,
 // which `fit` says it can hold; a bitmap track goes in as served.
 const embedFormat = (
   container: Container,
   kind: SubtitleKind,
   fit: "keep" | "plain",
-): SubtitleFormat | "as_served" =>
+): EmbedFormat =>
   kind === "bitmap"
     ? "as_served"
     : container === "webm"
@@ -598,7 +600,7 @@ export interface Facts {
 export interface SubtitleWrite {
   readonly from: SubtitleFile;
   readonly served: Served;
-  readonly format: SubtitleFormat | "as_served";
+  readonly format: EmbedFormat;
   readonly to: string;
   readonly text?: string;
 }

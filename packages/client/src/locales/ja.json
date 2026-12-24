@@ -1145,7 +1145,6 @@
         "chapters": "チャプター 目次 タイムスタンプ 区切り"
       },
       "extras": {
-        "subtitles": "キャプション srt vtt 字幕ファイル",
         "thumbnail": "サムネ カバー 画像 表紙",
         "description": "概要欄 テキスト 情報 説明文",
         "transcript": "テキスト 書き起こし 文字化 音声認識 スピーチ"

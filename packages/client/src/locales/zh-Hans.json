@@ -1145,7 +1145,6 @@
         "chapters": "分段 时间戳 时间点 目录"
       },
       "extras": {
-        "subtitles": "外挂字幕 字幕文件 srt vtt cc",
         "thumbnail": "封面 封面图 图片 预览图",
         "description": "文字 信息 描述 视频介绍 文案",
         "transcript": "文字 语音转文字 文字稿 逐字稿 听写 语音识别"

@@ -301,7 +301,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 <details>
 <summary><strong>📝 Subtitles and extras</strong></summary>
 
-- Subtitles as SRT, WebVTT or ASS, made by people or automatic, in any language the video has, or exact tracks you tick.
+- Subtitles as SRT, WebVTT, ASS or LRC, made by people or automatic, in any language the video has, or exact tracks you tick.
 - Inside the video, beside it, or in a subtitles folder; **Subtitles only** downloads just them.
 - **SponsorBlock**: leave sponsor segments, intros and other parts in, mark them as chapters, or cut them out.
 - Part of a video: pick chapters on a timeline or type the times; cut at the nearest keyframe, or exactly.

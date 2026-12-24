@@ -1161,7 +1161,7 @@
         "chapters": "sections timestamps"
       },
       "extras": {
-        "subtitles": "captions srt",
+        "subtitles": "captions srt lyrics lrc",
         "thumbnail": "cover picture image",
         "description": "text info",
         "transcript": "text speech"
@@ -1415,7 +1415,8 @@
       "format": {
         "srt": "SRT",
         "vtt": "WebVTT",
-        "ass": "ASS"
+        "ass": "ASS",
+        "lrc": "LRC"
       },
       "place": {
         "beside": "Next to the video or sound",

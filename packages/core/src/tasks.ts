@@ -7184,12 +7184,19 @@ export const makeTasks = (
       }).pipe(failOnDefect(step.task), Effect.asVoid),
     );
 
+  const isLyrics = (file: string) => path.extname(file).toLowerCase() === ".lrc";
   // The task's media, as the delivery takes it, with how each output of
   // its own is named beside the result's stem: a subtitle track by its
-  // code, beside the media or in a `subtitles` folder; the thumbnail as
-  // `-thumb`; the description as text; NFO; and a list's own files by
-  // their own names, each with the extension of the file Media made.
-  const ownDelivering = (w: Work, x: Work["outputs"][number]): DeliveryFile | undefined => {
+  // code (a lone LRC file by none), beside the media or in a `subtitles`
+  // folder; the thumbnail as `-thumb`; the description as text; NFO; and a
+  // list's own files by their own names, each with the extension of the file
+  // Media made.
+  // `beside`: the files its result has already.
+  const ownDelivering = (
+    w: Work,
+    x: Work["outputs"][number],
+    beside: ReadonlyArray<{ readonly path: string; readonly part?: string }>,
+  ): DeliveryFile | undefined => {
     if (x.made === undefined) return undefined;
     const parts = JSON.parse(x.made.parts) as ReadonlyArray<string>;
     const part = parts[0];
@@ -7198,6 +7205,11 @@ export const makeTasks = (
         output: x.o.output,
         ...(part === undefined ? {} : { part }),
         ...(x.o.language === undefined ? {} : { language: x.o.language }),
+        lyrics:
+          isLyrics(x.made.path) &&
+          !w.outputs.some((o) => o !== x && o.made !== undefined && isLyrics(o.made.path)) &&
+          // Its own earlier file, deleted since and made again, leaves it the name.
+          !beside.some((f) => isLyrics(f.path) && f.part !== part),
       },
       namingOf(w),
     );
@@ -8441,10 +8453,14 @@ export const makeTasks = (
       // so far beside them; once the media is delivered, what is made later
       // goes beside the result's files.
       if (!w.list) yield* recordStarted(t.id, "deliver", w.plan);
+      const beside =
+        w.mediaDelivered && w.mediaResult !== undefined
+          ? yield* library.filesOf(w.mediaResult)
+          : [];
       const extras = w.outputs
         .filter((x) => x.state === "made" && x.o.output !== "media")
         .flatMap((x) => {
-          const d = ownDelivering(w, x);
+          const d = ownDelivering(w, x, beside);
           return d === undefined ? [] : [d];
         });
       if (w.rework !== undefined) return yield* deliverRework(t, w, step);
@@ -8456,7 +8472,7 @@ export const makeTasks = (
       if (w.mediaDelivered) {
         const result = w.mediaResult;
         if (result === undefined || extras.length === 0) return { _tag: "ended" } as const;
-        const media_ = (yield* library.filesOf(result)).find((f) => f.output === "media");
+        const media_ = beside.find((f) => f.output === "media");
         if (media_ !== undefined) {
           const state = yield* env.folderState(path.dirname(media_.path), yield* now);
           if (state._tag === "hold") return { _tag: "hold", hold: state.hold } as const;
@@ -8468,7 +8484,7 @@ export const makeTasks = (
           ? w.outputs
               .filter((x) => x.o.output === "media")
               .flatMap((x) => {
-                const d = ownDelivering(w, x);
+                const d = ownDelivering(w, x, beside);
                 return d === undefined ? [] : [d];
               })
           : w.pass !== undefined

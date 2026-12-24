@@ -157,7 +157,14 @@ export interface OutputMaker {
   >;
   // How the file is named beside its result, by the planned output it is.
   readonly lands: (
-    o: { readonly output: string; readonly part?: string; readonly language?: string },
+    o: {
+      readonly output: string;
+      readonly part?: string;
+      readonly language?: string;
+      // The one LRC file beside its media: most players look for lyrics only
+      // under the song's own name, so it carries no language.
+      readonly lyrics?: boolean;
+    },
     plan: NamingPlan,
   ) => Naming | undefined;
 }
@@ -247,7 +254,10 @@ export const outputMakers: { readonly [K in OutputKey]: OutputMaker } = {
     },
     lands: (o, plan) => {
       const code = (o.part ?? "").replace(/^subtitle:/, "") || (o.language ?? "und");
-      return { tag: code, ...(plan.subtitlesInFolder ? { dir: "subtitles" } : {}) };
+      return {
+        ...(o.lyrics ? {} : { tag: code }),
+        ...(plan.subtitlesInFolder ? { dir: "subtitles" } : {}),
+      };
     },
   },
   description: {

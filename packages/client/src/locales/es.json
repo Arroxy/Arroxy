@@ -1145,7 +1145,6 @@
         "chapters": "secciones marcas de tiempo timestamps"
       },
       "extras": {
-        "subtitles": "subs srt cc captions",
         "thumbnail": "portada carátula imagen foto thumbnail",
         "description": "texto info información txt",
         "transcript": "texto voz transcribir pasar a texto"

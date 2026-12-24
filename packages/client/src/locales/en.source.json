@@ -3992,7 +3992,7 @@
       },
       "extras": {
         "subtitles": {
-          "text": "captions srt",
+          "text": "captions srt lyrics lrc",
           "note": "Never shown: words people type in the search to find the option “Subtitles as separate files” (saves subtitles as files of their own beside the video) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
         },
         "thumbnail": {
@@ -4806,6 +4806,10 @@
         "ass": {
           "text": "ASS",
           "note": "Option for the file type of subtitles. A format's name; stays as is."
+        },
+        "lrc": {
+          "text": "LRC",
+          "note": "Option for the file type of subtitles: the lyrics file music players read. A format's name; stays as is."
         }
       },
       "place": {

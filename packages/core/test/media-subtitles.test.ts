@@ -110,6 +110,37 @@ describe("converting", () => {
     );
   });
 
+  // Each rule from the players' own code: many show only the last of two
+  // lines at one time, some drop a time with hours or a third decimal, and
+  // some take square brackets for a tag.
+  it("writes LRC as music players read it: a line at each start, an empty one where the words pause or end, lines at one time as one, minutes past the hour, no markup or square brackets", () => {
+    const text = [
+      ["00:00:01,000", "00:00:03,500", "<i>Hello</i> & welcome"],
+      ["00:00:04,000", "00:00:06,000", "Second line\ntwo"],
+      ["00:00:20,000", "00:00:30,000", "[Music]"],
+      ["00:00:20,004", "00:00:22,000", "la la"],
+      ["00:00:25,000", "00:00:26,000", "Over it"],
+      ["00:40:00,000", "00:40:00,000", "At once"],
+      ["00:59:59,996", "01:02:03,450", "Late"],
+    ]
+      .map(([from, to, words], i) => `${i + 1}\n${from} --> ${to}\n${words}\n`)
+      .join("\n");
+    expect(convertSubtitles("srt", text, "lrc", { automatic: false })?.text).toBe(
+      [
+        "[00:01.00]Hello & welcome",
+        "[00:04.00]Second line two",
+        "[00:06.00]",
+        "[00:20.00](Music) la la",
+        "[00:25.00]Over it",
+        "[00:30.00]",
+        "[40:00.00]At once",
+        "[60:00.00]Late",
+        "[62:03.45]",
+        "",
+      ].join("\n"),
+    );
+  });
+
   it("cuts cues as the media is cut, shifting ASS events too", () => {
     const kept = [{ from: 3_000, to: 10_500 }];
     expect(convertSubtitles("srt", srt, "srt", { automatic: false, kept })?.text).toBe(

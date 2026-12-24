@@ -12803,6 +12803,42 @@ it.effect.each([
     }),
 );
 
+// Most music players look for a song's lyrics only under the song's own name.
+it.effect(
+  "a lone LRC file has its media's own name, though another language had no words, and again when it is deleted and made anew, and a track added later has its language too",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.noWords.add("de.ass");
+      const folder = path.join(h.dir, "out");
+      const { id } = yield* h.add({
+        choices: {
+          folder,
+          "extras.subtitles": true,
+          "embed.cover": false,
+          "subtitles.languages": ["en", "de"],
+          "subtitles.format": "lrc",
+        },
+      });
+      yield* h.probe(rich());
+      for (const call of Object.values(yield* takeFetches(h, ["fetch", "subtitles"])))
+        yield* h.fetched(call);
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      expect(tree(folder)).toEqual(["One [one].lrc", "One [one].mp4"]);
+      fs.rmSync(path.join(folder, "One [one].lrc"));
+      yield* h.write(id, { retry: true });
+      yield* h.probe(rich());
+      yield* h.fetched((yield* takeFetches(h, ["subtitles"]))["subtitles"]!);
+      yield* h.until(id, (r) => r["epoch"] === 2 && r["state"]["_tag"] === "done");
+      expect(tree(folder)).toEqual(["One [one].lrc", "One [one].mp4"]);
+      yield* h.write(id, { choices: { "subtitles.sources": "both" }, retry: true });
+      yield* h.probe(rich());
+      yield* h.fetched((yield* takeFetches(h, ["subtitles"]))["subtitles"]!);
+      yield* h.until(id, (r) => r["epoch"] === 3 && r["state"]["_tag"] === "done");
+      expect(tree(folder)).toEqual(["One [one].en-x-auto.lrc", "One [one].lrc", "One [one].mp4"]);
+    }),
+);
+
 it.effect("fails a subtitles-only download none of whose tracks has words, saying which", () =>
   Effect.gen(function* () {
     const h = yield* setup;

@@ -1145,7 +1145,6 @@
         "chapters": "sezioni timestamp minutaggio"
       },
       "extras": {
-        "subtitles": "sub subs srt",
         "thumbnail": "copertina cover immagine anteprima thumbnail",
         "description": "testo info informazioni",
         "transcript": "testo parlato trascrivere sbobinare"

@@ -399,8 +399,14 @@ export const SubtitleSources = enumOf("SubtitleSources", {
   uploaded: "Uploaded only",
   automatic: "Automatic only",
 });
-// For files; embedding converts to what the container holds.
-export const SubtitleFormat = enumOf("SubtitleFormat", { srt: "SRT", vtt: "WebVTT", ass: "ASS" });
+// For files; embedding converts to what the container holds, which is never
+// LRC, the lyrics file music players read.
+export const SubtitleFormat = enumOf("SubtitleFormat", {
+  srt: "SRT",
+  vtt: "WebVTT",
+  ass: "ASS",
+  lrc: "LRC",
+});
 export const SubtitlePlace = enumOf("SubtitlePlace", {
   beside: "Beside the media",
   folder: "In a subtitles folder beside it",

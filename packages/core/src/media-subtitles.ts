@@ -1,18 +1,18 @@
 // Subtitle files as Media reads and writes them, with no tool: the text
 // formats sites serve (WebVTT, SRT, ASS, YouTube's json3 and srv3, TTML)
 // read into cues, rolling automatic captions de-duplicated, cut with the
-// media, and written as SRT, WebVTT or ASS.  An ASS track written as ASS
-// keeps its own styles; any other conversion keeps only italic, bold and
-// underline.  Pure.
+// media, and written as SRT, WebVTT, ASS or LRC.  An ASS track written as
+// ASS keeps its own styles; any other conversion keeps only italic, bold
+// and underline, and LRC none of them.  Pure.
 
 import type { Kept } from "@arroxy/engine/processor";
 import { mapSpan } from "./media-cuts.ts";
 
-export type SubtitleFormat = "srt" | "vtt" | "ass";
+export type SubtitleFormat = "srt" | "vtt" | "ass" | "lrc";
 
 // What a served file is, from its content first and its extension after:
 // a site's extension may not say what it serves.
-export type Served = SubtitleFormat | "json3" | "srv3" | "ttml" | "bitmap";
+export type Served = Exclude<SubtitleFormat, "lrc"> | "json3" | "srv3" | "ttml" | "bitmap";
 
 // One cue: milliseconds, and text whose lines are joined by `\n`, holding
 // only `<i>`, `<b>` and `<u>` as markup.
@@ -411,6 +411,42 @@ const assEventText = (t: string): string =>
     .replace(/<\/([ibu])>/g, "{\\$10}")
     .replace(/\n/g, "\\N");
 
+// `[mm:ss.xx]`, its minutes past 59 as they are: players read no hours, and
+// some no third decimal.
+const lrcStamp = (hundredths: number): string =>
+  `[${pad(hundredths / 6000)}:${pad((hundredths / 100) % 60)}.${pad(hundredths % 100)}]`;
+// How long no words are sung before an LRC file says so.  A shorter pause
+// leaves the last line up, as players show each empty stamp as a blank line.
+const LRC_PAUSE_MS = 2000;
+// LRC as most players read it: one line for each time, since of two at
+// one time many show only the last, and no square brackets in the words,
+// which some take for a tag.  A line lasts until the next, so an empty one
+// marks where the words pause, and the end of the last.
+const writeLrc = (cues: ReadonlyArray<Cue>): string => {
+  const out: Array<{ at: number; end: number; words: string }> = [];
+  for (const c of [...cues].sort((a, b) => a.start - b.start)) {
+    const words = plain(c.text.replace(/\s*\n\s*/g, " "))
+      .replace(/\[/g, "(")
+      .replace(/\]/g, ")");
+    if (!shows(words)) continue;
+    const at = Math.max(0, Math.round(c.start / 10));
+    const last = out.at(-1);
+    if (last?.at === at) {
+      last.words += ` ${words}`;
+      last.end = Math.max(last.end, c.end);
+    } else out.push({ at, end: Math.max(c.end, last?.end ?? 0), words });
+  }
+  return out
+    .flatMap((l, i) => {
+      const next = out[i + 1];
+      const end = Math.round(l.end / 10);
+      // Never at the line's own time, where it would blank it.
+      const pauses = end > l.at && (next === undefined || next.at * 10 - l.end >= LRC_PAUSE_MS);
+      return [`${lrcStamp(l.at)}${l.words}\n`, ...(pauses ? [`${lrcStamp(end)}\n`] : [])];
+    })
+    .join("");
+};
+
 const write = (format: SubtitleFormat, cues: ReadonlyArray<Cue>): string => {
   switch (format) {
     case "srt":
@@ -438,6 +474,8 @@ const write = (format: SubtitleFormat, cues: ReadonlyArray<Cue>): string => {
         ),
         "",
       ].join("\n");
+    case "lrc":
+      return writeLrc(cues);
   }
 };
 
