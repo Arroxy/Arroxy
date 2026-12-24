@@ -551,10 +551,19 @@ it("with --old-arroxy it stages the file as old Arroxy's folder under the journe
 });
 
 it("with --old-arroxy and a core whose old Arroxy had nothing to bring, the import step fails saying nothing came, and it exits 1", async () => {
-  const untouched = fileURLToPath(
-    new URL("../../core/test/old-arroxy/settings-0.7.4-untouched.json", import.meta.url),
+  const untouched = JSON.parse(
+    fs.readFileSync(
+      new URL("../../core/test/old-arroxy/settings-0.7.4-untouched.json", import.meta.url),
+      "utf8",
+    ),
+  ) as { readonly common: Obj };
+  // Aurora, which old Arroxy came with, would come over; Minimal is this Arroxy's own look.
+  const plain = path.join(tempFolder("old-settings"), "settings.json");
+  fs.writeFileSync(
+    plain,
+    JSON.stringify({ ...untouched, common: { ...untouched.common, uiStyle: "minimal" } }),
   );
-  const { data, daemon } = await coreAfterOldArroxy(untouched);
+  const { data, daemon } = await coreAfterOldArroxy(plain);
   const r = runJourney(
     process.execPath,
     bundle,
