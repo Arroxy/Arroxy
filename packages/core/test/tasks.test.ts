@@ -2325,6 +2325,73 @@ it.effect(
     }),
 );
 
+// Bug: a site that shows a download only signed in, refusing any other with
+// a plain 403, read as refusing the network, whose help sent a person who was
+// signed in there to their VPN.
+it.effect(
+  "a look-up blocked at a site the person is signed in to offers to always use that sign-in until it is, on a row of many too, and none without a sign-in, at a site that doubts requests, or on a fetch, which goes out as it was looked up",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const site = "example.org";
+      const blocked = (proof: boolean): Hold => ({
+        code: "blocked",
+        params: { site, proof },
+        since: 0,
+        until: 3_600_000_000,
+        keys: ["never"],
+        startNow: false,
+        tryNow: true,
+      });
+      const holdOf = (id: string) =>
+        Effect.map(h.record(id), (r) => r["state"]["wait"]["hold"] as Rec);
+      const lookUp = (proof: boolean) =>
+        Effect.gen(function* () {
+          h.probeHolds.next = blocked(proof);
+          const { id } = yield* h.add();
+          yield* h.until(id, (r) => r["state"]["wait"]?.["hold"]?.["code"] === "blocked");
+          return id;
+        });
+      const held = yield* lookUp(false);
+      expect(codesOf(yield* holdOf(held))).toEqual(["show_setting"]);
+      const cookies = [{ name: "sid", value: "v", domain: `.${site}`, path: "/" }];
+      yield* h.signIns.write(
+        site,
+        { push: { source: "explore", cookies } },
+        undefined,
+        false,
+        () => ({}),
+        true,
+      );
+      expect(codesOf(yield* holdOf(held))).toEqual(["always_sign_in", "show_setting"]);
+      const { actions } = yield* h.tasks.setActions({
+        ids: [held],
+        trouble: [{ of: "hold", code: "blocked", about: site }],
+      });
+      expect(actions.map((a: Rec) => a["code"])).toContain("always_sign_in");
+      expect(codesOf(yield* holdOf(yield* lookUp(true)))).toEqual(["show_setting"]);
+      const fetching = yield* h.add();
+      yield* heldAt(h, fetching.id, blocked(false));
+      expect(codesOf(yield* holdOf(fetching.id))).toEqual(["show_setting"]);
+      const use = ((yield* holdOf(held))["actions"] as ReadonlyArray<Rec>)[0]!;
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const next = yield* h.watch({ of: { _tag: "task", where: {} } });
+          yield* eventsUntil(next, (e) => e["_tag"] === "live");
+          yield* send(h, use);
+          yield* eventsUntil(
+            next,
+            (e) =>
+              e["_tag"] === "record" &&
+              e["record"]["ref"]["id"] === held &&
+              !codesOf(e["record"]["state"]["wait"]["hold"]).includes("always_sign_in"),
+          );
+        }),
+      );
+      expect(codesOf(yield* holdOf(held))).toEqual(["show_setting"]);
+    }),
+);
+
 // A sign-in's fix says where the site's sign-in comes from, since
 // signing in at Explore changes none but Explore's: the browser with its
 // profile, a cookies file, or Explore.

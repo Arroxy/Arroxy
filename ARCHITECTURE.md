@@ -516,7 +516,9 @@ A few rules describe features designed but not built yet, such as subscriptions,
   "First" is told apart by the site, the route and the downloaders that read the link, since a site's posts and profiles may go to different ones, and each has versions of its own, and for `turned_away` by the account it went out with, whose refusal says nothing of another's; another identity's downloaders are no newer version.
   A page three newer versions couldn't read either ends as `not_read`; a list inside another ends so at once, so the list around it goes on without it.
   Each hold says when Arroxy last tried or looked for a newer list and when it next does (`Hold.check`), and a step trying again says what it is to get past (`Step.again`), so a client shows the wait and the try as one.
-  `turned_away` isn't `blocked`, which holds every step at the site and which no sign-in lifts.
+  `turned_away` isn't `blocked`, which holds every step at the site, signed in or not, until its time.
+  A block on a look-up that went signed out, at a site the person has a sign-in for, offers to always use it, from the next try on, since a site that shows an item only signed in may refuse the same way; one on a fetch doesn't, since a fetch goes out as its data was looked up.
+  Arroxy never tries the account by itself, which a site that did refuse the network may punish.
   Why: a page no downloader reads is most often one a site changed, which a newer version fixes within days and an account doesn't; the tries meanwhile heal a page the site served broken or half made, which passes by itself; hundreds that wait at one site then ask it once, not hundreds of times; and a page with nothing to download still ends.
 - **A tool's fix retries every task that tool failed: Set up again, Use Arroxy's own and Use your tool each retry every task failed with a failure naming that tool, and the write's report says how many** (`tasks.ts`, `toolFixCall`).
   Why: the tool is every task's, so fixing it from one failed row leaves none of the others failed for it.

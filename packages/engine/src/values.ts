@@ -139,8 +139,9 @@ export type DownloaderClass =
       readonly host?: string;
       // The site refused this network rather than asking it to slow down,
       // as a 403 or 412 to its own page, or the tool's own "your IP may be
-      // blocked": no sign-in gets past it, only the site letting up or
-      // another route.  Held as any cooldown is, worded as a block.
+      // blocked": only the site letting up or another route gets past it, or,
+      // where the site shows the item only signed in, a sign-in.  Held as
+      // any cooldown is, worded as a block.
       readonly blocked?: true;
     }
   // A premiere, an item the site serves later; `liveRecording`: an ended live

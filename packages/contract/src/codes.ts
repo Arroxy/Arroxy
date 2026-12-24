@@ -455,7 +455,8 @@ export const holds = {
   // The site refused this network rather than asking it to slow down, as a
   // site that turns away VPN, proxy or data-centre addresses does; held as
   // a cooldown is, with its trial, and never waiting for a sign-in.  Its
-  // help says another network may get through, its fix shows the route.
+  // help says another network may get through, its fix shows the route;
+  // where a sign-in is there that the download went without, both name it.
   // `proof`: the site also demands a site proof, as YouTube does, and its
   // refusal reads the same whether it doubted the network or the request,
   // so the words never say which; absent reads as false.
@@ -1733,6 +1734,9 @@ export const actions = {
   // better_signed_in's fix for the site: its downloads use the sign-in
   // whenever the site gives signed-in people more.
   always_for_site: a("Always for {site}", siteParam),
+  // blocked's fix where the site has a sign-in the download went without:
+  // every download there uses it.
+  always_sign_in: a("Always use your {site} sign-in", siteParam),
   // better_signed_in's fix for this download: made again, signed in once.
   get_it_signed_in: a("Get it signed in"),
   take_rest: a("Download the rest"),
@@ -2237,6 +2241,7 @@ export const actionOn = {
   list_again: ["task"],
   take_list: ["task"],
   always_for_site: ["task"],
+  always_sign_in: ["task"],
   get_it_signed_in: ["task"],
   take_rest: ["task"],
   walk_again: ["task"],

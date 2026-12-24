@@ -432,6 +432,9 @@ const holdHelpKey = (hold: Held): string => {
     return `code.hold_help.page_unread.${
       (hold.params as { readonly own?: unknown } | undefined)?.own === true ? "own" : "newer"
     }`;
+  // A block where a sign-in is there and wasn't used says that first.
+  if (hold.code === "blocked" && hold.actions?.some((a) => a.code === "always_sign_in") === true)
+    return "code.hold_help.blocked_signed_out";
   return hold.code === "sign_in"
     ? `code.hold_help.sign_in.${typeof why === "string" ? why : "unknown"}`
     : `code.hold_help.${hold.code}`;

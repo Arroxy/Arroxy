@@ -778,6 +778,7 @@ export const runDaemon = (
         {
           signedIn: (site) => Effect.suspend(() => signIns.signedIn(site)),
           isOff: (site) => Effect.suspend(() => signIns.isOff(site)),
+          unused: (site) => Effect.suspend(() => signIns.unused(site)),
           fixSourceOf: (site) => Effect.suspend(() => signIns.fixSourceOf(site)),
           offersOf: (site) => Effect.suspend(() => signIns.offersOf(site)),
         },

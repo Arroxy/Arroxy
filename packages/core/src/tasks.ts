@@ -861,6 +861,12 @@ const offersSignIn = (h: Hold) =>
   h.code === "sign_in" ||
   h.code === "account_check" ||
   (h.params as { readonly signIn?: unknown }).signIn === true;
+// A block that met a look-up gone signed out, which alone Try now passes, at
+// a site that demands no proof a request is a person's: one that does refuses
+// the signed-in request too, and doubts the account.  Never a fetch's, which
+// goes out as its data was looked up, whatever the sign-in's use is now.
+const mayWantSignIn = (step: StepRef, h: Hold): h is Hold & { readonly code: "blocked" } =>
+  step.kind === "probe" && h.code === "blocked" && h.tryNow && h.params.proof !== true;
 // The holds nothing is at work on, however long they last: a download on one
 // keeps no list going, no batch open and no caller waiting, and a stop loses
 // nothing of it (ARCHITECTURE.md, Waits, "A download waiting for a newer
@@ -2127,6 +2133,8 @@ export const makeTasks = (
   signIns: {
     readonly signedIn: (site: string) => Effect.Effect<boolean>;
     readonly isOff: (site: string) => Effect.Effect<boolean>;
+    // Whether it works and downloads may go out without it.
+    readonly unused: (site: string) => Effect.Effect<boolean>;
     // Where its sign-in comes from, which a fix for it follows.
     readonly fixSourceOf: (site: string) => Effect.Effect<FixSource>;
     // The ways in beside its fix that need no Explore.
@@ -2377,7 +2385,8 @@ export const makeTasks = (
   // The tasks whose sign-in fixes follow where a sign-in comes from
   // are told when it may have changed, for `site` or every site: a failed
   // task whose failure the site's mode or sources decide, and an open task
-  // held for a sign-in or its account's check.
+  // held for a sign-in or its account's check, or by a block that may offer
+  // the sign-in.
   const fixesChanged = (site?: string) =>
     Effect.gen(function* () {
       for (const code of signInFailures) {
@@ -2387,14 +2396,16 @@ export const makeTasks = (
         for (const r of rows) yield* hub.publish({ type: "task", key: r.id });
       }
       // Only an open task whose current hold is a sign-in one: its hold is
-      // in memory, so no row is read per task.
+      // in memory, so no row is read per task.  One not looked up yet may
+      // name no site.
       const open = yield* sql<{ id: string; epoch: number }>`SELECT id, epoch FROM tasks_tasks
-        WHERE ended IS NULL ${site === undefined ? sql`` : sql`AND item_site = ${site}`}`;
+        WHERE ended IS NULL ${site === undefined ? sql`` : sql`AND (item_site = ${site} OR item_site IS NULL)`}`;
       for (const { id, epoch } of open)
         if (
           stepKeys.some((k) => {
-            const h = dispatcher().lastHold(refOf(id, epoch, k));
-            return h !== undefined && offersSignIn(h);
+            const step = refOf(id, epoch, k);
+            const h = dispatcher().lastHold(step);
+            return h !== undefined && (offersSignIn(h) || mayWantSignIn(step, h));
           })
         )
           yield* hub.publish({ type: "task", key: id });
@@ -10355,6 +10366,7 @@ export const makeTasks = (
     "sign_in",
     "page_unread",
     "turned_away",
+    "blocked",
     "account_check",
     "allowance",
     "folder_full",
@@ -13978,6 +13990,9 @@ export const makeTasks = (
     readonly offers: OffersOf;
     // The sites a `sign_in` hold names whose sign-in is Off.
     readonly off: ReadonlySet<string>;
+    // The sites whose block met a look-up without the sign-in they have
+    // (`mayWantSignIn`).
+    readonly unused: ReadonlySet<string>;
     readonly moving: (task: string) => Moves;
     readonly folder?: { readonly value: string; readonly restart: Obj };
   }
@@ -14067,7 +14082,25 @@ export const makeTasks = (
     looking_up: none,
     backoff: none,
     no_answer: showRoute,
-    blocked: showRoute,
+    // A site that refuses whoever isn't signed in may read as one that
+    // refuses the network.  Arroxy never tries the account by itself: at a
+    // site that did refuse the network, that puts it at risk.
+    blocked: (p, _t, c) => [
+      ...(c.unused.has(String(p["site"]))
+        ? [
+            {
+              code: "always_sign_in",
+              params: { site: p["site"] },
+              message: english(actionMessage("always_sign_in"), { site: String(p["site"]) }),
+              call: {
+                _tag: "edit",
+                batch: [{ ref: { _tag: "signin", site: p["site"] }, patch: { use: "always" } }],
+              },
+            },
+          ]
+        : []),
+      ...showRoute(),
+    ],
     processor_backoff: none,
   };
   // A tool fix's edit: `first`, then the Retry of every task the tool its
@@ -15258,10 +15291,18 @@ export const makeTasks = (
       for (const h of holds)
         if (h !== undefined && offersSignIn(h) && "site" in h.params)
           if (yield* signIns.isOff(h.params.site)) off.add(h.params.site);
+      const unused = new Set<string>();
+      for (const k of stepKeys) {
+        const step = stepRef(t, k);
+        for (const h of [d.lastHold(step), againOf(step)])
+          if (h !== undefined && mayWantSignIn(step, h) && (yield* signIns.unused(h.params.site)))
+            unused.add(h.params.site);
+      }
       const held: HoldCtx = {
         sources,
         offers,
         off,
+        unused,
         moving: (task) => waitedOn.get(task) ?? { actions: [], movedBy: "arroxy" },
         ...(restart === undefined ? {} : { folder: { value: plan.folder.value, restart } }),
       };
@@ -18944,7 +18985,7 @@ export const makeTasks = (
         }
         return yield* lockingAll(ids, self(narrowed));
       }),
-    // A site's sign-in mode may have changed (`site`), or every site's
+    // A site's sign-in mode or use may have changed (`site`), or every site's
     // without one of its own: the tasks whose sign-in fixes follow it show
     // them again.
     signInModeChanged: (site?: string) => fixesChanged(site),

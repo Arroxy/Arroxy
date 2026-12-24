@@ -1242,6 +1242,10 @@
       "text": "Get it signed in",
       "note": "Button on a notice that a website gives signed-in people more: downloads this item again, signed in to that site this once."
     },
+    "always_sign_in": {
+      "text": "Always use your {site} sign-in",
+      "note": "Button on a download the website refused when it went without the person's sign-in: from now on, every download from that website uses it. {site} is the website's name."
+    },
     "always_for_site": {
       "text": "Always for {site}",
       "note": "Button on a notice that a website gives signed-in people more: from now on, downloads from that site use the person's sign-in whenever it gives more. {site} is the website's name."
@@ -3124,6 +3128,10 @@
     "no_connection": {
       "text": "No answer from {tool}'s download server. If you're online, a VPN or proxy may be needed: turn on its system proxy or TUN mode, or set a proxy in Arroxy's settings.",
       "note": "Help sentence under a download waiting with the status 'Waiting for an internet connection': the server Arroxy downloads a helper tool from gives no answer. Arroxy can't tell being offline from a network that blocks the server (as in some countries), so the hint stays conditional and never says anything is blocked. 'its system proxy or TUN mode' are the two ways a VPN app can carry other apps' traffic; keep 'TUN' as is. {tool} is the tool's name, such as yt-dlp. A Settings button sits beside it in the app."
+    },
+    "blocked_signed_out": {
+      "text": "Arroxy tries again by itself. If you're signed in at {site} and it shows this only to signed-in people, choose to always use your sign-in: the next try goes with it. If the site refuses this network, try another one, or turn your VPN off or change its location.",
+      "note": "Help sentence under a download whose status says the website refused this network, when Arroxy holds what may be the person's sign-in at the website and downloads go without it. Arroxy can't tell which it was: the website may show the item only to signed-in people, or may refuse this internet connection, as many do for VPNs. A button beside it reads 'Always use your {site} sign-in'. {site} is the website's name."
     },
     "blocked": {
       "text": "{proof, select, true {{site} may refuse VPNs, proxies, data centres or some countries, and requests it can't verify as coming from a real viewer. Arroxy tries again by itself; if it keeps refusing, try another network, or turn your VPN off or change its location.} other {{site} may refuse VPNs, proxies, data centres or some countries. Try another network, or turn your VPN off or change its location; Arroxy tries again by itself.}}",

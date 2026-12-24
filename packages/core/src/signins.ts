@@ -7,7 +7,7 @@
 // source's cookies are kept apart from every other's, so signing out of
 // one falls back to the next at once.
 //
-// Its interface: `credential`, `useOf`, `expire`, `record`,
+// Its interface: `credential`, `useOf`, `unused`, `expire`, `record`,
 // `write` (a push, a mode), `pushSet` (a push to a set of sign-ins),
 // `remove`, `settingsChanged` and the event "site signed in".  Sites asks
 // it for a site's credential as an attempt starts and tells it when a site
@@ -421,8 +421,8 @@ export const makeSignIns = Effect.fn(function* (deps: {
   // sign-ins holds as sites the user set (`select`).
   readonly profiled: Effect.Effect<ReadonlyArray<string>>;
   readonly onKey: (key: string) => Effect.Effect<void>;
-  // A site's sign-in mode may have changed: a site's own, or, with none,
-  // the setting every site without its own follows.
+  // A site's sign-in mode, or when it is used, may have changed: a site's
+  // own, or, with none, the setting every site without its own follows.
   readonly onMode: (site?: string) => Effect.Effect<void>;
   readonly readBrowser: (b: BrowserSetting) => Effect.Effect<BrowserRead>;
   readonly browsers: Effect.Effect<ReadonlyArray<BrowserProfile>>;
@@ -1587,7 +1587,7 @@ export const makeSignIns = Effect.fn(function* (deps: {
             [...(specChanged || hides || cleared.marked ? [site] : []), ...(filed?.ended ?? [])],
             published,
           );
-          if (mode !== undefined && changed.some((c) => c[0] === "mode")) yield* deps.onMode(site);
+          if (changed.some((c) => c[0] === "mode" || c[0] === "use")) yield* deps.onMode(site);
           // A dismissed failure leaves every record that showed it.
           if (hides)
             for (const [other, since] of failed)
@@ -1720,18 +1720,19 @@ export const makeSignIns = Effect.fn(function* (deps: {
           Effect.map(stateOf(site), (s) => s.state),
         );
 
+  // When the user chose that the site's downloads use the sign-in: its
+  // own spec, else the sign_in_use setting; `needed` where the site takes
+  // none or its sign-in is Off.
+  const useOf = (site: string): Effect.Effect<Use> =>
+    Effect.gen(function* () {
+      if (!deps.takesSignIn(site) || (yield* modeOf(site)) === "off") return "needed" as const;
+      const own = (yield* rowOf(site))?.use;
+      if (own != null) return own as Use;
+      return yield* setting(settings.use);
+    });
   return {
     credential,
-    // When the user chose that the site's downloads use the sign-in: its
-    // own spec, else the sign_in_use setting; `needed` where the site takes
-    // none or its sign-in is Off.
-    useOf: (site: string): Effect.Effect<Use> =>
-      Effect.gen(function* () {
-        if (!deps.takesSignIn(site) || (yield* modeOf(site)) === "off") return "needed" as const;
-        const own = (yield* rowOf(site))?.use;
-        if (own != null) return own as Use;
-        return yield* setting(settings.use);
-      }),
+    useOf,
     // The site signed `credential` out: its source's cookies stay expired
     // until they change, and the record says so.  Its sign-in after, as
     // `credential` gives it, which another source may still hold.
@@ -1764,22 +1765,20 @@ export const makeSignIns = Effect.fn(function* (deps: {
       }),
     // A setting Sign-ins reads may have changed: every site is looked at.
     // A settings write: the sign-ins it moved are looked at, and a change
-    // of the mode every site without its own follows is told (`onMode`).  A
-    // change of that mode or use wakes every step waiting for a sign-in, as a
-    // site's own does (`write`).
+    // of the mode or use every site without its own follows is told (`onMode`)
+    // and wakes every step waiting for a sign-in, as a site's own does
+    // (`write`).
     settingsChanged: Effect.gen(function* () {
       wakeTick();
       yield* look(undefined, true);
       const mode = yield* setting(settings.mode);
       const use = yield* setting(settings.use);
-      const moved = mode !== lastMode;
-      if (moved || use !== lastUse)
-        yield* Effect.forEach([...seen.keys()], (site) => deps.onKey(keyOf(site)), {
-          discard: true,
-        });
-      lastUse = use;
-      if (!moved) return;
+      if (mode === lastMode && use === lastUse) return;
+      yield* Effect.forEach([...seen.keys()], (site) => deps.onKey(keyOf(site)), {
+        discard: true,
+      });
       lastMode = mode;
+      lastUse = use;
       yield* deps.onMode();
     }),
     // What the cookies old Arroxy's Explore left behind would sign in to,
@@ -1828,6 +1827,13 @@ export const makeSignIns = Effect.fn(function* (deps: {
     // Whether a site has a working sign-in, as its record would show it,
     // which may start a look at the browser in the background (`shownOf`).
     signedIn: (site: string) => Effect.map(shownOf(site), (s) => s.state._tag === "signed_in"),
+    // Whether a site has a working sign-in, as of the last look, that its
+    // downloads don't all go out with.  Starts no look, so it reads no browser.
+    unused: (site: string) =>
+      Effect.gen(function* () {
+        if (!deps.takesSignIn(site) || (yield* useOf(site)) === "always") return false;
+        return (yield* stateOf(site)).state._tag === "signed_in";
+      }),
     select,
     siteKeys,
     // A watch of the set `where` names is open until the scope closes.

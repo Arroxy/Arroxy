@@ -1,0 +1,1 @@
+When a site refuses a download that went without your sign-in there, Arroxy says so and offers to always use it, instead of only blaming your network.

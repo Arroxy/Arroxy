@@ -490,6 +490,7 @@ const setup = Effect.gen(function* () {
       {
         signedIn: () => Effect.succeed(false),
         isOff: () => Effect.succeed(false),
+        unused: () => Effect.succeed(false),
         fixSourceOf: () => Effect.succeed({ _tag: "explore" as const }),
         offersOf: () => Effect.succeed([]),
       },

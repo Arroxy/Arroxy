@@ -339,6 +339,7 @@
     "stop_listing": "Stop listing",
     "list_again": "List again",
     "get_it_signed_in": "Get it signed in",
+    "always_sign_in": "Always use your {site} sign-in",
     "always_for_site": "Always for {site}",
     "take_list": "Download the list",
     "take_rest": "Download the rest",
@@ -886,6 +887,7 @@
       "own": "The download goes on by itself when it resets."
     },
     "no_connection": "No answer from {tool}'s download server. If you're online, a VPN or proxy may be needed: turn on its system proxy or TUN mode, or set a proxy in Arroxy's settings.",
+    "blocked_signed_out": "Arroxy tries again by itself. If you're signed in at {site} and it shows this only to signed-in people, choose to always use your sign-in: the next try goes with it. If the site refuses this network, try another one, or turn your VPN off or change its location.",
     "blocked": "{proof, select, true {{site} may refuse VPNs, proxies, data centres or some countries, and requests it can't verify as coming from a real viewer. Arroxy tries again by itself; if it keeps refusing, try another network, or turn your VPN off or change its location.} other {{site} may refuse VPNs, proxies, data centres or some countries. Try another network, or turn your VPN off or change its location; Arroxy tries again by itself.}}",
     "no_answer": "If you're online, a VPN or proxy may be needed to reach {site}: turn on its system proxy or TUN mode, or set a proxy in Arroxy's settings."
   },
