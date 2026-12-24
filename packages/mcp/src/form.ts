@@ -10,7 +10,7 @@
 // agent's.
 
 import { actsUnder } from "@arroxy/client/question";
-import { lengthTyped } from "@arroxy/client/length";
+import { lengthText, lengthTyped } from "@arroxy/client/length";
 import { answerSlot, type Fill, type SlotAt } from "@arroxy/client/slots";
 import { codeKey, type Coded, skipText, text } from "@arroxy/client/text";
 import { english } from "./core.ts";
@@ -37,7 +37,14 @@ export type Field =
       readonly values: ReadonlyArray<unknown>;
       readonly preselected?: unknown;
     }
-  | { readonly kind: "range"; readonly name: string; readonly at: SlotAt; readonly choice: string }
+  | {
+      readonly kind: "range";
+      readonly name: string;
+      readonly at: SlotAt;
+      readonly choice: string;
+      /** The end an earlier form read, when only the other is asked again. */
+      readonly given?: { readonly [end: string]: number };
+    }
   | { readonly kind: "howMany"; readonly name: string; readonly at: SlotAt }
   | {
       readonly kind: "entries";
@@ -353,7 +360,7 @@ export const readForm = (
   let sizeOk: boolean | undefined;
   for (const f of fields) {
     if (f.kind === "range") {
-      const ends: { [k: string]: number } = {};
+      const ends: { [k: string]: number } = { ...f.given };
       for (const end of ["from", "to"] as const) {
         const typed = content[`${f.name}_${end}`];
         if (typeof typed !== "string") continue;
@@ -444,19 +451,39 @@ export const sizeForm = (size: Obj, at: SlotAt, title: string): Form => ({
 });
 
 /**
- * The fields of `form` that `bad` names (as `readForm` gives them), asked
- * again as the round asked them, saying which couldn't be read.
+ * The inputs of `form` that `bad` names (as `readForm` gives them), asked
+ * again as the round asked them, saying which couldn't be read.  A range of
+ * which one end was read, as `fills` has it, asks the other alone and keeps
+ * the one read, which the message says: a host needn't show a default for
+ * the person to keep it.
  */
-export const askAgain = (form: Form, bad: ReadonlyArray<string>, title: string): Form => {
+export const askAgain = (
+  form: Form,
+  bad: ReadonlyArray<string>,
+  fills: ReadonlyArray<Fill>,
+  title: string,
+): Form => {
   const owns = (f: Field, key: string) => key === f.name || key.startsWith(`${f.name}_`);
-  const fields = form.fields.filter((f) => bad.some((b) => owns(f, b)));
+  const fields = form.fields
+    .filter((f) => bad.some((b) => owns(f, b)))
+    .map((f) => {
+      const read = fills.find((x) => same(x.at, f.at))?.value;
+      return f.kind === "range" && read !== undefined
+        ? { ...f, given: read as { readonly [end: string]: number } }
+        : f;
+    });
   const all = (form.requestedSchema["properties"] as Obj | undefined) ?? {};
-  const properties = Object.fromEntries(
-    Object.entries(all).filter(([k]) => fields.some((f) => owns(f, k))),
-  );
+  const properties = Object.fromEntries(Object.entries(all).filter(([k]) => bad.includes(k)));
   const named = bad.map((b) => String((all[b] as Obj | undefined)?.["title"] ?? b));
+  const kept = fields.flatMap((f) =>
+    f.kind !== "range"
+      ? []
+      : Object.entries(f.given ?? {}).map(
+          ([end, ms]) => ` The ${end === "from" ? "start" : "end"} stays ${lengthText(ms)}.`,
+        ),
+  );
   return {
-    message: `Arroxy couldn't read ${named.join(", ")}: asked again about ${title}.`,
+    message: `Arroxy couldn't read ${named.join(", ")}: asked again about ${title}.${kept.join("")}`,
     requestedSchema: { type: "object", properties },
     fields,
   };

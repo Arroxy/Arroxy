@@ -238,7 +238,7 @@ const answered = async (core: Core, host: Host, s: State, r: Response): Promise<
   const picks = [...s.picks, ...read.picks];
   // A typed value that reads as none, such as a time, is asked again alone; the rest is kept.
   if (read.bad.length > 0) {
-    const form = askAgain(s.form, read.bad, s.title);
+    const form = askAgain(s.form, read.bad, read.fills, s.title);
     return new Ask(form, {
       ...s,
       form,

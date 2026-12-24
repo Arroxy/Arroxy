@@ -758,14 +758,16 @@ describe("a question in wait", () => {
     const part = { _tag: "choice", message: "Which part", choice: "section.range" };
     const { core, sent } = asking({ prompts: [kind, part] });
     const first = await asks(ref, core, forms);
-    const again = await asks(ref, core, accept(first.state, { p0: "0", p1_from: "soon" }));
-    expect(Object.keys((again.form.requestedSchema as any).properties)).toEqual([
-      "p1_from",
-      "p1_to",
-    ]);
+    const again = await asks(
+      ref,
+      core,
+      accept(first.state, { p0: "0", p1_from: "soon", p1_to: "2:00" }),
+    );
+    expect(Object.keys((again.form.requestedSchema as any).properties)).toEqual(["p1_from"]);
+    expect(again.form.message).toMatch(/end stays 2:00/);
     await run("wait", ref, core, accept(again.state, { p1_from: "0:30" }));
     expect(patchOf(sent)).toEqual({
-      choices: { kind: "audio", "section.range": { from: 30_000 } },
+      choices: { kind: "audio", "section.range": { from: 30_000, to: 120_000 } },
       pick: {},
     });
   });
