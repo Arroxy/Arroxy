@@ -1,9 +1,10 @@
 # Every screens test at one commit, started by hand or by the release gate,
-# whose step 1 needs a green run of it at the candidate on Linux and Windows
-# (`pnpm gate step1` dispatches it; scripts/gate/judge.ts reads each job's
-# verdict).  The queue's run has them on Linux alone.  It gates no landing:
-# neither `pnpm ci-wait` nor `pnpm land` reads its runs.  Its verdict goes on
-# the commit it ran (scripts/screens-run.ts).  No retries: a red is a red.
+# whose step 1 needs every one of them green at the candidate on Linux and
+# Windows (`pnpm gate step1` dispatches it where no other run had them;
+# scripts/gate/judge.ts reads each job's verdict).  The queue's run has them
+# on Linux alone.  It gates no landing: neither `pnpm ci-wait` nor `pnpm land`
+# reads its runs.  Its verdict goes on the commit it ran
+# (scripts/screens-run.ts).  No retries: a red is a red.
 # On `docker`, the Linux runner branches' pre-checks take, never the queue's
 # own, and on `windows-hunt`, the Windows VM work branches' runs take.
 on:

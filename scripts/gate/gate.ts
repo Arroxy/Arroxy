@@ -24,10 +24,17 @@
 //       parent, built as the update's source, must be a commit GitHub has.
 //   pnpm gate status      judges the candidate's runs, prints each step
 //   pnpm gate step1       starts check.yml at the commit on macOS, and
-//                         screens.yml there on Linux and Windows: every
-//                         screens test, which the queue's run has on Linux
-//                         alone
-//   pnpm gate build [--feed <url>] [--without-mac]
+//                         screens.yml there: every screens test, on Windows,
+//                         and on Linux too unless a green run of the full
+//                         suite had them all there, as the landing's does.
+//                         Step 1's full suite on Linux and Windows is the
+//                         landing's run, or a green one on GitHub's machines
+//                         that tested the release's own tree, which
+//                         `status` finds and judges (`hosted.ts`).  After a
+//                         red one there it also starts check.yml on our own
+//                         Linux and Windows, whose green run then lets
+//                         `repeat` set the red one aside
+//   pnpm gate build [--feed <url>] [--without-mac] [--parent]
 //                         starts the release build of the commit and of its
 //                         parent; once both ended green, downloads, checks
 //                         and records them, then deletes their drafts.  A
@@ -50,7 +57,9 @@
 //                         build must take it too: its release.yml must
 //                         have the `without_mac` input.  A dry run's parent
 //                         must have Forgejo's release.yml without a `sums`
-//                         job, which no Forgejo job can run
+//                         job, which no Forgejo job can run.  `--parent`
+//                         starts and records the parent's build alone, so it
+//                         can be done before the candidate's is wanted
 //   pnpm gate step2 <file>
 //                         installs package <file> of the candidate on its
 //                         clean machine (`<os>-<arch>` in the config) and
@@ -148,7 +157,9 @@
 //                         recorded, and while step 2 holds the machine.
 //                         Holds the machine, makes it fresh, installs and
 //                         runs as step 2 does, then releases it, whatever
-//                         the verdict.  The journey gets no link, on a
+//                         the verdict.  The step doesn't ask for the
+//                         Intel Mac's package, nor does step 5
+//                         (`forIntelMac`).  The journey gets no link, on a
 //                         real candidate too: the staged settings set a
 //                         proxy, a cookies file and a folder no clean
 //                         machine has, so a download through them can't
@@ -263,6 +274,9 @@
 //   pnpm gate close [--abandon]
 //                         writes the final verdict once no step is pending
 //                         and no run going; `--abandon` ends it red sooner.
+//                         A release's red candidate it keeps open, naming
+//                         what is red, since `repeat` may still set that
+//                         aside: only `--abandon` ends it red.
 //                         Either refuses while step 2 holds a machine.  A
 //                         release's ends green only once `publish-check`
 //                         finds its draft holds exactly what the gate
@@ -314,6 +328,7 @@ import { type Config, type MachineConfig, readConfig } from "./config.ts";
 import { openCut, openOptions, openParentCut, releaseBranchRefusal } from "./cut.ts";
 import { type GateForgejo, gateForgejo, type GateRun } from "./forgejo.ts";
 import { type GateGitHub, gateGitHubOf, gitHubAccess, judgeGitHub } from "./github.ts";
+import { HOSTED_CHECK, judgeHosted, planOf } from "./hosted.ts";
 import { isGoing, type Judged, judgeCommit, RELEASE_WORKFLOW, SCREENS_WORKFLOW } from "./judge.ts";
 import { inWork, type Machine, machineOf, type Started, tail, WORK } from "./machine.ts";
 import {
@@ -324,15 +339,20 @@ import {
   dispatchKey,
   type Cut,
   type Header,
+  forIntelMac,
   FROM_0_7_4,
   gateOf,
   gateRow,
+  hostedRepeat,
   FIRST_RELEASE,
   NONE_OLDER,
   olderThan,
   OPENS_SAVED,
   type PackageRow,
   type Record,
+  SCREENS_SYSTEMS,
+  screensLabel,
+  screensToStart,
   setAside,
   shipped,
   standing,
@@ -340,6 +360,7 @@ import {
   testedAt,
   testsAt,
   title,
+  tryLabel,
 } from "./record.ts";
 import {
   answerProblem,
@@ -354,6 +375,9 @@ import { appendRow, create, openRecord, records } from "./vault.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CHECK = "check.yml";
+const CHECK_MACOS = "check-macos";
+/** Every label `step1` starts a run under that may be at a fixed test's commit. */
+const STEP1_RUNS = [CHECK_MACOS, ...[...SCREENS_SYSTEMS, "both" as const].map(screensLabel)];
 const SCREENS = SCREENS_WORKFLOW;
 const MUTANTS = "mutants.yml";
 /**
@@ -536,6 +560,8 @@ export interface Reach {
   readonly tests: (folder: string, version: string) => Promise<void>;
   /** Whether the landing queue has work waiting or running. */
   readonly queueBusy: () => boolean;
+  /** The workflow file of the full suite on GitHub's machines, as `commit` has it. */
+  readonly hostedCheck: (commit: string) => string;
   /**
    * The releases whose database `commit` holds (scripts/saved-databases.ts),
    * its own version's too, which is saved before its tag.  Not from tags:
@@ -629,6 +655,7 @@ const reach = (): Reach => {
       await stageGate(folder, path.join(out, JOURNEY));
     },
     queueBusy: () => queueBusyIn(readState(ROOT).state),
+    hostedCheck: (commit) => git(["show", `${commit}:.github/workflows/check.yml`], ROOT),
     saved: (commit) => savedAt(commit, ROOT),
     writeSaved: (commit, version, to) => writeSavedAt(commit, version, to, ROOT),
     machine: machineOf,
@@ -684,12 +711,10 @@ const dispatchedRun = (r: Record, label: string): number | undefined => {
 };
 
 /**
- * The dispatch label of try `n` of a release build, from 1: a build has a
- * second try only when its first was passed over.
+ * The runs of release build `label` the record names, one per try
+ * (`tryLabel`), oldest first: a build has a second try only when its first
+ * was passed over.
  */
-const tryLabel = (label: string, n: number) => (n === 1 ? label : `${label}-${n}`);
-
-/** The runs of release build `label` the record names, one per try, oldest first. */
 const triesOf = (r: Record, label: string): ReadonlyArray<number> => {
   const runs: Array<number> = [];
   for (;;) {
@@ -797,9 +822,33 @@ const ensureRun = async (
 };
 
 /**
- * Judges every counted run of the candidate, and the gate's release build
- * of its parent, appends the rows that ended, and answers the keys of the
- * runs still going.
+ * The runs of the full suite on GitHub's machines that tested the
+ * release's own tree, judged (`hosted.ts`), but those the record has judged
+ * and no one re-ran since.  None on a dry run, which has no cut.
+ */
+const hostedChecks = async (reach: Reach, r: Record): Promise<ReadonlyArray<Judged<GateRun>>> => {
+  const tree = r.header.cut?.tree;
+  if (tree === undefined) return [];
+  const g = reach.github();
+  const had = new Set([...r.setAside, ...r.rows].map((row) => row.key));
+  const runs = (await g.checks(tree)).filter(
+    (run) => run.run_attempt > 1 || !had.has(ciKey(HOSTED_CHECK, run.id)),
+  );
+  if (runs.length === 0) return [];
+  const plan = planOf(reach.hostedCheck(r.header.commit));
+  const judged: Array<Judged<GateRun>> = [];
+  // One run at a time: each reads a log per job.
+  for (const run of runs)
+    judged.push(
+      judgeHosted(run, run.status === "completed" ? await g.checkJobs(run.id) : [], plan, tree),
+    );
+  return judged;
+};
+
+/**
+ * Judges every counted run of the candidate, GitHub's runs of the full suite
+ * on its tree, and the gate's release build of its parent, appends the rows
+ * that ended, and answers the keys of the runs still going.
  */
 const sweep = async (c: Config, reach: Reach, r: Open): Promise<ReadonlySet<string>> => {
   const f = reach.forgejo;
@@ -807,9 +856,7 @@ const sweep = async (c: Config, reach: Reach, r: Open): Promise<ReadonlySet<stri
   const runs: Array<GateRun> = [...(await f.runs(r.header.commit)), ...builds.runs];
   const statuses = [...(await f.statuses(r.header.commit)), ...(await f.statuses(r.header.parent))];
   // Of a fixed test's commit, only the runs the gate started there are the candidate's.
-  const own = r.rows.filter((row) =>
-    [dispatchKey("check-macos"), dispatchKey("screens-both")].includes(row.key),
-  );
+  const own = r.rows.filter((row) => STEP1_RUNS.some((label) => row.key === dispatchKey(label)));
   for (const at of new Set(own.map((row) => row.where).filter((x) => x !== r.header.commit))) {
     runs.push(
       ...(await f.runs(at)).filter((run) =>
@@ -818,7 +865,11 @@ const sweep = async (c: Config, reach: Reach, r: Open): Promise<ReadonlySet<stri
     );
     statuses.push(...(await f.statuses(at)));
   }
-  const judged = [...judgeCommit(runs, await f.tasks(runs), statuses), ...builds.judged];
+  const judged = [
+    ...judgeCommit(runs, await f.tasks(runs), statuses),
+    ...(await hostedChecks(reach, r)),
+    ...builds.judged,
+  ];
   const { rows, going } = sweepRows(r, judged, now());
   for (const row of rows) appendRow(c, r.file, row);
   return new Set(going);
@@ -1222,7 +1273,7 @@ const LOAD_LINE = 10;
 const LOAD_WAIT = 60 * 60_000;
 const LOAD_LOOK = 30_000;
 /** Whether the gate runs package `p` under Rosetta (`emulated`). */
-const translated = (p: Placed | undefined) => p?.os === "mac" && p.arch === "x64";
+const translated = (p: Placed | undefined) => p !== undefined && forIntelMac(p);
 
 /**
  * An x64 macOS package runs here under Rosetta on an Apple Silicon Mac,
@@ -1719,6 +1770,17 @@ const freshRun = async (c: Config, reach: Reach, key: string, file: string, o: F
   console.log(`${key}: ${verdict.green ? "green" : "red"} on ${name}, which is released`);
 };
 
+/** `systems` as a message names them. */
+const named = (systems: ReadonlyArray<(typeof SCREENS_SYSTEMS)[number]>) =>
+  systems.map((s) => ({ linux: "Linux", windows: "Windows" })[s]).join(" and ");
+
+/** Throws when `file` is a release's Intel Mac package, whose result in steps 4 and 5 counts for nothing; a dry run may try it. */
+const notIntel = (c: Config, file: string): void => {
+  const r = current(c);
+  if (!r.header.dryRun && packagesOf(c, r)?.some((p) => p.file === file && forIntelMac(p)))
+    throw new Error(`steps 4 and 5 don't ask for ${file}, the Intel Mac's package`);
+};
+
 /** The older releases whose saved databases the candidate's commit holds, which step 5 opens. */
 const olderOf = (reach: Reach, r: Record) =>
   olderThan(r.header.version, reach.saved(r.header.commit));
@@ -1807,54 +1869,70 @@ export const commands: globalThis.Record<
         `  step ${step.step}: ${left.length === 0 ? "green" : left.map((i) => `${i.key} ${i.state}`).join(", ")}`,
       );
     }
+    for (const row of r.rows)
+      if (row.key.startsWith(`ci/${HOSTED_CHECK}-`) && row.verdict === "passed_over")
+        console.log(`  ${row.key} counts for nothing: ${row.note}`);
     if (s.information.size > 0) console.log(`  information only: ${[...s.information].join(", ")}`);
     if (
       s.steps.some((st) =>
         st.items.some((i) => i.key.startsWith("1/screens ") && i.state === "pending"),
       ) &&
-      dispatchedRun(r, "screens-both") === undefined
+      screensToStart(r).length > 0
     )
       console.log(
-        "  every screens test needs a green run at the commit on Linux and Windows: pnpm gate step1 starts it",
+        `  every screens test needs a green run at the commit on ${named(screensToStart(r))}: pnpm gate step1 starts it`,
+      );
+    if (hostedRepeat(r) !== undefined)
+      console.log(
+        "  a red full suite on GitHub's machines counts until our own runners repeat it: pnpm gate step1 starts that, and once it is green pnpm gate repeat sets the red one aside",
       );
   },
 
-  step1: async (c, { forgejo: f }) => {
+  step1: async (c, reach) => {
+    const f = reach.forgejo;
+    // The landing's run may have every screens test on Linux, so it is judged first.
+    await sweep(c, reach, current(c));
     const r = current(c);
-    const sha = testsAt(r) ?? r.header.commit;
-    const inputs = { system: "macos" };
-    const run = await ensureRun(
-      c,
-      r,
-      "check-macos",
-      CHECK,
-      sha,
-      inputs,
-      onForgejoCI(f, CHECK, sha, inputs),
-    );
-    console.log(
-      `check.yml on macOS: run ${run.number}${run.started ? " started" : ""}; pnpm gate status follows it`,
-    );
-    // Every screens test, on Linux and Windows: the queue's run has them on Linux alone.
-    const both = { system: "both" };
-    const screens = await ensureRun(
-      c,
-      r,
-      "screens-both",
-      SCREENS,
-      sha,
-      both,
-      onForgejoCI(f, SCREENS, sha, both),
-    );
-    console.log(
-      `screens.yml on Linux and Windows: run ${screens.number}${screens.started ? " started" : ""}; pnpm gate status follows it`,
-    );
+    const start = async (
+      label: string,
+      workflow: string,
+      system: string,
+      on: string,
+      sha = testsAt(r) ?? r.header.commit,
+    ) => {
+      const inputs = { system };
+      const run = await ensureRun(
+        c,
+        current(c),
+        label,
+        workflow,
+        sha,
+        inputs,
+        onForgejoCI(f, workflow, sha, inputs),
+      );
+      console.log(
+        `${workflow} on ${on}: run ${run.number}${run.started ? " started" : ""}; pnpm gate status follows it`,
+      );
+    };
+    await start(CHECK_MACOS, CHECK, "macos", "macOS");
+    // Always at the candidate's own commit, the only one whose run sets GitHub's aside.
+    const again = hostedRepeat(r);
+    if (again !== undefined)
+      await start(again, CHECK, "linux and windows", "Linux and Windows", r.header.commit);
+    const left = screensToStart(r);
+    const system = left.length === SCREENS_SYSTEMS.length ? "both" : left[0];
+    if (system !== undefined) await start(screensLabel(system), SCREENS, system, named(left));
+    else console.log("every screens test has its run on Linux and Windows: pnpm gate status");
   },
 
   build: async (c, reach, args) => {
     const { values } = parseArgs({
       args: [...args],
-      options: { feed: { type: "string" }, "without-mac": { type: "boolean" } },
+      options: {
+        feed: { type: "string" },
+        "without-mac": { type: "boolean" },
+        parent: { type: "boolean" },
+      },
     });
     // Each machine serves the feed itself, so its address is its own.
     const lan = `http://127.0.0.1:${c.serve.port}`;
@@ -1919,7 +1997,7 @@ export const commands: globalThis.Record<
         },
       },
     ];
-    for (const b of builds) {
+    for (const b of builds.filter((x) => values.parent !== true || x.label === "parent")) {
       const key = `build/${b.label}`;
       const label = `release-${b.label}`;
       const folder = path.join(storeOf(c, current(c)), b.label);
@@ -2162,6 +2240,7 @@ export const commands: globalThis.Record<
   step4: async (c, reach, args) => {
     const [file] = args;
     if (file === undefined || args.length !== 1) throw new Usage("step4 <file>");
+    notIntel(c, file);
     const folder = path.join(storeOf(c, current(c)), "step4", "old");
     await freshRun(c, reach, `4/${file}`, file, {
       downloads: false,
@@ -2993,6 +3072,7 @@ export const commands: globalThis.Record<
       throw new Usage(`step5 <file> <version>, a version of ${older.join(", ")}`);
     if (!older.includes(version))
       throw new Error(`the candidate holds no older database of ${version}: ${older.join(", ")}`);
+    notIntel(c, file);
     const p = packagesOf(c, r)?.find((x) => x.file === file);
     if (p !== undefined && !OPENS_SAVED.has(p.name))
       throw new Error(`step 5 opens databases with ${[...OPENS_SAVED].join(", ")}, not ${p.name}`);
@@ -3333,6 +3413,16 @@ export const commands: globalThis.Record<
     const going = await sweep(c, reach, current(c));
     const r = current(c);
     const s = standing(r, packagesOf(c, r), going, olderOf(reach, r));
+    // A release's final row and the draft it deletes can't be taken back, and
+    // a red result may still be set aside, so only `--abandon` ends it red.
+    if (s.verdict === "red" && !r.header.dryRun && values.abandon !== true) {
+      const red = s.steps.flatMap((step) => step.items).filter((i) => i.state === "red");
+      const why = (key: string) =>
+        r.rows.find((row) => row.key === key && row.phase === "ended")?.note ?? "it never ended";
+      throw new Error(
+        `${title(r.header)} is red, and stays open:\n${red.map((i) => `  ${i.key}: ${why(i.key)}`).join("\n")}\npnpm gate repeat <key> sets one aside when its cause isn't Arroxy's (pnpm gate status says what that needs); pnpm gate close --abandon ends the candidate red`,
+      );
+    }
     if (s.verdict === "pending" && values.abandon !== true)
       throw new Error(
         "steps are pending or runs going: pnpm gate status lists them; --abandon ends it red",

@@ -169,6 +169,35 @@ describe("standing", () => {
   });
 });
 
+describe("the Intel Mac's package", () => {
+  const dmg = (arch: string) => ({
+    name: "dmg",
+    file: `Arroxy-mac-${arch}.dmg`,
+    os: "mac",
+    arch,
+    install: { by: "copying_from_disk_image" },
+  });
+
+  it("is asked for in steps 2, 3 and 8, not in 4 and 5, where a red row of it counts for nothing; Apple silicon's is asked for in all", () => {
+    const of = (rows: ReadonlyArray<Row>) =>
+      standing(recordOf(rows), [dmg("x64"), dmg("arm64")], new Set(), ["1.0.0"]);
+    const steps = (arch: string) =>
+      of([])
+        .steps.filter((s) => s.items.some((i) => i.key.includes(`mac-${arch}`)))
+        .map((s) => s.step);
+    expect(steps("x64")).toEqual(["2", "3", "8"]);
+    expect(steps("arm64")).toEqual(["2", "3", "4", "5", "8"]);
+    const red = (file: string) => [
+      row(`4/${file}`, "started", "-"),
+      row(`4/${file}`, "ended", "red"),
+      row("7/mutants", "ended", "read"),
+    ];
+    const intel = of(red("Arroxy-mac-x64.dmg"));
+    expect([intel.verdict, [...intel.information]]).toEqual(["pending", []]);
+    expect(of(red("Arroxy-mac-arm64.dmg")).verdict).toBe("red");
+  });
+});
+
 describe("setAside", () => {
   const SAID = { cause: "machine", evidence: "the VM's log: disk full", fixed: "a larger disk" };
   const NOW = "2026-11-17T21:00:00Z";

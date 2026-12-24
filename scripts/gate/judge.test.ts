@@ -63,4 +63,32 @@ describe("judgeCommit", () => {
       { verdict: "red" },
     ]);
   });
+
+  // Names captured from a queue run's tasks on 2026-12-24.
+  const SHARES = [
+    "check (2, linux suite, checks, suite, queue, a, 50, 40)",
+    "check (1, linux screens, screens, queue, b, 70, 60)",
+    "check (1, linux screens 2, screens, queue, c, 70, 60)",
+  ];
+  const REST = [
+    "check (4, linux journeys, tools, package, app, queue, 40, 30)",
+    "check (1, windows suite, suite, windows-suite, none, 40, 30)",
+  ];
+  it.each<[string, ReadonlyArray<Job>, ReadonlyArray<string> | undefined]>([
+    ["with each share of them passed", SHARES.map((n) => task(5, n)), ["linux"]],
+    ["with a share missing", SHARES.slice(0, 2).map((n) => task(5, n)), undefined],
+    [
+      "with a share skipped",
+      SHARES.map((n, i) => ({ ...task(5, n), status: i === 1 ? "skipped" : "success" })),
+      undefined,
+    ],
+  ])(
+    "the landing's green run %s says whether it covers every screens test on Linux",
+    (_, shares, screens) => {
+      const tasks = [...REST.map((n) => task(5, n)), ...shares];
+      const [judged] = judgeCommit([run(5, "success", "queue", "push")], tasks, []);
+      expect(judged).toMatchObject({ verdict: "green", systems: ["linux", "windows"] });
+      expect(judged?.screens).toEqual(screens);
+    },
+  );
 });

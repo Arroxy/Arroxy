@@ -94,6 +94,41 @@ describe("the gate on GitHub", () => {
     },
   );
 
+  // Hand-written, modeled on GitHub's answers for runs of check.yml: a run
+  // started on `main` tests whichever commit its title names.
+  it("takes a full suite's run by the commit it tested, not by the one it was started on", async () => {
+    const [cut, other, head] = ["c", "d", "e"].map((x) => x.repeat(40)) as [string, string, string];
+    const trees: Readonly<Record<string, string>> = { [cut]: "T", [other]: "U", [head]: "V" };
+    const at = (id: number, head_sha: string, display_title: string) => ({
+      id,
+      head_sha,
+      display_title,
+      head_commit: { tree_id: trees[head_sha] },
+    });
+    const get = (async (url: string) => {
+      const { pathname } = new URL(url);
+      const sha = /\/git\/commits\/(.*)$/.exec(pathname)?.[1];
+      if (sha !== undefined) return Response.json({ tree: { sha: trees[sha] } });
+      if (pathname === "/repos/o/r/actions/workflows/check.yml/runs")
+        return Response.json({
+          workflow_runs: [
+            at(1, cut, `check: ${cut}`),
+            at(2, cut, `check: ${other}`),
+            at(3, head, `check: ${cut}`),
+            at(4, cut, `check: ${cut}, with planted failures`),
+            // Listed again, as when a new run moves it onto the next page.
+            at(3, head, `check: ${cut}`),
+          ],
+        });
+      return Response.json({ message: "Not Found" }, { status: 404 });
+    }) as typeof fetch;
+    const found = await gateGitHub("o/r", "t", get).checks("T");
+    expect(found.map((r) => [r.id, r.tested, r.headTree])).toEqual([
+      [1, cut, "T"],
+      [3, cut, "V"],
+    ]);
+  });
+
   it("refuses to judge a run by part of its jobs", async () => {
     const get = (async () =>
       Response.json({

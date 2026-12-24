@@ -3,11 +3,14 @@
 // commit, that run as GitHub reports it, and the drafts it leaves, read
 // through `release-host.ts`.  A dry run's builds stay on Forgejo
 // (`forgejo.ts`) until the history rewrite puts `next`'s commits on GitHub.
+// It also reads the runs of the full suite there (`check.yml`, `hosted.ts`),
+// which it never starts.
 
 import { execFileSync } from "node:child_process";
 import { git } from "../git.ts";
 import { type ReleaseHost, releaseHost } from "../release-host.ts";
 import type { GateRun } from "./forgejo.ts";
+import { type HostedJob, type HostedRun, testedBy } from "./hosted.ts";
 import { type Judged, RELEASE_WORKFLOW } from "./judge.ts";
 
 /** A run of `release.yml` as GitHub's API reports it. */
@@ -32,7 +35,9 @@ interface GitHubJob {
   readonly conclusion: string | null;
   /** 0 or null for a job no runner took. */
   readonly runner_id: number | null;
-  readonly steps: ReadonlyArray<unknown>;
+  readonly steps: HostedJob["steps"];
+  /** The machine it asked for, by name. */
+  readonly labels: ReadonlyArray<string>;
 }
 
 /** GitHub's annotation on a job it cancelled itself, after no runner took it. */
@@ -59,6 +64,10 @@ export interface GateGitHub {
   readonly has: (sha: string) => Promise<boolean>;
   /** The dispatches of `release.yml` that haven't ended. */
   readonly going: () => Promise<ReadonlyArray<GitHubRun>>;
+  /** Every run of `check.yml` that tested a commit whose tree is `tree`, on any branch. */
+  readonly checks: (tree: string) => Promise<ReadonlyArray<HostedRun>>;
+  /** Every job of ended run `id`, each with its log when all of them passed. */
+  readonly checkJobs: (id: number) => Promise<ReadonlyArray<HostedJob>>;
   /** The repository's releases, drafts included. */
   readonly releases: ReleaseHost;
 }
@@ -69,6 +78,12 @@ export const repoOf = (url: string): string => {
   if (m?.[1] === undefined) throw new Error(`${url} isn't a GitHub repository`);
   return m[1];
 };
+
+const PAGE = 100;
+
+/** Whether `e` says GitHub lacks a commit: 404, or 422 "No commit found for SHA", which it answers for a full sha. */
+const lacks = (e: unknown): boolean =>
+  e instanceof Error && /^GitHub answered (404|422) /.test(e.message);
 
 const WORKFLOW = `/actions/workflows/${RELEASE_WORKFLOW}`;
 
@@ -132,7 +147,7 @@ export const publicInputsProblem = (
  */
 export const gateGitHub = (repo: string, token: string, get: typeof fetch = fetch): GateGitHub => {
   const base = `https://api.github.com/repos/${repo}`;
-  const call = async <T>(route: string, init: { method?: string; body?: string } = {}) => {
+  const ask = async (route: string, init: { method?: string; body?: string } = {}) => {
     const res = await get(`${base}${route}`, {
       ...init,
       headers: {
@@ -146,7 +161,19 @@ export const gateGitHub = (repo: string, token: string, get: typeof fetch = fetc
       throw new Error(
         `GitHub answered ${res.status} to ${init.method ?? "GET"} ${route}: ${await res.text()}`,
       );
-    return (await res.json()) as T;
+    return res;
+  };
+  const call = async <T>(route: string, init: { method?: string; body?: string } = {}) =>
+    (await (await ask(route, init)).json()) as T;
+  /** Every job of run `id`. */
+  const jobsOf = async (id: number): Promise<ReadonlyArray<GitHubJob>> => {
+    const { total_count, jobs } = await call<{
+      total_count: number;
+      jobs: ReadonlyArray<GitHubJob>;
+    }>(`/actions/runs/${id}/jobs?per_page=100`);
+    if (jobs.length !== total_count)
+      throw new Error(`GitHub listed ${jobs.length} of run ${id}'s ${total_count} jobs`);
+    return jobs;
   };
   return {
     dispatch: async (inputs) => {
@@ -165,12 +192,7 @@ export const gateGitHub = (repo: string, token: string, get: typeof fetch = fetc
     },
     run: (id) => call<GitHubRun>(`/actions/runs/${id}`),
     gotNoRunner: async (id) => {
-      const { total_count, jobs } = await call<{
-        total_count: number;
-        jobs: ReadonlyArray<GitHubJob>;
-      }>(`/actions/runs/${id}/jobs?per_page=100`);
-      if (jobs.length !== total_count)
-        throw new Error(`GitHub listed ${jobs.length} of run ${id}'s ${total_count} jobs`);
+      const jobs = await jobsOf(id);
       const stopped = jobs.filter((j) => j.conclusion !== "success" && j.conclusion !== "skipped");
       for (const j of stopped) {
         if (j.conclusion !== "cancelled" || (j.runner_id ?? 0) !== 0 || j.steps.length > 0)
@@ -187,8 +209,7 @@ export const gateGitHub = (repo: string, token: string, get: typeof fetch = fetc
         await call(`/commits/${sha}`);
         return true;
       } catch (e) {
-        // 404, or 422 "No commit found for SHA", which GitHub answers for a full sha it lacks.
-        if (e instanceof Error && /^GitHub answered (404|422) /.test(e.message)) return false;
+        if (lacks(e)) return false;
         throw e;
       }
     },
@@ -198,6 +219,52 @@ export const gateGitHub = (repo: string, token: string, get: typeof fetch = fetc
           `${WORKFLOW}/runs?event=workflow_dispatch&per_page=100`,
         )
       ).workflow_runs.filter((r) => r.status !== "completed"),
+    checks: async (tree) => {
+      const treeOf = async (sha: string): Promise<string | undefined> => {
+        try {
+          return (await call<{ tree: { sha: string } }>(`/git/commits/${sha}`)).tree.sha;
+        } catch (e) {
+          // It named a commit GitHub lacks, so it tested nothing.
+          if (lacks(e)) return undefined;
+          throw e;
+        }
+      };
+      // By id: a run started while the pages are read moves another onto the next page too.
+      const found = new Map<number, HostedRun>();
+      for (let page = 1; ; page++) {
+        const { workflow_runs: runs } = await call<{
+          workflow_runs: ReadonlyArray<
+            GitHubRun & {
+              readonly head_sha: string;
+              readonly head_commit: { readonly tree_id: string } | null;
+              readonly display_title: string;
+              readonly run_started_at: string;
+            }
+          >;
+        }>(`/actions/workflows/check.yml/runs?per_page=${PAGE}&page=${page}`);
+        for (const run of runs) {
+          const tested = testedBy(run.display_title);
+          if (tested === undefined) continue;
+          const headTree = run.head_commit?.tree_id;
+          if ((tested === run.head_sha ? headTree : await treeOf(tested)) === tree)
+            found.set(run.id, { ...run, tested, headTree });
+        }
+        if (runs.length < PAGE) return [...found.values()];
+      }
+    },
+    checkJobs: async (id) => {
+      const jobs = await jobsOf(id);
+      const passed = jobs.every((j) => j.conclusion === "success");
+      return Promise.all(
+        jobs.map(async (j) => ({
+          name: j.name,
+          conclusion: j.conclusion,
+          labels: j.labels,
+          steps: j.steps,
+          log: passed ? await (await ask(`/actions/jobs/${j.id}/logs`)).text() : "",
+        })),
+      );
+    },
     releases: releaseHost(
       { GITHUB_SERVER_URL: "https://github.com", GITHUB_REPOSITORY: repo, GITHUB_TOKEN: token },
       get,

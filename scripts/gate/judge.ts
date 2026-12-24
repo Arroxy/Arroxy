@@ -26,6 +26,9 @@
 // than `success` whatever its verdicts say.  A run that posted none tested
 // nothing and is passed over.
 //
+// A green run on `queue` also covers every screens test on Linux when each of
+// the shares its Linux jobs split them into (queue/screens.ts) passed.
+//
 // Under either rule a job past its first attempt makes the run red, whether
 // it was re-run before or after the gate first read it: Forgejo's Re-run
 // keeps the run and changes its result, so a rerun to green would otherwise
@@ -35,6 +38,7 @@
 
 import type { Job, Run, Status } from "../ci-wait.ts";
 import { QUEUE, stackVerdict, WORKFLOW } from "../queue/forgejo.ts";
+import { HEAD_START } from "../queue/screens.ts";
 import { LINUX, verdictContext, WINDOWS } from "../screens-run.ts";
 
 /** The release build's workflow (`.forgejo/workflows/release.yml`). */
@@ -75,6 +79,8 @@ export interface Judged<R extends Run = Run> {
   readonly rule: Rule;
   /** The systems its jobs ran on, in `SYSTEM_OF_RUNNER`'s order. */
   readonly systems: ReadonlyArray<System>;
+  /** The systems a green run of the full suite ran every screens test on too. */
+  readonly screens?: ReadonlyArray<System>;
   /**
    * `going` until it ends; `passed_over` for a run that gives no
    * verdict; then `green` or `red`.  `why` is the row's note.
@@ -86,14 +92,26 @@ export interface Judged<R extends Run = Run> {
 const ruleOf = (run: Run): Rule | undefined =>
   run.prettyref === QUEUE ? "queue" : run.trigger_event === "push" ? undefined : "strict";
 
+/** The matrix values in a job's name. */
+const valuesOf = (jobName: string): ReadonlyArray<string> =>
+  (/\((.*)\)\s*$/.exec(jobName)?.[1]?.split(",") ?? []).map((v) => v.trim());
+
 const systemOf = (jobName: string): System | undefined => {
-  const values = /\((.*)\)\s*$/.exec(jobName)?.[1]?.split(",") ?? [];
-  for (const v of values) {
-    const system = SYSTEM_OF_RUNNER[v.trim()];
+  for (const v of valuesOf(jobName)) {
+    const system = SYSTEM_OF_RUNNER[v];
     if (system !== undefined) return system;
   }
   return undefined;
 };
+
+/** Whether `tasks`, a queue run's, hold one Linux job for each share of the screens tests, each passed. */
+const everyShare = (tasks: ReadonlyArray<Job>): boolean =>
+  Object.keys(HEAD_START).every((share) => {
+    const own = tasks.filter(
+      (t) => systemOf(t.name) === "linux" && valuesOf(t.name).includes(share),
+    );
+    return own.length === 1 && own[0]?.status === "success";
+  });
 
 const GOING: ReadonlySet<string> = new Set(["waiting", "running", "blocked"]);
 
@@ -207,6 +225,16 @@ export const judgeCommit = <R extends Run>(
               : said),
           },
         ];
-      const judged: Judged<R> = { run, rule, systems, ...said };
+      const screens =
+        rule === "queue" &&
+        said.verdict === "green" &&
+        everyShare(tasks.filter((t) => t.run_number === run.index_in_repo));
+      const judged: Judged<R> = {
+        run,
+        rule,
+        systems,
+        ...(screens ? { screens: ["linux"] } : {}),
+        ...said,
+      };
       return [judged];
     });

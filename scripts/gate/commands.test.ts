@@ -13,6 +13,8 @@ import type { Config } from "./config.ts";
 import type { Draft, GateForgejo, GateRun } from "./forgejo.ts";
 import { type GateGitHub, type GitHubRun, publicInputsProblem } from "./github.ts";
 import type { Asset, Release, ReleaseHost } from "../release-host.ts";
+import type { HostedJob, HostedRun } from "./hosted.ts";
+import { HOSTED_WORKFLOW, passedJobs } from "./hosted.fake.ts";
 import { commands, type Reach, realSiteCommand, runCommand } from "./gate.ts";
 import { inWork, type Machine } from "./machine.ts";
 import { dispatchKey, type Header, type Row, standing, title } from "./record.ts";
@@ -83,6 +85,7 @@ const fakeForgejo = () => {
     commit: string,
     jobs: ReadonlyArray<string>,
     trigger = "workflow_dispatch",
+    branch = commit,
   ): number => {
     const number = next++;
     runs.push({
@@ -92,7 +95,7 @@ const fakeForgejo = () => {
         status: "running",
         workflow_id: workflow,
         html_url: `https://forgejo.example/run/${number}`,
-        prettyref: commit,
+        prettyref: branch,
         trigger_event: trigger,
         created: T,
         commit_sha: commit,
@@ -146,6 +149,11 @@ const fakeForgejo = () => {
       if (i < 0) throw new Error(`no draft ${tag}`);
       drafts.splice(i, 1);
     },
+    /** Says which jobs run `number` has, and when it was made. */
+    setJobs: (number: number, jobs: ReadonlyArray<string>, created = T) => {
+      const r = runs.find((x) => x.run.index_in_repo === number);
+      if (r !== undefined) Object.assign(r, { jobs, run: { ...r.run, created } });
+    },
     end: (number: number, status: string) => {
       const r = runs.find((x) => x.run.index_in_repo === number);
       if (r !== undefined) r.run = { ...r.run, status };
@@ -168,6 +176,8 @@ const fakeGitHub = () => {
   const runs: Array<{ run: GitHubRun; inputs: Readonly<globalThis.Record<string, string>> }> = [];
   /** The jobs GitHub found no runner for, by run. */
   const noRunner = new Map<number, ReadonlyArray<string>>();
+  /** The full suite's runs that tested the release's tree, each with its jobs. */
+  const suites: Array<{ run: HostedRun; jobs: ReadonlyArray<HostedJob> }> = [];
   const releases: Array<Release & { files: Map<string, Asset & { text: string }> }> = [];
   const hooks: { onRemove: (name: string) => void; onDrop: (tag: string) => void } = {
     onRemove: () => {},
@@ -233,6 +243,8 @@ const fakeGitHub = () => {
     gotNoRunner: async (id) => noRunner.get(id) ?? [],
     has: async () => true,
     going: async () => runs.map((r) => r.run).filter((r) => r.status !== "completed"),
+    checks: async (tree) => suites.map((s) => s.run).filter((r) => r.headTree === tree),
+    checkJobs: async (id) => suites.find((s) => s.run.id === id)?.jobs ?? [],
     releases: host,
   };
   return {
@@ -241,6 +253,24 @@ const fakeGitHub = () => {
     add,
     runs: () => runs,
     releases: () => releases,
+    /** An ended run of the full suite at the release's cut, in which job `failed` ended as `how`. */
+    suite: (id: number, failed?: string, created = T, how = "failure") => {
+      suites.push({
+        run: {
+          id,
+          run_number: id,
+          status: "completed",
+          conclusion: failed === undefined ? "success" : how,
+          run_attempt: 1,
+          html_url: `https://github.example/run/${id}`,
+          created_at: created,
+          run_started_at: created,
+          tested: CUT,
+          headTree: "t".repeat(40),
+        },
+        jobs: passedJobs(CUT).map((j) => (j.name === failed ? { ...j, conclusion: how } : j)),
+      });
+    },
     end: (id: number, conclusion: string, attempt = 1, without: ReadonlyArray<string> = []) => {
       const r = runs.find((x) => x.run.id === id);
       noRunner.set(id, without);
@@ -327,6 +357,7 @@ const gate = async (
     queueBusy: () => queueBusy,
     isAncestor: ancestor,
     saved: () => saved,
+    hostedCheck: () => HOSTED_WORKFLOW,
     writeSaved,
     load,
     pause,
@@ -450,6 +481,37 @@ describe("the gate's commands", () => {
     expect(said()).toMatch(/: red$/m);
     // Its own run started, the gate no longer says how to start one.
     expect(said()).not.toContain("pnpm gate step1 starts it");
+  });
+
+  it("takes every screens test on Linux from the landing's own run, so step1 starts them on Windows alone", async () => {
+    create(c, HEADER);
+    const fake = fakeForgejo();
+    const landing = fake.add(
+      "check.yml",
+      COMMIT,
+      [
+        "check (2, linux suite, checks, suite, queue, a, 50, 40)",
+        "check (1, linux screens, screens, queue, b, 70, 60)",
+        "check (1, linux screens 2, screens, queue, c, 70, 60)",
+      ],
+      "push",
+      "queue",
+    );
+    fake.end(landing, "success");
+    await gate("step1", fake);
+    await gate("step1", fake);
+    expect(fake.dispatched.map((d) => [d.workflow, d.inputs["system"]])).toEqual([
+      ["check.yml", "macos"],
+      ["screens.yml", "windows"],
+    ]);
+    const screens = standing(openRecord(c)!, undefined, new Set(), [])
+      .steps.flatMap((s) => s.items)
+      .filter((i) => i.key.startsWith("1/screens"));
+    expect(screens).toEqual([
+      { key: "1/screens linux", state: "green" },
+      { key: "1/screens windows", state: "pending" },
+    ]);
+    expect(rowsOf().find((r) => r.key === `ci/check-${landing}`)?.where).toMatch(/screens linux/);
   });
 
   it("a red suite set aside for its test runs again at the fixed commit, and only that run counts there", async () => {
@@ -835,6 +897,138 @@ describe("a release's candidate, built on GitHub", () => {
     ]);
   });
 
+  it("a green full suite on GitHub's machines covers step 1 but macOS and Windows's screens tests, its row naming the run", async () => {
+    create(c, RELEASE);
+    const gh = fakeGitHub();
+    gh.suite(77);
+    await gate("status", fakeForgejo(), { github: gh });
+    const step1 = standing(openRecord(c)!, undefined, new Set(), []).steps[0]?.items;
+    expect(step1?.filter((i) => i.state !== "green").map((i) => i.key)).toEqual([
+      "1/macos",
+      "1/screens windows",
+    ]);
+    expect(rowsOf()).toMatchObject([
+      { key: "ci/github-check-77", run: "77", note: expect.stringContaining(`run/77 of ${CUT}`) },
+    ]);
+  });
+
+  it("a red full suite on GitHub's machines keeps step 1 red, a green one beside it, until step1's own run of it is green and repeat sets it aside, and so does each red one after it", async () => {
+    create(c, RELEASE);
+    const fake = fakeForgejo();
+    const gh = fakeGitHub();
+    gh.suite(76, "windows suite 1");
+    gh.suite(77);
+    const said = ["--cause", "machine", "--evidence", "its disk was full", "--fixed", "ours isn't"];
+    const repeat = (id = 76) =>
+      gate("repeat", fake, { github: gh, args: [`ci/github-check-${id}`, ...said] });
+    const ours = () => fake.dispatched.filter((d) => d.inputs["system"] === "linux and windows");
+    const passes = async (number: number, created?: string) => {
+      fake.setJobs(number, ["check (docker)", "check (windows-hunt)"], created);
+      fake.end(number, "success");
+      await gate("status", fake, { github: gh });
+    };
+    const verdict = () => standing(openRecord(c)!, undefined, new Set(), []).verdict;
+    await gate("step1", fake, { github: gh });
+    expect(verdict()).toBe("red");
+    await expect(repeat()).rejects.toThrow(/missing: linux, windows/);
+    await passes(ours()[0]?.number ?? 0);
+    await repeat();
+    expect(verdict()).toBe("pending");
+    await gate("step1", fake, { github: gh });
+    expect(ours()).toHaveLength(1);
+    gh.suite(78, "linux suite", "2026-11-17T21:00:00Z");
+    await gate("step1", fake, { github: gh });
+    await gate("step1", fake, { github: gh });
+    expect(ours()).toHaveLength(2);
+    await expect(repeat(78)).rejects.toThrow(/missing: linux, windows/);
+    await passes(ours()[1]?.number ?? 0, "2026-11-17T21:30:00Z");
+    await repeat(78);
+    expect(verdict()).toBe("pending");
+  });
+
+  it("step1 repeats a red full suite of GitHub's at the candidate's own commit, though a fixed test's runs go to the fix's", async () => {
+    const FIXED = "f".repeat(40);
+    const file = create(c, RELEASE);
+    appendRow(c, file, { ...row(`gate/${FIXED}`, "ended", "read") });
+    appendRow(c, file, { ...row("repeat/1/test", "ended", "passed_over"), where: "ci/check-1" });
+    const fake = fakeForgejo();
+    const gh = fakeGitHub();
+    gh.suite(76, "linux suite");
+    await gate("step1", fake, { github: gh, runner: FIXED });
+    expect(fake.dispatched.map((d) => [d.inputs["system"], d.commit])).toEqual([
+      ["macos", FIXED],
+      ["linux and windows", COMMIT],
+      ["both", FIXED],
+    ]);
+  });
+
+  it("status says why a run of GitHub's full suite counts for nothing", async () => {
+    create(c, RELEASE);
+    const gh = fakeGitHub();
+    gh.suite(79, "linux app", T, "cancelled");
+    await gate("status", fakeForgejo(), { github: gh });
+    expect(log.mock.calls.map((x: ReadonlyArray<unknown>) => String(x[0]))).toContainEqual(
+      expect.stringMatching(/ci\/github-check-79 counts for nothing: .*cancelled with no failure/),
+    );
+  });
+
+  it("close keeps a release's red candidate open, its draft too, however often it is asked and while its repeat still goes, and only --abandon ends it red", async () => {
+    const { fake, going } = allButRuns(RELEASE);
+    fake.end(going, "success");
+    const gh = fakeGitHub();
+    gh.draft("v0.8.0", buildFiles());
+    gh.suite(76, "linux suite");
+    const github = { github: gh, publishCheck: () => ({ ok: true, said: "publish it" }) };
+    // Another command may be the first to see the red run.
+    await gate("status", fake, github);
+    const refuses = async () => {
+      await expect(gate("close", fake, github)).rejects.toThrow(
+        /ci\/github-check-76: linux suite failed.*\npnpm gate repeat/,
+      );
+      expect(openRecord(c)).toBeDefined();
+      expect(gh.releases().map((r) => r.tag)).toEqual(["v0.8.0"]);
+    };
+    await refuses();
+    await gate("step1", fake, github);
+    await refuses();
+    await gate("close", fake, { ...github, args: ["--abandon"] });
+    expect(openRecord(c)).toBeUndefined();
+    expect(gh.releases()).toEqual([]);
+  });
+
+  it("steps 4 and 5 refuse a release's Intel Mac package before any row", async () => {
+    create(c, RELEASE);
+    const folder = path.join(c.store, title(RELEASE), "candidate");
+    fs.mkdirSync(folder, { recursive: true });
+    const dmg = { name: "dmg", os: "mac", arch: "x64", file: "a.dmg", install: { by: "x" } };
+    fs.writeFileSync(path.join(folder, "packages.json"), JSON.stringify([dmg]));
+    const github = fakeGitHub();
+    const saved = ["0.7.9"];
+    for (const [step, args] of [
+      ["step4", ["a.dmg"]],
+      ["step5", ["a.dmg", "0.7.9"]],
+    ] as const)
+      await expect(gate(step, fakeForgejo(), { github, saved, args })).rejects.toThrow(
+        /don't ask for a\.dmg/,
+      );
+    expect(rowsOf()).toEqual([]);
+  });
+
+  it("build --parent starts and records the version to update from alone, and a later build the candidate", async () => {
+    create(c, RELEASE);
+    const fake = fakeForgejo();
+    const gh = fakeGitHub();
+    await gate("build", fake, { github: gh, args: ["--parent"] });
+    expect(gh.runs().map((r) => r.inputs["commit"])).toEqual([PARENT]);
+    const parents = gh.runs()[0]!.run;
+    gh.end(parents.id, "success");
+    gh.draft(`${DRAFT}${parents.run_number}`, buildFiles());
+    await gate("build", fake, { github: gh, args: ["--parent"] });
+    expect(buildRows()).toMatchObject([{ key: "build/parent", verdict: "green" }]);
+    await gate("build", fake, { github: gh });
+    expect(gh.runs().map((r) => r.inputs["commit"])).toEqual([PARENT, CUT]);
+  });
+
   it("a release build set aside for its cause is built again by a new run", async () => {
     const { fake, gh } = await built("failure");
     const first = gh.runs()[0]?.run.id;
@@ -949,9 +1143,10 @@ describe("a release's candidate, built on GitHub", () => {
       asked.push(a);
       return { ok: false, said: "x.exe isn't a file the gate tested: delete it" };
     };
-    await expect(gate("close", fake, { publishCheck: failing })).rejects.toThrow(/x\.exe/);
+    const github = fakeGitHub();
+    await expect(gate("close", fake, { github, publishCheck: failing })).rejects.toThrow(/x\.exe/);
     expect(openRecord(c)).toBeDefined();
-    await gate("close", fake, { publishCheck: () => ({ ok: true, said: "publish it" }) });
+    await gate("close", fake, { github, publishCheck: () => ({ ok: true, said: "publish it" }) });
     expect(openRecord(c)).toBeUndefined();
     const text = fs.readFileSync(path.join(c.records, `${title(RELEASE)}.md`), "utf8");
     expect(text).toMatch(/^\| publish\/draft \| ended \| v0\.8\.0 \|.*\| green \|/m);
@@ -2313,6 +2508,7 @@ describe("step 3, an update from the commit's parent", () => {
           publishCheck: () => ({ ok: true, said: "" }),
           carriedProblems: () => [],
           queueBusy: () => false,
+          hostedCheck: () => HOSTED_WORKFLOW,
           saved: () => [],
           writeSaved,
           load: () => 0,

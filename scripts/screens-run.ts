@@ -1,6 +1,7 @@
 // The full screens run of one commit (screens.yml): every screens test file,
 // on Linux, on Windows or on both, started by hand or by the release gate,
-// whose step 1 needs a green run at its candidate on both and reads each
+// whose step 1 starts it at its candidate where no run of the full suite had
+// them all (scripts/gate/record.ts, `screensToStart`) and reads each
 // job's verdict (scripts/gate/judge.ts), matching it to its run by the run's
 // link (`runUrl`).  The queue's own run has them on Linux alone.
 //

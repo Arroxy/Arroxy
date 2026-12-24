@@ -16,9 +16,16 @@
 //                                gate's release build of its parent, judged by
 //                                `judge.ts`, or `github.ts` for a release's
 //                                build, whose number is GitHub's run id;
-//                                `where` names its systems;
+//                                `where` names its systems, and
+//                                `screens <system>` where a run of the full
+//                                suite had every screens test too;
 //                                `…/rerun` if it is judged red after a
 //                                row said otherwise (a job re-run later)
+//   ci/github-check-<run id>     a run of the full suite on GitHub's machines,
+//                                that tested the release's own tree,
+//                                judged by `hosted.ts`; a red one is set
+//                                aside as a CI run the gate didn't start,
+//                                once our own runners repeated it
 //   build/candidate, build/parent  the release build's files downloaded
 //                                and checked against its sums
 //   build/mac                    `skipped`: a dry run built without the
@@ -56,7 +63,8 @@
 
 import { isReleaseVersion } from "../release-build.ts";
 import type { GateRun } from "./forgejo.ts";
-import type { Judged } from "./judge.ts";
+import { HOSTED_CHECK } from "./hosted.ts";
+import type { Judged, System } from "./judge.ts";
 
 export type Phase = "started" | "ended" | "final";
 
@@ -318,11 +326,13 @@ export type Cause = (typeof CAUSES)[number];
  * no run it did start stands in for it.  One does when it is of the same
  * workflow, on the candidate's own commit, created no earlier, and green with
  * no job of it re-run: a run the gate starts runs every suite of its systems,
- * so none the red one ran is missing.  A red screens run counts as both
+ * so none the red one ran is missing.  For a run on GitHub's machines that is
+ * `check.yml` on our own.  A red screens run counts as both
  * systems whatever its row says, since a later run's verdicts hide its own.
  */
 const uncovered = (record: Record, red: Row): ReadonlyArray<string> => {
-  const workflow = red.key.slice(0, red.key.lastIndexOf("-") + 1);
+  const said = red.key.slice(0, red.key.lastIndexOf("-") + 1);
+  const workflow = said === `ci/${HOSTED_CHECK}-` ? "ci/check-" : said;
   const covered = new Set(
     record.rows
       .filter(
@@ -560,6 +570,8 @@ export const ciKey = (workflow: string, number: number) =>
 /** The key of the gate's own dispatch `label`, whose row names the run it started. */
 export const dispatchKey = (label: string) => `dispatch/${label}`;
 const PARENT = "parent: ";
+/** How a CI row's `where` says its run of the full suite had every screens test on `system`. */
+const screensOn = (system: System) => `screens ${system}`;
 
 /**
  * The rows a sweep of the candidate's runs appends, and the keys of the
@@ -589,7 +601,7 @@ export const sweepRows = (
     const row = (k: string): Row => ({
       key: k,
       phase: "ended",
-      where: `${j.run.commit_sha === record.header.parent ? PARENT : ""}${j.systems.join(", ") || "-"}`,
+      where: `${j.run.commit_sha === record.header.parent ? PARENT : ""}${[...j.systems, ...(j.screens ?? []).map(screensOn)].join(", ") || "-"}`,
       run: String(j.run.index_in_repo),
       start: j.run.created,
       end: now,
@@ -608,16 +620,28 @@ export interface PackageRow {
   readonly name: string;
   readonly file: string;
   readonly os: string;
+  readonly arch?: string;
   readonly install: { readonly by: string };
 }
 
 /** Packages old Arroxy 0.7.4 updates from its own updater, so step 3 updates them from it. */
 export const FROM_0_7_4: ReadonlySet<string> = new Set(["installer", "appimage", "flatpak"]);
 
+/**
+ * Whether `p` is an Intel Mac's package, which the gate's Apple silicon Mac
+ * runs translated, slowly.  Steps 4 and 5 don't ask for it.  They test the
+ * import from old Arroxy and the opening of older databases, whose code is
+ * the same in the Apple silicon package, which still takes both.  The Intel
+ * package's own Electron, SQLite and tools aren't tried on old data; steps 2,
+ * 3 and 8 and the uninstall still run it.
+ */
+export const forIntelMac = (p: { readonly os: string; readonly arch?: string }): boolean =>
+  p.os === "mac" && p.arch === "x64";
+
 /** New Arroxy's first release: every later candidate has an older database to open. */
 export const FIRST_RELEASE = "1.0.0";
 
-/** The packages step 5 opens older releases' databases with: one for each OS and architecture. */
+/** The packages step 5 opens older releases' databases with: one for each OS and architecture but the Intel Mac's (`forIntelMac`). */
 export const OPENS_SAVED: ReadonlySet<string> = new Set(["installer", "dmg", "appimage"]);
 
 /** Of the releases `saved`, those older than `version`, whose databases its users may hold. */
@@ -628,11 +652,74 @@ export const olderThan = (version: string, saved: ReadonlyArray<string>): Readon
 export const SYSTEMS = ["linux", "windows", "macos"] as const;
 
 /**
- * The systems step 1 needs every screens test run on too: a queue run runs
- * them on Linux alone, so the candidate needs a green `screens.yml` run
- * of its own on each (`pnpm gate step1` starts one).
+ * The systems step 1 needs every screens test run on too: in a green run of
+ * the full suite that says so, such as the landing's on Linux, or in a green
+ * `screens.yml` run (`screensToStart`).
  */
 export const SCREENS_SYSTEMS = ["linux", "windows"] as const;
+
+/** The CI workflows whose runs step 1 reads the full suite from: Forgejo's and GitHub's. */
+const SUITES = ["check", HOSTED_CHECK];
+
+const ciRows = (record: Record, workflow: string): ReadonlyArray<Row> =>
+  record.rows.filter((r) => r.key.startsWith(`ci/${workflow}-`));
+
+/** Whether a green run of one of `workflows` covers `what`: a system, or `screensOn` one. */
+const covers = (record: Record, workflows: ReadonlyArray<string>, what: string): boolean =>
+  workflows.some((w) =>
+    ciRows(record, w).some((r) => r.verdict === "green" && r.where.split(", ").includes(what)),
+  );
+
+/** The gate's dispatch of `screens.yml` with `system`, one of them or `both`. */
+export const screensLabel = (system: (typeof SCREENS_SYSTEMS)[number] | "both") =>
+  `screens-${system}`;
+
+/**
+ * The systems `pnpm gate step1` still starts `screens.yml` on: those neither
+ * the gate's own run nor a green run of the full suite has every screens test
+ * on.  While a red `screens.yml` run counts, only the gate's own will do,
+ * since that is what sets the red one aside (`uncovered`).
+ */
+export const screensToStart = (record: Record): ReadonlyArray<(typeof SCREENS_SYSTEMS)[number]> => {
+  const red = ciRows(record, "screens").some((r) => r.verdict === "red");
+  return SCREENS_SYSTEMS.filter(
+    (sys) =>
+      !record.rows.some((r) =>
+        [dispatchKey(screensLabel(sys)), dispatchKey(screensLabel("both"))].includes(r.key),
+      ) &&
+      (red || !covers(record, SUITES, screensOn(sys))),
+  );
+};
+
+/** The dispatch label of try `n` of a run the gate may start more than once, from 1. */
+export const tryLabel = (label: string, n: number) => (n === 1 ? label : `${label}-${n}`);
+
+const HOSTED_REPEAT = "check-linux-windows";
+
+/**
+ * The label `pnpm gate step1` starts our own runners' full suite on Linux and
+ * Windows under, or undefined when none is due.  One is due while a red run
+ * of it on GitHub's machines counts that is newer than each the gate started,
+ * since only a run no older sets the red one aside (`uncovered`).
+ */
+export const hostedRepeat = (record: Record): string | undefined => {
+  const newest = ciRows(record, HOSTED_CHECK)
+    .filter((r) => r.verdict === "red")
+    .map((r) => r.start)
+    .sort()
+    .at(-1);
+  if (newest === undefined) return undefined;
+  // When Forgejo made the run, as `uncovered` reads it, once its row is there.
+  const made = (dispatch: Row) =>
+    record.rows.find((r) => r.key === ciKey("check.yml", Number(dispatch.run)))?.start ??
+    dispatch.start;
+  if (record.rows.some((r) => r.key.startsWith(dispatchKey(HOSTED_REPEAT)) && made(r) >= newest))
+    return undefined;
+  const taken = new Set(record.rows.map((r) => r.key));
+  let n = 1;
+  while (taken.has(dispatchKey(tryLabel(HOSTED_REPEAT, n)))) n++;
+  return tryLabel(HOSTED_REPEAT, n);
+};
 
 export type State = "green" | "red" | "pending" | "going";
 
@@ -684,9 +771,8 @@ export const standing = (
     return "pending";
   };
   const item = (key: string): Item => ({ key, state: stateOf(key) });
-  const ci = (workflow: string) => record.rows.filter((r) => r.key.startsWith(`ci/${workflow}-`));
   const redRuns = (workflow: string): ReadonlyArray<Item> =>
-    ci(workflow)
+    ciRows(record, workflow)
       .filter((r) => r.verdict === "red")
       .map((r) => ({ key: r.key, state: "red" }));
   const goingRuns = (workflow: string): ReadonlyArray<Item> =>
@@ -694,10 +780,18 @@ export const standing = (
       .filter((k) => k.startsWith(`ci/${workflow}-`))
       .map((key) => ({ key, state: "going" }));
   const installed = (packages ?? []).filter((p) => p.install.by !== "updater");
-  const perPackage = (step: string, items: (p: PackageRow) => ReadonlyArray<Item>) =>
-    packages === undefined || installed.length === 0
+  const perPackage = (
+    step: string,
+    items: (p: PackageRow) => ReadonlyArray<Item>,
+    asked = installed,
+  ) =>
+    packages === undefined || asked.length === 0
       ? [{ key: `${step}/the build's packages`, state: "pending" as const }]
-      : installed.flatMap(items);
+      : asked.flatMap(items);
+  // Steps 4 and 5 don't ask for the Intel Mac's package, so a row of it there counts for nothing.
+  const withoutIntel = installed.filter((p) => !forIntelMac(p));
+  const unasked = (key: string) =>
+    /^[45]\//.test(key) && installed.some((p) => forIntelMac(p) && p.file === key.split("/")[1]);
   const real = (label: string): Item => {
     const run = item(`6/${label}`);
     if (run.state !== "red" || !ended.has(run.key)) return run;
@@ -709,22 +803,16 @@ export const standing = (
       items: [
         ...SYSTEMS.map((s): Item => ({
           key: `1/${s}`,
-          state: ci("check").some((r) => r.verdict === "green" && r.where.split(", ").includes(s))
-            ? "green"
-            : "pending",
+          state: covers(record, SUITES, s) ? "green" : "pending",
         })),
         ...SCREENS_SYSTEMS.map((sys): Item => ({
           key: `1/screens ${sys}`,
-          state: ci("screens").some(
-            (r) => r.verdict === "green" && r.where.split(", ").includes(sys),
-          )
-            ? "green"
-            : "pending",
+          state:
+            covers(record, ["screens"], sys) || covers(record, SUITES, screensOn(sys))
+              ? "green"
+              : "pending",
         })),
-        ...redRuns("check"),
-        ...goingRuns("check"),
-        ...redRuns("screens"),
-        ...goingRuns("screens"),
+        ...[...SUITES, "screens"].flatMap((w) => [...redRuns(w), ...goingRuns(w)]),
       ],
     },
     {
@@ -747,7 +835,7 @@ export const standing = (
         ...(FROM_0_7_4.has(p.name) ? [item(`3/${p.file}/from-0.7.4`)] : []),
       ]),
     },
-    { step: "4", items: perPackage("4", (p) => [item(`4/${p.file}`)]) },
+    { step: "4", items: perPackage("4", (p) => [item(`4/${p.file}`)], withoutIntel) },
     {
       step: "5",
       items:
@@ -756,8 +844,11 @@ export const standing = (
             olderThan(record.header.version, [FIRST_RELEASE]).length === 0
             ? [item(NONE_OLDER)]
             : [{ key: `5/${FIRST_RELEASE}'s database`, state: "pending" as const }]
-          : perPackage("5", (p) =>
-              OPENS_SAVED.has(p.name) ? older.map((v) => item(`5/${p.file}/from-${v}`)) : [],
+          : perPackage(
+              "5",
+              (p) =>
+                OPENS_SAVED.has(p.name) ? older.map((v) => item(`5/${p.file}/from-${v}`)) : [],
+              withoutIntel,
             ),
     },
     { step: "6", items: [real("signed-in"), real("anonymous")] },
@@ -778,9 +869,10 @@ export const standing = (
   const shipped = (r: Row) => stateOf(`${r.key}/call`) === "green";
   const firstRed = record.rows.findIndex(
     (r) =>
-      (r.verdict === "red" && !shipped(r)) ||
-      r.verdict === "skipped" ||
-      (r.phase === "started" && !ended.has(r.key) && stateOf(r.key) === "red"),
+      !unasked(r.key) &&
+      ((r.verdict === "red" && !shipped(r)) ||
+        r.verdict === "skipped" ||
+        (r.phase === "started" && !ended.has(r.key) && stateOf(r.key) === "red")),
   );
   const information = new Set(
     firstRed < 0
