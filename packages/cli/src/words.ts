@@ -347,6 +347,10 @@ export const recordName = (r: Obj, w: Wording = plainWording): string => {
   return shipped ?? String(r["message"]);
 };
 
+/** A length in milliseconds in whole seconds, as a row shows it; none for none or under half a second. */
+export const rowLength = (ms: unknown): string | undefined =>
+  typeof ms === "number" && ms >= 500 ? lengthText(Math.round(ms / 1000) * 1000) : undefined;
+
 const siteText = (v: unknown) => (typeof v === "string" && v !== "" ? v : undefined);
 
 /** A site page's row, a record or one of a page's first rows, as `siteRecordLine` says it. */

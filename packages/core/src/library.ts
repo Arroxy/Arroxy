@@ -8073,8 +8073,10 @@ export const makeLibrary = (
       }),
 
     // What the library knows of an item, read alone: its own link and
-    // catalog fields, a list's title among them, and for a list its kind
-    // and its total when its listing said one.  Undefined for one it never
+    // catalog fields, a list's title among them, for a list its kind and
+    // its total when its listing said one, and for an item that isn't one
+    // how long it runs as the entry leading to it first listed most recently
+    // gave it, unless that entry was live.  Undefined for one it never
     // recorded.
     known: (item: ItemKey) =>
       Effect.gen(function* () {
@@ -8085,8 +8087,13 @@ export const makeLibrary = (
           total: number | null;
           title: string | null;
           kind: string | null;
+          duration: number | null;
         }>`
-          SELECT i.link, i.catalog, l.site IS NOT NULL AS list, l.total, l.title, l.kind
+          SELECT i.link, i.catalog, l.site IS NOT NULL AS list, l.total, l.title, l.kind,
+            (SELECT e.duration FROM library_entries e
+              WHERE e.leads_site = i.site AND e.leads_id = i.id AND e.duration IS NOT NULL
+                AND e.live IS NOT 'live'
+              ORDER BY e.first_listed DESC, e.recorded DESC LIMIT 1) AS duration
           FROM library_items i LEFT JOIN library_lists l ON l.site = i.site AND l.id = i.id
           WHERE i.site = ${item.site} AND i.id = ${item.id}`)[0];
         if (row === undefined) return undefined;
@@ -8105,6 +8112,7 @@ export const makeLibrary = (
                 },
               }
             : {}),
+          ...(row.list === 1 || row.duration === null ? {} : { duration: row.duration }),
         };
       }),
 

@@ -566,7 +566,7 @@ Text size is apart from the zoom because they answer two wishes: words that are 
 
 - 14 px is the default for rows, controls and body text (`body-md`, `label-md` for controls);
 - 12 px for a row's second line, hints and data (`body-sm`, `data`);
-- 11 px only for counts in badges and on thumbnails (`label-sm`); nothing is smaller at the shipped size;
+- 11 px only for counts in badges, and counts and lengths on thumbnails (`label-sm`); nothing is smaller at the shipped size;
 - 16 and 18 px for headings (`title-md` for a section or screen, `title-lg` for a task's or profile's name at the top of its view).
 
 Weights: 400 for text, 500 for controls and labels, 600 for headings.

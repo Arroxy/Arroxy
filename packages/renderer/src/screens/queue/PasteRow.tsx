@@ -236,6 +236,10 @@ export function PasteRow({
             <span className="block text-xs [overflow-wrap:anywhere] text-muted-foreground">
               <bdi dir={x.dir} id={statusId} className={facts ? "sr-only" : undefined}>
                 {facts || !t.summary?.by ? status : x.joined([t.summary.by, status])}
+                {/* Its length shows only on its picture, which screen readers skip. */}
+                {!facts && t.summary?.duration ? (
+                  <span className="sr-only">{`, ${x.length(t.summary.duration)}`}</span>
+                ) : null}
               </bdi>
             </span>
           ) : (

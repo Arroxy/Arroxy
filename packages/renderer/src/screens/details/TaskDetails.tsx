@@ -417,11 +417,10 @@ export function TaskDetails({
     : (t.offer?.catalog.title ?? titleOf(t));
   // One line under it: a list says what it is, who made it and how many it holds; else who
   // made it and how long it runs.
+  const length = t.summary?.duration ? x.length(t.summary.duration) : undefined;
   const facts =
     q === undefined || !isList
-      ? [by, t.summary?.duration ? x.length(t.summary.duration) : undefined]
-          .filter(Boolean)
-          .join(" · ") || undefined
+      ? undefined
       : looking
         ? x.t("chooser.countingList", { entryWord: word })
         : x.t(entries?.list.changes ? "chooser.mixFacts" : "chooser.facts", {
@@ -460,7 +459,7 @@ export function TaskDetails({
           <TaskTitle t={t} title={heading} />
         </span>
       }
-      context={context ? <bdi>{context}</bdi> : undefined}
+      context={context ? <bdi>{context}</bdi> : by || length ? x.joined([by, length]) : undefined}
       extra={
         <>
           {stepper}

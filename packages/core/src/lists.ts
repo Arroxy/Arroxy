@@ -445,6 +445,7 @@ export interface ShownEntry {
   readonly title?: string;
   readonly catalog?: Catalog;
   readonly duration?: number;
+  readonly live?: string; // "live" while it streams, as its probe or listing said
   readonly result?: string;
   readonly had: boolean;
   readonly probing: boolean;
@@ -802,6 +803,7 @@ type RowProbed = {
   readonly item: ItemKey;
   readonly catalog: Catalog;
   readonly duration?: number;
+  readonly live?: string;
 };
 type RowOutcome =
   | Exclude<EntryOutcome, { readonly _tag: "offer" }>
@@ -1003,6 +1005,7 @@ const rowProbedOf = (p: Probed): RowProbed => ({
   item: p.item,
   catalog: p.offer.catalog,
   ...(p.offer.duration === undefined ? {} : { duration: p.offer.duration }),
+  ...(p.offer.live === undefined ? {} : { live: p.offer.live }),
 });
 const sameKey = (a: ItemKey | undefined, b: ItemKey | undefined) =>
   a !== undefined && b !== undefined && a.site === b.site && a.id === b.id;
@@ -3797,6 +3800,7 @@ export const makeLists = (deps: ListsDeps) => {
       const title = kept?.catalog.title ?? d.row.title ?? e?.title;
       const catalog = kept?.catalog ?? e?.catalog;
       const duration = kept?.duration ?? d.row.duration;
+      const live = kept === undefined ? d.row.live : kept.live;
       const result = d.lib?.state;
       const had = d.lib?.had === true;
       return {
@@ -3808,6 +3812,7 @@ export const makeLists = (deps: ListsDeps) => {
         ...(title === undefined ? {} : { title }),
         ...(catalog === undefined || Object.keys(catalog).length === 0 ? {} : { catalog }),
         ...(duration === undefined ? {} : { duration }),
+        ...(live === undefined ? {} : { live }),
         ...(result === undefined ? {} : { result }),
         had,
         probing: d.probe === true,

@@ -495,8 +495,11 @@ const OlderLayer = struct({
   choices: arr(ChoiceKey),
 });
 
-// What a task's row shows of its offer, once probed, on every read, which
-// the offer itself is not: its link at its site, its title and who made it
+// What a task's row shows of its item on every read, which the offer itself
+// is not: its offer's once probed; before any probe answers, a list's
+// video's as its listing gave it; between a Retry and the probe that
+// answers it, what Library knows of its item.  Its link at its site, its
+// title and who made it
 // when the site says (the artist, else the uploader unless it only repeats
 // the title, as a channel's does), how long it runs when the site says
 // (`duration`; never on a list, nor on a live stream, whose length is still
@@ -987,6 +990,9 @@ export const ListedRecord = record("listed", SiteText, ListedOne, {
   isList: Schema.Boolean,
   title: opt(SiteText),
   catalog: opt(Catalog),
+  // Who made it, as `TaskSummary.by` names an item's maker: from `catalog`,
+  // left out where its uploader only repeats its title.
+  by: opt(SiteText),
   duration: opt(Offset), // milliseconds
   probing: Schema.Boolean, // its entry probe is filling it in
   result: opt(ResultState),

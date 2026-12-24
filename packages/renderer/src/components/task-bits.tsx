@@ -127,7 +127,8 @@ export function Thumb({
           {x.number(t.summary.list.total)}
         </span>
       ) : length && !list && t.summary?.duration ? (
-        <span className="absolute end-0.5 bottom-0.5 rounded-sm bg-black/70 px-1 text-2xs text-white tabular-nums">
+        // Narrower than the count's, so an hour's length clears a row's checkbox.
+        <span className="absolute end-0.5 bottom-0.5 rounded-sm bg-black/70 px-0.5 text-2xs text-white tabular-nums">
           {x.length(t.summary.duration)}
         </span>
       ) : null}

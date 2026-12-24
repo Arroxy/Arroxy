@@ -63,6 +63,7 @@ import {
   pageRowLine,
   plainWording,
   recordName,
+  rowLength,
   siteRecordLine,
   signInLine,
   type TaskWait,
@@ -2304,8 +2305,14 @@ const recordText = (
     );
   if (typeof numbers?.["place"] === "number")
     lines.push(`  place in the list: ${numbers["place"]}, when Arroxy first listed it`);
+  // Who made its item and how long it runs, as its row in the window says.
+  const summary = r["summary"] as Obj | undefined;
+  if (r["_tag"] === "task" && typeof summary?.["by"] === "string")
+    lines.push(`  by: ${summary["by"]}`);
+  const length = r["_tag"] === "task" ? rowLength(summary?.["duration"]) : undefined;
+  if (length !== undefined) lines.push(`  length: ${length}`);
   // A page's media embedded from another site, which follows the page's site.
-  const embedded = (r["summary"] as Obj | undefined)?.["embeddedFrom"] as Obj | undefined;
+  const embedded = summary?.["embeddedFrom"] as Obj | undefined;
   if (typeof embedded?.["host"] === "string" && typeof embedded["page"] === "string")
     lines.push(`  ${say("tree.embeddedFrom", { host: embedded["host"], page: embedded["page"] })}`);
   // Why it ended or isn't moving, which its fixes below act on.

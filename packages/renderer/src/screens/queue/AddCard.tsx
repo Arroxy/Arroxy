@@ -257,11 +257,9 @@ export function AddCard({
     listFacts
   ) : embedded ? (
     x.t("add.embedFacts", { host: embedded.host, word: embedded.entryWord })
-  ) : (
-    [t?.summary?.by, t?.summary?.duration ? x.length(t.summary.duration) : undefined]
-      .filter(Boolean)
-      .join(" · ")
-  );
+  ) : t?.summary?.by || t?.summary?.duration ? (
+    x.joined([t.summary.by, t.summary.duration ? x.length(t.summary.duration) : undefined])
+  ) : undefined;
   // Its height holds a title, a line of facts and a note, whichever come and when, so the
   // tiles under it never move.
   return (

@@ -14605,9 +14605,21 @@ export const makeTasks = (
     return kind === undefined ? undefined : stepId(refOf(t.id, t.epoch, kind));
   };
 
-  // What a task's row shows of its item (contract `TaskSummary`). An
-  // uploader that only repeats the title, as a channel's does, is left
-  // out; an artist never is, as of a self-titled song.  `pasted`: the link
+  // Who made an item, as a row names it (`TaskSummary.by`, `named.by`,
+  // a listed entry's `by`): its artist, else its uploader, unless that only
+  // repeats its title, as a channel's does; an artist never is left out, as
+  // of a self-titled song.
+  const makerOf = (
+    c:
+      | {
+          readonly title?: string | undefined;
+          readonly artist?: string | undefined;
+          readonly uploader?: string | undefined;
+        }
+      | undefined,
+  ) => c?.artist ?? (c?.uploader === c?.title ? undefined : c?.uploader);
+  // What a task's row shows of its item (contract `TaskSummary`), its
+  // maker as `makerOf` names it.  `pasted`: the link
   // the task was added by, whose site an embed's media's own link is not
   // at.
   const summaryOf = (
@@ -14618,7 +14630,7 @@ export const makeTasks = (
     pasted?: string,
   ) => {
     const title = catalog.title;
-    const by = catalog.artist ?? (catalog.uploader === title ? undefined : catalog.uploader);
+    const by = makerOf(catalog);
     const embeddedFrom =
       pasted === undefined ? undefined : sites().rules.embeddedFrom(pasted, link);
     return {
@@ -14637,18 +14649,22 @@ export const makeTasks = (
           }),
     };
   };
-  // How long an offer's item runs, as `TaskSummary.duration` says it: none
-  // for a list, nor for a stream still live, whose length is still to come.
-  const lengthOf = (o: SiteOffer) =>
-    o.list !== undefined || o.duration === undefined || o.live === "live"
+  // How long an item runs, as `TaskSummary.duration`, `named.duration` and
+  // a listed entry's `duration` say it, in whole milliseconds: none for a
+  // list, nor for a stream still live, whose length is still to come, nor
+  // where the site gave none or under half a second.
+  const lengthOf = (isList: boolean, duration: number | undefined, live: string | undefined) =>
+    isList || duration === undefined || duration < 500 || live === "live"
       ? {}
-      : { duration: o.duration };
-  // A task's summary: its offer's, else, between a restart or a reprobe and
-  // the probe that answers it, what Library knows of its item, so its title
-  // stays while it is probed again; before its first probe ends, what
-  // Library knows of the list its walk is listing, as soon as its first
-  // header names it, so a list whose question opened before the probe
-  // ended is named by it.  An item Library never recorded has none.
+      : { duration: Math.round(duration) };
+  // A task's summary: its offer's; else, for a list's video no probe has
+  // answered yet, what its listing said of it; else, between a restart
+  // or a reprobe and the probe that answers it, what Library knows of its
+  // item, so its title stays while it is probed again; for a list task
+  // before its first probe ends, what Library knows of the list its walk
+  // is listing, as soon as its first header names it, so a list whose
+  // question opened before the probe ended is named by it.  An item
+  // Library never recorded has none.
   const summaryOfTask = (t: TaskRow, o: SiteOffer | undefined) =>
     Effect.gen(function* () {
       const s = yield* ownSummaryOf(t, o);
@@ -14664,20 +14680,14 @@ export const makeTasks = (
         (e) => e.list.site === t.item_site && e.list.id === t.item_id,
       );
       const title = catalog?.title ?? entry?.title;
-      const byOf = (
-        c:
-          | { readonly title?: string; readonly artist?: string; readonly uploader?: string }
-          | undefined,
-      ) => c?.artist ?? (c?.uploader === c?.title ? undefined : c?.uploader);
-      const by = byOf(catalog) ?? byOf(entry?.catalog);
-      const duration = entry?.duration;
+      const by = makerOf(catalog) ?? makerOf(entry?.catalog);
       return {
         ...s,
         named: {
           item,
           ...(title === undefined ? {} : { title }),
           ...(by === undefined ? {} : { by }),
-          ...(duration === undefined ? {} : { duration }),
+          ...lengthOf(false, entry?.duration, entry?.live),
         },
       };
     });
@@ -14703,17 +14713,39 @@ export const makeTasks = (
       if (o !== undefined)
         return {
           ...summaryOf(o.link, o.catalog, o.list, t.item_site ?? "", inputUrl(t)),
-          ...lengthOf(o),
+          ...lengthOf(o.list !== undefined, o.duration, o.live),
         };
+      // A list's video no probe has answered yet, as one added paused, or
+      // one whose look-up failed: what its listing said of it, unless its
+      // probe found it is a list and is listing that.
+      const walked = t.item_site === null ? yield* lists.ownList(t.id, t.epoch) : undefined;
+      const kept =
+        t.item_site === null && walked === undefined ? yield* lists.decisionOf(t.id) : undefined;
+      const entry =
+        kept === undefined || kept.isList ? undefined : yield* library.entry(kept.entry);
+      if (kept !== undefined && entry !== undefined) {
+        const title = entry.catalog.title ?? entry.title;
+        return {
+          ...summaryOf(
+            inputUrl(t),
+            title === undefined ? entry.catalog : { ...entry.catalog, title },
+            undefined,
+            kept.leadsTo.site,
+            inputUrl(t),
+          ),
+          ...lengthOf(false, entry.duration, entry.live),
+        };
+      }
       const own =
-        t.item_site !== null && t.item_id !== null
-          ? { site: t.item_site, id: t.item_id }
-          : yield* lists.ownList(t.id, t.epoch);
+        t.item_site !== null && t.item_id !== null ? { site: t.item_site, id: t.item_id } : walked;
       if (own === undefined) return undefined;
       const k = yield* library.known(own);
       return k === undefined
         ? undefined
-        : summaryOf(k.link, k.catalog, k.list, own.site, inputUrl(t));
+        : {
+            ...summaryOf(k.link, k.catalog, k.list, own.site, inputUrl(t)),
+            ...lengthOf(k.list !== undefined, k.duration, undefined),
+          };
     });
 
   // The list a task's summary says "list" of, when it does: the list its add
@@ -15110,28 +15142,32 @@ export const makeTasks = (
         const t = c === undefined ? undefined : yield* taskRow(c.task);
         if (c === undefined || t === undefined) return [];
         const es = yield* lists.listedEntries(c, entries && new Set(entries));
-        return es.map((e) => ({
-          _tag: "listed",
-          ref: { _tag: "listed", walk: { task: t.id, epoch: t.epoch }, entry: e.id },
-          revision: String(t.revision),
-          message: e.title ?? e.leadsTo.id,
-          notices: [],
-          actions: [],
-          list: e.list,
-          numbers: numbersView(e.numbers),
-          position: e.position,
-          leadsTo: e.leadsTo,
-          isList: e.isList,
-          ...(e.title === undefined ? {} : { title: e.title }),
-          ...(e.catalog === undefined ? {} : { catalog: e.catalog }),
-          ...(e.duration === undefined ? {} : { duration: Math.round(e.duration) }),
-          probing: e.probing,
-          ...(e.result === undefined ? {} : { result: e.result }),
-          ...(e.had ? { had: true } : {}),
-          ...(e.out === undefined ? {} : { out: coded(turnedAway, e.out.code, e.out.params) }),
-          ...(e.preselected ? { preselected: true } : {}),
-          ...(e.pastedAs === undefined ? {} : { pastedAs: { input: e.pastedAs } }),
-        }));
+        return es.map((e) => {
+          const by = makerOf({ ...e.catalog, title: e.catalog?.title ?? e.title });
+          return {
+            _tag: "listed",
+            ref: { _tag: "listed", walk: { task: t.id, epoch: t.epoch }, entry: e.id },
+            revision: String(t.revision),
+            message: e.title ?? e.leadsTo.id,
+            notices: [],
+            actions: [],
+            list: e.list,
+            numbers: numbersView(e.numbers),
+            position: e.position,
+            leadsTo: e.leadsTo,
+            isList: e.isList,
+            ...(e.title === undefined ? {} : { title: e.title }),
+            ...(e.catalog === undefined ? {} : { catalog: e.catalog }),
+            ...(by === undefined ? {} : { by }),
+            ...lengthOf(e.isList, e.duration, e.live),
+            probing: e.probing,
+            ...(e.result === undefined ? {} : { result: e.result }),
+            ...(e.had ? { had: true } : {}),
+            ...(e.out === undefined ? {} : { out: coded(turnedAway, e.out.code, e.out.params) }),
+            ...(e.preselected ? { preselected: true } : {}),
+            ...(e.pastedAs === undefined ? {} : { pastedAs: { input: e.pastedAs } }),
+          };
+        });
       }),
   };
 

@@ -41,7 +41,7 @@ import { type FieldFlags, fieldFlags, overFlags } from "./flags.ts";
 import { actionText, noticesText, reportWrite, sizeSkip, sizeText, skipLines } from "./report.ts";
 import { language, say, wordsFor } from "./say.ts";
 import { howManyValue, keepValue, lengthOf, setPairs, stateOf, usage, usageSay } from "./values.ts";
-import { noticeLines, Offered, recordName, type TaskWait, Wording } from "./words.ts";
+import { noticeLines, Offered, recordName, rowLength, type TaskWait, Wording } from "./words.ts";
 
 type Obj = { readonly [k: string]: unknown };
 
@@ -589,13 +589,23 @@ export const questionText = (
           `    ${say("follow.listingStopped", { why: w.code("failure", { code, message, params }) })}`,
         );
       }
-      // Each entry with its position, its length when the site says,
-      // "preselected" for one the answer as suggested keeps, "have it" for one the library has, and why the
+      // Each entry with its position, its length, who made it and when it
+      // came out when the site says, "preselected" for one the answer as
+      // suggested keeps, "have it" for one the library has, and why the
       // filters would leave one out; then what the preselection takes of
       // the entries not listed yet.
       for (const e of listed) {
         const out = e["out"] as Obj | undefined;
-        const length = typeof e["duration"] === "number" ? `  ${lengthText(e["duration"])}` : "";
+        const day =
+          ((e["numbers"] as Obj | undefined)?.["date"] as Obj | undefined)?.["day"] ??
+          (e["catalog"] as Obj | undefined)?.["date"];
+        const length = [
+          rowLength(e["duration"]),
+          typeof e["by"] === "string" ? e["by"] : undefined,
+          typeof day === "string" ? day : undefined,
+        ]
+          .flatMap((part) => (part === undefined ? [] : [`  ${part}`]))
+          .join("");
         lines.push(
           `    ${String(e["position"] ?? "").padStart(4)}  ${String((e["ref"] as Obj)["entry"])}  ${String(e["title"] ?? "")}${length}${preselectedOf(e) ? `  ${say("follow.preselectedMark")}` : ""}${e["had"] === true ? `  ${say("follow.haveIt")}` : ""}${out === undefined ? "" : `  (${leftOut(out, w)})`}`,
         );

@@ -3,9 +3,10 @@
 // every video starts ticked but the ones you have, and so does the rest of
 // the list not listed yet, which one last row stands for, pinned to the
 // list's foot with List more and List all. A row shows, at every width, its
-// picture with its length, its title, and under it why it is left out, else
-// its date and, where the list mixes makers, who made it (Mixes and
-// playlists of several channels do). A click, Space or Enter turns a
+// picture with its length, its title, and under it why the filters leave it
+// out, else its date and, where the list mixes makers, who made it (Mixes
+// and playlists of several channels do), after why it isn't ticked or that
+// a pasted link stands for it. A click, Space or Enter turns a
 // row; Shift-click turns every row from the last click to it as the clicked
 // one turns, and Shift with an arrow carries the state of the row focus
 // leaves onto the rows it passes. Find looks only in what is listed and says
@@ -218,8 +219,6 @@ const scrollHostOf = (el: HTMLElement) => {
 type Order = "list" | "newest" | "oldest";
 /** An entry's date: the listing's, which the prompt's `dated` reads, else its item's. */
 const dateOf = (e: Entry) => e.numbers.date?.day ?? e.catalog?.date;
-/** Who made an entry, as a row names it: the artist, else the uploader. */
-const byOf = (e: Entry) => e.catalog?.artist ?? e.catalog?.uploader;
 /** The entries by date, a day's by its count, those without one last; as listed otherwise. */
 const orderOf = (entries: ReadonlyArray<Entry>, order: Order): ReadonlyArray<Entry> => {
   if (order === "list") return entries;
@@ -388,10 +387,7 @@ export function EntryList({
   // A list whose entries come from more than one maker names each row's,
   // as a Mix or a playlist of several channels does; one maker's list
   // doesn't repeat it on every row.
-  const channels = useMemo(
-    () => new Set(entries.flatMap((e) => byOf(e) ?? [])).size > 1,
-    [entries],
-  );
+  const channels = useMemo(() => new Set(entries.flatMap((e) => e.by ?? [])).size > 1, [entries]);
   // The rows in order, the rest's last: a row the filters leave out stands for no entry.
   const rows = useMemo(
     () => [
@@ -1049,8 +1045,9 @@ function EntryThumb({ e }: { e: Entry }) {
   return (
     // Shown at every width, as a row's picture and length are what tells
     // one video from another; the title keeps the rest of the row.
+    // A size smaller in the narrowest pane, where a profile menu shares the row.
     <div
-      className="relative h-8 w-14 shrink-0 overflow-hidden rounded-md"
+      className="relative h-8 w-14 shrink-0 overflow-hidden rounded-md @max-sm/rows:h-7 @max-sm/rows:w-12"
       style={{
         background: `linear-gradient(135deg, oklch(0.62 0.11 ${hue}), oklch(0.4 0.08 ${hue + 40}))`,
       }}
@@ -1102,10 +1099,17 @@ function EntryRow({
   const x = useText();
   const title = e.title ?? x.t("question.lookingUp");
   const date = dateOf(e);
-  // Under the title where no reason is: who made it where its list mixes
-  // makers, and when it came out, at every width.
-  const by = channels ? byOf(e) : undefined;
-  const facts = [by, date ? x.age(date) : undefined].filter(Boolean).join(" · ");
+  // Under the title, at every width: who made it where its list mixes
+  // makers, and when it came out.  Only the site's words are isolated, so
+  // each keeps its own direction and the line the window's.
+  const by = channels ? e.by : undefined;
+  const age = date ? x.age(date) : undefined;
+  const facts = [by, age].filter(Boolean).join(" · ");
+  const length = e.duration ? x.length(e.duration) : undefined;
+  // What the row's name leaves out, which its picture and line show: told
+  // to screen readers as its description.
+  const about = [length, by, age].filter(Boolean).join(", ");
+  const aboutId = useId();
   // A cut title, or a cut reason, shows whole in a hint on hover and while
   // the row has keyboard focus.
   const titleRef = useRef<HTMLElement>(null);
@@ -1121,6 +1125,8 @@ function EntryRow({
       : byYou
         ? x.t("chooser.untickedByYou")
         : undefined;
+  // Why the filters leave it out takes the line; why else it is unticked comes first on it.
+  const line = e.out ? why : [why, facts].filter(Boolean).join(" · ");
   // The row's profile menu reads quietly: the download's own, on a row it doesn't turn away.
   const quiet = profile?.value === own && !e.turnedAway;
   return (
@@ -1141,6 +1147,7 @@ function EntryRow({
         whyShown: why ? "yes" : "no",
         why,
       })}
+      aria-describedby={about ? aboutId : undefined}
       // Not while it offers a profile, which may keep it: a disabled row's menu would be too.
       aria-disabled={e.out && !profile ? true : undefined}
       style={{ position: "absolute", top, insetInline: 0, height }}
@@ -1162,7 +1169,7 @@ function EntryRow({
         {/* Title over reason, each on its line: beside a profile menu one line holds neither whole. */}
         <span className="flex min-w-16 flex-1 flex-col">
           <Hinted
-            hint={cut.why ? `${title} · ${why}` : title}
+            hint={cut.why ? `${title} · ${line}` : title}
             open={(keyed || hovered) && (cut.title || cut.why)}
             render={
               <span
@@ -1178,22 +1185,36 @@ function EntryRow({
           >
             <OneLine>{title}</OneLine>
           </Hinted>
-          {why ? (
+          {line ? (
             // Under the title, never out of sight, its whole text in the title's hint.
             <span
               ref={whyRef}
-              className="block truncate text-xs"
+              className={cn("block truncate text-xs", !why && "text-muted-foreground")}
               onPointerEnter={() => {
                 measure();
                 setHovered(true);
               }}
               onPointerLeave={() => setHovered(false)}
             >
-              {why}
+              {e.out ? (
+                why
+              ) : (
+                <>
+                  {why}
+                  {/* The facts stay muted after the reason, as on a row without one. */}
+                  <span className={cn(why && "text-muted-foreground")}>
+                    {why && (by || age) ? " · " : null}
+                    {by ? <bdi>{by}</bdi> : null}
+                    {by && age ? " · " : null}
+                    {age}
+                  </span>
+                </>
+              )}
             </span>
-          ) : facts ? (
-            <span className="block truncate text-xs text-muted-foreground">
-              <bdi>{facts}</bdi>
+          ) : null}
+          {about ? (
+            <span id={aboutId} className="sr-only">
+              {about}
             </span>
           ) : null}
         </span>

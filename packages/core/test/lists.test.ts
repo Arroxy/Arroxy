@@ -4899,12 +4899,37 @@ it.effect(
 );
 
 // A row says how long its video runs, as a list's entry does: Downloads and
-// the link's card have nothing else to say it with.
+// the link's card have nothing else to say it with.  A list's entry added
+// paused is never looked up until it is resumed, so its row has only what
+// the listing said.
 it.effect(
-  "a video's row says how long it runs, and a live stream's says nothing, as its length is still to come",
+  "a video's row says how long it runs, from its look-up or, for a list's entry added paused and not yet looked up, from its listing, and a live stream's says nothing, there or among its list's entries, as its length is still to come",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
+      const { id: list, key } = yield* h.add(linkOf("PL"), { choices: { entries: "ask" } });
+      const c = yield* h.probeOf(list);
+      const head = header("PL", { total: 2 });
+      const more: ReadonlyArray<Partial<WalkRow>> = [
+        { duration: 61_000 },
+        { duration: 62_000, live: "live" },
+      ];
+      yield* walk(c, "PL", head, [
+        items(1, 2).map((r, i) => ({ ...r, title: r.leadsTo.id, ...more[i] })),
+      ]);
+      yield* c.end(listed("PL", head));
+      const q = yield* openQuestion(h, list);
+      expect((yield* listedOf(h, q)).map((e) => e["duration"])).toEqual([61_000, undefined]);
+      yield* h.tasks().writeAdd(key, { want: "paused" }, undefined, h.session, false);
+      yield* send(h, answering(q, { keep: [{ from: 1, to: 2 }] }));
+      const entries = yield* h.entryTasks(key, list);
+      expect(entries.map((t) => t.link)).toEqual([linkOf("v1"), linkOf("v2")]);
+      const rows = yield* Effect.forEach(entries, (t) => h.record(t.id));
+      expect(rows.map((r) => [r!["summary"]?.["title"], r!["summary"]?.["duration"]])).toEqual([
+        ["v1", 61_000],
+        ["v2", undefined],
+      ]);
+
       const probed = (id: string, more: Obj): SiteEnded<Probed> => {
         const p = itemProbed(id) as { _tag: "done"; value: Probed };
         return { ...p, value: { ...p.value, offer: { ...p.value.offer, ...more } as Offer } };
