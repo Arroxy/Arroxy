@@ -14846,6 +14846,98 @@ it.effect(
     }),
 );
 
+// Old Arroxy saved whatever such a link had and never asked.
+it.effect(
+  "an unfinished old download set to video, by its own row or by the profile, whose link has only sound or only a picture goes on by itself, takes that and says so; one whose link has more than one other kind asks, and one whose filter leaves only a video's picture is not taken as a silent one",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.call("edit", {
+        batch: [
+          { ref: { _tag: "device", id: h.device }, patch: { activeProfile: "builtin.720p" } },
+        ],
+      });
+      const status = "pending";
+      yield* oldList(h, [
+        { id: "song", status },
+        { id: "bare", status, job: undefined },
+        { id: "post", status },
+        { id: "filtered", status },
+      ]);
+      const { of } = yield* oldTasks(h);
+      const resumed = (row: string, offer: Partial<Offer>, choices: Rec = {}) =>
+        Effect.gen(function* () {
+          const id = of(row)["ref"]["id"] as string;
+          yield* h.write(id, { want: "go", choices });
+          yield* h.probe(
+            rich({ link: `https://fake.test/${row}`, thumbnails: [], ...offer }),
+            "fake.test",
+            `/${row}`,
+          );
+          return yield* h.until(
+            id,
+            (r) =>
+              r["state"]["question"] !== undefined ||
+              ["active", "failed"].includes(r["state"]["_tag"]),
+          );
+        });
+      const sound = { id: "sound", kind: "sound" } as const;
+      const picture = { id: "picture", kind: "picture" } as const;
+      const format = (carries: string) => ({ id: carries, carries: [carries] });
+      const taken = (r: Rec) =>
+        Effect.gen(function* () {
+          expect(r["state"]["_tag"]).toBe("active");
+          const fetch = yield* Queue.take(h.fetches);
+          yield* h.fetched(fetch);
+          const done = yield* h.until(r["ref"]["id"], (d) =>
+            ["done", "failed"].includes(d["state"]["_tag"]),
+          );
+          return {
+            parts: fetch.picks.flatMap((p) => p.parts),
+            state: done["state"]["_tag"],
+            lacks: (done["notices"] as ReadonlyArray<Rec>).map((n) => [n["code"], n["params"]]),
+          };
+        });
+      const song = yield* resumed("song", { parts: [sound], formats: [format("sound")] });
+      expect(yield* taken(song)).toMatchObject({
+        parts: ["sound"],
+        state: "done",
+        lacks: [["taken_as_served", { kind: "video" }]],
+      });
+      const bare = yield* resumed("bare", { parts: [picture], formats: [format("picture")] });
+      expect(yield* taken(bare)).toMatchObject({
+        parts: ["picture"],
+        state: "done",
+        lacks: [["taken_as_served", { kind: "audio" }]],
+      });
+      const post = yield* resumed("post", {
+        parts: [sound, { id: "image", kind: "image" }],
+        formats: [format("sound"), format("image")],
+      });
+      const asked = yield* h.until(
+        post["ref"]["id"],
+        (r) => r["state"]["question"] !== undefined || Queue.sizeUnsafe(h.fetches) > 0,
+      );
+      expect(asked["state"]["question"]["prompts"][0]).toMatchObject({
+        _tag: "missing",
+        has: ["audio", "images"],
+      });
+      const filtered = yield* resumed(
+        "filtered",
+        {
+          parts: [picture, { ...sound, language: "en" }],
+          formats: [{ id: "whole", carries: ["picture", "sound"] }],
+        },
+        { "filter.language": ["uk"] },
+      );
+      const failed = yield* h.until(
+        filtered["ref"]["id"],
+        (r) => r["state"]["_tag"] === "failed" || Queue.sizeUnsafe(h.fetches) > 0,
+      );
+      expect(failed["state"]).toMatchObject({ _tag: "failed", failure: { code: "filtered_out" } });
+    }),
+);
+
 it.effect(
   "an old download's picture link is noted under its item, newest download first, and none for a row that has no link or stands for a list",
   () =>

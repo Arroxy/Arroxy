@@ -137,6 +137,10 @@ export interface Known {
   // An entry's task: the lists on its origin, outermost first, which its
   // names read (`NamesOf`).  Absent or empty for a task added directly.
   readonly origin?: ReadonlyArray<OriginList>;
+  // A download brought over from old Arroxy, whose video downloads saved
+  // what a link had and never asked: set to video, it takes a link that has
+  // one other kind alone as served.
+  readonly brought?: boolean;
   // An action's task: a kind it didn't set itself gives way to what the file
   // it acts on holds, and its file is the stem of the file it acts on as it is
   // now, in the folder that file is in, so the copy lands beside it whatever
@@ -1754,7 +1758,13 @@ export const wrongKindParams = <K extends string, H extends string>(w: {
 type Under =
   | { readonly made: Made; readonly steered: boolean; readonly takes: ReadonlyArray<PartKind> }
   | { readonly wrongKind: { readonly kind: KindValue; readonly has: ReadonlyArray<Made> } };
-const under = (kind: { readonly value: KindValue; readonly source: Source }, held: Held): Under => {
+// `sole`: a kind the item lacks takes the item's one other kind, whatever
+// set it (`Known.brought`).
+const under = (
+  kind: { readonly value: KindValue; readonly source: Source },
+  held: Held,
+  sole = false,
+): Under => {
   const wrong = { wrongKind: { kind: kind.value, has: kindsOf(held) } };
   const served = (made: Made, steered: boolean) => ({
     made,
@@ -1771,7 +1781,7 @@ const under = (kind: { readonly value: KindValue; readonly source: Source }, hel
   const own = madeOf(kind.value);
   if (own !== undefined && partKindsOf[own].every((k) => held.has(k)))
     return { made: own, steered: false, takes: partKindsOf[own] };
-  if (kind.source !== "automatic") return wrong;
+  if (kind.source !== "automatic" && !sole) return wrong;
   const made = servedAs(held);
   return made === undefined ? wrong : served(made, true);
 };
@@ -2864,9 +2874,16 @@ const resolveAll = (layers: Layers, offer: Offer | undefined, known: Known): Pla
         gives("kind", l.values?.["kind"]),
     );
   const asking = follows ? { ...kind, source: "automatic" as const } : kind;
-  const concrete = under(asking, heldOf(judged));
+  // The item's own kinds count: a filter that leaves one part of several
+  // never makes the item one of a single kind.
+  const sole =
+    known.brought === true &&
+    origin.length === 0 &&
+    kind.value === "video" &&
+    kindsOf(held).length === 1;
+  const concrete = under(asking, heldOf(judged), sole);
   if ("wrongKind" in concrete) {
-    if (narrowed.by.length === 0 || "wrongKind" in under(asking, held)) {
+    if (narrowed.by.length === 0 || "wrongKind" in under(asking, held, sole)) {
       // Until a person says what to make of it, it reads as the kind asked
       // would: a choice that kind takes no part of doesn't act, as before
       // the probe, so a paste's settings say so while its question waits.
@@ -2889,13 +2906,17 @@ const resolveAll = (layers: Layers, offer: Offer | undefined, known: Known): Pla
       const made = under(
         asking,
         heldOf(narrowedBy(partFilters.filter((k) => !rest.includes(k))).offer),
+        sole,
       );
       if (!("wrongKind" in made)) blamed = rest;
     }
     return { ...plan, filteredOut: { filters: blamed } };
   }
   if (concrete.steered && !follows)
-    notices.push({ code: "taken_as_served", params: { kind: kind.value } });
+    notices.push({
+      code: "taken_as_served",
+      params: { kind: lackedOf(kind.value, kindsOf(heldOf(judged))) },
+    });
   const output: Made = concrete.made;
   const takes = concrete.takes;
   const range = timed(output) ? value<Range | undefined>("section.range") : undefined;

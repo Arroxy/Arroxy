@@ -696,6 +696,9 @@ interface WantRow {
 const HeldMoves = Context.Reference<Set<string> | undefined>("arroxy/tasks/HeldMoves", {
   defaultValue: () => undefined,
 });
+// The client an add names that no client made: the core's own, which only
+// a download brought over from old Arroxy has (`addEarlier`).
+const BROUGHT = "core";
 interface AddRow {
   readonly key: string;
   readonly inputs: string;
@@ -2651,6 +2654,7 @@ export const makeTasks = (
       ...(siteType === undefined ? {} : { siteType }),
       ...(r._tag === "link" ? { names: r.names } : {}),
       ...(t.library_type === null ? {} : { picked: t.library_type }),
+      ...(a.client === BROUGHT ? { brought: true } : {}),
       // Whether SponsorBlock covers the item's site, or the link's before the
       // probe.  A copy an action makes fetches no segments; a remake does.
       sponsorBlock:
@@ -6116,7 +6120,9 @@ export const makeTasks = (
               }
               // A plan made again gives this notice itself.
               if (!replans)
-                yield* notice(t.id, t.epoch, "taken_as_served", { kind: w.plan.made ?? "" });
+                yield* notice(t.id, t.epoch, "taken_as_served", {
+                  kind: lackedOf(w.plan.made ?? "", [made]),
+                });
               yield* sql`
                 INSERT INTO tasks_files (task, epoch, step, path, parts, container, complete, arrived)
                 VALUES (${t.id}, ${t.epoch}, 'pass', ${inWork(t.id, e.path)}, ${JSON.stringify(has)},
@@ -18233,7 +18239,7 @@ export const makeTasks = (
               device, client, added)
             VALUES (${r.add}, ${JSON.stringify([input])}, ${profile}, 'yours', ${language},
               ${r.choices === undefined ? null : JSON.stringify(r.choices)},
-              ${r.choices === undefined ? null : at}, ${device}, 'core', ${r.added})`;
+              ${r.choices === undefined ? null : at}, ${device}, ${BROUGHT}, ${r.added})`;
           yield* sql`
             INSERT INTO tasks_tasks (id, add_key, input, input_index, want, want_at, want_device,
               want_client, pin, item_site, item_id, added, turn_order, ended, end_state, counted)

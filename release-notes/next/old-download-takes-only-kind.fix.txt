@@ -1,0 +1,1 @@
+A video download brought over from old Arroxy goes on when you resume it if its link has only sound or a silent video, instead of asking what to download.

@@ -416,8 +416,9 @@ A progress bar is blue while its task runs and grey in every other state.
 | Finished (the done state; Done names only its screen)     | grey                | a check in a circle                 | nothing to do; a list of finished downloads stays calm instead of becoming the loudest part of the screen |
 | Cancelled                                                 | grey                | a cross in a circle                 | ended by the user; never the pause mark, which would say it can go on                                     |
 
-A finished list's notice that it kept nothing (`nothing_kept`, `entries_wrong_kind`) shows on its row on a line under the state, as its words with the Info mark in the same grey as the state line, cut at the row's width; it changes neither the state's colour nor its icon.
-Its fix is in the details.
+A finished list's notice that it kept nothing (`nothing_kept`, `entries_wrong_kind`), and a finished download's that its link lacked what was asked and Arroxy took what it had (`taken_as_served`), since a plain Finished would hide either,
+shows on its row on a line under the state, as its words with the Info mark in the same grey as the state line, cut at the row's width; it changes neither the state's colour nor its icon.
+A fix it has is in the details.
 
 A cancelled download's row reads dimmed: its title in `muted-foreground` at the normal weight and its picture faded to grey, so in Done what finished stands out from what the user ended, which is most of a busy morning's rows; its state keeps its icon and words.
 

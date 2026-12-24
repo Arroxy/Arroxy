@@ -57,11 +57,15 @@ export const sections: ReadonlyArray<Section> = TaskSection.strict.literals.filt
  */
 export const filesGone = (t: Task): string | undefined =>
   t.result && t.result.state !== "present" ? t.result.state : undefined;
-// The notices of a list that kept nothing, which a row says beside its state:
-// a finished list that downloaded nothing would otherwise read as a plain
-// Finished.  Other notices stay in the details, since many repeat on every
+// The notices a row says beside its state, since a plain Finished would hide
+// them: a list that kept nothing, and a download whose link lacked what was
+// asked, which took what the link had.  Other notices stay in the details, since many repeat on every
 // download of a profile or only matter while it runs.
-const rowNotices: ReadonlySet<string> = new Set(["nothing_kept", "entries_wrong_kind"]);
+const rowNotices: ReadonlySet<string> = new Set([
+  "nothing_kept",
+  "entries_wrong_kind",
+  "taken_as_served",
+]);
 /** The notice a finished task's row says under its state, if it has one. */
 export const rowNoticeOf = (t: Task) =>
   t.state._tag === "done" ? t.notices.find((n) => rowNotices.has(n.code)) : undefined;
