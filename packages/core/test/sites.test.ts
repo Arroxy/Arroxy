@@ -2209,7 +2209,7 @@ it.effect("forgets a fetch's size until its next run says one", () =>
 // Bug: a download never said how long was left, in its row, its details or the CLI: only a
 // conversion's progress said when it should end.
 it.effect(
-  "a running fetch says when it should end at its speed, and nothing of it while its size or its speed isn't known, or once it is stopped",
+  "a running fetch says when it should end at its speed, and nothing of it while its size or its speed isn't known or would take years, or once it is stopped",
   () =>
     Effect.gen(function* () {
       const { sites, set, probe, fetch, call, finish, step } = yield* setup;
@@ -2226,6 +2226,9 @@ it.effect(
       yield* report.progress({ done: 10, unit: "bytes", rate: 5 });
       expect(eta()).toBeUndefined();
       yield* report.progress({ done: 10, total: 110, unit: "bytes" });
+      expect(eta()).toBeUndefined();
+      // Bug: a time past the year 9999, which the contract refuses, stopped the lists.
+      yield* report.progress({ done: 10, total: 1e10, unit: "bytes", rate: 0.03 });
       expect(eta()).toBeUndefined();
       yield* report.progress({ done: 10, total: 110, unit: "bytes", rate: 5 });
       const at = yield* Clock.currentTimeMillis;

@@ -146,18 +146,22 @@ export const unsizedOf = (
   return n === 0 ? undefined : n;
 };
 
+// A time left past this says only that the rate means nothing, as after the
+// computer slept through most of a download: a year, in seconds.
+const NEVER = 365 * 86_400;
+
 /**
  * When work with this much of it done ends at its rate, which clients show as
- * its time left; none while how much is left or its rate isn't known.
+ * its time left; none while how much is left or its rate isn't known, or
+ * when it would take over a year.
  */
 export const endsAt = (
   p: { readonly done?: number; readonly total?: number; readonly rate?: number },
   at: Micros,
 ): { readonly eta?: string } => {
   const left = p.total === undefined || p.done === undefined ? 0 : p.total - p.done;
-  return p.rate !== undefined && p.rate > 0 && left > 0
-    ? { eta: rfc3339(at + Math.round((left / p.rate) * 1e6)) }
-    : {};
+  const seconds = p.rate !== undefined && p.rate > 0 ? left / p.rate : 0;
+  return seconds > 0 && seconds < NEVER ? { eta: rfc3339(at + Math.round(seconds * 1e6)) } : {};
 };
 
 // The share while a pass is left, however far the downloads are.

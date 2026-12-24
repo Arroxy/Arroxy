@@ -322,6 +322,16 @@ export interface Format {
   readonly flaw?: "damaged" | "watermarked";
   readonly spatialAudio?: true;
 }
+// A day as an RFC 3339 full-date, from a text that starts with one, written
+// `YYYY-MM-DD` or `YYYYMMDD`; none for a day no calendar has, as some sites
+// give for a date they don't know (`0000-00-00`, `20190000`).
+export const dayOf = (text: string | undefined): string | undefined => {
+  const m = /^(\d{4})(-?)(\d{2})\2(\d{2})(?!\d)/.exec(text ?? "");
+  if (m === null || m[1] === "0000") return undefined;
+  const day = `${m[1]}-${m[3]}-${m[4]}`;
+  const at = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(at.getTime()) && at.toISOString().startsWith(day) ? day : undefined;
+};
 // A format's size, rate or measure as the contract takes it: rounded, and
 // absent when it is below zero or no safe integer, as an older core kept
 // some.  Zero stays.

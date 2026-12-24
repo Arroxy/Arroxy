@@ -66,6 +66,7 @@ import { staleAtOfUrls } from "@arroxy/engine/expiry";
 import { unresolvedIn } from "@arroxy/engine/unresolved";
 import { partId } from "@arroxy/engine/media";
 import {
+  dayOf,
   type Catalog,
   type Claim,
   type Coded,
@@ -231,8 +232,6 @@ const firstLine = (text: string) => {
   const space = cut.lastIndexOf(" ");
   return `${space > 50 ? cut.slice(0, space) : cut}…`;
 };
-// gallery-dl's `YYYY-MM-DD HH:MM:SS` (UTC) as an RFC 3339 full-date.
-const dateOf = (d: string | undefined) => /^(\d{4}-\d{2}-\d{2})/.exec(d ?? "")?.[1];
 // Who posted it, by the fields the sites' extractors use for it.
 const uploaderOf = (k: Obj): string | undefined => {
   for (const key of ["author", "user", "owner", "artist"]) {
@@ -520,7 +519,7 @@ export const offerOf = (
       : undefined;
   const uploader =
     uploaderOf(meta) ?? (series ? (names(meta["author"]) ?? names(meta["artist"])) : undefined);
-  const date = dateOf(str(meta, "date"));
+  const date = dayOf(str(meta, "date"));
   const catalog: Catalog = {
     ...(title === undefined ? {} : { title }),
     ...(uploader === undefined ? {} : { uploader }),

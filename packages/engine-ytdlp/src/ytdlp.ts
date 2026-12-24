@@ -99,6 +99,7 @@ import {
 } from "./pieces.ts";
 import { elapsed, firstDecodeTime, firstTimestamp, locate, since, timescalesOf } from "./clock.ts";
 import {
+  dayOf,
   type Catalog,
   type Chapter,
   type Command,
@@ -951,12 +952,6 @@ const approxOf = (f: Obj, seconds: number | undefined) => {
   );
 };
 const flag = (b: boolean) => (b ? true : undefined);
-
-// yt-dlp's `YYYYMMDD` as an RFC 3339 full-date.
-const dateOf = (d: string | undefined) => {
-  const m = d === undefined ? null : /^(\d{4})(\d{2})(\d{2})$/.exec(d);
-  return m === null ? undefined : `${m[1]}-${m[2]}-${m[3]}`;
-};
 const yearOf = (d: string | undefined) => {
   const m = d === undefined ? null : /^(\d{4})\d{4}$/.exec(d);
   return m === null ? undefined : Number(m[1]);
@@ -1029,7 +1024,7 @@ const catalogOf = (info: Obj): Catalog => {
   return compact<Catalog>({
     title: str(info, "title"),
     uploader: str(info, "uploader"),
-    date: dateOf(str(info, "upload_date")),
+    date: dayOf(str(info, "upload_date")),
     artist:
       str(info, "artist") ??
       (Array.isArray(artists) && artists.length > 0 ? artists.join(", ") : undefined),
@@ -1442,7 +1437,7 @@ export const offerOf = (info: Obj, link: string, route: Route): Offer => {
     formats,
     outputs,
     description,
-    duration: ms(num(info, "duration")),
+    duration: ms(measure(info, "duration")),
     chapters: chaptersOf(info),
     thumbnails: thumbnails.length === 0 ? undefined : thumbnails,
     vr: flag(vr),
@@ -2471,7 +2466,7 @@ const fetchPart = (c: Call, picks: ReadonlyArray<Pick>, range: Range) =>
       for (const [id, head] of yield* read(want, `index${round}`)) {
         const f = format(id);
         const index = ["webm", "weba"].includes(ext(id))
-          ? webmIndex(head, measure(f, "filesize"), num(c.data, "duration"))
+          ? webmIndex(head, measure(f, "filesize"), measure(c.data, "duration"))
           : mp4Index(head);
         if (index._tag === "none") return yield* noIndex(id, index.reason);
         if (index._tag === "more") {
@@ -3380,7 +3375,7 @@ const entryOf = (row: Obj, position: number, dump: Dump, route: Route): Entry | 
     date: catalog.date,
     title: str(row, "title"),
     catalog: Object.keys(catalog).length === 0 ? undefined : catalog,
-    duration: ms(num(row, "duration")),
+    duration: ms(measure(row, "duration")),
     views: int(row, "view_count"),
     live: live === undefined ? undefined : LIVE[live],
     thumbnails: thumbnails.length === 0 ? undefined : thumbnails,
@@ -4008,7 +4003,7 @@ const playOf = (
         height: picture ? whole(num(f, "height")) : undefined,
         fps: picture ? num(f, "fps") : undefined,
         language: language === "und" ? undefined : language,
-        duration: num(data, "duration") ?? 0,
+        duration: measure(data, "duration") ?? 0,
         playlist,
         fetch,
       });
@@ -4082,7 +4077,7 @@ const playOf = (
             };
           });
 
-        const seconds = num(data, "duration");
+        const seconds = measure(data, "duration");
         let size = measure(f, "filesize");
         let index: PlayIndex = { _tag: "whole" };
         if (source === "file") {

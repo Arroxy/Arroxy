@@ -3185,7 +3185,9 @@ const sponsorBlock = (
           coded("rate_limited", {
             _tag: "cooldown",
             on: "site",
-            ...(Number.isFinite(after) && after >= 0 ? { after: after * 1000 } : {}),
+            // At most a day: a longer wait is a server's mistake, and one long
+            // enough is no time the core can store.
+            ...(after >= 0 ? { after: Math.min(after, 86_400) * 1000 } : {}),
           }),
         );
       }

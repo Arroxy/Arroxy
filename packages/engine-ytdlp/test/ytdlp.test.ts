@@ -660,6 +660,22 @@ describe("probe", () => {
       }),
   );
 
+  // Bug: the core refuses a day no calendar has and a length below zero, and
+  // with them the record.  Hand-written values: a site's text cut to eight
+  // digits, and a database's empty date.
+  it.effect("a video's date that no calendar has, and its length below zero, are not known", () =>
+    Effect.gen(function* () {
+      for (const upload_date of ["20190000", "20250230", "00000000"]) {
+        const { offer } = yield* probed({ ...youtubeVideo, upload_date, duration: -1 });
+        expect([upload_date, offer.catalog.date, offer.duration]).toEqual([
+          upload_date,
+          undefined,
+          undefined,
+        ]);
+      }
+    }),
+  );
+
   // Bug: the core refused a record with such a size, and with it every update
   // of the list the video stood in.  Hand-written, modeled on yt-dlp
   // 2026.12.12's answer for commons.wikimedia.org's Big_Buck_Bunny_4K.webm.
