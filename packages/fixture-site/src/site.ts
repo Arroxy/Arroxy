@@ -28,6 +28,9 @@
 //   GET /account                   200 `{ account }` for a request signed in
 //                                  (the `fixture_session` cookie of a live
 //                                  session), 401 otherwise
+//   GET /results?q=<words>&from=<position>   the page of the list whose
+//                                  `words` are these, as the next route
+//                                  serves it (404 when none)
 //   GET /list/<id>?from=<position> one page of a list, as JSON, from that
 //                                  position on (1, the top, when absent):
 //                                  { id, kind, title, catalog, newestFirst,
@@ -1279,8 +1282,13 @@ export interface List {
   // (`release` with its id): a listing that stops partway for as long as
   // the test wants, its title and total already served.
   readonly laterPagesStall?: boolean;
+  // A search's results: `/results?q=` serves it for these words, as
+  // `/list/<id>` does.
+  readonly words?: string;
 }
 export const listLink = (id: string) => `http://${HOST}/list/${id}`;
+export const searchLink = (words: string) =>
+  `http://${HOST}/results?${new URLSearchParams({ q: words })}`;
 // A link that names both an item and a list it is in.
 export const inListLink = (item: string, list: string) =>
   `http://${HOST}/item/${item}?list=${encodeURIComponent(list)}`;
@@ -2107,7 +2115,7 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
       return;
     }
     const lm = /^\/list\/([^/]+)$/.exec(url.pathname);
-    if (lm !== null) {
+    if (lm !== null || url.pathname === "/results") {
       if (limited !== undefined) {
         tooMany(res, limited);
         return;
@@ -2116,8 +2124,10 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
         allowanceSpent(res, spent);
         return;
       }
-      const id = decodeURIComponent(lm[1] ?? "");
-      const l = lists.get(id);
+      const l =
+        lm !== null
+          ? lists.get(decodeURIComponent(lm[1] ?? ""))
+          : [...lists.values()].find((x) => x.words === url.searchParams.get("q"));
       const from = Number(url.searchParams.get("from") ?? "1");
       if (l === undefined || req.method !== "GET") {
         res.writeHead(404).end();

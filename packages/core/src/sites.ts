@@ -470,14 +470,15 @@ const lastSegment = (id: string) => {
 };
 
 // The fixture site (fixture-site, site.ts): `/item/<id>` an item, which
-// `?list=<id>` puts in a list too; `/list/<id>` a list; `/media/<path>` the
-// real media it serves, known by their path as the generic site's items
-// are; `/share/<id>` a share link, which the site itself doesn't serve,
-// for in-process tests to answer; `/v/<id>`, the fixture downloader's short
-// link, is left unnamed on purpose, so only its probe finds it the same item
-// as `/item/<id>`.  A list's id is its path, apart from the
-// items' ids.  Its links don't say a list's kind, so they name a playlist,
-// which the listing corrects.
+// `?list=<id>` puts in a list too; `/list/<id>` a list; `/results?q=<words>`
+// a search, as its page reader has it; `/media/<path>` the real media it
+// serves, known by their path as the generic site's items are; `/share/<id>`
+// a share link, which the site itself doesn't serve, for in-process tests to
+// answer; `/v/<id>`, the fixture downloader's short link, is left unnamed on
+// purpose, so only its probe finds it the same item as `/item/<id>`.  A
+// list's id is its path, apart from the items' ids.  A `/list/` link
+// doesn't say its list's kind, so it names a playlist, which the listing
+// corrects.
 const fixtureId = /^[A-Za-z0-9_-]+$/;
 const fixtureNames = (u: URL): Named => {
   const inList = u.searchParams.get("list") ?? "";
@@ -489,6 +490,11 @@ const fixtureNames = (u: URL): Named => {
   const channel = /^\/channel\/([A-Za-z0-9_-]+)(?:\/videos)?$/.exec(u.pathname)?.[1];
   if (channel !== undefined)
     return { list: { id: `/channel/${channel}`, kind: "channel" as const } };
+  const words = u.searchParams.get("q") ?? "";
+  if (u.pathname === "/results" && words !== "")
+    return {
+      list: { id: `/results?${new URLSearchParams({ q: words })}`, kind: "search" as const },
+    };
   if (/^\/share\/[A-Za-z0-9_-]+$/.test(u.pathname)) return { share: {} };
   const media = /^\/media\/[A-Za-z0-9_./-]+$/.exec(u.pathname)?.[0];
   return media === undefined ? {} : { item: media };
@@ -1864,6 +1870,11 @@ const fixtureRule = (f: (typeof fixtureSites)[number]): SiteRule => ({
   // It serves only http.
   home: `http://${f.host}/`,
   names: fixtureNames,
+  // The fixture site's own search; its siblings have none, so a dev core's
+  // search picker stays short.
+  ...(f.site === "fixture"
+    ? { searches: [searchAt("fixture", f.name, `http://${f.host}/results`)] }
+    : {}),
   start: ["t"],
   entries: "videos",
   // Out of the journeys' way: no spacing, which only in-process tests

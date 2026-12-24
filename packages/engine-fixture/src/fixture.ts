@@ -87,7 +87,8 @@ const embedPath = /^\/embed\/([A-Za-z0-9_-]+)$/;
 const shortPath = /^\/v\/([A-Za-z0-9_-]+)$/;
 
 // What a link names: an item (`/item/<id>`, `/v/<id>`), a list, or an item and a list it is
-// in (`/item/<id>?list=<list>`), and the host of its site's API.
+// in (`/item/<id>?list=<list>`), and the host of its site's API.  A list is
+// its path there: `list/<id>`, or `results?q=<words>` for a search.
 const targetOf = (
   link: string,
 ): { item?: string; list?: string; readonly host: string } | undefined => {
@@ -105,10 +106,14 @@ const targetOf = (
     const inList = u.searchParams.get("list") ?? undefined;
     if (item !== undefined)
       return inList !== undefined && listId.test(inList)
-        ? { item, list: inList, host }
+        ? { item, list: `list/${inList}`, host }
         : { item, host };
     const list = listPath.exec(u.pathname)?.[1];
-    return list === undefined ? undefined : { list, host };
+    if (list !== undefined) return { list: `list/${list}`, host };
+    const words = u.searchParams.get("q") ?? "";
+    return u.pathname === "/results" && words !== ""
+      ? { list: `results?${new URLSearchParams({ q: words })}`, host }
+      : undefined;
   } catch {
     return undefined;
   }
@@ -632,7 +637,7 @@ const rowPictures = (r: Obj, host: string): ReadonlyArray<Thumbnail> | undefined
   });
   return pictures.length === 0 ? undefined : pictures;
 };
-const pageOf = (id: string, body: Json, host: string): Page | undefined => {
+const pageOf = (path: string, body: Json, host: string): Page | undefined => {
   if (!isObj(body)) return undefined;
   const title = str(body, "title");
   const rows = objs(body, "entries");
@@ -688,7 +693,7 @@ const pageOf = (id: string, body: Json, host: string): Page | undefined => {
     thumbnails,
     kept,
     header: compact<ListHeader>({
-      link: `http://${host}/list/${id}`,
+      link: `http://${host}/${path}`,
       kind: kindOf(str(body, "kind")),
       newestFirst: body["newestFirst"] === true,
       changes: body["changes"] === true ? true : undefined,
@@ -741,7 +746,7 @@ const positionRange = (walk: Walk) => {
 // still the row there; otherwise, or for a list that changes at each
 // listing, it lists from the top.
 const listing = (
-  id: string,
+  path: string,
   walk: Walk | undefined,
   get: (p: string) => Effect.Effect<Json, DownloaderError>,
   report: ProbeReport,
@@ -751,8 +756,8 @@ const listing = (
     const range = walk === undefined ? { from: 1, to: Infinity, applied: [] } : positionRange(walk);
     const page = (from: number) =>
       Effect.gen(function* () {
-        const body = yield* get(`/list/${id}?from=${from}`);
-        const p = pageOf(id, body, host);
+        const body = yield* get(`/${path}${path.includes("?") ? "&" : "?"}from=${from}`);
+        const p = pageOf(path, body, host);
         if (p === undefined)
           return yield* Effect.fail(unreadable("bad_list", JSON.stringify(body)));
         return p;
