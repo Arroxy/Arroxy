@@ -746,41 +746,50 @@ it.effect.each([
     }),
 );
 
-it.effect(
-  "a how many of all answered at a list's question, its size asked then, keeps every entry, past 1,000 too, while one edited to all since an answer of a number keeps at most 1,000 at its Retry",
-  () =>
-    Effect.gen(function* () {
-      const h = yield* setup;
-      const pl = header("PL");
-      for (const row of [
-        { answer: "all", kept: 1200 },
-        { answer: 50, edit: "all", kept: 1000 },
-      ]) {
-        const { id, key } = yield* h.add(linkOf("PL"), { choices: { howMany: "ask" } });
-        const c = yield* h.probeOf(id);
-        // Listed to its end.
-        yield* walk(c, "PL", pl, [titled(1, 1200)], true);
-        yield* c.end(listed("PL", pl));
-        const q = yield* openQuestion(h, id);
-        expect(
-          (yield* send(h, answering(q, { howMany: row.answer, sizeOk: true }))).skipped,
-        ).toEqual([]);
-        let done = yield* h.until(id, (x) => x["state"]["_tag"] === "done");
-        if (row.edit !== undefined) {
-          yield* h.write(id, { choices: { howMany: row.edit } });
-          yield* h.write(id, { retry: true });
-          const again = yield* h.probeOf(id, undefined, 2);
-          yield* walk(again, "PL", pl, [titled(1, 1200)], true);
-          yield* again.end(listed("PL", pl));
-          done = yield* h.until(
-            id,
-            (x) => x["state"]["_tag"] === "done" && notice(x, "kept_first") !== undefined,
-          );
-        }
-        expect((yield* h.entryTasks(key, id)).length).toBe(row.kept);
-        expect(notice(done, "kept_first") !== undefined).toBe(row.kept < 1200);
-      }
-    }),
+// A test each, of a list one entry past 1,000: a slow machine takes tens of
+// seconds to add a thousand.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  {
+    name: "one of all, its size asked then, keeps every entry, past 1,000 too",
+    answer: "all",
+    kept: 1001,
+  },
+  {
+    name: "one of a number, edited to all since, keeps at most 1,000 at its Retry",
+    answer: 50,
+    edit: "all",
+    kept: 1000,
+  },
+])("a how many answered at a list's question: $name", (row) =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const pl = header("PL");
+    const past1000 = titled(1, 1001);
+    const { id, key } = yield* h.add(linkOf("PL"), { choices: { howMany: "ask" } });
+    const c = yield* h.probeOf(id);
+    // Listed to its end.
+    yield* walk(c, "PL", pl, [past1000], true);
+    yield* c.end(listed("PL", pl));
+    const q = yield* openQuestion(h, id);
+    expect((yield* send(h, answering(q, { howMany: row.answer, sizeOk: true }))).skipped).toEqual(
+      [],
+    );
+    let done = yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+    if (row.edit !== undefined) {
+      yield* h.write(id, { choices: { howMany: row.edit } });
+      yield* h.write(id, { retry: true });
+      const again = yield* h.probeOf(id, undefined, 2);
+      yield* walk(again, "PL", pl, [past1000], true);
+      yield* again.end(listed("PL", pl));
+      done = yield* h.until(
+        id,
+        (x) => x["state"]["_tag"] === "done" && notice(x, "kept_first") !== undefined,
+      );
+    }
+    expect((yield* h.entryTasks(key, id)).length).toBe(row.kept);
+    expect(notice(done, "kept_first") !== undefined).toBe(row.kept < past1000.length);
+  }),
 );
 
 // Bug: entries a list added under its add's pause, and a download that
