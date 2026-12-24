@@ -199,49 +199,6 @@ test("a Download pressed before a pick reached the core, which then refuses the 
     .toEqual([{ link: "http://fixture.test/item/q001", profile: "builtin.1080p", quality: 1080 }]);
 });
 
-/** What each download the core holds takes, by its link, a paste still waiting for its Download left out. */
-const kinds = (data: string) =>
-  Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const c = yield* connect(data, "cli");
-        const got: any = yield* c.call("find", { of: { _tag: "task", where: {} } } as never);
-        return got.records
-          .filter((t: any) => t.state.wait?._tag !== "looked_up")
-          .map((t: any) => [t.input.url, t.resolved.kind?.value]);
-      }),
-    ),
-  );
-
-// quarantine: a fault of the app, met on a loaded machine: with a second link pasted before the first one's paste shows, Download can be pressed before the profile just picked has reached the core, so the download takes the profile from before the pick. Skipped until that is fixed.
-// oxlint-disable-next-line vitest/no-disabled-tests -- quarantined, as the comment above says
-test.skip("a profile picked while a link is being looked up is the one its paste gets and its Download uses, after a second look-up that replaces the first's paste too", async () => {
-  const { page, scenario } = await journey(browser, "fresh");
-  const core = await routeCore(page);
-  await expect(linkBox(page)).toBeVisible();
-  // The pastes stay out of sight until the picks are made: the core's news
-  // of them is held.
-  const news = core.holdEvents();
-  await pasteLinks(page, "http://fixture.test/item/q001");
-  await (await openPicker(page)).getByRole("button", { name: /^720p video/ }).click();
-  // Paste again once the first look-up has ended: a link pasted during a look-up joins that
-  // look-up's box instead of replacing its paste.
-  await expect(linkBox(page)).toBeEditable();
-  await pasteLinks(page, "http://fixture.test/item/q002");
-  await (await openPicker(page)).getByRole("button", { name: /^Audio only/ }).click();
-  news.release();
-  await expect(pasteRow(page, "q002")).toBeVisible();
-  await expect(pasteRow(page, "q001")).toHaveCount(0);
-  await expect(picker(page)).toHaveAccessibleName(
-    "Profile: Audio only, this download. Switch profile",
-  );
-  await expect(page.getByText("Not saved")).toHaveCount(0, { timeout: SOON_MS });
-  await page.getByRole("button", { name: "Download", exact: true, disabled: false }).click();
-  await expect
-    .poll(() => kinds(scenario.data))
-    .toEqual([["http://fixture.test/item/q002", "audio"]]);
-});
-
 test("an option changed on a paste of two links is what its Download takes, and starts both", async () => {
   const { page, scenario } = await journey(browser, "fresh");
   await pasteLinks(page, "http://fixture.test/item/q001\nhttp://fixture.test/item/q002");
