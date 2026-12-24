@@ -929,7 +929,7 @@
       "about": "YouTube ve diğer birçok siteden video ve ses indirir"
     },
     "gallery-dl": {
-      "about": "Galerilerden ve sosyal sitelerden görüntü ve gönderi indirir"
+      "about": "Galerilerden ve sosyal sitelerden görsel ve gönderi indirir"
     },
     "ffmpeg": {
       "about": "Video ve sesi birleştirir, dönüştürür ve keser"
@@ -998,7 +998,7 @@
         "codec": "Video kodeği",
         "frameRate": "En yüksek kare hızı",
         "sound": "Ses kalitesi",
-        "aiUpscaled": "Yapay zekâ ile büyütülmüş görüntüler",
+        "aiUpscaled": "Yapay zekâyla çözünürlüğü artırılmış görüntüler",
         "channels": "Ses kanalları"
       },
       "convert": {
@@ -1266,13 +1266,13 @@
       "hevc_videotoolbox": "Apple ekran kartı, H.265",
       "h264_nvenc": "NVIDIA ekran kartı, H.264",
       "hevc_nvenc": "NVIDIA ekran kartı, H.265",
-      "av1_nvenc": "NVIDIA grafik kartı, AV1",
-      "h264_qsv": "Intel grafik kartı, H.264",
-      "hevc_qsv": "Intel grafik kartı, H.265",
-      "av1_qsv": "Intel grafik kartı, AV1",
-      "h264_amf": "AMD grafik kartı, H.264",
-      "hevc_amf": "AMD grafik kartı, H.265",
-      "av1_amf": "AMD grafik kartı, AV1"
+      "av1_nvenc": "NVIDIA ekran kartı, AV1",
+      "h264_qsv": "Intel ekran kartı, H.264",
+      "hevc_qsv": "Intel ekran kartı, H.265",
+      "av1_qsv": "Intel ekran kartı, AV1",
+      "h264_amf": "AMD ekran kartı, H.264",
+      "hevc_amf": "AMD ekran kartı, H.265",
+      "av1_amf": "AMD ekran kartı, AV1"
     },
     "AddOutcome": {
       "created": "oluşturuldu",
@@ -1461,7 +1461,7 @@
       "courses": "Kurslar",
       "manga": "Manga ve çizgi roman",
       "books": "Kitaplar ve sesli kitaplar",
-      "pictures": "Fotoğraflar ve görüntüler"
+      "pictures": "Fotoğraflar ve görseller"
     },
     "entries": {
       "all": "Tümü"
@@ -2040,7 +2040,7 @@
       "wholeOnly": "yalnızca tamamı",
       "enhancedBitrate": "artırılmış bit hızı",
       "spatialAudio": "uzamsal ses",
-      "aiUpscaled": "yapay zekâyla büyütülmüş",
+      "aiUpscaled": "yapay zekâyla çözünürlüğü artırılmış",
       "aboutSize": "yaklaşık {size}",
       "twinCopy": "(Sabit ses seviyesi kopyası {twin}: yalnızca --set ile)",
       "twinSuggested": "(Sabit ses seviyesi kopyası önerilir)",

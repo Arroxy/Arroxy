@@ -581,13 +581,13 @@
       "perSiteScope": "Jeder Link verwendet das Profil seiner Website. Wählen Sie unten ein Profil, um es für {of, select, list {alle diese Downloads} other {{count, plural, one {diesen Download} other {alle # Downloads}}}} zu verwenden – nur für die gerade eingefügten Links.",
       "siteMenu": "Profil für {site}: {profile}",
       "oneForAll": "{of, select, list {Ein Profil für alle verwenden} other {{count, plural, one {Ein Profil dafür verwenden} other {Ein Profil für alle # verwenden}}}}",
-      "whySite": "{profile}, weil sich {site} dieses Profil merkt. Entfernen Sie das Häkchen, damit {site} es vergisst.",
-      "whySiteMany": "{profile}: {count, plural, one {Die Website merkt} other {Jede der # Websites merkt}} sich dieses Profil. Entfernen Sie das Häkchen, damit {count, plural, one {sie es vergisst} other {alle es vergessen}}.",
+      "whySite": "{profile}, weil sich {site} dieses Profil merkt. Entfernen Sie den Haken, damit {site} es vergisst.",
+      "whySiteMany": "{profile}: {count, plural, one {Die Website merkt} other {Jede der # Websites merkt}} sich dieses Profil. Entfernen Sie den Haken, damit {count, plural, one {sie es vergisst} other {alle es vergessen}}.",
       "whyPerSite": "Jeder Link verwendet das Profil seiner Website: {sites}.",
       "siteGets": "{site}: {profile}",
       "siteGetsYours": "{site}: {profile} (Ihr Profil)",
       "whyOnce": "Ihr Profil bleibt {yours}.",
-      "whyOnceSite": "{site} behält {kept}; setzen Sie das Häkchen, um stattdessen {profile} für diese Website zu speichern.",
+      "whyOnceSite": "{site} behält {kept}; setzen Sie den Haken, um stattdessen {profile} für diese Website zu speichern.",
       "whyOnceSiteKept": "{site} behält {kept}.",
       "embedSameProfile": "Die Seite liegt auf {page}, daher erhält {word, select, videos {das Video, das} tracks {der Titel, den} posts {der Beitrag, den} other {das Element, das}} sie von {host} einbettet, dasselbe Profil wie die Seite."
     },
@@ -622,7 +622,7 @@
       "itsFormats": "Formate {word, select, tracks {dieses Titels} posts {dieses Beitrags} items {dieses Elements} other {dieses Videos}}",
       "itsFormatsHint": "Qualität, Audio und Dateien",
       "pickFrom": "Aus {kind, select, playlist {der Playlist} album {dem Album} mix {dem Mix} uploads {dem Kanal} liked {den „Mag ich“-Videos} watch_later {„Später ansehen“} channel {dem Kanal} tab {dem Kanal} search {den Suchergebnissen} show {der Sendung} feed {dem Feed} gallery {der Galerie} post {dem Beitrag} other {der Playlist}} auswählen",
-      "pickFromHint": "Markieren Sie, welche {word, select, tracks {Titel} posts {Beiträge} items {Elemente} other {Videos}} heruntergeladen werden sollen"
+      "pickFromHint": "Haken Sie an, welche {word, select, tracks {Titel} posts {Beiträge} items {Elemente} other {Videos}} heruntergeladen werden sollen"
     },
     "does": {
       "had": "Bereits vorhanden: „Erneut herunterladen“ erstellt eine weitere Kopie",
@@ -660,14 +660,14 @@
     "show": "Anzeigen",
     "all": "Alle {count, number}",
     "notAddedFilter": "Nicht hinzugefügt {count, number}",
-    "ticked": "{ticked, number} von {count, plural, one {# Link markiert} other {# Links markiert}}{picked, plural, =0 {} one { · # Playlist ausgewählt} other { · # Playlists ausgewählt}}",
-    "tickAll": "Alle Links markieren",
-    "untickAll": "Markierung aller Links aufheben",
+    "ticked": "{ticked, number} von {count, plural, one {# Link angehakt} other {# Links angehakt}}{picked, plural, =0 {} one { · # Playlist ausgewählt} other { · # Playlists ausgewählt}}",
+    "tickAll": "Alle Links anhaken",
+    "untickAll": "Haken bei allen Links entfernen",
     "tickShown": "{count, plural, one {Den angezeigten Link markieren} other {Die # angezeigten Links markieren}}",
     "untickShown": "{count, plural, one {Markierung des angezeigten Links aufheben} other {Markierung der # angezeigten Links aufheben}}",
     "hiddenByFind": "{count, plural, one {# markierter Link durch die Suche ausgeblendet} other {# markierte Links durch die Suche ausgeblendet}}",
-    "tickOne": "{link} markieren",
-    "untickOne": "Markierung von {link} aufheben",
+    "tickOne": "{link} anhaken",
+    "untickOne": "Haken bei {link} entfernen",
     "doorName": "Aus {kind, select, playlist {der Playlist} album {dem Album} mix {dem Mix} uploads {dem Kanal} liked {den „Mag ich“-Videos} watch_later {der Liste „Später ansehen“} channel {dem Kanal} tab {dem Kanal} search {den Suchergebnissen} show {der Sendung} feed {dem Feed} gallery {der Galerie} post {dem Beitrag} other {der Playlist}} „{title}“ auswählen: {figure}",
     "door": "{all, select, yes {Alle {of, number}} other {{takes, number} von {of, number}}}",
     "words": "{word, select, videos {{count, plural, one {# Video} other {# Videos}}} tracks {{count, plural, one {# Titel} other {# Titel}}} videos_and_tracks {{count, plural, one {# Video oder Titel} other {# Videos und Titel}}} other {{count, plural, one {# Download} other {# Downloads}}}}",
@@ -682,7 +682,7 @@
     "copied": "{count, plural, one {# Link kopiert} other {# Links kopiert}}",
     "notCopied": "Arroxy konnte die Links hier nicht kopieren",
     "choose": "Auswählen…",
-    "chooseHint": "Eingefügte Links öffnen: Markieren Sie, was heruntergeladen werden soll, und wählen Sie in jeder Playlist aus",
+    "chooseHint": "Eingefügte Links öffnen: Haken Sie an, was heruntergeladen werden soll, und wählen Sie in jeder Playlist aus",
     "profile": "Profil",
     "oneForAll": "Eines für alle",
     "someOwn": "Ein anderes Profil für einige Links",
@@ -690,7 +690,7 @@
     "rowMore": "Weitere Optionen für {title}",
     "justThisVideo": "Nur dieses Video",
     "find": "Nach Titel suchen",
-    "tick": "Markieren",
+    "tick": "Anhaken",
     "onlyItems": "Nur Videos",
     "onlyLists": "Nur Playlists",
     "allButHad": "Alle außer den bereits heruntergeladenen",
@@ -728,7 +728,7 @@
     "someTicked": "{ticked, number} von {count, number}",
     "nothingYet": "Noch wird nichts heruntergeladen: „Abfragen“ zeigt, was jeder Link enthält, und Sie wählen dann aus.",
     "empty": "Einfügen, eingeben oder eine Datei öffnen, um zu beginnen",
-    "left": "{count, plural, one {# Link nicht ausgewählt} other {# Links nicht ausgewählt}}",
+    "left": "{count, plural, one {# Link nicht angehakt} other {# Links nicht angehakt}}",
     "replaces": "„Abfragen“ ersetzt {count, plural, one {den # wartenden Link} other {die # wartenden Links}}",
     "lookUp": "{count, plural, =0 {Abfragen} one {# Link abfragen} other {# Links abfragen}}"
   },
@@ -790,10 +790,10 @@
     "unknown": "Arroxy konnte nicht ermitteln, welche Werte sich für Ihre nicht festgelegten Optionen ergeben. Die Anzeige ist daher möglicherweise nicht aktuell.",
     "askAgain": "Erneut fragen",
     "automatic": "Automatisch",
-    "unapplied": "Noch nicht angewendet: {source}",
-    "from": "Aus {name}",
+    "unapplied": "Noch nicht angewendet · {source}",
+    "from": "Quelle: {name}",
     "builtInto": "In {name} integriert",
-    "overrides": "Ersetzt {source}: {value}",
+    "overrides": "Ersetzt „{source}“: {value}",
     "overridesAutomatic": "Ersetzt „Automatisch“",
     "automaticWhy": "Automatisch: {why}",
     "rowHint": {
@@ -853,7 +853,7 @@
     "manySet": "{count, plural, one {# weiteres Profil legt einen eigenen Wert fest} other {# weitere Profile legen jeweils einen eigenen Wert fest}}, darunter {names}",
     "stays": {
       "type_defaults": "Bleibt hier festgelegt: Die Standardwerte Ihres Bibliothekstyps legen einen anderen Wert fest",
-      "subtitles": "Der Wert bleibt auch hier erhalten: Ohne ihn würden Untertitel ein- oder ausgeschaltet"
+      "subtitles": "Bleibt auch hier festgelegt: Ohne diesen Wert würden Untertitel ein- oder ausgeschaltet"
     },
     "asked": {
       "hint": "Ihre Antwort auf die Frage dieses Downloads: Sie wird gesendet, wenn Sie „Herunterladen“ wählen. Andere Zeilen ändern den Download sofort.",
@@ -916,17 +916,17 @@
       "remove": "Nicht mehr oben anzeigen"
     },
     "listsOnly": "Wird nur bei einer Liste verwendet, etwa einer Playlist oder einem Kanal",
-    "moreFor": "Mehr zu {name}",
+    "moreFor": "Weitere Aktionen für {name}",
     "undoThis": "Diese Änderung rückgängig machen",
     "backToSuggestion": "Zurück zum Vorschlag",
     "exactTracks": "Ausgewählte Spuren",
     "videosOnly": "Videos, keine Shorts",
     "bySwitches": "Aus den Optionen im Abschnitt „Untertitel“",
-    "tickInstead": "Jetzt: {value}. Kreuzen Sie an, was stattdessen gelten soll.",
-    "pickLanguages": "Oder Sprachen ankreuzen:",
+    "tickInstead": "Jetzt: {value}. Haken Sie an, was stattdessen gelten soll.",
+    "pickLanguages": "Oder Sprachen anhaken:",
     "panelHint": {
       "filter": {
-        "tab": "Kreuzen Sie an, was aus einem Kanal heruntergeladen werden soll. „Automatisch“ nimmt die Videos und lässt Shorts, Livestreams und Playlists aus."
+        "tab": "Haken Sie an, was aus einem Kanal heruntergeladen werden soll. „Automatisch“ nimmt die Videos und lässt Shorts, Livestreams und Playlists aus."
       }
     },
     "subtitlesWhere": "Im Abschnitt „Untertitel“ legen Sie fest, ob die Untertitel neben dem Video, im Video oder an beiden Orten gespeichert werden.",
@@ -1943,9 +1943,9 @@
     "all": "Die vollständige Reihenfolge ({count})",
     "fewer": "Nur das Entscheidende",
     "outrankedBy": "Vorrang hatte: {reason}",
-    "serves": "{choice}: {value}, aus {from}",
+    "serves": "{choice}: {value}, Quelle: {from}",
     "servesAutomatic": "{choice}: Automatisch",
-    "servesFrom": "{choice}, aus {from}",
+    "servesFrom": "{choice}, Quelle: {from}",
     "verdict": {
       "met": "Vom gewählten Format erfüllt",
       "outranked": "Ein vorrangiger Grund hat entschieden",
@@ -1995,9 +1995,9 @@
       "languages": "{count, plural, one {# Sprache} other {# Sprachen}}",
       "menu": "Audiosprachen",
       "none": "Kein Audio",
-      "noneHint": "Kein Audio: Kreuzen Sie eine Sprache an.",
+      "noneHint": "Kein Audio: Haken Sie eine Sprache an.",
       "withPicture": "Das Audio ist im Bildmaterial enthalten.",
-      "several": "Kreuzen Sie mehrere an, um jede als eigene Audiospur in einer Datei zu erhalten.",
+      "several": "Haken Sie mehrere an, um jede als eigene Audiospur in einer Datei zu erhalten.",
       "others": "Angezeigt: {shown}. Die anderen erhalten denselben Codec mit der nächstliegenden Bitrate: {others}."
     },
     "stable": {
@@ -2065,9 +2065,9 @@
     "countingList": "{entryWord, select, videos {Videos} tracks {Titel} posts {Beiträge} items {Elemente} other {Elemente}} werden gezählt",
     "facts": "{kind, select, playlist {Playlist} album {Album} mix {Mix} uploads {Kanal} liked {„Mag ich“-Videos} watch_later {Später ansehen} channel {Kanal} tab {Kanal} search {Suchergebnisse} show {Sendung} feed {Feed} gallery {Galerie} post {Beitrag} other {Playlist}}{tab, select, videos {, Tab „Videos“} shorts {, Tab „Shorts“} streams {, frühere Livestreams} podcasts {, Tab „Podcasts“} releases {, Tab „Veröffentlichungen“} playlists {, Tab „Playlists“} other {}}{hasBy, select, yes {{tab, select, videos {, von {by}} shorts {, von {by}} streams {, von {by}} podcasts {, von {by}} releases {, von {by}} playlists {, von {by}} other { von {by}}}} other {}}{hasTotal, select, yes { · {total, plural, one {# {entryWord, select, videos {Video} tracks {Titel} posts {Beitrag} items {Element} other {Element}}} other {# {entryWord, select, videos {Videos} tracks {Titel} posts {Beiträge} items {Elemente} other {Elemente}}}}} other {}}",
     "mixFacts": "Ändert sich bei jedem Öffnen{hasTotal, select, yes { · {total, plural, one {diesmal # {entryWord, select, videos {Video} tracks {Titel} posts {Beitrag} items {Element} other {Element}}} other {diesmal # {entryWord, select, videos {Videos} tracks {Titel} posts {Beiträge} items {Elemente} other {Elemente}}}}} other {}}",
-    "tickAll": "{entryWord, select, videos {Jedes Video} tracks {Jeden Titel} posts {Jeden Beitrag} items {Jedes Element} other {Jedes Element}} ankreuzen",
-    "ticked": "{count, plural, one {# ausgewählt} other {# ausgewählt}}",
-    "tickedOf": "{count, plural, one {# von {of, number} ausgewählt} other {# von {of, number} ausgewählt}}",
+    "tickAll": "{entryWord, select, videos {Jedes Video} tracks {Jeden Titel} posts {Jeden Beitrag} items {Jedes Element} other {Jedes Element}} anhaken",
+    "ticked": "{count, plural, one {# angehakt} other {# angehakt}}",
+    "tickedOf": "{count, plural, one {# von {of, number} angehakt} other {# von {of, number} angehakt}}",
     "tickedWithRest": "{count, plural, one {# von {of, number} aufgelisteten angehakt, dazu der Rest} other {# von {of, number} aufgelisteten angehakt, dazu der Rest}}",
     "had": "{count, plural, one {# haben Sie schon, nicht angehakt} other {# haben Sie schon, nicht angehakt}}",
     "hadAgain": "{count, plural, one {Sie haben bereits #, davon werden {again} erneut heruntergeladen} other {Sie haben bereits #, davon werden {again} erneut heruntergeladen}}",

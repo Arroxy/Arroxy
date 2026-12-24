@@ -506,7 +506,7 @@
     "pasteHint": "복사한 링크 조회",
     "pasteKeys": "Arroxy가 여기서 클립보드를 읽을 수 없습니다. 붙여넣으려면 {keys} 키를 누르세요.",
     "clipboardEmpty": "클립보드에 아직 텍스트가 없습니다. 링크를 복사한 다음 ‘붙여넣기’를 다시 누르세요.",
-    "scope": "{of, select, list {이 목록의 다운로드} other {{count, plural, other {이 다운로드 #개}}}}",
+    "scope": "{of, select, list {이 목록의 다운로드} other {{count, plural, =1 {이 다운로드} other {이 다운로드 #개}}}}",
     "lookingUpKind": "{kind, select, playlist {재생목록} album {앨범} mix {믹스} uploads {채널} liked {좋아요 표시한 동영상} watch_later {나중에 볼 동영상} channel {채널} tab {채널} search {검색 결과} show {프로그램} feed {피드} gallery {갤러리} post {게시물} link {링크} other {재생목록}} 조회 중…",
     "closeChoices": "옵션 닫기",
     "choicesLabel": "붙여넣은 링크의 옵션",
@@ -568,9 +568,9 @@
       "chipYours": "내 프로필",
       "chipDownload": "이 다운로드",
       "chipSites": "{count, plural, other {사이트 #개}}",
-      "title": "{of, select, list {이 목록의 다운로드에 사용할 프로필} other {{count, plural, other {이 다운로드 #개에 사용할 프로필}}}}",
-      "scopeNoSite": "{of, select, list {이 목록의 다운로드에만 적용됩니다.} other {{count, plural, other {이 다운로드 #개에만 적용됩니다.}}}}",
-      "scopeOne": "{of, select, list {이 목록의 다운로드에만 적용됩니다.} other {{count, plural, other {이 다운로드 #개에만 적용됩니다.}}}} 앞으로 모든 {site} 링크에 이 프로필을 사용하려면 “{site}에 계속 사용”을 선택하세요.",
+      "title": "{of, select, list {이 목록의 다운로드에 사용할 프로필} other {{count, plural, =1 {이 다운로드에 사용할 프로필} other {이 다운로드 #개에 사용할 프로필}}}}",
+      "scopeNoSite": "{of, select, list {이 목록의 다운로드에만 적용됩니다.} other {{count, plural, =1 {이 다운로드에만 적용됩니다.} other {이 다운로드 #개에만 적용됩니다.}}}}",
+      "scopeOne": "{of, select, list {이 목록의 다운로드에만 적용됩니다.} other {{count, plural, =1 {이 다운로드에만 적용됩니다.} other {이 다운로드 #개에만 적용됩니다.}}}} 앞으로 모든 {site} 링크에 이 프로필을 사용하려면 “{site}에 계속 사용”을 선택하세요.",
       "remember": "{site}에 계속 사용",
       "remembered": "{site}에 계속 사용 중",
       "rememberedShort": "기억됨",
@@ -793,7 +793,7 @@
     "unapplied": "아직 적용되지 않음: {source}",
     "from": "{name}에서 가져옴",
     "builtInto": "{name}에 기본 제공",
-    "overrides": "{source} 대체: {value}",
+    "overrides": "{source}({value}) 대신 사용",
     "overridesAutomatic": "“자동” 대체",
     "automaticWhy": "자동: {why}",
     "rowHint": {
@@ -849,8 +849,8 @@
     "backToBuiltInHint": "이 프로필에 기본 제공되는 값을 다시 사용합니다",
     "profileSets": "{profile}에서 자체 설정: {value}",
     "profileSetsRow": "{profile}에서 자체 설정",
-    "othersSet": "{count, plural, other {{names}에서 별도의 값을 설정합니다}}",
-    "manySet": "{count, plural, other {다른 프로필 #개에서 별도의 값을 설정합니다}}(예: {names})",
+    "othersSet": "{count, plural, other {{names}에서 자체 설정}}",
+    "manySet": "{count, plural, other {다른 프로필 #개에서 자체 설정}}(예: {names})",
     "stays": {
       "type_defaults": "라이브러리 유형의 기본값이 다르므로 여기서 설정한 값을 유지합니다",
       "subtitles": "여기서 설정한 값도 유지합니다. 이 값이 없으면 자막이 켜지거나 꺼집니다"
@@ -1306,7 +1306,7 @@
     "versions": "이미 추가된 다운로드는 기존 옵션을 유지합니다.",
     "action": {
       "reset_profile": "편집 내용 되돌리기",
-      "duplicate_profile": "복사본 만들기"
+      "duplicate_profile": "사본 만들기"
     },
     "editHint": "프로필입니다. 여기서 변경하면 이 프로필을 사용하는 모든 다운로드에 적용됩니다.",
     "closeEdit": "편집기 닫기",

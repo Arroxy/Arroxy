@@ -330,7 +330,7 @@
     "tick": "Marcar",
     "untick": "Desmarcar",
     "list_more": "Listar más",
-    "list_all": "Listar todas las entradas",
+    "list_all": "Listar todas",
     "stop_listing": "Dejar de listar",
     "list_again": "Volver a listar",
     "get_it_signed_in": "Descargarlo con inicio de sesión",
@@ -602,7 +602,7 @@
     "remove_this": "Cuando tu Arroxy anterior funcione, puedes eliminar {folder}, donde este Arroxy guardaba sus propios ajustes; tus descargas no se borran"
   },
   "reason": {
-    "layer": "de {layer}",
+    "layer": "según {layer}",
     "library_type": "lo que trae este tipo de biblioteca",
     "kind_missing": "Este enlace no tiene {kind, select, as_served {contenido multimedia} video {video} audio {audio} picture {imagen} images {imágenes} documents {archivos} subtitles {subtítulos} transcript {audio} other {{kind}}}",
     "planner_pick": "La elección de Arroxy para este elemento",
@@ -698,7 +698,7 @@
   "rank_reason": {
     "not_demoted": "No es un formato que el sitio marque como peor",
     "compatible": "Audio AAC, que se reproduce con H.264 en cualquier dispositivo",
-    "not_ai_upscaled": "Sin reescalado por IA",
+    "not_ai_upscaled": "No ampliado con IA",
     "sdr_avoiding_hdr": "SDR, ya que se evita HDR",
     "height_cap": "En el límite de altura o por debajo",
     "height": "La imagen de mayor altura, o la más cercana al límite",

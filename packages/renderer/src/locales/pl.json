@@ -790,10 +790,10 @@
     "unknown": "Arroxy nie może ustalić, jakie wartości przyjmą nieustawione opcje, więc to, co pokazują, może być nieaktualne.",
     "askAgain": "Zapytaj ponownie",
     "automatic": "Automatycznie",
-    "unapplied": "Jeszcze niezastosowane: {source}",
-    "from": "Z profilu {name}",
+    "unapplied": "Jeszcze niezastosowane · {source}",
+    "from": "Źródło: {name}",
     "builtInto": "Wbudowane w profil {name}",
-    "overrides": "Zastępuje {source}: {value}",
+    "overrides": "Zastępuje „{source}”: {value}",
     "overridesAutomatic": "Zastępuje wartość Automatycznie",
     "automaticWhy": "Automatycznie: {why}",
     "rowHint": {

@@ -977,13 +977,13 @@
       "yours": "マイプロファイル"
     },
     "LayerCode": {
-      "defaults": "ご自身の既定値",
+      "defaults": "あなたの既定値",
       "profile": "プロファイル",
       "add": "このダウンロード",
       "task": "このダウンロード",
       "started": "このダウンロードの開始時の設定",
       "list": "リスト",
-      "type_defaults": "ご自身の既定値（このライブラリの種類用）"
+      "type_defaults": "あなたの既定値（このライブラリの種類用）"
     },
     "ChoicesReach": {
       "task": "このダウンロードのみ",
@@ -1266,13 +1266,13 @@
       "hevc_videotoolbox": "Apple グラフィックカード、H.265",
       "h264_nvenc": "NVIDIA グラフィックカード、H.264",
       "hevc_nvenc": "NVIDIA グラフィックカード、H.265",
-      "av1_nvenc": "NVIDIA グラフィックスカード、AV1",
-      "h264_qsv": "Intel グラフィックスカード、H.264",
-      "hevc_qsv": "Intel グラフィックスカード、H.265",
-      "av1_qsv": "Intel グラフィックスカード、AV1",
-      "h264_amf": "AMD グラフィックスカード、H.264",
-      "hevc_amf": "AMD グラフィックスカード、H.265",
-      "av1_amf": "AMD グラフィックスカード、AV1"
+      "av1_nvenc": "NVIDIA グラフィックカード、AV1",
+      "h264_qsv": "Intel グラフィックカード、H.264",
+      "hevc_qsv": "Intel グラフィックカード、H.265",
+      "av1_qsv": "Intel グラフィックカード、AV1",
+      "h264_amf": "AMD グラフィックカード、H.264",
+      "hevc_amf": "AMD グラフィックカード、H.265",
+      "av1_amf": "AMD グラフィックカード、AV1"
     },
     "AddOutcome": {
       "created": "作成",
@@ -2009,7 +2009,7 @@
       "fromDefaults": "あなたの既定値から",
       "fromProfile": "{profile}から",
       "fromOwn": "そのプロファイルから",
-      "suggested": "おすすめ：{shown}",
+      "suggested": "推奨：{shown}",
       "suggestedFrom": "推奨：{shown}（{from}）",
       "suggestedMark": "（推奨）",
       "missingHas": "このリンクに含まれるのは{has}です。",
@@ -2038,7 +2038,7 @@
       "stableVolume": "一定音量",
       "streamed": "ストリーミング配信",
       "wholeOnly": "全体のみ",
-      "enhancedBitrate": "高ビットレート",
+      "enhancedBitrate": "ビットレート強化",
       "spatialAudio": "空間オーディオ",
       "aiUpscaled": "AI アップスケール",
       "aboutSize": "約 {size}",

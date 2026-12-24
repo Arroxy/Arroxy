@@ -790,10 +790,10 @@
     "unknown": "Arroxy no pudo determinar qué valores tendrán las opciones que no definiste, así que lo que muestran puede estar desactualizado.",
     "askAgain": "Volver a preguntar",
     "automatic": "Automático",
-    "unapplied": "Aún no aplicado: {source}",
-    "from": "De {name}",
+    "unapplied": "Aún no aplicado · {source}",
+    "from": "Origen: {name}",
     "builtInto": "Integrado en {name}",
-    "overrides": "Sustituye a {source}: {value}",
+    "overrides": "Sustituye a «{source}»: {value}",
     "overridesAutomatic": "Sustituye a Automático",
     "automaticWhy": "Automático: {why}",
     "rowHint": {
@@ -836,7 +836,7 @@
     "makeDefault": "Guardar como predeterminado",
     "makeValueDefault": "Guardar {value} como predeterminado",
     "makeDefaultHint": "Usar este valor en todas las descargas, como uno de tus valores predeterminados",
-    "makeDefaults": "Guardarlos como predeterminados",
+    "makeDefaults": "Guardarlas como predeterminadas",
     "makeTheseDefaults": "{count, plural, one {Establecer esta opción como predeterminada} many {Establecer # de opciones como predeterminadas} other {Establecer estas # opciones como predeterminadas}}",
     "makeTheseDefaultsHint": "{choices}. Los perfiles que no tengan valores propios usarán estos.",
     "madeTheseDefaults": "Guardado en tus valores predeterminados: {choices}",
@@ -853,7 +853,7 @@
     "manySet": "{count, plural, one {# perfil más fija su propio valor} many {# de perfiles más fijan su propio valor} other {# perfiles más fijan su propio valor}}, entre ellos {names}",
     "stays": {
       "type_defaults": "Se queda fijado aquí: los valores predeterminados de tu tipo de biblioteca dan otro valor",
-      "subtitles": "Este valor también se conserva aquí: sin él, los subtítulos se activarían o se desactivarían"
+      "subtitles": "También se queda fijado aquí: sin este valor, los subtítulos se activarían o se desactivarían"
     },
     "asked": {
       "hint": "Tu respuesta a la pregunta de esta descarga: se envía cuando eliges Descargar. Las demás filas cambian la descarga al momento.",
@@ -1943,9 +1943,9 @@
     "all": "El orden completo ({count})",
     "fewer": "Solo los motivos decisivos",
     "outrankedBy": "Superado por: {reason}",
-    "serves": "{choice}: {value}, de {from}",
+    "serves": "{choice}: {value}, origen: {from}",
     "servesAutomatic": "{choice}: Automático",
-    "servesFrom": "{choice}, de {from}",
+    "servesFrom": "{choice}, origen: {from}",
     "verdict": {
       "met": "El formato elegido lo cumple",
       "outranked": "Una razón más arriba tuvo prioridad",
@@ -2091,7 +2091,7 @@
     "listing": "listando…",
     "listMore": "Listar más",
     "listPageMore": "{count, plural, one {Listar # más} many {Listar # más} other {Listar # más}}",
-    "listAll": "Listar todos",
+    "listAll": "Listar todas",
     "listAllOf": "{count, plural, one {Listar la entrada que falta} many {Listar las # de entradas} other {Listar las # entradas}}",
     "stopListing": "Dejar de listar",
     "listAgain": "Volver a listar",
@@ -2321,7 +2321,7 @@
       "any": "Esto no se puede hacer con el archivo ahora."
     },
     "alsoLabel": "También se aplica a la copia",
-    "from": "De {layer}",
+    "from": "Origen: {layer}",
     "turnOff": "Desactivar",
     "pass": {
       "cut": "Recorta una sección",

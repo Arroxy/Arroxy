@@ -537,7 +537,7 @@
     "chooseOne": "Escolher o que baixar de {link}",
     "downloadVideo": "Baixar este vídeo",
     "downloadVideoHint": "Baixar só este vídeo, não o restante {kind, select, playlist {da playlist} album {do álbum} mix {do Mix} uploads {do canal} liked {dos vídeos curtidos} watch_later {da lista de vídeos para assistir mais tarde} channel {do canal} tab {do canal} search {dos resultados da pesquisa} show {do programa} feed {do feed} gallery {da galeria} post {da publicação} other {da playlist}}",
-    "listFacts": "{kind, select, playlist {Playlist} album {Álbum} mix {Mix} uploads {Canal} liked {Vídeos curtidos} watch_later {Assistir mais tarde} channel {Canal} tab {Canal} search {Resultados da pesquisa} show {Programa} feed {Feed} gallery {Galeria} post {Publicação} other {Playlist}}{hasBy, select, yes { de {by}} other {}}{tab, select, videos {, aba Vídeos} shorts {, aba Shorts} streams {, transmissões ao vivo anteriores} podcasts {, aba Podcasts} releases {, aba Lançamentos} playlists {, aba Playlists} other {}}{hasTotal, select, yes { · {word, select, videos {{total, plural, =1 {# vídeo} one {# vídeos} many {# de vídeos} other {# vídeos}}} tracks {{total, plural, =1 {# faixa} one {# faixas} many {# de faixas} other {# faixas}}} posts {{total, plural, =1 {# publicação} one {# publicações} many {# de publicações} other {# publicações}}} other {{total, plural, =1 {# item} one {# itens} many {# de itens} other {# itens}}}}} other {}}{had, plural, =0 {} =1 {{all, select, yes {, você já tem tudo ({had, number})} other {, você já tem {had, number}}}} one {{all, select, yes {, você já tem tudo ({had, number})} other {, você já tem {had, number}}}} many {{all, select, yes {, você já tem tudo ({had, number})} other {, você já tem {had, number}}}} other {{all, select, yes {, você já tem tudo ({had, number})} other {, você já tem {had, number}}}}}",
+    "listFacts": "{kind, select, playlist {Playlist} album {Álbum} mix {Mix} uploads {Canal} liked {Vídeos curtidos} watch_later {Assistir mais tarde} channel {Canal} tab {Canal} search {Resultados da pesquisa} show {Programa} feed {Feed} gallery {Galeria} post {Publicação} other {Playlist}}{hasBy, select, yes { de {by}} other {}}{tab, select, videos {, aba Vídeos} shorts {, aba Shorts} streams {, transmissões ao vivo encerradas} podcasts {, aba Podcasts} releases {, aba Lançamentos} playlists {, aba Playlists} other {}}{hasTotal, select, yes { · {word, select, videos {{total, plural, =1 {# vídeo} one {# vídeos} many {# de vídeos} other {# vídeos}}} tracks {{total, plural, =1 {# faixa} one {# faixas} many {# de faixas} other {# faixas}}} posts {{total, plural, =1 {# publicação} one {# publicações} many {# de publicações} other {# publicações}}} other {{total, plural, =1 {# item} one {# itens} many {# de itens} other {# itens}}}}} other {}}{had, plural, =0 {} =1 {{all, select, yes {, você já tem tudo ({had, number})} other {, você já tem {had, number}}}} one {{all, select, yes {, você já tem tudo ({had, number})} other {, você já tem {had, number}}}} many {{all, select, yes {, você já tem tudo ({had, number})} other {, você já tem {had, number}}}} other {{all, select, yes {, você já tem tudo ({had, number})} other {, você já tem {had, number}}}}}",
     "listMixFacts": "Muda sempre que você abre{hasTotal, select, yes { · {word, select, videos {{total, plural, =1 {# vídeo} one {# vídeos} many {# de vídeos} other {# vídeos}}} tracks {{total, plural, =1 {# faixa} one {# faixas} many {# de faixas} other {# faixas}}} posts {{total, plural, =1 {# publicação} one {# publicações} many {# de publicações} other {# publicações}}} other {{total, plural, =1 {# item} one {# itens} many {# de itens} other {# itens}}}} desta vez} other {}}{had, plural, =0 {} one {, você já tem #} many {, você já tem #} other {, você já tem #}}",
     "moreWaysVideo": "Mais formas de baixar este vídeo",
     "pastedFrom": "Você colou “{title}” desta lista",
@@ -570,7 +570,7 @@
       "chipSites": "{count, plural, one {# site} many {# de sites} other {# sites}}",
       "title": "{of, select, list {Perfil para estes downloads} other {{count, plural, =1 {Perfil para este download} one {Perfil para estes # downloads} many {Perfil para estes # de downloads} other {Perfil para estes # downloads}}}}",
       "scopeNoSite": "{of, select, list {Só estes downloads.} other {{count, plural, =1 {Só este download.} one {Só estes # downloads.} many {Só estes # de downloads.} other {Só estes # downloads.}}}}",
-      "scopeOne": "{of, select, list {Só estes downloads.} other {{count, plural, =1 {Só este download.} one {Só estes # downloads.} many {Só estes # de downloads.} other {Só estes # downloads.}}}} Marque “Lembrar para {site}” para usá-lo em todos os links de {site} a partir de agora.",
+      "scopeOne": "{of, select, list {Só estes downloads.} other {{count, plural, =1 {Só este download.} one {Só estes # downloads.} many {Só estes # de downloads.} other {Só estes # downloads.}}}} Marque “Usar sempre em {site}” para usá-lo em todos os links de {site} a partir de agora.",
       "remember": "Usar sempre em {site}",
       "remembered": "Perfil salvo para {site}",
       "rememberedShort": "salvo",
@@ -790,9 +790,9 @@
     "unknown": "O Arroxy não conseguiu determinar os valores das opções que você não definiu, então o que elas mostram pode estar desatualizado.",
     "askAgain": "Perguntar de novo",
     "automatic": "Automático",
-    "unapplied": "Ainda não aplicado: {source}",
-    "from": "De {name}",
-    "builtInto": "Embutido em {name}",
+    "unapplied": "Ainda não aplicado · {source}",
+    "from": "Origem: {name}",
+    "builtInto": "Integrado a {name}",
     "overrides": "Substitui {source}: {value}",
     "overridesAutomatic": "Substitui Automático",
     "automaticWhy": "Automático: {why}",
@@ -815,7 +815,7 @@
     "source": {
       "automatic": "Automático",
       "defaults": "Seus padrões",
-      "builtIn": "Embutido"
+      "builtIn": "Integrado"
     },
     "editDefaults": "Editar seus padrões",
     "askShort": "Perguntar",
@@ -826,7 +826,7 @@
       "defaultsHere": "Seus padrões (editando)",
       "profile": "Perfil",
       "profileHere": "Este perfil (editando)",
-      "builtIn": "Embutido no perfil",
+      "builtIn": "Integrado ao perfil",
       "changesHere": "Suas alterações nele (editando)",
       "changes": "Suas alterações nele",
       "downloadHere": "Este download (editando)",
@@ -839,14 +839,14 @@
     "makeDefaults": "Definir como seus padrões",
     "makeTheseDefaults": "{count, plural, =1 {Definir esta opção como padrão} one {Definir # opção como padrão} many {Definir # de opções como padrão} other {Definir estas # opções como padrão}}",
     "makeTheseDefaultsHint": "{choices}. Os perfis que não definem valores próprios vão usar esses valores.",
-    "madeTheseDefaults": "Salvo como seus padrões: {choices}",
+    "madeTheseDefaults": "Salvo nos seus padrões: {choices}",
     "madeDefault": "Salvo nos seus padrões",
     "useMyDefault": "Seguir seus padrões",
     "useMyDefaultHint": "Usar seus padrões no lugar do valor definido neste perfil",
     "followsDefaults": "Segue seus padrões",
     "followsDefaultsValue": "Segue seus padrões: {value}",
     "backToBuiltIn": "Voltar ao original",
-    "backToBuiltInHint": "Usar novamente o valor embutido neste perfil",
+    "backToBuiltInHint": "Usar novamente o valor integrado a este perfil",
     "profileSets": "{profile} define seu próprio valor: {value}",
     "profileSetsRow": "{profile} define seu próprio valor",
     "othersSet": "{count, plural, =1 {{names} define seu próprio valor} one {{names} definem seus próprios valores} many {{names} definem seus próprios valores} other {{names} definem seus próprios valores}}",
@@ -907,7 +907,7 @@
     "keptHide": "Ocultar",
     "appliesTo": "Vale para downloads do tipo {kinds}",
     "alsoMore": "mais {count}",
-    "asks": "{by, select, profile {Seu perfil pergunta} defaults {Suas opções padrão perguntam} other {Pergunta deste download}}",
+    "asks": "{by, select, profile {Seu perfil pergunta} defaults {Seus padrões perguntam} other {Pergunta deste download}}",
     "pinned": "Fixadas",
     "pinsBack": "Voltar às opções fixadas originais",
     "pin": {
@@ -1161,7 +1161,7 @@
       "back": "Voltar ao nome dado pelo Arroxy",
       "ending": "Extensão do arquivo {ending}"
     },
-    "addEntries": "{count, plural, =0 {Fazer download} one {Fazer download de # {entryWord, select, videos {vídeo} tracks {faixa} posts {publicação} items {item} other {item}}} many {Fazer download de # de {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}}} other {Fazer download de # {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}}}}",
+    "addEntries": "{count, plural, =0 {Baixar} one {Baixar # {entryWord, select, videos {vídeo} tracks {faixa} posts {publicação} items {item} other {item}}} many {Baixar # de {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}}} other {Baixar # {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}}}}",
     "discard": "Não baixar",
     "discardHint": "Não baixa nada do que esta pergunta abrange",
     "moreWays": "Mais formas de baixar",
@@ -1651,7 +1651,7 @@
     "emptyHint": "Faça login onde um vídeo exigir uma conta. Para mudar a forma de baixar vídeos de um site, defina um perfil próprio para ele.",
     "optionsFor": "Opções de {site}",
     "siteSource": "Origem do login",
-    "ownSource": "login de {source}"
+    "ownSource": "login via {source}"
   },
   "explore": {
     "desktopOnly": "O Explorar, o navegador para fazer login e encontrar o que baixar, faz parte do aplicativo para computador.",
@@ -1833,7 +1833,7 @@
     },
     "unreadable": {
       "title": "O Arroxy e esta janela não se entendem",
-      "text": "Saia do Arroxy e abra-o novamente. Se continuar assim, instale a versão mais recente do Arroxy; seus downloads continuam de onde pararam.",
+      "text": "Encerre o Arroxy e abra-o novamente. Se continuar assim, instale a versão mais recente do Arroxy; seus downloads continuam de onde pararam.",
       "browser": "Recarregue esta página. Se continuar assim, inicie o Arroxy novamente onde ele é executado e atualize-o lá; seus downloads continuam de onde pararam."
     },
     "lost": {
@@ -1845,7 +1845,7 @@
     "verb": {
       "restart": "Tentar novamente",
       "force_stop": "Forçar encerramento",
-      "quit": "Sair",
+      "quit": "Encerrar",
       "copy_diagnostics": "Copiar detalhes"
     },
     "answer": {
@@ -1860,7 +1860,7 @@
     "label": "Menu do Arroxy",
     "open": "Abrir o Arroxy",
     "downloadCopied": "Baixar o link copiado",
-    "quit": "Sair do Arroxy"
+    "quit": "Encerrar Arroxy"
   },
   "switcher": {
     "label": "Perfil: {profile}. Trocar de perfil",
@@ -1943,9 +1943,9 @@
     "all": "A ordem completa ({count})",
     "fewer": "Só o que definiu a escolha",
     "outrankedBy": "Superado por: {reason}",
-    "serves": "{choice}: {value}, de {from}",
+    "serves": "{choice}: {value}, origem: {from}",
     "servesAutomatic": "{choice}: Automático",
-    "servesFrom": "{choice}, de {from}",
+    "servesFrom": "{choice}, origem: {from}",
     "verdict": {
       "met": "A escolha atende",
       "outranked": "Um motivo acima venceu",
@@ -2063,7 +2063,7 @@
     "paneOfVideo": "Baixar este vídeo",
     "lookingUpList": "Consultando {kind, select, playlist {a playlist} album {o álbum} mix {o Mix} uploads {o canal} liked {os vídeos curtidos} watch_later {a lista de vídeos para assistir mais tarde} channel {o canal} tab {o canal} search {os resultados da pesquisa} show {o programa} feed {o feed} gallery {a galeria} post {a publicação} other {a playlist}}…",
     "countingList": "Contando {entryWord, select, videos {os vídeos} tracks {as faixas} posts {as publicações} items {os itens} other {os itens}}",
-    "facts": "{kind, select, playlist {Playlist} album {Álbum} mix {Mix} uploads {Canal} liked {Vídeos curtidos} watch_later {Assistir mais tarde} channel {Canal} tab {Canal} search {Resultados da pesquisa} show {Programa} feed {Feed} gallery {Galeria} post {Publicação} other {Playlist}}{tab, select, videos {, aba Vídeos} shorts {, aba Shorts} streams {, transmissões ao vivo anteriores} podcasts {, aba Podcasts} releases {, aba Lançamentos} playlists {, aba Playlists} other {}}{hasBy, select, yes {{tab, select, videos {, de {by}} shorts {, de {by}} streams {, de {by}} podcasts {, de {by}} releases {, de {by}} playlists {, de {by}} other { de {by}}}} other {}}{hasTotal, select, yes { · {total, plural, =1 {# {entryWord, select, videos {vídeo} tracks {faixa} posts {publicação} items {item} other {item}}} one {# {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}}} many {# de {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}}} other {# {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}}}}} other {}}",
+    "facts": "{kind, select, playlist {Playlist} album {Álbum} mix {Mix} uploads {Canal} liked {Vídeos curtidos} watch_later {Assistir mais tarde} channel {Canal} tab {Canal} search {Resultados da pesquisa} show {Programa} feed {Feed} gallery {Galeria} post {Publicação} other {Playlist}}{tab, select, videos {, aba Vídeos} shorts {, aba Shorts} streams {, transmissões ao vivo encerradas} podcasts {, aba Podcasts} releases {, aba Lançamentos} playlists {, aba Playlists} other {}}{hasBy, select, yes {{tab, select, videos {, de {by}} shorts {, de {by}} streams {, de {by}} podcasts {, de {by}} releases {, de {by}} playlists {, de {by}} other { de {by}}}} other {}}{hasTotal, select, yes { · {total, plural, =1 {# {entryWord, select, videos {vídeo} tracks {faixa} posts {publicação} items {item} other {item}}} one {# {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}}} many {# de {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}}} other {# {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}}}}} other {}}",
     "mixFacts": "Muda sempre que você abre{hasTotal, select, yes { · {total, plural, =1 {# {entryWord, select, videos {vídeo} tracks {faixa} posts {publicação} items {item} other {item}} desta vez} one {# {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}} desta vez} many {# {entryWord, select, videos {de vídeos} tracks {de faixas} posts {de publicações} items {de itens} other {de itens}} desta vez} other {# {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}} desta vez}}} other {}}",
     "tickAll": "Marcar {entryWord, select, videos {todos os vídeos} tracks {todas as faixas} posts {todas as publicações} items {todos os itens} other {todos os itens}}",
     "ticked": "{count, plural, =1 {# marcado} one {# marcados} many {# marcados} other {# marcados}}",
@@ -2321,7 +2321,7 @@
       "any": "Não é possível fazer isso com o arquivo agora."
     },
     "alsoLabel": "Também aplicado à cópia",
-    "from": "De {layer}",
+    "from": "Origem: {layer}",
     "turnOff": "Desativar",
     "pass": {
       "cut": "Corta uma parte",

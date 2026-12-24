@@ -43,13 +43,13 @@
     "otherHint": "应用设置文件中的条目，以及应用运行的命令行。",
     "show": "显示",
     "hide": "隐藏",
-    "entry": "用于宿主设置的条目",
+    "entry": "用于宿主应用设置的条目",
     "entryHint": "将其添加到宿主设置中的 MCP 服务器里。",
     "line": "宿主运行的命令",
     "lineHint": "适用于改为要求填写命令行的宿主。",
     "lineEnv": "适用于要求填写命令行的宿主，并需为该命令设置 {env}。",
     "copy": "复制",
-    "copyEntry": "复制用于宿主设置的条目",
+    "copyEntry": "复制用于宿主应用设置的条目",
     "copyLine": "复制宿主运行的命令",
     "copied": "已复制",
     "notCopied": "此窗口无法访问剪贴板。请选中文本并手动复制。",
@@ -790,7 +790,7 @@
     "unknown": "Arroxy 无法确定你未设置的选项会采用什么值，因此显示的内容可能不是最新的。",
     "askAgain": "重新询问",
     "automatic": "自动",
-    "unapplied": "尚未生效：{source}",
+    "unapplied": "尚未生效 · {source}",
     "from": "来自 {name}",
     "builtInto": "内置于 {name}",
     "overrides": "替代 {source}：{value}",
@@ -829,7 +829,7 @@
       "builtIn": "内置于预设",
       "changesHere": "你对它的更改（编辑中）",
       "changes": "你对它的更改",
-      "downloadHere": "这项下载（正在编辑）",
+      "downloadHere": "此下载（正在编辑）",
       "downloadsHere": "{of, select, list {这些下载} other {这 {count, number} 项下载}}（正在编辑）",
       "rule": "每一项都可以设置选项；最后设置它的那一项生效。"
     },
@@ -856,7 +856,7 @@
       "subtitles": "此值也保留在这里：如果不保留该值，字幕就会开启或关闭"
     },
     "asked": {
-      "hint": "这是你对这项下载中提问的回答：在你选择“下载”时发送。其他行会立即更改这项下载。",
+      "hint": "这是你对此下载中提问的回答：在你选择“下载”时发送。其他行会立即更改此下载。",
       "changed": "已更改（建议值：{value}）"
     },
     "buttons": {
@@ -932,7 +932,7 @@
     "subtitlesWhere": "字幕是放在视频旁边、嵌入视频，还是两者都要，由“字幕”部分决定。",
     "tag": {
       "profile": "你的更改",
-      "download": "这项下载",
+      "download": "此下载",
       "downloads": "这些下载"
     },
     "any": "不限",
@@ -1128,7 +1128,7 @@
       "entriesTitle": "{count, plural, other {其中 # 个没有{kind}}}",
       "asksEntries": "用其他预设下载这些条目，或直接跳过：",
       "skip": "跳过它们",
-      "asksKind": "选择要改为下载的内容，仅更改这项下载。",
+      "asksKind": "选择要改为下载的内容，仅更改此下载。",
       "kinds": {
         "audio": "音频",
         "images": "图片",
@@ -1306,7 +1306,7 @@
     "versions": "已添加的下载会保留原有选项。",
     "action": {
       "reset_profile": "撤销我的修改",
-      "duplicate_profile": "复制"
+      "duplicate_profile": "创建副本"
     },
     "editHint": "这是一个预设：此处的更改会作用于所有使用它的下载。",
     "closeEdit": "关闭编辑器",

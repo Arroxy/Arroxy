@@ -424,12 +424,12 @@
     "download_ask": "先選擇，再下載",
     "download_paused": "以暫停狀態新增",
     "release_notes": "查看新功能",
-    "preview_import": "選擇要匯入的內容…",
+    "preview_import": "選擇要移轉的內容…",
     "start_fresh": "全新開始",
     "leave_behind": "不移轉",
     "use_arroxy_theme": "使用 Arroxy 預設主題",
     "use_aurora": "使用 Aurora 主題",
-    "bring_over_everything": "全部匯入",
+    "bring_over_everything": "全部移轉",
     "choose_sites": "選擇使用 {browser} 的網站",
     "use_browser": "使用 {browser} 的登入資訊",
     "use_browser_profile": "使用 {browser} 設定檔「{label}」的登入資訊",
@@ -698,7 +698,7 @@
   "rank_reason": {
     "not_demoted": "不是網站標示為較差的格式",
     "compatible": "AAC 音訊，可在所有裝置上搭配 H.264 播放",
-    "not_ai_upscaled": "未經 AI 放大",
+    "not_ai_upscaled": "未經 AI 提升解析度",
     "sdr_avoiding_hdr": "SDR，因為設定為避免 HDR",
     "height_cap": "不超過高度限制",
     "height": "畫面高度最高，或最接近限制",
@@ -998,7 +998,7 @@
         "codec": "影片編解碼器",
         "frameRate": "最高影格速率",
         "sound": "音訊品質",
-        "aiUpscaled": "AI 放大的畫面",
+        "aiUpscaled": "AI 提升解析度的畫面",
         "channels": "音訊聲道"
       },
       "convert": {
@@ -1845,17 +1845,17 @@
       "schemaUnreadable": "{message}，但其協定版本與這個 CLI 相同：這是核心的錯誤，因此無法據以建立任何指令"
     },
     "mcp": {
-      "about": "透過 MCP 將 Arroxy 提供給 AI 代理；由代理主機啟動",
-      "help": "{command} 透過標準輸入和輸出，以 MCP 將 Arroxy 提供給 AI 代理。將 Arroxy 加入代理主機的 MCP 伺服器後，主機就會啟動它。大多數主機的設定都接受這個項目：\n\n{config}",
+      "about": "透過 MCP 將 Arroxy 提供給 AI 代理程式；由代理程式主機啟動",
+      "help": "{command} 透過標準輸入和輸出，以 MCP 將 Arroxy 提供給 AI 代理程式。將 Arroxy 加入代理程式主機的 MCP 伺服器後，主機就會啟動它。大多數主機的設定都接受這個項目：\n\n{config}",
       "line": "要求填入命令列的主機可使用：{line}",
       "lineWith": "要求填入命令列的主機可使用 {line}，並設定 {env}。",
       "permissions": "主機的個別工具權限可以讓 write 不經詢問就執行，並讓 delete 每次都先詢問。",
       "unsupported": {
-        "portable": "可攜版每次啟動都會解壓縮到新的資料夾，因此代理主機無法保留它的指令。請安裝 Arroxy，才能將它加入主機。",
-        "not_moved": "Arroxy 仍從其磁碟映像檔執行，而該位置會在結束後消失。請將它移到「應用程式」資料夾並從那裡開啟，才能將它加入代理主機。"
+        "portable": "可攜版每次啟動都會解壓縮到新的資料夾，因此代理程式主機無法保留它的指令。請安裝 Arroxy，才能將它加入主機。",
+        "not_moved": "Arroxy 仍從其磁碟映像檔執行，而該位置會在結束後消失。請將它移到「應用程式」資料夾並從那裡開啟，才能將它加入代理程式主機。"
       },
       "noArguments": "{command} 不接受任何引數，但收到了 {argument}。",
-      "terminal": "{command} 是供代理主機啟動的，不是在終端機中使用的。"
+      "terminal": "{command} 是供代理程式主機啟動的，不是在終端機中使用的。"
     },
     "why": {
       "met": "符合",
@@ -2040,7 +2040,7 @@
       "wholeOnly": "僅限完整下載",
       "enhancedBitrate": "增強位元速率",
       "spatialAudio": "空間音訊",
-      "aiUpscaled": "AI 放大",
+      "aiUpscaled": "AI 提升解析度",
       "aboutSize": "約 {size}",
       "twinCopy": "（穩定音量版本 {twin}：僅能透過 --set 選取）",
       "twinSuggested": "（建議使用其穩定音量版本）",

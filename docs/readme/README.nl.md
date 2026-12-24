@@ -229,7 +229,7 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 <details>
 <summary><strong>🎞 Kwaliteit en formaten</strong></summary>
 
-- Tot 8K, met de hoogste framesnelheid, en HDR als je dat liever hebt.
+- Tot 8K, met de hoogste framerate, en HDR als je dat liever hebt.
 - **Kies de kwaliteit**: elk formaat dat een video biedt, geordend op resolutie en codec, in SDR en HDR, met de keuze van je profiel gemarkeerd, en **Waarom deze keuze?** om te zien wat de doorslag gaf.
 - MP4, MKV of WebM, zonder conversie als de site de codec levert.
 - Conversiekwaliteit en -snelheid in gewone woorden, op de processor of de videokaart (NVIDIA, Intel, AMD, Apple).
@@ -306,7 +306,7 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 - Probeert het vanzelf opnieuw en wacht daar elke keer langer mee.
 - Downloads die om dezelfde reden vastzitten, delen één rij, met één knop voor allemaal; wat mislukt is, probeer je met één klik opnieuw.
 - **Dit probleem melden** bij een mislukte download opent het feedbackformulier, waarin die download al vermeld staat; je hebt geen account nodig.
-- **Downloads tegelijk**, **Aantal links dat tegelijk wordt opgezocht** en **Conversies tegelijk**, een **Snelheidslimiet** voor alle downloads samen, en **Sites ontzien** om de verzoeken aan een site te spreiden.
+- **Downloads tegelijk**, **Links tegelijk opzoeken** en **Conversies tegelijk**, een **Snelheidslimiet** voor alle downloads samen, en **Sites ontzien** om de verzoeken aan een site te spreiden.
 
 </details>
 

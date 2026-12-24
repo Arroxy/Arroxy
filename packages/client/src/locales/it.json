@@ -602,7 +602,7 @@
     "remove_this": "Quando il tuo Arroxy precedente funziona, puoi eliminare {folder}, dove questo Arroxy teneva le sue impostazioni; i tuoi download restano"
   },
   "reason": {
-    "layer": "da {layer}",
+    "layer": "secondo {layer}",
     "library_type": "ciò che prevede questo tipo di libreria",
     "kind_missing": "Questo link non ha {kind, select, as_served {contenuti multimediali} video {video} audio {audio} picture {un'immagine} images {immagini} documents {file} subtitles {sottotitoli} transcript {audio} other {{kind}}}",
     "planner_pick": "scelta di Arroxy per questo contenuto",
@@ -998,7 +998,7 @@
         "codec": "Codec video",
         "frameRate": "Frequenza fotogrammi massima",
         "sound": "Qualità audio",
-        "aiUpscaled": "Immagini ingrandite con IA",
+        "aiUpscaled": "Immagini a risoluzione aumentata con IA",
         "channels": "Canali audio"
       },
       "convert": {
@@ -1729,7 +1729,7 @@
       "takesNoOmit": "{label}: non accetta né --omit né --include",
       "valueTwice": "{key}: indica il valore una sola volta, dopo la chiave o con --value",
       "setAndUnset": "{flag} riceve un valore e viene anche reimpostato: indica solo una delle due cose",
-      "unsetChoice": "{choice} è un'opzione, non uno dei tuoi valori predefiniti: per reimpostarla, esegui {command}",
+      "unsetChoice": "{choice} è un'opzione, non uno dei gruppi delle tue opzioni predefinite: per reimpostarla, esegui {command}",
       "notSet": "non impostato"
     },
     "core": {
@@ -2038,9 +2038,9 @@
       "stableVolume": "Volume stabile",
       "streamed": "in streaming",
       "wholeOnly": "scaricabile solo per intero",
-      "enhancedBitrate": "bitrate più alto",
+      "enhancedBitrate": "bitrate migliorato",
       "spatialAudio": "audio spaziale",
-      "aiUpscaled": "ingrandito con IA",
+      "aiUpscaled": "risoluzione aumentata con IA",
       "aboutSize": "circa {size}",
       "twinCopy": "(Copia con Volume stabile {twin}: solo --set)",
       "twinSuggested": "(suggerita la sua copia con Volume stabile)",

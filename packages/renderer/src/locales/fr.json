@@ -790,8 +790,8 @@
     "unknown": "Arroxy n'a pas pu déterminer les valeurs des options que vous n'avez pas définies : ce qu'elles affichent n'est peut-être plus à jour.",
     "askAgain": "Redemander",
     "automatic": "Automatique",
-    "unapplied": "Pas encore appliqué : {source}",
-    "from": "Vient de {name}",
+    "unapplied": "Pas encore appliqué · {source}",
+    "from": "Source : {name}",
     "builtInto": "Intégré à {name}",
     "overrides": "Remplace {source} : {value}",
     "overridesAutomatic": "Remplace Automatique",
@@ -1599,7 +1599,7 @@
     "desktopOnly": "La connexion à un site se fait dans Explorer, dans l'application de bureau.",
     "signedIn": "Connexion {when}, via {source}",
     "expired": "{site} a déconnecté Arroxy. Reconnectez-vous.",
-    "notSignedIn": "Aucune connexion",
+    "notSignedIn": "Non connecté",
     "clearing": "Suppression des cookies de {site} dans {sources}…",
     "signedOut": "Déconnexion de {site} effectuée",
     "useTitle": "Utiliser votre connexion",
@@ -2321,7 +2321,7 @@
       "any": "Impossible de faire cela sur ce fichier pour le moment."
     },
     "alsoLabel": "Également appliqué à la copie",
-    "from": "Vient de {layer}",
+    "from": "Source : {layer}",
     "turnOff": "Désactiver",
     "pass": {
       "cut": "Découpe un extrait",

@@ -329,7 +329,7 @@
     "save_answer": "Enregistrer",
     "tick": "Cocher",
     "untick": "Décocher",
-    "list_more": "Charger plus d'entrées",
+    "list_more": "En lister plus",
     "list_all": "Tout lister",
     "stop_listing": "Arrêter le chargement de la liste",
     "list_again": "Lister à nouveau",
@@ -602,7 +602,7 @@
     "remove_this": "Une fois votre version précédente d'Arroxy lancée, vous pouvez supprimer {folder}, où cette version d'Arroxy gardait ses propres paramètres ; vos téléchargements restent en place"
   },
   "reason": {
-    "layer": "provenant de {layer}",
+    "layer": "selon {layer}",
     "library_type": "ce que fournit ce type de bibliothèque",
     "kind_missing": "Ce lien ne contient pas {kind, select, as_served {de média} video {de vidéo} audio {d'audio} picture {d'image} images {d'images} documents {de fichiers} subtitles {de sous-titres} transcript {d'audio} other {de {kind}}}",
     "planner_pick": "Choix d'Arroxy pour cet élément",
@@ -698,7 +698,7 @@
   "rank_reason": {
     "not_demoted": "Pas un format que le site signale comme moins bon",
     "compatible": "Audio AAC, lisible avec le H.264 sur tous les appareils",
-    "not_ai_upscaled": "Non agrandi par IA",
+    "not_ai_upscaled": "Résolution non augmentée par IA",
     "sdr_avoiding_hdr": "SDR, car vos paramètres demandent d'éviter le HDR",
     "height_cap": "Hauteur égale ou inférieure à la limite",
     "height": "La plus grande hauteur d'image, ou la plus proche de la limite",
@@ -998,7 +998,7 @@
         "codec": "Codec vidéo",
         "frameRate": "Fréquence d'images maximale",
         "sound": "Qualité audio",
-        "aiUpscaled": "Images agrandies par IA",
+        "aiUpscaled": "Images à résolution augmentée par IA",
         "channels": "Canaux audio"
       },
       "convert": {
@@ -2038,9 +2038,9 @@
       "stableVolume": "Volume stable",
       "streamed": "fragmenté",
       "wholeOnly": "en entier uniquement",
-      "enhancedBitrate": "débit binaire accru",
+      "enhancedBitrate": "débit amélioré",
       "spatialAudio": "audio spatial",
-      "aiUpscaled": "agrandi par IA",
+      "aiUpscaled": "résolution augmentée par IA",
       "aboutSize": "environ {size}",
       "twinCopy": "(Copie en volume stable {twin} : --set uniquement)",
       "twinSuggested": "(sa copie en volume stable est suggérée)",

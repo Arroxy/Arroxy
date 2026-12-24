@@ -7126,7 +7126,7 @@
     },
     "kHz": {
       "text": "{n} kHz",
-      "note": "Detail of an audio format: sampling rate. {n} is a number such as 44.1 or 48. Keep the unit symbol kHz."
+      "note": "Detail of an audio format: sampling rate. {n} is a number such as 44.1 or 48. Use your language's own symbol for kilohertz, such as кГц in Russian and Ukrainian; elsewhere keep kHz."
     },
     "sound": {
       "languages": {

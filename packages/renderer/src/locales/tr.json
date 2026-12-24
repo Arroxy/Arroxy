@@ -211,7 +211,7 @@
     "languageHint": "Yalnızca Arroxy'nin kendi metinleri. Siteler kendi dillerinde kalır.",
     "whereTheyGo": "Kaydedilecekleri yer",
     "sorted": "Türe göre ayrı klasörlere",
-    "sortedHint": "Çoğu {general} klasörüne; müzik {music} klasörüne, görüntüler {pictures} klasörüne, kanallar, diziler ve filmler {channels} klasörüne",
+    "sortedHint": "Çoğu {general} klasörüne; müzik {music} klasörüne, görseller {pictures} klasörüne, kanallar, diziler ve filmler {channels} klasörüne",
     "placeName": {
       "downloads": "İndirilenler",
       "music": "Müzik",
@@ -790,8 +790,8 @@
     "unknown": "Arroxy, ayarlamadığınız seçeneklerin hangi değerleri alacağını belirleyemedi; bu yüzden gösterilenler güncel olmayabilir.",
     "askAgain": "Yeniden sor",
     "automatic": "Otomatik",
-    "unapplied": "Henüz uygulanmadı: {source}",
-    "from": "{name} profilinden",
+    "unapplied": "Henüz uygulanmadı · {source}",
+    "from": "Kaynak: {name}",
     "builtInto": "{name} profilinde yerleşik",
     "overrides": "{source} yerine geçer: {value}",
     "overridesAutomatic": "Otomatik yerine geçer",
@@ -853,7 +853,7 @@
     "manySet": "{count, plural, one {# profil daha kendi değerini belirler} other {# profil daha kendi değerini belirler}} (ör. {names})",
     "stays": {
       "type_defaults": "Burada ayarlı kalır: kitaplık türünüzün varsayılanları başka bir değer belirliyor",
-      "subtitles": "Bu değer burada da korunur: korunmazsa altyazılar açılır veya kapanır"
+      "subtitles": "Burada da ayarlı kalır: bu değer olmazsa altyazılar açılır veya kapanır"
     },
     "asked": {
       "hint": "Bu indirmenin sorusuna yanıtınız: İndir'i seçtiğinizde gönderilir. Diğer satırlar indirmeyi hemen değiştirir.",
@@ -1534,7 +1534,7 @@
     "converting": "Video dönüştürme",
     "encoders": {
       "tested": "{encoder}: {test}.",
-      "noCard": "Arroxy'nin dönüştürme yapabileceği bir grafik kartı bulunamadı, bu nedenle dönüştürmeyi işlemci yapar.",
+      "noCard": "Arroxy'nin dönüştürme yapabileceği bir ekran kartı bulunamadı, bu nedenle dönüştürmeyi işlemci yapar.",
       "quality": "Kodlayıcı başına dönüştürme kalitesi",
       "qualityHint": "“Dönüştürme kalitesi” ayarındaki her sözcüğün bu bilgisayarda ne anlama geldiği. Profiller bir sözcük seçer; bu sayılar burada kalır.",
       "speed": "Kodlayıcı başına dönüştürme hızı",
@@ -1860,7 +1860,7 @@
     "label": "Arroxy menüsü",
     "open": "Arroxy'yi aç",
     "downloadCopied": "Kopyalanan bağlantıyı indir",
-    "quit": "Arroxy'den çık"
+    "quit": "Arroxy'den Çık"
   },
   "switcher": {
     "label": "Profil: {profile}. Profili değiştir",

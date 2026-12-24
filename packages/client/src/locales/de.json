@@ -115,7 +115,7 @@
     "rework_not_made": "{output, select, media {Der Download wurde nicht neu erstellt} subtitles {Die Untertitel wurden nicht neu erstellt} thumbnail {Das Vorschaubild wurde nicht neu erstellt} description {Die Beschreibung wurde nicht neu erstellt} metadata {Die Infodatei wurde nicht neu erstellt} transcript {Das Transkript wurde nicht neu erstellt} list_files {Die eigenen Dateien der Liste wurden nicht neu erstellt} playlist {Die Playlist-Datei wurde nicht neu erstellt} other {{output}}}",
     "old_file_kept": "Die alte Datei bleibt unter {path}: Sie konnte nicht in den Papierkorb verschoben werden",
     "result_not_found": "Die Dateien des früheren Ergebnisses wurden nicht gefunden; Arroxy lädt sie erneut herunter",
-    "older_versions": "Profil oder Standardeinstellungen im Format einer älteren Version gelesen",
+    "older_versions": "Profil oder Standardwerte im Format einer älteren Version gelesen",
     "path_too_long": "{count, plural, one {# Aufgabe hat ihren alten Namen behalten, da er passt} other {# Aufgaben haben ihre alten Namen behalten, da sie passen}}",
     "name_shortened": "Der Name wurde gekürzt, damit er passt: {name}",
     "segments_missing": "Ungeschnitten geliefert: keine SponsorBlock-Segmente",
@@ -327,9 +327,9 @@
     "clear": "Leeren",
     "restore_paste": "Rückgängig machen",
     "save_answer": "Speichern",
-    "tick": "Häkchen setzen",
-    "untick": "Häkchen entfernen",
-    "list_more": "Weitere auflisten",
+    "tick": "Anhaken",
+    "untick": "Haken entfernen",
+    "list_more": "Mehr auflisten",
     "list_all": "Alle auflisten",
     "stop_listing": "Auflisten beenden",
     "list_again": "Erneut auflisten",
@@ -447,7 +447,7 @@
   },
   "action_on": {
     "add": {
-      "accept": "Downloaden"
+      "accept": "Herunterladen"
     },
     "task": {
       "remove": "Aus der Liste entfernen"
@@ -602,7 +602,7 @@
     "remove_this": "Sobald Ihr früheres Arroxy läuft, können Sie {folder} löschen, wo dieses Arroxy seine eigenen Einstellungen gespeichert hat; Ihre Downloads bleiben erhalten"
   },
   "reason": {
-    "layer": "aus {layer}",
+    "layer": "Quelle – {layer}",
     "library_type": "Standard dieses Bibliothekstyps",
     "kind_missing": "Dieser Link enthält {kind, select, as_served {keine Medien} video {kein Video} audio {kein Audio} picture {kein Bild} images {keine Bilder} documents {keine Dateien} subtitles {keine Untertitel} transcript {kein Audio} other {keine Inhalte vom Typ „{kind}“}}",
     "planner_pick": "Arroxys Wahl für dieses Element",
@@ -977,13 +977,13 @@
       "yours": "Eigene"
     },
     "LayerCode": {
-      "defaults": "Ihren Standardwerten",
-      "profile": "dem Profil",
-      "add": "diesem Download",
-      "task": "diesem Download",
-      "started": "den Startwerten dieses Downloads",
-      "list": "der Liste",
-      "type_defaults": "Ihren Standardwerten für diesen Bibliothekstyp"
+      "defaults": "Ihre Standardwerte",
+      "profile": "das Profil",
+      "add": "dieser Download",
+      "task": "dieser Download",
+      "started": "die Startwerte dieses Downloads",
+      "list": "die Liste",
+      "type_defaults": "Ihre Standardwerte für diesen Bibliothekstyp"
     },
     "ChoicesReach": {
       "task": "Nur dieser Download",
@@ -1729,7 +1729,7 @@
       "takesNoOmit": "{label}: akzeptiert weder --omit noch --include",
       "valueTwice": "{key}: Geben Sie den Wert nur einmal an, nach dem Schlüssel oder mit --value",
       "setAndUnset": "{flag} erhält einen Wert und wird zugleich zurückgesetzt: Geben Sie nur eines von beiden an",
-      "unsetChoice": "{choice} ist eine Option, keine Ihrer Standardeinstellungen: Um sie zurückzusetzen, führen Sie {command} aus",
+      "unsetChoice": "{choice} ist eine Option, kein Satz Ihrer Standardwerte: Um sie zurückzusetzen, führen Sie {command} aus",
       "notSet": "nicht festgelegt"
     },
     "core": {

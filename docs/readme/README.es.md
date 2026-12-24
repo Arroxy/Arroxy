@@ -278,7 +278,7 @@ Videos, música y más, de todos los sitios que figuran en las listas de [yt-dlp
 - Si una lista contiene otras, como las listas de reproducción de un canal o los álbumes de un artista, Arroxy también las recorre.
 - Elige cuántos elementos, cuáles y en qué orden; o márcalos tú y dales a algunos un perfil distinto.
 - Lo que ya tienes no se vuelve a descargar.
-- Las listas largas llegan por partes, con **Listar más** y **Listar todos**; Arroxy pregunta antes de iniciar una cantidad muy grande de descargas.
+- Las listas largas llegan por partes, con **Listar más** y **Listar todas**; Arroxy pregunta antes de iniciar una cantidad muy grande de descargas.
 
 </details>
 

@@ -192,7 +192,7 @@
     "only_dubbed_sound": "Każda ścieżka dźwiękowa jest dubbingiem AI lub audiodeskrypcją, więc wybrano pierwszą"
   },
   "hold": {
-    "slot": "Oczekiwanie na wolne miejsce dla {resource, select, network {pobierania} probe {sprawdzania} cpu {CPU} gpu {GPU} upload {wysyłania} other {{resource}}}",
+    "slot": "Oczekiwanie na wolny slot: {resource, select, network {pobieranie} probe {sprawdzanie} cpu {CPU} gpu {GPU} upload {wysyłanie} other {{resource}}}",
     "tool_setup": "Przygotowywanie",
     "tool_retry": "Przygotowanie nie powiodło się; wkrótce ponowna próba",
     "no_connection": "Oczekiwanie na połączenie z internetem",
@@ -602,7 +602,7 @@
     "remove_this": "Gdy wcześniejsza wersja Arroxy już działa, możesz usunąć {folder}, gdzie ta wersja przechowywała własne ustawienia; Twoje pobrane pliki zostaną"
   },
   "reason": {
-    "layer": "źródło: {layer}",
+    "layer": "źródło – {layer}",
     "library_type": "domyślne dla tego typu biblioteki",
     "kind_missing": "Ten link nie zawiera {kind, select, as_served {multimediów} video {filmu} audio {dźwięku} picture {obrazu} images {grafik} documents {plików} subtitles {napisów} transcript {dźwięku} other {{kind}}}",
     "planner_pick": "Wybór Arroxy dla tego elementu",
@@ -698,7 +698,7 @@
   "rank_reason": {
     "not_demoted": "Nie jest to format oznaczony przez witrynę jako gorszy",
     "compatible": "Dźwięk AAC, który działa z H.264 na każdym urządzeniu",
-    "not_ai_upscaled": "Niepowiększony przez AI",
+    "not_ai_upscaled": "Nieprzeskalowany przez AI",
     "sdr_avoiding_hdr": "SDR, bo HDR jest unikany",
     "height_cap": "Na limicie wysokości lub poniżej",
     "height": "Największa wysokość obrazu lub najbliższa limitowi",
@@ -998,7 +998,7 @@
         "codec": "Kodek wideo",
         "frameRate": "Najwyższa liczba klatek na sekundę",
         "sound": "Jakość dźwięku",
-        "aiUpscaled": "Obraz powiększony przez AI",
+        "aiUpscaled": "Obraz przeskalowany przez AI",
         "channels": "Kanały dźwięku"
       },
       "convert": {
@@ -1729,7 +1729,7 @@
       "takesNoOmit": "{label}: nie przyjmuje --omit ani --include",
       "valueTwice": "{key}: podaj wartość tylko raz, po kluczu albo jako --value",
       "setAndUnset": "Dla {flag} podano wartość i jednocześnie zażądano jej usunięcia: wybierz jedno z dwojga",
-      "unsetChoice": "{choice} to opcja, a nie jedne z Twoich ustawień domyślnych: aby usunąć jej wartość, uruchom {command}",
+      "unsetChoice": "{choice} to opcja, a nie jeden z zestawów Twoich ustawień domyślnych: aby usunąć jej wartość, uruchom {command}",
       "notSet": "nie ustawiono"
     },
     "core": {
@@ -2038,9 +2038,9 @@
       "stableVolume": "Stabilna głośność",
       "streamed": "strumieniowany",
       "wholeOnly": "tylko w całości",
-      "enhancedBitrate": "zwiększona szybkość transmisji",
+      "enhancedBitrate": "podwyższona szybkość transmisji",
       "spatialAudio": "dźwięk przestrzenny",
-      "aiUpscaled": "powiększony przez AI",
+      "aiUpscaled": "przeskalowany przez AI",
       "aboutSize": "około {size}",
       "twinCopy": "(kopia ze stabilną głośnością {twin}: tylko --set)",
       "twinSuggested": "(zalecana jest kopia ze stabilną głośnością)",

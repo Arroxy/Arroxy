@@ -603,7 +603,7 @@
   },
   "reason": {
     "layer": "uit {layer}",
-    "library_type": "wat dit type bibliotheek standaard heeft",
+    "library_type": "wat dit soort bibliotheek standaard heeft",
     "kind_missing": "Deze link bevat geen {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeeldingen} documents {bestanden} subtitles {ondertiteling} transcript {audio} other {{kind}}}",
     "planner_pick": "Arroxy's keuze voor dit item",
     "beside_source": "naast het bestand waaruit het is gemaakt",
@@ -983,7 +983,7 @@
       "task": "deze download",
       "started": "de keuzes bij de start van deze download",
       "list": "de lijst",
-      "type_defaults": "je standaardinstellingen voor dit bibliotheektype"
+      "type_defaults": "je standaardinstellingen voor dit soort bibliotheek"
     },
     "ChoicesReach": {
       "task": "Alleen deze download",
@@ -996,9 +996,9 @@
         "height": "Hoogste kwaliteit",
         "formats": "Formaten",
         "codec": "Videocodec",
-        "frameRate": "Hoogste framesnelheid",
+        "frameRate": "Hoogste framerate",
         "sound": "Audiokwaliteit",
-        "aiUpscaled": "Met AI vergrote beelden",
+        "aiUpscaled": "AI-opgeschaalde beelden",
         "channels": "Audiokanalen"
       },
       "convert": {
@@ -1608,7 +1608,7 @@
     "browser": "Browserprofiel",
     "slots": {
       "network": "Downloads tegelijk",
-      "probe": "Aantal links dat tegelijk wordt opgezocht",
+      "probe": "Links tegelijk opzoeken",
       "cpu": "Conversies tegelijk",
       "gpu": "Conversies tegelijk op de videokaart",
       "upload": "Torrents die tegelijk seeden",
@@ -2006,7 +2006,7 @@
       "builtIn": "ingebouwd in {profile}",
       "builtInOwn": "ingebouwd in het bijbehorende profiel",
       "automatic": "Automatisch",
-      "fromDefaults": "uit je standaardkeuzes",
+      "fromDefaults": "uit je standaardinstellingen",
       "fromProfile": "uit {profile}",
       "fromOwn": "uit het bijbehorende profiel",
       "suggested": "voorgesteld: {shown}",
@@ -2038,7 +2038,7 @@
       "stableVolume": "Stabiel volume",
       "streamed": "gestreamd",
       "wholeOnly": "alleen in zijn geheel",
-      "enhancedBitrate": "verbeterde bitrate",
+      "enhancedBitrate": "verhoogde bitrate",
       "spatialAudio": "ruimtelijke audio",
       "aiUpscaled": "AI-opgeschaald",
       "aboutSize": "ongeveer {size}",

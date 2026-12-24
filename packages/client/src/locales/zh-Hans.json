@@ -698,7 +698,7 @@
   "rank_reason": {
     "not_demoted": "不是网站标记为较差的格式",
     "compatible": "AAC 音频，与 H.264 搭配可在所有设备上播放",
-    "not_ai_upscaled": "未经 AI 提升分辨率",
+    "not_ai_upscaled": "未经 AI 放大",
     "sdr_avoiding_hdr": "SDR，因已设为避开 HDR",
     "height_cap": "不超过高度限制",
     "height": "画面高度最大，或最接近高度限制",
@@ -1427,7 +1427,7 @@
       "quality": {
         "auto": "看起来与下载的文件相同",
         "higher": "更高：文件更大",
-        "smaller": "文件更小：画面质量明显下降"
+        "smaller": "文件更小：能看出一些画质损失"
       },
       "speed": {
         "auto": "均衡",
@@ -1569,8 +1569,8 @@
     "delivering": "正在移至目标文件夹",
     "seeding": "正在与他人分享",
     "segments": "正在查找赞助片段",
-    "lookingUp": "正在解析链接",
-    "lookedUp": "已解析，可以下载",
+    "lookingUp": "正在查询链接",
+    "lookedUp": "已查询，可以下载",
     "lookedUpLive": "正在直播：立即观看",
     "ask": {
       "entries": "选择要下载的项目",
@@ -1595,7 +1595,7 @@
     }
   },
   "setting": {
-    "load_limit": "每次解析的列表项目数",
+    "load_limit": "每次查询的列表项目数",
     "load_limitHint": "每次提问显示多少个播放列表视频，或遍历列表时每一步处理多少个。",
     "speed_limit": "速度限制",
     "speed_limitHint": "每个下载的限制为总限制除以“同时下载数”。",
@@ -1608,7 +1608,7 @@
     "browser": "浏览器配置文件",
     "slots": {
       "network": "同时下载数",
-      "probe": "同时解析的链接数",
+      "probe": "同时查询的链接数",
       "cpu": "同时转换数",
       "gpu": "显卡同时转换数",
       "upload": "同时做种的种子数",
@@ -2038,7 +2038,7 @@
       "stableVolume": "稳定音量",
       "streamed": "分段流式传输",
       "wholeOnly": "仅可完整下载",
-      "enhancedBitrate": "比特率高于常规",
+      "enhancedBitrate": "增强比特率",
       "spatialAudio": "空间音频",
       "aiUpscaled": "AI 放大",
       "aboutSize": "约 {size}",
