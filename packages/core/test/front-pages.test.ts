@@ -44,6 +44,7 @@ const harness = (
     // The most records each read was asked for.
     const limits: Array<number | undefined> = [];
     const front = makeFront({
+      unfit: undefined,
       // No task of any row's item is on its way, and the library has none.
       tasks: { select: () => Effect.succeed({ rows: [] }) } as unknown as Tasks,
       settings: {

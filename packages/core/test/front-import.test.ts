@@ -85,6 +85,7 @@ const harness = (state: {
     const took: Array<string> = [];
     const told = (what: string) => Effect.sync(() => void took.push(what));
     const front = makeFront({
+      unfit: undefined,
       tasks: {
         recheckVersions: told("tasks"),
         // An empty queue.

@@ -76,6 +76,7 @@ const harness = (opts: {
     );
     const feeds: Array<readonly [ReadonlyArray<Channel>, Refresh]> = [];
     const front = makeFront({
+      unfit: undefined,
       tasks: {
         entries: {
           follow: library.follow,

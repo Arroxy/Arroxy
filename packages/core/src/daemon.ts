@@ -862,7 +862,17 @@ export const runDaemon = (
         Effect.andThen(host.routeChanged, tasks.routeChanged),
         Effect.suspend(() => sites!.routeChanged),
       );
+      // What reads left out, each once while it stands: a watch meets the
+      // same part again at every change of its record.
+      const leftOut = new Set<string>();
       const front = makeFront({
+        unfit: (left) => {
+          const key = JSON.stringify(left);
+          if (leftOut.has(key)) return;
+          if (leftOut.size >= 1000) leftOut.clear();
+          leftOut.add(key);
+          Effect.runSync(log("left_out", left));
+        },
         tasks,
         settings,
         signIns,

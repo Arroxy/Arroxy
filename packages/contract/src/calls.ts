@@ -503,7 +503,8 @@ export const WatchEvent = oneOf([
   tagged("reset", { cursor: Cursor }),
   tagged("record", { cursor: Cursor, view: View, record: AnyRecord }),
   tagged("projected", { cursor: Cursor, record: Projected }),
-  // Removed, or no longer in the set.  After a resume it may name a record
+  // Removed, no longer in the set, or one the core can't send (ARCHITECTURE.md,
+  // Contract and handshake, "One record the contract refuses").  After a resume it may name a record
   // the client doesn't hold, since the core can't tell which records the
   // client was sent before the cursor; the client ignores it.
   tagged("left", { cursor: Cursor, ref: CoreRef }),

@@ -351,6 +351,20 @@ export const decodeStrict = <D extends Def>(
   );
 };
 
+// The paths to take out of a value the core sends so that the strict codec
+// takes it: each part it refuses, and for a required one that is missing, what
+// requires it.  None when it takes the value.
+export const refusedAt = (def: Def, value: unknown): ReadonlyArray<Path> => {
+  const r = SchemaParser.encodeUnknownResult(
+    def.strict as unknown as Schema.ConstraintEncoder<unknown>,
+    { errors: "all", reportInput: true },
+  )(value);
+  if (Result.isSuccess(r)) return [];
+  const ps: Array<Problem> = [];
+  problemsOf(r.failure, [], ps);
+  return dedupe(ps).map((p) => (p.code === "missing" ? p.path.slice(0, -1) : p.path) as Path);
+};
+
 // What the front runs on every request before any handler.
 export const decodeRequest = (method: string, json: unknown) =>
   method in methods

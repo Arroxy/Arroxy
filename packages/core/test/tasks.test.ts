@@ -42,6 +42,7 @@ import {
 } from "../src/host.ts";
 import type { FoundTool } from "../src/found-tools.ts";
 import type { InstallCommand } from "../src/install-commands.ts";
+import type { LeftOut, Unfit } from "../src/fitted.ts";
 import { makeFront } from "../src/front.ts";
 import { type Change, isBehind, KEEP, makeHub } from "../src/hub.ts";
 import { dataFolderFiles, type FileStat, fileOps, makeFiles, Offline } from "../src/files.ts";
@@ -1167,6 +1168,9 @@ const setup = Effect.gen(function* () {
   };
   let tasks: Tasks;
   let front: ReturnType<typeof makeFront>;
+  // Told what an answer left out, as in the daemon; a test that sets none
+  // meets such an answer as a failure.
+  let unfit: Unfit | undefined;
   // How far Host says a hold has come, by its code; the tools a person set
   // up again.
   const holdProgress = new Map<string, Progress>();
@@ -1245,6 +1249,9 @@ const setup = Effect.gen(function* () {
     if (remover !== undefined) yield* Fiber.interrupt(remover);
     remover = yield* Effect.forkScoped(t.removeFinished);
     front = makeFront({
+      get unfit() {
+        return unfit;
+      },
       // Counted: a set watch works out its actions from the set's counts.
       tasks: {
         ...t,
@@ -1637,6 +1644,7 @@ const setup = Effect.gen(function* () {
       return [...got].map((e) => ("change" in e ? `${e.change.type}:${e.change.key}` : e._tag));
     }).pipe(Effect.scoped);
   return {
+    leavesOut: (f: Unfit) => void (unfit = f),
     thumbnails,
     pages,
     frontReads,
@@ -4545,6 +4553,53 @@ const liveCursor = (h: Effect.Success<typeof setup>, of: Obj) =>
 // What the hub logged after the cursor.
 const loggedSince = (h: Effect.Success<typeof setup>, cursor: string) =>
   h.changesSince(Number(cursor.split(":")[1]));
+
+// Bug: one download the contract refused ended every read of the list, so
+// the window never started again.
+it.effect(
+  "a page and a watch of the downloads send one whose site gave a date no calendar has without that date, leave out one whose want no contract names, send the rest whole, and each tells what it left out",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id: dated } = yield* h.add({ choices: { "*": "ask" } });
+      const one = { id: "1", carries: ["picture", "sound"] };
+      yield* h.probe(video([one], { catalog: { title: "Dated", date: "2019-00-00" } }));
+      const told: Array<LeftOut> = [];
+      h.leavesOut((left) => void told.push(left));
+      yield* eventsUntil(
+        yield* h.watch({ of: { _tag: "task", id: dated } }),
+        (e) => e["record"]?.["state"]["question"]?.["offer"] !== undefined,
+      );
+      const { id: odd } = yield* h.add({ inputs: [{ _tag: "link", url: "https://fake.test/2" }] });
+      const { id: good } = yield* h.add({ inputs: [{ _tag: "link", url: "https://fake.test/3" }] });
+      // As a newer core may have stored.
+      yield* h.sql`UPDATE tasks_tasks SET want = 'sideways', want_at = 1, want_client = 'cli' WHERE id = ${odd}`;
+      const of = { _tag: "task", where: {} };
+      const leftOut = [
+        { type: "task", id: dated, part: "state.question.offer.catalog.date" },
+        { type: "task", id: odd, whole: ["want"] },
+      ];
+      const sent = (records: ReadonlyArray<Rec>) =>
+        new Map(
+          records.map((r) => [r["ref"]["id"], r["state"]["question"]?.["offer"]?.["catalog"]]),
+        );
+      const whole = new Map([
+        [dated, { title: "Dated" }],
+        [good, undefined],
+      ]);
+
+      told.length = 0;
+      expect(sent((yield* h.call("find", { of }))["records"])).toEqual(whole);
+      expect(new Set(told)).toEqual(new Set(leftOut));
+      told.length = 0;
+      const next = yield* h.watch({ of });
+      const seen: Array<Rec> = [];
+      while (seen.at(-1)?.["_tag"] !== "live") seen.push(yield* next);
+      const records = seen.filter((e) => e["_tag"] === "record").map((e) => e["record"] as Rec);
+      expect(sent(records)).toEqual(whole);
+      expect(new Set(told)).toEqual(new Set(leftOut));
+    }),
+);
 
 // A settings write moves which tasks read an older version, which the
 // recheck after it logs; and which sign-ins a source gives, which the look

@@ -1140,6 +1140,13 @@ A few rules describe features designed but not built yet, such as subscriptions,
   each shown list question's own Accept's size, one per item, and unknown for a list still listing its first page or a link not probed yet that names no item;
   its yes stands in for the one each covered list's Accept needs once it opens, up to the size it counted for that task, so a link counted as one video that turns out a list past 1,000, or a list that grew past what it showed, waits for the person's own answer in Needs you, asking again with the new size.
   Why: Download on a 5,000-video channel is one click, every client agrees on when it asks, only the core knows how big the list is, and a yes holds only for what the person saw, since a list can grow between the click and its Accept.
+- **One record the contract refuses stops no other.** What the core sends must fit the contract, and a value that doesn't is the core's bug; but a site's odd number, or one another version stored, can carry one to a person's lists.
+  So `get`, `find` and `watch` leave out what only describes a record where the contract refuses it, in the smallest part, such as one format's size, which then reads as not known (`fitted.ts` lists those places).
+  A record refused anywhere else is left out whole, though the set's counts still hold it: its refs, actions, choices and questions say what a client may do, and one cut short could name every record there is.
+  The daemon's log says what was left out, as `left_out`, with no ref that says what a person looked at.
+  The other calls' answers say what a write did or would do, so they leave whole or fail, and a test's core leaves nothing out unless the test asks, so a bug fails there.
+  Why: one such number kept the window from starting and every command from listing or removing the download that held it.
+  Ruled out: checking only where a site's answer comes in, which misses what is already stored, and a record that says it can't be read, which every client would have to show.
 - **`watch` is `find` kept live,** resuming from an opaque cursor.
   A cursor from another start of the daemon, or older than its oldest event, gets a reset, then a snapshot of the matching records, never the rest of the history or the library.
   A watch of tasks, whatever its filters, snapshots the matching tasks outside Done and those that ended at or after the time its cursor carries, none of Done's on a watch with no cursor, so a failure, which waits in Needs you or with its paste, always comes;

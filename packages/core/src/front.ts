@@ -133,6 +133,7 @@ import {
 } from "./tasks.ts";
 import { holdView } from "./hold-view.ts";
 import type { Channel, Feed, Refresh } from "./feed.ts";
+import { fitted, type Unfit } from "./fitted.ts";
 import { type Micros, now, rfc3339 } from "./time.ts";
 import type { Call } from "./uses.ts";
 import { type CrashReport, makeCrashes } from "./crashes.ts";
@@ -421,6 +422,9 @@ export const makeFront = (deps: {
   // client: a release build's core turns `offInRelease` off; none when
   // absent.
   readonly off?: ReadonlyArray<Area>;
+  // Told what a read left out of a record the contract refuses (`fitted`);
+  // undefined, such a read fails whole, so a test meets the core's bug.
+  readonly unfit: Unfit | undefined;
   // What a link is, as the site rules read it: which key and list a follow
   // may name.
   readonly recognize: SiteRules["recognize"];
@@ -573,6 +577,16 @@ export const makeFront = (deps: {
   // What the off areas own, which the core refuses in a call and leaves
   // out of every answer (areas.ts).
   const offParts = partsOff(deps.off ?? []);
+  // The answer of a read: one record the contract refuses fails no other
+  // (ARCHITECTURE.md, Contract and handshake).  A report of a write, or of
+  // what one would do, leaves whole or fails (`encode`).
+  const readAnswer = (def: Def, answer: Obj) =>
+    encode(def, answer).pipe(
+      Effect.catchDefect((e) => {
+        const fit = deps.unfit === undefined ? undefined : fitted(answer, deps.unfit);
+        return fit === undefined ? Effect.die(e) : encode(def, fit);
+      }),
+    );
   const servedChoices = Object.keys(choiceMessages).filter((k) => !offParts.choices.has(k));
   const { tasks, settings, hub, startId } = deps;
   const votes =
@@ -4947,7 +4961,7 @@ export const makeFront = (deps: {
                 ? Effect.succeed(read)
                 : recordViewed(ref, session),
             (got) =>
-              encode(
+              readAnswer(
                 WatchEvent,
                 got === undefined
                   ? { _tag: "left", cursor: cursor(seq), ref }
@@ -5105,11 +5119,11 @@ export const makeFront = (deps: {
           const record = yield* get(p["ref"] as Obj, session);
           const fields = p["fields"] as ReadonlyArray<string> | undefined;
           return fields === undefined || record["_tag"] === "absent"
-            ? yield* encode(AnyRecord, record)
+            ? yield* readAnswer(AnyRecord, record)
             : yield* encode(GotProjected, { _tag: "projected", ...projectionOf(record, fields) });
         }
         case "find":
-          return yield* encode(FindPage, yield* find(p, session));
+          return yield* readAnswer(FindPage, yield* find(p, session));
         case "edit":
           return yield* encode(WriteReport, yield* write(p, session, false));
         case "remove":

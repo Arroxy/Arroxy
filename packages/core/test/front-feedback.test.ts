@@ -106,6 +106,7 @@ const harness = (opts: { feedback?: boolean; languages?: ReadonlyArray<string> }
         }),
     };
     const front = makeFront({
+      unfit: undefined,
       tasks: {
         // A queue write that dies, for a batch that fails after its vote.
         writeGroupWant: () =>
