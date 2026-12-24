@@ -4,7 +4,7 @@
   "language": "client:value.DevicePref.language",
   "command line": "renderer:settings.cli",
   "connection": "renderer:settings.connection",
-  "file name": "client:value.ChoiceKey.names.item",
+  "file name": "client:value.ChoiceKey.fileName",
   "details": "renderer:details.label",
   "icon": "renderer:profiles.icon.change"
 }
