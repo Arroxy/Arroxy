@@ -9951,6 +9951,37 @@ it.effect(
     }),
 );
 
+// Each file lies where another of them was recorded, so each result alone
+// would leave the one at its place, and no record would name it any more.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each(["as a set", "each by its id"] as const)(
+  "downloads whose files were given each other's names, removed together %s, leave none of them",
+  (by) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const ids = ["one", "two", "three"];
+      for (const id of ids) {
+        const t = yield* h.add({ choices: { folder, "embed.cover": false } });
+        yield* h.probe(rich(), "fake", id);
+        yield* h.fetched(yield* Queue.take(h.fetches));
+        yield* h.until(t.id, (r) => r["state"]["_tag"] === "done");
+      }
+      const nth = (n: number) => path.join(folder, `One [${ids[n % ids.length]}].mp4`);
+      for (const i of ids.keys()) fs.renameSync(nth(i), `${nth(i)}.aside`);
+      for (const i of ids.keys()) fs.renameSync(`${nth(i)}.aside`, nth(i + 1));
+      const all = (yield* h.call("find", { of: { _tag: "result", where: {} } }))[
+        "records"
+      ] as ReadonlyArray<Rec>;
+      const refs = by === "as a set" ? [{ _tag: "result", where: {} }] : all.map((r) => r["ref"]);
+      const report = yield* h.call("remove", { batch: refs.map((ref) => ({ ref })) });
+      expect(report["results"]).toEqual(
+        refs.map(() => expect.objectContaining({ outcome: "removed", skipped: [] })),
+      );
+      expect(fs.readdirSync(folder).filter((f) => f.endsWith(".mp4"))).toEqual([]);
+    }),
+);
+
 it.effect(
   "a finished post's record says how many images its result holds from two up, leaving out the file attached to it, which as served also takes",
   () =>

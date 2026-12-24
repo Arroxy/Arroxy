@@ -2930,3 +2930,33 @@ it.effect(
       expect(contentOf(other.files[0]!.path)).toBe(big("two"));
     }),
 );
+
+// Bug: with another file at its owner's place, a renamed file was taken for
+// a hard link, so removing the download whose name it had got trashed it.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["renumbered", [2, 3, 4], false],
+  ["renumbered and checked since", [2, 3, 4], true],
+  ["given each other's names", [1, 3, 2], false],
+  ["given each other's names and checked since", [1, 3, 2], true],
+] as const)(
+  "removing a result whose name another's file took leaves that file, the files %s",
+  ([, to, checked]) =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      const nth = (n: number) => path.join(s.folder, `0${n}.mp4`);
+      const contents = ["a", "bb", "ccc"].map(big);
+      const made: Array<string> = [];
+      for (const [i, content] of contents.entries()) {
+        const id = `n${i + 1}`;
+        const item = { site: "fixture", id, link: `https://fixture.test/${id}` };
+        yield* s.library.begin(s.making(`t${i + 1}`, { item }), 1);
+        made.push((yield* s.deliver(`t${i + 1}`, `0${i + 1}`, content)).result);
+      }
+      for (const i of contents.keys()) fs.renameSync(nth(i + 1), `${nth(i + 1)}.aside`);
+      for (const [i, n] of to.entries()) fs.renameSync(`${nth(i + 1)}.aside`, nth(n));
+      if (checked) yield* s.library.check(made);
+      expect(yield* removed(s, made[2]!)).toBe("removed");
+      expect(to.map((n) => contentOf(nth(n)))).toEqual(contents);
+    }),
+);

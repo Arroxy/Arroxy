@@ -3376,6 +3376,8 @@ export const makeFront = (deps: {
     x: Extract<Planned, { _tag: "resultRemove" }>,
     dryRun: boolean,
     at: Micros,
+    // Gains each result the check passed, and is read as `trash` runs.
+    together: Set<string>,
   ) =>
     Effect.gen(function* () {
       const one = typeof x.target === "string";
@@ -3393,8 +3395,8 @@ export const makeFront = (deps: {
           for (const { id, revision: seen } of each) {
             // A client that goes, as on Ctrl-C, stops `trash` between two
             // results, never within one: on a drive with no trash each goes
-            // for good, and one not reached just stays.
-            const removal = deps.results.removeResult(id, seen, dry, at);
+            // for good, and one not reached stays.
+            const removal = deps.results.removeResult(id, seen, dry, at, together);
             const r = yield* dry ? removal : whole(removal);
             // A `where` names each result it took by its id.
             const named = one ? x.item.ref : { _tag: "result", id };
@@ -3402,8 +3404,11 @@ export const makeFront = (deps: {
               skipped.push(skipEntry("not_found", {}, undefined, 1, named));
             else revision = r.revision;
             if (r._tag === "removed") passed.push({ id, revision: r.revision });
-            if (r._tag === "changed_since")
+            if (r._tag === "changed_since") {
+              // It stays after all, so its file is not one of those that go.
+              if (!dry) together.delete(id);
               skipped.push(skipEntry("changed_since", {}, undefined, 1, named));
+            }
             if (r._tag === "refused")
               for (const f of r.files)
                 skipped.push(
@@ -3433,6 +3438,7 @@ export const makeFront = (deps: {
         ids.map((id) => ({ id, revision: seen })),
         true,
       );
+      for (const { id } of checked.passed) together.add(id);
       const report = removalReport(checked.passed.length, checked.skipped, checked.revision);
       if (dryRun || checked.passed.length === 0) return { report };
       const trash = Effect.map(removeEach(checked.passed, false), (done) =>
@@ -3496,6 +3502,9 @@ export const makeFront = (deps: {
       // A layer's new version written by an atomic edit: Tasks' recheck
       // waits until the edit lets its task locks go.
       let recheckAfter = false;
+      // The results whose removal its check passed, all of the call's: known
+      // whole before the first is trashed.
+      const removedTogether = new Set<string>();
       if (p["managedBy"] !== undefined)
         return yield* refuse(notBuilt(["managedBy"], "configuration as code"));
       // A call that must not delete is refused whole before anything is
@@ -4129,7 +4138,7 @@ export const makeFront = (deps: {
             continue;
           }
           if (x._tag === "resultRemove") {
-            const r = yield* resultRemoval(x, dryRun, at);
+            const r = yield* resultRemoval(x, dryRun, at, removedTogether);
             if (r.trash !== undefined) after.push({ n: results.length, run: r.trash });
             results.push(r.report);
             continue;

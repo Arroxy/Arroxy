@@ -1,0 +1,1 @@
+Removing a download no longer puts another download's file in the trash when you had renumbered your files or swapped their names.

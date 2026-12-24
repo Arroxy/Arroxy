@@ -2944,12 +2944,16 @@ export const makeLibrary = (
   // (`check`).  `others`: a delivery is placing one there; or another live
   // result records the place too, and the file has the size and time it
   // recorded, or not those `id` did; or the file isn't as `id` recorded it,
-  // and its ID is one another result recorded at a place now empty, edited
-  // since or not.  `unread`: one another may own that can't
-  // be read now.
-  const othersFiles = (id: string) =>
+  // but has the size and time another result recorded, or the ID, edited
+  // since or not, and that result's own place holds it no more, as after
+  // files were renumbered.  Size and time tell alone, since a check writes
+  // the ID of whatever file took a result's name.  `unread`: one another
+  // may own that can't be read now.  `together`: the results being removed
+  // with it, whose files are no reason to leave one.
+  const othersFiles = (id: string, together: ReadonlySet<string>) =>
     Effect.gen(function* () {
       interface Row {
+        readonly result: string;
         readonly path: string;
         readonly volume: string;
         readonly size: number;
@@ -2957,7 +2961,7 @@ export const makeLibrary = (
         readonly file_id: string | null;
         readonly seen: number | null;
       }
-      const cols = sql.literal("f.path, f.volume, f.size, f.mtime, f.file_id, f.seen");
+      const cols = sql.literal("f.result, f.path, f.volume, f.size, f.mtime, f.file_id, f.seen");
       const own = yield* sql<Row>`SELECT ${cols} FROM library_files f WHERE f.result = ${id}`;
       // Read before the records: a delivery's files go from one to the other
       // in one transaction, so one of the two reads finds them.
@@ -2970,6 +2974,9 @@ export const makeLibrary = (
       type Claim = Pick<Row, "volume" | "path"> & { readonly row?: Row };
       const byPlace = new Map<string, Array<Claim>>();
       const byIno = new Map<string, Array<Row>>();
+      const byStamp = new Map<string, Array<Row>>();
+      const stampKey = (volume: string, r: Pick<Row, "size" | "mtime">) =>
+        `${volume}\0${r.size}\0${r.mtime}`;
       const add = <K, V>(to: Map<K, Array<V>>, key: K, v: V) => {
         const there = to.get(key);
         if (there === undefined) to.set(key, [v]);
@@ -2977,7 +2984,9 @@ export const makeLibrary = (
       };
       for (const p of placing) add(byPlace, pathKey(p.volume, p.path), p);
       for (const row of recorded) {
+        if (together.has(row.result)) continue;
         add(byPlace, pathKey(row.volume, row.path), { volume: row.volume, path: row.path, row });
+        add(byStamp, stampKey(row.volume, row), row);
         if (row.file_id !== null) add(byIno, inoKey(row.volume, inoOf(row.file_id)), row);
       }
       const out = new Map<string, "others" | "unread">();
@@ -3004,22 +3013,29 @@ export const makeLibrary = (
           if (c.row === undefined || asRecorded(c.row) || !asRecorded(f)) out.set(file, "others");
         }
         if (asRecorded(f) || out.has(file)) continue;
-        const sameIds = byIno.get(inoKey(f.volume, inoOf(st.id))) ?? [];
-        if (sameIds.length === 0) continue;
+        const alike = new Set([
+          ...(byStamp.get(stampKey(f.volume, st)) ?? []),
+          ...(byIno.get(inoKey(f.volume, inoOf(st.id))) ?? []),
+        ]);
+        if (alike.size === 0) continue;
         // A drive with no file IDs gives its folders that one too: there only
         // the size and time tell.
         const folder = yield* Effect.orElseSucceed(disk.stat(path.dirname(file)), () => undefined);
         const idTells = folder !== undefined && inoOf(folder.id) !== inoOf(st.id);
-        for (const o of sameIds) {
+        for (const o of alike) {
           // A file made after the other was last seen only got its ID.
           const reused = st.birth !== undefined && o.seen !== null && st.birth * 1000 > o.seen;
           if (!asRecorded(o) && (!idTells || reused)) continue;
-          // With a file still at its own place, this is a hard link to it.
           const its = yield* Effect.orElseSucceed(
             disk.stat(path.join(mount, o.path)),
             () => undefined,
           );
-          if (its === undefined) out.set(file, "others");
+          // Still at its own place too, this is a hard link to it.
+          if (its?.id === st.id && its.size === st.size && its.mtime === st.mtime) continue;
+          // Its own file is at its place, so the ID on record is one a check
+          // wrote while another file lay there.
+          if (!asRecorded(o) && its?.size === o.size && its.mtime === o.mtime) continue;
+          out.set(file, "others");
         }
       }
       return out;
@@ -7071,7 +7087,8 @@ export const makeLibrary = (
     // none of them; and keeps its record as deleted once every file is gone,
     // a file not found counting as gone, so "ever had" still sees it.  While
     // any file's volume isn't mounted it touches nothing; a file that is
-    // or may be another result's by now (`othersFiles`) stays, unsaid, but
+    // or may be another result's by now (`othersFiles`), one of `together`
+    // apart, the results the same call removes, stays, unsaid, but
     // named, as the trash's refusals are, when it can't be read; a file the trash
     // refuses, or whose volume goes away meanwhile, stays where it is, the
     // others already in the trash, so removing again finishes, once the user
@@ -7091,6 +7108,7 @@ export const makeLibrary = (
       revision: string | undefined,
       dryRun: boolean,
       at: Micros,
+      together: ReadonlySet<string> = new Set(),
     ): Effect.Effect<RemovedResult, unknown> => {
       const verdict = (revision: string | undefined) =>
         Effect.gen(function* () {
@@ -7132,7 +7150,7 @@ export const makeLibrary = (
               left.push({ path: f.path, why: there === "offline" ? "offline" : "refused" });
           });
         const bare: Array<ResultFileView> = [];
-        const others = yield* othersFiles(id);
+        const others = yield* othersFiles(id, together);
         for (const f of v.files) {
           if (f.state !== "present") continue;
           const whose = others.get(f.path);
