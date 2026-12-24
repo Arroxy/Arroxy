@@ -428,6 +428,20 @@ const addDubbed = (data: string, choices: Readonly<Record<string, unknown>>) =>
     ),
   );
 
+// Bug: the editor stopped, taking the pane with it, as its Subtitles row worded the tracks as
+// languages.
+test("a download with exact subtitle tracks picked opens its choices to change, its Subtitles row saying that tracks are picked", async () => {
+  const { page, scenario } = await journey(browser, "fresh");
+  // A track the site doesn't have, so the download stays in Downloads, failed.
+  await addDubbed(scenario.data, { kind: "subtitles", "subtitles.tracks": ["subtitle:nl"] });
+  const details = await openDetails(page);
+  await details.getByRole("tab", { name: "Choices" }).click();
+  await details.getByRole("button", { name: "Change for this download…" }).click();
+  await expect(rowOf(details, "Subtitles").locator("[data-control]")).toHaveText(
+    /^The tracks picked/,
+  );
+});
+
 test("a download's Choices name its exact subtitle tracks by language and who made them, where the language rule's row was", async () => {
   const { page, scenario } = await journey(browser, "fresh");
   await addDubbed(scenario.data, {

@@ -295,7 +295,8 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
     text: v === "ask" ? valueText(x, d.key, "ask") : wordsOf(d.key, v),
     hint:
       makesText(x, d.key, v) ??
-      (v === "ask" ? undefined : buttonWords(x, d.key, v).hint || undefined),
+      // The catalog has no hint for either, and `exactTracks` is no value `valueText` can word.
+      (v === "ask" || v === exactTracks ? undefined : buttonWords(x, d.key, v).hint || undefined),
     suggested: suggested !== undefined && same(v, suggested),
   });
   const optionsOf = (
