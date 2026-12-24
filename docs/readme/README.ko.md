@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 4bed34ee94be3df13a6e262a3beaac33e41f56b9. -->
+<!-- Translated from README.md at ee927de28653e6078708b16e8c3bf0fbe24e88e0. -->
 
 <div align="center">
 
@@ -189,7 +189,7 @@ Arroxy 덕분에 시간을 아꼈다면 ⭐를 눌러 주세요. 다른 사람�
   </p>
 
 - **`arroxy` 명령줄**: [사용 방법](#use)을 참고하세요.
-- **MCP로 연결하는 AI 에이전트**: **에이전트**에서 Claude, Codex, VS Code, LM Studio 등을 연결한 다음, 다운로드를 시작하거나 진행 상황을 지켜보거나 문제를 해결해 달라고 부탁하세요. [AI 에이전트에게 부탁하기](#agent)를 참고하세요.
+- **MCP로 연결하는 AI 에이전트**: 한 줄로, 또는 **에이전트**에서 Claude, Codex, VS Code, LM Studio 등을 연결한 다음, 다운로드를 시작하거나 진행 상황을 지켜보거나 문제를 해결해 달라고 부탁하세요. [AI 에이전트에게 부탁하기](#agent)를 참고하세요.
 - **Arroxy 0.7을 쓰고 계셨나요?** 설정, 프로필, 다운로드, ‘탐색’의 로그인 중 무엇을 가져올지 골라 옮길 수 있습니다. 끝나지 않은 다운로드는 일시 중지된 채로 기다리며, 일부 사이트는 다시 로그인해야 합니다. 이전 데이터는 읽기만 하고 바꾸지 않으며, 이전 버전으로 돌아가는 방법도 알려 줍니다.
 
 </details>
@@ -484,10 +484,16 @@ Linux 빌드는 x64 전용이므로 Raspberry Pi 같은 ARM 컴퓨터에서는 �
 
 ## <a id="agent"></a>🤖 AI 에이전트에게 부탁하기
 
-에이전트는 Windows, macOS, Linux에서 Arroxy를 사용할 수 있습니다. 연결하려면 Arroxy에서 **에이전트**를 여세요:
+에이전트는 Windows, macOS, Linux에서 Arroxy를 사용할 수 있습니다.
 
-- **Claude Desktop**(Windows, macOS), **VS Code**, **LM Studio**, **Grok Build**, **Kiro**: 해당 앱의 버튼을 클릭하세요. 앱이 열리고, Arroxy를 추가하기 전에 먼저 확인을 요청합니다.
-- **Claude Code**, **Codex** 등 코딩 에이전트: **프롬프트 복사**를 클릭하고 에이전트에 붙여 넣으세요. 에이전트가 알아서 Arroxy를 추가합니다. 그런 다음 에이전트를 다시 시작하세요.
+- **Claude Code**, **Codex** 등 코딩 에이전트: 다음 한 줄을 에이전트에 붙여 넣으세요. 에이전트가 알아서 Arroxy를 추가하고 에이전트를 다시 시작해야 하는지 알려 주거나, 먼저 Arroxy를 설치 또는 업데이트해 달라고 요청합니다.
+
+  ```text
+  Arroxy에 연결하세요. `arroxy agents prompt` 명령을 실행하고 출력되는 내용을 따르세요. 명령을 찾을 수 없으면 `~/.local/bin/arroxy agents prompt` 명령을 실행해 보세요. 둘 다 되지 않으면 arroxy.com에서 Arroxy를 설치하거나 업데이트하고 한 번 연 다음 에이전트를 다시 시작하라고 저에게 알려 주세요.
+  ```
+
+  Flatpak이나 직접 다운로드한 AppImage는 `arroxy` 명령을 추가하지 않으므로, 대신 Arroxy의 **에이전트**에서 **프롬프트 복사**를 클릭하고 그 내용을 붙여 넣으세요.
+- **Claude Desktop**(Windows, macOS), **VS Code**, **LM Studio**, **Grok Build**, **Kiro**: Arroxy에서 **에이전트**를 열고 해당 앱의 버튼을 클릭하세요. 앱이 열리고, Arroxy를 추가하기 전에 먼저 확인을 요청합니다.
 
 <p>
 <img src="ko/agents-dark.webp" alt="‘에이전트’ 화면. Claude Desktop, Grok Build, VS Code, LM Studio, Kiro 버튼이 하나씩 있고, Claude Code나 Codex 같은 코딩 에이전트를 위한 ‘프롬프트 복사’가 있다">

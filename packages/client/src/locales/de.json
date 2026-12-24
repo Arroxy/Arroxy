@@ -1874,6 +1874,10 @@
       "everythingItTakes": "Alles, was der Befehl annimmt: {command}",
       "schemaUnreadable": "{message}, obwohl die Vertragsversion mit der dieser CLI übereinstimmt: ein Fehler im Kern, daher kann daraus kein Befehl erstellt werden"
     },
+    "agents": {
+      "about": "Einen Coding-Agenten wie Claude Code oder Codex mit Arroxy verbinden",
+      "prompt": "Den Prompt ausgeben, mit dem ein Coding-Agent Arroxy zu seinen MCP-Servern hinzufügt"
+    },
     "mcp": {
       "about": "Arroxy über MCP einem KI-Agenten bereitstellen; ein Agenten-Host startet den Befehl",
       "help": "{command} stellt Arroxy über MCP einem KI-Agenten bereit, über seine Standardeingabe und -ausgabe. Ein Agenten-Host startet den Befehl, sobald Arroxy zu den MCP-Servern des Hosts gehört. Die Einstellungen der meisten Hosts nehmen diesen Eintrag an:\n\n{config}",

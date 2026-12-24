@@ -1874,6 +1874,10 @@
       "everythingItTakes": "所有可用的參數：{command}",
       "schemaUnreadable": "{message}，但其協定版本與這個 CLI 相同：這是核心的錯誤，因此無法據以建立任何指令"
     },
+    "agents": {
+      "about": "將 Claude Code 或 Codex 等程式設計代理程式連接到 Arroxy",
+      "prompt": "輸出程式設計代理程式將 Arroxy 新增至其 MCP 伺服器時所依循的提示詞"
+    },
     "mcp": {
       "about": "透過 MCP 將 Arroxy 提供給 AI 代理程式；由代理程式主機啟動",
       "help": "{command} 透過標準輸入和輸出，以 MCP 將 Arroxy 提供給 AI 代理程式。將 Arroxy 加入代理程式主機的 MCP 伺服器後，主機就會啟動它。大多數主機的設定都接受這個項目：\n\n{config}",

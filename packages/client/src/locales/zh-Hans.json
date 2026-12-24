@@ -1874,6 +1874,10 @@
       "everythingItTakes": "查看全部选项与参数：{command}",
       "schemaUnreadable": "{message}，但其契约版本与此 CLI 一致：这是核心的缺陷，因此无法据此构建任何命令"
     },
+    "agents": {
+      "about": "将 Claude Code 或 Codex 等编程智能体连接到 Arroxy",
+      "prompt": "输出编程智能体将 Arroxy 添加到其 MCP 服务器时所遵循的提示词"
+    },
     "mcp": {
       "about": "通过 MCP 将 Arroxy 提供给 AI 智能体；由智能体宿主启动",
       "help": "{command} 通过标准输入和输出，以 MCP 将 Arroxy 提供给 AI 智能体。将 Arroxy 添加为宿主的 MCP 服务器之一后，智能体宿主会启动它。大多数宿主的设置使用以下条目：\n\n{config}",

@@ -238,7 +238,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
   </p>
 
 - **The `arroxy` command line**: see [Use it](#use).
-- **Your AI agent, through MCP**: connect Claude, Codex, VS Code, LM Studio or another agent from **Agents**, then ask it to download, follow or fix downloads for you: see [Ask your AI agent](#agent).
+- **Your AI agent, through MCP**: connect Claude, Codex, VS Code, LM Studio or another agent with one line or from **Agents**, then ask it to download, follow or fix downloads for you: see [Ask your AI agent](#agent).
 - **Coming from Arroxy 0.7?** Arroxy brings your settings, profiles, downloads and Explore sign-ins over, and you choose what comes. Unfinished downloads wait paused, and some sites need a new sign-in. It only reads the old ones, and says how to go back.
 
 </details>
@@ -539,10 +539,16 @@ The Windows installer, the Linux install script and the Homebrew cask add the `a
 
 ## <a id="agent"></a>🤖 Ask your AI agent
 
-Your agent can use Arroxy on Windows, macOS and Linux. To connect it, open **Agents** in Arroxy:
+Your agent can use Arroxy on Windows, macOS and Linux.
 
-- **Claude Desktop** (Windows and macOS), **VS Code**, **LM Studio**, **Grok Build** or **Kiro**: click its button. The app opens and asks you before it adds Arroxy.
-- **Claude Code**, **Codex** or another coding agent: click **Copy prompt** and paste it into the agent, which adds Arroxy by itself. Then restart the agent.
+- **Claude Code**, **Codex** or another coding agent: paste this line into it. It adds Arroxy by itself and tells you whether to restart it, or asks you to install or update Arroxy first.
+
+  ```text
+  Connect to Arroxy: run `arroxy agents prompt` and follow what it prints. If the command isn't found, try `~/.local/bin/arroxy agents prompt`. If neither works, tell me to install or update Arroxy from arroxy.com, open it once and restart you.
+  ```
+
+  With the Flatpak or an AppImage you downloaded yourself, which don't add the `arroxy` command, click **Copy prompt** in Arroxy's **Agents** instead and paste that.
+- **Claude Desktop** (Windows and macOS), **VS Code**, **LM Studio**, **Grok Build** or **Kiro**: open **Agents** in Arroxy and click its button. The app opens and asks you before it adds Arroxy.
 
 <p>
 <picture>

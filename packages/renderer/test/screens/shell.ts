@@ -198,6 +198,7 @@ function standInMain() {
       line: [command, ...args].join(" "),
       env,
       prompt: `Add Arroxy's MCP server to your MCP settings.\n${JSON.stringify(entry, null, 2)}`,
+      onPath: c._tag === "installed" || c._tag === "by_package",
       apps: ["claude", "cursor", "vscode", "lmstudio", "kiro"],
     };
   };

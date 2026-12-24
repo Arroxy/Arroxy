@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 4bed34ee94be3df13a6e262a3beaac33e41f56b9. -->
+<!-- Translated from README.md at ee927de28653e6078708b16e8c3bf0fbe24e88e0. -->
 
 <div align="center">
 
@@ -189,7 +189,7 @@
   </p>
 
 - **`arroxy` 命令列**：請參閱[使用方式](#use)。
-- **透過 MCP 連接您的 AI 代理程式**：在**代理程式**中連接 Claude、Codex、VS Code、LM Studio 或其他代理程式，再請它替您下載、追蹤進度或處理出錯的下載。詳情請參閱[交給您的 AI 代理程式](#agent)。
+- **透過 MCP 連接您的 AI 代理程式**：用一行文字或在**代理程式**中連接 Claude、Codex、VS Code、LM Studio 或其他代理程式，再請它替您下載、追蹤進度或處理出錯的下載。詳情請參閱[交給您的 AI 代理程式](#agent)。
 - **從 Arroxy 0.7 升級嗎？** Arroxy 會移轉您的設定、預設集、下載和「探索」中的登入，要移轉哪些由您選擇。未完成的下載會保持暫停，有些網站需要重新登入。舊版的資料只會讀取，不會更動。它也會說明如何回到舊版。
 
 </details>
@@ -484,10 +484,16 @@ Windows 安裝程式、Linux 安裝指令碼和 Homebrew cask 會加入 `arroxy`
 
 ## <a id="agent"></a>🤖 交給您的 AI 代理程式
 
-在 Windows、macOS 和 Linux 上，您的代理程式都能使用 Arroxy。若要連接，請在 Arroxy 中開啟**代理程式**：
+在 Windows、macOS 和 Linux 上，您的代理程式都能使用 Arroxy。
 
-- **Claude Desktop**（Windows 和 macOS）、**VS Code**、**LM Studio**、**Grok Build** 或 **Kiro**：按一下對應的按鈕。該應用程式會開啟，並在新增 Arroxy 前先徵求您的同意。
-- **Claude Code**、**Codex** 或其他程式設計代理程式：按一下**複製提示詞**，再貼到代理程式中，它會自行新增 Arroxy。之後請重新啟動代理程式。
+- **Claude Code**、**Codex** 或其他程式設計代理程式：把下面這行文字貼給它。它會自行新增 Arroxy，並告訴您是否需要重新啟動它；或者請您先安裝或更新 Arroxy。
+
+  ```text
+  連接到 Arroxy：執行 `arroxy agents prompt`，並依照它輸出的內容操作。如果找不到這個命令，請改試 `~/.local/bin/arroxy agents prompt`。如果兩者都不行，請告訴我從 arroxy.com 安裝或更新 Arroxy、開啟一次，然後重新啟動你。
+  ```
+
+  Flatpak 和您自行下載的 AppImage 不會新增 `arroxy` 命令，使用它們時，請改為在 Arroxy 的**代理程式**中按一下**複製提示詞**，再貼上複製的內容。
+- **Claude Desktop**（Windows 和 macOS）、**VS Code**、**LM Studio**、**Grok Build** 或 **Kiro**：在 Arroxy 中開啟**代理程式**，按一下對應的按鈕。該應用程式會開啟，並在新增 Arroxy 前先徵求您的同意。
 
 <p>
 <img src="zh-Hant/agents-dark.webp" alt="「代理程式」畫面：Claude Desktop、Grok Build、VS Code、LM Studio 和 Kiro 各有一個按鈕，另有「複製提示詞」，供 Claude Code、Codex 等程式設計代理程式使用">

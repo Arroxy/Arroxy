@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 4bed34ee94be3df13a6e262a3beaac33e41f56b9. -->
+<!-- Translated from README.md at ee927de28653e6078708b16e8c3bf0fbe24e88e0. -->
 
 <div align="center">
 
@@ -189,7 +189,7 @@
   </p>
 
 - **`arroxy` 命令行**：见[使用方法](#use)。
-- **通过 MCP 接入你的 AI 智能体**：在**智能体**中连接 Claude、Codex、VS Code、LM Studio 或其他智能体，然后让它替你下载、跟进进度或处理出错的下载。详见[交给你的 AI 智能体](#agent)。
+- **通过 MCP 接入你的 AI 智能体**：用一行文字或在**智能体**中连接 Claude、Codex、VS Code、LM Studio 或其他智能体，然后让它替你下载、跟进进度或处理出错的下载。详见[交给你的 AI 智能体](#agent)。
 - **从 Arroxy 0.7 升级？** Arroxy 可以导入你的设置、预设、下载和“探索”中的登录，导入哪些由你选择。未完成的下载会保持暂停，有些网站需要重新登录。旧版的数据只会读取，不会改动。它也会告诉你如何回到旧版。
 
 </details>
@@ -484,10 +484,16 @@ Windows 安装程序、Linux 安装脚本和 Homebrew cask 会添加 `arroxy` �
 
 ## <a id="agent"></a>🤖 交给你的 AI 智能体
 
-在 Windows、macOS 和 Linux 上，你的智能体都能使用 Arroxy。要连接智能体，请在 Arroxy 中打开**智能体**：
+在 Windows、macOS 和 Linux 上，你的智能体都能使用 Arroxy。
 
-- **Claude Desktop**（Windows 和 macOS）、**VS Code**、**LM Studio**、**Grok Build** 或 **Kiro**：点击对应的按钮。应用会随即打开，并在添加 Arroxy 前征求你的同意。
-- **Claude Code**、**Codex** 或其他编程智能体：点击**复制提示词**，再粘贴到智能体中，它会自行添加 Arroxy。之后请重启智能体。
+- **Claude Code**、**Codex** 或其他编程智能体：把下面这行文字粘贴给它。它会自行添加 Arroxy，并告诉你是否需要重启它；或者请你先安装或更新 Arroxy。
+
+  ```text
+  连接到 Arroxy：运行 `arroxy agents prompt`，并按照它输出的内容操作。如果找不到该命令，请尝试 `~/.local/bin/arroxy agents prompt`。如果两者都不行，请告诉我从 arroxy.com 安装或更新 Arroxy、打开一次，然后重启你。
+  ```
+
+  Flatpak 和你自己下载的 AppImage 不会添加 `arroxy` 命令，使用它们时，请改为在 Arroxy 的**智能体**中点击**复制提示词**，再粘贴复制的内容。
+- **Claude Desktop**（Windows 和 macOS）、**VS Code**、**LM Studio**、**Grok Build** 或 **Kiro**：在 Arroxy 中打开**智能体**，点击对应的按钮。应用会随即打开，并在添加 Arroxy 前征求你的同意。
 
 <p>
 <img src="zh-Hans/agents-dark.webp" alt="“智能体”页面：Claude Desktop、Grok Build、VS Code、LM Studio 和 Kiro 各有一个按钮，另有“复制提示词”，供 Claude Code、Codex 等编程智能体使用">

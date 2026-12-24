@@ -1924,6 +1924,10 @@
       "everythingItTakes": "Everything it takes: {command}",
       "schemaUnreadable": "{message}, though its contract version is this CLI's: the core's bug, so no command can be built from it"
     },
+    "agents": {
+      "about": "Connect a coding agent, such as Claude Code or Codex, to Arroxy",
+      "prompt": "Print the prompt a coding agent follows to add Arroxy to its MCP servers"
+    },
     "mcp": {
       "about": "Serve Arroxy to an AI agent over MCP; an agent host starts it",
       "help": "{command} serves Arroxy to an AI agent over MCP, on its standard input and output. An agent host starts it once Arroxy is among the host's MCP servers. Most hosts' settings take this entry:\n\n{config}",

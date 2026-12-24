@@ -207,6 +207,7 @@ const agentHost = (h: CommandHost, state: CommandState): AgentHost => {
         line: hostLine(c, h.platform),
         env: c.env,
         prompt: hostPrompt(c, h.platform),
+        onPath: state._tag === "installed" || state._tag === "by_package",
         apps: hostApps(h.platform),
       };
 };

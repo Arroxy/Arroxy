@@ -1874,6 +1874,10 @@
       "everythingItTakes": "Kabul ettiği tüm seçenekler ve bağımsız değişkenler: {command}",
       "schemaUnreadable": "{message}; oysa sözleşme sürümü bu CLI ile aynı: bu bir çekirdek hatası, bu yüzden bu listeden hiçbir komut oluşturulamıyor"
     },
+    "agents": {
+      "about": "Claude Code veya Codex gibi bir kodlama ajanını Arroxy'ye bağlar",
+      "prompt": "Bir kodlama ajanının Arroxy'yi MCP sunucularına eklemek için izlediği istemi yazdırır"
+    },
     "mcp": {
       "about": "Arroxy'yi MCP üzerinden bir yapay zeka ajanına sunar; bir ajan ana uygulaması başlatır",
       "help": "{command}, Arroxy'yi MCP üzerinden, standart giriş ve çıkışında bir yapay zeka ajanına sunar. Arroxy bir ajan ana uygulamasının MCP sunucuları arasına eklendiğinde, ana uygulama onu başlatır. Çoğu ana uygulamanın ayarları şu girdiyi alır:\n\n{config}",

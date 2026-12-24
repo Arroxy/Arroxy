@@ -1874,6 +1874,10 @@
       "everythingItTakes": "Tudo o que ele aceita: {command}",
       "schemaUnreadable": "{message}, embora a versão do contrato seja a desta CLI: é um bug do núcleo, então não dá para montar nenhum comando a partir disso"
     },
+    "agents": {
+      "about": "Conecta um agente de programação, como Claude Code ou Codex, ao Arroxy",
+      "prompt": "Mostra o prompt que um agente de programação segue para adicionar o Arroxy aos servidores MCP dele"
+    },
     "mcp": {
       "about": "Disponibiliza o Arroxy a um agente de IA via MCP; um host de agentes o inicia",
       "help": "{command} disponibiliza o Arroxy a um agente de IA via MCP, pela entrada e saída padrão. Um host de agentes o inicia quando o Arroxy está entre os servidores MCP do host. As configurações da maioria dos hosts aceitam esta entrada:\n\n{config}",

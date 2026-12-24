@@ -1874,6 +1874,10 @@
       "everythingItTakes": "사용할 수 있는 모든 플래그와 인수: {command}",
       "schemaUnreadable": "{message}. 계약 버전이 이 CLI와 같은데도 읽을 수 없으므로 코어의 버그이며, 이를 바탕으로 명령을 만들 수 없습니다"
     },
+    "agents": {
+      "about": "Claude Code, Codex 같은 코딩 에이전트를 Arroxy에 연결",
+      "prompt": "코딩 에이전트가 Arroxy를 MCP 서버에 추가할 때 따르는 프롬프트 출력"
+    },
     "mcp": {
       "about": "MCP를 통해 AI 에이전트에 Arroxy 제공(에이전트 호스트가 시작)",
       "help": "{command} 명령은 표준 입력과 출력에서 MCP로 AI 에이전트에 Arroxy를 제공합니다. Arroxy가 호스트의 MCP 서버에 추가되면 에이전트 호스트가 이 명령을 시작합니다. 대부분의 호스트 설정에는 다음 항목을 넣습니다.\n\n{config}",

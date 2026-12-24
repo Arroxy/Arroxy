@@ -13184,6 +13184,18 @@
       "review": "ok",
       "back": "First {count}"
     },
+    "cli.agents.about": {
+      "hash": "b54bcf0ed428a616",
+      "meaning": "5e4fdab028b68f09",
+      "review": "ok",
+      "back": "Connect an agent for programming, for example Claude Code or Codex, to Arroxy"
+    },
+    "cli.agents.prompt": {
+      "hash": "a57842a0d5f07687",
+      "meaning": "8c9bfa1fe32a94f8",
+      "review": "ok",
+      "back": "Print the prompt a programming agent uses to add Arroxy to its list of MCP servers"
+    },
     "failure.site_answered": {
       "hash": "0116c8f8e481b650",
       "meaning": "3f6f0e055f34314f",
@@ -27699,6 +27711,32 @@
       },
       "review": "ok",
       "back": "Arroxy could not determine what values the unset options will get, so the values shown may be out of date."
+    },
+    "agents.fixedLineHint": {
+      "hash": "514baa2eeb3d299f",
+      "meaning": "555ba12b14216d8d",
+      "terms": {
+        "computer": "компьютер"
+      },
+      "review": "ok",
+      "back": "Or give the agent this line, identical on any computer. The agent will use it to request the prompt from Arroxy itself."
+    },
+    "agents.fixedLine": {
+      "hash": "1112470bd2b7f4f9",
+      "meaning": "ab2608e0fbdc54e8",
+      "terms": {
+        "update": "обновление"
+      },
+      "review": "ok",
+      "back": "Connect to Arroxy by running {command} and following what it outputs. If the command is not found, try {fallback}. If neither of them works, tell me to install or update Arroxy from the site {site}, open it once, and restart you.",
+      "notes": "Name the command before using она and phrase the final instruction with скажи, что мне нужно."
+    },
+    "agents.copyFixedLine": {
+      "hash": "2f76fb1008cfa48a",
+      "meaning": "2cebf637255af87c",
+      "review": "ok",
+      "back": "Copy the line for the agent for programming",
+      "notes": "Avoid the repeated для in the button label if possible."
     },
     "firstStart.lead.quality": {
       "hash": "b971dcf4e54dc646",

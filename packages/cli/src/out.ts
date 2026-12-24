@@ -26,13 +26,15 @@ export type LineType =
   | "write"
   | "wait"
   | "event"
+  | "prompt"
   | "refusal"
   | "error";
 
 // The exit codes, as scripts and agents read them.  A run ends with the
 // first that applies: 4 (no core reachable, an unreadable schema, a contract
 // mismatch or a core not ready), 2 (usage), 1 (a refused call, a refused or
-// partial add, or a failed task), 5 (`wait` timed out), 3 (a task waits for a
+// partial add, a failed task, or an install no agent host can keep a command
+// for), 5 (`wait` timed out), 3 (a task waits for a
 // person), 6 (one goes on by itself hours or weeks on, as with a newer downloader),
 // 1 (a cancelled or removed task), 0; Ctrl-C while following ends with 130 and
 // leaves the tasks going.

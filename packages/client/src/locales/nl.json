@@ -1874,6 +1874,10 @@
       "everythingItTakes": "Alles wat het accepteert: {command}",
       "schemaUnreadable": "{message}, hoewel de contractversie gelijk is aan die van deze CLI: een fout in de kern, dus er kan geen opdracht van worden gemaakt"
     },
+    "agents": {
+      "about": "Een codeeragent, zoals Claude Code of Codex, met Arroxy verbinden",
+      "prompt": "De prompt weergeven die een codeeragent volgt om Arroxy aan zijn MCP-servers toe te voegen"
+    },
     "mcp": {
       "about": "Arroxy via MCP aanbieden aan een AI-agent; een agenthost start dit",
       "help": "{command} biedt Arroxy via MCP aan een AI-agent aan, via de standaardinvoer en -uitvoer. Een agenthost start het zodra Arroxy bij de MCP-servers van de host staat. De instellingen van de meeste hosts accepteren deze vermelding:\n\n{config}",

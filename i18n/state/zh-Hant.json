@@ -14118,6 +14118,18 @@
       "review": "ok",
       "back": "The first {count}"
     },
+    "cli.agents.about": {
+      "hash": "b54bcf0ed428a616",
+      "meaning": "5e4fdab028b68f09",
+      "review": "ok",
+      "back": "Connect a programming agent such as Claude Code or Codex to Arroxy"
+    },
+    "cli.agents.prompt": {
+      "hash": "a57842a0d5f07687",
+      "meaning": "8c9bfa1fe32a94f8",
+      "review": "ok",
+      "back": "Output the prompt a programming agent follows when adding Arroxy to its MCP servers"
+    },
     "failure.site_answered": {
       "hash": "0116c8f8e481b650",
       "meaning": "3f6f0e055f34314f",
@@ -29515,6 +29527,31 @@
       },
       "review": "ok",
       "back": "Arroxy cannot determine what values the options you haven't set will take, so what is shown may not be the latest."
+    },
+    "agents.fixedLineHint": {
+      "hash": "514baa2eeb3d299f",
+      "meaning": "555ba12b14216d8d",
+      "terms": {
+        "computer": "電腦"
+      },
+      "review": "ok",
+      "back": "You can also hand this line of text to the agent. It is the same on every computer, and the agent uses it to get the prompt from Arroxy."
+    },
+    "agents.fixedLine": {
+      "hash": "1112470bd2b7f4f9",
+      "meaning": "ab2608e0fbdc54e8",
+      "terms": {
+        "update": "更新"
+      },
+      "review": "ok",
+      "back": "Connect to Arroxy by running {command} and following its output. If this command cannot be found, please try {fallback} instead. If neither works, tell me to install or update Arroxy from {site}, open it once, and then restart you.",
+      "notes": "Add 我需要 after 請告訴我 to make the speaker’s role explicit in the final sentence."
+    },
+    "agents.copyFixedLine": {
+      "hash": "2f76fb1008cfa48a",
+      "meaning": "2cebf637255af87c",
+      "review": "ok",
+      "back": "Copy this line of text for use by a programming agent"
     },
     "firstStart.lead.quality": {
       "hash": "b971dcf4e54dc646",

@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 4bed34ee94be3df13a6e262a3beaac33e41f56b9. -->
+<!-- Translated from README.md at ee927de28653e6078708b16e8c3bf0fbe24e88e0. -->
 
 <div align="center">
 
@@ -189,7 +189,7 @@ Arroxy が時間の節約に役立ったら、⭐ を付けていただけると
   </p>
 
 - **`arroxy` コマンドライン**：[使い方](#use)をご覧ください。
-- **MCP で AI エージェントを接続**：**エージェント** で Claude、Codex、VS Code、LM Studio などを接続すれば、ダウンロードの開始から進み具合の確認、ダウンロードの問題への対処まで頼めます。詳しくは「[AI エージェントに頼む](#agent)」をご覧ください。
+- **MCP で AI エージェントを接続**：1 行のテキストで、または **エージェント** から Claude、Codex、VS Code、LM Studio などを接続すれば、ダウンロードの開始から進み具合の確認、ダウンロードの問題への対処まで頼めます。詳しくは「[AI エージェントに頼む](#agent)」をご覧ください。
 - **Arroxy 0.7 をお使いでしたか？** 設定、プロファイル、ダウンロード、「探索」のログインは、どれを引き継ぐかを選んで移せます。未完了のダウンロードは一時停止のまま待機し、サイトによってはもう一度ログインが必要です。以前のデータは読み取るだけで、変更しません。元のバージョンに戻す方法も案内します。
 
 </details>
@@ -484,10 +484,16 @@ Linux 版は x64 専用のため、Raspberry Pi などの ARM コンピュータ
 
 ## <a id="agent"></a>🤖 AI エージェントに頼む
 
-Windows、macOS、Linux のどれでも、エージェントから Arroxy を使えます。接続するには、Arroxy で **エージェント** を開きます：
+Windows、macOS、Linux のどれでも、エージェントから Arroxy を使えます。
 
-- **Claude Desktop**（Windows と macOS）、**VS Code**、**LM Studio**、**Grok Build**、**Kiro**：使うアプリのボタンをクリックします。アプリが開き、Arroxy を追加する前に確認を求めます。
-- **Claude Code**、**Codex** などのコーディングエージェント：**プロンプトをコピー** をクリックし、エージェントに貼り付けます。エージェントが自動で Arroxy を追加するので、そのあとエージェントを再起動してください。
+- **Claude Code**、**Codex** などのコーディングエージェント：次の 1 行をエージェントに貼り付けます。エージェントが自動で Arroxy を追加してエージェントの再起動が必要かどうかを伝えるか、先に Arroxy をインストールまたはアップデートするよう求めます。
+
+  ```text
+  Arroxyに接続してください。`arroxy agents prompt` を実行し、出力される内容に従ってください。コマンドが見つからない場合は、`~/.local/bin/arroxy agents prompt` を試してください。どちらもうまくいかない場合は、arroxy.comからArroxyをインストールまたはアップデートして一度開き、そのあとあなたを再起動するよう私に伝えてください。
+  ```
+
+  Flatpak や、自分でダウンロードした AppImage では `arroxy` コマンドが追加されないため、代わりに Arroxy の **エージェント** で **プロンプトをコピー** をクリックし、それを貼り付けてください。
+- **Claude Desktop**（Windows と macOS）、**VS Code**、**LM Studio**、**Grok Build**、**Kiro**：Arroxy で **エージェント** を開き、使うアプリのボタンをクリックします。アプリが開き、Arroxy を追加する前に確認を求めます。
 
 <p>
 <img src="ja/agents-dark.webp" alt="「エージェント」画面。Claude Desktop、Grok Build、VS Code、LM Studio、Kiro のボタンが 1 つずつあり、Claude Code や Codex などのコーディングエージェント用に「プロンプトをコピー」がある">

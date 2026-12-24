@@ -1874,6 +1874,10 @@
       "everythingItTakes": "Wszystkie flagi i argumenty: {command}",
       "schemaUnreadable": "{message}, choć jego wersja kontraktu jest zgodna z tym CLI: to błąd rdzenia, więc nie da się na jego podstawie utworzyć żadnego polecenia"
     },
+    "agents": {
+      "about": "Łączy z Arroxy agenta programistycznego, takiego jak Claude Code czy Codex",
+      "prompt": "Wypisuje prompt, według którego agent programistyczny dodaje Arroxy do swoich serwerów MCP"
+    },
     "mcp": {
       "about": "Udostępnia Arroxy agentowi AI przez MCP; to polecenie uruchamia host agenta",
       "help": "{command} udostępnia Arroxy agentowi AI przez MCP, na swoim standardowym wejściu i wyjściu. Host agenta uruchamia to polecenie, gdy Arroxy jest wśród jego serwerów MCP. Ustawienia większości hostów przyjmują taki wpis:\n\n{config}",

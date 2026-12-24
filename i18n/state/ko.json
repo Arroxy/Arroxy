@@ -12942,6 +12942,19 @@
       "review": "ok",
       "back": "First {count} items"
     },
+    "cli.agents.about": {
+      "hash": "b54bcf0ed428a616",
+      "meaning": "5e4fdab028b68f09",
+      "review": "ok",
+      "back": "Connect a coding agent such as Claude Code or Codex to Arroxy"
+    },
+    "cli.agents.prompt": {
+      "hash": "a57842a0d5f07687",
+      "meaning": "8c9bfa1fe32a94f8",
+      "review": "ok",
+      "back": "Output the prompt that a coding agent follows when adding Arroxy to MCP servers",
+      "notes": "Make the agent’s ownership of the server list explicit to avoid a momentary ambiguity."
+    },
     "failure.site_answered": {
       "hash": "0116c8f8e481b650",
       "meaning": "3f6f0e055f34314f",
@@ -27355,6 +27368,31 @@
       },
       "review": "ok",
       "back": "Arroxy can't confirm the actual values of the options that aren't set, so what is shown may not be the latest."
+    },
+    "agents.fixedLineHint": {
+      "hash": "514baa2eeb3d299f",
+      "meaning": "555ba12b14216d8d",
+      "terms": {
+        "computer": "컴퓨터"
+      },
+      "review": "ok",
+      "back": "Or hand this one line to the agent, identical on every computer. The agent requests the prompt from Arroxy."
+    },
+    "agents.fixedLine": {
+      "hash": "1112470bd2b7f4f9",
+      "meaning": "ab2608e0fbdc54e8",
+      "terms": {
+        "update": "업데이트"
+      },
+      "review": "ok",
+      "back": "Please connect to Arroxy. Run the {command} command and follow the output. If the command cannot be found, try running the {fallback} command. If neither works, please tell me to install or update Arroxy from {site}, open it once, and then restart the agent.",
+      "notes": "Use 이 에이전트 to make the reference to the addressed agent explicit while keeping the polite endings."
+    },
+    "agents.copyFixedLine": {
+      "hash": "2f76fb1008cfa48a",
+      "meaning": "2cebf637255af87c",
+      "review": "ok",
+      "back": "Copy the one line for a coding agent"
     },
     "firstStart.lead.quality": {
       "hash": "b971dcf4e54dc646",

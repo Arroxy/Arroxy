@@ -13013,6 +13013,18 @@
       "review": "ok",
       "back": "The first {count} items"
     },
+    "cli.agents.about": {
+      "hash": "b54bcf0ed428a616",
+      "meaning": "5e4fdab028b68f09",
+      "review": "ok",
+      "back": "Connect a coding agent such as Claude Code or Codex to Arroxy"
+    },
+    "cli.agents.prompt": {
+      "hash": "a57842a0d5f07687",
+      "meaning": "8c9bfa1fe32a94f8",
+      "review": "ok",
+      "back": "Output the prompt that a coding agent follows when it adds Arroxy to its own MCP servers"
+    },
     "failure.site_answered": {
       "hash": "0116c8f8e481b650",
       "meaning": "3f6f0e055f34314f",
@@ -27215,6 +27227,30 @@
       },
       "review": "ok",
       "back": "Arroxy could not confirm which values the unset options will actually take, so what is shown may not be the latest."
+    },
+    "agents.fixedLineHint": {
+      "hash": "514baa2eeb3d299f",
+      "meaning": "555ba12b14216d8d",
+      "terms": {
+        "computer": "コンピューター"
+      },
+      "review": "ok",
+      "back": "Or give the agent this one line, which is identical on every computer. The agent will ask Arroxy for the prompt."
+    },
+    "agents.fixedLine": {
+      "hash": "1112470bd2b7f4f9",
+      "meaning": "ab2608e0fbdc54e8",
+      "terms": {
+        "update": "アップデート"
+      },
+      "review": "ok",
+      "back": "Please connect to Arroxy. Run {command} and follow the output. If you cannot find the command, try {fallback}. If neither attempt succeeds, please tell me to install or update Arroxy from {site}, open it once, and then restart you."
+    },
+    "agents.copyFixedLine": {
+      "hash": "2f76fb1008cfa48a",
+      "meaning": "2cebf637255af87c",
+      "review": "ok",
+      "back": "Copy the one line for coding agents"
     },
     "firstStart.lead.quality": {
       "hash": "b971dcf4e54dc646",

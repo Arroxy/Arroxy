@@ -77,8 +77,12 @@ export type AgentHost =
       readonly line: string;
       readonly env: Readonly<Record<string, string>>;
       // What a person pastes into a coding agent for it to add the server
-      // to its own settings, in English.
+      // to its own settings, in English, which `arroxy agents prompt` prints.
       readonly prompt: string;
+      // Whether a new terminal runs this app's `arroxy` command by name
+      // (`CommandState`'s `installed` or `by_package`), so a coding agent
+      // can be given the fixed line that has it run `arroxy agents prompt`.
+      readonly onPath: boolean;
       // The apps `addTo` adds it to on this computer.
       readonly apps: ReadonlyArray<AgentApp>;
     }

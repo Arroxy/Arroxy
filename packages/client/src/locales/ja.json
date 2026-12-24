@@ -1874,6 +1874,10 @@
       "everythingItTakes": "指定できるすべてのオプションと引数：{command}",
       "schemaUnreadable": "{message}（コントラクトのバージョンはこの CLI と同じなのに読み取れません）。これはコアのバグのため、ここからコマンドを組み立てることはできません。"
     },
+    "agents": {
+      "about": "Claude CodeやCodexなどのコーディングエージェントをArroxyに接続",
+      "prompt": "コーディングエージェントがArroxyを自身のMCPサーバーに追加するときに従うプロンプトを出力"
+    },
     "mcp": {
       "about": "MCP経由でArroxyをAIエージェントに提供（エージェントホストが起動）",
       "help": "{command}は、MCPを使い、標準入出力を通じてArroxyをAIエージェントに提供します。ArroxyがホストのMCPサーバーに追加されると、エージェントホストがこれを起動します。ほとんどのホストの設定では、次の項目を使用します：\n\n{config}",

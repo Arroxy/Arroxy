@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 4bed34ee94be3df13a6e262a3beaac33e41f56b9. -->
+<!-- Translated from README.md at ee927de28653e6078708b16e8c3bf0fbe24e88e0. -->
 
 <div align="center">
 
@@ -189,7 +189,7 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
   </p>
 
 - **`arroxy` komut satırı**: bkz. [Kullanım](#use).
-- **MCP ile yapay zekâ ajanınız**: Claude, Codex, VS Code, LM Studio veya başka bir ajanı **Ajanlar** ekranından bağlayın. Ardından ajanınızdan sizin için indirme yapmasını, indirmeleri takip etmesini veya indirme sorunlarını gidermesini isteyin. Bkz. [Yapay zekâ ajanınızdan isteyin](#agent).
+- **MCP ile yapay zekâ ajanınız**: Claude, Codex, VS Code, LM Studio veya başka bir ajanı tek bir satırla ya da **Ajanlar** ekranından bağlayın. Ardından ajanınızdan sizin için indirme yapmasını, indirmeleri takip etmesini veya indirme sorunlarını gidermesini isteyin. Bkz. [Yapay zekâ ajanınızdan isteyin](#agent).
 - **Arroxy 0.7'den mi geliyorsunuz?** Arroxy ayarlarınızı, profillerinizi, indirmelerinizi ve Keşfet oturumlarınızı aktarır, nelerin aktarılacağını siz seçersiniz. Tamamlanmamış indirmeler duraklatılmış olarak bekler, bazı sitelerde de yeniden oturum açmanız gerekir. Arroxy eski verileri yalnızca okur, değiştirmez; eski sürüme nasıl döneceğinizi de anlatır.
 
 </details>
@@ -484,10 +484,16 @@ Windows yükleyicisi, Linux yükleme betiği ve Homebrew cask'ı `arroxy` komutu
 
 ## <a id="agent"></a>🤖 Yapay zekâ ajanınızdan isteyin
 
-Ajanınız Arroxy'yi Windows, macOS ve Linux'ta kullanabilir. Bağlamak için Arroxy'de **Ajanlar** ekranını açın:
+Ajanınız Arroxy'yi Windows, macOS ve Linux'ta kullanabilir.
 
-- **Claude Desktop** (Windows ve macOS), **VS Code**, **LM Studio**, **Grok Build** veya **Kiro**: uygulamanın düğmesine tıklayın. Uygulama açılır ve Arroxy'yi eklemeden önce onayınızı ister.
-- **Claude Code**, **Codex** veya başka bir kodlama ajanı: **İstemi kopyala** düğmesine tıklayıp istemi ajanınıza yapıştırın. Ajanınız Arroxy'yi kendisi ekler. Ardından ajanı yeniden başlatın.
+- **Claude Code**, **Codex** veya başka bir kodlama ajanı: bu satırı ajanınıza yapıştırın. Ajanınız Arroxy'yi kendisi ekler ve onu yeniden başlatmanız gerekip gerekmediğini söyler ya da önce Arroxy'yi yüklemenizi veya güncellemenizi ister.
+
+  ```text
+  Arroxy'ye bağlan: `arroxy agents prompt` komutunu çalıştır ve yazdırdığı talimatları uygula. Komut bulunamazsa `~/.local/bin/arroxy agents prompt` komutunu dene. İkisi de çalışmazsa bana Arroxy'yi arroxy.com adresinden yüklememi veya güncellememi, bir kez açmamı ve seni yeniden başlatmamı söyle.
+  ```
+
+  `arroxy` komutunu eklemeyen Flatpak'ı veya kendiniz indirdiğiniz bir AppImage'ı kullanıyorsanız bunun yerine Arroxy'deki **Ajanlar** ekranında **İstemi kopyala** düğmesine tıklayıp o istemi yapıştırın.
+- **Claude Desktop** (Windows ve macOS), **VS Code**, **LM Studio**, **Grok Build** veya **Kiro**: Arroxy'de **Ajanlar** ekranını açıp uygulamanın düğmesine tıklayın. Uygulama açılır ve Arroxy'yi eklemeden önce onayınızı ister.
 
 <p>
 <img src="tr/agents-dark.webp" alt="Ajanlar ekranı: Claude Desktop, Grok Build, VS Code, LM Studio ve Kiro için birer düğme, Claude Code ve Codex gibi kodlama ajanları için de “İstemi kopyala” düğmesi">

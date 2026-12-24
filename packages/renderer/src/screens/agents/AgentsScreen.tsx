@@ -31,6 +31,7 @@ import { Group, Page, Row } from "@/components/page";
 import { type Shell, useStore } from "@/store";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { agentLine } from "@/view/agentLine";
 
 const code = "rounded-sm bg-muted px-1 font-mono";
 const disclosure =
@@ -140,6 +141,7 @@ function McpServer({ shell }: { shell: Shell }) {
                 </li>
               ))}
             </ul>
+            {host.onPath ? <FixedLine /> : null}
             <Collapsible className="basis-full" open={prompt} onOpenChange={setPrompt}>
               <CollapsibleTrigger className={disclosure}>
                 <ChevronRight className={cn(chevron, "rtl:-scale-x-100")} aria-hidden />
@@ -199,6 +201,20 @@ function McpServer({ shell }: { shell: Shell }) {
         )}
       />
     </Group>
+  );
+}
+
+// The line for a coding agent (`agentLine`), which needs this app's command
+// on the PATH; the same line works on any computer with Arroxy.
+function FixedLine() {
+  const x = useText();
+  const line = agentLine(x.t);
+  return (
+    <div className="flex basis-full flex-wrap items-center gap-2">
+      <p className="min-w-0 flex-1 text-xs text-muted-foreground">{x.t("agents.fixedLineHint")}</p>
+      <CopyButton text={line} label={x.t("agents.copyFixedLine")} />
+      <p className={block}>{line}</p>
+    </div>
   );
 }
 

@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 4bed34ee94be3df13a6e262a3beaac33e41f56b9. -->
+<!-- Translated from README.md at ee927de28653e6078708b16e8c3bf0fbe24e88e0. -->
 
 <div align="center">
 
@@ -189,7 +189,7 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
   </p>
 
 - **De opdracht `arroxy`**: zie [Gebruiken](#use).
-- **Je AI-agent, via MCP**: koppel Claude, Codex, VS Code, LM Studio of een andere agent vanuit **Agents** en vraag hem daarna om voor je te downloaden, downloads te volgen of problemen op te lossen: zie [Vraag het je AI-agent](#agent).
+- **Je AI-agent, via MCP**: koppel Claude, Codex, VS Code, LM Studio of een andere agent met één regel of vanuit **Agents** en vraag hem daarna om voor je te downloaden, downloads te volgen of problemen op te lossen: zie [Vraag het je AI-agent](#agent).
 - **Kom je van Arroxy 0.7?** Arroxy neemt je instellingen, profielen en downloads en je aanmeldingen uit Verkennen over, en jij kiest wat er meekomt. Onvoltooide downloads staan gepauzeerd klaar, en bij sommige sites moet je je opnieuw aanmelden. De oude gegevens worden alleen gelezen. Arroxy vertelt ook hoe je weer teruggaat.
 
 </details>
@@ -484,10 +484,16 @@ Het Windows-installatieprogramma, het Linux-installatiescript en de Homebrew-cas
 
 ## <a id="agent"></a>🤖 Vraag het je AI-agent
 
-Je agent kan Arroxy gebruiken op Windows, macOS en Linux. Open **Agents** in Arroxy om hem te koppelen:
+Je agent kan Arroxy gebruiken op Windows, macOS en Linux.
 
-- **Claude Desktop** (Windows en macOS), **VS Code**, **LM Studio**, **Grok Build** of **Kiro**: klik op de knop van die app. De app gaat open en vraagt je eerst of Arroxy mag worden toegevoegd.
-- **Claude Code**, **Codex** of een andere codeeragent: klik op **Prompt kopiëren** en plak de prompt in de agent, die Arroxy dan zelf toevoegt. Start de agent daarna opnieuw.
+- **Claude Code**, **Codex** of een andere codeeragent: plak deze regel in de agent. Die voegt Arroxy zelf toe en zegt of je hem opnieuw moet starten, of vraagt je eerst Arroxy te installeren of bij te werken.
+
+  ```text
+  Maak verbinding met Arroxy: voer `arroxy agents prompt` uit en volg wat die toont. Wordt de opdracht niet gevonden, probeer dan `~/.local/bin/arroxy agents prompt`. Werkt geen van beide, zeg me dan dat ik Arroxy via arroxy.com moet installeren of bijwerken, het één keer moet openen en jou opnieuw moet starten.
+  ```
+
+  De Flatpak en zelf gedownloade AppImages voegen de opdracht `arroxy` niet toe. Klik in die gevallen in **Agents** van Arroxy op **Prompt kopiëren** en plak die prompt.
+- **Claude Desktop** (Windows en macOS), **VS Code**, **LM Studio**, **Grok Build** of **Kiro**: open **Agents** in Arroxy en klik op de knop van die app. De app gaat open en vraagt je eerst of Arroxy mag worden toegevoegd.
 
 <p>
 <img src="nl/agents-dark.webp" alt="Agents: aparte knoppen voor Claude Desktop, Grok Build, VS Code, LM Studio en Kiro, en Prompt kopiëren voor codeeragents zoals Claude Code en Codex">

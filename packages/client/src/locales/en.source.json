@@ -6474,6 +6474,16 @@
         "note": "Error of the command line when the core's list of commands can't be read although the versions match. {message} is a technical reason in English."
       }
     },
+    "agents": {
+      "about": {
+        "text": "Connect a coding agent, such as Claude Code or Codex, to Arroxy",
+        "note": "One-line description of the command line's agents command in its list of commands. Claude Code and Codex are brand names. A coding agent is an AI that runs commands and edits files for the person."
+      },
+      "prompt": {
+        "text": "Print the prompt a coding agent follows to add Arroxy to its MCP servers",
+        "note": "One-line description of the command line's agents prompt command. It prints, in English, the steps an AI coding agent follows to add Arroxy's MCP server to its own settings, the same text as the Agents screen's Copy prompt. MCP is the protocol's name and stays as it is."
+      }
+    },
     "mcp": {
       "about": {
         "text": "Serve Arroxy to an AI agent over MCP; an agent host starts it",

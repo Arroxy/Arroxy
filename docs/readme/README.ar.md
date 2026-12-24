@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 4bed34ee94be3df13a6e262a3beaac33e41f56b9. -->
+<!-- Translated from README.md at ee927de28653e6078708b16e8c3bf0fbe24e88e0. -->
 
 <div align="center" dir="rtl">
 
@@ -287,7 +287,7 @@
 </li>
 <li>
 
-**وكيل الذكاء الاصطناعي عبر MCP**: اربط Claude أو Codex أو VS Code أو LM Studio أو وكيلًا آخر من شاشة **الوكلاء**، ثم اطلب منه التنزيل أو متابعة التنزيلات أو حل مشكلاتها نيابةً عنك: راجع [اطلب من وكيل الذكاء الاصطناعي](#agent).
+**وكيل الذكاء الاصطناعي عبر MCP**: اربط Claude أو Codex أو VS Code أو LM Studio أو وكيلًا آخر بسطر واحد أو من شاشة **الوكلاء**، ثم اطلب منه التنزيل أو متابعة التنزيلات أو حل مشكلاتها نيابةً عنك: راجع [اطلب من وكيل الذكاء الاصطناعي](#agent).
 
 </li>
 <li>
@@ -649,17 +649,23 @@ tar xzf Arroxy-linux-x64.tar.gz
 
 ## <a id="agent"></a>🤖 اطلب من وكيل الذكاء الاصطناعي
 
-يستطيع وكيلك استخدام Arroxy على Windows وmacOS وLinux. لربطه، افتح **الوكلاء** في Arroxy:
+يستطيع وكيلك استخدام Arroxy على Windows وmacOS وLinux.
 
 <ul dir="rtl">
 <li>
 
-**Claude Desktop** (على Windows وmacOS) أو **VS Code** أو **LM Studio** أو **Grok Build** أو **Kiro**: انقر على الزر الخاص به، فيفتح التطبيق ويسألك قبل أن يضيف Arroxy.
+**Claude Code** أو **Codex** أو وكيل برمجة آخر: الصق فيه هذا السطر، فيضيف Arroxy بنفسه ويخبرك هل يلزم إعادة تشغيله، أو يطلب منك تثبيت Arroxy أو تحديثه أولًا.
+
+```text
+للاتصال بـ Arroxy: شغّل `arroxy agents prompt` واتبع ما يطبعه. إذا لم يُعثر على الأمر، فجرّب `~/.local/bin/arroxy agents prompt`. وإذا لم يعمل أيٌّ منهما، فاطلب مني تثبيت Arroxy أو تحديثه من arroxy.com وفتحه مرة واحدة ثم إعادة تشغيلك.
+```
+
+مع Flatpak أو ملف AppImage نزّلته بنفسك، اللذين لا يضيفان الأمر <code dir="ltr">arroxy</code>، انقر بدلًا من ذلك على **نسخ الموجّه** في شاشة **الوكلاء** في Arroxy والصق ما نسخته.
 
 </li>
 <li>
 
-**Claude Code** أو **Codex** أو وكيل برمجة آخر: انقر على **نسخ الموجّه** والصقه في الوكيل، فيضيف Arroxy بنفسه. ثم أعد تشغيل الوكيل.
+**Claude Desktop** (على Windows وmacOS) أو **VS Code** أو **LM Studio** أو **Grok Build** أو **Kiro**: افتح **الوكلاء** في Arroxy وانقر على الزر الخاص به، فيفتح التطبيق ويسألك قبل أن يضيف Arroxy.
 
 </li>
 </ul>

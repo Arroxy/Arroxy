@@ -22,6 +22,7 @@ import { served } from "@arroxy/contract/served";
 import { offInRelease } from "@arroxy/contract/areas";
 import { resolve } from "@arroxy/core/planner";
 import { commandLine, jsonWord, shellWord } from "@arroxy/os/commandLine";
+import { hostPrompt } from "@arroxy/os/hostCommand";
 import { Core } from "../src/fixed.ts";
 import { fakeCore } from "./fakeCore.ts";
 import { exitCode, online, program } from "../src/main.ts";
@@ -8260,6 +8261,21 @@ it("arroxy mcp --help shows the host entry that runs the arroxy command this run
       mcpServers: { arroxy: { command: shim, args: ["mcp"], env: { ARROXY_DATA: data } } },
     },
     permissions: true,
+  });
+  fs.rmSync(data, { recursive: true, force: true });
+});
+
+// The README and the site tell a coding agent to run it, which may be
+// before the app has ever started a core.
+it("arroxy agents prompt, with no core running, prints the Agents screen's Copy prompt for the arroxy command this run was started by, with the data folder ARROXY_DATA set", async () => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-cli-"));
+  const shim = path.join(data, "arroxy");
+  fs.writeFileSync(shim, "");
+  vi.stubEnv("ARROXY_COMMAND", shim);
+  const r = await runMain(["agents", "prompt"], data);
+  expect({ code: r.code, printed: r.printed }).toEqual({
+    code: 0,
+    printed: `${hostPrompt({ _tag: "runs", command: shim, args: ["mcp"], env: { ARROXY_DATA: data } })}\n`,
   });
   fs.rmSync(data, { recursive: true, force: true });
 });

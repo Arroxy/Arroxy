@@ -17,8 +17,9 @@
 // a product rule outside the core that the MCP adapter would keep again.
 //
 // `daemon` commands run on connections of their own, so they work in every
-// daemon state; without a core, the bare `arroxy` still shows
-// help, saying which commands it lacks and why, and anything else exits 4.
+// daemon state, and `agents` and `mcp` need no core; without a core, the bare
+// `arroxy` still shows help, saying which commands it lacks and why, and
+// anything else exits 4.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -56,7 +57,7 @@ import {
   stdout,
 } from "./out.ts";
 import { inEnglish, language, say } from "./say.ts";
-import { hostCommand, hostConfig, hostLine } from "@arroxy/os/hostCommand";
+import { hostCommand, hostConfig, hostLine, hostPrompt } from "@arroxy/os/hostCommand";
 import { thisInstall } from "@arroxy/os/installKind";
 import { checkout } from "@arroxy/os/dataFolder";
 import type * as Adapter from "@arroxy/mcp/main";
@@ -77,7 +78,8 @@ const make = <S extends ReadonlyArray<Command.Command<any, any, any, any, any>>>
   );
 // Listed in every help; never run from here: `program` serves it before the core is reached.
 const mcpListed = () => Command.make("mcp").pipe(Command.withDescription(say("mcp.about")));
-const offline = make([daemon, mcpListed()]);
+// The commands that need no core, built when run.
+const noCoreNeeded = () => make([daemon, agents(), mcpListed()]);
 
 // The everyday jobs, for the help of a CLI that has the core's commands.
 const everyday = [
@@ -300,6 +302,7 @@ export const online = (view: SchemaView, argv: ReadonlyArray<string>) => {
       planCommand(view),
       answerCommand(view),
       daemon,
+      agents(),
       mcpListed(),
       ...raw,
       ...fromSchema(view),
@@ -382,14 +385,13 @@ const mcp = (argv: ReadonlyArray<string>, folder: string) =>
     return yield* Effect.never;
   });
 
-// How to add Arroxy to an agent host, with what the host runs for this
-// install: the shim that started this run, which names itself in
-// `ARROXY_COMMAND` (packages/shell/src/command.ts), else this run's binary
-// and script, with the data folder this run reaches when `ARROXY_DATA`
-// set it, since a host's environment lacks a terminal's.
-const mcpHelp = (command: string) => {
+// What an agent host runs for this install: the shim that started this
+// run, which names itself in `ARROXY_COMMAND` (packages/shell/src/command.ts),
+// else this run's binary and script, with the data folder this run reaches
+// when `ARROXY_DATA` set it, since a host's environment lacks a terminal's.
+const thisRunsHost = () => {
   const shim = process.env["ARROXY_COMMAND"];
-  const host = hostCommand({
+  return hostCommand({
     shim: shim !== undefined && path.isAbsolute(shim) && fs.existsSync(shim) ? shim : undefined,
     runtime: process.execPath,
     entry: path.resolve(process.argv[1] ?? ""),
@@ -399,6 +401,11 @@ const mcpHelp = (command: string) => {
     data: process.env["ARROXY_DATA"] ? path.resolve(process.env["ARROXY_DATA"]) : undefined,
     env: process.env,
   });
+};
+
+// How to add Arroxy to an agent host, with what the host runs for this install.
+const mcpHelp = (command: string) => {
+  const host = thisRunsHost();
   if (host._tag === "unsupported")
     return `${say("mcp.about")}.\n\n${say(`mcp.unsupported.${host.reason}`)}`;
   const vars = Object.entries(host.env).map(([k, v]) => `${k}=${v}`);
@@ -411,6 +418,29 @@ const mcpHelp = (command: string) => {
   ].join("\n\n");
 };
 
+// `arroxy agents prompt`: the text the Agents screen's Copy prompt copies,
+// for this install, which a coding agent follows to add Arroxy's MCP server
+// to its own settings.  It needs no core, so the line the README and the
+// site give (run it and follow it) works before the app has ever started a
+// core; an install no host can keep a command for says why instead, exit 1.
+const agents = () =>
+  Command.make("agents").pipe(
+    Command.withDescription(say("agents.about")),
+    Command.withSubcommands([
+      Command.make("prompt", {}, () =>
+        Effect.gen(function* () {
+          const host = thisRunsHost();
+          if (host._tag === "runs")
+            return yield* emit("prompt", { prompt: hostPrompt(host) }, () => hostPrompt(host));
+          yield* emit("error", { code: "no_host_command", reason: host.reason }, () =>
+            say(`mcp.unsupported.${host.reason}`),
+          );
+          return yield* Effect.fail(new Exit({ code: exitCodes.failed }));
+        }),
+      ).pipe(Command.withDescription(say("agents.prompt"))),
+    ]),
+  );
+
 // `start` is how a run from the app opens it when no core runs, and
 // `desktop` whether it finds a desktop to open it in, which a test sets.
 export const program = (
@@ -422,8 +452,8 @@ export const program = (
     Effect.gen(function* () {
       const first = words(argv)[0];
       // `--version` needs no core; `--help` reads the commands the core serves.
-      if (first === "daemon" || argv.includes("--version"))
-        return yield* Command.runWith(offline, { version: APP_VERSION })(argv);
+      if (first === "daemon" || first === "agents" || argv.includes("--version"))
+        return yield* Command.runWith(noCoreNeeded(), { version: APP_VERSION })(argv);
       const folder = dataFolder();
       // Whether a command here starts a core, read once and only when a hint asks.
       let starts: StartsOnCommand | undefined;
@@ -448,7 +478,7 @@ export const program = (
               // A command's own help needs the core, so it gets this one.
               Command.runWith(
                 make(
-                  [daemon, mcpListed()],
+                  [daemon, agents(), mcpListed()],
                   [about, "", ...commandsNeedCore(e, folder, look && opens()).split("\n")].join(
                     "\n  ",
                   ),
