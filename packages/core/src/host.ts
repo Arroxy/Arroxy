@@ -722,6 +722,10 @@ export const redact = <T>(
 // set theirs to delete at once, or too small to take the file.  Fails when PowerShell does, and `Offline`
 // when it gives no answer in a while, as on a drive that stopped answering;
 // PowerShell is stopped then.
+// The call reads the bin's settings through .NET, never with a PowerShell command
+// such as `Get-ItemProperty`: to find one, PowerShell reads the installed
+// modules until one has it, which can take most of a minute where there are
+// very many.
 const RECYCLE_MS = 60_000;
 const NO_RECYCLE_BIN = 3;
 // The shell's own `SHFileOperation`: FO_DELETE (3) with FOF_ALLOWUNDO |
@@ -767,11 +771,11 @@ export const recycleBin = (file: string, volume?: string): Promise<"trashed" | "
           "$v = $env:ARROXY_VOLUME; " +
           "if (-not $v -and \"$(mountvol $root /L)\" -match '\\{[0-9a-fA-F-]+\\}') { $v = $Matches[0] }; " +
           `if (-not $v) { exit ${NO_RECYCLE_BIN} }; ` +
-          "$k = if ($v) { Get-ItemProperty -LiteralPath " +
-          "('HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\BitBucket\\Volume\\' + $v) " +
-          "-ErrorAction SilentlyContinue }; " +
-          "$cap = if ($null -ne $k.MaxCapacity) { [int64]$k.MaxCapacity * 1MB } else { [int64]($d.TotalSize / 20) }; " +
-          `if ($k.NukeOnDelete -eq 1 -or [System.IO.FileInfo]::new($f).Length -gt $cap) { exit ${NO_RECYCLE_BIN} }; ` +
+          "$k = 'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\BitBucket\\Volume\\' + $v; " +
+          "$max = [Microsoft.Win32.Registry]::GetValue($k, 'MaxCapacity', $null); " +
+          "$nuke = [Microsoft.Win32.Registry]::GetValue($k, 'NukeOnDelete', $null); " +
+          "$cap = if ($null -ne $max) { [int64]$max * 1MB } else { [int64]($d.TotalSize / 20) }; " +
+          `if ($nuke -eq 1 -or [System.IO.FileInfo]::new($f).Length -gt $cap) { exit ${NO_RECYCLE_BIN} }; ` +
           SEND_TO_BIN +
           "if ($r -ne 0) { throw ('SHFileOperation: ' + $r) }",
       ],

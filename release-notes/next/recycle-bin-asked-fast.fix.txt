@@ -1,0 +1,1 @@
+On Windows, removing a file to the Recycle Bin is faster on a computer with many PowerShell modules installed.
