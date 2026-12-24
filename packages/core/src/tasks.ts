@@ -14580,8 +14580,9 @@ export const makeTasks = (
       }),
   };
 
-  // Brings the rows open list questions show in line with Library, beside
-  // the tasks for as long as the core runs.  It takes the log's changes as
+  // Brings the rows open list questions show in line with Library, and tells
+  // the look-ups whose links name what changed there, beside the tasks
+  // for as long as the core runs.  It takes the log's changes as
   // they come, a batch at a time: each item changed (what is made or being
   // made of it, its gone mark) or whose result changed is looked up in the
   // shown rows' index, and each walk showing any of them is judged once
@@ -14589,8 +14590,9 @@ export const makeTasks = (
   // task told once if its rows changed, so its record and its `listed`
   // watch follow.  A reader that fell behind, and the start, judge every
   // walk's shown rows, which a restart or an upgrade may have left judged
-  // under another library.  A file deleted outside Arroxy sends its change
-  // once Library's check finds it gone (`library.ts`, `check`).
+  // under another library; the look-ups wait for their next change.  A file
+  // deleted outside Arroxy sends its change once Library's check finds it
+  // gone (`library.ts`, `check`).
   const followLibrary: Effect.Effect<void> = Effect.gen(function* () {
     // Subscribed before the first look, so no change after it is missed.
     const changes = (yield* hub.since(hub.current()))!;
@@ -14614,7 +14616,6 @@ export const makeTasks = (
       Stream.runForEachArray((batch) =>
         Effect.gen(function* () {
           if (batch.some(isBehind)) return yield* all;
-          if (!lists.showsAny()) return;
           const items = new Map<string, ItemKey>();
           const results: Array<string> = [];
           for (const e of batch) {
@@ -14625,6 +14626,14 @@ export const makeTasks = (
           for (const item of yield* library.itemsOfResults(results))
             items.set(itemKeyOf(item), item);
           if (items.size === 0) return;
+          // Whether the library has its item is part of a look-up's task's
+          // record and its add's, told with it: their Download again
+          // (`verdictOfLookUp`).
+          const lookUps = [...(yield* lookUpsOf(new Set(items.keys()))).values()].flat();
+          yield* hub.publishAll(
+            [...new Set(lookUps.map((q) => q.id))].map((key) => ({ type: "task", key })),
+          );
+          if (!lists.showsAny()) return;
           for (const [task, its] of yield* lists.walksShowing([...items.values()]))
             yield* judge(task, its);
         }).pipe(Effect.catchCause(() => Effect.void)),
