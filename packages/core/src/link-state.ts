@@ -32,7 +32,10 @@ export interface LinkState {
   readonly refused?: RefusedLink;
   /** One answer said that it can't go on; the same again starts it over. */
   readonly odd?: true;
-  /** It begins again, for this reason, and what it kept is deleted first. */
+  /**
+   * It begins again, for this reason, and what it kept is deleted first, once
+   * its link answered that it still can't go on (`Sites.fetch`, `own.fresh`).
+   */
   readonly fresh?: StartOverWhy;
   /**
    * An added link's: the download waiting for a new link that this one is
@@ -130,15 +133,13 @@ export const cannotGoOn = (
 ): LinkState | "too_often" => {
   if (s.odd !== true)
     return { ...s, asks: true, odd: true, wait: { since: at, until: at + ASK_AGAIN } };
-  // After a wait its link is asked first whether it still leads to a file,
-  // since beginning again deletes what is kept.
   const wait = OVER_WAITS[s.overs ?? 0];
   if (wait === undefined) return "too_often";
   return {
     ...but(goesOn(s), "odd", "asked"),
     fresh: why,
     overs: (s.overs ?? 0) + 1,
-    ...(wait === 0 ? {} : { asks: true, wait: { since: at, until: at + wait } }),
+    ...(wait === 0 ? {} : { wait: { since: at, until: at + wait } }),
   };
 };
 

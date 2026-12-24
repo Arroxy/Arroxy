@@ -122,7 +122,10 @@ interface Call<E> {
     readonly request?: string;
     readonly range?: unknown;
     // A file's own fetch: whether it begins again, and what its first new bytes run.
-    readonly own?: { readonly fresh: boolean; readonly came: Effect.Effect<void> };
+    readonly own?: {
+      readonly fresh: boolean;
+      readonly came: (begunAgain: boolean) => Effect.Effect<void>;
+    };
   };
   readonly extra?: number; // how far past its slots the core let it run
   readonly item?: { readonly site: string; readonly id: string }; // a probe's item asked for
@@ -6956,14 +6959,12 @@ it.effect(
         if (wait !== "0 seconds") {
           yield* f.heldOn("backoff");
           yield* TestClock.adjust(wait);
-          // Its link is asked before anything goes: it may have expired since.
-          yield* f.looked(yield* Queue.take(h.looks), f.offer("os.iso", 10), "cannot");
         }
         fetch = yield* Queue.take(h.fetches);
         expect(fetch.more?.own?.fresh).toBe(true);
         expect(fs.readFileSync(f.partial, "utf8")).toBe("1234");
         if (wait === "0 seconds") expect(codes(yield* h.record(f.id))).toEqual([]);
-        yield* fetch.more!.own!.came;
+        yield* fetch.more!.own!.came(true);
         const said = yield* h.record(f.id);
         expect(codes(said)).toEqual(["started_over"]);
         expect(said["notices"][0]["params"]).toEqual({ why: "cannot_continue" });

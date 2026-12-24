@@ -11,6 +11,7 @@ import * as tls from "node:tls";
 import { selfSigned } from "@arroxy/dev/selfSigned";
 import { tempFolder } from "@arroxy/dev/temp";
 import type {
+  Continues,
   Downloader,
   DownloaderReport as Report,
   Instance,
@@ -184,6 +185,9 @@ const fake = (calls: Queue.Queue<Call>): Downloader => ({
           });
           return (yield* Deferred.await(end)) as ReadonlyArray<Fetched>;
         }),
+      // As the look-up's data says.
+      continues: ({ data }) =>
+        Effect.succeed((data as { readonly continues?: Continues } | null)?.continues ?? "cannot"),
       play: ({ run }) =>
         Effect.gen(function* () {
           const end = yield* Deferred.make<unknown, DownloaderError>();
@@ -8531,6 +8535,62 @@ it.effect(
     }),
 );
 
+// Bug: a start over that waited, or was paused, deleted what was kept and only
+// then met a link that had expired, or a site that could go on again.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["whose link is dead by then keeps what it has", refusedAs("nothing"), "stopped", undefined],
+  ["whose site doesn't answer keeps what it has", failing({ _tag: "backoff" }), "hold", undefined],
+  ["whose site can go on by then does", "yes", "done", false],
+  ["whose site still can't begins again", "cannot", "done", true],
+] satisfies ReadonlyArray<
+  readonly [string, DownloaderError | Continues, string, boolean | undefined]
+>)("a file about to start over asks its link first: one %s", ([, says, ends, over]) =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const link = "https://example.org/os.iso";
+    yield* h.probe("a", link);
+    const found = yield* h.finish(yield* h.call, { ok: fileAt(link) });
+    const data = (found.e as unknown as { value: Probed }).value.fetchData;
+    yield* TestClock.adjust("10 minutes");
+    let begun: boolean | undefined;
+    yield* h.sites.fetch(
+      h.step("a", "fetch"),
+      "example.org",
+      data,
+      [],
+      h.dir,
+      h.onEnd("a") as never,
+      0,
+      undefined,
+      {
+        own: {
+          kept: Effect.succeed(true),
+          fresh: true,
+          came: (x) => Effect.sync(() => void (begun = x)),
+        },
+      },
+    );
+    const asked = yield* h.call;
+    expect(asked).toMatchObject({ call: "probe", link });
+    if (typeof says !== "string") {
+      expect((yield* h.finish(asked, { error: says })).e._tag).toBe(ends);
+      return;
+    }
+    const p = fileAt(link) as Extract<Probe, { _tag: "probed" }>;
+    yield* Deferred.succeed(asked.end, {
+      ...p,
+      probed: { ...p.probed, data: { continues: says } },
+    });
+    const fetch = yield* h.call;
+    expect(fetch).toMatchObject({ call: "fetch" });
+    expect(fetch.fresh === true).toBe(over);
+    yield* fetch.report.progress({ unit: "bytes", done: 4, total: 10 });
+    expect(begun).toBe(over);
+    expect((yield* h.finish(fetch, { ok: [] })).e._tag).toBe(ends);
+  }),
+);
+
 it.effect(
   "a fetch of a person's own file that is refused ends as a link that stopped working only once bytes of it are here, and may not go on from others, while a list's entry begins again by itself",
   () =>
@@ -8555,7 +8615,7 @@ it.effect(
             own: {
               kept: Effect.succeed(kept),
               fresh: false,
-              came: Effect.sync(() => void came++),
+              came: () => Effect.sync(() => void came++),
             },
           },
         );

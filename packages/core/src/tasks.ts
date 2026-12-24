@@ -6879,7 +6879,7 @@ export const makeTasks = (
       WHERE id = ${t.id} AND epoch = ${t.epoch}`;
   // New bytes of a file came: it goes on, or, begun again, has started over,
   // which is said only now, its old bytes gone.
-  const newBytes = (step: StepRef) =>
+  const newBytes = (step: StepRef, begunAgain: boolean) =>
     Effect.gen(function* () {
       const t = yield* current(step);
       if (t === undefined || t.link_state === null) return;
@@ -6887,7 +6887,7 @@ export const makeTasks = (
       const next = bytesCame(s);
       if (Object.keys(next).length === Object.keys(s).length) return;
       yield* writeLinkState(t, next);
-      if (s.fresh !== undefined) {
+      if (s.fresh !== undefined && begunAgain) {
         yield* dismiss(t.id, t.epoch, "started_over", {});
         yield* notice(t.id, t.epoch, "started_over", { why: s.fresh });
       }
@@ -7171,7 +7171,7 @@ export const makeTasks = (
           return yield* end(t.id, "failed", { code: "gone", params: { site } });
         }
         if (e._tag === "failed") return yield* end(t.id, "failed", e.failure);
-        yield* newBytes(step);
+        yield* newBytes(step, linkStateOf(t).fresh !== undefined);
         for (const f of e.value)
           yield* sql`
             INSERT INTO tasks_files (task, epoch, step, path, parts, format, starts, complete)
@@ -8626,7 +8626,8 @@ export const makeTasks = (
                   own: {
                     kept: holdsFiles(t.id).pipe(Effect.orElseSucceed(() => true)),
                     fresh: linkStateOf(t).fresh !== undefined,
-                    came: locked(t.id)(newBytes(step)).pipe(Effect.orDie),
+                    came: (begunAgain: boolean) =>
+                      locked(t.id)(newBytes(step, begunAgain)).pipe(Effect.orDie),
                   },
                 }
               : {}),

@@ -2757,6 +2757,11 @@ const failedAtSite = (e: DownloaderError): boolean =>
   e._tag === "engine_error" &&
   !ofDrive(e) &&
   (e.class._tag !== "downloader" || e.class.why !== "unreadable");
+const linkRefused: DownloaderError = {
+  _tag: "engine_error",
+  code: "media_url_refused",
+  class: { _tag: "reprobe" },
+};
 // What an error says of a person's own link that led to a file (`OwnEnded`),
 // or undefined for one met as any other: a wait, the site's own word that it
 // wants a sign-in, or what may be the drive's.  `looking`: a look-up's, whose
@@ -9512,12 +9517,16 @@ export const makeSites = Effect.fn(function* (deps: {
         readonly role?: "extra";
         // The file of a person's own link, which may end as `OwnEnded` says
         // once bytes of it are here: `kept`, from an earlier fetch, or come
-        // with this one.  `fresh`: it begins again (`Instance.fetch`).
-        // `came` runs as the fetch's first new bytes come.
+        // with this one.  `fresh`: it begins again (`Instance.fetch`), but only
+        // once its link just answered, however long it waited until then: a
+        // link that leads to no file any more ends it `stopped` with nothing
+        // deleted, and one that can go on by now does.
+        // `came` runs as the fetch's first new bytes come, told whether the
+        // file was begun again.
         readonly own?: {
           readonly kept: Effect.Effect<boolean>;
           readonly fresh: boolean;
-          readonly came: Effect.Effect<void>;
+          readonly came: (begunAgain: boolean) => Effect.Effect<void>;
         };
       } = {},
     ) => {
@@ -9548,6 +9557,7 @@ export const makeSites = Effect.fn(function* (deps: {
       };
       // Whether bytes of the file came with this fetch.
       let came = false;
+      let begunAgain = false;
       const first = (r: ProbeReport): ProbeReport =>
         own === undefined
           ? r
@@ -9559,11 +9569,29 @@ export const makeSites = Effect.fn(function* (deps: {
                   : Effect.andThen(
                       Effect.suspend(() => {
                         came = true;
-                        return own.came;
+                        return own.came(begunAgain);
                       }),
                       r.progress(p),
                     ),
             };
+      // Asks the link of a file about to begin again, whose kept bytes go then.
+      const askedFirst = (inst: Instance, run: Run, report: ProbeReport) =>
+        Effect.gen(function* () {
+          const p = yield* inst.probe({ link: fetchData.asked ?? fetchData.link, run, report });
+          if (p._tag === "unchanged" || p.probed.offer.file === undefined)
+            return yield* Effect.fail(linkRefused);
+          const { data } = p.probed;
+          const kept = picks.filter((x): x is Pick => "format" in x);
+          const is =
+            inst.continues === undefined
+              ? "cannot"
+              : yield* inst.continues({ data, picks: kept, folder, newLink: false, run });
+          // With nothing kept, whatever comes is begun again.
+          return { data, fresh: is !== "yes" || (own !== undefined && !(yield* own.kept)) };
+        }).pipe(
+          // What ends a look-up as the link's end does so here.
+          Effect.mapError((e) => (ownEndOf(e, true)?._tag === "stopped" ? linkRefused : e)),
+        );
       // A file nobody is asked about, as a list's entry, begins again by itself.
       const beganAgain = <R>(
         fetch: (fresh: boolean) => Effect.Effect<Got, DownloaderError, R>,
@@ -9613,15 +9641,22 @@ export const makeSites = Effect.fn(function* (deps: {
                       },
                       beganAgain((fresh) =>
                         Effect.scoped(
-                          inst.fetch({
-                            data: fetchData.data,
-                            picks,
-                            folder,
-                            ...(more.range === undefined ? {} : { range: more.range }),
-                            ...(fresh ? { fresh: true as const } : {}),
-                            run,
-                            ending: Effect.never,
-                            report: first(r),
+                          Effect.gen(function* () {
+                            const now_ =
+                              own?.fresh === true
+                                ? yield* askedFirst(inst, run, r)
+                                : { data: fetchData.data, fresh };
+                            begunAgain = now_.fresh;
+                            return yield* inst.fetch({
+                              data: now_.data,
+                              picks,
+                              folder,
+                              ...(more.range === undefined ? {} : { range: more.range }),
+                              ...(now_.fresh ? { fresh: true as const } : {}),
+                              run,
+                              ending: Effect.never,
+                              report: first(r),
+                            });
                           }),
                         ),
                       ),
