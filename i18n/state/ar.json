@@ -1928,7 +1928,7 @@
       "back": "Not starting at login"
     },
     "action.allow_usage_reports": {
-      "hash": "fa0fee1a9d3ccf94",
+      "hash": "f8f4d1bfbc793b62",
       "meaning": "cf6061d65752f0ba",
       "terms": {
         "usage reports": "تقارير الاستخدام"
@@ -1942,7 +1942,7 @@
       "meaning": "41182cd346cc080c"
     },
     "action.decline_usage_reports": {
-      "hash": "621e4e585cc9d0ea",
+      "hash": "e2736d79c1f06c70",
       "review": "ok",
       "meaning": "689867ababbbdd1d"
     },
@@ -24681,6 +24681,28 @@
       },
       "review": "ok",
       "back": "Arroxy was unable to find out the actual values of the options that aren't set, so the values shown may be old."
+    },
+    "firstStart.lead.quality": {
+      "hash": "b971dcf4e54dc646",
+      "meaning": "f62dc20cdcfb7b0d",
+      "terms": {
+        "download": "تنزيل",
+        "quality": "الجودة"
+      },
+      "review": "ok",
+      "back": "The quality used for new downloads."
+    },
+    "firstStart.newLeadCameOne": {
+      "hash": "6cc9c575ea064c41",
+      "meaning": "b832036713bc7e45",
+      "review": "ok",
+      "back": "Your settings have been moved over. Here is a feature that wasn't in the previous Arroxy version:"
+    },
+    "firstStart.newLeadOne": {
+      "hash": "f9b6c628b519e0fa",
+      "meaning": "3b65e357782929aa",
+      "review": "ok",
+      "back": "A feature that wasn't in the previous version of Arroxy:"
     },
     "queue.startNowHint": {
       "hash": "67f5fc7b27c3d569",

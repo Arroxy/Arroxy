@@ -205,6 +205,7 @@
     "lead": {
       "welcome": "Een paar keuzes die de meeste mensen één keer maken. Elke keuze heeft een goede standaardwaarde, en in Instellingen kun je alles later wijzigen.",
       "downloads": "Waar bestanden terechtkomen en welke kwaliteit nieuwe downloads krijgen.",
+      "quality": "Welke kwaliteit nieuwe downloads krijgen.",
       "background": "Hoe Arroxy naast je andere apps werkt.",
       "done": "Zo gaat het elke dag: kopieer een link, plak hem en de download begint."
     },
@@ -234,6 +235,7 @@
     "hotkeyHint": "Downloadt de gekopieerde link vanuit elke app.",
     "shortcutTaken": "Een andere app gebruikt {keys} al, dus in Arroxy doet deze sneltoets niets. Kies andere toetsen.",
     "newLeadCame": "Je instellingen zijn overgenomen. Twee dingen die je vorige versie van Arroxy niet had:",
+    "newLeadCameOne": "Je instellingen zijn overgenomen. Eén ding dat je vorige versie van Arroxy niet had:",
     "notificationsOff": "Een melding wanneer een download wacht op je antwoord of een oplossing.",
     "notificationsAsk": "Een melding wanneer een download wacht op je antwoord. macOS vraagt je om dit toe te staan.",
     "notificationsSent": "Arroxy heeft een testmelding gestuurd. Zie je niets? Dan heeft macOS die geblokkeerd: sta Arroxy toe in Systeeminstellingen.",
@@ -258,6 +260,7 @@
     "notSaved": "Kan die keuze niet opslaan. Probeer het opnieuw.",
     "allowed": "Ik heb het toegestaan",
     "newLead": "Twee dingen die je vorige versie van Arroxy niet had:",
+    "newLeadOne": "Eén ding dat je vorige versie van Arroxy niet had:",
     "reportsWhat": "Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer Arroxy is geïnstalleerd, hoe vaak downloads per site zijn gelukt, of je er was aangemeld en hoe het klaarzetten van zijn hulpprogramma's verliep. Van de functies die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents) en de instellingen die je hebt gewijzigd, verstuurt het alleen de namen. Onze server telt ook je land mee. Je links, bestanden, aanmeldingen en de waarden van instellingen worden nooit verstuurd. De rapporten laten zien welke sites niet meer werken, zodat ze sneller worden gerepareerd. Er wordt niets verstuurd totdat je antwoordt, en je kunt later antwoorden in Downloads.",
     "fromEarlier": "Uit je vorige versie van Arroxy",
     "reportsWait": "De vraag over gebruiksrapporten wacht in Downloads.",

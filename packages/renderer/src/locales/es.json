@@ -205,6 +205,7 @@
     "lead": {
       "welcome": "Algunas opciones que la mayoría elige una sola vez. Cada una tiene un buen valor predeterminado, y en Configuración puedes cambiar cualquiera más tarde.",
       "downloads": "Dónde se guardan los archivos y qué calidad tienen las descargas nuevas.",
+      "quality": "La calidad que tendrán las descargas nuevas.",
       "background": "Cómo funciona Arroxy junto a tus otras aplicaciones.",
       "done": "Así se usa a diario: copia un enlace, pégalo y se descarga."
     },
@@ -234,6 +235,7 @@
     "hotkeyHint": "Funciona en cualquier aplicación: descarga el enlace copiado.",
     "shortcutTaken": "Otra aplicación ya usa {keys}, así que el atajo no hace nada en Arroxy. Cámbialo por otras teclas.",
     "newLeadCame": "Tus ajustes se transfirieron. Dos cosas que tu Arroxy anterior no tenía:",
+    "newLeadCameOne": "Tus ajustes se transfirieron. Una cosa que tu Arroxy anterior no tenía:",
     "notificationsOff": "Una notificación cuando una descarga espera tu respuesta o una solución.",
     "notificationsAsk": "Una notificación cuando una descarga espera tu respuesta. macOS te pide que la permitas.",
     "notificationsSent": "Arroxy envió una notificación de prueba. ¿No apareció ninguna? macOS la bloqueó: autoriza a Arroxy en Configuración del Sistema.",
@@ -258,6 +260,7 @@
     "notSaved": "No se pudo guardar esa opción. Inténtalo de nuevo.",
     "allowed": "Ya lo permití",
     "newLead": "Dos cosas que tu Arroxy anterior no tenía:",
+    "newLeadOne": "Una cosa que tu Arroxy anterior no tenía:",
     "reportsWhat": "Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste (también la línea de comandos y las aplicaciones de agentes de IA) y los ajustes que cambiaste. Nuestro servidor también contabiliza tu país. Nunca se envían tus enlaces, archivos, inicios de sesión ni el valor de un ajuste. Los informes muestran qué sitios dejaron de funcionar, para que se arreglen antes. No se envía nada hasta que respondas, y puedes responder más tarde en Descargas.",
     "fromEarlier": "De tu Arroxy anterior",
     "reportsWait": "La pregunta sobre los informes de uso espera en Descargas.",

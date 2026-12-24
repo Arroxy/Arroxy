@@ -2298,7 +2298,7 @@
       "back": "Don't open on login"
     },
     "action.allow_usage_reports": {
-      "hash": "fa0fee1a9d3ccf94",
+      "hash": "f8f4d1bfbc793b62",
       "meaning": "cf6061d65752f0ba",
       "terms": {
         "usage reports": "relatórios de uso"
@@ -2312,7 +2312,7 @@
       "meaning": "41182cd346cc080c"
     },
     "action.decline_usage_reports": {
-      "hash": "621e4e585cc9d0ea",
+      "hash": "e2736d79c1f06c70",
       "review": "ok",
       "meaning": "689867ababbbdd1d"
     },
@@ -27839,6 +27839,29 @@
       },
       "review": "ok",
       "back": "Arroxy could not determine the values of the options you didn't set, so what they show may be out of date."
+    },
+    "firstStart.lead.quality": {
+      "hash": "b971dcf4e54dc646",
+      "meaning": "f62dc20cdcfb7b0d",
+      "terms": {
+        "download": "download",
+        "quality": "qualidade"
+      },
+      "review": "ok",
+      "back": "The quality of new downloads."
+    },
+    "firstStart.newLeadCameOne": {
+      "hash": "6cc9c575ea064c41",
+      "meaning": "b832036713bc7e45",
+      "review": "ok",
+      "back": "Your settings were transferred. One thing your earlier Arroxy didn't have:",
+      "polished": true
+    },
+    "firstStart.newLeadOne": {
+      "hash": "f9b6c628b519e0fa",
+      "meaning": "3b65e357782929aa",
+      "review": "ok",
+      "back": "One thing your previous Arroxy did not have:"
     },
     "queue.startNowHint": {
       "hash": "67f5fc7b27c3d569",

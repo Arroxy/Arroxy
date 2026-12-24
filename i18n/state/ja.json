@@ -2199,7 +2199,7 @@
       "back": "Don't launch at login"
     },
     "action.allow_usage_reports": {
-      "hash": "fa0fee1a9d3ccf94",
+      "hash": "f8f4d1bfbc793b62",
       "meaning": "cf6061d65752f0ba",
       "terms": {
         "usage reports": "使用状況レポート"
@@ -2213,7 +2213,7 @@
       "meaning": "41182cd346cc080c"
     },
     "action.decline_usage_reports": {
-      "hash": "621e4e585cc9d0ea",
+      "hash": "e2736d79c1f06c70",
       "review": "ok",
       "meaning": "689867ababbbdd1d"
     },
@@ -27178,6 +27178,28 @@
       },
       "review": "ok",
       "back": "Arroxy could not confirm which values the unset options will actually take, so what is shown may not be the latest."
+    },
+    "firstStart.lead.quality": {
+      "hash": "b971dcf4e54dc646",
+      "meaning": "f62dc20cdcfb7b0d",
+      "terms": {
+        "download": "ダウンロード",
+        "quality": "品質"
+      },
+      "review": "ok",
+      "back": "This is the quality of new downloads."
+    },
+    "firstStart.newLeadCameOne": {
+      "hash": "6cc9c575ea064c41",
+      "meaning": "b832036713bc7e45",
+      "review": "ok",
+      "back": "Your settings were carried over. There is one feature the previous Arroxy didn't have:"
+    },
+    "firstStart.newLeadOne": {
+      "hash": "f9b6c628b519e0fa",
+      "meaning": "3b65e357782929aa",
+      "review": "ok",
+      "back": "There is one feature the previous Arroxy didn't have:"
     },
     "queue.startNowHint": {
       "hash": "67f5fc7b27c3d569",

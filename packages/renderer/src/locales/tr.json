@@ -205,6 +205,7 @@
     "lead": {
       "welcome": "Çoğu kişinin yalnızca bir kez belirlediği birkaç seçenek. Her seçenek için uygun bir varsayılan değer var ve hepsini daha sonra “Ayarlar” ekranında değiştirebilirsiniz.",
       "downloads": "Dosyaların nereye kaydedileceği ve yeni indirmelerin kalitesi.",
+      "quality": "Yeni indirmelerin kalitesi.",
       "background": "Arroxy'nin diğer uygulamalarınızla birlikte nasıl çalıştığı.",
       "done": "Günlük kullanım şöyle: bir bağlantıyı kopyalayın, yapıştırın; indirme kendiliğinden başlar."
     },
@@ -234,6 +235,7 @@
     "hotkeyHint": "Hangi uygulamada olursanız olun, kopyalanan bağlantıyı indirir.",
     "shortcutTaken": "{keys} kısayolunu başka bir uygulama kullanıyor, bu yüzden Arroxy'de bir işe yaramıyor. Başka tuşlarla değiştirin.",
     "newLeadCame": "Ayarlarınız aktarıldı. Önceki Arroxy'nizde olmayan iki özellik:",
+    "newLeadCameOne": "Ayarlarınız aktarıldı. Önceki Arroxy'nizde olmayan bir özellik:",
     "notificationsOff": "Bir indirme yanıtınızı veya bir düzeltmeyi beklediğinde bildirim.",
     "notificationsAsk": "Bir indirme yanıtınızı beklediğinde bildirim. macOS sizden izin vermenizi ister.",
     "notificationsSent": "Arroxy bir test bildirimi gönderdi. Görünmedi mi? macOS engelledi: Sistem Ayarları'nda Arroxy'ye izin verin.",
@@ -258,6 +260,7 @@
     "notSaved": "Bu seçenek kaydedilemedi. Yeniden deneyin.",
     "allowed": "İzin verdim",
     "newLead": "Önceki Arroxy'nizde olmayan iki özellik:",
+    "newLeadOne": "Önceki Arroxy'nizde olmayan bir özellik:",
     "reportsWhat": "Arroxy sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, o sitede oturumunuzun açık olup olmadığını ve araçlarının hazırlanmasının nasıl sonuçlandığını gönderir. Kullandığınız özelliklerin (komut satırı ve yapay zeka ajanı uygulamaları dahil) ve değiştirdiğiniz ayarların ise yalnızca adlarını gönderir. Sunucumuz ülkenizi de sayıma katar. Bağlantılarınız, dosyalarınız, oturumlarınız veya bir ayarın değeri asla gönderilmez. Raporlar hangi sitelerin bozulduğunu gösterir, böylece bu siteler daha çabuk düzeltilir. Siz yanıt verene kadar hiçbir şey gönderilmez; daha sonra İndirmeler ekranında da yanıt verebilirsiniz.",
     "fromEarlier": "Önceki Arroxy'nizden",
     "reportsWait": "Kullanım raporları sorusu “İndirmeler” ekranında bekliyor.",

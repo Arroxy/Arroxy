@@ -205,6 +205,7 @@
     "lead": {
       "welcome": "Algumas opções que a maioria das pessoas escolhe uma vez só. Cada uma já vem com um valor padrão adequado, e você pode mudar qualquer uma depois em Configurações.",
       "downloads": "Para onde vão os arquivos e a qualidade dos novos downloads.",
+      "quality": "A qualidade dos novos downloads.",
       "background": "Como o Arroxy funciona junto com seus outros aplicativos.",
       "done": "O uso do dia a dia é assim: copie um link, cole e o download começa."
     },
@@ -234,6 +235,7 @@
     "hotkeyHint": "Em qualquer aplicativo, baixa o link copiado.",
     "shortcutTaken": "Outro aplicativo já usa {keys}, então o atalho de teclado não faz nada no Arroxy. Mude para outras teclas.",
     "newLeadCame": "Suas configurações vieram junto. Duas coisas que seu Arroxy anterior não tinha:",
+    "newLeadCameOne": "Suas configurações vieram junto. Uma coisa que seu Arroxy anterior não tinha:",
     "notificationsOff": "Uma notificação quando um download espera sua resposta ou uma correção.",
     "notificationsAsk": "Uma notificação quando um download espera sua resposta. O macOS pede que você permita.",
     "notificationsSent": "O Arroxy enviou uma notificação de teste. Nenhuma apareceu? O macOS a bloqueou: permita as notificações do Arroxy em Ajustes do Sistema.",
@@ -258,6 +260,7 @@
     "notSaved": "Não foi possível salvar essa opção. Tente novamente.",
     "allowed": "Já permiti",
     "newLead": "Duas coisas que seu Arroxy anterior não tinha:",
+    "newLeadOne": "Uma coisa que seu Arroxy anterior não tinha:",
     "reportsWhat": "O Arroxy envia a versão do aplicativo, o sistema e o idioma que você usa, e informa como e quando o Arroxy foi instalado, com que frequência os downloads funcionaram em cada site e se você tinha feito login nele, como foi a preparação das ferramentas do Arroxy e, somente pelo nome, os recursos que você usou (incluindo a linha de comando e os aplicativos de agentes de IA) e as configurações que você alterou. Nosso servidor também contabiliza seu país. Seus links, arquivos, logins e os valores das configurações nunca são enviados. Os relatórios mostram quais sites pararam de funcionar, para que sejam corrigidos mais rápido. Nada é enviado até você responder, e você pode responder depois em Downloads.",
     "fromEarlier": "Do seu Arroxy anterior",
     "reportsWait": "A pergunta sobre relatórios de uso aguarda em Downloads.",

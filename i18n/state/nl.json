@@ -2307,7 +2307,7 @@
       "refused": "writes «bij aanmelden» for \"login\": use the glossary's «inloggen», in the form the sentence needs"
     },
     "action.allow_usage_reports": {
-      "hash": "fa0fee1a9d3ccf94",
+      "hash": "f8f4d1bfbc793b62",
       "meaning": "cf6061d65752f0ba",
       "terms": {
         "usage reports": "gebruiksrapporten"
@@ -2321,7 +2321,7 @@
       "meaning": "41182cd346cc080c"
     },
     "action.decline_usage_reports": {
-      "hash": "621e4e585cc9d0ea",
+      "hash": "e2736d79c1f06c70",
       "review": "ok",
       "meaning": "689867ababbbdd1d"
     },
@@ -27953,6 +27953,28 @@
       },
       "review": "ok",
       "back": "Arroxy could not determine which values apply to the choices you haven't set, so what they show may be out of date."
+    },
+    "firstStart.lead.quality": {
+      "hash": "b971dcf4e54dc646",
+      "meaning": "f62dc20cdcfb7b0d",
+      "terms": {
+        "download": "download",
+        "quality": "kwaliteit"
+      },
+      "review": "ok",
+      "back": "Which quality new downloads get."
+    },
+    "firstStart.newLeadCameOne": {
+      "hash": "6cc9c575ea064c41",
+      "meaning": "b832036713bc7e45",
+      "review": "ok",
+      "back": "Your settings have been carried over. One thing that your previous version of Arroxy didn't have:"
+    },
+    "firstStart.newLeadOne": {
+      "hash": "f9b6c628b519e0fa",
+      "meaning": "3b65e357782929aa",
+      "review": "ok",
+      "back": "One thing that your previous version of Arroxy didn't have:"
     },
     "queue.startNowHint": {
       "hash": "67f5fc7b27c3d569",

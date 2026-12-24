@@ -2226,7 +2226,7 @@
       "objection": "On a button \"başlatma\" reads most naturally as the noun \"starting\", so the label names the start-at-login setting and can be taken as turning it on, the opposite of the action. (read back as: Starting at sign-in (or, read as a familiar sen imperative"
     },
     "action.allow_usage_reports": {
-      "hash": "fa0fee1a9d3ccf94",
+      "hash": "f8f4d1bfbc793b62",
       "meaning": "cf6061d65752f0ba",
       "terms": {
         "usage reports": "kullanım raporları"
@@ -2240,7 +2240,7 @@
       "meaning": "41182cd346cc080c"
     },
     "action.decline_usage_reports": {
-      "hash": "621e4e585cc9d0ea",
+      "hash": "e2736d79c1f06c70",
       "review": "ok",
       "meaning": "689867ababbbdd1d"
     },
@@ -27180,6 +27180,28 @@
       },
       "review": "ok",
       "back": "Arroxy could not determine which values the options you haven't set will take; so what is shown may not be current."
+    },
+    "firstStart.lead.quality": {
+      "hash": "b971dcf4e54dc646",
+      "meaning": "f62dc20cdcfb7b0d",
+      "terms": {
+        "download": "İndirme",
+        "quality": "Kalite"
+      },
+      "review": "ok",
+      "back": "The quality of new downloads."
+    },
+    "firstStart.newLeadCameOne": {
+      "hash": "6cc9c575ea064c41",
+      "meaning": "b832036713bc7e45",
+      "review": "ok",
+      "back": "Your settings have been transferred. A feature that your previous Arroxy didn't have:"
+    },
+    "firstStart.newLeadOne": {
+      "hash": "f9b6c628b519e0fa",
+      "meaning": "3b65e357782929aa",
+      "review": "ok",
+      "back": "A feature that your previous Arroxy didn't have:"
     },
     "queue.startNowHint": {
       "hash": "67f5fc7b27c3d569",

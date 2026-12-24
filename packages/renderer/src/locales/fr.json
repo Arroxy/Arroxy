@@ -205,6 +205,7 @@
     "lead": {
       "welcome": "Quelques options que la plupart des gens règlent une fois. Chacune a une bonne valeur par défaut, et vous pourrez tout changer plus tard dans Paramètres.",
       "downloads": "L'emplacement des fichiers et la qualité des nouveaux téléchargements.",
+      "quality": "La qualité des nouveaux téléchargements.",
       "background": "Comment Arroxy fonctionne en parallèle de vos autres applications.",
       "done": "Au quotidien, c'est simple : copiez un lien, collez-le, et le téléchargement démarre."
     },
@@ -234,6 +235,7 @@
     "hotkeyHint": "Télécharge le lien copié depuis n'importe quelle application.",
     "shortcutTaken": "Une autre application utilise déjà {keys} : ce raccourci clavier ne fait donc rien dans Arroxy. Remplacez-le par d'autres touches.",
     "newLeadCame": "Vos paramètres ont été importés. Deux nouveautés que votre ancien Arroxy n'avait pas :",
+    "newLeadCameOne": "Vos paramètres ont été importés. Une nouveauté que votre ancien Arroxy n'avait pas :",
     "notificationsOff": "Une notification quand un téléchargement attend votre réponse ou la résolution d'un problème.",
     "notificationsAsk": "Une notification quand un téléchargement attend votre réponse. macOS vous demande de l'autoriser.",
     "notificationsSent": "Arroxy a envoyé une notification de test. Rien ne s'est affiché ? macOS l'a bloquée : autorisez Arroxy dans Réglages Système.",
@@ -258,6 +260,7 @@
     "notSaved": "Impossible d'enregistrer cette option. Réessayez.",
     "allowed": "Je l'ai autorisé",
     "newLead": "Deux nouveautés que votre ancien Arroxy n'avait pas :",
+    "newLeadOne": "Une nouveauté que votre ancien Arroxy n'avait pas :",
     "reportsWhat": "Arroxy envoie sa version, votre système et votre langue, et indique comment et quand Arroxy a été installé, à quelle fréquence les téléchargements ont fonctionné sur chaque site, si vous y étiez connecté et comment s’est passée la mise en place de ses outils. Des fonctionnalités que vous avez utilisées (y compris la ligne de commande et les applications d’agents IA) et des paramètres que vous avez modifiés, il n’envoie que les noms. Notre serveur comptabilise aussi votre pays. Vos liens, vos fichiers, vos connexions et les valeurs des paramètres ne sont jamais envoyés. Ces rapports montrent quels sites ne fonctionnent plus, pour qu’ils soient réparés plus vite. Rien n’est envoyé avant votre réponse, et vous pourrez répondre plus tard dans Téléchargements.",
     "fromEarlier": "De votre ancien Arroxy",
     "reportsWait": "La question sur les rapports d’utilisation vous attend dans Téléchargements.",

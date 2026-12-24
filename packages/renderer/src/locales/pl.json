@@ -205,6 +205,7 @@
     "lead": {
       "welcome": "Kilka wyborów, których większość osób dokonuje raz. Każdy ma dobre ustawienie domyślne, a później zmienisz go na ekranie „Ustawienia”.",
       "downloads": "Dokąd trafiają pliki i jaką jakość mają nowe pobierania.",
+      "quality": "Jakość nowych pobierań.",
       "background": "Jak Arroxy działa obok innych Twoich aplikacji.",
       "done": "Na co dzień wygląda to tak: skopiuj link, wklej go, a pobieranie ruszy."
     },
@@ -234,6 +235,7 @@
     "hotkeyHint": "Pobiera skopiowany link z dowolnej aplikacji.",
     "shortcutTaken": "Inna aplikacja używa już skrótu {keys}, więc w Arroxy on nie działa. Zmień go na inną kombinację klawiszy.",
     "newLeadCame": "Twoje ustawienia zostały przeniesione. Dwie rzeczy, których nie miała wcześniejsza wersja Arroxy:",
+    "newLeadCameOne": "Twoje ustawienia zostały przeniesione. Jedna rzecz, której nie miała wcześniejsza wersja Arroxy:",
     "notificationsOff": "Powiadomienie, gdy pobieranie czeka na Twoją odpowiedź lub poprawkę.",
     "notificationsAsk": "Powiadomienie, gdy pobieranie czeka na Twoją odpowiedź. macOS poprosi Cię o zezwolenie.",
     "notificationsSent": "Arroxy wysłało testowe powiadomienie. Nie pojawiło się? macOS je zablokował: zezwól Arroxy w aplikacji Ustawienia systemowe.",
@@ -258,6 +260,7 @@
     "notSaved": "Nie udało się zapisać tego wyboru. Spróbuj ponownie.",
     "allowed": "Zezwolono",
     "newLead": "Dwie rzeczy, których nie miała wcześniejsza wersja Arroxy:",
+    "newLeadOne": "Jedna rzecz, której nie miała wcześniejsza wersja Arroxy:",
     "reportsWhat": "Arroxy wysyła swoją wersję, Twój system i język, informacje o tym, jak i kiedy zainstalowano Arroxy, jak często pobieranie działało w poszczególnych witrynach i czy odbywało się po zalogowaniu oraz jak przebiegła konfiguracja narzędzi Arroxy, a także same nazwy użytych funkcji (w tym wiersza polecenia i aplikacji agentów AI) i zmienionych ustawień. Nasz serwer zlicza też kraje, w tym Twój. Twoje linki, pliki, dane logowania i wartości ustawień nigdy nie są wysyłane. Statystyki pokazują, które witryny przestały działać, więc szybciej zostaną naprawione. Nic nie jest wysyłane, dopóki nie odpowiesz, a odpowiedzieć możesz później na ekranie „Pobieranie”.",
     "fromEarlier": "Z wcześniejszej wersji Arroxy",
     "reportsWait": "Pytanie o statystyki użytkowania czeka na ekranie „Pobieranie”.",
