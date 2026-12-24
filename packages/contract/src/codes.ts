@@ -439,7 +439,8 @@ export const holds = {
   // (ARCHITECTURE.md, Sign-ins, "A site asking the signed-in account").
   account_check: h("sign_in", "person", "{site} wants you to confirm it's you", site),
   not_yet: h("site", "arroxy", "Not available until {at}", { at: Instant }),
-  // The site serves it later and doesn't say when.
+  // The site serves it later and doesn't say when, or the time it said has
+  // passed.
   not_yet_untimed: h("site", "arroxy", "Not released yet; {site} hasn't said when", site),
   // A live stream that has ended, whose recording the site is still making
   // and gives no time for: tried again every so often, as `not_yet_untimed`.

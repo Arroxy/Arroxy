@@ -677,9 +677,9 @@ it.effect(
 
 // An item the site serves later (a premiere) holds its step with no engine
 // running, until the time the site gives, or for 15 minutes when it gives
-// none; either hold reaches clients as the contract carries it.
+// none or one that has passed; either hold reaches clients as the contract carries it.
 it.effect(
-  "an item the site serves later holds until its time, or 15 minutes when it gives none, and an ended live stream's recording still being made says so and lets Try now through",
+  "an item the site serves later holds until its time, or 15 minutes when it gives none or one that has passed, and an ended live stream's recording still being made says so and lets Try now through",
   () =>
     Effect.gen(function* () {
       const { probe, call, finish } = yield* setup;
@@ -711,6 +711,11 @@ it.effect(
       // A time that doesn't parse is no time.
       expect(yield* held("b", "when it's ready")).toMatchObject({
         code: "not_yet_untimed",
+        until: rfc3339((yield* now) + 15 * 60 * S),
+      });
+      expect(yield* held("e", "1970-01-01T00:00:01Z")).toMatchObject({
+        code: "not_yet_untimed",
+        tryNow: true,
         until: rfc3339((yield* now) + 15 * 60 * S),
       });
       expect(yield* held("c", "2026-11-20T10:00:00Z")).toMatchObject({

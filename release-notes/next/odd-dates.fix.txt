@@ -1,0 +1,1 @@
+A site that gives a date or a wait in a form Arroxy doesn't expect no longer fails a look-up or ends a list part way, and a cookie file with an odd expiry no longer stops Arroxy checking your sign-ins. A video that hasn't started though its announced time has passed is asked for every 15 minutes, not over and over.

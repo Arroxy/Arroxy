@@ -23,9 +23,15 @@ export const expiryOf = (url: string): number | undefined => {
   return earliest;
 };
 
-/** A unix time in seconds as the `staleAt` form: UTC, whole seconds. */
-export const instantOf = (unixSeconds: number): string =>
-  new Date(unixSeconds * 1000).toISOString().replace(/\.\d{3}Z$/, "Z");
+/**
+ * A unix time in seconds as the `staleAt` form: UTC, whole seconds;
+ * `undefined` for one past the year 9999, which that form can't hold and no
+ * site means, such as a date and time written out in digits.
+ */
+export const instantOf = (unixSeconds: number): string | undefined =>
+  Math.abs(unixSeconds) < 253_402_300_800
+    ? new Date(unixSeconds * 1000).toISOString().replace(/\.\d{3}Z$/, "Z")
+    : undefined;
 
 /** The earliest expiry among the URLs, as `staleAt`, or `undefined` when none names one. */
 export const staleAtOfUrls = (urls: Iterable<string | undefined>): string | undefined => {

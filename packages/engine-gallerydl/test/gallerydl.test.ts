@@ -1480,6 +1480,7 @@ describe("a walk", () => {
     ];
     return {
       post,
+      writtenOut: image(4, "Expires=20261224120000"),
       early: image(1, "_nc_ht=x&oe=6B0E0E00&oh=aa"),
       late: image(2, "oe=6B1159C0"),
       unsigned: image(3, "_nc_ht=x"),
@@ -1499,6 +1500,9 @@ describe("a walk", () => {
         );
         expect(yield* at([signed.late])).toBe("2026-12-03T12:00:00Z");
         expect(yield* at([signed.unsigned])).toBe(undefined);
+        // A CDN that writes the date out in digits says no unix time.
+        expect(yield* at([signed.writtenOut])).toBe(undefined);
+        expect(yield* at([signed.writtenOut, signed.late])).toBe("2026-12-03T12:00:00Z");
         // A profile's row carries its post's own, which its item probe skips.
         const listed = yield* walked("https://www.instagram.com/jo/posts/", [
           [2, { ...signed.post, subcategory: "posts" }],

@@ -1640,12 +1640,10 @@ const probedOf = (
   if (live === "is_live" && !watching)
     return Effect.fail(engineError("live_not_supported_yet", final));
   if (live === "is_upcoming") {
-    const at = num(info, "release_timestamp");
+    const starts = num(info, "release_timestamp");
+    const at = starts === undefined ? undefined : instantOf(starts);
     return Effect.fail(
-      engineError(
-        "upcoming",
-        at === undefined ? { _tag: "not_yet" } : { _tag: "not_yet", at: instantOf(at) },
-      ),
+      engineError("upcoming", at === undefined ? { _tag: "not_yet" } : { _tag: "not_yet", at }),
     );
   }
   const { whole, section } = unclipped(info);

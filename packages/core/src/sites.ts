@@ -2569,7 +2569,15 @@ const COOLDOWN = 15 * 60 * 1_000_000; // when a site says slow down but not for 
 // A limit set for longer than this is a quota, not a request to slow down:
 // its hold says when it resets (`holdOf`).
 const QUOTA_FROM = 60 * 60 * 1_000_000;
-const NOT_YET = 15 * 60 * 1_000_000; // when an item served later doesn't say when
+// The longest wait a site may ask for.
+const LONGEST_WAIT = 30 * 24 * 60 * 60 * 1_000_000;
+// The wait a site asks for in milliseconds, whole, or `undefined` for one no
+// site means, such as a date written out in digits where seconds go.
+const waitAsked = (ms: number | undefined): Micros | undefined =>
+  ms === undefined || !(ms * 1000 <= LONGEST_WAIT) ? undefined : Math.ceil(ms * 1000);
+// How long until an item served later is asked for again, when the site gives
+// no time or one that has passed.
+const NOT_YET = 15 * 60 * 1_000_000;
 const ACCOUNT_CHECK = 60 * 60 * 1_000_000; // until a held account is tried again unasked
 // How long a step's retries outlive its last backoff when nothing ends
 // them, as when its task is paused or its end came while no daemon ran: a
@@ -5568,8 +5576,7 @@ export const makeSites = Effect.fn(function* (deps: {
     const backoff = (after?: number, noAnswer?: true, fromSite?: true) =>
       Effect.gen(function* (): Effect.fn.Return<SiteEnded<never>> {
         const n = retries.backoffs;
-        const wait =
-          after === undefined ? BACKOFFS[Math.min(n, BACKOFFS.length - 1)]! : after * 1000;
+        const wait = waitAsked(after) ?? BACKOFFS[Math.min(n, BACKOFFS.length - 1)]!;
         const quiet = noAnswer === true ? (silent.get(id) ?? 0) + 1 : 0;
         if (quiet === 0) silent.delete(id);
         else silent.set(id, quiet);
@@ -6138,29 +6145,38 @@ export const makeSites = Effect.fn(function* (deps: {
             ...(typeof on === "object" ? { request: on.request } : {}),
             ...(e.class.blocked === true ? { blocked: true as const } : {}),
           },
-          e.class.after === undefined ? COOLDOWN : e.class.after * 1000,
+          waitAsked(e.class.after) ?? COOLDOWN,
         );
       }
       case "not_yet": {
         const given = e.class.at;
         const t = given === undefined ? NaN : Date.parse(given) * 1000;
         const passes = { since: at, keys: [], startNow: false, tryNow: false };
+        // A start that has passed says no more of when than none does, and
+        // would lift the hold at once, to ask again without end.  It may
+        // start any minute, so a person may ask now (Try now).
+        const timed = t > at;
         return ended({
           _tag: "hold",
-          hold:
-            given === undefined || Number.isNaN(t)
-              ? e.class.liveRecording === true
-                ? // Only the site knows when the recording is ready, so a
-                  // person may ask now (Try now).
-                  {
-                    code: "live_processing",
-                    params: { site },
-                    ...passes,
-                    tryNow: true,
-                    until: at + NOT_YET,
-                  }
-                : { code: "not_yet_untimed", params: { site }, ...passes, until: at + NOT_YET }
-              : { code: "not_yet", params: { at: rfc3339(t) }, ...passes, until: t },
+          hold: !timed
+            ? e.class.liveRecording === true
+              ? // Only the site knows when the recording is ready, so a
+                // person may ask now (Try now).
+                {
+                  code: "live_processing",
+                  params: { site },
+                  ...passes,
+                  tryNow: true,
+                  until: at + NOT_YET,
+                }
+              : {
+                  code: "not_yet_untimed",
+                  params: { site },
+                  ...passes,
+                  tryNow: t <= at,
+                  until: at + NOT_YET,
+                }
+            : { code: "not_yet", params: { at: rfc3339(t) }, ...passes, until: t },
         });
       }
       case "reprobe": {
@@ -7349,12 +7365,12 @@ export const makeSites = Effect.fn(function* (deps: {
             }
             if (res.status === 429) {
               yield* Effect.ignore(decodedBody(res, 0));
-              const after = Number(res.headers["retry-after"]);
+              const after = waitAsked(Number(res.headers["retry-after"]) * 1000);
               const l = yield* limit(
                 { site, route: a.route, identity: "anonymous", request: "thumbnail" },
                 THUMBNAILS,
                 yield* now,
-                Number.isFinite(after) && after > 0 ? after * 1_000_000 : COOLDOWN,
+                after === undefined || after <= 0 ? COOLDOWN : after,
               );
               return { _tag: "hold", hold: holdOf(l, a) } as const;
             }
@@ -7507,7 +7523,7 @@ export const makeSites = Effect.fn(function* (deps: {
         { site, route },
         `page:${site}`,
         yield* now,
-        after === undefined ? COOLDOWN : Math.min(after * 1_000_000, QUOTA_FROM),
+        after === undefined ? COOLDOWN : Math.min(Math.ceil(after * 1_000_000), QUOTA_FROM),
       );
       return { ...holdOf(l, a), tryNow: false };
     });

@@ -732,7 +732,8 @@ export const makeSignIns = Effect.fn(function* (deps: {
           state._tag === "signed_in"
             ? Math.min(
                 ...state.credential.cookies.map((c) =>
-                  c.expires === undefined ? Infinity : c.expires * 1_000_000,
+                  // Whole, as the tick plans its sleep by it.
+                  c.expires === undefined ? Infinity : Math.ceil(c.expires * 1_000_000),
                 ),
               )
             : Infinity;
