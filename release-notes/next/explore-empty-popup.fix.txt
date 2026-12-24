@@ -1,0 +1,1 @@
+In Explore, a site's sign in window that opens empty at first now opens.
