@@ -15,6 +15,7 @@ import * as path from "node:path";
 import { Duration, Effect, Option } from "effect";
 import type { SqlClient } from "effect/sql";
 import { Layer } from "@arroxy/contract/choices";
+import { takesLanguage } from "@arroxy/engine/media";
 import { audioContainers, videoContainers } from "./containers.ts";
 import type { Files } from "./files.ts";
 import { idFrom } from "./ids.ts";
@@ -255,7 +256,9 @@ const subtitlesOf = (job: Obj): Obj | undefined => {
   const automatic = keysOf(true);
   const languages = (keys: ReadonlyArray<string>) =>
     new Set(keys.flatMap((k) => languageOf(k) ?? []));
-  const fromSite = languages(uploaded);
+  // Whether an uploaded track picked would do for an automatic one's language.
+  const beside = (k: string) =>
+    uploaded.some((u) => takesLanguage(languageOf(k) ?? "", languageOf(u) ?? ""));
   return {
     ...said,
     languages: [...languages([...uploaded, ...automatic])],
@@ -264,7 +267,7 @@ const subtitlesOf = (job: Obj): Obj | undefined => {
         ? "manual-only"
         : uploaded.length === 0
           ? "auto-only"
-          : automatic.some((k) => !uploaded.includes(k) && fromSite.has(languageOf(k) ?? ""))
+          : automatic.some((k) => !uploaded.includes(k) && beside(k))
             ? "manual-and-auto"
             : "manual-first",
   };
@@ -295,10 +298,13 @@ const toolNames: { readonly [template: string]: string } = {
   "%(title).200B [%(id)s].%(ext)s": "{title} [{id}]",
   "%(title).200B.%(ext)s": "{title}",
 };
-// The shortest start of a title that is taken for it, and the most text a name
-// keeps as written: this core shortens a title to fit, never a name's own text.
-const TITLE_START = 16;
-const NAME_TEXT_MAX = 100;
+// The shortest start of a title that is taken for it: old Arroxy never cut one
+// below about 40 characters, and a shorter one may be the uploader's name, which
+// X's titles begin with.
+const TITLE_START = 32;
+// The most text, in bytes, a name keeps as written: this core shortens a title
+// to fit, never a name's own text, and a part's range still goes after it.
+const NAME_TEXT_MAX = 75;
 // The name a row's file was to have, as a template.  Old Arroxy wrote it out
 // with what it knew of the item, the title cut short to fit, leaving only
 // fields it didn't know.  The title is found in it and named again, or else
@@ -313,6 +319,7 @@ const nameOf = (job: Obj | undefined, title: string | undefined, url: string) =>
   // The title as old Arroxy cleaned it for a file's name.
   const cleaned = [
     ...(title ?? "")
+      .normalize("NFC")
       .replace(/[<>:"/\\|?*{}\p{Cc}]/gu, "_")
       .replace(/\s+/g, " ")
       .trim(),

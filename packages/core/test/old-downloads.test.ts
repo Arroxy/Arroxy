@@ -261,10 +261,10 @@ it.each<[string, object, object | undefined]>([
   [
     "a video with no subtitles, whose sponsors are cut out and whose long title was cut short",
     {
-      title: "a long title ".repeat(40),
+      title: "a long titl\u0065\u0301 ".repeat(40),
       job: {
         kind: "single-format",
-        filenameTemplate: `${"a long title ".repeat(15)}a [dQw4w9WgXcQ]`,
+        filenameTemplate: `${"a long titl\u00e9 ".repeat(15)}a [dQw4w9WgXcQ]`,
         sponsorBlock: { mode: "remove", categories: ["selfpromo", "sponsor"] },
         embed: {},
       },
