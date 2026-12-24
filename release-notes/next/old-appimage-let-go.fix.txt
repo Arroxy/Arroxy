@@ -1,0 +1,1 @@
+On Linux, once this version is in, an update no longer leaves the old AppImage open until you quit Arroxy.

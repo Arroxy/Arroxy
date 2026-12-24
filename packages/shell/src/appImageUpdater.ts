@@ -75,13 +75,29 @@ export const takePlace = (placed: string, appImage: string): string => {
   return to;
 };
 
+// Closes every file the caller left open but the three standard ones, then
+// becomes the program its first argument names.
+const LETS_GO =
+  'for f in /proc/self/fd/*; do n=${f##*/}; [ "$n" -gt 2 ] && eval "exec $n>&-"; done; exec "$0" "$@"';
+const BASH = "/bin/bash";
+
 /**
  * Opens the AppImage at `file`, which outlives the app that asked.  Not by
  * Electron's `app.relaunch`: what it starts may gain no privileges, and so
- * can't mount an AppImage.
+ * can't mount an AppImage.  Chromium's open files, which lie in the asking
+ * AppImage's mount, would pass to the new app and keep that mount and its
+ * file until the new app quits, so bash closes them on the way: `sh` may
+ * close none numbered past 9, and `-p` leaves the user's own bash start
+ * file out.  Where there is no bash they pass.
  */
-export const openAppImage = (file: string, args: ReadonlyArray<string>): void =>
-  spawn(file, args, { detached: true, stdio: "ignore" }).unref();
+export const openAppImage = (file: string, args: ReadonlyArray<string>): void => {
+  const [program, words] = fs.existsSync(BASH)
+    ? [BASH, ["-p", "-c", LETS_GO, file, ...args]]
+    : [file, args];
+  spawn(program, words, { detached: true, stdio: "ignore" })
+    .on("error", (e) => console.error("The AppImage couldn't be opened:", e.message))
+    .unref();
+};
 
 /**
  * electron-updater's updater for the AppImage at `appImage`, which installs
@@ -103,7 +119,7 @@ export const appImageUpdater = (appImage: string): AppImageUpdater => {
     protected override doInstall(): boolean {
       if (this.placed === undefined) throw new Error("No update lies beside the AppImage");
       const app = takePlace(this.placed, appImage);
-      void this.spawnLog(app, [], process.env);
+      openAppImage(app, []);
       return true;
     }
   }
