@@ -18665,7 +18665,7 @@ export const makeTasks = (
           link: string | null;
         }>(
           `SELECT t.id, t.add_key, t.input, t.item_site, t.item_id, ${quietWhere} AS quiet,
-            CASE WHEN t.want <> 'paused' AND json_extract(t.link_state, '$.tries') IS NULL
+            CASE WHEN t.want IS NOT 'paused' AND json_extract(t.link_state, '$.tries') IS NULL
               THEN json_extract(t.link_state, '$.stopped') END AS stopped,
             json_extract(t.link_state, '$.link') AS link FROM tasks_tasks t
           WHERE t.ended IS NULL

@@ -7061,12 +7061,17 @@ it.effect(
       yield* f.stop;
       const add = (name: string, more: Rec = {}) =>
         h.call("add", { inputs: [{ _tag: "link", url: `https://fake.test/${name}` }], ...more });
+      const verdict = Effect.map(
+        h.call("plan", {
+          of: { _tag: "add", inputs: [{ _tag: "link", url: "https://fake.test/one" }] },
+        }),
+        (plan) => plan["planned"][0]["input"]["verdict"],
+      );
+      // Never paused, as most are.
+      expect(yield* verdict).toEqual({ _tag: "continues", task: f.id });
       // Paused by a person, it waits for nobody's link.
       yield* h.write(f.id, { want: "paused" });
-      const plan = yield* h.call("plan", {
-        of: { _tag: "add", inputs: [{ _tag: "link", url: "https://fake.test/one" }] },
-      });
-      expect(plan["planned"][0]["input"]["verdict"]).toEqual({ _tag: "in_downloads", task: f.id });
+      expect(yield* verdict).toEqual({ _tag: "in_downloads", task: f.id });
       const { id: beside } = (yield* add("zero"))["tasks"][0]["ref"] as Rec;
       yield* h.probe(f.offer("os.iso", 10), "fake", "zero");
       expect((yield* Queue.take(h.fetches)).step.task).toBe(beside);
