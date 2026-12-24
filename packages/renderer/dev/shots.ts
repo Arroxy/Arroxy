@@ -1,5 +1,5 @@
 // Pictures of the window the app ships, for people to see: the README's
-// (readme.ts) and arroxy.com's (website.ts).  Each is taken headless, of a
+// (readme.ts, readme-themes.ts) and arroxy.com's (website.ts).  Each is taken headless, of a
 // dev scenario on its own daemon and fixture site, offline, in any of the
 // app's languages: the shot is reached in English, whose words find it, and
 // the window then changes language in place, as it does when a person picks
@@ -167,9 +167,8 @@ export const languagesNamed = (named: ReadonlyArray<string>): ReadonlyArray<stri
   return named.length === 0 ? ["en"] : named.toSorted((a, b) => +(b === "en") - +(a === "en"));
 };
 
-// Shows every window of the daemon on `data` in `language`, as a pick in
-// Settings does, or in the system's when null.
-const setLanguage = (data: string, language: string | null) =>
+/** Changes the preferences of every device of the daemon on `data`, as a pick in Settings does: its open windows follow. */
+export const editDevices = (data: string, patch: object) =>
   Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
@@ -177,12 +176,13 @@ const setLanguage = (data: string, language: string | null) =>
         const found = (yield* c.call("find", { of: { _tag: "device", where: {} } } as never)) as {
           readonly records: ReadonlyArray<{ readonly ref: unknown }>;
         };
-        yield* c.call("edit", {
-          batch: found.records.map(({ ref }) => ({ ref, patch: { language } })),
-        } as never);
+        yield* c.call("edit", { batch: found.records.map(({ ref }) => ({ ref, patch })) } as never);
       }),
     ),
   );
+
+// Shows every window of the daemon on `data` in `language`, or in the system's when null.
+const setLanguage = (data: string, language: string | null) => editDevices(data, { language });
 
 // The version a core run from source gives itself, and the newest release's, whose window this is.
 const newest = () =>

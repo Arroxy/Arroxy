@@ -1,5 +1,5 @@
 // The README's screenshots and its share card, all but the two boxes at its top
-// (readme-ways.ts), made from the window the app ships: the `readme` and
+// (readme-ways.ts) and the themes (readme-themes.ts), made from the window the app ships: the `readme` and
 // `readme-asks` dev scenarios (@arroxy/dev/scenarios), and a finished video
 // made with the real tools (finished.ts), each on its own daemon and fixture
 // site, offline, its window opened headless (shots.ts).
