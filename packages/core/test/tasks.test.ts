@@ -15148,6 +15148,40 @@ it.effect(
   },
 );
 
+// Bug: the disk full, or a crash, between the writes left the video had and
+// its extras neither made nor given up, so it waited for its turn for ever.
+it.effect(
+  "a video had on a drive that is away, its missing extras not recorded as the disk was full, ends done with each extra said once the database takes a write",
+  () => {
+    const waits = Deferred.makeUnsafe<void>();
+    return Effect.gen(function* () {
+      const h = yield* setup;
+      const { id: one } = yield* h.add({
+        choices: { folder: h.drive.point, "embed.cover": false },
+      });
+      yield* h.probe(rich(), "fixture");
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(one, (r) => r["state"]["_tag"] === "done");
+      h.drive.unplug();
+      yield* h.sql`CREATE TEMP TRIGGER full BEFORE INSERT ON tasks_outputs WHEN NEW.state = 'not_made'
+        BEGIN SELECT RAISE(ABORT, 'disk full'); END`;
+      yield* h.sql`CREATE TEMP TRIGGER full2 BEFORE UPDATE OF end_state ON tasks_tasks
+        BEGIN SELECT RAISE(ABORT, 'disk full'); END`;
+      const { id } = yield* h.add({
+        again: undefined,
+        choices: { "embed.cover": false, "extras.description": true, "extras.nfo": true },
+      });
+      yield* h.probe(rich(), "fixture");
+      yield* Deferred.await(waits);
+      yield* h.sql`DROP TRIGGER full`;
+      yield* h.sql`DROP TRIGGER full2`;
+      yield* TestClock.adjust("30 seconds");
+      const r = yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      expect(noticeCodes(r).filter((c) => c === "extra_not_made")).toHaveLength(2);
+    }).pipe(Effect.provide(whenWaiting(waits)));
+  },
+);
+
 // The remade file is in place, so its pass must never run on it again.
 it.effect(
   "a SponsorBlock cut whose end couldn't be written ends done once it can, the file cut once",

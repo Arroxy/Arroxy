@@ -7403,22 +7403,30 @@ export const makeTasks = (
             if (held._tag === "hold") return held;
           }
         }
-        yield* recordHad;
-        if (!begun.own) yield* notice(t.id, t.epoch, "duplicate", { kind });
-        if (lacking.length > 0 && !making) yield* notMadeOutputs(t, w, lacking, { code: "had" });
-        else if (making) {
-          // An extra the result records whose file isn't found any more is
-          // made again with a notice (ARCHITECTURE.md, Tasks, "A restart").
-          const recorded = new Set(
-            (yield* library.filesOf(begun.result)).map((f) => outKey(f.output, f.part)),
-          );
-          const missing = new Set(
-            lacking
-              .filter((x) => recorded.has(outKey(x.o.output, x.o.part)))
-              .map((x) => x.o.output),
-          );
-          for (const output of missing) yield* notice(t.id, t.epoch, "output_missing", { output });
-        }
+        // In one write: with the media delivered and an extra neither made nor
+        // given up, no step would ever go on.
+        yield* sql.withTransaction(
+          Effect.gen(function* () {
+            yield* recordHad;
+            if (!begun.own) yield* notice(t.id, t.epoch, "duplicate", { kind });
+            if (lacking.length > 0 && !making)
+              yield* notMadeOutputs(t, w, lacking, { code: "had" });
+            else if (making) {
+              // An extra the result records whose file isn't found any more is
+              // made again with a notice (ARCHITECTURE.md, Tasks, "A restart").
+              const recorded = new Set(
+                (yield* library.filesOf(begun.result)).map((f) => outKey(f.output, f.part)),
+              );
+              const missing = new Set(
+                lacking
+                  .filter((x) => recorded.has(outKey(x.o.output, x.o.part)))
+                  .map((x) => x.o.output),
+              );
+              for (const output of missing)
+                yield* notice(t.id, t.epoch, "output_missing", { output });
+            }
+          }),
+        );
         // The media is delivered now, though a question may keep the task
         // from ending, which would have told a watch.
         yield* hub.publish({ type: "task", key: t.id });
