@@ -4796,15 +4796,27 @@ export const makeFront = (deps: {
           // its changes are logged by its key.
           const keyOf =
             type === "site" ? (r: Obj) => settings.siteKeyOf(String(r["site"])) : keyed[type].keyOf;
-          // One record is the set of its key alone; a set, those `find` lists.
+          // One record is the set of its key alone; a set, all `find` lists,
+          // past a page of them.  Those that may be many are read by their
+          // places, as each change reads the set again.
+          const w = of["where"] as never;
+          const keysOf = (
+            places: Effect.Effect<ReadonlyArray<{ readonly key: string }>, unknown>,
+          ) => Effect.map(places, (ps) => ps.map((p) => p.key));
           const select =
             of["where"] === undefined
               ? Effect.succeed([keyOf(of)])
-              : Effect.map(find({ of }, session), (pg) =>
-                  ((pg as { records?: ReadonlyArray<Obj> }).records ?? []).map((r) =>
-                    keyOf(r["ref"] as Obj),
-                  ),
-                );
+              : type === "profile"
+                ? keysOf(settings.profilePlaces(w))
+                : type === "profile_group"
+                  ? keysOf(settings.groupPlaces(w))
+                  : type === "site"
+                    ? keysOf(settings.sitePlaces(w))
+                    : Effect.map(find({ of, page: { limit: Infinity } }, session), (pg) =>
+                        ((pg as { records?: ReadonlyArray<Obj> }).records ?? []).map((r) =>
+                          keyOf(r["ref"] as Obj),
+                        ),
+                      );
           ({ matches, members, snapshot } = setWatch(
             type,
             (key) => Effect.map(select, (keys) => keys.includes(key)),
