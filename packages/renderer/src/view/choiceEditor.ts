@@ -314,9 +314,12 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
       ? ofLists.has(k) && !ofParts.has(k)
       : planned && below[tells] === undefined;
   };
-  // What only picks among what a site serves, which the plan of an action on a file leaves out.
+  // What only picks among what a site serves, which the plan of an action on a
+  // file leaves out.  Any other plan holds a resolution, and leaves out exact
+  // formats nobody picked, whose row still shows there.
+  const onAFile = planned && below["quality.height"] === undefined;
   const picksNothing = (k: Key) =>
-    planned && k.startsWith("quality.") && below[k] === undefined && !setHere(k);
+    onAFile && k.startsWith("quality.") && below[k] === undefined && !setHere(k);
   const canShow = (d: ChoiceRow) =>
     // A choice of a feature this core doesn't ship has no row: the core says it isn't offered.
     below[d.key]?.reason?.code !== "not_built" &&

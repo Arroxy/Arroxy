@@ -131,6 +131,43 @@ it("an action's pane shows the action's own choices as the action's, with nothin
   expect(pane()).toMatchObject(opened);
 });
 
+it("a waiting download's choices show the row of its exact formats before anyone picks some, and search finds it, while Convert's pane on a file has no row for them nor for a resolution", () => {
+  const i18n = i18next.createInstance();
+  void i18n.use(ICU).init({
+    lng: "en",
+    resources: { en: { translation: { ...en, code: catalogs.en } } },
+    initAsync: false,
+  });
+  const x = { t: i18n.t.bind(i18n), lang: "en", number: String } as never;
+  const automatic = (value: unknown) => ({ value, source: "automatic" as const });
+  // Shaped as the core's plans: each holds the codec; a file's holds no other quality.
+  const file = { kind: automatic("video"), "quality.codec": automatic("any") };
+  const download = { ...file, "quality.height": automatic(1080) };
+  const qualities = (below: object, query?: string) => {
+    const e = editorOf(x, {
+      values: {},
+      onChange: () => {},
+      below: below as never,
+      edit: () => {},
+      perInput: true,
+      ...(query === undefined ? {} : { query }),
+    });
+    const lines =
+      query === undefined
+        ? [...e.lead, ...e.sections.flatMap((s) => s.lines)]
+        : (e.found?.lines ?? []);
+    return lines.map((l) => l.key).filter((k) => /^quality\.(formats|height|codec)$/.test(k));
+  };
+  expect(qualities(download).toSorted()).toEqual([
+    "quality.codec",
+    "quality.formats",
+    "quality.height",
+  ]);
+  expect(qualities(download, "formats")).toContain("quality.formats");
+  expect(qualities(file)).toEqual(["quality.codec"]);
+  expect(qualities(file, "formats")).not.toContain("quality.formats");
+});
+
 // The core can't tell an action's own choice from the same one turned on again
 // in its pane, so it names both as the layer's: the pane knows which is which.
 it("the pane leaves out a layer's pass that only repeats its action's own choice, even as the draft holds that choice, and keeps it once the person turned it on", () => {
