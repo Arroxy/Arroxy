@@ -6822,6 +6822,25 @@ it.effect(
         failure: { code: "site_refused", params: { site: "fake.test" } },
       } as never);
       yield* refusedAs("not_working");
+      // Bug: one whose site doesn't answer took the way to give a better one with it.
+      yield* h.write(f.id, { newLink: "https://fake.test/newer.iso" });
+      yield* f.looked(yield* Queue.take(h.looks), f.offer("newer.iso", 12), "another");
+      yield* refusedAs("another_file");
+      yield* h.write(f.id, { newLink: "https://away.test/os.iso" });
+      const at = (yield* Clock.currentTimeMillis) * 1000;
+      yield* (yield* Queue.take(h.looks)).end({
+        _tag: "hold",
+        hold: {
+          code: "no_answer",
+          params: { site: "away.test" },
+          since: at,
+          until: at + 300_000_000,
+          keys: [],
+          startNow: false,
+          tryNow: true,
+        },
+      } as never);
+      yield* refusedAs("not_working");
       expect(fs.readFileSync(f.partial, "utf8")).toBe("1234");
       // Its own link works again: Try now asks that one, never the refused.
       yield* h.write(f.id, { tryAt: true });

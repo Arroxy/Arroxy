@@ -6836,6 +6836,21 @@ export const makeTasks = (
     });
 
   const needsPerson = (h: Hold) => holds[h.code].fixed?.["movedBy"] === "person";
+  // The holds of a site that doesn't answer, or not now, which would keep a
+  // person who gave a new link from giving a better one.
+  const siteAway: ReadonlySet<Hold["code"]> = new Set([
+    "backoff",
+    "cooldown",
+    "failing",
+    "no_answer",
+    "quota",
+    "turned_away",
+  ]);
+  // Whether such a hold refuses the new link of `s`: a long one, or a second.
+  const refusesNew = (s: LinkState, h: Hold, at: Micros) =>
+    s.tries !== undefined &&
+    siteAway.has(h.code) &&
+    (s.silent === true || h.until === undefined || h.until - at > 60_000_000);
   const writeLinkState = (t: TaskRow, s: LinkState) =>
     sql`UPDATE tasks_tasks
       SET link_state = ${Object.keys(s).length === 0 ? null : JSON.stringify(s)}
@@ -6924,7 +6939,7 @@ export const makeTasks = (
         yield* advanceU(t.id);
         return { _tag: "ended" } as const;
       }
-      return yield* sites().lookAgain(
+      const r = yield* sites().lookAgain(
         step,
         {
           link: s.tries ?? linkNow(t),
@@ -6937,6 +6952,11 @@ export const makeTasks = (
         extra,
         tryAt,
       );
+      if (r._tag !== "hold" || !refusesNew(s, r.hold, yield* now)) return r;
+      yield* writeLinkState(t, newLinkRefused(s, { why: "not_working" }, yield* stamp));
+      yield* hub.publish({ type: "task", key: t.id });
+      yield* advanceU(t.id);
+      return { _tag: "ended" } as const;
     });
   // The hold of a file's link: until a person acts, once it stopped working,
   // or for the wait before its site is asked again.
@@ -6995,8 +7015,15 @@ export const makeTasks = (
         const s = linkStateOf(t);
         // Asked for another download, it waits for nobody: on its own, its
         // fetch says what it needs.
-        if (e._tag === "hold" && (s.for === undefined || !needsPerson(e.hold)))
+        if (
+          e._tag === "hold" &&
+          (s.for === undefined || !needsPerson(e.hold)) &&
+          !refusesNew(s, e.hold, yield* now)
+        ) {
+          if (s.tries !== undefined && siteAway.has(e.hold.code))
+            yield* writeLinkState(t, { ...s, silent: true });
           return yield* readyHeld(t, step, e.hold);
+        }
         if (s.for !== undefined) {
           if (e._tag === "done" && e.value.continues === "yes")
             return yield* Effect.asVoid(
@@ -7038,16 +7065,18 @@ export const makeTasks = (
                   );
             if (next === undefined) return;
             yield* writeLinkState(t, next);
-            // Going on, it stays the file it was, under its name, its size
-            // learned; begun again, it is the file its link leads to now.
+            // Going on, it stays the file it was, under its name, its link the
+            // one that works now, its size learned; begun again, it is the file its link leads to now.
             if (next.asks !== true)
               yield* storeProbed(
                 t,
                 { site: t.item_site ?? "", id: t.item_id ?? "" },
                 next.fresh === undefined && had !== undefined
-                  ? was === undefined
-                    ? { ...had, formats: offer.formats, parts: offer.parts }
-                    : had
+                  ? {
+                      ...had,
+                      link: offer.link,
+                      ...(was === undefined ? { formats: offer.formats, parts: offer.parts } : {}),
+                    }
                   : offer,
                 fetchData,
                 false,
@@ -17092,6 +17121,10 @@ export const makeTasks = (
           // Those over its downloads lead, as on its rows, since its own Remove
           // keeps them; a failed list leads with what mends it.
           ...(state === "failed" ? [...ownActs, ...underActs] : [...underActs, ...ownActs]),
+          // Paused, its wait for a new link has no hold to offer it.
+          ...(t.ended === null && t.want === "paused" && linkStateOf(t).stopped !== undefined
+            ? [newLinkAction(t)]
+            : []),
           ...(tq?.list === undefined ? yield* answerAgain(t, a, asked) : []),
           // Last, after each way to get the file: most failures need no report.
           ...(state === "failed" && env.feedback === true

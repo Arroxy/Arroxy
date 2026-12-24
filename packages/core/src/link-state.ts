@@ -21,6 +21,8 @@ export interface LinkState {
   readonly link?: string;
   /** A new link the person gave, not looked up yet. */
   readonly tries?: string;
+  /** The site of the new link didn't answer once: a second time refuses the link. */
+  readonly silent?: true;
   /** Its link is looked up before it goes on. */
   readonly asks?: true;
   /** Its link was asked again after a refusal, and no byte came since. */
@@ -76,7 +78,7 @@ export const linkStopped = (s: LinkState, at: Micros): LinkState =>
 
 /** The new link changes nothing: it waits on, or its own link is asked. */
 export const newLinkRefused = (s: LinkState, refused: RefusedLink, at: Micros): LinkState => ({
-  ...but(s, "tries", "odd", "wait"),
+  ...but(s, "tries", "odd", "wait", "silent"),
   asks: true,
   ...(s.stopped === undefined ? {} : { stopped: at }),
   refused,
@@ -86,7 +88,19 @@ export const newLinkRefused = (s: LinkState, refused: RefusedLink, at: Micros): 
 export const personAsks = (s: LinkState, link?: string): LinkState => ({
   // A start over due was its own link's: a new one says for itself whether
   // it goes on, so nothing kept goes before it answered.
-  ...but(s, "tries", "asked", "odd", "wait", "stopped", "refused", "overs", "fresh", "for"),
+  ...but(
+    s,
+    "tries",
+    "asked",
+    "odd",
+    "wait",
+    "stopped",
+    "refused",
+    "overs",
+    "fresh",
+    "for",
+    "silent",
+  ),
   // Refused, a new link leaves the wait it came to.
   ...(link === undefined || s.stopped === undefined ? {} : { stopped: s.stopped }),
   asks: true,
@@ -101,7 +115,7 @@ export const onItsOwn = (s: LinkState): LinkState => ({ ...but(s, "asks", "for")
 
 /** The look-up says that it goes on from where it stopped. */
 export const goesOn = (s: LinkState): LinkState => ({
-  ...but(s, "asks", "tries", "stopped", "refused", "wait"),
+  ...but(s, "asks", "tries", "stopped", "refused", "wait", "silent"),
   ...(s.tries === undefined ? {} : { link: s.tries }),
 });
 
