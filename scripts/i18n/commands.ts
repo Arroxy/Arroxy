@@ -54,8 +54,10 @@ export type Deps = {
 
 export const USAGE = [
   "usage: pnpm i18n <command> [language] [flags]",
-  "  build                 write each package's en.json from its source",
-  "  check                 check the sources and the en.json files",
+  "  build                 write each package's en.json from its source, and take out of the catalogs the",
+  "                        translations a changed English text has left behind",
+  "  check [--release]     check the sources, the en.json files and the catalogs, and count the texts that wait",
+  "                        for a translation; with --release, refuse them",
   "  status [lang]         what is translated, reviewed, failed and pending, and the tokens spent; with a language,",
   "                        also every string shipped with an objection or kept in English after two readings",
   "  glossary <lang>       have claude word the product terms (i18n/terms.json) the language's glossary lacks",

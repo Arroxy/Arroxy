@@ -22,8 +22,9 @@
 // change (or a run is told to retry failures): a glossary edit sends again
 // exactly the strings that use the edited term.  A translation that no
 // longer answers its English or its terms is dropped at the next save, and
-// reads as English until a run translates it again: a changed English or
-// term never ships beside the old words.  Files are written to a temporary name unique to the process and
+// reads as English until a run translates it again; before that save the old
+// words stay in the catalog where they still can (`check.ts`), and no release
+// ships them.  Files are written to a temporary name unique to the process and
 // renamed, so a stop never leaves half a file.
 
 import { randomBytes } from "node:crypto";
@@ -172,7 +173,8 @@ export const stateFile = (base: string, lang: string) =>
  */
 export const usageFile = (base: string, lang: string) =>
   path.join(base, ".dev", "i18n-usage", `${lang}.json`);
-const wordsFile = (base: string, pkg: Pkg, lang: string) =>
+/** A language's catalog in `pkg`. */
+export const wordsFile = (base: string, pkg: Pkg, lang: string) =>
   path.join(localesOf(pkg, base), `${lang}.json`);
 
 /** Writes `text` to `file` through a temporary file and a rename. */
@@ -183,7 +185,8 @@ export const writeAtomic = (file: string, text: string) => {
   fs.renameSync(temp, file);
 };
 
-const readJson = <T>(file: string): T | undefined =>
+/** What `file` holds, or undefined without the file. */
+export const readJson = <T>(file: string): T | undefined =>
   fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, "utf8")) as T) : undefined;
 
 const none = (): Usage => ({ input: 0, output: 0, calls: 0 });

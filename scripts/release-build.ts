@@ -20,8 +20,9 @@
 //       then puts it on the draft; for a release's own draft it also
 //       refuses a commit whose contract isn't the one `released.json`
 //       saved (contract-check `--released`), that has no saved database of
-//       the version's (saved-databases.ts `--released`) or no release notes
-//       for it (release-notes.ts `check <version>`), which needs the install
+//       the version's (saved-databases.ts `--released`), no release notes
+//       for it (release-notes.ts `check <version>`) or a text that waits for
+//       its translation (i18n.ts `check --release`), which needs the install
 //   node scripts/release-build.ts tools <folder>
 //       writes the tools folder this run's packages carry from the list
 //       on the draft RELEASE_ID names, with `shipped.json`'s key
@@ -585,6 +586,17 @@ const draft = async (argv: ReadonlyArray<string>) => {
     }).status !== 0
   )
     throw new Error(`the release notes check refused ${tag}; its reason is above`);
+  // Changes land in English and their translations follow, so this is what
+  // keeps a release from shipping while one still waits.
+  if (
+    release &&
+    spawnSync(process.execPath, ["scripts/i18n.ts", "check", "--release"], {
+      cwd: root,
+      stdio: "inherit",
+      env,
+    }).status !== 0
+  )
+    throw new Error(`${tag}'s translations aren't finished; the reason is above`);
   const carried = host.github ? await tools.fetchCarried(tools.readShipped()) : undefined;
   if (carried !== undefined) {
     const problems = tools.carriedProblems(

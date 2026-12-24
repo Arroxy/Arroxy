@@ -83,6 +83,8 @@ export const namesScreen = (
   everyday = true,
   settings: ReadonlyArray<string> = [],
 ): boolean => {
+  // Asked for every string, screen and language, and nearly always no: the patterns below cost far more.
+  if (!text.includes(name)) return false;
   const word = (s: string) => `(?<![\\p{L}\\p{N}])${escaped(s)}(?![\\p{L}\\p{N}])`;
   const inSetting = settings.flatMap((s) =>
     [...text.matchAll(new RegExp(word(s), "gu"))].map((m) => [m.index, m.index + s.length]),

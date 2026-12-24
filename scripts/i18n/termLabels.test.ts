@@ -35,8 +35,9 @@ it("words each term a Settings row or a screen's label is named by as that label
       const shown = label(ref, lang);
       if (shown === undefined) return [];
       const word = read(path.join(root, "i18n", "glossary", `${lang}.json`))?.[term];
-      return word !== undefined &&
-        shown.toLocaleLowerCase(lang).includes(word.toLocaleLowerCase(lang))
+      // A new term waits for its word as a new text waits for its translation (check.ts).
+      if (word === undefined) return [];
+      return shown.toLocaleLowerCase(lang).includes(word.toLocaleLowerCase(lang))
         ? []
         : [`${lang} ${term}: the glossary says ${JSON.stringify(word)}, Settings shows «${shown}»`];
     });

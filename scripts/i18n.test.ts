@@ -3,7 +3,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { plainOf, problemsOf, type Source } from "../packages/client/src/catalogSource.ts";
-import { buildAll, checkAll, jsonText, localesOf, PACKAGES } from "./i18n.ts";
+import { jsonText, localesOf, PACKAGES } from "./i18n.ts";
+import { buildAll, checkAll, releaseProblems } from "./i18n/check.ts";
 import { hashOf } from "./i18n/hash.ts";
 import { finish } from "./i18n/translate.ts";
 
@@ -67,68 +68,114 @@ it("names, for its own reason, each string that can't go to a translator", () =>
 
 it("checks that each en.json is the build of its source, and builds it", () => {
   const base = project(source);
-  expect(checkAll(base)).toHaveLength(PACKAGES.length);
+  expect(checkAll(base).refused).toHaveLength(PACKAGES.length);
   buildAll(base);
-  expect(checkAll(base)).toEqual([]);
+  expect(checkAll(base).refused).toEqual([]);
   const file = path.join(localesOf("client", base), "en.json");
   fs.writeFileSync(file, jsonText({ ...plainOf(source), title: "Changed by hand" }));
-  expect(checkAll(base)).toEqual([
+  expect(checkAll(base).refused).toEqual([
     "client/en.json is not the build of en.source.json: run pnpm i18n build",
   ]);
 });
 
-it("fails when a translation file holds a string whose English has changed since it was made, or that has no record", () => {
+/** Gives `base` a French client catalog of `words`, each recorded as answering `source`'s English, passed by a review unless `passed` is false. */
+const french = (base: string, words: Record<string, string>, passed = true) => {
+  const nested: Record<string, any> = {};
+  const client: Record<string, object> = {};
+  for (const [key, text] of Object.entries(words)) {
+    const [a, b] = key.split(".") as [string, string?];
+    if (b === undefined) nested[a] = text;
+    else (nested[a] ??= {})[b] = text;
+    const leaf = b === undefined ? source[a] : (source[a] as Source)[b];
+    client[key] = { hash: hashOf(leaf as never), ...(passed ? { review: "ok" } : {}) };
+  }
+  const file = path.join(localesOf("client", base), "fr.json");
+  fs.writeFileSync(file, jsonText(nested));
+  fs.mkdirSync(path.join(base, "i18n", "state"), { recursive: true });
+  fs.writeFileSync(path.join(base, "i18n", "state", "fr.json"), jsonText({ client }));
+  return () => JSON.parse(fs.readFileSync(file, "utf8")) as unknown;
+};
+
+/** Changes the client's English in `base`, unbuilt. */
+const reword = (base: string, change: (s: Record<string, any>) => void) => {
+  const changed = structuredClone(source) as Record<string, any>;
+  change(changed);
+  fs.writeFileSync(path.join(localesOf("client", base), "en.source.json"), jsonText(changed));
+};
+
+it("refuses a translation no review passed, and keeps a passed one whose English only had its note reworded", () => {
   const base = project(source);
   buildAll(base);
-  expect(checkAll(base)).toEqual([]);
-  const file = path.join(localesOf("client", base), "fr.json");
-  fs.writeFileSync(file, jsonText({ queue: { pause: "Pause" }, title: "Arroxy" }));
-  expect(checkAll(base)).toEqual([
-    expect.stringContaining("client/fr.json: 2 strings have no record for their current English"),
-  ]);
-  const recorded = (note: string, review?: "ok") => {
-    const leaf = { ...(source["queue"] as Source)["pause"]!, note } as never;
-    fs.mkdirSync(path.join(base, "i18n", "state"), { recursive: true });
-    fs.writeFileSync(
-      path.join(base, "i18n", "state", "fr.json"),
-      jsonText({
-        client: {
-          "queue.pause": { hash: hashOf(leaf), review },
-          title: { hash: hashOf(source["title"] as never), review: "ok" },
-        },
-      }),
-    );
-  };
-  const current = "Button in a download's row that holds it.";
-  recorded(current, "ok");
-  expect(checkAll(base)).toEqual([]);
-  // The note changes after a run recorded the passed translation: it still answers the English text.
-  finish({ base, lang: "fr" });
-  const reworded = structuredClone(source) as Record<string, any>;
-  reworded["queue"].pause.note = "A note that says it better.";
-  fs.writeFileSync(path.join(localesOf("client", base), "en.source.json"), jsonText(reworded));
-  buildAll(base);
-  expect(checkAll(base)).toEqual([]);
-  fs.writeFileSync(path.join(localesOf("client", base), "en.source.json"), jsonText(source));
-  buildAll(base);
-  // No review passed it: the text may not sit in a catalog.
-  recorded(current);
-  expect(checkAll(base)).toEqual([
+  french(base, { "queue.pause": "Suspendre" }, false);
+  expect(checkAll(base).refused).toEqual([
     expect.stringContaining(
       "1 strings hold a translation no review passed, in i18n/state/fr.json (queue.pause): run pnpm i18n finish fr --run",
     ),
   ]);
-  // Another English text: no record answers it.
-  const changed = structuredClone(source) as Record<string, any>;
-  changed["queue"].pause.text = "Pause it";
-  fs.writeFileSync(path.join(localesOf("client", base), "en.source.json"), jsonText(changed));
+  french(base, { "queue.pause": "Suspendre" });
+  finish({ base, lang: "fr" });
+  reword(base, (s) => (s["queue"].pause.note = "A note that says it better."));
   buildAll(base);
-  recorded(current, "ok");
-  expect(checkAll(base)).toEqual([
-    expect.stringContaining(
-      "1 strings have no record for their current English in i18n/state/fr.json (queue.pause)",
+  const found = checkAll(base);
+  expect(found.refused).toEqual([]);
+  expect(found.waiting.get("fr")).not.toContain("client:queue.pause");
+});
+
+it("lets a commit through while texts wait for their translation, and refuses a release until none does", () => {
+  const base = project(source);
+  buildAll(base);
+  const all = { "queue.pause": "Suspendre", "queue.text": "Texte", title: "Titre" };
+  // The other packages hold the same three strings, which French lacks there: only the client's count here.
+  const waits = () =>
+    (checkAll(base).waiting.get("fr") ?? []).filter((k) => k.startsWith("client:"));
+  french(base, all);
+  expect(waits()).toEqual([]);
+  // A new text.
+  const { "queue.text": _, ...lacking } = all;
+  french(base, lacking);
+  expect(checkAll(base).refused).toEqual([]);
+  expect(waits()).toEqual(["client:queue.text"]);
+  expect(releaseProblems(checkAll(base))).toEqual([expect.stringMatching(/^fr: .*queue\.text/)]);
+  // One translated, whose review hasn't passed it yet.
+  const state = path.join(base, "i18n", "state", "fr.json");
+  const recorded = JSON.parse(fs.readFileSync(state, "utf8"));
+  recorded.client["queue.text"] = {
+    hash: hashOf((source["queue"] as Source)["text"] as never),
+    draft: "Texte",
+  };
+  fs.writeFileSync(state, jsonText(recorded));
+  expect(waits()).toEqual(["client:queue.text"]);
+  // A changed one.
+  french(base, all);
+  reword(base, (s) => (s["queue"].pause.text = "Pause it"));
+  buildAll(base);
+  expect(checkAll(base).refused).toEqual([]);
+  expect(waits()).toEqual(["client:queue.pause"]);
+});
+
+it("keeps the old translation of a changed English text, but shows English where the old one lacks a slot, or where the text is of an irreversible action", () => {
+  const base = project(source);
+  fs.mkdirSync(path.join(base, "i18n"), { recursive: true });
+  fs.writeFileSync(path.join(base, "i18n", "strict.json"), jsonText(["client:title"]));
+  buildAll(base);
+  const words = french(base, {
+    "queue.pause": "Suspendre",
+    "queue.text": "Texte",
+    title: "Titre",
+  });
+  reword(base, (s) => {
+    s["queue"].pause.text = "Pause it";
+    s["queue"].text.text = "Text of {name}";
+    s["title"].text = "Arroxy, for good";
+  });
+  expect(checkAll(base).refused).toContainEqual(
+    expect.stringMatching(
+      /^client\/fr\.json: 2 strings .*\(queue\.text, title\): run pnpm i18n build/,
     ),
-  ]);
+  );
+  buildAll(base);
+  expect(words()).toEqual({ queue: { pause: "Suspendre" } });
+  expect(checkAll(base).refused).toEqual([]);
 });
 
 it("refuses a strict string that English no longer has, and holds the repo's own strict list to its sources", () => {
@@ -139,7 +186,7 @@ it("refuses a strict string that English no longer has, and holds the repo's own
     path.join(base, "i18n", "strict.json"),
     jsonText(["client:queue.pause", "client:queue.gone"]),
   );
-  expect(checkAll(base)).toEqual([
+  expect(checkAll(base).refused).toEqual([
     "i18n/strict.json: client:queue.gone is no string of client/en.source.json",
   ]);
   const own = JSON.parse(

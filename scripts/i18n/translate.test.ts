@@ -2,7 +2,8 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { entries, type Catalog } from "../../packages/client/src/catalogCheck.ts";
-import { buildAll, checkAll, localesOf, jsonText } from "../i18n.ts";
+import { localesOf, jsonText } from "../i18n.ts";
+import { buildAll, checkAll } from "./check.ts";
 import { cleanup, english, fakeModel, french, itemsIn, note, project } from "./fake.ts";
 import type { Item } from "./prompts.ts";
 import { exchangeModel, RateLimited } from "./models.ts";
@@ -82,7 +83,7 @@ it("leaves a string a review passed passed when only its note changes, so nothin
   expect(countsOf(openProject(base, "fr"), "client")).toMatchObject({ reviewed: 4, pending: 0 });
   expect(words(base, "client")["c"]).toBe("FR Stop");
   buildAll(base);
-  expect(checkAll(base)).toEqual([]);
+  expect(checkAll(base).refused).toEqual([]);
   edit((c) => ((c["c"] as { text: string }).text = "Stop it"));
   const again = fakeModel((items) => french(items));
   await translate(runOf(base), again);

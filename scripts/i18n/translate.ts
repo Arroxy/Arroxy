@@ -172,7 +172,12 @@ const objectIn = (text: string): Record<string, unknown> | undefined => {
 };
 
 /** What is wrong with `text` as the translation of `l`, without the key. */
-const wrongWith = (p: Project, pkg: Pkg, l: Located, text: string): ReadonlyArray<string> => {
+export const wrongWith = (
+  p: Project,
+  pkg: Pkg,
+  l: Located,
+  text: string,
+): ReadonlyArray<string> => {
   const found = [
     ...checkTranslation(p.lang, { [l.path]: l.leaf.text }, { [l.path]: text }, p.names[pkg]).map(
       (w) => (w.startsWith(`${l.path}: `) ? w.slice(l.path.length + 2) : w),
