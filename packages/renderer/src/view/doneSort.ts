@@ -88,11 +88,13 @@ export const inOrder = (
 };
 
 const key = "arroxy.downloads.sort";
+// Where versions with a Done screen kept its order, one of these too.
+const doneKey = "arroxy.done.sort";
 
 /** The order last picked in this window, the newest first until one is. */
 export const readSort = (): DoneSort => {
   try {
-    const kept = localStorage.getItem(key);
+    const kept = localStorage.getItem(key) ?? localStorage.getItem(doneKey);
     return doneSorts.find((s) => s === kept) ?? "ended";
   } catch {
     return "ended";
