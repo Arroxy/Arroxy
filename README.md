@@ -567,6 +567,8 @@ Arroxy needn't be open: your agent's first request starts it, with no window (wi
 
 **By hand**, for any other app that speaks MCP: add this to the MCP servers in its settings. Where it says `you`, put your own user name. **Agents** shows the exact entry for your install.
 
+In **VSCodium**, connect the agent extension you use, such as Cline or Roo Code: each keeps its own list of MCP servers. Paste [the line for Claude Code and Codex](#agent) into it, or add this to its MCP settings.
+
 <details>
 <summary><strong>Windows</strong></summary>
 
