@@ -26,6 +26,7 @@ import {
   readFiles,
   otherSites,
   type SeveralDraft,
+  type SeveralFile,
   type SitePlans,
   tickedLinks,
   tickedOf,
@@ -242,6 +243,8 @@ export function SeveralLinksPane({
     e.preventDefault();
     void addFiles([...e.dataTransfer.files]);
   };
+  const fileText = (f: SeveralFile) =>
+    x.t(f.unread ? "several.fileUnread" : "several.file", { name: f.name, count: f.links.length });
   const lookUp = () => onLookUp(ticked);
   const canLookUp = ticked.length > 0 && sorting === 0 && !looking;
   const fromFiles = found.links.length - found.typed;
@@ -330,8 +333,13 @@ export function SeveralLinksPane({
                 key={f.name}
                 className="flex items-center gap-1 rounded-md border bg-muted/50 py-0.5 ps-2 pe-0.5 text-xs"
               >
-                <bdi className="max-w-48 truncate">
-                  {x.t("several.file", { name: f.name, count: f.links.length })}
+                {/* A long name never cuts off that the file couldn't be read. */}
+                <bdi
+                  className={
+                    f.unread ? "[overflow-wrap:anywhere] text-destructive" : "max-w-48 truncate"
+                  }
+                >
+                  {fileText(f)}
                 </bdi>
                 <Button
                   size="icon-xs"
@@ -360,6 +368,13 @@ export function SeveralLinksPane({
               if (files.length) void addFiles(files);
             }}
           />
+        </div>
+        <div role="status" className="sr-only">
+          {draft.files
+            .filter((f) => f.unread)
+            .map((f) => (
+              <p key={f.name}>{fileText(f)}</p>
+            ))}
         </div>
         {found.links.length ? (
           <p role="status" className="text-xs text-muted-foreground">

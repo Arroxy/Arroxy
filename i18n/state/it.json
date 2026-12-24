@@ -27483,6 +27483,37 @@
       "review": "ok",
       "back": "{size, number} px"
     },
+    "pastePane.tickShown": {
+      "hash": "396993ab5005d7cc",
+      "meaning": "d5b1709e7e6007aa",
+      "review": "ok",
+      "back": "Select the visible link, or select the # visible links."
+    },
+    "pastePane.untickShown": {
+      "hash": "879d98f2a43d30db",
+      "meaning": "23eb7bd2028ffef8",
+      "review": "ok",
+      "back": "Deselect the visible link, or deselect the # visible links."
+    },
+    "pastePane.hiddenByFind": {
+      "hash": "bbda942723308b7a",
+      "meaning": "68fdc6f9a01ee9b5",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "# selected links hidden by the search."
+    },
+    "several.fileUnread": {
+      "hash": "291b9476250550ea",
+      "meaning": "a76a90100fcc068f",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "{name} · Reading failed / Unable to read it again, # links kept.",
+      "polished": true
+    },
     "add.clipboardEmpty": {
       "hash": "cb587dbaa69acdd5",
       "meaning": "d6778fd5f7593435",

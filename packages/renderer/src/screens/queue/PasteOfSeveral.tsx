@@ -163,13 +163,29 @@ export function PastePane({
   const turnOf = (t: Task, code: "tick" | "untick") =>
     (t.actions as ReadonlyArray<Action>).find((a) => a.code === code);
   const ticked = rows.filter((t) => !t.unticked);
-  const allOn = rows.length > 0 && ticked.length === rows.length;
-  // Ticks the rows `want` says, unticking the rest, each by the core's Tick or Untick.
-  // The rows not saved are told together (`unsavedToasts`).
+  const titled = find
+    ? rows.filter((t) =>
+        titleOf(t).toLocaleLowerCase(x.lang).includes(find.toLocaleLowerCase(x.lang)),
+      )
+    : rows;
+  // Not added shows none of them.
+  const shownRows = notAdded.length && filter === "notAdded" ? [] : titled;
+  const anyOn = shownRows.some((t) => !t.unticked);
+  const allOn = shownRows.length > 0 && shownRows.every((t) => !t.unticked);
+  const hiddenTicked = find ? ticked.filter((t) => !titled.includes(t)).length : 0;
+  const narrowed = find !== "" && shownRows.length > 0;
+  const tickAllText = narrowed
+    ? x.t("pastePane.tickShown", { count: shownRows.length })
+    : x.t("pastePane.tickAll");
+  const untickAllText = narrowed
+    ? x.t("pastePane.untickShown", { count: shownRows.length })
+    : x.t("pastePane.untickAll");
+  // Of the rows shown, ticks those `want` says and unticks the rest, each by the core's Tick or
+  // Untick; one that Find hides keeps its tick. The rows not saved are told together (`unsavedToasts`).
   const tickOnly = (want: (t: Task) => boolean) => {
     const refused: Unsaved[] = [];
     void Promise.all(
-      rows.flatMap((t) => {
+      shownRows.flatMap((t) => {
         const on = want(t);
         if (on === !t.unticked) return [];
         const a = turnOf(t, on ? "tick" : "untick");
@@ -181,11 +197,6 @@ export function PastePane({
   };
   const turnAll = () => tickOnly(() => !allOn);
   const sites = [...new Set(rows.flatMap((t) => (t.item?.site ? [t.item.site] : [])))];
-  const shownRows = find
-    ? rows.filter((t) =>
-        titleOf(t).toLocaleLowerCase(x.lang).includes(find.toLocaleLowerCase(x.lang)),
-      )
-    : rows;
   const profiles = s.profiles.map((p) => ({ value: p.ref.key, label: profileName(x.t, p) }));
   // A row's own controls: its profile, a link's Sign in or Try now, a video in a list's Just this video.
   const extraOf = (t: Task) => {
@@ -404,41 +415,46 @@ export function PastePane({
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger
-              render={<Button size="sm" variant="outline" disabled={!rows.length} />}
+              render={<Button size="sm" variant="outline" disabled={!shownRows.length} />}
             >
               {x.t("pastePane.tick")}
               <ChevronDown aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-56">
               <DropdownMenuItem onClick={() => tickOnly(() => true)}>
-                {x.t("pastePane.tickAll")}
+                {tickAllText}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => tickOnly(() => false)}>
-                {x.t("pastePane.untickAll")}
+                {untickAllText}
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => tickOnly((t) => !isListRow(t))}>
-                {x.t("pastePane.onlyItems")}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => tickOnly(isListRow)}>
-                {x.t("pastePane.onlyLists")}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => tickOnly((t) => !had.has(t.ref.id))}>
-                {x.t("pastePane.allButHad")}
-              </DropdownMenuItem>
-              {sites.length > 1 ? (
+              {/* These say what the whole paste then takes, which Find's part of it can't. */}
+              {find ? null : (
                 <>
                   <DropdownMenuSeparator />
-                  {sites.map((site) => (
-                    <DropdownMenuItem
-                      key={site}
-                      onClick={() => tickOnly((t) => t.item?.site === site)}
-                    >
-                      {x.t("pastePane.onlySite", { site: x.name.site(site) })}
-                    </DropdownMenuItem>
-                  ))}
+                  <DropdownMenuItem onClick={() => tickOnly((t) => !isListRow(t))}>
+                    {x.t("pastePane.onlyItems")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => tickOnly(isListRow)}>
+                    {x.t("pastePane.onlyLists")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => tickOnly((t) => !had.has(t.ref.id))}>
+                    {x.t("pastePane.allButHad")}
+                  </DropdownMenuItem>
+                  {sites.length > 1 ? (
+                    <>
+                      <DropdownMenuSeparator />
+                      {sites.map((site) => (
+                        <DropdownMenuItem
+                          key={site}
+                          onClick={() => tickOnly((t) => t.item?.site === site)}
+                        >
+                          {x.t("pastePane.onlySite", { site: x.name.site(site) })}
+                        </DropdownMenuItem>
+                      ))}
+                    </>
+                  ) : null}
                 </>
-              ) : null}
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -448,12 +464,12 @@ export function PastePane({
           <div className="flex flex-wrap items-center gap-2">
             <Checkbox
               checked={allOn}
-              indeterminate={ticked.length > 0 && !allOn}
-              disabled={!rows.length}
+              indeterminate={anyOn && !allOn}
+              disabled={!shownRows.length}
               onCheckedChange={turnAll}
-              aria-label={x.t(allOn ? "pastePane.untickAll" : "pastePane.tickAll")}
+              aria-label={allOn ? untickAllText : tickAllText}
             />
-            <span className="text-xs text-muted-foreground">
+            <span className="text-xs text-muted-foreground" aria-live="polite">
               {x.t("pastePane.ticked", {
                 ticked: figures?.ticked ?? ticked.length,
                 count: rows.length,
@@ -461,6 +477,7 @@ export function PastePane({
                 picked: rows.filter((t) => listOf(t) !== undefined && questionOf(t)?.savedAnswer)
                   .length,
               })}
+              {hiddenTicked ? ` · ${x.t("pastePane.hiddenByFind", { count: hiddenTicked })}` : null}
             </span>
             {notAdded.length ? (
               <ToggleGroup
@@ -482,7 +499,7 @@ export function PastePane({
             ) : null}
           </div>
         )}
-        {(notAdded.length ? filter : "all") === "all" && shownRows.length ? (
+        {shownRows.length ? (
           <ul
             aria-label={x.t("add.pasteLabel")}
             data-ground="box"

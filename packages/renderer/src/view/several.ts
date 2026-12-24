@@ -10,8 +10,15 @@ import type { Plan } from "@/store";
 
 type InputPlan = NonNullable<Plan["inputs"]>[number];
 
-/** A file of links the person opened or dropped, by its name and the links found in it. */
-export type SeveralFile = { readonly name: string; readonly links: ReadonlyArray<string> };
+/**
+ * A file of links the person opened or dropped, by its name and the links found in it.
+ * `unread`: it couldn't be read the last time, so its links are an earlier read's, or none.
+ */
+export type SeveralFile = {
+  readonly name: string;
+  readonly links: ReadonlyArray<string>;
+  readonly unread?: true;
+};
 
 /** The composer's draft, the window's own until Look up. */
 export type SeveralDraft = {
@@ -25,17 +32,34 @@ export const emptyDraft: SeveralDraft = { text: "", files: [], turned: {} };
 
 /**
  * Each file's links, as `linksFoundIn` reads a text file, a CSV, a page or a bookmarks export;
- * none for one that can't be read, such as a dropped folder, so it never costs the others theirs.
+ * none for one that can't be read, such as a dropped folder, which costs the others nothing.
  */
 export const readFiles = (files: ReadonlyArray<File>): Promise<ReadonlyArray<SeveralFile>> =>
   Promise.all(
-    files.map(async (f) => ({ name: f.name, links: linksFoundIn(await f.text().catch(() => "")) })),
+    files.map((f) =>
+      f.text().then(
+        (text): SeveralFile => ({ name: f.name, links: linksFoundIn(text) }),
+        (): SeveralFile => ({ name: f.name, links: [], unread: true }),
+      ),
+    ),
   );
 
-/** The draft with these files opened; a file opened again under its name takes its place. */
+/**
+ * The draft with these files opened; a file opened again under its name takes its place, one that
+ * can't be read keeping the links found in it before.
+ */
 export const withFiles = (d: SeveralDraft, read: ReadonlyArray<SeveralFile>): SeveralDraft => {
   const names = new Set(read.map((f) => f.name));
-  return { ...d, files: [...d.files.filter((f) => !names.has(f.name)), ...read] };
+  const before = new Map(d.files.map((f) => [f.name, f.links]));
+  return {
+    ...d,
+    files: [
+      ...d.files.filter((f) => !names.has(f.name)),
+      ...read.map((f) =>
+        f.unread && !f.links.length ? { ...f, links: before.get(f.name) ?? [] } : f,
+      ),
+    ],
+  };
 };
 
 /** What the draft holds: every link once, typed first, then each file's in order. */

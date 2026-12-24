@@ -2432,6 +2432,18 @@
       "text": "Untick every link",
       "note": "Accessible name or menu item that unticks the checkbox of every pasted link."
     },
+    "tickShown": {
+      "text": "{count, plural, other {Tick the # shown}}",
+      "note": "Menu item and accessible name: ticks the checkbox of every pasted link the search box still shows; links it hides are left as they are. {count} is how many links are shown."
+    },
+    "untickShown": {
+      "text": "{count, plural, other {Untick the # shown}}",
+      "note": "Menu item and accessible name: unticks the checkbox of every pasted link the search box still shows; links it hides are left as they are. {count} is how many links are shown."
+    },
+    "hiddenByFind": {
+      "text": "{count, plural, one {# ticked link hidden by Find} other {# ticked links hidden by Find}}",
+      "note": "Follows the count of ticked links after a middle dot: how many of the ticked links are not visible now, because the search box above filters them out. Find is that search box, \"Find by title\"."
+    },
     "tickOne": {
       "text": "Tick {link}",
       "note": "Accessible name of the checkbox of one pasted link, to tick it. {link} is the link's web address or title."
@@ -2614,6 +2626,10 @@
     "file": {
       "text": "{name} · {count, plural, one {# link} other {# links}}",
       "note": "Row for a file the person loaded: its file name, then how many links were found in it. {name} is a file name, {count} the number of links."
+    },
+    "fileUnread": {
+      "text": "{name} · {count, plural, =0 {couldn't be read} one {couldn't be read again, # link kept} other {couldn't be read again, # links kept}}",
+      "note": "Label of a file the person opened or dropped that Arroxy could not read, such as a folder. {name} is the file name. {count} is how many links an earlier successful read of the same file found, which are kept; 0 when there was none."
     },
     "dropFile": {
       "text": "Leave out the links from {name}",

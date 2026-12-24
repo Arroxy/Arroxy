@@ -26856,6 +26856,36 @@
       "review": "ok",
       "back": "{size} px"
     },
+    "pastePane.tickShown": {
+      "hash": "396993ab5005d7cc",
+      "meaning": "d5b1709e7e6007aa",
+      "review": "ok",
+      "back": "Mark the # displayed links."
+    },
+    "pastePane.untickShown": {
+      "hash": "879d98f2a43d30db",
+      "meaning": "23eb7bd2028ffef8",
+      "review": "ok",
+      "back": "Clear the marks on the # displayed links."
+    },
+    "pastePane.hiddenByFind": {
+      "hash": "bbda942723308b7a",
+      "meaning": "68fdc6f9a01ee9b5",
+      "terms": {
+        "link": "Bağlantı"
+      },
+      "review": "ok",
+      "back": "# marked links were hidden by the Find filter."
+    },
+    "several.fileUnread": {
+      "hash": "291b9476250550ea",
+      "meaning": "a76a90100fcc068f",
+      "terms": {
+        "link": "Bağlantı"
+      },
+      "review": "ok",
+      "back": "{name} · Could not be read. If links were retained: could not be read again, # links preserved."
+    },
     "add.clipboardEmpty": {
       "hash": "cb587dbaa69acdd5",
       "meaning": "d6778fd5f7593435",
