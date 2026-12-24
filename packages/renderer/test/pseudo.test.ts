@@ -13,7 +13,7 @@ it("shows en-XA a third longer, accented and bracketed, but a string with a limi
     await i18n.changeLanguage("en");
   });
   const t = i18n.t;
-  expect(t("done.find")).toBe("[Šéåŕçĥ Đöñé one]");
+  expect(t("agents.copyPrompt")).toBe("[Çöþý þŕöɱþţ one]");
   expect(t("explore.download")).toBe("[Đöŵñļöåđ o]");
   expect(t("coming.songIdentification.name")).toBe("Šöñĝ îđéñţîƒîçåţîöñ");
 });

@@ -316,8 +316,9 @@ export function ColumnHeads({
                   onDoubleClick={() => h.column.resetSize()}
                 />
               )}
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="block"
                 draggable={id !== "name"}
                 onDragStart={(e) => {
                   e.dataTransfer.effectAllowed = "move";
@@ -329,8 +330,8 @@ export function ColumnHeads({
                 }}
                 aria-description={id === "name" ? undefined : x.t("table.headKeys")}
                 className={cn(
-                  "flex h-7 min-w-0 cursor-default items-center gap-1 rounded-sm px-2 text-xs text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring",
-                  sorts && "hover:text-foreground",
+                  "h-7 min-w-0 cursor-default gap-1 rounded-sm border-0 px-2 text-xs whitespace-nowrap text-muted-foreground hover:bg-transparent active:not-aria-[haspopup]:translate-y-0 dark:hover:bg-transparent",
+                  !sorts && "hover:text-muted-foreground",
                   on && "text-foreground",
                   figures.has(id) && "flex-row-reverse",
                 )}
@@ -346,7 +347,7 @@ export function ColumnHeads({
               >
                 <span className="truncate">{name}</span>
                 {on ? <Arrow aria-hidden className="size-3 shrink-0" /> : null}
-              </button>
+              </Button>
             </div>
           );
         })}
