@@ -241,3 +241,16 @@ test.skip("a profile picked while a link is being looked up is the one its paste
     .poll(() => kinds(scenario.data))
     .toEqual([["http://fixture.test/item/q002", "audio"]]);
 });
+
+test("an option changed on a paste of two links is what its Download takes, and starts both", async () => {
+  const { page, scenario } = await journey(browser, "fresh");
+  await pasteLinks(page, "http://fixture.test/item/q001\nhttp://fixture.test/item/q002");
+  await expect(page.getByText("2 links you pasted").first()).toBeVisible();
+  await allChoices(page);
+  await page.getByRole("combobox", { name: "Highest quality" }).click();
+  await page.getByRole("option", { name: "480p" }).click();
+  await page.getByRole("button", { name: "Download 2", disabled: false }).first().click();
+  await expect
+    .poll(async () => (await downloads(scenario.data)).map((d: any) => d.quality))
+    .toEqual([480, 480]);
+});

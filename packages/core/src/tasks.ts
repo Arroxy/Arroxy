@@ -11317,12 +11317,10 @@ export const makeTasks = (
       if ("add" in to) {
         yield* sql`UPDATE tasks_adds SET choices = ${json}, choices_at = ${when}, saved = ${marks},
           revision = revision + 1 WHERE key = ${to.add}`;
-        // The layer an add of one input's task answers land in: its
-        // revision counts it, so a question's answer read before this
-        // write is stale.
-        const a = yield* addRow(to.add);
-        if (a !== undefined && oneInput(a))
-          yield* sql`UPDATE tasks_tasks SET revision = revision + 1 WHERE add_key = ${to.add}`;
+        // Each of its tasks reads this layer, so each moves on with it: a
+        // question's answer read before this write is stale, and a client
+        // that waits to see the write in the tasks it reached sees it.
+        yield* sql`UPDATE tasks_tasks SET revision = revision + 1 WHERE add_key = ${to.add}`;
         yield* hub.publish({ type: "add", key: to.add });
       } else if ((yield* lists.layerOf(to.task)).home) {
         yield* lists.setLayer(to.task, json === null ? undefined : after, marks, at);
