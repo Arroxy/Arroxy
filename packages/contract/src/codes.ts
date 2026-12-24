@@ -1102,10 +1102,11 @@ export const notices = {
     "Went without {site}'s site proof; some formats or subtitles may be missing",
     site,
   ),
-  // The site served some of the item's formats only by a streaming protocol
-  // of its own the downloader's tool can't read yet (YouTube's SABR-only
-  // streaming, which it turns on per session), so the offer may be missing
-  // them; a later try may get them.  No sign-in or site proof changes it.
+  // The site served some of the item's formats only in a form the
+  // downloader's tool can't read yet (YouTube's SABR-only streaming, which it
+  // turns on per session, or behind a code challenge the tool didn't solve),
+  // so the offer may be missing them; a later try may get them.  No sign-in
+  // or site proof changes it.
   formats_streamed_only: c(
     "site",
     "{site} sent some formats in a form the downloader can't read yet, so they may be missing; try again later",

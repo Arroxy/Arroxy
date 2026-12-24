@@ -7044,7 +7044,7 @@ export const makeSites = Effect.fn(function* (deps: {
         yield* forgetPictureless(pictured);
       }
       const size = JSON.stringify(probed.offer).length + JSON.stringify(probed.fetchData).length;
-      // An offer the site streamed only in part says to try again later,
+      // An offer that may be missing formats says to try again later,
       // which a kept offer would answer with the same formats missing.  A
       // live offer is a watch's alone (`probe`'s `watching`): any other
       // probe of a live stream fails, so it asks the site.

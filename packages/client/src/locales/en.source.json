@@ -324,7 +324,7 @@
     },
     "formats_streamed_only": {
       "text": "{site} sent some formats in a form the downloader can't read yet, so they may be missing; try again later",
-      "note": "Notice on a download: the site (such as YouTube) sent some of the video's formats (qualities) only through its own streaming method, which Arroxy's downloader can't read yet, so some may be missing from what can be downloaded. The site does this for a while at a time, so trying again later may work. {site} is the site's name."
+      "note": "Notice on a download: the site (such as YouTube) sent some of the video's formats (qualities) only in a way Arroxy's downloader can't read yet, so some may be missing from what can be downloaded. Trying again later may work, as the site may send them differently or the downloader may have been updated. {site} is the site's name."
     },
     "files_skipped": {
       "text": "{count, plural, one {# file of this post was left out, as Arroxy can't download it: {names}} other {# files of this post were left out, as Arroxy can't download them, such as {names}}}",

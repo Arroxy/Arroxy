@@ -405,10 +405,11 @@ export interface Offer {
   // site proof it couldn't make, as YouTube's skipped formats and caption
   // tracks (the task's `site_proof_missing`); no sign-in changes it.
   readonly lost?: ReadonlyArray<"formats" | "captions">;
-  // The site served this item's formats of some protocol only by a streaming
-  // protocol of its own the downloader's tool can't read, as YouTube's
-  // SABR-only streaming, so formats may be missing from the offer (the task's
-  // `formats_streamed_only`); a later session may get them.
+  // The site served this item's formats of some protocol only in a form the
+  // downloader's tool can't read, as YouTube's SABR-only streaming or behind
+  // a code challenge the tool didn't solve, so formats may be missing from
+  // the offer (the task's `formats_streamed_only`); a later session or a
+  // newer tool may get them.
   readonly streamedOnly?: true;
   readonly description?: string;
   readonly duration?: number; // whole ms, where the site says

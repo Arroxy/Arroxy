@@ -1504,11 +1504,16 @@ export const signedInGivesOf = (stderr: ReadonlyArray<string>): ReadonlyArray<Si
 };
 
 // Whether a player client served a picture format of `proto` (yt-dlp's
-// words for a skipped client's formats: https, hls or dash).
+// words for a skipped client's formats: https, hls or dash).  Over https
+// only a picture without sound counts: the one file with both, at 360p, is
+// often all that is left when the rest went missing.
 const servedPictureOver = (info: Obj, proto: string): boolean => {
   const protocols: { readonly [p: string]: string } = { https: "https", hls: "m3u8", dash: "dash" };
   return objs(info, "formats").some(
-    (f) => str(f, "vcodec") !== "none" && str(f, "protocol")?.includes(protocols[proto]!) === true,
+    (f) =>
+      str(f, "vcodec") !== "none" &&
+      (proto !== "https" || str(f, "acodec") === "none") &&
+      str(f, "protocol")?.includes(protocols[proto]!) === true,
   );
 };
 
@@ -1538,14 +1543,19 @@ export const lostOf = (
   return [...lost];
 };
 
-// Whether YouTube served a client's https formats only by SABR, its own
+// Whether yt-dlp couldn't read a client's formats and no other player
+// client served an https format: YouTube gave them only by SABR, its own
 // streaming protocol, which yt-dlp skips for want of a URL (it says so only
-// of https formats), and no other player client served an https format:
-// then the offer may be missing formats, which a later session may get
-// (yt-dlp issue 12482).
+// of https formats), or one of its code challenges went unsolved, which
+// drops the formats that need it.  Then the offer may be missing formats,
+// which a later session or a newer yt-dlp may get (yt-dlp issues 12482 and
+// 17934).
 export const streamedOnlyOf = (stderr: ReadonlyArray<string>, info: Obj): boolean =>
-  stderr.some((l) => /client https formats have been skipped as they are missing a URL/.test(l)) &&
-  !servedPictureOver(info, "https");
+  stderr.some((l) =>
+    /client https formats have been skipped as they are missing a URL|(?:n challenge|Signature) solving failed/.test(
+      l,
+    ),
+  ) && !servedPictureOver(info, "https");
 
 // When the info's media URLs stop working: the earliest expiry among the
 // fetchable formats' and subtitle tracks' URLs.

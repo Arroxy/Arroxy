@@ -2958,6 +2958,8 @@ describe("what a sign-in would give beyond an offer", () => {
     ...youtubeVideo,
     formats: youtubeVideo.formats.filter((f) => f.protocol !== "https"),
   };
+  const unsolvedLine =
+    "WARNING: [youtube] aBcDeFgHiJk: n challenge solving failed: Some formats may be missing. Ensure you have a supported JavaScript runtime and challenge solver script distribution installed.";
   const givesOf = (stderr: ReadonlyArray<string>, info: object = youtubeVideo) =>
     Effect.map(
       probeWith({ stdout: [JSON.stringify(info)], stderr }, { own: "aBcDeFgHiJk" }),
@@ -3001,6 +3003,42 @@ describe("what a sign-in would give beyond an offer", () => {
       [sabrSkippedLine],
       { streamedOnly: true },
       noHttps,
+    ],
+    // Bug: with the challenge unsolved and some formats left, a lower quality
+    // was saved with nothing said.  The line is from yt-dlp issue 17934.
+    [
+      "formats of a protocol no other client served went missing as YouTube's code challenge went unsolved",
+      [unsolvedLine],
+      { streamedOnly: true },
+      noHttps,
+    ],
+    // YouTube's one file with picture and sound together, at 360p, which is
+    // often what is left.
+    [
+      "the code challenge went unsolved, and all another client served in that protocol is format 18",
+      [unsolvedLine],
+      { streamedOnly: true },
+      {
+        ...noHttps,
+        formats: [
+          ...noHttps.formats,
+          {
+            format_id: "18",
+            ext: "mp4",
+            protocol: "https",
+            url: "https://rr1.googlevideo.com/videoplayback?itag=18",
+            vcodec: "avc1.42001E",
+            acodec: "mp4a.40.2",
+            width: 640,
+            height: 360,
+          },
+        ],
+      },
+    ],
+    [
+      "the code challenge went unsolved, but another client served that protocol, so nothing is missing",
+      [unsolvedLine],
+      {},
     ],
     [
       "formats another client served in the same protocol were skipped for SABR, so nothing is missing",
