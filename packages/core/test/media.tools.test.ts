@@ -1157,12 +1157,12 @@ describe("Media with the real FFmpeg", () => {
   // Ogg keeps a file's tags on its sound track, where FFmpeg lets them win
   // over any it is given for the file.
   it.each(["mp3", "flac", "ogg", "opus", "m4a"])(
-    "keeps a sound file's own album and number in %s, fills in its blank title and never leaves an address as its artist",
+    "keeps a sound file's own album, number and date in %s, fills in its blank title and never leaves an address as its artist",
     (audio) =>
       Effect.gen(function* () {
         const codec = { ogg: "libvorbis", opus: "libopus", m4a: "aac" }[audio];
         const address = "me@example.com";
-        const had = ["title= ", "album=Own", "track=3/12"];
+        const had = ["title= ", "album=Own", "track=3/12", "date=1977"];
         had.push(`artist=${address}`, `album_artist=${address}`);
         const file = path.join(tempFolder("own"), `own.${audio}`);
         run([
@@ -1183,16 +1183,19 @@ describe("Media with the real FFmpeg", () => {
             }),
             (out) => {
               const got = tags(probe(out.path));
-              return ["title", "artist", "album_artist", "album", "track"].map((k) => got[k]);
+              return ["title", "artist", "album_artist", "album", "track", "date"].map(
+                (k) => got[k],
+              );
             },
           );
-        const page = { title: "Page", album: "Else", track: 9 };
+        const page = { title: "Page", album: "Else", track: 9, date: "2024-05-01" };
         expect(yield* tagged({ ...page, artist: "Ana" })).toEqual([
           "Page",
           "Ana",
           "Ana",
           "Own",
           "3/12",
+          "1977",
         ]);
         expect(yield* tagged({ ...page, uploader: address })).toEqual([
           "Page",
@@ -1200,6 +1203,7 @@ describe("Media with the real FFmpeg", () => {
           undefined,
           "Own",
           "3/12",
+          "1977",
         ]);
       }).pipe(Effect.scoped, Effect.runPromise),
   );

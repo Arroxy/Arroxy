@@ -56,6 +56,7 @@ export interface SongTags {
   readonly album?: string;
   readonly track?: number;
   readonly tracks?: number; // how many the album has, beside `track`
+  readonly date?: string; // as the file writes it, such as a year alone
 }
 export interface Inspected {
   readonly container?: string; // the processor's own name for it, for diagnosis

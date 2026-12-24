@@ -42,6 +42,14 @@ export const artistLine = (line: string | undefined): string | undefined => {
   return names === "" ? undefined : names;
 };
 
+// The year a file's date tag names, however it writes the rest: apart, or
+// with the month and the day after it.
+export const yearIn = (date: string): string | undefined =>
+  /(?<!\d)\d{4}(?!\d)|^\d{4}(?=(?:0\d|1[0-2])\d\d$)/.exec(date)?.[0];
+// The day a date tag starts with, where it is one.
+export const dayIn = (date: string): string | undefined =>
+  /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])/.exec(date)?.[0];
+
 // What an NFO says about one item.
 export interface NfoInput {
   readonly libraryType: string; // the contract's library type
@@ -86,7 +94,16 @@ const xml = (s: string): string =>
 export const nfo = (n: NfoInput): string => {
   const root = nfoRoot(n.libraryType);
   const c = { ...n.catalog, ...n.own };
-  const year = c.year ?? (c.date === undefined ? undefined : Number(c.date.slice(0, 4)));
+  // A date of the file's own may be a year alone: the page's day then stands
+  // beside it only where it is in that year.
+  const own = n.own?.date;
+  const year =
+    own !== undefined
+      ? yearIn(own)
+      : (c.year ?? (c.date === undefined ? undefined : Number(c.date.slice(0, 4))));
+  const page = n.catalog.date;
+  const day =
+    own === undefined ? page : (dayIn(own) ?? (page?.startsWith(own) === true ? page : undefined));
   const el = (name: string, v: string | number | undefined): ReadonlyArray<string> =>
     v === undefined || v === "" ? [] : [`  <${name}>${xml(String(v))}</${name}>`];
   const episodic = root === "episodedetails";
@@ -99,7 +116,7 @@ export const nfo = (n: NfoInput): string => {
           ...el("showtitle", c.show ?? c.uploader),
           ...el("season", c.season),
           ...el("episode", c.episode),
-          ...el("aired", c.date),
+          ...el("aired", day),
         ]
       : []),
     ...(root === "musicvideo"
@@ -111,7 +128,7 @@ export const nfo = (n: NfoInput): string => {
       : []),
     ...el("plot", n.description?.replace(/\r\n?/g, "\n").trim()),
     ...el("year", year),
-    ...(episodic ? [] : el("premiered", c.date)),
+    ...(episodic ? [] : el("premiered", day)),
     ...el(
       "runtime",
       n.duration === undefined ? undefined : Math.max(1, Math.round(n.duration / 60_000)),

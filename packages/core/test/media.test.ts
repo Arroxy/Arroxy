@@ -1041,6 +1041,27 @@ describe("a song's tags", () => {
       { ...own, albumArtist: "The Band", date: "2024-05-01" },
     ],
     [
+      "a sound file's own date over its page's, written as the file has it",
+      "sound",
+      { title: "Turning", date: "1977-05" },
+      { ...page, uploader: "Ana" },
+      { title: "Turning", artist: "Ana", date: "1977-05" },
+    ],
+    [
+      "the page's date where the file's can't be read as a year",
+      "sound",
+      { title: "Turning", date: "20052011" },
+      { ...page, uploader: "Ana" },
+      { title: "Turning", artist: "Ana", date: "2024-05-01" },
+    ],
+    [
+      "the page's date where the file's is to come",
+      "sound",
+      { title: "Turning", date: "2025-01-02" },
+      { ...page, uploader: "Ana" },
+      { title: "Turning", artist: "Ana", date: "2024-05-01" },
+    ],
+    [
       "an album whole where a file with a guest names no album artist",
       "sound",
       { ...own, artist: "Ana, Bo" },
@@ -1107,6 +1128,7 @@ describe("a song's tags", () => {
             ...(song === undefined ? {} : { song }),
           },
         ],
+        { today: "2025-01-01" },
       ),
     );
     expect(d.make.tags).toEqual(want);

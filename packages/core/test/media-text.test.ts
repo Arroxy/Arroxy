@@ -47,6 +47,29 @@ describe("the NFO", () => {
     expect(by({ artist: "ana@example.com", uploader: "Ana" })).toBe("Ana");
   });
 
+  it("dates a song by its file's own year, never beside the day its site got it", () => {
+    const out = nfo({
+      libraryType: "music",
+      catalog: { title: "Turning", date: "2024-05-01", year: 2024 },
+      own: { date: "1977" },
+      site: "archive.org",
+      id: "1",
+    });
+    expect(out).toContain("<year>1977</year>");
+    expect(out).not.toContain("2024");
+  });
+
+  it("keeps an episode's day beside its file's year", () => {
+    const out = nfo({
+      libraryType: "podcasts",
+      catalog: { title: "Pilot", date: "2024-05-01" },
+      own: { date: "2024" },
+      site: "example",
+      id: "1",
+    });
+    expect(out).toContain("<aired>2024-05-01</aired>");
+  });
+
   it("writes a music video with its artist, album and track", () => {
     const out = nfo({
       libraryType: "music",

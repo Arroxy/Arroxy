@@ -40,7 +40,7 @@ import type {
   SongTags,
   Tags,
 } from "@arroxy/engine/processor";
-import { artistLine } from "./media-text.ts";
+import { artistLine, dayIn, yearIn } from "./media-text.ts";
 import type {
   AudioCodec,
   Catalog,
@@ -98,7 +98,7 @@ import {
 } from "./model.ts";
 import type { Convert } from "./planner.ts";
 import { endsAt } from "./progress.ts";
-import { type Micros, now } from "./time.ts";
+import { type Micros, now, utcDay } from "./time.ts";
 import { SpawnScope } from "./spawner.ts";
 import { saidOf } from "./redaction.ts";
 
@@ -428,15 +428,23 @@ const named = (c: Catalog): Catalog => {
   };
   return { ...rest, ...Object.fromEntries(Object.entries(lines).filter(([, v]) => v)) };
 };
+// Whether a file's date tag can be a song's: it names a year, none before
+// 1000, as a blank one written `0000` or `0001` does, and none to come.
+const isPast = (date: string, today = "9999-12-31"): boolean => {
+  const year = yearIn(date) ?? "";
+  return year >= "1000" && (dayIn(date) ?? year) <= today;
+};
 // What a sound file's own tags say of its song, which wins over its page's;
 // the page fills in only what they lack.  An address for an artist counts as
 // none: it is empty here, so that it is taken out where the page has none
 // either.  Only for a file that came as sound alone: a video's tags are
 // seldom a song's.  A file Arroxy made holds its page's among them, so there
 // `input.own` says which came with it.
+// `today`: `Facts.today`, which no date of a song is after.
 const ownSong = (
   input: Pick<PassInput, "own">,
   inspected: ReadonlyArray<Inspected>,
+  today: string | undefined,
 ): SongTags | undefined => {
   const [file, another] = inspected;
   if (
@@ -445,13 +453,13 @@ const ownSong = (
     file.streams.some((s) => s.kind === "picture")
   )
     return input.own;
-  const { artist, albumArtist, ...song } = file.song;
+  const { artist, albumArtist, date, ...song } = file.song;
   const names = {
     ...(artist === undefined ? {} : { artist: artistLine(artist) ?? "" }),
     ...(albumArtist === undefined ? {} : { albumArtist: artistLine(albumArtist) ?? "" }),
   };
   return input.own === undefined
-    ? { ...song, ...names }
+    ? { ...song, ...names, ...(date !== undefined && isPast(date, today) ? { date } : {}) }
     : { ...Object.fromEntries(Object.entries(names).filter(([, v]) => v === "")), ...input.own };
 };
 // The one artist an album is filed under, the same for each of its songs,
@@ -531,7 +539,7 @@ export const tagsOf = (t: TagSource, own: SongTags = {}): Tags => {
       show: c.show,
       season: c.season,
       episode: c.episode,
-      date: (song ? (c.releaseDate ?? year) : undefined) ?? c.date ?? year,
+      date: own.date ?? (song ? (c.releaseDate ?? year) : undefined) ?? c.date ?? year,
       genre: c.genre ?? c.category,
       description: t.description?.trim(),
       link: t.link,
@@ -569,6 +577,7 @@ export interface Facts {
   // kept, or with no text to read (absent here too), is left out and said.
   readonly texts?: ReadonlyArray<string | undefined>;
   readonly coverIsJpeg?: boolean;
+  readonly today?: string; // the day the pass runs, where on Earth it is latest
   // The picture's keyframes near a copied cut's ends, as `snap` asked.
   readonly keyframes?: ReadonlyArray<number>;
 }
@@ -1269,7 +1278,10 @@ export const decide = (
         ? coverFrom.from
         : path.join(input.work, "cover.jpg");
 
-  const tags = embed.tags === undefined ? undefined : tagsOf(embed.tags, ownSong(input, inspected));
+  const tags =
+    embed.tags === undefined
+      ? undefined
+      : tagsOf(embed.tags, ownSong(input, inspected, facts.today));
   const ownChapters = embed.chapters === "own" && holdsChapters(container) && kept === undefined;
   const embedded: Embedded = {
     subtitles: embeddedSubs,
@@ -2220,6 +2232,7 @@ export const makeMedia = Effect.fn(function* (
           const facts: Facts = {
             served: subtitles.map((f, i) => servedOf(f.path, texts[i])),
             texts,
+            today: utcDay((yield* now) + 14 * 3_600_000_000),
             ...(cover === undefined ? {} : { coverIsJpeg: isJpeg(yield* disk(pictureOf(cover))) }),
           };
           let d = decide(input, inspected, facts);
@@ -2260,7 +2273,9 @@ export const makeMedia = Effect.fn(function* (
               arrived: arrivedOf(inspected[0] ?? { streams: [] }),
             });
           const replaced = d.replaced === undefined ? {} : { replaced: d.replaced };
-          const said = Object.entries(ownSong(input, inspected) ?? {}).filter(([, v]) => v !== "");
+          const said = Object.entries(ownSong(input, inspected, facts.today) ?? {}).filter(
+            ([, v]) => v !== "",
+          );
           const own = said.length === 0 ? {} : { own: Object.fromEntries(said) as SongTags };
           if (d._tag === "none")
             return {

@@ -8655,6 +8655,7 @@ const StoredRecord = Schema.Struct({
       album: optional(Str),
       track: optional(Num),
       tracks: optional(Num),
+      date: optional(Str),
     }),
   ),
   chapters: optional(Schema.Array(Schema.Struct({ start: Num, end: optional(Num), title: Str }))),

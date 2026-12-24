@@ -159,6 +159,7 @@ const songOf = (p: Probed): SongTags | undefined => {
     album: text("album"),
     track: track > 0 ? track : undefined,
     tracks: track > 0 && tracks > 0 ? tracks : undefined,
+    date: text("date") ?? text("year"),
   });
   return Object.keys(song).length === 0 ? undefined : song;
 };
@@ -1179,7 +1180,7 @@ const artistsApart = (m: Tagged) => {
 
 // Each tag as FFmpeg's generic key, which its muxers map to their own
 // (movenc.c, id3v2enc.c, vorbiscomment.c, matroskaenc.c).
-const songKeys = new Set(["title", "artist", "album_artist", "album", "track"]);
+const songKeys = new Set(["title", "artist", "album_artist", "album", "track", "date"]);
 const tagPairs = (m: Tagged): ReadonlyArray<readonly [string, string]> => {
   if (m.tags === undefined || m.tags === "none") return [];
   const t = m.tags;
