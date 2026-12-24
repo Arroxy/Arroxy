@@ -24,7 +24,7 @@ import {
   chapterAt,
   chapterNames,
   isWhole,
-  moved,
+  draggedTo,
   OPEN,
   type Range,
   rangeOf,
@@ -32,8 +32,8 @@ import {
   shareOf,
   type Span,
   spanOf,
+  second,
   stepped,
-  stuck,
   tickOf,
   type Typed,
   typedPart,
@@ -489,7 +489,9 @@ function Timeline({
   const bar = useRef<HTMLDivElement>(null);
   const last = useRef<Span>(span);
   const [tip, setTip] = useState<{ at: number; text: string }>();
-  const [held, setHeld] = useState(false);
+  // The edge a pointer holds, drawn where the pointer is, between seconds too.
+  const [held, setHeld] = useState<{ edge: "from" | "to"; at: number }>();
+  const drawn = (k: "from" | "to") => (held?.edge === k ? held.at : span[k]);
   const tipRef = useRef<HTMLDivElement>(null);
   // The bar's width, so a block names its chapter only where the name fits.
   const [room, setRoom] = useState(0);
@@ -511,10 +513,11 @@ function Timeline({
   });
   const pc = (ms: number) => `${(Math.min(L, Math.max(0, ms)) / L) * 100}%`;
   const width = () => bar.current!.getBoundingClientRect().width;
-  const at = (clientX: number) => {
+  const exactly = (clientX: number) => {
     const r = bar.current!.getBoundingClientRect();
-    return Math.max(0, Math.min(L, Math.round((((clientX - r.left) / r.width) * L) / 1000) * 1000));
+    return Math.max(0, Math.min(L, ((clientX - r.left) / r.width) * L));
   };
+  const at = (clientX: number) => second(exactly(clientX), L);
 
   const onBar = (e: React.PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).dataset["edge"] || e.button !== 0) return;
@@ -552,22 +555,23 @@ function Timeline({
     if (e.button !== 0) return;
     const el = e.currentTarget;
     el.setPointerCapture(e.pointerId);
-    setHeld(true);
+    setHeld({ edge: k, at: span[k] });
+    // Held where it was pressed, not by its middle: its target is wider than it is drawn.
+    const drawnAt = el.getBoundingClientRect();
+    const grip = e.clientX - drawnAt.left - drawnAt.width / 2;
     el.onpointermove = (ev) => {
-      const p = moved(
-        last.current,
-        k,
-        stuck(at(ev.clientX), chapters, L, (8 / width()) * L, ev.altKey),
-        L,
-      );
+      const there = exactly(ev.clientX - grip);
+      const near = (8 / width()) * L;
+      const to = draggedTo(last.current, k, there, chapters, L, near, ev.altKey);
+      const p = to.part;
       last.current = p;
+      setHeld({ edge: k, at: to.drawn });
       setTip({ at: p[k], text: show(p[k]) });
       preview(p);
     };
-    el.onpointerup = () => {
-      el.onpointermove = null;
-      el.onpointerup = null;
-      setHeld(false);
+    el.onpointerup = el.onpointercancel = () => {
+      el.onpointermove = el.onpointerup = el.onpointercancel = null;
+      setHeld(undefined);
       setTip(undefined);
       commit(last.current);
     };
@@ -600,7 +604,7 @@ function Timeline({
       onKeyDown={onKey(k)}
       onFocus={() => setTip({ at: span[k], text: show(span[k]) })}
       onBlur={() => setTip(undefined)}
-      style={{ left: pc(span[k]) }}
+      style={{ left: pc(drawn(k)) }}
       // 6 px drawn, a 24 px target.
       className="absolute -top-1 -bottom-1 z-10 w-1.5 -translate-x-1/2 cursor-ew-resize touch-none rounded-full bg-foreground outline-none after:absolute after:-inset-x-[9px] after:inset-y-0 focus-visible:ring-3 focus-visible:ring-ring"
     />
@@ -640,7 +644,10 @@ function Timeline({
           <div
             data-part
             className="pointer-events-none absolute inset-y-0 rounded-sm border-y-2 border-primary bg-primary/35"
-            style={{ left: pc(span.from), width: `calc(${pc(span.to)} - ${pc(span.from)})` }}
+            style={{
+              left: pc(drawn("from")),
+              width: `calc(${pc(drawn("to"))} - ${pc(drawn("from"))})`,
+            }}
           />
         ) : null}
         {edge("from")}

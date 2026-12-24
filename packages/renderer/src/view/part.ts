@@ -161,6 +161,31 @@ export const moved = (p: Span, edge: "from" | "to", v: number, length: number): 
     : { from: p.from, to: Math.min(length, Math.max(at, p.from + GAP)) };
 };
 
+/** The nearest whole second to `ms`, but for the item's end, which seldom falls on one. */
+export const second = (ms: number, length: number) =>
+  ms >= length ? length : Math.min(length, Math.round(ms / 1000) * 1000);
+
+/**
+ * An edge dragged to `ms`, wherever between two seconds that is: `drawn`,
+ * where it stands meanwhile, and `part`, the span it makes, which takes a
+ * whole second or what the edge is `stuck` to.
+ */
+export const draggedTo = (
+  p: Span,
+  edge: "from" | "to",
+  ms: number,
+  chapters: ReadonlyArray<Chapter>,
+  length: number,
+  near: number,
+  free: boolean,
+): { readonly drawn: number; readonly part: Span } => {
+  const to = stuck(ms, chapters, length, near, free);
+  return {
+    drawn: moved(p, edge, to, length)[edge],
+    part: moved(p, edge, to === ms ? second(ms, length) : to, length),
+  };
+};
+
 /**
  * Where a key moves an edge: Right or Up a second on, Left or Down a second
  * back, a minute with Shift; Page Up and Page Down a minute; Home and End

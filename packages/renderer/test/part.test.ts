@@ -6,6 +6,7 @@ import { expect, it } from "vitest";
 import {
   aloneOf,
   chapterNames,
+  draggedTo,
   moved,
   OPEN,
   rangeOf,
@@ -125,4 +126,18 @@ it("an edge sticks to the item's start, a chapter's start or the end within its 
   expect(stepped(p, "from", "PageDown", false, L)).toEqual({ from: 0, to: s(120) });
   expect(stepped(p, "from", "End", false, L)).toEqual({ from: s(119), to: s(120) });
   expect(stepped(p, "from", "a", false, L)).toBeUndefined();
+});
+
+it("a dragged edge stands where it is held and takes the nearest second, and at the item's end takes the end itself, a fraction past its last second, with Alt held or not", () => {
+  const length = L + 400;
+  const p = { from: s(60), to: s(120) };
+  const to = (ms: number, free = false) => draggedTo(p, "to", ms, chapters, length, s(3), free);
+  expect(to(s(90) + 400)).toEqual({ drawn: s(90) + 400, part: { from: s(60), to: s(90) } });
+  // Within reach of a chapter, it stands at its start wherever it is held.
+  for (const near of [-1400, -400, 0, 400])
+    expect(to(s(180) + near)).toEqual({ drawn: s(180), part: { from: s(60), to: s(180) } });
+  // Stopped by the other edge, a second away.
+  expect(to(s(20) + 300)).toEqual({ drawn: s(61), part: { from: s(60), to: s(61) } });
+  for (const alt of [false, true])
+    expect(to(length, alt)).toEqual({ drawn: length, part: { from: s(60), to: length } });
 });

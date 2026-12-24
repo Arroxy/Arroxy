@@ -33,6 +33,7 @@ import {
 import { Hinted } from "@/components/hint";
 import { PortalContainer } from "@/components/portal-container";
 import { Spinner } from "@/components/ui/spinner";
+import { SliderControl, SliderRange, SliderThumb } from "@/components/ui/slider";
 import type { Playback } from "@/store";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -105,11 +106,13 @@ export function Player({
     onReady(ready);
     return () => onReady(false);
   }, [ready, onReady]);
-  useImperativeHandle(ref, () => ({
-    seek: (seconds) => {
-      if (video.current) video.current.currentTime = seconds;
-    },
-  }));
+  /** Moves the video, and the bar at once: the element says its new time only once it has it. */
+  const seek = (to: number) => {
+    if (!video.current) return;
+    video.current.currentTime = to;
+    setTime(to);
+  };
+  useImperativeHandle(ref, () => ({ seek }));
 
   useEffect(() => {
     const el = video.current;
@@ -340,20 +343,10 @@ export function Player({
                       behind: x.length((seekable.end - seekable.start - v) * 1000),
                     })
               }
-              onSeek={(s) => {
-                if (video.current) video.current.currentTime = seekable.start + s;
-              }}
+              onSeek={(s) => seek(seekable.start + s)}
             />
           ) : (
-            <Seek
-              time={time}
-              length={length}
-              chapters={chapters}
-              disabled={!ready}
-              onSeek={(s) => {
-                if (video.current) video.current.currentTime = s;
-              }}
-            />
+            <Seek time={time} length={length} chapters={chapters} disabled={!ready} onSeek={seek} />
           )}
           <div className="flex flex-wrap items-center gap-1">
             <Hinted
@@ -517,9 +510,9 @@ function Seek({
         onSeek(one(v));
       }}
     >
-      <SliderPrimitive.Control className="relative flex h-4 w-full touch-none items-center select-none data-disabled:opacity-50">
+      <SliderControl className="h-4 data-disabled:opacity-50">
         <SliderPrimitive.Track className="relative h-1 grow rounded-2xl bg-field select-none">
-          <SliderPrimitive.Indicator className="h-full rounded-2xl bg-primary select-none" />
+          <SliderRange className="rounded-2xl" />
           {chapters
             .filter((c) => c.start > 0 && c.start < max)
             .map((c) => (
@@ -531,15 +524,15 @@ function Seek({
               />
             ))}
         </SliderPrimitive.Track>
-        <SliderPrimitive.Thumb
-          getAriaLabel={() => x.t("explore.watch.seek")}
-          getAriaValueText={(_, v) =>
+        <SliderThumb
+          label={x.t("explore.watch.seek")}
+          valueText={(v) =>
             valueText?.(v) ??
             x.t("explore.watch.time", { time: x.length(v * 1000), length: x.length(max * 1000) })
           }
-          className="block size-3.5 shrink-0 rounded-2xl bg-background shadow-md ring-1 ring-field select-none focus-visible:ring-4 focus-visible:ring-ring/30 focus-visible:outline-hidden"
+          className="size-3.5 rounded-2xl bg-background shadow-md ring-1 ring-field focus-visible:ring-4 focus-visible:ring-ring/30 focus-visible:outline-hidden"
         />
-      </SliderPrimitive.Control>
+      </SliderControl>
     </SliderPrimitive.Root>
   );
 }

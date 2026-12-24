@@ -514,6 +514,12 @@ An unchecked switch, and a slider's track, is filled `field` too: the fill is th
 A slider's white handle has a `field` edge, since on a white page only its shadow would show it.
 An unchecked checkbox is an empty box, a `field` border with no fill, and an unchecked radio an empty ring, a 2 px `field` border: an empty mark reads as a choice not yet made, where a filled grey box or dot read as one already made, or as disabled; a checked one fills `primary` with its mark.
 
+**A slider's handle stays under the pointer** while it is dragged, whatever values the slider has. The value picked changes as the handle passes the middle between two, and once let go the handle glides to it, or under reduced motion just stands there.
+A slider of few positions, as Glass and Contrast, marks each on its track; one of many, as a video's time, has no marks.
+Trim's edges follow the pointer too, but stick to a chapter's start and stop a second from each other.
+What a slider changes shows while it moves, but for two: Text size, whose words would move the slider from under the pointer, and the player's time, which would fetch the video at every place passed. They change once let go.
+Why: a handle that stood still over a third of its track and then jumped felt stuck, and nothing showed where it could stop.
+
 **Secondary text.**
 Light muted grey is dark enough (lightness 0.5) to reach 4.5:1 on a muted bar and on the open row's blue tint, the strongest ground it sits on.
 

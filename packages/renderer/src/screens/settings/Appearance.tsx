@@ -46,7 +46,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Slider } from "@/components/ui/slider";
+import { Slider, SliderControl, SliderThumb } from "@/components/ui/slider";
 import { useText } from "@/i18n";
 import { languages, wordsFor } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -367,7 +367,8 @@ function Themes() {
  * A preference moved by a slider: the value shown, `move` to paint one
  * meanwhile, `keep` to write the one it is let go at, so a drag is one change
  * and not a hundred, and `drop` to forget one never let go, as when what holds
- * the slider closes under the drag.
+ * the slider closes under the drag.  A text size is painted only once let go:
+ * the page's words would move the slider from under the pointer.
  */
 function useMoved<K extends "accent" | "contrast" | "glass" | "textSize">(key: K) {
   const s = useStore();
@@ -393,9 +394,11 @@ function useMoved<K extends "accent" | "contrast" | "glass" | "textSize">(key: K
   });
   const { theme, lightTheme, darkTheme, contrast, accent, glass } = s.prefs;
   // Over whatever else of the look is kept meanwhile.
+  const painted = key !== "textSize" || moved?.sent.includes(moved.value);
   useEffect(
-    () => (moved === undefined ? undefined : paint({ [key]: moved.value } as Pick<Prefs, K>)),
-    [key, moved, theme, lightTheme, darkTheme, contrast, accent, glass],
+    () =>
+      moved === undefined || !painted ? undefined : paint({ [key]: moved.value } as Pick<Prefs, K>),
+    [key, moved, painted, theme, lightTheme, darkTheme, contrast, accent, glass],
   );
   // Once nothing is moved, the window wears what is held again: colours by themselves, a size by painting it.
   const sized = moved !== undefined && key === "textSize";
@@ -522,22 +525,20 @@ function Accent() {
             onValueCommitted={(v) => own.keep(v as number)}
             thumbAlignment="edge"
           >
-            <SliderPrimitive.Control className="flex h-8 w-full touch-none items-center select-none">
+            <SliderControl className="h-8">
               <SliderPrimitive.Track
                 className="h-4 w-full rounded-full"
                 style={{
                   background: `linear-gradient(to ${x.dir === "rtl" ? "left" : "right"} in oklch, ${strip.join(", ")})`,
                 }}
               >
-                <SliderPrimitive.Thumb
-                  getAriaLabel={() => name}
-                  getAriaValueText={(_, hue) =>
-                    `${x.t(`settings.accents.${nearestTo(hue)}`)} ${hue}`
-                  }
+                <SliderThumb
+                  label={name}
+                  valueText={(hue) => `${x.t(`settings.accents.${nearestTo(hue)}`)} ${hue}`}
                   className="size-6 rounded-full border-2 border-background bg-primary shadow-md ring-1 ring-foreground/40 outline-none has-focus-visible:ring-3 has-focus-visible:ring-ring"
                 />
               </SliderPrimitive.Track>
-            </SliderPrimitive.Control>
+            </SliderControl>
           </SliderPrimitive.Root>
         </PopoverContent>
       </Popover>
