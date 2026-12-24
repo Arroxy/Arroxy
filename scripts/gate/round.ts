@@ -23,12 +23,18 @@ export interface Sheet {
   readonly done: number;
 }
 
+const FIELD = /^(?:system|package|sha256|started|ended): /;
+const NOTE = /^\d\d:\d\d:\d\d \| (\S+) \| (done|failed|not-tried) \| (.+)$/s;
+
 /**
  * What the sheet of a round on `system` says.  It has the lines `system: `,
- * `package: ` (the file's name) and `sha256: `, holds a note a line, `<time> | <step> | <done, failed or not-tried> |
- * <what was seen>`, the last one on a step counting, and ends with
- * `RESULT: green` or `RESULT: red`.  Refuses a sheet that is unfinished, is of
- * another system, or calls itself green with a step left open or none done.
+ * `package: ` (the file's name) and `sha256: `, may say when it `started: `
+ * and `ended: `, holds a note a line, `<hh:mm:ss> | <step, one word> | <done,
+ * failed or not-tried> | <what was seen>`, the last one on a step counting,
+ * and ends with `RESULT: green` or `RESULT: red`.  Refuses a sheet that is
+ * unfinished, has a line that is none of these, which could be a step that
+ * failed, is of another system, or calls itself green with a step left open or
+ * none done.
  */
 export const readSheet = (
   text: string,
@@ -43,6 +49,11 @@ export const readSheet = (
   const result = /^RESULT: (green|red)$/.exec(lines.at(-1)?.trim() ?? "")?.[1];
   if (result !== "green" && result !== "red")
     return { refused: "its last line isn't RESULT: green or RESULT: red" };
+  const unread = lines.slice(0, -1).find((l) => !FIELD.test(l) && !NOTE.test(l));
+  if (unread !== undefined)
+    return {
+      refused: `the gate can't read its line "${unread}"; a note is <hh:mm:ss> | <step> | <done, failed or not-tried> | <what was seen>`,
+    };
   if (field("system") !== system)
     return { refused: `it is of ${field("system") || "no system"}, not ${system}` };
   const file = field("package");
@@ -52,9 +63,9 @@ export const readSheet = (
   const notes = new Map<string, { how: string; said: string }>();
   const failed = new Map<string, string>();
   for (const l of lines) {
-    const [, step, how, ...seen] = l.split(" | ");
-    if (step === undefined || how === undefined) continue;
-    const said = `${step} ${how}${seen.length === 0 ? "" : ` (${seen.join(" | ")})`}`;
+    const [, step, how, seen] = NOTE.exec(l) ?? [];
+    if (step === undefined || how === undefined) continue; // A field, or the result.
+    const said = `${step} ${how} (${seen})`;
     notes.set(step, { how, said });
     if (how === "failed") failed.set(step, said);
   }

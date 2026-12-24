@@ -1373,6 +1373,10 @@ describe("a release's candidate, built on GitHub", () => {
         /green with yank/,
       );
       await refused(sheet({ notes: "" }), /green with no step done/);
+      await refused(
+        sheet({ notes: `${notes}14:20:05 | yank: failed, no reason shown\n` }),
+        /can't read its line "14:20:05 \| yank: failed, no reason shown"/,
+      );
       await run("round", ["linux", sheet()]);
       expect(rowsOf().at(-1)?.note).toMatch(
         /1 steps done; at first fat32 failed \(no reason shown\)/,
