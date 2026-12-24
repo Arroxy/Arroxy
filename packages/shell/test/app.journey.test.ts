@@ -1307,6 +1307,7 @@ it("the toasts' shortcut over Explore's page leaves a key typed in the page's te
         lightTheme: "arroxy",
         darkTheme: "arroxy",
         contrast: "standard",
+        glass: "off",
         textSize: 14,
         dir: "ltr",
         zoom: 100,
