@@ -77,7 +77,11 @@ const fakeForgejo = () => {
     number: number;
     inputs: Readonly<Record<string, string>>;
   }> = [];
-  const hooks: { onDelete: (gone: Draft) => void } = { onDelete: () => {} };
+  /** `queue`: the commit a run dispatched on that branch tests. */
+  const hooks: { onDelete: (gone: Draft) => void; queue: string } = {
+    onDelete: () => {},
+    queue: COMMIT,
+  };
   // The commit's statuses, such as each screens.yml job's verdict (scripts/screens-run.ts).
   const posted: Array<Status> = [];
   const add = (
@@ -113,9 +117,11 @@ const fakeForgejo = () => {
           r.jobs.map((name) => ({ name, run_number: r.run.index_in_repo, status: r.run.status })),
         ),
     statuses: async () => [...posted],
-    dispatch: async (workflow, commit, inputs) => {
+    dispatch: async (workflow, ref, inputs) => {
       const system = inputs["system"] === "macos" ? "macos" : "docker";
-      const number = add(workflow, commit, [`${workflow.replace(".yml", "")} (${system})`]);
+      const commit = ref === "queue" ? hooks.queue : ref;
+      const jobs = [`${workflow.replace(".yml", "")} (${system})`];
+      const number = add(workflow, commit, jobs, "workflow_dispatch", ref);
       dispatched.push({ workflow, commit, number, inputs });
       return number;
     },
@@ -321,6 +327,7 @@ const gate = async (
     clean = true,
     landed = true,
     onNext = true,
+    queueTip,
     changed = [],
     saved = [],
   }: {
@@ -347,6 +354,7 @@ const gate = async (
     landed?: boolean;
     /** Whether `next` holds the candidate. */
     onNext?: boolean;
+    queueTip?: string;
     /** What differs between any two commits. */
     changed?: ReadonlyArray<string>;
     /** The releases whose database the candidate's commit holds. */
@@ -378,6 +386,7 @@ const gate = async (
     realSite,
     runner: () => ({ commit: runner, clean }),
     landed: () => landed,
+    queueTip: () => queueTip,
     onNext: () => onNext,
     changed: () => changed,
     tests: async (folder) => {
@@ -1145,6 +1154,67 @@ describe("a release's candidate, built on GitHub", () => {
       await expect(run("close", true)).rejects.toThrow(/is on next, .*is red/);
       await run("close", false, ["--abandon"]);
       expect(finals()).toEqual([expect.stringContaining("| red |")]);
+    });
+  });
+
+  describe("a red run on queue the gate didn't start", () => {
+    /** Every step green but that run, on Linux and Windows, and `queue` at `tip`. */
+    const red = (tip: string) => {
+      const { fake, going, queue } = allButRuns(RELEASE);
+      fake.end(going, "success");
+      fake.setJobs(queue, ["check (queue)", "check (windows-suite)"]);
+      fake.end(queue, "failure");
+      const gh = fakeGitHub();
+      gh.suite(77);
+      const run = (name: string, args: ReadonlyArray<string> = []) =>
+        gate(name, fake, {
+          github: gh,
+          publishCheck: () => ({ ok: true, said: "publish it" }),
+          queueTip: tip,
+          args,
+        });
+      const said = ["--cause", "machine", "--evidence", "it hung", "--fixed", "it does not here"];
+      const setAside = () => run("repeat", [`ci/check-${queue}`, ...said]);
+      const passes = () => {
+        const own = fake.dispatched[0]?.number ?? 0;
+        fake.setJobs(own, ["check (queue)", "check (windows-suite)"]);
+        fake.end(own, "success");
+      };
+      return { fake, queue, run, setAside, passes };
+    };
+
+    it("is repeated once by step1 --repeat, on queue while the commit is its tip, and that one run, green, lets the red one be set aside and is the landing's own", async () => {
+      const { fake, queue, run, setAside, passes } = red(COMMIT);
+      await run("step1", ["--repeat"]);
+      await run("step1", ["--repeat"]);
+      expect(fake.dispatched).toMatchObject([
+        { workflow: "check.yml", commit: COMMIT, inputs: { system: "as on queue" } },
+      ]);
+      await expect(setAside()).rejects.toThrow(/missing: linux, windows/);
+      await expect(run("close")).rejects.toThrow(new RegExp(`ci/check-${queue}: .*failure`));
+      passes();
+      await expect(run("close")).rejects.toThrow(new RegExp(`ci/check-${queue}: .*failure`));
+      await setAside();
+      await run("close");
+      expect(openRecord(c)).toBeUndefined();
+    });
+
+    it("is repeated at the commit once queue has moved on, which doesn't stand in for the landing's own", async () => {
+      const { fake, run, setAside, passes } = red("d".repeat(40));
+      await run("step1", ["--repeat"]);
+      expect(fake.dispatched).toMatchObject([{ commit: COMMIT }]);
+      passes();
+      await run("status");
+      await setAside();
+      await expect(run("close")).rejects.toThrow(/its run on queue is red/);
+      expect(openRecord(c)).toBeDefined();
+    });
+
+    it("isn't repeated by a run of another commit, should queue move on as step1 starts it", async () => {
+      const { fake, run } = red(COMMIT);
+      fake.hooks.queue = "d".repeat(40);
+      await expect(run("step1", ["--repeat"])).rejects.toThrow(/queue moved on/);
+      expect(rowsOf().filter((r) => r.key.startsWith("dispatch/"))).toEqual([]);
     });
   });
 
@@ -2662,6 +2732,7 @@ describe("step 3, an update from the commit's parent", () => {
           macosProblems: () => [],
           takesMac: () => true,
           queueBusy: () => false,
+          queueTip: () => undefined,
           hostedCheck: () => HOSTED_WORKFLOW,
           saved: () => [],
           writeSaved,

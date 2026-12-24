@@ -694,17 +694,26 @@ export const screensToStart = (record: Record): ReadonlyArray<(typeof SCREENS_SY
 /** The dispatch label of try `n` of a run the gate may start more than once, from 1. */
 export const tryLabel = (label: string, n: number) => (n === 1 ? label : `${label}-${n}`);
 
-const HOSTED_REPEAT = "check-linux-windows";
+const SUITE_REPEAT = "check-linux-windows";
 
 /**
  * The label `pnpm gate step1` starts our own runners' full suite on Linux and
- * Windows under, or undefined when none is due.  One is due while a red run
- * of it on GitHub's machines counts that is newer than each the gate started,
- * since only a run no older sets the red one aside (`uncovered`).
+ * Windows under, with its `system`, or undefined when none is due.  One is due
+ * while a red run of it the gate didn't start counts, on GitHub's machines or
+ * on our own, such as the landing's, that is newer than each the gate
+ * started, since only a run no older sets the red one aside (`uncovered`).
+ * One on our own is repeated by the queue's jobs, on the queue's runners.
  */
-export const hostedRepeat = (record: Record): string | undefined => {
-  const newest = ciRows(record, HOSTED_CHECK)
-    .filter((r) => r.verdict === "red")
+export const suiteRepeat = (
+  record: Record,
+): { readonly label: string; readonly system: "linux and windows" | "as on queue" } | undefined => {
+  const onOurs = ciRows(record, "check").filter(
+    (r) =>
+      /\b(linux|windows)\b/.test(r.where) &&
+      !record.rows.some((d) => d.key.startsWith(dispatchKey("")) && d.run === r.run),
+  );
+  const red = (rows: ReadonlyArray<Row>) => rows.filter((r) => r.verdict === "red");
+  const newest = [...red(ciRows(record, HOSTED_CHECK)), ...red(onOurs)]
     .map((r) => r.start)
     .sort()
     .at(-1);
@@ -713,12 +722,15 @@ export const hostedRepeat = (record: Record): string | undefined => {
   const made = (dispatch: Row) =>
     record.rows.find((r) => r.key === ciKey("check.yml", Number(dispatch.run)))?.start ??
     dispatch.start;
-  if (record.rows.some((r) => r.key.startsWith(dispatchKey(HOSTED_REPEAT)) && made(r) >= newest))
+  if (record.rows.some((r) => r.key.startsWith(dispatchKey(SUITE_REPEAT)) && made(r) >= newest))
     return undefined;
   const taken = new Set(record.rows.map((r) => r.key));
   let n = 1;
-  while (taken.has(dispatchKey(tryLabel(HOSTED_REPEAT, n)))) n++;
-  return tryLabel(HOSTED_REPEAT, n);
+  while (taken.has(dispatchKey(tryLabel(SUITE_REPEAT, n)))) n++;
+  return {
+    label: tryLabel(SUITE_REPEAT, n),
+    system: red(onOurs).length > 0 ? "as on queue" : "linux and windows",
+  };
 };
 
 export type State = "green" | "red" | "pending" | "going";

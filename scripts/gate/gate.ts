@@ -25,7 +25,8 @@
 //       equal, or equal less `.forgejo/` with `--without-forgejo`.  Its
 //       parent, built as the update's source, must be a commit GitHub has.
 //   pnpm gate status      judges the candidate's runs, prints each step
-//   pnpm gate step1       starts check.yml at the commit on macOS, and
+//   pnpm gate step1 [--repeat]
+//                         starts check.yml at the commit on macOS, and
 //                         screens.yml there: every screens test, on Windows,
 //                         and on Linux too unless a green run of the full
 //                         suite had them all there, as the landing's does.
@@ -33,9 +34,11 @@
 //                         landing's run, or a green one on GitHub's machines
 //                         that tested the release's own tree, which
 //                         `status` finds and judges (`hosted.ts`).  After a
-//                         red one there it also starts check.yml on our own
-//                         Linux and Windows, whose green run then lets
-//                         `repeat` set the red one aside
+//                         red one of either it also starts check.yml on our
+//                         own Linux and Windows, whose green run then lets
+//                         `repeat` set the red one aside: on `queue` while
+//                         the commit is its tip, so it is the landing's
+//                         newest run too; `--repeat` starts that run alone
 //   pnpm gate build [--feed <url>] [--without-mac] [--parent]
 //                         starts the release build of the commit and of its
 //                         parent; once both ended green, downloads, checks
@@ -362,7 +365,6 @@ import {
   FROM_0_7_4,
   gateOf,
   gateRow,
-  hostedRepeat,
   FIRST_RELEASE,
   NONE_OLDER,
   olderThan,
@@ -375,6 +377,7 @@ import {
   setAside,
   shipped,
   standing,
+  suiteRepeat,
   sweepRows,
   testedAt,
   testsAt,
@@ -575,6 +578,8 @@ export interface Reach {
   readonly isAncestor: (commit: string, of: string) => boolean;
   /** The commit this gate runs from, and whether its checkout is that commit. */
   readonly runner: () => { readonly commit: string; readonly clean: boolean };
+  /** The tip of Forgejo's `queue`, fetched for it. */
+  readonly queueTip: () => string | undefined;
   /** Whether `commit` is on Forgejo's `next`, fetched for it. */
   readonly onNext: (commit: string) => boolean;
   /** Whether `commit` has landed: it is on Forgejo's `next` or on a release's branch. */
@@ -654,6 +659,12 @@ const reach = (): Reach => {
       commit: git(["rev-parse", "HEAD"], ROOT).trim(),
       clean: git(["status", "--porcelain"], ROOT) === "",
     }),
+    queueTip: () => {
+      git(["fetch", "-q", "--prune", "forgejo"], ROOT);
+      return gitOk(["rev-parse", "--verify", "-q", "forgejo/queue^{commit}"], ROOT)
+        ? git(["rev-parse", "forgejo/queue^{commit}"], ROOT).trim()
+        : undefined;
+    },
     onNext: (commit) => {
       git(["fetch", "-q", "--prune", "forgejo"], ROOT);
       return gitOk(["merge-base", "--is-ancestor", commit, "forgejo/next"], ROOT);
@@ -810,6 +821,7 @@ const onForgejoCI = (
   workflow: string,
   sha: string,
   inputs: Readonly<globalThis.Record<string, string>>,
+  ref = sha,
 ): Starter => ({
   host: "Forgejo",
   scope: `at ${sha}`,
@@ -822,7 +834,13 @@ const onForgejoCI = (
           isGoing(run.status),
       )
       .map((run) => ({ number: run.index_in_repo, status: run.status, url: run.html_url })),
-  start: () => f.dispatch(workflow, sha, inputs),
+  start: async () => {
+    const number = await f.dispatch(workflow, ref, inputs);
+    // A branch may have moved on since it was read: its run then tests another commit.
+    if (ref !== sha && !(await f.runs(sha)).some((run) => run.index_in_repo === number))
+      throw new Error(`run ${number} of ${workflow} on ${ref} isn't of ${sha}: ${ref} moved on`);
+    return number;
+  },
 });
 
 /** GitHub's `release.yml` at `sha`, run on `main`, which names its commit among its inputs; its id is its number. */
@@ -1974,13 +1992,14 @@ export const commands: globalThis.Record<
         console.log(
           `  GitHub had no Mac for build/${label}: pnpm gate build asks for ${MAC} again, pnpm gate build --mac ${OTHER_MACS.join("|")} for another`,
         );
-    if (hostedRepeat(r) !== undefined)
+    if (suiteRepeat(r) !== undefined)
       console.log(
-        "  a red full suite on GitHub's machines counts until our own runners repeat it: pnpm gate step1 starts that, and once it is green pnpm gate repeat sets the red one aside",
+        "  a red full suite the gate didn't start counts until our own runners repeat it: pnpm gate step1 --repeat starts that, and once it is green pnpm gate repeat sets the red one aside",
       );
   },
 
-  step1: async (c, reach) => {
+  step1: async (c, reach, args) => {
+    const { values } = parseArgs({ args: [...args], options: { repeat: { type: "boolean" } } });
     const f = reach.forgejo;
     // The landing's run may have every screens test on Linux, so it is judged first.
     await sweep(c, reach, current(c));
@@ -1991,6 +2010,7 @@ export const commands: globalThis.Record<
       system: string,
       on: string,
       sha = testsAt(r) ?? r.header.commit,
+      ref = sha,
     ) => {
       const inputs = { system };
       const run = await ensureRun(
@@ -2000,17 +2020,29 @@ export const commands: globalThis.Record<
         workflow,
         sha,
         inputs,
-        onForgejoCI(f, workflow, sha, inputs),
+        onForgejoCI(f, workflow, sha, inputs, ref),
       );
       console.log(
         `${workflow} on ${on}: run ${run.number}${run.started ? " started" : ""}; pnpm gate status follows it`,
       );
     };
-    await start(CHECK_MACOS, CHECK, "macos", "macOS");
+    if (values.repeat !== true) await start(CHECK_MACOS, CHECK, "macos", "macOS");
     // Always at the candidate's own commit, the only one whose run sets GitHub's aside.
-    const again = hostedRepeat(r);
-    if (again !== undefined)
-      await start(again, CHECK, "linux and windows", "Linux and Windows", r.header.commit);
+    const again = suiteRepeat(r);
+    if (
+      again !== undefined &&
+      again.system === "as on queue" &&
+      r.header.commit === reach.queueTip()
+    )
+      // On `queue` itself, so the one run is the landing's newest too, as `pnpm land`'s own repeat is.
+      await start(again.label, CHECK, again.system, "queue", r.header.commit, "queue");
+    else if (again !== undefined)
+      await start(again.label, CHECK, again.system, "Linux and Windows", r.header.commit);
+    if (values.repeat === true) {
+      if (again === undefined)
+        console.log("no red full suite waits for a run of the gate's: pnpm gate status");
+      return;
+    }
     const left = screensToStart(r);
     const system = left.length === SCREENS_SYSTEMS.length ? "both" : left[0];
     if (system !== undefined) await start(screensLabel(system), SCREENS, system, named(left));
