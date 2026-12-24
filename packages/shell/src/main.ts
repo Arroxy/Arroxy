@@ -40,7 +40,7 @@ import {
 import { ExplorePlace, ExploreToasts, ExploreVerb } from "@arroxy/client/explore";
 import { checkout, defaultDataFolder, isUserDataFolder } from "@arroxy/os/dataFolder";
 import { withDevTools } from "@arroxy/os/devTools";
-import { thisInstall } from "@arroxy/os/installKind";
+import { appMenuUnsupported, thisInstall } from "@arroxy/os/installKind";
 import { appImageFile } from "@arroxy/os/appImage";
 import { lockHeld } from "@arroxy/os/lock";
 import { runsTranslated } from "@arroxy/os/translated";
@@ -60,6 +60,7 @@ import { answerDialogs } from "./dialogs.ts";
 import { displayThere } from "./display.ts";
 import { installCommandOf, openInstallTerminal, thisComputer } from "./installTerminal.ts";
 import { configHome, launchedByLoginWindow, linuxAutostart, loginItem } from "./loginItem.ts";
+import { applyMenuEntry, dataDirs, dataHome } from "./menuEntry.ts";
 import { oldArroxyArgs } from "./oldArroxy.ts";
 import { builtReporting, reportingArgs } from "./reporting.ts";
 import { type Explore, explore, windowMenus } from "./explore.ts";
@@ -485,6 +486,26 @@ const applyStartAtLogin = (on: boolean) => {
   }
 };
 
+// The AppImage's own app-menu entry as the core's setting says, wherever
+// this app adds one (menuEntry.ts).
+const applyAppMenuEntry = (on: boolean) => {
+  const install = thisInstall();
+  if (
+    install.kind !== "appimage" ||
+    appMenuUnsupported({ ownDataFolder: isUserDataFolder(dataFolder), install }) !== undefined
+  )
+    return;
+  applyMenuEntry(
+    {
+      dataHome: dataHome(process.env, os.homedir()),
+      dataDirs: dataDirs(process.env),
+      icon: appIcon,
+    },
+    install.file,
+    on,
+  );
+};
+
 // The `arroxy` command on the PATH: put there or pointed at this app
 // at each start, and Settings' state, Install and Remove.
 const answerCommand = () => {
@@ -679,6 +700,10 @@ const session = Effect.scoped(
     yield* follow(s, { _tag: "setting", key: "start_at_login" }, (r) => {
       const v = (r["spec"] as { readonly value?: unknown } | undefined)?.value ?? r["shipped"];
       applyStartAtLogin(v === true);
+    });
+    yield* follow(s, { _tag: "setting", key: "app_menu_entry" }, (r) => {
+      const v = (r["spec"] as { readonly value?: unknown } | undefined)?.value ?? r["shipped"];
+      applyAppMenuEntry(v === true);
     });
     // After the follows, which the window waits on: building the record
     // gathers the diagnostics.

@@ -1213,6 +1213,10 @@ export const settingFields = {
   // core doesn't know, which a newer one stored, is kept until the setting is
   // unset, and never sent.
   pinned_choices: vstruct({ pinned: opt(arr(ChoiceKey)), unpinned: opt(arr(ChoiceKey)) }),
+  // An AppImage's own app-menu entry and icon, which the app writes in the
+  // user's XDG data folder so the desktop lists Arroxy and names its
+  // notifications; a package or installer adds its own instead.
+  app_menu_entry: Schema.Boolean,
 } as const;
 // The tools a user may run their own file of, each the `tools.<tool>`
 // setting's, by their name for people: the core's tools table names them
@@ -1267,6 +1271,7 @@ export const settingKeyMessages = {
   "library.look_in": "Folders Arroxy looks in for moved files",
   pinned_choices:
     "The choices pinned to the top of every choice editor, and the starting ones unpinned",
+  app_menu_entry: "Show Arroxy in the app menu",
 } as const satisfies { readonly [K in keyof typeof settingFields]: string };
 export const SettingKey = enumOf("SettingKey", settingKeyMessages);
 

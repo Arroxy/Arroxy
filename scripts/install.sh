@@ -61,6 +61,7 @@ uninstall() {
         "$DESKTOP_DIR/arroxy.desktop" \
         "$AUTOSTART" "$AUTOSTART_WRITTEN" \
         "$ICON_DIR/arroxy.png" \
+        "$ICON_DIR/com.arroxy.app.png" \
         "$DATA_HOME/icons/hicolor/256x256/apps/arroxy.png"
   if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "$DESKTOP_DIR" >/dev/null 2>&1 || true

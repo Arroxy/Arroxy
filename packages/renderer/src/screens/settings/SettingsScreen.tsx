@@ -133,6 +133,7 @@ const placed = new Set([
   "encoders",
   "connections",
   "start_at_login",
+  "app_menu_entry",
   "remove_done",
   "related_videos",
   "incoming_port",
@@ -566,6 +567,7 @@ function Computer() {
   return s.shell ? (
     <ThisComputer shell={s.shell}>
       <LoginRow shell={s.shell} />
+      <AppMenuRow />
     </ThisComputer>
   ) : (
     <>
@@ -573,6 +575,17 @@ function Computer() {
       <p className="text-sm text-muted-foreground">{x.t("settings.desktopOnlyComputer")}</p>
     </>
   );
+}
+
+/**
+ * Show in the app menu, only where Arroxy adds its own entry (an
+ * AppImage's): a package or an installer adds one, so elsewhere the row
+ * would be a switch that only says why it does nothing.
+ */
+function AppMenuRow() {
+  const s = useStore();
+  const r = s.settings.find((q) => q.ref.key === "app_menu_entry");
+  return r?.unsupported !== undefined ? null : <SettingRow k="app_menu_entry" />;
 }
 
 /**
@@ -1300,7 +1313,7 @@ function ShellLoginRow({ shell, icon }: { shell: Shell; icon?: ReactNode }) {
 
 const MB = 1_000_000;
 // The kinds of the settings this window places, for one that ships unset.
-const switches = new Set(["start_at_login"]);
+const switches = new Set(["start_at_login", "app_menu_entry"]);
 const counts = new Set([
   "load_limit",
   "speed_limit",

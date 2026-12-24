@@ -4397,6 +4397,14 @@
       "data_folder": {
         "text": "This Arroxy keeps its data in another folder, which a login doesn't open: open Arroxy with its usual data folder to start it at login",
         "note": "Explains why start-at-login is unavailable: this running copy uses a non-default data folder, which the login would not open. Tells the person to open it with the usual folder."
+      },
+      "not_appimage": {
+        "text": "Arroxy adds itself to the app menu only when it runs as an AppImage",
+        "note": "Explains why the show-in-the-app-menu setting does nothing here: only on Linux, when Arroxy runs as an AppImage (a single downloaded file), does it add itself to the desktop's list of apps. Keep AppImage."
+      },
+      "other_data_folder": {
+        "text": "This Arroxy keeps its data in another folder: open Arroxy with its usual data folder to change its place in the app menu",
+        "note": "Explains why the show-in-the-app-menu setting does nothing here: this running copy uses a non-default data folder, and the one entry in the desktop's list of apps follows the copy with the usual folder. Tells the person to open that one."
       }
     },
     "VideoCodec": {
@@ -5789,6 +5797,14 @@
     "start_at_loginHint": {
       "text": "Arroxy waits in the menu bar or notification area, so the download shortcut works from the start.",
       "note": "Explanatory line under the switch that opens Arroxy when the person logs in. The app then waits as an icon in the menu bar (Mac) or notification area (Windows, Linux), where the download shortcut keeps working."
+    },
+    "app_menu_entry": {
+      "text": "Show Arroxy in the app menu",
+      "note": "Label of an on/off switch, shown only on Linux when Arroxy runs as an AppImage (a single downloaded file): Arroxy adds itself to the desktop's list of apps. App menu: the desktop's list or menu of installed apps that the person starts apps from."
+    },
+    "app_menu_entryHint": {
+      "text": "Lists Arroxy among your apps, so its notifications show its name and icon.",
+      "note": "Explanation under that switch. With it on, Arroxy appears in the desktop's list of apps, and its notifications are headed with its name and icon instead of a technical id. Turning it off removes the entry Arroxy added."
     },
     "remove_done": {
       "text": "Remove finished downloads",

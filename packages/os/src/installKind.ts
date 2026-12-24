@@ -224,6 +224,25 @@ export const loginUnsupported = (h: {
   return undefined;
 };
 
+/**
+ * Why the app adds no app-menu entry of its own here: `not_appimage`,
+ * since a package or an installer brings one, and what a person unpacks
+ * is theirs to place, or `other_data_folder`, since the user has one
+ * entry, which follows the setting of the Arroxy on their own data folder.
+ * The one answer the app writes the entry by and the core reports on the
+ * `app_menu_entry` setting's record (ARCHITECTURE.md, Daemon, "An AppImage
+ * adds its own app-menu entry").
+ */
+export type AppMenuUnsupported = "not_appimage" | "other_data_folder";
+
+export const appMenuUnsupported = (h: {
+  readonly ownDataFolder: boolean;
+  readonly install: Install;
+}): AppMenuUnsupported | undefined => {
+  if (h.install.kind !== "appimage") return "not_appimage";
+  return h.ownDataFolder ? undefined : "other_data_folder";
+};
+
 /** Which package this process's install is. */
 export const thisInstall = (): Install =>
   installKind({

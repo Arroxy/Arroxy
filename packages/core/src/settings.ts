@@ -44,7 +44,7 @@ import {
   skips,
   suggestions,
 } from "@arroxy/contract/codes";
-import type { LoginUnsupported } from "@arroxy/os/installKind";
+import type { AppMenuUnsupported, LoginUnsupported } from "@arroxy/os/installKind";
 import { english, said } from "./english.ts";
 import { readProxyAddress } from "./proxyAddress.ts";
 import {
@@ -249,6 +249,8 @@ export const shippedSettings: Obj = {
   load_limit: 100, // old Arroxy's
   // The core's, which the app applies to the OS where it runs.
   start_at_login: false,
+  // The app's own app-menu entry, where it adds one (an AppImage's).
+  app_menu_entry: true,
   remove_done: false,
   related_videos: true,
   sign_in_mode: "auto",
@@ -917,6 +919,7 @@ export const makeSettings = (
     offered = () => Effect.succeed({ actions: [] }),
     loginUnsupported,
     loginUnknown,
+    appMenuUnsupported,
     firstStartFacts,
     firstStartDone,
     usageReportsOnByDefault,
@@ -985,6 +988,10 @@ export const makeSettings = (
     // A core no package holds, such as a server's, which can't tell whether
     // a login can start an app beside it: first start never asks about it.
     readonly loginUnknown?: true;
+    // Why the app adds no app-menu entry of its own on this computer, which
+    // the `app_menu_entry` record says; none where it adds one, as in tests
+    // of settings alone.
+    readonly appMenuUnsupported?: AppMenuUnsupported;
     // What Host knows that a device's first-start steps depend on
     // (first-start.ts); none, as in tests of settings alone, reads as a
     // fresh install with nothing to import or ask.
@@ -2822,6 +2829,9 @@ export const makeSettings = (
         ...(notBuiltSettings.has(key) ? { notBuilt: true } : {}),
         ...(key === "start_at_login" && loginUnsupported !== undefined
           ? { unsupported: loginUnsupported }
+          : {}),
+        ...(key === "app_menu_entry" && appMenuUnsupported !== undefined
+          ? { unsupported: appMenuUnsupported }
           : {}),
         ...(computer === undefined ? {} : { computer }),
         ...(more.pending ? { pending: true } : {}),

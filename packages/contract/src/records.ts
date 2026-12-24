@@ -1257,13 +1257,16 @@ export const TypeDefaultsRecord = record("defaults", OwnText, DefaultsTyped, {
 });
 
 // Why the app can't apply a setting on this computer, which the core
-// works out as the app does: Start at login's, today.
+// works out as the app does: Start at login's, and the app menu's.
 const SettingUnsupported = enumOf("SettingUnsupported", {
   checkout: "Arroxy runs from its source code here, which no login can start",
   not_moved: "Move Arroxy to Applications and open it from there, so a login can start it",
   sandboxed: "In a Flatpak or a Snap, Arroxy can't add itself to what starts at login",
   data_folder:
     "This Arroxy keeps its data in another folder, which a login doesn't open: open Arroxy with its usual data folder to start it at login",
+  not_appimage: "Arroxy adds itself to the app menu only when it runs as an AppImage",
+  other_data_folder:
+    "This Arroxy keeps its data in another folder: open Arroxy with its usual data folder to change its place in the app menu",
 });
 
 // What a setting left unset means where no shipped value says it, as the

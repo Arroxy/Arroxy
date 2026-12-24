@@ -63,7 +63,12 @@ import { makePlayback } from "./playback.ts";
 import { captionFetcher, makePlaying, type Playing } from "./playing.ts";
 import { endpointFor, removeDiscovery, removeEndpoint, writeDiscovery } from "./process.ts";
 import { checkout, isUserDataFolder } from "@arroxy/os/dataFolder";
-import { type Install, loginUnsupported, thisInstall } from "@arroxy/os/installKind";
+import {
+  appMenuUnsupported,
+  type Install,
+  loginUnsupported,
+  thisInstall,
+} from "@arroxy/os/installKind";
 import { thisFlatpak } from "@arroxy/os/flatpak";
 import { runsTranslated } from "@arroxy/os/translated";
 import { inertOpener } from "@arroxy/os/opening";
@@ -329,6 +334,11 @@ export const runDaemon = (
         : unknown
           ? { loginUnknown: true as const }
           : {};
+    // Why the app beside this core adds no app-menu entry of its own.
+    const appMenu = appMenuUnsupported({
+      ownDataFolder: isUserDataFolder(dataFolder),
+      install,
+    });
     // Inside the Flatpak, what its sandbox shares, which a browser read
     // needs.
     const flatpak = install.kind === "flatpak" ? thisFlatpak(process.env, os.homedir()) : undefined;
@@ -642,6 +652,7 @@ export const runDaemon = (
           Effect.suspend(() => Effect.flatMap(host.folderAt(file), (at) => host.files.stat(at))),
         offered: (key, revision) => Effect.suspend(() => signIns.offered(key, revision)),
         ...login,
+        ...(appMenu === undefined ? {} : { appMenuUnsupported: appMenu }),
         usageReportsOnByDefault: () => host.reportsOnByDefault(),
         // Host is made below; read only once a device's record or write asks.
         firstStartFacts: () => Effect.suspend(() => host.firstStartFacts),

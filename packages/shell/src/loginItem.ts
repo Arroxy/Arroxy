@@ -58,10 +58,12 @@ export const loginItem = (h: {
   return { _tag: "autostart", exec: [exe, HIDDEN].map(execWord).join(" ") };
 };
 
-// A word of a desktop entry's Exec line: quoted, with `"`, `` ` ``, `$` and
-// `\` escaped inside the quotes, then a string value's escape of each
-// backslash, and `%` doubled so no field code reads it.
-const execWord = (w: string) =>
+/**
+ * A word of a desktop entry's Exec line: quoted, with `"`, `` ` ``, `$` and
+ * `\` escaped inside the quotes, then a string value's escape of each
+ * backslash, and `%` doubled so no field code reads it.
+ */
+export const execWord = (w: string) =>
   `"${w.replace(/["`$\\]/g, "\\$&")}"`.replace(/\\/g, "\\\\").replace(/%/g, "%%");
 
 /**

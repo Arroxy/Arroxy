@@ -1285,7 +1285,9 @@
       "checkout": "Arroxy runs from its source code here, which no login can start",
       "not_moved": "Move Arroxy to Applications and open it from there, so a login can start it",
       "sandboxed": "In a Flatpak or a Snap, Arroxy can't add itself to what starts at login",
-      "data_folder": "This Arroxy keeps its data in another folder, which a login doesn't open: open Arroxy with its usual data folder to start it at login"
+      "data_folder": "This Arroxy keeps its data in another folder, which a login doesn't open: open Arroxy with its usual data folder to start it at login",
+      "not_appimage": "Arroxy adds itself to the app menu only when it runs as an AppImage",
+      "other_data_folder": "This Arroxy keeps its data in another folder: open Arroxy with its usual data folder to change its place in the app menu"
     },
     "VideoCodec": {
       "h264": "H.264",
@@ -1741,6 +1743,8 @@
     "connections": "Connections per file",
     "start_at_login": "Open Arroxy when you log in",
     "start_at_loginHint": "Arroxy waits in the menu bar or notification area, so the download shortcut works from the start.",
+    "app_menu_entry": "Show Arroxy in the app menu",
+    "app_menu_entryHint": "Lists Arroxy among your apps, so its notifications show its name and icon.",
     "remove_done": "Remove finished downloads",
     "remove_doneHint": "Removes a download from Downloads 5 seconds after it finishes. Its files stay.",
     "related_videos": "Show related videos",
