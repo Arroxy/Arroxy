@@ -78,6 +78,7 @@ import {
 } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import {
+  type Continues,
   type Downloader,
   type Leaves,
   type Left,
@@ -93,12 +94,12 @@ import {
   subtitlePartId,
 } from "@arroxy/engine/downloader";
 import { instantOf, staleAtOfUrls } from "@arroxy/engine/expiry";
-import { fileOfLink, type NamedFile, partOfFile } from "@arroxy/engine/files";
+import { fileOfLink, fileServed, nameInHeader, partOfFile } from "@arroxy/engine/files";
 import {
   type Asked,
   cameWhole,
-  type Continues,
   continues,
+  look as lookAt,
   see,
   type Seen,
 } from "@arroxy/engine/sameFile";
@@ -201,6 +202,7 @@ const noAnswer = { _tag: "backoff", noAnswer: true } as const;
 const membersWall = { _tag: "wall", reason: "members" } as const;
 const privateWall = { _tag: "wall", reason: "private" } as const;
 const reprobe = { _tag: "reprobe" } as const;
+const startsOver = { _tag: "start_over" } as const;
 const cooldown = { _tag: "cooldown", on: "site" } as const;
 const blocked = { ...cooldown, blocked: true } as const;
 
@@ -1888,20 +1890,82 @@ const archivedLink = (info: Obj): string | undefined => {
 // `unknown_video` where the address's isn't on yt-dlp's own list (generic.py and
 // `_UnsafeExtensionError`, yt-dlp 2026.10.26), and passes on neither the site's
 // type nor its file name.  A real video served as bare bytes answers the same
-// way, so only an ending known to be a file's makes one: that of the address
-// the link led to, else the link's.
-const directFileOf = (info: Obj, link: string): NamedFile | undefined => {
+// way, so an address makes one only by an ending known to be a file's: that of
+// the address the link led to, else the link's.  Once its site was asked
+// (`askedFile`), what it said goes first (`fileServed`).
+const barely = (info: Obj): Obj | undefined => {
   const [format, ...others] = objs(info, "formats");
   return info["direct"] === true &&
     others.length === 0 &&
     format !== undefined &&
     str(format, "ext") === "unknown_video"
-    ? (fileOfLink(str(format, "url") ?? "") ?? fileOfLink(link))
+    ? format
     : undefined;
+};
+const directFileOf = (info: Obj, link: string): NonNullable<Offer["file"]> | undefined => {
+  const format = barely(info);
+  if (format === undefined) return undefined;
+  const said = info[SAID];
+  return isObj(said)
+    ? (said as unknown as NonNullable<Offer["file"]>)
+    : (fileOfLink(str(format, "url") ?? "") ?? fileOfLink(link));
+};
+// The field an info keeps its file's name in, as its site was asked for it.
+const SAID = "arroxy_file";
+
+// The info of a link that leads straight to bytes yt-dlp can't name, with what
+// one small request of the adapter's own learns of them: the file's name, its
+// sort and size, and whether a stopped download of it can go on; or that the
+// site's own name for them is a video's or a sound's.  Of a site that doesn't
+// answer it, only what the link names.
+const askedFile = (info: Obj, link: string, run: Run): Effect.Effect<Obj> => {
+  const format = barely(info);
+  const from = format === undefined ? undefined : askedOf(run, format);
+  if (format === undefined || from === undefined) return Effect.succeed(info);
+  return lookAt(from).pipe(
+    Effect.map((l): Obj => {
+      const name = l.name === undefined ? undefined : nameInHeader(l.name);
+      const file = fileServed(
+        compact<Parameters<typeof fileServed>[0]>({
+          name,
+          type: l.type,
+          start: l.start,
+          links: [from.url, link],
+          media: isMedia,
+        }),
+      );
+      const ending = /\.([a-z0-9]+)$/i.exec(name ?? "")?.[1]?.toLowerCase();
+      const media = file === undefined && ending !== undefined && isMedia(ending);
+      return {
+        ...info,
+        formats: [
+          compact<{ [k: string]: Json }>({
+            ...format,
+            filesize: l.size,
+            ...(media ? { ext: ending } : {}),
+            ...(media && soundOnly.test(ending) ? { vcodec: "none" } : {}),
+          }),
+        ],
+        ...(file === undefined
+          ? {}
+          : { [SAID]: { ...file, ...(l.restarts === true ? { restarts: true } : {}) } }),
+      };
+    }),
+    // Asked once more: a passing refusal would take the file for a video.
+    Effect.retry({
+      times: 1,
+      while: (e) => (e._tag === "NoAnswer" ? e.reached : !usedUp(e.status)),
+    }),
+    // What the link itself names, kept with the info, which holds no link.
+    Effect.orElseSucceed((): Obj => {
+      const file = fileOfLink(from.url) ?? fileOfLink(link);
+      return file === undefined ? info : { ...info, [SAID]: { ...file } };
+    }),
+  );
 };
 // Its offer, under the link asked for: the address that link leads to may be
 // signed anew each time, and the item is known by its link.
-const fileOffer = (info: Obj, link: string, file: NamedFile): Offer => {
+const fileOffer = (info: Obj, link: string, file: NonNullable<Offer["file"]>): Offer => {
   const format = objs(info, "formats")[0]!;
   const size = whole(measure(format, "filesize"));
   const part = partOfFile(file, size);
@@ -2247,6 +2311,7 @@ const probedOf = (
   link: string,
   dump: Dump,
   route: Route,
+  run: Run,
   watching: boolean,
   stderr: ReadonlyArray<string>,
 ): Effect.Effect<Probed, DownloaderError> => {
@@ -2265,16 +2330,19 @@ const probedOf = (
   }
   if (onlyPreview(info, stderr))
     return Effect.fail(engineError("preview_only", { _tag: "wall", reason: "preview" }));
-  const { whole, section } = unclipped(info);
-  const staleAt = staleAtOf(whole, route);
-  const offer = { ...offerOf(whole, link, route), ...(section === undefined ? {} : { section }) };
-  return Effect.succeed(
-    compact<Probed>({
+  const { whole: read, section } = unclipped(info);
+  return Effect.map(askedFile(read, link, run), (whole) => {
+    const staleAt = staleAtOf(whole, route);
+    const offer = {
+      ...offerOf(whole, link, route),
+      ...(section === undefined ? {} : { section }),
+    };
+    return compact<Probed>({
       offer: live === "is_live" ? { ...offer, live: "live" } : offer,
       data: keptData(whole, dump),
       staleAt,
-    }),
-  );
+    });
+  });
 };
 
 // What a -J info is, less a stretch yt-dlp would cut (`section_start`,
@@ -2521,6 +2589,7 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
     // The files that their site's word alone called another version, and those
     // begun again for that: once for each download, since a site whose servers
     // each give their own word would start it over at every pause.
+    const doubted = new Set<string>();
     const unsure = new Set<string>();
     const text = yield* fs.readFileString(sizesFile).pipe(Effect.orElseSucceed(() => "{}"));
     let noted: Json = {};
@@ -2538,6 +2607,7 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
       if (o["tried"] === true) tried.add(id);
       if (o["mixed"] === true) mixed.add(id);
       if (o["spent"] === true) spent.add(id);
+      if (o["doubted"] === true) doubted.add(id);
       if (o["unsure"] === true) unsure.add(id);
       const at = str(o, "at");
       if (at !== undefined)
@@ -2555,6 +2625,7 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
       tried.delete(id);
       mixed.delete(id);
       spent.delete(id);
+      doubted.delete(id);
       unsure.delete(id);
     };
     // Written beside it and renamed over it, so a crash mid-write never
@@ -2576,6 +2647,7 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
               ...(tried.has(id) ? { tried: true } : {}),
               ...(mixed.has(id) ? { mixed: true } : {}),
               ...(spent.has(id) ? { spent: true } : {}),
+              ...(doubted.has(id) ? { doubted: true } : {}),
               ...(unsure.has(id) ? { unsure: true } : {}),
             },
           ]),
@@ -2592,7 +2664,7 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
           Effect.ignore,
         );
     }).pipe(Semaphore.makeUnsafe(1).withPermits(1));
-    return { sizes, seen, tried, mixed, spent, unsure, forget, keep };
+    return { sizes, seen, tried, mixed, spent, doubted, unsure, forget, keep };
   });
 type Notes = Effect.Success<ReturnType<typeof notesIn>>;
 
@@ -2607,6 +2679,24 @@ const heldOf = (names: ReadonlyArray<string>, id: string, format: Obj) => {
     file: at(""),
     part: at(".part"),
   });
+};
+// The info of a link straight to one file, with the ending that file has in the
+// folder already: what the site says of its name may differ from one look-up to
+// the next, and yt-dlp goes on only from a file of the same name.
+const withEndingHeld = (info: Obj, names: ReadonlyArray<string>): Obj => {
+  const [format, ...others] = objs(info, "formats");
+  if (info["direct"] !== true || format === undefined || others.length > 0) return info;
+  const id = `${named(str(format, "format_id") ?? "")}.`;
+  const endings = names.flatMap((n) => {
+    const [, ending] = named(n).startsWith(id)
+      ? (/^([^.]+)(?:\.part)?$/.exec(n.slice(id.length)) ?? [])
+      : [];
+    return ending === undefined ? [] : [ending];
+  });
+  const [ending] = endings;
+  return ending === undefined || endings.includes(str(format, "ext") ?? "")
+    ? info
+    : { ...info, formats: [{ ...format, ext: ending }] };
 };
 const keptAs = (fs: FileSystem.FileSystem, file: string) =>
   Effect.map(fs.stat(file), (i) => ({
@@ -2635,16 +2725,19 @@ const clear = (fs: FileSystem.FileSystem, file: string) =>
 // as does one whose link serves a single request, which the check used up.
 // Then only its size tells of a change, which yt-dlp reports, and the check at
 // its end, where that gets through.  A web page in the place of a file its link
-// leads straight to is never gone on past.
+// leads straight to is never gone on past.  `newLink`: one that may lead to
+// another file, which is never gone on from unchecked.
 const goesOn = (
-  c: Call,
-  { sizes, seen, tried, mixed, spent, unsure, keep }: Notes,
+  c: { readonly fs: FileSystem.FileSystem; readonly run: Run; readonly data: Obj },
+  { sizes, seen, tried, mixed, spent, doubted, unsure, keep }: Notes,
   id: string,
   format: Obj,
   file: string,
+  newLink = false,
 ): Effect.Effect<Continues, DownloaderError> => {
   const passing = (error: DownloaderError, then: "yes" | "cannot" = "yes") =>
     Effect.suspend(() => {
+      if (newLink) return then === "yes" ? Effect.fail(error) : Effect.succeed(then);
       if (!tried.has(id)) {
         tried.add(id);
         return Effect.andThen(keep, Effect.fail(error));
@@ -2653,8 +2746,9 @@ const goesOn = (
       return Effect.as(keep, then);
     });
   return Effect.gen(function* () {
-    if (mixed.has(id)) return "another";
-    if (spent.has(id)) return "yes";
+    // A mix tells nothing of a new link, which may well be the same file's.
+    if (mixed.has(id)) return newLink ? "cannot" : "another";
+    if (spent.has(id) && !newLink) return "yes";
     const from = askedOf(c.run, format);
     const kept = yield* keptAs(c.fs, file);
     if (sizes[id] === undefined || from === undefined) return "cannot";
@@ -2670,7 +2764,8 @@ const goesOn = (
       (unsure.has(id) ? undefined : seen[id]) ?? compact<Seen>({ at: "", size }),
     );
     tried.delete(id);
-    if (byWord === true) unsure.add(id);
+    if (byWord === true) doubted.add(id);
+    if (is === "yes") doubted.delete(id);
     if (is === "yes" && now !== undefined && seen[id] === undefined) {
       seen[id] = now;
       yield* keep;
@@ -2687,7 +2782,7 @@ const goesOn = (
       // All it told was the kept file's, and the link still serves it.
       if (!usedUp(status)) return Effect.succeed("yes" as const);
       spent.add(id);
-      return Effect.andThen(keep, Effect.fail(refused));
+      return Effect.andThen(keep, newLink ? Effect.succeed("yes" as const) : Effect.fail(refused));
     }),
     Effect.catchTag("NoAnswer", ({ reason, reached, packed }) =>
       reached
@@ -2724,8 +2819,13 @@ const usedUp = (status: number) =>
   status >= 400 && status < 500 && status !== 408 && status !== 429;
 
 // The picked media formats, each whole, one file each, `<format_id>.<ext>`.
-const fetchFormats = (c: Call, picks: ReadonlyArray<Pick>) =>
+// `fresh`: begun again, whatever is there.
+const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
   Effect.gen(function* () {
+    const names = call.fs
+      .readDirectory(call.folder)
+      .pipe(Effect.mapError((e) => engineError("write", backoff, { raw: String(e) })));
+    const c: Call = { ...call, data: withEndingHeld(call.data, yield* names) };
     const parts = new Map<string, Set<string>>();
     for (const p of picks) {
       const set = parts.get(p.format) ?? new Set<string>();
@@ -2774,13 +2874,13 @@ const fetchFormats = (c: Call, picks: ReadonlyArray<Pick>) =>
       }),
     );
     const notes = yield* notesIn(c.fs, c.folder);
-    const { sizes, seen, mixed, unsure, forget } = notes;
+    const { sizes, seen, mixed, doubted, unsure, forget } = notes;
     const looks = yield* FiberSet.make<void>();
     const asked = (id: string) => askedOf(c.run, formatIn(c.data, id));
+    // A person's own file is never begun again unsaid: the fetch fails with
+    // why, and the core calls it `fresh`.
+    const own = directFileOf(c.data, "") !== undefined;
     const at = (name: string) => `${c.folder}/${name}`;
-    const names = c.fs
-      .readDirectory(c.folder)
-      .pipe(Effect.mapError((e) => engineError("write", backoff, { raw: String(e) })));
     // Whether bytes that were kept are gone, so that this fetch began a file
     // again from its start.
     let lost = false;
@@ -2798,7 +2898,7 @@ const fetchFormats = (c: Call, picks: ReadonlyArray<Pick>) =>
           yield* notes.keep;
           for (const name of there) yield* clear(c.fs, at(name));
         }
-        const doubt = unsure.has(id);
+        const doubt = doubted.has(id) || unsure.has(id);
         forget(id);
         if (!doubt) return;
         unsure.add(id);
@@ -2815,7 +2915,13 @@ const fetchFormats = (c: Call, picks: ReadonlyArray<Pick>) =>
     for (const id of whole) {
       const format = formatIn(c.data, id);
       const { file, part } = heldOf(left, id, format);
-      if (part !== undefined && !mixed.has(id)) {
+      if (file === undefined && part === undefined) {
+        yield* drop(id);
+        continue;
+      }
+      if (part === undefined && !mixed.has(id) && !fresh) continue;
+      let is: Continues = "another";
+      if (part !== undefined && !mixed.has(id) && !fresh) {
         const http = HttpClient.tap(c.run.http, (res) =>
           Effect.sync(() => void (res.status < 300 && answered.add(id))),
         );
@@ -2824,19 +2930,31 @@ const fetchFormats = (c: Call, picks: ReadonlyArray<Pick>) =>
           Effect.map((i) => Number(i.size)),
           Effect.orElseSucceed(() => 0),
         );
-        if ((yield* goesOn({ ...c, run }, notes, id, format, at(part))) === "yes") {
+        is = yield* goesOn({ fs: c.fs, run, data: c.data }, notes, id, format, at(part));
+        if (is === "yes") {
           had.set(id, size);
           continue;
         }
-      } else if (file !== undefined && !mixed.has(id)) continue;
+      }
+      if (own && !fresh) {
+        yield* notes.keep;
+        return yield* Effect.fail(
+          engineError(is === "another" ? "another_file" : "cannot_continue", startsOver),
+        );
+      }
       yield* drop(id);
     }
     yield* notes.keep;
 
     // A file transferred as another size than its download started at, or
     // whose site says at its end that it is another version, was stitched
-    // from two: one more run fetches it whole.
+    // from two: one more run fetches it whole; a person's own stays, known as
+    // mixed, until the core begins it again.
     const infoFile = yield* writeInfo(c, c.data);
+    // Of a link straight to a file, those a run of this fetch brings from their
+    // first byte: over a single connection, so of a single version, whatever
+    // the site has by their end.
+    const single = new Set<string>();
     for (let run = 0; ; run++) {
       const progress = progressTracker(ids, c.report, offeredSizes(c.data));
       const files = new Map<string, string>();
@@ -2882,6 +3000,7 @@ const fetchFormats = (c: Call, picks: ReadonlyArray<Pick>) =>
           looking.delete(id);
           had.delete(id);
         }
+        if (straight(c.data) && !had.has(id)) single.add(id);
         // A run that sends no length can't be checked, and a length first
         // sent for a resume's range, as some sites send, is the one noted.
         const total = num(p, "total_bytes") ?? NO_LENGTH;
@@ -2953,14 +3072,14 @@ const fetchFormats = (c: Call, picks: ReadonlyArray<Pick>) =>
         const then = seen[id];
         const is = mixed.has(id)
           ? "another"
-          : from === undefined || then === undefined
+          : from === undefined || then === undefined || single.has(id)
             ? "one"
             : yield* keptAs(c.fs, files.get(id)!).pipe(
                 Effect.flatMap((file) => cameWhole(from, file, then, unsure.has(id))),
                 // Its file can't be read back: whoever takes it next says so.
                 Effect.orElseSucceed(() => "one" as const),
               );
-        if (is === "unsure") unsure.add(id);
+        if (is === "unsure") doubted.add(id);
         if (is !== "one") stitched.push(id);
       }
       if (stitched.length === 0) {
@@ -2973,6 +3092,10 @@ const fetchFormats = (c: Call, picks: ReadonlyArray<Pick>) =>
         }));
       }
       for (const id of stitched) mixed.add(id);
+      if (own) {
+        yield* notes.keep;
+        return yield* Effect.fail(engineError("another_file", startsOver));
+      }
       yield* notes.keep;
       // Changed again while it was fetched whole: try later.
       if (run > 0)
@@ -4780,7 +4903,7 @@ const listProbe = (l: Listing) =>
 
     if (header === undefined) {
       if (item !== undefined) {
-        const probed = yield* probedOf(item, l.link, l.dump, l.route, l.watching, told);
+        const probed = yield* probedOf(item, l.link, l.dump, l.route, l.run, l.watching, told);
         return { _tag: "probed" as const, probed, appliedAtSite: [] };
       }
       const empty: ListHeader | undefined =
@@ -4816,6 +4939,7 @@ const instagramPost = (
   link: string,
   dump: Dump,
   route: Route,
+  run: Run,
   // Absent where the probe has no walk: a list's offer, nothing listed.
   report: ProbeReport | undefined,
 ) =>
@@ -4825,7 +4949,7 @@ const instagramPost = (
     const videos = rows.filter((r) => objs(r, "formats").length > 0);
     const probed = (p: Probed) => ({ _tag: "probed" as const, probed: p, appliedAtSite: [] });
     if (rows.length === 0 && stills.length === 0)
-      return probed(yield* probedOf(info, link, dump, route, false, []));
+      return probed(yield* probedOf(info, link, dump, route, run, false, []));
     // An entry that is neither a picture nor a video with a format, such as
     // a video the extractor found no format for, would be left out of the
     // post without a word, so the post is not read signed out: Instagram
@@ -4838,7 +4962,7 @@ const instagramPost = (
         }),
       );
     if (stills.length === 0 && videos.length === 1)
-      return probed(yield* probedOf(videos[0]!, link, dump, route, false, []));
+      return probed(yield* probedOf(videos[0]!, link, dump, route, run, false, []));
     const staleAt = staleAtOfUrls(stills.map((s) => str(s.thumbnail, "url")));
     const item = stills.length === 0 ? undefined : stillsOffer(info, link, stills);
     const data = stillsData(info, stills, dump);
@@ -5255,13 +5379,14 @@ const instance = (
           link,
           dump,
           route,
+          run,
           walk === undefined ? undefined : report,
         );
       // A list's link gives the list's own fields alone: flat, so no entry
       // is probed, and with no entry requested, so none is listed.
       if (own === undefined) {
         const info = yield* dumpOf(["--flat-playlist", "--playlist-items", "0"]);
-        const probed = yield* probedOf(info, link, dump, route, watching === true, told);
+        const probed = yield* probedOf(info, link, dump, route, run, watching === true, told);
         return { _tag: "probed" as const, probed, appliedAtSite: [] };
       }
       // Given `own`, a flat pass finds which entry it is, and only that
@@ -5308,7 +5433,7 @@ const instance = (
         if (reason !== undefined) return yield* Effect.fail(reason);
         const item = ready ? flat : yield* dumpOf([]);
         const probed = withGives(
-          yield* probedOf(item, link, dump, route, watching === true, told),
+          yield* probedOf(item, link, dump, route, run, watching === true, told),
           item,
         );
         return { _tag: "probed" as const, probed, appliedAtSite: [] };
@@ -5330,7 +5455,7 @@ const instance = (
               ),
             );
       const probed = withGives(
-        yield* probedOf(one, link, dump, route, watching === true, told),
+        yield* probedOf(one, link, dump, route, run, watching === true, told),
         one,
       );
       return { _tag: "probed" as const, probed, appliedAtSite: [] };
@@ -5338,7 +5463,7 @@ const instance = (
 
   // The media formats, the subtitle tracks and the thumbnail each come in
   // a run of their own, in that order.
-  fetch: ({ data, picks, folder, range, run, report }) =>
+  fetch: ({ data, picks, folder, range, fresh, run, report }) =>
     Effect.gen(function* () {
       const tools = yield* toolsOf(run, true);
       if (!isObj(data)) return yield* Effect.fail(engineError("bad_data", notReadable));
@@ -5366,11 +5491,51 @@ const instance = (
         for (const p of media) fetched.push(yield* fetchStill(c, p));
       else if (media.length > 0)
         fetched.push(
-          ...(yield* range === undefined ? fetchFormats(c, media) : fetchPart(c, media, range)),
+          ...(yield* range === undefined
+            ? fetchFormats(c, media, fresh === true)
+            : fetchPart(c, media, range)),
         );
       if (subtitles.length > 0) fetched.push(...(yield* fetchSubtitles(c, subtitles)));
       for (const id of thumbnails) fetched.push(yield* fetchThumbnail(c, id));
       return fetched;
+    }),
+
+  // Of files fetched whole, as a link straight to a file gives one.
+  continues: ({ data, picks, folder, run }) =>
+    Effect.gen(function* () {
+      if (!isObj(data)) return yield* Effect.fail(engineError("bad_data", notReadable));
+      const notes = yield* notesIn(fs, folder);
+      const names = yield* fs
+        .readDirectory(folder)
+        .pipe(Effect.mapError((e) => engineError("write", backoff, { raw: String(e) })));
+      const info = withEndingHeld(data, names);
+      for (const id of new Set(picks.flatMap((p) => ("format" in p ? [p.format] : [])))) {
+        const format = formatIn(info, id);
+        const { file, part } = heldOf(names, id, format);
+        const name = part ?? file;
+        if (name === undefined) {
+          // What is there is no file this link could give.
+          if (names.some((n) => named(n).startsWith(`${named(id)}.`))) return "another";
+          continue;
+        }
+        // A finished file's note went with it: its own length stands for one.
+        if (name === file)
+          notes.sizes[id] ??= yield* fs.stat(`${folder}/${name}`).pipe(
+            Effect.map((i) => Number(i.size)),
+            Effect.orElseSucceed(() => NO_LENGTH),
+          );
+        const is = yield* goesOn(
+          { fs, run, data: info },
+          notes,
+          id,
+          format,
+          `${folder}/${name}`,
+          true,
+        );
+        if (is === "another") yield* notes.keep;
+        if (is !== "yes") return is;
+      }
+      return "yes" as const;
     }),
 
   play: ({ data, picks, run }) => playOf(data, picks, run),

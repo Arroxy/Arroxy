@@ -90,22 +90,34 @@ describe("a probe's offer", () => {
   });
 });
 
-it.each([
-  ["directlink", "file:1", "scans.zip"],
-  ["patreon", "document:1", undefined],
-])("a .zip read as %s is the part %s, under the file name %s", (category, part, name) => {
-  const { offer } = offerOf(
-    "https://files.example.org/scans.zip",
-    lines(
-      [2, { filename: "scans", extension: "zip", category }],
-      [3, "https://files.example.org/scans.zip", { filename: "scans", extension: "zip", category }],
-    ),
-  );
-  expect({ part: offer.parts.map((p) => p.id), name: offer.file?.name }).toEqual({
-    part: [part],
-    name,
-  });
-});
+it.effect(
+  "a post's attached .zip is its document, while a link straight to one is left to the next downloader",
+  () =>
+    Effect.gen(function* () {
+      const link = "https://files.example.org/scans.zip";
+      const read = (category: string) =>
+        Effect.map(
+          walked(
+            link,
+            [
+              [2, { filename: "scans", extension: "zip", category }],
+              [3, link, { filename: "scans", extension: "zip", category }],
+            ],
+            undefined,
+            undefined,
+            runOf(),
+            { walk: false },
+          ),
+          (w) => w.probe,
+        );
+      expect(yield* read("patreon")).toMatchObject({
+        probed: { offer: { parts: [{ id: "document:1" }] } },
+      });
+      expect(yield* Effect.flip(read("directlink"))).toMatchObject({
+        class: { _tag: "downloader", why: "no_reader" },
+      });
+    }),
+);
 
 describe("errors", () => {
   const refused = { _tag: "downloader", why: "refused" };

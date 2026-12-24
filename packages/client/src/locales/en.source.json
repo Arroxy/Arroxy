@@ -701,6 +701,10 @@
     "only_dubbed_sound": {
       "text": "Every sound track is dubbed by AI or describes the picture, so Arroxy took the first",
       "note": "Notice that every audio track is an AI dubbing or a picture-description track, so the first one was taken."
+    },
+    "started_over": {
+      "text": "{why, select, cannot_continue {Started over: the site can't continue a file from the middle} file_changed {Started over: the file changed at its site} other {Started over}}",
+      "note": "Note on a download of a file that Arroxy began again from the beginning by itself. {why}: cannot_continue when the site only sends a file whole; file_changed when the file at the site is no longer the one the download began with; other when the reason isn't known."
     }
   },
   "hold": {
@@ -820,6 +824,10 @@
       "text": "No answer from {site}",
       "note": "Queue status: the website gave no answer at all, twice or more in a row, as when the computer is offline or its network blocks the site; Arroxy will retry. {site} is the website's name."
     },
+    "link_stopped": {
+      "text": "This link stopped working",
+      "note": "Queue status: the person's link to a file, partly downloaded, leads to it no more, as a download link that expired. A new link to the same file continues the download. Keep it short."
+    },
     "processor_backoff": {
       "text": "Trying {tool} again shortly",
       "note": "Queue status: a helper tool failed and will be tried again shortly. {tool} is the tool's name."
@@ -837,6 +845,10 @@
     "after_trial": {
       "text": "{count, plural, one {One download is trying {site}; the other one follows if it gets through} other {One download is trying {site}; the other # follow if it gets through}}",
       "note": "Queue status of one row that stands for many downloads held by a site's slow-down request after the person pressed Try now: one download goes ahead as a test, and these wait for its result. {site} is the website's name. {count} is how many downloads wait, not counting the one being tried. Plural by count."
+    },
+    "link_stopped": {
+      "text": "{count, plural, one {A link stopped working} other {# links stopped working}}",
+      "note": "Queue status of one row that stands for several downloads of files whose links lead to them no more, each of which needs a new link. {count} is how many."
     }
   },
   "failure": {
@@ -1035,6 +1047,10 @@
     "subtitle_tracks_gone": {
       "text": "The subtitle tracks you picked are gone at the site: {tracks}",
       "note": "Error: the subtitle tracks the person selected no longer exist on the website. {tracks} is a list of names. Same as the notice."
+    },
+    "started_over_often": {
+      "text": "{why, select, cannot_continue {The download broke off, and {site} can't continue a file from the middle} file_changed {The file at {site} keeps changing} other {The download broke off too often}}",
+      "note": "Error: a download of a file began again from the beginning several times and still didn't finish, so Arroxy stopped. {why}: cannot_continue when the connection broke each time and the site only sends a file whole; file_changed when the file at the site changed each time; other when the reason isn't known. {site} is the website's name."
     }
   },
   "extra_end": {
@@ -1145,6 +1161,10 @@
     "try_now": {
       "text": "Try now",
       "note": "Button on a download waiting before an automatic retry; retries immediately instead of waiting out the delay."
+    },
+    "new_link": {
+      "text": "New link…",
+      "note": "Button on a download whose link stopped working; opens the place to paste a new link to the same file, which the download then continues with. The three dots say something opens first."
     },
     "cancel": {
       "text": "Cancel",
@@ -3182,6 +3202,16 @@
     "no_answer": {
       "text": "If you're online, a VPN or proxy may be needed to reach {site}: turn on its system proxy or TUN mode, or set a proxy in Arroxy's settings.",
       "note": "Help sentence under a download whose status says the website gives no answer. Arroxy can't tell being offline from a network that blocks the site (as in some countries), so the hint stays conditional and never says anything is blocked. 'its system proxy or TUN mode' are the two ways a VPN app can carry other apps' traffic; keep 'TUN' as is. {site} is the website's name. A Settings button sits beside it in the app."
+    },
+    "link_stopped": {
+      "kept": {
+        "text": "Your {kept} are kept. Get a new link to the same file, and Arroxy continues from there.",
+        "note": "Help under a download whose link stopped working. {kept} is how much of the file is already downloaded, such as 3.6 GB."
+      },
+      "some": {
+        "text": "What is downloaded is kept. Get a new link to the same file, and Arroxy continues from there.",
+        "note": "Help under a download whose link stopped working, where how much of the file is downloaded isn't known."
+      }
     }
   },
   "hold_tried": {
@@ -3210,6 +3240,10 @@
     "not_read": {
       "text": "The page may have changed. Arroxy gets newer downloaders as they come out.",
       "note": "Help sentence under a failed download that no downloader could read: the site's page may have changed, and later Arroxy updates may fix it. Retry is offered beside it."
+    },
+    "started_over_often": {
+      "text": "{count, plural, one {Arroxy started it over once. Retry starts it from the beginning again.} other {Arroxy started it over # times. Retry starts it from the beginning again.}}",
+      "note": "Help sentence under a download that failed because the file began again too often. {count} is how many times. Retry is the button beside it."
     }
   },
   "tried": {
@@ -5584,6 +5618,14 @@
       "text": "Looking up the link",
       "note": "Status line while the app reads a pasted link to find out what it points to."
     },
+    "checkingLink": {
+      "text": "Checking the link",
+      "note": "Status line of a download of a file, partly downloaded, while the app asks the site whether its link, or a new one the person gave, still leads to the same file."
+    },
+    "kept": {
+      "text": "{sized, select, yes {{done} of {size} kept} other {{done} kept}}",
+      "note": "Short phrase after a download's status, or after \"Continues your download\": how much of an unfinished file is already downloaded and stays. {done} and {size} are amounts of data, such as 3.6 GB and 5.9 GB."
+    },
     "lookedUp": {
       "text": "Looked up, ready to download",
       "note": "Status line after a link was read successfully and the download can begin."
@@ -6162,6 +6204,10 @@
       "notSet": {
         "text": "not set",
         "note": "Value of a setting on the command line (arroxy setting show and setting list) that the person left unset and that Arroxy has no value of its own for, such as the speed limit."
+      },
+      "newLinkNeeds": {
+        "text": "{label} needs the new link: {command}",
+        "note": "Usage error of the command that gives a download a new link, when the link is missing. {label} is the action's name, New link…, and {command} the command as it should be typed, left in English."
       }
     },
     "core": {
@@ -7105,6 +7151,14 @@
         "text": "task {id}{titled, select, true { \"{title}\"} other {}} needs you{waiting, select, true {: {why}} other {}}",
         "note": "Line of the summary printed when waiting for downloads ends, for a download that waits on the user. {id} is the task's number, {titled} is true when it has a title, {title} its title, {waiting} is true when the reason is known and {why} is that reason already in the user's language."
       },
+      "linkStopped": {
+        "text": "{known, select, yes {{why} ({kept} kept)} other {{why}}}",
+        "note": "The reason a download needs the user, in the summary printed when waiting for downloads ends, for a link that stopped working. {why} is that reason, already in the user's language, and {kept} how much of the file is already downloaded, such as 3.6 GB. A shorter note in parentheses."
+      },
+      "getNewLink": {
+        "text": "get a new link, then: {command}",
+        "note": "Line under a download whose link stopped working, in the summary printed when waiting for downloads ends. {command} is the command, left in English, that takes the new link."
+      },
       "seeNeeds": {
         "text": "see what it needs: {command}",
         "note": "Line under a download that needs the user, in the summary printed when waiting for downloads ends. {command} is the command, left in English, that shows what the download waits on and the commands that answer it."
@@ -7136,6 +7190,22 @@
       "taskRef": {
         "text": "task {id}",
         "note": "Indented line listing a download an add made. {id} is the task's number."
+      },
+      "continuesTask": {
+        "text": "{sized, select, yes {Continues task {id}: the same file, {done} of {size} kept} other {{known, select, yes {Continues task {id}: the same file, {done} kept} other {Continues task {id}: the same file}}}}",
+        "note": "Line printed after an add of a link to a file that an unfinished download holds part of: no new download is made, that one goes on. {id} is its task's number; {done} and {size} are amounts of data, such as 3.6 GB and 5.9 GB."
+      },
+      "anotherFile": {
+        "text": "{sized, select, yes {That's another file: it is {size}, task {id} is {yours}. Nothing was changed.} other {That's another file. Nothing was changed.}}",
+        "note": "Answer of arroxy task new-link when the link given leads to a different file than the unfinished download's. {size} and {yours} are the two files' sizes and {id} the download's task number."
+      },
+      "separately": {
+        "text": "download it separately: {command}",
+        "note": "Line under the previous one. {command} is the command, left in English, that downloads the other file on its own."
+      },
+      "linkNotWorking": {
+        "text": "That link doesn't work either. Nothing was changed.",
+        "note": "Answer of arroxy task new-link when the link given leads to no file."
       },
       "sameItemAs": {
         "text": "{why}, as entry {entry} was",
@@ -7228,6 +7298,10 @@
       "asItIs": {
         "text": "saved as it is: your profile {profile} isn't used for a file",
         "note": "Quiet line on the command line under a file a link leads straight to, such as a disk image: the profile in use is made for video or music, so nothing of it is used. {profile} is the profile's name. Starts lowercase."
+      },
+      "restarts": {
+        "text": "its site can't continue a stopped download, so a pause starts it over",
+        "note": "Quiet line on the command line under a file a link leads straight to, such as a disk image: its site can only send it from the beginning, so pausing the download, or losing the connection, means downloading it again from the start. Starts lowercase."
       },
       "nothingToLookUp": {
         "text": "Arroxy can't look up any of these links: no downloader takes them.",
@@ -7510,8 +7584,8 @@
         "note": "Indented line of `arroxy plan` saying what the user must still choose before the download can start. {what} is a short phrase."
       },
       "verdict": {
-        "text": "{verdict, select, had {you have it already} other {already in Downloads, see {command}}}",
-        "note": "Line of `arroxy plan` for a link whose video the person already has (had) or that is already in the Downloads list, so adding it again would make a second copy. {command} is a command to type, such as arroxy task show t_abc, which stays as written."
+        "text": "{verdict, select, had {you have it already} continues {goes on with an unfinished download of the same file, see {command}} other {already in Downloads, see {command}}}",
+        "note": "Line of `arroxy plan` for a link whose video the person already has (had), that a download holding part of the same file goes on with (continues), or that is already in the Downloads list, so adding it again would make a second copy. {command} is a command to type, such as arroxy task show t_abc, which stays as written."
       },
       "again": {
         "text": "download it again: {command}",

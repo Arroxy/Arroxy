@@ -723,7 +723,9 @@ export const WhichEntries = enumOf("WhichEntries", { all: "Every entry the filte
 // `remake_underway` when its revision is current or none is given.
 export const Input = annotate(
   oneOf([
-    vtagged("link", { url: SiteText }),
+    // `page`: the page the link was found on, which its download shows and
+    // offers to open, and which no report carries.
+    vtagged("link", { url: SiteText, page: opt(SiteText) }),
     vtagged("file", { path: Path }),
     vtagged("result", { id: ResultId, revision: opt(Revision) }),
   ]),
@@ -814,8 +816,8 @@ export const OutputCode = annotate(
   }),
   { identifier: "OutputCode" },
 );
-// What sort of file a link leads straight to, worked out by the core from the
-// file's name: a client shows it and never guesses it from the name.  A
+// What sort of file a link leads straight to, by the file's name or by what its
+// site says of it: a client shows it and never guesses it from the name.  A
 // document's kind is `documents`, every other's `files`.
 export const FileSort = annotate(
   enumOf("FileSort", {

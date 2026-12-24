@@ -36,7 +36,7 @@
     "worksWith": "適用於",
     "copyPrompt": "複製提示詞",
     "fixedLineHint": "您也可以把這行文字交給代理程式，它在每台電腦上都一樣：代理程式會據此向 Arroxy 取得提示詞。",
-    "fixedLine": "連接到 Arroxy：執行 {command}，並依照它輸出的內容操作。如果找不到這個命令，請改試 {fallback}。如果兩者都不行，請告訴我從 {site} 安裝或更新 Arroxy、開啟一次，然後重新啟動你。",
+    "fixedLine": "連接到 Arroxy：執行 {command}，並依照它輸出的內容操作。如果找不到這個命令，請改試 {fallback}。如果兩者都不行，請告訴我，我需要從 {site} 安裝或更新 Arroxy、開啟一次，然後重新啟動你。",
     "copyFixedLine": "複製供程式設計代理程式使用的這行文字",
     "showPrompt": "顯示提示詞",
     "hidePrompt": "隱藏提示詞",
@@ -262,7 +262,7 @@
     "allowed": "我已允許",
     "newLead": "以下兩項是舊版 Arroxy 沒有的：",
     "newLeadOne": "以下一項是舊版 Arroxy 沒有的：",
-    "reportsWhat": "Arroxy 會傳送其版本、安裝方式和時間、您的系統和語言、各網站上下載成功的頻率和您當時是否已登入該網站，以及其工具的準備結果；對於您使用過的功能（包括命令列和 AI 代理應用程式）和變更過的設定，則只傳送名稱。我們的伺服器也會統計您所在的國家/地區。使用情況報告絕不包含您的連結、檔案、登入資料或設定的值。這些報告能顯示哪些網站原本可以下載、現在卻不行了，讓問題更快修好。在您回答前不會傳送任何內容，您也可以稍後在「下載」中回答。",
+    "reportsWhat": "Arroxy 會傳送其版本、安裝方式和時間、您的系統和語言、各網站上下載成功的頻率和您當時是否已登入該網站，以及其工具準備得如何；對於您使用過的功能（包括命令列和 AI 代理應用程式）和變更過的設定，則只傳送名稱。我們的伺服器也會統計您所在的國家/地區。使用情況報告絕不包含您的連結、檔案、登入資料或設定的值。這些報告能顯示哪些網站原本可以下載、現在卻不行了，讓問題更快修好。在您回答前不會傳送任何內容，您也可以稍後在「下載」中回答。",
     "fromEarlier": "來自舊版 Arroxy",
     "reportsWait": "您可以在「下載」中回答使用情況報告的提問。",
     "inSettings": "您所做的選擇都在「設定」中。",
@@ -621,6 +621,9 @@
     "bar": {
       "download": "下載",
       "downloadAgain": "重新下載",
+      "continue": "繼續",
+      "continueHint": "使用此連結繼續您現有的下載",
+      "againHint": "從頭下載，再建立一份副本",
       "thisOne": "此{word, select, tracks {曲目} posts {貼文} items {項目} other {影片}}",
       "thisOneAgain": "重新下載此{word, select, tracks {曲目} posts {貼文} items {項目} other {影片}}",
       "theList": "{kind, select, playlist {播放清單} album {專輯} mix {合輯} uploads {頻道} liked {喜歡的影片清單} watch_later {稍後觀看清單} channel {頻道} tab {頻道} search {搜尋結果} show {節目} feed {動態消息} gallery {圖庫} post {貼文} other {播放清單}}",
@@ -648,6 +651,7 @@
       "had": "您已有這個項目：「重新下載」會再建立一份副本",
       "file": "檔案會照原樣儲存到 {folder}。",
       "fileNoProfile": "檔案會照原樣儲存到 {folder}。此檔案不會使用預設集「{profile}」。",
+      "fileRestarts": "這個網站無法從中斷處繼續下載，因此暫停後會從頭開始。",
       "inDownloads": "已在「下載」中：「重新下載」會再新增一份副本",
       "list": "下載：{does}",
       "listFirstOf": "{total, number} 個中的前 {kept, number} 個（可在 ▾ 中選擇「全部 {total, number}」）",
@@ -657,14 +661,17 @@
       "both": "此{word, select, tracks {曲目} posts {貼文} items {項目} other {影片}}：僅此一項 · {list}：{does}",
       "unsaid": "尚未確認是否為清單：{images, select, yes {「單一項目」下載一個（圖庫的第一個） · 「圖庫」下載} other {「單一影片」下載一個（清單的第一個） · 「播放清單」下載}}{all, select, yes {全部} no {最多前 {limit, number} 個} other {前幾個}}",
       "unsaidList": "這是清單：第一個按鈕下載一個 · 第二個下載{does}",
-      "missing": "「下載」會將它留在「需要您處理」中，直到您選擇要如何處理"
+      "missing": "「下載」會將它留在「需要您處理」中，直到您選擇要如何處理",
+      "continues": "下載會從中斷處繼續，資料夾和名稱維持不變。"
     },
+    "continuing": "從中斷處繼續下載",
     "card": {
       "label": "已貼上的連結",
       "inList": "位於{kind, select, playlist {播放清單} album {專輯} mix {合輯} uploads {頻道} liked {喜歡的影片} watch_later {稍後觀看清單} channel {頻道} tab {頻道} search {搜尋結果} show {節目} feed {動態消息} gallery {圖庫} post {貼文} other {播放清單}}「{title}」中{hasTotal, select, yes { · {total, plural, other {# {word, select, tracks {首曲目} posts {則貼文} items {個項目} other {部影片}}}}} other {}}{had, plural, =0 {} other {{all, select, yes {，您已有全部 {had, number} 個} other {，您已有 {had, number} 個}}}}",
       "inMix": "位於「{title}」中{hasTotal, select, yes { · {total, plural, other {# {word, select, tracks {首曲目} posts {則貼文} items {個項目} other {部影片}}}}} other {}}{had, plural, =0 {} other {{all, select, yes {，您已有全部 {had, number} 個} other {，您已有 {had, number} 個}}}}",
       "useProfile": "改用 {profile}",
-      "useKind": "改為下載{kind}"
+      "useKind": "改為下載{kind}",
+      "continues": "將繼續您現有的下載"
     },
     "copied": {
       "title": "{count, plural, other {# 個已複製的連結}}",
@@ -980,6 +987,22 @@
     "label": "下載詳細資料",
     "close": "關閉詳細資料",
     "fromList": "「{list}」中的第 {place, number} 個項目",
+    "link": {
+      "openPage": "開啟連結的來源網頁",
+      "orPaste": "或貼上新連結",
+      "paste": "貼上新連結",
+      "continue": "繼續",
+      "another": "這是另一個檔案",
+      "sizes": "它的大小是 {size}，您的檔案則是 {yours}。未做任何變更。",
+      "notWorking": "這個連結也無法使用",
+      "unchanged": "未做任何變更。",
+      "separately": "單獨下載",
+      "from": "來自 {page}"
+    },
+    "startedOver": {
+      "title": "已從頭重新開始",
+      "why": "{why, select, cannot_continue {此網站不支援檔案續傳。} file_changed {網站上的檔案已變更。} other {}}您不需要採取任何動作。"
+    },
     "tab": {
       "files": "檔案",
       "choices": "選項",

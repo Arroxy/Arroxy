@@ -14,6 +14,7 @@ import { lengthText, lengthTyped } from "@arroxy/client/length";
 import { linksFoundIn, typedLink } from "@arroxy/client/links";
 import { actsUnder, wholeOver } from "@arroxy/client/question";
 import type { SchemaView } from "@arroxy/client/schema";
+import { checksLink, keptOf } from "@arroxy/client/status";
 import { answerSlot, type Fill, listedEntries, slotNeeding } from "@arroxy/client/slots";
 import { type Coded, codeKey } from "@arroxy/client/text";
 import { commandLine } from "@arroxy/os/commandLine";
@@ -87,6 +88,100 @@ const resting = (wait: Wait) =>
         return g.count > 0 && (state === "queued" || state === "active");
       });
 
+// Why a link that stopped working needs the person, with how much of its file is kept.
+const stoppedText = (why: string, hold: Coded) => {
+  const kept = (hold.params as { readonly kept?: unknown } | undefined)?.kept;
+  return say("follow.linkStopped", {
+    known: typeof kept === "number" ? "yes" : "no",
+    why,
+    kept: typeof kept === "number" ? formatBytes(language(), kept) : "",
+  });
+};
+
+/** That a download goes on with a link just given: which, and how much of its file is kept. */
+export const continuesText = (task: Obj) => {
+  const { done, size } = keptOf(task as never);
+  return say("follow.continuesTask", {
+    id: (task["ref"] as Obj)["id"],
+    sized: done !== undefined && size !== undefined ? "yes" : "no",
+    known: done !== undefined ? "yes" : "no",
+    done: done === undefined ? "" : formatBytes(language(), done),
+    size: size === undefined ? "" : formatBytes(language(), size),
+  });
+};
+// The unfinished files' downloads that went on with links of the add `ref`,
+// in place of tasks of its own (`AddRecord.repeats`).
+const wentOn = (ref: Obj) =>
+  Effect.gen(function* () {
+    const core = yield* Core;
+    const add = (yield* core.call("get", { ref })) as Obj;
+    const ids = new Set(
+      ((add["repeats"] as ReadonlyArray<Obj> | undefined) ?? []).flatMap((r) =>
+        r["of"] === undefined ? [String(r["task"])] : [],
+      ),
+    );
+    const tasks = yield* Effect.forEach(ids, (id) =>
+      core.call("get", { ref: { _tag: "task", id } }).pipe(
+        Effect.map((t) => [t as Obj]),
+        Effect.orElseSucceed(() => [] as ReadonlyArray<Obj>),
+      ),
+    );
+    return tasks.flat().filter((t) => (t["summary"] as Obj | undefined)?.["sort"] !== undefined);
+  }).pipe(Effect.orElseSucceed(() => [] as ReadonlyArray<Obj>));
+
+// Says of each link an add left out as already in Downloads, where its
+// download waits because that very link stopped working, why it waits and what
+// gets it going.  The add had the link asked once more, which this waits for,
+// a minute at most, unless `noWait`.
+const sayStopped = (
+  skipped: ReadonlyArray<{ readonly code: string; readonly copy?: unknown }>,
+  noWait: boolean,
+) =>
+  Effect.gen(function* () {
+    const w = yield* Wording;
+    const core = yield* Core;
+    const said = new Set<string>();
+    for (const s of skipped) {
+      const copy = s.copy as Obj | undefined;
+      if (s.code !== "in_downloads" || copy?.["_tag"] !== "task" || !("id" in copy)) continue;
+      const id = String(copy["id"]);
+      if (said.has(id)) continue;
+      said.add(id);
+      const now = yield* core.call("get", { ref: copy }).pipe(
+        Effect.map((t): Obj | undefined => t as Obj),
+        Effect.orElseSucceed(() => undefined),
+      );
+      const t =
+        now === undefined || noWait || !checksLink(now as never)
+          ? now
+          : Option.getOrUndefined(
+              Option.flatten(
+                yield* core.watch({ of: copy }).pipe(
+                  Stream.map((e) => e as Obj),
+                  Stream.filter((e) => e["_tag"] === "record" && !checksLink(e["record"] as never)),
+                  Stream.map((e) => e["record"] as Obj),
+                  Stream.runHead,
+                  Effect.timeoutOption("1 minute"),
+                ),
+              ),
+            );
+      const hold = t && (stateOf(t).fields["wait"] as { readonly hold?: Coded } | undefined)?.hold;
+      if (t === undefined || hold?.code !== "link_stopped") continue;
+      yield* emit("record", t, () =>
+        [
+          say("follow.taskNeedsYou", {
+            id,
+            titled: true,
+            title: String(t["name"]),
+            waiting: true,
+            why: stoppedText(w.code("hold", hold), hold),
+          }),
+          `  ${say("follow.getNewLink", { command: "arroxy add <new link>" })}`,
+        ].join("\n"),
+      );
+    }
+  });
+
 // How many tasks are in each state, then each task that needs someone
 // with what it waits on and the command that shows what it needs; the
 // codes a group is keyed by are for agents, who read the JSON.
@@ -108,15 +203,21 @@ export const waitText = (wait: Wait, w: Wording) => {
         : failure !== undefined
           ? w.code("failure", failure)
           : t.message;
+    // Its link stopped working: how much is kept, and the command that takes a new one.
+    const stopped = waiting?.hold?.code === "link_stopped" ? waiting.hold : undefined;
     lines.push(
       say("follow.taskNeedsYou", {
         id: t.ref.id,
         titled: t.title !== "",
         title: t.title,
         waiting: why !== "",
-        why,
+        why: stopped === undefined ? why : stoppedText(why, stopped),
       }),
     );
+    if (stopped !== undefined) {
+      lines.push(`  ${say("follow.getNewLink", { command: "arroxy add <new link>" })}`);
+      continue;
+    }
     // A question is printed with the command that answers it, after this.
     if (waiting?._tag !== "question" && waiting?._tag !== "looked_up")
       lines.push(
@@ -213,8 +314,15 @@ const settledNotices = (wait: Wait, w: Wording) =>
     return lines;
   });
 
-// What the file a download's link leads straight to is, and that its profile
-// isn't used for it; none for any other download.
+/** That a stopped download starts over at its site, while that still matters. */
+export const restartLine = (task: Obj): ReadonlyArray<string> =>
+  (task["summary"] as Obj | undefined)?.["restarts"] === true &&
+  (task["state"] as Obj | undefined)?.["_tag"] !== "done"
+    ? [say("follow.restarts", {})]
+    : [];
+// What the file a download's link leads straight to is, that its profile isn't
+// used for it, and, until it is done, that a pause starts it over; none for any
+// other download.
 const fileLines = (task: Obj, w: Wording): ReadonlyArray<string> => {
   const facts = w.file(task);
   return [
@@ -222,6 +330,7 @@ const fileLines = (task: Obj, w: Wording): ReadonlyArray<string> => {
     ...(profileUnused(task as unknown as FileTask)
       ? [say("follow.asItIs", { profile: w.name.profile(String(task["readsProfile"])) })]
       : []),
+    ...(facts === undefined ? [] : restartLine(task)),
   ];
 };
 
@@ -1219,10 +1328,46 @@ export const untilLookedUp = (ref: Obj, timeout: number | undefined) =>
     return yield* Effect.raceFirst(known, waitOn(ref, timeout));
   }).pipe(sayingStopped);
 
-const following = (ref: Obj, timeout: number | undefined) =>
+// Two waits as one, for the exit code of both.
+const bothWaits = (a: Wait, b: Wait): Wait => ({
+  ...a,
+  settled: a.settled && b.settled,
+  groups: [...a.groups, ...b.groups],
+  onPerson: {
+    ...a.onPerson,
+    count: a.onPerson.count + b.onPerson.count,
+    tasks: [...a.onPerson.tasks, ...b.onPerson.tasks],
+  },
+});
+
+const following = (
+  ref: Obj,
+  timeout: number | undefined,
+): Effect.Effect<
+  Wait | undefined,
+  Effect.Error<ReturnType<typeof followingOne>>,
+  Effect.Services<ReturnType<typeof followingOne>>
+> =>
+  Effect.gen(function* () {
+    const { wait, on } = yield* followingOne(ref, timeout);
+    if (on.length === 0) return wait;
+    // The downloads its links continue are followed as its own are.
+    const rest = yield* following(
+      on.length === 1
+        ? (on[0]!["ref"] as Obj)
+        : { _tag: "task", where: { ids: on.map((t) => (t["ref"] as Obj)["id"]) } },
+      timeout,
+    );
+    return wait === undefined || rest === undefined ? rest : bothWaits(wait, rest);
+  });
+
+// Follows `ref` alone; `on`, the unfinished downloads its links went on with
+// (`wentOn`), each said once, and no `wait` where it made nothing else.
+const followingOne = (ref: Obj, timeout: number | undefined) =>
   Effect.gen(function* () {
     const w = yield* Wording;
     const core = yield* Core;
+    const on = new Map<string, Obj>();
     for (let first = true; ; first = false) {
       // Removed while a question was asked here, as from the window or by
       // its Discard: nothing is left to follow.
@@ -1230,8 +1375,21 @@ const following = (ref: Obj, timeout: number | undefined) =>
         Effect.map(Option.some),
         Effect.catchTag("Refused", (r) => (!first && notFound(r) ? Effect.succeedNone : r)),
       );
-      if (Option.isNone(got)) return undefined;
+      if (Option.isNone(got)) return { wait: undefined, on: [...on.values()] };
       const { json, wait } = got.value;
+      // A link to a file an unfinished download holds part of made a task that gave way to it,
+      // which the wait counts as cancelled, as any removed one.
+      for (const t of ref["_tag"] === "add" ? yield* wentOn(ref) : []) {
+        const task = String((t["ref"] as Obj)["id"]);
+        if (on.has(task)) continue;
+        on.set(task, t);
+        yield* emit("status", { code: "continues", params: { task } }, () => continuesText(t));
+      }
+      if (
+        on.size > 0 &&
+        wait.groups.every((g) => g.count === 0 || (g.key as Obj)["state"] === "cancelled")
+      )
+        return { wait: undefined, on: [...on.values()] };
       const asked: Array<Obj> = [];
       for (const t of wait.onPerson.tasks)
         if (
@@ -1255,7 +1413,7 @@ const following = (ref: Obj, timeout: number | undefined) =>
           : [];
         yield* emit("wait", json, () => [waitText(wait, w), ...still, ...made, ...why].join("\n"));
         for (const task of asked) yield* emitQuestion(task);
-        return wait;
+        return { wait, on: [...on.values()] };
       }
       for (const task of asked) yield* askInTerminal(task);
     }
@@ -1319,7 +1477,8 @@ const linksFrom = (from: string, all: boolean) =>
       } else {
         links.push(url);
         if (ip.verdict?._tag === "had") had++;
-        if (ip.verdict?._tag === "in_downloads") {
+        // `continues` too: the add asks that download's own link again.
+        if (ip.verdict?._tag === "in_downloads" || ip.verdict?._tag === "continues") {
           inDownloads.push(ip.verdict.task);
           inDownloadsAt.push(links.length - 1);
         }
@@ -1431,6 +1590,7 @@ export const reportAdded = (
           : []),
       ].join("\n"),
     );
+    yield* sayStopped(report.skipped, o.noWait);
     yield* tellReports;
     const add = report.add as Obj | undefined;
     if (o.noWait || add === undefined) {
@@ -1784,10 +1944,10 @@ export const planCommand = (view: SchemaView) => {
                 // What it is, unless it has no title or an older core didn't say.
                 ...(v.title === undefined ? [] : [`  ${v.title}`]),
               ]
-            : v?._tag === "in_downloads"
+            : v?._tag === "in_downloads" || v?._tag === "continues"
               ? [
                   say("follow.verdict", {
-                    verdict: "in_downloads",
+                    verdict: v._tag,
                     command: commandLine(["arroxy", "task", "show", v.task]),
                   }),
                 ]

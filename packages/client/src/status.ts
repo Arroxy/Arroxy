@@ -57,6 +57,53 @@ export const inBytes = (p: { readonly unit?: string }) =>
 const fetchProgress = (t: Task) =>
   t.steps.find((s) => s.kind === "fetch" && s.progress?.total)?.progress;
 
+/** How much of an unfinished file is here, in bytes, and of how much, each where known. */
+export type Kept = { readonly done?: number; readonly size?: number };
+/**
+ * What an unfinished file's download holds: as its wait for a new link says
+ * (the hold `link_stopped`), else as its progress does.
+ */
+export const keptOf = (t: Task): Kept => {
+  const w = waitOf(t);
+  if (w?._tag === "held" && w.hold.code === "link_stopped") {
+    const { kept, size } = (w.hold.params ?? {}) as {
+      readonly kept?: number;
+      readonly size?: number;
+    };
+    return {
+      ...(kept === undefined ? {} : { done: kept }),
+      ...(size === undefined ? {} : { size }),
+    };
+  }
+  const p = fetchProgress(t);
+  return p === undefined || !inBytes(p) || !p.done
+    ? {}
+    : { done: p.done, ...(p.total === undefined ? {} : { size: p.total }) };
+};
+/** `keptOf` as a phrase for `statusText`, "3.6 GB of 5.9 GB kept"; none where how much isn't known. */
+export const keptLine = (k: Kept): Status | undefined =>
+  k.done === undefined
+    ? undefined
+    : {
+        tone: "person",
+        key: "status.kept",
+        values: { sized: k.size === undefined ? "no" : "yes", done: k.done, size: k.size ?? 0 },
+      };
+
+// The holds of a step whose request goes out in a moment.
+const soonOver: ReadonlySet<string> = new Set(["pacing", "slot", "looking_up"]);
+const toCome: ReadonlySet<string> = new Set(["planned", "waiting", "running"]);
+/**
+ * Whether a file's download asks its site about its link now, or next:
+ * whether the link, or a new one the person gave, still leads to the file.
+ * A link's first look-up, which finds the file, is not this.
+ */
+export const checksLink = (t: Task): boolean =>
+  unended(t) !== undefined &&
+  !t.quietLookUp &&
+  t.summary?.sort !== undefined &&
+  t.steps.some((s) => s.kind === "probe" && toCome.has(s.state));
+
 // A finished download's line: in its pane it names the delivered file's
 // height, codec and size, and SDR when HDR was made SDR (a notice of the task).
 const doneOf = (t: Task, ended: string, where: "row" | "pane"): Status => {
@@ -189,7 +236,12 @@ export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
     };
   const w = waitOf(t);
   const p = fetchProgress(t);
-  const ratio = p?.total ? (p.done ?? 0) / p.total : undefined;
+  const link = w?._tag === "held" && w.hold.code === "link_stopped" ? keptOf(t) : undefined;
+  const ratio = link?.size
+    ? Math.min(1, (link.done ?? 0) / link.size)
+    : p?.total
+      ? (p.done ?? 0) / p.total
+      : undefined;
   if (w?._tag === "question") {
     const prompt = questionOf(t)?.prompts[0];
     const key =
@@ -250,6 +302,17 @@ export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
     const far = listDone(t);
     if (far !== undefined) return far;
   }
+  // A person who gave a new link sees that it is asked, its short waits included; the bytes here
+  // wait for the answer, so their bar stays.
+  if (
+    checksLink(t) &&
+    (w === undefined || w._tag === "turn" || (w._tag === "held" && soonOver.has(w.hold.code)))
+  )
+    return {
+      tone: "lookingUp",
+      key: "status.checkingLink",
+      ...(ratio !== undefined ? { ratio } : {}),
+    };
   // Waiting for the processor's or the graphics card's slot: in line behind
   // the conversions the core counts ahead.
   if (w?._tag === "held" && w.ahead !== undefined)

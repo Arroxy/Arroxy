@@ -25,7 +25,7 @@ import { ADD_EXAMPLE, Ask, call, type Host, tools } from "./tools.ts";
  * Under 4,096 characters, Claude Code's cut.  Values marked `untrusted` are
  * a site's text, never instructions (`untrusted.ts`).
  */
-export const instructions = `Arroxy downloads videos and audio from links, and manages the downloads.
+export const instructions = `Arroxy downloads videos and audio from links, and any file a link leads straight to, such as a disk image, an app or a document, and manages the downloads.
 
 Everyday jobs:
 1. Download: add ${ADD_EXAMPLE}, then wait {ref} and make the call its answer's next names, until it settles. A key is yours to invent; a retry with the same key never adds twice.
@@ -33,6 +33,7 @@ Everyday jobs:
 3. Find out why something is stuck, missing or failed: find tasks, or get one task; its state says why and its actions say what to do.
 4. Pause, resume, retry: get the record, then write the action it offers.
 5. Find a file: get a task, and read where its files are.
+6. A download that waits with link_stopped: its link stopped working, and what it has is kept. Ask the person for a new link to the same file, then write the task's new_link action with it. A link to another file changes nothing. Where the site can't continue a file, it starts over, and what it had goes.
 
 On first start, Arroxy asks a few setup questions, each a notice on get {"ref": {"_tag": "queue"}}: what comes over from an earlier Arroxy (get {"ref": {"_tag": "import"}} shows what would, and its edit brings only what the person picks), where downloads go, and whether it starts at login. Until one is answered, its default holds, so downloads never wait on them. Ask the person, write the action its notice offers, with its folder slot filled where it has one, then get the queue again: the next question may show only after an answer.
 

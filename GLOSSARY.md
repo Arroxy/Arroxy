@@ -325,7 +325,7 @@ The choice of what a task's main output is and the parts it is made from: video,
 What a link leads straight to that is no video, sound, picture or document, such as a disk image, an app or an archive, saved as it is under its own name. A document is a kind of its own, and a post's attached archive is one of its documents.
 
 **sort of file**:
-What a link's own file is, as the core reads it from the file's name: a document, a disk image, an app, an archive or other. Clients show it as the file's icon and words, and never guess it.
+What a link's own file is, by its name, or by what its site says of it where the name doesn't tell: a document, a disk image, an app, an archive or other. Clients show it as the file's icon and words, and never guess it.
 
 **library type**:
 What a user is building from their downloads, such as music, shows, manga or pictures, the way a media server types its libraries; General is the fallback.
@@ -358,6 +358,13 @@ What the module running a step answers when the step can't start or go on, such 
 
 **cooldown**, **block**:
 The hold on every step at a site on one route after the site turns Arroxy's requests away until it lets up: a cooldown when it asked Arroxy to slow down, a block when it refused the network itself, as many sites refuse a VPN's, a proxy's or a data centre's address. Waiting or Try now's trial may get past either; a block also lifts on another network, and never by signing in.
+
+**new link**:
+Another address of the same file, which the person gives a download whose own link stopped working, so that it goes on from what it has.
+_Avoid_: replacing the link, mirror
+
+**start over**:
+Downloading a file from its beginning again, by itself, because its site can't continue it or changed it.
 
 **trouble**:
 What holds a waiting task, or what a failed one failed with, about the one site, tool, folder, route or resource it names: tasks with the same trouble wait on the same thing and take the same fix, so Downloads says it once.

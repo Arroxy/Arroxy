@@ -21,6 +21,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { linkStoppedOf } from "@/screens/details/LinkStoppedCard";
 import { linksIn } from "@arroxy/client/links";
 import { fillSlots } from "@arroxy/client/slots";
 import {
@@ -1348,6 +1349,15 @@ export function AddFlowProvider({
         code === "download_again";
       const params = notice?.params as { count?: number; leftOut?: number } | undefined;
       const counted = notice !== undefined && (severalPasted || howMany !== undefined);
+      // The look-up gives way to the unfinished download its link continues.
+      const target = code === "accept" && !severalPasted ? rows[0]?.continues : undefined;
+      if (
+        target !== undefined &&
+        (await s.getTask(target).then(linkStoppedOf, () => undefined)) !== undefined
+      ) {
+        s.toast({ key: "add.continuing" });
+        return { ended: true };
+      }
       s.toast({
         key: starting
           ? counted

@@ -158,11 +158,11 @@
     "subscription_exists": "このリストのこの種類のコンテンツは既に購読しています",
     "start_at_login_on": "Arroxy がログイン時に起動するようになったため、購読のチェックが実行されます",
     "start_at_login_left_on": "購読はなくなりましたが、Arroxy は引き続きログイン時に起動します",
-    "usage_reports_unanswered": "匿名の使用状況レポートを許可しますか？Arroxy は、自身のバージョン、インストールの方法と時期、お使いのシステムと言語、各サイトでのダウンロードの成功頻度とログインの有無、ツールのセットアップの結果を送信します。使用した機能（コマンドラインや AI エージェントアプリを含む）と変更した設定は、名前だけを送信します。Arroxy のサーバーでは、ご利用の国も集計します。使用状況レポートに、リンク、ファイル、ログイン情報、設定の値が含まれることは一切ありません。回答するまで何も送信されません",
-    "usage_reports_uses_unanswered": "使用状況レポートに含まれる内容が増えました。引き続き許可しますか？Arroxy は、自身のバージョン、インストールの方法と時期、お使いのシステムと言語、各サイトでのダウンロードの成功頻度とログインの有無、ツールのセットアップの結果を送信します。使用した機能（コマンドラインや AI エージェントアプリを含む）と変更した設定は、名前だけを送信します。Arroxy のサーバーでは、ご利用の国も集計します。使用状況レポートに、リンク、ファイル、ログイン情報、設定の値が含まれることは一切ありません",
+    "usage_reports_unanswered": "匿名の使用状況レポートを許可しますか？Arroxy は、自身のバージョン、インストールの方法と時期、お使いのシステムと言語、各サイトでのダウンロードの成功頻度とログインの有無、ツールのセットアップの結果を送信します。使用した機能（コマンドラインや AI エージェントアプリを含む）と変更した設定は、名前だけを送信します。Arroxy のサーバーでは、ご利用の国も国別の集計に含めます。使用状況レポートに、リンク、ファイル、ログイン情報、設定の値が含まれることは一切ありません。回答するまで何も送信されません",
+    "usage_reports_uses_unanswered": "使用状況レポートに含まれる内容が増えました。引き続き許可しますか？Arroxy は、自身のバージョン、インストールの方法と時期、お使いのシステムと言語、各サイトでのダウンロードの成功頻度とログインの有無、ツールのセットアップの結果を送信します。使用した機能（コマンドラインや AI エージェントアプリを含む）と変更した設定は、名前だけを送信します。Arroxy のサーバーでは、ご利用の国も国別の集計に含めます。使用状況レポートに、リンク、ファイル、ログイン情報、設定の値が含まれることは一切ありません",
     "feedback_ask": "Arroxyを気に入っていただけていますか？ダウンロードが{milestone}件完了しました。うまくいっている点、いっていない点をお聞かせください。",
     "star_ask": "Arroxyを気に入っていただけていますか？GitHubでスターを付けていただくと、ほかの人が見つけやすくなります。",
-    "usage_reports_on": "匿名の使用状況レポートはオンです。Arroxy は、自身のバージョン、インストールの方法と時期、お使いのシステムと言語、各サイトでのダウンロードの成功頻度とログインの有無、ツールのセットアップの結果を送信します。使用した機能（コマンドラインや AI エージェントアプリを含む）と変更した設定は、名前だけを送信します。Arroxy のサーバーでは、ご利用の国も集計します。使用状況レポートに、リンク、ファイル、ログイン情報、設定の値が含まれることは一切ありません",
+    "usage_reports_on": "匿名の使用状況レポートはオンです。Arroxy は、自身のバージョン、インストールの方法と時期、お使いのシステムと言語、各サイトでのダウンロードの成功頻度とログインの有無、ツールのセットアップの結果を送信します。使用した機能（コマンドラインや AI エージェントアプリを含む）と変更した設定は、名前だけを送信します。Arroxy のサーバーでは、ご利用の国も国別の集計に含めます。使用状況レポートに、リンク、ファイル、ログイン情報、設定の値が含まれることは一切ありません",
     "download_folder_unanswered": "ダウンロードの保存先はどこにしますか？回答するまで、各ダウンロードは種類に応じて普段使うフォルダー（ビデオやミュージックなど）に保存されます",
     "start_at_login_unanswered": "ログイン時に Arroxy を開きますか？有効にすると、自分で開かなくてもダウンロードを続行し、購読をチェックします。回答するまで、ログイン時には起動しません",
     "profile_removed_active": "{count, plural, other {このプロファイルを使っていた#台のデバイスは、現在{profile}を使用しています}}",
@@ -190,7 +190,8 @@
     "own_tool_missing": "ご自身の{tool}が{path}にありません",
     "tool_unreachable": "{tool} をセットアップできません。Arroxy がダウンロードできず、再試行を続けています。オンラインであれば、VPN またはプロキシが必要かもしれません。VPN のシステムプロキシまたは TUN モードをオンにするか、Arroxy の「設定」でプロキシを設定してください。",
     "subtitle_tracks_gone": "選択した字幕トラックの一部がサイトから削除されています：{tracks}",
-    "only_dubbed_sound": "すべての音声トラックが AI による吹き替えか映像の内容を説明する音声だったため、Arroxy は最初のトラックを選びました"
+    "only_dubbed_sound": "すべての音声トラックが AI による吹き替えか映像の内容を説明する音声だったため、Arroxy は最初のトラックを選びました",
+    "started_over": "{why, select, cannot_continue {最初からやり直しました：このサイトではファイルを途中から再開できません} file_changed {最初からやり直しました：サイト上のファイルが変更されました} other {最初からやり直しました}}"
   },
   "hold": {
     "slot": "{resource, select, network {ダウンロード} probe {解析} cpu {CPU} gpu {GPU} upload {アップロード} other {{resource}}}の枠が空くのを待っています",
@@ -222,12 +223,14 @@
     "failing": "{times, plural, other {# 回}}連続で失敗しました。{site} からのダウンロードを再試行中",
     "backoff": "まもなく {site} へのリクエストを再試行します",
     "no_answer": "{site} から応答がありません",
+    "link_stopped": "このリンクは使えなくなりました",
     "processor_backoff": "まもなく {tool} をもう一度実行します",
     "allowance": "{own, select, true {あなたの {site} キーの利用枠を使い切りました（{at} に回復）} other {{site} での {engine} の利用枠を使い切りました（{at} に回復）}}"
   },
   "trouble": {
     "failing": "{count, plural, =1 {{times, plural, other {# 回}}連続で失敗しました。{site} からのダウンロードを再試行中} other {{site} からのダウンロードの失敗が続いています。再試行中}}",
-    "after_trial": "{count, plural, =1 {1 件のダウンロードが {site} を試行中。通過すれば残りの 1 件も続きます} other {1 件のダウンロードが {site} を試行中。通過すれば残りの # 件も続きます}}"
+    "after_trial": "{count, plural, =1 {1 件のダウンロードが {site} を試行中。通過すれば残りの 1 件も続きます} other {1 件のダウンロードが {site} を試行中。通過すれば残りの # 件も続きます}}",
+    "link_stopped": "{count, plural, other {# 件のリンクが使えなくなりました}}"
   },
   "failure": {
     "wrong_kind": "このアイテムには{kind, select, as_served {メディア} video {動画} audio {音声} picture {映像} images {画像} documents {ドキュメント} files {ファイル} subtitles {字幕} transcript {音声} other {{kind}}}のパートがありません",
@@ -235,7 +238,7 @@
     "gone": "{site} で削除されました",
     "unsupported_link": "このリンクではどのダウンローダーも何も見つけられませんでした",
     "not_read": "{site}のこのページを読み取れるダウンローダーがありませんでした",
-    "site_answered": "{site} からこのダウンロードが提供されませんでした",
+    "site_answered": "{site} はこのダウンロードを提供しませんでした",
     "host_not_found": "{site}が見つかりません。リンクを確認してください。",
     "already_subscribed": "このリストのこの種類のコンテンツは、別の購読で既に対象になっています",
     "pick_folder": "このコンピューターではこのフォルダーを使用できません",
@@ -256,7 +259,7 @@
     "drm": "{site}はこれをコピー保護付きでのみ提供しているため、Arroxyではダウンロードできません",
     "streamed_only": "{site} はこのアイテムをダウンローダーでまだ読み取れない形式でのみ送信しました。しばらくしてからもう一度お試しください。",
     "gone_or_closed": "{site} はこれを表示しません（削除されたか、このネットワークには公開されていない可能性があります）",
-    "preview_only": "{site}では、これのプレビューしか提供されませんでした",
+    "preview_only": "{site}では、このコンテンツのプレビューしか提供されませんでした",
     "password_needed": "所有者がパスワードで保護していますが、Arroxy はまだパスワードの入力に対応していません",
     "token_sign_in_not_supported_yet": "このリリースは{site}のログインに対応していません。{site}はArroxyがログインに使うCookieを受け付けません",
     "reddit_list_refused": "Redditはログインしていてもこのリストを表示しません。「Top」と「Best」のリストは使用できます",
@@ -278,7 +281,8 @@
     "section_no_part": "この区間だけをダウンロードすることはできません：{reason, select, no_index {サイトはこれを、ダウンロード中に切り出せない1つのファイルとして配信しています} unsupported {サイトの配信方法では、一部だけをダウンロードできません} other {{reason}}}",
     "engine_error": "{engine} でエラーが発生しました",
     "own_tool_missing": "指定した{tool}が{path}にありません",
-    "subtitle_tracks_gone": "選択した字幕トラックはサイト上にもうありません：{tracks}"
+    "subtitle_tracks_gone": "選択した字幕トラックはサイト上にもうありません：{tracks}",
+    "started_over_often": "{why, select, cannot_continue {ダウンロードが中断されました。{site} ではファイルを途中から再開できません} file_changed {{site} にあるファイルが何度も変更されています} other {ダウンロードの中断が多すぎました}}"
   },
   "extra_end": {
     "dropped": "完了する前にオフにしました",
@@ -314,6 +318,7 @@
     "start_now": "今すぐ開始",
     "back_in_line": "順番待ちに戻す",
     "try_now": "今すぐ再試行",
+    "new_link": "新しいリンク…",
     "cancel": "キャンセル",
     "retry": "再試行",
     "check_again": "再確認",
@@ -898,7 +903,11 @@
     "failing": "Arroxy は自動で再試行を続けます。",
     "blocked_signed_out": "Arroxy は自動で再試行します。{site} にログイン済みで、サイトが、ログインしているユーザーにのみこのコンテンツを表示している場合は、「常に {site} のログインを使用」を選択してください。次の試行からログインを使用します。サイトがこのネットワークを拒否している場合は、別のネットワークを試すか、VPN をオフにするか、VPN の地域を変更してください。",
     "blocked": "{proof, select, true {{site} は、VPN、プロキシ、データセンター、一部の国からのアクセスや、実際の視聴者からのものと確認できないリクエストを拒否することがあります。Arroxy は自動で再試行します。拒否が続く場合は、別のネットワークを試すか、VPN をオフにするか、VPN の地域を変更してください。} other {{site} は、VPN、プロキシ、データセンター、一部の国からのアクセスを拒否することがあります。別のネットワークを試すか、VPN をオフにするか、VPN の地域を変更してください。Arroxy は自動で再試行します。}}",
-    "no_answer": "オンラインであれば、{site} に接続するには VPN またはプロキシが必要かもしれません。VPN のシステムプロキシまたは TUN モードをオンにするか、Arroxy の「設定」でプロキシを設定してください。"
+    "no_answer": "オンラインであれば、{site} に接続するには VPN またはプロキシが必要かもしれません。VPN のシステムプロキシまたは TUN モードをオンにするか、Arroxy の「設定」でプロキシを設定してください。",
+    "link_stopped": {
+      "kept": "ダウンロード済みの {kept} は残っています。同じファイルの新しいリンクを取得すると、Arroxy が続きからダウンロードします。",
+      "some": "ダウンロード済みの部分は残っています。同じファイルの新しいリンクを取得すると、Arroxy が続きからダウンロードします。"
+    }
   },
   "hold_tried": {
     "slow_down": "「今すぐ再試行」は失敗しました：{site} から再びリクエストの頻度を下げるよう求められました",
@@ -908,7 +917,8 @@
   },
   "failure_help": {
     "preview_only": "{signedIn, select, true {ログイン中のアカウントでは、プレビューしか提供されません。別のアカウントでログインしてから、「再試行」を押してください。} other {完全版は有料会員向けです。会員の場合は、そのアカウントでログインしてから、「再試行」を押してください。}}",
-    "not_read": "ページが変更された可能性があります。新しいダウンローダーが公開されると、Arroxyに順次取り込まれます。"
+    "not_read": "ページが変更された可能性があります。新しいダウンローダーが公開されると、Arroxyに順次取り込まれます。",
+    "started_over_often": "{count, plural, other {Arroxy は最初から # 回やり直しました。「再試行」を押すと、もう一度最初からダウンロードします。}}"
   },
   "tried": {
     "refused": "{identity, select, signed_in {ログインあり：{engine}は拒否されました。} other {ログインなし：{engine}は拒否されました。}}",
@@ -930,7 +940,7 @@
     "age": "{identity, select, signed_in {ログインあり：{engine}は{site}から、これは年齢制限付きだと伝えられました。} other {ログインなし：{engine}は{site}から、これは年齢制限付きだと伝えられました。}}",
     "members": "{identity, select, signed_in {ログインあり：{engine}は{site}から、これは所有者が許可したアカウント向けだと伝えられました。} other {ログインなし：{engine}は{site}から、これは所有者が許可したアカウント向けだと伝えられました。}}",
     "premium": "{identity, select, signed_in {ログインあり：{engine}は{site}から、Premiumメンバー向けのコンテンツだと伝えられました。} other {ログインなし：{engine}は{site}から、Premiumメンバー向けのコンテンツだと伝えられました。}}",
-    "preview": "{identity, select, signed_in {ログインあり：{engine}は{site}からプレビューしか提供されませんでした。} other {ログインなし：{engine}は{site}からプレビューしか提供されませんでした。}}",
+    "preview": "{identity, select, signed_in {ログインあり：{engine}が{site}から受け取ったのはプレビューだけでした。} other {ログインなし：{engine}が{site}から受け取ったのはプレビューだけでした。}}",
     "private": "{identity, select, signed_in {ログインあり：{engine}は{site}から、これは所有者が許可したアカウント向けだと伝えられました。} other {ログインなし：{engine}は{site}から、これは所有者が許可したアカウント向けだと伝えられました。}}"
   },
   "failure_said": "{tool} のメッセージ：「{said}」",
@@ -1628,6 +1638,8 @@
     "seeding": "他のユーザーと共有中",
     "segments": "スポンサー広告のセグメントを検索中",
     "lookingUp": "リンクを解析中",
+    "checkingLink": "リンクを確認中",
+    "kept": "{sized, select, yes {{done} / {size} を保持} other {{done} を保持}}",
     "lookedUp": "解析完了、ダウンロード準備完了",
     "lookedUpLive": "ライブ配信中：視聴できます",
     "ask": {
@@ -1680,8 +1692,8 @@
     "related_videos": "関連動画を表示",
     "related_videosHint": "オフにすると、動画の横には何も表示されません。",
     "usage_reports": "匿名の使用状況レポートを送信",
-    "usage_reportsHint": "Arroxy は、自身のバージョン、インストールの方法と時期、お使いのシステムと言語、各サイトでのダウンロードの成功頻度とログインの有無、ツールのセットアップの結果を送信します。使用した機能（コマンドラインや AI エージェントアプリを含む）と変更した設定は、名前だけを送信します。Arroxy のサーバーでは、ご利用の国も集計します。使用状況レポートに、リンク、ファイル、ログイン情報、設定の値が含まれることは一切ありません。",
-    "usage_reportsUnanswered": "まだ回答していないため、何も送信されません。Arroxy は、自身のバージョン、インストールの方法と時期、お使いのシステムと言語、各サイトでのダウンロードの成功頻度とログインの有無、ツールのセットアップの結果を送信します。使用した機能（コマンドラインや AI エージェントアプリを含む）と変更した設定は、名前だけを送信します。Arroxy のサーバーでは、ご利用の国も集計します。使用状況レポートに、リンク、ファイル、ログイン情報、設定の値が含まれることは一切ありません。",
+    "usage_reportsHint": "Arroxy は、自身のバージョン、インストールの方法と時期、お使いのシステムと言語、各サイトでのダウンロードの成功頻度とログインの有無、ツールのセットアップの結果を送信します。使用した機能（コマンドラインや AI エージェントアプリを含む）と変更した設定は、名前だけを送信します。Arroxy のサーバーでは、ご利用の国も国別の集計に含めます。使用状況レポートに、リンク、ファイル、ログイン情報、設定の値が含まれることは一切ありません。",
+    "usage_reportsUnanswered": "まだ回答していないため、何も送信されません。Arroxy は、自身のバージョン、インストールの方法と時期、お使いのシステムと言語、各サイトでのダウンロードの成功頻度とログインの有無、ツールのセットアップの結果を送信します。使用した機能（コマンドラインや AI エージェントアプリを含む）と変更した設定は、名前だけを送信します。Arroxy のサーバーでは、ご利用の国も国別の集計に含めます。使用状況レポートに、リンク、ファイル、ログイン情報、設定の値が含まれることは一切ありません。",
     "incoming_port": "受信ポート",
     "cookies_fileHint": "ブラウザーからエクスポートしたファイルです。これを使うよう設定したサイトで使います。",
     "browserHint": "普段使っているプロファイルとは別のブラウザープロファイルです。このプロファイルを使うよう設定したサイトで使われます。",
@@ -1789,7 +1801,8 @@
       "valueTwice": "{key}：値は、キーの後ろか --value のどちらかで 1 回だけ指定してください",
       "setAndUnset": "{flag} に値の指定と設定の解除が両方指定されています。どちらか一方にしてください",
       "unsetChoice": "{choice} は設定項目で、既定値のセットではありません。設定を解除するには {command} を実行してください",
-      "notSet": "未設定"
+      "notSet": "未設定",
+      "newLinkNeeds": "「{label}」には新しいリンクが必要です：{command}"
     },
     "core": {
       "startDevDaemon": "このチェックアウトの開発用デーモンを起動：{command}",
@@ -2050,6 +2063,8 @@
     },
     "follow": {
       "taskNeedsYou": "タスク {id}{titled, select, true {「{title}」} other {}} で対応が必要です{waiting, select, true {：{why}} other {}}",
+      "linkStopped": "{known, select, yes {{why}（{kept} を保持）} other {{why}}}",
+      "getNewLink": "新しいリンクを取得してから実行：{command}",
       "seeNeeds": "必要な対応を確認：{command}",
       "taskWaits": "タスク{id}{titled, select, true {「{title}」} other {}}はまだ待機中です：{why}",
       "taskNotice": "タスク {id}{titled, select, true {「{title}」} other {}}：{words}",
@@ -2058,6 +2073,10 @@
       "moreFiles": "{count, plural, other {ほか#個のファイル}}",
       "allDone": "{listed, select, yes {{count, plural, other {合計#件完了：{command}}}} other {{count, plural, other {合計#件完了}}}}",
       "taskRef": "タスク {id}",
+      "continuesTask": "{sized, select, yes {タスク {id} を続行します：同じファイル、{done} / {size} を保持} other {{known, select, yes {タスク {id} を続行します：同じファイル、{done} を保持} other {タスク {id} を続行します：同じファイル}}}}",
+      "anotherFile": "{sized, select, yes {これは別のファイルです：このファイルは {size}、タスク {id} のファイルは {yours} です。何も変更していません。} other {これは別のファイルです。何も変更していません。}}",
+      "separately": "個別にダウンロード：{command}",
+      "linkNotWorking": "そのリンクも使えません。何も変更していません。",
       "sameItemAs": "{why}（項目 {entry} と同様）",
       "notSet": "未設定",
       "isSet": "{name}が設定済み",
@@ -2081,6 +2100,7 @@
       "missingEntriesSkip": "そのままにするとスキップされます。--instead を指定すると、指定したプロファイルでダウンロードされます。",
       "missingKind": "{kind, select, audio {音声} images {画像} documents {ファイル} files {ファイル} subtitles {字幕} picture {映像} video {動画} transcript {文字起こし} as_served {すべて} other {{kind}}}",
       "asItIs": "そのまま保存されます（プロファイル「{profile}」はファイルには使用されません）",
+      "restarts": "このサイトでは停止したダウンロードを途中から再開できないため、一時停止すると最初からやり直しになります",
       "nothingToLookUp": "Arroxy はこれらのリンクをどれも解析できません。対応するダウンローダーがありません。",
       "listKind": "{kind, select, playlist {再生リスト} album {アルバム} mix {ミックスリスト} uploads {チャンネル} liked {高く評価した動画} watch_later {後で見る} channel {チャンネル} tab {チャンネル} search {検索結果} show {番組} feed {フィード} gallery {ギャラリー} post {投稿} other {リスト}}",
       "overTab": "（チャンネルの{tab, select, videos {動画タブ} shorts {Shorts タブ} streams {過去のライブ配信} podcasts {ポッドキャストタブ} releases {リリースタブ} playlists {再生リストタブ} other {}}）",
@@ -2151,7 +2171,7 @@
       "unsaidAll": "{images, select, yes {ギャラリー全体} other {リスト全体（リストの場合）}}：{command}",
       "unreadMissing": "{fields}：サイトから提供されていません",
       "needs": "必要：{what}",
-      "verdict": "{verdict, select, had {すでに入手済みです} other {すでに「ダウンロード」にあります。{command} で確認できます}}",
+      "verdict": "{verdict, select, had {入手済みです} continues {同じファイルの未完了のダウンロードを続行します（{command} で確認）} other {すでに「ダウンロード」にあります（{command} で確認）}}",
       "again": "もう一度ダウンロード：{command}",
       "addedPaused": "一時停止中：開始するには {command} を実行してください",
       "reportsNotice": "使用状況レポートについて、Arroxy からメッセージがあります。確認して回答するには：{command}",

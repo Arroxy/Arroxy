@@ -2,6 +2,7 @@
 // pickers, then its files, choices and steps, with what to do about it in the
 // pane's footer. Every button is one of the record's actions, labelled by its code.
 import { fileFacts } from "@arroxy/client/file";
+import { checksLink } from "@arroxy/client/status";
 import { codeKey } from "@arroxy/client/text";
 import { isPlace } from "@arroxy/contract/base";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
@@ -14,6 +15,7 @@ import {
   FileX,
   FolderOpen,
   Play,
+  RotateCcw,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -54,6 +56,7 @@ import {
 } from "@/view/task";
 import { siteWaitOf } from "@/view/siteWait";
 import { SiteWaitCard } from "./SiteWaitCard";
+import { linkStoppedOf, LinkStoppedCard, useNewLink, webPage } from "./LinkStoppedCard";
 import {
   ofList,
   useAct,
@@ -134,12 +137,15 @@ export function TaskDetails({
   step,
   onAnswered,
   came,
+  newLink,
 }: {
   t: Task;
   onClose: () => void;
   step?: Step | undefined;
   onAnswered?: (() => void) | undefined;
   came?: Came | undefined;
+  /** Each new value brings focus to the field for a new link, while the download waits for one. */
+  newLink?: object | undefined;
 }) {
   const t = useTaskDetail(watched);
   const x = useText();
@@ -180,6 +186,7 @@ export function TaskDetails({
     void run(a, [], on);
     ran(a);
   };
+  const newLinkField = useNewLink();
   // The task whose choices the pane edits in place of its details.
   const [editing, setEditing] = useState<string>();
   const [tab, setTab] = useState("files");
@@ -224,6 +231,15 @@ export function TaskDetails({
     siteWait?.hold ??
     (held && (asking || (!goesPast && x.holdHelp(held) !== undefined)) ? held : undefined);
   const holdActions = hold?.actions ?? [];
+  const stopped = linkStoppedOf(t);
+  // A link the download went on with leaves the field for the next.
+  const wentOn = stopped === undefined && !checksLink(t);
+  useEffect(() => {
+    if (wentOn) newLinkField.setLink("");
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- once, as it goes on
+  }, [wentOn]);
+  // Where its link was found, which a stopped link's card has a button for.
+  const page = stopped || t.input._tag !== "link" ? undefined : webPage(t.input.page);
   // The card says the task's own wait, with how far a list is where the
   // list says that wait too; else that stands above the card.
   const cardSt = counted && st.coded?.code !== hold?.code ? statusOf(t, "pane") : st;
@@ -570,6 +586,13 @@ export function TaskDetails({
             signIn={signInToo}
             act={act}
           />
+        ) : stopped ? (
+          <LinkStoppedCard
+            stopped={stopped}
+            status={stateLine(cardSt)}
+            field={newLinkField}
+            focus={newLink}
+          />
         ) : hold ? (
           <div className="flex flex-col gap-2 rounded-lg border p-3 text-sm">
             {stateLine(cardSt)}
@@ -606,6 +629,19 @@ export function TaskDetails({
             })}
           </p>
         ) : null}
+        {page ? (
+          <p className="truncate text-xs text-muted-foreground">
+            <a
+              className="rounded-sm outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+              href={page}
+              target="_blank"
+              rel="noreferrer"
+              title={page}
+            >
+              {x.t("details.link.from", { page })}
+            </a>
+          </p>
+        ) : null}
         {[...ordered, ...cardFixes, ...holdActions, ...t.notices.flatMap((n) => n.actions)].some(
           isHeld,
         ) ? (
@@ -614,7 +650,24 @@ export function TaskDetails({
           </p>
         ) : null}
         {t.notices.map((n) => (
-          <NoticeLine key={n.id} n={n} className="rounded-lg bg-muted p-3">
+          <NoticeLine
+            key={n.id}
+            n={n}
+            className="rounded-lg bg-muted p-3"
+            {...(n.code === "started_over"
+              ? {
+                  words: x.t("details.startedOver.title"),
+                  icon: <RotateCcw className="size-4 shrink-0 text-muted-foreground" aria-hidden />,
+                }
+              : {})}
+          >
+            {n.code === "started_over" ? (
+              <span className="text-muted-foreground">
+                {x.t("details.startedOver.why", {
+                  why: (n.params as { readonly why?: string } | undefined)?.why ?? "",
+                })}
+              </span>
+            ) : null}
             {n.code === "no_h264" ? (
               <span className="text-xs text-muted-foreground">{x.t("details.convertItFoot")}</span>
             ) : null}

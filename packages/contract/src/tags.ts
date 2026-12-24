@@ -92,6 +92,7 @@ export const tagMessages: { readonly [tag: string]: string } = {
   input: "The offer of one input",
   had: "The library has a result of the item, its file on disk or on a drive that is away",
   in_downloads: "Another task in Downloads makes the item",
+  continues: "A task in Downloads holds part of the file and goes on with this link",
   // calls
   edit: "The edit call",
   remove: "The remove call",

@@ -169,7 +169,7 @@ export function useTellReport() {
  * except one that would download again a video in Downloads, whose own
  * toast names that copy (`inDownloadsToast`). A
  * write that retried more than one task says how many (`retriedBy`) in a
- * toast. Choose sites opens Sites, Sign in on Sites the site's row there, Send feedback the form in the
+ * toast. New link… without a link opens the details at its field; Choose sites opens Sites, Sign in on Sites the site's row there, Send feedback the form in the
  * side pane, Report this the same form about its download, and Star on GitHub its page before its call.
  */
 export function useAct() {
@@ -327,6 +327,11 @@ export function useAct() {
     // Where each site's sign-in mode is set, such as to the browser whose
     // sign-ins came over from old Arroxy.
     if (a.code === "choose_sites") return void go("signIns", { search: true });
+    // A download that waits for a new link takes it in its details, unless this carries it.
+    const waits = (a.call as { readonly batch?: ReadonlyArray<{ readonly ref?: { id?: string } }> })
+      ?.batch?.[0]?.ref?.id;
+    if (a.code === "new_link" && fills.length === 0 && waits !== undefined)
+      return void go("queue", { task: waits, newLink: true });
     // A site's sign-in, at its row in Sites.
     const site = (a.params as { site?: unknown } | undefined)?.site;
     if (a.code === "sign_in_in_window" && typeof site === "string")

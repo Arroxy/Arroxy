@@ -10787,14 +10787,14 @@
       "polished": true
     },
     "cli.follow.verdict": {
-      "hash": "29343c7889fbd8f6",
-      "meaning": "277be2294048c8f9",
+      "hash": "dca8cf37bbea21e5",
+      "meaning": "37cf14a74bf11b23",
       "terms": {
         "download": "下载",
         "Downloads": "下载"
       },
       "review": "ok",
-      "back": "You already have it / already in Downloads, see {command}.",
+      "back": "{verdict, select, had {you already have it} continues {will pick up the unfinished download of the same file, which you can view with {command}} other {already in Downloads, which you can view with {command}}}",
       "polished": true
     },
     "notice.language_offer": {
@@ -12495,14 +12495,16 @@
       "meaning": "8d7ac0a7014ae941",
       "review": "ok",
       "back": "{done}, {total} in all · {rate} per second · around {left} still to go",
-      "notes": "Use “还剩约 {left}” for a more natural progress label."
+      "notes": "Use “还剩约 {left}” for a more natural progress label.",
+      "polished": true
     },
     "status.timeLeft": {
       "hash": "e7a3665139f1b8c8",
       "meaning": "7bf27762c3d9af85",
       "review": "ok",
       "back": "Around {left} still to go",
-      "notes": "Use “还剩约 {left}” for a more natural progress label."
+      "notes": "Use “还剩约 {left}” for a more natural progress label.",
+      "polished": true
     },
     "inactive.no_sound_bitrate": {
       "hash": "7faed8c6cc56a325",
@@ -13192,6 +13194,15 @@
       "review": "ok",
       "back": "saved as it is: the current profile {profile} is not used for files"
     },
+    "cli.follow.restarts": {
+      "hash": "6a993b34f4972852",
+      "meaning": "f093167e4e893079",
+      "terms": {
+        "download": "下载"
+      },
+      "review": "ok",
+      "back": "this website can't continue a download from where it was interrupted, so after a pause it starts from the beginning"
+    },
     "failure.folder_not_shared": {
       "hash": "b71613752411cf46",
       "meaning": "232944766bc4b2c9",
@@ -13268,8 +13279,8 @@
         "download": "下载"
       },
       "review": "ok",
-      "back": "{site} didn't provide this download.",
-      "notes": "Use “没有提供此内容的下载” to make the object of “提供” read more naturally."
+      "back": "{site} did not provide a download for this content",
+      "polished": true
     },
     "failure.gone_or_closed": {
       "hash": "9fd58edc790d6095",
@@ -13281,8 +13292,9 @@
       "hash": "0a4f3796bcb4220c",
       "meaning": "eecf2e862fb7e758",
       "review": "ok",
-      "back": "The owner set up password protection for this content, and Arroxy can't enter the password yet.",
-      "notes": "Trim the redundant “目前还” to “还”."
+      "back": "The owner set up password protection for this content, and Arroxy cannot enter the password yet",
+      "notes": "Use “内容所有者设置了密码，Arroxy 还无法输入该密码” to simplify the sentence.",
+      "polished": true
     },
     "failure.nothing_signed_out": {
       "hash": "e13d0f28b0fbf1b6",
@@ -13404,6 +13416,50 @@
       "review": "ok",
       "back": "These rows are view-only: use the actions provided with each row to change the downloads in it"
     },
+    "hold_help.link_stopped.kept": {
+      "hash": "e6b5d4ed42045895",
+      "meaning": "462836d818551e6e",
+      "terms": {
+        "link": "链接"
+      },
+      "review": "ok",
+      "back": "The {kept} already downloaded will be kept. Once you get a new link to the same file, Arroxy will pick up where it stopped."
+    },
+    "hold_help.link_stopped.some": {
+      "hash": "6816fdd5e8c943e5",
+      "meaning": "a20b0b1b541f7277",
+      "terms": {
+        "link": "链接"
+      },
+      "review": "ok",
+      "back": "The part already downloaded will be kept. Once you get a new link to the same file, Arroxy will pick up where it stopped."
+    },
+    "failure_help.started_over_often": {
+      "hash": "bd7e5e75aa611aed",
+      "meaning": "a59ac1ffd351e1c8",
+      "terms": {
+        "retry": "重试"
+      },
+      "review": "ok",
+      "back": "{count, plural, other {Arroxy has started over # time(s). Clicking Retry will start over again.}}",
+      "notes": "Use “Arroxy 已从头开始 # 次” to remove the redundancy in “从头重新开始”.",
+      "polished": true
+    },
+    "status.checkingLink": {
+      "hash": "e248eb06295fdb35",
+      "meaning": "03b696d02610306a",
+      "terms": {
+        "link": "链接"
+      },
+      "review": "ok",
+      "back": "Checking the link now"
+    },
+    "status.kept": {
+      "hash": "9cc89ca6f889ba35",
+      "meaning": "00a175bf5024c0ab",
+      "review": "ok",
+      "back": "{sized, select, yes {{done} retained, {size} in total} other {{done} retained}}"
+    },
     "action.delete_for_good": {
       "hash": "562586cff38a47c5",
       "meaning": "d832e4580b327ac9",
@@ -13432,6 +13488,69 @@
       "review": "ok",
       "back": "Permanently delete {count, plural, =1 {this file} other {these # files}}? Recovery is impossible after deletion."
     },
+    "cli.tree.newLinkNeeds": {
+      "hash": "8efc090015e2166d",
+      "meaning": "80b27582995320d3",
+      "terms": {
+        "link": "链接"
+      },
+      "review": "ok",
+      "back": "A new link must be supplied for “{label}”: {command}",
+      "notes": "Use “请为‘{label}’提供新链接” to address the person typing the command directly.",
+      "polished": true
+    },
+    "cli.follow.linkStopped": {
+      "hash": "47c431917eab9259",
+      "meaning": "b206f6e48f86af5d",
+      "review": "ok",
+      "back": "{known, select, yes {{why} ({kept} retained)} other {{why}}}"
+    },
+    "cli.follow.getNewLink": {
+      "hash": "a33d7347873ad094",
+      "meaning": "c28054581f74d1a7",
+      "terms": {
+        "link": "链接"
+      },
+      "review": "ok",
+      "back": "Get a fresh link, then run: {command}"
+    },
+    "cli.follow.continuesTask": {
+      "hash": "5b88225608033dba",
+      "meaning": "516ab1ac3504c390",
+      "terms": {
+        "task": "任务"
+      },
+      "review": "ok",
+      "back": "{sized, select, yes {Resume task {id}: same file, {done} retained, {size} in total} other {{known, select, yes {Resume task {id}: same file, {done} retained} other {Resume task {id}: same file}}}}"
+    },
+    "cli.follow.anotherFile": {
+      "hash": "e1d2e67c097463e4",
+      "meaning": "3208b02854f96ba8",
+      "terms": {
+        "task": "任务"
+      },
+      "review": "ok",
+      "back": "{sized, select, yes {This is a different file. It is {size}, and the file in task {id} is {yours}. No changes were made.} other {This is a different file. No changes were made.}}",
+      "polished": true
+    },
+    "cli.follow.separately": {
+      "hash": "6e8bebb30b6c3b91",
+      "meaning": "918a99fb586ba7b6",
+      "terms": {
+        "download": "下载"
+      },
+      "review": "ok",
+      "back": "Download separately: {command}"
+    },
+    "cli.follow.linkNotWorking": {
+      "hash": "a686ef5e3470eb14",
+      "meaning": "ea6a3c937b7f7701",
+      "terms": {
+        "link": "链接"
+      },
+      "review": "ok",
+      "back": "This link is unusable too. No changes were made."
+    },
     "failure.preview_only": {
       "hash": "f4ed71ccf321c32b",
       "meaning": "2749ea84f9c849cc",
@@ -13453,6 +13572,50 @@
       "meaning": "a417c9c0a3ce380f",
       "review": "ok",
       "back": "{identity, select, signed_in {Logged in: {site} provided {engine} with only a preview clip.} other {Logged out: {site} provided {engine} with only a preview clip.}}"
+    },
+    "notice.started_over": {
+      "hash": "6a2395b431f00e90",
+      "meaning": "6ff68bb2aa571a61",
+      "review": "ok",
+      "back": "{why, select, cannot_continue {Started again from scratch because the website doesn't support picking up the file download where it was interrupted} file_changed {Started again from scratch because the file on the website has changed} other {Started again from scratch}}",
+      "notes": "Use «已从头开始» to avoid repeating the idea of starting over.",
+      "polished": true
+    },
+    "hold.link_stopped": {
+      "hash": "52869feb8e1a9bad",
+      "meaning": "0a2c4523096aaf70",
+      "terms": {
+        "link": "链接"
+      },
+      "review": "ok",
+      "back": "This link no longer works"
+    },
+    "trouble.link_stopped": {
+      "hash": "6e6f14c5d0d3c2b1",
+      "meaning": "88618eb376627385",
+      "terms": {
+        "link": "链接"
+      },
+      "review": "ok",
+      "back": "{count, plural, other {# link(s) no longer work(s)}}"
+    },
+    "failure.started_over_often": {
+      "hash": "0bb37b2106d0cd67",
+      "meaning": "5e5bac79bfadb3e0",
+      "terms": {
+        "download": "下载"
+      },
+      "review": "ok",
+      "back": "{why, select, cannot_continue {The download was interrupted, and {site} doesn't support picking up the file download where it left off} file_changed {The file on {site} keeps changing} other {The download was interrupted too many times}}"
+    },
+    "action.new_link": {
+      "hash": "6982eaec77576d10",
+      "meaning": "91bda14fbf8572d9",
+      "terms": {
+        "link": "链接"
+      },
+      "review": "ok",
+      "back": "New link…"
     },
     "failure.tool_refused": {
       "hash": "de6af9c8441d846c",
@@ -27644,8 +27807,9 @@
         "update": "更新"
       },
       "review": "ok",
-      "back": "Connect to Arroxy by running {command} and following its output. If the command cannot be found, please try {fallback}. If neither works, tell me to install or update Arroxy from {site}, open it once, and then restart you.",
-      "notes": "Add 我需要 after 请告诉我 to make the speaker’s role explicit in the final sentence."
+      "back": "Connect to Arroxy. Run {command} and do what its output tells you to do. If you can't find the command, try {fallback}. If both fail, tell me that I need to install or update Arroxy from {site}, open Arroxy once, and then restart you.",
+      "notes": "Use “请提示我先从 {site} 安装或更新 Arroxy，再打开一次 Arroxy，最后重启你” to make the sequence easier to follow.",
+      "polished": true
     },
     "agents.copyFixedLine": {
       "hash": "2f76fb1008cfa48a",
@@ -27909,6 +28073,15 @@
       "review": "ok",
       "back": "Unfinished files left behind by failed downloads will be deleted; finished files will be kept in their original location."
     },
+    "add.does.fileRestarts": {
+      "hash": "b8eb60d21e3ec213",
+      "meaning": "3fb5411e1bda9abc",
+      "terms": {
+        "download": "下载"
+      },
+      "review": "ok",
+      "back": "This website can't continue a download from where it was interrupted, so after a pause it starts from the beginning."
+    },
     "confirm.never": {
       "hash": "6d1ac9bb57b3d53f",
       "meaning": "202228ee6064df0f",
@@ -28014,6 +28187,144 @@
       "meaning": "ac9bc37e792587e6",
       "review": "ok",
       "back": "Restore all prompts"
+    },
+    "add.bar.continue": {
+      "hash": "36c76aff9ee26260",
+      "meaning": "167e575361c5e16b",
+      "review": "ok",
+      "back": "Continue"
+    },
+    "add.bar.continueHint": {
+      "hash": "5d80ef53b4998d4b",
+      "meaning": "a653e4acf6351160",
+      "terms": {
+        "download": "下载",
+        "link": "链接"
+      },
+      "review": "ok",
+      "back": "Use this link to resume the download you already have",
+      "notes": "Use “用此链接继续当前下载” to make the tooltip less wordy.",
+      "polished": true
+    },
+    "add.bar.againHint": {
+      "hash": "4410bd26d12a4757",
+      "meaning": "6be543fb4b6f33c2",
+      "review": "ok",
+      "back": "Download it from scratch and save a separate copy"
+    },
+    "add.does.continues": {
+      "hash": "c6c0195f996a7c52",
+      "meaning": "5f4d6042b6d8806e",
+      "terms": {
+        "folder": "文件夹"
+      },
+      "review": "ok",
+      "back": "The download will pick up at the interruption point and keep its folder and name."
+    },
+    "add.continuing": {
+      "hash": "6cf6f6df2db84deb",
+      "meaning": "f459a6fba2ae722f",
+      "review": "ok",
+      "back": "Resume downloading from the point of interruption"
+    },
+    "add.card.continues": {
+      "hash": "82027fafbc396861",
+      "meaning": "1cff42cc87e67ba1",
+      "terms": {
+        "download": "下载"
+      },
+      "review": "ok",
+      "back": "Resume your download",
+      "notes": "Use “可继续当前下载” to make this read like a card description.",
+      "polished": true
+    },
+    "details.link.openPage": {
+      "hash": "fc6b4f04aede650b",
+      "meaning": "feccdb1a87f48489",
+      "review": "ok",
+      "back": "Open the link's source webpage"
+    },
+    "details.link.orPaste": {
+      "hash": "3b24c09aca26de23",
+      "meaning": "08196d071e2c3bb7",
+      "terms": {
+        "link": "链接"
+      },
+      "review": "ok",
+      "back": "Or paste in a new link"
+    },
+    "details.link.paste": {
+      "hash": "f672ea186399bd63",
+      "meaning": "3e73a819c489d984",
+      "terms": {
+        "link": "链接"
+      },
+      "review": "ok",
+      "back": "Paste in a new link"
+    },
+    "details.link.continue": {
+      "hash": "f7477d9ab4fde6e8",
+      "meaning": "167e575361c5e16b",
+      "review": "ok",
+      "back": "Continue"
+    },
+    "details.link.another": {
+      "hash": "11002a284a4ffb54",
+      "meaning": "6a2cf10e90ec771c",
+      "review": "ok",
+      "back": "This is a different file"
+    },
+    "details.link.sizes": {
+      "hash": "80c2dcff61adaa1e",
+      "meaning": "49e492cea15f5c1d",
+      "review": "ok",
+      "back": "Its size is {size}, and your file is {yours}. No changes were made.",
+      "polished": true
+    },
+    "details.link.notWorking": {
+      "hash": "654a8c455db8053a",
+      "meaning": "fcb853d24d7c1e42",
+      "terms": {
+        "link": "链接"
+      },
+      "review": "ok",
+      "back": "This link is unusable too"
+    },
+    "details.link.unchanged": {
+      "hash": "ff06b627352ce024",
+      "meaning": "80622f368a0221df",
+      "review": "ok",
+      "back": "No changes were made."
+    },
+    "details.link.separately": {
+      "hash": "673e9481eb921d02",
+      "meaning": "2e35c28e7c802c15",
+      "terms": {
+        "download": "下载"
+      },
+      "review": "ok",
+      "back": "Download separately"
+    },
+    "details.link.from": {
+      "hash": "08ee7c18d00304d1",
+      "meaning": "69c3f88e5fa815b3",
+      "review": "ok",
+      "back": "From {page}"
+    },
+    "details.startedOver.title": {
+      "hash": "12407457793bdf93",
+      "meaning": "8a090a9d0227ee67",
+      "review": "ok",
+      "back": "Has restarted from scratch",
+      "notes": "Use “已重新从头下载” for a smoother heading.",
+      "polished": true
+    },
+    "details.startedOver.why": {
+      "hash": "1ec655f8e4e2da57",
+      "meaning": "f2c0556ecf39bc5f",
+      "review": "ok",
+      "back": "{why, select, cannot_continue {This website does not support resuming a file download from the point where it was interrupted.} file_changed {The file on the website has changed.} other {}} No action is needed.",
+      "polished": true
     },
     "queue.filter.finished": {
       "hash": "fafae9ad6aa62dd7",

@@ -285,6 +285,14 @@ A few rules describe features designed but not built yet, such as subscriptions,
   a task its Download covered stays, as any covered task does.
   A start removes the watch and caller's look-ups a stop or a crash left, since no session of the new run holds them.
   A watch or caller's look-up has no Clear or Undo.
+- **This download takes this link: one operation gives an unfinished download of a person's own link to a file a new link to it** (`tasks.ts`, `takeLink`).
+  Every way in ends there: the edit's `newLink`, which the hold's `new_link` action carries; and an add or a paste's Download whose link leads to the same file, whose own task goes and whose add names the download that went on (`repeats`).
+  The new link is looked up first, in place of the fetch, and the downloader that kept the bytes says whether it leads to the same file; the download then goes on from them, starts over (Failures, "A link that stopped working"), or stays exactly as it was, its hold saying why (`refused`).
+  An added link goes there only where exactly one download waits for a new link, for a file of the same name and size (`continuedBy`), and only once the link was asked and goes on from the bytes that one kept (`continueInto`); every other answer leaves both as they are, the added one a download of its own.
+  So an add takes a look-up, whose record says `continues`; the very link that stopped working is known without one, as `plan`'s verdict `continues`, and is only asked again.
+  Any other download of such a file, running, paused or failed, is never touched by an add, nor by another's Retry, and Download again makes a copy of its own.
+  Why: a download link often expires, so the person comes back with another address for the same file, by whichever way is nearest, and gigabytes already here must not be fetched again for it.
+  Ruled out: refusing another file in the write's own answer, which would hold the write while a site answers; taking a file of the same name alone as the same one, when a new version often keeps its name.
 - **A paste is one look-up add of its links,** which leaves out with its reason each one any add would, and which `plan` over the pasted links offers as its Look up once a downloader takes one of them, or over an add's draft holding them, starting then with the profile and choices a client set beside them, which its questions preselect,
   taking the list where a link names both unless the draft sets item or list, so the row names the list, its kind and count before anything is asked, and the item, by its title as Library knows it or as the list's listing gives it, which the task's summary carries as `named`;
   while the add's one task is such a link taken as its list, the add also offers its item alone, the switch alone or the list kept, and once switched the way back, each one call the core composes (`tasks.ts`, "The add's Download and Add without starting").
@@ -300,7 +308,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   it waits for the person, its prompts preselected as before, since that ask asks to choose at each download, and the Download's size and the paste's figures count nothing of it (`questions.ts`, `leftToPerson`).
   Covered, a task is no longer a quiet look-up: its failures need a person, one that failed before the Download included, and so does an Accept refused when its question opens, which stays the person's to answer and is never run again.
   A task answered by hand is never touched, and nothing beyond what each Accept writes, the ticks and the saved answers below is stored, so a Retry that finds a new tab still asks.
-  `plan` marks each link no known site claims (`unclaimed`), the generic site's for its host, so every client that takes a text or a file of links starts with those left out, as most such pages hold nothing to download:
+  `plan` marks each link no known site claims (`unclaimed`), the generic site's for its host, but one whose ending says it is a file, so every client that takes a text or a file of links starts with those left out, as most such pages hold nothing to download:
   Several links leaves them unticked, and `arroxy add --from` sends them only with `--all-sites`;
   a light `plan` (`light`, of links or an add draft) answers only that much for each link and the Look up, fast for a file of thousands;
   links a person names one by one are sent as they are.
@@ -532,6 +540,16 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Retry beside a new folder carries each task on there as it needs: one that ended retries, one whose folder still changes takes it now, and one a downloaded part fixed starts over there only where the write also says Start over, since that deletes the part, so the action's `deletes` mark and a `noDelete` call see it; a set's fix says it whenever the set holds such a task.
   Why: a full drive or a site's sign-in holds hundreds at once, and one action on their trouble moves them all.
   Ruled out: fixes on any hand-picked set, which would read every task's record on each change of a live set's actions.
+- **A link that stopped working keeps what was downloaded and waits for a new one** (`link-state.ts`, the rules; `tasks.ts` runs them).
+  It holds for a person's own link to one file alone: any other download's item is looked up again for a fresh address, which such a link has nowhere to get.
+  Refused in a download, the link is asked once more, since a site may answer so once; refused again, the download holds `link_stopped`, which only a person lifts, with a new link or Try now, however long it takes.
+  A sign-in is asked for only where the site itself asks for one: a bare refusal of a link that worked is an expired link far more often than a wall.
+  A sign-in at hand is tried before a refusal counts as the link's end, and one the site says it signed out since waits for a new one; a downloader that broke says nothing of the link.
+  A new link is asked first whatever its download had coming, a start over included, so nothing kept goes before the new link's file is known.
+  Where the site answers but the file can't go on, because it changed there or the site can't continue one, it is asked again a little later (`ASK_AGAIN`), then the file starts over by itself with the notice `started_over`; what it had is deleted first (Engines, "A downloader never goes on").
+  It does so at once, then after 5 and after 30 minutes (`OVER_WAITS`), and then fails with `started_over_often`, whose Retry is the person's.
+  Why: bytes are the one thing here that can't be asked for again cheaply, so nothing is given up on one answer; and a site that breaks off every time must not send the same gigabytes for ever.
+  Ruled out: a failure, whose Retry would ask the same dead link; keeping the old bytes beside the new ones, which needs the room twice.
 - **An error's class stays inside the module that runs its engine.**
   In Sites, an adapter classifies its tool's errors, and the class, never the code, says what the resolver does next (`sites.ts`, "What an attempt's error becomes outside Sites").
   In Media, a processor's errors are final or retry after a backoff Media holds for.
@@ -791,6 +809,16 @@ A few rules describe features designed but not built yet, such as subscriptions,
   What an engine keeps across tasks, such as a server or a warm tool, lives in a scoped layer held while tasks need it, with one warm instance per identity and route.
   Everything a user chooses is known when the probe ends, so a torrent's probe fetches its metadata.
   Why: Tasks owns each task's state (`docs/adr/0005-engines-are-calls-core-owns-tasks.md`), and notes that live and die with their partial files never disagree with them, as a copy in the database could, and a 10,000-post gallery doesn't start a process per post.
+- **A downloader never goes on from another file or another version of it.**
+  Before it goes on from what a stopped fetch left of a whole file, it compares that with what the link serves now, and once more when the file is whole, since a tool goes on by itself after a dropped connection (`sameFile.ts`).
+  What differs, or can't be continued at its site, is deleted and starts over; one its drive won't give up makes the fetch wait, never go on.
+  A comparison that doesn't get through, as at a refusal, a sign-in page or a network that lets nothing through, says nothing of the file and deletes nothing: the link is looked up again, and where the site refuses a second time in a row, the file goes on unchecked, since such a site may serve the tool alone.
+  A change that keeps the size can't be seen there, nor where the site gives neither a version tag nor a date and the compared stretches are the same.
+  For a person's own link to a file, the fetch fails `start_over` first, deleting nothing, so the core can say why; told to begin again (`fresh`), it deletes what is there and starts.
+  `Instance.continues` answers the same question of a new link without fetching, and never takes one unchecked, since it may lead to another file.
+  Such a link's name, size and whether its site can continue it come from one request for its first few kilobytes, made in the downloader's look-up and only where the link gave bytes of no media type.
+  Why: a file's length says nothing of what is in it, and a mix of two versions passes for finished until someone opens it.
+  Ruled out: keeping the old file beside the new one until that has bytes, since a crash or a drive that won't delete one leaves two to tell apart; comparing in the core, which would have to know how each tool asks; looking at every link before any downloader reads it, a request too many wherever a good reader exists.
 - **The resolver inside Sites owns every fallback:** which downloader takes each link, the identity ladder (see Sign-ins) and the ladder across downloaders.
   Moving to another downloader ends the fetch with that downloader's fresh offer, which Tasks takes as the probe's end, so the planner picks again from it, since a downloader fetches only from its own offer.
   A site's order names the downloaders that have a turn at its links, best first, by what a link names (an item, a list, or anything else) and by the identity the step goes out as, each row with the measurement behind it (`scripts/tools/orders.json`, read as `orders.ts` says).

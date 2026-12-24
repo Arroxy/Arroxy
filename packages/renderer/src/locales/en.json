@@ -625,6 +625,9 @@
     "bar": {
       "download": "Download",
       "downloadAgain": "Download again",
+      "continue": "Continue",
+      "continueHint": "Continues the download you have with this link",
+      "againHint": "Makes a second copy, from the beginning",
       "thisOne": "This {word, select, tracks {track} posts {post} items {item} other {video}}",
       "thisOneAgain": "This {word, select, tracks {track} posts {post} items {item} other {video}} again",
       "theList": "The {kind, select, playlist {playlist} album {album} mix {Mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {playlist}}",
@@ -652,6 +655,7 @@
       "had": "You have it: Download again makes another copy",
       "file": "A file is saved as it is, in {folder}.",
       "fileNoProfile": "A file is saved as it is, in {folder}. The profile “{profile}” isn't used for it.",
+      "fileRestarts": "This site can't continue a stopped download, so a pause starts it over.",
       "inDownloads": "Already in Downloads: Download again adds another copy",
       "list": "Download: {does}",
       "listFirstOf": "the first {kept, number} of {total, number} (All {total, number} in its ▾)",
@@ -661,14 +665,17 @@
       "both": "This {word, select, tracks {track} posts {post} items {item} other {video}}: just this one · {list}: {does}",
       "unsaid": "Not known yet if it's a list: {images, select, yes {One item takes one (a gallery's first) · A gallery takes} other {One video takes one (a list's first) · A playlist takes}} {all, select, yes {all of it} no {up to the first {limit, number}} other {its first ones}}",
       "unsaidList": "It's a list: the first tile takes one · the second {does}",
-      "missing": "Download leaves it in Needs you until you pick what to make of it"
+      "missing": "Download leaves it in Needs you until you pick what to make of it",
+      "continues": "It continues where it stopped. Its folder and name stay as they are."
     },
+    "continuing": "Checking the link",
     "card": {
       "label": "Pasted link",
       "inList": "In the {kind, select, playlist {playlist} album {album} mix {Mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {playlist}} {title}{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {track} posts {post} items {item} other {video}}} other {# {word, select, tracks {tracks} posts {posts} items {items} other {videos}}}}} other {}}{had, plural, =0 {} other {{all, select, yes {, you have all {had, number}} other {, you have {had, number}}}}}",
       "inMix": "In {title}{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {track} posts {post} items {item} other {video}}} other {# {word, select, tracks {tracks} posts {posts} items {items} other {videos}}}}} other {}}{had, plural, =0 {} other {{all, select, yes {, you have all {had, number}} other {, you have {had, number}}}}}",
       "useProfile": "Use {profile}",
-      "useKind": "Download {kind} instead"
+      "useKind": "Download {kind} instead",
+      "continues": "Continues your download"
     },
     "copied": {
       "title": "{count, plural, one {# copied link} other {# copied links}}",
@@ -983,6 +990,22 @@
     "label": "Download details",
     "close": "Close details",
     "fromList": "Item {place, number} of {list}",
+    "link": {
+      "openPage": "Open the page it came from",
+      "orPaste": "Or paste a new link",
+      "paste": "Paste a new link",
+      "continue": "Continue",
+      "another": "That's another file",
+      "sizes": "It is {size}; yours is {yours}. Nothing was changed.",
+      "notWorking": "That link doesn't work either",
+      "unchanged": "Nothing was changed.",
+      "separately": "Download it separately",
+      "from": "From {page}"
+    },
+    "startedOver": {
+      "title": "Started over from the beginning",
+      "why": "{why, select, cannot_continue {This site can't continue a file from the middle.} file_changed {The file changed at its site.} other {}} You don't need to do anything."
+    },
     "tab": {
       "files": "Files",
       "choices": "Choices",
@@ -1504,7 +1527,7 @@
     "profileHint": "What new downloads use on this computer.",
     "defaults": "Your defaults",
     "fileFolder": "Folder for files",
-    "fileFolderHint": "Where disk images, apps, archives and other files go. A profile made for video or music doesn't change it.",
+    "fileFolderHint": "Where disk images, apps, archives, documents and other files go. A profile made for video or music doesn't change it.",
     "defaultsHint": "What every profile uses for the choices it leaves unset.",
     "profileFolder": "{profile} saves to its own folder: {folder}",
     "speed": "Speed",

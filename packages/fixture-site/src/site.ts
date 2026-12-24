@@ -101,7 +101,7 @@
 // an `If-Range` names another validator, which gets the whole file.  A test
 // makes any one of them misbehave as a real site's files do, by its path
 // (`misbehave`): stall partway until it releases them, drop the connection
-// partway, ignore `Range`, or change, serving other bytes under a new
+// partway, ignore `Range`, refuse one of its links as expired, or change, serving other bytes under a new
 // validator.
 
 import { createHash } from "node:crypto";
@@ -1363,6 +1363,10 @@ export type Misbehavior =
   // Every request is answered 302 to this path of the site, as a CDN sends a
   // media playlist to where it is kept.
   | { readonly _tag: "redirect"; readonly to: string }
+  // Every request whose address ends in this query is answered 403, or 200
+  // with a web page that says so (`page`), as a download link that expired;
+  // the file's other links still lead to it.
+  | { readonly _tag: "expire"; readonly query: string; readonly page?: true }
   // Every request gets these bytes instead, under their own validator: the
   // file changed at its site.  An item's info gives their size.
   | { readonly _tag: "change"; readonly bytes: Uint8Array };
@@ -1676,6 +1680,8 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
   const stalls = new Map<string, Shot>();
   const ignoring = new Set<string>();
   const redirected = new Map<string, string>();
+  // By a path with its query, `/media/a.iso?key=1`: whether it answers with a page.
+  const expired = new Map<string, boolean>();
   const changed = new Map<string, Uint8Array>();
   const bodyOf = (p: string, own: Body) => {
     const bytes = changed.get(p);
@@ -2086,6 +2092,15 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
         res.writeHead(302, { location: to }).end();
         return;
       }
+      const page = expired.get(`${url.pathname}${url.search}`);
+      if (page !== undefined) {
+        if (page)
+          res
+            .writeHead(200, { "content-type": "text/html; charset=utf-8" })
+            .end("<!doctype html><title>This link expired</title>");
+        else res.writeHead(403).end("This link expired");
+        return;
+      }
       const file = under(stat[1] === "media" ? folders.media : folders.tools, stat[2] ?? "");
       if (file === undefined || (req.method !== "GET" && req.method !== "HEAD")) {
         res.writeHead(404).end();
@@ -2360,6 +2375,7 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
     misbehave: (p, how) => {
       if (how._tag === "ignore_range") ignoring.add(p);
       else if (how._tag === "redirect") redirected.set(p, how.to);
+      else if (how._tag === "expire") expired.set(`${p}${how.query}`, how.page === true);
       else if (how._tag === "change") changed.set(p, how.bytes);
       else shots.set(p, { _tag: how._tag, at: how.at, reached: () => reachOf(p).resolve() });
     },
@@ -2367,6 +2383,7 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
     behave: (p) => {
       ignoring.delete(p);
       redirected.delete(p);
+      for (const link of expired.keys()) if (link.split("?")[0] === p) expired.delete(link);
       changed.delete(p);
       shots.delete(p);
     },

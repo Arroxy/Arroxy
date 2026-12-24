@@ -457,21 +457,34 @@ export const linkMenu = (
 };
 
 /**
+ * A link as an add takes it, with the web page `page` it was found on, whose
+ * address its download keeps; none where that isn't known, as in a window a
+ * site opened on the file itself.
+ */
+export const linkOn = (url: string, page: string) => ({
+  _tag: "link" as const,
+  url,
+  ...(/^https?:\/\//i.test(page) && page !== url ? { page } : {}),
+});
+
+/**
  * What Explore does with a download that reaches its session, from its
  * URL and whether Explore's own Save Image As asked for it: a page's own
  * download of a web link is the core's, as an add of that link, as the
  * link menu adds, so the file lands where Arroxy's choices say and goes
  * out on the core's route; Electron saves it, asking where, only when the
  * user picked Save Image As, or when the page made the file itself (a
- * `blob:` or `data:` URL), which no downloader can fetch.
+ * `blob:` or `data:` URL), which no downloader can fetch.  `page`: the
+ * address of the page it started on (`linkOn`).
  */
 export const pageDownload = (
   url: string,
   saveAs: boolean,
+  page: string,
 ): { readonly _tag: "add"; readonly call: unknown } | { readonly _tag: "save" } =>
   saveAs || !/^https?:\/\//i.test(url)
     ? { _tag: "save" }
-    : { _tag: "add", call: { _tag: "add", inputs: [{ _tag: "link", url }] } };
+    : { _tag: "add", call: { _tag: "add", inputs: [linkOn(url, page)] } };
 
 /**
  * What a failed load tells the user, by Chromium's error code

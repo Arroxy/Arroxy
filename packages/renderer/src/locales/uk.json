@@ -35,8 +35,8 @@
     "promptHint": "Claude Code, Codex та інші додають Arroxy самі: скопіюйте цей промпт в агента.",
     "worksWith": "Працює з",
     "copyPrompt": "Копіювати промпт",
-    "fixedLineHint": "Або дайте агенту цей рядок, однаковий на будь-якому комп’ютері: за ним агент сам попросить промпт в Arroxy.",
-    "fixedLine": "Підключися до Arroxy: виконай {command} і дотримуйся того, що вона виведе. Якщо команду не знайдено, спробуй {fallback}. Якщо не спрацює жодна з них, скажи мені встановити або оновити Arroxy з сайту {site}, один раз відкрити його й перезапустити тебе.",
+    "fixedLineHint": "Або дайте агенту цей рядок, однаковий на будь-якому комп’ютері: з його допомогою агент сам попросить промпт в Arroxy.",
+    "fixedLine": "Підключіться до Arroxy: виконайте команду {command} і дотримуйтеся вказівок, які вона виведе. Якщо команду не знайдено, спробуйте {fallback}. Якщо не спрацює жодна з них, скажіть мені встановити або оновити Arroxy з сайту {site}, один раз відкрити його й перезапустити вас.",
     "copyFixedLine": "Копіювати рядок для агента для програмування",
     "showPrompt": "Показати промпт",
     "hidePrompt": "Сховати промпт",
@@ -621,6 +621,9 @@
     "bar": {
       "download": "Завантажити",
       "downloadAgain": "Завантажити знову",
+      "continue": "Продовжити",
+      "continueHint": "Продовжує вже розпочате завантаження за цим посиланням",
+      "againHint": "Створює другу копію, завантажуючи її із самого початку",
       "thisOne": "{word, select, tracks {Цей трек} posts {Цей допис} items {Цей елемент} other {Це відео}}",
       "thisOneAgain": "{word, select, tracks {Цей трек} posts {Цей допис} items {Цей елемент} other {Це відео}} ще раз",
       "theList": "{kind, select, playlist {Увесь плейлист} album {Увесь альбом} mix {Увесь мікс} uploads {Увесь канал} liked {Усі вподобані відео} watch_later {Увесь список «Переглянути пізніше»} channel {Увесь канал} tab {Увесь канал} search {Усі результати пошуку} show {Усе шоу} feed {Уся стрічка} gallery {Уся галерея} post {Увесь допис} other {Увесь плейлист}}",
@@ -648,6 +651,7 @@
       "had": "У вас це вже є: «Завантажити знову» створює ще одну копію",
       "file": "Файл зберігається без змін у папці «{folder}».",
       "fileNoProfile": "Файл зберігається без змін у папці «{folder}». Профіль «{profile}» для нього не використовується.",
+      "fileRestarts": "Цей сайт не дає продовжити перерване завантаження, тому після призупинення воно почнеться спочатку.",
       "inDownloads": "Уже є на екрані «Завантаження»: «Завантажити знову» додає ще одну копію",
       "list": "Завантажити: {does}",
       "listFirstOf": "перші {kept, number} з {total, number} (усі {total, number} — у меню ▾)",
@@ -657,14 +661,17 @@
       "both": "{word, select, tracks {Цей трек} posts {Цей допис} items {Цей елемент} other {Це відео}}: лише його · {list}: {does}",
       "unsaid": "Поки невідомо, чи це список: {images, select, yes {«Один елемент» завантажує один (перший у галереї) · «Галерея» завантажує} other {«Одне відео» завантажує одне (перше в списку) · «Плейлист» завантажує}} {all, select, yes {усе} no {не більше перших {limit, number}} other {записи з початку (кількість ще невідома)}}",
       "unsaidList": "Це список: перша плитка завантажує один елемент · друга завантажує {does}",
-      "missing": "«Завантажити» залишає його в розділі «Чекають на вас», доки ви не виберете, що з ним робити"
+      "missing": "«Завантажити» залишає його в розділі «Чекають на вас», доки ви не виберете, що з ним робити",
+      "continues": "Завантаження продовжиться з того місця, де зупинилося. Папка та ім’я залишаться без змін."
     },
+    "continuing": "Завантаження продовжується з того місця, де зупинилося",
     "card": {
       "label": "Вставлене посилання",
       "inList": "У {kind, select, playlist {плейлисті} album {альбомі} mix {міксі} uploads {каналі} liked {вподобаних відео} watch_later {списку «Переглянути пізніше»} channel {каналі} tab {каналі} search {результатах пошуку} show {шоу} feed {стрічці} gallery {галереї} post {дописі} other {плейлисті}} {title}{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {трек} posts {допис} items {елемент} other {відео}}} few {# {word, select, tracks {треки} posts {дописи} items {елементи} other {відео}}} many {# {word, select, tracks {треків} posts {дописів} items {елементів} other {відео}}} other {# {word, select, tracks {трека} posts {допису} items {елемента} other {відео}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, у вас є всі {had, number}} other {, у вас уже є {had, number}}}} few {{all, select, yes {, у вас є всі {had, number}} other {, у вас уже є {had, number}}}} many {{all, select, yes {, у вас є всі {had, number}} other {, у вас уже є {had, number}}}} other {{all, select, yes {, у вас є всі {had, number}} other {, у вас уже є {had, number}}}}}",
       "inMix": "У «{title}»{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {трек} posts {допис} items {елемент} other {відео}}} few {# {word, select, tracks {треки} posts {дописи} items {елементи} other {відео}}} many {# {word, select, tracks {треків} posts {дописів} items {елементів} other {відео}}} other {# {word, select, tracks {трека} posts {допису} items {елемента} other {відео}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, у вас є всі {had, number}} other {, у вас уже є {had, number}}}} few {{all, select, yes {, у вас є всі {had, number}} other {, у вас уже є {had, number}}}} many {{all, select, yes {, у вас є всі {had, number}} other {, у вас уже є {had, number}}}} other {{all, select, yes {, у вас є всі {had, number}} other {, у вас уже є {had, number}}}}}",
       "useProfile": "Використати {profile}",
-      "useKind": "Завантажити натомість {kind}"
+      "useKind": "Завантажити натомість {kind}",
+      "continues": "Продовжує ваше завантаження"
     },
     "copied": {
       "title": "{count, plural, one {# скопійоване посилання} few {# скопійовані посилання} many {# скопійованих посилань} other {# скопійованого посилання}}",
@@ -980,6 +987,22 @@
     "label": "Відомості про завантаження",
     "close": "Закрити відомості",
     "fromList": "Елемент {place, number} зі списку «{list}»",
+    "link": {
+      "openPage": "Відкрити сторінку, з якої взято посилання",
+      "orPaste": "Або вставте нове посилання",
+      "paste": "Вставте нове посилання",
+      "continue": "Продовжити",
+      "another": "Це інший файл",
+      "sizes": "Його розмір — {size}, а розмір вашого — {yours}. Нічого не змінено.",
+      "notWorking": "Це посилання теж не працює",
+      "unchanged": "Нічого не змінено.",
+      "separately": "Завантажити його окремо",
+      "from": "Зі сторінки {page}"
+    },
+    "startedOver": {
+      "title": "Завантаження почалося спочатку",
+      "why": "{why, select, cannot_continue {Цей сайт не дає продовжити перерване завантаження.} file_changed {Файл на сайті змінився.} other {}} Вам нічого не потрібно робити."
+    },
     "tab": {
       "files": "Файли",
       "choices": "Параметри",

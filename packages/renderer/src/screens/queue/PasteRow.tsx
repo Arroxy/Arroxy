@@ -44,6 +44,7 @@ export function VerdictNote({
     return (
       <span className="rounded bg-success/10 px-1.5 py-0.5 text-success">{x.t("add.haveIt")}</span>
     );
+  if (v._tag === "continues") return <span>{x.t("add.card.continues")}</span>;
   if (v._tag !== "in_downloads") return null;
   return (
     <span className="flex flex-wrap items-center gap-1">
@@ -136,6 +137,8 @@ export function PasteRow({
 }) {
   const x = useText();
   const statusText = useStatusText();
+  const says: Verdict | undefined =
+    t.continues === undefined ? verdict : { _tag: "continues", task: t.continues };
   const st = statusOf(t);
   const title = titleOf(t);
   const status = statusText(st);
@@ -271,9 +274,9 @@ export function PasteRow({
               {x.t("add.pastedFrom", { title: t.summary.named.title })}
             </span>
           ) : null}
-          {verdict ? (
+          {says ? (
             <span className="mt-0.5 flex text-xs text-muted-foreground">
-              <VerdictNote v={verdict} show={show} />
+              <VerdictNote v={says} show={show} />
             </span>
           ) : null}
         </span>

@@ -62,7 +62,14 @@ import {
 } from "effect";
 import { HttpClient } from "effect/http";
 import type { SqlClient } from "effect/sql";
-import type { Downloader, Instance, Playable, Probe, ProbeReport } from "@arroxy/engine/downloader";
+import type {
+  Continues,
+  Downloader,
+  Instance,
+  Playable,
+  Probe,
+  ProbeReport,
+} from "@arroxy/engine/downloader";
 import { fileOfLink } from "@arroxy/engine/files";
 import type {
   DownloaderError,
@@ -1894,7 +1901,8 @@ export type Recognized =
       readonly taken: boolean; // a downloader takes it
       readonly libraryType?: string; // the type the site rules give its links
       readonly start?: number; // ms where the link starts playing (`linkStart`)
-      // No known site claims it: it is the generic site's for its host.
+      // No known site claims it, the generic site's for its host, nor does its
+      // ending say it is a file.
       readonly unclaimed?: true;
       // The link doesn't say whether it names an item or a list: `names`
       // is the core's reading until its probe finds out (`Named.guessed`).
@@ -2219,7 +2227,7 @@ const readerOf = (o: { readonly fixture: boolean }) => {
       ...(list === undefined ? {} : { list }),
       ...(libraryType === undefined ? {} : { libraryType }),
       ...(start === undefined ? {} : { start }),
-      ...(rule === undefined ? { unclaimed: true as const } : {}),
+      ...(rule === undefined && named.guessed === true ? { unclaimed: true as const } : {}),
       ...(named.guessed === true || (!namesSomething(named) && named !== NONE)
         ? { guessed: true as const }
         : {}),
@@ -2663,6 +2671,18 @@ const wakesOnRefusal = <E extends { readonly _tag: string }>(e: E): E =>
 // resolver inside Sites").
 export type SiteEnded<A> = Ended<A> | { readonly _tag: "reprobe" };
 
+/**
+ * How a step of a person's own link to one file ends beyond that, once bytes
+ * of the file are here: the link leads to it no more (`stopped`), or the fetch
+ * may not go on from what is here (`start_over`).
+ */
+export type OwnEnded<A> = SiteEnded<A> | OwnEnd;
+type OwnEnd =
+  | { readonly _tag: "stopped" }
+  | { readonly _tag: "start_over"; readonly why: "another" | "cannot" };
+/** What looking a link up again says: its file now, and whether it continues. */
+export type LookedAgain = Probed & { readonly continues: Continues };
+
 // `ended` when the step finished at once, as a link no downloader takes does.
 export type Started =
   | { readonly _tag: "started" }
@@ -2737,6 +2757,42 @@ const failedAtSite = (e: DownloaderError): boolean =>
   e._tag === "engine_error" &&
   !ofDrive(e) &&
   (e.class._tag !== "downloader" || e.class.why !== "unreadable");
+// What an error says of a person's own link that led to a file (`OwnEnded`),
+// or undefined for one met as any other: a wait, the site's own word that it
+// wants a sign-in, or what may be the drive's.  `looking`: a look-up's, whose
+// downloader writes nothing.
+const ownEndOf = (e: DownloaderError, looking: boolean): OwnEnd | undefined => {
+  if (e._tag === "gone") return { _tag: "stopped" };
+  if (e._tag !== "engine_error" || e.code === "site_refused") return undefined;
+  switch (e.class._tag) {
+    case "start_over":
+      return { _tag: "start_over", why: e.code === "another_file" ? "another" : "cannot" };
+    case "reprobe":
+      return { _tag: "stopped" };
+    // A bare 403, which of a link that worked is far more often its end than
+    // a site refusing this network.
+    case "cooldown":
+      return e.class.blocked === true ? { _tag: "stopped" } : undefined;
+    case "final":
+      return looking ? { _tag: "stopped" } : undefined;
+    case "downloader":
+      switch (e.class.why) {
+        case "allowance":
+        case "too_many":
+        case "too_slow":
+          return undefined;
+        // It broke, or may have: nothing the site said of the link.
+        case "unreadable":
+          return undefined;
+        default:
+          return { _tag: "stopped" };
+      }
+    default:
+      return undefined;
+  }
+};
+const isOwnEnd = (v: object): v is OwnEnd =>
+  "_tag" in v && (v._tag === "stopped" || v._tag === "start_over");
 const runnerOf = <A>(
   d: Downloader,
   call: "probe" | "fetch",
@@ -6602,6 +6658,10 @@ export const makeSites = Effect.fn(function* (deps: {
         return byWhy(e.class);
       case "final":
         return Effect.andThen(logged, ended(failedWith(e)));
+      // Met before Sites hands an error on (`ownEndOf`); of any other fetch
+      // it says no more than that the file changed: the item is probed again.
+      case "start_over":
+        return mayReprobe ? reprobe(retries, retries.backoffs + 1) : backoff();
     }
   };
 
@@ -9302,6 +9362,127 @@ export const makeSites = Effect.fn(function* (deps: {
         return yield* leaving(n);
       }),
 
+    // Looks a person's own link to one file up again, for a download that
+    // holds bytes of it: with `downloader`, the one that fetched them, alone,
+    // as whoever any look-up of the link would go out as.  `continues` says
+    // whether the link's file is the one `folder` holds of `picks`.  `stopped`:
+    // it leads to no file any more, whatever the refusal says but the site's
+    // own word that it wants a sign-in, which waits for one as any look-up
+    // does; a sign-in at hand is tried first, and one that has expired waits
+    // for a new one.
+    // Never answered from a fresh offer: the link may lead elsewhere by now.
+    lookAgain: (
+      step: StepRef,
+      what: {
+        readonly link: string;
+        readonly item: ItemKey; // the download's, whatever the link names now
+        readonly downloader: string;
+        readonly picks: ReadonlyArray<Pick>;
+        readonly folder: string;
+      },
+      onEnd_: (e: OwnEnded<LookedAgain>) => Effect.Effect<void>,
+      extra = 0,
+      tryAt?: Micros,
+    ): Effect.Effect<Started> =>
+      Effect.gen(function* () {
+        const { link } = what;
+        const downloader = engines.find((d) => d.id === what.downloader);
+        const known = recognize(link);
+        const end = (e: SiteEnded<LookedAgain | OwnEnd>) =>
+          closing(step, (e: SiteEnded<LookedAgain | OwnEnd>) =>
+            onEnd_(
+              wakesOnRefusal<OwnEnded<LookedAgain>>(
+                e._tag === "done" && isOwnEnd(e.value)
+                  ? e.value
+                  : e._tag === "gone" ||
+                      (e._tag === "failed" && e.failure.code === "host_not_found")
+                    ? { _tag: "stopped" }
+                    : (e as SiteEnded<LookedAgain>),
+              ),
+            ),
+          )(e);
+        // One an older core used, or a link no downloader takes.
+        if (downloader === undefined || known._tag !== "link") {
+          yield* end({ _tag: "done", value: { _tag: "stopped" } });
+          return { _tag: "ended" } as const;
+        }
+        const { site } = known;
+        const who = yield* whoFor(step, site, whoKeyOf(link));
+        // Whether an account may change the answer a link got as `identity`:
+        // one not tried yet, or the one tried, signed out since.
+        const accountMayHelp = (identity: Identity) =>
+          Effect.gen(function* () {
+            if (!takesSignIn(site)) return false;
+            const st = yield* signIns.credential(site);
+            if (st._tag !== "signed_in") return false;
+            return identity._tag === "signed_in"
+              ? (yield* stillSignedIn(site, st.credential)) === false
+              : !(yield* whoFor(step, site, who.key)).switched;
+          });
+        // The link's end, or, while an account may help, the wall that has
+        // the step go on with one.
+        const stopped = (identity: Identity): Effect.Effect<OwnEnd, DownloaderError> =>
+          Effect.flatMap(accountMayHelp(identity), (help) =>
+            help
+              ? Effect.fail({
+                  _tag: "engine_error",
+                  code: "sign_in",
+                  class: { _tag: "wall", reason: "sign_in" },
+                })
+              : Effect.succeed({ _tag: "stopped" }),
+          );
+        return yield* start<LookedAgain | OwnEnd>(
+          step,
+          site,
+          runnerOf(downloader, "probe", (inst, run, r, route, identity) =>
+            Effect.gen(function* () {
+              const tool = mainTool(downloader);
+              const toolVersion = tool === undefined ? undefined : run.tools[tool]?.version;
+              const p = yield* inst.probe({ link, run, report: r });
+              if (p._tag === "unchanged")
+                return yield* Effect.die("a link's probe was answered unchanged");
+              const { offer, data, staleAt } = p.probed;
+              if (offer.file === undefined || offer.file.listed === true)
+                return yield* stopped(identity);
+              const continues =
+                inst.continues === undefined
+                  ? "cannot"
+                  : yield* inst.continues({ data, picks: what.picks, folder: what.folder, run });
+              return {
+                item: what.item,
+                offer,
+                fetchData: {
+                  downloader: downloader.id,
+                  version: VERSION,
+                  ...(toolVersion === undefined ? {} : { tool: toolVersion }),
+                  route: routeKey(route),
+                  ...(staleAt === undefined ? {} : { staleAt }),
+                  identity: identity._tag,
+                  ...(identity._tag === "signed_in" ? { signedInAt: site } : {}),
+                  who: who.key,
+                  link: offer.link,
+                  ...(offer.link === link ? {} : { asked: link }),
+                  data,
+                },
+                continues,
+              } satisfies LookedAgain;
+            }).pipe(
+              Effect.catch((e) => {
+                const own = ownEndOf(e, true);
+                return own === undefined
+                  ? Effect.fail(e)
+                  : own._tag === "stopped"
+                    ? stopped(identity)
+                    : Effect.succeed(own);
+              }),
+            ),
+          ),
+          "probe",
+          end,
+          { extra, tryAt, who, link },
+        );
+      }).pipe(Effect.map(wakesOnRefusal)),
+
     // `more.request`: an extra's subtitles or thumbnail, a fetch of its own
     // that a cooldown on that kind of request holds apart from the media's;
     // `more.range`: a section, which the downloader takes alone where it can.
@@ -9311,7 +9492,7 @@ export const makeSites = Effect.fn(function* (deps: {
       fetchData: FetchData,
       picks: ReadonlyArray<Pick | ThumbnailPick>,
       folder: string,
-      onEnd_: (e: SiteEnded<ReadonlyArray<Fetched>>) => Effect.Effect<void>,
+      onEnd_: (e: OwnEnded<ReadonlyArray<Fetched>>) => Effect.Effect<void>,
       extra = 0,
       tryAt?: Micros,
       more: {
@@ -9322,55 +9503,108 @@ export const makeSites = Effect.fn(function* (deps: {
         // (`resourceOf`) and, as its delivery waits on it, passes the site's
         // request cap as a look-up's probe does (`WAITED_ON_PAST`).
         readonly role?: "extra";
+        // The file of a person's own link, which may end as `OwnEnded` says
+        // once bytes of it are here: `kept`, from an earlier fetch, or come
+        // with this one.  `fresh`: it begins again (`Instance.fetch`).
+        // `came` runs as the fetch's first new bytes come.
+        readonly own?: {
+          readonly kept: Effect.Effect<boolean>;
+          readonly fresh: boolean;
+          readonly came: Effect.Effect<void>;
+        };
       } = {},
     ) => {
       // Data its look-up got with an account at its own link's site goes out
       // there: an entry's item is its list's, whichever site shows it.
-      const own = readLink(fetchData.link);
+      const read = readLink(fetchData.link);
       const site =
-        "_tag" in own || own.site !== fetchData.signedInAt ? itemSite : fetchData.signedInAt;
-      const onEnd = (e: SiteEnded<ReadonlyArray<Fetched>>) => onEnd_(wakesOnRefusal(e));
+        "_tag" in read || read.site !== fetchData.signedInAt ? itemSite : fetchData.signedInAt;
+      type Got = ReadonlyArray<Fetched>;
+      const { own } = more;
       // Stale data is probed again before any request goes out with it;
       // data the site refused as stale is forgotten with its item's offers.
-      const ended = (e: SiteEnded<ReadonlyArray<Fetched>>) =>
-        Effect.andThen(
-          Effect.sync(() => (e._tag === "reprobe" ? forget(fetchData) : undefined)),
-          closing(step, onEnd)(e),
+      const ended = (e: SiteEnded<Got | OwnEnd>) => {
+        const told = (e._tag === "done" && isOwnEnd(e.value) ? e.value : e) as OwnEnded<Got>;
+        // What it holds stays what the step has, as a stopped attempt's does.
+        const had = progress.get(stepId(step));
+        return Effect.andThen(
+          Effect.sync(() =>
+            told._tag === "reprobe" || told._tag === "stopped" ? forget(fetchData) : undefined,
+          ),
+          closing(step, () =>
+            Effect.suspend(() => {
+              if (had !== undefined && isOwnEnd(told)) progress.set(stepId(step), had);
+              return onEnd_(wakesOnRefusal(told));
+            }),
+          )(e),
         );
+      };
+      // Whether bytes of the file came with this fetch.
+      let came = false;
+      const first = (r: ProbeReport): ProbeReport =>
+        own === undefined
+          ? r
+          : {
+              ...r,
+              progress: (p) =>
+                came || (p.done ?? 0) === 0
+                  ? r.progress(p)
+                  : Effect.andThen(
+                      Effect.suspend(() => {
+                        came = true;
+                        return own.came;
+                      }),
+                      r.progress(p),
+                    ),
+            };
+      const ownEnds = <R>(
+        fetch: Effect.Effect<Got, DownloaderError, R>,
+      ): Effect.Effect<Got | OwnEnd, DownloaderError, R> =>
+        own === undefined
+          ? fetch
+          : Effect.flatMap(own.kept, (kept) =>
+              Effect.catch(fetch, (e): Effect.Effect<OwnEnd, DownloaderError> => {
+                const x = kept || came ? ownEndOf(e, false) : undefined;
+                return x === undefined ? Effect.fail(e) : Effect.succeed(x);
+              }),
+            );
       return Effect.flatMap(freshFor(fetchData), (downloader) =>
         downloader !== undefined
           ? Effect.flatMap(fetchWho(step, site, fetchData), (who) =>
-              start(
+              start<Got | OwnEnd>(
                 step,
                 site,
                 runnerOf(downloader, "fetch", (inst, run, r) =>
-                  fetchInto(
-                    {
-                      files: host.files,
-                      folder,
-                      // Apart by what is fetched alone, so Start now or a
-                      // later turn finds the same note.
-                      name: step.kind,
-                      marks: path.join(dataFolder, "failed-writes"),
-                      leaves: downloader.leaves({
-                        data: fetchData.data,
-                        picks,
-                        connections: run.connections ?? 1,
-                      }),
-                      unsafe,
-                      atSite: failedAtSite,
-                      cutBack: (bytes) => Effect.sync(() => cutBack.set(stepId(step), bytes)),
-                    },
-                    Effect.scoped(
-                      inst.fetch({
-                        data: fetchData.data,
-                        picks,
+                  ownEnds(
+                    fetchInto(
+                      {
+                        files: host.files,
                         folder,
-                        ...(more.range === undefined ? {} : { range: more.range }),
-                        run,
-                        ending: Effect.never,
-                        report: r,
-                      }),
+                        // Apart by what is fetched alone, so Start now or a
+                        // later turn finds the same note.
+                        name: step.kind,
+                        marks: path.join(dataFolder, "failed-writes"),
+                        leaves: downloader.leaves({
+                          data: fetchData.data,
+                          picks,
+                          connections: run.connections ?? 1,
+                        }),
+                        unsafe,
+                        atSite: failedAtSite,
+                        cutBack: (bytes) => Effect.sync(() => cutBack.set(stepId(step), bytes)),
+                      },
+                      Effect.scoped(
+                        inst.fetch({
+                          data: fetchData.data,
+                          picks,
+                          folder,
+                          ...(more.range === undefined ? {} : { range: more.range }),
+                          ...(own?.fresh === true ? { fresh: true as const } : {}),
+                          run,
+                          ending: Effect.never,
+                          report: first(r),
+                        }),
+                      ),
                     ),
                   ),
                 ),

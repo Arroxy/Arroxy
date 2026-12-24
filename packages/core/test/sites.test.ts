@@ -87,7 +87,7 @@ import {
   makeSites,
   type PageAnswer,
   type Probed,
-  type SiteEnded,
+  type OwnEnded,
   type SitesWalk,
   type WalkRow,
   siteRules,
@@ -366,7 +366,7 @@ const setupWith = (
     const calls = yield* Queue.unbounded<Call>();
     const ended = yield* Queue.unbounded<{
       readonly task: string;
-      readonly e: SiteEnded<unknown>;
+      readonly e: OwnEnded<unknown>;
     }>();
     // The real Sign-ins, on settings the test sets; a push is how a test
     // signs a site in.
@@ -482,7 +482,7 @@ const setupWith = (
       yield* sites.drain;
       sites = yield* make;
     });
-    const onEnd = (task: string) => (e: SiteEnded<unknown>) => Queue.offer(ended, { task, e });
+    const onEnd = (task: string) => (e: OwnEnded<unknown>) => Queue.offer(ended, { task, e });
     const step = (task: string, kind: StepRef["kind"], epoch = 1): StepRef => ({
       task,
       epoch,
@@ -8434,5 +8434,146 @@ it.effect(
       ]);
       yield* h.signIns.write("youtube", { use: "always" }, undefined, false, () => ({}), true);
       expect(yield* fetched("d", chosen, done)).toEqual(["video's", "done"]);
+    }),
+);
+
+// ---- A person's own link to one file, once bytes of it are here.
+
+// The file a link leads to, for a downloader that answers a look-up from
+// `says` and never fetches.
+const fileAt = (link: string): Probe => {
+  const p = probed(link);
+  const file = { name: "os.iso", ending: "iso", sort: "disk_image" } as const;
+  return p._tag === "probed"
+    ? { ...p, probed: { ...p.probed, offer: { ...p.probed.offer, file } } }
+    : p;
+};
+const refusedAs = (why: Extract<DownloaderClass, { _tag: "downloader" }>["why"]) =>
+  failing({ _tag: "downloader", why } as DownloaderClass);
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["a removed file", { _tag: "gone" }, "stopped"],
+  [
+    "a bare 403, which reads as a refused network",
+    failing({ _tag: "cooldown", on: "site", blocked: true }),
+    "stopped",
+  ],
+  ["the site asking to slow down", failing({ _tag: "cooldown", on: "site" }), "cooldown"],
+  [
+    "the site's own word that it wants a sign-in",
+    failing({ _tag: "wall", reason: "sign_in" }),
+    "sign_in",
+  ],
+  ["no answer", failing({ _tag: "backoff", noAnswer: true }), "backoff"],
+  ["the site's own error", failing({ _tag: "backoff" }), "backoff"],
+  ["a tool that broke", refusedAs("unreadable"), "failed"],
+] satisfies ReadonlyArray<readonly [string, DownloaderError, string]>)(
+  "a file's link looked up again for a download that holds part of it stops at a refusal, with no wait for a sign-in the site never asked for: %s",
+  ([, error, ends]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const started = yield* h.sites.lookAgain(
+        h.step("a", "probe"),
+        {
+          link: "https://example.org/os.iso?key=1",
+          item: { site: "example.org", id: "os" },
+          downloader: "fake",
+          picks: [{ format: "f", parts: ["file:1"] }],
+          folder: h.dir,
+        },
+        h.onEnd("a") as never,
+      );
+      expect(started).toEqual({ _tag: "started" });
+      const { e } = yield* h.finish(yield* h.call, { error });
+      expect(e._tag === "hold" ? e.hold.code : e._tag).toBe(ends);
+    }),
+);
+
+// Bug: a Retry, or a new link, of a file only an account may download said that
+// its link stopped working, since each is asked signed out first.
+it.effect(
+  "a file's link refused signed out is asked again with the sign-in at hand, and only a refusal of that one is the link's end",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.push("example.org", [{ name: "sid", value: "v", domain: "example.org", path: "/" }]);
+      const look = (task: string) =>
+        h.sites.lookAgain(
+          h.step(task, "probe"),
+          {
+            link: "https://example.org/os.iso",
+            item: { site: "example.org", id: "os" },
+            downloader: "fake",
+            picks: [{ format: "f", parts: ["file:1"] }],
+            folder: h.dir,
+          },
+          h.onEnd(task) as never,
+        );
+      const error = failing({ _tag: "cooldown", on: "site", blocked: true });
+      yield* look("works");
+      const out = yield* h.call;
+      expect(out.run.cookies).toBeUndefined();
+      yield* Deferred.fail(out.end, error);
+      yield* TestClock.adjust("1 minute");
+      const signedIn = yield* h.call;
+      expect(signedIn.run.cookies).toBeDefined();
+      const { e } = yield* h.finish(signedIn, { ok: fileAt("https://example.org/os.iso") });
+      expect(e._tag).toBe("done");
+      yield* TestClock.adjust("10 minutes");
+      yield* look("dead");
+      yield* Deferred.fail((yield* h.call).end, error);
+      yield* TestClock.adjust("1 minute");
+      expect((yield* h.finish(yield* h.call, { error })).e).toEqual({ _tag: "stopped" });
+    }),
+);
+
+it.effect(
+  "a fetch of a person's own file that is refused ends as a link that stopped working only once bytes of it are here, and may not go on from others",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.probe("a", "https://example.org/os.iso");
+      const found = yield* h.finish(yield* h.call, { ok: fileAt("https://example.org/os.iso") });
+      const data = (found.e as unknown as { value: Probed }).value.fetchData;
+      let came = 0;
+      yield* TestClock.adjust("10 minutes");
+      const fetch = (task: string, kept: boolean) =>
+        h.sites.fetch(
+          h.step(task, "fetch"),
+          "example.org",
+          data,
+          [],
+          h.dir,
+          h.onEnd(task) as never,
+          0,
+          undefined,
+          {
+            own: {
+              kept: Effect.succeed(kept),
+              fresh: false,
+              came: Effect.sync(() => void came++),
+            },
+          },
+        );
+      const error = refusedAs("nothing");
+      // Nothing of it came: the link never worked, which fails as any does.
+      yield* fetch("never", false);
+      expect((yield* h.finish(yield* h.call, { error })).e._tag).toBe("failed");
+      yield* TestClock.adjust("10 minutes");
+      yield* fetch("now", false);
+      const c = yield* h.call;
+      yield* c.report.progress({ unit: "bytes", done: 0, total: 10 });
+      expect(came).toBe(0);
+      yield* c.report.progress({ unit: "bytes", done: 4, total: 10 });
+      yield* c.report.progress({ unit: "bytes", done: 5, total: 10 });
+      expect(came).toBe(1);
+      expect((yield* h.finish(c, { error })).e).toEqual({ _tag: "stopped" });
+      yield* TestClock.adjust("10 minutes");
+      yield* fetch("before", true);
+      const other = { ...failing({ _tag: "start_over" }), code: "another_file" };
+      expect((yield* h.finish(yield* h.call, { error: other })).e).toEqual({
+        _tag: "start_over",
+        why: "another",
+      });
     }),
 );

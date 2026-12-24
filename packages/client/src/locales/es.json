@@ -158,11 +158,11 @@
     "subscription_exists": "Ya hay una suscripción a esta lista con este tipo de contenido",
     "start_at_login_on": "Arroxy ahora se abre al iniciar sesión, para que se ejecuten las comprobaciones",
     "start_at_login_left_on": "Ya no queda ninguna suscripción; Arroxy sigue abriéndose al iniciar sesión",
-    "usage_reports_unanswered": "¿Permitir informes de uso anónimos? Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste (también la línea de comandos y las aplicaciones de agentes de IA) y los ajustes que cambiaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, inicios de sesión ni el valor de un ajuste. No se envía nada hasta que respondas",
-    "usage_reports_uses_unanswered": "Los informes de uso ahora incluyen más información. ¿Seguir permitiéndolos? Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste (también la línea de comandos y las aplicaciones de agentes de IA) y los ajustes que cambiaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, inicios de sesión ni el valor de un ajuste",
+    "usage_reports_unanswered": "¿Permitir informes de uso anónimos? Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste (también la línea de comandos y las aplicaciones de agentes de IA) y las configuraciones que cambiaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, inicios de sesión ni el valor de una configuración. No se envía nada hasta que respondas",
+    "usage_reports_uses_unanswered": "Los informes de uso ahora incluyen más información. ¿Seguir permitiéndolos? Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste (también la línea de comandos y las aplicaciones de agentes de IA) y las configuraciones que cambiaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, inicios de sesión ni el valor de una configuración",
     "feedback_ask": "¿Te gusta Arroxy? Terminaste {milestone} descargas. Cuéntanos qué funciona y qué no.",
     "star_ask": "¿Te gusta Arroxy? Una estrella en GitHub ayuda a que otros lo encuentren.",
-    "usage_reports_on": "Los informes de uso anónimos están activados. Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste (también la línea de comandos y las aplicaciones de agentes de IA) y los ajustes que cambiaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, inicios de sesión ni el valor de un ajuste",
+    "usage_reports_on": "Los informes de uso anónimos están activados. Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste (también la línea de comandos y las aplicaciones de agentes de IA) y las configuraciones que cambiaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, inicios de sesión ni el valor de una configuración",
     "download_folder_unanswered": "¿Dónde se deben guardar las descargas? Hasta que respondas, cada una va a tu carpeta habitual para su tipo, como la de videos o la de música",
     "start_at_login_unanswered": "¿Abrir Arroxy al iniciar sesión? Así sigue con las descargas y comprueba las suscripciones sin que tengas que abrirlo. Hasta que respondas, no se abre al iniciar sesión",
     "profile_removed_active": "{count, plural, one {# dispositivo usaba este perfil y ahora usa {profile}} many {# de dispositivos usaban este perfil y ahora usan {profile}} other {# dispositivos usaban este perfil y ahora usan {profile}}}",
@@ -190,7 +190,8 @@
     "own_tool_missing": "Tu propio {tool} no está en {path}",
     "tool_unreachable": "No se puede instalar {tool}: Arroxy no puede descargarlo y sigue intentándolo. Si estás en línea, puede que necesites una VPN o un proxy: activa el proxy del sistema o el modo TUN de la VPN, o configura un proxy en Configuración de Arroxy.",
     "subtitle_tracks_gone": "Algunas pistas de subtítulos que elegiste ya no están en el sitio: {tracks}",
-    "only_dubbed_sound": "Todas las pistas de audio están dobladas por IA o describen la imagen, así que Arroxy tomó la primera"
+    "only_dubbed_sound": "Todas las pistas de audio están dobladas por IA o describen la imagen, así que Arroxy tomó la primera",
+    "started_over": "{why, select, cannot_continue {Se empezó de nuevo: el sitio no permite reanudar la descarga desde donde se interrumpió} file_changed {Se empezó de nuevo: el archivo cambió en el sitio} other {Se empezó de nuevo}}"
   },
   "hold": {
     "slot": "Esperando un espacio libre de {resource, select, network {descarga} probe {consulta} cpu {CPU} gpu {GPU} upload {subida} other {{resource}}}",
@@ -222,12 +223,14 @@
     "failing": "Falló {times, plural, one {# vez seguida} many {# de veces seguidas} other {# veces seguidas}}; se vuelve a intentar con {site}",
     "backoff": "Se volverá a intentar con {site} en breve",
     "no_answer": "Sin respuesta de {site}",
+    "link_stopped": "Este enlace dejó de funcionar",
     "processor_backoff": "Se volverá a intentar con {tool} en breve",
     "allowance": "{own, select, true {La cuota de tu clave de {site} está agotada hasta {at}} other {La cuota de {engine} en {site} está agotada hasta {at}}}"
   },
   "trouble": {
     "failing": "{count, plural, =1 {Falló {times, plural, one {# vez seguida} many {# de veces seguidas} other {# veces seguidas}}; se vuelve a intentar con {site}} one {Las descargas de {site} siguen fallando; se vuelve a intentar} many {Las descargas de {site} siguen fallando; se vuelve a intentar} other {Las descargas de {site} siguen fallando; se vuelve a intentar}}",
-    "after_trial": "{count, plural, one {Una descarga está probando {site}; la otra sigue si lo logra} many {Una descarga está probando {site}; las otras # siguen si lo logra} other {Una descarga está probando {site}; las otras # siguen si lo logra}}"
+    "after_trial": "{count, plural, one {Una descarga está probando {site}; la otra sigue si lo logra} many {Una descarga está probando {site}; las otras # siguen si lo logra} other {Una descarga está probando {site}; las otras # siguen si lo logra}}",
+    "link_stopped": "{count, plural, one {Un enlace dejó de funcionar} many {# de enlaces dejaron de funcionar} other {# enlaces dejaron de funcionar}}"
   },
   "failure": {
     "wrong_kind": "El elemento no incluye {kind, select, as_served {contenido multimedia} video {video} audio {audio} picture {imagen} images {imágenes} documents {documentos} files {ningún archivo} subtitles {subtítulos} transcript {audio} other {{kind}}}",
@@ -235,7 +238,7 @@
     "gone": "Eliminado de {site}",
     "unsupported_link": "Ningún descargador encontró nada en este enlace",
     "not_read": "Ningún descargador pudo leer esta página de {site}",
-    "site_answered": "{site} no entregó esta descarga",
+    "site_answered": "{site} no proporcionó esta descarga",
     "host_not_found": "No se encontró {site}: verifica el enlace",
     "already_subscribed": "Otra suscripción ya cubre esta lista y este tipo de contenido",
     "pick_folder": "Este equipo no puede usar la carpeta",
@@ -278,7 +281,8 @@
     "section_no_part": "Esta sección no se puede descargar sola: {reason, select, no_index {el sitio la entrega como un solo archivo que no se puede cortar durante la descarga} unsupported {la forma en que el sitio la entrega no permite descargar una parte} other {{reason}}}",
     "engine_error": "{engine} falló",
     "own_tool_missing": "Tu propio {tool} no está en {path}",
-    "subtitle_tracks_gone": "Las pistas de subtítulos que elegiste ya no están en el sitio: {tracks}"
+    "subtitle_tracks_gone": "Las pistas de subtítulos que elegiste ya no están en el sitio: {tracks}",
+    "started_over_often": "{why, select, cannot_continue {La descarga se interrumpió y {site} no permite reanudarla desde ese punto} file_changed {El archivo en {site} cambia constantemente} other {La descarga se interrumpió demasiadas veces}}"
   },
   "extra_end": {
     "dropped": "Lo desactivaste antes de que terminara",
@@ -314,6 +318,7 @@
     "start_now": "Empezar ahora",
     "back_in_line": "Volver a su lugar en cola",
     "try_now": "Intentar ahora",
+    "new_link": "Nuevo enlace…",
     "cancel": "Cancelar",
     "retry": "Reintentar",
     "check_again": "Comprobar de nuevo",
@@ -878,7 +883,7 @@
       "expired": "Tu inicio de sesión en {site} venció. Vuelve a iniciar sesión y la descarga continúa sola.",
       "chosen": "Elegiste descargar de {site} con la sesión iniciada, pero Arroxy no tiene ningún inicio de sesión en {site}. Inicia sesión o deja que esta descarga lo intente sin iniciar sesión.",
       "own_list": "Esta es tu propia lista en {site}, que {site} solo te muestra a ti. Inicia sesión en {site} y la descarga continuará sola.",
-      "refused": "{site} no le mostró esto a tu cuenta. Es posible que la cuenta no tenga acceso o que su inicio de sesión haya caducado. Inicia sesión de nuevo, o con otra cuenta, y la descarga continuará sola.",
+      "refused": "{site} no le mostró esto a tu cuenta. Es posible que la cuenta no tenga acceso o que su inicio de sesión haya caducado. Inicia sesión de nuevo, o con otra cuenta, y la descarga continuará automáticamente.",
       "no_access": "La cuenta con la que iniciaste sesión en {site} no puede ver esto. Inicia sesión con otra cuenta y la descarga seguirá sola.",
       "account_age": "{site} solo muestra esto a cuentas con edad suficiente, y la tuya no la tiene. Inicia sesión con una que la tenga y la descarga seguirá sola.",
       "account_members": "{site} solo muestra esto a los miembros del canal, y tu cuenta no es de un miembro. Inicia sesión con una que lo sea y la descarga seguirá sola.",
@@ -898,7 +903,11 @@
     "failing": "Arroxy sigue intentándolo por sí solo.",
     "blocked_signed_out": "Arroxy vuelve a intentarlo por sí solo. Si tienes una sesión iniciada en {site} y el sitio muestra esto solo a quienes iniciaron sesión, elige usar siempre tu inicio de sesión: el próximo intento lo usará. Si el sitio rechaza esta red, prueba otra, o desactiva tu VPN o cambia su ubicación.",
     "blocked": "{proof, select, true {{site} podría rechazar VPN, proxies, centros de datos o algunos países. También podría rechazar solicitudes si no puede verificar que provengan de un espectador real. Arroxy vuelve a intentarlo por sí solo; si el rechazo continúa, prueba otra red o desactiva tu VPN o cambia su ubicación.} other {{site} podría rechazar VPN, proxies, centros de datos o algunos países. Prueba otra red o desactiva tu VPN o cambia su ubicación; Arroxy vuelve a intentarlo por sí solo.}}",
-    "no_answer": "Si estás en línea, puede que necesites una VPN o un proxy para acceder a {site}: activa el proxy del sistema o el modo TUN de la VPN, o configura un proxy en Configuración de Arroxy."
+    "no_answer": "Si estás en línea, puede que necesites una VPN o un proxy para acceder a {site}: activa el proxy del sistema o el modo TUN de la VPN, o configura un proxy en Configuración de Arroxy.",
+    "link_stopped": {
+      "kept": "Se conservan los {kept} ya descargados. Consigue un nuevo enlace al mismo archivo y Arroxy continuará desde ahí.",
+      "some": "Se conserva lo que ya se descargó. Consigue un nuevo enlace al mismo archivo y Arroxy continuará desde ahí."
+    }
   },
   "hold_tried": {
     "slow_down": "«Intentar ahora» no tuvo éxito: {site} volvió a pedirle a Arroxy que fuera más despacio",
@@ -908,14 +917,15 @@
   },
   "failure_help": {
     "preview_only": "{signedIn, select, true {La cuenta con la que iniciaste sesión solo recibe la vista previa. Inicia sesión con otra cuenta y luego haz clic en Reintentar.} other {La versión completa es para miembros de pago. Si tienes una membresía, inicia sesión con esa cuenta y luego haz clic en Reintentar.}}",
-    "not_read": "Puede que la página haya cambiado. Arroxy recibe versiones más recientes de sus descargadores a medida que salen."
+    "not_read": "Puede que la página haya cambiado. Arroxy recibe versiones más recientes de sus descargadores a medida que salen.",
+    "started_over_often": "{count, plural, one {Arroxy empezó de nuevo la descarga una vez. Al hacer clic en Reintentar, la descarga vuelve a empezar desde el principio.} many {Arroxy empezó de nuevo la descarga # de veces. Al hacer clic en Reintentar, la descarga vuelve a empezar desde el principio.} other {Arroxy empezó de nuevo la descarga # veces. Al hacer clic en Reintentar, la descarga vuelve a empezar desde el principio.}}"
   },
   "tried": {
     "refused": "{identity, select, signed_in {Con la sesión iniciada, {engine} fue rechazado.} other {Sin iniciar sesión, {engine} fue rechazado.}}",
     "bot_check": "{identity, select, signed_in {Con la sesión iniciada, {engine} fue rechazado por parecer un bot.} other {Sin iniciar sesión, {engine} fue rechazado por parecer un bot.}}",
     "turned_away": "{identity, select, signed_in {{engine} usó tu inicio de sesión y {site} lo rechazó.} other {{engine} no usó ningún inicio de sesión y {site} lo rechazó.}}",
     "nothing": "{identity, select, signed_in {Con la sesión iniciada, {engine} no encontró nada que descargar.} other {Sin iniciar sesión, {engine} no encontró nada que descargar.}}",
-    "answered": "{identity, select, signed_in {Con inicio de sesión, {engine} obtuvo una respuesta de {site}, pero ninguna descarga.} other {Sin inicio de sesión, {engine} obtuvo una respuesta de {site}, pero ninguna descarga.}}",
+    "answered": "{identity, select, signed_in {Con la sesión iniciada, {engine} obtuvo una respuesta de {site}, pero ninguna descarga.} other {Sin inicio de sesión, {engine} obtuvo una respuesta de {site}, pero ninguna descarga.}}",
     "unreadable": "{identity, select, signed_in {Con la sesión iniciada, {engine} no pudo leer la página de {site}.} other {Sin iniciar sesión, {engine} no pudo leer la página de {site}.}}",
     "allowance": "{identity, select, signed_in {Con sesión iniciada, {engine} agotó su propia cuota en {site}.} other {Sin sesión iniciada, {engine} agotó su propia cuota en {site}.}}",
     "no_reader": "{identity, select, signed_in {Con la sesión iniciada, {engine} no lee este tipo de enlace.} other {Sin iniciar sesión, {engine} no lee este tipo de enlace.}}",
@@ -1181,7 +1191,7 @@
         "range": "recortar cortar fragmento clip inicio fin"
       },
       "cut": "recortar preciso exacto rápido keyframe",
-      "seedLimit": "seed seeding semilla sembrar ratio torrent subida"
+      "seedLimit": "compartir seed seeding ratio torrent subida"
     },
     "UpdateCheck": {
       "current": "Actualizado",
@@ -1628,6 +1638,8 @@
     "seeding": "Compartiendo con otras personas",
     "segments": "Buscando los segmentos de patrocinio",
     "lookingUp": "Consultando el enlace",
+    "checkingLink": "Comprobando el enlace",
+    "kept": "{sized, select, yes {{done} de {size} conservados} other {{done} conservados}}",
     "lookedUp": "Consultado, listo para descargar",
     "lookedUpLive": "En vivo ahora: míralo",
     "ask": {
@@ -1680,8 +1692,8 @@
     "related_videos": "Mostrar videos relacionados",
     "related_videosHint": "Desactívalo para ver solo el video, sin nada más al lado.",
     "usage_reports": "Enviar informes de uso anónimos",
-    "usage_reportsHint": "Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste (también la línea de comandos y las aplicaciones de agentes de IA) y los ajustes que cambiaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, inicios de sesión ni el valor de un ajuste.",
-    "usage_reportsUnanswered": "Aún no respondiste, así que no se envía nada. Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste (también la línea de comandos y las aplicaciones de agentes de IA) y los ajustes que cambiaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, inicios de sesión ni el valor de un ajuste.",
+    "usage_reportsHint": "Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste (también la línea de comandos y las aplicaciones de agentes de IA) y las configuraciones que cambiaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, inicios de sesión ni el valor de una configuración.",
+    "usage_reportsUnanswered": "Aún no respondiste, así que no se envía nada. Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste (también la línea de comandos y las aplicaciones de agentes de IA) y las configuraciones que cambiaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, inicios de sesión ni el valor de una configuración.",
     "incoming_port": "Puerto de entrada",
     "cookies_fileHint": "Exportado desde un navegador, para los sitios configurados con él.",
     "browserHint": "Un perfil de navegador que no sea el de diario, para los sitios que configures con él.",
@@ -1789,7 +1801,8 @@
       "valueTwice": "{key}: indica su valor una sola vez, después de la clave o con --value",
       "setAndUnset": "A {flag} se le da un valor y a la vez se le quita: indica solo una de las dos cosas",
       "unsetChoice": "{choice} es una opción, no uno de tus valores predeterminados: para quitarla, ejecuta {command}",
-      "notSet": "sin definir"
+      "notSet": "sin definir",
+      "newLinkNeeds": "{label} necesita el nuevo enlace: {command}"
     },
     "core": {
       "startDevDaemon": "Inicia el daemon de desarrollo de esta copia de trabajo: {command}",
@@ -2050,6 +2063,8 @@
     },
     "follow": {
       "taskNeedsYou": "la tarea {id}{titled, select, true { \"{title}\"} other {}} te necesita{waiting, select, true {: {why}} other {}}",
+      "linkStopped": "{known, select, yes {{why} ({kept} conservados)} other {{why}}}",
+      "getNewLink": "consigue un nuevo enlace y luego: {command}",
       "seeNeeds": "consulta qué le falta: {command}",
       "taskWaits": "la tarea {id}{titled, select, true { \"{title}\"} other {}} sigue en espera: {why}",
       "taskNotice": "tarea {id}{titled, select, true { \"{title}\"} other {}}: {words}",
@@ -2058,6 +2073,10 @@
       "moreFiles": "{count, plural, one {y # archivo más} many {y # de archivos más} other {y # archivos más}}",
       "allDone": "{listed, select, yes {{count, plural, one {# terminada en total: {command}} many {# terminadas en total: {command}} other {# terminadas en total: {command}}}} other {{count, plural, one {# terminada en total} many {# terminadas en total} other {# terminadas en total}}}}",
       "taskRef": "tarea {id}",
+      "continuesTask": "{sized, select, yes {Continúa la tarea {id}: el mismo archivo, {done} de {size} conservados} other {{known, select, yes {Continúa la tarea {id}: el mismo archivo, {done} conservados} other {Continúa la tarea {id}: el mismo archivo}}}}",
+      "anotherFile": "{sized, select, yes {Ese es otro archivo: pesa {size} y el de la tarea {id}, {yours}. No se cambió nada.} other {Ese es otro archivo. No se cambió nada.}}",
+      "separately": "descárgalo por separado: {command}",
+      "linkNotWorking": "Ese enlace tampoco funciona. No se cambió nada.",
       "sameItemAs": "{why}, como la entrada {entry}",
       "notSet": "sin definir",
       "isSet": "{name} tiene valor",
@@ -2081,6 +2100,7 @@
       "missingEntriesSkip": "Si no haces nada, se omiten; con --instead se descargan con el perfil indicado.",
       "missingKind": "{kind, select, audio {audio} images {imágenes} documents {archivos} files {un archivo} subtitles {subtítulos} picture {una imagen} video {video} transcript {una transcripción} as_served {todo} other {{kind}}}",
       "asItIs": "guardado tal cual: tu perfil {profile} no se usa para este archivo",
+      "restarts": "el sitio no permite reanudar una descarga interrumpida, así que una pausa la hace empezar de nuevo",
       "nothingToLookUp": "Arroxy no puede consultar ninguno de estos enlaces: ningún descargador los acepta.",
       "listKind": "{kind, select, playlist {Lista de reproducción} album {Álbum} mix {Mix} uploads {Canal} liked {Videos que te gustan} watch_later {Ver más tarde} channel {Canal} tab {Canal} search {Resultados de búsqueda} show {Programa} feed {Feed} gallery {Galería} post {Publicación} other {Lista}}",
       "overTab": "(en {tab, select, videos {la pestaña Videos del canal} shorts {la pestaña Shorts del canal} streams {las transmisiones en vivo anteriores del canal} podcasts {la pestaña Podcasts del canal} releases {la pestaña Lanzamientos del canal} playlists {la pestaña Listas de reproducción del canal} other {el canal}})",
@@ -2151,7 +2171,7 @@
       "unsaidAll": "{images, select, yes {toda la galería} other {toda la lista, si es una lista}}: {command}",
       "unreadMissing": "{fields}: el sitio no proporciona un valor",
       "needs": "falta: {what}",
-      "verdict": "{verdict, select, had {ya lo tienes} other {ya está en Descargas, consulta {command}}}",
+      "verdict": "{verdict, select, had {ya lo tienes} continues {continúa una descarga sin terminar del mismo archivo, consulta {command}} other {ya está en Descargas, consulta {command}}}",
       "again": "descárgalo de nuevo: {command}",
       "addedPaused": "En pausa: inícialas con {command}",
       "reportsNotice": "Arroxy tiene un mensaje para ti sobre los informes de uso. Para leerlo y responderlo: {command}",

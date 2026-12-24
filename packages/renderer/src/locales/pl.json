@@ -36,7 +36,7 @@
     "worksWith": "Działa z",
     "copyPrompt": "Kopiuj prompt",
     "fixedLineHint": "Możesz też dać agentowi tę linijkę, taką samą na każdym komputerze: dzięki niej agent sam poprosi Arroxy o prompt.",
-    "fixedLine": "Połącz się z Arroxy: uruchom {command} i postępuj zgodnie z tym, co wypisze. Jeśli polecenie nie zostanie znalezione, spróbuj {fallback}. Jeśli żadne z nich nie działa, napisz mi, że trzeba zainstalować lub zaktualizować Arroxy ze strony {site}, raz je otworzyć i uruchomić cię ponownie.",
+    "fixedLine": "Połącz się z Arroxy: uruchom {command} i postępuj zgodnie z tym, co wypisze. Jeśli polecenie nie zostanie znalezione, spróbuj {fallback}. Jeśli żadne z nich nie działa, powiedz mi, że mam zainstalować lub zaktualizować Arroxy ze strony {site}, raz je otworzyć i uruchomić cię ponownie.",
     "copyFixedLine": "Kopiuj linijkę dla agenta programistycznego",
     "showPrompt": "Pokaż prompt",
     "hidePrompt": "Ukryj prompt",
@@ -262,7 +262,7 @@
     "allowed": "Zezwolono",
     "newLead": "Dwie rzeczy, których nie miała wcześniejsza wersja Arroxy:",
     "newLeadOne": "Jedna rzecz, której nie miała wcześniejsza wersja Arroxy:",
-    "reportsWhat": "Arroxy wysyła swoją wersję, Twój system i język, informacje o tym, jak i kiedy zainstalowano Arroxy, jak często pobieranie działało w poszczególnych witrynach i czy odbywało się po zalogowaniu oraz jak przebiegła konfiguracja narzędzi Arroxy, a także same nazwy użytych funkcji (w tym wiersza polecenia i aplikacji agentów AI) i zmienionych ustawień. Nasz serwer zlicza też kraje, w tym Twój. Statystyki użytkowania nigdy nie zawierają Twoich linków, plików, danych logowania ani wartości ustawień. Statystyki pokazują, które witryny przestały działać, więc szybciej zostaną naprawione. Nic nie jest wysyłane, dopóki nie odpowiesz, a odpowiedzieć możesz później na ekranie „Pobieranie”.",
+    "reportsWhat": "Arroxy wysyła swoją wersję, Twój system i język, informacje o tym, jak i kiedy zainstalowano Arroxy, jak często pobieranie działało w poszczególnych witrynach i czy pobierano po zalogowaniu oraz jak przebiegła konfiguracja narzędzi Arroxy, a także same nazwy użytych funkcji (w tym wiersza polecenia i aplikacji agentów AI) i zmienionych ustawień. Nasz serwer zlicza też kraje, w tym Twój. Statystyki użytkowania nigdy nie zawierają Twoich linków, plików, danych logowania ani wartości ustawień. Statystyki pokazują, które witryny przestały działać, więc szybciej zostaną naprawione. Nic nie jest wysyłane, dopóki nie odpowiesz, a odpowiedzieć możesz później na ekranie „Pobieranie”.",
     "fromEarlier": "Z wcześniejszej wersji Arroxy",
     "reportsWait": "Pytanie o statystyki użytkowania czeka na ekranie „Pobieranie”.",
     "inSettings": "Wszystkie Twoje wybory znajdziesz na ekranie „Ustawienia”.",
@@ -621,6 +621,9 @@
     "bar": {
       "download": "Pobierz",
       "downloadAgain": "Pobierz ponownie",
+      "continue": "Kontynuuj",
+      "continueHint": "Kontynuuje rozpoczęte już pobieranie, używając tego linku",
+      "againHint": "Pobiera drugą kopię od początku",
       "thisOne": "Ten {word, select, tracks {utwór} posts {post} items {element} other {film}}",
       "thisOneAgain": "Ten {word, select, tracks {utwór} posts {post} items {element} other {film}} ponownie",
       "theList": "{kind, select, playlist {Playlista} album {Album} mix {Składanka} uploads {Kanał} liked {Polubione filmy} watch_later {Lista filmów do obejrzenia później} channel {Kanał} tab {Kanał} search {Wyniki wyszukiwania} show {Program} feed {Kanał aktualności} gallery {Galeria} post {Post} other {Playlista}}",
@@ -648,6 +651,7 @@
       "had": "Już to masz: „Pobierz ponownie” utworzy kolejną kopię",
       "file": "Plik jest zapisywany bez zmian w folderze {folder}.",
       "fileNoProfile": "Plik jest zapisywany bez zmian w folderze {folder}. Profil „{profile}” nie jest do niego używany.",
+      "fileRestarts": "Ta witryna nie pozwala wznowić przerwanego pobierania, więc po wstrzymaniu zacznie się ono od początku.",
       "inDownloads": "Już jest na liście „Pobieranie”: „Pobierz ponownie” doda kolejną kopię",
       "list": "Pobierz: {does}",
       "listFirstOf": "pierwsze {kept, number} z {total, number} („Wszystkie {total, number}” pod ▾)",
@@ -657,14 +661,17 @@
       "both": "Ten {word, select, tracks {utwór} posts {post} items {element} other {film}}: tylko ten jeden · {list}: {does}",
       "unsaid": "Jeszcze nie wiadomo, czy to lista: {images, select, yes {„Jeden element” pobiera jeden (pierwszy z galerii) · „Galeria” pobiera} other {„Jeden film” pobiera jeden (pierwszy z listy) · „Playlista” pobiera}} {all, select, yes {całość} no {do {limit, number} pierwszych pozycji} other {pierwsze pozycje}}",
       "unsaidList": "To lista: pierwszy przycisk pobiera jedną pozycję · drugi pobiera {does}",
-      "missing": "„Pobierz” zostawi to pobieranie w „Czeka na Ciebie”, dopóki nie wybierzesz, co z nim zrobić"
+      "missing": "„Pobierz” zostawi to pobieranie w „Czeka na Ciebie”, dopóki nie wybierzesz, co z nim zrobić",
+      "continues": "Pobieranie będzie kontynuowane od miejsca przerwania. Folder i nazwa pozostaną bez zmian."
     },
+    "continuing": "Pobieranie jest kontynuowane od miejsca przerwania",
     "card": {
       "label": "Wklejony link",
       "inList": "W {kind, select, playlist {playliście} album {albumie} mix {składance} uploads {kanale} liked {polubionych filmach} watch_later {liście filmów do obejrzenia później} channel {kanale} tab {kanale} search {wynikach wyszukiwania} show {programie} feed {kanale aktualności} gallery {galerii} post {poście} other {playliście}} „{title}”{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {utwór} posts {post} items {element} other {film}}} few {# {word, select, tracks {utwory} posts {posty} items {elementy} other {filmy}}} many {# {word, select, tracks {utworów} posts {postów} items {elementów} other {filmów}}} other {# {word, select, tracks {utworu} posts {postu} items {elementu} other {filmu}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, masz już całość ({had, number})} other {, masz już {had, number}}}} few {{all, select, yes {, masz już wszystkie ({had, number})} other {, masz już {had, number}}}} many {{all, select, yes {, masz już wszystkie ({had, number})} other {, masz już {had, number}}}} other {{all, select, yes {, masz już wszystkie ({had, number})} other {, masz już {had, number}}}}}",
       "inMix": "W „{title}”{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {utwór} posts {post} items {element} other {film}}} few {# {word, select, tracks {utwory} posts {posty} items {elementy} other {filmy}}} many {# {word, select, tracks {utworów} posts {postów} items {elementów} other {filmów}}} other {# {word, select, tracks {utworu} posts {postu} items {elementu} other {filmu}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, masz już całość ({had, number})} other {, masz już {had, number}}}} few {{all, select, yes {, masz już wszystkie ({had, number})} other {, masz już {had, number}}}} many {{all, select, yes {, masz już wszystkie ({had, number})} other {, masz już {had, number}}}} other {{all, select, yes {, masz już wszystkie ({had, number})} other {, masz już {had, number}}}}}",
       "useProfile": "Użyj profilu {profile}",
-      "useKind": "Zamiast tego pobierz {kind}"
+      "useKind": "Zamiast tego pobierz {kind}",
+      "continues": "Kontynuuje rozpoczęte pobieranie"
     },
     "copied": {
       "title": "{count, plural, one {# skopiowany link} few {# skopiowane linki} many {# skopiowanych linków} other {# skopiowanego linku}}",
@@ -980,6 +987,22 @@
     "label": "Szczegóły pobierania",
     "close": "Zamknij szczegóły",
     "fromList": "Element {place, number} z listy {list}",
+    "link": {
+      "openPage": "Otwórz stronę, z której pochodzi link",
+      "orPaste": "Lub wklej nowy link",
+      "paste": "Wklej nowy link",
+      "continue": "Kontynuuj",
+      "another": "To inny plik",
+      "sizes": "Ma {size}, a Twój ma {yours}. Nic nie zmieniono.",
+      "notWorking": "Ten link też nie działa",
+      "unchanged": "Nic nie zmieniono.",
+      "separately": "Pobierz go osobno",
+      "from": "Ze strony {page}"
+    },
+    "startedOver": {
+      "title": "Rozpoczęto od nowa",
+      "why": "{why, select, cannot_continue {Ta witryna nie pozwala wznowić przerwanego pobierania pliku.} file_changed {Plik zmienił się w witrynie.} other {}} Nie musisz nic robić."
+    },
     "tab": {
       "files": "Pliki",
       "choices": "Opcje",
@@ -1596,7 +1619,7 @@
       "hint": "Po wyłączeniu Arroxy robi to od razu, bez pytania.",
       "removeKey": "Przed usunięciem pobierania z listy klawiszem Delete",
       "removeKeyHint": "Jego pliki pozostaną na swoim miejscu.",
-      "removeSeveral": "Przed usunięciem więcej niż jednego pobierania z listy",
+      "removeSeveral": "Przed usunięciem z listy co najmniej dwóch pobierań",
       "removeSeveralHint": "Ich pliki pozostaną na swoim miejscu. „Wyczyść ukończone…” zawsze najpierw pyta.",
       "vote": "Przed wysłaniem głosu",
       "voteHint": "Na nadchodzącą funkcję lub na Arroxy w Twoim języku.",

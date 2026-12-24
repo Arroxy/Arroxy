@@ -523,12 +523,16 @@ const OlderLayer = struct({
 // `sort`: what sort of file it is, where the link leads straight to one, a
 // document or any other; `title` is then the file's own name, its ending
 // included.  Absent for media and for a post's attached files.
+// `restarts`: the file's site can't start in the middle, or gives nothing to
+// tell by whether it is still the same file, so a pause or a lost connection
+// begins its download again; absent where it can or isn't known.
 export const TaskSummary = annotate(
   struct({
     link: SiteText,
     title: opt(SiteText),
     by: opt(SiteText),
     sort: opt(FileSort),
+    restarts: opt(Yes),
     duration: opt(Offset),
     list: opt(
       struct({
@@ -601,6 +605,10 @@ export const TaskRecord = record("task", SiteText, TaskOne, {
   // tasks; absent on one a list added.  The input is stored cleaned,
   // so a client matches a pasted link to its task by this, never by text.
   inputIndex: opt(Schema.Int),
+  // On a look-up of a link to one file: the unfinished download of the same
+  // file, by name and size, that its Download goes on with, instead of
+  // fetching the file again.  Its Download again makes another copy.
+  continues: opt(TaskId),
   add: AddKey,
   // Its site and the kind it makes, as `find`'s `site` and `kind` match them:
   // the site its link's until its item is known, absent for a file's.
@@ -824,8 +832,9 @@ export const AddRecord = record("add", OwnText, AddOne, {
   // links as the add is made or from their probes once answered, by its
   // index in `spec.inputs`: `task` makes it, and `of` is that task's
   // input's index when the task is this add's.  `of` is missing
-  // only from a repeat of another add's task, which a paste joining the one
-  // still waiting recorded before a new paste replaced it.
+  // only from a repeat of another add's task: one whose link had stopped
+  // working, which goes on with this input's, or one that a paste joining the
+  // one still waiting recorded before a new paste replaced it.
   repeats: arr(struct({ input: Schema.Int, of: opt(Schema.Int), task: TaskId })),
   tasks: arr(Group), // by state
   listTask: opt(TaskOne),

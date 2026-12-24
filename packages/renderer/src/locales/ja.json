@@ -262,7 +262,7 @@
     "allowed": "許可しました",
     "newLead": "以前の Arroxy になかった機能が 2 つあります：",
     "newLeadOne": "以前の Arroxy になかった機能が 1 つあります：",
-    "reportsWhat": "Arroxy は、自身のバージョン、インストールの方法と時期、お使いのシステムと言語、各サイトでのダウンロードの成功頻度とログインの有無、ツールのセットアップの結果を送信します。使用した機能（コマンドラインや AI エージェントアプリを含む）と変更した設定は、名前だけを送信します。Arroxy のサーバーでは、ご利用の国も集計します。使用状況レポートに、リンク、ファイル、ログイン情報、設定の値が含まれることは一切ありません。レポートからどのサイトが動作しなくなったかがわかるため、より早く修正されます。回答するまで何も送信されません。回答は後で「ダウンロード」からもできます。",
+    "reportsWhat": "Arroxy は、自身のバージョン、インストールの方法と時期、お使いのシステムと言語、各サイトでのダウンロードの成功頻度とログインの有無、ツールのセットアップの結果を送信します。使用した機能（コマンドラインや AI エージェントアプリを含む）と変更した設定は、名前だけを送信します。Arroxy のサーバーでは、ご利用の国も国別の集計に含めます。使用状況レポートに、リンク、ファイル、ログイン情報、設定の値が含まれることは一切ありません。レポートからどのサイトが動作しなくなったかがわかるため、より早く修正されます。回答するまで何も送信されません。回答は後で「ダウンロード」からもできます。",
     "fromEarlier": "以前の Arroxy から",
     "reportsWait": "使用状況レポートに関する質問は「ダウンロード」に表示されたままです。",
     "inSettings": "選んだ設定項目はすべて「設定」にあります。",
@@ -621,6 +621,9 @@
     "bar": {
       "download": "ダウンロード",
       "downloadAgain": "もう一度ダウンロード",
+      "continue": "続行",
+      "continueHint": "このリンクで、未完了のダウンロードを続行します",
+      "againHint": "最初からダウンロードして、別のコピーを作成します",
       "thisOne": "この{word, select, tracks {トラック} posts {投稿} items {アイテム} other {動画}}",
       "thisOneAgain": "この{word, select, tracks {トラック} posts {投稿} items {アイテム} other {動画}}をもう一度",
       "theList": "{kind, select, playlist {再生リスト全体} album {アルバム全体} mix {ミックスリスト全体} uploads {チャンネル全体} liked {高く評価した動画全体} watch_later {「後で見る」全体} channel {チャンネル全体} tab {チャンネル全体} search {検索結果全体} show {番組全体} feed {フィード全体} gallery {ギャラリー全体} post {投稿全体} other {再生リスト全体}}",
@@ -648,6 +651,7 @@
       "had": "入手済みです：「もう一度ダウンロード」で別のコピーを作成します",
       "file": "ファイルは {folder} にそのまま保存されます。",
       "fileNoProfile": "ファイルは {folder} にそのまま保存されます。プロファイル「{profile}」は使用されません。",
+      "fileRestarts": "このサイトでは停止したダウンロードを途中から再開できないため、一時停止すると最初からやり直しになります。",
       "inDownloads": "すでに「ダウンロード」にあります。「もう一度ダウンロード」で別のコピーを追加します",
       "list": "ダウンロード：{does}",
       "listFirstOf": "{total, number}件中、最初の{kept, number}件（全{total, number}件は ▾ から）",
@@ -657,14 +661,17 @@
       "both": "この{word, select, tracks {トラック} posts {投稿} items {アイテム} other {動画}}：これだけ · {list}：{does}",
       "unsaid": "リストかどうかはまだわかりません：{images, select, yes {「アイテム1件」は1件（ギャラリーなら最初の1件）· 「ギャラリー」は} other {「動画1本」は1本（リストなら最初の1本）· 「再生リスト」は}}{all, select, yes {すべて} no {先頭から最大{limit, number}件} other {先頭から（件数は未定）}}",
       "unsaidList": "リストです：1つ目は1件 · 2つ目は{does}",
-      "missing": "「ダウンロード」を押すと、どう処理するかを選ぶまで「要対応」に残ります。"
+      "missing": "「ダウンロード」を押すと、どう処理するかを選ぶまで「要対応」に残ります。",
+      "continues": "停止したところから続行します。フォルダーと名前は変わりません。"
     },
+    "continuing": "停止したところから続行します",
     "card": {
       "label": "貼り付けたリンク",
       "inList": "{kind, select, playlist {再生リスト} album {アルバム} mix {ミックスリスト} uploads {チャンネル} liked {高く評価した動画} watch_later {「後で見る」} channel {チャンネル} tab {チャンネル} search {検索結果} show {番組} feed {フィード} gallery {ギャラリー} post {投稿} other {再生リスト}}「{title}」内{hasTotal, select, yes { · {total, plural, other {{word, select, tracks {トラック} posts {投稿} items {アイテム} other {動画}}#件}}} other {}}{had, plural, =0 {} other {{all, select, yes {、{had, number}件すべて入手済み} other {、{had, number}件入手済み}}}}",
       "inMix": "「{title}」内{hasTotal, select, yes { · {total, plural, other {{word, select, tracks {トラック} posts {投稿} items {アイテム} other {動画}}#件}}} other {}}{had, plural, =0 {} other {{all, select, yes {、{had, number}件すべて入手済み} other {、{had, number}件入手済み}}}}",
       "useProfile": "{profile} を使用",
-      "useKind": "代わりに{kind}をダウンロード"
+      "useKind": "代わりに{kind}をダウンロード",
+      "continues": "未完了のダウンロードを続行"
     },
     "copied": {
       "title": "{count, plural, other {コピーしたリンク #件}}",
@@ -980,6 +987,22 @@
     "label": "ダウンロードの詳細",
     "close": "詳細を閉じる",
     "fromList": "{list}の{place, number}番目のアイテム",
+    "link": {
+      "openPage": "リンク元のページを開く",
+      "orPaste": "または新しいリンクを貼り付け",
+      "paste": "新しいリンクを貼り付け",
+      "continue": "続行",
+      "another": "これは別のファイルです",
+      "sizes": "このファイルは {size}、ダウンロード中のファイルは {yours} です。何も変更していません。",
+      "notWorking": "そのリンクも使えません",
+      "unchanged": "何も変更していません。",
+      "separately": "個別にダウンロード",
+      "from": "リンク元：{page}"
+    },
+    "startedOver": {
+      "title": "最初からやり直しました",
+      "why": "{why, select, cannot_continue {このサイトではファイルを途中から再開できません。} file_changed {サイト上のファイルが変更されました。} other {}}操作は必要ありません。"
+    },
     "tab": {
       "files": "ファイル",
       "choices": "設定項目",

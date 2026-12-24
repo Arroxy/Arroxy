@@ -930,6 +930,7 @@ const waitsOut = {
   page_unread: false,
   turned_away: false,
   account_check: false,
+  link_stopped: false,
   not_yet: false,
   not_yet_untimed: false,
   live_processing: false,

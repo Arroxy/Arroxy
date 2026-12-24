@@ -621,6 +621,9 @@
     "bar": {
       "download": "Downloaden",
       "downloadAgain": "Opnieuw downloaden",
+      "continue": "Doorgaan",
+      "continueHint": "Met deze link gaat je bestaande download verder",
+      "againHint": "Maakt een tweede kopie, vanaf het begin",
       "thisOne": "{word, select, tracks {Dit nummer} posts {Deze post} items {Dit item} other {Deze video}}",
       "thisOneAgain": "{word, select, tracks {Dit nummer} posts {Deze post} items {Dit item} other {Deze video}} opnieuw",
       "theList": "{kind, select, playlist {De afspeellijst} album {Het album} mix {De Mix} uploads {Het kanaal} liked {De gelikete video's} watch_later {Later bekijken} channel {Het kanaal} tab {Het kanaal} search {De zoekresultaten} show {De show} feed {De feed} gallery {De galerij} post {De post} other {De afspeellijst}}",
@@ -648,6 +651,7 @@
       "had": "Heb je al: ‘Opnieuw downloaden’ maakt nog een kopie",
       "file": "Een bestand wordt ongewijzigd opgeslagen in {folder}.",
       "fileNoProfile": "Een bestand wordt ongewijzigd opgeslagen in {folder}. Het profiel “{profile}” wordt daarvoor niet gebruikt.",
+      "fileRestarts": "Deze site kan een gestopte download niet hervatten, dus na een pauze begint de download weer van voren af aan.",
       "inDownloads": "Staat al in Downloads: ‘Opnieuw downloaden’ voegt nog een kopie toe",
       "list": "Downloaden: {does}",
       "listFirstOf": "de eerste {kept, number} van {total, number} (alle {total, number} via ▾)",
@@ -657,14 +661,17 @@
       "both": "{word, select, tracks {Dit nummer: alleen dit} posts {Deze post: alleen deze} items {Dit item: alleen dit} other {Deze video: alleen deze}} · {list}: {does}",
       "unsaid": "Nog niet bekend of het een lijst is: {images, select, yes {‘Eén item’ neemt er één (de eerste van een galerij) · ‘Een galerij’ neemt} other {‘Eén video’ neemt er één (de eerste van een lijst) · ‘Een afspeellijst’ neemt}} {all, select, yes {alles} no {maximaal de eerste {limit, number}} other {de eerste}}",
       "unsaidList": "Het is een lijst: de eerste tegel neemt er één · de tweede {does}",
-      "missing": "‘Downloaden’ laat het bij ‘Wacht op jou’ staan tot je kiest wat je ermee doet"
+      "missing": "‘Downloaden’ laat het bij ‘Wacht op jou’ staan tot je kiest wat je ermee doet",
+      "continues": "De download gaat verder waar hij was gestopt. De map en de naam blijven zoals ze zijn."
     },
+    "continuing": "Gaat verder waar de download was gestopt",
     "card": {
       "label": "Geplakte link",
       "inList": "{kind, select, playlist {In de afspeellijst} album {In het album} mix {In de Mix} uploads {In het kanaal} liked {In de gelikete video's} watch_later {In ‘Later bekijken’} channel {In het kanaal} tab {In het kanaal} search {In de zoekresultaten} show {In de show} feed {In de feed} gallery {In de galerij} post {In de post} other {In de afspeellijst}} {title}{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {nummer} posts {post} items {item} other {video}}} other {# {word, select, tracks {nummers} posts {posts} items {items} other {video's}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, je hebt de hele lijst ({had, number})} other {, je hebt er al {had, number}}}} other {{all, select, yes {, je hebt ze alle {had, number}} other {, je hebt er al {had, number}}}}}",
       "inMix": "In {title}{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {nummer} posts {post} items {item} other {video}}} other {# {word, select, tracks {nummers} posts {posts} items {items} other {video's}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, je hebt de hele lijst ({had, number})} other {, je hebt er al {had, number}}}} other {{all, select, yes {, je hebt ze alle {had, number}} other {, je hebt er al {had, number}}}}}",
       "useProfile": "{profile} gebruiken",
-      "useKind": "In plaats daarvan {kind} downloaden"
+      "useKind": "In plaats daarvan {kind} downloaden",
+      "continues": "Gaat verder met je download"
     },
     "copied": {
       "title": "{count, plural, one {# gekopieerde link} other {# gekopieerde links}}",
@@ -980,6 +987,22 @@
     "label": "Downloaddetails",
     "close": "Details sluiten",
     "fromList": "Item {place, number} van {list}",
+    "link": {
+      "openPage": "De pagina openen waar de link vandaan komt",
+      "orPaste": "Of plak een nieuwe link",
+      "paste": "Plak een nieuwe link",
+      "continue": "Doorgaan",
+      "another": "Dat is een ander bestand",
+      "sizes": "Het is {size} groot en jouw bestand is {yours} groot. Er is niets gewijzigd.",
+      "notWorking": "Die link werkt ook niet",
+      "unchanged": "Er is niets gewijzigd.",
+      "separately": "Apart downloaden",
+      "from": "Van {page}"
+    },
+    "startedOver": {
+      "title": "Weer van voren af aan begonnen",
+      "why": "{why, select, cannot_continue {Deze site kan een onderbroken download niet hervatten.} file_changed {Het bestand is op de site gewijzigd.} other {}} Je hoeft niets te doen."
+    },
     "tab": {
       "files": "Bestanden",
       "choices": "Keuzes",

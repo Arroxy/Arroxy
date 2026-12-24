@@ -24,6 +24,8 @@ export type At = {
   readonly settings?: SettingsAt;
   /** With `queue`: the download whose details open, such as the copy Watch's Already in Downloads shows. */
   readonly task?: string;
+  /** With `task`: its details open on the field for a new link. */
+  readonly newLink?: true;
   /** With `signIns`: the site whose row shows, as a sign-in's Sign in on Sites names it. */
   readonly site?: string;
   /** With `signIns`: Sign in to a site… opens, as Choose sites does. */

@@ -158,11 +158,11 @@
     "subscription_exists": "已訂閱此清單與此類型",
     "start_at_login_on": "Arroxy 現在會在登入時啟動，以便執行檢查",
     "start_at_login_left_on": "已沒有任何訂閱；Arroxy 仍會在登入時啟動",
-    "usage_reports_unanswered": "要允許傳送匿名使用情況報告嗎？Arroxy 會傳送其版本、安裝方式和時間、您的系統和語言、各網站上下載成功的頻率和您當時是否已登入該網站，以及其工具的準備結果；對於您使用過的功能（包括命令列和 AI 代理應用程式）和變更過的設定，則只傳送名稱。我們的伺服器也會統計您所在的國家/地區。使用情況報告絕不包含您的連結、檔案、登入資料或設定的值。在您回答前不會傳送任何內容",
-    "usage_reports_uses_unanswered": "使用情況報告現在包含更多內容。仍要允許傳送嗎？Arroxy 會傳送其版本、安裝方式和時間、您的系統和語言、各網站上下載成功的頻率和您當時是否已登入該網站，以及其工具的準備結果；對於您使用過的功能（包括命令列和 AI 代理應用程式）和變更過的設定，則只傳送名稱。我們的伺服器也會統計您所在的國家/地區。使用情況報告絕不包含您的連結、檔案、登入資料或設定的值",
+    "usage_reports_unanswered": "要允許傳送匿名使用情況報告嗎？Arroxy 會傳送其版本、安裝方式和時間、您的系統和語言、各網站上下載成功的頻率和您當時是否已登入該網站，以及其工具準備得如何；對於您使用過的功能（包括命令列和 AI 代理應用程式）和變更過的設定，則只傳送名稱。我們的伺服器也會統計您所在的國家/地區。使用情況報告絕不包含您的連結、檔案、登入資料或設定的值。在您回答前不會傳送任何內容",
+    "usage_reports_uses_unanswered": "使用情況報告現在包含更多內容。仍要允許傳送嗎？Arroxy 會傳送其版本、安裝方式和時間、您的系統和語言、各網站上下載成功的頻率和您當時是否已登入該網站，以及其工具準備得如何；對於您使用過的功能（包括命令列和 AI 代理應用程式）和變更過的設定，則只傳送名稱。我們的伺服器也會統計您所在的國家/地區。使用情況報告絕不包含您的連結、檔案、登入資料或設定的值",
     "feedback_ask": "喜歡 Arroxy 嗎？您已完成 {milestone} 個下載。告訴我們哪些地方好用、哪些不好用。",
     "star_ask": "喜歡 Arroxy 嗎？在 GitHub 上為它加上星號，能幫助其他人找到它。",
-    "usage_reports_on": "匿名使用情況報告已開啟。Arroxy 會傳送其版本、安裝方式和時間、您的系統和語言、各網站上下載成功的頻率和您當時是否已登入該網站，以及其工具的準備結果；對於您使用過的功能（包括命令列和 AI 代理應用程式）和變更過的設定，則只傳送名稱。我們的伺服器也會統計您所在的國家/地區。使用情況報告絕不包含您的連結、檔案、登入資料或設定的值",
+    "usage_reports_on": "匿名使用情況報告已開啟。Arroxy 會傳送其版本、安裝方式和時間、您的系統和語言、各網站上下載成功的頻率和您當時是否已登入該網站，以及其工具準備得如何；對於您使用過的功能（包括命令列和 AI 代理應用程式）和變更過的設定，則只傳送名稱。我們的伺服器也會統計您所在的國家/地區。使用情況報告絕不包含您的連結、檔案、登入資料或設定的值",
     "download_folder_unanswered": "下載內容要儲存到哪裡？在您回答之前，各項下載會依類型存到您平常使用的資料夾，例如影片或音樂資料夾",
     "start_at_login_unanswered": "登入時開啟 Arroxy 嗎？這樣即使您沒有手動開啟 Arroxy，它也會繼續下載並檢查訂閱。在您回答之前，它不會在登入時啟動",
     "profile_removed_active": "{count, plural, other {# 台裝置原本使用此預設集，現在改用「{profile}」}}",
@@ -190,7 +190,8 @@
     "own_tool_missing": "您自己的 {tool} 不在 {path}",
     "tool_unreachable": "無法安裝 {tool}：Arroxy 無法下載它，會持續重試。如果您已連上網路，可能需要使用 VPN 或 Proxy：請開啟其系統 Proxy 或 TUN 模式，或在 Arroxy 的「設定」中設定 Proxy。",
     "subtitle_tracks_gone": "您選擇的部分字幕軌已不在網站上：{tracks}",
-    "only_dubbed_sound": "所有音軌都是 AI 配音或口述影像，因此 Arroxy 選用了第一條"
+    "only_dubbed_sound": "所有音軌都是 AI 配音或口述影像，因此 Arroxy 選用了第一條",
+    "started_over": "{why, select, cannot_continue {已從頭重新開始：此網站不支援檔案續傳} file_changed {已從頭重新開始：網站上的檔案已變更} other {已從頭重新開始}}"
   },
   "hold": {
     "slot": "正在等待可用的{resource, select, network {下載} probe {查詢} cpu { CPU } gpu { GPU } upload {上傳} other { {resource} }}名額",
@@ -222,12 +223,14 @@
     "failing": "已連續失敗 {times, plural, other {# 次}}，正在重試 {site}",
     "backoff": "即將重試 {site}",
     "no_answer": "{site} 沒有回應",
+    "link_stopped": "此連結已失效",
     "processor_backoff": "即將重試 {tool}",
     "allowance": "{own, select, true {您的 {site} 金鑰額度已用完，要等到 {at} 才會重設} other {{engine} 在 {site} 的額度已用完，要等到 {at} 才會重設}}"
   },
   "trouble": {
     "failing": "{count, plural, =1 {已連續失敗 {times, plural, other {# 次}}，正在重試 {site}} other {{site} 的下載持續失敗，正在重試}}",
-    "after_trial": "{count, plural, =1 {一項下載正在嘗試 {site}；若成功，另一項會接著進行} other {一項下載正在嘗試 {site}；若成功，其他 # 項會接著進行}}"
+    "after_trial": "{count, plural, =1 {一項下載正在嘗試 {site}；若成功，另一項會接著進行} other {一項下載正在嘗試 {site}；若成功，其他 # 項會接著進行}}",
+    "link_stopped": "{count, plural, other {# 個連結已失效}}"
   },
   "failure": {
     "wrong_kind": "此項目沒有{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {文件} files {檔案} subtitles {字幕} transcript {音訊} other {{kind}}}部分",
@@ -235,7 +238,7 @@
     "gone": "已從 {site} 移除",
     "unsupported_link": "沒有任何下載器在此連結找到內容",
     "not_read": "沒有任何下載器能讀取 {site} 上的這個頁面",
-    "site_answered": "{site} 未提供此下載",
+    "site_answered": "{site} 未提供此內容的下載",
     "host_not_found": "找不到 {site}：請檢查連結",
     "already_subscribed": "另一個訂閱已包含此清單和類型",
     "pick_folder": "這台電腦無法使用此資料夾",
@@ -278,7 +281,8 @@
     "section_no_part": "這個片段無法單獨下載：{reason, select, no_index {網站以單一檔案提供此內容，下載時無法擷取其中一段} unsupported {網站提供內容的方式不允許只下載其中一部分} other {{reason}}}",
     "engine_error": "{engine} 失敗",
     "own_tool_missing": "您自己的 {tool} 不在 {path}",
-    "subtitle_tracks_gone": "您選取的字幕軌已從網站上消失：{tracks}"
+    "subtitle_tracks_gone": "您選取的字幕軌已從網站上消失：{tracks}",
+    "started_over_often": "{why, select, cannot_continue {下載中斷，而 {site} 不支援檔案續傳} file_changed {{site} 上的檔案一直在變動} other {下載中斷太多次}}"
   },
   "extra_end": {
     "dropped": "您在製作完成前就關閉了這個選項",
@@ -314,6 +318,7 @@
     "start_now": "立即開始",
     "back_in_line": "回到排隊位置",
     "try_now": "立即嘗試",
+    "new_link": "新連結…",
     "cancel": "取消",
     "retry": "重試",
     "check_again": "再次檢查",
@@ -898,7 +903,11 @@
     "failing": "Arroxy 會繼續自動重試。",
     "blocked_signed_out": "Arroxy 會自動重試。如果您已登入 {site}，而該網站只向已登入的使用者顯示此內容，請選擇「一律使用您的 {site} 登入狀態」，下次重試就會使用。如果網站拒絕這個網路，請嘗試其他網路、關閉 VPN 或切換 VPN 伺服器位置。",
     "blocked": "{proof, select, true {{site} 可能會拒絕來自 VPN、Proxy、資料中心或部分國家/地區的存取，以及無法驗證是否來自真實觀眾的請求。Arroxy 會自動重試；如果持續遭到拒絕，請嘗試其他網路，或關閉 VPN 或變更其位置。} other {{site} 可能會拒絕來自 VPN、Proxy、資料中心或部分國家/地區的存取。請嘗試其他網路，或關閉 VPN 或變更其位置；Arroxy 會自動重試。}}",
-    "no_answer": "如果您已連上網路，可能需要使用 VPN 或 Proxy 才能連線到 {site}：請開啟其系統 Proxy 或 TUN 模式，或在 Arroxy 的設定中設定 Proxy。"
+    "no_answer": "如果您已連上網路，可能需要使用 VPN 或 Proxy 才能連線到 {site}：請開啟其系統 Proxy 或 TUN 模式，或在 Arroxy 的設定中設定 Proxy。",
+    "link_stopped": {
+      "kept": "已下載的 {kept} 會保留。取得同一個檔案的新連結後，Arroxy 會從中斷處繼續。",
+      "some": "已下載的部分會保留。取得同一個檔案的新連結後，Arroxy 會從中斷處繼續。"
+    }
   },
   "hold_tried": {
     "slow_down": "「立即嘗試」未成功：{site} 再次要求 Arroxy 放慢速度",
@@ -908,7 +917,8 @@
   },
   "failure_help": {
     "preview_only": "{signedIn, select, true {您登入的帳戶只能取得預覽片段。請使用其他帳戶登入，然後按一下「重試」。} other {完整版僅供付費會員使用。如果您是會員，請使用該帳戶登入，然後按一下「重試」。}}",
-    "not_read": "此頁面可能已經變更。Arroxy 會在新版下載器推出時取得更新。"
+    "not_read": "此頁面可能已經變更。Arroxy 會在新版下載器推出時取得更新。",
+    "started_over_often": "{count, plural, other {Arroxy 已從頭重新開始 # 次。按一下「重試」會再次從頭開始。}}"
   },
   "tried": {
     "refused": "{identity, select, signed_in {已登入時，{engine} 遭到拒絕。} other {未登入時，{engine} 遭到拒絕。}}",
@@ -930,7 +940,7 @@
     "age": "{identity, select, signed_in {已登入時，{site} 告知 {engine} 此內容有年齡限制。} other {未登入時，{site} 告知 {engine} 此內容有年齡限制。}}",
     "members": "{identity, select, signed_in {已登入時，{site} 告知 {engine} 此內容僅供擁有者允許的帳戶觀看。} other {未登入時，{site} 告知 {engine} 此內容僅供擁有者允許的帳戶觀看。}}",
     "premium": "{identity, select, signed_in {已登入時，{site} 告知 {engine} 此內容僅限 Premium 會員。} other {未登入時，{site} 告知 {engine} 此內容僅限 Premium 會員。}}",
-    "preview": "{identity, select, signed_in {已登入時，{site} 只向 {engine} 提供了預覽片段。} other {未登入時，{site} 只向 {engine} 提供了預覽片段。}}",
+    "preview": "{identity, select, signed_in {已登入：{site} 只向 {engine} 提供了預覽片段。} other {未登入：{site} 只向 {engine} 提供了預覽片段。}}",
     "private": "{identity, select, signed_in {已登入時，{site} 告知 {engine} 此內容僅供擁有者允許的帳戶觀看。} other {未登入時，{site} 告知 {engine} 此內容僅供擁有者允許的帳戶觀看。}}"
   },
   "failure_said": "{tool} 回報：「{said}」",
@@ -1628,6 +1638,8 @@
     "seeding": "正在與其他人分享",
     "segments": "正在尋找贊助片段",
     "lookingUp": "正在查詢連結",
+    "checkingLink": "正在檢查連結",
+    "kept": "{sized, select, yes {已保留 {done}，共 {size}} other {已保留 {done}}}",
     "lookedUp": "查詢完成，可以下載",
     "lookedUpLive": "正在直播：立即觀看",
     "ask": {
@@ -1680,8 +1692,8 @@
     "related_videos": "顯示相關影片",
     "related_videosHint": "關閉後，只會看到影片本身，旁邊不會顯示其他內容。",
     "usage_reports": "傳送匿名使用情況報告",
-    "usage_reportsHint": "Arroxy 會傳送其版本、安裝方式和時間、您的系統和語言、各網站上下載成功的頻率和您當時是否已登入該網站，以及其工具的準備結果；對於您使用過的功能（包括命令列和 AI 代理應用程式）和變更過的設定，則只傳送名稱。我們的伺服器也會統計您所在的國家/地區。使用情況報告絕不包含您的連結、檔案、登入資料或設定的值。",
-    "usage_reportsUnanswered": "尚未回答，因此不會傳送任何內容。Arroxy 會傳送其版本、安裝方式和時間、您的系統和語言、各網站上下載成功的頻率和您當時是否已登入該網站，以及其工具的準備結果；對於您使用過的功能（包括命令列和 AI 代理應用程式）和變更過的設定，則只傳送名稱。我們的伺服器也會統計您所在的國家/地區。使用情況報告絕不包含您的連結、檔案、登入資料或設定的值。",
+    "usage_reportsHint": "Arroxy 會傳送其版本、安裝方式和時間、您的系統和語言、各網站上下載成功的頻率和您當時是否已登入該網站，以及其工具準備得如何；對於您使用過的功能（包括命令列和 AI 代理應用程式）和變更過的設定，則只傳送名稱。我們的伺服器也會統計您所在的國家/地區。使用情況報告絕不包含您的連結、檔案、登入資料或設定的值。",
+    "usage_reportsUnanswered": "尚未回答，因此不會傳送任何內容。Arroxy 會傳送其版本、安裝方式和時間、您的系統和語言、各網站上下載成功的頻率和您當時是否已登入該網站，以及其工具準備得如何；對於您使用過的功能（包括命令列和 AI 代理應用程式）和變更過的設定，則只傳送名稱。我們的伺服器也會統計您所在的國家/地區。使用情況報告絕不包含您的連結、檔案、登入資料或設定的值。",
     "incoming_port": "連入連接埠",
     "cookies_fileHint": "從瀏覽器匯出，套用於設定為使用此檔案的網站。",
     "browserHint": "非日常使用的瀏覽器設定檔，套用於您設定為使用它的網站。",
@@ -1789,7 +1801,8 @@
       "valueTwice": "{key}：值只能指定一次，請寫在鍵之後或以 --value 指定",
       "setAndUnset": "{flag} 同時指定了值和取消設定：請擇一使用",
       "unsetChoice": "{choice} 是選項，不是您的某組預設值：若要取消設定該選項，請執行 {command}",
-      "notSet": "未設定"
+      "notSet": "未設定",
+      "newLinkNeeds": "「{label}」需要提供新連結：{command}"
     },
     "core": {
       "startDevDaemon": "啟動這份原始碼的開發用常駐程式：{command}",
@@ -2050,6 +2063,8 @@
     },
     "follow": {
       "taskNeedsYou": "工作 {id}{titled, select, true {「{title}」} other {}} 需要您處理{waiting, select, true {：{why}} other {}}",
+      "linkStopped": "{known, select, yes {{why}（已保留 {kept}）} other {{why}}}",
+      "getNewLink": "取得新連結，然後執行：{command}",
       "seeNeeds": "查看需要做什麼：{command}",
       "taskWaits": "工作 {id}{titled, select, true {「{title}」} other {}} 仍在等待：{why}",
       "taskNotice": "工作 {id}{titled, select, true {「{title}」} other {}}：{words}",
@@ -2058,6 +2073,10 @@
       "moreFiles": "{count, plural, other {另有 # 個檔案}}",
       "allDone": "{listed, select, yes {{count, plural, other {共完成 # 項：{command}}}} other {{count, plural, other {共完成 # 項}}}}",
       "taskRef": "工作 {id}",
+      "continuesTask": "{sized, select, yes {繼續工作 {id}：同一個檔案，已保留 {done}，共 {size}} other {{known, select, yes {繼續工作 {id}：同一個檔案，已保留 {done}} other {繼續工作 {id}：同一個檔案}}}}",
+      "anotherFile": "{sized, select, yes {這是另一個檔案：它的大小是 {size}，工作 {id} 的檔案則是 {yours}。未做任何變更。} other {這是另一個檔案。未做任何變更。}}",
+      "separately": "單獨下載：{command}",
+      "linkNotWorking": "這個連結也無法使用。未做任何變更。",
       "sameItemAs": "{why}，與條目 {entry} 相同",
       "notSet": "未設定",
       "isSet": "{name}已設定",
@@ -2081,6 +2100,7 @@
       "missingEntriesSkip": "若不處理，這些條目會被略過；若使用 --instead，則會以指定的預設集下載。",
       "missingKind": "{kind, select, audio {音訊} images {圖片} documents {檔案} files {檔案} subtitles {字幕} picture {畫面} video {影片} transcript {轉錄稿} as_served {所有內容} other {{kind}}}",
       "asItIs": "照原樣儲存：目前的預設集 {profile} 不用於檔案",
+      "restarts": "這個網站無法從中斷處繼續下載，因此暫停後會從頭開始",
       "nothingToLookUp": "Arroxy 無法查詢這些連結：沒有任何下載器能處理它們。",
       "listKind": "{kind, select, playlist {播放清單} album {專輯} mix {合輯} uploads {頻道} liked {喜歡的影片} watch_later {稍後觀看清單} channel {頻道} tab {頻道} search {搜尋結果} show {節目} feed {動態消息} gallery {圖庫} post {貼文} other {清單}}",
       "overTab": "（涵蓋頻道的{tab, select, videos {「影片」分頁} shorts {「Shorts」分頁} streams {過往直播} podcasts {「Podcast」分頁} releases {「發行作品」分頁} playlists {「播放清單」分頁} other {}}）",
@@ -2151,7 +2171,7 @@
       "unsaidAll": "{images, select, yes {整個圖庫} other {整份清單（如果是清單）}}：{command}",
       "unreadMissing": "{fields}：網站未提供",
       "needs": "尚需：{what}",
-      "verdict": "{verdict, select, had {您已有這部影片} other {已在「下載」中，詳見 {command}}}",
+      "verdict": "{verdict, select, had {您已有這部影片} continues {會繼續同一個檔案的未完成下載，詳見 {command}} other {已在「下載」中，詳見 {command}}}",
       "again": "重新下載：{command}",
       "addedPaused": "已暫停：使用 {command} 開始這些下載",
       "reportsNotice": "Arroxy 有一則關於使用情況報告的訊息要給您。若要閱讀並回答：{command}",

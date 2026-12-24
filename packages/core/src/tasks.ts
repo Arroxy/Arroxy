@@ -151,6 +151,20 @@ import {
   type ReplaceAnswer,
   type ResultRecord,
 } from "./library.ts";
+import {
+  asksFor,
+  bytesCame,
+  cannotGoOn,
+  goesOn,
+  linkRefused,
+  type LinkState,
+  linkStopped,
+  newLinkRefused,
+  onItsOwn,
+  personAsks,
+  restartedLink,
+  type StartOverWhy,
+} from "./link-state.ts";
 import { offerOfResult } from "./actions.ts";
 import {
   audioContainers,
@@ -293,6 +307,8 @@ import {
   type Probed,
   type Recognized,
   type Segments,
+  type LookedAgain,
+  type OwnEnded,
   type SiteEnded,
   type SiteOffer,
   type Sites,
@@ -646,6 +662,7 @@ interface LightRow {
   readonly started_values: string | null;
   readonly item_site: string | null;
   readonly item_id: string | null;
+  readonly link_state: string | null; // `LinkState` (link-state.ts)
   readonly try_at: number | null; // Try now's stamp
   readonly rework: string | null; // a rework epoch's target
   readonly added: number;
@@ -744,6 +761,7 @@ const lightColumns = Object.keys({
   started_values: 0,
   item_site: 0,
   item_id: 0,
+  link_state: 0,
   try_at: 0,
   rework: 0,
   added: 0,
@@ -1078,6 +1096,8 @@ export interface TaskPatch {
   // own file (ARCHITECTURE.md, Library, "Rework remakes").
   readonly rework?: ReadonlyArray<string>;
   readonly tryAt?: true;
+  // This link in place of the one that stopped working (`takeLink`).
+  readonly newLink?: string;
   readonly want?: TaskWant;
   readonly remove?: true;
   // With `choices`, a question's answer, which marks its round answered.
@@ -2100,6 +2120,20 @@ const refilters = (t: TaskRow) => (key: string) =>
 const probed = (t: TaskRow) => t.offer !== null;
 // The list a task's probe found, once that probe ended.
 const listOffer = (t: TaskRow) => parse<Offer>(t.offer)?.list;
+// Whether the task's link is the person's own, straight to one file: the one
+// kind of download whose link may stop working, take a new one or start over
+// (ARCHITECTURE.md, Failures, "A link that stopped working").
+const ownFile = (t: TaskRow) => {
+  const file = parse<Offer>(t.offer)?.file;
+  return file !== undefined && file.listed !== true;
+};
+const linkStateOf = (t: TaskRow): LinkState => parse<LinkState>(t.link_state) ?? {};
+// Its link is looked up again before its fetch goes on.
+const asksLink = (t: TaskRow) => linkStateOf(t).asks === true;
+// The link it goes on from: its own, or the new one that took its place.
+const linkNow = (t: TaskRow) => linkStateOf(t).link ?? inputUrl(t);
+// The size an offer of one file says it has.
+const fileSize = (o: Offer | undefined) => o?.formats[0]?.size;
 // The task's first probe, while it runs this epoch.
 const firstProbe = (t: TaskRow, step: StepRef) =>
   step.kind === "probe" && step.on === undefined && !probed(t);
@@ -2964,6 +2998,15 @@ export const makeTasks = (
       (own): unknown =>
         own.layer.values?.["duplicates"] ?? addLayerOf(a).values?.["duplicates"] ?? null,
     );
+  // Whether task `t`'s add or its Download said Download again, with nothing
+  // told since of what it repeats.
+  const asksCopy = (t: TaskRow, a: AddRow) =>
+    Effect.gen(function* () {
+      const asked =
+        parse<Covered>(t.covered)?.copies ??
+        (parse<Obj>(a.facts)?.["copies"] as Copies | undefined);
+      return asked !== undefined && (yield* ownDuplicates(t, a)) === asked.duplicates;
+    });
   // Marks task `t`, whose probe has just found `item`, a copy, where its add
   // or its Download said Download again and nothing told yet that it would
   // repeat one, as of a link the site leads elsewhere, and you have that
@@ -2971,11 +3014,7 @@ export const makeTasks = (
   // an entry of a list added beside it.
   const copyOnceKnown = (t: TaskFacts, a: AddRow, item: ItemKey) =>
     Effect.gen(function* () {
-      const asked =
-        parse<Covered>(t.covered)?.copies ??
-        (parse<Obj>(a.facts)?.["copies"] as Copies | undefined);
-      if (asked === undefined || t.input_index === null || t.item_site !== null) return;
-      if ((yield* ownDuplicates(t, a)) !== asked.duplicates) return;
+      if (t.input_index === null || t.item_site !== null || !(yield* asksCopy(t, a))) return;
       const v = (yield* verdictsOf([item], a.key)).verdict(item);
       if (v === undefined) return;
       if (v._tag === "had") {
@@ -4875,6 +4914,10 @@ export const makeTasks = (
               ? [...all.filter((k) => k !== "thumbnail"), "probe"]
               : all,
         };
+      // A file's link that may have stopped working is looked up before its
+      // fetch goes on.
+      if (asksLink(t) && all.includes("fetch"))
+        return { kinds: all.map((k) => (k === "fetch" ? "probe" : k)) };
       const asked = yield* askOf(t, w.a, w.plan).pipe(Effect.orDie);
       return asked === undefined
         ? { kinds: all }
@@ -6781,7 +6824,9 @@ export const makeTasks = (
   // keeps its place in the queue.
   const reprobe = (t: TaskRow, step: StepRef) =>
     Effect.gen(function* () {
-      if (listOffer(t) !== undefined)
+      if (ownFile(t) && (yield* holdsFiles(t.id)))
+        yield* writeLinkState(t, { ...linkStateOf(t), asks: true });
+      else if (listOffer(t) !== undefined)
         yield* sql`UPDATE tasks_tasks SET fetch_data = NULL WHERE id = ${t.id} AND epoch = ${t.epoch}`;
       else
         yield* sql`UPDATE tasks_tasks SET offer = NULL, fetch_data = NULL
@@ -6790,11 +6835,229 @@ export const makeTasks = (
       yield* advanceU(t.id, step);
     });
 
+  const writeLinkState = (t: TaskRow, s: LinkState) =>
+    sql`UPDATE tasks_tasks
+      SET link_state = ${Object.keys(s).length === 0 ? null : JSON.stringify(s)}
+      WHERE id = ${t.id} AND epoch = ${t.epoch}`;
+  // New bytes of a file came: it goes on, or, begun again, has started over,
+  // which is said only now, its old bytes gone.
+  const newBytes = (step: StepRef) =>
+    Effect.gen(function* () {
+      const t = yield* current(step);
+      if (t === undefined || t.link_state === null) return;
+      const s = linkStateOf(t);
+      const next = bytesCame(s);
+      if (Object.keys(next).length === Object.keys(s).length) return;
+      yield* writeLinkState(t, next);
+      if (s.fresh !== undefined) {
+        yield* dismiss(t.id, t.epoch, "started_over", {});
+        yield* notice(t.id, t.epoch, "started_over", { why: s.fresh });
+      }
+      yield* hub.publish({ type: "task", key: t.id });
+    });
+  // A file that can't go on from what is here is asked for a second time a
+  // little later, then starts over; past the limit it fails, keeping both.
+  const notGoingOn = (t: TaskRow, s: LinkState, why: StartOverWhy) =>
+    Effect.gen(function* () {
+      const next = cannotGoOn(s, why, yield* now);
+      if (next !== "too_often") {
+        yield* writeLinkState(t, next);
+        return next;
+      }
+      yield* end(t.id, "failed", {
+        code: "started_over_often",
+        params: { site: t.item_site ?? "", why, count: s.overs ?? 0 },
+      });
+      return undefined;
+    });
+  // Looks a file's link up again: the new one a person gave, else its own; an
+  // added one (`LinkState.for`) against what the waiting download kept.  A
+  // link that stopped working, with nobody asking it again since, holds.
+  const lookLinkUp = (
+    t: TaskFacts,
+    step: StepRef,
+    work: string,
+    w: Work,
+    extra: number,
+    tryAt: Micros | undefined,
+  ) =>
+    Effect.gen(function* () {
+      const s = linkStateOf(t);
+      if (s.for !== undefined) {
+        const u = yield* taskRow(s.for);
+        const at = u === undefined ? undefined : yield* workFolderOf(u.id);
+        const kept = at === undefined ? undefined : yield* workAt(at);
+        const uw = u !== undefined && awaitsLink(u) ? yield* workOf(u) : undefined;
+        const its = parse<FetchData>(u?.fetch_data ?? null)?.downloader;
+        if (kept?._tag !== "mounted" || uw === undefined || its === undefined) {
+          yield* writeLinkState(t, onItsOwn(s));
+          yield* hub.publish({ type: "task", key: t.id });
+          yield* advanceU(t.id);
+          return { _tag: "ended" } as const;
+        }
+        return yield* sites().lookAgain(
+          step,
+          {
+            link: linkNow(t),
+            item: { site: t.item_site ?? "", id: t.item_id ?? "" },
+            downloader: its,
+            picks: uw.remaining,
+            folder: kept.path,
+          },
+          onLinkLookedUp(step, t.link_state),
+          extra,
+          tryAt,
+        );
+      }
+      const by = parse<FetchData>(t.fetch_data)?.downloader;
+      // Nothing is left to go on with, or nobody knows what fetched it: the
+      // link is looked up as any download's is.
+      if (by === undefined || !(yield* holdsFiles(t.id))) {
+        const link = s.tries ?? s.link;
+        yield* sql`UPDATE tasks_tasks SET offer = NULL, fetch_data = NULL,
+          link_state = ${link === undefined ? null : JSON.stringify({ link })}
+          WHERE id = ${t.id} AND epoch = ${t.epoch}`;
+        yield* hub.publish({ type: "task", key: t.id });
+        yield* advanceU(t.id);
+        return { _tag: "ended" } as const;
+      }
+      return yield* sites().lookAgain(
+        step,
+        {
+          link: s.tries ?? linkNow(t),
+          item: { site: t.item_site ?? "", id: t.item_id ?? "" },
+          downloader: by,
+          picks: w.remaining,
+          folder: work,
+        },
+        onLinkLookedUp(step, t.link_state),
+        extra,
+        tryAt,
+      );
+    });
+  // The hold of a file's link: until a person acts, once it stopped working,
+  // or for the wait before its site is asked again.
+  const linkHold = (t: TaskFacts, tryAt: Micros | undefined) =>
+    Effect.gen(function* () {
+      const s = linkStateOf(t);
+      const passed = (since: Micros) => tryAt !== undefined && tryAt > since;
+      const common = { keys: [], startNow: false, tryNow: true } as const;
+      const site = t.item_site ?? "";
+      if (s.stopped !== undefined && s.tries === undefined && !passed(s.stopped)) {
+        const kept = yield* keptBytes(t.id);
+        const size = fileSize(parse<Offer>(t.offer));
+        const page = parse<{ page?: string }>(t.input)?.page;
+        return {
+          code: "link_stopped",
+          params: {
+            site,
+            ...(kept === undefined ? {} : { kept }),
+            ...(size === undefined ? {} : { size }),
+            ...(page === undefined ? {} : { page }),
+            ...(s.refused === undefined ? {} : { refused: s.refused }),
+          },
+          since: s.stopped,
+          ...common,
+        } satisfies Hold;
+      }
+      const { wait } = s;
+      return wait !== undefined && wait.until > (yield* now) && !passed(wait.since)
+        ? ({ code: "backoff", params: { site }, ...wait, ...common } satisfies Hold)
+        : undefined;
+    });
+  // What a task's work folder holds of its files, by their sizes; none when
+  // its drive is away.
+  const keptBytes = (id: string) =>
+    Effect.gen(function* () {
+      const wf = yield* workFolderOf(id);
+      const at = wf === undefined ? undefined : yield* workAt(wf);
+      if (at?._tag !== "mounted") return undefined;
+      let sum = 0;
+      for (const n of (yield* orOffline(files.readdir(at.path), undefined)) ?? [])
+        if (!isNote(n))
+          sum += (yield* orOffline(files.stat(path.join(at.path, n)), undefined))?.size ?? 0;
+      return sum;
+    });
+  // What a second look-up of a file's link said (`Sites.lookAgain`), judged
+  // for the link it asked: a new one that changes nothing leaves the download
+  // as it was, saying why.  A stop is stamped, so a Try now or a new link asked
+  // for before it is never taken for one asked after.  `asked`: the link's
+  // state as it was asked: an answer that a new link overtook says nothing.
+  const onLinkLookedUp = (step: StepRef, asked: string | null) =>
+    landing(step, (e: OwnEnded<LookedAgain>) =>
+      Effect.gen(function* () {
+        const t = yield* current(step);
+        if (t === undefined) return;
+        if (t.link_state !== asked) return yield* advanceU(t.id);
+        if (e._tag === "hold") return yield* readyHeld(t, step, e.hold);
+        const s = linkStateOf(t);
+        if (s.for !== undefined) {
+          if (e._tag === "done" && e.value.continues === "yes")
+            return yield* Effect.asVoid(
+              forkFree(continueInto(t.id, s.for).pipe(failOnDefect(t.id))),
+            );
+          yield* writeLinkState(t, onItsOwn(s));
+        } else if (e._tag === "failed" && s.tries === undefined)
+          return yield* end(t.id, "failed", e.failure);
+        else if (e._tag !== "done") yield* writeLinkState(t, linkStopped(s, yield* stamp));
+        else {
+          const had = parse<Offer>(t.offer);
+          const { offer, fetchData, continues } = e.value;
+          const size = fileSize(offer);
+          const was = fileSize(had);
+          const differs =
+            continues === "another" ||
+            (size !== undefined && was !== undefined && size !== was) ||
+            offer.file?.name !== had?.file?.name;
+          if (continues !== "yes" && s.tries !== undefined && differs)
+            yield* writeLinkState(
+              t,
+              newLinkRefused(
+                s,
+                {
+                  why: "another_file",
+                  ...(size === undefined ? {} : { size }),
+                },
+                yield* stamp,
+              ),
+            );
+          else {
+            const next =
+              continues === "yes" || s.fresh !== undefined
+                ? goesOn(s)
+                : yield* notGoingOn(
+                    t,
+                    s,
+                    continues === "another" ? "file_changed" : "cannot_continue",
+                  );
+            if (next === undefined) return;
+            yield* writeLinkState(t, next);
+            // Going on, it stays the file it was, under its name, its size
+            // learned; begun again, it is the file its link leads to now.
+            if (next.asks !== true)
+              yield* storeProbed(
+                t,
+                { site: t.item_site ?? "", id: t.item_id ?? "" },
+                next.fresh === undefined && had !== undefined
+                  ? was === undefined
+                    ? { ...had, formats: offer.formats, parts: offer.parts }
+                    : had
+                  : offer,
+                fetchData,
+                false,
+              );
+          }
+        }
+        yield* hub.publish({ type: "task", key: t.id });
+        yield* advanceU(t.id);
+      }).pipe(failOnDefect(step.task), Effect.asVoid),
+    );
+
   // A fetch's end: the main output's, or an extra's subtitle tracks or
   // thumbnail.  An extra's failure, or a removal at its site, is the
   // extra's alone: a notice, never the task's failure.
   const onFetchEnd = (step: StepRef) =>
-    landing(step, (e: SiteEnded<ReadonlyArray<Fetched>>) =>
+    landing(step, (e: OwnEnded<ReadonlyArray<Fetched>>) =>
       Effect.gen(function* () {
         const t = yield* current(step);
         if (t === undefined) return;
@@ -6822,6 +7085,18 @@ export const makeTasks = (
           if (isMain) yield* settleEmpty(step);
           return yield* reprobe(t, step);
         }
+        // Only a file's own fetch ends so, which keeps what is there.
+        if (e._tag === "stopped" || e._tag === "start_over") {
+          const s = linkStateOf(t);
+          if (e._tag === "stopped") yield* writeLinkState(t, linkRefused(s, yield* stamp));
+          else if (
+            (yield* notGoingOn(t, s, e.why === "another" ? "file_changed" : "cannot_continue")) ===
+            undefined
+          )
+            return;
+          yield* hub.publish({ type: "task", key: t.id });
+          return yield* advanceU(t.id, step);
+        }
         if (!isMain && (e._tag === "gone" || e._tag === "failed")) {
           yield* extraEnded(
             t,
@@ -6837,6 +7112,7 @@ export const makeTasks = (
           return yield* end(t.id, "failed", { code: "gone", params: { site } });
         }
         if (e._tag === "failed") return yield* end(t.id, "failed", e.failure);
+        yield* newBytes(step);
         for (const f of e.value)
           yield* sql`
             INSERT INTO tasks_files (task, epoch, step, path, parts, format, starts, complete)
@@ -8134,7 +8410,18 @@ export const makeTasks = (
         if (step.on === undefined && listOffer(t) !== undefined && t.fetch_data === null)
           return yield* probeListAgain(t, step, extra, tryAt);
         if (walking) return yield* lists.offer(step, extra, tryAt);
-        if (probed(t)) return { _tag: "ended" } as const;
+        if (probed(t)) {
+          if (!asksLink(t)) return { _tag: "ended" } as const;
+          const hold = yield* linkHold(t, tryAt);
+          if (hold !== undefined) return { _tag: "hold", hold } as const;
+          const w = yield* workOf(t);
+          if (w === undefined) return { _tag: "ended" } as const;
+          const g = yield* folder(t, w, true);
+          if (g._tag !== "go") return g;
+          const r = yield* lookLinkUp(t, step, g.work, w, extra, tryAt);
+          if (r._tag === "started") yield* hub.publish({ type: "task", key: t.id });
+          return r;
+        }
         const c = yield* walkContext(t.id);
         const r = sites().rules.recognize(inputUrl(t));
         const walk =
@@ -8159,7 +8446,7 @@ export const makeTasks = (
         return yield* sites().probe(
           step,
           {
-            link: own ?? inputUrl(t),
+            link: linkStateOf(t).link ?? own ?? inputUrl(t),
             ...(walk === undefined ? {} : { walk }),
             ...(item === undefined ? {} : { item }),
             ...((yield* lists.parentOf(t.id)) === undefined ? {} : { fromList: true }),
@@ -8221,6 +8508,16 @@ export const makeTasks = (
         return { _tag: "ended" } as const;
       }
       const isMain = w.main?.step === step.kind;
+      const file = isMain && step.kind === "fetch" && ownFile(t);
+      const waits = file ? yield* linkHold(t, tryAt) : undefined;
+      if (waits !== undefined) return { _tag: "hold", hold: waits } as const;
+      // Before its first byte, whichever way it was added: the file may be one
+      // a download that waits for a new link holds part of.
+      const continued = file ? yield* continuedBy(t) : undefined;
+      if (continued !== undefined) {
+        yield* forkFree(continueInto(t.id, continued.id).pipe(failOnDefect(t.id)));
+        return { _tag: "ended" } as const;
+      }
 
       // Its work folder, looked at away from the offer (`lookAt`).
       const g = yield* folder(t, w, isMain);
@@ -8265,6 +8562,15 @@ export const makeTasks = (
             ...(step.kind === "fetch" ? {} : { request: step.kind }),
             ...(range === undefined ? {} : { range }),
             ...(roleOf(w.plan, step.kind) === "main" ? {} : { role: "extra" as const }),
+            ...(file
+              ? {
+                  own: {
+                    kept: holdsFiles(t.id).pipe(Effect.orElseSucceed(() => true)),
+                    fresh: linkStateOf(t).fresh !== undefined,
+                    came: locked(t.id)(newBytes(step)).pipe(Effect.orDie),
+                  },
+                }
+              : {}),
           },
         );
         if (r._tag === "started" && isMain) {
@@ -11302,6 +11608,131 @@ export const makeTasks = (
       yield* hub.publish({ type: "task", key: id });
     });
 
+  // "This download takes this link" (ARCHITECTURE.md, Tasks): a file's
+  // download that isn't fetching now looks `link` up next, and goes on from
+  // what it holds, starts over, or stays as it was with the reason
+  // (`onLinkLookedUp`).  A failed one is tried again first, and one its own
+  // want pauses goes; its own link given again is only asked again.
+  const takesLink = (t: TaskFacts) =>
+    !ownFile(t) || t.rework !== null
+      ? Effect.succeed(false)
+      : t.ended === null
+        ? Effect.succeed(!runningStep(stepRef(t, "fetch")) && t.delivered === 0)
+        : t.end_state === "failed"
+          ? holdsFiles(t.id)
+          : Effect.succeed(false);
+  const takeLink = (id: string, link: string, session: Session) =>
+    Effect.gen(function* () {
+      const had = yield* taskRow(id);
+      if (had === undefined) return;
+      if (had.ended !== null && !(yield* restart(id, session, false))) return;
+      const t = yield* taskRow(id);
+      if (t === undefined) return;
+      // The probe it waits with, or runs, asked about another link.
+      const step = stepRef(t, "probe");
+      yield* dispatcher().withdraw(step);
+      if (runningStep(step)) yield* stopStep(step);
+      const same = link === linkNow(t);
+      yield* writeLinkState(t, personAsks(linkStateOf(t), same ? undefined : link));
+      // As Try now: what holds its site's next request is passed once.
+      yield* sql`UPDATE tasks_tasks SET try_at = ${yield* stamp}, revision = revision + 1
+        WHERE id = ${id}`;
+      if (t.want === "paused") yield* writeWant(id, "go", session);
+      yield* hub.publish({ type: "task", key: id });
+      yield* advanceU(id);
+    });
+
+  // Whether a file's download waits for a new link, its own having stopped
+  // working, with none on trial.
+  const awaitsLink = (t: TaskFacts) => {
+    const s = linkStateOf(t);
+    return (
+      t.ended === null &&
+      t.quiet !== 1 &&
+      ownFile(t) &&
+      t.rework === null &&
+      t.delivered === 0 &&
+      s.stopped !== undefined &&
+      s.tries === undefined
+    );
+  };
+  // The download an added link's file may go on with instead of being fetched
+  // anew: the one that waits for a new link (`awaitsLink`) and holds part of a
+  // file of its very name and size, both known.  Any other download of such a
+  // file is let be, and two that wait are told apart by nobody.  None for a
+  // task that began already, a Retry included, was asked for as another copy,
+  // or can't go on from a middle.
+  const continuedBy = (t: TaskFacts) =>
+    Effect.gen(function* () {
+      const offer = parse<Offer>(t.offer);
+      const name = offer?.file?.name;
+      const size = fileSize(offer);
+      const s = linkStateOf(t);
+      if (
+        name === undefined ||
+        size === undefined ||
+        offer?.file?.restarts === true ||
+        t.input_index === null ||
+        t.started !== null ||
+        t.epoch !== 1 ||
+        s.alone === true ||
+        (t.link_state !== null && s.for === undefined) ||
+        !ownFile(t)
+      )
+        return undefined;
+      const a = yield* addRow(t.add_key);
+      if (a === undefined) return undefined;
+      const waiting: Array<TaskFacts> = [];
+      for (const u of yield* readFacts(
+        `${withFacts} WHERE t.id <> ? AND t.ended IS NULL
+          AND json_extract(t.link_state, '$.stopped') IS NOT NULL ORDER BY t.added DESC`,
+        [t.id],
+      )) {
+        const o = parse<Offer>(u.offer);
+        if (o?.file?.name !== name || fileSize(o) !== size || !awaitsLink(u)) continue;
+        if (((yield* keptBytes(u.id)) ?? 0) > 0) waiting.push(u);
+      }
+      const one =
+        waiting.find((u) => sameItem(t, u)) ?? (waiting.length === 1 ? waiting[0] : undefined);
+      return one === undefined ||
+        (yield* asksCopy(t, a)) ||
+        (yield* planOf(t, a, offer)).choices["duplicates"]?.value === "again"
+        ? undefined
+        : one;
+    });
+  const sameItem = (t: TaskFacts, u: TaskFacts) =>
+    t.item_site === u.item_site && t.item_id === u.item_id;
+  // Look-ups whose download another one makes: they leave the queue's figure,
+  // which would count a task removed as done.
+  const gaveWay = new Set<string>();
+  // Task `id` gives way to the waiting download its link continues
+  // (`continuedBy`), which its add names in its place, once its link was asked
+  // whether it goes on from what that one kept: else, or where that one waits
+  // no more, both stay, this one a download of its own.  The very link that
+  // stopped working is that download's to ask again.
+  const continueInto = (id: string, target: string): Effect.Effect<void, unknown> =>
+    lockingAll(
+      [id, target],
+      Effect.gen(function* () {
+        const t = yield* taskRow(id);
+        const a = t === undefined ? undefined : yield* addRow(t.add_key);
+        if (t === undefined || a === undefined) return;
+        const u = yield* continuedBy(t);
+        const s = linkStateOf(t);
+        if (u?.id !== target || (s.for !== target && !sameItem(t, u))) {
+          yield* writeLinkState(t, u === undefined ? onItsOwn(s) : asksFor(s, u.id));
+          yield* hub.publish({ type: "task", key: id });
+          return yield* advanceU(id);
+        }
+        // Recorded before the removal, as a repeat's is (`foldInto`).
+        yield* repeated(t, u);
+        yield* takeLink(target, linkNow(t), { device: a.device, client: a.client } as Session);
+        gaveWay.add(id);
+        yield* removeNow(id);
+        yield* hub.publish({ type: "task", key: target });
+      }),
+    );
+
   // Cancel: the running step stops, the work folder and its partial files go,
   // and the task ends cancelled; files already delivered stay.  A delivery
   // still hashing its files stops; one Library is moving is past Cancel
@@ -11478,11 +11909,22 @@ export const makeTasks = (
         !fresh && fetchValues !== undefined && (yield* holdsFiles(id))
           ? JSON.stringify({ [String(t.epoch + 1)]: { fetch: fetchValues } })
           : null;
+      // A file whose bytes are carried keeps what says how to go on with them
+      // too: its link is looked up again, not as a new download's.
+      const goesOnFrom =
+        !fresh && !again && ownFile(t) && t.fetch_data !== null && (yield* holdsFiles(id)) ? 1 : 0;
+      const linkLeft: LinkState = {
+        ...restartedLink(linkStateOf(t)),
+        ...(goesOnFrom === 1 ? { asks: true as const } : {}),
+      };
       // Only an action's remake waits while another remake of its result
       // hasn't ended.
       yield* sql`
         UPDATE tasks_tasks SET epoch = epoch + 1, ended = NULL, end_state = NULL, started = NULL,
-          failure_code = NULL, failure_params = NULL, offer = NULL, fetch_data = NULL,
+          failure_code = NULL, failure_params = NULL,
+          offer = CASE WHEN ${goesOnFrom} THEN offer END,
+          fetch_data = CASE WHEN ${goesOnFrom} THEN fetch_data END,
+          link_state = ${Object.keys(linkLeft).length === 0 ? null : JSON.stringify(linkLeft)},
           pin = ${pin}, started_values = ${started},
           library_type = ${(yield* typeKept(t, pin)) ? t.library_type : null},
           rework = CASE WHEN ${remakesWhere()} THEN rework END,
@@ -12470,6 +12912,17 @@ export const makeTasks = (
               : "not_settable";
         out.set("tryAt", v);
       }
+      if (p.newLink !== undefined)
+        out.set(
+          "newLink",
+          restarting || !(yield* takesLink(t))
+            ? t.end_state === "done"
+              ? "ended"
+              : "not_settable"
+            : takings([{ _tag: "link", url: p.newLink }])[0]?._tag !== "kept"
+              ? "ignored_input"
+              : "apply",
+        );
       if (p.want !== undefined && restarting) out.set("want", "not_settable");
       else if (p.want !== undefined) {
         // A task still looked up isn't cancelled, as Cancel doesn't apply
@@ -12798,6 +13251,17 @@ export const makeTasks = (
               _tag: "skipped",
               code: "remake_underway",
               ...(remake === undefined ? {} : { about: { _tag: "task", id: remake } }),
+            } as const;
+          }
+          if (all.includes("ignored_input")) {
+            const [k] = takings([{ _tag: "link", url: p.newLink }]);
+            return {
+              _tag: "skipped",
+              code: "ignored_input",
+              params: {
+                reason: k?._tag === "ignored" ? { code: k.code, params: k.params } : {},
+              },
+              path: ["newLink"],
             } as const;
           }
           if (all.includes("rework_refused"))
@@ -13139,6 +13603,11 @@ export const makeTasks = (
           if (p.tryAt === true && next("tryAt") === "apply") {
             if (!dry) yield* tryNow(m.id);
             paths.push(["tryAt"]);
+          }
+          if (p.newLink !== undefined && next("newLink") === "apply") {
+            const [k] = takings([{ _tag: "link", url: p.newLink }]);
+            if (!dry && k?._tag === "kept") yield* takeLink(m.id, k.link.cleaned, session);
+            paths.push(["newLink"]);
           }
           if (p.want !== undefined) {
             const v = next("want");
@@ -14148,6 +14617,14 @@ export const makeTasks = (
     };
   };
 
+  // A new link to the file whose link stopped working, in the call's slot.
+  const newLinkAction = (t: TaskRow) => ({
+    code: "new_link",
+    message: actionMessage("new_link"),
+    call: taskCall(t, { newLink: "" }),
+    slots: [{ at: ["batch", 0, "patch", "newLink"], need: "link" }],
+  });
+
   // What an edit of the folder takes on a task that hasn't ended to start
   // again there, by the folder's editability, which a full folder's hold
   // offers as Pick a folder: nothing while it changes now, as while the
@@ -14589,6 +15066,7 @@ export const makeTasks = (
       ...signInToo(p, t, c),
     ],
     turned_away: (p, t, c) => [...showRoute(), ...signInToo(p, t, c)],
+    link_stopped: (_p, t) => [newLinkAction(t)],
     account_check: (p, _t, c) => [
       signInAction("confirm_at_site", p, c.sources),
       ...c.offers(String(p["site"])),
@@ -14885,6 +15363,7 @@ export const makeTasks = (
     share_not_followed: none,
     no_files: none,
     files_unsupported: none,
+    started_over_often: none, // retry is the task's verb, which begins again
     site_refused: none, // retry is the task's verb, which a lifted site lets through
     pass_failed: none, // retry is the task's verb; use_container: not built
     path_too_long: folderPick,
@@ -15146,6 +15625,7 @@ export const makeTasks = (
         return {
           ...summaryOf(o.link, o.catalog, o.list, t.item_site ?? "", inputUrl(t)),
           ...(o.file === undefined ? {} : { sort: o.file.sort }),
+          ...(o.file?.restarts === true ? { restarts: true as const } : {}),
           ...lengthOf(o.list !== undefined, o.duration, o.live),
         };
       // A list's video no probe has answered yet, as one added paused, or
@@ -16010,7 +16490,9 @@ export const makeTasks = (
         };
       };
       const deliveredDone = mediaOut !== undefined && mediaOut.state !== "pending";
-      const probeDone = probed(t) || deliveredDone;
+      // On a look-up alone, which a Download would continue with.
+      const continues = t.quiet === 1 ? (yield* continuedBy(t))?.id : undefined;
+      const probeDone = (probed(t) && (t.ended !== null || !asksLink(t))) || deliveredDone;
       const mainDone = deliveredDone || w?.mainDone === true || w?.rework !== undefined;
       const passDone = deliveredDone || w?.pass !== undefined;
       const splitDone = deliveredDone || w?.split !== undefined;
@@ -16626,6 +17108,7 @@ export const makeTasks = (
           : { wantStamp: stampOf(t.want_at, t.want_device, t.want_client ?? "core") }),
         input: parse<Obj>(t.input),
         ...(t.input_index === null ? {} : { inputIndex: t.input_index }),
+        ...(continues === undefined ? {} : { continues }),
         add: t.add_key,
         ...(siteOfTask(t) === undefined ? {} : { site: siteOfTask(t) }),
         kind: (yield* kindsMade([t])).get(t.id) ?? kindOf(plan),
@@ -17087,6 +17570,11 @@ export const makeTasks = (
       const oldest = yield* oldestView;
       const there = new Set(rows.map((t) => t.id));
       for (const [id, at] of changes) if (!there.has(id) && at < oldest) changes.delete(id);
+      for (const id of gaveWay)
+        if (!there.has(id)) {
+          dropped.add(id);
+          gaveWay.delete(id);
+        }
       const figure = batch.figure(unended, dropped, waits, yield* now);
       return {
         figure,
@@ -18078,7 +18566,12 @@ export const makeTasks = (
       const wanted = new Set(items.map(keyOf));
       const tasks = new Map<
         string,
-        Array<{ readonly id: string; readonly add: string; readonly shown: boolean }>
+        Array<{
+          readonly id: string;
+          readonly add: string;
+          readonly shown: boolean;
+          readonly stopped: boolean;
+        }>
       >();
       if (items.length > 0)
         for (const t of yield* sql.unsafe<{
@@ -18088,30 +18581,42 @@ export const makeTasks = (
           item_site: string | null;
           item_id: string | null;
           quiet: number;
+          stopped: number | null;
+          link: string | null;
         }>(
-          `SELECT t.id, t.add_key, t.input, t.item_site, t.item_id, ${quietWhere} AS quiet FROM tasks_tasks t
+          `SELECT t.id, t.add_key, t.input, t.item_site, t.item_id, ${quietWhere} AS quiet,
+            json_extract(t.link_state, '$.stopped') AS stopped,
+            json_extract(t.link_state, '$.link') AS link FROM tasks_tasks t
           WHERE t.ended IS NULL
             AND ((t.item_site, t.item_id) IN (
                 SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]')
                 FROM json_each(?))
-              OR t.item_site IS NULL)
+              OR t.item_site IS NULL
+              OR json_extract(t.link_state, '$.link') IS NOT NULL)
           ORDER BY t.added`,
           [JSON.stringify(items.map((i) => [i.site, i.id]))],
         )) {
-          const k = itemOfTaskRow(t);
-          if (k === undefined || !wanted.has(keyOf(k))) continue;
-          const list = tasks.get(keyOf(k)) ?? [];
-          list.push({
-            id: t.id,
-            add: t.add_key,
-            shown: t.quiet !== 1 && !(yield* notItsItemYet(t)),
-          });
-          tasks.set(keyOf(k), list);
+          // A file's download is found by the link that took its own's place
+          // too, which leads to the file now.
+          const now_ = t.link === null ? undefined : sites().rules.recognize(t.link);
+          const keys = new Set(
+            [itemOfTaskRow(t), now_?._tag === "link" ? now_.item : undefined].flatMap((k) =>
+              k === undefined ? [] : [keyOf(k)],
+            ),
+          );
+          for (const k of keys) {
+            if (!wanted.has(k)) continue;
+            const list = tasks.get(k) ?? [];
+            list.push({
+              id: t.id,
+              add: t.add_key,
+              shown: t.quiet !== 1 && !(yield* notItsItemYet(t)),
+              stopped: t.stopped !== null,
+            });
+            tasks.set(k, list);
+          }
         }
-      return (
-        i: ItemKey,
-      ): ReadonlyArray<{ readonly id: string; readonly add: string; readonly shown: boolean }> =>
-        tasks.get(keyOf(i)) ?? [];
+      return (i: ItemKey) => tasks.get(keyOf(i)) ?? [];
     });
 
   /**
@@ -18119,7 +18624,8 @@ export const makeTasks = (
    * `InputPlan.verdict`), and each one's unended task ids, oldest first,
    * asked of them all at once, so a light plan of thousands of links
    * answers it too: `in_downloads`, naming the earliest unended task of the
-   * item that Downloads shows, else `had`, as a page row's `downloaded`
+   * item that Downloads shows (`continues`, where that link of it stopped
+   * working), else `had`, as a page row's `downloaded`
    * counts it (`hadItems`: "as served", Arroxy's shipped duplicates
    * choice). Its cost is one read of unended tasks and one of results,
    * then a judgement of each item, not in Downloads, that the library has
@@ -18129,13 +18635,17 @@ export const makeTasks = (
   const verdictsOf = (items: ReadonlyArray<ItemKey>, except?: string) =>
     Effect.gen(function* () {
       const tasks = yield* unendedOf(items);
-      const shown = (i: ItemKey) => tasks(i).find((t) => t.shown && t.add !== except)?.id;
+      const shown = (i: ItemKey) => tasks(i).find((t) => t.shown && t.add !== except);
       const had = yield* library.hadItems(items.filter((i) => shown(i) === undefined));
       return {
         tasks: (i: ItemKey) => tasks(i).map((t) => t.id),
         verdict: (i: ItemKey) => {
           const task = shown(i);
-          if (task !== undefined) return { _tag: "in_downloads", task } as const;
+          if (task !== undefined)
+            return {
+              _tag: task.stopped ? ("continues" as const) : ("in_downloads" as const),
+              task: task.id,
+            };
           const one = had(i);
           return one === undefined ? undefined : ({ _tag: "had", ...one } as const);
         },
@@ -18230,8 +18740,17 @@ export const makeTasks = (
       const duplicates = layers.find((l) => l.values?.["duplicates"] !== undefined);
       if (duplicates?.values?.["duplicates"] === "again") return undefined;
       const v = yield* verdictOfLink(r, false, itemOfTaskRow(t), t.add_key);
-      return v?._tag === "in_downloads" ? v.task : undefined;
+      return v === undefined || v._tag === "had" || (yield* goesOnWith(t, v)) ? undefined : v.task;
     });
+  // Whether `t` goes on with the download whose very link stopped working,
+  // which `v` names, rather than making its file a second time.
+  const goesOnWith = (
+    t: TaskFacts,
+    v: { readonly _tag: "continues" | "in_downloads"; readonly task: string },
+  ) =>
+    v._tag === "continues"
+      ? Effect.map(continuedBy(t), (u) => u?.id === v.task)
+      : Effect.succeed(false);
   // The task in Downloads that a write would start `t` copying, judged
   // as written (`copiesInDownloads`): `to`, `t` and its add as the write
   // leaves them, its own layers and whether an answer of it decides it;
@@ -18379,7 +18898,12 @@ export const makeTasks = (
       const r = sites().rules.recognize(inputUrl(t));
       if (r._tag !== "link") return undefined;
       const asList = takesItsList(t, (yield* planOf(t, a)).choices, r.names);
-      return yield* verdictOfLink(r, asList, itemOfTaskRow(t));
+      const v = yield* verdictOfLink(r, asList, itemOfTaskRow(t));
+      if (v?._tag === "in_downloads") return v;
+      const u = yield* continuedBy(t);
+      if (u !== undefined) return { _tag: "continues", task: u.id } as const;
+      // The very link that stopped working, of a file that changed since.
+      return v?._tag === "continues" ? ({ _tag: "in_downloads", task: v.task } as const) : v;
     });
 
   // How an add takes each of its inputs (`Taking`), by index, which `plan`
@@ -19933,6 +20457,7 @@ export const makeTasks = (
         const repeats: Array<Repeat> = [];
         // The inputs a task in Downloads already makes, with that task.
         const making = new Map<number, string>();
+        const asksAgain: Array<string> = [];
         // The kept inputs a Download again copies, by index; the links
         // naming both whose item it copies if their task takes the item; and
         // those, without it, whose item a task in Downloads makes, left out
@@ -19986,8 +20511,14 @@ export const makeTasks = (
             const taking = p.choices?.["itemOrList"];
             const asList = taking === "list" ? true : taking === "item" ? false : undefined;
             const repeated = lookUp ? undefined : yield* verdictOfLink(t.link, asList);
+            // The very link of a download it stopped working for asks that
+            // one again.
+            if (p.again !== true && repeated?._tag === "continues") asksAgain.push(repeated.task);
             const task =
-              p.again !== true && repeated?._tag === "in_downloads" ? repeated.task : undefined;
+              p.again !== true &&
+              (repeated?._tag === "in_downloads" || repeated?._tag === "continues")
+                ? repeated.task
+                : undefined;
             if (p.again === true && repeated !== undefined) copies.add(i);
             // Whether a link naming both takes its item is its task's plan's
             // to say, read once the task is made; its verdict as its item is
@@ -20012,6 +20543,16 @@ export const makeTasks = (
         // when every link was skipped, so a typo never hides behind a skip.
         if (p.profile !== undefined && (yield* settings.used(p.profile, pin)) === undefined)
           return { _tag: "no_profile", profile: p.profile } as const;
+        for (const id of asksAgain)
+          yield* forkFree(
+            locked(id)(
+              Effect.flatMap(taskRow(id), (t) =>
+                t !== undefined && linkStateOf(t).stopped !== undefined
+                  ? takeLink(id, linkNow(t), session)
+                  : Effect.void,
+              ),
+            ).pipe(failOnDefect(id)),
+          );
         if (kept.length === 0) return { _tag: "refused", skipped } as const;
         const resolved = yield* profilesFor(
           p.profile,

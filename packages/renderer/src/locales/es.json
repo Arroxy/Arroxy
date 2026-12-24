@@ -262,7 +262,7 @@
     "allowed": "Ya lo permití",
     "newLead": "Dos cosas que tu Arroxy anterior no tenía:",
     "newLeadOne": "Una cosa que tu Arroxy anterior no tenía:",
-    "reportsWhat": "Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste (también la línea de comandos y las aplicaciones de agentes de IA) y los ajustes que cambiaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, inicios de sesión ni el valor de un ajuste. Los informes muestran qué sitios dejaron de funcionar, para que se arreglen antes. No se envía nada hasta que respondas, y puedes responder más tarde en Descargas.",
+    "reportsWhat": "Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste (también la línea de comandos y las aplicaciones de agentes de IA) y las configuraciones que cambiaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, inicios de sesión ni el valor de una configuración. Los informes muestran qué sitios dejaron de funcionar, para que se arreglen antes. No se envía nada hasta que respondas, y puedes responder más tarde en Descargas.",
     "fromEarlier": "De tu Arroxy anterior",
     "reportsWait": "La pregunta sobre los informes de uso espera en Descargas.",
     "inSettings": "Todo lo que elegiste está en Configuración.",
@@ -621,6 +621,9 @@
     "bar": {
       "download": "Descargar",
       "downloadAgain": "Descargar de nuevo",
+      "continue": "Continuar",
+      "continueHint": "La descarga que ya tienes continúa con este enlace",
+      "againHint": "Crea una segunda copia, desde el principio",
       "thisOne": "{word, select, tracks {Esta pista} posts {Esta publicación} items {Este elemento} other {Este video}}",
       "thisOneAgain": "{word, select, tracks {Esta pista} posts {Esta publicación} items {Este elemento} other {Este video}} de nuevo",
       "theList": "{kind, select, playlist {La lista de reproducción} album {El álbum} mix {El Mix} uploads {El canal} liked {Los videos que te gustan} watch_later {La lista «Ver más tarde»} channel {El canal} tab {El canal} search {Los resultados de búsqueda} show {El programa} feed {El feed} gallery {La galería} post {La publicación} other {La lista de reproducción}}",
@@ -648,6 +651,7 @@
       "had": "Ya lo tienes: «Descargar de nuevo» hace otra copia",
       "file": "El archivo se guarda tal cual en {folder}.",
       "fileNoProfile": "El archivo se guarda tal cual en {folder}. El perfil “{profile}” no se usa para este archivo.",
+      "fileRestarts": "Este sitio no permite reanudar una descarga interrumpida, así que una pausa la hace empezar de nuevo.",
       "inDownloads": "Ya está en Descargas: «Descargar de nuevo» agrega otra copia",
       "list": "Descargar: {does}",
       "listFirstOf": "los primeros {kept, number} de {total, number} («Todos ({total, number})» en el menú ▾)",
@@ -657,14 +661,17 @@
       "both": "{word, select, tracks {Esta pista: solo esta} posts {Esta publicación: solo esta} items {Este elemento: solo este} other {Este video: solo este}} · {list}: {does}",
       "unsaid": "Todavía no se sabe si es una lista: {images, select, yes {«Un elemento» descarga uno (el primero de una galería) · «Una galería» descarga} other {«Un video» descarga uno (el primero de una lista) · «Una lista de reproducción» descarga}} {all, select, yes {todas sus entradas} no {hasta las primeras {limit, number}} other {sus primeras entradas}}",
       "unsaidList": "Es una lista: el primer botón descarga uno · el segundo, {does}",
-      "missing": "«Descargar» lo deja en «Te necesitan» hasta que elijas qué hacer con él"
+      "missing": "«Descargar» lo deja en «Te necesitan» hasta que elijas qué hacer con él",
+      "continues": "Continúa desde donde se detuvo. Su carpeta y su nombre no cambian."
     },
+    "continuing": "Continúa desde donde se detuvo",
     "card": {
       "label": "Enlace pegado",
       "inList": "En {kind, select, playlist {la lista de reproducción} album {el álbum} mix {el Mix} uploads {el canal} liked {los videos que te gustan} watch_later {la lista «Ver más tarde»} channel {el canal} tab {el canal} search {los resultados de búsqueda} show {el programa} feed {el feed} gallery {la galería} post {la publicación} other {la lista de reproducción}} {title}{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {pista} posts {publicación} items {elemento} other {video}}} many {# de {word, select, tracks {pistas} posts {publicaciones} items {elementos} other {videos}}} other {# {word, select, tracks {pistas} posts {publicaciones} items {elementos} other {videos}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, ya tienes todos ({had, number})} other {, ya tienes {had, number}}}} many {{all, select, yes {, ya tienes todos ({had, number})} other {, ya tienes {had, number}}}} other {{all, select, yes {, ya tienes todos ({had, number})} other {, ya tienes {had, number}}}}}",
       "inMix": "En {title}{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {pista} posts {publicación} items {elemento} other {video}}} many {# de {word, select, tracks {pistas} posts {publicaciones} items {elementos} other {videos}}} other {# {word, select, tracks {pistas} posts {publicaciones} items {elementos} other {videos}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, ya tienes todos ({had, number})} other {, ya tienes {had, number}}}} many {{all, select, yes {, ya tienes todos ({had, number})} other {, ya tienes {had, number}}}} other {{all, select, yes {, ya tienes todos ({had, number})} other {, ya tienes {had, number}}}}}",
       "useProfile": "Usar {profile}",
-      "useKind": "Descargar {kind} en su lugar"
+      "useKind": "Descargar {kind} en su lugar",
+      "continues": "Continúa tu descarga"
     },
     "copied": {
       "title": "{count, plural, one {# enlace copiado} many {# de enlaces copiados} other {# enlaces copiados}}",
@@ -980,6 +987,22 @@
     "label": "Detalles de la descarga",
     "close": "Cerrar detalles",
     "fromList": "Elemento {place, number} de {list}",
+    "link": {
+      "openPage": "Abrir la página de origen",
+      "orPaste": "O pega un nuevo enlace",
+      "paste": "Pega un nuevo enlace",
+      "continue": "Continuar",
+      "another": "Ese es otro archivo",
+      "sizes": "Pesa {size}; el tuyo, {yours}. No se cambió nada.",
+      "notWorking": "Ese enlace tampoco funciona",
+      "unchanged": "No se cambió nada.",
+      "separately": "Descargarlo por separado",
+      "from": "Origen: {page}"
+    },
+    "startedOver": {
+      "title": "Se empezó de nuevo desde el principio",
+      "why": "{why, select, cannot_continue {Este sitio no permite reanudar la descarga desde donde se interrumpió.} file_changed {El archivo cambió en el sitio.} other {}} No tienes que hacer nada."
+    },
     "tab": {
       "files": "Archivos",
       "choices": "Opciones",

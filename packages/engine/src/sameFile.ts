@@ -25,6 +25,7 @@
 
 import { Data, Effect, Result, Stream } from "effect";
 import { HttpClient, HttpClientRequest, Url } from "effect/http";
+import type { Continues } from "./downloader.ts";
 
 /** What a site says of the file an address serves, as a downloader notes it. */
 export interface Seen {
@@ -47,12 +48,6 @@ export interface Kept<E> {
   readonly size: number;
   readonly read: (from: number, length: number) => Effect.Effect<Uint8Array, E>;
 }
-
-/**
- * `another`: the link serves another file, or another version of it.
- * `cannot`: the site can't start in the middle, or gives nothing to tell by.
- */
-export type Continues = "yes" | "another" | "cannot";
 
 /**
  * The site answered with this status, or with a web page (`page`), instead of
@@ -120,21 +115,34 @@ const MOST = 8;
 interface Served {
   readonly seen: Seen;
   readonly bytes?: Uint8Array; // absent where the site served no range
-  readonly start?: Uint8Array; // the first bytes of a whole answer called a web page
+  readonly start?: Uint8Array; // the file's first bytes, where `starting` or called a web page
   readonly packed?: true;
+  readonly name?: string; // `Content-Disposition`, as it came
+  readonly type?: string;
 }
 
 const REDIRECTED: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
 const HOPS = 10;
 const originOf = (url: string) => /^[^/]*\/\/[^/?#]*/.exec(url)?.[0].toLowerCase();
+// What another host than the format's own may be told: anything else a downloader
+// gave may be a sign-in's.
 const withoutSecrets = (a: Asked) =>
   Object.fromEntries(
-    Object.entries(a.headers).filter(([k]) => !/^(?:cookie|authorization)$/i.test(k)),
+    Object.entries(a.headers).filter(([k]) =>
+      /^(?:accept|accept-language|origin|referer|sec-fetch-\w+|user-agent)$/i.test(k),
+    ),
   );
 
 // The bytes `from` to `to`, both included, and what the site says of the
-// file.  A site that answers with the whole file is hung up on.
-const ask = (a: Asked, from: number, to: number): Effect.Effect<Served, NotServed | NoAnswer> =>
+// file.  A site that answers with the whole file is hung up on.  `starting`:
+// asked for a file's first bytes, which such a site's answer has too, and of
+// which there may be fewer.
+const ask = (
+  a: Asked,
+  from: number,
+  to: number,
+  starting = false,
+): Effect.Effect<Served, NotServed | NoAnswer> =>
   Effect.gen(function* () {
     const http = HttpClient.withScope(a.http);
     // Each hop is a request of its own, so the client gives it the sign-in of
@@ -179,11 +187,20 @@ const ask = (a: Asked, from: number, to: number): Effect.Effect<Served, NotServe
       ...(date === undefined || date === "" ? {} : { date }),
       ...(page ? { page } : {}),
     };
-    const starts = !ranged && page && !packed && status === 200;
-    if (!ranged && !starts) return { seen, ...(packed ? { packed } : {}) };
-    const wanted = ranged
-      ? Math.min(to, (seen.size ?? Infinity) - 1) - from + 1
-      : Math.min(PAGE, seen.size ?? PAGE);
+    const name = headers["content-disposition"];
+    const type = headers["content-type"];
+    const served = {
+      seen,
+      ...(name === undefined ? {} : { name }),
+      ...(type === undefined ? {} : { type }),
+      ...(packed ? { packed } : {}),
+    };
+    const starts = !ranged && !packed && status === 200 && (page || starting);
+    if (!ranged && !starts) return served;
+    const wanted = Math.min(
+      ranged || starting ? to - from + 1 : PAGE,
+      (seen.size ?? Infinity) - (ranged ? from : 0),
+    );
     const chunks: Array<Uint8Array> = [];
     let got = 0;
     yield* res.stream.pipe(
@@ -193,9 +210,12 @@ const ask = (a: Asked, from: number, to: number): Effect.Effect<Served, NotServe
         return got >= wanted;
       }),
       Stream.runDrain,
-      Effect.mapError((e) => new NoAnswer({ reason: String(e), reached: true })),
+      // What it said of the file came before the break.
+      Effect.catch((e) =>
+        starting ? Effect.void : Effect.fail(new NoAnswer({ reason: String(e), reached: true })),
+      ),
     );
-    if (ranged && got < wanted)
+    if (ranged && got < wanted && !starting)
       return yield* new NoAnswer({ reason: `${got} bytes of ${wanted}`, reached: true });
     const bytes = new Uint8Array(got);
     let at = 0;
@@ -203,12 +223,40 @@ const ask = (a: Asked, from: number, to: number): Effect.Effect<Served, NotServe
       bytes.set(c, at);
       at += c.length;
     }
-    return { seen, [ranged ? "bytes" : "start"]: bytes.subarray(0, wanted) };
+    const read = bytes.subarray(0, wanted);
+    return {
+      ...served,
+      ...(ranged ? { bytes: read } : {}),
+      ...(starts || starting ? { start: read } : {}),
+    };
   }).pipe(Effect.scoped);
 
 /** What the site says of the file now, by one byte of it. */
 export const see = (a: Asked): Effect.Effect<Seen, NotServed | NoAnswer> =>
   Effect.map(ask(a, 0, 0), (s) => s.seen);
+
+/** What a site's one small answer says of the file a link leads to. */
+export interface Looked {
+  readonly size?: number;
+  readonly name?: string; // its `Content-Disposition` header
+  readonly type?: string;
+  readonly start: Uint8Array; // its first bytes, `START` of them at most
+  readonly restarts?: true; // it can't start in the middle, or gives nothing to tell by
+}
+// Enough to know a file by its first bytes (`files.ts`, `endingOfBytes`).
+const START = 4096;
+/** Looks at a file before its download, by its first few bytes. */
+export const look = (a: Asked): Effect.Effect<Looked, NotServed | NoAnswer> =>
+  Effect.map(ask(a, 0, START - 1, true), ({ seen, bytes, name, type, start }) => ({
+    start: start ?? new Uint8Array(),
+    ...(seen.size === undefined ? {} : { size: seen.size }),
+    ...(name === undefined ? {} : { name }),
+    ...(type === undefined ? {} : { type }),
+    ...(bytes !== undefined &&
+    (seen.size !== undefined || seen.tag !== undefined || seen.date !== undefined)
+      ? {}
+      : { restarts: true as const }),
+  }));
 
 const differ = <A>(a: A | undefined, b: A | undefined) =>
   a !== undefined && b !== undefined && a !== b;

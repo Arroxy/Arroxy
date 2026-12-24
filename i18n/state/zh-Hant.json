@@ -1144,8 +1144,9 @@
         "usage reports": "使用情況報告"
       },
       "review": "ok",
-      "back": "Allow anonymous usage reports to be sent? Arroxy sends its version, the installation method and time, your system and language, how often downloads succeeded on each site and whether you were logged into that site at the time, and the results of preparing its tools. It sends only the names of the fe",
-      "notes": "Use 「工具準備得如何」 for a more natural description of how tool setup went."
+      "back": "Allow sending anonymous usage reports? Arroxy sends its version, the installation method and time, your system and language, the frequency of successful downloads on each website and whether you were signed in to that website at the time, and how the preparation of its tools went. For features you u",
+      "notes": "Use 「準備工具的情況」 for smoother wording and a full-width slash in 「國家／地區」.",
+      "polished": true
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -1178,8 +1179,9 @@
         "usage reports": "使用情況報告"
       },
       "review": "ok",
-      "back": "Anonymous usage reports are on. Arroxy sends its version, the installation method and time, your system and language, how often downloads succeeded on each site and whether you were logged into that site at the time, and the results of preparing its tools. It sends only the names of the features you",
-      "notes": "Use 「工具準備得如何」 for a more natural description of how tool setup went."
+      "back": "Anonymous usage reports are enabled. Arroxy sends its version, the installation method and time, your system and language, the frequency of successful downloads on each website and whether you were signed in to that website at the time, and how the preparation of its tools went. For features you use",
+      "notes": "Use 「準備工具的情況」 for smoother wording and a full-width slash in 「國家／地區」.",
+      "polished": true
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -8894,8 +8896,9 @@
         "command line": "命令列"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, the installation method and time, your system and language, how often downloads succeeded on each site and whether you were logged into that site at the time, and the results of preparing its tools. It sends only the names of the features you used, including the command lin",
-      "notes": "Use 「工具準備得如何」 for a more natural description of how tool setup went."
+      "back": "Arroxy sends its version, the installation method and time, your system and language, the frequency of successful downloads on each website and whether you were signed in to that website at the time, and how the preparation of its tools went. For features you used (including the command line and AI ",
+      "notes": "Use 「準備工具的情況」 for smoother wording and a full-width slash in 「國家／地區」.",
+      "polished": true
     },
     "setting.usage_reportsUnanswered": {
       "hash": "81f2195fa9f33fb7",
@@ -8910,8 +8913,9 @@
         "command line": "命令列"
       },
       "review": "ok",
-      "back": "There is no answer yet, so nothing will be sent. Arroxy sends its version, the installation method and time, your system and language, how often downloads succeeded on each site and whether you were logged into that site at the time, and the results of preparing its tools. It sends only the names of",
-      "notes": "Use 「工具準備得如何」 for a more natural description of how tool setup went."
+      "back": "No answer yet, so nothing will be sent. Arroxy sends its version, the installation method and time, your system and language, the frequency of successful downloads on each website and whether you were signed in to that website at the time, and how the preparation of its tools went. For features you ",
+      "notes": "Use 「準備工具的情況」 for smoother wording and a full-width slash in 「國家／地區」.",
+      "polished": true
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -11753,16 +11757,14 @@
       "back": "{turn} {engine} stated: “{said}”"
     },
     "cli.follow.verdict": {
-      "hash": "29343c7889fbd8f6",
-      "meaning": "277be2294048c8f9",
+      "hash": "dca8cf37bbea21e5",
+      "meaning": "37cf14a74bf11b23",
       "terms": {
         "download": "下載",
         "Downloads": "下載"
       },
       "review": "ok",
-      "back": "Had: you already have this video. Other: it’s already in Downloads; see {command} for details.",
-      "notes": "Use 「可用 {command} 查看」 so the command reads naturally as something to run.",
-      "polished": true
+      "back": "{verdict, select, had {You already have this video} continues {Will resume the unfinished download of the same file, see {command}} other {Already in “Downloads”, see {command}}}"
     },
     "notice.language_offer": {
       "hash": "020aeb13bf21492c",
@@ -13475,8 +13477,9 @@
         "usage reports": "使用情況報告"
       },
       "review": "ok",
-      "back": "Usage reports now include more information. Still allow them to be sent? Arroxy sends its version, the installation method and time, your system and language, how often downloads succeeded on each site and whether you were logged into that site at the time, and the results of preparing its tools. It",
-      "notes": "Use 「工具準備得如何」 for a more natural description of how tool setup went."
+      "back": "Usage reports now include more information. Still allow them to be sent? Arroxy sends its version, the installation method and time, your system and language, the frequency of successful downloads on each website and whether you were signed in to that website at the time, and how the preparation of ",
+      "notes": "Use 「準備工具的情況」 for smoother wording and a full-width slash in 「國家／地區」.",
+      "polished": true
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -14188,6 +14191,15 @@
       "review": "ok",
       "back": "saved as it is: the current profile {profile} is not used for files"
     },
+    "cli.follow.restarts": {
+      "hash": "6a993b34f4972852",
+      "meaning": "f093167e4e893079",
+      "terms": {
+        "download": "下載"
+      },
+      "review": "ok",
+      "back": "this website can't continue a download from where it was interrupted, so after a pause it starts from the beginning"
+    },
     "failure.folder_not_shared": {
       "hash": "b71613752411cf46",
       "meaning": "232944766bc4b2c9",
@@ -14263,8 +14275,8 @@
         "download": "下載"
       },
       "review": "ok",
-      "back": "{site} did not provide this download.",
-      "notes": "Use «未提供此內容的下載» so «此下載» reads more naturally in this error."
+      "back": "{site} did not provide a download for this content",
+      "polished": true
     },
     "failure.gone_or_closed": {
       "hash": "9fd58edc790d6095",
@@ -14399,6 +14411,48 @@
       "back": "These rows are for viewing only. To change the downloads in them, use the actions provided on each row",
       "polished": true
     },
+    "hold_help.link_stopped.kept": {
+      "hash": "e6b5d4ed42045895",
+      "meaning": "462836d818551e6e",
+      "terms": {
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "The {kept} already downloaded will be kept. After you get a new link to the same file, Arroxy will pick up where it stopped."
+    },
+    "hold_help.link_stopped.some": {
+      "hash": "6816fdd5e8c943e5",
+      "meaning": "a20b0b1b541f7277",
+      "terms": {
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "The part already downloaded will be kept. After you get a new link to the same file, Arroxy will pick up where it stopped."
+    },
+    "failure_help.started_over_often": {
+      "hash": "bd7e5e75aa611aed",
+      "meaning": "a59ac1ffd351e1c8",
+      "terms": {
+        "retry": "重試"
+      },
+      "review": "ok",
+      "back": "{count, plural, other {Arroxy has started again from scratch # times. Clicking “Retry” will start from scratch again.}}"
+    },
+    "status.checkingLink": {
+      "hash": "e248eb06295fdb35",
+      "meaning": "03b696d02610306a",
+      "terms": {
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "Checking the link"
+    },
+    "status.kept": {
+      "hash": "9cc89ca6f889ba35",
+      "meaning": "00a175bf5024c0ab",
+      "review": "ok",
+      "back": "{sized, select, yes {{done} retained, {size} in total} other {{done} retained}}"
+    },
     "action.delete_for_good": {
       "hash": "562586cff38a47c5",
       "meaning": "d832e4580b327ac9",
@@ -14428,6 +14482,66 @@
       "review": "ok",
       "back": "Permanently delete {count, plural, =1 {this file} other {these # files}}? The deletion cannot be undone."
     },
+    "cli.tree.newLinkNeeds": {
+      "hash": "8efc090015e2166d",
+      "meaning": "80b27582995320d3",
+      "terms": {
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "“{label}” requires you to supply a new link: {command}"
+    },
+    "cli.follow.linkStopped": {
+      "hash": "47c431917eab9259",
+      "meaning": "b206f6e48f86af5d",
+      "review": "ok",
+      "back": "{known, select, yes {{why} ({kept} retained)} other {{why}}}"
+    },
+    "cli.follow.getNewLink": {
+      "hash": "a33d7347873ad094",
+      "meaning": "c28054581f74d1a7",
+      "terms": {
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "Get a new link, then run: {command}"
+    },
+    "cli.follow.continuesTask": {
+      "hash": "5b88225608033dba",
+      "meaning": "516ab1ac3504c390",
+      "terms": {
+        "task": "工作"
+      },
+      "review": "ok",
+      "back": "{sized, select, yes {Resumes task {id}: same file, {done} retained, {size} in total} other {{known, select, yes {Resumes task {id}: same file, {done} retained} other {Resumes task {id}: same file}}}}"
+    },
+    "cli.follow.anotherFile": {
+      "hash": "e1d2e67c097463e4",
+      "meaning": "3208b02854f96ba8",
+      "terms": {
+        "task": "工作"
+      },
+      "review": "ok",
+      "back": "{sized, select, yes {This is a different file: its size is {size}, and the file in task {id} is {yours}. No changes were made.} other {This is a different file. No changes were made.}}"
+    },
+    "cli.follow.separately": {
+      "hash": "6e8bebb30b6c3b91",
+      "meaning": "918a99fb586ba7b6",
+      "terms": {
+        "download": "下載"
+      },
+      "review": "ok",
+      "back": "Download separately: {command}"
+    },
+    "cli.follow.linkNotWorking": {
+      "hash": "a686ef5e3470eb14",
+      "meaning": "ea6a3c937b7f7701",
+      "terms": {
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "This link cannot be used either. No changes were made."
+    },
     "failure.preview_only": {
       "hash": "f4ed71ccf321c32b",
       "meaning": "2749ea84f9c849cc",
@@ -14448,8 +14562,52 @@
       "hash": "ed02bfdaa8052841",
       "meaning": "a417c9c0a3ce380f",
       "review": "ok",
-      "back": "{identity, select, signed_in {While signed in, {site} provided {engine} with only a preview clip.} other {While not signed in, {site} provided {engine} with only a preview clip.}}",
-      "notes": "Use 「已登入：」 and 「未登入：」 as compact status labels."
+      "back": "{identity, select, signed_in {Signed in: {site} gave {engine} only a preview clip.} other {Not signed in: {site} gave {engine} only a preview clip.}}",
+      "polished": true
+    },
+    "notice.started_over": {
+      "hash": "6a2395b431f00e90",
+      "meaning": "6ff68bb2aa571a61",
+      "review": "ok",
+      "back": "{why, select, cannot_continue {Started again from the beginning: this website doesn't support resuming file transfers} file_changed {Started again from the beginning: the file on the website has changed} other {Started again from the beginning}}",
+      "notes": "Shorten “已從頭重新開始” to “已從頭開始” for a more concise status message.",
+      "polished": true
+    },
+    "hold.link_stopped": {
+      "hash": "52869feb8e1a9bad",
+      "meaning": "0a2c4523096aaf70",
+      "terms": {
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "This link no longer works"
+    },
+    "trouble.link_stopped": {
+      "hash": "6e6f14c5d0d3c2b1",
+      "meaning": "88618eb376627385",
+      "terms": {
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "{count, plural, other {# links no longer work}}"
+    },
+    "failure.started_over_often": {
+      "hash": "0bb37b2106d0cd67",
+      "meaning": "5e5bac79bfadb3e0",
+      "terms": {
+        "download": "下載"
+      },
+      "review": "ok",
+      "back": "{why, select, cannot_continue {The download was interrupted and {site} doesn't support resuming file transfers} file_changed {The file on {site} keeps changing} other {The download was interrupted too many times}}"
+    },
+    "action.new_link": {
+      "hash": "6982eaec77576d10",
+      "meaning": "91bda14fbf8572d9",
+      "terms": {
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "New link…"
     },
     "failure.tool_refused": {
       "hash": "de6af9c8441d846c",
@@ -15849,8 +16007,9 @@
         "Downloads": "下載"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, the installation method and time, your system and language, how often downloads succeeded on each site and whether you were logged into that site at the time, and the results of preparing its tools. It sends only the names of the features you used, including the command lin",
-      "notes": "Use 「工具準備得如何」 for a more natural description of how tool setup went."
+      "back": "Arroxy sends its version, the installation method and time, your system and language, the frequency of successful downloads on each website and whether you were signed in to that website at the time, and how the preparation of its tools went. For features you used (including the command line and AI ",
+      "notes": "Use 「準備工具的情況」 for smoother wording and a full-width slash in 「國家／地區」.",
+      "polished": true
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",
@@ -29526,8 +29685,9 @@
         "update": "更新"
       },
       "review": "ok",
-      "back": "Connect to Arroxy by running {command} and following its output. If this command cannot be found, please try {fallback} instead. If neither works, tell me to install or update Arroxy from {site}, open it once, and then restart you.",
-      "notes": "Add 我需要 after 請告訴我 to make the speaker’s role explicit in the final sentence."
+      "back": "Connect to Arroxy: run {command} and follow its output. If that command cannot be found, try {fallback} instead. If both fail, tell me that I need to install or update Arroxy from {site}, open it once, and then restart you.",
+      "notes": "Use 「請告訴我該」 to make the last instruction flow more naturally.",
+      "polished": true
     },
     "agents.copyFixedLine": {
       "hash": "2f76fb1008cfa48a",
@@ -29788,6 +29948,15 @@
       "review": "ok",
       "back": "Unfinished files left behind by failed downloads will be deleted; finished files will stay where they were."
     },
+    "add.does.fileRestarts": {
+      "hash": "b8eb60d21e3ec213",
+      "meaning": "3fb5411e1bda9abc",
+      "terms": {
+        "download": "下載"
+      },
+      "review": "ok",
+      "back": "This website can't continue a download from where it was interrupted, so after a pause it starts from the beginning."
+    },
     "confirm.never": {
       "hash": "6d1ac9bb57b3d53f",
       "meaning": "202228ee6064df0f",
@@ -29892,6 +30061,143 @@
       "meaning": "ac9bc37e792587e6",
       "review": "ok",
       "back": "Restore all prompts"
+    },
+    "add.bar.continue": {
+      "hash": "36c76aff9ee26260",
+      "meaning": "167e575361c5e16b",
+      "review": "ok",
+      "back": "Continue"
+    },
+    "add.bar.continueHint": {
+      "hash": "5d80ef53b4998d4b",
+      "meaning": "a653e4acf6351160",
+      "terms": {
+        "download": "下載",
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "Use this link to resume your existing download",
+      "notes": "Use 「使用這個連結繼續目前的下載」 for a more natural hint.",
+      "polished": true
+    },
+    "add.bar.againHint": {
+      "hash": "4410bd26d12a4757",
+      "meaning": "6be543fb4b6f33c2",
+      "review": "ok",
+      "back": "Downloads from the start and then makes another copy.",
+      "notes": "Use «從頭下載一份副本» for a more direct hint.",
+      "polished": true
+    },
+    "add.does.continues": {
+      "hash": "c6c0195f996a7c52",
+      "meaning": "5f4d6042b6d8806e",
+      "terms": {
+        "folder": "資料夾"
+      },
+      "review": "ok",
+      "back": "The download will pick up where it was interrupted, with the same folder and name."
+    },
+    "add.continuing": {
+      "hash": "6cf6f6df2db84deb",
+      "meaning": "f459a6fba2ae722f",
+      "review": "ok",
+      "back": "Resume downloading from where it was interrupted"
+    },
+    "add.card.continues": {
+      "hash": "82027fafbc396861",
+      "meaning": "1cff42cc87e67ba1",
+      "terms": {
+        "download": "下載"
+      },
+      "review": "ok",
+      "back": "Will carry on with your existing download.",
+      "polished": true
+    },
+    "details.link.openPage": {
+      "hash": "fc6b4f04aede650b",
+      "meaning": "feccdb1a87f48489",
+      "review": "ok",
+      "back": "Open the link’s source webpage"
+    },
+    "details.link.orPaste": {
+      "hash": "3b24c09aca26de23",
+      "meaning": "08196d071e2c3bb7",
+      "terms": {
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "Or paste a new link"
+    },
+    "details.link.paste": {
+      "hash": "f672ea186399bd63",
+      "meaning": "3e73a819c489d984",
+      "terms": {
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "Paste a new link"
+    },
+    "details.link.continue": {
+      "hash": "f7477d9ab4fde6e8",
+      "meaning": "167e575361c5e16b",
+      "review": "ok",
+      "back": "Continue"
+    },
+    "details.link.another": {
+      "hash": "11002a284a4ffb54",
+      "meaning": "6a2cf10e90ec771c",
+      "review": "ok",
+      "back": "This is a different file"
+    },
+    "details.link.sizes": {
+      "hash": "80c2dcff61adaa1e",
+      "meaning": "49e492cea15f5c1d",
+      "review": "ok",
+      "back": "Its size is {size}, and your file is {yours}. No changes were made."
+    },
+    "details.link.notWorking": {
+      "hash": "654a8c455db8053a",
+      "meaning": "fcb853d24d7c1e42",
+      "terms": {
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "This link cannot be used either"
+    },
+    "details.link.unchanged": {
+      "hash": "ff06b627352ce024",
+      "meaning": "80622f368a0221df",
+      "review": "ok",
+      "back": "No changes were made."
+    },
+    "details.link.separately": {
+      "hash": "673e9481eb921d02",
+      "meaning": "2e35c28e7c802c15",
+      "terms": {
+        "download": "下載"
+      },
+      "review": "ok",
+      "back": "Download separately"
+    },
+    "details.link.from": {
+      "hash": "08ee7c18d00304d1",
+      "meaning": "69c3f88e5fa815b3",
+      "review": "ok",
+      "back": "From {page}"
+    },
+    "details.startedOver.title": {
+      "hash": "12407457793bdf93",
+      "meaning": "8a090a9d0227ee67",
+      "review": "ok",
+      "back": "Already started again from scratch",
+      "notes": "Use 「已從頭開始」 to avoid repeating the idea of starting over.",
+      "polished": true
+    },
+    "details.startedOver.why": {
+      "hash": "1ec655f8e4e2da57",
+      "meaning": "f2c0556ecf39bc5f",
+      "review": "ok",
+      "back": "{why, select, cannot_continue {This website doesn't support resuming file transfers.} file_changed {The file on the website has changed.} other {}} You don't need to take any action."
     },
     "queue.filter.finished": {
       "hash": "fafae9ad6aa62dd7",

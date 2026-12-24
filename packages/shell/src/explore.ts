@@ -53,6 +53,7 @@ import {
   cookiesToTake,
   type LinkEntry,
   linkMenu,
+  linkOn,
   listedCookies,
   loadProblem,
   pageDownload,
@@ -456,9 +457,9 @@ export const explore = (opts: {
   // The sign-in just made reaches the core before the add.
   const addAfterPush = (call: unknown) =>
     void within(5_000, pushes.now()).then(() => opts.add(call));
-  ses.on("will-download", (e, item) => {
+  ses.on("will-download", (e, item, from) => {
     const url = item.getURL();
-    const d = pageDownload(url, savingAs.delete(url));
+    const d = pageDownload(url, savingAs.delete(url), from?.getURL() ?? "");
     if (d._tag === "save") return;
     e.preventDefault();
     addAfterPush(d.call);
@@ -508,7 +509,7 @@ export const explore = (opts: {
         ? undefined
         : await within(
             1_500,
-            c.call("plan", { of: { _tag: "links", inputs: [{ _tag: "link", url }] } }),
+            c.call("plan", { of: { _tag: "links", inputs: [linkOn(url, wc.getURL())] } }),
           );
     const planned = answer === undefined ? undefined : read(PlanAnswer, answer).planned[0];
     const itemOf = (e: LinkEntry): MenuItemConstructorOptions => {

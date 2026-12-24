@@ -36,7 +36,7 @@
     "worksWith": "适用于",
     "copyPrompt": "复制提示词",
     "fixedLineHint": "也可以把这行文字交给智能体，它在每台电脑上都一样：智能体会据此向 Arroxy 获取提示词。",
-    "fixedLine": "连接到 Arroxy：运行 {command}，并按照它输出的内容操作。如果找不到该命令，请尝试 {fallback}。如果两者都不行，请告诉我从 {site} 安装或更新 Arroxy、打开一次，然后重启你。",
+    "fixedLine": "连接到 Arroxy：运行 {command}，并按照它输出的内容操作。如果找不到该命令，请尝试 {fallback}。如果两者都不行，请告诉我，我需要从 {site} 安装或更新 Arroxy、打开一次，然后重启你。",
     "copyFixedLine": "复制供编程智能体使用的这行文字",
     "showPrompt": "显示提示词",
     "hidePrompt": "隐藏提示词",
@@ -621,6 +621,9 @@
     "bar": {
       "download": "下载",
       "downloadAgain": "重新下载",
+      "continue": "继续",
+      "continueHint": "用此链接继续你已有的下载",
+      "againHint": "从头下载，另存一份副本",
       "thisOne": "此{word, select, tracks {曲目} posts {帖子} items {项目} other {视频}}",
       "thisOneAgain": "重新下载此{word, select, tracks {曲目} posts {帖子} items {项目} other {视频}}",
       "theList": "{kind, select, playlist {整个播放列表} album {整个专辑} mix {整个合辑} uploads {整个频道} liked {所有赞过的视频} watch_later {整个稍后观看} channel {整个频道} tab {整个频道} search {所有搜索结果} show {整个节目} feed {整个动态} gallery {整个图集} post {整个帖子} other {整个播放列表}}",
@@ -648,6 +651,7 @@
       "had": "你已经有了：“重新下载”会再创建一份副本",
       "file": "文件将按原样保存到 {folder}。",
       "fileNoProfile": "文件将按原样保存到 {folder}。此文件不使用预设“{profile}”。",
+      "fileRestarts": "此网站无法从中断处继续下载，因此暂停后会从头开始。",
       "inDownloads": "已在“下载”中：“重新下载”会再添加一份副本",
       "list": "下载：{does}",
       "listFirstOf": "前 {kept, number} 个，共 {total, number} 个（点按 ▾ 可选全部 {total, number} 个）",
@@ -657,14 +661,17 @@
       "both": "此{word, select, tracks {曲目} posts {帖子} items {项目} other {视频}}：仅此一个 · {list}：{does}",
       "unsaid": "尚不确定是否为列表：{images, select, yes {“一个项目”下载一个（图集的第一个）· “图集”下载} other {“一个视频”下载一个（列表的第一个）· “播放列表”下载}}{all, select, yes {全部} no {从开头起最多 {limit, number} 个} other {从开头起的条目（数量未定）}}",
       "unsaidList": "这是一个列表：第一个按钮下载一个 · 第二个下载{does}",
-      "missing": "“下载”会将其留在“需要你处理”中，由你决定如何处理"
+      "missing": "“下载”会将其留在“需要你处理”中，由你决定如何处理",
+      "continues": "下载会从中断处继续，文件夹和名称保持不变。"
     },
+    "continuing": "从中断处继续下载",
     "card": {
       "label": "粘贴的链接",
       "inList": "所在{kind, select, playlist {播放列表} album {专辑} mix {合辑} uploads {频道} liked {赞过的视频} watch_later {稍后观看} channel {频道} tab {频道} search {搜索结果} show {节目} feed {动态} gallery {图集} post {帖子} other {播放列表}}：{title}{hasTotal, select, yes { · {total, plural, other {# {word, select, tracks {首曲目} posts {篇帖子} items {个项目} other {个视频}}}}} other {}}{had, plural, =0 {} other {{all, select, yes {，你已全部拥有（{had, number} 个）} other {，你已有 {had, number} 个}}}}",
       "inMix": "位于“{title}”{hasTotal, select, yes { · {total, plural, other {# {word, select, tracks {首曲目} posts {篇帖子} items {个项目} other {个视频}}}}} other {}}{had, plural, =0 {} other {{all, select, yes {，你已全部拥有（{had, number} 个）} other {，你已有 {had, number} 个}}}}",
       "useProfile": "使用 {profile}",
-      "useKind": "改为下载{kind}"
+      "useKind": "改为下载{kind}",
+      "continues": "继续你的下载"
     },
     "copied": {
       "title": "{count, plural, other {# 个已复制的链接}}",
@@ -980,6 +987,22 @@
     "label": "下载详情",
     "close": "关闭详情",
     "fromList": "{list} 的第 {place, number} 个项目",
+    "link": {
+      "openPage": "打开链接的来源网页",
+      "orPaste": "或粘贴新链接",
+      "paste": "粘贴新链接",
+      "continue": "继续",
+      "another": "这是另一个文件",
+      "sizes": "它的大小为 {size}，你的文件大小为 {yours}。未做任何更改。",
+      "notWorking": "这个链接也无法使用",
+      "unchanged": "未做任何更改。",
+      "separately": "单独下载",
+      "from": "来自 {page}"
+    },
+    "startedOver": {
+      "title": "已从头重新开始",
+      "why": "{why, select, cannot_continue {此网站不支持从中断处继续下载文件。} file_changed {网站上的文件已更改。} other {}}无需操作。"
+    },
     "tab": {
       "files": "文件",
       "choices": "选项",

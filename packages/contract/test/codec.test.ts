@@ -201,6 +201,9 @@ const byName: { readonly [name: string]: (r: Rng) => Json } = {
   leftOut: (r) => int(r, 0, 1000),
   milestone: (r) => int(r, 10, 1000),
   need: (r) => int(r, 0, 1e12),
+  kept: (r) => int(r, 0, 1e12),
+  size: (r) => int(r, 0, 1e12),
+  page: str,
   duration: (r) => int(r, 1, 1e8),
   of: (r) => jsonObject(r),
   offered: (r) => some(r, 3, str),
@@ -379,6 +382,12 @@ const byCode: { readonly [codeParam: string]: (r: Rng) => Json } = {
   "download_list.kind": (r) => one(r, ["playlist", "album", "channel", "mix", "feed"]),
   "download_list_paused.kind": (r) => one(r, ["playlist", "album", "channel", "mix", "feed"]),
   "choose_list.kind": (r) => one(r, ["playlist", "album", "channel", "mix", "feed"]),
+  "link_stopped.refused": (r) => ({
+    why: one(r, ["another_file", "not_working"]),
+    ...(r() < 0.5 ? {} : { size: int(r, 0, 1e12) }),
+  }),
+  "started_over.why": (r) => one(r, ["cannot_continue", "file_changed"]),
+  "started_over_often.why": (r) => one(r, ["cannot_continue", "file_changed"]),
   "extra_not_made.reason": (r) => {
     const { cause: _, ...reason } = reasonOf(r, [holds, failures, extraEnds]);
     return reason as Json;

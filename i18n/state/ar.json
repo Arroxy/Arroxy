@@ -8582,8 +8582,9 @@
         "image": "صورة"
       },
       "review": "ok",
-      "back": "# video(s)/track(s)/post(s)/item(s) were not downloaded because there is no media/video/audio/picture/image/document/file/subtitles/audio part (same sense in zero, one, two, few, many and other)",
-      "notes": "In the many branch (11 to 99) the counted noun takes the accusative: «منشورًا» and «عنصرًا» instead of «منشور» and «عنصر»."
+      "back": "{count} videos, tracks, posts or items were not downloaded because they lacked a media, video, audio, picture, image, document, file, subtitle or audio component, as selected, or lacked the specified kind of component.",
+      "notes": "Use the dual form for the counted nouns in the two branch.",
+      "polished": true
     },
     "cli.follow.taskNotice": {
       "hash": "46e18ecbe7207e0a",
@@ -9442,14 +9443,15 @@
       "back": "{verb} won't cover any downloads now."
     },
     "cli.follow.verdict": {
-      "hash": "29343c7889fbd8f6",
-      "meaning": "277be2294048c8f9",
+      "hash": "dca8cf37bbea21e5",
+      "meaning": "37cf14a74bf11b23",
       "terms": {
         "download": "تنزيل",
         "Downloads": "التنزيلات"
       },
       "review": "ok",
-      "back": "You have it already; otherwise, already in Downloads, to show it: {command}."
+      "back": "{verdict, select, had {You already have it} continues {Continues an unfinished download of the same file, for details: {command}} other {Already in Downloads, for details: {command}}}",
+      "polished": true
     },
     "notice.language_offer": {
       "hash": "020aeb13bf21492c",
@@ -11154,8 +11156,9 @@
         "usage reports": "تقارير الاستخدام"
       },
       "review": "ok",
-      "back": "Usage reports now include more information. Do you want to continue allowing them? Arroxy sends its version, how it was installed and when, your system and language, information about how often downloads succeeded on each site and whether you had signed in there, and how setting up Arroxy's tools we",
-      "notes": "Use «مواصلة السماح بها؟» for a shorter, ungendered question."
+      "back": "Usage reports now contain more information. Keep allowing them? Arroxy sends its version, how and when it was installed, your system and language, how often downloads succeeded on each site and whether you signed in to it, and how setting up its tools went. It sends only the names of features you us",
+      "notes": "Phrase the follow-up consent question more naturally.",
+      "polished": true
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -11869,6 +11872,15 @@
       "review": "ok",
       "back": "is saved as it is: your profile {profile} is not used with this file"
     },
+    "cli.follow.restarts": {
+      "hash": "6a993b34f4972852",
+      "meaning": "f093167e4e893079",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "the site doesn't allow a stopped download to be resumed, so pausing leads to the download starting anew"
+    },
     "failure.folder_not_shared": {
       "hash": "b71613752411cf46",
       "meaning": "232944766bc4b2c9",
@@ -11955,8 +11967,8 @@
       "hash": "0a4f3796bcb4220c",
       "meaning": "eecf2e862fb7e758",
       "review": "ok",
-      "back": "This item is protected by a password from its owner, and Arroxy doesn't yet let you enter it.",
-      "notes": "Make the owner the subject of the protection clause to avoid the awkward “بكلمة مرور من مالكه” construction."
+      "back": "The owner password-protected this item, and Arroxy does not yet let you enter the password.",
+      "polished": true
     },
     "failure.nothing_signed_out": {
       "hash": "e13d0f28b0fbf1b6",
@@ -11967,7 +11979,8 @@
       },
       "review": "ok",
       "back": "There's nothing that can be downloaded at this link.",
-      "notes": "Use “على هذا الرابط” for more idiomatic phrasing."
+      "notes": "Use “على هذا الرابط” for more idiomatic phrasing.",
+      "polished": true
     },
     "tried.answered": {
       "hash": "c372169c746dcec8",
@@ -12081,6 +12094,52 @@
       "notes": "Use “الإجراءات المتاحة لكل صف” for a more natural reference to the actions that go with a row.",
       "polished": true
     },
+    "hold_help.link_stopped.kept": {
+      "hash": "e6b5d4ed42045895",
+      "meaning": "462836d818551e6e",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "{kept} of the file has been retained. A new link to the same file is needed, and Arroxy will then resume the download where it stopped."
+    },
+    "hold_help.link_stopped.some": {
+      "hash": "6816fdd5e8c943e5",
+      "meaning": "a20b0b1b541f7277",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "The downloaded portion has been retained. A new link to the same file is needed, and Arroxy will then resume the download where it stopped.",
+      "notes": "Use «يبقى ما نُزِّل» to simplify the opening.",
+      "polished": true
+    },
+    "failure_help.started_over_often": {
+      "hash": "bd7e5e75aa611aed",
+      "meaning": "a59ac1ffd351e1c8",
+      "terms": {
+        "retry": "إعادة المحاولة"
+      },
+      "review": "ok",
+      "back": "{count, plural, zero {Arroxy did not start the download over. Retry starts it again from the beginning.} one {Arroxy started the download over once. Retry starts it again from the beginning.} two {Arroxy started the download over twice. Retry starts it again from the beginning.} few {Arroxy started ",
+      "notes": "Use the shorter “تبدأ «إعادة المحاولة» التنزيل من البداية” consistently for the effect of Retry.",
+      "polished": true
+    },
+    "status.checkingLink": {
+      "hash": "e248eb06295fdb35",
+      "meaning": "03b696d02610306a",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "The link is being checked."
+    },
+    "status.kept": {
+      "hash": "9cc89ca6f889ba35",
+      "meaning": "00a175bf5024c0ab",
+      "review": "ok",
+      "back": "{done} out of {size} was retained, or {done} was retained if the total size is absent."
+    },
     "action.delete_for_good": {
       "hash": "562586cff38a47c5",
       "meaning": "d832e4580b327ac9",
@@ -12110,6 +12169,68 @@
       "review": "ok",
       "back": "Permanently delete this file, these two files, or these {count} files? It, the two files, or the files cannot be restored afterward."
     },
+    "cli.tree.newLinkNeeds": {
+      "hash": "8efc090015e2166d",
+      "meaning": "80b27582995320d3",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "The “{label}” action requires the new link: {command}"
+    },
+    "cli.follow.linkStopped": {
+      "hash": "47c431917eab9259",
+      "meaning": "b206f6e48f86af5d",
+      "review": "ok",
+      "back": "{why}, with “{kept} retained” in parentheses if the amount is known."
+    },
+    "cli.follow.getNewLink": {
+      "hash": "a33d7347873ad094",
+      "meaning": "c28054581f74d1a7",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "A new link is needed, then: {command}"
+    },
+    "cli.follow.continuesTask": {
+      "hash": "5b88225608033dba",
+      "meaning": "516ab1ac3504c390",
+      "terms": {
+        "task": "مهمة"
+      },
+      "review": "ok",
+      "back": "{sized, select, yes {Task {id} carries on: same file, {done} out of {size} was kept} other {{known, select, yes {Task {id} carries on: same file, {done} was kept} other {Task {id} carries on: same file}}}}",
+      "notes": "Use a direct passive such as “تُستأنف المهمة” to shorten the repeated opening.",
+      "polished": true
+    },
+    "cli.follow.anotherFile": {
+      "hash": "e1d2e67c097463e4",
+      "meaning": "3208b02854f96ba8",
+      "terms": {
+        "task": "مهمة"
+      },
+      "review": "ok",
+      "back": "This is a different file. Its size is {size}, and the file for task {id} is {yours}, if the sizes are available. Nothing changed."
+    },
+    "cli.follow.separately": {
+      "hash": "6e8bebb30b6c3b91",
+      "meaning": "918a99fb586ba7b6",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "To download it separately: {command}"
+    },
+    "cli.follow.linkNotWorking": {
+      "hash": "a686ef5e3470eb14",
+      "meaning": "ea6a3c937b7f7701",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "This link does not work either. Nothing changed."
+    },
     "failure.preview_only": {
       "hash": "f4ed71ccf321c32b",
       "meaning": "2749ea84f9c849cc",
@@ -12124,14 +12245,60 @@
         "account": "حساب"
       },
       "review": "ok",
-      "back": "{signedIn, select, true {The account used to log in receives nothing but the preview. Please log in using a different account, then press “Retry”.} other {The full version is reserved for people with paid memberships. If you have a membership, please log in with its account, then press “Retry”.}}",
-      "notes": "Use «لا تتوفر سوى المعاينة عند تسجيل الدخول بهذا الحساب» for a smoother opening."
+      "back": "With this account signed in, only the preview is available. Please sign in with another account, then press Retry. Otherwise, the full version is for paid members. If you have a membership, please sign in with the account for it, then press Retry.",
+      "polished": true
     },
     "tried.preview": {
       "hash": "ed02bfdaa8052841",
       "meaning": "a417c9c0a3ce380f",
       "review": "ok",
       "back": "{identity, select, signed_in {With a login, {site} supplied the tool {engine} with nothing but a preview.} other {Without a login, {site} supplied the tool {engine} with nothing but a preview.}}"
+    },
+    "notice.started_over": {
+      "hash": "6a2395b431f00e90",
+      "meaning": "6ff68bb2aa571a61",
+      "review": "ok",
+      "back": "{why, select, cannot_continue {The download started afresh: the site doesn't let a file download carry on midway through} file_changed {The download started afresh: the file on the site changed} other {The download started afresh}}",
+      "notes": "Use “استئناف التنزيل من حيث توقف” for a more idiomatic description of resuming midway through.",
+      "polished": true
+    },
+    "hold.link_stopped": {
+      "hash": "52869feb8e1a9bad",
+      "meaning": "0a2c4523096aaf70",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "This link no longer works."
+    },
+    "trouble.link_stopped": {
+      "hash": "6e6f14c5d0d3c2b1",
+      "meaning": "88618eb376627385",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "No links stopped working, one link stopped working, two links stopped working, or {count} links stopped working, depending on the count."
+    },
+    "failure.started_over_often": {
+      "hash": "0bb37b2106d0cd67",
+      "meaning": "5e5bac79bfadb3e0",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "{why, select, cannot_continue {The download was interrupted, and {site} does not let a file download continue from partway through} file_changed {The file on {site} is constantly changing} other {The download was interrupted far too many times}}",
+      "notes": "Use “استئناف تنزيل الملفات” for a shorter, more idiomatic description of resuming.",
+      "polished": true
+    },
+    "action.new_link": {
+      "hash": "6982eaec77576d10",
+      "meaning": "91bda14fbf8572d9",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "New link…"
     },
     "failure.tool_refused": {
       "hash": "de6af9c8441d846c",
@@ -24056,8 +24223,8 @@
       "hash": "9edd4183a6296b09",
       "meaning": "2d62ec632b913d33",
       "review": "ok",
-      "back": "More for {name}",
-      "notes": "Use «المزيد من الإجراءات» to make the accessible button name clearer."
+      "back": "More actions for {name}.",
+      "polished": true
     },
     "choices.undoThis": {
       "hash": "c7106e2b7c5f8c44",
@@ -24093,8 +24260,9 @@
       "hash": "e3014f99ff36ada1",
       "meaning": "02854909a720f69f",
       "review": "ok",
-      "back": "Now: {value}. The boxes can be checked to choose here instead.",
-      "notes": "Use the standard UI term «خانات الاختيار» for the checkboxes."
+      "back": "Now: {value}. You can tick the checkboxes to choose here instead.",
+      "notes": "Avoid repeating «الاختيار» in the checkbox instruction.",
+      "polished": true
     },
     "choices.pickLanguages": {
       "hash": "fdb1da205193c0f7",
@@ -24193,8 +24361,8 @@
         "choice": "خيار"
       },
       "review": "ok",
-      "back": "{count, plural, zero {No choices found} one {One choice found} two {Two choices found} few {# choices found} many {# choices found} other {# choices found}}",
-      "notes": "Use «عُثر على» for a shorter screen-reader announcement."
+      "back": "No choices were found, one choice was found, two choices were found, or {count} choices were found, depending on the count.",
+      "polished": true
     },
     "choices.search.foundBy": {
       "hash": "9033e220dd943c80",
@@ -25014,6 +25182,15 @@
       "review": "ok",
       "back": "1: Its incomplete files will be deleted. Every other count, 2 included: The incomplete files of failed downloads will be deleted. As for the completed files, they stay in their place."
     },
+    "add.does.fileRestarts": {
+      "hash": "b8eb60d21e3ec213",
+      "meaning": "3fb5411e1bda9abc",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "This site doesn't allow a stopped download to be resumed, so pausing leads to the download starting anew."
+    },
     "confirm.never": {
       "hash": "6d1ac9bb57b3d53f",
       "meaning": "202228ee6064df0f",
@@ -25075,7 +25252,8 @@
       "hash": "ab922868fa06d54e",
       "meaning": "bdb5ade0333b8ef9",
       "review": "ok",
-      "back": "Their files remain in place. The “Remove completed from the list…” command always asks for confirmation."
+      "back": "Their files remain in place. The “Remove completed from the list…” command always asks for confirmation.",
+      "polished": true
     },
     "settings.asks.vote": {
       "hash": "0fe70980da968392",
@@ -25116,6 +25294,139 @@
       "meaning": "ac9bc37e792587e6",
       "review": "ok",
       "back": "Ask all questions again"
+    },
+    "add.bar.continue": {
+      "hash": "36c76aff9ee26260",
+      "meaning": "167e575361c5e16b",
+      "review": "ok",
+      "back": "Continue."
+    },
+    "add.bar.continueHint": {
+      "hash": "5d80ef53b4998d4b",
+      "meaning": "a653e4acf6351160",
+      "terms": {
+        "download": "تنزيل",
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "Resume your existing download using this link."
+    },
+    "add.bar.againHint": {
+      "hash": "4410bd26d12a4757",
+      "meaning": "6be543fb4b6f33c2",
+      "review": "ok",
+      "back": "Create a second copy from the beginning."
+    },
+    "add.does.continues": {
+      "hash": "c6c0195f996a7c52",
+      "meaning": "5f4d6042b6d8806e",
+      "terms": {
+        "folder": "مجلد"
+      },
+      "review": "ok",
+      "back": "The download resumes where it left off, and its folder and name stay the same."
+    },
+    "add.continuing": {
+      "hash": "6cf6f6df2db84deb",
+      "meaning": "f459a6fba2ae722f",
+      "review": "ok",
+      "back": "The download carries on from where it stopped."
+    },
+    "add.card.continues": {
+      "hash": "82027fafbc396861",
+      "meaning": "1cff42cc87e67ba1",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "Resumes your unfinished download."
+    },
+    "details.link.openPage": {
+      "hash": "fc6b4f04aede650b",
+      "meaning": "feccdb1a87f48489",
+      "review": "ok",
+      "back": "Open the page the link came from."
+    },
+    "details.link.orPaste": {
+      "hash": "3b24c09aca26de23",
+      "meaning": "08196d071e2c3bb7",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "Or paste a new link."
+    },
+    "details.link.paste": {
+      "hash": "f672ea186399bd63",
+      "meaning": "3e73a819c489d984",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "Paste a new link."
+    },
+    "details.link.continue": {
+      "hash": "f7477d9ab4fde6e8",
+      "meaning": "167e575361c5e16b",
+      "review": "ok",
+      "back": "Continue."
+    },
+    "details.link.another": {
+      "hash": "11002a284a4ffb54",
+      "meaning": "6a2cf10e90ec771c",
+      "review": "ok",
+      "back": "This is a different file."
+    },
+    "details.link.sizes": {
+      "hash": "80c2dcff61adaa1e",
+      "meaning": "49e492cea15f5c1d",
+      "review": "ok",
+      "back": "Its size is {size}, and the size of your file is {yours}. Nothing changed."
+    },
+    "details.link.notWorking": {
+      "hash": "654a8c455db8053a",
+      "meaning": "fcb853d24d7c1e42",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "This link does not work either."
+    },
+    "details.link.unchanged": {
+      "hash": "ff06b627352ce024",
+      "meaning": "80622f368a0221df",
+      "review": "ok",
+      "back": "Nothing changed."
+    },
+    "details.link.separately": {
+      "hash": "673e9481eb921d02",
+      "meaning": "2e35c28e7c802c15",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "Download it separately."
+    },
+    "details.link.from": {
+      "hash": "08ee7c18d00304d1",
+      "meaning": "69c3f88e5fa815b3",
+      "review": "ok",
+      "back": "From {page}."
+    },
+    "details.startedOver.title": {
+      "hash": "12407457793bdf93",
+      "meaning": "8a090a9d0227ee67",
+      "review": "ok",
+      "back": "The download started afresh.",
+      "polished": true
+    },
+    "details.startedOver.why": {
+      "hash": "1ec655f8e4e2da57",
+      "meaning": "f2c0556ecf39bc5f",
+      "review": "ok",
+      "back": "{why, select, cannot_continue {This site doesn't let a file download carry on midway through.} file_changed {The file on the site changed.} other {}} No action is required.",
+      "notes": "Use “استئناف التنزيل من حيث توقف” for a more idiomatic description of resuming midway through.",
+      "polished": true
     },
     "queue.filter.finished": {
       "hash": "fafae9ad6aa62dd7",

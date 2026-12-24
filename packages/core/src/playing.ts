@@ -13,7 +13,7 @@ import { dataFolderFiles as files } from "./files.ts";
 import type { StepRef } from "./model.ts";
 import { playPicks } from "./play-picks.ts";
 import type { Playback } from "./playback.ts";
-import type { FetchData, SiteEnded, Started } from "./sites.ts";
+import type { FetchData, OwnEnded, SiteEnded, Started } from "./sites.ts";
 import type { Micros } from "./time.ts";
 
 /** What `play` answers (contract `PlaybackPaths`). */
@@ -419,7 +419,7 @@ export const captionFetcher =
         fetchData: FetchData,
         picks: ReadonlyArray<Pick>,
         folder: string,
-        onEnd: (e: SiteEnded<ReadonlyArray<Fetched>>) => Effect.Effect<void>,
+        onEnd: (e: OwnEnded<ReadonlyArray<Fetched>>) => Effect.Effect<void>,
         extra?: number,
         tryAt?: Micros,
         more?: { readonly request?: "subtitles" | "thumbnail" },

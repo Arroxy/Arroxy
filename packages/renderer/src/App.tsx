@@ -870,6 +870,9 @@ function Frame({
                                           step={step}
                                           onAnswered={answered}
                                           came={steps?.came}
+                                          newLink={
+                                            at.newLink && at.task === picked.ref.id ? at : undefined
+                                          }
                                         />
                                       ) : reading ? (
                                         <DetailsReading onClose={() => select(undefined)} />

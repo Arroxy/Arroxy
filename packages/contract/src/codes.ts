@@ -336,6 +336,11 @@ export const Tried = struct({
 const tried = { tried: arr(Tried).strict };
 const triedMaybe = { tried: Schema.optionalKey(arr(Tried).strict) };
 
+export const StartOverWhy = enumOf("StartOverWhy", {
+  cannot_continue: "The site can't continue a file from the middle",
+  file_changed: "The file changed at its site",
+});
+
 // Arroxy waits, each moved by Arroxy or a person; one that names a `task`
 // it waits on is moved by whoever moves that task.  Each code's fixes are
 // decided in Tasks (core, tasks.ts, `holdFixes`), and whether an entry's
@@ -522,6 +527,28 @@ export const holds = {
     times: Tallied,
     said: Schema.optionalKey(SiteText),
   }),
+  // A person's own link to one file leads to it no more, and bytes of the file
+  // are here: only a new link to the same file, or that link working again,
+  // goes on from them (ARCHITECTURE.md, Failures, "A link that stopped
+  // working").  `kept` and `size`: the bytes here and the whole file's, each
+  // where known; `page`: the page the link was found on, an address its site
+  // chose; `refused`: the last new link that changed nothing, and its file's
+  // size.
+  link_stopped: h("site", "person", "This link stopped working", {
+    ...site,
+    kept: Schema.optionalKey(Bytes),
+    size: Schema.optionalKey(Bytes),
+    page: Schema.optionalKey(SiteText),
+    refused: Schema.optionalKey(
+      Schema.Struct({
+        why: enumOf("NewLinkRefusal", {
+          another_file: "The new link leads to another file",
+          not_working: "The new link doesn't work either",
+        }).strict,
+        size: Schema.optionalKey(Bytes),
+      }),
+    ),
+  }),
   processor_backoff: h("tool", "arroxy", "Trying {tool} again shortly", { tool: OwnText }),
 };
 
@@ -685,6 +712,13 @@ export const failures = {
   // A site Arroxy's manifest refuses, met after its task was added;
   // no fix, and no reason given.
   site_refused: fl("site", "Arroxy doesn't download from {site}", site),
+  // A file that started over `count` times (`started_over`) and can't go on
+  // again: a Retry begins again.
+  started_over_often: fl(
+    "site",
+    "{why, select, cannot_continue {The download broke off, and {site} can't continue a file from the middle} other {The file at {site} keeps changing}}",
+    { ...site, why: StartOverWhy.strict, count: Tallied },
+  ),
   // A processor refused the pass; `container` when the container caused it.
   // `said`: the tool's own line for the error, where it gave one: one line
   // of at most 300 characters (code points), each file Arroxy made or read
@@ -1182,6 +1216,14 @@ export const notices = {
     site,
   ),
   took_item: c("choice", "The link names a list too; took the item"), // action take_list
+  // A file downloads from the beginning again, its unfinished bytes gone.
+  started_over: c(
+    "site",
+    "{why, select, cannot_continue {Started over: the site can't continue a file from the middle} other {Started over: the file changed at its site}}",
+    {
+      why: StartOverWhy.strict,
+    },
+  ),
   // The offer came without the sign-in and the site gives signed-in people
   // more: `what` is the first thing it gives (as the downloader told it),
   // which the notice names.  Actions get_it_signed_in, always_for_site.
@@ -2055,6 +2097,8 @@ export const actions = {
     page: OwnText.annotateKey({ description: "The repository's page" }),
   }),
   pick_folder: a("Pick a folder", {}, "input"),
+  // A new link to the file whose own stopped working, in the edit's `newLink`.
+  new_link: a("New link", {}, "input"),
   sign_in: a("Sign in to {site}", signInParams, "none"),
   sign_in_other_account: a("Sign in to {site} with another account", signInParams, "none"),
   get_access: a("Get access for the signed-in account", signInParams, "none"),
@@ -2359,6 +2403,7 @@ export const actionOn = {
   not_now: ["queue_notice"],
   star_on_github: ["queue_notice"],
   pick_folder: ["task"],
+  new_link: ["task"],
   sign_in: ["task", "signin"],
   sign_in_other_account: ["task", "signin"],
   get_access: ["task", "signin"],

@@ -36,7 +36,7 @@
     "worksWith": "Birlikte çalıştığı ajanlar",
     "copyPrompt": "İstemi kopyala",
     "fixedLineHint": "Ya da ajana her bilgisayarda aynı olan bu satırı verin: ajan, istemi bununla Arroxy'den kendisi ister.",
-    "fixedLine": "Arroxy'ye bağlan: {command} komutunu çalıştır ve yazdırdığı talimatları uygula. Komut bulunamazsa {fallback} komutunu dene. İkisi de çalışmazsa bana Arroxy'yi {site} adresinden yüklememi veya güncellememi, bir kez açmamı ve seni yeniden başlatmamı söyle.",
+    "fixedLine": "Arroxy'ye bağlanın: {command} komutunu çalıştırın ve yazdırdığı talimatları uygulayın. Komut bulunamazsa {fallback} komutunu deneyin. İkisi de çalışmazsa bana Arroxy'yi {site} adresinden yüklememi veya güncellememi, bir kez açmamı ve sizi yeniden başlatmamı söyleyin.",
     "copyFixedLine": "Kodlama ajanı için satırı kopyala",
     "showPrompt": "İstemi göster",
     "hidePrompt": "İstemi gizle",
@@ -262,7 +262,7 @@
     "allowed": "İzin verdim",
     "newLead": "Önceki Arroxy'nizde olmayan iki özellik:",
     "newLeadOne": "Önceki Arroxy'nizde olmayan bir özellik:",
-    "reportsWhat": "Arroxy sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, o sitede oturumunuzun açık olup olmadığını ve araçlarının hazırlanmasının nasıl sonuçlandığını gönderir. Kullandığınız özelliklerin (komut satırı ve yapay zeka ajanı uygulamaları dahil) ve değiştirdiğiniz ayarların ise yalnızca adlarını gönderir. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturumlarınızı veya bir ayarın değerini asla içermez. Raporlar hangi sitelerin bozulduğunu gösterir, böylece bu siteler daha çabuk düzeltilir. Siz yanıt verene kadar hiçbir şey gönderilmez; daha sonra İndirmeler ekranında da yanıt verebilirsiniz.",
+    "reportsWhat": "Arroxy sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, o sitede oturumunuzun açık olup olmadığını ve araç hazırlığının nasıl sonuçlandığını gönderir. Kullandığınız özelliklerin (komut satırı ve yapay zeka ajanı uygulamaları dahil) ve değiştirdiğiniz ayarların ise yalnızca adlarını gönderir. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturumlarınızı veya bir ayarın değerini asla içermez. Raporlar hangi sitelerin bozulduğunu gösterir, böylece bu siteler daha çabuk düzeltilir. Siz yanıt verene kadar hiçbir şey gönderilmez; daha sonra İndirmeler ekranında da yanıt verebilirsiniz.",
     "fromEarlier": "Önceki Arroxy'nizden",
     "reportsWait": "Kullanım raporları sorusu “İndirmeler” ekranında bekliyor.",
     "inSettings": "Tüm seçimleriniz Ayarlar ekranında.",
@@ -621,6 +621,9 @@
     "bar": {
       "download": "İndir",
       "downloadAgain": "Yeniden indir",
+      "continue": "Devam et",
+      "continueHint": "Mevcut indirmenizi bu bağlantıyla sürdürür",
+      "againHint": "Baştan indirerek ikinci bir kopya oluşturur",
       "thisOne": "Bu {word, select, tracks {şarkı} posts {gönderi} items {öğe} other {video}}",
       "thisOneAgain": "Bu {word, select, tracks {şarkıyı} posts {gönderiyi} items {öğeyi} other {videoyu}} yeniden indir",
       "theList": "{kind, select, playlist {Oynatma listesi} album {Albüm} mix {Mix} uploads {Kanal} liked {Beğenilen videolar} watch_later {Daha sonra izle} channel {Kanal} tab {Kanal} search {Arama sonuçları} show {Program} feed {Akış} gallery {Galeri} post {Gönderi} other {Oynatma listesi}}",
@@ -648,6 +651,7 @@
       "had": "Zaten sizde var: “Yeniden indir” başka bir kopya oluşturur",
       "file": "Dosya, olduğu gibi {folder} klasörüne kaydedilir.",
       "fileNoProfile": "Dosya, olduğu gibi {folder} klasörüne kaydedilir. “{profile}” profili bu dosya için kullanılmaz.",
+      "fileRestarts": "Bu site durdurulan bir indirmeyi devam ettiremiyor, bu yüzden duraklatılan indirme baştan başlar.",
       "inDownloads": "Zaten İndirmeler ekranında: “Yeniden indir” bir kopya daha ekler",
       "list": "İndir: {does}",
       "listFirstOf": "{total, number} içinden ilk {kept, number} (▾ içinde tümü: {total, number})",
@@ -657,14 +661,17 @@
       "both": "Bu {word, select, tracks {şarkı} posts {gönderi} items {öğe} other {video}}: yalnızca bu · {list}: {does}",
       "unsaid": "Liste olup olmadığı henüz bilinmiyor: {images, select, yes {“Tek öğe” bir tane alır (galerinin ilkini) · “Galeri”} other {“Tek video” bir tane alır (listenin ilkini) · “Oynatma listesi”}} {all, select, yes {tümünü alır} no {en fazla ilk {limit, number} tanesini alır} other {ilk olanları alır}}",
       "unsaidList": "Bu bir liste: ilk kutucuk bir tane alır · ikincisi: {does}",
-      "missing": "“İndir”, ne yapılacağını siz seçene kadar bunu “Sizi bekleyenler” içinde bırakır"
+      "missing": "“İndir”, ne yapılacağını siz seçene kadar bunu “Sizi bekleyenler” içinde bırakır",
+      "continues": "Kaldığı yerden devam eder. Klasörü ve adı aynı kalır."
     },
+    "continuing": "Kaldığı yerden devam ediyor",
     "card": {
       "label": "Yapıştırılan bağlantı",
       "inList": "{kind, select, playlist {Oynatma listesinde} album {Albümde} mix {Mix'te} uploads {Kanalda} liked {Beğenilen videolarda} watch_later {Daha sonra izle'de} channel {Kanalda} tab {Kanalda} search {Arama sonuçlarında} show {Programda} feed {Akışta} gallery {Galeride} post {Gönderide} other {Oynatma listesinde}}: {title}{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {şarkı} posts {gönderi} items {öğe} other {video}}} other {# {word, select, tracks {şarkı} posts {gönderi} items {öğe} other {video}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, tümü sizde ({had, number})} other {, {had, number} tanesi sizde}}} other {{all, select, yes {, tümü sizde ({had, number})} other {, {had, number} tanesi sizde}}}}",
       "inMix": "{title} içinde{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {şarkı} posts {gönderi} items {öğe} other {video}}} other {# {word, select, tracks {şarkı} posts {gönderi} items {öğe} other {video}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, tümü sizde ({had, number})} other {, {had, number} tanesi sizde}}} other {{all, select, yes {, tümü sizde ({had, number})} other {, {had, number} tanesi sizde}}}}",
       "useProfile": "{profile} profilini kullan",
-      "useKind": "Bunun yerine {kind} indir"
+      "useKind": "Bunun yerine {kind} indir",
+      "continues": "Mevcut indirmenizi sürdürür"
     },
     "copied": {
       "title": "{count, plural, one {Kopyalanan # bağlantı} other {Kopyalanan # bağlantı}}",
@@ -980,6 +987,22 @@
     "label": "İndirme ayrıntıları",
     "close": "Ayrıntıları kapat",
     "fromList": "{list}: {place, number}. öğe",
+    "link": {
+      "openPage": "Bağlantının alındığı sayfayı aç",
+      "orPaste": "Veya yeni bir bağlantı yapıştırın",
+      "paste": "Yeni bir bağlantı yapıştırın",
+      "continue": "Devam et",
+      "another": "Bu başka bir dosya",
+      "sizes": "Bunun boyutu {size}, sizin dosyanızın boyutu {yours}. Hiçbir şey değiştirilmedi.",
+      "notWorking": "Bu bağlantı da çalışmıyor",
+      "unchanged": "Hiçbir şey değiştirilmedi.",
+      "separately": "Ayrı olarak indir",
+      "from": "Kaynak: {page}"
+    },
+    "startedOver": {
+      "title": "Baştan başlatıldı",
+      "why": "{why, select, cannot_continue {Bu site yarım kalan bir indirmeyi devam ettiremiyor.} file_changed {Sitedeki dosya değişti.} other {}} Bir şey yapmanız gerekmiyor."
+    },
     "tab": {
       "files": "Dosyalar",
       "choices": "Seçenekler",

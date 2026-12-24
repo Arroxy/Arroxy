@@ -12,7 +12,7 @@ import { afterForGood, forGoodOf } from "@arroxy/client/forGood";
 import { typedLink } from "@arroxy/client/links";
 import { type Fill, fillSlots, type SlotValues } from "@arroxy/client/slots";
 import type { ActionInfo, Field, SchemaView, TypeInfo } from "@arroxy/client/schema";
-import { troubleFixes } from "@arroxy/client/status";
+import { checksLink, keptOf, troubleFixes } from "@arroxy/client/status";
 import type { Coded } from "@arroxy/client/text";
 import { FindPage } from "@arroxy/contract/calls";
 import { placeNames, recordedStates } from "@arroxy/contract/base";
@@ -32,7 +32,15 @@ import { askCommand, voteFeature, voteLanguage, voteText } from "./vote.ts";
 import { importBring, importedParts, importText, noQuestion } from "./import.ts";
 import { goBackText, noWayBack } from "./go-back.ts";
 import { notesText } from "./notes.ts";
-import { exitOf, notFound, reportAdded, settle, timeoutFlag } from "./follow.ts";
+import {
+  continuesText,
+  exitOf,
+  notFound,
+  reportAdded,
+  restartLine,
+  settle,
+  timeoutFlag,
+} from "./follow.ts";
 import { canAsk, confirmed, emit, exact, Exit, exitCodes, Json, secret, stdout } from "./out.ts";
 import {
   actionHelp,
@@ -617,7 +625,15 @@ const commandText = (
         declared,
       ).filter((k) => its[k] !== undefined),
     );
-  const from = p.from ?? (sends(keys) === 1 ? undefined : "own");
+  // The one action that takes a link is written without its place, which nothing else shares, so
+  // the link follows the task.
+  const takesLink = ((p.action["slots"] ?? []) as ReadonlyArray<Obj>).some(
+    (s) => s["need"] === "link",
+  );
+  const from =
+    takesLink && sends(keys, undefined) === 1
+      ? undefined
+      : (p.from ?? (sends(keys) === 1 ? undefined : "own"));
   if (sends(keys, from) > 1 && p.action["call"] !== undefined)
     return callCommand(p.action["call"] as Obj);
   // A file or a folder the action asks for is the person's to give: its
@@ -637,7 +653,9 @@ const commandText = (
       ...targetWords(ref, n.filterFlagsOf(code)),
       ...n.paramFlagsOf(code).words(given(keys)).flat(),
       ...(from === undefined ? [] : ["--from", from]),
-    ]) + asks.map((need) => ` --${need} <${need}>`).join("")
+    ]) +
+    (takesLink ? " <link>" : "") +
+    asks.map((need) => ` --${need} <${need}>`).join("")
   );
 };
 
@@ -916,6 +934,11 @@ const run = (
       }));
     const f = fillsFor(action, { ...o, ...(sizeOk === undefined ? {} : { sizeOk }) });
     if ("bad" in f) return yield* usageSay(f.bad.key, () => ({ label: label(), ...f.bad.values }));
+    if ("missing" in f && f.missing === "link")
+      return yield* usageSay("tree.newLinkNeeds", () => ({
+        label: label(),
+        command: commandText(noun, ref, n, matchingPlaced[0]!, o.at?.all ?? acts),
+      }));
     if ("missing" in f && (f.missing === "folder" || f.missing === "file"))
       return yield* usageSay("tree.needsFlag", () => ({ label: label(), flag: f.missing }));
     if ("missing" in f) {
@@ -959,6 +982,7 @@ const run = (
         return yield* usageSay("tree.needsYes", () => ({ label: label() }));
     }
     const answer = yield* core.call(method, payload);
+    if (code === "new_link") return yield* reportNewLink(ref, answer, o.link!);
     // An offered add answers as `add` does, not as a write.  An action on a
     // result is followed as `arroxy add` follows one; any other, such as a
     // notice's fix, returns once it is sent, as every verb does: its tasks
@@ -975,6 +999,84 @@ const run = (
         : reportWrite(answer);
     // Try now on a set says what it let go: the one trial and those that follow.
     if (code === "try_now" && "where" in ref && !(yield* Json)) yield* triedNow(answer as Obj, w);
+  });
+
+// What a new link given to the file's download `ref` came to, once its site
+// has answered: the download goes on, or it is as it was and why.
+const reportNewLink = (ref: Obj, answer: unknown, link: string) =>
+  Effect.gen(function* () {
+    yield* reportWrite(answer);
+    if (((answer as Obj)["results"] as ReadonlyArray<Obj>)[0]?.["outcome"] === "refused") return;
+    const w = yield* Wording;
+    const core = yield* Core;
+    const holdOf = (t: Obj) =>
+      (stateOf(t).fields["wait"] as { readonly hold?: Coded & Obj } | undefined)?.hold;
+    const running = (t: Obj) => ["queued", "active"].includes(stateOf(t).name ?? "");
+    const overs = (t: Obj) =>
+      JSON.stringify(
+        (t["notices"] as ReadonlyArray<Obj>).filter((n) => n["code"] === "started_over"),
+      );
+    // Whether it goes on from what was kept is known once its first new bytes
+    // came: begun again, it says so only then.  A hold, or its end, comes first
+    // where it doesn't get that far.
+    let before: { readonly overs: string; readonly done: number | undefined } | undefined;
+    const known = (t: Obj) => {
+      const now = { overs: overs(t), done: keptOf(t as never).done };
+      const hold = holdOf(t);
+      if (!running(t) || hold?.["movedBy"] === "person") return true;
+      if (checksLink(t as never)) return false;
+      if (hold !== undefined) return hold.code !== "slot" && hold.code !== "pacing";
+      before ??= now;
+      return now.overs !== before.overs || now.done !== before.done;
+    };
+    const got = yield* core.watch({ of: ref }).pipe(
+      Stream.map((e) => e as Obj),
+      Stream.filter((e) => e["_tag"] === "record" && known(e["record"] as Obj)),
+      Stream.map((e) => e["record"] as Obj),
+      Stream.runHead,
+      Effect.timeoutOption("2 minutes"),
+    );
+    const task = Option.getOrUndefined(Option.flatten(got));
+    if (task === undefined)
+      return yield* emit("status", { code: "checking_link" }, () => say("follow.stillGoing"));
+    const hold = holdOf(task);
+    if (hold?.code !== "link_stopped") {
+      const goesOn =
+        running(task) &&
+        hold === undefined &&
+        (before === undefined || overs(task) === before.overs);
+      const over = (task["notices"] as ReadonlyArray<Coded>).find((n) => n.code === "started_over");
+      yield* emit("record", task, () =>
+        goesOn
+          ? continuesText(task)
+          : over !== undefined && running(task) && hold === undefined
+            ? w.code("notice", over)
+            : (w.status(task) ?? String(task["message"])),
+      );
+      if (hold?.["movedBy"] === "person") return yield* new Exit({ code: exitCodes.onPerson });
+      if (stateOf(task).name === "failed") return yield* new Exit({ code: exitCodes.failed });
+      return;
+    }
+    const { refused, size } = hold.params as {
+      readonly refused?: { readonly why: string; readonly size?: number };
+      readonly size?: number;
+    };
+    const bytes = (n: number | undefined) => (n === undefined ? "" : formatBytes(language(), n));
+    const sized = refused?.size !== undefined && size !== undefined && refused.size !== size;
+    yield* emit("record", task, () =>
+      refused?.why === "another_file"
+        ? [
+            say("follow.anotherFile", {
+              sized: sized ? "yes" : "no",
+              size: bytes(refused.size),
+              id: ref["id"],
+              yours: bytes(size),
+            }),
+            `  ${say("follow.separately", { command: commandLine(["arroxy", "add", link]) })}`,
+          ].join("\n")
+        : say("follow.linkNotWorking"),
+    );
+    return yield* new Exit({ code: exitCodes.failed });
   });
 
 // A page of a set: as the core sent it, and as this CLI reads it, where a
@@ -1902,6 +2004,15 @@ const actionCommand = (
     n.verb(a.code),
     {
       ref: refArg,
+      // A new link follows the download it is for.
+      ...(a.code === "new_link"
+        ? {
+            link: Argument.String("link").pipe(
+              Argument.withDescription("A new link to the same file"),
+              Argument.optional,
+            ),
+          }
+        : {}),
       refJson: refFlag,
       ...refFlags,
       ...flags.own.flags,
@@ -2037,6 +2148,7 @@ const actionCommand = (
           ...optionalField("folder", i),
           ...optionalField("file", i),
           ...optionalField("name", i),
+          ...newLinkOf(i),
           ...listField("omit", i),
           ...listField("include", i),
           ...(counted === undefined ? {} : { howMany: counted as number | "all" }),
@@ -2159,6 +2271,13 @@ const moveCommand = (
       }).pipe(Effect.catchTag("Refused", refused)),
   ).pipe(Command.withDescription(helpOf(a.message)));
 
+// Text that is no link is as one left out: the usage says what the command needs.
+const newLinkOf = (i: Obj) => {
+  const given = i["link"];
+  const typed = Option.isOption(given) ? Option.getOrUndefined(given) : undefined;
+  const link = typeof typed === "string" ? typedLink(typed) : undefined;
+  return link === undefined ? {} : { link };
+};
 const optionalField = (key: string, i: Obj) => {
   const v = Option.getOrUndefined(i[key] as Option.Option<string>);
   return v === undefined ? {} : { [key]: v };
@@ -2315,6 +2434,7 @@ const recordText = (
   const embedded = summary?.["embeddedFrom"] as Obj | undefined;
   if (typeof embedded?.["host"] === "string" && typeof embedded["page"] === "string")
     lines.push(`  ${say("tree.embeddedFrom", { host: embedded["host"], page: embedded["page"] })}`);
+  lines.push(...restartLine(r).map((l) => `  ${l}`));
   // Why it ended or isn't moving, which its fixes below act on.
   const failure = state.fields["failure"] as Coded | null | undefined;
   if (failure) {

@@ -46,6 +46,7 @@ import { appearance } from "./migrations/appearance.ts";
 import { colours } from "./migrations/colours.ts";
 import { first } from "./migrations/first.ts";
 import { glass } from "./migrations/glass.ts";
+import { links } from "./migrations/links.ts";
 import { second } from "./migrations/second.ts";
 import { words } from "./migrations/words.ts";
 import { randomId } from "./ids.ts";
@@ -68,6 +69,7 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   colours,
   words,
   glass,
+  links,
 ];
 export const SCHEMA = migrations.length;
 const KEEP_BACKUPS = 3;

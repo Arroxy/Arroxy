@@ -72,7 +72,6 @@ import {
   requestCount,
 } from "@arroxy/engine/downloader";
 import { staleAtOfUrls } from "@arroxy/engine/expiry";
-import { fileOfName, partOfFile } from "@arroxy/engine/files";
 import { continues } from "@arroxy/engine/sameFile";
 import { unresolvedIn } from "@arroxy/engine/unresolved";
 import { partId } from "@arroxy/engine/media";
@@ -554,20 +553,12 @@ export const offerOf = (
       contentSize(f.m.kwdict) !== undefined &&
       num(f.m.kwdict, "download_filesize") !== contentSize(f.m.kwdict),
   );
-  // A direct link to a document or an archive is that file by its own name;
-  // a post's attached one stays a part of its post.
-  const file =
-    documents === 1 && kept.length === 1 && str(meta, "category") === "directlink"
-      ? fileOfName(`${kept[0]!.name}.${kept[0]!.ext}`)
-      : undefined;
-  const own = file === undefined ? undefined : partOfFile(file, formats[0]!.size);
   return {
     offer: {
       link,
-      catalog: file === undefined ? catalog : { ...catalog, title: file.name },
-      parts: own === undefined ? parts : [own],
-      formats: own === undefined ? formats : [{ ...formats[0]!, carries: [own.id] }],
-      ...(file === undefined ? {} : { file }),
+      catalog,
+      parts,
+      formats,
       outputs: text === undefined ? ["media"] : ["media", "description"],
       ...(text === undefined ? {} : { description: text }),
       ...(skipped.length === 0 ? {} : { skipped }),
@@ -1522,6 +1513,13 @@ const itemOf = (asked: string, messages: ReadonlyArray<Message>, own?: string) =
       return yield* probedOf(videoOffer(link, messages, videos[0]!, true));
     }
     const images = offerOf(link, messages, (f) => f.kind !== "video");
+    // A direct link to a document or an archive, read without a request: a
+    // whole file is the catch-all's, which shows how much of it has come.
+    if (
+      str(metaOf(messages), "category") === "directlink" &&
+      images.offer.parts.some((p) => p.kind === "document")
+    )
+      return yield* Effect.fail(engineError("unsupported", noReader, "a direct link to a file"));
     // gallery-dl read the post and found no file, or none Arroxy can make
     // anything of: its own answer, which says nothing sure about the site
     // (yt-dlp reads TikTok's posts while TikTok's challenge gives gallery-dl

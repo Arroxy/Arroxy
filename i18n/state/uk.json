@@ -8636,8 +8636,9 @@
         "image": "зображення"
       },
       "review": "ok",
-      "back": "{count, plural, one {# {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}} has no {kind, select, as_served {media part} video {part with video} audio {part with sound} picture {part with a picture} images {part with an image} documents {part with a document} fil",
-      "notes": "The one branch also serves 21, 31 and so on, where the singular «його» is wrong, so drop the pronoun («тому не завантажено»), and write «частини з документом», not «із документом»."
+      "back": "{count, plural, one {# {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}} lacks {kind, select, as_served {a media component} video {a component with video} audio {a component with sound} picture {a component with a picture} images {a component with an image} do",
+      "notes": "Put «Не завантажено» before the count so the sentence directly names what was skipped.",
+      "polished": true
     },
     "cli.follow.taskNotice": {
       "hash": "46e18ecbe7207e0a",
@@ -8923,8 +8924,9 @@
         "account": "обліковий запис"
       },
       "review": "ok",
-      "back": "The website {site} did not show this to your account. The account may lack access or the sign-in may no longer work. Sign in again or use another account and the download will continue automatically.",
-      "notes": "Use «матеріал» in place of «цього» in the opening sentence so the object is clearer."
+      "back": "The site {site} did not show this material to your account. Your account might lack access, or the sign-in may no longer be valid. Sign in again or use another account, and the download will continue automatically.",
+      "notes": "Use «сеанс входу міг завершитися» for the expired sign-in.",
+      "polished": true
     },
     "hold_help.sign_in.no_access": {
       "hash": "1a62f491aed693f6",
@@ -9499,14 +9501,14 @@
       "polished": true
     },
     "cli.follow.verdict": {
-      "hash": "29343c7889fbd8f6",
-      "meaning": "277be2294048c8f9",
+      "hash": "dca8cf37bbea21e5",
+      "meaning": "37cf14a74bf11b23",
       "terms": {
         "download": "завантаження",
         "Downloads": "Завантаження"
       },
       "review": "ok",
-      "back": "You already have it; otherwise, it is already on the Downloads screen, see {command}."
+      "back": "{verdict, select, had {you already have this} continues {will carry on with an unfinished download of the same file, see {command}} other {already on the Downloads screen, see {command}}}"
     },
     "notice.language_offer": {
       "hash": "020aeb13bf21492c",
@@ -11219,8 +11221,8 @@
         "usage reports": "звіти про використання"
       },
       "review": "ok",
-      "back": "Arroxy has a message for you about usage reports. To read it and answer: {command}",
-      "notes": "Write «повідомлення щодо звітів про використання» to avoid «про» twice in a row."
+      "back": "Arroxy has a message for you concerning usage reports. To read it and reply: {command}",
+      "polished": true
     },
     "status.fetchingLeft": {
       "hash": "7c2be580267ff5d1",
@@ -11924,6 +11926,15 @@
       "review": "ok",
       "back": "saved without changes: your profile {profile} is not used for a file"
     },
+    "cli.follow.restarts": {
+      "hash": "6a993b34f4972852",
+      "meaning": "f093167e4e893079",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "the site doesn't let an interrupted download continue, so after pausing it will start from the beginning"
+    },
     "failure.folder_not_shared": {
       "hash": "b71613752411cf46",
       "meaning": "232944766bc4b2c9",
@@ -12003,8 +12014,8 @@
         "download": "завантаження"
       },
       "review": "ok",
-      "back": "The website {site} did not provide this download.",
-      "notes": "Phrase this as the site failing to provide the item for download so «не надав цього завантаження» reads less literally."
+      "back": "The site {site} gave nothing to download",
+      "polished": true
     },
     "failure.gone_or_closed": {
       "hash": "9fd58edc790d6095",
@@ -12036,8 +12047,9 @@
         "answer": "відповідь"
       },
       "review": "ok",
-      "back": "Signed in: The downloader {engine} received a response from the website {site} after signing in, but got no download. Signed out: The downloader {engine} received a response from the website {site} without signing in, but got no download.",
-      "notes": "Describe the sign-in as a status and give «але не завантаження» a complete clause in both branches."
+      "back": "{identity, select, signed_in {After signing in: the downloader {engine} heard back from the site {site}, but the site gave nothing to download.} other {Without signing in: the downloader {engine} heard back from the site {site}, but the site gave nothing to download.}}",
+      "notes": "Use «Вхід виконано» to express the sign-in status directly.",
+      "polished": true
     },
     "failure_answer": {
       "hash": "fd97f644231e2be3",
@@ -12141,6 +12153,50 @@
       "notes": "Use «вивести списком» for what the call can do with these rows.",
       "polished": true
     },
+    "hold_help.link_stopped.kept": {
+      "hash": "e6b5d4ed42045895",
+      "meaning": "462836d818551e6e",
+      "terms": {
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "The data already downloaded ({kept}) has been saved. Get a new link to the same file and Arroxy will pick up from this point."
+    },
+    "hold_help.link_stopped.some": {
+      "hash": "6816fdd5e8c943e5",
+      "meaning": "a20b0b1b541f7277",
+      "terms": {
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "Everything already downloaded has been saved. Get a new link to the same file and Arroxy will pick up from this point."
+    },
+    "failure_help.started_over_often": {
+      "hash": "bd7e5e75aa611aed",
+      "meaning": "a59ac1ffd351e1c8",
+      "terms": {
+        "retry": "повторити"
+      },
+      "review": "ok",
+      "back": "{count, plural, =1 {Arroxy has already started the download over once. The “Retry” button will start it again from the very beginning.} one {Arroxy has already started the download over # times. The “Retry” button will start it again from the very beginning.} few {Arroxy has already started the down",
+      "notes": "Phrase the second sentence as what happens after pressing «Повторити», with the download as its subject.",
+      "refused": "read as a different meaning: It leaves out that Arroxy was the one that started the download over (both readers) (the text was: {count, plural, =1 {Завантаження вже один раз починалося спочатку. Кнопка «Повторити» знову почне його із самого початку.} one {Завантаження вже # раз починалося спочатку. Кнопка «Повторити» знову почне його із самого початку.} few {Завантаження вже # рази починалося спочатку. Кнопка «Повторити» знову почне його із самого початку.} many {Завантаження вже # разів починалося спочатку. Кнопка «Повторити» знову почне його із самого початку.} other {Завантаження вже # раза починалося спочатку. Кнопка «Повторити» знову почне його із самого початку.}})"
+    },
+    "status.checkingLink": {
+      "hash": "e248eb06295fdb35",
+      "meaning": "03b696d02610306a",
+      "terms": {
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "Link check in progress"
+    },
+    "status.kept": {
+      "hash": "9cc89ca6f889ba35",
+      "meaning": "00a175bf5024c0ab",
+      "review": "ok",
+      "back": "{sized, select, yes {{done} out of {size} saved} other {{done} saved}}"
+    },
     "action.delete_for_good": {
       "hash": "562586cff38a47c5",
       "meaning": "d832e4580b327ac9",
@@ -12170,6 +12226,67 @@
       "review": "ok",
       "back": "Permanently delete {count, plural, =1 {this file} one {# files} few {these # files} many {these # files} other {these # files}}? {count, plural, =1 {It} one {They} few {They} many {They} other {They}} cannot be restored."
     },
+    "cli.tree.newLinkNeeds": {
+      "hash": "8efc090015e2166d",
+      "meaning": "80b27582995320d3",
+      "terms": {
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "The action “{label}” requires a new link: {command}"
+    },
+    "cli.follow.linkStopped": {
+      "hash": "47c431917eab9259",
+      "meaning": "b206f6e48f86af5d",
+      "review": "ok",
+      "back": "{known, select, yes {{why} ({kept} saved)} other {{why}}}"
+    },
+    "cli.follow.getNewLink": {
+      "hash": "a33d7347873ad094",
+      "meaning": "c28054581f74d1a7",
+      "terms": {
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "get a fresh link, then run: {command}"
+    },
+    "cli.follow.continuesTask": {
+      "hash": "5b88225608033dba",
+      "meaning": "516ab1ac3504c390",
+      "terms": {
+        "task": "завдання"
+      },
+      "review": "ok",
+      "back": "{sized, select, yes {Task {id} continues with the same file and {done} out of {size} saved.} other {{known, select, yes {Task {id} continues with the same file and {done} saved.} other {Task {id} continues with the same file.}}}}",
+      "objection": "Every branch reports that the task is in progress and omits that adding this link continues it. (read back as: {sized, select, yes {Task {id} is in progress: same file, {done} out of {size} saved} other {{known, select, yes {Task {id} is in progress:"
+    },
+    "cli.follow.anotherFile": {
+      "hash": "e1d2e67c097463e4",
+      "meaning": "3208b02854f96ba8",
+      "terms": {
+        "task": "завдання"
+      },
+      "review": "ok",
+      "back": "{sized, select, yes {This is a different file: its size is {size}, and task {id}’s file is {yours}. Nothing has changed.} other {This is a different file. Nothing has changed.}}"
+    },
+    "cli.follow.separately": {
+      "hash": "6e8bebb30b6c3b91",
+      "meaning": "918a99fb586ba7b6",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "download this file separately: {command}"
+    },
+    "cli.follow.linkNotWorking": {
+      "hash": "a686ef5e3470eb14",
+      "meaning": "ea6a3c937b7f7701",
+      "terms": {
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "This link also fails to work. Nothing has changed."
+    },
     "failure.preview_only": {
       "hash": "f4ed71ccf321c32b",
       "meaning": "2749ea84f9c849cc",
@@ -12190,8 +12307,54 @@
       "hash": "ed02bfdaa8052841",
       "meaning": "a417c9c0a3ce380f",
       "review": "ok",
-      "back": "{identity, select, signed_in {With sign-in: {engine} got only a sample excerpt from {site}.} other {Without sign-in: {engine} got only a sample excerpt from {site}.}}",
-      "notes": "Use «Після входу» as the signed-in heading for more natural Ukrainian."
+      "back": "{identity, select, signed_in {After signing in: {engine} received only a sample clip from {site}.} other {Without signing in: {engine} received only a sample clip from {site}.}}",
+      "notes": "Use «Вхід виконано» to express the sign-in status directly.",
+      "polished": true
+    },
+    "notice.started_over": {
+      "hash": "6a2395b431f00e90",
+      "meaning": "6ff68bb2aa571a61",
+      "review": "ok",
+      "back": "{why, select, cannot_continue {Restarted from scratch because the site won't let an interrupted download continue} file_changed {Restarted from scratch because the file on the site changed} other {Restarted from scratch}}",
+      "polished": true
+    },
+    "hold.link_stopped": {
+      "hash": "52869feb8e1a9bad",
+      "meaning": "0a2c4523096aaf70",
+      "terms": {
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "This link no longer works"
+    },
+    "trouble.link_stopped": {
+      "hash": "6e6f14c5d0d3c2b1",
+      "meaning": "88618eb376627385",
+      "terms": {
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "{count, plural, =1 {The link no longer works} one {# links no longer work} few {# links no longer work} many {# links no longer work} other {# links no longer work}}"
+    },
+    "failure.started_over_often": {
+      "hash": "0bb37b2106d0cd67",
+      "meaning": "5e5bac79bfadb3e0",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "{why, select, cannot_continue {The download cut out and the site {site} won't let it continue from the same point} file_changed {The file on the site {site} is constantly changing} other {The download was interrupted too often}}",
+      "notes": "Use «з місця переривання» to make the reference to where the download stopped more direct.",
+      "polished": true
+    },
+    "action.new_link": {
+      "hash": "6982eaec77576d10",
+      "meaning": "91bda14fbf8572d9",
+      "terms": {
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "New link…"
     },
     "failure.tool_refused": {
       "hash": "de6af9c8441d846c",
@@ -24827,8 +24990,8 @@
         "computer": "комп’ютер"
       },
       "review": "ok",
-      "back": "Or give the agent this line, identical on any computer. With it, the agent will ask Arroxy for the prompt itself.",
-      "notes": "Use за допомогою цього рядка instead of за ним to make the reference sound natural."
+      "back": "Or give the agent this line, which is identical on any computer: with it, the agent will ask Arroxy for the prompt itself.",
+      "polished": true
     },
     "agents.fixedLine": {
       "hash": "1112470bd2b7f4f9",
@@ -24837,15 +25000,18 @@
         "update": "оновлення"
       },
       "review": "ok",
-      "back": "Connect to Arroxy by running {command} and following what it outputs. If the command cannot be found, try {fallback}. If neither works, tell me to install or update Arroxy from {site}, open it once, and restart you.",
-      "notes": "Use the catalog’s lowercase ви forms and name the command before referring to it as вона."
+      "back": "Connect to Arroxy: run the command {command} and follow the instructions it displays. If the command cannot be found, try {fallback}. If neither works, tell me to install or update Arroxy from the site {site}, open it once, and restart you.",
+      "notes": "Use «скажіть, що мені потрібно» for the instruction the agent gives the person.",
+      "polished": true
     },
     "agents.copyFixedLine": {
       "hash": "2f76fb1008cfa48a",
       "meaning": "2cebf637255af87c",
       "review": "ok",
       "back": "Copy the line for the agent for programming",
-      "notes": "Avoid the repeated для in the button label if possible."
+      "notes": "Avoid the repeated для in the button label if possible.",
+      "polished": true,
+      "objection": "The label describes a line belonging to the coding agent and omits that the copied line is meant to be given to the agent. (read back as: Copy the coding agent’s line.)"
     },
     "firstStart.lead.quality": {
       "hash": "b971dcf4e54dc646",
@@ -25100,6 +25266,15 @@
       "review": "ok",
       "back": "Exactly 1: Its unfinished files will be deleted. Any other count, 21 included: The incomplete files of failed downloads will be deleted. Finished files will stay in place."
     },
+    "add.does.fileRestarts": {
+      "hash": "b8eb60d21e3ec213",
+      "meaning": "3fb5411e1bda9abc",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "This site doesn't let an interrupted download continue, so after pausing it will start from the beginning."
+    },
     "confirm.never": {
       "hash": "6d1ac9bb57b3d53f",
       "meaning": "202228ee6064df0f",
@@ -25205,6 +25380,138 @@
       "meaning": "ac9bc37e792587e6",
       "review": "ok",
       "back": "Bring back all questions"
+    },
+    "add.bar.continue": {
+      "hash": "36c76aff9ee26260",
+      "meaning": "167e575361c5e16b",
+      "review": "ok",
+      "back": "Continue"
+    },
+    "add.bar.continueHint": {
+      "hash": "5d80ef53b4998d4b",
+      "meaning": "a653e4acf6351160",
+      "terms": {
+        "download": "завантаження",
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "Carries on with the download already started, using this link"
+    },
+    "add.bar.againHint": {
+      "hash": "4410bd26d12a4757",
+      "meaning": "6be543fb4b6f33c2",
+      "review": "ok",
+      "back": "Creates a second copy by downloading it from scratch"
+    },
+    "add.does.continues": {
+      "hash": "c6c0195f996a7c52",
+      "meaning": "5f4d6042b6d8806e",
+      "terms": {
+        "folder": "папка"
+      },
+      "review": "ok",
+      "back": "The download will pick up where it stopped. The folder and name will stay the same."
+    },
+    "add.continuing": {
+      "hash": "6cf6f6df2db84deb",
+      "meaning": "f459a6fba2ae722f",
+      "review": "ok",
+      "back": "The download is picking up where it stopped"
+    },
+    "add.card.continues": {
+      "hash": "82027fafbc396861",
+      "meaning": "1cff42cc87e67ba1",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "Carries on with your download"
+    },
+    "details.link.openPage": {
+      "hash": "fc6b4f04aede650b",
+      "meaning": "feccdb1a87f48489",
+      "review": "ok",
+      "back": "Open the page the link was taken from"
+    },
+    "details.link.orPaste": {
+      "hash": "3b24c09aca26de23",
+      "meaning": "08196d071e2c3bb7",
+      "terms": {
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "Or paste a fresh link"
+    },
+    "details.link.paste": {
+      "hash": "f672ea186399bd63",
+      "meaning": "3e73a819c489d984",
+      "terms": {
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "Paste a fresh link"
+    },
+    "details.link.continue": {
+      "hash": "f7477d9ab4fde6e8",
+      "meaning": "167e575361c5e16b",
+      "review": "ok",
+      "back": "Continue"
+    },
+    "details.link.another": {
+      "hash": "11002a284a4ffb54",
+      "meaning": "6a2cf10e90ec771c",
+      "review": "ok",
+      "back": "This is a different file"
+    },
+    "details.link.sizes": {
+      "hash": "80c2dcff61adaa1e",
+      "meaning": "49e492cea15f5c1d",
+      "review": "ok",
+      "back": "Its size is {size}, and the size of yours is {yours}. Nothing has changed."
+    },
+    "details.link.notWorking": {
+      "hash": "654a8c455db8053a",
+      "meaning": "fcb853d24d7c1e42",
+      "terms": {
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "This link also fails to work"
+    },
+    "details.link.unchanged": {
+      "hash": "ff06b627352ce024",
+      "meaning": "80622f368a0221df",
+      "review": "ok",
+      "back": "Nothing has been changed."
+    },
+    "details.link.separately": {
+      "hash": "673e9481eb921d02",
+      "meaning": "2e35c28e7c802c15",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "Download this file separately"
+    },
+    "details.link.from": {
+      "hash": "08ee7c18d00304d1",
+      "meaning": "69c3f88e5fa815b3",
+      "review": "ok",
+      "back": "From the page {page}"
+    },
+    "details.startedOver.title": {
+      "hash": "12407457793bdf93",
+      "meaning": "8a090a9d0227ee67",
+      "review": "ok",
+      "back": "The download began again from scratch.",
+      "polished": true
+    },
+    "details.startedOver.why": {
+      "hash": "1ec655f8e4e2da57",
+      "meaning": "f2c0556ecf39bc5f",
+      "review": "ok",
+      "back": "{why, select, cannot_continue {This site won't let an interrupted download continue.} file_changed {The file on the site changed.} other {}} There's nothing you need to do.",
+      "polished": true
     },
     "queue.filter.finished": {
       "hash": "fafae9ad6aa62dd7",

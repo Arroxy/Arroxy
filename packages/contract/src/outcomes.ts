@@ -66,6 +66,7 @@ export const Slot = annotate(
       enumOf("SlotNeed", {
         folder: "A folder on the core's machine",
         file: "A file on the core's machine",
+        link: "A new link to the file the download holds part of",
         answer: "A prompt's answer",
         // List more: the listing position to list to, holding a page more.
         to: "A position in the list's listing",

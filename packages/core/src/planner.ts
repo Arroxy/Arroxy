@@ -1961,7 +1961,9 @@ const under = (
     const made = servedAs(held);
     return made === undefined ? wrong : served(made, false);
   }
-  const own = madeOf(kind.value);
+  // Any other file, as it is, is a document too where the item is nothing else.
+  const own =
+    kind.value === "files" && servedAs(held) === "documents" ? "documents" : madeOf(kind.value);
   if (own !== undefined && partKindsOf[own].every((k) => held.has(k)))
     return { made: own, steered: false, takes: partKindsOf[own] };
   if (kind.source !== "automatic" && !sole) return wrong;

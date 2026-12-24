@@ -1,0 +1,134 @@
+// What becomes of a download of a person's own link to one file when that link
+// can't simply go on: it is asked again, waits for a new link, or starts over
+// (ARCHITECTURE.md, Failures, "A link that stopped working").
+//
+// The rules alone, as steps from one state to the next, with no request and no
+// write: Tasks keeps the state with the task and does what it says.
+
+import type { Micros } from "./time.ts";
+
+/** Why a download starts over: its site can't continue it, or its file changed. */
+export type StartOverWhy = "cannot_continue" | "file_changed";
+
+/** A new link that changed nothing: it leads to another file, or doesn't work either. */
+export interface RefusedLink {
+  readonly why: "another_file" | "not_working";
+  readonly size?: number; // of the file it leads to
+}
+
+export interface LinkState {
+  /** The link it goes on from, once a new one took its own link's place. */
+  readonly link?: string;
+  /** A new link the person gave, not looked up yet. */
+  readonly tries?: string;
+  /** Its link is looked up before it goes on. */
+  readonly asks?: true;
+  /** Its link was asked again after a refusal, and no byte came since. */
+  readonly asked?: true;
+  /** It waits for a person since then: its link stopped working. */
+  readonly stopped?: Micros;
+  readonly refused?: RefusedLink;
+  /** One answer said that it can't go on; the same again starts it over. */
+  readonly odd?: true;
+  /** It begins again, for this reason, and what it kept is deleted first. */
+  readonly fresh?: StartOverWhy;
+  /**
+   * An added link's: the download waiting for a new link that this one is
+   * asked about first, whether it goes on with what that one kept.
+   */
+  readonly for?: string;
+  /** It was asked, and goes on with none: it is a download of its own. */
+  readonly alone?: true;
+  /** How often it started over since a person last began it. */
+  readonly overs?: number;
+  /** It asks its site nothing until then. */
+  readonly wait?: { readonly since: Micros; readonly until: Micros };
+}
+
+const MINUTE = 60_000_000;
+/** How long after one odd answer its site is asked a second time. */
+export const ASK_AGAIN = MINUTE / 2;
+/**
+ * The wait before each start over: a site that breaks off in the middle every
+ * time must not send the same gigabytes for ever, so past the last the
+ * download fails.
+ */
+export const OVER_WAITS: ReadonlyArray<Micros> = [0, 5 * MINUTE, 30 * MINUTE];
+
+type Without = keyof LinkState;
+const but = (s: LinkState, ...keys: ReadonlyArray<Without>): LinkState =>
+  Object.fromEntries(Object.entries(s).filter(([k]) => !keys.includes(k as Without)));
+
+/** Its link was refused while bytes were on their way or about to be. */
+export const linkRefused = (s: LinkState, at: Micros): LinkState =>
+  s.asked === true ? linkStopped(s, at) : { ...s, asks: true, asked: true };
+
+/** The look-up says that the link being asked leads to the file no more. */
+export const linkStopped = (s: LinkState, at: Micros): LinkState =>
+  s.tries === undefined
+    ? {
+        // A person who asked it again knows what became of the new link.
+        ...but(s, "asked", "odd", "wait", ...(s.stopped === undefined ? [] : ["refused" as const])),
+        asks: true,
+        stopped: at,
+      }
+    : newLinkRefused(s, { why: "not_working" }, at);
+
+/** The new link changes nothing: it waits on, or its own link is asked. */
+export const newLinkRefused = (s: LinkState, refused: RefusedLink, at: Micros): LinkState => ({
+  ...but(s, "tries", "odd", "wait"),
+  asks: true,
+  ...(s.stopped === undefined ? {} : { stopped: at }),
+  refused,
+});
+
+/** A person gave a new link, or asked its own once more (none given). */
+export const personAsks = (s: LinkState, link?: string): LinkState => ({
+  // A start over due was its own link's: a new one says for itself whether
+  // it goes on, so nothing kept goes before it answered.
+  ...but(s, "tries", "asked", "odd", "wait", "stopped", "refused", "overs", "fresh"),
+  // Refused, a new link leaves the wait it came to.
+  ...(link === undefined || s.stopped === undefined ? {} : { stopped: s.stopped }),
+  asks: true,
+  ...(link === undefined ? {} : { tries: link }),
+});
+
+/** An added link is asked first whether it goes on with that waiting download. */
+export const asksFor = (s: LinkState, id: string): LinkState => ({ ...s, asks: true, for: id });
+
+/** It doesn't, or that download waits no more: it is a download of its own. */
+export const onItsOwn = (s: LinkState): LinkState => ({ ...but(s, "asks", "for"), alone: true });
+
+/** The look-up says that it goes on from where it stopped. */
+export const goesOn = (s: LinkState): LinkState => ({
+  ...but(s, "asks", "tries", "stopped", "refused", "wait"),
+  ...(s.tries === undefined ? {} : { link: s.tries }),
+});
+
+/**
+ * An answer that it can't go on: asked a second time a little later, then it
+ * starts over, or, having started over too often, fails.
+ */
+export const cannotGoOn = (
+  s: LinkState,
+  why: StartOverWhy,
+  at: Micros,
+): LinkState | "too_often" => {
+  if (s.odd !== true)
+    return { ...s, asks: true, odd: true, wait: { since: at, until: at + ASK_AGAIN } };
+  const wait = OVER_WAITS[s.overs ?? 0];
+  if (wait === undefined) return "too_often";
+  return {
+    ...but(goesOn(s), "odd", "asked"),
+    fresh: why,
+    overs: (s.overs ?? 0) + 1,
+    ...(wait === 0 ? {} : { wait: { since: at, until: at + wait } }),
+  };
+};
+
+/** Its first new bytes came: what it was asked for is over. */
+export const bytesCame = (s: LinkState): LinkState => but(s, "asked", "odd", "fresh", "wait");
+
+/** What a new attempt of the person's keeps of it: the link that works. */
+export const restartedLink = (s: LinkState): LinkState =>
+  s.link === undefined ? {} : { link: s.link };

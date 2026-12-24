@@ -173,6 +173,7 @@ const probeWith = (
     ffmpeg?: ToolRef;
     watching?: true;
     walk?: Walk;
+    http?: HttpClient.HttpClient;
   } = {},
 ) => {
   const { commands, stdin, layer } = playback(script);
@@ -189,6 +190,7 @@ const probeWith = (
         }
       : {}),
     ...(opts.siteProof === undefined ? {} : { siteProof: opts.siteProof }),
+    ...(opts.http === undefined ? {} : { http: opts.http }),
   };
   return Effect.gen(function* () {
     const inst = yield* ytdlp.open({
@@ -209,8 +211,11 @@ const probeWith = (
     return { result, commands, stdin, requests: rec.requests };
   }).pipe(Effect.provide(layer));
 };
-const probed = (info: object, link?: string) =>
-  probeWith({ stdout: [JSON.stringify(info)] }, link === undefined ? {} : { link }).pipe(
+const probed = (info: object, link?: string, http?: HttpClient.HttpClient) =>
+  probeWith(
+    { stdout: [JSON.stringify(info)] },
+    { ...(link === undefined ? {} : { link }), ...(http === undefined ? {} : { http }) },
+  ).pipe(
     Effect.flatMap(({ result }) =>
       result._tag === "Success" && result.value._tag === "probed"
         ? Effect.succeed(result.value.probed)
@@ -276,6 +281,146 @@ describe("a link straight to bytes the site gives no media type", () => {
         parts: [part],
       });
     }),
+  );
+
+  const named = (name: string) => ({ "content-disposition": name });
+  const iso = { name: "harbor.iso", sort: "disk_image" };
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    ["harbor.iso", {}, iso],
+    ["get?id=7", named('attachment; filename="harbor.iso"'), iso],
+    [
+      "get?id=7",
+      named(`attachment; filename="_.iso"; filename*=UTF-8''${encodeURIComponent("гавань")}.iso`),
+      { name: "гавань.iso", sort: "disk_image" },
+    ],
+    // As servers send a name in UTF-8 with no word of it: a byte to a character.
+    [
+      "get?id=7",
+      named(Buffer.from('attachment; filename="гавань.iso"').toString("latin1")),
+      { name: "гавань.iso", sort: "disk_image" },
+    ],
+    ["get?id=7", named('attachment; filename="../../.ssh/harbor.iso"'), iso],
+    ["get?id=7", named("attachment; filename=save.dat7"), { name: "save.dat7", sort: "other" }],
+    ["report", { "content-type": "application/pdf" }, { name: "report.pdf", sort: "document" }],
+    ["harbor.iso", named('attachment; filename="film.mkv"'), undefined],
+    ["get?id=7", named("attachment; filename=Harbor OS.iso"), { name: "Harbor OS.iso" }],
+    [
+      "get?id=7",
+      { ...named("attachment; filename=helper.dll"), "content-type": "application/x-msdownload" },
+      { name: "helper.dll", sort: "other" },
+    ],
+    // An ending nobody knows says less than the type or the first bytes.
+    [
+      "get?id=7",
+      { ...named("attachment; filename=a.insv"), "content-type": "video/mp4" },
+      undefined,
+    ],
+    ["get?id=7", named("attachment; filename=My.Film.1080p"), undefined, "\0\0\0\x20ftypisom"],
+    ["get?id=7", named("attachment; filename=photo.jpg"), { name: "photo.jpg", sort: "other" }],
+    [
+      "download.php?id=7",
+      {},
+      { name: "download.docx", sort: "document" },
+      `PK\x03\x04${" ".repeat(26)}[Content_Types].xml PK\x03\x04${" ".repeat(26)}word/document.xml`,
+    ],
+    // Bytes nothing names, no video's or sound's.
+    ["nightly-build", {}, { name: "nightly-build.bin", sort: "other" }],
+    ["get?id=7", { "content-type": "image/jpeg" }, { name: "get.jpg", sort: "other" }],
+    // Its first bytes alone say what it is.
+    ["get?id=7", {}, { name: "get.zip", sort: "archive" }, "PK\x03\x04\x14"],
+    ["report", {}, { name: "report.pdf", sort: "document" }, "%PDF-1.7\n"],
+    ["get?id=7", named('attachment; filename="film.mkv"'), undefined, "PK\x03\x04"],
+    // A video or a sound served as bare bytes is none.
+    ["get?id=7", {}, undefined, "\0\0\0\x20ftypisom"],
+    ["get?id=7", {}, undefined, "ID3\x04"],
+    ["get?id=7", {}, undefined, `xx${`G${"\0".repeat(187)}`.repeat(4)}`],
+    // A name keeps its ending whatever the type says; a version is none.
+    [
+      "get?id=7",
+      named('attachment; filename="Setup 1.2"'),
+      { name: "Setup 1.2.zip", sort: "archive" },
+      "PK\x03\x04",
+    ],
+    [
+      "get?id=7",
+      {
+        ...named('attachment; filename="disk.7z.001"'),
+        "content-type": "application/x-7z-compressed",
+      },
+      { name: "disk.7z.001", sort: "other" },
+    ],
+  ] as const)("at %s, with %j, is %j, beginning with %j", ([path_, headers, file, start = "x"]) =>
+    Effect.gen(function* () {
+      const link = `https://files.example.org/${path_}`;
+      const site = siteAnswering(
+        () =>
+          new Response(start, {
+            status: 206,
+            headers: { "content-range": "bytes 0-4095/5900000000", etag: '"a"', ...headers },
+          }),
+      );
+      const { offer } = yield* probed(answer(link), link, site);
+      // Its id is the same whatever the site says, so a new link finds the
+      // bytes an earlier one left.
+      expect(offer.formats).toMatchObject([{ id: "0", size: 5_900_000_000 }]);
+      if (file === undefined) expect(offer.file).toBeUndefined();
+      else expect(offer.file).toMatchObject(file);
+    }),
+  );
+
+  it.effect("the look-up tells another host than the link's no sign-in", () =>
+    Effect.gen(function* () {
+      const link = "https://files.example.org/get?id=7";
+      const told: Array<readonly [string, boolean]> = [];
+      const site = HttpClient.make((request) =>
+        Effect.sync(() => {
+          const secret = ["cookie", "authorization", "x-api-key"].some((h) => h in request.headers);
+          told.push([new URL(request.url).host, secret]);
+          return HttpClientResponse.fromWeb(
+            request,
+            request.url === link
+              ? new Response(null, {
+                  status: 302,
+                  headers: { location: "https://cdn.example.net/7" },
+                })
+              : new Response("x", {
+                  status: 206,
+                  headers: {
+                    "content-range": "bytes 0-0/9",
+                    "content-disposition": "attachment; filename=harbor.iso",
+                  },
+                }),
+          );
+        }),
+      );
+      const signedIn = {
+        ...answer(link),
+        cookies: "session=1; Domain=.example.org",
+        http_headers: { Authorization: "Bearer 1", "X-Api-Key": "1" },
+      };
+      const { offer } = yield* probed(signedIn, link, site);
+      expect(offer.file?.name).toBe("harbor.iso");
+      expect(told).toEqual([
+        ["files.example.org", true],
+        ["cdn.example.net", false],
+      ]);
+    }),
+  );
+
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    ["can go on", 206, { "content-range": "bytes 0-0/9" }, undefined],
+    ["starts over", 200, { "content-length": "9" }, true],
+    ["starts over", 206, { "content-range": "bytes 0-0/*" }, true],
+  ] as const)(
+    "%s after a stop when its site answers its first bytes with %i and %j",
+    ([, status, headers, restarts]) =>
+      Effect.gen(function* () {
+        const link = "https://files.example.org/harbor.iso";
+        const site = siteAnswering(() => new Response("x", { status, headers }));
+        expect((yield* probed(answer(link), link, site)).offer.file?.restarts).toBe(restarts);
+      }),
   );
 
   // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
@@ -1270,6 +1415,7 @@ const fetchWith = (
     readonly ytdlp?: ToolRef;
     readonly ffmpeg?: ToolRef;
     readonly http?: HttpClient.HttpClient;
+    readonly fresh?: true;
     readonly fs?: (fs: FileSystem.FileSystem) => Partial<FileSystem.FileSystem>;
   } = {},
 ) => {
@@ -1296,6 +1442,7 @@ const fetchWith = (
         picks,
         folder,
         ...(opts.range === undefined ? {} : { range: opts.range }),
+        ...(opts.fresh === true ? { fresh: true } : {}),
         run,
         ending: Effect.never,
         report,
@@ -2005,7 +2152,13 @@ describe("fetch", () => {
   it.effect.each([
     ["a second where bytes had come", 9, undefined, { _tag: "backoff", after: 1000 }],
     ["a second where it went on", 400_009, says({}), { _tag: "backoff", after: 1000 }],
-    ["longer each time where the site can't continue it", 9, says({}, "*"), { _tag: "backoff" }],
+    [
+      "longer each time where it had to be begun again",
+      9,
+      says({}, "*"),
+      { _tag: "backoff" },
+      true,
+    ],
     ["longer each time where the site began it again", 9, says({}), { _tag: "backoff" }],
     [
       "as after any failure where none had",
@@ -2015,7 +2168,7 @@ describe("fetch", () => {
     ],
   ] as const)(
     "after a dropped connection a link straight to a file waits %s",
-    ([, came, site, kind]) =>
+    ([, came, site, kind, fresh]) =>
       Effect.gen(function* () {
         const folder = yield* tempFolder;
         if (site !== undefined) {
@@ -2038,13 +2191,214 @@ describe("fetch", () => {
             exit: 1,
           },
           imageOf,
-          { info: image, ...(site === undefined ? {} : { http: siteAnswering(site) }) },
+          {
+            info: image,
+            ...(site === undefined ? {} : { http: siteAnswering(site) }),
+            ...(fresh === undefined ? {} : { fresh }),
+          },
         );
         expect(errorOf(result)).toHaveProperty("class", kind);
       }),
   );
 
   // Noted as the download began.  yt-dlp may have gone on by
+  // A person's own link to a file, as the look-up left it.
+  const link = "https://files.example.org/harbor.iso";
+  const ownFile = {
+    extractor_key: "Generic",
+    direct: true,
+    formats: [{ format_id: "0", ext: "unknown_video", url: link, protocol: "https" }],
+    arroxy_file: { name: "harbor.iso", ending: "iso", sort: "disk_image" },
+  };
+  const held = (folder: string) => {
+    const part = `${folder}/0.unknown_video.part`;
+    nodeFs.writeFileSync(part, kept);
+    nodeFs.writeFileSync(
+      `${folder}/sizes.json`,
+      JSON.stringify({ "0": { size: 1_000_000, at: link, tag: '"a"' } }),
+    );
+    return { part, file: `${folder}/0.unknown_video` };
+  };
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    [undefined, "is the same at a new link", "yes", says({ etag: '"a"' })],
+    ["another_file", "changed", "another", says({ etag: '"b"' })],
+    ["cannot_continue", "can't start in the middle", "cannot", status(200)],
+  ] as const)(
+    "fails %s, keeping what it has, for a person's own file that %s, and says of its link: %s",
+    ([code, , is, answer]) =>
+      Effect.gen(function* () {
+        const folder = yield* tempFolder;
+        const { part } = held(folder);
+        const http = siteAnswering(answer);
+        const picks = [{ format: "0", parts: ["file:1"] }];
+        const link = "https://files.example.org/harbor.iso?key=2";
+        const info = { ...image, formats: [{ ...image.formats[0]!, url: link }] };
+        if (code !== undefined) {
+          const { result, commands } = yield* fetchWith(folder, {}, picks, { http, info });
+          expect(errorOf(result)).toMatchObject({ code, class: { _tag: "start_over" } });
+          expect(commands).toEqual([]);
+          expect(new Uint8Array(nodeFs.readFileSync(part))).toEqual(kept);
+        }
+        const says_ = yield* Effect.flatMap(
+          ytdlp.open({ identity: { _tag: "anonymous" }, route: direct }),
+          (inst) =>
+            inst.continues!({
+              data: info as unknown as Json,
+              picks,
+              folder,
+              run: { ...runOf(), http },
+            }),
+        ).pipe(Effect.scoped, Effect.provide(playback({}).layer));
+        expect(says_).toBe(is);
+      }),
+  );
+
+  // yt-dlp goes on by itself after a dropped connection, unseen.
+  it.effect(
+    "a person's own file that changed while it came starts over only once that is said, never as the mix",
+    () =>
+      Effect.gen(function* () {
+        const folder = yield* tempFolder;
+        const { file, part } = held(folder);
+        let changed = false;
+        const script: Script = {
+          started: () => {
+            changed = true;
+            nodeFs.rmSync(part, { force: true });
+          },
+          stdout: [`ARXFILE "0" ${JSON.stringify(file)}`],
+          contents: [[file, whole]],
+        };
+        const picks = [{ format: "0", parts: ["file:1"] }];
+        // Its bytes are the new version's wherever they are compared.
+        const opts = {
+          http: siteAnswering((from, to) => says({ etag: changed ? '"b"' : '"a"' })(from, to)),
+          info: ownFile,
+        };
+        const said = { code: "another_file", class: { _tag: "start_over" } };
+        const first = yield* fetchWith(folder, script, picks, opts);
+        expect(errorOf(first.result)).toMatchObject(said);
+        expect(first.commands).toHaveLength(1);
+        const again = yield* fetchWith(folder, script, picks, opts);
+        expect(errorOf(again.result)).toMatchObject(said);
+        expect(again.commands).toHaveLength(0);
+        const fresh = yield* fetchWith(folder, script, picks, { ...opts, fresh: true });
+        expect(fresh.result._tag).toBe("Success");
+      }),
+  );
+
+  // It came over one connection, so it is one version, whole, whatever its
+  // site has by then.
+  it.effect("a person's own file that changes at its site while it comes is kept", () =>
+    Effect.gen(function* () {
+      const folder = yield* tempFolder;
+      const file = `${folder}/0.unknown_video`;
+      let asked = 0;
+      const { result, commands } = yield* fetchWith(
+        folder,
+        {
+          stdout: [
+            `ARXPROG {"status": "downloading", "downloaded_bytes": 1, "total_bytes": 1000000} "0"`,
+            `ARXFILE "0" ${JSON.stringify(file)}`,
+          ],
+          contents: [[file, whole]],
+          ended: async () => {
+            for (let i = 0; i < 20; i++) await fsp.readdir(folder);
+          },
+        },
+        [{ format: "0", parts: ["file:1"] }],
+        {
+          http: siteAnswering((from, to) =>
+            says({ etag: asked++ === 0 ? '"a"' : '"b"' }, asked === 1 ? "1000000" : "1000009")(
+              from,
+              to,
+            ),
+          ),
+          info: ownFile,
+        },
+      );
+      expect(result._tag).toBe("Success");
+      expect(commands).toHaveLength(1);
+    }),
+  );
+
+  // As a run that went on from a part ends, and the core with it, before the
+  // file is compared.
+  it.effect("a person's own file found finished is compared before it is kept", () =>
+    Effect.gen(function* () {
+      const folder = yield* tempFolder;
+      const { part, file } = held(folder);
+      nodeFs.renameSync(part, file);
+      const { result } = yield* fetchWith(
+        folder,
+        { stdout: [`ARXFILE "0" ${JSON.stringify(file)}`] },
+        [{ format: "0", parts: ["file:1"] }],
+        { http: siteAnswering(says({ etag: '"b"' }, "1000009")), info: ownFile },
+      );
+      expect(errorOf(result)).toMatchObject({ code: "another_file" });
+    }),
+  );
+
+  // Bug: a new link to something else, which gives no such file, was said to
+  // go on; and a look-up whose site named the file otherwise began it at 0.
+  it.effect("a new link is checked against what is there, whatever its file is called now", () =>
+    Effect.gen(function* () {
+      const folder = yield* tempFolder;
+      const { part } = held(folder);
+      const picks = [{ format: "0", parts: ["file:1"] }];
+      const same = siteAnswering(says({ etag: '"a"' }));
+      const asked = (info: object, http = same) =>
+        Effect.flatMap(ytdlp.open({ identity: { _tag: "anonymous" }, route: direct }), (inst) =>
+          inst.continues!({
+            data: info as unknown as Json,
+            picks,
+            folder,
+            run: { ...runOf(), http },
+          }),
+        ).pipe(Effect.scoped, Effect.provide(playback({}).layer));
+      const named = { ...image, formats: [{ ...image.formats[0]!, ext: "mkv" }] };
+      expect(yield* asked({ ...image, formats: [], direct: undefined })).toBe("another");
+      expect(yield* asked(named)).toBe("yes");
+      // One whose site refuses the check may lead to anything, however often.
+      for (let i = 0; i < 3; i++)
+        expect(yield* Effect.flip(asked(ownFile, siteAnswering(status(403))))).toMatchObject({
+          code: "media_url_refused",
+        });
+      // What is there is known to be of two versions: no link can go on from
+      // it, and none is another file's for that.
+      const notes = `${folder}/sizes.json`;
+      const noted = nodeFs.readFileSync(notes, "utf8");
+      nodeFs.writeFileSync(notes, JSON.stringify({ "0": { size: 1_000_000, mixed: true } }));
+      expect(yield* asked(ownFile)).toBe("cannot");
+      nodeFs.writeFileSync(notes, noted);
+      let met = false;
+      yield* fetchWith(folder, { started: () => (met = nodeFs.existsSync(part)) }, picks, {
+        http: same,
+        info: named,
+      });
+      expect(met).toBe(true);
+    }),
+  );
+  it.effect("a file begun again goes before yt-dlp starts, finished or not", () =>
+    Effect.gen(function* () {
+      for (const finished of [false, true]) {
+        const folder = yield* tempFolder;
+        const { part, file } = held(folder);
+        if (finished) nodeFs.renameSync(part, file);
+        let met: boolean | undefined;
+        yield* fetchWith(
+          folder,
+          { started: () => (met = nodeFs.existsSync(part) || nodeFs.existsSync(file)) },
+          [{ format: "0", parts: ["file:1"] }],
+          { info: ownFile, fresh: true },
+        );
+        expect(met).toBe(false);
+      }
+    }),
+  );
+
+  // Noted as the download began: the tag "a".  yt-dlp may have gone on by
   // itself, so a finished file is compared once more.
   // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
   it.effect.each([

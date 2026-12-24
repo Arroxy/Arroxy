@@ -262,7 +262,7 @@
     "allowed": "Je l'ai autorisé",
     "newLead": "Deux nouveautés que votre ancien Arroxy n'avait pas :",
     "newLeadOne": "Une nouveauté que votre ancien Arroxy n'avait pas :",
-    "reportsWhat": "Arroxy envoie sa version, votre système et votre langue, et indique comment et quand Arroxy a été installé, à quelle fréquence les téléchargements ont fonctionné sur chaque site, si vous y étiez connecté et comment s’est passée la mise en place de ses outils. Des fonctionnalités que vous avez utilisées (y compris la ligne de commande et les applications d’agents IA) et des paramètres que vous avez modifiés, il n’envoie que les noms. Notre serveur comptabilise aussi votre pays. Les rapports d’utilisation ne contiennent jamais vos liens, vos fichiers, vos connexions ni les valeurs des paramètres. Ces rapports montrent quels sites ne fonctionnent plus, pour qu’ils soient réparés plus vite. Rien n’est envoyé avant votre réponse, et vous pourrez répondre plus tard dans Téléchargements.",
+    "reportsWhat": "Arroxy envoie sa version, votre système et votre langue, et indique comment et quand Arroxy a été installé, à quelle fréquence les téléchargements ont fonctionné sur chaque site, si vous y étiez connecté et comment s’est passée la mise en place de ses outils. Pour les fonctionnalités utilisées (y compris la ligne de commande et les applications d’agents IA) et les paramètres modifiés, seuls les noms sont envoyés. Notre serveur comptabilise aussi votre pays. Les rapports d’utilisation ne contiennent jamais vos liens, vos fichiers, vos connexions ni les valeurs des paramètres. Ces rapports montrent quels sites ne fonctionnent plus, pour qu’ils soient réparés plus vite. Rien n’est envoyé avant votre réponse, et vous pourrez répondre plus tard dans Téléchargements.",
     "fromEarlier": "De votre ancien Arroxy",
     "reportsWait": "La question sur les rapports d’utilisation vous attend dans Téléchargements.",
     "inSettings": "Toutes vos options se trouvent dans Paramètres.",
@@ -621,6 +621,9 @@
     "bar": {
       "download": "Télécharger",
       "downloadAgain": "Télécharger à nouveau",
+      "continue": "Continuer",
+      "continueHint": "Reprend votre téléchargement avec ce lien",
+      "againHint": "Crée une deuxième copie, depuis le début",
       "thisOne": "{word, select, tracks {Cette piste} posts {Cette publication} items {Cet élément} other {Cette vidéo}}",
       "thisOneAgain": "{word, select, tracks {Cette piste} posts {Cette publication} items {Cet élément} other {Cette vidéo}} à nouveau",
       "theList": "{kind, select, playlist {La playlist} album {L’album} mix {Le Mix} uploads {La chaîne} liked {Les vidéos aimées} watch_later {La liste « À regarder plus tard »} channel {La chaîne} tab {La chaîne} search {Les résultats de recherche} show {L’émission} feed {Le flux} gallery {La galerie} post {La publication} other {La playlist}}",
@@ -648,6 +651,7 @@
       "had": "Vous l’avez déjà : « Télécharger à nouveau » en fait une autre copie",
       "file": "Le fichier est enregistré tel quel dans {folder}.",
       "fileNoProfile": "Le fichier est enregistré tel quel dans {folder}. Le profil « {profile} » n'est pas utilisé pour ce fichier.",
+      "fileRestarts": "Ce site ne permet pas de reprendre un téléchargement interrompu, donc une pause le fait recommencer à zéro.",
       "inDownloads": "Déjà dans Téléchargements : « Télécharger à nouveau » ajoute une autre copie",
       "list": "Télécharger : {does}",
       "listFirstOf": "les {kept, number} premiers sur {total, number} (« Tous ({total, number}) » dans le menu ▾)",
@@ -657,14 +661,17 @@
       "both": "{word, select, tracks {Cette piste : elle seule} posts {Cette publication : elle seule} items {Cet élément : lui seul} other {Cette vidéo : elle seule}} · {list} : {does}",
       "unsaid": "On ne sait pas encore si c’est une liste : {images, select, yes {« Un élément » en télécharge un (le premier de la galerie) · « Une galerie » télécharge} other {« Une vidéo » en télécharge une (la première de la liste) · « Une playlist » télécharge}} {all, select, yes {tout} no {jusqu’aux {limit, number} premiers} other {les premiers}}",
       "unsaidList": "C’est une liste : la première tuile en télécharge un · la seconde : {does}",
-      "missing": "Télécharger le laisse dans « Action requise » jusqu’à ce que vous choisissiez quoi en faire"
+      "missing": "Télécharger le laisse dans « Action requise » jusqu’à ce que vous choisissiez quoi en faire",
+      "continues": "Le téléchargement continue là où il s’était arrêté. Son dossier et son nom ne changent pas."
     },
+    "continuing": "Le téléchargement continue là où il s’était arrêté",
     "card": {
       "label": "Lien collé",
       "inList": "Dans {kind, select, playlist {la playlist} album {l’album} mix {le Mix} uploads {la chaîne} liked {les vidéos aimées} watch_later {la liste « À regarder plus tard »} channel {la chaîne} tab {la chaîne} search {les résultats de recherche} show {l’émission} feed {le flux} gallery {la galerie} post {la publication} other {la playlist}} {title}{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {piste} posts {publication} items {élément} other {vidéo}}} many {# {word, select, tracks {de pistes} posts {de publications} items {d’éléments} other {de vidéos}}} other {# {word, select, tracks {pistes} posts {publications} items {éléments} other {vidéos}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, vous l’avez déjà} other {, vous en avez {had, number}}}} many {{all, select, yes {, vous avez déjà tout ({had, number})} other {, vous en avez {had, number}}}} other {{all, select, yes {, vous avez déjà tout ({had, number})} other {, vous en avez {had, number}}}}}",
       "inMix": "Dans {title}{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {piste} posts {publication} items {élément} other {vidéo}}} many {# {word, select, tracks {de pistes} posts {de publications} items {d’éléments} other {de vidéos}}} other {# {word, select, tracks {pistes} posts {publications} items {éléments} other {vidéos}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, vous avez déjà tout ({had, number})} other {, vous en avez {had, number}}}} many {{all, select, yes {, vous avez déjà tout ({had, number})} other {, vous en avez {had, number}}}} other {{all, select, yes {, vous avez déjà tout ({had, number})} other {, vous en avez {had, number}}}}}",
       "useProfile": "Utiliser {profile}",
-      "useKind": "Télécharger {kind} à la place"
+      "useKind": "Télécharger {kind} à la place",
+      "continues": "Reprend votre téléchargement"
     },
     "copied": {
       "title": "{count, plural, one {# lien copié} many {# de liens copiés} other {# liens copiés}}",
@@ -980,6 +987,22 @@
     "label": "Détails du téléchargement",
     "close": "Fermer les détails",
     "fromList": "Élément {place, number} de {list}",
+    "link": {
+      "openPage": "Ouvrir la page d’origine",
+      "orPaste": "Ou collez un nouveau lien",
+      "paste": "Collez un nouveau lien",
+      "continue": "Continuer",
+      "another": "C’est un autre fichier",
+      "sizes": "Il fait {size} ; le vôtre fait {yours}. Rien n’a été modifié.",
+      "notWorking": "Ce lien ne fonctionne pas non plus",
+      "unchanged": "Rien n’a été modifié.",
+      "separately": "Le télécharger séparément",
+      "from": "Page d’origine : {page}"
+    },
+    "startedOver": {
+      "title": "Téléchargement relancé depuis le début",
+      "why": "{why, select, cannot_continue {Ce site ne permet pas de reprendre le téléchargement là où il s'est arrêté.} file_changed {Le fichier a changé sur le site.} other {}} Vous n'avez rien à faire."
+    },
     "tab": {
       "files": "Fichiers",
       "choices": "Options",

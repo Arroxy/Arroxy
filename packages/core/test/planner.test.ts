@@ -173,7 +173,8 @@ describe("a link that leads straight to a file", () => {
     });
   });
 
-  it("asks when the add itself wants a kind the file isn't", () => {
+  it("asks when the add itself wants a kind the file isn't, and takes a document for a file", () => {
+    expect(plan({ add: { kind: "files" } }, fileOffer("manual.pdf")).made).toBe("documents");
     expect(plan({ add: { kind: "video" } }, fileOffer("one.iso")).wrongKind).toEqual({
       kind: "video",
       has: ["files"],

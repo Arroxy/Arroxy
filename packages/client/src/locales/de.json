@@ -190,7 +190,8 @@
     "own_tool_missing": "Ihr eigenes {tool} befindet sich nicht unter {path}",
     "tool_unreachable": "{tool} kann nicht eingerichtet werden: Arroxy kann es nicht herunterladen und versucht es weiter. Wenn Sie online sind, ist eventuell ein VPN oder Proxy nötig: Aktivieren Sie im VPN den Systemproxy oder den TUN-Modus oder legen Sie unter „Einstellungen“ in Arroxy einen Proxy fest.",
     "subtitle_tracks_gone": "Einige gewählte Untertitelspuren gibt es auf der Website nicht mehr: {tracks}",
-    "only_dubbed_sound": "Jede Audiospur ist KI-synchronisiert oder beschreibt das Bild, daher hat Arroxy die erste genommen"
+    "only_dubbed_sound": "Jede Audiospur ist KI-synchronisiert oder beschreibt das Bild, daher hat Arroxy die erste genommen",
+    "started_over": "{why, select, cannot_continue {Von vorn begonnen: Die Website kann einen unterbrochenen Download nicht fortsetzen} file_changed {Von vorn begonnen: Die Datei wurde auf der Website geändert} other {Von vorn begonnen}}"
   },
   "hold": {
     "slot": "Wartet auf einen freien Platz für {resource, select, network {Downloads} probe {Abfragen} cpu {Arbeit auf der CPU} gpu {Arbeit auf der GPU} upload {Uploads} other {{resource}}}",
@@ -222,12 +223,14 @@
     "failing": "{times, plural, one {# Mal} other {# Mal}} in Folge fehlgeschlagen; neuer Versuch bei {site}",
     "backoff": "Versucht es in Kürze bei {site} erneut",
     "no_answer": "Keine Antwort von {site}",
+    "link_stopped": "Dieser Link funktioniert nicht mehr",
     "processor_backoff": "Versucht es in Kürze mit {tool} erneut",
     "allowance": "{own, select, true {Das Kontingent Ihres {site}-Schlüssels ist bis {at} aufgebraucht} other {Das Kontingent von {engine} bei {site} ist bis {at} aufgebraucht}}"
   },
   "trouble": {
     "failing": "{count, plural, =1 {{times, plural, one {# Mal} other {# Mal}} in Folge fehlgeschlagen; neuer Versuch bei {site}} one {Downloads von {site} schlagen immer wieder fehl; neuer Versuch} other {Downloads von {site} schlagen immer wieder fehl; neuer Versuch}}",
-    "after_trial": "{count, plural, one {Ein Download probiert {site} aus; der andere folgt, wenn er durchkommt} other {Ein Download probiert {site} aus; die anderen # folgen, wenn er durchkommt}}"
+    "after_trial": "{count, plural, one {Ein Download probiert {site} aus; der andere folgt, wenn er durchkommt} other {Ein Download probiert {site} aus; die anderen # folgen, wenn er durchkommt}}",
+    "link_stopped": "{count, plural, one {Ein Link funktioniert nicht mehr} other {# Links funktionieren nicht mehr}}"
   },
   "failure": {
     "wrong_kind": "Das Element enthält {kind, select, as_served {keine Medien} video {kein Video} audio {kein Audio} picture {kein Bild} images {keine Bilder} documents {kein Dokument} files {keine Datei} subtitles {keine Untertitel} transcript {kein Audio} other {nichts vom Typ {kind}}}",
@@ -278,7 +281,8 @@
     "section_no_part": "Dieser Abschnitt kann nicht einzeln heruntergeladen werden: {reason, select, no_index {Die Website liefert ihn als eine Datei, die sich beim Herunterladen nicht schneiden lässt} unsupported {Die Art, wie die Website ihn liefert, lässt keinen Download nur eines Teils zu} other {{reason}}}",
     "engine_error": "{engine} ist fehlgeschlagen",
     "own_tool_missing": "Ihr eigenes {tool} befindet sich nicht unter {path}",
-    "subtitle_tracks_gone": "Die gewählten Untertitelspuren gibt es auf der Website nicht mehr: {tracks}"
+    "subtitle_tracks_gone": "Die gewählten Untertitelspuren gibt es auf der Website nicht mehr: {tracks}",
+    "started_over_often": "{why, select, cannot_continue {Der Download wurde unterbrochen, und {site} kann ihn nicht fortsetzen} file_changed {Die Datei auf {site} ändert sich ständig} other {Der Download wurde zu oft unterbrochen}}"
   },
   "extra_end": {
     "dropped": "Sie haben es deaktiviert, bevor es fertig war",
@@ -314,6 +318,7 @@
     "start_now": "Jetzt starten",
     "back_in_line": "Wieder einreihen",
     "try_now": "Jetzt versuchen",
+    "new_link": "Neuer Link…",
     "cancel": "Abbrechen",
     "retry": "Wiederholen",
     "check_again": "Erneut prüfen",
@@ -898,7 +903,11 @@
     "failing": "Arroxy versucht es automatisch weiter.",
     "blocked_signed_out": "Arroxy versucht es automatisch erneut. Wenn Sie bei {site} angemeldet sind und die Website dies nur angemeldeten Personen zeigt, wählen Sie „Anmeldung bei {site} immer verwenden“: Der nächste Versuch nutzt sie dann. Wenn die Website dieses Netzwerk ablehnt, probieren Sie ein anderes, oder schalten Sie Ihr VPN aus oder ändern Sie seinen Standort.",
     "blocked": "{proof, select, true {{site} lehnt möglicherweise VPNs, Proxys, Rechenzentren oder einige Länder ab, ebenso Anfragen, bei denen unklar ist, ob sie von einem echten Zuschauer stammen. Arroxy versucht es selbstständig erneut; wenn die Ablehnung anhält, probieren Sie ein anderes Netzwerk, oder schalten Sie Ihr VPN aus oder ändern Sie seinen Standort.} other {{site} lehnt möglicherweise VPNs, Proxys, Rechenzentren oder einige Länder ab. Probieren Sie ein anderes Netzwerk, oder schalten Sie Ihr VPN aus oder ändern Sie seinen Standort; Arroxy versucht es selbstständig erneut.}}",
-    "no_answer": "Wenn Sie online sind, ist eventuell ein VPN oder Proxy nötig, um {site} zu erreichen: Aktivieren Sie im VPN den Systemproxy oder den TUN-Modus oder legen Sie unter „Einstellungen“ in Arroxy einen Proxy fest."
+    "no_answer": "Wenn Sie online sind, ist eventuell ein VPN oder Proxy nötig, um {site} zu erreichen: Aktivieren Sie im VPN den Systemproxy oder den TUN-Modus oder legen Sie unter „Einstellungen“ in Arroxy einen Proxy fest.",
+    "link_stopped": {
+      "kept": "Die bereits heruntergeladenen {kept} bleiben erhalten. Besorgen Sie sich einen neuen Link zu derselben Datei, dann macht Arroxy dort weiter.",
+      "some": "Was bereits heruntergeladen ist, bleibt erhalten. Besorgen Sie sich einen neuen Link zu derselben Datei, dann macht Arroxy dort weiter."
+    }
   },
   "hold_tried": {
     "slow_down": "„Jetzt versuchen“ kam nicht durch: {site} hat Arroxy erneut gebeten, langsamer vorzugehen",
@@ -908,7 +917,8 @@
   },
   "failure_help": {
     "preview_only": "{signedIn, select, true {Das Konto, mit dem Sie angemeldet sind, erhält nur die Vorschau. Melden Sie sich mit einem anderen Konto an und klicken Sie dann auf „Wiederholen“.} other {Die vollständige Version ist zahlenden Mitgliedern vorbehalten. Wenn Sie eine Mitgliedschaft haben, melden Sie sich mit dem zugehörigen Konto an und klicken Sie dann auf „Wiederholen“.}}",
-    "not_read": "Die Seite hat sich möglicherweise geändert. Arroxy erhält neuere Downloader, sobald sie erscheinen."
+    "not_read": "Die Seite hat sich möglicherweise geändert. Arroxy erhält neuere Downloader, sobald sie erscheinen.",
+    "started_over_often": "{count, plural, one {Arroxy hat den Download einmal von vorn begonnen. Mit „Wiederholen“ beginnt er erneut von vorn.} other {Arroxy hat den Download #-mal von vorn begonnen. Mit „Wiederholen“ beginnt er erneut von vorn.}}"
   },
   "tried": {
     "refused": "{identity, select, signed_in {Angemeldet: {engine} wurde abgelehnt.} other {Nicht angemeldet: {engine} wurde abgelehnt.}}",
@@ -1628,6 +1638,8 @@
     "seeding": "Wird mit anderen geteilt",
     "segments": "Sponsor-Segmente werden gesucht",
     "lookingUp": "Link wird abgefragt",
+    "checkingLink": "Link wird geprüft",
+    "kept": "{sized, select, yes {{done} von {size} bleiben erhalten} other {{done} bleiben erhalten}}",
     "lookedUp": "Abgefragt, bereit zum Download",
     "lookedUpLive": "Jetzt live: Sie können den Stream ansehen",
     "ask": {
@@ -1789,7 +1801,8 @@
       "valueTwice": "{key}: Geben Sie den Wert nur einmal an, nach dem Schlüssel oder mit --value",
       "setAndUnset": "{flag} erhält einen Wert und wird zugleich zurückgesetzt: Geben Sie nur eines von beiden an",
       "unsetChoice": "{choice} ist eine Option, kein Satz Ihrer Standardwerte: Um sie zurückzusetzen, führen Sie {command} aus",
-      "notSet": "nicht festgelegt"
+      "notSet": "nicht festgelegt",
+      "newLinkNeeds": "„{label}“ benötigt den neuen Link: {command}"
     },
     "core": {
       "startDevDaemon": "Starten Sie den Dev-Daemon dieses Checkouts: {command}",
@@ -2050,6 +2063,8 @@
     },
     "follow": {
       "taskNeedsYou": "Aufgabe {id}{titled, select, true { „{title}“} other {}} wartet auf Sie{waiting, select, true {: {why}} other {}}",
+      "linkStopped": "{known, select, yes {{why} ({kept} bleiben erhalten)} other {{why}}}",
+      "getNewLink": "neuen Link besorgen, dann: {command}",
       "seeNeeds": "anzeigen, was benötigt wird: {command}",
       "taskWaits": "Aufgabe {id}{titled, select, true { „{title}“} other {}} wartet noch: {why}",
       "taskNotice": "Aufgabe {id}{titled, select, true { „{title}“} other {}}: {words}",
@@ -2058,6 +2073,10 @@
       "moreFiles": "{count, plural, one {und # weitere Datei} other {und # weitere Dateien}}",
       "allDone": "{listed, select, yes {{count, plural, one {Insgesamt # fertig: {command}} other {Insgesamt # fertig: {command}}}} other {{count, plural, one {Insgesamt # fertig} other {Insgesamt # fertig}}}}",
       "taskRef": "Aufgabe {id}",
+      "continuesTask": "{sized, select, yes {Setzt Aufgabe {id} fort: dieselbe Datei, {done} von {size} bleiben erhalten} other {{known, select, yes {Setzt Aufgabe {id} fort: dieselbe Datei, {done} bleiben erhalten} other {Setzt Aufgabe {id} fort: dieselbe Datei}}}}",
+      "anotherFile": "{sized, select, yes {Das ist eine andere Datei: Sie ist {size} groß, die von Aufgabe {id} {yours}. Es wurde nichts geändert.} other {Das ist eine andere Datei. Es wurde nichts geändert.}}",
+      "separately": "separat herunterladen: {command}",
+      "linkNotWorking": "Dieser Link funktioniert auch nicht. Es wurde nichts geändert.",
       "sameItemAs": "{why}, wie schon Eintrag {entry}",
       "notSet": "nicht festgelegt",
       "isSet": "{name} ist festgelegt",
@@ -2081,6 +2100,7 @@
       "missingEntriesSkip": "Ohne weitere Angabe werden sie übersprungen; mit --instead werden sie mit dem genannten Profil heruntergeladen.",
       "missingKind": "{kind, select, audio {Audio} images {Bilder} documents {Dateien} files {eine Datei} subtitles {Untertitel} picture {ein Bild} video {Video} transcript {ein Transkript} as_served {alles} other {{kind}}}",
       "asItIs": "unverändert gespeichert: Ihr Profil {profile} wird für diese Datei nicht verwendet",
+      "restarts": "die Website kann einen unterbrochenen Download nicht fortsetzen, daher beginnt er nach einer Pause von vorn",
       "nothingToLookUp": "Arroxy kann keinen dieser Links abfragen: Kein Downloader akzeptiert sie.",
       "listKind": "{kind, select, playlist {Playlist} album {Album} mix {Mix} uploads {Kanal} liked {„Mag ich“-Videos} watch_later {Später ansehen} channel {Kanal} tab {Kanal} search {Suchergebnisse} show {Sendung} feed {Feed} gallery {Galerie} post {Beitrag} other {Liste}}",
       "overTab": "(aus dem Kanal: {tab, select, videos {Tab „Videos“} shorts {Tab „Shorts“} streams {vergangene Livestreams} podcasts {Tab „Podcasts“} releases {Tab „Veröffentlichungen“} playlists {Tab „Playlists“} other {}})",
@@ -2151,7 +2171,7 @@
       "unsaidAll": "{images, select, yes {die ganze Galerie} other {die ganze Liste, falls es eine ist}}: {command}",
       "unreadMissing": "{fields}: von der Website nicht angegeben",
       "needs": "benötigt: {what}",
-      "verdict": "{verdict, select, had {Sie haben es bereits} other {bereits in „Downloads“, siehe {command}}}",
+      "verdict": "{verdict, select, had {Sie haben es bereits} continues {setzt einen unfertigen Download derselben Datei fort, siehe {command}} other {bereits in „Downloads“, siehe {command}}}",
       "again": "erneut herunterladen: {command}",
       "addedPaused": "Pausiert: Starten Sie die Downloads mit {command}",
       "reportsNotice": "Arroxy hat für Sie eine Nachricht zu Nutzungsberichten. Lesen und beantworten: {command}",

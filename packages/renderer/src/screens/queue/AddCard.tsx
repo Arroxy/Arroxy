@@ -23,8 +23,10 @@ import { useAct, useActionText } from "@/view/action";
 import { useWaited } from "@/view/plan";
 import { profileNameOf } from "@/view/profile";
 import type { Prompt } from "@/view/question";
+import { keptLine, keptOf } from "@arroxy/client/status";
 import { hasTitle, questionOf, statusOf, titleOf, waitOf, triesFirst } from "@/view/task";
 import { unsavedBy, unsavedToast } from "@/view/refused";
+import { linkStoppedOf } from "@/screens/details/LinkStoppedCard";
 import { looksUp, type Verdict, VerdictNote } from "./PasteRow";
 
 type Kind = NonNullable<NonNullable<Plan["planned"][number]["input"]>["list"]>["kind"];
@@ -67,15 +69,18 @@ function useItemPicture(item: { readonly site: string; readonly id: string } | u
  * says a new add of the link would repeat, a copy in Downloads, which
  * `show` opens, or a result the library has, whose title and the picture of
  * whose `item` stand in until the look-up gives its own.  `idle`: the link
- * waits for a press, with no look-up on its way.
+ * waits for a press, with no look-up on its way.  `goesOn`: the unfinished
+ * download the link continues, whose title stands in until the look-up gives
+ * its own, and whose kept part is said in place of the facts and the note.
  */
 export function AddCard({
-  t,
+  t: lookUp,
   link,
   kind,
   verdict,
   item,
   idle = false,
+  goesOn,
   show,
 }: {
   t: Task | undefined;
@@ -84,15 +89,20 @@ export function AddCard({
   verdict: Verdict | undefined;
   item?: { readonly site: string; readonly id: string } | undefined;
   idle?: boolean;
+  goesOn?: Task | undefined;
   show: (task: string) => void;
 }) {
+  const t =
+    goesOn && (lookUp === undefined || lookUp.state._tag === "failed" || !hasTitle(lookUp))
+      ? goesOn
+      : lookUp;
   const x = useText();
   const s = useStore();
   const act = useAct();
   const actionText = useActionText();
   const statusText = useStatusText();
   const statusId = useId();
-  const looking = !idle && (t === undefined || looksUp(t));
+  const looking = !idle && !goesOn && (t === undefined || looksUp(t));
   const cue = useWaited(looking, 100);
   const spin = useWaited(looking, 1000);
   const named = t?.summary?.named;
@@ -199,12 +209,15 @@ export function AddCard({
   const lookingNote = t !== undefined && looking && hasTitle(t) && !quiet;
   const failedNote = statusLine !== null && st?.tone === "failed";
   // Whether the note line says the status, which then is the card's description.
-  const noteSays = lookingNote || failedNote || (statusLine !== null && !missing);
+  const noteSays =
+    goesOn !== undefined || lookingNote || failedNote || (statusLine !== null && !missing);
   // What the link lacks takes the facts' place too on a narrow card, on two lines beside its fix,
   // or on one over it where the fix is long: cut beside it, it lost the word that says what is
   // missing.
-  const lacks = !lookingNote && !failedNote && missing !== undefined;
-  const note = lookingNote ? (
+  const lacks = goesOn === undefined && !lookingNote && !failedNote && missing !== undefined;
+  const kept = goesOn ? keptLine(keptOf(goesOn)) : undefined;
+  const stopped = goesOn && linkStoppedOf(goesOn);
+  const note = goesOn ? null : lookingNote ? (
     <>
       <Spinner className="size-3.5 shrink-0" aria-hidden />
       <span id={statusId} className="truncate">
@@ -237,7 +250,17 @@ export function AddCard({
   ) : null;
   // What it is, under its title: a video's maker and length, and the list it is in; a list's
   // own facts; a page's embed; else who made it and how long it runs.
-  const facts = named ? (
+  const facts = goesOn ? (
+    <span id={statusId}>
+      <span className="font-medium text-foreground">
+        {/* The very link that stopped working, with no look-up of its own. */}
+        {t?.continues === undefined && stopped
+          ? x.code("hold", stopped.hold)
+          : x.t("add.card.continues")}
+      </span>
+      {kept ? ` · ${statusText(kept)}` : null}
+    </span>
+  ) : named ? (
     <>
       {x.joined([named.by, named.duration === undefined ? undefined : x.length(named.duration)])}
       {named.by || named.duration !== undefined ? " · " : null}

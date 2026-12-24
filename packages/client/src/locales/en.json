@@ -191,7 +191,8 @@
     "own_tool_missing": "Your own {tool} isn't at {path}",
     "tool_unreachable": "{tool} can't be set up: Arroxy can't download it and keeps trying. If you're online, a VPN or proxy may be needed: turn on its system proxy or TUN mode, or set a proxy in Arroxy's settings.",
     "subtitle_tracks_gone": "Some subtitle tracks you picked are gone at the site: {tracks}",
-    "only_dubbed_sound": "Every sound track is dubbed by AI or describes the picture, so Arroxy took the first"
+    "only_dubbed_sound": "Every sound track is dubbed by AI or describes the picture, so Arroxy took the first",
+    "started_over": "{why, select, cannot_continue {Started over: the site can't continue a file from the middle} file_changed {Started over: the file changed at its site} other {Started over}}"
   },
   "hold": {
     "slot": "Waiting for a free {resource, select, network {download} probe {lookup} cpu {CPU} gpu {GPU} upload {upload} other {{resource}}} slot",
@@ -223,12 +224,14 @@
     "failing": "Failed {times, plural, one {# time} other {# times}} in a row; trying {site} again",
     "backoff": "Trying {site} again shortly",
     "no_answer": "No answer from {site}",
+    "link_stopped": "This link stopped working",
     "processor_backoff": "Trying {tool} again shortly",
     "allowance": "{own, select, true {Your {site} key's allowance is used up until {at}} other {{engine}'s allowance at {site} is used up until {at}}}"
   },
   "trouble": {
     "failing": "{count, plural, =1 {Failed {times, plural, one {# time} other {# times}} in a row; trying {site} again} other {Downloads from {site} keep failing; trying again}}",
-    "after_trial": "{count, plural, one {One download is trying {site}; the other one follows if it gets through} other {One download is trying {site}; the other # follow if it gets through}}"
+    "after_trial": "{count, plural, one {One download is trying {site}; the other one follows if it gets through} other {One download is trying {site}; the other # follow if it gets through}}",
+    "link_stopped": "{count, plural, one {A link stopped working} other {# links stopped working}}"
   },
   "failure": {
     "wrong_kind": "The item has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part",
@@ -279,7 +282,8 @@
     "section_no_part": "This section can't be downloaded alone: {reason, select, no_index {the site serves it as one file that can't be cut while downloading} unsupported {the way the site serves it doesn't let a part be downloaded} other {{reason}}}",
     "engine_error": "{engine} failed",
     "own_tool_missing": "Your own {tool} isn't at {path}",
-    "subtitle_tracks_gone": "The subtitle tracks you picked are gone at the site: {tracks}"
+    "subtitle_tracks_gone": "The subtitle tracks you picked are gone at the site: {tracks}",
+    "started_over_often": "{why, select, cannot_continue {The download broke off, and {site} can't continue a file from the middle} file_changed {The file at {site} keeps changing} other {The download broke off too often}}"
   },
   "extra_end": {
     "dropped": "You turned it off before it finished",
@@ -315,6 +319,7 @@
     "start_now": "Start now",
     "back_in_line": "Back in line",
     "try_now": "Try now",
+    "new_link": "New link…",
     "cancel": "Cancel",
     "retry": "Retry",
     "check_again": "Check again",
@@ -901,7 +906,11 @@
     "failing": "Arroxy goes on trying by itself.",
     "blocked_signed_out": "Arroxy tries again by itself. If you're signed in at {site} and it shows this only to signed-in people, choose to always use your sign-in: the next try goes with it. If the site refuses this network, try another one, or turn your VPN off or change its location.",
     "blocked": "{proof, select, true {{site} may refuse VPNs, proxies, data centres or some countries, and requests it can't verify as coming from a real viewer. Arroxy tries again by itself; if it keeps refusing, try another network, or turn your VPN off or change its location.} other {{site} may refuse VPNs, proxies, data centres or some countries. Try another network, or turn your VPN off or change its location; Arroxy tries again by itself.}}",
-    "no_answer": "If you're online, a VPN or proxy may be needed to reach {site}: turn on its system proxy or TUN mode, or set a proxy in Arroxy's settings."
+    "no_answer": "If you're online, a VPN or proxy may be needed to reach {site}: turn on its system proxy or TUN mode, or set a proxy in Arroxy's settings.",
+    "link_stopped": {
+      "kept": "Your {kept} are kept. Get a new link to the same file, and Arroxy continues from there.",
+      "some": "What is downloaded is kept. Get a new link to the same file, and Arroxy continues from there."
+    }
   },
   "hold_tried": {
     "slow_down": "Try now didn't get through: {site} asked Arroxy to slow down again",
@@ -911,7 +920,8 @@
   },
   "failure_help": {
     "preview_only": "{signedIn, select, true {The account you're signed in with gets only the preview. Sign in with another account, then press Retry.} other {The full version is for paying members. If you have a membership, sign in with that account, then press Retry.}}",
-    "not_read": "The page may have changed. Arroxy gets newer downloaders as they come out."
+    "not_read": "The page may have changed. Arroxy gets newer downloaders as they come out.",
+    "started_over_often": "{count, plural, one {Arroxy started it over once. Retry starts it from the beginning again.} other {Arroxy started it over # times. Retry starts it from the beginning again.}}"
   },
   "tried": {
     "refused": "{identity, select, signed_in {Signed in, {engine} was refused.} other {Not signed in, {engine} was refused.}}",
@@ -1679,6 +1689,8 @@
     "seeding": "Sharing with other people",
     "segments": "Finding the sponsor segments",
     "lookingUp": "Looking up the link",
+    "checkingLink": "Checking the link",
+    "kept": "{sized, select, yes {{done} of {size} kept} other {{done} kept}}",
     "lookedUp": "Looked up, ready to download",
     "lookedUpLive": "Live now: watch it",
     "ask": {
@@ -1840,7 +1852,8 @@
       "valueTwice": "{key}: give its value once, after the key or as --value",
       "setAndUnset": "{flag} is both given a value and unset: give one of them",
       "unsetChoice": "{choice} is a choice, not one of your defaults: to unset it, run {command}",
-      "notSet": "not set"
+      "notSet": "not set",
+      "newLinkNeeds": "{label} needs the new link: {command}"
     },
     "core": {
       "startDevDaemon": "Start this checkout's dev daemon: {command}",
@@ -2102,6 +2115,8 @@
     "follow": {
       "stateCount": "{count} {state}",
       "taskNeedsYou": "task {id}{titled, select, true { \"{title}\"} other {}} needs you{waiting, select, true {: {why}} other {}}",
+      "linkStopped": "{known, select, yes {{why} ({kept} kept)} other {{why}}}",
+      "getNewLink": "get a new link, then: {command}",
       "seeNeeds": "see what it needs: {command}",
       "taskWaits": "task {id}{titled, select, true { \"{title}\"} other {}} still waits: {why}",
       "taskNotice": "task {id}{titled, select, true { \"{title}\"} other {}}: {words}",
@@ -2110,6 +2125,10 @@
       "moreFiles": "{count, plural, one {and # more file} other {and # more files}}",
       "allDone": "{listed, select, yes {{count, plural, one {# done in all: {command}} other {# done in all: {command}}}} other {{count, plural, one {# done in all} other {# done in all}}}}",
       "taskRef": "task {id}",
+      "continuesTask": "{sized, select, yes {Continues task {id}: the same file, {done} of {size} kept} other {{known, select, yes {Continues task {id}: the same file, {done} kept} other {Continues task {id}: the same file}}}}",
+      "anotherFile": "{sized, select, yes {That's another file: it is {size}, task {id} is {yours}. Nothing was changed.} other {That's another file. Nothing was changed.}}",
+      "separately": "download it separately: {command}",
+      "linkNotWorking": "That link doesn't work either. Nothing was changed.",
       "sameItemAs": "{why}, as entry {entry} was",
       "notSet": "not set",
       "isSet": "{name} is set",
@@ -2133,6 +2152,7 @@
       "missingEntriesSkip": "Left alone they are skipped; with --instead they are downloaded with the profile named.",
       "missingKind": "{kind, select, audio {sound} images {images} documents {files} files {a file} subtitles {subtitles} picture {a picture} video {video} transcript {a transcript} as_served {everything} other {{kind}}}",
       "asItIs": "saved as it is: your profile {profile} isn't used for a file",
+      "restarts": "its site can't continue a stopped download, so a pause starts it over",
       "nothingToLookUp": "Arroxy can't look up any of these links: no downloader takes them.",
       "listKind": "{kind, select, playlist {Playlist} album {Album} mix {Mix} uploads {Channel} liked {Liked videos} watch_later {Watch later} channel {Channel} tab {Channel} search {Search results} show {Show} feed {Feed} gallery {Gallery} post {Post} other {List}}",
       "overTab": "(over the channel's {tab, select, videos {Videos tab} shorts {Shorts tab} streams {past live streams} podcasts {Podcasts tab} releases {Releases tab} playlists {Playlists tab} other {}})",
@@ -2203,7 +2223,7 @@
       "unsaidAll": "{images, select, yes {the whole gallery} other {the whole list, if it is one}}: {command}",
       "unreadMissing": "{fields}: the site doesn't give it",
       "needs": "needs: {what}",
-      "verdict": "{verdict, select, had {you have it already} other {already in Downloads, see {command}}}",
+      "verdict": "{verdict, select, had {you have it already} continues {goes on with an unfinished download of the same file, see {command}} other {already in Downloads, see {command}}}",
       "again": "download it again: {command}",
       "addedPaused": "Paused: start them with {command}",
       "reportsNotice": "Arroxy has a message for you about usage reports: read and answer it with {command}",

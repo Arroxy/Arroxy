@@ -1,5 +1,5 @@
 // The real-tool journeys of media where a fetch or a merge is stopped partway: paused,
-// killed with its daemon, cancelled.  `media.tools.shared.ts` holds what the media files
+// killed with its daemon, cancelled, its link stopped or its file changed at its site.  `media.tools.shared.ts` holds what the media files
 // share.
 
 import { execFileSync } from "node:child_process";
@@ -257,5 +257,75 @@ describe("real tools, stopped partway", () => {
         "audio",
       ]);
     }),
+  );
+});
+
+describe("a file whose link breaks off partway", () => {
+  // Files of the test's own, whose every byte tells which one it came from.
+  const SIZE = 3 * PART;
+  const bytesOf = (seed: string) => fixture.contentOf(seed, SIZE);
+  // The file at the site, and its link downloading until its connection breaks past `PART`.
+  const broken = (name: string, seed: string) =>
+    Effect.gen(function* () {
+      fs.writeFileSync(path.join(media, name), bytesOf(seed));
+      const at = `/media/${name}`;
+      const link = `${fixture.openMediaLink(name)}?key=1`;
+      // Its look-up asks for it once, reading only the start, and its download after that.
+      site.misbehave(at, { _tag: "stall", at: 2 * PART });
+      const { task, out } = yield* addLink(link, {});
+      yield* Effect.promise(() => site.reached(at));
+      const looked = site.requests.filter((r) => r.startsWith(`GET ${at}`)).length;
+      site.misbehave(at, { _tag: "stall", at: 2 * PART });
+      yield* begun(task);
+      expect(site.requests.slice(looked).some((r) => r.startsWith(`GET ${at}`))).toBe(true);
+      return { task, out, at, link };
+    });
+  const held = (code: string) => (r: Obj) => r["state"]["wait"]?.["hold"]?.["code"] === code;
+  const give = (task: Obj, link: string) =>
+    call("edit", { batch: [{ ref: task, patch: { newLink: link } }] });
+
+  // Bug: yt-dlp, asking by itself for the rest, wrote the page over the bytes.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.live.each's Effect.gen
+  it.live.each([
+    ["is refused", "harbor-os.iso", {}],
+    ["leads to a web page", "harbor-os-page.iso", { page: true }],
+  ] as const)(
+    "a download whose expired link %s keeps its bytes, refuses a link to another file, and with a new link asks only for the rest and is the site's file byte for byte",
+    ([, name, how]) =>
+      Effect.gen(function* () {
+        const { task, out, at } = yield* broken(name, "harbor");
+        site.misbehave(at, { _tag: "expire", query: "?key=1", ...how });
+        site.cut(at);
+        const stopped = yield* until(task, held("link_stopped"));
+        // What came before the cut, and Arroxy's own notes beside it.
+        const kept = (r: Obj) => r["state"]["wait"]["hold"]["params"]["kept"] as number;
+        expect(kept(stopped)).toBeGreaterThanOrEqual(2 * PART);
+
+        fs.writeFileSync(
+          path.join(media, "harbor-os-next.iso"),
+          fixture.contentOf("next", SIZE + 9),
+        );
+        yield* give(task, fixture.openMediaLink("harbor-os-next.iso"));
+        const refused = yield* until(
+          task,
+          (r) => r["state"]["wait"]?.["hold"]?.["params"]?.["refused"] !== undefined,
+        );
+        expect(kept(refused)).toBeGreaterThanOrEqual(2 * PART);
+        expect(refused["state"]["wait"]["hold"]["params"]).toMatchObject({
+          refused: { why: "another_file", size: SIZE + 9 },
+        });
+
+        yield* give(task, `${fixture.openMediaLink(name)}?key=2`);
+        const { record } = yield* settled(task);
+        expect(record["state"]["_tag"]).toBe("done");
+        expect(fs.readdirSync(out)).toEqual([name]);
+        const got = fs.readFileSync(path.join(out, name));
+        expect(got.equals(bytesOf("harbor"))).toBe(true);
+        const from = site.requests
+          .filter((r) => r.startsWith(`GET ${at}?key=2`))
+          .flatMap((r) => / bytes=(\d+)-$/.exec(r)?.[1] ?? []);
+        expect(from).toHaveLength(1);
+        expect(Number(from[0])).toBeGreaterThan(0);
+      }),
   );
 });

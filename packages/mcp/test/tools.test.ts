@@ -1140,7 +1140,7 @@ describe("what the adapter tells an agent", () => {
     const said = (name: string, key: string) =>
       String((tool(name).inputSchema["properties"] as any)[key].description);
     expect(said("plan", "of")).toContain('"links" {inputs}');
-    expect(said("add", "inputs")).toContain('"link" {url}');
+    expect(said("add", "inputs")).toContain('"link" {url, page?}');
     expect(said("get", "ref")).toContain('"task" {id}');
     expect(said("get", "ref")).toContain('"setting" {key}');
     // find's payload is a union of shapes, one per record type: its of names every type's.

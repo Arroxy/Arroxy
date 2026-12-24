@@ -10235,8 +10235,9 @@
         "account": "account"
       },
       "review": "ok",
-      "back": "{site} did not display this to your account. The account might lack access, or the sign-in might have expired. Sign back in or sign in with a different account, and the download will carry on automatically.",
-      "notes": "Repeat « meld je aan » in the second option so « of met een ander account » does not hang on its own."
+      "back": "{site} did not show this to your account. The account might lack access, or the sign-in might have expired. Sign in again, or sign in with a different account, and the download will carry on automatically.",
+      "notes": "Use “Je account heeft misschien geen toegang” to keep the voice direct.",
+      "polished": true
     },
     "hold_help.sign_in.no_access": {
       "hash": "1a62f491aed693f6",
@@ -10822,14 +10823,14 @@
       "polished": true
     },
     "cli.follow.verdict": {
-      "hash": "29343c7889fbd8f6",
-      "meaning": "277be2294048c8f9",
+      "hash": "dca8cf37bbea21e5",
+      "meaning": "37cf14a74bf11b23",
       "terms": {
         "download": "download",
         "Downloads": "Downloads"
       },
       "review": "ok",
-      "back": "You've already got it; otherwise, already listed in Downloads, see {command}."
+      "back": "{verdict, select, had {you already have it} continues {carries on with an unfinished download of the same file, see {command}} other {is already in Downloads, see {command}}}"
     },
     "notice.language_offer": {
       "hash": "020aeb13bf21492c",
@@ -12520,8 +12521,9 @@
         "usage reports": "gebruiksrapporten"
       },
       "review": "ok",
-      "back": "Usage reports now say more. Do you want to keep allowing them? Arroxy sends its version and your system and language, and reports how and when it was installed, how often downloads succeeded on each site, whether you were signed in there, and how getting its utilities ready went. It sends only the n",
-      "notes": "Use «Gebruiksrapporten bevatten nu meer informatie» for a fuller, more natural opening."
+      "back": "Usage reports now contain more information. Do you want to keep allowing them? Arroxy sends its version, your system and language, and reports how and when Arroxy was installed, how often downloads succeeded on each site, whether you were signed in there, and how setting up its tools went. It sends ",
+      "notes": "Use “AI-agentapps” for the more compact “apps van AI-agents”.",
+      "polished": true
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -13236,6 +13238,16 @@
       "review": "ok",
       "back": "saved unchanged: your profile {profile} is not used for a file"
     },
+    "cli.follow.restarts": {
+      "hash": "6a993b34f4972852",
+      "meaning": "f093167e4e893079",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "the site cannot resume a stopped download, so after a pause the download starts again from scratch",
+      "polished": true
+    },
     "failure.folder_not_shared": {
       "hash": "b71613752411cf46",
       "meaning": "232944766bc4b2c9",
@@ -13318,8 +13330,8 @@
       "hash": "9fd58edc790d6095",
       "meaning": "c5c9c13bed53581c",
       "review": "ok",
-      "back": "{site} is not displaying this. It might have been deleted or blocked off to this network.",
-      "notes": "Use « geblokkeerd voor dit netwerk » for a more idiomatic description of the network restriction."
+      "back": "{site} does not show this: it may have been removed or blocked for this network",
+      "polished": true
     },
     "failure.password_needed": {
       "hash": "0a4f3796bcb4220c",
@@ -13345,8 +13357,8 @@
         "answer": "antwoord"
       },
       "review": "ok",
-      "back": "{identity, select, signed_in {With a sign-in, {engine} received a reply from {site}, but did not receive a download.} other {Without a sign-in, {engine} received a reply from {site}, but did not receive a download.}}",
-      "notes": "Use « Aangemeld » and « Niet aangemeld » as the opening status phrases for smoother Dutch."
+      "back": "{identity, select, signed_in {Signed in: {engine} received a response from {site}, but no download.} other {Not signed in: {engine} received a response from {site}, but no download.}}",
+      "polished": true
     },
     "failure_answer": {
       "hash": "fd97f644231e2be3",
@@ -13449,6 +13461,48 @@
       "back": "These rows can only be displayed. Use an associated action to change the downloads.",
       "polished": true
     },
+    "hold_help.link_stopped.kept": {
+      "hash": "e6b5d4ed42045895",
+      "meaning": "462836d818551e6e",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "The {kept} you already have will be kept. Get a new link to the same file, then Arroxy will carry on from there."
+    },
+    "hold_help.link_stopped.some": {
+      "hash": "6816fdd5e8c943e5",
+      "meaning": "a20b0b1b541f7277",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "What has already been downloaded will be kept. Get a new link to the same file, then Arroxy will carry on from there."
+    },
+    "failure_help.started_over_often": {
+      "hash": "bd7e5e75aa611aed",
+      "meaning": "a59ac1ffd351e1c8",
+      "terms": {
+        "retry": "opnieuw proberen"
+      },
+      "review": "ok",
+      "back": "{count, plural, one {Arroxy began again once. With Retry, the download starts again from scratch.} other {Arroxy began again # times. With Retry, the download starts again from scratch.}}"
+    },
+    "status.checkingLink": {
+      "hash": "e248eb06295fdb35",
+      "meaning": "03b696d02610306a",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Checking link"
+    },
+    "status.kept": {
+      "hash": "9cc89ca6f889ba35",
+      "meaning": "00a175bf5024c0ab",
+      "review": "ok",
+      "back": "{sized, select, yes {{done} of {size} saved} other {{done} saved}}"
+    },
     "action.delete_for_good": {
       "hash": "562586cff38a47c5",
       "meaning": "d832e4580b327ac9",
@@ -13476,6 +13530,68 @@
       "review": "ok",
       "back": "Permanently delete {count, plural, one {this file} other {these # files}}? {count, plural, one {It cannot} other {They cannot}} be recovered."
     },
+    "cli.tree.newLinkNeeds": {
+      "hash": "8efc090015e2166d",
+      "meaning": "80b27582995320d3",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Supply the new link for “{label}”: {command}"
+    },
+    "cli.follow.linkStopped": {
+      "hash": "47c431917eab9259",
+      "meaning": "b206f6e48f86af5d",
+      "review": "ok",
+      "back": "{known, select, yes {{why} ({kept} saved)} other {{why}}}"
+    },
+    "cli.follow.getNewLink": {
+      "hash": "a33d7347873ad094",
+      "meaning": "c28054581f74d1a7",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Get a fresh link and then run this: {command}",
+      "polished": true
+    },
+    "cli.follow.continuesTask": {
+      "hash": "5b88225608033dba",
+      "meaning": "516ab1ac3504c390",
+      "terms": {
+        "task": "taak"
+      },
+      "review": "ok",
+      "back": "{sized, select, yes {Carries on with task {id}: the same file, {done} of {size} saved} other {{known, select, yes {Carries on with task {id}: the same file, {done} saved} other {Carries on with task {id}: the same file}}}}"
+    },
+    "cli.follow.anotherFile": {
+      "hash": "e1d2e67c097463e4",
+      "meaning": "3208b02854f96ba8",
+      "terms": {
+        "task": "taak"
+      },
+      "review": "ok",
+      "back": "{sized, select, yes {That's a different file: it measures {size}, and the file for task {id} measures {yours}. Nothing was altered.} other {That's a different file. Nothing was altered.}}",
+      "polished": true
+    },
+    "cli.follow.separately": {
+      "hash": "6e8bebb30b6c3b91",
+      "meaning": "918a99fb586ba7b6",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "download it on its own: {command}"
+    },
+    "cli.follow.linkNotWorking": {
+      "hash": "a686ef5e3470eb14",
+      "meaning": "ea6a3c937b7f7701",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "That link does not work either. Nothing was altered."
+    },
     "failure.preview_only": {
       "hash": "f4ed71ccf321c32b",
       "meaning": "2749ea84f9c849cc",
@@ -13497,6 +13613,50 @@
       "meaning": "a417c9c0a3ce380f",
       "review": "ok",
       "back": "{identity, select, signed_in {Signed in: {engine} got only an excerpt from {site}.} other {Not signed in: {engine} got only an excerpt from {site}.}}"
+    },
+    "notice.started_over": {
+      "hash": "6a2395b431f00e90",
+      "meaning": "6ff68bb2aa571a61",
+      "review": "ok",
+      "back": "{why, select, cannot_continue {Started again: the site can't resume an interrupted download} file_changed {Started again: the file was modified on the site} other {Started again}}",
+      "polished": true
+    },
+    "hold.link_stopped": {
+      "hash": "52869feb8e1a9bad",
+      "meaning": "0a2c4523096aaf70",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "This link no longer works"
+    },
+    "trouble.link_stopped": {
+      "hash": "6e6f14c5d0d3c2b1",
+      "meaning": "88618eb376627385",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "{count, plural, one {One link no longer works} other {# links no longer work}}"
+    },
+    "failure.started_over_often": {
+      "hash": "0bb37b2106d0cd67",
+      "meaning": "5e5bac79bfadb3e0",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "{why, select, cannot_continue {The download was interrupted and {site} can't resume it} file_changed {The file on {site} keeps changing} other {The download was interrupted too many times}}",
+      "polished": true
+    },
+    "action.new_link": {
+      "hash": "6982eaec77576d10",
+      "meaning": "91bda14fbf8572d9",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "New link…"
     },
     "failure.tool_refused": {
       "hash": "de6af9c8441d846c",
@@ -28267,6 +28427,16 @@
       "review": "ok",
       "back": "1: The unfinished files are deleted. Several: Unfinished files of failed downloads are deleted. Finished files stay where they are."
     },
+    "add.does.fileRestarts": {
+      "hash": "b8eb60d21e3ec213",
+      "meaning": "3fb5411e1bda9abc",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "This site cannot resume a stopped download, so after a pause the download begins from scratch.",
+      "polished": true
+    },
     "confirm.never": {
       "hash": "6d1ac9bb57b3d53f",
       "meaning": "202228ee6064df0f",
@@ -28369,6 +28539,141 @@
       "meaning": "ac9bc37e792587e6",
       "review": "ok",
       "back": "Turn everything back on",
+      "polished": true
+    },
+    "add.bar.continue": {
+      "hash": "36c76aff9ee26260",
+      "meaning": "167e575361c5e16b",
+      "review": "ok",
+      "back": "Go on"
+    },
+    "add.bar.continueHint": {
+      "hash": "5d80ef53b4998d4b",
+      "meaning": "a653e4acf6351160",
+      "terms": {
+        "download": "download",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Your existing download carries on with this link.",
+      "polished": true
+    },
+    "add.bar.againHint": {
+      "hash": "4410bd26d12a4757",
+      "meaning": "6be543fb4b6f33c2",
+      "review": "ok",
+      "back": "Creates a second copy from the start",
+      "notes": "Omit the comma before “vanaf het begin”.",
+      "polished": true
+    },
+    "add.does.continues": {
+      "hash": "c6c0195f996a7c52",
+      "meaning": "5f4d6042b6d8806e",
+      "terms": {
+        "folder": "map"
+      },
+      "review": "ok",
+      "back": "The download picks up where it left off. The folder and the name stay as they are."
+    },
+    "add.continuing": {
+      "hash": "6cf6f6df2db84deb",
+      "meaning": "f459a6fba2ae722f",
+      "review": "ok",
+      "back": "Picks up where the download left off"
+    },
+    "add.card.continues": {
+      "hash": "82027fafbc396861",
+      "meaning": "1cff42cc87e67ba1",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "Carries on with your download"
+    },
+    "details.link.openPage": {
+      "hash": "fc6b4f04aede650b",
+      "meaning": "feccdb1a87f48489",
+      "review": "ok",
+      "back": "Open the page where the link came from"
+    },
+    "details.link.orPaste": {
+      "hash": "3b24c09aca26de23",
+      "meaning": "08196d071e2c3bb7",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Or paste in a new link"
+    },
+    "details.link.paste": {
+      "hash": "f672ea186399bd63",
+      "meaning": "3e73a819c489d984",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Paste in a new link"
+    },
+    "details.link.continue": {
+      "hash": "f7477d9ab4fde6e8",
+      "meaning": "167e575361c5e16b",
+      "review": "ok",
+      "back": "Go on"
+    },
+    "details.link.another": {
+      "hash": "11002a284a4ffb54",
+      "meaning": "6a2cf10e90ec771c",
+      "review": "ok",
+      "back": "That is a different file"
+    },
+    "details.link.sizes": {
+      "hash": "80c2dcff61adaa1e",
+      "meaning": "49e492cea15f5c1d",
+      "review": "ok",
+      "back": "It's {size} in size and your file is {yours}. Nothing has been altered.",
+      "polished": true
+    },
+    "details.link.notWorking": {
+      "hash": "654a8c455db8053a",
+      "meaning": "fcb853d24d7c1e42",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "That link does not work either"
+    },
+    "details.link.unchanged": {
+      "hash": "ff06b627352ce024",
+      "meaning": "80622f368a0221df",
+      "review": "ok",
+      "back": "Nothing has been altered."
+    },
+    "details.link.separately": {
+      "hash": "673e9481eb921d02",
+      "meaning": "2e35c28e7c802c15",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "Download separately"
+    },
+    "details.link.from": {
+      "hash": "08ee7c18d00304d1",
+      "meaning": "69c3f88e5fa815b3",
+      "review": "ok",
+      "back": "From {page}"
+    },
+    "details.startedOver.title": {
+      "hash": "12407457793bdf93",
+      "meaning": "8a090a9d0227ee67",
+      "review": "ok",
+      "back": "Begun again from scratch"
+    },
+    "details.startedOver.why": {
+      "hash": "1ec655f8e4e2da57",
+      "meaning": "f2c0556ecf39bc5f",
+      "review": "ok",
+      "back": "{why, select, cannot_continue {This site can't pick up an interrupted download.} file_changed {The file was modified on the site.} other {}} You don't have to do anything.",
       "polished": true
     },
     "queue.filter.finished": {

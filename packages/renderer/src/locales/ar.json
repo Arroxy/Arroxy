@@ -621,6 +621,9 @@
     "bar": {
       "download": "تنزيل",
       "downloadAgain": "التنزيل مرة أخرى",
+      "continue": "متابعة",
+      "continueHint": "متابعة التنزيل الموجود لديك باستخدام هذا الرابط",
+      "againHint": "إنشاء نسخة ثانية من البداية",
       "thisOne": "{word, select, tracks {هذه المقطوعة} posts {هذا المنشور} items {هذا العنصر} other {هذا الفيديو}}",
       "thisOneAgain": "{word, select, tracks {هذه المقطوعة} posts {هذا المنشور} items {هذا العنصر} other {هذا الفيديو}} مرة أخرى",
       "theList": "{kind, select, playlist {قائمة التشغيل بالكامل} album {الألبوم بالكامل} mix {المزيج بالكامل} uploads {القناة بالكامل} liked {كل الفيديوهات المعجَب بها} watch_later {قائمة المشاهدة لاحقًا بالكامل} channel {القناة بالكامل} tab {القناة بالكامل} search {كل نتائج البحث} show {البرنامج بالكامل} feed {الخلاصة بالكامل} gallery {المعرض بالكامل} post {المنشور بالكامل} other {قائمة التشغيل بالكامل}}",
@@ -648,6 +651,7 @@
       "had": "موجود لديك: «التنزيل مرة أخرى» يُنشئ نسخة أخرى",
       "file": "يُحفظ الملف كما هو في {folder}.",
       "fileNoProfile": "يُحفظ الملف كما هو في {folder}. لا يُستخدم ملف التعريف “{profile}” معه.",
+      "fileRestarts": "لا يتيح هذا الموقع استئناف تنزيل متوقف، لذا يؤدي الإيقاف المؤقت إلى بدء التنزيل من جديد.",
       "inDownloads": "موجود بالفعل في «التنزيلات»: «التنزيل مرة أخرى» يضيف نسخة أخرى",
       "list": "تنزيل: {does}",
       "listFirstOf": "أول {kept, number} من {total, number} (الكل {total, number} عبر ▾)",
@@ -657,14 +661,17 @@
       "both": "{word, select, tracks {هذه المقطوعة: هذه فقط} posts {هذا المنشور: هذا فقط} items {هذا العنصر: هذا فقط} other {هذا الفيديو: هذا فقط}} · {list}: {does}",
       "unsaid": "غير معروف بعد إن كان قائمة: {images, select, yes {«عنصر واحد» يُنزّل عنصرًا واحدًا (أول عنصر في المعرض) · «معرض» يُنزّل} other {«فيديو واحد» يُنزّل فيديو واحدًا (أول فيديو في القائمة) · «قائمة تشغيل» تُنزّل}} {all, select, yes {الكل} no {حتى أول {limit, number}} other {أول العناصر}}",
       "unsaidList": "إنها قائمة: الزر الأول يُنزّل عنصرًا واحدًا · والثاني {does}",
-      "missing": "«تنزيل» يتركه في «بانتظار إجراء» إلى أن يتم اختيار طريقة التعامل معه"
+      "missing": "«تنزيل» يتركه في «بانتظار إجراء» إلى أن يتم اختيار طريقة التعامل معه",
+      "continues": "يتواصل التنزيل من حيث توقف، ويبقى مجلده واسمه كما هما."
     },
+    "continuing": "يتواصل التنزيل من حيث توقف",
     "card": {
       "label": "الرابط الملصوق",
       "inList": "في {kind, select, playlist {قائمة التشغيل} album {الألبوم} mix {المزيج} uploads {القناة} liked {الفيديوهات المعجَب بها} watch_later {قائمة المشاهدة لاحقًا} channel {القناة} tab {القناة} search {نتائج البحث} show {البرنامج} feed {الخلاصة} gallery {المعرض} post {المنشور} other {قائمة التشغيل}} {title}{hasTotal, select, yes { · {total, plural, zero {# {word, select, tracks {مقطوعة} posts {منشور} items {عنصر} other {فيديو}}} one {{word, select, tracks {مقطوعة واحدة} posts {منشور واحد} items {عنصر واحد} other {فيديو واحد}}} two {{word, select, tracks {مقطوعتان} posts {منشوران} items {عنصران} other {فيديوهان}}} few {# {word, select, tracks {مقطوعات} posts {منشورات} items {عناصر} other {فيديوهات}}} many {# {word, select, tracks {مقطوعةً} posts {منشورًا} items {عنصرًا} other {فيديو}}} other {# {word, select, tracks {مقطوعة} posts {منشور} items {عنصر} other {فيديو}}}}} other {}}{had, plural, =0 {} zero {} one {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} two {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} few {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} many {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} other {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}}}",
       "inMix": "في {title}{hasTotal, select, yes { · {total, plural, zero {# {word, select, tracks {مقطوعة} posts {منشور} items {عنصر} other {فيديو}}} one {{word, select, tracks {مقطوعة واحدة} posts {منشور واحد} items {عنصر واحد} other {فيديو واحد}}} two {{word, select, tracks {مقطوعتان} posts {منشوران} items {عنصران} other {فيديوهان}}} few {# {word, select, tracks {مقطوعات} posts {منشورات} items {عناصر} other {فيديوهات}}} many {# {word, select, tracks {مقطوعةً} posts {منشورًا} items {عنصرًا} other {فيديو}}} other {# {word, select, tracks {مقطوعة} posts {منشور} items {عنصر} other {فيديو}}}}} other {}}{had, plural, =0 {} zero {} one {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} two {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} few {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} many {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} other {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}}}",
       "useProfile": "استخدام {profile}",
-      "useKind": "تنزيل {kind} بدلاً من ذلك"
+      "useKind": "تنزيل {kind} بدلاً من ذلك",
+      "continues": "يتابع تنزيلك غير المكتمل"
     },
     "copied": {
       "title": "{count, plural, zero {لا روابط منسوخة} one {رابط واحد منسوخ} two {رابطان منسوخان} few {# روابط منسوخة} many {# رابطًا منسوخًا} other {# رابط منسوخ}}",
@@ -941,13 +948,13 @@
       "remove": "إزالة من الأعلى"
     },
     "listsOnly": "يُستخدم فقط مع القوائم، مثل قائمة تشغيل أو قناة",
-    "moreFor": "المزيد لـ {name}",
+    "moreFor": "المزيد من الإجراءات لـ {name}",
     "undoThis": "التراجع عن هذا التغيير",
     "backToSuggestion": "العودة إلى الاقتراح",
     "exactTracks": "المسارات المختارة",
     "videosOnly": "الفيديوهات، بدون Shorts",
     "bySwitches": "من الخيارات في قسم «الترجمة»",
-    "tickInstead": "الآن: {value}. يمكن تحديد المربعات للاختيار هنا بدلًا من ذلك.",
+    "tickInstead": "الآن: {value}. يمكن تحديد خانات الاختيار للاختيار هنا بدلًا من ذلك.",
     "pickLanguages": "أو تحديد لغات:",
     "panelHint": {
       "filter": {
@@ -967,7 +974,7 @@
       "clear": "محو البحث",
       "none": "لا يوجد خيار يطابق «{query}».",
       "closest": "الأقرب إلى «{query}»:",
-      "found": "{count, plural, zero {لم يتم العثور على أي خيار} one {تم العثور على خيار واحد} two {تم العثور على خيارين} few {تم العثور على # خيارات} many {تم العثور على # خيارًا} other {تم العثور على # خيار}}",
+      "found": "{count, plural, zero {لم يُعثر على أي خيار} one {عُثر على خيار واحد} two {عُثر على خيارين} few {عُثر على # خيارات} many {عُثر على # خيارًا} other {عُثر على # خيار}}",
       "foundBy": "{section} · يتضمّن «{value}»"
     }
   },
@@ -980,6 +987,22 @@
     "label": "تفاصيل التنزيل",
     "close": "إغلاق التفاصيل",
     "fromList": "العنصر {place, number} من {list}",
+    "link": {
+      "openPage": "فتح الصفحة التي جاء منها الرابط",
+      "orPaste": "أو لصق رابط جديد",
+      "paste": "لصق رابط جديد",
+      "continue": "متابعة",
+      "another": "هذا ملف آخر",
+      "sizes": "حجمه {size}، وحجم ملفك {yours}. لم يتغيّر شيء.",
+      "notWorking": "هذا الرابط لا يعمل أيضًا",
+      "unchanged": "لم يتغيّر شيء.",
+      "separately": "تنزيله بشكل منفصل",
+      "from": "من {page}"
+    },
+    "startedOver": {
+      "title": "بدأ التنزيل من جديد",
+      "why": "{why, select, cannot_continue {لا يتيح هذا الموقع متابعة تنزيل ملف من منتصفه.} file_changed {تغيّر الملف على الموقع.} other {}} لا يلزم اتخاذ أي إجراء."
+    },
     "tab": {
       "files": "الملفات",
       "choices": "الخيارات",

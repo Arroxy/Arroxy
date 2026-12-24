@@ -159,7 +159,7 @@
     "start_at_login_on": "Arroxy start nu bij het inloggen, zodat Arroxy de controles kan uitvoeren",
     "start_at_login_left_on": "Er is geen abonnement meer; Arroxy start nog steeds bij het inloggen",
     "usage_reports_unanswered": "Anonieme gebruiksrapporten toestaan? Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer Arroxy is geïnstalleerd, hoe vaak downloads per site zijn gelukt, of je er was aangemeld en hoe het klaarzetten van zijn hulpprogramma's verliep. Van de functies die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents) en de instellingen die je hebt gewijzigd, verstuurt het alleen de namen. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldingen of de waarden van instellingen. Er wordt niets verstuurd totdat je antwoordt",
-    "usage_reports_uses_unanswered": "Gebruiksrapporten vermelden nu meer. Wil je ze blijven toestaan? Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer Arroxy is geïnstalleerd, hoe vaak downloads per site zijn gelukt, of je er was aangemeld en hoe het klaarzetten van zijn hulpprogramma's verliep. Van de functies die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents) en de instellingen die je hebt gewijzigd, verstuurt het alleen de namen. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldingen of de waarden van instellingen",
+    "usage_reports_uses_unanswered": "Gebruiksrapporten bevatten nu meer informatie. Wil je ze blijven toestaan? Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer Arroxy is geïnstalleerd, hoe vaak downloads per site zijn gelukt, of je er was aangemeld en hoe het klaarzetten van zijn hulpprogramma's verliep. Van de functies die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents) en de instellingen die je hebt gewijzigd, verstuurt het alleen de namen. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldingen of de waarden van instellingen",
     "feedback_ask": "Bevalt Arroxy je? Je hebt {milestone} downloads voltooid. Laat ons weten wat werkt en wat niet.",
     "star_ask": "Bevalt Arroxy je? Een ster op GitHub helpt anderen het te vinden.",
     "usage_reports_on": "Anonieme gebruiksrapporten staan aan. Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer Arroxy is geïnstalleerd, hoe vaak downloads per site zijn gelukt, of je er was aangemeld en hoe het klaarzetten van zijn hulpprogramma's verliep. Van de functies die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents) en de instellingen die je hebt gewijzigd, verstuurt het alleen de namen. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldingen of de waarden van instellingen",
@@ -190,7 +190,8 @@
     "own_tool_missing": "Je eigen {tool} staat niet op {path}",
     "tool_unreachable": "{tool} kan niet worden geïnstalleerd: Arroxy kan het niet downloaden en blijft het proberen. Als je online bent, is misschien een VPN of proxy nodig: zet de systeemproxy of TUN-modus van de VPN aan, of stel een proxy in via Instellingen in Arroxy.",
     "subtitle_tracks_gone": "Sommige ondertitelsporen die je hebt gekozen, bestaan niet meer op de site: {tracks}",
-    "only_dubbed_sound": "Elk audiospoor is door AI nagesynchroniseerd of beschrijft het beeld, dus Arroxy heeft het eerste genomen"
+    "only_dubbed_sound": "Elk audiospoor is door AI nagesynchroniseerd of beschrijft het beeld, dus Arroxy heeft het eerste genomen",
+    "started_over": "{why, select, cannot_continue {Opnieuw begonnen: de site kan een onderbroken download niet hervatten} file_changed {Opnieuw begonnen: het bestand is op de site gewijzigd} other {Opnieuw begonnen}}"
   },
   "hold": {
     "slot": "Wachten op een vrije plek ({resource, select, network {download} probe {opzoeken} cpu {CPU} gpu {GPU} upload {upload} other {{resource}}})",
@@ -222,12 +223,14 @@
     "failing": "{times, plural, one {# keer} other {# keer}} achter elkaar mislukt; nieuwe poging bij {site}",
     "backoff": "Zo opnieuw proberen bij {site}",
     "no_answer": "Geen antwoord van {site}",
+    "link_stopped": "Deze link werkt niet meer",
     "processor_backoff": "Zo opnieuw proberen met {tool}",
     "allowance": "{own, select, true {Het quotum van je {site}-sleutel is op tot {at}} other {Het quotum van {engine} bij {site} is op tot {at}}}"
   },
   "trouble": {
     "failing": "{count, plural, =1 {{times, plural, one {# keer} other {# keer}} achter elkaar mislukt; nieuwe poging bij {site}} one {Downloads van {site} blijven mislukken; nieuwe poging} other {Downloads van {site} blijven mislukken; nieuwe poging}}",
-    "after_trial": "{count, plural, one {Eén download probeert {site}; de andere volgt als die erdoor komt} other {Eén download probeert {site}; de andere # volgen als die erdoor komt}}"
+    "after_trial": "{count, plural, one {Eén download probeert {site}; de andere volgt als die erdoor komt} other {Eén download probeert {site}; de andere # volgen als die erdoor komt}}",
+    "link_stopped": "{count, plural, one {Een link werkt niet meer} other {# links werken niet meer}}"
   },
   "failure": {
     "wrong_kind": "Het item heeft geen onderdeel met {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeeldingen} documents {documenten} files {een bestand} subtitles {ondertiteling} transcript {audio} other {{kind}}}",
@@ -255,7 +258,7 @@
     "restricted_here": "Dit netwerk of account beperkt wat {site} toont, zoals op een school of kantoor; met een ander netwerk of account is dit mogelijk wel te zien",
     "drm": "{site} biedt dit alleen met kopieerbeveiliging aan, dus Arroxy kan het niet downloaden",
     "streamed_only": "{site} heeft dit item alleen in een vorm aangeleverd die de downloader nog niet kan lezen. Probeer het later opnieuw",
-    "gone_or_closed": "{site} toont dit niet: misschien is het verwijderd of afgesloten voor dit netwerk",
+    "gone_or_closed": "{site} toont dit niet: misschien is het verwijderd of geblokkeerd voor dit netwerk",
     "preview_only": "{site} gaf hiervan alleen een fragment",
     "password_needed": "De eigenaar heeft dit beveiligd met een wachtwoord, dat Arroxy nog niet kan invoeren",
     "token_sign_in_not_supported_yet": "Aanmelden bij {site} wordt in deze versie niet ondersteund: de site accepteert de cookies niet waarmee Arroxy zich aanmeldt",
@@ -278,7 +281,8 @@
     "section_no_part": "Dit gedeelte kan niet los worden gedownload: {reason, select, no_index {de site levert het als één bestand dat tijdens het downloaden niet kan worden geknipt} unsupported {je kunt door de manier waarop de site het levert geen afzonderlijk stuk downloaden} other {{reason}}}",
     "engine_error": "Fout in {engine}",
     "own_tool_missing": "Je eigen {tool} staat niet op {path}",
-    "subtitle_tracks_gone": "De ondertitelsporen die je hebt gekozen, bestaan niet meer op de site: {tracks}"
+    "subtitle_tracks_gone": "De ondertitelsporen die je hebt gekozen, bestaan niet meer op de site: {tracks}",
+    "started_over_often": "{why, select, cannot_continue {De download is onderbroken en {site} kan die niet hervatten} file_changed {Het bestand op {site} verandert steeds} other {De download is te vaak onderbroken}}"
   },
   "extra_end": {
     "dropped": "Je hebt het uitgezet voordat het klaar was",
@@ -314,6 +318,7 @@
     "start_now": "Nu starten",
     "back_in_line": "Terug in de rij zetten",
     "try_now": "Nu proberen",
+    "new_link": "Nieuwe link…",
     "cancel": "Annuleren",
     "retry": "Opnieuw proberen",
     "check_again": "Opnieuw controleren",
@@ -878,7 +883,7 @@
       "expired": "Je aanmelding bij {site} is verlopen. Meld je opnieuw aan, dan gaat de download vanzelf verder.",
       "chosen": "Je hebt gekozen om van {site} aangemeld te downloaden, maar Arroxy heeft geen aanmelding voor {site}. Meld je aan, of laat deze download het zonder aanmelding proberen.",
       "own_list": "Dit is je eigen lijst op {site}, die {site} alleen aan jou toont. Meld je aan bij {site}, dan gaat de download vanzelf verder.",
-      "refused": "{site} heeft dit niet aan je account getoond. Het account heeft misschien geen toegang, of de aanmelding is misschien verlopen. Meld je opnieuw aan, of met een ander account, en de download gaat vanzelf verder.",
+      "refused": "{site} heeft dit niet aan je account getoond. Het account heeft misschien geen toegang, of de aanmelding is misschien verlopen. Meld je opnieuw aan, of meld je aan met een ander account, en de download gaat vanzelf verder.",
       "no_access": "Het account waarmee je bij {site} bent aangemeld, kan dit niet zien. Meld je aan met een ander account en de download gaat vanzelf verder.",
       "account_age": "{site} toont dit alleen aan accounts die oud genoeg zijn, en dat van jou is dat niet. Meld je aan met een account dat het wel is en de download gaat vanzelf verder.",
       "account_members": "{site} toont dit alleen aan leden van het kanaal, en jouw account is geen lid. Meld je aan met een account dat wel lid is en de download gaat vanzelf verder.",
@@ -898,7 +903,11 @@
     "failing": "Arroxy blijft het zelf proberen.",
     "blocked_signed_out": "Arroxy probeert het zelf opnieuw. Als je bij {site} bent aangemeld en de site dit alleen toont aan mensen die zijn aangemeld, kies dan “Altijd je aanmelding bij {site} gebruiken”: Arroxy gebruikt die dan bij de volgende poging. Als de site dit netwerk weigert, probeer dan een ander netwerk, of zet je VPN uit of wijzig de locatie ervan.",
     "blocked": "{proof, select, true {{site} weigert mogelijk VPN’s, proxy’s, datacenters of bepaalde landen, en verzoeken waarvan de site niet kan verifiëren dat ze van een echte kijker komen. Arroxy probeert het zelf opnieuw; als de site blijft weigeren, probeer dan een ander netwerk, of zet je VPN uit of wijzig de locatie ervan.} other {{site} weigert mogelijk VPN’s, proxy’s, datacenters of bepaalde landen. Probeer een ander netwerk, of zet je VPN uit of wijzig de locatie ervan; Arroxy probeert het zelf opnieuw.}}",
-    "no_answer": "Als je online bent, is misschien een VPN of proxy nodig om {site} te bereiken: zet de systeemproxy of TUN-modus van de VPN aan, of stel een proxy in via Instellingen in Arroxy."
+    "no_answer": "Als je online bent, is misschien een VPN of proxy nodig om {site} te bereiken: zet de systeemproxy of TUN-modus van de VPN aan, of stel een proxy in via Instellingen in Arroxy.",
+    "link_stopped": {
+      "kept": "De {kept} die je al hebt, blijft bewaard. Haal een nieuwe link naar hetzelfde bestand op, dan gaat Arroxy vanaf daar verder.",
+      "some": "Wat al is gedownload, blijft bewaard. Haal een nieuwe link naar hetzelfde bestand op, dan gaat Arroxy vanaf daar verder."
+    }
   },
   "hold_tried": {
     "slow_down": "“Nu proberen” kwam er niet door: {site} heeft Arroxy opnieuw gevraagd minder verzoeken te sturen",
@@ -908,14 +917,15 @@
   },
   "failure_help": {
     "preview_only": "{signedIn, select, true {Het account waarmee je bent aangemeld, krijgt alleen het fragment. Meld je aan met een ander account en druk daarna op “Opnieuw proberen”.} other {De volledige versie is voor betalende leden. Heb je een lidmaatschap, meld je dan aan met dat account en druk daarna op “Opnieuw proberen”.}}",
-    "not_read": "De pagina is misschien gewijzigd. Arroxy krijgt nieuwere downloaders zodra ze verschijnen."
+    "not_read": "De pagina is misschien gewijzigd. Arroxy krijgt nieuwere downloaders zodra ze verschijnen.",
+    "started_over_often": "{count, plural, one {Arroxy is één keer opnieuw begonnen. Met ‘Opnieuw proberen’ begint de download weer van voren af aan.} other {Arroxy is # keer opnieuw begonnen. Met ‘Opnieuw proberen’ begint de download weer van voren af aan.}}"
   },
   "tried": {
     "refused": "{identity, select, signed_in {Aangemeld: {engine} werd geweigerd.} other {Niet aangemeld: {engine} werd geweigerd.}}",
     "bot_check": "{identity, select, signed_in {Aangemeld: {engine} werd als bot geweigerd.} other {Niet aangemeld: {engine} werd als bot geweigerd.}}",
     "turned_away": "{identity, select, signed_in {Aangemeld: {engine} werd geweigerd door {site}.} other {Niet aangemeld: {engine} werd geweigerd door {site}.}}",
     "nothing": "{identity, select, signed_in {Aangemeld: {engine} vond niets om te downloaden.} other {Niet aangemeld: {engine} vond niets om te downloaden.}}",
-    "answered": "{identity, select, signed_in {Met aanmelding kreeg {engine} antwoord van {site}, maar geen download.} other {Zonder aanmelding kreeg {engine} antwoord van {site}, maar geen download.}}",
+    "answered": "{identity, select, signed_in {Aangemeld: {engine} kreeg antwoord van {site}, maar geen download.} other {Niet aangemeld: {engine} kreeg antwoord van {site}, maar geen download.}}",
     "unreadable": "{identity, select, signed_in {Aangemeld: {engine} kon de pagina van {site} niet lezen.} other {Niet aangemeld: {engine} kon de pagina van {site} niet lezen.}}",
     "allowance": "{identity, select, signed_in {Aangemeld: {engine} heeft zijn eigen quotum bij {site} opgebruikt.} other {Niet aangemeld: {engine} heeft zijn eigen quotum bij {site} opgebruikt.}}",
     "no_reader": "{identity, select, signed_in {Aangemeld: {engine} leest dit soort link niet.} other {Niet aangemeld: {engine} leest dit soort link niet.}}",
@@ -1628,6 +1638,8 @@
     "seeding": "Delen met anderen",
     "segments": "De sponsorsegmenten zoeken",
     "lookingUp": "De link opzoeken",
+    "checkingLink": "Link controleren",
+    "kept": "{sized, select, yes {{done} van {size} bewaard} other {{done} bewaard}}",
     "lookedUp": "Opgezocht, klaar om te downloaden",
     "lookedUpLive": "Nu live: bekijk het hier",
     "ask": {
@@ -1789,7 +1801,8 @@
       "valueTwice": "{key}: geef de waarde één keer op, na de sleutel of met --value",
       "setAndUnset": "{flag} krijgt een waarde en wordt tegelijk gewist: geef een van de twee op",
       "unsetChoice": "{choice} is een keuze, niet een van je standaardinstellingen: voer {command} uit om die keuze te wissen",
-      "notSet": "niet ingesteld"
+      "notSet": "niet ingesteld",
+      "newLinkNeeds": "Geef bij ‘{label}’ de nieuwe link op: {command}"
     },
     "core": {
       "startDevDaemon": "Start de dev-daemon van deze checkout: {command}",
@@ -2050,6 +2063,8 @@
     },
     "follow": {
       "taskNeedsYou": "taak {id}{titled, select, true { \"{title}\"} other {}} heeft jou nodig{waiting, select, true {: {why}} other {}}",
+      "linkStopped": "{known, select, yes {{why} ({kept} bewaard)} other {{why}}}",
+      "getNewLink": "haal een nieuwe link op en voer daarna dit uit: {command}",
       "seeNeeds": "bekijk wat er nodig is: {command}",
       "taskWaits": "taak {id}{titled, select, true { \"{title}\"} other {}} wacht nog: {why}",
       "taskNotice": "taak {id}{titled, select, true { \"{title}\"} other {}}: {words}",
@@ -2058,6 +2073,10 @@
       "moreFiles": "{count, plural, one {en nog # bestand} other {en nog # bestanden}}",
       "allDone": "{listed, select, yes {{count, plural, one {In totaal # voltooid: {command}} other {In totaal # voltooid: {command}}}} other {{count, plural, one {In totaal # voltooid} other {In totaal # voltooid}}}}",
       "taskRef": "taak {id}",
+      "continuesTask": "{sized, select, yes {Gaat verder met taak {id}: hetzelfde bestand, {done} van {size} bewaard} other {{known, select, yes {Gaat verder met taak {id}: hetzelfde bestand, {done} bewaard} other {Gaat verder met taak {id}: hetzelfde bestand}}}}",
+      "anotherFile": "{sized, select, yes {Dat is een ander bestand: het is {size} groot en het bestand van taak {id} is {yours} groot. Er is niets gewijzigd.} other {Dat is een ander bestand. Er is niets gewijzigd.}}",
+      "separately": "download het apart: {command}",
+      "linkNotWorking": "Die link werkt ook niet. Er is niets gewijzigd.",
       "sameItemAs": "{why}, net als lijstitem {entry}",
       "notSet": "niet ingesteld",
       "isSet": "{name} is ingesteld",
@@ -2081,6 +2100,7 @@
       "missingEntriesSkip": "Zonder actie worden ze overgeslagen; met --instead worden ze gedownload met het genoemde profiel.",
       "missingKind": "{kind, select, audio {audio} images {afbeeldingen} documents {bestanden} files {een bestand} subtitles {ondertiteling} picture {beeld} video {video} transcript {een transcript} as_served {alles} other {{kind}}}",
       "asItIs": "ongewijzigd opgeslagen: je profiel {profile} wordt niet gebruikt voor een bestand",
+      "restarts": "de site kan een gestopte download niet hervatten, dus na een pauze begint de download weer van voren af aan",
       "nothingToLookUp": "Arroxy kan geen van deze links opzoeken: geen enkele downloader accepteert ze.",
       "listKind": "{kind, select, playlist {Afspeellijst} album {Album} mix {Mix} uploads {Kanaal} liked {Gelikete video's} watch_later {Later bekijken} channel {Kanaal} tab {Kanaal} search {Zoekresultaten} show {Show} feed {Feed} gallery {Galerij} post {Post} other {Lijst}}",
       "overTab": "(over {tab, select, videos {het tabblad Video's} shorts {het tabblad Shorts} streams {de eerdere livestreams} podcasts {het tabblad Podcasts} releases {het tabblad Releases} playlists {het tabblad Afspeellijsten} other {}} van het kanaal)",
@@ -2151,7 +2171,7 @@
       "unsaidAll": "{images, select, yes {de hele galerij} other {de hele lijst, als het een lijst is}}: {command}",
       "unreadMissing": "{fields}: de site levert hiervoor geen waarde",
       "needs": "nodig: {what}",
-      "verdict": "{verdict, select, had {heb je al} other {staat al in Downloads, zie {command}}}",
+      "verdict": "{verdict, select, had {heb je al} continues {gaat verder met een onvoltooide download van hetzelfde bestand, zie {command}} other {staat al in Downloads, zie {command}}}",
       "again": "download hem opnieuw: {command}",
       "addedPaused": "Gepauzeerd: start ze met {command}",
       "reportsNotice": "Arroxy heeft een bericht voor je over gebruiksrapporten. Om het te lezen en te beantwoorden: {command}",

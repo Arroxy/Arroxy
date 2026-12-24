@@ -2271,6 +2271,18 @@
         "text": "Download again",
         "note": "The add bar's main tile when the library already has the video in the box: downloading makes another copy."
       },
+      "continue": {
+        "text": "Continue",
+        "note": "Main button of the add bar when the pasted link leads to a file that an unfinished download holds part of: that download goes on with this link, instead of a new one."
+      },
+      "continueHint": {
+        "text": "Continues the download you have with this link",
+        "note": "Hint of that button."
+      },
+      "againHint": {
+        "text": "Makes a second copy, from the beginning",
+        "note": "Hint under Download again in that button's menu."
+      },
       "thisOne": {
         "text": "This {word, select, tracks {track} posts {post} items {item} other {video}}",
         "note": "Tile on the add bar for a link to a video inside a playlist: downloads only that video, not the rest of the list. {word} is what the list's site calls its entries."
@@ -2373,6 +2385,10 @@
         "text": "A file is saved as it is, in {folder}. The profile “{profile}” isn't used for it.",
         "note": "Line under the tiles when the link leads straight to a file, such as a disk image or an app, and the picked profile is made for something else, such as video. {folder} is the folder's name, such as Downloads, or its path; {profile} is the profile's name."
       },
+      "fileRestarts": {
+        "text": "This site can't continue a stopped download, so a pause starts it over.",
+        "note": "Line under the tiles, after \"A file is saved as it is, in Downloads.\", when the file's site can only send it from the beginning: pausing the download, or losing the connection, means downloading it again from the start."
+      },
       "inDownloads": {
         "text": "Already in Downloads: Download again adds another copy",
         "note": "Line under the tiles when the link's video is already in the Downloads list (waiting, downloading or paused): the Download again button adds a second copy."
@@ -2412,7 +2428,15 @@
       "missing": {
         "text": "Download leaves it in Needs you until you pick what to make of it",
         "note": "Line under the tiles when the look-up found the link has none of what the profile makes, such as no video; the card above offers the fix."
+      },
+      "continues": {
+        "text": "It continues where it stopped. Its folder and name stay as they are.",
+        "note": "Line under the add bar's buttons while the pasted link continues an unfinished download."
       }
+    },
+    "continuing": {
+      "text": "Checking the link",
+      "note": "Short message after the person pressed Continue: Arroxy asks the site whether the pasted link leads to the same file, and then the unfinished download goes on. Same words as status.checkingLink."
     },
     "card": {
       "label": {
@@ -2434,6 +2458,10 @@
       "useKind": {
         "text": "Download {kind} instead",
         "note": "Button on the card when the link has none of the kind the download asks for: download what it has instead, such as sound. Starts nothing."
+      },
+      "continues": {
+        "text": "Continues your download",
+        "note": "In the card of a pasted link, before how much of the file is already downloaded: an unfinished download holds part of the same file, and this link lets it go on."
       }
     },
     "copied": {
@@ -3490,6 +3518,58 @@
     "fromList": {
       "text": "Item {place, number} of {list}",
       "note": "Line saying this download is one item of a list such as a playlist. {place} is its position number, {list} is the list's title."
+    },
+    "link": {
+      "openPage": {
+        "text": "Open the page it came from",
+        "note": "Button on a download whose link stopped working: opens the web page the link was found on in the browser, where the person gets a new one."
+      },
+      "orPaste": {
+        "text": "Or paste a new link",
+        "note": "Label of the text box for a new link to the same file, under the button that opens the page the old link came from."
+      },
+      "paste": {
+        "text": "Paste a new link",
+        "note": "Label of the text box for a new link to the same file, where the page the old link came from isn't known."
+      },
+      "continue": {
+        "text": "Continue",
+        "note": "Button beside that text box: the download goes on from where it stopped, with the new link."
+      },
+      "another": {
+        "text": "That's another file",
+        "note": "Heading of a warning after the person gave a new link that leads to a different file than the unfinished download's."
+      },
+      "sizes": {
+        "text": "It is {size}; yours is {yours}. Nothing was changed.",
+        "note": "Under that heading. {size} is the other file's size and {yours} that of the file being downloaded, such as 6.1 GB and 5.9 GB."
+      },
+      "notWorking": {
+        "text": "That link doesn't work either",
+        "note": "Heading of a warning after the person gave a new link that leads to no file."
+      },
+      "unchanged": {
+        "text": "Nothing was changed.",
+        "note": "Under either heading: the unfinished download is as it was."
+      },
+      "separately": {
+        "text": "Download it separately",
+        "note": "Button in the warning that the new link leads to another file: downloads that file as a download of its own."
+      },
+      "from": {
+        "text": "From {page}",
+        "note": "Small line in a download's details: the web page its link was found on. {page} is the page's address, itself a link."
+      }
+    },
+    "startedOver": {
+      "title": {
+        "text": "Started over from the beginning",
+        "note": "Heading of a note on a download of a file that Arroxy began again by itself."
+      },
+      "why": {
+        "text": "{why, select, cannot_continue {This site can't continue a file from the middle.} file_changed {The file changed at its site.} other {}} You don't need to do anything.",
+        "note": "Under that heading. {why}: cannot_continue when the site only sends a file whole; file_changed when the file at the site is no longer the one the download began with; other, which says nothing, when the reason isn't known."
+      }
     },
     "tab": {
       "files": {
@@ -5325,7 +5405,7 @@
       "note": "Name of a setting: the folder where plain files go, such as disk images, apps and archives a link leads straight to."
     },
     "fileFolderHint": {
-      "text": "Where disk images, apps, archives and other files go. A profile made for video or music doesn't change it.",
+      "text": "Where disk images, apps, archives, documents and other files go. A profile made for video or music doesn't change it.",
       "note": "Line under the setting Folder for files."
     },
     "defaultsHint": {

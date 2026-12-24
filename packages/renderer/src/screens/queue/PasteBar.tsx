@@ -40,6 +40,7 @@ import {
   Link as LinkIcon,
   ListChecks,
   ListVideo,
+  Play,
   SlidersHorizontal,
   X,
 } from "lucide-react";
@@ -63,13 +64,15 @@ import { readFiles, withFiles } from "@/view/several";
 import { QuickSettings } from "@/screens/queue/QuickSettings";
 import type { Covers } from "@/screens/queue/SiteProfile";
 import { useForget } from "@/screens/signins/SiteProfiles";
-import { type Add, type Plan, type PlanPayload, type Task, useStore } from "@/store";
+import { type Add, type Plan, type PlanPayload, type Task, useNamedTasks, useStore } from "@/store";
 import { codeKey } from "@arroxy/client/text";
 import { useText } from "@/i18n";
 import { type PlanWait, usePlanWait } from "@/view/plan";
 import { resolvedNow } from "@/view/question";
 import { beneathFrom } from "@/view/choices";
 import { titleOf } from "@/view/task";
+import { startedAny } from "@/view/started";
+import { linkStoppedOf } from "@/screens/details/LinkStoppedCard";
 import { TaskTitle } from "@/components/coded";
 import {
   pasteActions,
@@ -102,7 +105,6 @@ import {
   type AddFlow,
   type Code,
   downloadsOf,
-  type Press,
   summed,
   summedSizes,
   paneOpen,
@@ -785,6 +787,7 @@ function Panel({
     flow;
   const s = useStore();
   const x = useText();
+  const act = useAct();
   const side = usePastePane();
   const { plan } = answer;
   const plans = plan?.planned ?? [];
@@ -833,6 +836,16 @@ function Panel({
   // A verdict's Show opens the copy in Downloads in the details.
   const show = (task: string) => onChoose([task], task);
   const missing = missingOf(t);
+  // The unfinished download of the same file this link lets go on: the look-up's word, and
+  // before it, or where it fails, that this very link of that download stopped working.
+  const continuesId =
+    t?.continues ?? (verdict?._tag === "continues" ? (verdict.task as string) : undefined);
+  const target = useNamedTasks({ ids: continuesId === undefined ? [] : [continuesId] }).tasks[0];
+  // Only while that download still waits for a new link: the look-up's word may be older.  The
+  // look-up's Download goes on with it; without one, that download takes the link itself.
+  const waits = target && linkStoppedOf(target);
+  const takes = t?.continues === undefined ? waits?.takes : undefined;
+  const goesOn = waits !== undefined && (t?.continues !== undefined || takes !== undefined);
   // What the Download keeps of a list: the core's count of its accept, else the load limit.
   const accepts = pasteActions(paste, "accept");
   const kept = mine ? summed(accepts.map((a) => a.action)).count : undefined;
@@ -866,9 +879,12 @@ function Panel({
   // Choose first works on links typed, on a link being looked up or whose paste is on its way,
   // and on the paste while a link of it can ask. A press before the window has read the paste's
   // links waits for them, so the tile stays enabled, keeping its focus.
-  const choosable = mine
-    ? (!flow.known && !failed) || asking.length > 0
-    : links.length > 0 || cardLink !== undefined;
+  // Not on one that goes on with a download, which keeps the folder and name that one has.
+  const choosable =
+    !goesOn &&
+    (mine
+      ? (!flow.known && !failed) || asking.length > 0
+      : links.length > 0 || cardLink !== undefined);
   const chooseNow = () =>
     kind === "both" && (!mine || offered("choose_item") || offered("keep_list"))
       ? setWhich(true)
@@ -893,16 +909,33 @@ function Panel({
   // Download again for: either of its tiles is that.
   const itemAgain = kind === "unsaid" && again && found && !isListRow(t);
   const [mainCode, pausedPress]: readonly [Code, PausedCode] =
-    again && (kind !== "unsaid" || itemAgain)
+    !goesOn && again && (kind !== "unsaid" || itemAgain)
       ? ["download_again", "download_again_paused"]
-      : kind === "unsaid"
+      : !goesOn && kind === "unsaid"
         ? ["download_one", "download_one_paused"]
         : ["accept", "answer_paused"];
-  const mainPress: Press = { code: mainCode };
-  useCommand("add.now", () => press(mainPress), {
+  const giving = useRef(false);
+  const pressMain = () => {
+    const at = takes?.slots?.find((k) => k.need === "link")?.at;
+    const link = cardLink ?? links[0];
+    if (takes === undefined || at === undefined || link === undefined)
+      return press({ code: mainCode });
+    if (giving.current) return;
+    giving.current = true;
+    void act(takes, [{ at, value: link }]).then((r) => {
+      giving.current = false;
+      if (!startedAny(r)) return;
+      flow.clear();
+      box.ref.current?.querySelector("textarea")?.focus();
+      s.toast({ key: "add.continuing" });
+    });
+  };
+  useCommand("add.now", pressMain, {
     area: box,
     enabled: () =>
-      can(mainPress.code) || (kind === "none" && copied.length > 0 && !busy && !looking),
+      takes !== undefined ||
+      can(mainCode) ||
+      (kind === "none" && copied.length > 0 && !busy && !looking),
   });
   useCommand("add.choose", chooseNow, {
     area: box,
@@ -910,7 +943,7 @@ function Panel({
   });
   useCommand("add.paused", () => press({ code: pausedPress }), {
     area: box,
-    enabled: () => can(pausedPress),
+    enabled: () => !goesOn && can(pausedPress),
   });
 
   // The words of the list, its tile and its how many.
@@ -1014,7 +1047,47 @@ function Panel({
   let tiles: ReactElement | ReadonlyArray<ReactElement>;
   let does: ReactNode = null;
   const hadSays = x.t(inDownloads ? "add.does.inDownloads" : "add.does.had");
-  if (kind === "both") {
+  if (goesOn) {
+    tiles = (
+      <DownloadTile
+        key="download"
+        icon={Play}
+        title={x.t("add.bar.continue")}
+        hint={x.t("add.bar.continueHint")}
+        keys={keysOf("add.now")}
+        main
+        disabled={takes === undefined && !can(mainCode)}
+        onClick={pressMain}
+        more={x.t("add.bar.more", { tile: x.t("add.bar.continue") })}
+        {...(can("download_again")
+          ? {
+              menu: (close: () => void) => (
+                <Button
+                  variant="ghost"
+                  size="block"
+                  className="w-full items-start gap-2 rounded-md p-2"
+                  onClick={() => {
+                    close();
+                    press({ code: "download_again" });
+                  }}
+                >
+                  <Download className="mt-0.5" aria-hidden />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="font-medium">{x.t("add.bar.downloadAgain")}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {x.t("add.bar.againHint")}
+                    </span>
+                  </span>
+                </Button>
+              ),
+            }
+          : {})}
+        buttonRef={download}
+      />
+    );
+    // The very link that stopped working is only asked again.
+    does = takes === undefined ? x.t("add.does.continues") : null;
+  } else if (kind === "both") {
     tiles = [
       tile(
         {
@@ -1114,9 +1187,12 @@ function Panel({
       does = profileUnused(t)
         ? x.t("add.does.fileNoProfile", { folder, profile })
         : x.t("add.does.file", { folder });
+    if (t.summary.restarts === true)
+      does =
+        does === null ? x.t("add.does.fileRestarts") : `${does} ${x.t("add.does.fileRestarts")}`;
   }
   if (missing) does = x.t("add.does.missing");
-  if (kind === "none" || failed) does = null;
+  if (kind === "none" || (failed && !goesOn)) does = null;
   const typedOne = !mine && cardLink === undefined && links.length === 1 ? sayOf(ip) : undefined;
   // A link you have gets the card before any press: its title and picture say what you have.
   const typedHad = typedOne?._tag === "verdict" && typedOne.verdict._tag === "had";
@@ -1145,6 +1221,7 @@ function Panel({
           t={t}
           link={cardLink ?? links[0]!}
           kind={listKind}
+          goesOn={goesOn ? target : undefined}
           verdict={ownVerdict && repeatNote !== undefined ? undefined : verdict}
           item={ip?.item?.key}
           idle={typedHad}

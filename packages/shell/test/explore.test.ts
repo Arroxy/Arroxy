@@ -365,10 +365,14 @@ it.each([
 
 describe("a download in Explore", () => {
   const url = "https://files.example/get?id=7";
+  const page = "https://files.example/releases";
 
-  it("a page's own download of a web link goes to the core as an add of that link, which the front takes", () => {
-    const d = pageDownload(url, false);
-    expect(d).toEqual({ _tag: "add", call: { _tag: "add", inputs: [{ _tag: "link", url }] } });
+  it("a page's own download of a web link goes to the core as an add of that link with the page it was on, which the front takes", () => {
+    const d = pageDownload(url, false, page);
+    expect(d).toEqual({
+      _tag: "add",
+      call: { _tag: "add", inputs: [{ _tag: "link", url, page }] },
+    });
     // The tray sends the call's payload, its `_tag` aside, as `add`.
     const { _tag, ...payload } = (d as { readonly call: { readonly _tag: string } }).call;
     expect(Result.isSuccess(decodeRequest("add", payload))).toBe(true);

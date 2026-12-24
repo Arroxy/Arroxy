@@ -958,8 +958,9 @@
         "usage reports": "使用状況レポート"
       },
       "review": "ok",
-      "back": "Do you allow anonymous usage reports? Arroxy sends its version, the method and time of installation, the system and language you use, the download success frequency and login status for each site, and the outcome of setting up the tools. Only the names of the features used, including the command lin",
-      "notes": "Say 「お使いの国も国別の集計に含めます」 to make the country tally sound more natural."
+      "back": "Allow anonymous usage reports? Arroxy sends its version, the installation method and time, your system and language, how often downloads succeeded on each site and whether you were signed in, and the results of setting up its tools. For the features you used (including the command line and AI agent ",
+      "notes": "Use 「匿名の使用状況レポートの送信を許可しますか？」 to name the action directly.",
+      "polished": true
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -988,8 +989,9 @@
         "usage reports": "使用状況レポート"
       },
       "review": "ok",
-      "back": "Anonymous usage reports are on. Arroxy sends its version, the method and time of installation, the system and language you use, the download success frequency and login status for each site, and the outcome of setting up the tools. Only the names of the features used, including the command line and ",
-      "notes": "Say 「お使いの国も国別の集計に含めます」 to make the country tally sound more natural."
+      "back": "Anonymous usage reports are enabled. Arroxy sends its version, the installation method and time, your system and language, how often downloads succeeded on each site and whether you were signed in, and the results of setting up its tools. For the features you used (including the command line and AI ",
+      "notes": "Simplify 「ご利用の国も国別の集計に含めます」 to 「ご利用の国も集計します」.",
+      "polished": true
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -7359,8 +7361,9 @@
         "command line": "コマンドライン"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, the method and time of installation, the system and language you use, the download success frequency and login status for each site, and the outcome of setting up the tools. Only the names of the features used, including the command line and AI agent apps, and of the settin",
-      "notes": "Say 「お使いの国も国別の集計に含めます」 to make the country tally sound more natural."
+      "back": "Arroxy sends its version, the installation method and time, your system and language, how often downloads succeeded on each site and whether you were signed in, and the results of setting up its tools. For the features you used (including the command line and AI agent apps) and the settings you chan",
+      "notes": "Simplify 「ご利用の国も国別の集計に含めます」 to 「ご利用の国も集計します」.",
+      "polished": true
     },
     "setting.usage_reportsUnanswered": {
       "hash": "81f2195fa9f33fb7",
@@ -7375,8 +7378,9 @@
         "command line": "コマンドライン"
       },
       "review": "ok",
-      "back": "Nothing will be sent because you have not answered yet. Arroxy sends its version, the method and time of installation, the system and language you use, the download success frequency and login status for each site, and the outcome of setting up the tools. Only the names of the features used, includi",
-      "notes": "Say 「お使いの国も国別の集計に含めます」 to make the country tally sound more natural."
+      "back": "Nothing is being sent because you haven’t answered yet. Arroxy sends its version, the installation method and time, your system and language, how often downloads succeeded on each site and whether you were signed in, and the results of setting up its tools. For the features you used (including the c",
+      "notes": "Simplify 「ご利用の国も国別の集計に含めます」 to 「ご利用の国も集計します」.",
+      "polished": true
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -10677,14 +10681,15 @@
       "back": "No downloads are currently eligible for {verb}."
     },
     "cli.follow.verdict": {
-      "hash": "29343c7889fbd8f6",
-      "meaning": "277be2294048c8f9",
+      "hash": "dca8cf37bbea21e5",
+      "meaning": "37cf14a74bf11b23",
       "terms": {
         "download": "ダウンロード",
         "Downloads": "ダウンロード"
       },
       "review": "ok",
-      "back": "{verdict, select, had {you’ve obtained it already} other {it’s already in “Downloads”. You can check with {command}}}"
+      "back": "{verdict, select, had {Already obtained} continues {Resumes the unfinished download of the same file (check with {command})} other {Already in Downloads (check with {command})}}",
+      "polished": true
     },
     "notice.language_offer": {
       "hash": "020aeb13bf21492c",
@@ -12376,8 +12381,9 @@
         "usage reports": "使用状況レポート"
       },
       "review": "ok",
-      "back": "Usage reports now include more material. Will you continue to allow them? Arroxy sends its version, the method and time of installation, the system and language you use, the download success frequency and login status for each site, and the outcome of setting up the tools. Only the names of the feat",
-      "notes": "Say 「お使いの国も国別の集計に含めます」 to make the country tally sound more natural."
+      "back": "Usage reports now contain more information. Will you keep allowing them? Arroxy sends its version, the installation method and time, your system and language, how often downloads succeeded on each site and whether you were signed in, and the results of setting up its tools. For the features you used",
+      "notes": "Simplify 「ご利用の国も国別の集計に含めます」 to 「ご利用の国も集計します」.",
+      "polished": true
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -13092,6 +13098,15 @@
       "review": "ok",
       "back": "Saved just as it is (the profile “{profile}” is not used for files)"
     },
+    "cli.follow.restarts": {
+      "hash": "6a993b34f4972852",
+      "meaning": "f093167e4e893079",
+      "terms": {
+        "download": "ダウンロード"
+      },
+      "review": "ok",
+      "back": "on this site a stopped download can't be resumed partway, so if you pause, it has to be done over from the beginning"
+    },
     "failure.folder_not_shared": {
       "hash": "b71613752411cf46",
       "meaning": "232944766bc4b2c9",
@@ -13170,8 +13185,8 @@
         "download": "ダウンロード"
       },
       "review": "ok",
-      "back": "This download was not provided by {site}.",
-      "notes": "Use active phrasing with {site} as the subject to make the message less stiff."
+      "back": "{site} did not provide this download.",
+      "polished": true
     },
     "failure.gone_or_closed": {
       "hash": "9fd58edc790d6095",
@@ -13306,6 +13321,49 @@
       "back": "These rows can only be shown as a list. To change the downloads, use the actions for each row.",
       "polished": true
     },
+    "hold_help.link_stopped.kept": {
+      "hash": "e6b5d4ed42045895",
+      "meaning": "462836d818551e6e",
+      "terms": {
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "The {kept} already downloaded is still there. Once you get a new link to the same file, Arroxy will continue downloading from that point."
+    },
+    "hold_help.link_stopped.some": {
+      "hash": "6816fdd5e8c943e5",
+      "meaning": "a20b0b1b541f7277",
+      "terms": {
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "The part already downloaded is still there. Once you get a new link to the same file, Arroxy will continue downloading from that point."
+    },
+    "failure_help.started_over_often": {
+      "hash": "bd7e5e75aa611aed",
+      "meaning": "a59ac1ffd351e1c8",
+      "terms": {
+        "retry": "再試行"
+      },
+      "review": "ok",
+      "back": "{count, plural, other {Arroxy went back to the start # times. Pressing Retry will download it again from the start.}}",
+      "polished": true
+    },
+    "status.checkingLink": {
+      "hash": "e248eb06295fdb35",
+      "meaning": "03b696d02610306a",
+      "terms": {
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "Checking the link"
+    },
+    "status.kept": {
+      "hash": "9cc89ca6f889ba35",
+      "meaning": "00a175bf5024c0ab",
+      "review": "ok",
+      "back": "{sized, select, yes {{done} kept out of {size}} other {{done} kept}}"
+    },
     "action.delete_for_good": {
       "hash": "562586cff38a47c5",
       "meaning": "d832e4580b327ac9",
@@ -13336,12 +13394,72 @@
       "back": "Permanently delete the files in question ({count, plural, other {#}})? This cannot be undone.",
       "polished": true
     },
+    "cli.tree.newLinkNeeds": {
+      "hash": "8efc090015e2166d",
+      "meaning": "80b27582995320d3",
+      "terms": {
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "“{label}” requires a new link: {command}"
+    },
+    "cli.follow.linkStopped": {
+      "hash": "47c431917eab9259",
+      "meaning": "b206f6e48f86af5d",
+      "review": "ok",
+      "back": "{known, select, yes {{why} ({kept} kept)} other {{why}}}"
+    },
+    "cli.follow.getNewLink": {
+      "hash": "a33d7347873ad094",
+      "meaning": "c28054581f74d1a7",
+      "terms": {
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "Get a new link, then run: {command}"
+    },
+    "cli.follow.continuesTask": {
+      "hash": "5b88225608033dba",
+      "meaning": "516ab1ac3504c390",
+      "terms": {
+        "task": "タスク"
+      },
+      "review": "ok",
+      "back": "{sized, select, yes {Continuing task {id}: same file, {done} kept out of {size}} other {{known, select, yes {Continuing task {id}: same file, {done} kept} other {Continuing task {id}: same file}}}}"
+    },
+    "cli.follow.anotherFile": {
+      "hash": "e1d2e67c097463e4",
+      "meaning": "3208b02854f96ba8",
+      "terms": {
+        "task": "タスク"
+      },
+      "review": "ok",
+      "back": "{sized, select, yes {This is a different file: this file is {size} and the file for task {id} is {yours}. We did not change anything.} other {This is a different file. We did not change anything.}}"
+    },
+    "cli.follow.separately": {
+      "hash": "6e8bebb30b6c3b91",
+      "meaning": "918a99fb586ba7b6",
+      "terms": {
+        "download": "ダウンロード"
+      },
+      "review": "ok",
+      "back": "Download separately: {command}"
+    },
+    "cli.follow.linkNotWorking": {
+      "hash": "a686ef5e3470eb14",
+      "meaning": "ea6a3c937b7f7701",
+      "terms": {
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "You can’t use that link either. We did not change anything."
+    },
     "failure.preview_only": {
       "hash": "f4ed71ccf321c32b",
       "meaning": "2749ea84f9c849cc",
       "review": "ok",
-      "back": "On {site}, only a preview of this was provided.",
-      "notes": "Use 「このコンテンツのプレビュー」 for a more natural reference to the item."
+      "back": "Only a preview of this content was available from {site}.",
+      "polished": true
     },
     "failure_help.preview_only": {
       "hash": "4c2005fc68a3f2cd",
@@ -13357,8 +13475,54 @@
       "hash": "ed02bfdaa8052841",
       "meaning": "a417c9c0a3ce380f",
       "review": "ok",
-      "back": "{identity, select, signed_in {With login: {engine} was provided only a preview by {site}.} other {Without login: {engine} was provided only a preview by {site}.}}",
-      "notes": "Use 「{engine}が{site}から受け取ったのはプレビューだけでした」 for more natural phrasing in both branches."
+      "back": "{identity, select, signed_in {Signed in: all {engine} received from {site} was a preview.} other {Not signed in: all {engine} received from {site} was a preview.}}",
+      "polished": true
+    },
+    "notice.started_over": {
+      "hash": "6a2395b431f00e90",
+      "meaning": "6ff68bb2aa571a61",
+      "review": "ok",
+      "back": "{why, select, cannot_continue {Started again from the beginning because on this site you cannot resume the file partway through} file_changed {Started again from the beginning because the file on the site was modified} other {Started again from the beginning}}",
+      "notes": "Use “ファイルのダウンロードを途中から再開できません” to make the object of 再開 natural.",
+      "polished": true
+    },
+    "hold.link_stopped": {
+      "hash": "52869feb8e1a9bad",
+      "meaning": "0a2c4523096aaf70",
+      "terms": {
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "This link is no longer usable."
+    },
+    "trouble.link_stopped": {
+      "hash": "6e6f14c5d0d3c2b1",
+      "meaning": "88618eb376627385",
+      "terms": {
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "{count, plural, other {# links are no longer usable.}}"
+    },
+    "failure.started_over_often": {
+      "hash": "0bb37b2106d0cd67",
+      "meaning": "5e5bac79bfadb3e0",
+      "terms": {
+        "download": "ダウンロード"
+      },
+      "review": "ok",
+      "back": "{why, select, cannot_continue {The download was interrupted. You can't resume the file partway through on {site}.} file_changed {The file on {site} has changed repeatedly.} other {The download was interrupted too many times.}}",
+      "notes": "In the file_changed branch, use 「何度も変わっています」 for more natural phrasing.",
+      "polished": true
+    },
+    "action.new_link": {
+      "hash": "6982eaec77576d10",
+      "meaning": "91bda14fbf8572d9",
+      "terms": {
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "New link…"
     },
     "failure.tool_refused": {
       "hash": "de6af9c8441d846c",
@@ -14339,8 +14503,9 @@
         "Downloads": "ダウンロード"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, the method and time of installation, the system and language you use, the download success frequency and login status for each site, and the outcome of setting up the tools. Only the names of the features used, including the command line and AI agent apps, and of the settin",
-      "notes": "Say 「お使いの国も国別の集計に含めます」 to make the country tally sound more natural."
+      "back": "Arroxy sends its version, the installation method and time, your system and language, how often downloads succeeded on each site and whether you were signed in, and the results of setting up its tools. For the features you used (including the command line and AI agent apps) and the settings you chan",
+      "notes": "Simplify 「ご利用の国も国別の集計に含めます」 to 「ご利用の国も集計します」.",
+      "polished": true
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",
@@ -27510,6 +27675,15 @@
       "review": "ok",
       "back": "The uncompleted files of failed downloads are deleted. Completed files remain as they are in their present location."
     },
+    "add.does.fileRestarts": {
+      "hash": "b8eb60d21e3ec213",
+      "meaning": "3fb5411e1bda9abc",
+      "terms": {
+        "download": "ダウンロード"
+      },
+      "review": "ok",
+      "back": "On this site a stopped download can't be resumed partway, so if you pause, it has to be done over from the beginning."
+    },
     "confirm.never": {
       "hash": "6d1ac9bb57b3d53f",
       "meaning": "202228ee6064df0f",
@@ -27614,6 +27788,140 @@
       "meaning": "ac9bc37e792587e6",
       "review": "ok",
       "back": "Turn all back on"
+    },
+    "add.bar.continue": {
+      "hash": "36c76aff9ee26260",
+      "meaning": "167e575361c5e16b",
+      "review": "ok",
+      "back": "Continue"
+    },
+    "add.bar.continueHint": {
+      "hash": "5d80ef53b4998d4b",
+      "meaning": "a653e4acf6351160",
+      "terms": {
+        "download": "ダウンロード",
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "Use this link to carry on with the unfinished download.",
+      "notes": "Drop the comma after 「このリンクで」 so the short hint reads smoothly.",
+      "polished": true
+    },
+    "add.bar.againHint": {
+      "hash": "4410bd26d12a4757",
+      "meaning": "6be543fb4b6f33c2",
+      "review": "ok",
+      "back": "Download from the start to create another copy."
+    },
+    "add.does.continues": {
+      "hash": "c6c0195f996a7c52",
+      "meaning": "5f4d6042b6d8806e",
+      "terms": {
+        "folder": "フォルダー"
+      },
+      "review": "ok",
+      "back": "The download carries on from the point where it stopped. The folder and name stay the same."
+    },
+    "add.continuing": {
+      "hash": "6cf6f6df2db84deb",
+      "meaning": "f459a6fba2ae722f",
+      "review": "ok",
+      "back": "Carries on from the point where it stopped."
+    },
+    "add.card.continues": {
+      "hash": "82027fafbc396861",
+      "meaning": "1cff42cc87e67ba1",
+      "terms": {
+        "download": "ダウンロード"
+      },
+      "review": "ok",
+      "back": "Continue the unfinished download"
+    },
+    "details.link.openPage": {
+      "hash": "fc6b4f04aede650b",
+      "meaning": "feccdb1a87f48489",
+      "review": "ok",
+      "back": "Open the page the link came from"
+    },
+    "details.link.orPaste": {
+      "hash": "3b24c09aca26de23",
+      "meaning": "08196d071e2c3bb7",
+      "terms": {
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "Or paste a new link"
+    },
+    "details.link.paste": {
+      "hash": "f672ea186399bd63",
+      "meaning": "3e73a819c489d984",
+      "terms": {
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "Paste a new link"
+    },
+    "details.link.continue": {
+      "hash": "f7477d9ab4fde6e8",
+      "meaning": "167e575361c5e16b",
+      "review": "ok",
+      "back": "Continue"
+    },
+    "details.link.another": {
+      "hash": "11002a284a4ffb54",
+      "meaning": "6a2cf10e90ec771c",
+      "review": "ok",
+      "back": "This is a different file."
+    },
+    "details.link.sizes": {
+      "hash": "80c2dcff61adaa1e",
+      "meaning": "49e492cea15f5c1d",
+      "review": "ok",
+      "back": "This file is {size}, and the file you were downloading is {yours}. We did not change anything."
+    },
+    "details.link.notWorking": {
+      "hash": "654a8c455db8053a",
+      "meaning": "fcb853d24d7c1e42",
+      "terms": {
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "You can’t use that link either."
+    },
+    "details.link.unchanged": {
+      "hash": "ff06b627352ce024",
+      "meaning": "80622f368a0221df",
+      "review": "ok",
+      "back": "We did not change anything."
+    },
+    "details.link.separately": {
+      "hash": "673e9481eb921d02",
+      "meaning": "2e35c28e7c802c15",
+      "terms": {
+        "download": "ダウンロード"
+      },
+      "review": "ok",
+      "back": "Download separately"
+    },
+    "details.link.from": {
+      "hash": "08ee7c18d00304d1",
+      "meaning": "69c3f88e5fa815b3",
+      "review": "ok",
+      "back": "Link source: {page}"
+    },
+    "details.startedOver.title": {
+      "hash": "12407457793bdf93",
+      "meaning": "8a090a9d0227ee67",
+      "review": "ok",
+      "back": "Started again from scratch."
+    },
+    "details.startedOver.why": {
+      "hash": "1ec655f8e4e2da57",
+      "meaning": "f2c0556ecf39bc5f",
+      "review": "ok",
+      "back": "{why, select, cannot_continue {On this site you cannot resume the file partway through.} file_changed {The file on the site was modified.} other {}} No action is required.",
+      "notes": "Use “ファイルのダウンロードを途中から再開できません” to make the object of 再開 natural.",
+      "polished": true
     },
     "queue.filter.finished": {
       "hash": "fafae9ad6aa62dd7",

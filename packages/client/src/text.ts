@@ -172,6 +172,8 @@ const enumParams: {
   ),
 );
 
+// A param that may be absent is the same schema, marked so, with its checks.
+const isBytes = (ast: SchemaAST.AST) => ast.checks !== undefined && ast.checks === Bytes.ast.checks;
 // Each code's params the contract types as a size in bytes, by kind and code.
 const sizeParams: { readonly [kindAndCode: string]: ReadonlyArray<string> } = Object.fromEntries(
   Object.entries(catalog).flatMap(([kind, codes]) =>
@@ -179,7 +181,7 @@ const sizeParams: { readonly [kindAndCode: string]: ReadonlyArray<string> } = Ob
       codes as { [code: string]: { params: Record<string, { ast: SchemaAST.AST }> } },
     ).map(([code, entry]) => [
       `${kind}.${code}`,
-      Object.keys(entry.params).filter((p) => entry.params[p]!.ast === Bytes.ast),
+      Object.keys(entry.params).filter((p) => isBytes(entry.params[p]!.ast)),
     ]),
   ),
 );
@@ -435,6 +437,10 @@ const holdHelpKey = (hold: Held): string => {
   // A block where a sign-in is there and wasn't used says that first.
   if (hold.code === "blocked" && hold.actions?.some((a) => a.code === "always_sign_in") === true)
     return "code.hold_help.blocked_signed_out";
+  if (hold.code === "link_stopped")
+    return `code.hold_help.link_stopped.${
+      (hold.params as { readonly kept?: unknown } | undefined)?.kept === undefined ? "some" : "kept"
+    }`;
   return hold.code === "sign_in"
     ? `code.hold_help.sign_in.${typeof why === "string" ? why : "unknown"}`
     : `code.hold_help.${hold.code}`;

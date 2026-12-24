@@ -201,8 +201,8 @@ export const InputPlan = struct({
   list: opt(struct({ kind: ListKind, entryWord: EntryWord, key: opt(ItemKey) })),
   ignored: opt(coded("IgnoredCode", ignored, IgnoredCode)),
   repeatOf: opt(Schema.Int), // index of an earlier input leading to the same download
-  // No known site claims it, so it belongs to the generic site for its host:
-  // a client that takes a text or a file of links (Several links, the
+  // No known site claims it, so it belongs to the generic site for its host,
+  // and its ending doesn't say that it is a file, as an `.iso` does: a client that takes a text or a file of links (Several links, the
   // CLI's `--from`) leaves these out unless the person keeps them, since
   // most such pages hold nothing to download.
   unclaimed: opt(Yes),
@@ -220,7 +220,8 @@ export const InputPlan = struct({
   // core says and never works out from `item`: `in_downloads`, an unended
   // task of the item that Downloads shows (`task`, the earliest), which a
   // look-up waiting for its Download, the asking paste's own row among
-  // them, never is; else `had`, the library has a result of it, as a page
+  // them, never is, or `continues` where this very link of that task stopped
+  // working, so its bytes wait for it; else `had`, the library has a result of it, as a page
   // row's `downloaded` (`RowHave`) counts one: `result`, the newest whose
   // files are there, else the newest on a drive that is away, and the
   // `title` of what it is, so a client can name it with no look-up; an
@@ -229,6 +230,7 @@ export const InputPlan = struct({
   verdict: opt(
     oneOf([
       tagged("in_downloads", { task: TaskId }),
+      tagged("continues", { task: TaskId }),
       tagged("had", { result: opt(ResultId), title: opt(SiteText) }),
     ]),
   ),

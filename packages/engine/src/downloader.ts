@@ -100,6 +100,13 @@ export type Probe =
   // the entries it last listed.
   | { readonly _tag: "unchanged"; readonly since?: Json };
 
+/**
+ * What `Instance.continues` answers.  `another`: the link serves another file,
+ * or another version of it.  `cannot`: the site can't start in the middle or
+ * gives nothing to tell by, or what is kept is of two versions itself.
+ */
+export type Continues = "yes" | "another" | "cannot";
+
 // One warm instance per identity and route, held in a scoped layer while
 // tasks need it (ARCHITECTURE.md, Engines, "Engines own no task's state").
 // A downloader that runs a process per call has a trivial one.
@@ -138,6 +145,11 @@ export interface Instance {
     // Only this stretch where the downloader can take it; each part's file
     // says where it starts (`Fetched.starts`); one that took none is whole.
     readonly range?: Range;
+    // Begin again, whatever the folder holds of these picks: that is deleted
+    // first, and progress counts none of it.  Given until the first new bytes,
+    // since each such fetch deletes what the one before it got; asked only of a
+    // downloader that has `continues`.
+    readonly fresh?: true;
     readonly run: Run;
     // A live recording ends when this completes (End recording, or its end
     // passing) and the fetch returns what it recorded.  A fetch called
@@ -146,6 +158,17 @@ export interface Instance {
     readonly ending: Effect.Effect<void>;
     readonly report: DownloaderReport;
   }) => Effect.Effect<ReadonlyArray<Fetched>, DownloaderError, Scope.Scope>;
+  // Whether the link behind `data` continues what `folder` holds of these
+  // picks: the same file, `another`, or one its site `cannot` continue.  `yes`
+  // where the folder holds nothing of them.  It may note what the site said
+  // beside the files.  A downloader without it never fails `start_over`, and
+  // begins again by itself where it can't go on.
+  readonly continues?: (a: {
+    readonly data: Json; // from its own probe
+    readonly picks: ReadonlyArray<Pick | ThumbnailPick>;
+    readonly folder: string;
+    readonly run: Run;
+  }) => Effect.Effect<Continues, DownloaderError, Scope.Scope>;
   // Only for a downloader that can show an item as it plays: what a player
   // needs of each picked format, so Sites can serve it without a file
   // (ARCHITECTURE.md, Site pages, "Playback").  A downloader without it, or

@@ -80,6 +80,8 @@ import {
   type SiteOffer,
   type Recognized,
   type Segments,
+  type LookedAgain,
+  type OwnEnded,
   type SiteEnded,
   type Sites,
   type SitesWalk,
@@ -116,7 +118,12 @@ interface Call<E> {
   readonly picks: ReadonlyArray<Pick>;
   readonly work: string;
   readonly end: (e: E) => Effect.Effect<void>;
-  readonly more?: { readonly request?: string; readonly range?: unknown };
+  readonly more?: {
+    readonly request?: string;
+    readonly range?: unknown;
+    // A file's own fetch: whether it begins again, and what its first new bytes run.
+    readonly own?: { readonly fresh: boolean; readonly came: Effect.Effect<void> };
+  };
   readonly extra?: number; // how far past its slots the core let it run
   readonly item?: { readonly site: string; readonly id: string }; // a probe's item asked for
   readonly walk?: SitesWalk; // a probe's walk, which a list's probe reports its rows to
@@ -497,7 +504,9 @@ const setup = Effect.gen(function* () {
   };
 
   const probes = yield* Queue.unbounded<Call<SiteEnded<Probed>>>();
-  const fetches = yield* Queue.unbounded<Call<SiteEnded<ReadonlyArray<Fetched>>>>();
+  const fetches = yield* Queue.unbounded<Call<OwnEnded<ReadonlyArray<Fetched>>>>();
+  // The second look-ups of a file's link.
+  const looks = yield* Queue.unbounded<Call<OwnEnded<LookedAgain>>>();
   const segmentCalls = yield* Queue.unbounded<
     Call<SiteEnded<Segments>> & {
       readonly categories: ReadonlyArray<string>;
@@ -593,16 +602,38 @@ const setup = Effect.gen(function* () {
         });
         return { _tag: "started" } as const;
       }),
+    lookAgain: (
+      step: StepRef,
+      what: {
+        readonly link: string;
+        readonly item: { readonly site: string; readonly id: string };
+        readonly picks: ReadonlyArray<Pick>;
+        readonly folder: string;
+      },
+      end: (e: OwnEnded<LookedAgain>) => Effect.Effect<void>,
+    ) =>
+      Effect.gen(function* () {
+        running.add(stepId(step));
+        yield* Queue.offer(looks, {
+          step,
+          link: what.link,
+          item: what.item,
+          picks: what.picks,
+          work: what.folder,
+          end: track(step, end),
+        });
+        return { _tag: "started" } as const;
+      }),
     fetch: (
       step: StepRef,
       _site: string,
       _data: unknown,
       picks: ReadonlyArray<Pick>,
       work: string,
-      end: (e: SiteEnded<ReadonlyArray<Fetched>>) => Effect.Effect<void>,
+      end: (e: OwnEnded<ReadonlyArray<Fetched>>) => Effect.Effect<void>,
       extra?: number,
       _tryAt?: number,
-      more: { readonly request?: string; readonly range?: unknown } = {},
+      more: NonNullable<Call<unknown>["more"]> = {},
     ) =>
       Effect.gen(function* () {
         const byKind = fetchHolds.byKind?.[step.kind];
@@ -1608,7 +1639,7 @@ const setup = Effect.gen(function* () {
   // A thumbnail lands as `thumbnail.<id>`; a ranged fetch says so.  Each
   // path joins its name with `/`, as yt-dlp's and the fixture engine's do,
   // which Windows reads as well as `\`.
-  const fetched = (c: Call<SiteEnded<ReadonlyArray<Fetched>>>) =>
+  const fetched = (c: Call<OwnEnded<ReadonlyArray<Fetched>>>) =>
     c.end({
       _tag: "done",
       value: (c.picks as ReadonlyArray<Pick | { readonly thumbnail: string }>).map((p) => {
@@ -1817,6 +1848,7 @@ const setup = Effect.gen(function* () {
     probe,
     probed,
     probes,
+    looks,
     fetches,
     segmentCalls,
     fetched,
@@ -6631,7 +6663,7 @@ it.effect.each([
       const part = partOfFile(file);
       yield* h.probe({
         link: "https://fake.test/one",
-        file,
+        file: { ...file, restarts: true },
         catalog: { title: name },
         parts: [part],
         formats: [{ id: "f", carries: [part.id], container: file.ending.toLowerCase(), size: 10 }],
@@ -6639,11 +6671,326 @@ it.effect.each([
       });
       yield* h.fetched(yield* Queue.take(h.fetches));
       const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
-      expect(done["summary"]["sort"]).toBe(sort);
+      // With what its site said of a stopped download of it.
+      expect(done["summary"]).toMatchObject({ sort, restarts: true });
       expect(path.basename(done["outputs"][0]["files"][0] as string)).toBe(name);
       expect(done["notices"].map((n: Rec) => n["code"])).toEqual(said ? ["mark_not_kept"] : []);
       // Open starts nothing that could run, so there its folder leads.
       expect(done["actions"][0]["code"]).toBe(said ? "show_folder" : "open_file");
+    }),
+);
+
+// A download of a person's own link to one file, `f`, part of it here.
+const partOfAFile = (h: Effect.Success<typeof setup>) =>
+  Effect.gen(function* () {
+    const { id } = yield* h.add();
+    const offer = (name: string, size?: number): SiteOffer => {
+      const file = fileOfName(name)!;
+      const part = partOfFile(file, size);
+      return {
+        link: `https://fake.test/${name}`,
+        file,
+        catalog: { title: name },
+        parts: [part],
+        formats: [
+          {
+            id: "f",
+            carries: [part.id],
+            container: file.ending,
+            ...(size === undefined ? {} : { size }),
+          },
+        ],
+        outputs: ["media"],
+      };
+    };
+    // Keyed as its link is, as a file's own link always is.
+    const own = rules.recognize("https://fake.test/one");
+    const item = own._tag === "link" ? own.item! : { site: "", id: "" };
+    yield* h.probe(offer("os.iso", 10), item.site, item.id);
+    const first = yield* Queue.take(h.fetches);
+    const partial = `${first.work}/f.iso.part`;
+    fs.writeFileSync(partial, "1234");
+    const looked = (
+      c: Call<OwnEnded<LookedAgain>>,
+      o: SiteOffer,
+      continues: LookedAgain["continues"],
+    ) =>
+      c.end({
+        _tag: "done",
+        value: {
+          item: c.item!,
+          offer: o,
+          fetchData: {
+            downloader: "fake",
+            version: "1",
+            route: "direct",
+            identity: "anonymous",
+            who: "[]",
+            link: c.link,
+            data: null,
+          },
+          continues,
+        },
+      });
+    // Its link stopped working, asked twice.
+    const stop = Effect.gen(function* () {
+      yield* first.end({ _tag: "stopped" });
+      yield* (yield* Queue.take(h.looks)).end({ _tag: "stopped" });
+      return yield* heldOn("link_stopped");
+    });
+    const heldOn = (code: string) =>
+      h.until(id, (r) => r["state"]["wait"]?.["hold"]?.["code"] === code);
+    const hold = (r: Rec) => r["state"]["wait"]["hold"] as Rec;
+    return { id, item, offer, first, partial, looked, heldOn, hold, stop };
+  });
+
+it.effect(
+  "a file's link that stops working is asked once more, then waits with what is here kept, after a restart too, and a new link to the same file goes on from it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const f = yield* partOfAFile(h);
+      yield* f.first.end({ _tag: "stopped" });
+      const own = yield* Queue.take(h.looks);
+      expect(own.link).toBe("https://fake.test/one");
+      yield* own.end({ _tag: "stopped" });
+      const params = { site: f.item.site, kept: 4, size: 10 };
+      expect(f.hold(yield* f.heldOn("link_stopped"))).toMatchObject({ params, movedBy: "person" });
+      yield* h.restart;
+      const held = f.hold(yield* f.heldOn("link_stopped"));
+      expect(held).toMatchObject({ params });
+      const { call, slots } = (held["actions"] as ReadonlyArray<Rec>).find(
+        (a) => a["code"] === "new_link",
+      )!;
+      const { _tag, ...edit } = structuredClone(call) as Rec;
+      let at: Rec = edit;
+      const to = slots[0]["at"] as ReadonlyArray<string | number>;
+      for (const k of to.slice(0, -1)) at = at[k];
+      (at as { [k: string]: unknown })[to.at(-1)!] = "https://other.test/os.iso?key=2";
+      yield* h.call("edit", edit);
+      const look = yield* Queue.take(h.looks);
+      expect(look).toMatchObject({
+        link: "https://other.test/os.iso?key=2",
+        item: f.item,
+        work: f.first.work,
+      });
+      yield* f.looked(look, f.offer("os.iso", 10), "yes");
+      const next = yield* Queue.take(h.fetches);
+      expect(next.more?.own?.fresh).toBe(false);
+      expect(fs.readFileSync(f.partial, "utf8")).toBe("1234");
+      // Added while the download goes on from it, the link is that download's.
+      const again = yield* h.call("add", { inputs: [{ _tag: "link", url: look.link }] });
+      expect(again["skipped"][0]).toMatchObject({ code: "in_downloads", copy: { id: f.id } });
+      yield* h.fetched(next);
+      const done = yield* h.until(f.id, (r) => r["state"]["_tag"] === "done");
+      expect(done["outputs"][0]["files"][0]).toMatch(/os\.iso$/);
+    }),
+);
+
+it.effect(
+  "a new link to another file, or one that doesn't work either, changes nothing of the download and says so with both sizes",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const f = yield* partOfAFile(h);
+      yield* f.stop;
+      const refusedAs = (why: string) =>
+        Effect.map(
+          h.until(
+            f.id,
+            (r) => r["state"]["wait"]?.["hold"]?.["params"]?.["refused"]?.["why"] === why,
+          ),
+          (r) => f.hold(r)["params"],
+        );
+      yield* h.write(f.id, { newLink: "https://fake.test/newer.iso" });
+      yield* f.looked(yield* Queue.take(h.looks), f.offer("newer.iso", 12), "cannot");
+      expect(yield* refusedAs("another_file")).toMatchObject({
+        kept: 4,
+        size: 10,
+        refused: { size: 12 },
+      });
+      yield* h.write(f.id, { newLink: "https://fake.test/dead.iso" });
+      yield* (yield* Queue.take(h.looks)).end({ _tag: "stopped" });
+      yield* refusedAs("not_working");
+      // One whose look-up fails outright doesn't fail the download that waits.
+      yield* h.write(f.id, { newLink: "https://fake.test/newer.iso" });
+      yield* f.looked(yield* Queue.take(h.looks), f.offer("newer.iso", 12), "another");
+      yield* refusedAs("another_file");
+      yield* h.write(f.id, { newLink: "https://fake.test/refused.iso" });
+      yield* (yield* Queue.take(h.looks)).end({
+        _tag: "failed",
+        failure: { code: "site_refused", params: { site: "fake.test" } },
+      } as never);
+      yield* refusedAs("not_working");
+      expect(fs.readFileSync(f.partial, "utf8")).toBe("1234");
+      // Its own link works again: Try now asks that one, never the refused.
+      yield* h.write(f.id, { tryAt: true });
+      const own = yield* Queue.take(h.looks);
+      expect(own.link).toBe("https://fake.test/one");
+      yield* f.looked(own, f.offer("os.iso", 10), "yes");
+      expect((yield* Queue.take(h.fetches)).more?.own?.fresh).toBe(false);
+    }),
+);
+
+it.effect(
+  "a file its site can't continue starts over only when asked twice, keeps what is here until new bytes come, then says so, and fails once it started over too often",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const f = yield* partOfAFile(h);
+      let fetch = f.first;
+      const codes = (r: Rec) => (r["notices"] as ReadonlyArray<Rec>).map((n) => n["code"]);
+      for (const wait of ["0 seconds", "5 minutes", "30 minutes"] as const) {
+        yield* fetch.end({ _tag: "start_over", why: "cannot" });
+        yield* f.heldOn("backoff");
+        yield* TestClock.adjust("30 seconds");
+        yield* f.looked(yield* Queue.take(h.looks), f.offer("os.iso", 10), "cannot");
+        if (wait !== "0 seconds") {
+          yield* f.heldOn("backoff");
+          yield* TestClock.adjust(wait);
+        }
+        fetch = yield* Queue.take(h.fetches);
+        expect(fetch.more?.own?.fresh).toBe(true);
+        expect(fs.readFileSync(f.partial, "utf8")).toBe("1234");
+        if (wait === "0 seconds") expect(codes(yield* h.record(f.id))).toEqual([]);
+        yield* fetch.more!.own!.came;
+        const said = yield* h.record(f.id);
+        expect(codes(said)).toEqual(["started_over"]);
+        expect(said["notices"][0]["params"]).toEqual({ why: "cannot_continue" });
+      }
+      yield* fetch.end({ _tag: "start_over", why: "cannot" });
+      yield* f.heldOn("backoff");
+      yield* TestClock.adjust("30 seconds");
+      yield* f.looked(yield* Queue.take(h.looks), f.offer("os.iso", 10), "cannot");
+      const failed = yield* h.until(f.id, (r) => r["state"]["_tag"] === "failed");
+      expect(failed["state"]["failure"]).toMatchObject({
+        code: "started_over_often",
+        params: { why: "cannot_continue", count: 3 },
+      });
+      // Retry begins again, from the link and what is here.
+      yield* h.write(f.id, { retry: true });
+      yield* f.looked(yield* Queue.take(h.looks), f.offer("os.iso", 10), "yes");
+      expect((yield* Queue.take(h.fetches)).work).toBe(f.first.work);
+    }),
+);
+
+// Bug: the start over its own link had due took what was kept with it, even
+// where the new link could go on from there, or led to another file.
+it.effect(
+  "a new link given while a file is about to start over is asked first: one to another file changes nothing, and one that can continue goes on from what is here",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const f = yield* partOfAFile(h);
+      yield* f.first.end({ _tag: "start_over", why: "cannot" });
+      yield* f.heldOn("backoff");
+      yield* TestClock.adjust("30 seconds");
+      yield* f.looked(yield* Queue.take(h.looks), f.offer("os.iso", 10), "cannot");
+      const over = yield* Queue.take(h.fetches);
+      expect(over.more?.own?.fresh).toBe(true);
+      yield* over.end({ _tag: "stopped" });
+      yield* (yield* Queue.take(h.looks)).end({ _tag: "stopped" });
+      yield* f.heldOn("link_stopped");
+      yield* h.write(f.id, { newLink: "https://fake.test/newer.iso" });
+      yield* f.looked(yield* Queue.take(h.looks), f.offer("newer.iso", 12), "cannot");
+      yield* f.heldOn("link_stopped");
+      expect((yield* h.record(f.id))["summary"]["title"]).toBe("os.iso");
+      yield* h.write(f.id, { newLink: "https://fake.test/two" });
+      yield* f.looked(yield* Queue.take(h.looks), f.offer("os.iso", 10), "yes");
+      expect((yield* Queue.take(h.fetches)).more?.own?.fresh).toBe(false);
+      expect(fs.readFileSync(f.partial, "utf8")).toBe("1234");
+    }),
+);
+
+it.effect(
+  "a link pasted for a file of the same name and size as a download that waits for a new link continues that one, which the paste's look-up says before its Download, unless another copy is asked for",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const f = yield* partOfAFile(h);
+      yield* f.stop;
+      const url = "https://fake.test/two";
+      const { key, id } = yield* paste(h.call, url);
+      yield* h.probe({ ...f.offer("os.iso", 10), link: url }, "fake", "two");
+      const found = yield* h.until(id, (r) => r["state"]["wait"]?.["_tag"] === "looked_up");
+      expect(found["continues"]).toBe(f.id);
+      expect(yield* addAction(h, key, "download_again")).toBeDefined();
+      const { _tag, ...edit } = (yield* addAction(h, key, "accept"))!["call"] as Rec;
+      yield* h.call("edit", edit);
+      const asked = yield* Queue.take(h.looks);
+      expect(asked).toMatchObject({ link: url, work: f.first.work, step: { task: id } });
+      yield* f.looked(asked, f.offer("os.iso", 10), "yes");
+      const look = yield* Queue.take(h.looks);
+      expect(look).toMatchObject({ link: url, step: { task: f.id } });
+      expect((yield* h.call("get", { ref: { _tag: "add", key } }))["repeats"]).toMatchObject([
+        { input: 0, task: f.id },
+      ]);
+      yield* f.looked(look, f.offer("os.iso", 10), "yes");
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(f.id, (r) => r["state"]["_tag"] === "done");
+      expect(yield* Queue.size(h.fetches)).toBe(0);
+    }),
+);
+
+it.effect(
+  "an added link to a file of the same name and size as a download that waits for a new link is a download of its own unless its site goes on from what is kept, as is one of another size, and the stopped link added again is only asked again; Download again always makes one of its own",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const f = yield* partOfAFile(h);
+      yield* f.stop;
+      const add = (name: string, more: Rec = {}) =>
+        h.call("add", { inputs: [{ _tag: "link", url: `https://fake.test/${name}` }], ...more });
+      const { id: other } = (yield* add("two"))["tasks"][0]["ref"] as Rec;
+      yield* h.probe(f.offer("os.iso", 12), "fake", "two");
+      expect((yield* Queue.take(h.fetches)).step.task).toBe(other);
+      yield* add("three");
+      yield* h.probe(f.offer("os.iso", 10), "fake", "three");
+      const look = yield* Queue.take(h.looks);
+      expect(look).toMatchObject({ link: "https://fake.test/three", work: f.first.work });
+      yield* f.looked(look, f.offer("os.iso", 10), "cannot");
+      const own = yield* Queue.take(h.fetches);
+      expect(own.step.task).toBe(look.step.task);
+      expect(own.work).not.toBe(f.first.work);
+      yield* f.heldOn("link_stopped");
+      expect(fs.readFileSync(f.partial, "utf8")).toBe("1234");
+      const { id: copy } = (yield* add("four", { again: true }))["tasks"][0]["ref"] as Rec;
+      yield* h.probe(f.offer("os.iso", 10), "fake", "four");
+      expect((yield* Queue.take(h.fetches)).step.task).toBe(copy);
+      const again = yield* add("one");
+      expect(again["skipped"][0]).toMatchObject({ code: "in_downloads", copy: { id: f.id } });
+      expect((yield* Queue.take(h.looks)).link).toBe("https://fake.test/one");
+    }),
+);
+
+// Bug: a paused download took the link of another add, and a failed one retried
+// went into the paused one, its own bytes with it.
+it.effect(
+  "two downloads of files of the same name and size never touch each other while neither waits for a new link, whether one is added beside the other or retried",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const f = yield* partOfAFile(h);
+      yield* h.write(f.id, { want: "paused" });
+      yield* h.until(f.id, (r) => r["state"]["wait"]?.["_tag"] === "paused");
+      const { id: other } = (yield* h.call("add", {
+        inputs: [{ _tag: "link", url: "https://fake.test/two" }],
+      }))["tasks"][0]["ref"] as Rec;
+      yield* h.probe(f.offer("os.iso", 10), "fake", "two");
+      const second = yield* Queue.take(h.fetches);
+      expect(second.step.task).toBe(other);
+      fs.writeFileSync(`${second.work}/f.iso.part`, "123456789");
+      yield* second.end({
+        _tag: "failed",
+        failure: { code: "engine_error", params: { engine: "fake", output: "x" } },
+      } as never);
+      yield* h.until(other, (r) => r["state"]["_tag"] === "failed");
+      yield* h.write(other, { retry: true });
+      yield* f.looked(yield* Queue.take(h.looks), f.offer("os.iso", 10), "yes");
+      expect((yield* Queue.take(h.fetches)).step.task).toBe(other);
+      expect(fs.readFileSync(`${second.work}/f.iso.part`, "utf8")).toBe("123456789");
+      expect((yield* h.record(f.id))["state"]["wait"]["_tag"]).toBe("paused");
+      expect(fs.readFileSync(f.partial, "utf8")).toBe("1234");
     }),
 );
 
@@ -9586,7 +9933,7 @@ it.effect(
 // Several links and `arroxy add --from` leave out the links no known site
 // claims; the core marks them, so every client starts from the same ones.
 it.effect(
-  "plans a link no known site claims as unclaimed, the generic site's for its host, an address or a one-word host included, and a known site's link not, on any of its hosts, nor a magnet link, BitTorrent's; a light plan says the same of each link with no plan per link, and offers the same Look up",
+  "plans a link no known site claims as unclaimed, the generic site's for its host, an address or a one-word host included, and a known site's link not, on any of its hosts, nor a magnet link, BitTorrent's, nor one that ends as a file; a light plan says the same of each link with no plan per link, and offers the same Look up",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -9603,6 +9950,7 @@ it.effect(
         "https://www.youtube.com/watch?v=aaaaaaaaaaa",
         "https://untaken.test/talk",
         "https://www.youtube.com/watch?v=ccccccccccc&list=PLx",
+        "https://files.example.org/harbor-os.iso?key=1",
       ];
       const inputs = urls.map((url) => ({ _tag: "link", url }));
       const p = yield* h.call("plan", { of: { _tag: "links", inputs } });
@@ -9616,6 +9964,7 @@ it.effect(
         true,
         undefined,
         true,
+        undefined,
         undefined,
       ]);
       const light = yield* h.call("plan", { of: { _tag: "links", inputs }, light: true });
@@ -10040,9 +10389,9 @@ const workFoldersIn = (folder: string): ReadonlyArray<string> =>
 const takeFetches = (
   h: Effect.Success<typeof setup>,
   kinds: ReadonlyArray<string>,
-): Effect.Effect<{ readonly [kind: string]: Call<SiteEnded<ReadonlyArray<Fetched>>> }> =>
+): Effect.Effect<{ readonly [kind: string]: Call<OwnEnded<ReadonlyArray<Fetched>>> }> =>
   Effect.gen(function* () {
-    const out: { [kind: string]: Call<SiteEnded<ReadonlyArray<Fetched>>> } = {};
+    const out: { [kind: string]: Call<OwnEnded<ReadonlyArray<Fetched>>> } = {};
     while (Object.keys(out).length < kinds.length) {
       const c = yield* Queue.take(h.fetches);
       out[c.step.kind] = c;

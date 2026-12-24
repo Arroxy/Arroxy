@@ -214,7 +214,9 @@ export function SeveralLinksPane({
   const found = foundIn(draft);
   const { plans, verdicts, failed, retry } = useSitePlans(found.links);
   const had = found.links.filter((l) => verdicts.get(l)?._tag === "had").length;
-  const inDownloads = found.links.filter((l) => verdicts.get(l)?._tag === "in_downloads").length;
+  const inDownloads = found.links.filter((l) =>
+    ["in_downloads", "continues"].includes(verdicts.get(l)?._tag ?? ""),
+  ).length;
   const groups = groupsOf(draft, found.links, plans);
   const sorting = unsorted(found.links, plans);
   const ticked = tickedLinks(draft, found.links, plans);

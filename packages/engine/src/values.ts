@@ -122,6 +122,9 @@ export type DownloaderClass =
   // site said, `unreadable` where it broke.
   | { readonly _tag: "final" }
   | { readonly _tag: "reprobe" } // the offer's data went stale
+  // The folder holds bytes the fetch may not go on from, which it keeps:
+  // the error's code says why, `another_file` or `cannot_continue`.
+  | { readonly _tag: "start_over" }
   // Try again later, after `after` ms when given.  `noAnswer`: the request
   // got no answer at all (the name didn't resolve, nothing listened, the
   // connection timed out or was cut), as when this computer is offline or
@@ -443,7 +446,10 @@ export interface Offer {
   // or any other (files.ts): the file by its own name, which it is saved
   // under.  Its one part is `partOfFile`'s.  `listed`: a list's entry leads
   // to it, not a person's own link (`asEntry`).
-  readonly file?: NamedFile & { readonly listed?: true };
+  // `restarts`: its site can't start in the middle, or gives nothing to tell
+  // by whether it is still the same file, so a stopped download of it begins
+  // again; absent where it can, or nobody asked.
+  readonly file?: NamedFile & { readonly listed?: true; readonly restarts?: true };
   readonly vr?: true; // a 360° or VR picture, a label clients show
   // The post's files the downloader left out because it can make nothing of
   // their kind, each by its file name, in the post's order; absent when it

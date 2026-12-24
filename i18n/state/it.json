@@ -579,8 +579,9 @@
         "image": "immagine"
       },
       "review": "ok",
-      "back": "The item of the list itself does not have a media/video/audio/picture/image/document/file/subtitles/audio part",
-      "notes": "«Il contenuto dell'elenco stesso» is easily read as everything the list contains; «Il contenuto proprio dell'elenco» points to the list's own item."
+      "back": "The item belonging to the list itself doesn’t have a {kind, select, as_served {multimedia} video {video} audio {audio} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {audio} other {{kind}}} part",
+      "notes": "Use «Il contenuto associato all’elenco stesso» for a more natural subject.",
+      "polished": true
     },
     "notice.extra_not_made": {
       "hash": "f9eef80bdab26eae",
@@ -980,8 +981,9 @@
         "usage reports": "report di utilizzo"
       },
       "review": "ok",
-      "back": "Do you want to allow anonymous usage reports? Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloading worked on each site, whether you had signed in there, and how configuring its tools went. It sends just the names of the featur",
-      "notes": "Lead with «Invia solo i nomi» to make the sentence about features and settings easier to read."
+      "back": "Do you want to allow anonymous usage reports? Arroxy sends its version, your system and language, and reports how and when Arroxy was installed, how often downloads succeeded on each site, whether you had signed in there, and how its tool setup went. It sends only the names of the features you used ",
+      "notes": "Use «Il nostro server include anche il tuo Paese nel conteggio» for more natural phrasing.",
+      "polished": true
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -1010,8 +1012,9 @@
         "usage reports": "report di utilizzo"
       },
       "review": "ok",
-      "back": "Anonymous usage reports are active. Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloading worked on each site, whether you had signed in there, and how configuring its tools went. It sends just the names of the features you use",
-      "notes": "Lead with «Invia solo i nomi» to make the sentence about features and settings easier to read."
+      "back": "Anonymous usage reports are enabled. Arroxy sends its version, your system and language, and reports how and when Arroxy was installed, how often downloads succeeded on each site, whether you had signed in there, and how its tool setup went. It sends only the names of the features you used (includin",
+      "notes": "Use «Il nostro server include anche il tuo Paese nel conteggio» for more natural phrasing.",
+      "polished": true
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -7830,8 +7833,9 @@
         "command line": "riga di comando"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloading worked on each site, whether you had signed in there, and how configuring its tools went. It sends just the names of the features you used, including the command line and AI",
-      "notes": "Lead with «Invia solo i nomi» to make the sentence about features and settings easier to read."
+      "back": "Arroxy sends its version, your system and language, and reports how and when Arroxy was installed, how often downloads succeeded on each site, whether you had signed in there, and how its tool setup went. It sends only the names of the features you used (including the command line and AI agent apps)",
+      "notes": "Use «Il nostro server include anche il tuo Paese nel conteggio» for more natural phrasing.",
+      "polished": true
     },
     "setting.usage_reportsUnanswered": {
       "hash": "81f2195fa9f33fb7",
@@ -7846,8 +7850,9 @@
         "command line": "riga di comando"
       },
       "review": "ok",
-      "back": "You have not answered yet, so nothing is being sent. Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloading worked on each site, whether you had signed in there, and how configuring its tools went. It sends just the names of the",
-      "notes": "Lead with «Invia solo i nomi» to make the sentence about features and settings easier to read."
+      "back": "You haven’t replied yet, so nothing is being sent. Arroxy sends its version, your system and language, and reports how and when Arroxy was installed, how often downloads succeeded on each site, whether you had signed in there, and how its tool setup went. It sends only the names of the features you ",
+      "notes": "Use «Il nostro server include anche il tuo Paese nel conteggio» for more natural phrasing.",
+      "polished": true
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -11158,14 +11163,16 @@
       "polished": true
     },
     "cli.follow.verdict": {
-      "hash": "29343c7889fbd8f6",
-      "meaning": "277be2294048c8f9",
+      "hash": "dca8cf37bbea21e5",
+      "meaning": "37cf14a74bf11b23",
       "terms": {
         "download": "download",
         "Downloads": "Download"
       },
       "review": "ok",
-      "back": "[had: you've already got it; other: already in Downloads, see {command}]"
+      "back": "{verdict, select, had {you’ve got it already} continues {continues an unfinished download of the same file, see {command}} other {already in Downloads, see {command}}}",
+      "notes": "Name the link as the subject of «continua» so it reads as a status.",
+      "polished": true
     },
     "notice.language_offer": {
       "hash": "020aeb13bf21492c",
@@ -12862,8 +12869,9 @@
         "usage reports": "report di utilizzo"
       },
       "review": "ok",
-      "back": "Usage reports now contain more information. Do you want to keep allowing them? Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloading worked on each site, whether you had signed in there, and how configuring its tools went. It s",
-      "notes": "Lead with «Invia solo i nomi» to make the sentence about features and settings easier to read."
+      "back": "Usage reports now contain more information. Do you want to keep allowing them? Arroxy sends its version, your system and language, and reports how and when Arroxy was installed, how often downloads succeeded on each site, whether you had signed in there, and how its tool setup went. It sends only th",
+      "notes": "Use «Il nostro server include anche il tuo Paese nel conteggio» for more natural phrasing.",
+      "polished": true
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -13576,6 +13584,15 @@
       "review": "ok",
       "back": "saved as it is: your profile {profile} is not used for this file"
     },
+    "cli.follow.restarts": {
+      "hash": "6a993b34f4972852",
+      "meaning": "f093167e4e893079",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "the site doesn't allow an interrupted download to be resumed, so a pause makes it start again from the beginning"
+    },
     "failure.folder_not_shared": {
       "hash": "b71613752411cf46",
       "meaning": "232944766bc4b2c9",
@@ -13683,8 +13700,9 @@
         "answer": "risposta"
       },
       "review": "ok",
-      "back": "{identity, select, signed_in {While signed in, {engine} received a response from {site}, but no download.} other {Without signing in, {engine} received a response from {site}, but no download.}}",
-      "notes": "Use « Senza aver effettuato l’accesso » to make the signed-out wording parallel to the signed-in wording."
+      "back": "{identity, select, signed_in {While signed in, {engine} received a reply from {site}, but no download.} other {Without signing in, {engine} received a reply from {site}, but no download.}}",
+      "notes": "Use «Dopo aver effettuato l’accesso» for a more natural signed-in lead-in.",
+      "polished": true
     },
     "failure_answer": {
       "hash": "fd97f644231e2be3",
@@ -13788,6 +13806,52 @@
       "notes": "Use «i download associati» to avoid the awkward possessive «i loro download».",
       "polished": true
     },
+    "hold_help.link_stopped.kept": {
+      "hash": "e6b5d4ed42045895",
+      "meaning": "462836d818551e6e",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "The part already downloaded ({kept}) is saved. Get a new link to the same file and Arroxy will resume the download at that point.",
+      "notes": "Use «La parte già scaricata» for a shorter opening.",
+      "polished": true
+    },
+    "hold_help.link_stopped.some": {
+      "hash": "6816fdd5e8c943e5",
+      "meaning": "a20b0b1b541f7277",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "The part already downloaded is saved. Get a new link to the same file and Arroxy will resume the download at that point.",
+      "notes": "Use «La parte già scaricata» for a shorter opening.",
+      "polished": true
+    },
+    "failure_help.started_over_often": {
+      "hash": "bd7e5e75aa611aed",
+      "meaning": "a59ac1ffd351e1c8",
+      "terms": {
+        "retry": "riprova"
+      },
+      "review": "ok",
+      "back": "{count, plural, one {Arroxy restarted it once. Retry starts it from the beginning.} many {Arroxy restarted it # times. Retry starts it from the beginning.} other {Arroxy restarted it # times. Retry starts it from the beginning.}}"
+    },
+    "status.checkingLink": {
+      "hash": "e248eb06295fdb35",
+      "meaning": "03b696d02610306a",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Checking the link"
+    },
+    "status.kept": {
+      "hash": "9cc89ca6f889ba35",
+      "meaning": "00a175bf5024c0ab",
+      "review": "ok",
+      "back": "{sized, select, yes {{done} out of {size} retained} other {{done} retained}}"
+    },
     "action.delete_for_good": {
       "hash": "562586cff38a47c5",
       "meaning": "d832e4580b327ac9",
@@ -13817,6 +13881,66 @@
       "notes": "For exact millions, use «questi file (# in totale)» to avoid awkward phrasing at one million.",
       "polished": true
     },
+    "cli.tree.newLinkNeeds": {
+      "hash": "8efc090015e2166d",
+      "meaning": "80b27582995320d3",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "{label} requires the new link: {command}"
+    },
+    "cli.follow.linkStopped": {
+      "hash": "47c431917eab9259",
+      "meaning": "b206f6e48f86af5d",
+      "review": "ok",
+      "back": "{known, select, yes {{why} ({kept} retained)} other {{why}}}"
+    },
+    "cli.follow.getNewLink": {
+      "hash": "a33d7347873ad094",
+      "meaning": "c28054581f74d1a7",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "get a new link, then: {command}"
+    },
+    "cli.follow.continuesTask": {
+      "hash": "5b88225608033dba",
+      "meaning": "516ab1ac3504c390",
+      "terms": {
+        "task": "attività"
+      },
+      "review": "ok",
+      "back": "{sized, select, yes {Continues task {id}: same file, {done} out of {size} retained} other {{known, select, yes {Continues task {id}: same file, {done} retained} other {Continues task {id}: same file}}}}"
+    },
+    "cli.follow.anotherFile": {
+      "hash": "e1d2e67c097463e4",
+      "meaning": "3208b02854f96ba8",
+      "terms": {
+        "task": "attività"
+      },
+      "review": "ok",
+      "back": "{sized, select, yes {It’s a different file. Its size is {size}, and the file from task {id} is {yours}. Nothing has been modified.} other {It’s a different file. Nothing has been modified.}}"
+    },
+    "cli.follow.separately": {
+      "hash": "6e8bebb30b6c3b91",
+      "meaning": "918a99fb586ba7b6",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "download it separately: {command}"
+    },
+    "cli.follow.linkNotWorking": {
+      "hash": "a686ef5e3470eb14",
+      "meaning": "ea6a3c937b7f7701",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "This link doesn’t work either. Nothing has been modified."
+    },
     "failure.preview_only": {
       "hash": "f4ed71ccf321c32b",
       "meaning": "2749ea84f9c849cc",
@@ -13831,15 +13955,61 @@
         "account": "account"
       },
       "review": "ok",
-      "back": "{signedIn, select, true {The account you used to log in receives only the preview. Sign in with another account, then press Retry.} other {The full version is for paid subscribers. If you have a subscription, sign in with that account, then press Retry.}}",
-      "notes": "Use «ha accesso solo all'anteprima» to make the first sentence more idiomatic."
+      "back": "{signedIn, select, true {The current account only has access to the preview. Sign in with a different account, then press Retry.} other {The full version is for paying subscribers. If you have a subscription, sign in with that account, then press Retry.}}",
+      "polished": true
     },
     "tried.preview": {
       "hash": "ed02bfdaa8052841",
       "meaning": "a417c9c0a3ce380f",
       "review": "ok",
       "back": "{identity, select, signed_in {With sign-in completed, {engine} received only a preview from {site}.} other {Without having signed in, {engine} received only a preview from {site}.}}",
-      "notes": "Shorten the status phrases to «Dopo l'accesso» and «Senza accesso» for a more concise activity log."
+      "notes": "Shorten the status phrases to «Dopo l'accesso» and «Senza accesso» for a more concise activity log.",
+      "polished": true
+    },
+    "notice.started_over": {
+      "hash": "6a2395b431f00e90",
+      "meaning": "6ff68bb2aa571a61",
+      "review": "ok",
+      "back": "{why, select, cannot_continue {Started again because the site doesn't let you resume an interrupted download} file_changed {Started again because the file changed on its website} other {Started again}}",
+      "notes": "Use «sul sito di origine» to avoid the awkward «sul suo sito».",
+      "polished": true
+    },
+    "hold.link_stopped": {
+      "hash": "52869feb8e1a9bad",
+      "meaning": "0a2c4523096aaf70",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "This link no longer works"
+    },
+    "trouble.link_stopped": {
+      "hash": "6e6f14c5d0d3c2b1",
+      "meaning": "88618eb376627385",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "{count, plural, one {One link no longer works} many {# links no longer work} other {# links no longer work}}"
+    },
+    "failure.started_over_often": {
+      "hash": "0bb37b2106d0cd67",
+      "meaning": "5e5bac79bfadb3e0",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "{why, select, cannot_continue {The download was interrupted and {site} won't let you resume it} file_changed {The file on {site} keeps changing} other {The download was interrupted too many times}}",
+      "polished": true
+    },
+    "action.new_link": {
+      "hash": "6982eaec77576d10",
+      "meaning": "91bda14fbf8572d9",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "New link…"
     },
     "failure.tool_refused": {
       "hash": "de6af9c8441d846c",
@@ -14854,8 +15024,9 @@
         "Downloads": "Download"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloading worked on each site, whether you had signed in there, and how configuring its tools went. It sends just the names of the features you used, including the command line and AI",
-      "notes": "Lead with «Invia solo i nomi» to make the sentence about features and settings easier to read."
+      "back": "Arroxy sends its version, your system and language, and reports how and when Arroxy was installed, how often downloads succeeded on each site, whether you had signed in there, and how its tool setup went. It sends only the names of the features you used (including the command line and AI agent apps)",
+      "notes": "Use «Il nostro server include anche il tuo Paese nel conteggio» for more natural phrasing.",
+      "polished": true
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",
@@ -28112,6 +28283,15 @@
       "review": "ok",
       "back": "1: Its incomplete files are deleted. Several: The incomplete files of downloads that did not succeed are deleted. Completed files stay where they are."
     },
+    "add.does.fileRestarts": {
+      "hash": "b8eb60d21e3ec213",
+      "meaning": "3fb5411e1bda9abc",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "This site doesn't allow an interrupted download to be resumed, so a pause makes it start again from the beginning."
+    },
     "confirm.never": {
       "hash": "6d1ac9bb57b3d53f",
       "meaning": "202228ee6064df0f",
@@ -28214,6 +28394,146 @@
       "meaning": "ac9bc37e792587e6",
       "review": "ok",
       "back": "Turn them all back on",
+      "polished": true
+    },
+    "add.bar.continue": {
+      "hash": "36c76aff9ee26260",
+      "meaning": "167e575361c5e16b",
+      "review": "ok",
+      "back": "Continue"
+    },
+    "add.bar.continueHint": {
+      "hash": "5d80ef53b4998d4b",
+      "meaning": "a653e4acf6351160",
+      "terms": {
+        "download": "download",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Continues the download you already have using this link",
+      "notes": "Put «con questo link» after «il download che hai già» for more natural word order.",
+      "polished": true
+    },
+    "add.bar.againHint": {
+      "hash": "4410bd26d12a4757",
+      "meaning": "6be543fb4b6f33c2",
+      "review": "ok",
+      "back": "Creates another copy from scratch.",
+      "polished": true
+    },
+    "add.does.continues": {
+      "hash": "c6c0195f996a7c52",
+      "meaning": "5f4d6042b6d8806e",
+      "terms": {
+        "folder": "cartella"
+      },
+      "review": "ok",
+      "back": "The download picks up from where it was interrupted. Its folder and name stay the same."
+    },
+    "add.continuing": {
+      "hash": "6cf6f6df2db84deb",
+      "meaning": "f459a6fba2ae722f",
+      "review": "ok",
+      "back": "The download picks up from where it was interrupted"
+    },
+    "add.card.continues": {
+      "hash": "82027fafbc396861",
+      "meaning": "1cff42cc87e67ba1",
+      "review": "ok",
+      "back": "Continues your download",
+      "notes": "Use «Il tuo download continua» so the card reads as a status.",
+      "polished": true,
+      "terms": {
+        "download": "download"
+      },
+      "objection": "The card reports the download's status instead of saying that the pasted link will resume it. (read back as: Your download is continuing.)"
+    },
+    "details.link.openPage": {
+      "hash": "fc6b4f04aede650b",
+      "meaning": "feccdb1a87f48489",
+      "review": "ok",
+      "back": "Open the source page"
+    },
+    "details.link.orPaste": {
+      "hash": "3b24c09aca26de23",
+      "meaning": "08196d071e2c3bb7",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Or paste a new link"
+    },
+    "details.link.paste": {
+      "hash": "f672ea186399bd63",
+      "meaning": "3e73a819c489d984",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Paste a new link"
+    },
+    "details.link.continue": {
+      "hash": "f7477d9ab4fde6e8",
+      "meaning": "167e575361c5e16b",
+      "review": "ok",
+      "back": "Continue"
+    },
+    "details.link.another": {
+      "hash": "11002a284a4ffb54",
+      "meaning": "6a2cf10e90ec771c",
+      "review": "ok",
+      "back": "It’s a different file"
+    },
+    "details.link.sizes": {
+      "hash": "80c2dcff61adaa1e",
+      "meaning": "49e492cea15f5c1d",
+      "review": "ok",
+      "back": "Its size is {size}. Yours is {yours}. Nothing has been modified."
+    },
+    "details.link.notWorking": {
+      "hash": "654a8c455db8053a",
+      "meaning": "fcb853d24d7c1e42",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "This link doesn’t work either"
+    },
+    "details.link.unchanged": {
+      "hash": "ff06b627352ce024",
+      "meaning": "80622f368a0221df",
+      "review": "ok",
+      "back": "Nothing has been modified."
+    },
+    "details.link.separately": {
+      "hash": "673e9481eb921d02",
+      "meaning": "2e35c28e7c802c15",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "Download it separately"
+    },
+    "details.link.from": {
+      "hash": "08ee7c18d00304d1",
+      "meaning": "69c3f88e5fa815b3",
+      "review": "ok",
+      "back": "Source page: {page}"
+    },
+    "details.startedOver.title": {
+      "hash": "12407457793bdf93",
+      "meaning": "8a090a9d0227ee67",
+      "review": "ok",
+      "back": "Restarted from the beginning",
+      "notes": "Use «Ripartito da zero» for a shorter heading.",
+      "polished": true
+    },
+    "details.startedOver.why": {
+      "hash": "1ec655f8e4e2da57",
+      "meaning": "f2c0556ecf39bc5f",
+      "review": "ok",
+      "back": "{why, select, cannot_continue {This site doesn't let you resume an interrupted download.} file_changed {The file has changed on its website.} other {}} There's nothing you have to do.",
+      "notes": "Use «sul sito di origine» to avoid the awkward «sul suo sito».",
       "polished": true
     },
     "queue.filter.finished": {

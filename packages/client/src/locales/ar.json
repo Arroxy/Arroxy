@@ -96,7 +96,7 @@
     "sites_refused": "{count, plural, zero {يوجد # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} على مواقع لا يُنزّل منها Arroxy} one {يوجد {entryWord, select, videos {فيديو واحد} tracks {مقطوعة واحدة} posts {منشور واحد} items {عنصر واحد} other {عنصر واحد}} على موقع لا يُنزّل منه Arroxy} two {يوجد {entryWord, select, videos {فيديوهان} tracks {مقطوعتان} posts {منشوران} items {عنصران} other {عنصران}} على مواقع لا يُنزّل منها Arroxy} few {يوجد # {entryWord, select, videos {فيديوهات} tracks {مقطوعات} posts {منشورات} items {عناصر} other {عناصر}} على مواقع لا يُنزّل منها Arroxy} many {يوجد # {entryWord, select, videos {فيديو} tracks {مقطوعةً} posts {منشورًا} items {عنصرًا} other {عنصرًا}} على مواقع لا يُنزّل منها Arroxy} other {يوجد # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} على مواقع لا يُنزّل منها Arroxy}}",
     "entries_unrecognized": "{count, plural, zero {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} تؤدي إلى صفحات لا يُنزّلها Arroxy} one {{entryWord, select, videos {فيديو واحد يؤدي} tracks {مقطوعة واحدة تؤدي} posts {منشور واحد يؤدي} items {عنصر واحد يؤدي} other {عنصر واحد يؤدي}} إلى صفحة لا يُنزّلها Arroxy} two {{entryWord, select, videos {فيديوهان يؤديان} tracks {مقطوعتان تؤديان} posts {منشوران يؤديان} items {عنصران يؤديان} other {عنصران يؤديان}} إلى صفحات لا يُنزّلها Arroxy} few {# {entryWord, select, videos {فيديوهات} tracks {مقطوعات} posts {منشورات} items {عناصر} other {عناصر}} تؤدي إلى صفحات لا يُنزّلها Arroxy} many {# {entryWord, select, videos {فيديو} tracks {مقطوعةً} posts {منشورًا} items {عنصرًا} other {عنصرًا}} تؤدي إلى صفحات لا يُنزّلها Arroxy} other {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} تؤدي إلى صفحات لا يُنزّلها Arroxy}}",
     "nothing_kept": "{count, plural, zero {لم يُحتفظ بأي شيء للتنزيل: تم استبعاد # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} بسبب {filters}} one {لم يُحتفظ بأي شيء للتنزيل: تم استبعاد {entryWord, select, videos {فيديو واحد} tracks {مقطوعة واحدة} posts {منشور واحد} items {عنصر واحد} other {عنصر واحد}} بسبب {filters}} two {لم يُحتفظ بأي شيء للتنزيل: تم استبعاد {entryWord, select, videos {فيديوهين} tracks {مقطوعتين} posts {منشورين} items {عنصرين} other {عنصرين}} بسبب {filters}} few {لم يُحتفظ بأي شيء للتنزيل: تم استبعاد # {entryWord, select, videos {فيديوهات} tracks {مقطوعات} posts {منشورات} items {عناصر} other {عناصر}} بسبب {filters}} many {لم يُحتفظ بأي شيء للتنزيل: تم استبعاد # {entryWord, select, videos {فيديو} tracks {مقطوعةً} posts {منشورًا} items {عنصرًا} other {عنصرًا}} بسبب {filters}} other {لم يُحتفظ بأي شيء للتنزيل: تم استبعاد # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} بسبب {filters}}}",
-    "entries_wrong_kind": "{count, plural, zero {لم يتم تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} files {ملف} subtitles {ترجمة} transcript {صوت} other {{kind}}}} one {لم يتم تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} files {ملف} subtitles {ترجمة} transcript {صوت} other {{kind}}}} two {لم يتم تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} files {ملف} subtitles {ترجمة} transcript {صوت} other {{kind}}}} few {لم يتم تنزيل # {entryWord, select, videos {فيديوهات} tracks {مقطوعات} posts {منشورات} items {عناصر} other {عناصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} files {ملف} subtitles {ترجمة} transcript {صوت} other {{kind}}}} many {لم يتم تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} files {ملف} subtitles {ترجمة} transcript {صوت} other {{kind}}}} other {لم يتم تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} files {ملف} subtitles {ترجمة} transcript {صوت} other {{kind}}}}}",
+    "entries_wrong_kind": "{count, plural, zero {لم يتم تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} files {ملف} subtitles {ترجمة} transcript {صوت} other {{kind}}}} one {لم يتم تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} files {ملف} subtitles {ترجمة} transcript {صوت} other {{kind}}}} two {لم يتم تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} files {ملف} subtitles {ترجمة} transcript {صوت} other {{kind}}}} few {لم يتم تنزيل # {entryWord, select, videos {فيديوهات} tracks {مقطوعات} posts {منشورات} items {عناصر} other {عناصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} files {ملف} subtitles {ترجمة} transcript {صوت} other {{kind}}}} many {لم يتم تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشورًا} items {عنصرًا} other {عنصرًا}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} files {ملف} subtitles {ترجمة} transcript {صوت} other {{kind}}}} other {لم يتم تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} files {ملف} subtitles {ترجمة} transcript {صوت} other {{kind}}}}}",
     "better_signed_in": "{what, select, quality {يقدّم {site} جودة أعلى لهذا المحتوى لمن سجّلوا الدخول} original {يقدّم {site} الملف الأصلي لهذا المحتوى لمن سجّلوا الدخول} files {يقدّم {site} مزيدًا من ملفات هذا المنشور لمن سجّلوا الدخول} formats {يقدّم {site} مزيدًا من تنسيقات هذا المحتوى لمن سجّلوا الدخول} other {يقدّم {site} مزيدًا من هذا المحتوى لمن سجّلوا الدخول}}",
     "site_proof_missing": "جرى التنزيل دون إثبات الموقع من {site}؛ قد تكون بعض التنسيقات أو الترجمات مفقودة",
     "formats_streamed_only": "أرسل {site} بعض التنسيقات بشكل لا تستطيع أداة التنزيل قراءته بعد، لذا قد تكون مفقودة؛ يُرجى إعادة المحاولة لاحقًا",
@@ -159,7 +159,7 @@
     "start_at_login_on": "أصبح Arroxy يبدأ عند تسجيل الدخول، لذا ستُجرى عمليات التحقق",
     "start_at_login_left_on": "لم يتبقَّ أي اشتراك؛ لا يزال Arroxy يبدأ عند تسجيل الدخول",
     "usage_reports_unanswered": "السماح بتقارير استخدام مجهولة الهوية؟ يرسل Arroxy إصداره وكيفية تثبيته ووقت التثبيت، ونظامك ولغتك، ومعلومات عن مدى تكرار نجاح التنزيلات على كل موقع وما إذا كنت قد سجّلت الدخول إليه، وعن سير إعداد أدوات Arroxy. أما الميزات التي استخدمتها (بما فيها سطر الأوامر وتطبيقات وكلاء الذكاء الاصطناعي) والإعدادات التي غيّرتها، فلا يرسل سوى أسمائها. كما يحصي خادمنا البلدان، ومنها بلدك. لا تتضمن تقارير الاستخدام أبدًا روابطك أو ملفاتك أو بيانات تسجيل الدخول أو قيمة أي إعداد. لا يُرسل أي شيء قبل الإجابة",
-    "usage_reports_uses_unanswered": "أصبحت تقارير الاستخدام تتضمن معلومات أكثر. هل تريد الاستمرار في السماح بها؟ يرسل Arroxy إصداره وكيفية تثبيته ووقت التثبيت، ونظامك ولغتك، ومعلومات عن مدى تكرار نجاح التنزيلات على كل موقع وما إذا كنت قد سجّلت الدخول إليه، وعن سير إعداد أدوات Arroxy. أما الميزات التي استخدمتها (بما فيها سطر الأوامر وتطبيقات وكلاء الذكاء الاصطناعي) والإعدادات التي غيّرتها، فلا يرسل سوى أسمائها. كما يحصي خادمنا البلدان، ومنها بلدك. لا تتضمن تقارير الاستخدام أبدًا روابطك أو ملفاتك أو بيانات تسجيل الدخول أو قيمة أي إعداد",
+    "usage_reports_uses_unanswered": "أصبحت تقارير الاستخدام تتضمن معلومات أكثر. مواصلة السماح بها؟ يرسل Arroxy إصداره وكيفية تثبيته ووقت التثبيت، ونظامك ولغتك، ومعلومات عن مدى تكرار نجاح التنزيلات على كل موقع وما إذا كنت قد سجّلت الدخول إليه، وعن سير إعداد أدوات Arroxy. أما الميزات التي استخدمتها (بما فيها سطر الأوامر وتطبيقات وكلاء الذكاء الاصطناعي) والإعدادات التي غيّرتها، فلا يرسل سوى أسمائها. كما يحصي خادمنا البلدان، ومنها بلدك. لا تتضمن تقارير الاستخدام أبدًا روابطك أو ملفاتك أو بيانات تسجيل الدخول أو قيمة أي إعداد",
     "feedback_ask": "هل يعجبك Arroxy؟ عدد التنزيلات المكتملة: {milestone}. أخبرنا بما يعمل جيدًا وما لا يعمل.",
     "star_ask": "هل يعجبك Arroxy؟ تساعد نجمة على GitHub الآخرين في العثور عليه.",
     "usage_reports_on": "تقارير الاستخدام المجهولة الهوية مفعّلة. يرسل Arroxy إصداره وكيفية تثبيته ووقت التثبيت، ونظامك ولغتك، ومعلومات عن مدى تكرار نجاح التنزيلات على كل موقع وما إذا كنت قد سجّلت الدخول إليه، وعن سير إعداد أدوات Arroxy. أما الميزات التي استخدمتها (بما فيها سطر الأوامر وتطبيقات وكلاء الذكاء الاصطناعي) والإعدادات التي غيّرتها، فلا يرسل سوى أسمائها. كما يحصي خادمنا البلدان، ومنها بلدك. لا تتضمن تقارير الاستخدام أبدًا روابطك أو ملفاتك أو بيانات تسجيل الدخول أو قيمة أي إعداد",
@@ -190,7 +190,8 @@
     "own_tool_missing": "نسختك الخاصة من {tool} غير موجودة في {path}",
     "tool_unreachable": "يتعذّر تثبيت {tool}: لا يستطيع Arroxy تنزيلها ويواصل المحاولة. إذا كان الاتصال بالإنترنت متاحًا، فقد يلزم VPN أو خادم وكيل: يُرجى تفعيل الخادم الوكيل للنظام أو وضع TUN في VPN، أو تعيين خادم وكيل في «الإعدادات» في Arroxy.",
     "subtitle_tracks_gone": "لم تعد بعض مسارات الترجمة المحدَّدة متوفرة على الموقع: {tracks}",
-    "only_dubbed_sound": "كل المسارات الصوتية مدبلجة بالذكاء الاصطناعي أو تصف الصورة، لذا اختار Arroxy أولها"
+    "only_dubbed_sound": "كل المسارات الصوتية مدبلجة بالذكاء الاصطناعي أو تصف الصورة، لذا اختار Arroxy أولها",
+    "started_over": "{why, select, cannot_continue {بدأ التنزيل من جديد: لا يتيح الموقع متابعة تنزيل ملف من منتصفه} file_changed {بدأ التنزيل من جديد: تغيّر الملف على الموقع} other {بدأ التنزيل من جديد}}"
   },
   "hold": {
     "slot": "في انتظار مكان شاغر {resource, select, network {للتنزيل} probe {للبحث عن المعلومات} cpu {لاستخدام CPU} gpu {لاستخدام GPU} upload {للرفع} other {لـ {resource}}}",
@@ -222,12 +223,14 @@
     "failing": "فشل التنزيل {times, plural, zero {# مرة} one {مرة واحدة} two {مرتين متتاليتين} few {# مرات متتالية} many {# مرة متتالية} other {# مرة متتالية}}؛ تُعاد المحاولة مع {site}",
     "backoff": "ستتم إعادة المحاولة مع {site} قريبًا",
     "no_answer": "لا يوجد رد من {site}",
+    "link_stopped": "توقف هذا الرابط عن العمل",
     "processor_backoff": "ستتم إعادة المحاولة مع {tool} قريبًا",
     "allowance": "{own, select, true {استُنفدت حصة مفتاح {site} الخاص بك حتى {at}} other {استُنفدت حصة {engine} لدى {site} حتى {at}}}"
   },
   "trouble": {
     "failing": "{count, plural, =1 {فشل التنزيل {times, plural, zero {# مرة} one {مرة واحدة} two {مرتين متتاليتين} few {# مرات متتالية} many {# مرة متتالية} other {# مرة متتالية}}؛ تُعاد المحاولة مع {site}} zero {يستمر فشل التنزيلات من {site}؛ تُعاد المحاولة} one {يستمر فشل التنزيلات من {site}؛ تُعاد المحاولة} two {يستمر فشل التنزيلات من {site}؛ تُعاد المحاولة} few {يستمر فشل التنزيلات من {site}؛ تُعاد المحاولة} many {يستمر فشل التنزيلات من {site}؛ تُعاد المحاولة} other {يستمر فشل التنزيلات من {site}؛ تُعاد المحاولة}}",
-    "after_trial": "{count, plural, zero {يجرّب تنزيل واحد {site}} one {يجرّب تنزيل واحد {site}؛ ويتبعه التنزيل الآخر إن نجح} two {يجرّب تنزيل واحد {site}؛ ويتبعه التنزيلان الآخران إن نجح} few {يجرّب تنزيل واحد {site}؛ وتتبعه # تنزيلات أخرى إن نجح} many {يجرّب تنزيل واحد {site}؛ ويتبعه # تنزيلًا آخر إن نجح} other {يجرّب تنزيل واحد {site}؛ ويتبعه # تنزيل آخر إن نجح}}"
+    "after_trial": "{count, plural, zero {يجرّب تنزيل واحد {site}} one {يجرّب تنزيل واحد {site}؛ ويتبعه التنزيل الآخر إن نجح} two {يجرّب تنزيل واحد {site}؛ ويتبعه التنزيلان الآخران إن نجح} few {يجرّب تنزيل واحد {site}؛ وتتبعه # تنزيلات أخرى إن نجح} many {يجرّب تنزيل واحد {site}؛ ويتبعه # تنزيلًا آخر إن نجح} other {يجرّب تنزيل واحد {site}؛ ويتبعه # تنزيل آخر إن نجح}}",
+    "link_stopped": "{count, plural, zero {لم يتوقف أي رابط عن العمل} one {توقف رابط واحد عن العمل} two {توقف رابطان عن العمل} few {توقفت # روابط عن العمل} many {توقف # رابطًا عن العمل} other {توقف # رابط عن العمل}}"
   },
   "failure": {
     "wrong_kind": "لا يتضمن العنصر جزءًا من نوع {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} files {ملف} subtitles {ترجمة} transcript {صوت} other {{kind}}}",
@@ -257,7 +260,7 @@
     "streamed_only": "أرسل {site} هذا العنصر بشكل لا تستطيع أداة التنزيل قراءته بعد؛ يُرجى إعادة المحاولة لاحقًا",
     "gone_or_closed": "يرفض موقع {site} عرض هذا العنصر: قد يكون محذوفًا أو محجوبًا عن هذه الشبكة",
     "preview_only": "لم يقدّم {site} سوى معاينة لهذا المحتوى",
-    "password_needed": "هذا العنصر محمي بكلمة مرور من مالكه، ولا يتيح Arroxy إدخالها بعد",
+    "password_needed": "حمى المالك هذا العنصر بكلمة مرور، ولا يتيح Arroxy إدخالها بعد",
     "token_sign_in_not_supported_yet": "تسجيل الدخول إلى {site} غير مدعوم في هذا الإصدار: لا يقبل ملفات تعريف الارتباط التي يسجّل Arroxy الدخول بها",
     "reddit_list_refused": "لا يعرض Reddit هذه القائمة، حتى مع تسجيل الدخول. قائمتا Top وBest تعملان",
     "share_not_followed": "رابط المشاركة هذا لا يؤدي إلى منشور أو ملف شخصي",
@@ -278,7 +281,8 @@
     "section_no_part": "لا يمكن تنزيل هذا الجزء المحدد وحده: {reason, select, no_index {يقدّمه الموقع كملف واحد لا يمكن اقتطاعه أثناء التنزيل} unsupported {طريقة تقديم الموقع له لا تسمح بتنزيل جزء منه} other {{reason}}}",
     "engine_error": "فشل {engine}",
     "own_tool_missing": "لا يوجد {tool} الخاص بك في {path}",
-    "subtitle_tracks_gone": "لم تعد مسارات الترجمة المحدَّدة متوفرة على الموقع: {tracks}"
+    "subtitle_tracks_gone": "لم تعد مسارات الترجمة المحدَّدة متوفرة على الموقع: {tracks}",
+    "started_over_often": "{why, select, cannot_continue {انقطع التنزيل، ولا يتيح {site} متابعة تنزيل ملف من منتصفه} file_changed {يتغيّر الملف على {site} باستمرار} other {انقطع التنزيل مرات كثيرة جدًا}}"
   },
   "extra_end": {
     "dropped": "أوقفت تشغيله قبل اكتماله",
@@ -314,6 +318,7 @@
     "start_now": "البدء الآن",
     "back_in_line": "إعادة إلى مكانه في قائمة الانتظار",
     "try_now": "المحاولة الآن",
+    "new_link": "رابط جديد…",
     "cancel": "إلغاء",
     "retry": "إعادة المحاولة",
     "check_again": "التحقق مجددًا",
@@ -898,7 +903,11 @@
     "failing": "يواصل Arroxy إعادة المحاولة تلقائيًا.",
     "blocked_signed_out": "يعيد Arroxy المحاولة تلقائيًا. إذا كانت جلسة تسجيل دخولك إلى {site} نشطة حاليًا وكان الموقع لا يعرض هذا المحتوى إلا للمستخدمين الذين سجّلوا الدخول، فيمكن اختيار «استخدام تسجيل الدخول إلى {site} دائمًا» لتعتمد عليه المحاولة التالية. وإذا كان الموقع يرفض هذه الشبكة، فيمكن تجربة شبكة أخرى، أو إيقاف تشغيل VPN أو تغيير موقعه.",
     "blocked": "{proof, select, true {قد يرفض {site} شبكات VPN وخوادم الوكيل ومراكز البيانات أو بعض البلدان، وكذلك الطلبات التي لا يمكنه التحقق من أنها صادرة عن مشاهد حقيقي. يعيد Arroxy المحاولة تلقائيًا؛ وإذا استمر الرفض، فيمكن تجربة شبكة أخرى، أو إيقاف تشغيل VPN أو تغيير موقعه.} other {قد يرفض {site} شبكات VPN وخوادم الوكيل ومراكز البيانات أو بعض البلدان. يمكن تجربة شبكة أخرى، أو إيقاف تشغيل VPN أو تغيير موقعه؛ ويعيد Arroxy المحاولة تلقائيًا.}}",
-    "no_answer": "إذا كان الاتصال بالإنترنت متاحًا، فقد يلزم VPN أو خادم وكيل للوصول إلى {site}: يُرجى تفعيل الخادم الوكيل للنظام أو وضع TUN في VPN، أو تعيين خادم وكيل في «الإعدادات» في Arroxy."
+    "no_answer": "إذا كان الاتصال بالإنترنت متاحًا، فقد يلزم VPN أو خادم وكيل للوصول إلى {site}: يُرجى تفعيل الخادم الوكيل للنظام أو وضع TUN في VPN، أو تعيين خادم وكيل في «الإعدادات» في Arroxy.",
+    "link_stopped": {
+      "kept": "تم الاحتفاظ بـ {kept} من الملف. يلزم الحصول على رابط جديد للملف نفسه، وسيتابع Arroxy التنزيل من حيث توقف.",
+      "some": "تم الاحتفاظ بما تم تنزيله. يلزم الحصول على رابط جديد للملف نفسه، وسيتابع Arroxy التنزيل من حيث توقف."
+    }
   },
   "hold_tried": {
     "slow_down": "لم تنجح «المحاولة الآن»: طلب {site} من Arroxy خفض معدّل طلباته مجددًا",
@@ -907,8 +916,9 @@
     "server_error": "لم تنجح «المحاولة الآن»: ردّ {site} بخطأ"
   },
   "failure_help": {
-    "preview_only": "{signedIn, select, true {لا يحصل الحساب المسجَّل به الدخول إلا على المعاينة. يُرجى تسجيل الدخول بحساب آخر، ثم الضغط على «إعادة المحاولة».} other {النسخة الكاملة مخصصة لأصحاب العضويات المدفوعة. إذا كانت لديك عضوية، فيُرجى تسجيل الدخول بحسابها، ثم الضغط على «إعادة المحاولة».}}",
-    "not_read": "ربما تغيّرت الصفحة. يحصل Arroxy على أدوات تنزيل أحدث فور صدورها."
+    "preview_only": "{signedIn, select, true {لا تتوفر سوى المعاينة عند تسجيل الدخول بهذا الحساب. يُرجى تسجيل الدخول بحساب آخر، ثم الضغط على «إعادة المحاولة».} other {النسخة الكاملة مخصصة لأصحاب العضويات المدفوعة. إذا كانت لديك عضوية، فيُرجى تسجيل الدخول بحسابها، ثم الضغط على «إعادة المحاولة».}}",
+    "not_read": "ربما تغيّرت الصفحة. يحصل Arroxy على أدوات تنزيل أحدث فور صدورها.",
+    "started_over_often": "{count, plural, zero {لم يبدأ Arroxy التنزيل من جديد. تؤدي «إعادة المحاولة» إلى بدئه من البداية مجددًا.} one {بدأ Arroxy التنزيل من جديد مرة واحدة. تؤدي «إعادة المحاولة» إلى بدئه من البداية مجددًا.} two {بدأ Arroxy التنزيل من جديد مرتين. تؤدي «إعادة المحاولة» إلى بدئه من البداية مجددًا.} few {بدأ Arroxy التنزيل من جديد # مرات. تؤدي «إعادة المحاولة» إلى بدئه من البداية مجددًا.} many {بدأ Arroxy التنزيل من جديد # مرة. تؤدي «إعادة المحاولة» إلى بدئه من البداية مجددًا.} other {بدأ Arroxy التنزيل من جديد # مرة. تؤدي «إعادة المحاولة» إلى بدئه من البداية مجددًا.}}"
   },
   "tried": {
     "refused": "{identity, select, signed_in {مع تسجيل الدخول، رُفضت محاولة {engine}.} other {دون تسجيل الدخول، رُفضت محاولة {engine}.}}",
@@ -1628,6 +1638,8 @@
     "seeding": "جارٍ المشاركة مع الآخرين",
     "segments": "جارٍ البحث عن مقاطع الرعاية",
     "lookingUp": "جارٍ قراءة الرابط",
+    "checkingLink": "جارٍ التحقق من الرابط",
+    "kept": "{sized, select, yes {تم الاحتفاظ بـ {done} من {size}} other {تم الاحتفاظ بـ {done}}}",
     "lookedUp": "تمت قراءة الرابط، والتنزيل جاهز للبدء",
     "lookedUpLive": "بث مباشر الآن: يمكن مشاهدته",
     "ask": {
@@ -1789,7 +1801,8 @@
       "valueTwice": "{key}: يجب تحديد القيمة مرة واحدة فقط، بعد المفتاح أو عبر --value",
       "setAndUnset": "{flag}: حُدّدت له قيمة وطُلب إلغاء تعيينه في الوقت نفسه؛ يجب الاكتفاء بأحدهما",
       "unsetChoice": "{choice} خيار، وليس إحدى مجموعات إعداداتك الافتراضية. لإلغاء تعيينه، يجب تشغيل {command}",
-      "notSet": "غير معيّن"
+      "notSet": "غير معيّن",
+      "newLinkNeeds": "يتطلب الإجراء «{label}» الرابط الجديد: {command}"
     },
     "core": {
       "startDevDaemon": "تشغيل الخدمة الخلفية للتطوير الخاصة بنسخة المصدر هذه: {command}",
@@ -2050,6 +2063,8 @@
     },
     "follow": {
       "taskNeedsYou": "المهمة {id}{titled, select, true { «{title}»} other {}} تتطلب إجراءً منك{waiting, select, true {: {why}} other {}}",
+      "linkStopped": "{known, select, yes {{why} (تم الاحتفاظ بـ {kept})} other {{why}}}",
+      "getNewLink": "يلزم الحصول على رابط جديد، ثم: {command}",
       "seeNeeds": "لمعرفة المطلوب: {command}",
       "taskWaits": "المهمة {id}{titled, select, true { \"{title}\"} other {}} لا تزال في الانتظار: {why}",
       "taskNotice": "المهمة {id}{titled, select, true { «{title}»} other {}}: {words}",
@@ -2058,6 +2073,10 @@
       "moreFiles": "{count, plural, zero {و# ملف آخر} one {وملف واحد آخر} two {وملفان آخران} few {و# ملفات أخرى} many {و# ملفًا آخر} other {و# ملف آخر}}",
       "allDone": "{listed, select, yes {{count, plural, zero {إجمالي التنزيلات المكتملة: #، للعرض: {command}} one {إجمالي التنزيلات المكتملة: #، للعرض: {command}} two {إجمالي التنزيلات المكتملة: #، للعرض: {command}} few {إجمالي التنزيلات المكتملة: #، للعرض: {command}} many {إجمالي التنزيلات المكتملة: #، للعرض: {command}} other {إجمالي التنزيلات المكتملة: #، للعرض: {command}}}} other {{count, plural, zero {إجمالي التنزيلات المكتملة: #} one {إجمالي التنزيلات المكتملة: #} two {إجمالي التنزيلات المكتملة: #} few {إجمالي التنزيلات المكتملة: #} many {إجمالي التنزيلات المكتملة: #} other {إجمالي التنزيلات المكتملة: #}}}}",
       "taskRef": "المهمة {id}",
+      "continuesTask": "{sized, select, yes {تتم متابعة المهمة {id}: الملف نفسه، تم الاحتفاظ بـ {done} من {size}} other {{known, select, yes {تتم متابعة المهمة {id}: الملف نفسه، تم الاحتفاظ بـ {done}} other {تتم متابعة المهمة {id}: الملف نفسه}}}}",
+      "anotherFile": "{sized, select, yes {هذا ملف آخر: حجمه {size}، وحجم ملف المهمة {id} هو {yours}. لم يتغيّر شيء.} other {هذا ملف آخر. لم يتغيّر شيء.}}",
+      "separately": "لتنزيله بشكل منفصل: {command}",
+      "linkNotWorking": "هذا الرابط لا يعمل أيضًا. لم يتغيّر شيء.",
       "sameItemAs": "{why}، مثل العنصر {entry}",
       "notSet": "دون تعيين",
       "isSet": "تم تعيين {name}",
@@ -2081,6 +2100,7 @@
       "missingEntriesSkip": "دون --instead يتم تخطّيها؛ ومع --instead يتم تنزيلها باستخدام ملف التعريف المحدد.",
       "missingKind": "{kind, select, audio {صوت} images {صور} documents {ملفات} files {ملف} subtitles {ترجمة} picture {صورة} video {فيديو} transcript {نص الفيديو} as_served {كل شيء} other {{kind}}}",
       "asItIs": "يُحفظ كما هو: لا يُستخدم ملف تعريفك {profile} مع هذا الملف",
+      "restarts": "لا يتيح الموقع استئناف تنزيل متوقف، لذا يؤدي الإيقاف المؤقت إلى بدء التنزيل من جديد",
       "nothingToLookUp": "لا يستطيع Arroxy الاستعلام عن أي من هذه الروابط: لا تقبلها أي أداة تنزيل.",
       "listKind": "{kind, select, playlist {قائمة تشغيل} album {ألبوم} mix {مزيج} uploads {قناة} liked {الفيديوهات المعجَب بها} watch_later {المشاهدة لاحقًا} channel {قناة} tab {قناة} search {نتائج البحث} show {برنامج} feed {خلاصة} gallery {معرض} post {منشور} other {قائمة}}",
       "overTab": "({tab, select, videos {علامة تبويب «الفيديوهات»} shorts {علامة تبويب «Shorts»} streams {البث المباشر السابق} podcasts {علامة تبويب «البودكاست»} releases {علامة تبويب «الإصدارات»} playlists {علامة تبويب «قوائم التشغيل»} other {}} في القناة)",
@@ -2151,7 +2171,7 @@
       "unsaidAll": "{images, select, yes {المعرض كاملًا} other {القائمة كاملة، إن كان قائمة}}: {command}",
       "unreadMissing": "{fields}: لا يوفّرها الموقع",
       "needs": "مطلوب: {what}",
-      "verdict": "{verdict, select, had {موجود لديك بالفعل} other {موجود بالفعل في «التنزيلات»، للعرض: {command}}}",
+      "verdict": "{verdict, select, had {موجود لديك بالفعل} continues {يتابع تنزيلًا غير مكتمل للملف نفسه، للتفاصيل: {command}} other {موجود بالفعل في «التنزيلات»، للتفاصيل: {command}}}",
       "again": "للتنزيل مرة أخرى: {command}",
       "addedPaused": "متوقف مؤقتًا: لبدء التنزيلات، يمكن تشغيل {command}",
       "reportsNotice": "لدى Arroxy رسالة لك بشأن تقارير الاستخدام. لقراءتها والإجابة عنها: {command}",
