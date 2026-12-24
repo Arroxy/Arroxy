@@ -1976,6 +1976,33 @@ describe("Media with the real FFmpeg", () => {
       }),
     );
 
+  // As a stop during yt-dlp's own last repair leaves its file, which its next
+  // run takes as done.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.live.each's Effect.gen
+  it.live.each([
+    ["MPEG-TS named MP4", "video", "clip.mp4", "-f mpegts"],
+    [
+      "a DASH sound's fragments",
+      "audio",
+      "sound.m4a",
+      "-f mp4 -movflags +frag_keyframe+empty_moov+dash -brand dash",
+    ],
+  ] as const)("makes %s the file its name says, with nothing to embed", ([, made, from, form]) =>
+    Effect.gen(function* () {
+      const unrepaired = s(`unrepaired-${from}`);
+      run(["-i", s(from), "-c", "copy", ...form.split(" "), unrepaired]);
+      const parts = made === "video" ? ["picture", "sound"] : ["sound"];
+      const files = [{ path: unrepaired, parts }];
+      const out = yield* pass({ made, parts, languages: {}, files });
+      expect(path.extname(out.path)).toBe(path.extname(from));
+      const read = probe(out.path);
+      expect(read["format"]["format_name"]).toBe("mov,mp4,m4a,3gp,3g2,mj2");
+      expect(read["format"]["tags"]["major_brand"]).not.toBe("dash");
+      expect(read["streams"]).toHaveLength(parts.length);
+      expect(decodeErrors(out.path)).toBe("");
+    }),
+  );
+
   it.live("makes a delivered MP4 Matroska, its own MP4 text track written as SRT", () =>
     Effect.gen(function* () {
       const out = yield* pass({

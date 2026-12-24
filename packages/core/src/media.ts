@@ -1182,6 +1182,9 @@ export const decide = (
     !untagged &&
     nothingToEmbed &&
     path.extname(only.path).slice(1).toLowerCase() === extensionOf(container) &&
+    // As a stop during yt-dlp's own last repair leaves a file that already
+    // has its final name, which its next run takes as done.
+    inspected[0]?.pieces !== true &&
     (inspected[0]?.streams.filter((s) => s.kind === "picture" || s.kind === "sound").length ??
       0) === takes.length
   )

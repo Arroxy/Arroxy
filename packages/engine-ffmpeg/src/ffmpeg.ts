@@ -249,6 +249,11 @@ const lengthOf = (s: NonNullable<Probed["streams"]>[number]): number | undefined
   );
 };
 
+const inPieces = (p: Probed) =>
+  p.format?.format_name === "mpegts" ||
+  (p.format?.tags?.["major_brand"]?.trim() === "dash" &&
+    p.streams?.every((s) => s.codec_type === "audio") === true);
+
 const inspectedOf = (p: Probed): Inspected | undefined => {
   if (!Array.isArray(p.streams)) return undefined;
   const streams = p.streams.flatMap((s): ReadonlyArray<Track> => {
@@ -301,6 +306,7 @@ const inspectedOf = (p: Probed): Inspected | undefined => {
         );
   return present<Inspected>({
     container: p.format?.format_name,
+    pieces: inPieces(p) ? true : undefined,
     duration: numberOf(p.format?.duration),
     bitrate: numberOf(p.format?.bit_rate),
     streams,

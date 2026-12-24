@@ -48,6 +48,10 @@ export interface Stream {
 }
 export interface Inspected {
   readonly container?: string; // the processor's own name for it, for diagnosis
+  // A stream's pieces as they were served, whatever the file's name says:
+  // MPEG-TS, or a sound with DASH's own brand, which some players refuse
+  // until a pass rewrites them.
+  readonly pieces?: true;
   readonly duration?: number; // seconds
   readonly bitrate?: number; // bits/s of the whole file
   readonly streams: ReadonlyArray<Stream>;
