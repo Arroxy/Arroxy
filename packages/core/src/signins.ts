@@ -107,7 +107,7 @@ const PUSHED: ReadonlyArray<PushSource> = ["explore"];
 // fewer needs its mode edit to refuse the rest.
 const MODES: ReadonlyArray<Mode> = SignInMode.strict.literals;
 
-// A cookie as Sign-ins keeps it.  `expires`: seconds since the Unix epoch,
+// A cookie as Sign-ins keeps it.  `expires`: whole seconds since the Unix epoch,
 // absent for one that lasts only while its browser is open.
 export interface Cookie {
   readonly name: string;
@@ -251,7 +251,8 @@ export const parseCookiesTxt = (text: string): ReadonlyArray<Cookie> =>
         domain:
           subdomains?.toUpperCase() === "TRUE" && !domain!.startsWith(".") ? `.${domain}` : domain!,
         path: p!,
-        ...(Number.isFinite(exp) && exp > 0 ? { expires: exp } : {}),
+        // Some exporters write a fraction, which a browser keeps.
+        ...(Number.isFinite(exp) && exp > 0 ? { expires: Math.floor(exp) } : {}),
         ...(secure?.toUpperCase() === "TRUE" ? { secure: true } : {}),
         ...(httpOnly ? { httpOnly: true } : {}),
       },

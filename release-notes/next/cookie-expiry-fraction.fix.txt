@@ -1,0 +1,1 @@
+With some cookies.txt files, Arroxy no longer goes on showing a sign-in that has ended until you restart it.

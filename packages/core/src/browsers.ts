@@ -127,7 +127,7 @@ const kept = (
       next = next.filter((c) => !same(c));
       continue;
     }
-    const full = until === undefined ? cookie : { ...cookie, expires: until };
+    const full = until === undefined ? cookie : { ...cookie, expires: Math.floor(until) };
     // In the old one's place, which keeps its creation's order.
     next = next.some(same) ? next.map((c) => (same(c) ? full : c)) : [...next, full];
   }
