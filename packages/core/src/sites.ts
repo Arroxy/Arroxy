@@ -4206,7 +4206,14 @@ export const makeSites = Effect.fn(function* (deps: {
     return createHash("sha256").update(JSON.stringify(session)).digest("hex");
   };
   const freshBudget = deps.freshBudget ?? FRESH_BUDGET;
-  const stamped = stamp.pipe(Effect.orDie);
+  // The next stamp.  The clock writes each one it gives (clock.ts); where
+  // the database takes no write, as on a full disk, it is told from the time
+  // and the last one given here, so no step's end is lost for it.
+  let lastStamp = 0;
+  const written = Effect.tap(stamp, (s) => Effect.sync(() => void (lastStamp = s)));
+  const stamped = Effect.catch(written, () =>
+    Effect.map(now, (wall) => (lastStamp = Math.max(lastStamp + 1, wall))),
+  );
   // Which downloaders have a turn at a site's links, in order (`orders.ts`).
   const orderFor: OrderFor = (site, shape, identity) =>
     readOrders(
@@ -4497,14 +4504,20 @@ export const makeSites = Effect.fn(function* (deps: {
       limits.set(limitKey(l), l);
     }
   }
-  const keepLimit = (l: Limit) =>
-    sql`INSERT OR REPLACE INTO sites_cooldowns
-      (site, route, identity, request, since, until, stamp, blocked)
-      VALUES (${l.site}, ${l.route}, ${l.identity ?? null}, ${l.request ?? null},
-        ${l.since}, ${l.until}, ${l.stamp}, ${l.blocked === true ? 1 : 0})`.pipe(
-      Effect.orDie,
+  // A write of what only a later try or the next start reads back, such as
+  // a step's retries: what is in force now is in memory or in the hold its
+  // owner is told.  Where the database takes no write, as on a full disk, it is
+  // gone without, so it never keeps a step's end from its owner.
+  const noted = (write: Effect.Effect<unknown, unknown>): Effect.Effect<void> =>
+    write.pipe(
+      Effect.catch((e) => Effect.logWarning("what Sites keeps for later couldn't be written", e)),
       Effect.asVoid,
     );
+  const keepLimit = (l: Limit) =>
+    noted(sql`INSERT OR REPLACE INTO sites_cooldowns
+      (site, route, identity, request, since, until, stamp, blocked)
+      VALUES (${l.site}, ${l.route}, ${l.identity ?? null}, ${l.request ?? null},
+        ${l.since}, ${l.until}, ${l.stamp}, ${l.blocked === true ? 1 : 0})`);
   // Every cooldown `rebased` at `at`, as when the clock was set back while
   // this daemon ran.
   const rebaseLimits = (at: Micros) =>
@@ -4534,12 +4547,9 @@ export const makeSites = Effect.fn(function* (deps: {
       const end = Math.max(until, spentAllowances.get(key)?.until ?? 0);
       spentAllowances.set(key, { until: end });
       const at = yield* now;
-      yield* sql`INSERT OR REPLACE INTO sites_cooldowns
+      yield* noted(sql`INSERT OR REPLACE INTO sites_cooldowns
         (site, route, identity, request, downloader, since, until, stamp)
-        VALUES (${site}, ${route}, NULL, NULL, ${engine}, ${at}, ${end}, ${yield* stamped})`.pipe(
-        Effect.orDie,
-        Effect.asVoid,
-      );
+        VALUES (${site}, ${route}, NULL, NULL, ${engine}, ${at}, ${end}, ${yield* stamped})`);
     });
   // The user's own key for a site, given to the downloader that takes it.
   const siteKeyOf = (site: string, engine: string) =>
@@ -4574,9 +4584,9 @@ export const makeSites = Effect.fn(function* (deps: {
       };
     });
   const dropLimit = (l: Limit) =>
-    sql`DELETE FROM sites_cooldowns WHERE site = ${l.site} AND route = ${l.route}
+    noted(sql`DELETE FROM sites_cooldowns WHERE site = ${l.site} AND route = ${l.route}
       AND identity IS ${l.identity ?? null} AND request IS ${l.request ?? null}
-      AND downloader IS NULL`.pipe(Effect.orDie, Effect.asVoid);
+      AND downloader IS NULL`);
 
   // A step's retries at `at`, none once it got an answer or stayed quiet
   // past `expires`.  A step of a later epoch than its task's rows ends
@@ -4625,16 +4635,14 @@ export const makeSites = Effect.fn(function* (deps: {
       return moved;
     });
   const forgetRetries = (step: StepRef) =>
-    sql`DELETE FROM sites_retries
-      WHERE task = ${step.task} AND epoch = ${step.epoch} AND step = ${retryRowOf(step)}`.pipe(
-      Effect.orDie,
-      Effect.asVoid,
-    );
+    noted(sql`DELETE FROM sites_retries
+      WHERE task = ${step.task} AND epoch = ${step.epoch} AND step = ${retryRowOf(step)}`);
   // Writes a step's retries, and drops every step's whose time is up.
   const keepRetries = (step: StepRef, r: Retries, at: Micros) =>
-    Effect.andThen(
-      sql`DELETE FROM sites_retries WHERE expires <= ${at}`,
-      sql`INSERT INTO sites_retries
+    noted(
+      Effect.andThen(
+        sql`DELETE FROM sites_retries WHERE expires <= ${at}`,
+        sql`INSERT INTO sites_retries
         (task, epoch, step, backoffs, reprobes, since, until, stamp, route, expires)
         VALUES (${step.task}, ${step.epoch}, ${retryRowOf(step)}, ${r.backoffs}, ${r.reprobes},
           ${r.backoff?.since ?? null}, ${r.backoff?.until ?? null}, ${r.backoff?.stamp ?? null},
@@ -4642,7 +4650,8 @@ export const makeSites = Effect.fn(function* (deps: {
         ON CONFLICT (task, epoch, step) DO UPDATE SET backoffs = excluded.backoffs,
           reprobes = excluded.reprobes, since = excluded.since, until = excluded.until,
           stamp = excluded.stamp, route = excluded.route, expires = excluded.expires`,
-    ).pipe(Effect.orDie, Effect.asVoid);
+      ),
+    );
   // A step's end that leaves nothing to retry, done, failed or gone,
   // forgets its retries before its owner hears of it.
   const closing =
@@ -4858,9 +4867,7 @@ export const makeSites = Effect.fn(function* (deps: {
         if (before === undefined) accountLast.delete(site);
         else accountLast.set(site, before);
       }
-      yield* sql`DELETE FROM sites_account_starts WHERE site = ${site} AND at = ${at}`.pipe(
-        Effect.orDie,
-      );
+      yield* noted(sql`DELETE FROM sites_account_starts WHERE site = ${site} AND at = ${at}`);
     });
 
   // Whether the site has no working sign-in, for good as far as Sign-ins
@@ -5267,12 +5274,10 @@ export const makeSites = Effect.fn(function* (deps: {
         ...kept,
         wait: { ...kept.wait, held: false, tools: {}, rounds: 0 },
       };
-      yield* sql`DELETE FROM sites_identities WHERE task = ${step.task} AND item = ${key}
-        AND identity = 'anonymous' AND ${kept.refusedSignIn === undefined ? 1 : 0} = 1`.pipe(
-        Effect.orDie,
-      );
-      yield* sql`UPDATE sites_identities SET why = ${JSON.stringify(over)}
-        WHERE task = ${step.task} AND item = ${key}`.pipe(Effect.orDie);
+      yield* noted(sql`DELETE FROM sites_identities WHERE task = ${step.task} AND item = ${key}
+        AND identity = 'anonymous' AND ${kept.refusedSignIn === undefined ? 1 : 0} = 1`);
+      yield* noted(sql`UPDATE sites_identities SET why = ${JSON.stringify(over)}
+        WHERE task = ${step.task} AND item = ${key}`);
     });
   // The hold of step `id` that waits for `waiting`.  `key`: its `triesKey`;
   // `readers`: whose newer version lifts it (`readersOf`).  `lifts`: a
@@ -6422,11 +6427,19 @@ export const makeSites = Effect.fn(function* (deps: {
     const released = opts.released ?? Effect.void;
     const id = stepId(step);
     // Every end the step reports goes through here, from its fiber or
-    // before it starts.
+    // before it starts.  Nothing on the way from here to its owner may die,
+    // so what is written there is `noted`: the fiber's guard (`fibers`' run)
+    // takes the end for told.
     const ended = (e: SiteEnded<A>) =>
       Effect.withFiber((f) => {
         reported.add(f);
         return onEnd(withTried(e, trails.get(id)?.turns ?? []));
+      });
+    // Its end as a defect, `engine`'s or the core's own (`arroxy`).
+    const died = (engine: string, cause: Cause.Cause<unknown>) =>
+      ended({
+        _tag: "failed",
+        failure: { code: "engine_error", params: { engine, output: Cause.pretty(cause) } },
       });
     // The step goes on in its own fiber, which Tasks sees running
     // throughout: `prepare` first, interruptible, then the next attempt
@@ -6630,7 +6643,11 @@ export const makeSites = Effect.fn(function* (deps: {
                 route,
                 origin,
                 at,
-                yield* stamped,
+                // A start whose stamp the database refuses, as on a full
+                // disk, isn't made: its site would be asked for what can't
+                // be kept.  It gives back its slot, and Tasks starts it
+                // again once the database takes a write.
+                yield* Effect.onError(Effect.orDie(written), () => lease.release),
                 id,
                 a.identity === "anonymous" ? tryAt : undefined,
               );
@@ -6716,8 +6733,37 @@ export const makeSites = Effect.fn(function* (deps: {
             last: at,
             gap,
           });
+        // Released however the attempt ends, an interruption included.
+        const cleanup = Effect.suspend(() => {
+          if (refusable.get(id)?.refusedNow === refusedNow) refusable.delete(id);
+          // A stopped attempt's bytes stay what the step has, without a
+          // speed (see `progress`).
+          const p = progress.get(id);
+          if (p !== undefined) {
+            const { rate: _rate, eta: _eta, ...kept } = p;
+            progress.set(id, kept);
+          }
+          // A quiet attempt that ends is quiet no more, whatever comes next.
+          const wasQuiet = quietSteps.delete(id);
+          const s = paced.get(site);
+          // Past the cap unless it moved into its turn (`intoTurn`).
+          const wasWaitedOn = waitedOnPast.delete(id);
+          const wasPast = runningPast.delete(id) || wasWaitedOn;
+          if (s !== undefined && opts.noSlot !== true) {
+            s.running--;
+            if (wasPast) s.past--;
+            if (wasWaitedOn) s.waitedOn--;
+          }
+          return Effect.andThen(
+            Effect.andThen(lease.release, onKey(pacingKey(site))),
+            wasQuiet ? onQuiet(step) : Effect.void,
+          );
+        });
         const accountBefore = accountLast.get(site);
-        if (credential !== undefined && opts.noSlot !== true) yield* accountStarted(site, at);
+        // The account's hour is counted from what is written, so a start that
+        // can't be written isn't made either.
+        if (credential !== undefined && opts.noSlot !== true)
+          yield* Effect.onError(accountStarted(site, at), () => cleanup);
         // The tool spaces its own requests by the site's floor, the
         // account's where it goes out signed in, scaled.
         const floor = Math.max(min, credential === undefined ? 0 : accountOf(site).spacing[0]);
@@ -6775,32 +6821,6 @@ export const makeSites = Effect.fn(function* (deps: {
         );
         const guarded =
           link === undefined ? work : Effect.raceFirst(work, Deferred.await(refusedNow));
-        // Released however the attempt ends, an interruption included.
-        const cleanup = Effect.suspend(() => {
-          if (refusable.get(id)?.refusedNow === refusedNow) refusable.delete(id);
-          // A stopped attempt's bytes stay what the step has, without a
-          // speed (see `progress`).
-          const p = progress.get(id);
-          if (p !== undefined) {
-            const { rate: _rate, eta: _eta, ...kept } = p;
-            progress.set(id, kept);
-          }
-          // A quiet attempt that ends is quiet no more, whatever comes next.
-          const wasQuiet = quietSteps.delete(id);
-          const s = paced.get(site);
-          // Past the cap unless it moved into its turn (`intoTurn`).
-          const wasWaitedOn = waitedOnPast.delete(id);
-          const wasPast = runningPast.delete(id) || wasWaitedOn;
-          if (s !== undefined && opts.noSlot !== true) {
-            s.running--;
-            if (wasPast) s.past--;
-            if (wasWaitedOn) s.waitedOn--;
-          }
-          return Effect.andThen(
-            Effect.andThen(lease.release, onKey(pacingKey(site))),
-            wasQuiet ? onQuiet(step) : Effect.void,
-          );
-        });
         // Run masked, so `cleanup` is in place before anything can stop
         // the attempt; the attempt and its end are interruptible as ever.
         const runIn = (restore: Restore) =>
@@ -6978,16 +6998,7 @@ export const makeSites = Effect.fn(function* (deps: {
                     )[0];
                     return Effect.andThen(
                       settle(id, "stopped"),
-                      ended({
-                        _tag: "failed",
-                        failure: {
-                          code: "engine_error",
-                          params:
-                            core === undefined
-                              ? { engine: runner.engine, output: Cause.pretty(cause) }
-                              : { engine: "arroxy", output: Cause.pretty(core.cause) },
-                        },
-                      }),
+                      core === undefined ? died(runner.engine, cause) : died("arroxy", core.cause),
                     );
                   }),
                 ),
@@ -7006,7 +7017,18 @@ export const makeSites = Effect.fn(function* (deps: {
           fibers,
           id,
           Effect.ensuring(
-            Effect.uninterruptibleMask(runIn),
+            // What dies before the step's end is reported is the core's own
+            // fault: its owner hears that it failed, since a step whose end
+            // no one hears of would stand still for good.
+            Effect.uninterruptibleMask(runIn).pipe(
+              Effect.catchCause((cause) =>
+                Effect.withFiber((f) =>
+                  Cause.hasInterruptsOnly(cause) || reported.has(f)
+                    ? Effect.failCause(cause)
+                    : Effect.andThen(settle(id, "stopped"), died("arroxy", cause)),
+                ),
+              ),
+            ),
             Effect.andThen(
               Effect.sync(() => sentBack.delete(id)),
               released,
@@ -7366,16 +7388,18 @@ export const makeSites = Effect.fn(function* (deps: {
   }
   // The thumbnail links a probe or a listing's rows showed, by their items.
   const noteThumbnails = (pictured: ReadonlyArray<readonly [ItemKey, string]>) =>
-    Effect.gen(function* () {
-      if (pictured.length === 0) return;
-      const at = yield* now;
-      for (const [item, url] of pictured)
-        yield* sql`INSERT INTO sites_thumbnail_links (site, id, url, at)
+    noted(
+      Effect.gen(function* () {
+        if (pictured.length === 0) return;
+        const at = yield* now;
+        for (const [item, url] of pictured)
+          yield* sql`INSERT INTO sites_thumbnail_links (site, id, url, at)
           VALUES (${item.site}, ${item.id}, ${url}, ${at})
           ON CONFLICT (site, id) DO UPDATE SET url = excluded.url, at = excluded.at`;
-      yield* sql`DELETE FROM sites_thumbnail_links WHERE at < (
+        yield* sql`DELETE FROM sites_thumbnail_links WHERE at < (
         SELECT at FROM sites_thumbnail_links ORDER BY at DESC LIMIT 1 OFFSET ${THUMBNAIL_ROWS})`;
-    }).pipe(Effect.orDie);
+      }),
+    );
   // The links old Arroxy kept of its downloads' pictures, each as old as its
   // download: any link learned here is newer and stays, and past the cap
   // these go first.  Older releases kept plain http links, which are

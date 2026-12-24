@@ -45,6 +45,7 @@ import {
   Clock,
   Deferred,
   Effect,
+  Exit,
   Fiber,
   Layer,
   Logger,
@@ -57,6 +58,7 @@ import {
 import { TestClock } from "effect/testing";
 import { openDatabase } from "../src/db.ts";
 import { type Host, type HostSettings, makeHost } from "../src/host.ts";
+import { makeStampClock } from "../src/clock.ts";
 import { linkHostMissing, type NameAnswer } from "../src/hostNames.ts";
 import { decodeStrict } from "@arroxy/contract/decode";
 import { Hold as ContractHold } from "@arroxy/contract/outcomes";
@@ -250,11 +252,8 @@ const dataFolder = Effect.gen(function* () {
   );
   const db = yield* openDatabase(dir, 1, () => Effect.void);
   if (db._tag !== "open") return yield* Effect.die(db.failure);
-  // The core's stamp clock, as Tasks keeps it: the later of the wall clock
-  // and just after the last stamp.  A Try now's `tryAt` is one.
-  let last = -Infinity;
-  const stamp = Effect.map(now, (wall) => (last = Math.max(last + 1, wall)));
-  return { dir, sql: db.sql, stamp };
+  // The core's own stamp clock, which writes: a Try now's `tryAt` is one.
+  return { dir, sql: db.sql, stamp: makeStampClock(db.sql) };
 });
 
 // `engines`: the downloaders Sites gets in place of the fake; `budget`,
@@ -1291,6 +1290,101 @@ it.effect(
       yield* h.finish(yield* h.call, { error: failing({ _tag: "backoff" }) });
       expect(yield* kept).toEqual(["e", "f"]);
     }),
+);
+
+// Bug: each look-up that started with the disk of Arroxy's database full
+// kept its slot, and after two no link was looked up until a restart.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["look-ups", false, "PRAGMA query_only = 1", "PRAGMA query_only = 0"],
+  // With room left for their stamps alone.
+  [
+    "signed-in look-ups",
+    true,
+    `CREATE TEMP TRIGGER full BEFORE INSERT ON sites_account_starts
+      BEGIN SELECT RAISE(ABORT, 'disk full'); END`,
+    "DROP TRIGGER full",
+  ],
+] as const)(
+  "%s that started while Arroxy's own disk was full leave their slots to later ones",
+  ([, signedIn, fill, empty]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      if (signedIn) yield* signedInAt(h, "example.org");
+      const link = (task: string) => `https://example.org/${task}`;
+      yield* h.sql.unsafe(fill);
+      for (const task of ["a", "b", "c"]) {
+        const r = yield* Effect.exit(h.probe(task, link(task)));
+        if (Exit.isSuccess(r) && r.value._tag === "started")
+          yield* h.finish(yield* h.call, { ok: probed(link(task)) });
+        yield* TestClock.adjust("10 minutes");
+      }
+      yield* h.sql.unsafe(empty);
+      expect(yield* h.probe("d", link("d"))).toEqual({ _tag: "started" });
+    }),
+);
+
+// Bug: with the disk that holds Arroxy's database full, a fetch that ended
+// in an error, or well after a retry, was never told of, and its download
+// stood still until a restart.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["a fetch that meets an error waits for its next try", "fetch", "error", "hold"],
+  ["a fetch that ends well after a retry is done", "fetch", "ok", "done"],
+  ["a look-up that ends well after a retry is done", "probe", "ok", "done"],
+  ["a fetch its site tells to come back later waits as long", "fetch", "later", "hold"],
+] as const)("while Arroxy's own disk is full, %s", ([, kind, how, told]) =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const link = "http://fixture.test/item/a";
+    const read = yield* Effect.andThen(
+      h.probe("p", link),
+      Effect.flatMap(h.call, (c) => h.finish(c, { ok: probed(link) })),
+    );
+    const data = (read.e as { value: Probed }).value.fetchData;
+    // A look-up's picture is written as it ends too.
+    const p = probed(link);
+    if (p._tag !== "probed") throw new Error("not an item's probe");
+    const thumbnails = [{ url: "http://fixture.test/a.jpg" }];
+    const seen = { ...p, probed: { ...p.probed, offer: { ...p.probed.offer, thumbnails } } };
+    const start =
+      kind === "fetch" ? h.fetch("a", "fixture", data) : h.probe("a", "http://fixture.test/item/b");
+    const error = failing(
+      how === "later" ? { _tag: "cooldown", on: "site", after: 600_000 } : { _tag: "backoff" },
+    );
+    if (how === "ok") {
+      yield* start;
+      yield* h.finish(yield* h.call, { error });
+      yield* TestClock.adjust("5 seconds");
+    }
+    yield* start;
+    const c = yield* h.call;
+    yield* h.sql`PRAGMA query_only = 1`;
+    const { e } = yield* h.finish(
+      c,
+      how !== "ok" ? { error } : { ok: kind === "fetch" ? [] : seen },
+    );
+    expect(e._tag).toBe(told);
+    if (how !== "later") return;
+    expect(e).toMatchObject({ hold: { code: "cooldown", until: 600 * S } });
+    // The site's other steps wait on it too.
+    expect(yield* h.fetch("b", "fixture", data)).toMatchObject({ _tag: "hold" });
+  }),
+);
+
+// What dies while a step's error is worked out is the core's fault, which
+// its download then says, never a step no one hears of.
+it.effect("a step whose error the core dies working out fails as the core's", () =>
+  Effect.gen(function* () {
+    const h = yield* setupWith(undefined, undefined, undefined, {
+      linkHostMissing: () => Effect.die(new Error("the core's bug")),
+    });
+    yield* h.probe("a", "https://example.org/a");
+    const error = failing({ _tag: "backoff", unresolved: { host: "example.org" } });
+    expect(yield* h.finish(yield* h.call, { error })).toMatchObject({
+      e: { _tag: "failed", failure: { code: "engine_error", params: { engine: "arroxy" } } },
+    });
+  }),
 );
 
 // A fetch whose data the site calls stale asks for one fresh probe; a
@@ -3371,6 +3465,21 @@ it.effect(
       expect(yield* h.offered("a")).toMatchObject({ _tag: "hold", hold: unreadWait });
       h.setUp["yt-dlp"] = "3";
       expect(yield* h.tries("a", { ok: probed(h.at("a")) })).toMatchObject({ e: { _tag: "done" } });
+    }),
+);
+
+it.effect(
+  "while Arroxy's own disk is full, a page read at last by a newer downloader is told as read",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      yield* h.tries("a", h.unread);
+      h.setUp["yt-dlp"] = "2";
+      expect(yield* h.offered("a")).toEqual({ _tag: "started" });
+      yield* Deferred.fail((yield* h.gdl).end, cannotRead);
+      const y = yield* h.ytd;
+      yield* h.sql`PRAGMA query_only = 1`;
+      expect(yield* h.finish(y, { ok: probed(h.at("a")) })).toMatchObject({ e: { _tag: "done" } });
     }),
 );
 

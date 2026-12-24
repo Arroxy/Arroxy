@@ -1,0 +1,1 @@
+Once a full disk with Arroxy's own data has room again, links are looked up and downloads go on by themselves. Before, it could take a restart.
