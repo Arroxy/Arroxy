@@ -582,8 +582,11 @@ export function useTaskList({
       anchor: { getBoundingClientRect: () => new DOMRect(at.x, at.y, 0, 0) },
       align: "start" as const,
       sideOffset: 0,
-      // Another menu that has opened since keeps the focus.
-      finalFocus: () => menu?.at === at && (rowOf(grid.current, at.row) ?? true),
+      // Another menu that has opened since keeps the focus, and so does a question an item asks.
+      finalFocus: () =>
+        menu?.at === at &&
+        !document.activeElement?.closest("[role=dialog]") &&
+        (rowOf(grid.current, at.row) ?? true),
     };
   return {
     selected,
