@@ -42,6 +42,8 @@ export const isOffline = (e: unknown): e is Offline => e instanceof Offline;
 export const isFull = (e: unknown): boolean => codeOf(e) === "ENOSPC";
 /** Whether the OS refused a call its file, as in a folder closed to this user or on a read-only drive. */
 export const refusedByOs = (e: unknown) => ["EPERM", "EACCES", "EROFS"].includes(codeOf(e));
+/** Whether `dir` is a drive's own root, such as `F:\` or `\\server\share`. */
+export const isRoot = (dir: string) => path.resolve(dir) === path.parse(path.resolve(dir)).root;
 // A call that answers `whenOffline` on a volume that doesn't answer; any
 // other failure is a defect.
 export const orOffline = <A, B>(
@@ -601,6 +603,11 @@ export const makeFiles = (
           return { first: first === undefined || platform !== "win32" ? first : plainPath(first) };
         } catch (e) {
           if (tooLong(codeOf(e))) return "too_long" as const;
+          // Windows refuses to make a drive's own root, where it answers of
+          // any other folder that it is there.
+          if (platform === "win32" && refusedByOs(e) && isRoot(dir))
+            if ((await fs.promises.stat(dir).catch(() => undefined))?.isDirectory() === true)
+              return { first: undefined };
           throw e;
         }
       }),

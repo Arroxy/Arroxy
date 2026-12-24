@@ -1,13 +1,15 @@
-// Host's known folders and mount table as Windows names them, read
-// through Windows' own tools.  It starts real processes (reg.exe,
-// PowerShell), on Windows only, under a registry key of its own that it
-// removes.
+// Host on Windows only: the known folders and the mount table as Windows
+// names them, read through its own tools, and a drive's own root as a
+// folder to save to.  It starts real processes (reg.exe, PowerShell), under a
+// registry key of its own that it removes, and writes nothing to the root.
 
 import { execFileSync } from "node:child_process";
+import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
-import { homesOf, readRegistryText, wholeMounts } from "../src/host.ts";
+import { fileOps } from "../src/files.ts";
+import { homesOf, makeHost, readRegistryText, wholeMounts } from "../src/host.ts";
 
 const reg = path.win32.join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", "reg.exe");
 
@@ -60,5 +62,25 @@ describe.runIf(process.platform === "win32")("Windows mount table", () => {
         source: expect.stringMatching(/^\\\\\?\\Volume\{[0-9a-f-]+\}\\$/i),
       });
     }),
+  );
+});
+
+// Bug: every download into a folder picked as `F:\` failed.
+describe.runIf(process.platform === "win32")("A drive's own root", () => {
+  it.effect("is a folder to save to, unless it takes no files, as on a write-protected drive", () =>
+    Effect.gen(function* () {
+      const { createNew } = fileOps;
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => void Object.assign(fileOps, { createNew })),
+      );
+      const { root } = path.parse(os.tmpdir());
+      const state = makeHost(() => Effect.void).ensureFolder(root, 0);
+      fileOps.createNew = async () => {};
+      expect(yield* state).toMatchObject({ _tag: "ready" });
+      fileOps.createNew = async () => {
+        throw Object.assign(new Error("write-protected"), { code: "EROFS" });
+      };
+      expect(yield* state).toMatchObject({ _tag: "failed", path: root });
+    }).pipe(Effect.scoped),
   );
 });

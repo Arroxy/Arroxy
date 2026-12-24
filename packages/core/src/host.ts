@@ -109,6 +109,7 @@ import {
   shippedNotes,
   unreadNotes,
 } from "./release-notes.ts";
+import { randomId } from "./ids.ts";
 import { releaseNotesPage, type UpdateCheck } from "./update.ts";
 import {
   type Files,
@@ -118,6 +119,7 @@ import {
   type Answered,
   type Guard,
   isOffline,
+  isRoot,
   makeFiles,
   Offline,
   onceLetGo,
@@ -1905,6 +1907,15 @@ export const makeHost = (
       } satisfies FolderState;
     });
 
+  // Fails as the OS refuses a file in `root`.  Windows tells it no other way:
+  // a write-protected drive reads as writable, and a drive's root may take
+  // folders, so a download's work folder too, but not its finished file, as
+  // `C:\` does for a user who is no administrator.
+  const takesFile = (root: string) => {
+    const file = path.join(root, `.arroxy-${randomId("f")}`);
+    return Effect.ensuring(files.createNew(file), Effect.ignore(files.remove(file)));
+  };
+
   // The volume a path is on now, with what Host learned about it.
   // `within`: the path from the volume's mount point, which holds
   // wherever the volume is mounted next: as given when it is under that
@@ -2444,7 +2455,8 @@ export const makeHost = (
         return path.join(to, path.relative(point, isUnder(abs, point, platform) ? abs : real));
       }),
 
-    // `folderState`, making the folder when it is ready.  Only Library's
+    // `folderState`, making the folder when it is ready, and failing for a
+    // drive's root on Windows that takes no files (`takesFile`).  Only Library's
     // `begin` calls it, with the folder where it is now (`follow`).
     ensureFolder: (folder: string, at: Micros, need = 0): Effect.Effect<FolderState> =>
       Effect.gen(function* () {
@@ -2453,7 +2465,9 @@ export const makeHost = (
         // Made (checked, so a volume that went meanwhile reads offline),
         // too long, or the code the OS refused it with.
         const made = yield* quietly(
-          files.mkdir(folder).pipe(
+          Effect.tap(files.mkdir(folder), () =>
+            platform === "win32" && isRoot(folder) ? takesFile(folder) : Effect.void,
+          ).pipe(
             Effect.catchIf(
               (e) => !isOffline(e),
               (e) => Effect.succeed((e as NodeJS.ErrnoException).code ?? "EIO"),
