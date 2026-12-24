@@ -56,7 +56,7 @@ import {
 } from "./library.ts";
 import { type Change, itemOfKey } from "./hub.ts";
 import type { DecisionRow, Lists } from "./lists.ts";
-import type { Layers } from "./planner.ts";
+import { joinLayers, type Layers } from "./planner.ts";
 import { type Micros, rfc3339 } from "./time.ts";
 
 type Obj = { readonly [k: string]: unknown };
@@ -409,7 +409,7 @@ export const makeEntries = (deps: EntriesDeps) => {
       if (!removed && d.decision !== "turned_away")
         return { row: d, ...v, notices: [], actions: [] };
       const { layers, pin, profile } = yield* deps.entryLayers(d);
-      const choices = Object.assign({}, layers.add, ...(layers.list ?? []).map((l) => l.values));
+      const choices = joinLayers(layers.add, ...(layers.list ?? []).map((l) => l.values));
       const again = [
         {
           code: "add_item_again",

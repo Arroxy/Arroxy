@@ -244,6 +244,7 @@ import {
   decides,
   gives,
   isNone,
+  joinLayers,
   turnedOff,
   same,
   convertCodecOf,
@@ -11697,10 +11698,10 @@ export const makeTasks = (
         },
       ]),
     );
-  // A one-off add of the list task's list under its add's layer and its
-  // own (`own`), with `over` set on top, skipping what is had: made while
-  // the list task may still run, so it is added again whatever Downloads
-  // holds.  A library
+  // A one-off add of the list task's list under the profile it reads, its
+  // add's layer and its own (`own`), with `over` set on top, skipping what is
+  // had: made while the list task may still run, so it is added again
+  // whatever Downloads holds.  A library
   // type no user layer set (`type`, the task's resolved one) goes in its
   // layer too: the list's own link may be picked as another type, as a
   // YouTube Music channel's is General.
@@ -11714,16 +11715,16 @@ export const makeTasks = (
     const picked =
       type.source !== "set" && type.pending !== true ? { libraryType: type.value } : {};
     const choices: Record<string, unknown> = {
-      ...picked,
-      ...own.add.values,
-      ...own.task.values,
+      ...joinLayers(picked, own.add.values, own.task.values),
       ...over,
     };
+    // What made the add a look-up isn't a choice of the new one.
+    if (markedLookUp(a) && choices["*"] === "ask") delete choices["*"];
     if (choices["duplicates"] !== "skip_ever_had") choices["duplicates"] = "skip_present";
     return {
       _tag: "add",
       inputs: [{ _tag: "link", url: listOffer(t)?.link ?? inputUrl(t) }],
-      profile: a.profile,
+      profile: profileOf(t, a),
       choices,
       again: true,
     };

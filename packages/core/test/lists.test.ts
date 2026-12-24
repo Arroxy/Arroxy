@@ -922,10 +922,11 @@ it.effect(
 // Under Music, a DJ's channel has no Releases tab; it never falls back
 // to its Videos tab by itself, and its notice offers them, added once.
 it.effect(
-  "under Music, a channel whose Automatic tab filter turns every tab away offers Add the channel's videos: a one-off add of the channel under its add's and its own choices, still under Music, with the tab filter on Videos",
+  "under Music, a channel whose Automatic tab filter turns every tab away offers Add the channel's videos: a one-off add of the channel under its own profile and its add's and its own choices, one an answer left as it stood included, still under Music, with the tab filter on Videos",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
+      yield* h.profile("small", {});
       // Two inputs, so an edit of the channel's task lands on its own layer.
       const added = yield* h.tasks().add(
         {
@@ -933,13 +934,16 @@ it.effect(
             { _tag: "link", url: linkOf("CH") },
             { _tag: "link", url: linkOf("v9") },
           ],
-          choices: { libraryType: "music" },
+          choices: { libraryType: "music", "quality.frameRate": 30 },
         } as never,
         h.session,
       );
       if (added._tag !== "created") throw new Error("not created");
       const id = added.tasks[0]!.id;
-      yield* h.write(id, { choices: { "quality.height": 720 } });
+      yield* h.write(id, {
+        profile: "small",
+        choices: { "quality.height": 720, "quality.frameRate": "accepted" },
+      });
       const ch = header("CH", { kind: "channel" });
       const c = yield* h.probeOf(id);
       yield* walk(c, "CH", ch, [
@@ -961,10 +965,11 @@ it.effect(
             {
               _tag: "add",
               inputs: [{ _tag: "link", url: linkOf("CH") }],
-              profile: "plain",
+              profile: "small",
               again: true,
               choices: {
                 libraryType: "music",
+                "quality.frameRate": 30,
                 "quality.height": 720,
                 "filter.tab": ["videos"],
                 duplicates: "skip_present",
@@ -1920,37 +1925,39 @@ it.effect("a binding kind that leaves none of a list's own parts gives its task 
 
 // An entry reads its list's profile, so its Add it again carries that
 // profile, not the add's, where its list task has one of its own.
-it.effect("a turned-away entry's Add it again carries the profile its list task reads", () =>
-  Effect.gen(function* () {
-    const h = yield* setup;
-    yield* h.profile("small", { "quality.height": 480 });
-    // Two inputs, so the list's task has a layer of its own.
-    const added = yield* h.tasks().add(
-      {
-        inputs: [linkOf("PL"), linkOf("other")].map((url) => ({ _tag: "link", url })),
-        choices: { "filter.title": { excludes: ["trailer"] } },
-      },
-      h.session,
-    );
-    if (added._tag !== "created") return expect.fail(added._tag);
-    const { key } = added;
-    const id = added.tasks[0]!.id;
-    yield* h.write(id, { profile: "small" });
-    const c = yield* h.probeOf(id);
-    yield* walk(c, "PL", header("PL"), [[{ ...items(1, 1)[0]!, title: "a trailer" }]]);
-    const [e] = yield* h.library.entriesOf({ site: SITE, id: "PL" });
-    const shown = (yield* h.tasks().entryOf(key, e!.id))!;
-    expect(shown.actions.map((a) => [a.code, (a.call as Obj)["profile"]])).toEqual([
-      ["add_item_again", "small"],
-    ]);
-    // Once its list's task is removed there is nothing to read it from: the
-    // decision kept it.
-    yield* h.write(id, { remove: true });
-    const gone = (yield* h.tasks().entryOf(key, e!.id))!;
-    expect(gone.actions.map((a) => [a.code, (a.call as Obj)["profile"]])).toEqual([
-      ["add_item_again", "small"],
-    ]);
-  }),
+it.effect(
+  "a turned-away entry's Add it again carries the profile its list task reads, and the paste's choices an answer left as they stood",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.profile("small", { "quality.height": 480 });
+      // Two inputs, so the list's task has a layer of its own.
+      const added = yield* h.tasks().add(
+        {
+          inputs: [linkOf("PL"), linkOf("other")].map((url) => ({ _tag: "link", url })),
+          choices: { "filter.title": { excludes: ["trailer"] }, "quality.height": 720 },
+        },
+        h.session,
+      );
+      if (added._tag !== "created") return expect.fail(added._tag);
+      const { key } = added;
+      const id = added.tasks[0]!.id;
+      yield* h.write(id, { profile: "small", choices: { "quality.height": "accepted" } });
+      const c = yield* h.probeOf(id);
+      yield* walk(c, "PL", header("PL"), [[{ ...items(1, 1)[0]!, title: "a trailer" }]]);
+      const [e] = yield* h.library.entriesOf({ site: SITE, id: "PL" });
+      const shown = (yield* h.tasks().entryOf(key, e!.id))!;
+      expect(shown.actions.map((a) => [a.code, a.call])).toMatchObject([
+        ["add_item_again", { profile: "small", choices: { "quality.height": 720 } }],
+      ]);
+      // Once its list's task is removed there is nothing to read it from: the
+      // decision kept it.
+      yield* h.write(id, { remove: true });
+      const gone = (yield* h.tasks().entryOf(key, e!.id))!;
+      expect(gone.actions.map((a) => [a.code, (a.call as Obj)["profile"]])).toEqual([
+        ["add_item_again", "small"],
+      ]);
+    }),
 );
 
 // ---- Entries, items and completeness as `get` and `find` serve them

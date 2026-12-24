@@ -496,6 +496,21 @@ export const pickType = (offer: Offer | undefined, known: Some<Known, "siteType"
 
 const sets = (v: unknown) => v !== undefined && v !== "ask" && v !== "inherit" && v !== "accepted";
 /**
+ * Own layers put together as one, for a new add to carry: each choice as the
+ * last layer that sets it has it.  `accepted`, an answer that left a choice
+ * as it stood, covers no value under it, only an `ask`.
+ */
+export const joinLayers = (...layers: ReadonlyArray<Obj | undefined>): Obj => {
+  const out: Record<string, unknown> = {};
+  const set: Record<string, unknown> = {};
+  for (const layer of layers)
+    for (const [key, v] of Object.entries(layer ?? {})) {
+      if (sets(v)) set[key] = v;
+      out[key] = v === "accepted" ? (set[key] ?? v) : v;
+    }
+  return out;
+};
+/**
  * Whether a layer's value for `key` is `none`, the choice off: only on a
  * choice that takes it (contract `takesNone`), so a template or a word
  * that reads "none" on any other stays a value.
