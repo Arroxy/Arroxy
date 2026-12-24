@@ -6515,14 +6515,36 @@ export const makeTasks = (
   // the new plan picks their format: within one epoch a complete file serves
   // its parts whatever a reprobe offers, but a restart makes what its plan
   // picks.  With none left, nothing the files fixed stays fixed.
-  const settleCarried = (t: TaskRow, plan: Plan) =>
+  const settleCarried = (t: TaskRow, plan: Plan, offer: Offer) =>
     Effect.gen(function* () {
       const carried = yield* sql<{ path: string; format: string | null }>`
         SELECT path, format FROM tasks_files WHERE task = ${t.id} AND epoch < ${t.epoch}`;
       if (carried.length === 0) return;
-      const picked = new Set((plan.picks ?? []).map((p) => p.format));
+      const picks = plan.picks ?? [];
+      const picked = new Set(picks.map((p) => p.format));
       const wf = yield* workFolderOf(t.id);
       const at = wf === undefined ? undefined : yield* workAt(wf);
+      // A link straight to one file has one format, which another downloader
+      // may have named otherwise, as an older core's did: a file of the size
+      // its site says is that one.
+      const [pick, ...others] = picks;
+      const [only, ...more] = carried;
+      if (
+        offer.file !== undefined &&
+        pick !== undefined &&
+        others.length + more.length === 0 &&
+        only!.format !== null &&
+        only!.format !== pick.format &&
+        at?._tag === "mounted"
+      ) {
+        const size = fileSize(offer);
+        const is = yield* orOffline(files.stat(path.join(at.path, only!.path)), undefined);
+        if (is !== undefined && (size === undefined || is.size === size)) {
+          yield* sql`UPDATE tasks_files SET epoch = ${t.epoch}, format = ${pick.format},
+            parts = ${JSON.stringify(pick.parts)} WHERE task = ${t.id} AND path = ${only!.path}`;
+          return;
+        }
+      }
       for (const c of carried)
         if (c.format !== null && picked.has(c.format))
           yield* sql`UPDATE tasks_files SET epoch = ${t.epoch} WHERE task = ${t.id} AND path = ${c.path}`;
@@ -6802,7 +6824,7 @@ export const makeTasks = (
             // A walk this epoch started from carried lists found an item:
             // its add names no list now.
             if (isListTask(t)) yield* hub.publish({ type: "add", key: t.add_key });
-            if (t.rework === null) yield* settleCarried(t, plan);
+            if (t.rework === null) yield* settleCarried(t, plan, offer);
           }
           yield* hub.publish({ type: "task", key: t.id });
           return yield* probedTop(t.id);
@@ -11979,6 +12001,14 @@ export const makeTasks = (
           .length === 0
       )
         return false;
+      if (goesOnFrom === 1) {
+        // No probe of this epoch settles them: one already whole is only delivered.
+        const u = yield* taskRow(id);
+        const a = u === undefined ? undefined : yield* addRow(u.add_key);
+        const offer = parse<Offer>(u?.offer ?? null);
+        if (u !== undefined && a !== undefined && offer !== undefined)
+          yield* settleCarried(u, yield* planOf(u, a, offer), offer);
+      }
       yield* lists.restarted(id, t.epoch, t.epoch + 1);
       // What makes an ended task go again writes go (the contract's `retry`).
       if (t.ended !== null)

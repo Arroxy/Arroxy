@@ -6559,6 +6559,53 @@ it.effect("leaves no pass output behind a Retry that carries nothing", () =>
   }),
 );
 
+// Bug: a Retry of a file that came whole asked its site again, and began it
+// again where that couldn't continue it; one 1.1.0's gallery-dl had fetched,
+// as its format 1, was deleted.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["", "0", 10],
+  [" an older version fetched under another format", "1", undefined],
+] as const)("Retry of a whole file%s only delivers it", ([, format, size]) =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const { id } = yield* h.add();
+    const file = fileOfName("os.zip")!;
+    const part = partOfFile(file, 10);
+    const offer: SiteOffer = {
+      link: "https://fake.test/one",
+      file,
+      catalog: { title: "os.zip" },
+      parts: [part],
+      formats: [{ id: "0", carries: [part.id], container: "zip", size: 10 }],
+      outputs: ["media"],
+    };
+    const old: SiteOffer = {
+      link: "https://fake.test/one",
+      catalog: { title: "os" },
+      parts: [{ id: "image:1", kind: "image" }],
+      formats: [{ id: format, carries: ["image:1"], container: "zip" }],
+      outputs: ["media"],
+    };
+    yield* h.probe(size === undefined ? old : offer);
+    h.gates.failDelivery = true;
+    const c = yield* Queue.take(h.fetches);
+    fs.writeFileSync(`${c.work}/f.zip`, "0123456789");
+    yield* c.end({
+      _tag: "done",
+      value: [{ format, parts: c.picks[0]!.parts, path: `${c.work}/f.zip` }],
+    });
+    yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+    yield* h.write(id, { retry: true });
+    if (size === undefined) yield* h.probe(offer);
+    const done = yield* Effect.raceFirst(
+      h.until(id, (r) => r["state"]["_tag"] === "done"),
+      Effect.as(Effect.raceFirst(Queue.take(h.looks), Queue.take(h.fetches)), undefined),
+    );
+    expect(done?.["outputs"][0]["files"][0]).toMatch(/os[^/]*\.zip$/);
+  }),
+);
+
 // Bug: Retry kept the file that had come short, so it failed the same way
 // every time and only a new download got past it.
 it.effect("Retry after a file came out short fetches its files again", () =>
