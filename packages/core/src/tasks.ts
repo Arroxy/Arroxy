@@ -4640,9 +4640,10 @@ export const makeTasks = (
         out.push(w.main.step);
     }
     // An extra's step runs once the main output's folder is fixed (its
-    // work folder made at `begin`), or in a rework; a list's, once its walk
-    // is complete, the folder it keeps placed by its first own step.
-    const begun = w.list ? w.mainDone : t.wf !== null || w.rework !== undefined;
+    // work folder made at `begin`, or the video found already had), or in a
+    // rework; a list's, once its walk is complete, the folder it keeps placed
+    // by its first own step.
+    const begun = w.list ? w.mainDone : t.wf !== null || w.mediaDelivered || w.rework !== undefined;
     if (begun) for (const e of w.extras) if (extraWanted(w, e)) out.push(e.step.step);
     const passReady =
       w.needsPass &&
@@ -7642,12 +7643,53 @@ export const makeTasks = (
       return { _tag: "wait" } as const;
     });
 
+  // The work folder for the extras of a video the task found already had, when
+  // it has none: every extra was there or given up when the video was found,
+  // and an answer or an edit turned one on since.  An extra the result has by
+  // now is delivered; the rest are made beside its file while that is
+  // present, else each is a notice of an extra not made.
+  const extrasOfHad = (t: TaskFacts, w: Work, step: StepRef) =>
+    Effect.gen(function* () {
+      const result = w.mediaResult;
+      if (result === undefined) return { _tag: "ended" } as const;
+      const open = w.outputs.filter(
+        (x) => x.o.output !== "media" && x.state !== "delivered" && x.state !== "not_made",
+      );
+      const has = new Set((yield* library.outputsOf(result)).map((o) => outKey(o.output, o.part)));
+      const there = open.filter((x) => has.has(outKey(x.o.output, x.o.part)));
+      if (there.length > 0) {
+        const at = yield* now;
+        for (const x of there)
+          yield* sql`
+            INSERT OR REPLACE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
+            VALUES (${t.id}, ${t.epoch}, ${x.o.output}, ${x.o.part ?? ""}, 0, 'delivered', ${result}, ${at})`;
+        // This step may make another extra too: withdrawn, it is readied
+        // again below and comes back here for that one.
+        yield* dispatcher().withdraw(step);
+      } else {
+        const main = yield* library.mainFile(result);
+        let reason: Obj = { code: "had" };
+        if (main?.state === "present") {
+          const dir = path.dirname(main.path);
+          const v = yield* env.folderState(dir, yield* now);
+          if (v._tag === "hold") return { _tag: "hold", hold: v.hold } as const;
+          if (v._tag !== "failed")
+            return yield* newWorkFolder(t.id, dir, dir, w.plan.libraryType.value);
+          reason = { code: v.code, params: { path: dir } };
+        }
+        yield* sql.withTransaction(notMadeOutputs(t, w, open, reason));
+      }
+      yield* hub.publish({ type: "task", key: t.id });
+      yield* advanceU(t.id);
+      return { _tag: "ended" } as const;
+    });
+
   // The work folder a step writes in: `begin`'s for a step that makes the
-  // main output, the one it made for an extra's step, a rework's beside its
-  // file, and a list's in its folder choice, once the folder it keeps for
-  // its own files is placed; or the hold that keeps the step from it, or its
-  // end.  It looks at the drive, so it runs in a look (`lookAt`), never in
-  // the Dispatcher's offer.
+  // main output, the one it made for an extra's step (or `extrasOfHad`'s), a
+  // rework's beside its file, and a list's in its folder choice, once the
+  // folder it keeps for its own files is placed; or the hold that keeps the
+  // step from it, or its end.  It looks at the drive, so it runs in a look
+  // (`lookAt`), never in the Dispatcher's offer.
   const workFolderFor = (t: TaskFacts, w: Work, step: StepRef, isMain: boolean) =>
     Effect.gen(function* () {
       if (w.list) return yield* listGate(t, w);
@@ -7684,8 +7726,9 @@ export const makeTasks = (
         return yield* gate(t, w, need, step.kind === "deliver");
       }
       const wf = yield* workFolderOf(t.id);
-      if (wf === undefined) return { _tag: "ended" } as const;
-      return yield* workFolderGate(wf);
+      if (wf !== undefined) return yield* workFolderGate(wf);
+      if (!w.mediaDelivered) return { _tag: "ended" } as const;
+      return yield* extrasOfHad(t, w, step);
     });
 
   // ---- What the Dispatcher offers: passed to the module that runs it.

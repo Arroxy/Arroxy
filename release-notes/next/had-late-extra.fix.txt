@@ -1,0 +1,1 @@
+Turning on an extra, such as the thumbnail, when Arroxy asks about a video you already have no longer leaves the download waiting for ever. The extra is saved beside the video, or Arroxy says why it can't be.

@@ -15182,6 +15182,57 @@ it.effect(
   },
 );
 
+// Bug: with every extra there when the video was found, no work folder was made,
+// so an extra its open question turned on later waited for ever.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["beside its file", "is made there", {}],
+  ["with another extra it has already", "is made there", { "extras.description": true }],
+  ["whose drive is away", "is a notice of an extra not made", undefined],
+] as const)(
+  "an extra that an answer turns on for a video already had, %s, %s, and the task ends done",
+  ([, , has]) =>
+    Effect.gen(function* () {
+      const away = has === undefined;
+      const h = yield* setup;
+      const { id: one } = yield* h.add({
+        choices: { folder: h.drive.point, "embed.cover": false, ...has },
+      });
+      yield* h.probe(rich(), "fixture");
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(one, (r) => r["state"]["_tag"] === "done");
+      if (away) h.drive.unplug();
+      const { id } = yield* h.add({
+        again: undefined,
+        choices: {
+          "extras.thumbnail": "ask",
+          "extras.description": "ask",
+          "embed.cover": false,
+        },
+      });
+      yield* h.probe(rich(), "fixture");
+      const asked = yield* h.until(
+        id,
+        (r) => r["state"]["question"] !== undefined && r["outputs"][0]?.["state"] === "delivered",
+      );
+      yield* send(
+        h,
+        answerWith(asked["state"]["question"], {
+          "extras.thumbnail": true,
+          "extras.description": has !== undefined && "extras.description" in has,
+        }),
+      );
+      if (!away) yield* h.fetched(yield* Queue.take(h.fetches));
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      expect(done["outputs"].find((o: Rec) => o["output"] === "thumbnail")).toMatchObject(
+        away
+          ? { state: "not_made", files: [] }
+          : { state: "delivered", files: [expect.stringMatching(/drive[\\/]One \[one\].*\.jpg$/)] },
+      );
+      expect(noticeCodes(done).filter((c) => c === "extra_not_made")).toHaveLength(away ? 1 : 0);
+    }),
+);
+
 // The remade file is in place, so its pass must never run on it again.
 it.effect(
   "a SponsorBlock cut whose end couldn't be written ends done once it can, the file cut once",
