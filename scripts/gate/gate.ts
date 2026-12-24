@@ -279,6 +279,11 @@
 //                         needs for hours.  Once it ends, fetches and
 //                         records its report, read, not gated; a run that
 //                         made no report may be started again.
+//   pnpm gate round linux|windows|mac <sheet>
+//                         records the round with the real app on that
+//                         system (`round.ts`) from its sheet, whose package
+//                         must be the candidate's own, by its sha256.  A
+//                         release needs a green one on each system
 //   pnpm gate close [--abandon]
 //                         writes the final verdict once no step is pending
 //                         and no run going, and the candidate has landed;
@@ -389,6 +394,7 @@ import {
   PARENT_LATER,
   type How,
 } from "./answer.ts";
+import { isRoundSystem, readSheet, roundKey, ROUNDS } from "./round.ts";
 import { appendRow, create, openRecord, records } from "./vault.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -529,10 +535,14 @@ const testsOf = (c: Config, r: Record) => {
   return path.join(storeOf(c, r), at === undefined ? "candidate" : `tests-${at}`);
 };
 
+/** Where the store keeps the sheet of the round on `system`. */
+const sheetOf = (system: string) => path.join("round", `${system}.txt`);
+
 /** What check `key` left in the store, each file by its path there. */
 const leftBy = (store: string, key: string): ReadonlyArray<string> => {
   const [step = "", name = "", from] = key.split("/");
   if (step === "build") return fs.existsSync(path.join(store, name)) ? [name] : [];
+  if (step === "round") return [sheetOf(name)].filter((f) => fs.existsSync(path.join(store, f)));
   const folder = path.join(store, `step${step}`);
   if (!/^[234568]$/.test(step) || !fs.existsSync(folder)) return [];
   return fs
@@ -1914,6 +1924,7 @@ export const commands: globalThis.Record<
       ...(parentTree === undefined ? {} : { parentTree }),
       number: ok.number,
       dryRun: dry,
+      ...(dry ? {} : { asks: Object.keys(ROUNDS).filter(isRoundSystem).map(roundKey) }),
       runner: clean ? runner : `${runner} with changes`,
       opened: now(),
     });
@@ -3493,6 +3504,54 @@ export const commands: globalThis.Record<
       onForgejoCI(f, MUTANTS, r.header.commit, {}),
     );
     console.log(`Stryker's run ${started.number} started; run pnpm gate step7 again once it ends`);
+  },
+
+  round: async (c, _reach, args) => {
+    const [system = "", sheet, ...more] = args;
+    if (!isRoundSystem(system) || sheet === undefined || more.length > 0)
+      throw new Usage(`round ${Object.keys(ROUNDS).join("|")} <sheet>`);
+    const r = current(c);
+    const key = roundKey(system);
+    if (r.header.asks?.includes(key) !== true)
+      throw new Error(
+        `${title(r.header)} doesn't ask for ${key}, so a row of it would count for nothing`,
+      );
+    if (r.rows.some((row) => row.key === key))
+      throw new Error(`${key} is recorded: pnpm gate repeat ${key} sets a red one aside`);
+    if (!r.rows.some((row) => row.key === "build/candidate" && row.verdict === "green"))
+      throw new Error("the candidate's build isn't recorded green yet: pnpm gate build");
+    const text = fs.readFileSync(sheet, "utf8");
+    const said = readSheet(text, system);
+    if ("refused" in said) throw new Error(`${sheet} can't be recorded: ${said.refused}`);
+    const packages = packagesOf(c, r) ?? [];
+    if (!packages.some((p) => p.file === said.package && p.os === ROUNDS[system]))
+      throw new Error(`the build has no package ${said.package} for ${system}`);
+    // A round may start before the gate has taken the build in, so only the hash tells it was of this one.
+    const tested = sumOf(path.join(storeOf(c, r), "candidate"), said.package);
+    if (tested !== said.sha256)
+      throw new Error(
+        `the round used another ${said.package}: its sha256 is ${said.sha256}, the candidate's ${tested}`,
+      );
+    const kept = path.join(storeOf(c, r), sheetOf(system));
+    fs.mkdirSync(path.dirname(kept), { recursive: true });
+    fs.writeFileSync(kept, text);
+    const at = now();
+    appendRow(c, r.file, {
+      key,
+      phase: "ended",
+      where: system,
+      run: kept,
+      start: at,
+      end: at,
+      verdict: said.verdict,
+      note: [
+        `${said.package}, sha256 ${said.sha256}`,
+        `${said.done} steps done`,
+        ...said.open,
+        ...said.failedFirst.map((f) => `at first ${f}`),
+      ].join("; "),
+    });
+    console.log(`${key}: ${said.verdict}`);
   },
 
   close: async (c, reach, args) => {

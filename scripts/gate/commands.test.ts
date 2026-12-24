@@ -1213,6 +1213,74 @@ describe("a release's candidate, built on GitHub", () => {
     });
   });
 
+  describe("the round with the real app", () => {
+    const notes = "14:02:11 | fat32 | failed | no reason shown\n14:09:40 | fat32 | done | whole\n";
+    const sheet = (
+      o: { sha256?: string; system?: string; notes?: string; result?: string } = {},
+    ) => {
+      const file = path.join(c.store, "sheet.txt");
+      const head = `package: a.deb\nsha256: ${o.sha256 ?? sha256("built")}\nsystem: ${o.system ?? "linux"}\n`;
+      fs.writeFileSync(file, `${head}${o.notes ?? notes}RESULT: ${o.result ?? "green"}\n`);
+      return file;
+    };
+    /** Every step green but the round on Linux, the one system the build has a package for. */
+    const candidate = () => {
+      const { fake, going } = allButRuns({ ...RELEASE, asks: ["round/linux"] });
+      fake.end(going, "success");
+      const folder = path.join(c.store, title(RELEASE), "candidate");
+      fs.writeFileSync(path.join(folder, "SHA256SUMS"), buildFiles().SHA256SUMS);
+      const gh = fakeGitHub();
+      gh.suite(77);
+      return (name: string, args: ReadonlyArray<string> = []) =>
+        gate(name, fake, {
+          github: gh,
+          publishCheck: () => ({ ok: true, said: "publish it" }),
+          args,
+        });
+    };
+
+    it("is what a release that asks for it can't close without: a finished one, on the candidate's own package", async () => {
+      const run = candidate();
+      await expect(run("close")).rejects.toThrow(/steps are pending/);
+      const refused = async (file: string, why: RegExp) =>
+        expect(run("round", ["linux", file])).rejects.toThrow(why);
+      await refused(sheet({ sha256: "0".repeat(64) }), /used another a\.deb/);
+      await refused(sheet({ system: "mac" }), /it is of mac, not linux/);
+      await refused(sheet({ result: "" }), /last line/);
+      await refused(
+        sheet({ notes: "14:02:11 | yank | not-tried | no drive\n" }),
+        /green with yank/,
+      );
+      await refused(sheet({ notes: "" }), /green with no step done/);
+      await run("round", ["linux", sheet()]);
+      expect(rowsOf().at(-1)?.note).toMatch(
+        /1 steps done; at first fat32 failed \(no reason shown\)/,
+      );
+      await run("close");
+      expect(openRecord(c)).toBeUndefined();
+    });
+
+    it("isn't recorded for a candidate that doesn't ask for it", async () => {
+      create(c, RELEASE);
+      const run = gate("round", fakeForgejo(), { args: ["linux", sheet()] });
+      await expect(run).rejects.toThrow(/doesn't ask for round\/linux/);
+      expect(rowsOf()).toEqual([]);
+    });
+
+    it("makes the candidate red when it is, and is done again once that is set aside", async () => {
+      const run = candidate();
+      const failed = "14:02:11 | yank | failed | no reason shown\n";
+      await run("round", ["linux", sheet({ notes: failed, result: "red" })]);
+      await expect(run("close")).rejects.toThrow(/round\/linux: .*yank failed \(no reason shown\)/);
+      await expect(run("round", ["linux", sheet()])).rejects.toThrow(/is recorded/);
+      const said = ["--cause", "machine", "--evidence", "the drive", "--fixed", "another one"];
+      await run("repeat", ["round/linux", ...said]);
+      await run("round", ["linux", sheet()]);
+      await run("close");
+      expect(openRecord(c)).toBeUndefined();
+    });
+  });
+
   it("steps 4 and 5 refuse a release's Intel Mac package before any row", async () => {
     create(c, RELEASE);
     const folder = path.join(c.store, title(RELEASE), "candidate");

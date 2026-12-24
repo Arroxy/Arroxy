@@ -249,7 +249,14 @@ describe("setAside", () => {
   it.each([
     [
       "candidate",
-      [`2/${EXE}`, `3/${EXE}/from-parent`, `3/${EXE}/from-0.7.4`, `4/${EXE}`, `8/${EXE}`],
+      [
+        `2/${EXE}`,
+        `3/${EXE}/from-parent`,
+        `3/${EXE}/from-0.7.4`,
+        `4/${EXE}`,
+        `8/${EXE}`,
+        "round/linux",
+      ],
     ],
     ["parent", [`3/${EXE}/from-parent`]],
   ])("the %s's build set aside takes the results of the packages it made", (label, gone) => {
@@ -257,10 +264,11 @@ describe("setAside", () => {
     const rows = [
       run(row(`dispatch/release-${label}`, "ended", "dispatched")),
       ...GREEN.map((r) => (r.key === `build/${label}` || r.key === "ci/release-3" ? run(r) : r)),
+      row("round/linux", "ended", "green"),
       run(row("ci/release-3/rerun", "ended", "red")),
     ];
     const left = recordOf([...rows, aside(rows, "ci/release-3/rerun")]).rows.map((r) => r.key);
-    const checks = GREEN.map((r) => r.key).filter((k) => /^[2348]\//.test(k));
+    const checks = rows.map((r) => r.key).filter((k) => /^([2348]|round)\//.test(k));
     expect(new Set(checks.filter((k) => !left.includes(k)))).toEqual(new Set(gone));
     expect(left).not.toContain(`build/${label}`);
   });

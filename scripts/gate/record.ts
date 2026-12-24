@@ -5,7 +5,8 @@
 // reads and appends the note.
 //
 // The note is a frontmatter header (version, commit, parent, number, dry
-// run, the runner's own commit, when it opened) and one table of rows, each
+// run, what it asks for beyond every record's checks, the runner's own
+// commit, when it opened) and one table of rows, each
 // `key | phase | where | run | start | end | verdict | note`.  A row is
 // keyed by what it judges:
 //
@@ -37,6 +38,8 @@
 //                                the candidate's package; 5/none-older when
 //                                the candidate's commit holds none
 //   6/<label>, 6/<label>/call, 7/mutants
+//   round/<system>               the round with the real app there
+//                                (`round.ts`), when the header asks for it
 //   repeat/<n>/<cause>           a red result set aside, so its check runs
 //                                again: `where` lists the keys whose rows
 //                                above it no longer count, the note says
@@ -243,7 +246,7 @@ export const newRecord = (h: Header): string =>
     "",
   ].join("\n");
 
-const cell = (s: string) => s.replace(/[|\n\r]/g, " ").trim() || "-";
+const cell = (s: string) => s.replace(/[|\n\r\u2028\u2029]/g, " ").trim() || "-";
 
 /** A row as the table's line. */
 const rowLine = (r: Row): string =>
@@ -420,7 +423,7 @@ export const setAside = (
         (r) =>
           r.key === key ||
           ofRun.includes(r) ||
-          (built("candidate") && /^(2|3|4|5|8|uninstall)\//.test(r.key)) ||
+          (built("candidate") && /^(2|3|4|5|8|uninstall|round)\//.test(r.key)) ||
           (built("parent") && /^3\/.*\/from-parent$/.test(r.key)) ||
           (file !== undefined && [`2/${file}`, `8/${file}`, `uninstall/${file}`].includes(r.key)) ||
           (key.startsWith("6/") && r.key === `${key}/call`),
@@ -827,6 +830,7 @@ export const standing = (
     if (run.state !== "red" || !ended.has(run.key)) return run;
     return { key: run.key, state: stateOf(`6/${label}/call`) };
   };
+  const asked = (record.header.asks ?? []).map(item);
   const listed = [
     {
       step: "1",
@@ -885,6 +889,7 @@ export const standing = (
     { step: "6", items: [real("signed-in"), real("anonymous")] },
     { step: "7", items: [item("7/mutants")] },
     { step: "8", items: perPackage("8", (p) => [item(`8/${p.file}`)]) },
+    ...(asked.length === 0 ? [] : [{ step: "asked", items: asked }]),
   ];
   // What a dry run left out is red in its step, so nothing it skipped passes.
   const steps = listed.map((s) => ({
