@@ -712,6 +712,9 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **Engines own no task's state between calls but their resume notes;** Tasks keeps each task's state and work folder.
   A downloader's resume notes are its own files in the work folder, beside the partial files they describe: created, moved and deleted with them, ignored when the downloader can't read them, and written so that a crash mid-write never loses a note already made.
   A stopped call can't tell a pause from a cancel; resuming makes the same call with the same folder, as after a crash.
+  How far a partial file counts is the core's to say, never the file's length, which after a power cut covers bytes that were never written: a fetch's files are flushed and their lengths noted every few seconds and at its end, and cut back to the note before the next (`partials.ts`).
+  The engine only names what it left and, for a stream, how many pieces its file holds (`Downloader.leaves`).
+  A step's file is flushed before it is recorded or named as finished.
   What an engine keeps across tasks, such as a server or a warm tool, lives in a scoped layer held while tasks need it, with one warm instance per identity and route.
   Everything a user chooses is known when the probe ends, so a torrent's probe fetches its metadata.
   Why: Tasks owns each task's state (`docs/adr/0005-engines-are-calls-core-owns-tasks.md`), and notes that live and die with their partial files never disagree with them, as a copy in the database could, and a 10,000-post gallery doesn't start a process per post.

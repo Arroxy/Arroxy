@@ -145,6 +145,7 @@ import {
   type SignInState,
 } from "./signins.ts";
 import { dataFolderFiles as files } from "./files.ts";
+import { fetchInto } from "./partials.ts";
 import {
   dispatcherFor,
   type QuietHold,
@@ -2671,6 +2672,20 @@ interface Runner<A> {
     account: string | undefined,
   ) => Effect.Effect<A, DownloaderError, Scope.Scope | Spawner | FileSystem.FileSystem>;
 }
+// A work folder whose drive won't let what a stopped fetch left be made safe
+// to go on from: tried again later, as the drive may answer then.
+const UNSAFE: DownloaderError = {
+  _tag: "engine_error",
+  code: "write",
+  class: { _tag: "backoff" },
+};
+// Whether a fetch failed at its site or the network, as a refusal, a limit
+// or a cut connection, never at writing: an error the adapter didn't know
+// may be the drive's.
+const failedAtSite = (e: DownloaderError): boolean =>
+  e._tag === "engine_error" &&
+  !["no_space", "write", "write_refused"].includes(e.code) &&
+  (e.class._tag !== "downloader" || e.class.why !== "unreadable");
 const runnerOf = <A>(
   d: Downloader,
   call: "probe" | "fetch",
@@ -8570,15 +8585,33 @@ export const makeSites = Effect.fn(function* (deps: {
                 step,
                 site,
                 runnerOf(downloader, "fetch", (inst, run, r) =>
-                  inst.fetch({
-                    data: fetchData.data,
-                    picks,
-                    folder,
-                    ...(more.range === undefined ? {} : { range: more.range }),
-                    run,
-                    ending: Effect.never,
-                    report: r,
-                  }),
+                  fetchInto(
+                    {
+                      files: host.files,
+                      folder,
+                      // Apart by what is fetched alone, so Start now or a
+                      // later turn finds the same note.
+                      name: step.kind,
+                      leaves: downloader.leaves({
+                        data: fetchData.data,
+                        picks,
+                        connections: run.connections ?? 1,
+                      }),
+                      unsafe: UNSAFE,
+                      atSite: failedAtSite,
+                    },
+                    Effect.scoped(
+                      inst.fetch({
+                        data: fetchData.data,
+                        picks,
+                        folder,
+                        ...(more.range === undefined ? {} : { range: more.range }),
+                        run,
+                        ending: Effect.never,
+                        report: r,
+                      }),
+                    ),
+                  ),
                 ),
                 more.request ?? "fetch",
                 ended,

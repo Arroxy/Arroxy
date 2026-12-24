@@ -281,6 +281,7 @@ import {
   siteOfWord,
 } from "./sites.ts";
 import type { PlayRefusal, PlayTask, PlaybackPaths, Playing } from "./playing.ts";
+import { isNote } from "./partials.ts";
 import { makeBatch, unsizedOf, type Waits, waitingOf, type Weighed } from "./progress.ts";
 import { holdView as holdViewOf, type Mover } from "./hold-view.ts";
 import { fromRfc3339, now, rfc3339, type Micros } from "./time.ts";
@@ -2739,7 +2740,7 @@ export const makeTasks = (
       const at = yield* workAt(wf);
       if (at._tag === "offline") return true;
       const names = yield* orOffline(files.readdir(at.path), undefined);
-      return names === undefined || names.length > 0;
+      return names === undefined || names.some((n) => !isNote(n));
     });
   // A queued task none of whose making steps started: the choices it reads
   // from its layers are all still its to take.  Its first probe, which

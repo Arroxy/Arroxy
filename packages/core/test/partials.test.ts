@@ -1,0 +1,283 @@
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { describe, expect, it } from "@effect/vitest";
+import { Deferred, Effect, Fiber, Queue } from "effect";
+import { TestClock } from "effect/testing";
+import { ytdlp } from "@arroxy/engine-ytdlp/ytdlp";
+import { dataFolderFiles, type Files } from "../src/files.ts";
+import { fetchInto } from "../src/partials.ts";
+
+// A work folder as yt-dlp fills it, fetching one whole file (137), one
+// stream in pieces (hls) and a sound (140).
+const setup = (connections = 1) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "partials-"));
+  const at = (f: string) => path.join(folder, f);
+  const put = (files: { readonly [f: string]: string }) => {
+    for (const [f, text] of Object.entries(files)) fs.writeFileSync(at(f), text);
+  };
+  // What is there but the module's own note.
+  const there = () =>
+    Object.fromEntries(
+      fs
+        .readdirSync(folder)
+        .filter((f) => !f.startsWith("."))
+        .map((f) => [f, fs.readFileSync(at(f), "utf8")]),
+    );
+  const fetch = <A>(
+    body: Effect.Effect<A, "refused" | "disk" | "unsafe">,
+    files: Files = dataFolderFiles,
+  ) =>
+    fetchInto(
+      {
+        files,
+        folder,
+        name: "fetch",
+        leaves: ytdlp.leaves({
+          data: {},
+          picks: ["137", "hls", "140"].map((format) => ({ format, parts: [] })),
+          connections,
+        }),
+        unsafe: "unsafe" as const,
+        atSite: (e) => e === "refused",
+      },
+      body,
+    );
+  // What the next fetch finds.
+  const next = fetch(Effect.sync(there));
+  // A fetch that writes what `files` says, then runs until it is stopped or
+  // `until` ends it.
+  const running = (
+    files: { readonly [f: string]: string },
+    on?: Files,
+    until: Effect.Effect<never, "refused" | "disk"> = Effect.never,
+  ) =>
+    Effect.gen(function* () {
+      const written = yield* Deferred.make<void>();
+      const fiber = yield* Effect.forkChild(
+        fetch(
+          Effect.gen(function* () {
+            put(files);
+            yield* Deferred.succeed(written, undefined);
+            return yield* until;
+          }),
+          on,
+        ),
+      );
+      yield* Deferred.await(written);
+      return fiber;
+    });
+  // The stream's pieces `from` to `to` joined, as yt-dlp leaves it then.
+  const joined = (text: string, to: number, from: number) => {
+    put({ "hls.mp4.part": text, "hls.mp4.ytdl": ytdl(to) });
+    for (let i = from; i <= to; i++)
+      for (const end of ["", ".part"])
+        fs.rmSync(at(`hls.mp4.part-Frag${i}${end}`), { force: true });
+  };
+  return { put, joined, running, next };
+};
+// The file service, saying each time a running fetch's note was made.
+const notedOn = (noted: Queue.Queue<void>, listed?: Queue.Queue<void>): Files => ({
+  ...dataFolderFiles,
+  readdir: (dir) =>
+    Effect.tap(dataFolderFiles.readdir(dir), () =>
+      listed === undefined ? Effect.void : Queue.offer(listed, undefined),
+    ),
+  rename: (from, to) =>
+    Effect.andThen(
+      dataFolderFiles.rename(from, to),
+      from.endsWith(".running") ? Queue.offer(noted, undefined) : Effect.void,
+    ),
+});
+const zeros = (n: number) => "\0".repeat(n);
+const ytdl = (index: number) =>
+  JSON.stringify({ downloader: { current_fragment: { index }, extra_state: {} } });
+
+describe("what a stopped fetch left", () => {
+  it.effect("after a power cut, the next fetch goes on from what the disk was known to hold", () =>
+    Effect.gen(function* () {
+      const t = setup();
+      // The third piece of an earlier run, which this one starts over.
+      yield* Fiber.interrupt(
+        yield* t.running({
+          "hls.mp4.part-Frag3.part": "t",
+          "hls.mp4.part": "",
+          "hls.mp4.ytdl": ytdl(0),
+        }),
+      );
+      const noted = yield* Queue.unbounded<void>();
+      let power = true;
+      let held = false; // as by a virus scanner
+      const files: Files = {
+        ...notedOn(noted),
+        readdir: (dir) => (power ? dataFolderFiles.readdir(dir) : Effect.fail("off")),
+        sync: (file) =>
+          held && file.endsWith("137.mp4.part")
+            ? Effect.succeed("refused")
+            : dataFolderFiles.sync(file),
+      };
+      const fetching = yield* t.running(
+        {
+          "sizes.json": `{"137":9000}`,
+          "137.mp4.part": "film",
+          "hls.mp4.part": "onetwo",
+          "hls.mp4.ytdl": ytdl(2),
+          "hls.mp4.part-Frag3.part": "th",
+        },
+        files,
+      );
+      yield* TestClock.adjust("4 seconds");
+      yield* Queue.take(noted);
+      held = true;
+      t.put({ "137.mp4.part": "film goes on", "sizes.json": `{"137":9000,"140":50}` });
+      t.joined("onetwothree", 3, 3);
+      yield* TestClock.adjust("4 seconds");
+      yield* Queue.take(noted);
+      power = false;
+      yield* Fiber.interrupt(fetching);
+      // As Windows showed them after a cut: longer than noted, the rest
+      // zeros, yt-dlp's own notes zeros whole, a finished file never flushed.
+      t.put({
+        "sizes.json": zeros(21),
+        "137.mp4.part": `film${zeros(5000)}`,
+        "hls.mp4.part": `onetwo${zeros(9)}`,
+        "hls.mp4.ytdl": zeros(70),
+        "hls.mp4.part-Frag3.part": zeros(4),
+        "140.m4a": zeros(300),
+      });
+      expect(yield* t.next).toEqual({
+        "sizes.json": `{"137":9000,"140":50}`,
+        "137.mp4.part": "film",
+        "hls.mp4.part": "onetwo",
+        "hls.mp4.ytdl": ytdl(2),
+      });
+    }),
+  );
+
+  it.effect("after a pause, the next fetch goes on from every byte of a file and a stream", () =>
+    Effect.gen(function* () {
+      const t = setup();
+      const left = {
+        "sizes.json": `{"137":9000}`,
+        "137.mp4.part": "film",
+        "140.m4a": "sound",
+        "hls.mp4.part": "onetwo",
+        "hls.mp4.ytdl": ytdl(2),
+        "hls.mp4.part-Frag3.part": "th",
+      };
+      yield* Fiber.interrupt(yield* t.running(left));
+      expect(yield* t.next).toEqual(left);
+    }),
+  );
+
+  // Over several connections some piece nearly always waits for an earlier
+  // one, and a piece given up closes the file under the others, so yt-dlp
+  // numbers the next join though its bytes never arrived (yt-dlp 2026.12.12,
+  // downloader/fragment.py).
+  it.effect(
+    "a stream over several connections goes on from the last join a later one proved, with the pieces that wait",
+    () =>
+      Effect.gen(function* () {
+        const t = setup(3);
+        const noted = yield* Queue.unbounded<void>();
+        const listed = yield* Queue.unbounded<void>();
+        const saved = Effect.andThen(TestClock.adjust("4 seconds"), Queue.take(noted));
+        const fetching = yield* t.running(
+          {
+            "sizes.json": `{"137":9000}`,
+            "hls.mp4.part": "",
+            "hls.mp4.ytdl": ytdl(0),
+            "hls.mp4.part-Frag1.part": "on",
+            "hls.mp4.part-Frag2.part": "t",
+            "hls.mp4.part-Frag3": "three",
+          },
+          notedOn(noted, listed),
+        );
+        yield* saved;
+        t.joined("onetwothree", 3, 1);
+        // The fifth is there only between two saves.
+        t.put({ "hls.mp4.part-Frag4.part": "fo" });
+        yield* saved;
+        t.put({ "hls.mp4.part-Frag5": "five" });
+        yield* Queue.clear(listed);
+        for (let i = 0; i < 2; i++) {
+          yield* TestClock.adjust("1 second");
+          yield* Queue.take(listed);
+        }
+        t.joined("onetwothreefourfive", 5, 4);
+        t.put({ "hls.mp4.part-Frag6.part": "s", "hls.mp4.part-Frag7": "seven" });
+        yield* saved;
+        // The sixth joined, the seventh only numbered.
+        t.joined("onetwothreefourfivesix", 7, 6);
+        t.put({ "hls.mp4.part-Frag8": "eight" });
+        yield* Fiber.interrupt(fetching);
+        expect(yield* t.next).toEqual({
+          "sizes.json": `{"137":9000}`,
+          "hls.mp4.part": "onetwothreefourfive",
+          "hls.mp4.ytdl": ytdl(5),
+          "hls.mp4.part-Frag8": "eight",
+        });
+      }),
+  );
+
+  // On a full disk yt-dlp numbers the join it couldn't write, deletes its
+  // piece and ends; after a refusal every join it numbered is there.
+  it.effect(
+    "a stream over one connection goes on from its last piece after a refusal, and from before a join a full disk may have cut short",
+    () =>
+      Effect.gen(function* () {
+        const failing = (how: "refused" | "disk") =>
+          Effect.gen(function* () {
+            const t = setup();
+            const noted = yield* Queue.unbounded<void>();
+            const end = yield* Deferred.make<never, "refused" | "disk">();
+            const fetching = yield* t.running(
+              { "sizes.json": "{}", "hls.mp4.part": "onetwo", "hls.mp4.ytdl": ytdl(2) },
+              notedOn(noted),
+              Deferred.await(end),
+            );
+            yield* TestClock.adjust("4 seconds");
+            yield* Queue.take(noted);
+            t.joined("onetwoth", 3, 3);
+            // Even when a save sees that join before the run ends.
+            yield* TestClock.adjust("4 seconds");
+            yield* Queue.take(noted);
+            yield* Deferred.fail(end, how);
+            yield* Fiber.await(fetching);
+            return yield* t.next;
+          });
+        expect(yield* failing("refused")).toMatchObject({
+          "hls.mp4.part": "onetwoth",
+          "hls.mp4.ytdl": ytdl(3),
+        });
+        expect(yield* failing("disk")).toMatchObject({
+          "hls.mp4.part": "onetwo",
+          "hls.mp4.ytdl": ytdl(2),
+        });
+      }),
+  );
+
+  it.effect("a folder an older Arroxy left keeps what isn't zeros", () =>
+    Effect.gen(function* () {
+      const whole = setup();
+      whole.put({ "137.mp4.part": `film${zeros(5000)}`, "140.m4a": "sound" });
+      expect(yield* whole.next).toEqual({ "137.mp4.part": "film", "140.m4a": "sound" });
+
+      // Nothing says which piece this one had reached: it starts over.
+      const wiped = setup();
+      wiped.put({ "hls.mp4.part": "onetwo", "hls.mp4.ytdl": zeros(70) });
+      expect(yield* wiped.next).toEqual({});
+
+      // Still there after an attempt that got nothing.
+      const paused = setup(2);
+      const left = {
+        "hls.mp4.part": "onetwo",
+        "hls.mp4.ytdl": ytdl(2),
+        "hls.mp4.part-Frag4": "four",
+      };
+      paused.put(left);
+      yield* Fiber.interrupt(yield* paused.running({}));
+      expect(yield* paused.next).toEqual(left);
+    }),
+  );
+});

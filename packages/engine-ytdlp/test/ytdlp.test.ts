@@ -1075,6 +1075,35 @@ const fetchWith = (
 };
 
 describe("fetch", () => {
+  // yt-dlp raises a stream's number for each whole piece, joined or not, and
+  // deletes a piece's file last (yt-dlp 2026.12.12, downloader/fragment.py);
+  // a file's name gets a full-width letter for one it can't hold.
+  it("a stream's number counts only outside a join, and over several connections once the last piece it counts was seen and is gone", () => {
+    const names = (pieces: ReadonlyArray<string>) => pieces.map((p) => `hls：1.mp4.part-Frag${p}`);
+    const agrees = (
+      connections: number,
+      seen: ReadonlyArray<string>,
+      ...pieces: ReadonlyArray<string>
+    ) =>
+      ytdlp
+        .leaves({ data: {}, picks: [{ format: "hls:1", parts: [] }], connections })([
+          "hls：1.mp4.part",
+          "hls：1.mp4.ytdl",
+          ...names(pieces),
+        ])
+        .find((l) => l.file === "hls：1.mp4.part")
+        ?.beside?.agrees(
+          `{"downloader": {"current_fragment": {"index": 2}, "extra_state": {}}}`,
+          new Set(names(seen)),
+        );
+    expect(agrees(1, [], "3.part")).toBe(true);
+    expect(agrees(1, [], "3")).toBe(false);
+    expect(agrees(4, ["2.part"], "3.part", "4")).toBe(true);
+    // The second's file still there, and one that may have no byte yet.
+    expect(agrees(4, ["2.part"], "2.part", "3")).toBe(false);
+    expect(agrees(4, ["3"], "3.part", "4")).toBe(false);
+  });
+
   it.effect(
     "reports the player clients that served the picked YouTube formats, by the short names -v puts at the end of their notes, from a captured verbose probe",
     () =>
@@ -2327,6 +2356,8 @@ const errorLines: ReadonlyArray<readonly [string, string, string | DownloaderCla
     "no_space",
     "backoff",
   ],
+  // A share that stalls: the drive's, not the network's "timed out".
+  ["ERROR: Unable to download video: [Errno 60] Operation timed out", "write", "backoff"],
 ];
 
 describe("error table", () => {
@@ -2366,7 +2397,7 @@ describe("error table", () => {
       classify([
         "ERROR: Unable to download video: [Errno 5] Input/output error: '/Volumes/captcha/a.part'",
       ]),
-    ).toMatchObject({ code: "network", class: { _tag: "backoff" } });
+    ).toMatchObject({ code: "write", class: { _tag: "backoff" } });
     expect(
       classify(["ERROR: Unable to download video: [Errno 13] Permission denied"]),
     ).toMatchObject({ code: "network", class: { _tag: "backoff" } });

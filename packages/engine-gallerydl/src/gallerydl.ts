@@ -56,6 +56,7 @@ import { writeFile } from "node:fs/promises";
 import { Duration, Effect, FileSystem, type Scope, Stream } from "effect";
 import {
   type Downloader,
+  type Left,
   type Instance,
   type ProbeReport,
   type RequestCount,
@@ -2054,6 +2055,22 @@ const instance = (
 
 export const gallerydl: Downloader = {
   id: "gallery-dl",
+  // Each picked file under its number and its own name, as `-f` names them,
+  // `.part` until it is whole; it writes `_` for what no file name holds.
+  leaves: ({ data, picks }) => {
+    const wanted = new Set(picks.map((p) => ("format" in p ? p.format : "")));
+    const files = (data as unknown as Data).files.filter((f) => wanted.has(String(f.index)));
+    return (names) =>
+      names.flatMap((n): ReadonlyArray<Left> => {
+        const own = n.replace(/^\d+_/, "");
+        return files.some((f) => {
+          const name = `${f.name.replace(/["*:<>?|/\\]/g, "_")}.`;
+          return [n, own].some((x) => x.replace(/["*:<>?|\\]/g, "_").startsWith(name));
+        })
+          ? [{ file: n, state: n.endsWith(".part") ? "partial" : "whole" }]
+          : [];
+      });
+  },
   claims: claimOf,
   routes: ["direct", "http_proxy", "socks_proxy"],
   tools: { probe: ["gallery-dl"], fetch: ["gallery-dl"] },

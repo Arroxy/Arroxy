@@ -5,7 +5,8 @@
 // back (`--load-info-json`) and downloads each picked format to its own
 // file, never merging, since merging is Media's pass, with a run of its own
 // for the subtitle tracks and one for the thumbnail.  yt-dlp resumes on its
-// own from the `.part` and `.ytdl` files a stopped run left in the folder;
+// own from the `.part` and `.ytdl` files a stopped run left in the folder,
+// which count only as far as the core knows them flushed (`leavesOf`);
 // the adapter keeps beside them only `sizes.json`, each unfinished whole
 // file's size as the site first served it, or that it sent none, which
 // every later transfer of it must report, so a file whose size changed at
@@ -61,6 +62,8 @@ import { Deferred, Duration, Effect, Exit, FileSystem, Option, type Scope, Strea
 import { HttpClientRequest } from "effect/http";
 import {
   type Downloader,
+  type Leaves,
+  type Left,
   type DownloaderReport,
   type Instance,
   type Playable,
@@ -121,6 +124,7 @@ import {
   Spawner,
   type Tab,
   type Thumbnail,
+  type ThumbnailPick,
   type ToolRef,
   type Walk,
 } from "@arroxy/engine/values";
@@ -189,6 +193,15 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     code: "write_refused",
     outcome: final,
     keepsLine: true,
+  },
+  // Any other error of the drive's own, which yt-dlp raises as the video's
+  // (YoutubeDL.py's `UnavailableVideoError`), where a network error is one of
+  // its "video data"; above the site's rows, since a share that stalls also
+  // says "timed out".  Not the refusals above, which may be a connection's.
+  {
+    match: /Unable to download video: \[(?:Errno (?!(?:1|13|30)\])|WinError (?!(?:5|19)\]))\d+\]/i,
+    code: "write",
+    outcome: backoff,
   },
   { match: /DRM protected/i, code: "drm", outcome: final },
   // YouTube's own message says how long it lasts.
@@ -1858,7 +1871,7 @@ const fetchFormats = (c: Call, picks: ReadonlyArray<Pick>) =>
         return f !== undefined && /^https?$/.test(protocolOf(f) ?? "");
       }),
     );
-    const sizesFile = `${c.folder}/sizes.json`;
+    const sizesFile = `${c.folder}/${SIZES}`;
     const sizes = yield* c.fs.readFileString(sizesFile).pipe(
       Effect.map((t): Record<string, number> => {
         try {
@@ -4339,8 +4352,86 @@ const instance = (
   play: ({ data, picks, run }) => playOf(data, picks, run),
 });
 
+// What a stopped fetch leaves of its picks.  A format's files start with its
+// id, a part's cuts and pieces included, a subtitle track's with its part's
+// name, and the thumbnail's with `thumbnail`.
+//
+// Of a stream, the `.part` holds the pieces joined so far, and yt-dlp's
+// `.ytdl` beside it says how many.  With several connections that number can
+// be too high (yt-dlp 2026.12.12, `downloader/fragment.py`): pieces are
+// joined in order, and while one is, each other that ends raises the number
+// about to be written.  Such a piece has its whole file by then, which stays
+// until it is joined, and a joined piece's file goes only after the number is
+// written.  So the number is right once the file of the last piece it counts
+// was seen and is gone; one never seen may be a piece with no byte yet, under
+// a number too high.  When the piece after it is whole, a join may be under
+// way.  Over one connection nothing raises the number.
+//
+// Even then the last join may have failed: a piece given up closes the
+// `.part` under the others, and the next join writes its number and deletes
+// its piece for bytes that never arrived.  No join follows that one, so a
+// `.part` that grew since was open until then.  Over one connection the run
+// fails at once.
+const leavesOf =
+  (picks: ReadonlyArray<Pick | ThumbnailPick>, connections: number): Leaves =>
+  (names) => {
+    const stems = picks.flatMap((p) =>
+      "thumbnail" in p
+        ? ["thumbnail."]
+        : SUBTITLE_FORMAT.test(p.format)
+          ? p.parts.map((x) => `${named(x.replace(/:/g, "."))}.`)
+          : [`${named(p.format)}.`],
+    );
+    const own = names.filter((n) => stems.some((x) => named(n).startsWith(x)));
+    const left = own.flatMap((n): ReadonlyArray<Left> => {
+      if (PIECE.test(n)) return [{ file: n, state: "piece" }];
+      if (n.endsWith(".ytdl")) return [];
+      if (!n.endsWith(".part")) return [{ file: n, state: "whole" }];
+      const ytdl = `${n.slice(0, -".part".length)}.ytdl`;
+      const piecesOf = (all: Iterable<string>) =>
+        Array.from(all).flatMap((x) => {
+          const m = PIECE.exec(x);
+          return m?.[1] === n ? [{ number: Number(m[2]), whole: m[3] === undefined }] : [];
+        });
+      const pieces = piecesOf(own);
+      if (pieces.length === 0 && !names.includes(ytdl)) return [{ file: n, state: "partial" }];
+      const agrees = (text: string, seen: ReadonlySet<string>) => {
+        const joined = joinedOf(text);
+        return (
+          joined !== undefined &&
+          !pieces.some((p) => p.number <= joined || (p.whole && p.number === joined + 1)) &&
+          (connections === 1 || joined === 0 || piecesOf(seen).some((p) => p.number === joined))
+        );
+      };
+      return [
+        {
+          file: n,
+          state: "partial",
+          beside: { file: ytdl, agrees, onceLonger: connections > 1 },
+        },
+      ];
+    });
+    return picks.some((p) => "format" in p && !SUBTITLE_FORMAT.test(p.format)) &&
+      names.includes(SIZES)
+      ? [...left, { file: SIZES, state: "note" }]
+      : left;
+  };
+const PIECE = /^(.*\.part)-Frag(\d+)(\.part)?$/;
+// How many pieces a `.ytdl` says are joined; undefined when it is no whole one.
+const joinedOf = (text: string): number | undefined => {
+  const index = /"current_fragment": *\{"index": *(\d+)\}/.exec(text)?.[1];
+  return index === undefined ? undefined : Number(index);
+};
+// A name or an id with what no file name holds as `_`, since yt-dlp writes a
+// full-width letter or `_` for each.
+const named = (s: string) =>
+  s.replace(/["*:<>?|/\\\uff02\uff0a\uff1a\uff1c\uff1e\uff1f\uff5c\u29f8\u29f9]/g, "_");
+// Beside the media: each unfinished whole file's size as the site served it.
+const SIZES = "sizes.json";
+
 export const ytdlp: Downloader = {
   id: "yt-dlp",
+  leaves: ({ picks, connections }) => leavesOf(picks, connections),
   claims: (link) => (/^https?:\/\//i.test(link) && URL.canParse(link) ? "catch_all" : "no"),
   routes: ["direct", "http_proxy", "socks_proxy"],
   tools: { probe: ["yt-dlp", "js-runtime"], fetch: ["yt-dlp", "js-runtime", "ffmpeg"] },

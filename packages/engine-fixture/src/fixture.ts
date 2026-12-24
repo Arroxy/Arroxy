@@ -14,6 +14,7 @@ import { Effect, FileSystem, PlatformError, Stream } from "effect";
 import { HttpClientRequest, type HttpClientResponse } from "effect/http";
 import {
   type Downloader,
+  type Left,
   type Instance,
   type Playable,
   type PlayableFile,
@@ -1198,6 +1199,26 @@ const instance = (fs: FileSystem.FileSystem): Instance => ({
 });
 
 export const fixture: Downloader = {
+  // `<file>.part`, its validator beside it, until it is whole.
+  leaves:
+    ({ picks }) =>
+    (names) =>
+      names.flatMap((n): ReadonlyArray<Left> =>
+        picks.some((p) =>
+          "thumbnail" in p
+            ? n.startsWith("thumbnail.")
+            : [p.format, ...p.parts.map((x) => x.replace(/:/g, "."))].some((x) =>
+                n.startsWith(`${x}.`),
+              ),
+        )
+          ? [
+              {
+                file: n,
+                state: n.endsWith(".part") ? "partial" : n.endsWith(".etag") ? "note" : "whole",
+              },
+            ]
+          : [],
+      ),
   id: "fixture",
   claims: (link) => (targetOf(link) === undefined ? "no" : "yes"),
   routes: ["direct", "http_proxy"],

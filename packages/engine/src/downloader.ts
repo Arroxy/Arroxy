@@ -237,7 +237,41 @@ export type PlayIndex =
     }
   | { readonly _tag: "whole" };
 
+/**
+ * One file a stopped fetch left in the work folder.  `whole`: a later fetch
+ * takes it as finished.  `partial`: it goes on from its length.  `piece`:
+ * one piece of a partial file, whole or not, yet to be joined to it.
+ * `note`: a small text of the downloader's own, which counts by what it says.
+ */
+export interface Left {
+  readonly file: string;
+  readonly state: "whole" | "partial" | "piece" | "note";
+  // The downloader's own note, a file of its own, that must say how far the
+  // partial file goes.
+  readonly beside?: {
+    readonly file: string;
+    // Whether the note, saying `text`, is right of the partial file as it is
+    // now, by the names in the folder and those `seen` there earlier in the
+    // same run.  False when that can't be told, as in the middle of a join.
+    readonly agrees: (text: string, seen: ReadonlySet<string>) => boolean;
+    // Whether it is right only if the partial file is longer later in the
+    // same run even when the run was stopped, not only when it failed.
+    readonly onceLonger: boolean;
+  };
+}
+/** What a fetch would go on from or trust, by the names in its folder. */
+export type Leaves = (names: ReadonlyArray<string>) => ReadonlyArray<Left>;
+
 export interface Downloader extends Declared {
+  // What a fetch of these picks leaves in its work folder that a later one
+  // would go on from or trust, its own notes included.  The core flushes
+  // those files and cuts them back after a power cut
+  // (`core/src/partials.ts`), so an engine never has to doubt a length.
+  readonly leaves: (a: {
+    readonly data: Json;
+    readonly picks: ReadonlyArray<Pick | ThumbnailPick>;
+    readonly connections: number; // the pieces of a file fetched at once
+  }) => Leaves;
   // An instance writes files only through FileSystem, inside the folders it is given.
   readonly open: (key: {
     readonly identity: Identity;

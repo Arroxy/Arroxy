@@ -12,7 +12,14 @@ import { decodeList, encodeList } from "@arroxy/manifest/manifest";
 import { generateKeys, sign } from "@arroxy/manifest/sign";
 import type { ReportsAnswer } from "../src/consent.ts";
 import { openDatabase } from "../src/db.ts";
-import { fileOps, makeFiles, Offline, type WatchDir, type WatchTree } from "../src/files.ts";
+import {
+  fileOps,
+  type Flushed,
+  makeFiles,
+  Offline,
+  type WatchDir,
+  type WatchTree,
+} from "../src/files.ts";
 import { manualTimers } from "./timers.ts";
 import {
   folderLook,
@@ -421,10 +428,10 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
         yield* host.volumeOf(file);
         const timers = manualTimers();
         const real = fileOps.sync;
-        let flush = Promise.withResolvers<void>();
+        let flush = Promise.withResolvers<Flushed>();
         fileOps.sync = () => flush.promise;
         const flushing = Effect.gen(function* () {
-          flush = Promise.withResolvers<void>();
+          flush = Promise.withResolvers<Flushed>();
           const fiber = yield* Effect.forkChild(Effect.result(host.files.sync(file)));
           yield* timers.armed(1);
           return fiber;
@@ -434,14 +441,14 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
           timers.pass(60_000);
           expect(yield* host.files.exists(file)).toBe(true);
           expect(yield* host.present(file)).toBe("present");
-          flush.resolve();
+          flush.resolve("flushed");
           expect((yield* Fiber.join(slow))._tag).toBe("Success");
 
           const never = yield* flushing;
           timers.pass(10 * 60_000);
           expect(yield* Fiber.join(never)).toMatchObject({ failure: { _tag: "Offline" } });
           expect(yield* host.present(file)).toBe("offline");
-          flush.resolve();
+          flush.resolve("flushed");
           yield* Effect.promise(() => new Promise((r) => setImmediate(r)));
           expect(yield* host.present(file)).toBe("present");
 
@@ -464,7 +471,9 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
       const real = fileOps.sync;
       const started: Array<{ file: string; end: () => void }> = [];
       fileOps.sync = (file) =>
-        new Promise((end) => void started.push({ file: path.basename(file), end }));
+        new Promise(
+          (end) => void started.push({ file: path.basename(file), end: () => end("flushed") }),
+        );
       const names = () => started.map((s) => s.file);
       try {
         const dir = tmp();

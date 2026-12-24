@@ -1402,7 +1402,10 @@ export const makeMedia = Effect.fn(function* (
   const disk = <A>(call: Effect.Effect<A, unknown>): Effect.Effect<A, PassError> =>
     Effect.mapError(call, (error) => ({ _tag: "file", error }) as const);
   const files = host.files;
-  const rename = (from: string, to: string) => disk(files.rename(from, to));
+  // On the drive before its name says it is whole, so a power cut never
+  // leaves a finished file's name on one that isn't.
+  const rename = (from: string, to: string) =>
+    disk(Effect.andThen(files.sync(from), files.rename(from, to)));
   // A file's first bytes, none when it can't be read; fails only `Offline`.
   const headOf = (file: string) =>
     files.read(file, 3).pipe(

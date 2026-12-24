@@ -124,6 +124,9 @@ const FLUSH_MS = 5 * 60_000;
 // lets the next go while its thread is still held.
 const FLUSHES = 2;
 
+/** What came of a flush (`Files.sync`). */
+export type Flushed = "flushed" | "unable" | "refused";
+
 export const fileOps = {
   link: (from: string, dest: string): unknown => fs.promises.link(from, dest),
   rename: (from: string, dest: string): unknown => fs.promises.rename(from, dest),
@@ -149,14 +152,19 @@ export const fileOps = {
     }),
   // Flushes the file's data to its drive, as a downloader does on finishing
   // a file, so a power cut after the delivery leaves no short file where the
-  // library says one is.  A drive that can't flush (some shares) is let be.
-  sync: async (file: string): Promise<void> => {
+  // library says one is.  Answers whether it did: `unable` on a drive that
+  // can't flush (some shares), `refused` when the file couldn't be opened for
+  // it now, as one another program holds on Windows.
+  sync: async (file: string): Promise<Flushed> => {
     let handle: fs.promises.FileHandle | undefined;
     try {
       handle = await fs.promises.open(file, "r+");
       await handle.sync();
+      return "flushed";
     } catch (e) {
-      if (!unsyncable.has(codeOf(e))) throw e;
+      if (unsyncable.has(codeOf(e))) return "unable";
+      if (closedToFlush.has(codeOf(e))) return "refused";
+      throw e;
     } finally {
       await handle?.close();
     }
@@ -215,20 +223,32 @@ export const fileOps = {
 // What a drive answers a hard link it can't make (FAT, exFAT, many network
 // shares).
 const noLinks = new Set(["EXDEV", "EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "EMLINK"]);
-// What a drive or file answers a flush it can't do.
-const unsyncable = new Set([
-  "EINVAL",
-  "ENOTSUP",
-  "EOPNOTSUPP",
-  "ENOSYS",
-  "EPERM",
-  "EACCES",
-  "EROFS",
-]);
+// What a drive answers a flush it can't do, and a file one it won't take.
+const unsyncable = new Set(["EINVAL", "ENOTSUP", "EOPNOTSUPP", "ENOSYS"]);
+const closedToFlush = new Set(["EPERM", "EACCES", "EBUSY", "EROFS"]);
 // What Windows answers a rename of, or over, a file another program holds.
 const held = new Set(["EPERM", "EACCES", "EBUSY"]);
 // What a look at a path answers when nothing is there.
 const absent = new Set(["ENOENT", "ENOTDIR"]);
+
+// Reads back from the end, a block at a time, to the last byte that isn't 0.
+const dataEndOf = async (p: string, alive: () => void): Promise<number> => {
+  const h = await fs.promises.open(p, "r");
+  try {
+    const block = Buffer.alloc(1 << 20);
+    let end = (await h.stat()).size;
+    while (end > 0) {
+      const from = Math.max(0, end - block.length);
+      const { bytesRead } = await h.read(block, 0, end - from, from);
+      for (let i = bytesRead - 1; i >= 0; i--) if (block[i] !== 0) return from + i + 1;
+      end = from;
+      alive();
+    }
+    return 0;
+  } finally {
+    await h.close();
+  }
+};
 
 // A file as the core reads it: `mtime` in whole milliseconds; `link`, a
 // symbolic link, only from `lstat`; `mode`, `uid`, `ino` and `dev` as the OS
@@ -688,6 +708,20 @@ export const makeFiles = (
         noEmptyAnswer,
         on(p, () => fs.promises.writeFile(p, text, mode === undefined ? {} : { mode })),
       ),
+    // A file cut to its first `size` bytes.
+    truncate: (p: string, size: number): Effect.Effect<void, unknown> =>
+      checked(
+        [p],
+        noEmptyAnswer,
+        on(p, () => fs.promises.truncate(p, size)),
+      ),
+    // How long a file is without the zeros it ends in.
+    dataEnd: (p: string): Effect.Effect<number, unknown> =>
+      checked(
+        [p],
+        noEmptyAnswer,
+        on(p, (alive) => dataEndOf(p, alive)),
+      ),
     // A file written a piece at a time: from its start, or after what it
     // holds when `append`.  Each piece is a call of its own.
     writer: (p: string, append: boolean): Effect.Effect<Writer, unknown> =>
@@ -733,7 +767,7 @@ export const makeFiles = (
         on(a, () => fileOps.foldsCase(a, b)),
       ),
     // Waits its turn (`FLUSHES`) before its own time starts.
-    sync: (file: string): Effect.Effect<void, unknown> =>
+    sync: (file: string): Effect.Effect<Flushed, unknown> =>
       flushes.withPermits(1)(
         checked(
           [file],

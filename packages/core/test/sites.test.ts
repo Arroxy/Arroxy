@@ -134,6 +134,7 @@ const claimed = (link: string) => {
 };
 const fake = (calls: Queue.Queue<Call>): Downloader => ({
   id: "fake",
+  leaves: () => () => [],
   claims: (link) => (claimed(link) ? "yes" : "no"),
   routes: ["direct", "http_proxy", "socks_proxy"],
   tools: { probe: [], fetch: [] },
@@ -1303,13 +1304,13 @@ it.effect("an error met while the folder is full or unusable is the folder's, at
     expect(yield* finish(g, { error: noSpace })).toMatchObject({
       e: { _tag: "hold", hold: { code: "backoff" } },
     });
-    // A folder this machine can't use, here a file: whatever the error,
+    // A folder this machine can't use, here a file: no downloader starts, and
     // picking a folder fixes it.
     const file = path.join(dir, "not-a-folder");
     fs.writeFileSync(file, "");
     yield* TestClock.adjust("1 minute");
     yield* fetch("h", "example.org", data, { folder: file });
-    expect(yield* finish(yield* call, { error: failing({ _tag: "backoff" }) })).toMatchObject({
+    expect(yield* end).toMatchObject({
       e: { _tag: "failed", failure: { code: "pick_folder", params: { path: file } } },
     });
   }),
