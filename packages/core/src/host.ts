@@ -723,8 +723,9 @@ export const redact = <T>(
 // user's or the computer's (`NoRecycleFiles`, on when it isn't 0), can turn
 // every bin off.  Fails when PowerShell does, and when Windows won't let it
 // read one of these settings, since `no_trash` lets a caller delete the file
-// for good; `Offline` when it gives no answer in a while, as on a drive that
-// stopped answering; PowerShell is stopped then.
+// for good (the `throw` in the call: without it PowerShell goes on past a
+// failed read, to the delete); `Offline` when it gives no answer in a while,
+// as on a drive that stopped answering; PowerShell is stopped then.
 // The call reads the bin's settings through .NET, never with a PowerShell command
 // such as `Get-ItemProperty`: to find one, PowerShell reads the installed
 // modules until one has it, which can take most of a minute where there are

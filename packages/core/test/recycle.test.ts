@@ -75,13 +75,18 @@ describe.runIf(process.platform === "win32")("Windows' Recycle Bin", () => {
   });
 
   // With this policy the shell deletes the file for good and reports success.
-  it("leaves a file where it is while the user's policy turns the bin off", async () => {
-    const file = path.join(fs.realpathSync.native(tempFolder("recycle")), "Kept.mp4");
-    fs.writeFileSync(file, "kept");
-    binOffByPolicy();
-    expect(await recycleBin(file)).toBe("no_trash");
-    expect(fs.readFileSync(file, "utf8")).toBe("kept");
-  });
+  // In CI alone: killed halfway, the test would leave the policy on, and what
+  // a person then deletes would be gone for good.
+  it.runIf(process.env["CI"] !== undefined)(
+    "leaves a file where it is while the user's policy turns the bin off",
+    async () => {
+      const file = path.join(fs.realpathSync.native(tempFolder("recycle")), "Kept.mp4");
+      fs.writeFileSync(file, "kept");
+      binOffByPolicy();
+      expect(await recycleBin(file)).toBe("no_trash");
+      expect(fs.readFileSync(file, "utf8")).toBe("kept");
+    },
+  );
 
   it("fails when the shell moves nothing", async () => {
     const file = path.join(fs.realpathSync.native(tempFolder("recycle")), "Gone.mp4");
