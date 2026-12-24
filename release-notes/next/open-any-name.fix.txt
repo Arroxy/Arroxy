@@ -1,0 +1,1 @@
+On Windows, Open works for a file whose name has an emoji or letters of another language, such as Japanese or Ukrainian.

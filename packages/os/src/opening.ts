@@ -57,9 +57,12 @@ export interface Launch {
  * The command that starts `target` (`start`) or reveals it (`reveal`) on
  * `platform`, or why there is none.  The path is always handed as one
  * argument the launcher takes literally: macOS `open` and `xdg-open` read
- * no wildcards, and on Windows `rundll32`'s FileProtocolHandler takes the
- * path as it is, where PowerShell's Start-Process reads `[` and `]` in a
- * name such as `Title [id].mp4` as a character class.  On a Linux computer
+ * no wildcards, and on Windows `rundll32`'s ShellExec_RunDLL takes the path
+ * as it is, in any script.  Ruled out there: PowerShell's Start-Process,
+ * which reads `[` and `]` in a name such as `Title [id].mp4` as a character
+ * class, and url.dll's FileProtocolHandler, which takes only letters of the
+ * computer's own code page, so a Japanese or Cyrillic name on an English
+ * Windows opened nothing.  On a Linux computer
  * with no display, `xdg-open` falls back to `$BROWSER` or a text browser on
  * this computer, so there is none.
  */
@@ -90,7 +93,7 @@ export const launchFor = (
         }
       : {
           command: `${root}\\System32\\rundll32.exe`,
-          args: ["url.dll,FileProtocolHandler", target],
+          args: ["shell32.dll,ShellExec_RunDLL", target],
           reads: false,
         };
   }

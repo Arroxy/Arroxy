@@ -26,7 +26,7 @@ it("on Windows the path reaches the launcher as one literal argument, brackets a
   const f = "C:\\Users\\a\\Downloads\\Title [abc].mp4";
   expect(launchFor("win32", "start", f, {})).toEqual({
     command: "C:\\Windows\\System32\\rundll32.exe",
-    args: ["url.dll,FileProtocolHandler", f],
+    args: ["shell32.dll,ShellExec_RunDLL", f],
     reads: false,
   });
   expect(launchFor("win32", "reveal", f, {})).toEqual({
