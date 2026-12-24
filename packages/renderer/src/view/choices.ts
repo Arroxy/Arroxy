@@ -136,6 +136,14 @@ export const shownFor = (r: ChoiceRow, valueOf: (k: Key) => unknown): boolean =>
   return v !== undefined && v !== r.shownWhen.not;
 };
 
+/**
+ * What the subtitles offer beside the languages to tick, by what the download
+ * makes: Off, the empty list, and the download's language. Where the subtitles
+ * are all it makes, Off would leave nothing to download.
+ */
+export const subtitleModes = (kind: unknown): ReadonlyArray<unknown> =>
+  kind === "subtitles" || kind === "transcript" ? ["auto"] : [[], "auto"];
+
 const row = (key: Key): ChoiceRow => {
   const when = under[key];
   return when ? { ...control(key), shownWhen: when } : control(key);

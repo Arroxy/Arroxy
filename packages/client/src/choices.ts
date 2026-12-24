@@ -104,7 +104,7 @@ export const choiceGroups: ReadonlyArray<ChoiceGroup> = (
 
 /**
  * The four choices a paste's settings line offers, in its order, each with
- * its editor row's values (`offeredValues`).
+ * what its editor row offers.
  */
 export const quickSettings: ReadonlyArray<Key> = [
   "kind",
@@ -141,7 +141,6 @@ const presets: { readonly [K in Key]?: ReadonlyArray<unknown> } = {
   "quality.height": [2160, 1440, 1080, 720, 480, 360, "any"],
   "quality.frameRate": [30, 60, "any"],
   howMany: [5, 10, 25, 50, "all"],
-  "subtitles.languages": ["auto", ["en"], ["en", "uk"]],
   soundTracks: [{ _tag: "auto" }, { _tag: "single" }, { _tag: "all" }],
   seedLimit: [
     { _tag: "ratio", ratio: 1 },

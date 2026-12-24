@@ -6,7 +6,8 @@
 // the profile, each value a link that opens its options and the way back,
 // then Save ▾. The profile's picker
 // holds the one-time changes beside the profiles: the quick settings as
-// rows of pills, Reset all, Save and All choices…, which opens every choice
+// rows of pills, the subtitles' with every language to tick under them,
+// Reset all, Save and All choices…, which opens every choice
 // in the side pane. A change is the paste's own (its adds' layer, or the
 // draft the next look-up takes), so it goes once the paste is downloaded;
 // picking the profile's own value is no change at all. What the profile
@@ -37,14 +38,23 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { type Coded, useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { useValueText } from "@/screens/choices/words";
 import { folderPlaces, placeValue, useFolderChooser } from "@/screens/choices/FolderField";
+import { LanguageField } from "@/screens/choices/LanguageField";
 import { SaveOffer } from "@/screens/choices/SaveOffer";
 import { ProfileSwitcher } from "@/screens/profiles/ProfileSwitcher";
 import { type Action, type Plan, useStore } from "@/store";
-import { type Draft, givenOf, isAccepted, type Key, withSubtitles } from "@/view/choices";
+import {
+  type Draft,
+  givenOf,
+  isAccepted,
+  type Key,
+  subtitleModes,
+  withSubtitles,
+} from "@/view/choices";
 import { activeProfileOf, profileName } from "@/view/profile";
 import type { PasteSite, ProfileLine } from "@/view/siteProfile";
 import { PerSitePicker, ProfileWhy, RememberBox, useChip, useScope, useYours } from "./SiteProfile";
@@ -118,6 +128,8 @@ function useSettings(values: Draft, resolved: Choices | undefined, folders: numb
   const valueText = useValueText();
   const places = folderPlaces(x.name.places).map(placeValue);
   const choices = (resolved ?? {}) as { readonly [k: string]: Resolved | undefined };
+  const kind =
+    (values as Draft & { readonly kind?: unknown }).kind ?? givenOf(choices["kind"])?.value;
   const setting = (key: Key): Setting => {
     const r = givenOf(choices[key]);
     // Arroxy's own value that doesn't act reads as the core's reason, where it gives one.
@@ -134,8 +146,14 @@ function useSettings(values: Draft, resolved: Choices | undefined, folders: numb
     const own = sets(values, key) && !(given !== undefined && same(mine, profiles));
     // Languages picked where a switch leaves subtitles off read as the core says, once it has read them.
     const seen = got !== undefined && same(mine, choices[key]?.value) ? read(got.value) : mine;
-    const value = own ? seen : read(given?.value);
-    const offered = key === "folder" ? places : offeredValues(key);
+    // A value just taken back reads as the profile's at once: the core's last answer still has it.
+    const value = own ? seen : (profiles ?? read(given?.value));
+    const offered =
+      key === "folder"
+        ? places
+        : key === "subtitles.languages"
+          ? subtitleModes(kind)
+          : offeredValues(key);
     const all = [...offered, "ask"];
     const options = value === undefined || all.some((o) => same(o, value)) ? all : [value, ...all];
     const name = x.t(codeKey("value", `ChoiceKey.${key}`), { defaultValue: key });
@@ -217,7 +235,7 @@ export function QuickSettings({
    * under it; else the settings line.
    */
   card?: boolean;
-  /** Hears the picker open and close, which shows every quick setting's value. */
+  /** Hears the picker, or the line's list of languages, open and close: each shows what the profile gives. */
   onPicker: (open: boolean) => void;
   values: Draft;
   onChange: (v: Draft) => void;
@@ -252,7 +270,13 @@ export function QuickSettings({
 }) {
   const x = useText();
   const { quick, others } = useSettings(values, resolved, folders);
-  const changed = [...quick.filter((r) => r.own), ...others];
+  // The languages stay on the line while their list is open: a tick back to the profile's own
+  // is often on the way to another language.
+  const [ticking, setTicking] = useState(false);
+  const changed = [
+    ...quick.filter((r) => r.own || (ticking && r.key === "subtitles.languages")),
+    ...others,
+  ];
   const yours = useYours();
   const { line } = profile;
   const shown = line.kind === "one" ? (line.profile ?? yours) : undefined;
@@ -272,9 +296,18 @@ export function QuickSettings({
         {changed.map((r) => (
           <span
             key={r.key}
-            className="relative before:pointer-events-none before:absolute before:-start-[0.95rem] before:top-1/2 before:-translate-y-1/2 before:text-muted-foreground before:content-['·']"
+            className="relative max-w-full before:pointer-events-none before:absolute before:-start-[0.95rem] before:top-1/2 before:-translate-y-1/2 before:text-muted-foreground before:content-['·']"
           >
-            <ValueLink setting={r} onChange={onChange} back={back} />
+            <ValueLink
+              setting={r}
+              onChange={onChange}
+              back={back}
+              ticking={ticking}
+              onTicking={(open) => {
+                setTicking(open);
+                onPicker(open);
+              }}
+            />
           </span>
         ))}
       </div>
@@ -437,26 +470,56 @@ function ValueLink({
   setting: r,
   onChange,
   back,
+  ticking,
+  onTicking,
 }: {
   setting: Setting;
   onChange: (v: Draft) => void;
   back: string;
+  /** The subtitles' list of languages is open. */
+  ticking: boolean;
+  onTicking: (open: boolean) => void;
 }) {
   const x = useText();
   const chooseFolder = useFolderChooser();
+  const link = (
+    <Button
+      variant="link"
+      className="h-auto min-h-0 max-w-full rounded-sm p-0 text-sm font-normal decoration-primary/50 decoration-dotted underline underline-offset-4 hover:bg-primary/10 hover:decoration-solid focus-visible:bg-primary/15 focus-visible:ring-0"
+      aria-label={x.t("add.line.changed", { name: r.name, value: r.text })}
+    />
+  );
+  // Many languages, or a long folder, end in an ellipsis at the line's width.
+  const text = <span className="truncate">{r.text}</span>;
+  if (r.key === "subtitles.languages")
+    return (
+      <Popover open={ticking} onOpenChange={onTicking}>
+        <PopoverTrigger render={link}>{text}</PopoverTrigger>
+        <PopoverContent
+          align="start"
+          capped
+          className="w-[min(24rem,calc(100vw-2rem))] gap-3 overflow-y-auto p-3"
+        >
+          <PopoverTitle className="text-sm">{r.name}</PopoverTitle>
+          <SubtitlesPicker setting={r} onChange={onChange} />
+          <Button
+            size="sm"
+            variant="outline"
+            className="self-start"
+            onClick={() => {
+              onTicking(false);
+              onChange(r.reset());
+            }}
+          >
+            <RotateCcw aria-hidden />
+            {back}
+          </Button>
+        </PopoverContent>
+      </Popover>
+    );
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            variant="link"
-            className="h-auto min-h-0 rounded-sm p-0 text-sm font-normal whitespace-nowrap decoration-primary/50 decoration-dotted underline underline-offset-4 hover:bg-primary/10 hover:decoration-solid focus-visible:bg-primary/15 focus-visible:ring-0"
-            aria-label={x.t("add.line.changed", { name: r.name, value: r.text })}
-          />
-        }
-      >
-        {r.text}
-      </DropdownMenuTrigger>
+      <DropdownMenuTrigger render={link}>{text}</DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-auto min-w-64">
         <DropdownMenuRadioGroup
           value={JSON.stringify(r.value)}
@@ -486,9 +549,64 @@ function ValueLink({
   );
 }
 
+/** A quick setting's values, one of them picked. */
+function Pills({ setting: r, onChange }: { setting: Setting; onChange: (v: Draft) => void }) {
+  return r.options.map((o) => {
+    const picked = same(o, r.value);
+    return (
+      <Button
+        key={JSON.stringify(o)}
+        role="radio"
+        aria-checked={picked}
+        size="sm"
+        variant="outline"
+        className={cn(
+          "rounded-full font-normal",
+          picked && "border-primary/70 bg-primary/10 text-primary",
+        )}
+        onClick={() => onChange(r.pick(o))}
+      >
+        {picked ? <Check aria-hidden /> : null}
+        {r.optionText(o)}
+      </Button>
+    );
+  });
+}
+
+/** The subtitles' values that name no language, over every language to tick, as the editor has them. */
+function SubtitlesPicker({
+  setting: r,
+  onChange,
+}: {
+  setting: Setting;
+  onChange: (v: Draft) => void;
+}) {
+  const x = useText();
+  const none = r.options.find((o) => Array.isArray(o) && o.length === 0);
+  return (
+    <div className="flex flex-col gap-2">
+      <div role="radiogroup" aria-label={r.name} className="flex flex-wrap gap-1.5">
+        <Pills
+          setting={{ ...r, options: r.options.filter((o) => !Array.isArray(o) || !o.length) }}
+          onChange={onChange}
+        />
+      </div>
+      <p className="text-xs font-medium">{x.t("choices.pickLanguages")}</p>
+      <LanguageField
+        label={r.name}
+        picked={Array.isArray(r.value) ? r.value : []}
+        // The last one unticked is no subtitles, or the profile's where there must be some.
+        set={(v) =>
+          onChange(v !== undefined ? r.pick(v) : none === undefined ? r.reset() : r.pick(none))
+        }
+      />
+    </div>
+  );
+}
+
 /**
  * The one-time changes beside the profiles in the picker: each quick setting
- * as a row that opens its values as pills, one at a time, a changed one with
+ * as a row that opens its values (`SubtitlesPicker`, else pills), one at a time, a changed one with
  * its own way back; once anything changed, Reset all and Save; then All
  * choices….
  */
@@ -568,32 +686,17 @@ function OnceChanges({
                   </Button>
                 ) : null}
               </div>
-              {on ? (
+              {on && r.key === "subtitles.languages" ? (
+                <div className="ps-8 pe-2 pt-1 pb-2.5">
+                  <SubtitlesPicker setting={r} onChange={onChange} />
+                </div>
+              ) : on ? (
                 <div
                   role="radiogroup"
                   aria-label={r.name}
                   className="flex flex-wrap gap-1.5 ps-8 pe-2 pt-1 pb-2.5"
                 >
-                  {r.options.map((o) => {
-                    const picked = same(o, r.value);
-                    return (
-                      <Button
-                        key={JSON.stringify(o)}
-                        role="radio"
-                        aria-checked={picked}
-                        size="sm"
-                        variant="outline"
-                        className={cn(
-                          "rounded-full font-normal",
-                          picked && "border-primary/70 bg-primary/10 text-primary",
-                        )}
-                        onClick={() => onChange(r.pick(o))}
-                      >
-                        {picked ? <Check aria-hidden /> : null}
-                        {r.optionText(o)}
-                      </Button>
-                    );
-                  })}
+                  <Pills setting={r} onChange={onChange} />
                   {r.key === "folder" ? (
                     <Button
                       size="sm"

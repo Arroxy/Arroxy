@@ -21,6 +21,7 @@ import {
   shownFor,
   leftOutOfPlans,
   shownWherePlanned,
+  subtitleModes,
   withSubtitles,
 } from "./choices";
 import type { EditTarget } from "./editLayer";
@@ -372,14 +373,8 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
         more.findIndex((w) => same(w, v)) === i,
     ),
   ];
-  // Subtitles have Off, the empty list, except where they are all a download makes: there it
-  // would leave nothing to download.
   const offeredOf = (d: ChoiceRow): ReadonlyArray<unknown> =>
-    d.key !== subtitles
-      ? d.values
-      : kind === "subtitles" || kind === "transcript"
-        ? ["auto"]
-        : [[], "auto"];
+    d.key === subtitles ? subtitleModes(kind) : d.values;
   // What every row says, whatever it writes.
   const common = (d: ChoiceRow) => {
     const inactive = idle(d.key);

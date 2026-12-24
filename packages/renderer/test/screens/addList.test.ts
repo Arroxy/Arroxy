@@ -80,7 +80,7 @@ test("a pasted link that names a video and its list shows the video on its card,
   ).toBeVisible();
 });
 
-test("a pasted list's pane keeps only the list's own, its profile and choices the settings line's: a quality changed there reaches the videos its Download starts, which waits until the window has the list's task as that change left it", async () => {
+test("a pasted list's pane keeps only the list's own, its profile and choices the settings line's: a quality and a subtitle language picked there reach the videos its Download starts, which waits until the window has the list's task as that change left it", async () => {
   const { page, scenario } = await journey(browser, "fresh", { everything: true });
   const core = await routeCore(page);
   await pasteLinks(page, "http://fixture.test/list/playlist");
@@ -102,11 +102,19 @@ test("a pasted list's pane keeps only the list's own, its profile and choices th
   const picker = await openPicker(page);
   await picker.getByRole("button", { name: /^Highest quality(?!:)/ }).click();
   await picker.getByRole("radio", { name: "720p", exact: true }).click();
+  await picker
+    .locator("button[aria-expanded]")
+    .filter({ hasText: /^Subtitles/ })
+    .click();
+  await picker.getByRole("checkbox", { name: "German", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(
     settingsLine(page).getByRole("button", {
       name: "Highest quality: Up to 720p, changed for this download",
     }),
+  ).toBeVisible();
+  await expect(
+    settingsLine(page).getByRole("button", { name: /^Subtitles: .*German/ }),
   ).toBeVisible();
   await expect(settingsLine(page)).toHaveAttribute("aria-busy", "false");
   const download = details.getByRole("button", { name: "Download 5 videos" });
@@ -117,17 +125,20 @@ test("a pasted list's pane keeps only the list's own, its profile and choices th
   await expect(
     page.locator("[role=row][data-key^='list:']").filter({ hasText: "Fixture playlist" }),
   ).toContainText(/5 videos · Finished/);
-  // Each video it started resolves the line's height.
-  const heights = await Effect.runPromise(
+  // Each video it started resolves the line's height and language.
+  const picked = await Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
         const c = yield* connect(scenario.data, "cli");
         const got: any = yield* c.call("find", { of: { _tag: "task", where: {} } });
         return got.records
           .filter((t: any) => t.origin.length > 0)
-          .map((t: any) => t.resolved["quality.height"]?.value);
+          .map((t: any) => [
+            t.resolved["quality.height"]?.value,
+            t.resolved["subtitles.languages"]?.value,
+          ]);
       }),
     ),
   );
-  expect(heights).toEqual([720, 720, 720, 720, 720]);
+  expect(picked).toEqual(Array.from({ length: 5 }, () => [720, ["de"]]));
 });
