@@ -8,10 +8,11 @@
 // `uNoise`, a 256-pixel tile of random greys.
 
 // Two authors' code is in here and in painter.ts, under the licence below:
-// `HASHES` are Dave Hoskins' ("Hash without Sine", shadertoy.com/view/4djSRW);
-// `noise`, and how `fbm` turns and adds it, are Inigo Quilez's ("Noise -
-// value - 2D", shadertoy.com/view/lsf3WH), and so is the distance to a
-// rounded box ("Rounded Box - distance 2D", shadertoy.com/view/4llXD7).
+// `hash22`, and the hash `noise` works out, are Dave Hoskins' ("Hash without
+// Sine", shadertoy.com/view/4djSRW); `noise`, and how `fbm` turns and adds
+// it, are Inigo Quilez's ("Noise - value - 2D", shadertoy.com/view/lsf3WH),
+// and so is the distance to a rounded box ("Rounded Box - distance 2D",
+// shadertoy.com/view/4llXD7).
 //
 // MIT License
 //
@@ -37,26 +38,16 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Random numbers from 0 to 1 for a place: one, or two.
-const HASHES = `
-float hash12(vec2 p) {
-  vec3 v = fract(vec3(p.xyx) * 0.1031);
-  v += dot(v, v.yzx + 33.33);
-  return fract((v.x + v.y) * v.z);
-}
-vec2 hash22(vec2 p) {
-  vec3 v = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
-  v += dot(v, v.yzx + 33.33);
-  return fract((v.xx + v.yz) * v.zy);
-}
-`;
-
 export const NORTHERN_LIGHTS = `
 precision highp float;
 uniform vec2 uRes;
 uniform float uTime;
 uniform sampler2D uFar;
-${HASHES}
+vec2 hash22(vec2 p) {
+  vec3 v = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  v += dot(v, v.yzx + 33.33);
+  return fract((v.xx + v.yz) * v.zy);
+}
 float starLayer(vec2 uv, float scale, float threshold, float minSize, float maxSize) {
   vec2 grid = uv * scale;
   vec2 id = floor(grid);
@@ -144,10 +135,6 @@ export const FAR_CURTAINS = `
 precision highp float;
 uniform vec2 uRes;
 uniform float uTime;
-// The far curtains. Light stands in patches over the ground: each ray climbs through a layer of
-// air, and what it meets on the way fades with height, so far patches stand as short bright curtains on the
-// horizon and near ones spread overhead.
-${HASHES}
 uniform sampler2D uNoise;
 // Smooth noise, one read of a tile of random greys (greys in painter.ts): the picture card blends the four corners.
 float soft(vec2 p) {
@@ -155,51 +142,64 @@ float soft(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return texture2D(uNoise, (i + f + 0.5) / 256.0).r;
 }
-// How bright the ground plan is at a point: brightest where creases of several sizes meet, dark between them.
-float glow(vec2 g, float wide) {
-  float t = uTime * 0.019;
-  float far = 0.0, size = 1.0, share = 1.0;
-  vec2 way = vec2(t, -t * 0.7);
-  // Pleats: along the view, the light's edge steps nearer and farther, which hangs a ragged hem under upright rays.
-  g.y += 0.102 * (soft(vec2(wide * 14.3453, g.y * 0.8 + t)) + 0.6 * soft(vec2(wide * 14.3453 * 2.6 + 3.0, g.y * 1.3 - t)) - 0.8);
-  for (int o = 0; o < 4; o++) {
-    vec2 at = g * size + way;             // finer creases run away from the eye, so they show as folds, not as lines
-    vec2 bend = vec2(soft(at * 1.3008 + 3.7), soft(at.yx * 1.3008 + 9.2)) - 0.5;
-    g += bend * 0.8337 / size;              // what bends the large creases breaks the small ones
-    far += abs(soft(g * size + way) - 0.5) * share;
-    g = vec2(g.x, g.y * 0.8) + 5.3;
-    way = way.yx * vec2(-1.5, 1.5);
-    size *= 2.1611; share *= 0.5763;
-  }
-  float fold = 0.6 * soft(vec2(wide * 15.0, g.y * 0.9 + t)) + 0.4 * soft(vec2(wide * 15.0 * 2.3 + 7.0, g.y * 1.4 - t));
-  return min(max(pow(0.1533 / (far + 0.02), 2.4) - 0.0023, 0.0), 0.8) * mix(1.0, 2.2 * fold * fold * 2.0, 0.2374) + 0.1508 * soft(g * 0.45 + 17.0);
-}
 vec3 band(float x) {
   vec3 cyan = vec3(0.22, 0.95, 1.0), blue = vec3(0.25, 0.45, 1.0), violet = vec3(0.70, 0.30, 1.0);
   return x < 0.5 ? mix(cyan, blue, x * 2.0) : mix(blue, violet, (x - 0.5) * 2.0);
 }
+// One hanging sheet of light at a point "over" its hem: how bright, and how far up its rays, in their lengths.
+// Its pleats are rays that run up from the hem and lean towards one point far overhead.
+vec2 sheet(float x, float lean, float own, float over, float tall, float pleated, float t) {
+  float at = (x - lean * max(over, -0.05)) * 9.4;
+  float wide = soft(vec2(at + 80.0, own + 2.0 * t));
+  float fine = soft(vec2(at * 2.3 + 120.0, own + 7.0 - 3.0 * t));
+  float ray = mix(wide, fine, 0.36);
+  tall *= 0.6 + 0.8 * ray;
+  // The hem hangs unevenly: in long waves, and a little lower where a ray is bright.
+  over += tall * (0.17 * (ray - 0.5) + 0.46 * (soft(vec2(x * 3.1 + 60.0, own + 5.0 + t)) - 0.5));
+  float up = max(over, 0.0) / tall;
+  float lit = exp(-up) * smoothstep(-0.2, 0.36, over / tall);
+  return vec2(lit * mix(1.0, 0.35 + 2.6 * ray * ray, pleated), up);
+}
+// The far curtains: sheets of light that hang over the horizon, from one high and near to one low and far. Each is
+// drawn as the line of its hem and the rays that rise from there, and doubles back on itself.
 vec4 farCurtains(vec2 q) {
-  const int STEPS = 28;
+  const int SHEETS = 6;
   float wide = (q.x - 0.5) * uRes.x / uRes.y;
-  float up = q.y - 0.04;
-  if (up <= 0.0) return vec4(0.0);
-  float climb = 0.2636 + up * 0.7318;           // never quite level, as the sky bends down to the ground
-  float jitter = hash12(gl_FragCoord.xy);
-  vec4 light = vec4(0.0);
-  float trail = 0.0;
-  for (int k = 0; k < STEPS; k++) {
-    float h = (float(k) + jitter * 0.9604) / float(STEPS);
-    float far = (1.0 + 0.1465 * mix(h, h * h, 0.6)) / climb;
-    trail = mix(trail, glow(vec2(wide * 0.9019, 2.7833) * far * 0.4673 + vec2(2.0, 40.0), wide), 0.6821);
-    light += vec4(band(clamp(q.x * 0.95 + h * 0.23, 0.0, 1.0)), 1.0) * trail * exp(-0.6581 * h) * smoothstep(0.0, 0.0654, h);
+  // It opens on a full sky, and starts over where the noise repeats (every speed below is a multiple of 0.1), so that
+  // a window open for weeks still has a fine enough time.
+  float t = mod((uTime + 13990.0) * 0.027, 2560.0);
+  float light = 0.0, climb = 0.0;
+  for (int k = 0; k < SHEETS; k++) {
+    float back = float(k) / float(SHEETS - 1);
+    float own = 11.7 * float(k) + 3.0;          // its own place in the noise
+    float near = mix(1.06, 2.09, back);
+    float x = wide * near + own;
+    float lean = -0.4 * wide * near;
+    // Where it is, from where it turns; past the turn its halves part.
+    float there = soft(vec2(x * mix(1.25, 0.9, back) + 170.0 + 1.3 * t, own + 1.1 * t)) - 0.42;
+    float shows = smoothstep(0.0, 0.5, there) * mix(1.4, 1.0, back);
+    float parted = 0.173 * mix(1.0, 0.25, back) * sqrt(max(there, 0.0));
+    float bend = soft(vec2(x * 0.8 + t, own - 0.6 * t)) - 0.5 + 0.35 * (soft(vec2(x * 2.6 - t, own + 31.0 + t)) - 0.5);
+    float hem = mix(0.864, 0.083, pow(back, 0.85)) + mix(0.78, 0.2, back) * bend;
+    float tall = mix(0.13, 0.055, back);
+    float pleated = mix(0.74, 0.4, back);
+    vec2 front = sheet(x + parted, lean, own, q.y - hem + parted, tall, pleated, t);
+    float behind = parted * (0.4 + 2.6 * soft(vec2(x * 1.5 + 210.0 - t, own + 23.0 + t)));
+    vec2 rear = sheet(x - parted + 40.0, lean, own + 19.0, q.y - hem - behind, tall, pleated, t);
+    light += (front.x + 0.65 * rear.x) * shows;
+    climb += (front.x * front.y + 0.65 * rear.x * rear.y) * shows;
   }
-  return light * (2.6857 / float(STEPS)) * smoothstep(-0.01, 0.05, up);
+  climb /= light + 0.05;
+  // A faint glow between them.
+  light += 0.21 * soft(vec2(wide * 1.1 + t, q.y * 1.6 + 60.0 - t)) * soft(vec2(wide * 2.3 - t + 9.0 + q.y, q.y * 2.0 + 90.0));
+  float shown = 1.0 - exp(-1.66 * light * smoothstep(0.03, 0.09, q.y));
+  vec3 tint = band(clamp(q.x * 0.95 + 0.07 * climb, 0.0, 1.0));
+  tint = mix(tint, vec3(0.55, 0.9, 1.0), 0.16 * shown * shown * shown);     // the brightest light is paler
+  return vec4(tint, 1.0) * shown * 1.26;
 }
 
 void main() {
-  vec4 a = smoothstep(0.0, 1.15, farCurtains(gl_FragCoord.xy / uRes));
-  a.rgb = pow(a.rgb, vec3(0.85));
-  gl_FragColor = a;
+  gl_FragColor = farCurtains(gl_FragCoord.xy / uRes);
 }
 `;
 
@@ -212,7 +212,7 @@ float noise(vec2 p) {
   vec2 i = floor(p);
   vec2 f = fract(p);
   vec2 u = f * f * (3.0 - 2.0 * f);
-  // hash12 of the four corners at once, multiplied out so they share its work.
+  // Hoskins' hash12 of the four corners at once, multiplied out so they share its work.
   vec2 x = fract(vec2(i.x, i.x + 1.0) * 0.1031);
   vec2 y = fract(vec2(i.y, i.y + 1.0) * 0.1031);
   vec4 v = (x * (x + 67.66)).xyxy + y.xxyy * (x + x + 33.33).xyxy;
