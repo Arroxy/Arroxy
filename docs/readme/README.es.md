@@ -1,4 +1,4 @@
-<!-- Translated from README.md at fa836f79e8fedab2ecdf7ba10147efc01945f565. -->
+<!-- Translated from README.md at 2209685cc694d9cad4901709b35e0480d8fad542. -->
 
 <div align="center">
 
@@ -118,6 +118,11 @@ Videos, música y más, de todos los sitios que figuran en las listas de [yt-dlp
   <img src="es/dolby-dark.webp" alt="Un concierto que pregunta qué audio descargar: pistas Opus, AAC, Dolby Digital Plus y Dolby Digital">
   </p>
 
+- **Modifica lo que ya descargaste.** En **Terminadas**, el menú **…** de un video o una canción tiene **Recortar**, **Extraer audio** y **Convertir** (un video a H.264, H.265 o AV1), que crean una copia junto al archivo. También permite igualar el volumen, cambiar el contenedor, por ejemplo de MKV a MP4, o quitar los segmentos de patrocinio de un video de YouTube; eso modifica el propio archivo, y el anterior va a la papelera (la Papelera de reciclaje en Windows).
+
+  En una terminal, `arroxy result list` muestra tus archivos, y este comando crea una copia de un minuto de uno de ellos: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
+
+- **Hazlo tuyo.** Ocho temas: elige uno para el día y otro para la noche, con el color de énfasis, el contraste, la fuente y el tamaño de texto que prefieras. Aurora muestra una aurora boreal en el modo oscuro y un mar soleado en el claro, y cualquier tema puede tener efecto de vidrio.
 - **Úsalo desde la línea de comandos**, desde un script o desde la terminal de un agente de IA, con las mismas descargas y las mismas opciones que en la aplicación.
 - **Deja que lo use tu agente de IA.** Pide lo que quieras a Claude, Codex u otro agente con tus propias palabras. Tu agente usa Arroxy para descargar contenido de enlaces y listas de reproducción. Sigue cada descarga hasta que el archivo esté listo y puede pausarla o reintentarla. Consulta [Pídeselo a tu agente de IA](#agent).
 
@@ -184,7 +189,7 @@ Videos, música y más, de todos los sitios que figuran en las listas de [yt-dlp
 
 - **La línea de comandos `arroxy`**: consulta [Cómo se usa](#use).
 - **Tu agente de IA, mediante MCP**: conecta Claude, Codex, VS Code, LM Studio u otro agente desde **Agentes** y pídele que descargue por ti, siga el progreso o resuelva problemas con las descargas. Consulta [Pídeselo a tu agente de IA](#agent).
-- **¿Vienes de Arroxy 0.7?** Arroxy trae tu configuración y tus perfiles: tú eliges qué se trae, y los datos anteriores solo se leen. También te explica cómo volver atrás.
+- **¿Vienes de Arroxy 0.7?** Arroxy trae tu configuración, tus perfiles, tus descargas y tus inicios de sesión de Explorar, y tú eliges qué se trae. Las descargas sin terminar esperan en pausa, y en algunos sitios tendrás que volver a iniciar sesión. Arroxy solo lee los datos anteriores y también te explica cómo volver atrás.
 
 </details>
 
@@ -259,7 +264,7 @@ Videos, música y más, de todos los sitios que figuran en las listas de [yt-dlp
 <summary><strong>📁 Dónde van los archivos</strong></summary>
 
 - Cada tipo de descarga tiene su propia carpeta, o todas van a la misma.
-- Nombres de archivo a tu gusto, con campos como título, quién lo subió, fecha, resolución, título de la lista, posición en la lista, serie, temporada y episodio, y carpetas por canal, álbum o serie.
+- Nombres de archivo a tu gusto, con campos como título, quién lo subió, fecha, resolución, título de la lista, posición en la lista, serie, temporada y episodio, y carpetas por canal, álbum o serie; o ponle tú el nombre a un archivo en **Elegir primero**.
 - Si un nombre ya está en uso, el archivo recibe otro; si es demasiado largo, se acorta para que quepa.
 - Si una carpeta está en una unidad desconectada o llena, las descargas esperan en lugar de fallar.
 
@@ -269,6 +274,7 @@ Videos, música y más, de todos los sitios que figuran en las listas de [yt-dlp
 <summary><strong>📋 Listas de reproducción, canales y otras listas</strong></summary>
 
 - Listas de reproducción, canales (Videos, Shorts, Transmisiones en vivo anteriores, Podcasts, Listas de reproducción), álbumes, mixes, videos que te gustan, Ver más tarde, resultados de búsqueda, programas, feeds, galerías y publicaciones.
+- Desde la página de un podcast en YouTube Music o la pestaña Podcasts de un canal, cada programa se descarga en su propia carpeta.
 - Si una lista contiene otras, como las listas de reproducción de un canal o los álbumes de un artista, Arroxy también las recorre.
 - Elige cuántos elementos, cuáles y en qué orden; o márcalos tú y dales a algunos un perfil distinto.
 - Lo que ya tienes no se vuelve a descargar.
@@ -295,8 +301,11 @@ Videos, música y más, de todos los sitios que figuran en las listas de [yt-dlp
 - Selecciona varias y actúa sobre todas juntas; busca descargas y muestra todas, las que te necesitan o las que están en curso.
 - Agrega sin iniciar.
 - Los detalles de cada descarga: sus archivos, sus opciones (puedes cambiarlas mientras espera) y sus pasos.
+- Cuánto tiempo falta, para cada descarga y para todas juntas.
 - Cada espera dice por qué: un espacio de descarga libre, la conexión, una unidad llena o desconectada, un sitio que pide ir más despacio, un inicio de sesión.
 - Reintenta sola, con esperas cada vez más largas.
+- Las descargas atascadas por el mismo motivo comparten una fila, con un solo botón para todas; las que fallaron se reintentan con un clic.
+- **Reportar este problema**, en una descarga que falló, abre el formulario de comentarios, que ya indica de qué descarga se trata; no hace falta una cuenta.
 - **Descargas a la vez**, **Enlaces consultados a la vez** y **Conversiones a la vez**, un **Límite de velocidad** para el conjunto de las descargas y **No sobrecargar los sitios** para espaciar las solicitudes a un sitio.
 
 </details>
@@ -304,8 +313,9 @@ Videos, música y más, de todos los sitios que figuran en las listas de [yt-dlp
 <details>
 <summary><strong>✅ Terminadas</strong></summary>
 
-- Busca entre lo que ya terminó y mira lo de hoy o lo de los últimos 7 o 30 días.
+- Busca entre lo que ya terminó, ordénalo por lo más reciente, lo más antiguo, lo más grande o por nombre, y mira lo de hoy o lo de los últimos 7 o 30 días.
 - Muestra en la carpeta, abre, copia la ruta o el enlace, abre en el sitio o mueve los archivos a la papelera (la Papelera de reciclaje en Windows).
+- Desde el menú **…** de un archivo terminado puedes recortarlo, convertirlo o modificarlo.
 - Las descargas terminadas pueden salir de la lista a los 5 segundos; sus archivos se quedan.
 
 </details>
@@ -611,7 +621,7 @@ Todavía no hay fechas.
 
 ## <a id="privacy"></a>🔒 Privacidad
 
-Arroxy no usa cuentas y guarda tus descargas, perfiles e inicios de sesión en tu equipo. Envía informes de uso anónimos: donde la ley lo exige, primero te pide permiso; en los demás lugares te avisa, y puedes desactivarlos cuando quieras. Los comentarios solo se envían cuando presionas Enviar, y el formulario muestra exactamente qué incluyen.
+Arroxy no usa cuentas y guarda tus descargas, perfiles e inicios de sesión en tu equipo. Envía informes de uso anónimos: donde la ley lo exige, primero te pide permiso; en los demás lugares te avisa, y puedes desactivarlos cuando quieras. Indican la versión de Arroxy, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste y los ajustes que cambiaste; nunca tus enlaces, archivos, inicios de sesión ni el valor de un ajuste. Nuestro servidor también contabiliza tu país. Los comentarios solo se envían cuando presionas Enviar, y el formulario muestra exactamente qué incluyen. Te pide permiso antes de agregar cualquier enlace.
 
 ## <a id="help"></a>💬 Ayuda y comentarios
 

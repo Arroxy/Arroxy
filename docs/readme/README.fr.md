@@ -1,4 +1,4 @@
-<!-- Translated from README.md at fa836f79e8fedab2ecdf7ba10147efc01945f565. -->
+<!-- Translated from README.md at 2209685cc694d9cad4901709b35e0480d8fad542. -->
 
 <div align="center">
 
@@ -118,6 +118,11 @@ Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dl
   <img src="fr/dolby-dark.webp" alt="Un concert qui demande quel audio prendre : des pistes Opus, AAC, Dolby Digital Plus et Dolby Digital">
   </p>
 
+- **Modifiez ce que vous avez déjà téléchargé.** Dans **Terminés**, le menu **…** d'une vidéo ou d'une chanson propose **Couper**, **Extraire l'audio** et **Convertir** (une vidéo en H.264, H.265 ou AV1), qui créent une copie à côté du fichier. Il permet aussi d'égaliser le volume, de changer de conteneur, par exemple de MKV à MP4, ou de couper les passages sponsorisés d'une vidéo YouTube ; dans ces trois cas, c'est le fichier lui-même qui change, et l'ancien va à la corbeille.
+
+  Dans un terminal, `arroxy result list` affiche vos fichiers, et cette commande crée une copie d'une minute de l'un d'eux : `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
+
+- **Mettez-le à votre goût.** Huit thèmes : choisissez-en un pour le jour et un pour la nuit, avec la couleur d'accentuation, le contraste, la police et la taille de texte qui vous plaisent. Aurora montre une aurore boréale en mode sombre et une mer ensoleillée en mode clair, et n'importe quel thème peut prendre un effet de verre.
 - **Utilisez-le en ligne de commande**, dans un script ou depuis le terminal d'un agent IA, avec les mêmes téléchargements et les mêmes options que dans l'application.
 - **Confiez-le à votre agent IA.** Dites ce que vous voulez à Claude, à Codex ou à un autre agent, avec vos propres mots. Avec Arroxy, il télécharge à partir de liens et de playlists, suit les téléchargements jusqu'à ce que les fichiers soient prêts, et peut les mettre en pause ou les relancer. Voir [Demandez à votre agent IA](#agent).
 
@@ -184,7 +189,7 @@ Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dl
 
 - **La ligne de commande `arroxy`** : voir [Utilisation](#use).
 - **Votre agent IA, grâce à MCP** : connectez Claude, Codex, VS Code, LM Studio ou un autre agent depuis **Agents**, puis demandez-lui de lancer des téléchargements, de les suivre ou de résoudre les problèmes pour vous. Voir [Demandez à votre agent IA](#agent).
-- **Vous venez d'Arroxy 0.7 ?** Arroxy importe vos paramètres et vos profils, et vous choisissez lesquels. Il ne fait que lire les anciens, et vous explique aussi comment revenir en arrière.
+- **Vous venez d'Arroxy 0.7 ?** Arroxy importe vos paramètres, vos profils, vos téléchargements et vos connexions d'« Explorer », et vous choisissez ce qui est repris. Les téléchargements inachevés attendent en pause, et certains sites demandent une nouvelle connexion. Arroxy ne fait que lire les anciennes données, et vous explique aussi comment revenir en arrière.
 
 </details>
 
@@ -259,7 +264,7 @@ Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dl
 <summary><strong>📁 Emplacement des fichiers</strong></summary>
 
 - Chaque type de téléchargement a son dossier, ou tout va dans un seul.
-- Des noms de fichiers à votre façon, avec des champs comme le titre, l'auteur de la mise en ligne, la date, la résolution, le titre de la liste, la position dans la liste, la série, la saison et l'épisode, et des dossiers par chaîne, par album ou par série.
+- Des noms de fichiers à votre façon, avec des champs comme le titre, l'auteur de la mise en ligne, la date, la résolution, le titre de la liste, la position dans la liste, la série, la saison et l'épisode, et des dossiers par chaîne, par album ou par série ; ou nommez vous-même un fichier dans **Choisir d'abord**.
 - Si un nom est déjà pris, le fichier en reçoit un autre ; un nom trop long est raccourci.
 - Si un dossier se trouve sur un disque plein ou non connecté, les téléchargements attendent au lieu d'échouer.
 
@@ -269,6 +274,7 @@ Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dl
 <summary><strong>📋 Playlists, chaînes et listes</strong></summary>
 
 - Playlists, chaînes (Vidéos, Shorts, Diffusions en direct passées, Podcasts, Playlists), albums, mix, vidéos aimées, vidéos à regarder plus tard, résultats de recherche, émissions, flux, galeries et publications.
+- Depuis la page d'un podcast sur YouTube Music ou l'onglet Podcasts d'une chaîne, chaque émission se télécharge dans son propre dossier.
 - Une liste dans une liste, comme les playlists d'une chaîne ou les albums d'un artiste, est parcourue elle aussi.
 - Choisissez combien d'éléments prendre, lesquels et dans quel ordre ; ou cochez-les vous-même et donnez un autre profil à certains.
 - Ce que vous avez déjà n'est pas téléchargé à nouveau.
@@ -295,8 +301,11 @@ Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dl
 - Sélectionnez-en plusieurs pour agir sur tous à la fois ; recherchez un téléchargement, et affichez-les tous, ceux qui ont besoin de vous ou ceux en cours.
 - Ajouter sans démarrer.
 - Les détails de chaque téléchargement : ses fichiers, ses options (modifiables tant qu'il attend) et ses étapes.
+- Le temps restant, pour chaque téléchargement et pour l'ensemble.
 - Chaque attente est expliquée : une place libre pour télécharger, le réseau, un disque plein ou non connecté, un site qui demande de ralentir, une connexion à un compte.
 - De nouveaux essais automatiques, de plus en plus espacés.
+- Les téléchargements bloqués pour la même raison partagent une ligne, avec un seul bouton pour tous ; ceux qui ont échoué se relancent en un clic.
+- **Signaler ce problème**, sur un téléchargement qui a échoué, ouvre le formulaire de commentaires, où ce téléchargement est déjà indiqué ; aucun compte n'est nécessaire.
 - **Téléchargements simultanés**, **Liens analysés simultanément** et **Conversions simultanées**, une **Limite de vitesse** pour l'ensemble des téléchargements, et **Ménager les sites** pour espacer les requêtes envoyées à un site.
 
 </details>
@@ -304,8 +313,9 @@ Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dl
 <details>
 <summary><strong>✅ Terminés</strong></summary>
 
-- Recherchez parmi les téléchargements terminés, et affichez ceux du jour ou des 7 ou 30 derniers jours.
+- Recherchez parmi les téléchargements terminés, triez-les (les plus récents, les plus anciens ou les plus lourds d'abord, ou par nom), et affichez ceux du jour ou des 7 ou 30 derniers jours.
 - Afficher dans le dossier, ouvrir, copier le chemin ou le lien, ouvrir sur le site, ou mettre les fichiers à la corbeille.
+- Depuis le menu **…** d'un fichier terminé, coupez-le, convertissez-le ou modifiez-le.
 - Les téléchargements terminés peuvent quitter la liste au bout de 5 secondes ; leurs fichiers restent.
 
 </details>
@@ -611,7 +621,7 @@ Pas encore de dates.
 
 ## <a id="privacy"></a>🔒 Confidentialité
 
-Arroxy fonctionne sans compte et garde vos téléchargements, vos profils et vos connexions sur votre ordinateur. Il envoie des rapports d'utilisation anonymes : là où la loi l'exige, il demande d'abord votre accord ; ailleurs, il vous en informe, et vous pouvez les désactiver à tout moment. Vos commentaires ne partent que lorsque vous cliquez sur Envoyer, et le formulaire montre exactement ce qui est envoyé.
+Arroxy fonctionne sans compte et garde vos téléchargements, vos profils et vos connexions sur votre ordinateur. Il envoie des rapports d'utilisation anonymes : là où la loi l'exige, il demande d'abord votre accord ; ailleurs, il vous en informe, et vous pouvez les désactiver à tout moment. Ils indiquent la version d'Arroxy, comment et quand il a été installé, votre système et votre langue, à quelle fréquence les téléchargements ont fonctionné sur chaque site et si vous y étiez connecté, comment s'est passée la mise en place de ses outils et, uniquement par leur nom, les fonctionnalités que vous avez utilisées et les paramètres que vous avez modifiés, sans jamais inclure vos liens, vos fichiers, vos connexions ni la valeur d'un paramètre. Notre serveur comptabilise aussi votre pays. Vos commentaires ne partent que lorsque vous cliquez sur Envoyer, et le formulaire montre exactement ce qui est envoyé. Il demande votre accord avant d'ajouter le moindre lien.
 
 ## <a id="help"></a>💬 Aide et commentaires
 

@@ -11,6 +11,7 @@ import {
   usePlainProfile,
   pasteLinks,
 } from "./journey.ts";
+import { openAll, pick, rowOf } from "./rows.ts";
 import { answer } from "./shell.ts";
 import { expect, launch, SOON_MS } from "./window.ts";
 
@@ -92,15 +93,17 @@ test("The paste's choices whose Automatic values the core refuses to work out sa
   const { page, scenario } = await journey(browser, "fresh");
   await usePlainProfile(scenario.data);
   const core = await routeCore(page);
-  // The paste's look-up is an add; the plan its choices show is asked after it.
-  let added = false;
+  await pasteLinks(page, "http://fixture.test/item/subtitled");
+  await expect(pasteRow(page, /subtitled/)).toContainText("Looked up, ready to download");
+  await allChoices(page);
+  const height = page.getByRole("combobox", { name: "Highest quality" });
+  // The window has the core's answer before the core refuses the next.
+  await expect(height).toHaveText(/^1080p/);
+  await openAll(page);
   // Hand-written, its problem the contract's strict decode's for a
   // non-number `quality.height` (2026-11-18).
-  core.refuse(
-    (sent) => {
-      if (sent.startsWith('{"method":"add"')) added = true;
-      return added && sent.startsWith('{"method":"plan"') && sent.includes("subtitled");
-    },
+  const refusal = core.refuse(
+    (sent) => sent.startsWith('{"method":"plan"') && sent.includes("subtitled"),
     {
       _tag: "invalid",
       message: "Some values aren't ones this core accepts",
@@ -117,17 +120,17 @@ test("The paste's choices whose Automatic values the core refuses to work out sa
         },
       ],
     },
+    { always: true },
   );
-  await pasteLinks(page, "http://fixture.test/item/subtitled");
-  await expect(pasteRow(page, /subtitled/)).toContainText("Looked up, ready to download");
-  await allChoices(page);
+  // Another choice changed asks the core again.
+  await pick(rowOf(page, "Subtitles as separate files"), "On");
   const alert = page.getByRole("alert").filter({ hasText: "unset choices" });
   await expect(alert).toHaveText(
     /^Arroxy couldn't work out what your unset choices give, so what they show may be out of date\.\s*Not a value this core accepts\s*Ask again$/,
   );
-  const height = page.getByRole("combobox", { name: "Highest quality" });
-  // Its row keeps what the look-up's own answer gave.
+  // Its row keeps what the core last gave.
   await expect(height).toHaveText(/^1080p/);
+  refusal.lift();
   await alert.getByRole("button", { name: "Ask again" }).click();
   await expect(alert).toHaveCount(0);
   await expect(height).toHaveText(/^1080p/);

@@ -1,4 +1,4 @@
-<!-- Translated from README.md at fa836f79e8fedab2ecdf7ba10147efc01945f565. -->
+<!-- Translated from README.md at 2209685cc694d9cad4901709b35e0480d8fad542. -->
 
 <div align="center">
 
@@ -118,6 +118,11 @@ Video, musica e altro, da tutti i siti supportati da [yt-dlp](https://github.com
   <img src="it/dolby-dark.webp" alt="Un concerto che chiede quale audio scaricare: tracce Opus, AAC, Dolby Digital Plus e Dolby Digital">
   </p>
 
+- **Modifica ciò che hai già scaricato.** In **Completati**, il menu **…** di un video o di un brano contiene **Taglia**, **Estrai l'audio** e **Converti** (un video in H.264, H.265 o AV1), che creano una copia accanto al file. Dallo stesso menu puoi anche uniformare il volume, cambiare il contenitore, per esempio da MKV a MP4, o tagliare gli sponsor da un video di YouTube: in questi casi cambia il file stesso, e quello vecchio finisce nel cestino.
+
+  Nel terminale, `arroxy result list` mostra i tuoi file, e questo comando crea una copia di un minuto di uno di essi: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
+
+- **Rendilo tuo.** Otto temi: scegline uno per il giorno e uno per la notte, con il colore d'accento, il contrasto, il font e la dimensione del testo che preferisci. Aurora ha l'aurora boreale in modalità scura e un mare assolato in modalità chiara, e qualsiasi tema può avere l'effetto vetro.
 - **Usalo dalla riga di comando**, in uno script o dal terminale di un agente IA, con gli stessi download e le stesse opzioni dell'app.
 - **Fallo usare al tuo agente IA.** Di' a Claude, a Codex o a un altro agente che cosa vuoi, con parole tue. Con Arroxy può scaricare da link e playlist, seguire i download finché i file non sono pronti e mettere in pausa o riprovare un download. Vedi [Chiedi al tuo agente IA](#agent).
 
@@ -184,7 +189,7 @@ Video, musica e altro, da tutti i siti supportati da [yt-dlp](https://github.com
 
 - **La riga di comando `arroxy`**: vedi [Come si usa](#use).
 - **Il tuo agente IA, tramite MCP**: collega Claude, Codex, VS Code, LM Studio o un altro agente da **Agenti**, poi chiedigli di avviare, seguire o sistemare i download per te: vedi [Chiedi al tuo agente IA](#agent).
-- **Vieni da Arroxy 0.7?** Arroxy trasferisce le tue impostazioni e i tuoi profili, e scegli tu quali. Quelli vecchi li legge soltanto, e ti spiega anche come tornare indietro.
+- **Vieni da Arroxy 0.7?** Arroxy trasferisce le tue impostazioni, i tuoi profili, i tuoi download e i tuoi accessi di Esplora, e scegli tu che cosa portare. I download non finiti aspettano in pausa, e in alcuni siti dovrai accedere di nuovo. Arroxy legge soltanto i vecchi dati, e ti spiega anche come tornare indietro.
 
 </details>
 
@@ -259,7 +264,7 @@ Video, musica e altro, da tutti i siti supportati da [yt-dlp](https://github.com
 <summary><strong>📁 Dove salvare i file</strong></summary>
 
 - Ogni tipo di download ha la sua cartella, oppure vanno tutti in una sola.
-- Nomi file come piacciono a te, con campi come titolo, autore del caricamento, data, risoluzione, titolo dell'elenco, posizione nell'elenco, serie, stagione ed episodio, e cartelle per canale, album o serie.
+- Nomi file come piacciono a te, con campi come titolo, autore del caricamento, data, risoluzione, titolo dell'elenco, posizione nell'elenco, serie, stagione ed episodio, e cartelle per canale, album o serie; oppure dai tu il nome a un file in **Scegli prima**.
 - Se un nome è già in uso, il file ne riceve uno nuovo; un nome troppo lungo viene accorciato.
 - Se la cartella è su un'unità piena o non connessa, i download aspettano invece di fallire.
 
@@ -269,6 +274,7 @@ Video, musica e altro, da tutti i siti supportati da [yt-dlp](https://github.com
 <summary><strong>📋 Playlist, canali ed elenchi</strong></summary>
 
 - Playlist, canali (Video, Shorts, Dirette passate, Podcast, Playlist), album, mix, video piaciuti, video da guardare più tardi, risultati di ricerca, programmi, feed, gallerie e post.
+- Dalla pagina di un podcast su YouTube Music, o dalla scheda Podcast di un canale, ogni podcast viene scaricato in una cartella tutta sua.
 - Un elenco dentro un altro, come le playlist di un canale o gli album di un artista, viene esplorato fino in fondo.
 - Scegli quanti contenuti, quali e in che ordine; oppure selezionali tu e dai ad alcuni un profilo diverso.
 - Quello che hai già non viene scaricato di nuovo.
@@ -295,8 +301,11 @@ Video, musica e altro, da tutti i siti supportati da [yt-dlp](https://github.com
 - Selezionane diversi e gestiscili insieme; cerca un download, e mostrali tutti, solo quelli che hanno bisogno di te o solo quelli in corso.
 - Aggiungi senza avviare.
 - I dettagli di ogni download: i file, le opzioni (che puoi cambiare finché è in attesa) e i passaggi.
+- Quanto tempo manca, per ogni download e per tutti insieme.
 - Per ogni attesa è indicato il motivo: uno slot di download libero, la connessione, un'unità piena o non connessa, un sito che chiede di rallentare, un accesso.
 - Riprova da solo, aspettando ogni volta un po' di più.
+- I download bloccati per lo stesso motivo condividono una riga, con un solo pulsante per tutti; quelli non riusciti si riprovano con un clic.
+- **Segnala questo problema**, su un download non riuscito, apre il modulo di feedback, dove quel download è già indicato; non serve un account.
 - **Download contemporanei**, **Link analizzati contemporaneamente** e **Conversioni contemporanee**, un **Limite di velocità** per tutti i download insieme e **Riduci il carico sui siti** per distanziare le richieste a un sito.
 
 </details>
@@ -304,8 +313,9 @@ Video, musica e altro, da tutti i siti supportati da [yt-dlp](https://github.com
 <details>
 <summary><strong>✅ Completati</strong></summary>
 
-- Cerca tra i download completati e vedi quelli di oggi o degli ultimi 7 o 30 giorni.
+- Cerca tra i download completati, ordinali (prima i più recenti, i più vecchi o i più grandi, oppure per nome) e vedi quelli di oggi o degli ultimi 7 o 30 giorni.
 - Mostra nella cartella, apri, copia il percorso o il link, apri sul sito o sposta i file nel cestino.
+- Dal menu **…** di un file completato puoi tagliarlo, convertirlo o modificarlo.
 - I download completati possono uscire dall'elenco dopo 5 secondi; i loro file restano.
 
 </details>
@@ -611,7 +621,7 @@ Ancora nessuna data.
 
 ## <a id="privacy"></a>🔒 Privacy
 
-Arroxy non richiede un account e tiene download, profili e accessi sul tuo computer. Invia report di utilizzo anonimi: dove la legge lo prevede, prima ti chiede il permesso; altrove ti informa, e puoi disattivarli in qualsiasi momento. Il feedback parte solo quando premi Invia, e il modulo mostra esattamente che cosa viene inviato.
+Arroxy non richiede un account e tiene download, profili e accessi sul tuo computer. Invia report di utilizzo anonimi: dove la legge lo prevede, prima ti chiede il permesso; altrove ti informa, e puoi disattivarli in qualsiasi momento. Indicano la versione di Arroxy, come e quando è stato installato, il tuo sistema e la tua lingua, con quale frequenza i download hanno funzionato su ogni sito e se vi avevi effettuato l'accesso, com'è andata la configurazione dei suoi strumenti e, solo per nome, le funzioni che hai usato e le impostazioni che hai modificato; mai i tuoi link, file, accessi o il valore di un'impostazione. Il nostro server conteggia anche il tuo Paese. Il feedback parte solo quando premi Invia, e il modulo mostra esattamente che cosa viene inviato. Ti chiede il permesso prima di aggiungere qualsiasi link.
 
 ## <a id="help"></a>💬 Aiuto e feedback
 

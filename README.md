@@ -146,6 +146,11 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
   </picture>
   </p>
 
+- **Change what you already downloaded.** The **…** menu of a finished video or song in **Done** has **Trim**, **Extract audio** and **Convert** (a video to H.264, H.265 or AV1), which make a copy beside the file. It can also even out the loudness, change the container, such as from MKV to MP4, or cut the sponsors out of a YouTube video; each of these changes the file itself, and the old one goes to the Recycle Bin or the trash.
+
+  In a terminal, `arroxy result list` shows your files, and this makes a one-minute copy of one: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
+
+- **Make it yours.** Eight themes: pick one for day and one for night, with your own accent colour, contrast, font and text size. Aurora has northern lights in dark and a sunny sea in light, and any theme can be glass.
 - **Use it from the command line**, from a script or from an AI agent's terminal, with the same downloads and the same choices as the app.
 - **Let your AI agent use it.** Ask Claude, Codex or another agent in your own words, and it downloads links and playlists with Arroxy, follows them to their files, and pauses or retries them: see [Ask your AI agent](#agent).
 
@@ -233,7 +238,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 
 - **The `arroxy` command line**: see [Use it](#use).
 - **Your AI agent, through MCP**: connect Claude, Codex, VS Code, LM Studio or another agent from **Agents**, then ask it to download, follow or fix downloads for you: see [Ask your AI agent](#agent).
-- **Coming from Arroxy 0.7?** Arroxy brings your settings and profiles over, choosing what comes, and only reads the old ones; it also says how to go back.
+- **Coming from Arroxy 0.7?** Arroxy brings your settings, profiles, downloads and Explore sign-ins over, and you choose what comes. Unfinished downloads wait paused, and some sites need a new sign-in. It only reads the old ones, and says how to go back.
 
 </details>
 
@@ -308,7 +313,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 <summary><strong>📁 Where files go</strong></summary>
 
 - Each kind of download has its own folder, or all go to one.
-- File names your way, with fields such as title, uploader, date, resolution, list title, place in the list, show, season and episode, and folders per channel, album or show.
+- File names your way, with fields such as title, uploader, date, resolution, list title, place in the list, show, season and episode, and folders per channel, album or show; or name one file yourself in **Choose first**.
 - A name already taken gets a new one; a long one is shortened to fit.
 - A folder on a drive that's offline or full makes downloads wait, not fail.
 
@@ -318,6 +323,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 <summary><strong>📋 Playlists, channels and lists</strong></summary>
 
 - Playlists, channels (Videos, Shorts, Past live streams, Podcasts, Playlists), albums, mixes, liked videos, Watch later, search results, shows, feeds, galleries and posts.
+- A podcast's page on YouTube Music, or a channel's Podcasts tab, downloads each show into its own folder.
 - A list inside a list, such as a channel's playlists or an artist's albums, is walked through.
 - Choose how many, which and in what order; or tick them yourself, and give some a different profile.
 - What you already have isn't downloaded again.
@@ -344,8 +350,11 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 - Select several and act on them together; find downloads, and show all, those that need you or those in progress.
 - Add without starting.
 - Each download's details: its files, its choices (change them while it waits) and its steps.
+- How long is left, for each download and for all of them together.
 - Every wait says why: a free download slot, the connection, a full or offline drive, a site asking to slow down, a sign-in.
 - Retries by itself, waiting longer each time.
+- Downloads stuck for the same reason share one row, with one button for all of them; retry what failed with one click.
+- **Report this** on a failed download opens the feedback form, already about that download; no account needed.
 - **Downloads at once**, **Links looked up at once** and **Conversions at once**, a **Speed limit** for all downloads together, and **Go easy on sites** to space a site's requests.
 
 </details>
@@ -353,8 +362,9 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 <details>
 <summary><strong>✅ Done</strong></summary>
 
-- Search what finished, and see today's or the last 7 or 30 days'.
+- Search what finished, sort it by newest, oldest, largest or name, and see today's or the last 7 or 30 days'.
 - Show in folder, open, copy the path or the link, open it at the site, or move its files to the Recycle Bin or the trash.
+- Trim, convert or change a finished file from its **…** menu.
 - Finished downloads can leave the list after 5 seconds; their files stay.
 
 </details>
@@ -669,7 +679,7 @@ No dates yet.
 
 ## <a id="privacy"></a>🔒 Privacy
 
-Arroxy has no account and keeps your downloads, profiles and sign-ins on your computer. It sends anonymous usage reports: where the law asks, it asks first; elsewhere it tells you, and you can turn them off at any time. Feedback is sent only when you press Send, and the form shows exactly what it carries. It asks before it adds any link.
+Arroxy has no account and keeps your downloads, profiles and sign-ins on your computer. It sends anonymous usage reports: where the law asks, it asks first; elsewhere it tells you, and you can turn them off at any time. They say its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used and settings you changed, by name only; never your links, files, sign-ins or a setting's value. Our server also counts your country. Feedback is sent only when you press Send, and the form shows exactly what it carries. It asks before it adds any link.
 
 ## <a id="help"></a>💬 Help and feedback
 

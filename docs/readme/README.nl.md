@@ -1,4 +1,4 @@
-<!-- Translated from README.md at fa836f79e8fedab2ecdf7ba10147efc01945f565. -->
+<!-- Translated from README.md at 2209685cc694d9cad4901709b35e0480d8fad542. -->
 
 <div align="center">
 
@@ -118,6 +118,11 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
   <img src="nl/dolby-dark.webp" alt="Een concert waarbij Arroxy vraagt welke audio je wilt: sporen in Opus, AAC, Dolby Digital Plus en Dolby Digital">
   </p>
 
+- **Pas aan wat je al hebt gedownload.** Bij **Voltooid** vind je in het menu **…** van een video of nummer **Bijknippen**, **Audio extraheren** en **Converteren** (een video naar H.264, H.265 of AV1), die een kopie naast het bestand maken. Via hetzelfde menu kun je ook de luidheid gelijk maken, de container wijzigen, bijvoorbeeld van MKV naar MP4, of de sponsors uit een YouTube-video knippen. Dan verandert het bestand zelf en gaat het oude naar de prullenbak (op een Mac de prullenmand).
+
+  In een terminal toont `arroxy result list` je bestanden, en deze opdracht maakt van een daarvan een kopie van één minuut: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
+
+- **Pas het aan je smaak aan.** Acht thema's: kies er één voor overdag en één voor 's nachts, met je eigen accentkleur, contrast, lettertype en tekstgrootte. Aurora heeft noorderlicht in de donkere modus en een zonnige zee in de lichte, en elk thema kan een glaseffect krijgen.
 - **Gebruik het vanaf de opdrachtregel**, in een script of in de terminal van een AI-agent, met dezelfde downloads en dezelfde keuzes als in de app.
 - **Laat je AI-agent ermee werken.** Vertel Claude, Codex of een andere agent in je eigen woorden wat je wilt. Met Arroxy downloadt je agent via links en afspeellijsten. Hij volgt de downloads tot de bestanden er zijn en kan ze pauzeren of opnieuw proberen. Zie [Vraag het je AI-agent](#agent).
 
@@ -184,7 +189,7 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 
 - **De opdracht `arroxy`**: zie [Gebruiken](#use).
 - **Je AI-agent, via MCP**: koppel Claude, Codex, VS Code, LM Studio of een andere agent vanuit **Agents** en vraag hem daarna om voor je te downloaden, downloads te volgen of problemen op te lossen: zie [Vraag het je AI-agent](#agent).
-- **Kom je van Arroxy 0.7?** Arroxy neemt je instellingen en profielen over, en jij kiest wat er meekomt. De oude gegevens worden alleen gelezen. Arroxy vertelt ook hoe je weer teruggaat.
+- **Kom je van Arroxy 0.7?** Arroxy neemt je instellingen, profielen en downloads en je aanmeldingen uit Verkennen over, en jij kiest wat er meekomt. Onvoltooide downloads staan gepauzeerd klaar, en bij sommige sites moet je je opnieuw aanmelden. De oude gegevens worden alleen gelezen. Arroxy vertelt ook hoe je weer teruggaat.
 
 </details>
 
@@ -259,7 +264,7 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 <summary><strong>📁 Waar bestanden terechtkomen</strong></summary>
 
 - Elk soort download heeft een eigen map, of alles gaat naar één map.
-- Bestandsnamen zoals jij ze wilt, met velden als titel, uploader, datum, resolutie, lijsttitel, plaats in de lijst, serie, seizoen en aflevering, en mappen per kanaal, album of serie.
+- Bestandsnamen zoals jij ze wilt, met velden als titel, uploader, datum, resolutie, lijsttitel, plaats in de lijst, serie, seizoen en aflevering, en mappen per kanaal, album of serie; of geef één bestand zelf een naam via **Eerst kiezen**.
 - Is een naam al bezet, dan krijgt het bestand een nieuwe; een te lange naam wordt ingekort.
 - Staat een map op een schijf die offline of vol is, dan wachten downloads in plaats van te mislukken.
 
@@ -269,6 +274,7 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 <summary><strong>📋 Afspeellijsten, kanalen en lijsten</strong></summary>
 
 - Afspeellijsten, kanalen (Video's, Shorts, Eerdere livestreams, Podcasts, Afspeellijsten), albums, mixen, gelikete video's, Later bekijken, zoekresultaten, shows, feeds, galerijen en posts.
+- Vanaf de pagina van een podcast op YouTube Music, of het tabblad Podcasts van een kanaal, wordt elke podcast in een eigen map gedownload.
 - Een lijst in een lijst, zoals de afspeellijsten van een kanaal of de albums van een artiest, wordt ook doorlopen.
 - Kies hoeveel, welke en in welke volgorde, of vink ze zelf aan en geef sommige een ander profiel.
 - Wat je al hebt, wordt niet opnieuw gedownload.
@@ -295,8 +301,11 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 - Selecteer er meerdere en doe er in één keer iets mee; zoek downloads en toon ze allemaal, alleen die op jou wachten of alleen die bezig zijn.
 - Toevoegen zonder te starten.
 - De details van elke download: de bestanden, de keuzes (te wijzigen zolang de download wacht) en de stappen.
+- Hoelang het nog duurt, voor elke download apart en voor alles samen.
 - Bij elke wachttijd staat de reden: geen vrije plek voor downloads, de verbinding, een schijf die vol of offline is, een site die vraagt om het rustiger aan te doen, een aanmelding.
 - Probeert het vanzelf opnieuw en wacht daar elke keer langer mee.
+- Downloads die om dezelfde reden vastzitten, delen één rij, met één knop voor allemaal; wat mislukt is, probeer je met één klik opnieuw.
+- **Dit probleem melden** bij een mislukte download opent het feedbackformulier, waarin die download al vermeld staat; je hebt geen account nodig.
 - **Downloads tegelijk**, **Aantal links dat tegelijk wordt opgezocht** en **Conversies tegelijk**, een **Snelheidslimiet** voor alle downloads samen, en **Sites ontzien** om de verzoeken aan een site te spreiden.
 
 </details>
@@ -304,8 +313,9 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 <details>
 <summary><strong>✅ Voltooid</strong></summary>
 
-- Zoek in wat klaar is en bekijk de downloads van vandaag of van de afgelopen 7 of 30 dagen.
+- Zoek in wat klaar is, sorteer het (nieuwste, oudste of grootste eerst, of op naam) en bekijk de downloads van vandaag of van de afgelopen 7 of 30 dagen.
 - Weergeven in map, openen, het pad of de link kopiëren, openen op de site, of de bestanden naar de prullenbak (op een Mac de prullenmand) verplaatsen.
+- Via het menu **…** van een voltooid bestand kun je het bijknippen, converteren of wijzigen.
 - Voltooide downloads kunnen na 5 seconden uit de lijst verdwijnen; de bestanden blijven staan.
 
 </details>
@@ -611,7 +621,7 @@ Er zijn nog geen datums bekend.
 
 ## <a id="privacy"></a>🔒 Privacy
 
-Arroxy werkt zonder account en bewaart je downloads, profielen en aanmeldingen op je computer. Het verstuurt anonieme gebruiksrapporten: waar de wet dat vereist, vraagt het eerst toestemming; elders laat het je dat weten, en je kunt ze altijd uitzetten. Feedback wordt alleen verstuurd als je op Versturen klikt, en het formulier laat precies zien wat erin staat.
+Arroxy werkt zonder account en bewaart je downloads, profielen en aanmeldingen op je computer. Het verstuurt anonieme gebruiksrapporten: waar de wet dat vereist, vraagt het eerst toestemming; elders laat het je dat weten, en je kunt ze altijd uitzetten. Ze vermelden de versie van Arroxy, hoe en wanneer het is geïnstalleerd, je systeem en taal, hoe vaak downloads per site zijn gelukt en of je er was aangemeld, hoe het klaarzetten van zijn hulpprogramma's verliep en, alleen bij naam, de functies die je hebt gebruikt en de instellingen die je hebt gewijzigd; nooit je links, bestanden, aanmeldingen of de waarde van een instelling. Onze server telt ook je land mee. Feedback wordt alleen verstuurd als je op Versturen klikt, en het formulier laat precies zien wat erin staat. Het vraagt toestemming voordat het een link toevoegt.
 
 ## <a id="help"></a>💬 Hulp en feedback
 

@@ -14763,21 +14763,24 @@ const whenWaiting = (waits: Deferred.Deferred<void>) =>
 // file had come stayed as it was until the next start.
 it.effect(
   "a download whose end couldn't be written goes on once the database takes a write again, and asks for nothing before",
-  () =>
-    Effect.gen(function* () {
+  () => {
+    const waits = Deferred.makeUnsafe<void>();
+    return Effect.gen(function* () {
       const h = yield* setup;
       const { id } = yield* h.add();
       yield* h.probe(separate);
       const c = yield* Queue.take(h.fetches);
       yield* h.sql`PRAGMA query_only = 1`;
       yield* h.fetched(c);
+      yield* Deferred.await(waits);
       yield* TestClock.adjust("2 minutes");
       expect(yield* Queue.size(h.fetches)).toBe(0);
       yield* h.sql`PRAGMA query_only = 0`;
       yield* TestClock.adjust("30 seconds");
       yield* h.fetched(yield* Queue.take(h.fetches));
       yield* h.until(id, (r) => r["state"]["_tag"] === "done");
-    }),
+    }).pipe(Effect.provide(whenWaiting(waits)));
+  },
 );
 
 // Bug: the pass's file was written before what it had cut, so a disk that
@@ -14815,8 +14818,9 @@ it.effect(
 
 it.effect(
   "a delivery that failed, whose task's failure couldn't be written either, is made again once it can",
-  () =>
-    Effect.gen(function* () {
+  () => {
+    const waits = Deferred.makeUnsafe<void>();
+    return Effect.gen(function* () {
       const h = yield* setup;
       const { id } = yield* h.add();
       yield* h.probe(separate);
@@ -14825,18 +14829,21 @@ it.effect(
       h.gates.failDelivery = true;
       yield* h.fetched(yield* Queue.take(h.fetches));
       expect(yield* Queue.take(h.landed)).toBe(id);
+      yield* Deferred.await(waits);
       yield* h.sql`DROP TRIGGER full`;
       yield* TestClock.adjust("30 seconds");
       yield* h.until(id, (r) => r["state"]["_tag"] === "done");
-    }),
+    }).pipe(Effect.provide(whenWaiting(waits)));
+  },
 );
 
 // Bug: the delivery's record outlived the cancel, which so kept what the
 // task was making, and every later download of the item waited on it for ever.
 it.effect(
   "a download cancelled just as a full disk has room again keeps no later one of its item waiting",
-  () =>
-    Effect.gen(function* () {
+  () => {
+    const waits = Deferred.makeUnsafe<void>();
+    return Effect.gen(function* () {
       const h = yield* setup;
       const { id } = yield* h.add();
       yield* h.probe(separate);
@@ -14850,6 +14857,7 @@ it.effect(
           BEGIN SELECT RAISE(ABORT, 'disk full'); END`);
       yield* h.fetched(yield* Queue.take(h.fetches));
       expect(yield* Queue.take(h.landed)).toBe(id);
+      yield* Deferred.await(waits);
       for (const i of refused.keys()) yield* h.sql.unsafe(`DROP TRIGGER full${i}`);
       yield* h.write(id, { want: "cancelled" });
       yield* h.until(id, (r) => r["state"]["_tag"] === "cancelled");
@@ -14862,7 +14870,8 @@ it.effect(
       expect(next["state"]["wait"]?.["hold"]?.["code"]).toBeUndefined();
       yield* h.fetched(yield* Queue.take(h.fetches));
       yield* h.until(again.id, (r) => r["state"]["_tag"] === "done");
-    }),
+    }).pipe(Effect.provide(whenWaiting(waits)));
+  },
 );
 
 // The remade file is in place, so its pass must never run on it again.

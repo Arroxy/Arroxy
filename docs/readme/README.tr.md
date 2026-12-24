@@ -1,4 +1,4 @@
-<!-- Translated from README.md at fa836f79e8fedab2ecdf7ba10147efc01945f565. -->
+<!-- Translated from README.md at 2209685cc694d9cad4901709b35e0480d8fad542. -->
 
 <div align="center">
 
@@ -118,6 +118,11 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
   <img src="tr/dolby-dark.webp" alt="Hangi sesin indirileceğini soran bir konser: Opus, AAC, Dolby Digital Plus ve Dolby Digital parçaları">
   </p>
 
+- **İndirdiğiniz dosyaları sonradan değiştirin.** **Tamamlananlar** bölümündeki bir videonun veya şarkının **…** menüsünde **Kırp**, **Sesi ayıkla** ve **Dönüştür** (videoyu H.264, H.265 veya AV1'e) bulunur; bunlar dosyanın yanında bir kopya oluşturur. Aynı menüden ses yüksekliğini eşitleyebilir, dosya türünü değiştirebilir (örneğin MKV'den MP4'e) veya bir YouTube videosundaki sponsorlu kısımları kesip çıkarabilirsiniz. Bu işlemler dosyanın kendisini değiştirir, eskisi de Geri Dönüşüm Kutusu'na veya Çöp Sepeti'ne taşınır.
+
+  Terminalde `arroxy result list` dosyalarınızı listeler; şu komut da bunlardan birinin bir dakikalık kopyasını oluşturur: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
+
+- **Görünümü siz belirleyin.** Sekiz tema var: gündüz için bir tane, gece için bir tane seçin; vurgu rengini, kontrastı, yazı tipini ve metin boyutunu da kendinize göre ayarlayın. Aurora'da koyu modda kuzey ışıkları, açık modda güneşli bir deniz var. Üstelik her temaya cam efekti verebilirsiniz.
 - **Komut satırından kullanın**: bir betikten veya yapay zekâ ajanının terminalinden, uygulamadakiyle aynı indirmeler ve aynı seçeneklerle.
 - **Yapay zekâ ajanınız da kullansın.** Ne istediğinizi Claude, Codex veya başka bir ajana kendi sözlerinizle söyleyin. Ajanınız bağlantılardaki ve oynatma listelerindeki içerikleri Arroxy ile indirir, dosyalar hazır olana kadar indirmeleri takip eder ve indirmeleri duraklatabilir veya yeniden deneyebilir. Bkz. [Yapay zekâ ajanınızdan isteyin](#agent).
 
@@ -184,7 +189,7 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 
 - **`arroxy` komut satırı**: bkz. [Kullanım](#use).
 - **MCP ile yapay zekâ ajanınız**: Claude, Codex, VS Code, LM Studio veya başka bir ajanı **Ajanlar** ekranından bağlayın. Ardından ajanınızdan sizin için indirme yapmasını, indirmeleri takip etmesini veya indirme sorunlarını gidermesini isteyin. Bkz. [Yapay zekâ ajanınızdan isteyin](#agent).
-- **Arroxy 0.7'den mi geliyorsunuz?** Arroxy ayarlarınızı ve profillerinizi aktarır, nelerin aktarılacağını siz seçersiniz. Eski verileri yalnızca okur, değiştirmez; eski sürüme nasıl döneceğinizi de anlatır.
+- **Arroxy 0.7'den mi geliyorsunuz?** Arroxy ayarlarınızı, profillerinizi, indirmelerinizi ve Keşfet oturumlarınızı aktarır, nelerin aktarılacağını siz seçersiniz. Tamamlanmamış indirmeler duraklatılmış olarak bekler, bazı sitelerde de yeniden oturum açmanız gerekir. Arroxy eski verileri yalnızca okur, değiştirmez; eski sürüme nasıl döneceğinizi de anlatır.
 
 </details>
 
@@ -259,7 +264,7 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 <summary><strong>📁 Dosyaların konumu</strong></summary>
 
 - Her indirme türünün kendi klasörü olur ya da hepsi tek klasöre gider.
-- Dosya adları istediğiniz gibi: başlık, yükleyen, tarih, çözünürlük, liste başlığı, listedeki sıra, program, sezon ve bölüm gibi alanlar; ayrıca kanal, albüm veya programa göre klasörler.
+- Dosya adları istediğiniz gibi: başlık, yükleyen, tarih, çözünürlük, liste başlığı, listedeki sıra, program, sezon ve bölüm gibi alanlar; ayrıca kanal, albüm veya programa göre klasörler; isterseniz tek bir dosyanın adını **Önce seç** ekranında kendiniz koyun.
 - Ad zaten kullanılıyorsa dosyaya yeni bir ad verilir; uzun adlar sığacak şekilde kısaltılır.
 - Klasörün bulunduğu sürücü bağlı değilse veya doluysa indirmeler başarısız olmaz, bekler.
 
@@ -269,6 +274,7 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 <summary><strong>📋 Oynatma listeleri, kanallar ve listeler</strong></summary>
 
 - Oynatma listeleri, kanallar (Videolar, Shorts, Geçmiş canlı yayınlar, Podcast'ler, Oynatma listeleri), albümler, Mix'ler, beğenilen videolar, Daha sonra izle, arama sonuçları, programlar, akışlar, galeriler ve gönderiler.
+- Bir podcast'in YouTube Music'teki sayfasından veya bir kanalın “Podcast'ler” sekmesinden her program kendi klasörüne indirilir.
 - Bir kanalın oynatma listeleri veya bir sanatçının albümleri gibi liste içindeki listeler de taranır.
 - Kaç tane, hangilerini ve hangi sırayla indireceğinizi seçin ya da kendiniz işaretleyin ve bazılarına farklı bir profil verin.
 - Zaten sizde olanlar yeniden indirilmez.
@@ -295,8 +301,11 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 - Birkaçını seçip birlikte yönetin; indirmelerde arama yapın, tümünü, sizi bekleyenleri veya devam edenleri gösterin.
 - Başlatmadan ekleyin.
 - Her indirmenin ayrıntıları: dosyaları, seçenekleri (beklerken değiştirebilirsiniz) ve adımları.
+- Ne kadar süre kaldığını hem her indirme için ayrı ayrı hem de tümü için görürsünüz.
 - Her beklemenin nedeni görünür: aynı anda indirme sınırı, bağlantı, dolu veya bağlı olmayan bir sürücü, yavaşlama isteyen bir site, oturum açma.
 - Kendiliğinden yeniden dener, her seferinde biraz daha uzun bekler.
+- Aynı nedenle takılan indirmeler tek satırda toplanır ve hepsi için tek düğme vardır; başarısız olanları tek tıklamayla yeniden deneyin.
+- Başarısız bir indirmedeki **Sorunu bildir** düğmesi, o indirmenin zaten belirtildiği geri bildirim formunu açar; hesap gerekmez.
 - **Aynı anda indirme sayısı**, **Aynı anda sorgulanan bağlantı sayısı** ve **Aynı anda dönüştürme sayısı**, tüm indirmeler için ortak bir **Hız sınırı** ve bir siteye giden isteklerin arasını açan **Siteleri yormadan indir**.
 
 </details>
@@ -304,8 +313,9 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 <details>
 <summary><strong>✅ Tamamlananlar</strong></summary>
 
-- Tamamlananlarda arama yapın; bugünün, son 7 günün veya son 30 günün indirmelerini görün.
+- Tamamlananlarda arama yapın; önce en yeni, en eski veya en büyük olanlar gelecek şekilde ya da ada göre sıralayın; bugünün, son 7 günün veya son 30 günün indirmelerini görün.
 - Klasörde gösterin, açın, yolunu veya bağlantısını kopyalayın, sitede açın ya da dosyalarını Geri Dönüşüm Kutusu'na veya Çöp Sepeti'ne taşıyın.
+- Tamamlanan bir dosyayı **…** menüsünden kırpın, dönüştürün veya değiştirin.
 - Tamamlanan indirmeler 5 saniye sonra listeden kalkabilir; dosyaları yerinde kalır.
 
 </details>
@@ -611,7 +621,7 @@ Henüz tarih yok.
 
 ## <a id="privacy"></a>🔒 Gizlilik
 
-Arroxy hesap gerektirmez; indirmelerinizi, profillerinizi ve oturumlarınızı bilgisayarınızda tutar. Anonim kullanım raporları gönderir: yasaların gerektirdiği yerlerde önce sorar, diğer yerlerde bunu size bildirir; raporları istediğiniz zaman kapatabilirsiniz. Geri bildirim yalnızca “Gönder” düğmesine bastığınızda gönderilir ve form, tam olarak ne gönderildiğini gösterir.
+Arroxy hesap gerektirmez; indirmelerinizi, profillerinizi ve oturumlarınızı bilgisayarınızda tutar. Anonim kullanım raporları gönderir: yasaların gerektirdiği yerlerde önce sorar, diğer yerlerde bunu size bildirir; raporları istediğiniz zaman kapatabilirsiniz. Bu raporlar Arroxy'nin sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, o sitede oturumunuzun açık olup olmadığını, Arroxy'nin araçlarının hazırlanmasının nasıl sonuçlandığını ve kullandığınız özelliklerin ve değiştirdiğiniz ayarların yalnızca adlarını içerir; bağlantılarınızı, dosyalarınızı, oturumlarınızı veya bir ayarın değerini asla içermez. Sunucumuz ülkenizi de sayıma katar. Geri bildirim yalnızca “Gönder” düğmesine bastığınızda gönderilir ve form, tam olarak ne gönderildiğini gösterir. Herhangi bir bağlantı eklemeden önce size sorar.
 
 ## <a id="help"></a>💬 Yardım ve geri bildirim
 

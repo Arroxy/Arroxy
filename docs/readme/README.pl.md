@@ -1,4 +1,4 @@
-<!-- Translated from README.md at fa836f79e8fedab2ecdf7ba10147efc01945f565. -->
+<!-- Translated from README.md at 2209685cc694d9cad4901709b35e0480d8fad542. -->
 
 <div align="center">
 
@@ -118,6 +118,11 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
   <img src="pl/dolby-dark.webp" alt="Koncert z pytaniem, który dźwięk pobrać: ścieżki Opus, AAC, Dolby Digital Plus i Dolby Digital">
   </p>
 
+- **Zmieniaj to, co już masz pobrane.** W sekcji **Ukończone** menu **…** filmu lub utworu zawiera polecenia **Przytnij**, **Wyodrębnij audio** i **Konwertuj** (film do H.264, H.265 lub AV1), które tworzą kopię obok pliku. Możesz tam też wyrównać głośność, zmienić kontener, na przykład z MKV na MP4, albo wyciąć segmenty sponsorowane z filmu z YouTube; wtedy zmienia się sam plik, a stary trafia do Kosza.
+
+  W terminalu `arroxy result list` wyświetla Twoje pliki, a to polecenie tworzy kopię jednego z nich skróconą do minuty: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
+
+- **Dopasuj wygląd do siebie.** Osiem motywów: wybierz jeden na dzień i jeden na noc, z własnym kolorem akcentu, kontrastem, czcionką i rozmiarem tekstu. Aurora to zorza polarna w trybie ciemnym i słoneczne morze w jasnym, a każdy motyw może mieć efekt szkła.
 - **Używaj z wiersza polecenia**, w skrypcie lub w terminalu agenta AI: pobierania i opcje są te same co w aplikacji.
 - **Oddaj Arroxy w ręce agenta AI.** Powiedz Claude’owi, Codexowi lub innemu agentowi własnymi słowami, czego chcesz. Za pomocą Arroxy może pobierać materiały z linków i playlist, śledzić pobieranie do chwili, gdy pliki są gotowe, oraz wstrzymywać i ponawiać pobieranie. Zobacz [Poproś agenta AI](#agent).
 
@@ -184,7 +189,7 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 
 - **Polecenie `arroxy` w terminalu**: zobacz [Jak używać](#use).
 - **Twój agent AI, przez MCP**: na ekranie **Agenci** podłącz agenta, na przykład Claude, Codex, VS Code lub LM Studio. Potem poproś go, żeby pobierał za Ciebie, śledził postęp i rozwiązywał problemy z pobieraniem. Zobacz [Poproś agenta AI](#agent).
-- **Masz Arroxy 0.7?** Arroxy przeniesie Twoje ustawienia i profile, a Ty wybierzesz, które. Stare dane tylko odczytuje i podpowiada też, jak wrócić do poprzedniej wersji.
+- **Masz Arroxy 0.7?** Arroxy przeniesie Twoje ustawienia, profile, pobierania i logowania z „Odkrywaj”, a Ty wybierzesz, co ma przenieść. Nieukończone pobierania czekają wstrzymane, a w niektórych witrynach trzeba zalogować się ponownie. Arroxy tylko odczytuje stare dane i podpowiada też, jak wrócić do poprzedniej wersji.
 
 </details>
 
@@ -259,7 +264,7 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 <summary><strong>📁 Gdzie trafiają pliki</strong></summary>
 
 - Każdy rodzaj pobierania ma własny folder albo wszystko trafia do jednego.
-- Nazwy plików po Twojemu, z polami takimi jak tytuł, kto przesłał, data, rozdzielczość, tytuł listy, pozycja na liście, program, sezon i odcinek, oraz osobne foldery dla kanałów, albumów lub programów.
+- Nazwy plików po Twojemu, z polami takimi jak tytuł, kto przesłał, data, rozdzielczość, tytuł listy, pozycja na liście, program, sezon i odcinek, oraz osobne foldery dla kanałów, albumów lub programów; możesz też samodzielnie nazwać pojedynczy plik po kliknięciu **Najpierw wybierz**.
 - Jeśli nazwa jest już zajęta, plik dostaje nową, a zbyt długa zostaje skrócona.
 - Gdy dysk z folderem jest odłączony lub pełny, pobierania czekają, zamiast kończyć się niepowodzeniem.
 
@@ -269,6 +274,7 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 <summary><strong>📋 Playlisty, kanały i listy</strong></summary>
 
 - Playlisty, kanały (Filmy, Shorts, Zakończone transmisje na żywo, Podcasty, Playlisty), albumy, składanki, polubione filmy, „Do obejrzenia”, wyniki wyszukiwania, programy, kanały aktualności, galerie i posty.
+- Ze strony podcastu w YouTube Music lub z karty „Podcasty” na kanale każdy podcast pobiera się do własnego folderu.
 - Arroxy zagląda też do list w listach, takich jak playlisty kanału czy albumy wykonawcy.
 - Wybierz, ile pozycji pobrać, które i w jakiej kolejności, albo zaznacz je samodzielnie i ustaw niektórym inny profil.
 - To, co już masz, nie pobiera się ponownie.
@@ -295,8 +301,11 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 - Zaznacz kilka i steruj nimi razem; wyszukuj pobierania i pokazuj wszystkie, te, które czekają na Ciebie, albo te w toku.
 - Dodawaj bez uruchamiania.
 - Szczegóły każdego pobierania: pliki, opcje (możesz je zmienić, dopóki czeka) i etapy.
+- Widać, ile czasu zostało: dla każdego pobierania i dla wszystkich razem.
 - Przy każdym oczekiwaniu widać powód: limit jednoczesnych pobierań, połączenie, pełny lub odłączony dysk, prośba witryny o zwolnienie tempa, logowanie.
 - Samo ponawia próby, za każdym razem po dłuższej przerwie.
+- Pobierania zablokowane z tego samego powodu mają wspólny wiersz i jeden przycisk dla wszystkich, a nieudane ponowisz jednym kliknięciem.
+- **Zgłoś ten problem** przy nieudanym pobieraniu otwiera formularz opinii, w którym to pobieranie jest już wskazane; konto nie jest potrzebne.
 - **Jednoczesne pobierania**, **Jednocześnie sprawdzane linki** i **Jednoczesne konwersje**, wspólny **Limit prędkości** dla wszystkich pobierań oraz opcja **Nie obciążaj witryn**, która robi przerwy między żądaniami do witryny.
 
 </details>
@@ -304,8 +313,9 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 <details>
 <summary><strong>✅ Ukończone</strong></summary>
 
-- Przeszukuj ukończone pobierania i wyświetlaj te z dzisiaj albo z ostatnich 7 lub 30 dni.
+- Przeszukuj ukończone pobierania, sortuj je od najnowszych, najstarszych lub największych albo według nazwy i wyświetlaj te z dzisiaj albo z ostatnich 7 lub 30 dni.
 - Pokaż w folderze, otwórz, skopiuj ścieżkę lub link, otwórz w witrynie albo przenieś pliki do Kosza.
+- W menu **…** ukończonego pliku możesz go przyciąć, przekonwertować lub zmienić.
 - Ukończone pobierania mogą znikać z listy po 5 sekundach; ich pliki zostają.
 
 </details>
@@ -611,7 +621,7 @@ Na razie bez dat.
 
 ## <a id="privacy"></a>🔒 Prywatność
 
-Arroxy nie wymaga konta i przechowuje pobierania, profile i logowania na Twoim komputerze. Wysyła anonimowe statystyki użytkowania: tam, gdzie wymaga tego prawo, najpierw pyta o zgodę, a gdzie indziej informuje o tym, i w każdej chwili możesz je wyłączyć. Opinia jest wysyłana dopiero po naciśnięciu „Wyślij”, a formularz pokazuje dokładnie, co zawiera.
+Arroxy nie wymaga konta i przechowuje pobierania, profile i logowania na Twoim komputerze. Wysyła anonimowe statystyki użytkowania: tam, gdzie wymaga tego prawo, najpierw pyta o zgodę, a gdzie indziej informuje o tym, i w każdej chwili możesz je wyłączyć. Zawierają wersję Arroxy, Twój system i język, informacje o tym, jak i kiedy zainstalowano Arroxy, jak często pobieranie działało w poszczególnych witrynach i czy odbywało się po zalogowaniu oraz jak przebiegła konfiguracja narzędzi Arroxy, a także same nazwy użytych funkcji i zmienionych ustawień; nigdy nie zawierają Twoich linków, plików, danych logowania ani wartości ustawień. Nasz serwer zlicza też kraje, w tym Twój. Opinia jest wysyłana dopiero po naciśnięciu „Wyślij”, a formularz pokazuje dokładnie, co zawiera. Przed dodaniem jakiegokolwiek linku pyta o zgodę.
 
 ## <a id="help"></a>💬 Pomoc i opinie
 

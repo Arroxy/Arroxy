@@ -1,4 +1,4 @@
-<!-- Translated from README.md at fa836f79e8fedab2ecdf7ba10147efc01945f565. -->
+<!-- Translated from README.md at 2209685cc694d9cad4901709b35e0480d8fad542. -->
 
 <div align="center">
 
@@ -118,6 +118,11 @@ Videos, Musik und mehr von jeder Website, die [yt-dlp](https://github.com/yt-dlp
   <img src="de/dolby-dark.webp" alt="Ein Konzert, bei dem Arroxy nach dem Audio fragt: Spuren in Opus, AAC, Dolby Digital Plus und Dolby Digital">
   </p>
 
+- **Bereits Heruntergeladenes ändern.** Im Menü **…** eines fertigen Videos oder Songs unter **Erledigt** finden Sie **Kürzen**, **Audio extrahieren** und **Konvertieren** (ein Video in H.264, H.265 oder AV1). Alle drei erstellen eine Kopie neben der Datei. Über dasselbe Menü können Sie auch die Lautstärke angleichen, das Containerformat ändern, etwa von MKV zu MP4, oder Sponsorsegmente aus einem YouTube-Video herausschneiden. Das ändert die Datei selbst, und die alte kommt in den Papierkorb.
+
+  Im Terminal zeigt `arroxy result list` Ihre Dateien, und dieser Befehl erstellt von einer davon eine Kopie, die nur eine Minute lang ist: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
+
+- **Aussehen nach Ihrem Geschmack.** Acht Designs: Wählen Sie eins für den Tag und eins für die Nacht und passen Sie Akzentfarbe, Kontrast, Schriftart und Textgröße an. Aurora zeigt im dunklen Modus Nordlichter und im hellen ein sonniges Meer, und jedes Design gibt es auch in Glasoptik.
 - **Über die Befehlszeile verwenden**, in einem Skript oder im Terminal eines KI-Agenten, mit denselben Downloads und denselben Optionen wie in der App.
 - **Ihren KI-Agenten damit arbeiten lassen.** Sagen Sie Claude, Codex oder einem anderen Agenten in eigenen Worten, was Sie möchten. Er lädt Inhalte aus Links und Playlists mit Arroxy herunter, verfolgt die Downloads bis zur fertigen Datei und pausiert oder wiederholt sie. Siehe [KI-Agenten beauftragen](#agent).
 
@@ -184,7 +189,7 @@ Videos, Musik und mehr von jeder Website, die [yt-dlp](https://github.com/yt-dlp
 
 - **Der Befehl `arroxy` für die Befehlszeile**: siehe [Verwenden](#use).
 - **Ihr KI-Agent, über MCP**: Verbinden Sie Claude, Codex, VS Code, LM Studio oder einen anderen Agenten unter **Agenten**. Bitten Sie ihn dann, etwas für Sie herunterzuladen, den Fortschritt zu verfolgen oder Downloadprobleme zu beheben. Siehe [KI-Agenten beauftragen](#agent).
-- **Sie kommen von Arroxy 0.7?** Arroxy übernimmt Ihre Einstellungen und Profile, und Sie wählen aus, was mitkommt. Die alten Daten werden dabei nur gelesen. Arroxy erklärt auch, wie Sie zurückwechseln.
+- **Sie kommen von Arroxy 0.7?** Arroxy übernimmt Ihre Einstellungen, Profile und Downloads sowie Ihre Anmeldungen aus „Erkunden“, und Sie wählen aus, was mitkommt. Unfertige Downloads bleiben zunächst pausiert, und bei manchen Websites müssen Sie sich neu anmelden. Die alten Daten werden nur gelesen. Arroxy erklärt auch, wie Sie zurückwechseln.
 
 </details>
 
@@ -259,7 +264,7 @@ Videos, Musik und mehr von jeder Website, die [yt-dlp](https://github.com/yt-dlp
 <summary><strong>📁 Speicherort der Dateien</strong></summary>
 
 - Jede Art von Download hat ihren eigenen Ordner, oder alle landen in einem.
-- Dateinamen nach Ihren Wünschen, mit Feldern wie Titel, Uploader, Datum, Auflösung, Listentitel, Position in der Liste, Sendung, Staffel und Folge, und mit Ordnern je Kanal, Album oder Sendung.
+- Dateinamen nach Ihren Wünschen, mit Feldern wie Titel, Uploader, Datum, Auflösung, Listentitel, Position in der Liste, Sendung, Staffel und Folge, und mit Ordnern je Kanal, Album oder Sendung; oder benennen Sie eine einzelne Datei unter **Erst auswählen** selbst.
 - Ist ein Name schon vergeben, bekommt die Datei einen neuen; ein zu langer Name wird gekürzt.
 - Ist das Laufwerk eines Ordners offline oder voll, warten die Downloads, statt fehlzuschlagen.
 
@@ -269,6 +274,7 @@ Videos, Musik und mehr von jeder Website, die [yt-dlp](https://github.com/yt-dlp
 <summary><strong>📋 Playlists, Kanäle und Listen</strong></summary>
 
 - Playlists, Kanäle (Videos, Shorts, Vergangene Livestreams, Podcasts, Playlists), Alben, Mixe, „Mag ich“-Videos, „Später ansehen“, Suchergebnisse, Sendungen, Feeds, Galerien und Beiträge.
+- Von der Seite eines Podcasts auf YouTube Music oder vom Tab „Podcasts“ eines Kanals wird jede Sendung in einen eigenen Ordner heruntergeladen.
 - Listen in einer Liste, etwa die Playlists eines Kanals oder die Alben eines Interpreten, geht Arroxy ebenfalls durch.
 - Legen Sie fest, wie viele, welche und in welcher Reihenfolge, oder haken Sie sie selbst an und geben Sie einigen ein anderes Profil.
 - Was Sie schon haben, wird nicht noch einmal heruntergeladen.
@@ -295,8 +301,11 @@ Videos, Musik und mehr von jeder Website, die [yt-dlp](https://github.com/yt-dlp
 - Wählen Sie mehrere aus und bearbeiten Sie sie zusammen; suchen Sie Downloads und zeigen Sie alle an, nur die, die auf Sie warten, oder nur die in Bearbeitung.
 - Hinzufügen, ohne zu starten.
 - Details zu jedem Download: seine Dateien, seine Optionen (änderbar, solange er wartet) und seine Schritte.
+- Sie sehen, wie lange es noch dauert, für jeden Download einzeln und für alle zusammen.
 - Wartet ein Download, steht der Grund dabei: kein freier Platz für Downloads, die Verbindung, ein volles oder nicht verbundenes Laufwerk, eine Website, die um langsamere Anfragen bittet, eine Anmeldung.
 - Automatische Wiederholung, mit jedes Mal längerer Wartezeit.
+- Downloads, die aus demselben Grund hängen, stehen in einer Zeile, mit einer Schaltfläche für alle; fehlgeschlagene wiederholen Sie mit einem Klick.
+- **Problem melden** bei einem fehlgeschlagenen Download öffnet das Feedback-Formular, in dem dieser Download schon angegeben ist; ein Konto ist nicht nötig.
 - **Gleichzeitige Downloads**, **Gleichzeitig abgefragte Links** und **Gleichzeitige Konvertierungen**, ein **Geschwindigkeitslimit** für alle Downloads zusammen und **Websites schonen**, um die Anfragen an eine Website zeitlich zu verteilen.
 
 </details>
@@ -304,8 +313,9 @@ Videos, Musik und mehr von jeder Website, die [yt-dlp](https://github.com/yt-dlp
 <details>
 <summary><strong>✅ Erledigt</strong></summary>
 
-- Durchsuchen Sie Ihre abgeschlossenen Downloads und sehen Sie sich die von heute oder aus den letzten 7 oder 30 Tagen an.
+- Durchsuchen Sie Ihre abgeschlossenen Downloads, sortieren Sie sie (neueste, älteste oder größte zuerst oder nach Namen) und sehen Sie sich die von heute oder aus den letzten 7 oder 30 Tagen an.
 - Im Ordner anzeigen, öffnen, Pfad oder Link kopieren, auf der Website öffnen oder die Dateien in den Papierkorb verschieben.
+- Eine fertige Datei über ihr Menü **…** kürzen, konvertieren oder ändern.
 - Abgeschlossene Downloads können nach 5 Sekunden aus der Liste verschwinden; ihre Dateien bleiben.
 
 </details>
@@ -611,7 +621,7 @@ Termine gibt es noch keine.
 
 ## <a id="privacy"></a>🔒 Datenschutz
 
-Arroxy kommt ohne Konto aus und behält Ihre Downloads, Profile und Anmeldungen auf Ihrem Computer. Es sendet anonyme Nutzungsberichte: Wo das Gesetz es verlangt, fragt es vorher; anderswo weist es Sie darauf hin, und Sie können die Berichte jederzeit deaktivieren. Feedback wird nur gesendet, wenn Sie auf „Senden“ klicken, und das Formular zeigt genau, was es enthält.
+Arroxy kommt ohne Konto aus und behält Ihre Downloads, Profile und Anmeldungen auf Ihrem Computer. Es sendet anonyme Nutzungsberichte: Wo das Gesetz es verlangt, fragt es vorher; anderswo weist es Sie darauf hin, und Sie können die Berichte jederzeit deaktivieren. Sie enthalten die Version von Arroxy, Ihr System und Ihre Sprache, Angaben dazu, wie und wann Arroxy installiert wurde, wie oft Downloads auf den einzelnen Websites funktioniert haben, ob Sie dort angemeldet waren und wie die Einrichtung der Arroxy-Tools verlaufen ist, sowie ausschließlich die Namen der von Ihnen verwendeten Funktionen und geänderten Einstellungen, aber niemals Ihre Links, Dateien, Anmeldungen oder Einstellungswerte. Unser Server zählt außerdem Ihr Land mit. Feedback wird nur gesendet, wenn Sie auf „Senden“ klicken, und das Formular zeigt genau, was es enthält. Es fragt Sie, bevor es einen Link hinzufügt.
 
 ## <a id="help"></a>💬 Hilfe und Feedback
 
