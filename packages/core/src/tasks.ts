@@ -3658,7 +3658,8 @@ export const makeTasks = (
       FROM tasks_files WHERE task = ${id} AND epoch = ${epoch}`;
   // A step's end as `tasks_steps` keeps it: besides what its table's comment
   // lists (migrations/first.ts), `probe`, for a link naming both, which way
-  // its probe went (`{ list }`, `onProbeEnd`), read by `probeTook`.
+  // its probe went (`{ list }`, `onProbeEnd`), read by `probeTook`; and
+  // `fetch:kept`, no end but what a stopped download had (`KeptBytes`).
   interface StepEnd {
     readonly step: string;
     readonly state: string; // done, not_made, without
@@ -3669,6 +3670,15 @@ export const makeTasks = (
       sql<StepEnd>`SELECT step, state, data FROM tasks_steps WHERE task = ${id} AND epoch = ${epoch}`,
       (rows) => new Map(rows.map((r) => [r.step, r])),
     );
+  // What a stopped download had, kept in its task's `fetch:kept` row so a
+  // restart still shows it: the bytes and size its downloader last said, and
+  // the picks that run fetched, as `fetchRuns` names them.
+  interface KeptBytes {
+    readonly run: string;
+    readonly done: number;
+    readonly total?: number;
+    readonly estimate?: true;
+  }
   const setStepEnd = (id: string, epoch: number, step: string, state: string, data?: Obj) =>
     sql`INSERT OR REPLACE INTO tasks_steps (task, epoch, step, state, data)
       VALUES (${id}, ${epoch}, ${step}, ${state}, ${data === undefined ? null : JSON.stringify(data)})`;
@@ -4235,6 +4245,10 @@ export const makeTasks = (
         encoder?: { readonly on: "cpu" | "gpu"; readonly name: string };
         converted?: Converted;
       }>(ends.get("pass:shown")?.data ?? null);
+      // The bytes its stopped download had (`keepBytes`), while the picks
+      // left are those that run fetched.
+      const had = parse<KeptBytes>(ends.get("fetch:kept")?.data ?? null);
+      const fetchKept = had?.run === JSON.stringify(remaining) ? had : undefined;
       const { unchanged, ...passEnd } =
         parse<{ embedded?: unknown; cut?: Obj; container?: string; unchanged?: true }>(
           ends.get("pass")?.data ?? null,
@@ -4387,6 +4401,7 @@ export const makeTasks = (
         outputs,
         passEnd,
         passShown,
+        fetchKept,
         files,
         pass,
         splitting,
@@ -5104,7 +5119,7 @@ export const makeTasks = (
       ? media().stop(step)
       : step.kind === "deliver"
         ? library.stopDelivery(step.task)
-        : sites().stop(step);
+        : Effect.andThen(sites().stop(step), keepBytes(step));
   // A step held for the room its last run lacked asks for it no more: what
   // it makes may take less now, or a person made what room they could.
   const waitsNoMore = (step: StepRef) =>
@@ -5131,6 +5146,35 @@ export const makeTasks = (
       (past !== undefined && slowHolds.has(past.code) ? past : undefined)
     );
   };
+  // The bytes each kept row says, by task, as this process wrote or read it.
+  const keptDone = new Map<string, number>();
+  // Keeps what a main download that just stopped has: Sites holds a step's
+  // progress in memory alone, and a paused download would read as having
+  // none after a restart.  A crash leaves what the last stop kept, which is
+  // no more than the disk holds: the row goes once a run says less
+  // (`onProgress`) or ends (`onFetchEnd`), or once the work folder does
+  // (`disownWorkFolder`).
+  const keepBytes = (step: StepRef) =>
+    Effect.suspend(() => {
+      const run = fetchRuns.get(step.task);
+      const p = step.kind === "fetch" ? sites().progressOf(step) : undefined;
+      if (run === undefined || p?.unit !== "bytes" || p.done === undefined) return Effect.void;
+      const kept: KeptBytes = {
+        run,
+        done: p.done,
+        ...(p.total === undefined ? {} : { total: p.total }),
+        ...(p.estimate === true ? { estimate: true } : {}),
+      };
+      return Effect.andThen(
+        setStepEnd(step.task, step.epoch, "fetch:kept", "done", { ...kept }),
+        Effect.sync(() => void keptDone.set(step.task, kept.done)),
+      );
+    });
+  const dropKeptBytes = (id: string) =>
+    Effect.andThen(
+      Effect.sync(() => void keptDone.delete(id)),
+      sql`DELETE FROM tasks_steps WHERE task = ${id} AND step = 'fetch:kept'`,
+    );
   // The epoch's first making step started: the task is active from now.
   const markStarted = (t: TaskRow) =>
     Effect.gen(function* () {
@@ -5867,6 +5911,7 @@ export const makeTasks = (
         yield* sql`UPDATE tasks_work_folders SET task = NULL
           WHERE volume = ${wf.volume} AND path = ${wf.path}`;
       yield* sql`DELETE FROM tasks_files WHERE task = ${id}`;
+      yield* dropKeptBytes(id);
       return wf;
     });
   // Work folders are swept and made one at a time, so a sweep that found a
@@ -7339,6 +7384,8 @@ export const makeTasks = (
           );
           return yield* advanceU(t.id);
         }
+        // What it had at its last pause says nothing of a run that ended.
+        if (isMain) yield* dropKeptBytes(t.id);
         if (e._tag === "gone") {
           const site = t.item_site ?? "";
           return yield* end(t.id, "failed", { code: "gone", params: { site } });
@@ -8898,6 +8945,7 @@ export const makeTasks = (
             fetchRuns.set(t.id, run);
             sites().forgetRun(step);
           }
+          if (w.fetchKept !== undefined) keptDone.set(t.id, w.fetchKept.done);
         }
         const picks: ReadonlyArray<FetchPick | ThumbnailPick> =
           planned.step === "thumbnail"
@@ -16807,7 +16855,8 @@ export const makeTasks = (
           byMedia || kind === "output"
             ? media().progressOf(ref)
             : bySites
-              ? sites().progressOf(ref)
+              ? (sites().progressOf(ref) ??
+                (kind === "fetch" ? keptProgress(w?.fetchKept) : undefined))
               : undefined;
         const attempt = bySites ? sites().attemptOf(ref) : undefined;
         const tried = bySites ? sites().triedOf(ref) : [];
@@ -17775,11 +17824,19 @@ export const makeTasks = (
         // A part: its downloader's estimate of its pieces is the figure,
         // where a whole download with no size has none.
         readonly part?: true;
+        // What it had when it last stopped, for a start that heard nothing of it yet.
+        readonly kept?: KeptBytes;
         readonly complete: number;
         readonly mainDone: boolean;
         readonly needsPass: boolean;
         readonly mediaMade: boolean;
       };
+  // A stopped download's kept bytes as the progress they were.
+  const keptProgress = (k: KeptBytes | undefined): Progress | undefined => {
+    if (k === undefined) return undefined;
+    const { run: _, ...said } = k;
+    return { ...said, unit: "bytes" };
+  };
   const batch = makeBatch();
   const sizes = new Map<
     string,
@@ -17838,6 +17895,7 @@ export const makeTasks = (
         fetch: stepRef(t, "fetch"),
         pass: stepRef(t, "pass"),
         ...(planned === undefined ? {} : { planned }),
+        ...(w.fetchKept === undefined ? {} : { kept: w.fetchKept }),
         complete: planned === undefined || left === undefined ? 0 : planned - left,
         mainDone: w.mainDone,
         needsPass: w.needsPass,
@@ -17866,7 +17924,7 @@ export const makeTasks = (
           });
       }
       if (s._tag !== "sized") return s as Weighed;
-      const p = sites().progressOf(s.fetch);
+      const p = sites().progressOf(s.fetch) ?? keptProgress(s.kept);
       const bytes = p?.unit === "bytes" ? p : undefined;
       const fetching = !s.mainDone && runningStep(s.fetch);
       let total: number;
@@ -17880,7 +17938,14 @@ export const makeTasks = (
       // downloader's total covers the picks it fetched in its last run, so the
       // picks complete before it are added, and the figure stays it once the
       // download ended, below the plan's estimate or not.
-      const site = sites().sizeOf(s.fetch);
+      const site =
+        sites().sizeOf(s.fetch) ??
+        (s.kept?.total === undefined
+          ? undefined
+          : {
+              bytes: s.kept.total,
+              ...(s.kept.estimate === true ? { estimate: true as const } : {}),
+            });
       const useSite =
         site !== undefined &&
         (s.planned === undefined ? site.estimate !== true || s.part === true : s.estimate === true);
@@ -17970,6 +18035,7 @@ export const makeTasks = (
       for (const id of sizes.keys()) if (!unended.has(id)) sizes.delete(id);
       for (const id of beforeRun.keys()) if (!unended.has(id)) beforeRun.delete(id);
       for (const id of fetchRuns.keys()) if (!unended.has(id)) fetchRuns.delete(id);
+      for (const id of keptDone.keys()) if (!unended.has(id)) keptDone.delete(id);
       // Only a task gone from the database, as this view holds it, and gone
       // in every view still being read: one this view doesn't hold yet may
       // be newer than it, and a read whose view still holds it would keep
@@ -20869,6 +20935,11 @@ export const makeTasks = (
     // download that stalls still shows where it stopped.
     onProgress: (step: StepRef) =>
       Effect.gen(function* () {
+        // A run that says less than was kept began again.  A row that can't
+        // be dropped, as on a full disk, never stops the download.
+        const kept = step.kind === "fetch" ? keptDone.get(step.task) : undefined;
+        if (kept !== undefined && (sites().progressOf(step)?.done ?? kept) < kept)
+          yield* Effect.ignoreCause(dropKeptBytes(step.task));
         const at = yield* now;
         const wait = (lastProgress.get(step.task) ?? 0) + PROGRESS_EVERY - at;
         if (wait <= 0) {
@@ -21399,6 +21470,22 @@ export const makeTasks = (
         );
       }
     }).pipe(Effect.orDie),
+
+    // On a drain, once Sites stopped its steps: keeps what each download
+    // still running or waiting to go on had.  One it can't write shows what
+    // was kept before, or nothing, after the restart, and holds up neither
+    // the others nor the drain.
+    keepAllBytes: Effect.flatMap(
+      sql<{ id: string; epoch: number }>`
+        SELECT id, epoch FROM tasks_tasks WHERE ended IS NULL AND started IS NOT NULL`,
+      (rows) =>
+        Effect.forEach(
+          rows,
+          (r) =>
+            Effect.ignoreCause(keepBytes({ task: r.id, epoch: r.epoch, kind: "fetch" } as StepRef)),
+          { discard: true },
+        ),
+    ).pipe(Effect.catchCause(() => Effect.void)),
 
     // On a drain: interrupts every delivery; its journal finishes the move
     // at the next start.

@@ -882,6 +882,7 @@ export const runDaemon = (
           Fiber.interrupt(watching),
           playing.endAll,
           sites.drain,
+          tasks.keepAllBytes,
           media.drain,
           tasks.drainDeliveries,
         ],

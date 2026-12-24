@@ -4451,8 +4451,10 @@ export const makeSites = Effect.fn(function* (deps: {
   // Each step's progress as its attempt last said it, kept past the
   // attempt without its speed, so a paused or waiting step still shows what
   // it has, until the step ends or its task does; its next attempt's first
-  // line replaces it.  Only in memory: after a restart a paused step shows
-  // none until it runs again.
+  // line replaces it.  Only in memory: Tasks keeps the bytes a stopped
+  // main download had for the next start (`keepBytes`), and any other step,
+  // or one that counts in another unit, shows none after a restart until it
+  // runs again.
   const progress = new Map<string, Progress>();
   // The most each step's attempts reported, in their unit, while the step
   // runs (see `progressOf`).

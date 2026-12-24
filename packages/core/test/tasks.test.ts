@@ -1801,6 +1801,7 @@ const setup = Effect.gen(function* () {
     agains,
     tries,
     progress,
+    running,
     stalls,
     get tasks() {
       return tasks;
@@ -16463,6 +16464,74 @@ it.effect(
       const dup = yield* h.until(e.id, (r) => r["state"]["_tag"] === "done");
       expect(noticeCodes(dup)).toContain("duplicate");
       expect(yield* figure(h)).toEqual({ done: 25, total: 60, share: 25 / 60, unit: "bytes" });
+    }),
+);
+
+// Bug: after a restart a paused download read as having none of its bytes, in
+// the queue's figure and on its own record, until it ran again.
+it.effect(
+  "a download keeps the bytes it had across a restart, paused before it or kept by the drain, until its next run begins again with fewer or fails",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const a = yield* addLink(h, "https://fake.test/one", path.join(h.dir, "out"));
+      yield* probeAs(h, "one", separate);
+      const had = (done: number) => ({ done, total: 20, share: done / 20, unit: "bytes" });
+      const fetching = Effect.map(
+        h.record(a.id),
+        (r) => r["steps"].find((x: Rec) => x["kind"] === "fetch")["progress"],
+      );
+      // A start as the daemon's: Sites runs no step yet, and remembers none's
+      // progress.
+      const reopen = Effect.andThen(
+        Effect.sync(() => {
+          h.running.clear();
+          h.progress.clear();
+        }),
+        h.restart,
+      );
+      // It reads as paused before its step's stop has kept anything: the
+      // advance waits its turn behind that stop.
+      const pause = Effect.gen(function* () {
+        yield* h.write(a.id, { want: "paused" });
+        yield* h.until(a.id, (r) => r["state"]["wait"]?.["_tag"] === "paused");
+        yield* h.tasks.advance(a.id);
+      });
+      const says = (f: { readonly step: StepRef; readonly work: string }, done: number) =>
+        Effect.andThen(
+          Effect.sync(() => {
+            fs.writeFileSync(path.join(f.work, "v.part"), "v".repeat(done));
+            h.progress.set(stepId(f.step), { done, total: 20, unit: "bytes" });
+          }),
+          h.tasks.onProgress(f.step),
+        );
+      yield* says(yield* Queue.take(h.fetches), 5);
+      yield* pause;
+      yield* reopen;
+      expect(yield* figure(h)).toEqual(had(5));
+      expect(yield* fetching).toMatchObject({ done: 5, total: 20 });
+      // It goes on from there, and the drain keeps the 12 it has.
+      yield* h.write(a.id, { want: "go" });
+      yield* says(yield* Queue.take(h.fetches), 12);
+      yield* h.tasks.keepAllBytes;
+      yield* reopen;
+      expect(yield* figure(h)).toEqual(had(12));
+      // Its next run begins again with 2, and a crash keeps nothing it lacks.
+      yield* says(yield* Queue.take(h.fetches), 2);
+      yield* reopen;
+      expect(yield* figure(h)).toEqual(had(0));
+      // Paused at 5, then on to a failure: the 5 is no word on what it has.
+      yield* says(yield* Queue.take(h.fetches), 5);
+      yield* pause;
+      yield* h.write(a.id, { want: "go" });
+      const last = yield* Queue.take(h.fetches);
+      h.progress.clear();
+      yield* last.end({
+        _tag: "failed",
+        failure: { code: "gone", params: { site: "fake" } },
+      });
+      yield* h.until(a.id, (r) => r["state"]["_tag"] === "failed");
+      expect(yield* fetching).toBeUndefined();
     }),
 );
 
