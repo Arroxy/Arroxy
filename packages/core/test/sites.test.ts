@@ -3629,6 +3629,57 @@ it.effect(
     }),
 );
 
+// Bug: a download that had waited signed out offered to always use the
+// site's sign-in, which its next try then went without.
+it.effect(
+  "a block says whether always using the site's sign-in changes the download's next try, and that try goes out so: it does for a new download, not for one that had waited signed out, nor where another site blocks",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      // yt-dlp alone reads a clip, so one held goes on with no other's turn.
+      const clip = (task: string, host = "example.org") => ({
+        link: `https://${host}/clip/${task}`,
+      });
+      const tries = (
+        task: string,
+        end: Parameters<typeof h.finish>[1],
+        { signedIn = false, host = "example.org" } = {},
+      ) =>
+        Effect.gen(function* () {
+          expect(yield* h.offered(task, clip(task, host))).toEqual({ _tag: "started" });
+          const c = yield* h.ytd;
+          expect(c.run.cookies !== undefined).toBe(signedIn);
+          return heldBy((yield* h.finish(c, end)).e);
+        });
+      const heldBy = (e: unknown) => (e as { readonly hold: Hold }).hold;
+      const block = { _tag: "cooldown", on: "site", blocked: true } as const;
+      const marked = { code: "blocked", followsUse: true };
+      yield* tries("waited", h.away);
+      yield* TestClock.adjust("30 minutes");
+      const waited = yield* tries("waited", { error: failing(block) });
+      expect(waited).toMatchObject({ code: "blocked", tryNow: true });
+      expect(waited.followsUse).toBeUndefined();
+      expect(heldBy(yield* h.offered("new", clip("new")))).toMatchObject(marked);
+      yield* TestClock.adjust("1 hour");
+      expect(yield* tries("new", { error: failing(block) })).toMatchObject(marked);
+      const shows = yield* tries(
+        "shows",
+        { error: failing({ ...block, host: "example.net" }) },
+        { host: "example.com" },
+      );
+      expect(shows).toMatchObject({ code: "blocked", params: { site: "example.net" } });
+      expect(shows.followsUse).toBeUndefined();
+
+      h.signInSettings.use = "always";
+      yield* h.push("example.org", [
+        { name: "sid", value: "v", domain: ".example.org", path: "/" },
+      ]);
+      yield* TestClock.adjust("2 hours");
+      yield* tries("new", { ok: probed(clip("new").link) }, { signedIn: true });
+      yield* tries("waited", { ok: probed(clip("waited").link) });
+    }),
+);
+
 // Bug: a deleted post, a private video, any answer Arroxy had no rule for
 // read as a downloader that needs an update, and a post of text alone as one
 // that needs a sign-in.

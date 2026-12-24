@@ -119,6 +119,11 @@ export type Hold = HoldReason & {
   readonly keys: ReadonlyArray<string>;
   readonly startNow: boolean;
   readonly tryNow: boolean;
+  // On a look-up blocked while signed out: its next try goes out signed in if
+  // the blocking site's sign-in is always used by then.  Unset where that
+  // changes nothing, as for an item that waited signed out before, which stays
+  // so, or where a site other than the one asked blocks.
+  readonly followsUse?: true;
 };
 
 export type Failed = Coded<typeof failures>;

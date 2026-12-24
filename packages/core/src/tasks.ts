@@ -861,12 +861,11 @@ const offersSignIn = (h: Hold) =>
   h.code === "sign_in" ||
   h.code === "account_check" ||
   (h.params as { readonly signIn?: unknown }).signIn === true;
-// A block that met a look-up gone signed out, which alone Try now passes, at
-// a site that demands no proof a request is a person's: one that does refuses
-// the signed-in request too, and doubts the account.  Never a fetch's, which
-// goes out as its data was looked up, whatever the sign-in's use is now.
-const mayWantSignIn = (step: StepRef, h: Hold): h is Hold & { readonly code: "blocked" } =>
-  step.kind === "probe" && h.code === "blocked" && h.tryNow && h.params.proof !== true;
+// A block on a look-up whose next try goes signed in once the site's sign-in is
+// always used, at a site that demands no proof a request is a person's: one
+// that does refuses the signed-in request too, and doubts the account.
+const mayWantSignIn = (h: Hold): h is Hold & { readonly code: "blocked" } =>
+  h.code === "blocked" && h.followsUse === true && h.params.proof !== true;
 // The holds nothing is at work on, however long they last: a download on one
 // keeps no list going, no batch open and no caller waiting, and a stop loses
 // nothing of it (ARCHITECTURE.md, Waits, "A download waiting for a newer
@@ -2408,7 +2407,7 @@ export const makeTasks = (
               const h = dispatcher().lastHold(step);
               return (
                 h !== undefined &&
-                (offersSignIn(h) || mayWantSignIn(step, h)) &&
+                (offersSignIn(h) || mayWantSignIn(h)) &&
                 (site === undefined || (h.params as Obj)["site"] === site)
               );
             })
@@ -14058,8 +14057,8 @@ export const makeTasks = (
     readonly offers: OffersOf;
     // The sites a `sign_in` hold names whose sign-in is Off.
     readonly off: ReadonlySet<string>;
-    // The sites whose block met a look-up without the sign-in they have
-    // (`mayWantSignIn`).
+    // The sites whose block met a look-up without the sign-in they have, which
+    // the next try would use if it were always used (`mayWantSignIn`).
     readonly unused: ReadonlySet<string>;
     readonly moving: (task: string) => Moves;
     readonly folder?: { readonly value: string; readonly restart: Obj };
@@ -15363,7 +15362,7 @@ export const makeTasks = (
       const unused = new Set<string>();
       for (const step of refs)
         for (const h of [d.lastHold(step), againOf(step)])
-          if (h !== undefined && mayWantSignIn(step, h) && (yield* signIns.unused(h.params.site)))
+          if (h !== undefined && mayWantSignIn(h) && (yield* signIns.unused(h.params.site)))
             unused.add(h.params.site);
       const held: HoldCtx = {
         sources,

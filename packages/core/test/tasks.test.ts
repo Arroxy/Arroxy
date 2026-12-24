@@ -2331,12 +2331,12 @@ it.effect(
 // a plain 403, read as refusing the network, whose help sent a person who was
 // signed in there to their VPN.
 it.effect(
-  "a look-up blocked at a site the person is signed in to offers to always use that sign-in until it is, on a row of many too, and none without a sign-in, at a site that doubts requests, or on a fetch, which goes out as it was looked up",
+  "a look-up blocked at a site the person is signed in to offers to always use that sign-in until it is, on a row of many too, and none without a sign-in, at a site that doubts requests, or where its next try goes signed out anyway",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
       const site = "example.org";
-      const blocked = (proof: boolean): Hold => ({
+      const blocked = (proof: boolean, followsUse = true): Hold => ({
         code: "blocked",
         params: { site, proof },
         since: 0,
@@ -2344,12 +2344,13 @@ it.effect(
         keys: ["never"],
         startNow: false,
         tryNow: true,
+        ...(followsUse ? { followsUse } : {}),
       });
       const holdOf = (id: string) =>
         Effect.map(h.record(id), (r) => r["state"]["wait"]["hold"] as Rec);
-      const lookUp = (proof: boolean) =>
+      const lookUp = (proof: boolean, followsUse = true) =>
         Effect.gen(function* () {
-          h.probeHolds.next = blocked(proof);
+          h.probeHolds.next = blocked(proof, followsUse);
           const { id } = yield* h.add();
           yield* h.until(id, (r) => r["state"]["wait"]?.["hold"]?.["code"] === "blocked");
           return id;
@@ -2372,9 +2373,7 @@ it.effect(
       });
       expect(actions.map((a: Rec) => a["code"])).toContain("always_sign_in");
       expect(codesOf(yield* holdOf(yield* lookUp(true)))).toEqual(["show_setting"]);
-      const fetching = yield* h.add();
-      yield* heldAt(h, fetching.id, blocked(false));
-      expect(codesOf(yield* holdOf(fetching.id))).toEqual(["show_setting"]);
+      expect(codesOf(yield* holdOf(yield* lookUp(false, false)))).toEqual(["show_setting"]);
       const use = ((yield* holdOf(held))["actions"] as ReadonlyArray<Rec>)[0]!;
       yield* Effect.scoped(
         Effect.gen(function* () {

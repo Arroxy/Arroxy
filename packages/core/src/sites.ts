@@ -5019,6 +5019,20 @@ export const makeSites = Effect.fn(function* (deps: {
         switched: false,
       } as Who;
     });
+  // `Hold.followsUse` of a look-up of the item `key` at `site`, held by `h`,
+  // which Try now passes only where the step went signed out (`holdOf`).  Who
+  // it goes out as is read by `site`, so another site's block, as that of a
+  // page's video, doesn't follow the use there; nor does one of an item that
+  // kept an identity, which `whoFor` reads before any use.  A failed read
+  // drops the mark: nothing may die on the way to the step's owner.
+  const followsUse = (step: StepRef, site: string, key: string, h: Hold) =>
+    h.code !== "blocked" || !h.tryNow || h.params.site !== site
+      ? Effect.succeed(false)
+      : sql`SELECT 1 FROM sites_identities
+          WHERE task = ${step.task} AND epoch = ${step.epoch} AND item = ${key}`.pipe(
+          Effect.map((rows) => rows.length === 0),
+          Effect.orElseSucceed(() => false),
+        );
   // The key a link's steps keep their identity by (`Who`): the item asked for
   // (`item`), else the item or list the link names, else the link.
   const whoKeyOf = (link: string, item?: ItemKey) => {
@@ -8662,9 +8676,19 @@ export const makeSites = Effect.fn(function* (deps: {
     ): Effect.Effect<Started> =>
       Effect.gen(function* () {
         const { link, walk } = what;
-        const onEnd = (e: Ended<Probed>) => onEnd_(wakesOnRefusal(e));
-        // The item it asks for, as `sites_identities` keys it, once known.
-        let asked: string | undefined;
+        // The site it asks and the item it asks for, as `sites_identities`
+        // keys it, once known.
+        let asked: { readonly site: string; readonly key: string } | undefined;
+        // Every hold it answers leaves through here.
+        const leaving = <E extends { readonly _tag: string }>(e: E): Effect.Effect<E> =>
+          e._tag !== "hold" || !("hold" in e) || asked === undefined
+            ? Effect.succeed(wakesOnRefusal(e))
+            : Effect.map(followsUse(step, asked.site, asked.key, e.hold as Hold), (follows) =>
+                wakesOnRefusal(
+                  follows ? { ...e, hold: { ...(e.hold as Hold), followsUse: true } } : e,
+                ),
+              );
+        const onEnd = (e: Ended<Probed>) => Effect.flatMap(leaving(e), onEnd_);
         // An offer, however it came (an attempt, a hand-off, a fresh
         // offer), whose own link the manifest refuses ends refused.
         const close = closing(step, onEnd);
@@ -8676,7 +8700,7 @@ export const makeSites = Effect.fn(function* (deps: {
             // A hold met on the way, as the site's spacing, is no end.
             if (t !== undefined && e._tag !== "hold")
               yield* tryEnded(stepId(step), t, read ? "through" : "other");
-            if (read && asked !== undefined) yield* waitOver(step, asked);
+            if (read && asked !== undefined) yield* waitOver(step, asked.key);
             yield* close(read && refused(own) ? refusedAt(own) : e);
           });
         };
@@ -8710,7 +8734,7 @@ export const makeSites = Effect.fn(function* (deps: {
             // link names, or by the link where it names none, as a list's: the
             // key its data keeps, so a fetch's switch reaches its next probe.
             const whoKey = whoKeyOf(link, what.item);
-            asked = whoKey;
+            asked = { site, key: whoKey };
             let who = yield* whoFor(step, site, whoKey);
             // Waiting for a newer downloader or for the site to take this
             // connection again: it tries again when its turn comes.
@@ -9101,6 +9125,7 @@ export const makeSites = Effect.fn(function* (deps: {
             if ("_tag" in read || read.named.share === undefined)
               return yield* from(share.link, inFiber, carried);
             const shareKey = JSON.stringify(["link", share.link]);
+            asked = { site: read.site, key: shareKey };
             let who = yield* whoFor(step, read.site, shareKey);
             if (carried !== undefined && !who.switched) {
               yield* keepWho(step, shareKey, carried, yield* now);
@@ -9133,8 +9158,8 @@ export const makeSites = Effect.fn(function* (deps: {
         // Out of its fiber it reports its own end: it goes on in no fiber.
         if (n._tag === "run" || n._tag === "end")
           return yield* Effect.die("a probe went on in a fiber it doesn't have");
-        return n;
-      }).pipe(Effect.map(wakesOnRefusal)),
+        return yield* leaving(n);
+      }),
 
     // `more.request`: an extra's subtitles or thumbnail, a fetch of its own
     // that a cooldown on that kind of request holds apart from the media's;
