@@ -186,6 +186,56 @@ const probed = (info: object, link?: string) =>
         : Effect.die(result),
     ),
   );
+
+// What yt-dlp's generic extractor answers for a link to bytes the site gives no
+// media type, the address alone with no `formats`: hand-written, less the fields
+// nothing here reads, after what yt-dlp 2026.12.12 printed on 2026-12-24 for
+// `yt-dlp --ignore-config -J http://127.0.0.1:8080/<file>`, a `film.mp4` and an
+// `image.iso`, from a server that sends all as `application/octet-stream`.
+describe("a link straight to bytes the site gives no media type", () => {
+  const answered = (name: string, more: object) => {
+    const link = `https://cdn.example.org/${name}`;
+    return probed(
+      {
+        extractor_key: "Generic",
+        direct: true,
+        title: name.split(".")[0],
+        webpage_url: link,
+        url: link,
+        format_id: "0",
+        protocol: "https",
+        audio_ext: "none",
+        dynamic_range: "SDR",
+        _type: "video",
+        ...more,
+      },
+      link,
+    );
+  };
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    ["a video", "clip.mp4", { ext: "mp4" }, "mp4", ["picture", "sound"]],
+    ["a video", "clip.mkv", { ext: "mkv" }, "mkv", ["picture", "sound"]],
+    ["a video", "GX010001.MP4?dl=1", { ext: "unknown_video" }, "mp4", ["picture", "sound"]],
+    ["sound", "song.mp3", { ext: "mp3", acodec: "mp3" }, "mp3", ["sound"]],
+  ] as const)("is %s at %s, its one format kept for the download", ([, name, says, ext, kinds]) =>
+    Effect.gen(function* () {
+      const { offer, data } = yield* answered(name, says);
+      expect(offer.parts.map((p) => p.kind)).toEqual(kinds);
+      expect(data).toMatchObject({
+        formats: [{ format_id: "0", ext, url: `https://cdn.example.org/${name}` }],
+      });
+    }),
+  );
+
+  it.effect("is nothing to fetch as a video where its ending is no media file's", () =>
+    Effect.gen(function* () {
+      const { offer } = yield* answered("image.iso", { ext: "unknown_video" });
+      expect(offer.parts).toEqual([]);
+    }),
+  );
+});
+
 const errorOf = (exit: Exit.Exit<unknown, unknown>) =>
   exit._tag === "Failure" ? Cause.squash(exit.cause) : undefined;
 const probeError = (script: Script) =>

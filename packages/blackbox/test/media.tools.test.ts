@@ -8,12 +8,14 @@
 // public key `manifest.pub` and the packages.  Without it the suite fails,
 // never skips.
 
+import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import * as fixture from "@arroxy/fixture-site/site";
 import {
   download,
+  media,
   site,
   split,
   streams,
@@ -55,6 +57,22 @@ describe("real tools", () => {
         "yt-dlp",
       ]);
       expect(site.denied).toEqual([]);
+    }),
+  );
+
+  // Many file servers and storage buckets send every file so: yt-dlp then names
+  // one address and no format.
+  it.live("delivers a video the site sends as plain bytes", () =>
+    Effect.gen(function* () {
+      fs.copyFileSync(path.join(media, "clip.mp4"), path.join(media, "untyped.m4v"));
+      const { record, files } = yield* download(fixture.openMediaLink("untyped.m4v"), {});
+      expect(record["state"]["failure"]).toBeUndefined();
+      expect(record["state"]["_tag"]).toBe("done");
+      expect(files).toHaveLength(1);
+      expect(streams(files[0]!).map((x) => [x.type, x.codec])).toEqual([
+        ["video", "h264"],
+        ["audio", "aac"],
+      ]);
     }),
   );
 

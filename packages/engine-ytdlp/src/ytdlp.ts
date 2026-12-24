@@ -1314,6 +1314,61 @@ const objs = (o: Obj, k: string): ReadonlyArray<Obj> => {
   return Array.isArray(v) ? v.filter(isObj) : [];
 };
 
+// Endings of files that hold sound alone, and of the other media files.
+const soundOnly =
+  /^(?:3ga|aac|ac3|aif|aiff|alac|ape|au|dts|f4a|f4b|flac|m4a|m4b|m4r|mka|mp2|mp3|mpga|oga|opus|spx|wav|weba|wma)$/;
+const pictured =
+  /^(?:3g2|3gp|asf|avi|divx|f4v|flv|m2t|m2ts|m2v|m4v|mk3d|mkv|mov|mp4|mpe|mpeg|mpg|mxf|ogg|ogm|ogv|ogx|qt|rm|ts|vob|webm|wmv)$/;
+// What an answer tells of the item, never of its file.  yt-dlp lays the format
+// it fetches over the item, so a list left in the format would undo a change
+// made to the item's own, as the one thumbnail a fetch asks for.
+const ofItem = new Set([
+  "automatic_captions",
+  "chapters",
+  "description",
+  "subtitles",
+  "thumbnails",
+]);
+// A line of JSON yt-dlp printed, each item in it with its formats listed.  An
+// extractor that found one address gives it as the item's own `url`, with no
+// list, and yt-dlp takes the item itself as its one format, yet leaves that
+// out of what it prints (YoutubeDL.py, `process_video_result`, yt-dlp
+// 2026.10.26).  So does the generic one, as `direct`, for any bytes that are no
+// page and that the site gives no media type: only a media file's ending says
+// such an address leads to one, and that a sound file has no picture.  yt-dlp
+// knows no ending in capitals (`GX010001.MP4`), so that one is read here.
+const answerOf = (line: string): Json => withFormats(JSON.parse(line) as Json);
+const withFormats = (j: Json): Json => {
+  if (!isObj(j)) return j;
+  if (Array.isArray(j["entries"])) return { ...j, entries: j["entries"].map(withFormats) };
+  const url = str(j, "url");
+  const named = str(j, "ext");
+  const ext =
+    named === "unknown_video"
+      ? /^[^?#]*\.([a-z0-9]+)(?:[?#]|$)/i.exec(url ?? "")?.[1]?.toLowerCase()
+      : named;
+  if (
+    (str(j, "_type") ?? "video") !== "video" ||
+    j["formats"] !== undefined ||
+    url === undefined ||
+    ext === undefined ||
+    (j["direct"] === true && !soundOnly.test(ext) && !pictured.test(ext))
+  )
+    return j;
+  const unsaid = j["vcodec"] === undefined || j["vcodec"] === null;
+  return {
+    ...j,
+    formats: [
+      {
+        ...Object.fromEntries(Object.entries(j).filter(([k]) => !ofItem.has(k))),
+        format_id: str(j, "format_id") ?? "0",
+        ext,
+        ...(unsaid && soundOnly.test(ext) ? { vcodec: "none" } : {}),
+      },
+    ],
+  };
+};
+
 // Drops the keys whose value is undefined, as exact optional properties want.
 const compact = <T extends object>(o: { [K in keyof T]: T[K] | undefined }): T =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
@@ -3913,7 +3968,7 @@ const channelPage = (l: Listing, root: string) =>
       (line) =>
         Effect.sync(() => {
           try {
-            const parsed = JSON.parse(line) as Json;
+            const parsed = answerOf(line);
             if (isObj(parsed)) dump = parsed;
           } catch {}
         }),
@@ -4006,7 +4061,7 @@ const bareTracksResolved = <R extends { readonly entry: Entry }>(
         (line) =>
           Effect.sync(() => {
             try {
-              const info = JSON.parse(line) as Json;
+              const info = answerOf(line);
               const asked = isObj(info) ? str(info, "original_url") : undefined;
               if (asked !== undefined) infos.set(asked, info as Obj);
             } catch {}
@@ -4105,9 +4160,7 @@ const listProbe = (l: Listing) =>
           Effect.gen(function* () {
             let parsed: Json;
             try {
-              parsed = JSON.parse(
-                line.startsWith("ARXLIST ") ? line.slice("ARXLIST ".length) : line,
-              ) as Json;
+              parsed = answerOf(line.startsWith("ARXLIST ") ? line.slice("ARXLIST ".length) : line);
             } catch {
               return;
             }
@@ -4658,7 +4711,7 @@ const instance = (
           told.push(...ran.stderr);
           let info: Json | undefined;
           try {
-            info = dump === undefined ? undefined : (JSON.parse(dump) as Json);
+            info = dump === undefined ? undefined : answerOf(dump);
           } catch {
             info = undefined;
           }
