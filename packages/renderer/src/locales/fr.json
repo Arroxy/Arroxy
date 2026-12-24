@@ -1339,8 +1339,6 @@
       "rose": "Rose",
       "sand": "Sable"
     },
-    "themesOne": "{theme} en mode clair et en mode sombre.",
-    "themesTwo": "{light} en mode clair, {dark} en mode sombre.",
     "themeSide": {
       "light": "{theme} en mode clair",
       "dark": "{theme} en mode sombre"
@@ -1360,7 +1358,6 @@
     "accentOwn": "Personnalisée…",
     "accentOwnTitle": "Votre couleur d'accentuation",
     "accentOwnHint": "Pas de rouge, d'orange ni de vert ici : ils signalent ce qui a échoué, ce qui demande votre attention et ce qui a réussi.",
-    "glassHint": "Quantité de lumière et de flou dans la fenêtre. « Désactivé » donne un aspect uni et plat.",
     "glasses": {
       "off": "Désactivé",
       "soft": "Léger",

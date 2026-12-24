@@ -1348,8 +1348,6 @@
       "sand": "Sand",
       "aurora": "Aurora"
     },
-    "themesOne": "{theme} in light and in dark.",
-    "themesTwo": "{light} in light, {dark} in dark.",
     "themeSide": {
       "light": "{theme} when light",
       "dark": "{theme} when dark"
@@ -1369,7 +1367,6 @@
     "accentOwn": "Your own…",
     "accentOwnTitle": "Your own accent colour",
     "accentOwnHint": "Red, amber and green aren't here: they mark what failed, what needs you and what worked.",
-    "glassHint": "How much light and blur the window has. Off is plain and flat.",
     "glasses": {
       "off": "Off",
       "soft": "Soft",

@@ -1339,8 +1339,6 @@
       "rose": "Rosa",
       "sand": "Areia"
     },
-    "themesOne": "{theme} no modo claro e no modo escuro.",
-    "themesTwo": "{light} no modo claro, {dark} no modo escuro.",
     "themeSide": {
       "light": "{theme} no modo claro",
       "dark": "{theme} no modo escuro"
@@ -1360,7 +1358,6 @@
     "accentOwn": "Personalizada…",
     "accentOwnTitle": "Cor de destaque personalizada",
     "accentOwnHint": "Vermelho, âmbar e verde não estão aqui: eles indicam o que falhou, o que precisa de você e o que deu certo.",
-    "glassHint": "Intensidade da luz e do desfoque na janela. Em Desativado, o visual fica simples e plano.",
     "glasses": {
       "off": "Desativado",
       "soft": "Suave",

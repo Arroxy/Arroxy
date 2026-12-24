@@ -1339,8 +1339,6 @@
       "rose": "Rose",
       "sand": "Sand"
     },
-    "themesOne": "{theme} im hellen und im dunklen Modus.",
-    "themesTwo": "{light} im hellen Modus, {dark} im dunklen Modus.",
     "themeSide": {
       "light": "{theme} im hellen Modus",
       "dark": "{theme} im dunklen Modus"
@@ -1360,7 +1358,6 @@
     "accentOwn": "Eigene…",
     "accentOwnTitle": "Eigene Akzentfarbe",
     "accentOwnHint": "Rot, Gelb und Grün fehlen hier: Sie zeigen, was fehlgeschlagen ist, was Ihre Aufmerksamkeit braucht und was geklappt hat.",
-    "glassHint": "Wie viel Licht und Unschärfe das Fenster zeigt. „Aus“ ist schlicht und flach.",
     "glasses": {
       "off": "Aus",
       "soft": "Leicht",

@@ -1339,8 +1339,6 @@
       "rose": "ローズ",
       "sand": "サンド"
     },
-    "themesOne": "ライトでもダークでも「{theme}」を使用します。",
-    "themesTwo": "ライトでは「{light}」、ダークでは「{dark}」を使用します。",
     "themeSide": {
       "light": "ライトのときは「{theme}」",
       "dark": "ダークのときは「{theme}」"
@@ -1360,7 +1358,6 @@
     "accentOwn": "カスタム…",
     "accentOwnTitle": "カスタムのアクセントカラー",
     "accentOwnHint": "赤、黄、緑は選べません。それぞれ失敗、要対応、成功を示す色だからです。",
-    "glassHint": "ウィンドウの光とぼかしの強さです。「オフ」では効果のないフラットな表示になります。",
     "glasses": {
       "off": "オフ",
       "soft": "弱め",

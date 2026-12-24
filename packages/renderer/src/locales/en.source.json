@@ -4784,14 +4784,6 @@
         "note": "Name of a color theme: a moving picture of the northern lights, or of a sunny sea by day, behind frosted glass. Keep it as it is, in Latin letters, in every language: people know the look by that name from the earlier Arroxy."
       }
     },
-    "themesOne": {
-      "text": "{theme} in light and in dark.",
-      "note": "Line under the Themes heading when one color theme is used both while the window is light and while it is dark. {theme} is the theme's name, such as Ocean."
-    },
-    "themesTwo": {
-      "text": "{light} in light, {dark} in dark.",
-      "note": "Line under the Themes heading when the window takes one color theme while light and another while dark. {light} and {dark} are theme names, such as Sand and Ocean."
-    },
     "themeSide": {
       "light": {
         "text": "{theme} when light",
@@ -4856,10 +4848,6 @@
       "text": "Red, amber and green aren't here: they mark what failed, what needs you and what worked.",
       "note": "Line in the panel with the color strip, explaining why it doesn't offer every color."
     },
-    "glassHint": {
-      "text": "How much light and blur the window has. Off is plain and flat.",
-      "note": "Line under the Glass slider in Settings."
-    },
     "glasses": {
       "off": {
         "text": "Off",
@@ -4881,23 +4869,23 @@
     "noGlass": {
       "no_graphics": {
         "text": "Off for now: it needs a graphics card, and Arroxy can't use one here.",
-        "note": "Shown under the Glass slider instead of its usual line, when the window stays flat because no graphics card draws it, such as in a virtual machine or with a broken driver. “It” is the Glass effect. The person's choice is kept."
+        "note": "Shown under the Glass slider when the window stays flat because no graphics card draws it, such as in a virtual machine or with a broken driver. “It” is the Glass effect. The person's choice is kept."
       },
       "failed": {
         "text": "Off for now: this device's graphics driver couldn't draw it. Arroxy tries again the next time it opens.",
-        "note": "Shown under the Glass slider instead of its usual line, when the window stays flat because drawing the effect failed. The person's choice is kept."
+        "note": "Shown under the Glass slider when the window stays flat because drawing the effect failed. The person's choice is kept."
       },
       "slow": {
         "text": "Off for now: it would slow this device down. Arroxy tries again the next time it opens.",
-        "note": "Shown under the Glass slider instead of its usual line, when the window stays flat because the graphics card is too slow for the effect. The person's choice is kept."
+        "note": "Shown under the Glass slider when the window stays flat because the graphics card is too slow for the effect. The person's choice is kept."
       },
       "system": {
         "text": "Off for now: this device's settings ask for plain windows, without see-through parts.",
-        "note": "Shown under the Glass slider instead of its usual line, when the operating system's reduce-transparency setting or a contrast theme is on. The person's choice is kept."
+        "note": "Shown under the Glass slider when the operating system's reduce-transparency setting or a contrast theme is on. The person's choice is kept."
       },
       "contrast": {
         "text": "Off while Contrast is at Strongest.",
-        "note": "Shown under the Glass slider instead of its usual line, while the Contrast slider is at its strongest step. “Contrast” and “Strongest” are the slider's name and its step."
+        "note": "Shown under the Glass slider while the Contrast slider is at its strongest step. “Contrast” and “Strongest” are the slider's name and its step."
       }
     },
     "contrastHint": {

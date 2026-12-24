@@ -1339,8 +1339,6 @@
       "rose": "Rosa",
       "sand": "Arena"
     },
-    "themesOne": "{theme} en modo claro y en modo oscuro.",
-    "themesTwo": "{light} en modo claro, {dark} en modo oscuro.",
     "themeSide": {
       "light": "{theme} en modo claro",
       "dark": "{theme} en modo oscuro"
@@ -1360,7 +1358,6 @@
     "accentOwn": "Personalizado…",
     "accentOwnTitle": "Tu propio color de énfasis",
     "accentOwnHint": "El rojo, el ámbar y el verde no están aquí: indican las fallas, lo que requiere tu atención y lo que salió bien.",
-    "glassHint": "Cuánta luz y cuánto desenfoque tiene la ventana. «Desactivado» la deja lisa y plana.",
     "glasses": {
       "off": "Desactivado",
       "soft": "Suave",

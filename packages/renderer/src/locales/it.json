@@ -1339,8 +1339,6 @@
       "rose": "Rosa",
       "sand": "Sabbia"
     },
-    "themesOne": "{theme} in modalità chiara e in modalità scura.",
-    "themesTwo": "{light} in modalità chiara, {dark} in modalità scura.",
     "themeSide": {
       "light": "{theme} in modalità chiara",
       "dark": "{theme} in modalità scura"
@@ -1360,7 +1358,6 @@
     "accentOwn": "Personalizzato…",
     "accentOwnTitle": "Il tuo colore d'accento",
     "accentOwnHint": "Rosso, giallo e verde qui non ci sono: indicano gli errori, ciò che richiede la tua attenzione e ciò che è riuscito.",
-    "glassHint": "Quanta luce e sfocatura ha la finestra. “Disattivato” la rende semplice e piatta.",
     "glasses": {
       "off": "Disattivato",
       "soft": "Leggero",

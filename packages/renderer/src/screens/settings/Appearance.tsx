@@ -80,25 +80,22 @@ export function Appearance() {
  */
 function Drawings({
   title,
-  hint,
   also = "",
   reset,
   children,
 }: {
   title: string;
-  hint?: string;
   also?: string;
   reset: ReturnType<typeof usePrefReset>;
   children: ReactNode;
 }) {
-  const found = useFound(title, `${hint ?? ""} ${also}`);
+  const found = useFound(title, also);
   return (
     <section data-found={title} {...found} className="rounded-lg transition-colors">
       <h2 className="flex min-h-6 items-center gap-1 px-1 text-base font-semibold">
         {title}
         {reset ? <ResetMark {...reset} /> : null}
       </h2>
-      {hint ? <p className="px-1 text-xs text-muted-foreground">{hint}</p> : null}
       <div data-control className="mt-3">
         {children}
       </div>
@@ -334,12 +331,7 @@ function Themes() {
   return (
     <Drawings
       title={x.pref("lightTheme")}
-      hint={
-        lightTheme === darkTheme
-          ? x.t("settings.themesOne", { theme: nameOf(lightTheme) })
-          : x.t("settings.themesTwo", { light: nameOf(lightTheme), dark: nameOf(darkTheme) })
-      }
-      also={themeIds.map(nameOf).join(" ")}
+      also={[x.pref("theme"), ...themeIds.map(nameOf)].join(" ")}
       reset={usePrefReset("lightTheme", "darkTheme")}
     >
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.75rem,1fr))] gap-3">
@@ -638,7 +630,7 @@ export function GlassRow({
   return (
     <Row
       label={name}
-      hint={off === undefined ? x.t("settings.glassHint") : x.t(`settings.noGlass.${off}`)}
+      hint={off === undefined ? undefined : x.t(`settings.noGlass.${off}`)}
       icon={icon}
       reset={reset}
     >

@@ -1339,8 +1339,6 @@
       "rose": "玫瑰",
       "sand": "沙滩"
     },
-    "themesOne": "浅色和深色模式下均使用“{theme}”。",
-    "themesTwo": "浅色模式下使用“{light}”，深色模式下使用“{dark}”。",
     "themeSide": {
       "light": "浅色模式下使用“{theme}”",
       "dark": "深色模式下使用“{theme}”"
@@ -1360,7 +1358,6 @@
     "accentOwn": "自定义…",
     "accentOwnTitle": "自定义强调色",
     "accentOwnHint": "这里没有红色、琥珀色和绿色：它们分别表示失败、需要你处理和成功。",
-    "glassHint": "窗口透光和模糊的程度。选择“关”时，窗口外观简洁扁平。",
     "glasses": {
       "off": "关",
       "soft": "柔和",

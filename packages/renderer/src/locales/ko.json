@@ -1339,8 +1339,6 @@
       "rose": "로즈",
       "sand": "샌드"
     },
-    "themesOne": "밝은 모드와 어두운 모드 모두 {theme} 테마를 사용합니다.",
-    "themesTwo": "밝은 모드는 {light} 테마, 어두운 모드는 {dark} 테마를 사용합니다.",
     "themeSide": {
       "light": "밝은 모드에 {theme} 테마",
       "dark": "어두운 모드에 {theme} 테마"
@@ -1360,7 +1358,6 @@
     "accentOwn": "사용자 지정…",
     "accentOwnTitle": "사용자 지정 강조 색상",
     "accentOwnHint": "빨간색, 노란색, 초록색은 각각 실패, 확인 필요, 성공을 나타내는 색이므로 여기에 없습니다.",
-    "glassHint": "창에 적용되는 빛과 흐림 효과의 정도입니다. ‘끔’으로 설정하면 효과 없이 평면으로 표시됩니다.",
     "glasses": {
       "off": "끔",
       "soft": "약함",

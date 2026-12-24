@@ -26509,18 +26509,6 @@
       "review": "ok",
       "back": "Sand"
     },
-    "settings.themesOne": {
-      "hash": "8ff67b9d423dd7ef",
-      "meaning": "ed2dadf0b7719ffe",
-      "review": "ok",
-      "back": "Uses \"{theme}\" in both light and dark."
-    },
-    "settings.themesTwo": {
-      "hash": "c5a98283efb78f6e",
-      "meaning": "54572aef6d34e21c",
-      "review": "ok",
-      "back": "Uses \"{light}\" in light and \"{dark}\" in dark."
-    },
     "settings.themeSide.light": {
       "hash": "bb3b2c90df268fd6",
       "meaning": "bd5ecbf2c6c92147",
@@ -26718,12 +26706,6 @@
       "review": "ok",
       "back": "{size} pixels",
       "polished": true
-    },
-    "settings.glassHint": {
-      "hash": "41ba493fc07d0676",
-      "meaning": "b19013f567615c71",
-      "review": "ok",
-      "back": "The strength of the window's light and blur. With “Off”, it is shown flat, with no effect."
     },
     "settings.glasses.off": {
       "hash": "d0def7d78e35535e",

@@ -1339,8 +1339,6 @@
       "rose": "Gül",
       "sand": "Kum"
     },
-    "themesOne": "Hem açık hem koyu modda {theme}.",
-    "themesTwo": "Açık modda {light}, koyu modda {dark}.",
     "themeSide": {
       "light": "Açık modda {theme}",
       "dark": "Koyu modda {theme}"
@@ -1360,7 +1358,6 @@
     "accentOwn": "Kendi renginiz…",
     "accentOwnTitle": "Kendi vurgu renginiz",
     "accentOwnHint": "Kırmızı, kehribar ve yeşil burada yok: neyin başarısız olduğunu, neyin sizi beklediğini ve neyin başarılı olduğunu gösterirler.",
-    "glassHint": "Penceredeki ışık ve bulanıklık miktarı. Kapalıyken pencere sade ve düzdür.",
     "glasses": {
       "off": "Kapalı",
       "soft": "Hafif",
