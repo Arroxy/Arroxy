@@ -2729,7 +2729,7 @@ export const makeSettings = (
         message:
           libraryType === undefined
             ? "Your defaults"
-            : `Your defaults for ${registry.get("LibraryType")?.[libraryType] ?? libraryType}`,
+            : `Your defaults for the library type ${libraryType}`,
         notices: [],
         actions: [],
         spec: Object.keys(choices).length === 0 ? {} : { choices },

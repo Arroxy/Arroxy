@@ -55,7 +55,7 @@ export type SlotBad =
   | { readonly kind: "row"; readonly row: string; readonly rows: ReadonlyArray<string> }
   | {
       readonly kind: "takes_no";
-      readonly need: "name" | "to" | "omit" | "choices" | "howMany";
+      readonly need: "folder" | "file" | "name" | "to" | "omit" | "choices" | "howMany";
     };
 
 /**
@@ -152,6 +152,10 @@ export const fillSlots = (
     } else return { missing: need };
   }
   const needs = slots.map((x) => x["need"]);
+  if (values.folder !== undefined && !needs.includes("folder"))
+    return { bad: { kind: "takes_no", need: "folder" } };
+  if (values.file !== undefined && !needs.includes("file"))
+    return { bad: { kind: "takes_no", need: "file" } };
   if (values.name !== undefined && !needs.includes("name"))
     return { bad: { kind: "takes_no", need: "name" } };
   if (values.to !== undefined && !needs.includes("to"))

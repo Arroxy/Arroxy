@@ -1,0 +1,1 @@
+In the command line, the help of a command that makes no download from a finished file, such as arroxy result find-it, no longer lists every download choice, and a file or folder given to a command that takes none is refused instead of ignored. The defaults of a library type say which type they are for.

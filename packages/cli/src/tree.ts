@@ -451,6 +451,17 @@ const verbOf = (t: TypeInfo, code: string) => {
 const specialVerbs: { readonly [type: string]: { readonly [code: string]: string } } = {
   profile: { place_profile: "move" },
 };
+// A result's actions that make no download.  Any other, a newer core's
+// included, is taken as an add of the result, whose command also takes the
+// choices of the download it makes; the schema doesn't say which call an
+// action sends.
+const makesNoDownload: ReadonlySet<string> = new Set([
+  "find_it",
+  "pick_result_file",
+  "use_this_file",
+  "open_file",
+  "remove",
+]);
 const ownSubcommands = (t: TypeInfo): ReadonlySet<string> =>
   new Set([
     ...(t.gets ? ["show"] : []),
@@ -1837,10 +1848,11 @@ const actionCommand = (
   unsettable: ReadonlyArray<Field>,
 ) => {
   const flags = actionFlags(t, a.params);
-  // A result's action takes the choices of an add, past what the core wrote in
-  // its call: a section to trim, a codec to convert to.
+  // A result's action that is an add takes an add's choices, past what the
+  // core wrote in its call: a section to trim, a codec to convert to.
+  const adds = choiceFields.length > 0 && !makesNoDownload.has(a.code);
   const choiceFlags = fieldFlags(
-    choiceFields,
+    adds ? choiceFields : [],
     [...actionFixed(t), ...flags.own.names, ...flags.filters.names],
     { ask: true },
   );
@@ -1859,8 +1871,8 @@ const actionCommand = (
         Flag.optional,
       ),
       yes: Flag.Boolean("yes").pipe(Flag.withDescription("Confirm it"), Flag.withDefault(false)),
-      // A result's action is an add, followed as `arroxy add` follows one.
-      ...(choiceFields.length === 0
+      // An add is followed as `arroxy add` follows one.
+      ...(!adds
         ? {}
         : {
             noWait: Flag.Boolean("no-wait").pipe(
@@ -1944,12 +1956,14 @@ const actionCommand = (
         // On a named result the filters name nothing to find, and a choice
         // whose flag a filter's or the folder slot's name took first would be
         // dropped or misread (`--kind` reads a list): it is refused with the
-        // way to write the choice.
+        // way to write the choice, or, by an action that takes none, as such.
         if (choiceFields.length > 0 && (word !== undefined || json !== undefined)) {
           const taken = [
             ...Object.keys(where).filter((k) => choiceFields.some((f) => f.key === k)),
             ...(Option.isSome(i["folder"] as Option.Option<string>) ? ["folder"] : []),
           ];
+          if (taken.length > 0 && !adds)
+            return yield* usageSay("tree.takesNoChoices", { label: n.verb(a.code) });
           if (taken.length > 0)
             return yield* usageSay("tree.choiceTaken", () => ({
               action: n.verb(a.code),
@@ -1960,7 +1974,7 @@ const actionCommand = (
         }
         const o = {
           yes: i["yes"] as boolean,
-          ...(choiceFields.length === 0
+          ...(!adds
             ? {}
             : {
                 noWait: i["noWait"] === true,
