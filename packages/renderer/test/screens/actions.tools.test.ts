@@ -5,14 +5,14 @@
 // a video a site splits into chapters), downloaded once over the API before
 // the tests; each test's core starts on a copy of that core's data folder.
 // Shows: actions.
-import { cpSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { Effect } from "effect";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
 import { startDaemon, stopDaemon } from "@arroxy/dev/daemon";
+import { tempFolder } from "@arroxy/dev/temp";
 import { devToolsCache, unpackDevTool } from "@arroxy/dev/tools";
 import * as fixture from "../../../fixture-site/src/site.ts";
 import { makeMedia } from "../../../blackbox/test/media.ts";
@@ -38,12 +38,8 @@ let seed: string;
 beforeAll(async () => {
   browser = await launch();
   const cache = devToolsCache();
-  const ff = await unpackDevTool("ffmpeg", mkdtempSync(path.join(tmpdir(), "actions-ff-")));
-  const media = makeMedia(
-    ff.files["ffmpeg"]!,
-    mkdtempSync(path.join(tmpdir(), "actions-media-")),
-    ff.env ?? {},
-  );
+  const ff = await unpackDevTool("ffmpeg", tempFolder("actions-ff"));
+  const media = makeMedia(ff.files["ffmpeg"]!, tempFolder("actions-media"), ff.env ?? {});
   const clip = new Uint8Array(readFileSync(path.join(media, "clip.mp4")));
   site = await fixture.start(
     [
@@ -70,7 +66,7 @@ beforeAll(async () => {
     ],
     { tools: cache },
   );
-  const folder = mkdtempSync(path.join(tmpdir(), "actions-seed-"));
+  const folder = tempFolder("actions-seed");
   seed = path.join(folder, "data");
   mkdirSync(seed);
   const started = await startDaemon(seed, ["--tools", cache]);
