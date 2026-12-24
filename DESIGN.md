@@ -618,6 +618,7 @@ Why: a user who wants to change one choice while adding a download shouldn't tra
 **First start is the one step-through flow: it covers the whole window once per device, and for a user from old Arroxy the import's question is its first step.**
 Its steps come from the core's `welcome` notice, each with the mascot, a heading, a body in a centred column that scrolls, and a footer pinned to the bottom with the step's count, Skip the rest, Back and Next, one primary button.
 Every choice writes as it changes and every row starts at the value it has; nothing waits for an answer, and the import's step alone has neither Skip the rest nor Back.
+Its welcome step offers the themes as Appearance's discs, only of the side the window shows, and a pick takes both sides, so the whole window wears each pick at once; under them Glass, which says why where the window has to stay flat. A theme of its own for each side is Settings' to offer.
 Why: a new user's first download goes as they want with no trip to Settings, and a question asked in the side pane beside an empty queue was missed.
 
 Every pane is built the same, so it is learned once:

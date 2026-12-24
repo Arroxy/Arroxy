@@ -255,16 +255,59 @@ const pickOf = { light: "lightTheme", dark: "darkTheme" } as const;
 
 /**
  * One side of a theme as a disc: its page, a line of its words and its
- * accent.  The light discs are one group of radios and the dark ones another,
- * though a theme's two sit together.
+ * accent, with a ring and `mark` while it is picked. The radio around it is
+ * its caller's, a `group`, so the ring answers the pointer anywhere on it.
+ */
+export function ThemeDisc({
+  id,
+  mode,
+  picked,
+  mark,
+}: {
+  id: ThemeId;
+  mode: Mode;
+  picked: boolean;
+  mark: ReactNode;
+}) {
+  const style = useInTheme(id, mode);
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "pointer-events-none relative block size-13 shrink-0 rounded-full p-[3px]",
+        // The ring gives way to the focus ring of a radio just as large.
+        picked
+          ? "ring-2 ring-primary group-has-focus-visible:ring-0"
+          : "group-hover:ring-2 group-hover:ring-field",
+      )}
+    >
+      <span
+        style={style}
+        className="relative block size-full overflow-hidden rounded-full border border-field bg-background forced-color-adjust-none"
+      >
+        <span className="absolute inset-y-0 start-0 w-[30%] border-e bg-[var(--glass-nav,var(--sidebar))]" />
+        <span className="absolute top-[27%] start-[42%] h-[3px] w-[38%] rounded-full bg-foreground/80" />
+        <span className="absolute top-[41%] start-[42%] h-[3px] w-[26%] rounded-full bg-muted-foreground/70" />
+        <span className="absolute inset-x-0 bottom-0 h-[38%] bg-primary" />
+      </span>
+      {picked ? (
+        <span className="absolute -end-0.5 -bottom-0.5 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-background *:size-3">
+          {mark}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/**
+ * The disc that picks a theme for one side. The light discs are one group of
+ * radios and the dark ones another, though a theme's two sit together.
  */
 function Side({ id, mode }: { id: ThemeId; mode: Mode }) {
   const s = useStore();
   const x = useText();
-  const style = useInTheme(id, mode);
-  const on = s.prefs[pickOf[mode]] === id;
+  const picked = s.prefs[pickOf[mode]] === id;
   const name = x.t(`settings.themeSide.${mode}`, { theme: x.t(`settings.theme.${id}`) });
-  const Icon = mode === "light" ? Sun : Moon;
   return (
     <Hinted
       hint={name}
@@ -272,33 +315,13 @@ function Side({ id, mode }: { id: ThemeId; mode: Mode }) {
         <RadioApart
           group={pickOf[mode]}
           label={name}
-          checked={on}
+          checked={picked}
           onPick={() => s.setPrefs({ [pickOf[mode]]: id })}
-          className={cn(
-            "size-13 shrink-0 rounded-full p-[3px]",
-            on ? "ring-2 ring-primary" : "hover:ring-2 hover:ring-field",
-          )}
+          className="group shrink-0 rounded-full"
         />
       }
     >
-      <span
-        aria-hidden
-        style={style}
-        className="pointer-events-none relative block size-full overflow-hidden rounded-full border border-field bg-background forced-color-adjust-none"
-      >
-        <span className="absolute inset-y-0 start-0 w-[30%] border-e bg-[var(--glass-nav,var(--sidebar))]" />
-        <span className="absolute top-[27%] start-[42%] h-[3px] w-[38%] rounded-full bg-foreground/80" />
-        <span className="absolute top-[41%] start-[42%] h-[3px] w-[26%] rounded-full bg-muted-foreground/70" />
-        <span className="absolute inset-x-0 bottom-0 h-[38%] bg-primary" />
-      </span>
-      {on ? (
-        <span
-          aria-hidden
-          className="pointer-events-none absolute -end-0.5 -bottom-0.5 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-background"
-        >
-          <Icon className="size-3" />
-        </span>
-      ) : null}
+      <ThemeDisc id={id} mode={mode} picked={picked} mark={mode === "light" ? <Sun /> : <Moon />} />
     </Hinted>
   );
 }
@@ -589,7 +612,16 @@ function Colours() {
   );
 }
 
-function GlassRow({ reset }: { reset: ReturnType<typeof usePrefReset> }) {
+/** Glass, or why the window is flat while it is picked; `narrow`: in a column narrower than the page's. */
+export function GlassRow({
+  icon,
+  reset,
+  narrow = false,
+}: {
+  icon?: ReactNode;
+  reset?: ReturnType<typeof usePrefReset>;
+  narrow?: boolean;
+}) {
   const s = useStore();
   const x = useText();
   const mode = useDark() ? "dark" : "light";
@@ -607,9 +639,10 @@ function GlassRow({ reset }: { reset: ReturnType<typeof usePrefReset> }) {
     <Row
       label={name}
       hint={off === undefined ? x.t("settings.glassHint") : x.t(`settings.noGlass.${off}`)}
+      icon={icon}
       reset={reset}
     >
-      <span className="flex w-64 max-w-full items-center gap-3">
+      <span className={cn("flex max-w-full items-center gap-3", narrow ? "w-54" : "w-64")}>
         <Slider
           label={name}
           valueText={step}

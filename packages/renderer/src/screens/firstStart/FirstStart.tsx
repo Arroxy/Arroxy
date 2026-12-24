@@ -10,6 +10,7 @@ import { useMainFoot } from "@/components/main-foot";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
+  Check,
   ClipboardPaste,
   FolderOpen,
   Globe,
@@ -18,15 +19,18 @@ import {
   LogIn,
   Monitor,
   Moon,
+  Palette,
+  Sparkles,
   Sun,
 } from "lucide-react";
 import type { Read } from "@arroxy/contract/codec";
 import type { FirstStartStep } from "@arroxy/contract/codes";
+import { themeIds } from "@arroxy/client/themes";
 import { Mascot } from "@/components/mascot";
 import { keysText } from "@/components/shortcut";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { RadioGroup, RadioGroupCard, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Select,
   SelectContent,
@@ -44,6 +48,7 @@ import { AskLanguage } from "@/components/ask-language";
 import { languages, wordsFor } from "@/lib/i18n";
 import { type Device, type Shell, useStore } from "@/store";
 import { languageName } from "@/view/language";
+import { useDark } from "@/view/theme";
 import { usePick } from "@/view/pick";
 import { usePress } from "@/view/press";
 import { unsaved } from "@/view/refused";
@@ -51,6 +56,7 @@ import { builtInLine, profileName, shownProfilesOf } from "@/view/profile";
 import { bareWords, valueText } from "@/view/value";
 import type { Key } from "@/view/choices";
 import { parsePlace } from "@arroxy/contract/base";
+import { GlassRow, ThemeDisc } from "@/screens/settings/Appearance";
 import { useHotkeyState } from "@/screens/settings/ThisComputer";
 import { LoginRow } from "@/screens/settings/SettingsScreen";
 import { CameOverCard } from "@/screens/upgrade/CameOver";
@@ -389,7 +395,51 @@ function LanguageAndLook() {
           })}
         </ToggleGroup>
       </Item>
+      <Theme />
+      <GlassRow icon={<Sparkles aria-hidden />} narrow />
     </Card>
+  );
+}
+
+/**
+ * The theme, for light and dark at once, as discs of the side the window
+ * shows: each pick is seen on the whole window as it is made. Settings
+ * offers a theme of its own for each side.
+ */
+function Theme() {
+  const s = useStore();
+  const x = useText();
+  const mode = useDark() ? "dark" : "light";
+  const picked = s.prefs[mode === "dark" ? "darkTheme" : "lightTheme"];
+  const label = x.pref("lightTheme");
+  return (
+    <div>
+      <Item icon={<Palette aria-hidden />} label={label} />
+      <RadioGroup
+        value={picked}
+        onValueChange={(v) => {
+          const id = v as typeof picked;
+          s.setPrefs({ lightTheme: id, darkTheme: id });
+        }}
+        aria-label={label}
+        className="grid-cols-[repeat(auto-fit,minmax(calc(3.5rem*var(--words)),1fr))] gap-x-0 gap-y-2 px-2.5 pt-1 pb-3"
+      >
+        {themeIds.map((id) => (
+          <RadioGroupCard
+            key={id}
+            value={id}
+            className="group flex flex-col items-center gap-1.5 rounded-lg py-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <ThemeDisc id={id} mode={mode} picked={picked === id} mark={<Check />} />
+            <span
+              className={cn("text-center text-xs", picked === id && "font-medium text-primary")}
+            >
+              {x.t(`settings.theme.${id}`)}
+            </span>
+          </RadioGroupCard>
+        ))}
+      </RadioGroup>
+    </div>
   );
 }
 

@@ -6,6 +6,7 @@
 // usage reports question is a step.
 // Shows: firstStart, settings, upgrade.
 import { connect } from "@arroxy/client/node/connect";
+import { themeColours } from "@arroxy/client/themes";
 import { Effect } from "effect";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
@@ -66,6 +67,12 @@ test("a new user's first start walks language and look, downloads and while you 
   await expect(p.getByRole("button", { name: "Back" })).toHaveCount(0);
   await p.getByRole("button", { name: "Dark" }).click();
   await expect(p.locator("html")).toHaveClass(/dark/);
+  await p.getByRole("radio", { name: "Ocean" }).click();
+  await expect(p.locator("body")).toHaveCSS(
+    "background-color",
+    themeColours("ocean", "dark")["background"]!,
+  );
+  await a11y("first start's look in another theme");
   await p.getByRole("button", { name: "Next" }).click();
 
   await expect(p.getByRole("heading", { name: "Your downloads" })).toBeVisible();
@@ -106,6 +113,8 @@ test("a new user's first start walks language and look, downloads and while you 
   // What the wizard wrote is what Settings shows.
   await p.getByRole("button", { name: "Settings" }).click();
   await expect(p.getByRole("radio", { name: "Dark", exact: true })).toBeChecked();
+  await expect(p.getByRole("radio", { name: "Ocean when light" })).toBeChecked();
+  await expect(p.getByRole("radio", { name: "Ocean when dark" })).toBeChecked();
 });
 
 test("Skip the rest goes to You're set, keeping the choices made, and Back walks back one step", async () => {
