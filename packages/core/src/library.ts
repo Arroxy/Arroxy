@@ -2025,6 +2025,14 @@ export const makeLibrary = (
       return lock.withPermits(1)(e);
     };
 
+  // The results whose files a removal is taking, and those it took some of
+  // and had to leave the rest: no search gives one a file in place of what
+  // went to the trash, a copy the user keeps say, which removing it again
+  // would then take too.  One left so stays here until it is removed or the
+  // user asks to find its files, and only while the core runs: after a
+  // restart a search may give it such a copy.
+  const goingAway = new Set<string>();
+
   // One stem is chosen at a time per folder: its names are checked free and
   // reserved for every file of the group before another delivery looks.
   // A folder is the volume and the path within it, wherever it is mounted.
@@ -3930,7 +3938,8 @@ export const makeLibrary = (
       return h.success === r.m.hash ? ("ok" as const) : ("stale" as const);
     });
   // Writes each relocation in one transaction, each guarded on its row as
-  // read, its result not removed nor being reworked, and no other row or
+  // read, its result not removed, being removed (`goingAway`) nor being
+  // reworked, and no other row or
   // delivery holding the place, as a case-blind drive compares it (folded as
   // the search folds names, `clashKey`), or the file it goes to, both as
   // `recordedNow` holds them, which closes a delivery's race and another
@@ -3985,6 +3994,7 @@ export const makeLibrary = (
             });
           for (const r of rs) {
             const { m, to } = r;
+            if (goingAway.has(m.result)) continue;
             if (
               ((yield* placesOn(to.volume)).get(clashKey(to.within)) ?? []).some(
                 (p) => !(p.result === m.result && p.at === m.path),
@@ -4333,6 +4343,7 @@ export const makeLibrary = (
   // files nearby with the rest.
   const locate = (result: string, file: string | undefined, dryRun: boolean) =>
     Effect.gen(function* () {
+      if (!dryRun) goingAway.delete(result);
       const gone = yield* check([result], dryRun);
       const r = (yield* sql<{ deleted: number | null }>`
         SELECT deleted FROM library_results WHERE id = ${result}`)[0];
@@ -7132,29 +7143,36 @@ export const makeLibrary = (
         return Effect.map(Effect.andThen(check([id]), verdict(revision)), (c) =>
           c._tag === "removed" ? ({ _tag: "removed", revision: c.revision } as const) : c,
         );
+      // Whether a file of it went, or may have, now or in a removal before.
+      let took = false;
       return Effect.gen(function* () {
+        took = goingAway.has(id);
         yield* check([id]);
         let c = yield* verdict(revision);
         if (c._tag !== "removed") return c;
         if ((yield* finishJournal(id)) !== undefined) c = yield* verdict(undefined);
         if (c._tag !== "removed") return c;
+        goingAway.add(id);
         const v = c.view;
         const left: Array<{ path: string; why: "offline" | "refused" | "changed" }> = [];
         // Each file is read again after it went: one still there was
         // refused, and one whose volume went away meanwhile is offline
         // (Host's `present`), never counted gone.
-        const gone = (f: ResultFileView) =>
+        const look = (f: ResultFileView) =>
           Effect.gen(function* () {
             const there = yield* host.present(f.path);
             if (there !== "absent")
               left.push({ path: f.path, why: there === "offline" ? "offline" : "refused" });
+            return there;
           });
+        const gone = (f: ResultFileView) =>
+          Effect.map(look(f), (there) => void (took ||= there !== "present"));
         const bare: Array<ResultFileView> = [];
         const others = yield* othersFiles(id, together);
         for (const f of v.files) {
           if (f.state !== "present") continue;
           const whose = others.get(f.path);
-          if (whose === "unread") yield* gone(f);
+          if (whose === "unread") yield* look(f);
           if (whose !== undefined) continue;
           const trashed = yield* Effect.result(host.trash(f.path));
           if (trashed._tag === "Success" && trashed.success === "no_trash") bare.push(f);
@@ -7202,11 +7220,16 @@ export const makeLibrary = (
             return rows[0];
           }),
         );
-        if (marked !== undefined)
+        if (marked !== undefined) {
+          took = false;
           return { _tag: "removed", revision: String(marked.revision) } as const;
+        }
         const again = yield* resultView(id);
         return { _tag: "changed_since", revision: shownRevision(again ?? v) } as const;
-      }).pipe(inResult(id));
+      }).pipe(
+        Effect.ensuring(Effect.sync(() => void (took || goingAway.delete(id)))),
+        inResult(id),
+      );
     },
 
     selectResults,

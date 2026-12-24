@@ -2960,3 +2960,73 @@ it.effect.each([
       expect(to.map((n) => contentOf(nth(n)))).toEqual(contents);
     }),
 );
+
+// Bug: the search a removal's own trashing set off gave the result a copy
+// the user kept, which pressing Remove again then trashed.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  [
+    "left one file the trash refused",
+    (s: Effect.Success<typeof setup>) => {
+      s.trash.refuses = path.join(s.folder, "One.en.srt");
+      return () => void (s.trash.refuses = false);
+    },
+  ],
+  [
+    "met its drive leaving as the first file had gone",
+    (s: Effect.Success<typeof setup>) => {
+      s.trash.during = () => {
+        s.trash.during = () => undefined;
+        s.usb.beforeLook.push(() => void (s.usb.state.mounted = false));
+      };
+      return () => void (s.usb.state.mounted = true);
+    },
+  ],
+] as const)(
+  "a removal that %s takes no copy of the user's own in place of what went, pressed again too",
+  ([, hinder]) =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      yield* s.library.begin(s.making("t1"), 1);
+      const d = yield* s.deliver("t1", "One", big("one"));
+      const w = path.join(s.folder, ".arroxy-t1");
+      fs.mkdirSync(w, { recursive: true });
+      fs.writeFileSync(path.join(w, "en.srt"), "en");
+      yield* s.library.deliverBeside("t1", d.result, [
+        { output: "subtitles", parts: ["subtitle:en"], from: path.join(w, "en.srt"), tag: "en" },
+      ]);
+      yield* s.library.begin(s.making("t2", { item: two }), 1);
+      const other = yield* s.deliver("t2", "Two", big("two"));
+      const watched = Promise.withResolvers<void>();
+      s.watches.armed.push(watched.resolve);
+      const { lib, until } = yield* startedOn(s);
+      // Each search for it that ends tells that those asked before it did.
+      let at = other.files[0]!.path;
+      const otherFound = (name: string) =>
+        Effect.gen(function* () {
+          const to = path.join(s.folder, name);
+          moveTo(at, to);
+          at = to;
+          yield* lib.check([other.result]);
+          s.watches.tell([to]);
+          yield* until(other.result, (r) => pathOf(r) === to);
+        });
+      // The first walks the folder, which a watch's events wait for.
+      yield* otherFound("Two moved.mp4");
+      yield* Effect.promise(() => watched.promise);
+      const mine = path.join(s.folder, "Mine.mp4");
+      fs.copyFileSync(d.files[0]!.path, mine);
+      const over = hinder(s);
+      const remove = Effect.map(
+        lib.removeResult(d.result, undefined, false, 9 as Micros),
+        (r) => r._tag,
+      );
+      expect(yield* remove).toBe("refused");
+      over();
+      yield* lib.check([d.result]);
+      s.watches.tell([mine]);
+      yield* otherFound("Two again.mp4");
+      expect(yield* remove).toBe("removed");
+      expect(fs.existsSync(mine)).toBe(true);
+    }),
+);

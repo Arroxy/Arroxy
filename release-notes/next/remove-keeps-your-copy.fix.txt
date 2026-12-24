@@ -1,0 +1,1 @@
+When Arroxy could trash only some of a download's files, pressing Remove again no longer takes a copy of the video you keep yourself. After Arroxy has started again, it still may.
