@@ -494,9 +494,10 @@ type TriedTurn = {
  * turn at the link that its params carry, in the order they had them, as a
  * sentence of the `tried` catalog, followed by the downloader's own words
  * where the turn kept them; a value a newer core added reads as its own
- * English.  A failure's quoted words aren't said again, unless some turn's
- * are others, so a client shows `failureHelpText` above these.  The line is
- * plain text: a caller never reads the words as markup.
+ * English.  A failure's or a wait's quoted words aren't said again, unless
+ * some turn's are others, so a client shows `failureHelpText` or
+ * `holdHelpText` above these.  The line is plain text: a caller never reads
+ * the words as markup.
  */
 export const triedText = (
   t: Translate,
