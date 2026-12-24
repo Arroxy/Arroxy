@@ -40,7 +40,9 @@
     "dialog": {
       "cancel": "Cancel",
       "quitTitle": "Quit Arroxy?",
-      "quit": "Quit"
+      "quit": "Quit",
+      "restartTitle": "Restart Arroxy to update?",
+      "restart": "Restart"
     },
     "question": {
       "restart": "Restart",

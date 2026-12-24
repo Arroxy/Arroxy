@@ -367,9 +367,9 @@ const quitAnyway = async (forUpdate: boolean) => {
   if (lost.length === 0) return true;
   const { response } = await dialog.showMessageBox({
     type: "question",
-    message: say("dialog.quitTitle"),
+    message: say(forUpdate ? "dialog.restartTitle" : "dialog.quitTitle"),
     detail: lost.join("\n"),
-    buttons: [say("dialog.quit"), say("dialog.cancel")],
+    buttons: [say(forUpdate ? "dialog.restart" : "dialog.quit"), say("dialog.cancel")],
     defaultId: 0,
     cancelId: 1,
   });

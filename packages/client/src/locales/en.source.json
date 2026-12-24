@@ -142,6 +142,14 @@
       "quit": {
         "text": "Quit",
         "note": "Button of the Quit Arroxy? box that quits the app anyway."
+      },
+      "restartTitle": {
+        "text": "Restart Arroxy to update?",
+        "note": "Title of the question box shown after the person chose Restart to update, when restarting would cut something short, such as a download in progress. Its detail lists what."
+      },
+      "restart": {
+        "text": "Restart",
+        "note": "Button of the Restart Arroxy to update? box that restarts the app anyway and installs the update."
       }
     },
     "question": {
