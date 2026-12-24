@@ -2179,6 +2179,12 @@ export const land = async (
   // One that joined while this branch was checked.
   const late = clash(readState(main).state);
   if (late !== undefined) return late;
+  // Checked from a parent's commit on, it is recorded so even when the parent
+  // landed meanwhile: `settle` then frees it, its range starting there; when
+  // the parent landed an older commit than that one, the range stays whole, so
+  // the newer one's commits aren't lost.  Recorded from `base` alone, the
+  // parent's commits, and their review, would pass for its own.
+  const behind = opts.after !== undefined && (parent !== undefined || from !== base);
   const joining = {
     branch,
     base,
@@ -2187,8 +2193,8 @@ export const land = async (
     ...(opts.front === true ? { front: `${d.self.pid} in ${cwd}` } : {}),
     ...(opts.keep ? { keep: true } : {}),
     clone: { host: HOST, main },
-    ...(parent === undefined || opts.after === undefined ? {} : { after: opts.after }),
-    ...(parent === undefined || opts.after === undefined || from === base ? {} : { on: from }),
+    ...(behind ? { after: opts.after } : {}),
+    ...(behind && from !== base ? { on: from } : {}),
     ...(opts.closes === undefined || opts.closes.length === 0 ? {} : { closes: opts.closes }),
   };
   let joined: { readonly id: number; readonly followed: boolean };

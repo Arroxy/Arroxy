@@ -462,6 +462,27 @@ describe("pnpm land: the queue", () => {
       expect(nextLog().slice(0, 2)).toEqual(["c.txt: c", "p.txt: p"]);
     });
 
+    // What judges a stack before GitHub may see it (public-twin.ts) reads the
+    // range an entry joined with: with the parent's commits in it, the
+    // parent's review passed for an unreviewed child's.
+    it("joins with its own commits alone when its parent landed while it was checked", async () => {
+      const f = await started();
+      const { parent, child } = chain();
+      const [pc, cc] = [f.caller(10), f.caller(11)];
+      // It looks again only once the parent has landed.
+      const deps = { ...cc.deps, pollMs: 20 * RUN_MS };
+      const results = fulfilled(
+        await f.together([
+          () => land("c", { hold: true, keep: true, after: "p" }, child, deps),
+          () => after(pc, POLL_MS, () => land("p", { hold: true, keep: true }, parent, pc.deps)),
+        ]),
+      );
+      expect(results).toEqual([LANDED, LANDED]);
+      expect(cc.lines.join("\n")).toContain("p landed while c was checked");
+      const c = readState(main).state.entries.find((e) => e.branch === "c");
+      expect(git(["log", "--format=%s", `${c?.base}..${c?.vetted}`], main).trim()).toBe("c.txt: c");
+    });
+
     it("is refused with 3 when its parent joins at a rewritten commit that doesn't hold the one it was checked from", async () => {
       const f = await started();
       const { parent, child } = chain();
