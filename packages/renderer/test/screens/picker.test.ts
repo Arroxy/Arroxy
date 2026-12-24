@@ -614,7 +614,6 @@ test("a pasted link's Highest quality, reading the format picked for it, keeps t
   await picture.last().click();
   await expect(picture.last()).toBeChecked();
   const editor = editorOf(details);
-  await editor.getByRole("button", { name: /^This download's choices/ }).click();
   const quality = editor.getByRole("combobox", { name: "Highest quality" });
   await expect(quality).toHaveText(/^144p/);
   await quality.click();
@@ -756,7 +755,6 @@ test("a failed plan leaves no save offer of the answer before, which a press wou
   await expect(details.getByText(failedPlanNote)).toBeVisible();
   await expect(picked(details)).toHaveText(/^1080p VP9, \d sound tracks \(.+\)$/);
   await expect(details.getByText("1 choice changed", { exact: true })).toHaveCount(0);
-  await expect(details.getByText("1 changed", { exact: true })).toHaveCount(0);
   // Ask again plans the answer as it stands, and the offers come back with the note gone.
   refusal.lift();
   await details.locator("footer").getByRole("button", { name: "Ask again" }).click();

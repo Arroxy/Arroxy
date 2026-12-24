@@ -906,6 +906,8 @@ test("a profile that makes one kind shows only the choices that act on it, names
   await expect(p.getByText("Video codec is kept for other kinds of download.")).toBeVisible();
   await expect(codec).toHaveCount(0);
   await p.getByRole("button", { name: "Show", exact: true }).click();
+  // Its section comes with it, folded as any untouched one.
+  await openAll(p);
   await expect(codec).toContainText("Not used for audio only");
   await p.getByRole("button", { name: "Hide", exact: true }).click();
   await expect(codec).toHaveCount(0);

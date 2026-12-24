@@ -207,11 +207,12 @@ test("an asked row put back to its suggestion counts as no change and sends noth
   const details = await openDetails(page);
   const editor = editorOf(details);
   await choose(editor, "Highest quality", "720p");
-  await expect(editor.getByText("1 changed", { exact: true })).toBeVisible();
+  await expect(
+    details.getByRole("status").filter({ hasText: "1 change, only for this download" }),
+  ).toBeVisible();
   await act(rowOf(editor, "Highest quality"), "Back to the suggestion");
   await expect(editor.getByRole("combobox", { name: "Highest quality" })).toHaveText(/^1080p/);
   await expect(rowOf(editor, "Highest quality")).toContainText("Asked · suggested:");
-  await expect(editor.getByText(/\d+ changed/)).toHaveCount(0);
   await expect(details.getByText(/only for this download/)).toHaveCount(0);
   await details.getByRole("button", { name: "Download", exact: true }).click();
   await expect(details).toBeHidden();
@@ -256,7 +257,7 @@ test("a height in its asked row, then a format ticked: both stay and are sent, t
   expect(choices["quality.formats"]).not.toBe("accepted");
 });
 
-test("a changed asked row brings one banner under the editor, naming the change from the core's change list with the ways the core offers to keep it, the heading counting it, and Back to the profile puts the suggestion back", async () => {
+test("a changed asked row brings one banner over the choices, naming the change from the core's change list with the ways the core offers to keep it, and Back to the profile puts the suggestion back", async () => {
   const { page } = await journey(browser, "item-question");
   const details = await openDetails(page);
   const editor = editorOf(details);
@@ -267,7 +268,6 @@ test("a changed asked row brings one banner under the editor, naming the change 
   // 1080p video sets the height itself, so the core offers no Make it your default for it.
   for (const name of ["Back to 1080p video", "Update 1080p video…", "Save as new profile…"])
     await expect(banner.getByRole("button", { name })).toBeVisible();
-  await expect(editor.getByText("1 changed", { exact: true })).toBeVisible();
   await banner.getByRole("button", { name: "Back to 1080p video" }).click();
   await expect(editor.getByRole("combobox", { name: "Highest quality" })).toHaveText(/^1080p/);
   await expect(rowOf(editor, "Highest quality")).toContainText(

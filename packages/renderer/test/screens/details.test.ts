@@ -93,7 +93,7 @@ test("Change for this download opens in the pane on its title, its groups headed
   await expect(details.getByRole("heading", { level: 3 })).toHaveText([
     "Choices for this download",
   ]);
-  await expect(details.getByRole("heading", { name: "Picture", level: 4 })).toBeVisible();
+  await expect(details.getByRole("heading", { name: "Extras", level: 4 })).toBeVisible();
   await expect(details.locator("footer")).toContainText("Only this download");
   // Escape steps back out of the editor, not out of the details, so close's
   // hint doesn't name it; with that hint open, Escape still steps back.

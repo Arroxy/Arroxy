@@ -1572,7 +1572,9 @@ test("a question's Download isn't held while the pane's watch has sent nothing f
   // Nothing of it has reached the pane's watch yet, so the pane shows the window's copy. It reads 1
   // change (the scenario's title filter) until it reads again after the edit, then 2: wait for that,
   // and the Download not held.
-  await expect(details.getByText("2 changed", { exact: true })).toBeVisible();
+  await expect(
+    details.getByRole("status").filter({ hasText: "2 changes, only for these 4 downloads" }),
+  ).toBeVisible();
   await expect(download).toBeEnabled();
   first.release();
   await download.click();
