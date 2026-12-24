@@ -3879,6 +3879,45 @@ export const makeLibrary = (
   // An old download's file, whose hash nobody read (`recordEarlier`): it
   // can't be told from a changed one, so where a person picks it, it is it.
   const neverRead = (m: Pick<Missing, "hash">) => m.hash === "";
+  // Tells, for one pass over many files, whether the file at `to`, which `m`,
+  // never read, would take by its size alone, is another result's: one with
+  // its contents, whose own place holds no such file any more, or may be,
+  // when it can't be read or that place can't be looked at.  Every recorded
+  // file's hash is read once, when first asked, and a found file only where
+  // another recorded one has its size.
+  const anothersFile = () => {
+    type Known = Pick<Missing, "result" | "volume" | "path" | "hash">;
+    let known: Map<number, Array<Known>> | undefined;
+    return (m: Missing, to: Spotted) =>
+      Effect.gen(function* () {
+        if (known === undefined) {
+          const bySize = new Map<number, Array<Known>>();
+          for (const { size, ...k } of yield* sql<Known & { readonly size: number }>`
+            SELECT f.result, f.volume, f.path, f.hash, f.size FROM library_files f
+            JOIN library_results r ON r.id = f.result
+            WHERE f.hash <> '' AND r.deleted IS NULL`) {
+            const there = bySize.get(size);
+            if (there === undefined) bySize.set(size, [k]);
+            else there.push(k);
+          }
+          known = bySize;
+        }
+        const alike = (known.get(to.size) ?? []).filter((o) => o.result !== m.result);
+        if (alike.length === 0) return false;
+        const h = yield* Effect.result(disk.hash(to.at));
+        if (h._tag === "Failure") return true;
+        for (const o of alike) {
+          if (o.hash !== h.success) continue;
+          const mount = yield* host.mountOf(o.volume);
+          const there =
+            mount === undefined
+              ? undefined
+              : yield* Effect.orElseSucceed(disk.stat(path.join(mount, o.path)), () => undefined);
+          if (there?.size !== to.size) return true;
+        }
+        return false;
+      });
+  };
   // One whose drive was away as it was recorded and hasn't come back under
   // the name its path gives, which a drive renamed, or given another letter,
   // never does: its place is known (`shown`), and only a person's pick
@@ -4079,8 +4118,8 @@ export const makeLibrary = (
   // The extras recorded beside a media file relocated: each missing one
   // found with the same name beside its new place as beside its old, the
   // media's stem changed, confirmed by its size, and its hash where it was
-  // read (`neverRead`).
-  const besideOf = (media: Relocation) =>
+  // read (`neverRead`), else by being no other result's (`anothers`).
+  const besideOf = (media: Relocation, anothers: ReturnType<typeof anothersFile>) =>
     Effect.gen(function* () {
       if (chapterOf(media.m.part) !== undefined) return [];
       const recorded = yield* recordedNow;
@@ -4097,8 +4136,9 @@ export const makeLibrary = (
         const to = spottedAt(at, v, st.success);
         if (recorded(to, e)) continue;
         // Its name follows the media's, and its size is all that is known.
-        if (neverRead(e)) out.push({ m: e, to, by: "pick", changed: false });
-        else {
+        if (neverRead(e)) {
+          if (!(yield* anothers(e, to))) out.push({ m: e, to, by: "pick", changed: false });
+        } else {
           const h = yield* Effect.result(disk.hash(at));
           if (h._tag === "Success" && h.success === e.hash)
             out.push({ m: e, to, by: "hash", changed: false });
@@ -4275,8 +4315,13 @@ export const makeLibrary = (
   // The other files of the result `media` brings back from a drive that
   // never came back (`neverHere`), each where it would be beside it, taken
   // only at its own size, which with its name and place is all that is known
-  // of it; none in `rs`.
-  const companionsOf = (media: Relocation, rs: ReadonlyArray<Relocation>) =>
+  // of it, and never one that may be another result's (`anothers`); none in
+  // `rs`.
+  const companionsOf = (
+    media: Relocation,
+    rs: ReadonlyArray<Relocation>,
+    anothers: ReturnType<typeof anothersFile>,
+  ) =>
     Effect.gen(function* () {
       const recorded = yield* recordedNow;
       const out: Array<Relocation> = [];
@@ -4292,6 +4337,7 @@ export const makeLibrary = (
           continue;
         const to = spottedAt(at, yield* host.volumeOf(at), st.success);
         if (to.volume !== media.to.volume || recorded(to, e)) continue;
+        if (yield* anothers(e, to)) continue;
         out.push({ m: e, to, by: "pick", changed: false, beside: media });
       }
       return out;
@@ -4302,12 +4348,13 @@ export const makeLibrary = (
   // Answers as `writeRelocations`.
   const writeWithBeside = (rs: ReadonlyArray<Relocation>) =>
     Effect.gen(function* () {
+      const anothers = anothersFile();
       const along = yield* Effect.forEach(rs, (r) =>
-        isMedia(r.m) && neverHere(r.m) ? companionsOf(r, rs) : Effect.succeed([]),
+        isMedia(r.m) && neverHere(r.m) ? companionsOf(r, rs, anothers) : Effect.succeed([]),
       );
       const first = yield* writeRelocations([...rs, ...along.flat()]);
       const beside = yield* Effect.forEach(first.landed, (r) =>
-        isMedia(r.m) ? besideOf(r) : Effect.succeed([]),
+        isMedia(r.m) ? besideOf(r, anothers) : Effect.succeed([]),
       );
       const then = yield* writeRelocations(beside.flat());
       return {
@@ -4554,8 +4601,10 @@ export const makeLibrary = (
   // missing media files of every result that lay under `from`, at the same
   // relative path under `to`, each confirmed by its file ID, size and time
   // or by its size and hash, or its size alone where its hash was never
-  // read: its name, its place and its size are what is known of it.  Their results are checked first, so each
-  // one moved reads missing; `dry` stores nothing.
+  // read: its name, its place and its size are what is known of it, so a
+  // file another result may own is never taken for it (`anothersFile`).
+  // Their results are checked first, so each one moved reads missing; `dry`
+  // stores nothing.
   const nearby = (
     from: string,
     to: string,
@@ -4569,6 +4618,7 @@ export const makeLibrary = (
         [from],
       );
       const gone = yield* check(results, dry);
+      const anothers = anothersFile();
       const out: Array<Relocation> = [];
       for (const m of yield* rowsOf(results, { every: true, gone })) {
         const was = recordedAt(m);
@@ -4587,8 +4637,10 @@ export const makeLibrary = (
           spotted.mtime === m.mtime
         )
           out.push({ m, to: spotted, by: "id", changed: m.changed === 1 });
-        else if (neverRead(m)) out.push({ m, to: spotted, by: "pick", changed: false });
-        else {
+        else if (neverRead(m)) {
+          if (!(yield* anothers(m, spotted)))
+            out.push({ m, to: spotted, by: "pick", changed: false });
+        } else {
           const h = yield* Effect.result(disk.hash(at));
           if (h._tag === "Success" && h.success === m.hash)
             out.push({ m, to: spotted, by: "hash", changed: false });
@@ -7870,9 +7922,11 @@ export const makeLibrary = (
             );
           const main = files[0];
           if (main === undefined) return {};
+          // One that lost the place (`lostPlace`) has no file there.
           const has = (yield* sql<{ result: string }>`
             SELECT f.result FROM library_files f JOIN library_results x ON x.id = f.result
             WHERE f.volume = ${main.v.key} AND f.path = ${main.v.within} AND x.deleted IS NULL
+              AND ${keepsPlace}
             ORDER BY x.made DESC LIMIT 1`)[0];
           if (has !== undefined) return { result: has.result };
           const { within } = main.v;

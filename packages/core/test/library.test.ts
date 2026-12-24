@@ -3341,6 +3341,41 @@ it.effect(
     }),
 );
 
+// Bug: the old download could take the newer one's file by its size, and
+// removing the old one then trashed it.
+it.effect(
+  "a pick in a folder moved to another drive offers a file there to the result that holds its contents, never to an old download whose hash was never read",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      const show = path.join(s.folder, "Show");
+      yield* s.library.begin(s.making("t1", { folder: show }), 1);
+      const old = yield* s.deliver("t1", "Song", big("one"));
+      yield* s.db.sql`UPDATE library_files SET hash = '', mtime = 0, seen = NULL, file_id = NULL,
+        not_found = 5`;
+      const song = old.files[0]!.path;
+      fs.rmSync(song);
+      yield* s.library.begin(s.making("t2", { folder: show }), 1);
+      const again = yield* s.deliver("t2", "Song", big("two"));
+      yield* s.library.begin(s.making("t3", { item: two, folder: show }), 1);
+      const other = yield* s.deliver("t3", "Two", big("three"));
+      // Copied, so no file keeps its ID, as on another drive.
+      const at = (f: string) => path.join(s.dir, "Moved", path.relative(show, f));
+      for (const f of [song, other.files[0]!.path]) {
+        fs.mkdirSync(path.dirname(at(f)), { recursive: true });
+        fs.writeFileSync(at(f), fs.readFileSync(f));
+      }
+      fs.rmSync(show, { recursive: true });
+      const found = yield* s.library.locate(other.result, at(other.files[0]!.path), true);
+      expect(
+        (found as { files: ReadonlyArray<Rec> }).files.map((f) => [f["result"], f["to"]]),
+      ).toEqual([
+        [other.result, at(other.files[0]!.path)],
+        [again.result, at(song)],
+      ]);
+    }),
+);
+
 it.effect("a moved file whose old name a new download takes is found where it is", () =>
   Effect.gen(function* () {
     const s = yield* setup;
