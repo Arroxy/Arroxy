@@ -506,7 +506,7 @@
     "play_no_format": "Arroxy 没有可在这里播放的此视频格式",
     "play_not_ready": "视频尚未准备好播放",
     "undo_expired": "来不及撤销：暂存的粘贴内容已丢弃",
-    "changed_since": "读取后已被更改",
+    "changed_since": "自你上次查看后已有更改；请重新查看",
     "import_answered": "有关旧版 Arroxy 的提问已有回答",
     "import_failed": "未从旧版 Arroxy 导入任何内容：{why}。请重试，或选择要导入的其他内容",
     "feedback_not_sent": "反馈未发送，也没有保存任何内容。{minutes, plural, =0 {请检查连接后重试} other {请等待约 # 分钟后再试}}",
@@ -2113,7 +2113,7 @@
     "unsupported": "此核心不认识某些名称：核心版本较旧，或某个名称拼写有误",
     "invalid": "有些值此核心不接受",
     "not_built": "此核心尚不提供此功能",
-    "stale": "读取后已被更改"
+    "stale": "自你上次查看后已有更改；请重新查看"
   },
   "takes": {
     "number": "数字",

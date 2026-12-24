@@ -45,7 +45,7 @@ it("a refused call, a lost connection or another failure says why in the person'
   expect(
     [new Refused({ refusal: stale }), new CallRefused(invalid)].map((e) => callFailureText(de, e)),
   ).toEqual([
-    "Seit dem Lesen geändert",
+    "Seit dem letzten Ansehen geändert; sehen Sie noch einmal nach",
     "Einige Werte werden von diesem Kern nicht akzeptiert\nErforderlich",
   ]);
 });

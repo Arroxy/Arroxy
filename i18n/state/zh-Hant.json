@@ -3432,10 +3432,10 @@
       "back": "It's too late to undo. The temporarily saved paste was discarded."
     },
     "skip.changed_since": {
-      "hash": "e7583b576a3f4b79",
-      "meaning": "9472cc9d0baac1ed",
+      "hash": "0aea7f3e083885ff",
+      "meaning": "865ae166544256ff",
       "review": "ok",
-      "back": "It has changed since it was read."
+      "back": "There have been changes since you last viewed it; please view it again"
     },
     "skip.import_answered": {
       "hash": "6a561029104f7068",
@@ -11399,10 +11399,10 @@
       "back": "This core does not yet offer this feature"
     },
     "refusal.stale": {
-      "hash": "cba043314a64c5ad",
-      "meaning": "9472cc9d0baac1ed",
+      "hash": "227b0f9fb2331ad7",
+      "meaning": "865ae166544256ff",
       "review": "ok",
-      "back": "Changed since it was read"
+      "back": "There have been changes since you last viewed it; please view it again"
     },
     "takes.number": {
       "hash": "708df3b4d069e89c",
@@ -18324,10 +18324,10 @@
       "back": "Automatic"
     },
     "choices.unapplied": {
-      "hash": "1afb292c75acd631",
-      "meaning": "0f4076ecded039c4",
+      "hash": "c1dfeba3f56d2d86",
+      "meaning": "de990783858e7bb9",
       "review": "ok",
-      "back": "Not applied yet: {source}"
+      "back": "Not applied yet · {source}"
     },
     "choices.from": {
       "hash": "2444bb8f6ce60968",
@@ -19734,14 +19734,14 @@
       "back": "Set as the start"
     },
     "question.section.timelineHint": {
-      "hash": "1341104ea7e1e419",
-      "meaning": "1bb8c4434f674ccb",
+      "hash": "ea3393d14f230ecd",
+      "meaning": "2ac995119f7b14f8",
       "terms": {
         "chapter": "章節",
         "part": "部分"
       },
       "review": "ok",
-      "back": "With chapters: Click a chapter to select it, drag across chapters to select several at once, or drag the white edges to any second (they snap to chapter boundaries). Without chapters: Drag on the progress bar to mark a part, then fine-tune the ends or type times."
+      "back": "With chapters: Click a chapter to select it; drag across several chapters to select several at once; you can also drag the edges of the selected part to any second (they snap to chapter boundaries). Otherwise: Drag on the progress bar to mark a part, then fine-tune the two ends or enter the times."
     },
     "question.section.hint": {
       "hash": "0de62f626538bfaf",
@@ -24971,16 +24971,14 @@
       "back": "Stable Volume"
     },
     "picker.stable.hint": {
-      "hash": "9e33cb0755af5c20",
-      "meaning": "f35d4ce88f43a9ac",
+      "hash": "be2a55aac37798c8",
+      "meaning": "e1ef87bde2bc9d1c",
       "terms": {
-        "choice": "選項",
         "part": "部分",
         "loudness": "響度"
       },
       "review": "ok",
-      "back": "The version the site offers, with loud parts quieter; Even loudness in Choices evens out the volume of the files Arroxy saves.",
-      "notes": "「大聲的部分會較小聲」 could read more naturally as 「較大聲的段落會調低音量」.",
+      "back": "The site's version, with loud parts quieter; Even loudness evens out the volume of the files Arroxy saves",
       "polished": true
     },
     "picker.subtitles.name": {

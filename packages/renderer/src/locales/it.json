@@ -1090,7 +1090,7 @@
       "wholeInstead": "Usa il video intero",
       "linkStart": "Il link che hai incollato parte da {at}",
       "useAsStart": "Usa come inizio",
-      "timelineHint": "{chapters, select, yes {Fai clic su un capitolo, trascina su più capitoli per selezionarne diversi, oppure trascina i bordi bianchi a qualsiasi secondo (si agganciano ai bordi dei capitoli).} other {Trascina sulla barra per segnare una parte, poi regola i bordi o inserisci l'inizio e la fine.}}",
+      "timelineHint": "{chapters, select, yes {Fai clic su un capitolo, trascina su più capitoli per selezionarne diversi oppure trascina i bordi della parte su qualsiasi secondo (si agganciano ai bordi dei capitoli).} other {Trascina sulla barra per segnare una parte, poi regola i bordi o inserisci l'inizio e la fine.}}",
       "hint": "Fai clic su un capitolo per scegliere solo quello; spunta la casella di un altro, o fai clic tenendo premuto Maiusc, per scegliere tutti i capitoli compresi tra i due.",
       "chapters": "Capitoli",
       "untitled": "Capitolo {n}",
@@ -2002,7 +2002,7 @@
     },
     "stable": {
       "name": "Volume stabile",
-      "hint": "la versione del sito, con le parti più forti attenuate; Volume uniforme, nella scheda Opzioni, livella il volume dei file salvati da Arroxy"
+      "hint": "La versione del sito, con le parti più forti attenuate; Volume uniforme livella il volume dei file salvati da Arroxy"
     },
     "subtitles": {
       "name": "Sottotitoli",

@@ -1090,7 +1090,7 @@
       "wholeInstead": "Bunun yerine tüm videoyu indir",
       "linkStart": "Bağlantınız {at} noktasından başlıyor",
       "useAsStart": "Başlangıç olarak kullan",
-      "timelineHint": "{chapters, select, yes {Bir bölüme tıklayın, birkaç bölüm için bölümlerin üzerinde sürükleyin ya da beyaz kenarları istediğiniz saniyeye sürükleyin (bölüm sınırlarına otomatik olarak oturur).} other {Bir parçayı işaretlemek için çubuğun üzerinde sürükleyin, ardından kenarları ayarlayın ya da başlangıç ve bitiş zamanlarını girin.}}",
+      "timelineHint": "{chapters, select, yes {Bir bölüme tıklayın, birden fazla bölüm seçmek için bölümlerin üzerinde sürükleyin ya da parçanın kenarlarını istediğiniz saniyeye sürükleyin (kenarlar bölüm sınırlarına oturur).} other {Bir parçayı işaretlemek için çubuğun üzerinde sürükleyin, ardından kenarlarına ince ayar yapın ya da zamanları girin.}}",
       "hint": "Yalnızca o bölümü seçmek için bir bölüme tıklayın; aradaki tüm bölümleri seçmek için başka birini işaretleyin ya da Shift tuşunu basılı tutarak ona tıklayın.",
       "chapters": "Bölümler",
       "untitled": "Bölüm {n}",
@@ -2002,7 +2002,7 @@
     },
     "stable": {
       "name": "Sabit ses seviyesi",
-      "hint": "sitenin kendi sürümü, yüksek sesli kısımlar kısılmış; Seçenekler sekmesindeki Eşit ses yüksekliği ise Arroxy'nin kaydettiği dosyaları dengeler"
+      "hint": "Sitenin, yüksek sesli kısımları kısılmış kendi sürümü; “Eşit ses yüksekliği” ise Arroxy'nin kaydettiği dosyaların sesini dengeler"
     },
     "subtitles": {
       "name": "Altyazılar",

@@ -3413,10 +3413,10 @@
       "polished": true
     },
     "skip.changed_since": {
-      "hash": "e7583b576a3f4b79",
-      "meaning": "9472cc9d0baac1ed",
+      "hash": "0aea7f3e083885ff",
+      "meaning": "865ae166544256ff",
       "review": "ok",
-      "back": "Changed since reading"
+      "back": "It has changed since it was last viewed; check again"
     },
     "skip.import_answered": {
       "hash": "6a561029104f7068",
@@ -11397,10 +11397,10 @@
       "back": "This core does not support this yet."
     },
     "refusal.stale": {
-      "hash": "cba043314a64c5ad",
-      "meaning": "9472cc9d0baac1ed",
+      "hash": "227b0f9fb2331ad7",
+      "meaning": "865ae166544256ff",
       "review": "ok",
-      "back": "Changed since it was read."
+      "back": "It has changed since it was last viewed; check again"
     },
     "takes.number": {
       "hash": "708df3b4d069e89c",
@@ -18326,10 +18326,10 @@
       "back": "Automatic"
     },
     "choices.unapplied": {
-      "hash": "1afb292c75acd631",
-      "meaning": "0f4076ecded039c4",
+      "hash": "c1dfeba3f56d2d86",
+      "meaning": "de990783858e7bb9",
       "review": "ok",
-      "back": "Not applied yet: {source}"
+      "back": "Not applied yet · {source}"
     },
     "choices.from": {
       "hash": "2444bb8f6ce60968",
@@ -19741,16 +19741,14 @@
       "back": "Use as the start"
     },
     "question.section.timelineHint": {
-      "hash": "1341104ea7e1e419",
-      "meaning": "1bb8c4434f674ccb",
+      "hash": "ea3393d14f230ecd",
+      "meaning": "2ac995119f7b14f8",
       "terms": {
         "chapter": "rozdział",
         "part": "część"
       },
       "review": "ok",
-      "back": "If there are chapters: click a chapter, drag across chapters or drag the white handles to any second (they snap to chapter boundaries). Otherwise: drag on the bar to select a section and then adjust the handles or enter the times.",
-      "notes": "Add „uchwyty” in the parenthesis so the subject of snapping is clear.",
-      "polished": true
+      "back": "{chapters, select, yes {Click a chapter, drag across several chapters to choose them all, or drag the edges of the part to any second (they snap to the chapter boundaries).} other {Drag along the bar to mark a part, and then adjust its edges or type the times.}}"
     },
     "question.section.hint": {
       "hash": "0de62f626538bfaf",
@@ -25019,17 +25017,14 @@
       "back": "Stable volume."
     },
     "picker.stable.hint": {
-      "hash": "9e33cb0755af5c20",
-      "meaning": "f35d4ce88f43a9ac",
+      "hash": "be2a55aac37798c8",
+      "meaning": "e1ef87bde2bc9d1c",
       "terms": {
-        "choice": "opcja",
         "part": "część",
         "loudness": "głośność"
       },
       "review": "ok",
-      "back": "The site's version with loud sections made quieter; Even loudness in Choices evens out loudness in the saved files.",
-      "notes": "Use „z przyciszonymi głośnymi fragmentami” for a smoother phrase.",
-      "polished": true
+      "back": "The site's version, with loud parts quieter; Even loudness evens out the volume of the files Arroxy saves"
     },
     "picker.subtitles.name": {
       "hash": "ed5127461bd6aae7",

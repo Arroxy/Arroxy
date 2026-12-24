@@ -506,7 +506,7 @@
     "play_no_format": "Arroxy heeft geen formaat van deze video dat hier kan worden afgespeeld",
     "play_not_ready": "De video is nog niet klaar om af te spelen",
     "undo_expired": "Te laat om ongedaan te maken: de geplakte links die apart waren gezet, zijn weg",
-    "changed_since": "Gewijzigd sinds het werd gelezen",
+    "changed_since": "Gewijzigd sinds je dit voor het laatst zag; bekijk het opnieuw",
     "import_answered": "De vraag over je vorige versie van Arroxy is al beantwoord",
     "import_failed": "Er is niets overgezet uit je eerdere Arroxy: {why}. Probeer het opnieuw of kies wat je van de rest wilt overzetten",
     "feedback_not_sent": "De feedback is niet verzonden en er is niets bewaard. {minutes, plural, =0 {Controleer de verbinding en probeer het opnieuw} one {Wacht ongeveer # minuut voordat je het opnieuw probeert} other {Wacht ongeveer # minuten voordat je het opnieuw probeert}}",
@@ -2113,7 +2113,7 @@
     "unsupported": "Deze kern kent sommige namen niet: de kern is ouder, of een naam is verkeerd gespeld",
     "invalid": "Sommige waarden worden door deze kern niet geaccepteerd",
     "not_built": "Deze kern ondersteunt dit nog niet",
-    "stale": "Gewijzigd sinds het werd gelezen"
+    "stale": "Gewijzigd sinds je dit voor het laatst zag; bekijk het opnieuw"
   },
   "takes": {
     "number": "een getal",

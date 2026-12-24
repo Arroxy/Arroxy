@@ -790,7 +790,7 @@
     "unknown": "Arroxy n'a pas pu déterminer les valeurs des options que vous n'avez pas définies : ce qu'elles affichent n'est peut-être plus à jour.",
     "askAgain": "Redemander",
     "automatic": "Automatique",
-    "unapplied": "Pas encore appliqué · {source}",
+    "unapplied": "Pas encore appliquée · {source}",
     "from": "Source : {name}",
     "builtInto": "Intégré à {name}",
     "overrides": "Remplace {source} : {value}",
@@ -1090,7 +1090,7 @@
       "wholeInstead": "Plutôt la vidéo entière",
       "linkStart": "Votre lien commence à {at}",
       "useAsStart": "Utiliser comme début",
-      "timelineHint": "{chapters, select, yes {Cliquez sur un chapitre, faites glisser le pointeur sur plusieurs chapitres pour les sélectionner, ou déplacez les bords blancs à la seconde près (ils s'aimantent aux limites des chapitres).} other {Faites glisser le pointeur le long de la barre pour marquer une partie, puis ajustez ses bords ou saisissez ses temps de début et de fin.}}",
+      "timelineHint": "{chapters, select, yes {Cliquez sur un chapitre, faites glisser le pointeur sur plusieurs chapitres pour les sélectionner, ou déplacez les bords de la partie à la seconde près (ils s'aimantent aux limites des chapitres).} other {Faites glisser le pointeur le long de la barre pour marquer une partie, puis ajustez ses bords ou saisissez les temps de début et de fin.}}",
       "hint": "Cliquez sur un chapitre pour ne sélectionner que lui. Cochez-en un autre, ou cliquez dessus en maintenant Maj, pour sélectionner tous les chapitres entre les deux.",
       "chapters": "Chapitres",
       "untitled": "Chapitre {n}",
@@ -2002,7 +2002,7 @@
     },
     "stable": {
       "name": "Volume stable",
-      "hint": "la version du site, où le volume des passages forts est réduit ; « Volume uniforme », dans l’onglet Options, uniformise le volume des fichiers qu’Arroxy enregistre"
+      "hint": "La version du site, où le volume des passages forts est réduit ; « Volume uniforme » uniformise le volume des fichiers qu'Arroxy enregistre"
     },
     "subtitles": {
       "name": "Sous-titres",

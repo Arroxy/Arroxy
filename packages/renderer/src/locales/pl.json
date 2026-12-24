@@ -1090,7 +1090,7 @@
       "wholeInstead": "Zamiast tego cały film",
       "linkStart": "Twój link wskazuje moment {at}",
       "useAsStart": "Użyj jako początku",
-      "timelineHint": "{chapters, select, yes {Kliknij rozdział, przeciągnij przez kilka rozdziałów albo przeciągnij białe uchwyty do dowolnej sekundy (przyciągają się do granic rozdziałów).} other {Przeciągnij po pasku, aby zaznaczyć część, a następnie dostosuj uchwyty lub wpisz czasy.}}",
+      "timelineHint": "{chapters, select, yes {Kliknij rozdział, przeciągnij przez kilka rozdziałów, aby wybrać je wszystkie, albo przeciągnij krawędzie części do dowolnej sekundy (przyciągają się do granic rozdziałów).} other {Przeciągnij po pasku, aby zaznaczyć część, a następnie dostosuj jej krawędzie lub wpisz czasy.}}",
       "hint": "Kliknij rozdział, aby wybrać tylko jego; zaznacz inny lub kliknij go z klawiszem Shift, aby wybrać wszystkie rozdziały pomiędzy.",
       "chapters": "Rozdziały",
       "untitled": "Rozdział {n}",
@@ -2002,7 +2002,7 @@
     },
     "stable": {
       "name": "Stabilna głośność",
-      "hint": "wersja witryny z cichszymi głośnymi fragmentami; „Wyrównana głośność” na karcie „Opcje” wyrównuje głośność w zapisywanych plikach"
+      "hint": "Udostępniana przez witrynę wersja, w której głośne fragmenty są cichsze; „Wyrównana głośność” wyrównuje głośność plików zapisywanych przez Arroxy"
     },
     "subtitles": {
       "name": "Napisy",

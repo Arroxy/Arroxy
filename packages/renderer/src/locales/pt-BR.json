@@ -1090,7 +1090,7 @@
       "wholeInstead": "Usar o vídeo inteiro",
       "linkStart": "Seu link começa em {at}",
       "useAsStart": "Usar como início",
-      "timelineHint": "{chapters, select, yes {Clique em um capítulo, arraste por vários capítulos para escolher mais de um ou arraste as bordas brancas até qualquer segundo (elas se encaixam nas bordas dos capítulos).} other {Arraste pela barra para marcar uma parte e depois ajuste as bordas ou digite o início e o fim.}}",
+      "timelineHint": "{chapters, select, yes {Clique em um capítulo, arraste por vários capítulos para escolher mais de um ou arraste as bordas da parte até qualquer segundo (elas se encaixam nas bordas dos capítulos).} other {Arraste pela barra para marcar uma parte e depois ajuste as bordas ou digite o início e o fim.}}",
       "hint": "Clique em um capítulo para escolher só ele; marque outro, ou clique nele com Shift, para escolher todos os capítulos entre eles.",
       "chapters": "Capítulos",
       "untitled": "Capítulo {n}",
@@ -2002,7 +2002,7 @@
     },
     "stable": {
       "name": "Volume estável",
-      "hint": "a versão do site, com os trechos altos suavizados; Volume uniforme, em Opções, equaliza o volume dos arquivos que o Arroxy salva"
+      "hint": "A versão do site, com as partes altas suavizadas; Volume uniforme equaliza o volume dos arquivos que o Arroxy salva"
     },
     "subtitles": {
       "name": "Legendas",

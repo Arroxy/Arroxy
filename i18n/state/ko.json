@@ -2742,9 +2742,10 @@
       "meaning": "6b65b931f92d2fd8"
     },
     "skip.changed_since": {
-      "hash": "e7583b576a3f4b79",
+      "hash": "0aea7f3e083885ff",
+      "meaning": "865ae166544256ff",
       "review": "ok",
-      "meaning": "9472cc9d0baac1ed"
+      "back": "It has changed since you last checked. Check again"
     },
     "skip.import_answered": {
       "hash": "6a561029104f7068",
@@ -9137,9 +9138,10 @@
       "meaning": "f2f97775ece977cc"
     },
     "refusal.stale": {
-      "hash": "cba043314a64c5ad",
+      "hash": "227b0f9fb2331ad7",
+      "meaning": "865ae166544256ff",
       "review": "ok",
-      "meaning": "9472cc9d0baac1ed"
+      "back": "It has changed since you last checked. Check again"
     },
     "takes.number": {
       "hash": "708df3b4d069e89c",
@@ -16348,9 +16350,10 @@
       "meaning": "c17e15cda82a771a"
     },
     "choices.unapplied": {
-      "hash": "1afb292c75acd631",
+      "hash": "c1dfeba3f56d2d86",
+      "meaning": "de990783858e7bb9",
       "review": "ok",
-      "meaning": "0f4076ecded039c4"
+      "back": "Not applied yet · {source}"
     },
     "choices.from": {
       "hash": "2444bb8f6ce60968",
@@ -17520,14 +17523,14 @@
       "meaning": "f8e685fedfd34e3c"
     },
     "question.section.timelineHint": {
-      "hash": "1341104ea7e1e419",
-      "meaning": "1bb8c4434f674ccb",
+      "hash": "ea3393d14f230ecd",
+      "meaning": "2ac995119f7b14f8",
       "terms": {
         "chapter": "챕터",
         "part": "부분"
       },
       "review": "ok",
-      "back": "With chapters, click a chapter or drag across several to select them together, or drag the white edges to set their positions by the second, snapping to chapter boundaries when close. Without chapters, drag across the bar to mark the part to download, then fine-tune its edges or type in the times."
+      "back": "With chapters: Click a chapter, or drag across several chapters to select them together. Drag the edges of the selected part to set their position to the second; near a chapter boundary they snap to it. Otherwise: Drag sideways on the bar to mark the part to download, then fine-tune the edges or ent"
     },
     "question.section.hint": {
       "hash": "0de62f626538bfaf",
@@ -21555,16 +21558,14 @@
       "back": "Stable volume"
     },
     "picker.stable.hint": {
-      "hash": "9e33cb0755af5c20",
-      "meaning": "f35d4ce88f43a9ac",
+      "hash": "be2a55aac37798c8",
+      "meaning": "e1ef87bde2bc9d1c",
       "terms": {
-        "choice": "옵션",
         "part": "부분",
         "loudness": "음량"
       },
       "review": "ok",
-      "back": "This is the site's own version with loud sounds turned down. Even Loudness in the Options tab evens out the volume of the files Arroxy saves.",
-      "notes": "Add a period after the second sentence to match the first.",
+      "back": "The site's version, with loud parts quieter; Even loudness evens out the volume of the files Arroxy saves",
       "polished": true
     },
     "picker.subtitles.name": {

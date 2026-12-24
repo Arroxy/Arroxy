@@ -2024,7 +2024,7 @@
     },
     "stable": {
       "name": "Stable volume",
-      "hint": "The site's version, with loud parts quieter; Even loudness, in Choices, evens out the files Arroxy saves"
+      "hint": "The site's version, with loud parts quieter; Even loudness evens out the files Arroxy saves"
     },
     "subtitles": {
       "name": "Subtitles",

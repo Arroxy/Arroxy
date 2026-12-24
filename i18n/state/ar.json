@@ -2378,9 +2378,10 @@
       "meaning": "6b65b931f92d2fd8"
     },
     "skip.changed_since": {
-      "hash": "e7583b576a3f4b79",
+      "hash": "0aea7f3e083885ff",
+      "meaning": "865ae166544256ff",
       "review": "ok",
-      "meaning": "9472cc9d0baac1ed"
+      "back": "It has changed since the last time you saw it; please check it again"
     },
     "skip.import_answered": {
       "hash": "6a561029104f7068",
@@ -7938,9 +7939,10 @@
       "meaning": "f2f97775ece977cc"
     },
     "refusal.stale": {
-      "hash": "cba043314a64c5ad",
+      "hash": "227b0f9fb2331ad7",
+      "meaning": "865ae166544256ff",
       "review": "ok",
-      "meaning": "9472cc9d0baac1ed"
+      "back": "It has changed since the last time you saw it; please check it again"
     },
     "takes.number": {
       "hash": "708df3b4d069e89c",
@@ -14359,9 +14361,10 @@
       "meaning": "c17e15cda82a771a"
     },
     "choices.unapplied": {
-      "hash": "1afb292c75acd631",
+      "hash": "c1dfeba3f56d2d86",
+      "meaning": "de990783858e7bb9",
       "review": "ok",
-      "meaning": "0f4076ecded039c4"
+      "back": "Not applied yet · {source}"
     },
     "choices.from": {
       "hash": "2444bb8f6ce60968",
@@ -15321,9 +15324,14 @@
       "meaning": "f8e685fedfd34e3c"
     },
     "question.section.timelineHint": {
-      "hash": "1341104ea7e1e419",
+      "hash": "ea3393d14f230ecd",
+      "meaning": "2ac995119f7b14f8",
+      "terms": {
+        "chapter": "فصل",
+        "part": "جزء"
+      },
       "review": "ok",
-      "meaning": "1bb8c4434f674ccb"
+      "back": "With chapters: Click a chapter, or drag across several chapters to select them, or drag the two edges of the selected part to any second (they stick to chapter edges). Otherwise: Drag across the bar to select a part, then adjust the two edges precisely or enter the times."
     },
     "question.section.hint": {
       "hash": "0de62f626538bfaf",
@@ -18733,15 +18741,15 @@
       "back": "Stable volume"
     },
     "picker.stable.hint": {
-      "hash": "9e33cb0755af5c20",
-      "meaning": "f35d4ce88f43a9ac",
+      "hash": "be2a55aac37798c8",
+      "meaning": "e1ef87bde2bc9d1c",
       "terms": {
-        "choice": "خيار",
         "part": "جزء",
         "loudness": "شدة الصوت"
       },
       "review": "ok",
-      "back": "the site's version, with the loud parts lowered; whereas 'Even loudness' in 'Choices' evens out the loudness in the files Arroxy saves",
+      "back": "The site's version, with loud parts quieter; Even loudness evens out the volume of the files Arroxy saves",
+      "notes": "«خفض صوت الأجزاء العالية» reads more naturally than «خفض الأجزاء ذات الصوت المرتفع», since it is the sound that is lowered, not the parts.",
       "polished": true
     },
     "picker.subtitles.name": {

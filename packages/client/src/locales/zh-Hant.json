@@ -506,7 +506,7 @@
     "play_no_format": "Arroxy 沒有這部影片可在這裡播放的格式",
     "play_not_ready": "影片尚未準備好播放",
     "undo_expired": "來不及復原：暫存的貼上內容已捨棄",
-    "changed_since": "讀取後已有變更",
+    "changed_since": "自您上次查看後已有變更；請重新查看",
     "import_answered": "關於您先前使用的 Arroxy 的提問已有回答",
     "import_failed": "未從舊版 Arroxy 移轉任何內容：{why}。請再試一次，或選擇要移轉的其他項目",
     "feedback_not_sent": "意見回饋未送出，也未保留任何內容。{minutes, plural, =0 {請檢查連線後再試一次} other {請等待約 # 分鐘後再試}}",
@@ -2113,7 +2113,7 @@
     "unsupported": "此核心無法辨識部分名稱：核心版本較舊，或名稱拼錯",
     "invalid": "此核心不接受部分值",
     "not_built": "此核心尚未提供這項功能",
-    "stale": "讀取後已有變更"
+    "stale": "自您上次查看後已有變更；請重新查看"
   },
   "takes": {
     "number": "數字",

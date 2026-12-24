@@ -506,7 +506,7 @@
     "play_no_format": "Arroxy nie ma formatu tego filmu, który można tu odtworzyć",
     "play_not_ready": "Film nie jest jeszcze gotowy do odtworzenia",
     "undo_expired": "Za późno na cofnięcie: wklejone linki, które odłożono, zostały odrzucone",
-    "changed_since": "Zmienione od czasu odczytu",
+    "changed_since": "Zmieniło się od ostatniego wyświetlenia; sprawdź ponownie",
     "import_answered": "Na pytanie o Twoją wcześniejszą wersję Arroxy już odpowiedziano",
     "import_failed": "Nic nie zostało przeniesione z poprzedniej wersji Arroxy: {why}. Spróbuj ponownie albo wybierz, co przenieść z pozostałych danych",
     "feedback_not_sent": "Opinia nie została wysłana i nic nie zachowano. {minutes, plural, =0 {Sprawdź połączenie i spróbuj ponownie} one {Odczekaj około minuty, zanim spróbujesz ponownie} few {Odczekaj około # minut, zanim spróbujesz ponownie} many {Odczekaj około # minut, zanim spróbujesz ponownie} other {Odczekaj około # minuty, zanim spróbujesz ponownie}}",
@@ -2113,7 +2113,7 @@
     "unsupported": "Ten rdzeń nie zna niektórych nazw: jest starszy albo nazwa ma literówkę",
     "invalid": "Ten rdzeń nie akceptuje niektórych wartości",
     "not_built": "Ten rdzeń jeszcze tego nie obsługuje",
-    "stale": "Zmieniono od czasu odczytu"
+    "stale": "Zmieniło się od ostatniego wyświetlenia; sprawdź ponownie"
   },
   "takes": {
     "number": "liczba",

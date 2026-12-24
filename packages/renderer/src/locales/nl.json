@@ -1090,7 +1090,7 @@
       "wholeInstead": "Toch de hele video",
       "linkStart": "Je link begint bij {at}",
       "useAsStart": "Als begin gebruiken",
-      "timelineHint": "{chapters, select, yes {Klik op een hoofdstuk, sleep over meerdere hoofdstukken, of sleep de witte handgrepen naar elke gewenste seconde (ze klikken vast aan hoofdstukgrenzen).} other {Sleep over de balk om een onderdeel te markeren, stel daarna de handgrepen bij of typ de tijden.}}",
+      "timelineHint": "{chapters, select, yes {Klik op een hoofdstuk, sleep over meerdere hoofdstukken om ze samen te kiezen, of sleep de randen van het onderdeel naar elke gewenste seconde (ze klikken vast aan hoofdstukgrenzen).} other {Sleep over de balk om een onderdeel te markeren en stel daarna de randen bij of typ de tijden.}}",
       "hint": "Klik op een hoofdstuk om alleen dat hoofdstuk te selecteren; vink een ander aan, of Shift-klik erop, om alle hoofdstukken ertussen te selecteren.",
       "chapters": "Hoofdstukken",
       "untitled": "Hoofdstuk {n}",
@@ -2002,7 +2002,7 @@
     },
     "stable": {
       "name": "Stabiel volume",
-      "hint": "de eigen versie van de site, met harde delen zachter; “Gelijke luidheid”, op het tabblad Keuzes, maakt de bestanden die Arroxy opslaat even luid"
+      "hint": "De eigen versie van de site, met harde delen zachter; “Gelijke luidheid” maakt de audio van de bestanden die Arroxy opslaat gelijkmatiger"
     },
     "subtitles": {
       "name": "Ondertiteling",

@@ -1090,7 +1090,7 @@
       "wholeInstead": "Stattdessen ganzes Video",
       "linkStart": "Ihr Link verweist auf die Stelle {at}",
       "useAsStart": "Als Anfang verwenden",
-      "timelineHint": "{chapters, select, yes {Klicken Sie auf ein Kapitel, ziehen Sie über mehrere Kapitel, um sie alle zu wählen, oder ziehen Sie die weißen Griffe auf eine beliebige Sekunde (sie rasten an Kapitelgrenzen ein).} other {Ziehen Sie über die Leiste, um einen Teil zu markieren, und passen Sie dann die Griffe an oder geben Sie die Zeiten ein.}}",
+      "timelineHint": "{chapters, select, yes {Klicken Sie auf ein Kapitel, ziehen Sie über mehrere Kapitel, um sie alle zu wählen, oder ziehen Sie die Ränder des Teils auf eine beliebige Sekunde (sie rasten an Kapitelgrenzen ein).} other {Ziehen Sie über die Leiste, um einen Teil zu markieren, und passen Sie dann die Ränder an oder geben Sie die Zeiten ein.}}",
       "hint": "Klicken Sie auf ein Kapitel, um nur dieses auszuwählen; haken Sie ein weiteres an oder klicken Sie es mit gedrückter Umschalttaste an, um alle Kapitel dazwischen auszuwählen.",
       "chapters": "Kapitel",
       "untitled": "Kapitel {n}",
@@ -2002,7 +2002,7 @@
     },
     "stable": {
       "name": "Stabile Lautstärke",
-      "hint": "die Version der Website, mit abgesenkter Lautstärke an lauten Stellen; „Gleichmäßige Lautstärke“ unter „Optionen“ gleicht die Lautstärke der Dateien an, die Arroxy speichert"
+      "hint": "Die Version der Website, mit abgesenkter Lautstärke an lauten Stellen; „Einheitliche Lautstärke“ gleicht die Lautstärke der Dateien an, die Arroxy speichert"
     },
     "subtitles": {
       "name": "Untertitel",

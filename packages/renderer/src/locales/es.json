@@ -1090,7 +1090,7 @@
       "wholeInstead": "Video completo en su lugar",
       "linkStart": "Tu enlace empieza en {at}",
       "useAsStart": "Usar como inicio",
-      "timelineHint": "{chapters, select, yes {Haz clic en un capítulo, arrastra sobre varios capítulos para elegirlos, o arrastra los bordes blancos a cualquier segundo (se ajustan a los bordes de los capítulos).} other {Arrastra sobre la barra para marcar una parte y luego ajusta los bordes o escribe los tiempos.}}",
+      "timelineHint": "{chapters, select, yes {Haz clic en un capítulo, arrastra sobre varios capítulos para elegirlos o arrastra los bordes de la parte a cualquier segundo (se ajustan a los bordes de los capítulos).} other {Arrastra sobre la barra para marcar una parte y luego ajusta los bordes o escribe los tiempos.}}",
       "hint": "Haz clic en un capítulo para seleccionar solo ese; marca otro, o haz Shift+clic en él, para seleccionar todos los capítulos entre ambos.",
       "chapters": "Capítulos",
       "untitled": "Capítulo {n}",
@@ -2002,7 +2002,7 @@
     },
     "stable": {
       "name": "Volumen estable",
-      "hint": "la versión del sitio, con los pasajes más fuertes atenuados; Volumen uniforme, en Opciones, iguala el volumen de los archivos que guarda Arroxy"
+      "hint": "La versión del sitio, con los pasajes más fuertes atenuados; Volumen uniforme iguala el volumen de los archivos que guarda Arroxy"
     },
     "subtitles": {
       "name": "Subtítulos",

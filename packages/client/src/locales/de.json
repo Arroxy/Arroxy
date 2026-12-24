@@ -506,7 +506,7 @@
     "play_no_format": "Arroxy kann dieses Video hier in keinem der verfügbaren Formate abspielen",
     "play_not_ready": "Das Video ist noch nicht zur Wiedergabe bereit",
     "undo_expired": "Zu spät zum Rückgängigmachen: Die eingefügten Links, die zurückgestellt waren, wurden verworfen",
-    "changed_since": "Seit dem Lesen geändert",
+    "changed_since": "Seit dem letzten Ansehen geändert; sehen Sie noch einmal nach",
     "import_answered": "Die Frage zu Ihrer früheren Arroxy-Version ist bereits beantwortet",
     "import_failed": "Aus Ihrem früheren Arroxy wurde nichts übernommen: {why}. Versuchen Sie es erneut oder wählen Sie aus, was sonst übernommen werden soll",
     "feedback_not_sent": "Das Feedback wurde nicht gesendet und nichts wurde gespeichert. {minutes, plural, =0 {Prüfen Sie die Verbindung und versuchen Sie es erneut} one {Warten Sie etwa # Minute, bevor Sie es erneut versuchen} other {Warten Sie etwa # Minuten, bevor Sie es erneut versuchen}}",
@@ -2113,7 +2113,7 @@
     "unsupported": "Dieser Kern kennt einige Namen nicht: Er ist älter, oder ein Name ist falsch geschrieben",
     "invalid": "Einige Werte werden von diesem Kern nicht akzeptiert",
     "not_built": "Dieser Kern bietet das noch nicht an",
-    "stale": "Seit dem Lesen geändert"
+    "stale": "Seit dem letzten Ansehen geändert; sehen Sie noch einmal nach"
   },
   "takes": {
     "number": "eine Zahl",

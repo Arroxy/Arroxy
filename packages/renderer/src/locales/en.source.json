@@ -7168,8 +7168,8 @@
         "note": "Label of a checkbox option for the site's 'stable volume' audio, which makes loud parts quieter. Short option name."
       },
       "hint": {
-        "text": "The site's version, with loud parts quieter; Even loudness, in Choices, evens out the files Arroxy saves",
-        "note": "Small explanation beside the 'Stable volume' option: it is the site's own version with loud parts reduced. Mentions Even loudness, a separate setting in the Choices tab, for files Arroxy saves."
+        "text": "The site's version, with loud parts quieter; Even loudness evens out the files Arroxy saves",
+        "note": "Small explanation beside the 'Stable volume' option: it is the site's own version with loud parts reduced. Mentions Even loudness, a separate choice, for files Arroxy saves."
       }
     },
     "subtitles": {

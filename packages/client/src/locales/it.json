@@ -506,7 +506,7 @@
     "play_no_format": "Arroxy non ha alcun formato di questo video che possa riprodurre qui",
     "play_not_ready": "Il video non è ancora pronto per la riproduzione",
     "undo_expired": "Troppo tardi per annullare: i link incollati messi da parte non ci sono più",
-    "changed_since": "Modificato dopo l'ultima lettura",
+    "changed_since": "È cambiato dall'ultima volta che l'hai visto; ricontrolla",
     "import_answered": "La domanda sulla versione precedente di Arroxy ha già una risposta",
     "import_failed": "Non è stato trasferito nulla dal tuo Arroxy precedente: {why}. Riprova o scegli cos'altro trasferire",
     "feedback_not_sent": "Il feedback non è stato inviato e non è stato salvato nulla. {minutes, plural, =0 {Controlla la connessione e riprova} one {Attendi circa # minuto prima di riprovare} many {Attendi circa # di minuti prima di riprovare} other {Attendi circa # minuti prima di riprovare}}",
@@ -2113,7 +2113,7 @@
     "unsupported": "Questo motore non conosce alcuni nomi: è più vecchio, oppure un nome è scritto male",
     "invalid": "Alcuni valori non sono accettati da questo motore",
     "not_built": "Questo motore non offre ancora questa funzione",
-    "stale": "Modificato dopo la lettura"
+    "stale": "È cambiato dall'ultima volta che l'hai visto; ricontrolla"
   },
   "takes": {
     "number": "un numero",

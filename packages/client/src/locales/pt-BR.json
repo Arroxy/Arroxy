@@ -506,7 +506,7 @@
     "play_no_format": "O Arroxy não tem nenhum formato deste vídeo que consiga reproduzir aqui",
     "play_not_ready": "O vídeo ainda não está pronto para ser reproduzido",
     "undo_expired": "Tarde demais para desfazer: os links colados e deixados de lado foram descartados",
-    "changed_since": "Mudou desde que foi lido",
+    "changed_since": "Mudou desde a última vez que você viu; confira de novo",
     "import_answered": "A pergunta sobre sua versão anterior do Arroxy já foi respondida",
     "import_failed": "Nada foi trazido do seu Arroxy anterior: {why}. Tente novamente ou escolha o que mais trazer",
     "feedback_not_sent": "O feedback não foi enviado e nada foi guardado. {minutes, plural, =0 {Verifique a conexão e tente novamente} one {Aguarde cerca de # minuto antes de tentar novamente} many {Aguarde cerca de # de minutos antes de tentar novamente} other {Aguarde cerca de # minutos antes de tentar novamente}}",
@@ -2113,7 +2113,7 @@
     "unsupported": "Este núcleo não conhece alguns nomes: ele é mais antigo ou um nome está escrito errado",
     "invalid": "Alguns valores não são aceitos por este núcleo",
     "not_built": "Este núcleo ainda não oferece isso",
-    "stale": "Alterado desde a leitura"
+    "stale": "Mudou desde a última vez que você viu; confira de novo"
   },
   "takes": {
     "number": "um número",

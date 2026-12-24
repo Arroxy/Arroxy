@@ -3012,9 +3012,10 @@
       "meaning": "6b65b931f92d2fd8"
     },
     "skip.changed_since": {
-      "hash": "e7583b576a3f4b79",
+      "hash": "0aea7f3e083885ff",
+      "meaning": "865ae166544256ff",
       "review": "ok",
-      "meaning": "9472cc9d0baac1ed"
+      "back": "It has changed since the last time you saw it; check again"
     },
     "skip.import_answered": {
       "hash": "6a561029104f7068",
@@ -9734,9 +9735,10 @@
       "meaning": "f2f97775ece977cc"
     },
     "refusal.stale": {
-      "hash": "cba043314a64c5ad",
+      "hash": "227b0f9fb2331ad7",
+      "meaning": "865ae166544256ff",
       "review": "ok",
-      "meaning": "9472cc9d0baac1ed"
+      "back": "It has changed since the last time you saw it; check again"
     },
     "takes.number": {
       "hash": "708df3b4d069e89c",
@@ -17015,9 +17017,10 @@
       "meaning": "c17e15cda82a771a"
     },
     "choices.unapplied": {
-      "hash": "1afb292c75acd631",
+      "hash": "c1dfeba3f56d2d86",
+      "meaning": "de990783858e7bb9",
       "review": "ok",
-      "meaning": "0f4076ecded039c4"
+      "back": "Not applied yet · {source}"
     },
     "choices.from": {
       "hash": "2444bb8f6ce60968",
@@ -18211,16 +18214,14 @@
       "meaning": "f8e685fedfd34e3c"
     },
     "question.section.timelineHint": {
-      "hash": "1341104ea7e1e419",
-      "meaning": "1bb8c4434f674ccb",
+      "hash": "ea3393d14f230ecd",
+      "meaning": "2ac995119f7b14f8",
       "terms": {
         "chapter": "capitolo",
         "part": "parte"
       },
       "review": "ok",
-      "back": "{chapters, select, yes {Click a chapter, drag over multiple chapters to select several, or drag the white edges to any second (they snap to chapter boundaries).} other {Drag along the bar to mark a portion, then adjust the edges or enter the start and end.}}",
-      "notes": "Use «fino al secondo desiderato» for the drag instruction and «inserisci i tempi di inizio e fine» for the typed times.",
-      "polished": true
+      "back": "{chapters, select, yes {Click a chapter, drag over several chapters to select more than one, or drag the edges of the part to any second (they snap to the edges of the chapters).} other {Drag over the bar to mark a part, then adjust the edges or enter the start and the end.}}"
     },
     "question.section.hint": {
       "hash": "0de62f626538bfaf",
@@ -22239,15 +22240,14 @@
       "back": "Stable volume"
     },
     "picker.stable.hint": {
-      "hash": "9e33cb0755af5c20",
-      "meaning": "f35d4ce88f43a9ac",
+      "hash": "be2a55aac37798c8",
+      "meaning": "e1ef87bde2bc9d1c",
       "terms": {
-        "choice": "opzione",
         "part": "parte",
         "loudness": "volume"
       },
       "review": "ok",
-      "back": "the site's version with the louder parts turned down; Even loudness, in the Choices tab, levels the volume of the files saved by Arroxy"
+      "back": "The site's version, with loud parts quieter; Even loudness evens out the volume of the files Arroxy saves"
     },
     "picker.subtitles.name": {
       "hash": "ed5127461bd6aae7",
