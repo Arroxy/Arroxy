@@ -92,12 +92,16 @@ const setup = (connections = 1, cut: Array<number> = []) => {
     vi.resetModules();
     core = await import("../src/partials.ts");
   });
+  // As a full data folder or a power cut leaves a mark's file.
+  const cutMarks = Effect.sync(() => {
+    for (const f of fs.readdirSync(marks)) fs.truncateSync(path.join(marks, f));
+  });
   // One started after a crash, which left no mark of the fetch it cut off.
   const afterCrash = Effect.andThen(
     Effect.sync(() => fs.rmSync(marks, { recursive: true, force: true })),
     restart,
   );
-  return { put, joined, running, next, nextOn, backElsewhere, restart, afterCrash };
+  return { put, joined, running, next, nextOn, backElsewhere, restart, cutMarks, afterCrash };
 };
 // The file service, saying each time a running fetch's note was made.
 const notedOn = (noted: Queue.Queue<void>, listed?: Queue.Queue<void>): Files => ({
@@ -445,7 +449,10 @@ describe("what a stopped fetch left", () => {
       Effect.gen(function* () {
         // `held`: the drive stays, but another program holds the note as the
         // drive is asked, then and once at the next fetch.
-        const goneAtOnce = (flushed: Flushed, how: "gone" | "gone, core too" | "held") =>
+        const goneAtOnce = (
+          flushed: Flushed,
+          how: "gone" | "gone, core too" | "gone, mark cut" | "held",
+        ) =>
           Effect.gen(function* () {
             const t = setup();
             let holds = 0;
@@ -472,7 +479,8 @@ describe("what a stopped fetch left", () => {
             if (how === "held") holds = 2;
             yield* Deferred.fail(end, "disk");
             yield* Fiber.await(fetching);
-            if (how === "gone, core too") yield* t.restart;
+            if (how === "gone, mark cut") yield* t.cutMarks;
+            if (how === "gone, core too" || how === "gone, mark cut") yield* t.restart;
             const next = yield* Effect.forkChild(t.nextOn(back));
             if (how === "held") {
               yield* Deferred.await(heldTwice);
@@ -484,7 +492,7 @@ describe("what a stopped fetch left", () => {
             expect(yield* t.nextOn(back)).toEqual({ "137.mp4.part": "onetwothree" });
             return left;
           });
-        for (const how of ["gone", "gone, core too", "held"] as const) {
+        for (const how of ["gone", "gone, core too", "gone, mark cut", "held"] as const) {
           expect(yield* goneAtOnce("unable", how)).toEqual({});
           expect(yield* goneAtOnce("flushed", how)).toEqual({ "137.mp4.part": "one" });
         }

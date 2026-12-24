@@ -292,13 +292,13 @@ const unmark = (o: Folder) =>
       : Effect.void,
   );
 // Whether the note may vouch for bytes its drive lost, asking a drive that
-// hadn't answered.
+// hadn't answered, or whose mark's file was cut short.
 const isUnsure = (o: Folder) =>
   Effect.gen(function* () {
     if (!marked.has(markOf(o))) {
       const kept = yield* dataFolderFiles.read(markOf(o));
       if (kept === undefined) return false;
-      marked.set(markOf(o), kept.toString("utf8") === "unknown" ? "unknown" : "unable");
+      marked.set(markOf(o), kept.toString("utf8") === "unable" ? "unable" : "unknown");
     }
     if (marked.get(markOf(o)) === "unable") return true;
     const flushed = yield* Effect.catchIf(o.files.sync(noteOf(o)), isGone, () =>
