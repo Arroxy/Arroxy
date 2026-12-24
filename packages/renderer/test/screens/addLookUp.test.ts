@@ -86,13 +86,12 @@ test("pasted links show in the paste as their look-up stands and not among downl
 // playlist's videos are plain files, which 1080p video turns away and
 // Everything takes.
 test("a profile picked by keys in place of the user's defaults a new device starts with is the one the paste's switcher names", async () => {
-  const { page, a11y } = await journey(browser, "pasted");
+  const { page } = await journey(browser, "pasted");
   await page.getByRole("button", { name: "Download", exact: true, disabled: false }).waitFor();
   await tabTo(page, page.getByRole("button", { name: /^Profile: 1080p video/ }), "the profile");
   await page.keyboard.press("Enter");
   const audio = page.getByRole("button", { name: /^Audio only/ });
   await tabTo(page, audio, "Audio only");
-  await a11y("the profile switcher open");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: /^Profile: Audio only/ })).toBeVisible();
 });
@@ -107,6 +106,10 @@ test("Download, counting what the paste starts, starts its links with the profil
   // Download is off until the pick's write lands (`options.settled`), and the
   // key does nothing meanwhile.
   await page.getByRole("button", { name: "Download 6", disabled: false }).waitFor();
+  await page.getByRole("button", { name: /^Profile: Everything/ }).click();
+  await expect(page.getByRole("button", { name: /^Audio only/ })).toBeVisible();
+  await a11y("the profile switcher open");
+  await page.keyboard.press("Escape");
   await tabTo(page, box, "the link box");
   // The video, and the playlist's link starts each of its five videos.
   await page.keyboard.press("ControlOrMeta+Enter");
