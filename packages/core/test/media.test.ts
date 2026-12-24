@@ -98,7 +98,7 @@ const breaking: Processor = {
       about: () => Effect.succeed({}),
       still: () => Effect.void,
       loudness: () => Effect.succeed(undefined),
-      keyframes: () => Effect.succeed([]),
+      keyframes: () => Effect.succeed({ times: [] }),
       encoders: () => Effect.succeed([]),
       trial: () => Effect.void,
     }),
@@ -992,7 +992,7 @@ describe("SponsorBlock and sections", () => {
     expect(made(decide(asked, muxed())).snap).toEqual({
       path: "/w/clip.mp4",
       index: 0,
-      near: [5_000, 15_000],
+      keep: [{ from: 5_000, to: 15_000 }],
     });
     const d = made(decide(asked, muxed(), { keyframes: [0, 4_000, 8_000, 14_000, 17_000] }));
     expect(d.make.inputs[0]?.keep).toEqual([{ from: 4_000, to: 14_000 }]);

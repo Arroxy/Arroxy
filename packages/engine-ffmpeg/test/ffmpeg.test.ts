@@ -1230,13 +1230,14 @@ describe("make cuts", () => {
             { pts: 30720, dts: 29696, flags: "K__" },
             { pts: 31232, dts: 30208, flags: "___" },
             { pts: 61440, dts: 60416, flags: "K__" },
+            { pts: 691200, dts: 690176, flags: "___" },
           ],
         }),
       );
       const keys = yield* Effect.flatMap(ffmpeg.open(), (p) =>
         p.keyframes({ path: "/w/v.mp4", index: 0, near: [3_000, 45_000], run }),
       ).pipe(Effect.scoped, Effect.provide(layer));
-      expect(keys).toEqual([2_000, 4_000]);
+      expect(keys).toEqual({ times: [2_000, 4_000] });
       // Only stretches around them, each with an end, never the whole file.
       const read = flag(
         commands.find((c) => c.args.includes("-read_intervals"))?.args,

@@ -1815,7 +1815,48 @@ const keyPackets = (spawn: Spawn, tool: ToolRef, path: string, index: number, wi
           ].sort((a, b) => a - b);
     // Whole µs, as FFmpeg holds it: 0.023 s times 1e6 is 23000.000000000004,
     // which would put a seek 1 µs before the keyframe it aims at.
-    return { stream, keys, frames, start: Math.round((numberOf(p.format?.start_time) ?? 0) * 1e6) };
+    return {
+      stream,
+      keys,
+      frames,
+      start: Math.round((numberOf(p.format?.start_time) ?? 0) * 1e6),
+      endedEarly: probed.stderr.some((l) => endsEarly.test(l)),
+    };
+  });
+
+// Where stream `index`'s data ends, in ms of the file's own time, its last
+// packet's length included, and whether FFmpeg says the file ended early,
+// which it doesn't of one that broke off between two packets.  Reads the
+// whole file.
+const stopOf = (spawn: Spawn, tool: ToolRef, path: string, index: number) =>
+  Effect.gen(function* () {
+    const start = yield* formatStart(spawn, tool, path);
+    let last = 0;
+    const { stderr } = yield* execute(
+      spawn,
+      {
+        tool,
+        file: "ffprobe",
+        args: [
+          "-v",
+          "error",
+          "-select_streams",
+          String(index),
+          "-show_entries",
+          "packet=pts_time,duration_time",
+          "-print_format",
+          "csv=print_section=0",
+          `file:${path}`,
+        ],
+        cwd: folderOf(path),
+      },
+      (l) =>
+        Effect.sync(() => {
+          const [at, runs] = l.split(",").map(numberOf);
+          if (at !== undefined) last = Math.max(last, (at + (runs ?? 0)) * 1000 - start);
+        }),
+    );
+    return { last, endedEarly: stderr.some((l) => endsEarly.test(l)) };
   });
 
 // A picture's packets' times (`keyPackets`) counted from the file's start,
@@ -1964,12 +2005,18 @@ const stretches =
       )
       .join(",");
 
-// Windows covering 20 s each side of each time (ms of the file's own time).
+// How far each side of a time `keyframes` looks, in ms.
+const KEYFRAME_REACH = 20_000;
+
+// Windows covering `KEYFRAME_REACH` each side of each time (ms of the file's own time).
 const around =
   (near: ReadonlyArray<number>): Windows =>
   (start) =>
     near
-      .map((t) => `${seconds(Math.max(0, t - 20_000) + start)}%${seconds(t + 20_000 + start)}`)
+      .map(
+        (t) =>
+          `${seconds(Math.max(0, t - KEYFRAME_REACH) + start)}%${seconds(t + KEYFRAME_REACH + start)}`,
+      )
       .join(",");
 
 // One piece of an exact cut's picture, in ms of the input's time:
@@ -2696,11 +2743,28 @@ export const ffmpeg: Processor = {
         loudness: ({ path, stream, keep, run }) => loudness(spawn, path, stream, keep, run),
         encoders: ({ run }) => encodersOf(spawn, run),
         trial: ({ encoder, run }) => trialOf(spawn, encoder, run),
-        keyframes: ({ path, index, near, run }) =>
+        keyframes: ({ path, index, near, length, run }) =>
           Effect.flatMap(toolOf(run), (tool) =>
-            Effect.map(keyPackets(spawn, tool, path, index, around(near)), (probed) =>
-              inOwnTime(probed).keys.map((k) => k.us / 1000),
-            ),
+            Effect.gen(function* () {
+              const probed = yield* keyPackets(spawn, tool, path, index, around(near));
+              const { keys, frames } = inOwnTime(probed);
+              // Past the place an MP4's data stops, a read finds nothing and
+              // says nothing: a stream that goes on past what was read near a
+              // time has a picture after that time.
+              const lacks = near.some((t) => {
+                const from =
+                  length !== undefined && t + KEYFRAME_REACH < length ? 0 : KEYFRAME_REACH;
+                return !frames.some(
+                  (us) => us / 1000 >= t - from && us / 1000 <= t + KEYFRAME_REACH,
+                );
+              });
+              const times = keys.map((k) => k.us / 1000);
+              if (!probed.endedEarly && !lacks) return { times };
+              const { last, endedEarly } = yield* stopOf(spawn, tool, path, index);
+              return endedEarly || (length !== undefined && last + KEYFRAME_REACH < length)
+                ? { times, stopsAt: last }
+                : { times };
+            }),
           ),
       };
     }),

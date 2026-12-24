@@ -86,6 +86,18 @@ export const keptLength = (kept: ReadonlyArray<Kept>, duration?: number): number
   return total;
 };
 
+// How long the kept stretches of a stream `length` long run in all, and
+// how much of that lies before `stopsAt`, where its data stops.
+export const keptBefore = (
+  kept: ReadonlyArray<Kept>,
+  stopsAt: number,
+  length: number,
+): { readonly asked: number; readonly got: number } => {
+  const upTo = (end: number) =>
+    kept.reduce((sum, k) => sum + Math.max(0, Math.min(k.to ?? length, end) - k.from), 0);
+  return { asked: upTo(length), got: upTo(stopsAt) };
+};
+
 // Where a stretch of the source lands in the output: the kept pieces of
 // it, which always meet in the output, since what lies between them is
 // cut; undefined when nothing of it is kept.

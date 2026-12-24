@@ -878,6 +878,54 @@ describe("Media with the real FFmpeg", () => {
         expect(e).toMatchObject({ _tag: "corrupt", path: cut, failure: { code: "short_output" } });
       }),
   );
+  // Bug: a cut on keyframes past the place the file broke off moved back to
+  // the last keyframe before it, so a small part of the video passed as all
+  // that was asked.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.live.each
+  it.live.each([
+    [
+      "segments cut out of an MP4, one near its end",
+      "mp4",
+      {
+        sponsorBlock: {
+          mode: "cut",
+          segments: [
+            { start: 10_000, end: 20_000, category: "sponsor" },
+            { start: 85_000, end: 95_000, category: "outro" },
+          ],
+        },
+      } satisfies Partial<PassInput>,
+      undefined,
+    ],
+    [
+      "a section of a Matroska fetched as a part of the video",
+      "mkv",
+      { section: { from: 102_000, to: 198_000, cut: "keyframes" } } satisfies Partial<PassInput>,
+      100_000,
+    ],
+  ] as const)(
+    "ends a merge whose picture's file broke off long before a cut on keyframes as that file's: %s",
+    ([, ext, more, starts]) =>
+      Effect.gen(function* () {
+        const cut = s(`long-cut.${ext}`);
+        const sound = s("long.m4a");
+        // 100 s with a keyframe each 5 s, the data stopping before 50 s.
+        const coded = "-c:v libx264 -g 50 -pix_fmt yuv420p".split(" ");
+        const front = ext === "mp4" ? ["-movflags", "+faststart"] : [];
+        run(["-f", "lavfi", "-i", "testsrc=s=160x90:r=10:d=100", ...coded, ...front, cut]);
+        run(["-f", "lavfi", "-i", "sine=d=100", "-c:a", "aac", sound]);
+        const bytes = fs.readFileSync(cut);
+        fs.writeFileSync(cut, bytes.subarray(0, Math.floor(bytes.length * 0.45)));
+        const { e } = yield* passEnd({
+          files: [
+            { path: cut, parts: ["picture"], ...(starts === undefined ? {} : { starts }) },
+            { path: sound, parts: ["sound:en"], ...(starts === undefined ? {} : { starts }) },
+          ],
+          ...more,
+        });
+        expect(e).toMatchObject({ _tag: "corrupt", path: cut, failure: { code: "short_output" } });
+      }),
+  );
   it.live("makes a merge whose picture's file lacks its last frame, beside a shorter sound", () =>
     Effect.gen(function* () {
       const sound = s("shorter.m4a");

@@ -73,6 +73,7 @@ import {
   type Segment,
   shiftChapters,
   type SiteChapter,
+  keptBefore,
   keyframeAtOrBefore,
   nearestAfter,
   snapKept,
@@ -489,12 +490,14 @@ export interface Decided {
     }>;
     readonly adjust?: true;
   };
-  // The keyframes to read before deciding again: a cut of a copied
-  // picture lands on them.
+  // The picture whose keyframes near the ends of `keep`, the stretches asked
+  // for in its file's own time, are read before deciding again: a cut of a
+  // copied picture lands on them.  `length`: the picture's own, when known.
   readonly snap?: {
     readonly path: string;
     readonly index: number;
-    readonly near: ReadonlyArray<number>;
+    readonly keep: ReadonlyArray<Kept>;
+    readonly length?: number;
   };
 }
 
@@ -873,6 +876,13 @@ export const decide = (
     const longest = Math.max(0, ...files.map((i) => (i.duration ?? 0) * 1000));
     return longest > 0 ? longest : undefined;
   };
+  // How long a stream taken runs, in seconds, as its file says.
+  const secondsOf = (t: (typeof takes)[number]): number | undefined => {
+    const { streams = [], duration } = inspected[t.file] ?? {};
+    // A file's length is its longest stream's, so it stands for one alone.
+    const alone = streams.filter((x) => x.kind === "picture" || x.kind === "sound").length === 1;
+    return t.stream.duration ?? (alone ? duration : undefined);
+  };
   const durationMs = lengthOf(
     inspected.filter((_, file) => input.files[file]?.starts === undefined),
   );
@@ -949,21 +959,17 @@ export const decide = (
     }));
   };
   const cutsMedia = takes.some((t) => keepOf(t.file) !== undefined);
+  const pictureLength = picture === undefined ? undefined : secondsOf(picture);
   const snap =
     onKeyframes && facts.keyframes === undefined
       ? {
           path: input.files[picture.file]!.path,
           index: picture.stream.index,
-          near:
-            section === undefined
-              ? asked.flatMap((k) => [
-                  k.from - offset,
-                  ...(k.to === undefined ? [] : [k.to - offset]),
-                ])
-              : [
-                  asked[0]!.from - offset,
-                  ...(sectionEnd === undefined ? [] : [sectionEnd - offset]),
-                ],
+          keep: asked.map((k) => ({
+            from: k.from - offset,
+            ...(k.to === undefined ? {} : { to: k.to - offset }),
+          })),
+          ...(pictureLength === undefined ? {} : { length: pictureLength * 1000 }),
         }
       : undefined;
   const exact =
@@ -1208,14 +1214,10 @@ export const decide = (
     taken: input.files.flatMap((f, file) =>
       takes
         .filter((t) => t.file === file)
-        .flatMap(({ stream: { kind, duration } }) => {
+        .flatMap((t) => {
+          const { kind } = t.stream;
           if (kind !== "picture" && kind !== "sound") return [];
-          // A file's length is its longest stream's, so it stands for one alone.
-          const alone =
-            (inspected[file]?.streams ?? []).filter(
-              (x) => x.kind === "picture" || x.kind === "sound",
-            ).length === 1;
-          const seconds = duration ?? (alone ? inspected[file]?.duration : undefined);
+          const seconds = secondsOf(t);
           if (f.starts !== undefined || seconds === undefined) return [{ path: f.path, kind }];
           const end = seconds * 1000;
           const kept = keepOf(file)?.map((k) => ({ ...k, to: Math.min(k.to ?? end, end) }));
@@ -2052,7 +2054,31 @@ export const makeMedia = Effect.fn(function* (
           let d = decide(input, inspected, facts);
           let keyframes = known?.keyframes;
           if (d._tag === "make" && d.snap !== undefined) {
-            keyframes ??= yield* inst.keyframes({ ...d.snap, run });
+            if (keyframes === undefined) {
+              const { path, index, keep, length } = d.snap;
+              const near = keep.flatMap(({ from, to = length }) =>
+                to === undefined ? [from] : [from, to],
+              );
+              const read = yield* inst.keyframes({
+                path,
+                index,
+                near,
+                ...(length === undefined ? {} : { length }),
+                run,
+              });
+              // Keyframes from where the file broke off on are missing, so the
+              // cut would move back before it and the lack not show in what
+              // was made: it is measured here, against what was asked.  Not
+              // without the picture's length: one that ends before its sound
+              // may lack nothing.
+              if (read.stopsAt !== undefined && length !== undefined) {
+                const { asked, got } = keptBefore(keep, read.stopsAt, length);
+                const by = shortBy(asked / 1000, got / 1000);
+                if (by !== undefined)
+                  return yield* Effect.fail({ _tag: "corrupt", path, short: by } as const);
+              }
+              keyframes = read.times;
+            }
             d = decide(input, inspected, { ...facts, keyframes });
           }
           if (d._tag === "lacks")
@@ -2427,7 +2453,7 @@ export const makeMedia = Effect.fn(function* (
                   index: pic.index,
                   near: shifted.slice(1).map((c) => c.start - starts),
                   run,
-                })).map((k) => k + starts);
+                })).times.map((k) => k + starts);
           const planned = chapterFiles(shifted, length, keyframes);
           if (planned.length === 0)
             return {

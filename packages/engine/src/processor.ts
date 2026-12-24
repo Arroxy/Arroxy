@@ -248,6 +248,12 @@ export interface HardwareEncoder {
 // and it looks washed out; `sdr`: it was SDR and only lost its depth.
 export type EightBit = "hdr" | "retagged" | "sdr";
 
+// What `keyframes` answers.
+export interface Keyframes {
+  readonly times: ReadonlyArray<number>;
+  readonly stopsAt?: number;
+}
+
 // What a make answers once its file is written: `untagged`, even
 // loudness's tags couldn't go into the file, which stays as made;
 // `eightBit`, an exact cut's picture came out 8-bit; `endedEarly`, the
@@ -306,13 +312,17 @@ export interface ProcessorInstance {
     readonly run: ProcessorRun;
   }) => Effect.Effect<void, ProcessorError, Scope.Scope>;
   // The times, in ms in order, of the keyframes of `path`'s picture stream
-  // `index` within 20 s of each time in `near`.
+  // `index` within 20 s of each time in `near`.  `stopsAt`, in ms: where that
+  // stream's data ends, when reading near those times met the end of a file
+  // that broke off: one the tool says ended early, or whose stream ends over
+  // 20 s before its `length`, in ms.  A break elsewhere goes unsaid.
   readonly keyframes: (a: {
     readonly path: string;
     readonly index: number;
     readonly near: ReadonlyArray<number>;
+    readonly length?: number;
     readonly run: ProcessorRun;
-  }) => Effect.Effect<ReadonlyArray<number>, ProcessorError, Scope.Scope>;
+  }) => Effect.Effect<Keyframes, ProcessorError, Scope.Scope>;
 }
 
 export interface Processor {

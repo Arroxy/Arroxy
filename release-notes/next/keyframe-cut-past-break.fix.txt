@@ -1,0 +1,1 @@
+When a video's file arrives incomplete, cutting out SponsorBlock's segments or a section no longer saves just a small part of it: Arroxy downloads the file again.
