@@ -178,7 +178,7 @@ export const Trouble = annotate(
 export const TaskWhere = where("Task", TaskId, {
   text: optDescribed(
     OwnText,
-    "Whose title, artist or uploader, the title of a list it came from, site's name, key or link contains this",
+    "Whose title, artist or uploader, the title of a list it came from or site's name contains this, or, from 4 characters on, whose link or id at its site does or whose key starts with it",
   ),
   add: optDescribed(arr(AddKey), "Made by these adds"),
   // Tasks whose origin leads to this list, or to this list's task, at any
@@ -325,7 +325,7 @@ export const ItemWhere = where("Item", ItemKey, {
 export const ResultWhere = where("Result", ResultId, {
   text: optDescribed(
     OwnText,
-    "Whose title, artist, album or other catalog field, key or link contains this, or whose transcript says these words",
+    "Whose title, artist, album or other catalog field contains this, or, from 4 characters on, whose link or id at its site does or whose key starts with it, or whose transcript says these words",
   ),
   item: opt(arr(ItemKey)),
   site: optDescribed(

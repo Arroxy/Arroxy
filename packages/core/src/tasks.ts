@@ -113,7 +113,7 @@ import {
   slotKey,
 } from "./host.ts";
 import { type Change, type Hub, isBehind, itemKeyOf, itemOfKey } from "./hub.ts";
-import { randomId } from "./ids.ts";
+import { meant, randomId } from "./ids.ts";
 import {
   type Added,
   answeredHowMany,
@@ -925,8 +925,8 @@ export interface TaskWhere {
   // its plan makes; when it was added and when it ended, `after` included and
   // `before` not, an unended task matching no `ended`; and text in its title,
   // who made it, the title of any list task above it, its site's
-  // name, its id, item's id or input link, case aside, as the window's search
-  // of its rows finds it.  A trouble's `about` that names a site takes it the
+  // name, or, where it is long enough to mean them, its id, item's id or links
+  // (`meant`), case aside, as the window's search of its rows finds it.  A trouble's `about` that names a site takes it the
   // same ways, so `cooldown` about "Bramble Clips" is its site key's
   // cooldown.
   readonly item?: ReadonlyArray<{ readonly site: string; readonly id: string }>;
@@ -10239,7 +10239,7 @@ export const makeTasks = (
           const has = (h: string | null | undefined) => h?.toLowerCase().includes(text) === true;
           const matches = function* () {
             const site = siteOfTask(t);
-            if ([t.id, t.item_id, inputUrl(t), offer?.link].some(has)) return true;
+            if (meant(text, [t.item_id, inputUrl(t), offer?.link], t.id)) return true;
             if (site !== undefined && has(siteName(site))) return true;
             const summary = yield* summaryOfTask(t, offer);
             if (has(summary?.title) || has(summary?.by)) return true;
@@ -10258,12 +10258,9 @@ export const makeTasks = (
               }
               read.push(up);
               const head = yield* taskRow(up);
-              above =
-                head !== undefined &&
-                has(
-                  (yield* summaryOfTask(head, parse<SiteOffer>(head.offer)))?.title ??
-                    inputUrl(head),
-                );
+              if (head === undefined) continue;
+              const title = (yield* summaryOfTask(head, parse<SiteOffer>(head.offer)))?.title;
+              above = title === undefined ? meant(text, [inputUrl(head)]) : has(title);
             }
             for (const id of read) titled.set(id, above);
             return above;

@@ -1,0 +1,1 @@
+Find in Downloads no longer brings up downloads that have nothing to do with the few letters you typed.

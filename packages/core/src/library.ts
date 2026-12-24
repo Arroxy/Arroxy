@@ -45,7 +45,7 @@ import { type Catalog, counted, type ListKind, type PartKind } from "@arroxy/eng
 import { catalogFields, NameField } from "@arroxy/contract/values";
 import { folderFailure, type FolderState, joinRecorded, type TrashTakes } from "./host.ts";
 import { type GroupLevel, groupLevelsOf, type LibraryType, libraryTypes } from "./shipped.ts";
-import { randomId } from "./ids.ts";
+import { meant, randomId } from "./ids.ts";
 import type { Failed, Hold } from "./model.ts";
 import {
   chapterName,
@@ -6533,7 +6533,10 @@ export const makeLibrary = (
       }): ResultPlace | undefined => {
         const catalog = catalogOf(r.catalog) as { readonly [k: string]: unknown };
         const fields = Object.values(catalog).filter((v) => typeof v === "string");
-        if ([r.id, r.item_id, r.link, ...fields].some((h) => h.toLowerCase().includes(t)))
+        if (
+          meant(t, [r.item_id, r.link], r.id) ||
+          fields.some((h) => (h as string).toLowerCase().includes(t))
+        )
           return [0, 0, -r.made, -r.rowid];
         const rank = said?.get(r.id);
         return rank === undefined ? undefined : [1, rank, -r.made, -r.rowid];

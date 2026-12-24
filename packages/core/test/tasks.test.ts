@@ -4234,6 +4234,10 @@ it.effect("takes into a set exactly the tasks every one of its filters allows", 
     expect(yield* ids({ text: "MORNING" })).toEqual([a.id]);
     expect(yield* ids({ text: "ada lake" })).toEqual([a.id]);
     expect(yield* ids({ text: b.id.toUpperCase() })).toEqual([b.id]);
+    expect(yield* ids({ text: b.id.slice(0, 9) })).toEqual([b.id]);
+    // Letters typed for a title never find what only an id or a link holds by chance.
+    expect(yield* ids({ text: b.id.slice(6, 12) })).toEqual([]);
+    expect(yield* ids({ text: "t/O" })).toEqual([]);
     expect(yield* ids({ text: "fake.test/ONE" })).toEqual([a.id, b.id, c.id, d.id]);
     // When it was added and ended: `after` included, `before` not; an
     // unended task has no end.
