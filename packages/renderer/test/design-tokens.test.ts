@@ -152,10 +152,10 @@ it.each(themeIds)(
               const least = Math.min(...on.map((g) => ratio(drawn(all[name]!)[0], g)));
               if (least < 4.5) faint.push(`${name} ${least.toFixed(2)} ${JSON.stringify(tuning)}`);
             };
-            for (const name of ["foreground", "muted-foreground"])
+            for (const name of ["foreground", "muted-foreground", "primary"])
               reads(name, [...everywhere, ...pointed]);
             for (const name of ["warning", "destructive"]) reads(name, everywhere);
-            reads("primary", [...everywhere, ...picked]);
+            reads("primary", picked);
             reads("success", panes);
             // A section's heading, which names what is set inside, is solid while it is pointed at.
             for (const name of ["layer-defaults", "layer-profile", "layer-builtin"])

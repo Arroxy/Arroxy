@@ -360,8 +360,10 @@ const build = (
       behind.pane,
       behind.nav,
       on("primary", 0.1),
-      // A row pointed at, or a key's name.
-      ...(name.endsWith("foreground") ? [on("muted", t["muted"]![1] ?? 1)] : []),
+      // A row pointed at, a key's name, or, in the accent's colour, the row of what a list shows beside it.
+      ...(name === "primary" || name.endsWith("foreground")
+        ? [on("muted", t["muted"]![1] ?? 1)]
+        : []),
     ];
   };
   for (const [name, on] of Object.entries(GROUNDS)) {
