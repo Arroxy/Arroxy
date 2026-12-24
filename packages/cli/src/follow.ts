@@ -852,16 +852,62 @@ const numberedAt = (options: ReadonlyArray<Obj>, text: string) => {
   return numbered(options) && n >= 1 && n <= options.length ? options[n - 1] : undefined;
 };
 
-// The option of a missing prompt that typed text names: its number as
-// shown, its key, or the name the question gives it, in that order, so a
-// number is a place even where a name is that number.  None, for text that
-// names none of them.
-export const insteadOf = (p: Obj, text: string, w: Wording): Obj | undefined => {
+// One option of a prompt that lists them, as its question names it.
+const optionWords = (p: Obj, o: Obj, w: Wording) =>
+  p["_tag"] === "missing" ? missingOptionText(p, o, w) : optionText(String(p["choice"]), o, w);
+
+// The option of a prompt that typed text names: its number as shown, its
+// value, as JSON or as the text itself, the name the question gives it, or
+// the core's, which an agent reads in the JSON, in that order, so a number
+// is a place even where a name is that number.  None, for text that names
+// none of them, or a name several share.
+const optionNamed = (p: Obj, text: string, w: Wording): Obj | undefined => {
   const options = (p["options"] as ReadonlyArray<Obj> | undefined) ?? [];
+  let parsed: unknown = text;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    // the text itself
+  }
+  const called = (name: (o: Obj) => string) => {
+    const these = options.filter((o) => name(o).toLowerCase() === text.toLowerCase());
+    return these.length === 1 ? these[0] : undefined;
+  };
   return (
     numberedAt(options, text) ??
-    options.find((o) => o["value"] === text) ??
-    options.find((o) => missingOptionText(p, o, w).toLowerCase() === text.toLowerCase())
+    options.find(
+      (o) => o["value"] === text || JSON.stringify(o["value"]) === JSON.stringify(parsed),
+    ) ??
+    called((o) => optionWords(p, o, w)) ??
+    called((o) => String(o["message"]))
+  );
+};
+
+// The value of the option of a missing prompt that typed text names
+// (`optionNamed`), or none.
+export const insteadOf = (
+  p: Obj,
+  text: string,
+  w: Wording,
+): { readonly value: unknown } | undefined => {
+  const named = optionNamed(p, text, w);
+  return named === undefined ? undefined : { value: named["value"] };
+};
+
+// The options of a prompt as its question lists them, for a refusal to
+// name: each one's number and name, or, where the options are bulleted,
+// its name and key, since names may repeat.  `optionNamed` takes the
+// number, the key or the name.
+export const insteadShown = (p: Obj, w: Wording): string => {
+  const options = (p["options"] as ReadonlyArray<Obj> | undefined) ?? [];
+  const n = numbered(options);
+  const mark = marksOf(options);
+  return labels(
+    options.map((o, i) =>
+      n
+        ? `${mark(i)} ${optionWords(p, o, w)}`
+        : `${optionWords(p, o, w)} ${JSON.stringify(o["value"])}`,
+    ),
   );
 };
 
@@ -887,15 +933,25 @@ const answerWords = (prompts: ReadonlyArray<Obj>, answer: Obj) => {
   return ["--yes"];
 };
 
-// What a typed answer to a choice prompt sends: an option by its number
-// (where `numbered`) or by its value (JSON, or the text itself), or the
-// text when the prompt lists no options, such as a folder.  Where each
-// option is a list, as a format or a subtitle track is, several numbers,
-// comma- or space-separated, take them together.
-export const pickOption = (p: Obj, text: string): unknown => {
-  const options = (p["options"] as ReadonlyArray<Obj> | undefined) ?? [];
-  const at = numberedAt(options, text);
-  if (at !== undefined) return exact(at)["value"];
+// What a typed answer to a choice prompt sends: the option it names
+// (`optionNamed`), or none, since a prompt that lists options is answered
+// with one of them (contract `Prompt`); or, where the prompt lists none, such
+// as a folder, the text as JSON or as itself.  Where each option is a list,
+// as a format or a subtitle track is, several numbers, comma- or
+// space-separated, take them together.
+export const pickOption = (
+  p: Obj,
+  text: string,
+  w: Wording,
+): { readonly value: unknown } | undefined => {
+  const options = p["options"] as ReadonlyArray<Obj> | undefined;
+  if (options === undefined) {
+    try {
+      return { value: JSON.parse(text) };
+    } catch {
+      return { value: text };
+    }
+  }
   const numbers = text.split(/[\s,]+/).filter((x) => x !== "");
   if (
     numbered(options) &&
@@ -903,18 +959,10 @@ export const pickOption = (p: Obj, text: string): unknown => {
     numbers.every((x) => /^\d+$/.test(x) && Number(x) >= 1 && Number(x) <= options.length)
   ) {
     const values = numbers.map((x) => exact(options[Number(x) - 1]!)["value"]);
-    if (values.every(Array.isArray)) return values.flat();
+    if (values.every(Array.isArray)) return { value: values.flat() };
   }
-  let parsed: unknown = text;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    // the text itself
-  }
-  const same = options.find(
-    (o) => JSON.stringify(o["value"]) === JSON.stringify(parsed) || o["value"] === text,
-  );
-  return same === undefined ? parsed : exact(same)["value"];
+  const named = optionNamed(p, text, w);
+  return named === undefined ? undefined : { value: exact(named)["value"] };
 };
 
 // Asks for a time in the words the renderer takes (`90`, `1:30`, `1:02:05`),
@@ -932,6 +980,34 @@ const askTime = (name: string, end: "from" | "to") =>
       const read = lengthTyped(typed);
       if (read.ok) return read.value;
       again = typed.trim();
+    }
+  });
+
+// The value of the option of prompt `p` that `typed`, then each line typed
+// after it, names (`pick`): one that names none is refused as `answer`
+// refuses it and asked again, and an empty one leaves the prompt
+// (undefined), or, where the prompt is `required`, is asked again, saying
+// its options, until input ends, which leaves it.
+const askOption = (
+  p: Obj,
+  w: Wording,
+  id: string,
+  typed: string,
+  pick: (p: Obj, text: string, w: Wording) => { readonly value: unknown } | undefined,
+  required: boolean,
+) =>
+  Effect.gen(function* () {
+    let line = typed;
+    for (;;) {
+      if (line !== "") {
+        const chosen = pick(p, line, w);
+        if (chosen !== undefined) return chosen;
+        yield* stderr(
+          say("questions.insteadUnknown", { id, given: line, offered: insteadShown(p, w) }),
+        );
+      } else if (!required || !(yield* canAsk)) return undefined;
+      else yield* stderr(say("questions.pickOne", { offered: insteadShown(p, w) }));
+      line = (yield* ask(`${promptName(p, w)}: `)).trim();
     }
   });
 
@@ -977,10 +1053,10 @@ const askInTerminal = (task: Obj) =>
     const action = q?.["answer"] as Obj | undefined;
     if (q === undefined || action === undefined) return;
     yield* stdout(questionText(task, w, yield* listedOf(task), yield* readsProfileName(task)));
+    const acts = (q["actions"] as ReadonlyArray<Obj> | undefined) ?? [];
+    const accepts = acts.some((a) => a["code"] === "accept");
     // Listing more first asks again over what it lists.
-    const more = ((q["actions"] as ReadonlyArray<Obj> | undefined) ?? []).find(
-      (a) => a["code"] === "list_more",
-    );
+    const more = acts.find((a) => a["code"] === "list_more");
     if (more !== undefined && /^y(es)?$/i.test((yield* ask(say("follow.listMoreFirst"))).trim())) {
       const { method, payload } = forward(exact(more)["call"] as never, [] as never);
       yield* reportWrite(yield* core.call(method, payload));
@@ -1021,14 +1097,31 @@ const askInTerminal = (task: Obj) =>
         continue;
       }
       const typed = (yield* ask(`${promptName(p, w)}: `)).trim();
+      const id = String((task["ref"] as Obj)["id"]);
+      // A question with no Accept, such as one about a kind the link lacks,
+      // is answered only by an option the person takes: an empty line takes
+      // the suggestion it shows, and where it shows none, asks again.  Input
+      // that ends first answers nothing, and the question waits.
+      if (p["_tag"] === "missing" && !accepts) {
+        const chosen =
+          typed === "" && p["preselected"] !== undefined
+            ? { value: p["preselected"] }
+            : yield* askOption(p, w, id, typed, insteadOf, true);
+        if (chosen === undefined) return;
+        fills.push({ at, value: chosen.value });
+        continue;
+      }
       if (typed === "") continue;
       if (p["_tag"] === "choice") {
-        const value = pickOption(p, typed);
-        picked.set(String(p["choice"]), value);
-        fills.push({ at, value });
-      } else if (p["_tag"] === "missing")
-        fills.push({ at, value: insteadOf(p, typed, w)?.["value"] ?? typed });
-      else if (p["howMany"] === true) fills.push({ at, value: howManyValue(typed) });
+        const chosen = yield* askOption(p, w, id, typed, pickOption, false);
+        if (chosen !== undefined) {
+          picked.set(String(p["choice"]), chosen.value);
+          fills.push({ at, value: chosen.value });
+        }
+      } else if (p["_tag"] === "missing") {
+        const chosen = yield* askOption(p, w, id, typed, insteadOf, false);
+        if (chosen !== undefined) fills.push({ at, value: chosen.value });
+      } else if (p["howMany"] === true) fills.push({ at, value: howManyValue(typed) });
       else fills.push({ at, value: keepValue(typed) });
     }
     yield* reportWrite(yield* sendAnswer(action, fills, false));

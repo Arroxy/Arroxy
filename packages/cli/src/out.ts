@@ -182,11 +182,6 @@ export const NoInput = GlobalFlag.Setting("no-input")({
   ),
 });
 
-// Whether the CLI may ask: a terminal on both ends, and no --no-input.
-export const canAsk = Effect.gen(function* () {
-  return !(yield* NoInput) && process.stdin.isTTY === true && process.stdout.isTTY === true;
-});
-
 // One line typed in answer to `question`, through one reader for the whole
 // run, so lines typed ahead aren't lost between prompts.  Once input has
 // ended, every answer is an empty line, the one waiting when it ended
@@ -218,6 +213,14 @@ export const ask = (question: string) =>
       return "";
     }
   });
+
+// Whether the CLI may ask: a terminal on both ends, no --no-input, and
+// input that hasn't ended, after which every answer would be empty.
+export const canAsk = Effect.gen(function* () {
+  return (
+    !(yield* NoInput) && !ended && process.stdin.isTTY === true && process.stdout.isTTY === true
+  );
+});
 
 // Lets the process exit once nothing more will be asked; an ask after it,
 // as a later run in the same process makes, opens a reader of its own.

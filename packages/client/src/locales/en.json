@@ -1756,6 +1756,8 @@
       "requestPreselected": "--request answers as preselected: it takes only --paused and --yes",
       "nameDownload": "Name the download to answer, or a request with --request '<'key'>'",
       "cantAddWithoutStarting": "task {id}'s question can't add without starting",
+      "pickOne": "pick one of its options: {offered}",
+      "noAnswerAsItStands": "task {id}'s question has no answer as it stands: pick one of its options with --instead",
       "doesntAskFlag": "task {id} doesn't ask {flag}",
       "doesntAskInstead": "task {id} asks nothing to make instead",
       "insteadUnknown": "task {id} doesn't offer {given}; its question offers {offered}",

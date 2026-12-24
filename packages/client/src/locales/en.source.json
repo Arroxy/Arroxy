@@ -5937,6 +5937,14 @@
         "text": "task {id}'s question can't add without starting",
         "note": "Usage error of arroxy answer --paused when the download's question has no answer that adds without starting. {id} is the download's id."
       },
+      "pickOne": {
+        "text": "pick one of its options: {offered}",
+        "note": "Said in a terminal when an empty line was typed at a download's question that only the person answers, such as one about a kind the link lacks, and that suggests no option; the prompt is then asked again. {offered} is the prompt's options as the question lists them: each \"1. Name\", or a name and its key in quotes, joined as a list."
+      },
+      "noAnswerAsItStands": {
+        "text": "task {id}'s question has no answer as it stands: pick one of its options with --instead",
+        "note": "Usage error of arroxy answer --yes, given no pick, when the download's question has no answer as it stands because only the person picks one, as when a link lacks the kind asked for. {id} is the download's id; --instead and --yes stay as written."
+      },
       "doesntAskFlag": {
         "text": "task {id} doesn't ask {flag}",
         "note": "Usage error of arroxy answer when a flag answers a choice the download's question does not ask. {id} is the download's id and {flag} the flag as typed, such as --quality."
@@ -5947,7 +5955,7 @@
       },
       "insteadUnknown": {
         "text": "task {id} doesn't offer {given}; its question offers {offered}",
-        "note": "Usage error of arroxy answer --instead when the value is none of the question's options. {id} is the download's id, {given} what was typed, {offered} the values the question offers."
+        "note": "Said when what was typed to answer a download's question names none of the options a prompt of it lists: as the value of a flag of arroxy answer, such as --instead or --quality, where it is a usage error, or as a line typed in a terminal, which then asks again. {id} is the download's id, {given} what was typed, {offered} the prompt's options as the question lists them: each \"1. Name\", or a name and its key in quotes, joined as a list."
       },
       "keepOrAllBut": {
         "text": "--keep and --all-but are two answers: give one",

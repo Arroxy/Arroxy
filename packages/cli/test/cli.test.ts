@@ -3956,8 +3956,9 @@ const asks = <Q>(rec: Obj, question: Q) => ({
 // (questions.ts): one choice prompt, one which-entries prompt with more to
 // list showing one entry the library has, the composed answer with a slot
 // per prompt, the one profile for all kept entries', kept entries' profiles', Download again's, More's and the
-// yes to its size's, and Add without starting, the same answer with the
-// pause beside it.
+// yes to its size's, its Accept, the answer as it stands with a slot for
+// that yes, and Add without starting, the same answer with the pause
+// beside it.
 // Its listed entries are records of their own, which `find` pages:
 // hand-written, modeled on a FindPage of ListedRecord (records.ts), two
 // pages of one entry each, the first had.
@@ -4040,6 +4041,21 @@ const asking = asks(task7, {
     ],
   },
   actions: [
+    {
+      code: "accept",
+      message: "Accept",
+      call: {
+        _tag: "edit",
+        batch: [
+          {
+            ref: task7.ref,
+            patch: { choices: { kind: "accepted" }, pick: {} },
+            revision: "3",
+          },
+        ],
+      },
+      slots: [{ at: ["batch", 0, "patch", "pick", "sizeOk"], need: "sizeOk" }],
+    },
     {
       code: "answer_paused",
       message: "Add without starting",
@@ -4182,7 +4198,7 @@ it("an answer skipped as already in Downloads prints the command that shows that
   expect(r.printed).toMatch(/Download again\W+arroxy /);
 });
 
-it("answers a question by putting each pick in its prompt's slot, and refuses a choice it doesn't ask, naming in its prompt the flags it takes", async () => {
+it("answers a question by putting each pick in its prompt's slot, an option by its number, value or name, and refuses a choice it doesn't ask, or an option it doesn't offer, naming in its prompt the flags it takes", async () => {
   const r = await run(["answer", "7", "--kind", "2", "--keep", "v1,v2", "--no-wait"], (m) =>
     m === "get" ? asking : changed,
   );
@@ -4220,6 +4236,26 @@ it("answers a question by putting each pick in its prompt's slot, and refuses a 
       batch: [{ patch: { choices: { "embed.cover": value } } }],
     });
   }
+  const byValue = await run(["answer", "7", "--kind", "audio", "--no-wait"], (m) =>
+    m === "get" ? asking : changed,
+  );
+  expect(byValue.calls[1]?.payload).toMatchObject({
+    batch: [{ patch: { choices: { kind: "audio" } } }],
+  });
+  const byName = await run(["answer", "7", "--kind", "Audio", "--no-wait"], (m) =>
+    m === "get" ? asking : changed,
+  );
+  expect(byName.calls[1]?.payload).toMatchObject({
+    batch: [{ patch: { choices: { kind: "audio" } } }],
+  });
+  for (const given of ["9", "Pictures"]) {
+    const unoffered = await run(["answer", "7", "--kind", given], () => asking);
+    expect(unoffered.code).toBe(2);
+    expect(unoffered.printed).toContain(
+      `task 7 doesn't offer ${given}; its question offers 1. Audio only, 2. Video`,
+    );
+    expect(unoffered.calls.map((c) => c.method)).toEqual(["get"]);
+  }
   const unasked = await run(["answer", "7", "--quality.height", "720"], () => asking);
   expect(unasked.code).toBe(2);
   expect(unasked.calls.map((c) => c.method)).toEqual(["get"]);
@@ -4228,7 +4264,7 @@ it("answers a question by putting each pick in its prompt's slot, and refuses a 
   );
 });
 
-it("a link with no video under a video profile prints what it has and the numbered options that fit, and the command that answers with the suggested one; --instead, or a line typed in a terminal, answers with one by its number, key or name, refusing a value the question doesn't offer", async () => {
+it("a link with no video under a video profile prints what it has and the numbered options that fit, and the command that answers with the suggested one; --instead, or a line typed in a terminal, answers with one by its number, key or name, refusing a value the question doesn't offer, there, or typed, where it asks again, naming its options as the question numbers them, an empty line taking the suggestion where it has one and asked again where it has none; --yes, which would pick for the person, is refused and sends nothing", async () => {
   const slots = [{ at: ["batch", 0, "patch", "profile"], need: "answer", prompt: 0 }];
   const noVideo = asks(task7, {
     prompts: [
@@ -4294,8 +4330,61 @@ it("a link with no video under a video profile prints what it has and the number
     expect(await answeredInTerminal(noVideo, [["This link has no video: ", line]])).toEqual([
       { profile: "builtin.everything" },
     ]);
+  // An empty line takes the suggestion the question shows; with none, no
+  // option is the person's yet, so it asks again.
+  expect(await answeredInTerminal(noVideo, [["This link has no video: ", ""]])).toEqual([
+    { profile: "builtin.audio" },
+  ]);
+  // With none, the core's answer holds the first option (questions.ts
+  // `missingOf`), which no one picked.
+  const unsuggested = asks(task7, {
+    ...((noVideo.state as Obj)["question"] as Obj),
+    prompts: [
+      {
+        ...(((noVideo.state as Obj)["question"] as Obj)["prompts"] as ReadonlyArray<Obj>)[0],
+        preselected: undefined,
+      },
+    ],
+    answer: {
+      code: "answer",
+      message: "Answer",
+      call: {
+        _tag: "edit",
+        batch: [{ ref: task7.ref, patch: { profile: "builtin.everything" }, revision: "3" }],
+      },
+      slots,
+    },
+    actions: [],
+  });
+  expect(
+    await answeredInTerminal(unsuggested, [
+      ["This link has no video: ", ""],
+      ["This link has no video: ", "2"],
+    ]),
+  ).toEqual([{ profile: "builtin.audio" }]);
+  // Input that ends there answers nothing: the question waits, and the CLI
+  // says how to answer it, as where it can't ask.
+  const ended = await terminalRun(unsuggested, [["This link has no video: ", ""]]);
+  expect(ended.calls.filter((c) => c.method === "edit")).toEqual([]);
+  expect(ended.printed).toContain("task 7 asks:");
+  // A line that names none is refused as --instead refuses it, and asked again.
+  expect(
+    await answeredInTerminal(noVideo, [
+      ["This link has no video: ", "9"],
+      ["task 7 doesn't offer 9; its question offers 1. Everything, 2. Audio only", "1"],
+    ]),
+  ).toEqual([{ profile: "builtin.everything" }]);
+  const yes = await run(["answer", "7", "--yes"], () => noVideo);
+  expect(yes.code).toBe(2);
+  expect(yes.printed).toContain(
+    "task 7's question has no answer as it stands: pick one of its options with --instead",
+  );
+  expect(yes.calls.map((c) => c.method)).toEqual(["get"]);
   const unknown = await run(["answer", "7", "--instead", "builtin.1080p"], () => noVideo);
   expect(unknown.code).toBe(2);
+  expect(unknown.printed).toContain(
+    "task 7 doesn't offer builtin.1080p; its question offers 1. Everything, 2. Audio only",
+  );
   expect(unknown.calls.map((c) => c.method)).toEqual(["get"]);
   // Asked by the add or the task, it offers the kinds the link has, each as
   // the Download choice names it, never the core's English.
@@ -4377,6 +4466,13 @@ it("the command a question prints answers it as it stands and runs as printed: e
       call: { _tag: "edit", batch: [{ ref: task7.ref, patch: { pick: {} }, revision: "3" }] },
       slots: [{ at: ["batch", 0, "patch", "pick", "missing"], need: "answer", prompt: 0 }],
     },
+    actions: [
+      {
+        code: "accept",
+        message: "Accept",
+        call: { _tag: "edit", batch: [{ ref: task7.ref, patch: { pick: {} }, revision: "3" }] },
+      },
+    ],
   });
   const words = printedAnswer((await run(["answer", "7"], () => skipped)).printed);
   expect(words).toEqual(["answer", "7", "--yes"]);
@@ -7396,30 +7492,32 @@ it("asks a question in a terminal, offering List more first and asking again ove
 
 // A task asking `prompts`, each a choice, in the answer composed with a
 // slot per prompt (questions.ts).
-const choicesAsked = (prompts: ReadonlyArray<Obj>) =>
-  asks(task7, {
+const choicesAsked = (prompts: ReadonlyArray<Obj>) => {
+  const call = {
+    _tag: "edit",
+    batch: [
+      {
+        ref: task7.ref,
+        patch: { choices: Object.fromEntries(prompts.map((p) => [p["choice"], "accepted"])) },
+        revision: "3",
+      },
+    ],
+  };
+  return asks(task7, {
     prompts,
     answer: {
       code: "answer",
       message: "Answer",
-      call: {
-        _tag: "edit",
-        batch: [
-          {
-            ref: task7.ref,
-            patch: { choices: Object.fromEntries(prompts.map((p) => [p["choice"], "accepted"])) },
-            revision: "3",
-          },
-        ],
-      },
+      call,
       slots: prompts.map((p, prompt) => ({
         at: ["batch", 0, "patch", "choices", p["choice"]],
         need: "answer",
         prompt,
       })),
     },
-    actions: [],
+    actions: [{ code: "accept", message: "Accept", call }],
   });
+};
 
 // The patch each answer sends when `arroxy add` asks `question` in a
 // terminal, `typed` typed in it.  Hand-written, modeled on WaitAnswer
@@ -7429,6 +7527,16 @@ const answeredInTerminal = async (
   question: Obj,
   typed: Array<readonly [string | RegExp, string]>,
 ) => {
+  const r = await terminalRun(question, typed);
+  expect(r.code).toBe(0);
+  expect(typed).toEqual([]);
+  return r.calls
+    .filter((c) => c.method === "edit")
+    .map((c) => (c.payload["batch"] as ReadonlyArray<Obj>)[0]!["patch"]);
+};
+// The run of `arroxy add` asking `question` in a terminal, `typed` typed in
+// it, as `answeredInTerminal` makes it, input ending after the last line.
+const terminalRun = async (question: Obj, typed: Array<readonly [string | RegExp, string]>) => {
   const tasks = { _tag: "task", where: { add: ["k"] } };
   let answered = false;
   const r = await run(
@@ -7477,12 +7585,68 @@ const answeredInTerminal = async (
     [],
     typed,
   );
-  expect(r.code).toBe(0);
-  expect(typed).toEqual([]);
-  return r.calls
-    .filter((c) => c.method === "edit")
-    .map((c) => (c.payload["batch"] as ReadonlyArray<Obj>)[0]!["patch"]);
+  return r;
 };
+
+it("takes a line typed in a terminal at a prompt of options by an option's value or name, and refuses one that names none it offers, saying which it offers, and asks again", async () => {
+  // Hand-written, modeled on planner.ts' prompt for a height.
+  const question = choicesAsked([
+    {
+      _tag: "choice",
+      message: "Height",
+      choice: "quality.height",
+      options: [
+        { value: 720, message: "720p" },
+        { value: 1080, message: "1080p" },
+      ],
+      preselected: 1080,
+    },
+  ]);
+  for (const [line, height] of [
+    ["720", 720],
+    ["1080p", 1080],
+  ] as const)
+    expect(await answeredInTerminal(question, [["Highest quality: ", line]])).toEqual([
+      { choices: { "quality.height": height } },
+    ]);
+  // 2 is no height it offers, nor its place, which would be 1080p.
+  expect(
+    await answeredInTerminal(question, [
+      ["Highest quality: ", "2"],
+      ["task 7 doesn't offer 2; its question offers 720p 720, 1080p 1080", "720"],
+    ]),
+  ).toEqual([{ choices: { "quality.height": 720 } }]);
+});
+
+it("refuses an --instead its question doesn't offer by naming options whose keys read as numbers by name and key, as it bullets them", async () => {
+  // Hand-written: a missing prompt's profile keys may read as numbers.
+  const keys = asks(task7, {
+    prompts: [
+      {
+        _tag: "missing",
+        message: "This link has no video",
+        kind: "video",
+        has: ["audio"],
+        from: "profile",
+        options: [
+          { value: "2", message: "Two" },
+          { value: "3", message: "Three" },
+        ],
+        preselected: "3",
+        why: { code: "kind_missing", params: { kind: "video" } },
+      },
+    ],
+    answer: {
+      code: "answer",
+      message: "Answer",
+      call: { _tag: "edit", batch: [{ ref: task7.ref, patch: { profile: "3" }, revision: "3" }] },
+      slots: [{ at: ["batch", 0, "patch", "profile"], need: "answer", prompt: 0 }],
+    },
+  });
+  expect((await run(["answer", "7", "--instead", "4"], () => keys)).printed).toContain(
+    'its question offers Two "2", Three "3"',
+  );
+});
 
 it("shows under each prompt what it suggests and where that comes from, as the window's asked rows say it, and marks the suggested option", async () => {
   // Hand-written, modeled on a task added with "*": "ask" under built-in

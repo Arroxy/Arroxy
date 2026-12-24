@@ -12,6 +12,7 @@ import {
   exitOf,
   listedOf,
   insteadOf,
+  insteadShown,
   pickOption,
   questionText,
   readsProfileName,
@@ -214,7 +215,14 @@ export const answerCommand = (view: SchemaView) => {
         const prompts = (q["prompts"] as ReadonlyArray<Obj>) ?? [];
         const slotOf = (index: number) => answerSlot(action, index);
         const fills: Array<Fill> = [];
-        const typed: Array<readonly [string, (p: Obj) => unknown]> = [];
+        const w = yield* Wording;
+        // Each typed choice: what was typed for it, and the value it sends
+        // to its prompt, or none for an option the prompt doesn't offer.
+        const typed: Array<{
+          readonly key: string;
+          readonly given: string;
+          readonly valueFor: (p: Obj) => { readonly value: unknown } | undefined;
+        }> = [];
         // A typeable choice picks one of its prompt's options by the text
         // typed; one typed part by part answers with the object of its parts.
         for (const [k, v] of Object.entries(flags.values(i))) {
@@ -225,21 +233,32 @@ export const answerCommand = (view: SchemaView) => {
               Option.isOption(text) &&
               Option.isSome(text) &&
               typeof text.value === "string"
-              ? [k, (p) => pickOption(p, text.value as string)]
-              : [k, () => v],
+              ? {
+                  key: k,
+                  given: text.value,
+                  valueFor: (p) => pickOption(p, text.value as string, w),
+                }
+              : { key: k, given: JSON.stringify(v), valueFor: () => ({ value: v }) },
           );
         }
         for (const [k, v] of yield* setPairs(i["set"] as ReadonlyArray<string>))
-          typed.push([k, () => v]);
-        for (const [key, valueFor] of typed) {
+          typed.push({ key: k, given: JSON.stringify(v), valueFor: () => ({ value: v }) });
+        for (const { key, given, valueFor } of typed) {
           const index = prompts.findIndex((p) => p["_tag"] === "choice" && p["choice"] === key);
           const slot = slotOf(index);
           if (index < 0 || slot === undefined)
             return yield* usageSay("questions.doesntAskFlag", {
               id: ref.id,
-              flag: (yield* Wording).flag(key),
+              flag: w.flag(key),
             });
-          fills.push({ at: slot["at"] as ReadonlyArray<string>, value: valueFor(prompts[index]!) });
+          const chosen = valueFor(prompts[index]!);
+          if (chosen === undefined)
+            return yield* usageSay("questions.insteadUnknown", {
+              id: ref.id,
+              given,
+              offered: insteadShown(prompts[index]!, w),
+            });
+          fills.push({ at: slot["at"] as ReadonlyArray<string>, value: chosen.value });
         }
         const keep = Option.getOrUndefined(i["keep"] as Option.Option<string>);
         const allBut = Option.getOrUndefined(i["allBut"] as Option.Option<string>);
@@ -344,15 +363,14 @@ export const answerCommand = (view: SchemaView) => {
           const slot = slotOf(index);
           if (slot === undefined)
             return yield* usageSay("questions.doesntAskInstead", { id: ref.id });
-          const options = (prompts[index]!["options"] as ReadonlyArray<Obj>) ?? [];
-          const chosen = insteadOf(prompts[index]!, instead, yield* Wording);
+          const chosen = insteadOf(prompts[index]!, instead, w);
           if (chosen === undefined)
             return yield* usageSay("questions.insteadUnknown", {
               id: ref.id,
               given: instead,
-              offered: options.map((o) => String(o["value"])).join(", "),
+              offered: insteadShown(prompts[index]!, w),
             });
-          fills.push({ at: slot["at"] as ReadonlyArray<string | number>, value: chosen["value"] });
+          fills.push({ at: slot["at"] as ReadonlyArray<string | number>, value: chosen.value });
         }
         // Download again and kept entries' own profiles fill slots of their own.
         const needSlot = (
@@ -394,7 +412,18 @@ export const answerCommand = (view: SchemaView) => {
           const reads = yield* readsProfileName(task);
           return yield* usage(() => questionText(task, wording, listed, reads));
         }
-        yield* reportWrite(yield* sendAnswer(action, fills, i["yes"] === true));
+        // `--yes` with no pick sends the question's Accept, its answer as it
+        // stands; a question that only a person answers, such as one about
+        // a kind the link lacks, has none.
+        const accept =
+          fills.length > 0 || i["paused"] === true
+            ? action
+            : ((q["actions"] as ReadonlyArray<Obj> | undefined) ?? []).find(
+                (a) => a["code"] === "accept",
+              );
+        if (accept === undefined)
+          return yield* usageSay("questions.noAnswerAsItStands", { id: ref.id });
+        yield* reportWrite(yield* sendAnswer(accept, fills, i["yes"] === true));
         if (i["noWait"] === true) return;
         const wait = yield* settle(
           ref,
