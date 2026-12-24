@@ -2489,6 +2489,41 @@ describe("Media with the real FFmpeg", () => {
       }),
   );
 
+  // Bug: the split of an Opus or Ogg sound with a cover failed.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.live.each
+  it.live.each([
+    ["opus", true],
+    ["ogg", undefined],
+  ] as const)("splits %s sound with its cover in each file (loudness: %s)", ([audio, loudness]) =>
+    Effect.gen(function* () {
+      const whole = yield* pass({
+        files: [{ path: s("sound.webm"), parts: ["sound:en"] }],
+        made: "audio",
+        parts: ["sound:en"],
+        container: { audio },
+        embed: {
+          tags: { catalog: { title: "Clip", artist: "Ana" } },
+          cover: { path: s("thumbnail.webp") },
+        },
+      });
+      const out = yield* splitInto({
+        path: whole.path,
+        container: whole.container,
+        ...(loudness ? { loudness } : {}),
+      });
+      expect(out.notices).toEqual([]);
+      const sound = { type: "audio", codec: "opus", language: "eng" };
+      expect(
+        out.files.map((f) => {
+          const p = probe(f.path);
+          return [streams(p), tags(p)["artist"], decodeErrors(f.path)];
+        }),
+      ).toEqual(
+        chapters.map(() => [[sound, { type: "video", codec: "mjpeg", cover: true }], "Ana", ""]),
+      );
+    }),
+  );
+
   // Bug: a chapter whose loudness couldn't be measured kept the whole file's
   // gain, which is wrong for it.
   it.live(

@@ -2695,10 +2695,35 @@ export const makeMedia = Effect.fn(function* (
             ...(x.language === undefined ? {} : { language: x.language }),
             ...(x.title === undefined ? {} : { title: x.title }),
           });
-          const streams = whole.streams
-            .filter((x) => x.kind === "picture" || x.kind === "sound" || x.kind === "cover")
-            .map(taken);
           const quiet = { progress: () => Effect.void, notice: () => Effect.void };
+          // Ogg holds its cover as a tag, which reads as a stream but can't be
+          // copied as one: each file is given it as an image, as a pass is.
+          const inTag = container === "ogg" || container === "opus";
+          const held = inTag ? whole.streams.find((x) => x.kind === "cover") : undefined;
+          const image = path.join(input.work, "split.cover.jpg");
+          if (held !== undefined) temps.push(image);
+          const unread =
+            held === undefined
+              ? undefined
+              : yield* inst
+                  .still({ still: { input: input.path, stream: held.index, output: image }, run })
+                  .pipe(
+                    Effect.as(undefined),
+                    Effect.catch((e) =>
+                      e._tag === "engine_error" && e.code === "unreadable"
+                        ? Effect.succeed(failed("thumbnail", undefined, e.said).failure)
+                        : Effect.fail(e),
+                    ),
+                  );
+          if (unread !== undefined)
+            notices.push({
+              code: "extra_not_made",
+              params: { output: "thumbnail", reason: unread },
+            });
+          const cover = held === undefined || unread !== undefined ? {} : { cover: image };
+          const copied = (x: Stream) =>
+            x.kind === "picture" || x.kind === "sound" || (x.kind === "cover" && !inTag);
+          const streams = whole.streams.filter(copied).map(taken);
           const ext = extensionOf(container);
           ops.set(id, "split");
           const made: Array<Split["files"][number]> = [];
@@ -2785,6 +2810,7 @@ export const makeMedia = Effect.fn(function* (
                 sound: "copy",
                 ...(exact ? { exact: true } : {}),
                 tags,
+                ...cover,
                 // The whole file's own loudness tags don't hold for a chapter.
                 ...(input.loudness === true ? { loudness: "left_out" as const } : {}),
                 ...(chapters === undefined ? {} : { chapters }),
@@ -2825,11 +2851,12 @@ export const makeMedia = Effect.fn(function* (
                   inputs: [
                     {
                       path: temp,
-                      streams: own!.streams.map(taken),
+                      streams: own!.streams.filter((x) => x.kind !== "cover" || !inTag).map(taken),
                     },
                   ],
                   container,
                   sound: "copy",
+                  ...cover,
                   loudness: { measured },
                   ...(chapters === undefined ? {} : { chapters }),
                   output: tagged,

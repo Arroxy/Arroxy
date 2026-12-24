@@ -1,0 +1,1 @@
+An Opus or Ogg sound that has a cover can be split into chapters, and each chapter's file has the cover.
