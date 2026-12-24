@@ -433,6 +433,32 @@ export const allAmong = (s: Selection, rows: ReadonlyArray<DownloadRow>): Select
   return { ...every, picked: without(every.picked, under), base: without(every.base, under) };
 };
 
+/**
+ * How many videos Find shows by itself under the finished lists they are in: as many as
+ * one page holds, so a letter that matches thousands opens nothing.
+ */
+const FOUND = 100;
+/**
+ * The keys of the finished lists Find opens, first to last while their matches fit in
+ * `FOUND` together, so what matched is named. One whose own title has the words stays
+ * closed, as that says why it shows, and every video in it matches by it. `counts`: how many downloads of each list match, by its id.
+ */
+export const openedByFind = (
+  lists: ReadonlyArray<Task>,
+  words: string,
+  counts: ReadonlyMap<string, number>,
+): ReadonlySet<string> => {
+  const open = new Set<string>();
+  let room = FOUND;
+  for (const t of lists) {
+    const n = counts.get(t.ref.id) ?? 0;
+    if (n === 0 || n > room || t.name.toLowerCase().includes(words.toLowerCase())) continue;
+    room -= n;
+    open.add(`list:${t.ref.id}`);
+  }
+  return open;
+};
+
 const comingOrder = ["downloading", "inLine", "paused"];
 /** Orders a list's downloads still to come: by section, then by their places in it, a nested list's within that list's own. */
 const byComing = (a: Task, b: Task) => {

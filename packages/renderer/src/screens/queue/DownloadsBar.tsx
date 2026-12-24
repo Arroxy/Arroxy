@@ -3,7 +3,7 @@
 // what the queue offers of every download, and Clear under More.  Under it, a
 // chip for each site and kind and the time picked, which its ✕ takes off, and what the
 // picks hide of what needs the person.
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { ArrowDownUp, MoreHorizontal, Pause, Play, Rows3, Table2, ListX, X } from "lucide-react";
 import {
   Chips,
@@ -319,7 +319,7 @@ export type ToCome = {
  * How many rows each site or kind would leave beside every other pick, a list as
  * one, as the chips count them; undefined until the core has answered. Counted as
  * the menu opens: a number that followed what is to come alone would lose a download
- * as it finishes.
+ * as it finishes. While another pick is counted, the last numbers stay.
  */
 function useRowCounts(
   by: "site" | "kind",
@@ -327,6 +327,7 @@ function useRowCounts(
   toCome: ToCome,
 ): ReadonlyMap<string, number> | undefined {
   const [{ tasks, lists }] = useState(toCome);
+  const last = useRef<ReadonlyMap<string, number> | undefined>(undefined);
   const others = { ...picked, ...(by === "site" ? { sites: [] } : { kinds: [] }) };
   const ended = useCountsOnce(finishedRows(others), by);
   const done = useCountsOnce(
@@ -339,7 +340,7 @@ function useRowCounts(
   );
   const words = liveMatches({ ...picked, sites: [], kinds: [] });
   const found = useWhole<Task>(words, "added");
-  if (!ended || !done || (words && (!found || found.more))) return undefined;
+  if (!ended || !done || (words && (!found || found.more))) return last.current;
   const has = found && new Set(found.records.map((t) => t.ref.id));
   const among = (picks: ReadonlyArray<string>, value: string | undefined) =>
     picks.length === 0 || (value !== undefined && picks.includes(value));
@@ -358,6 +359,7 @@ function useRowCounts(
     ),
   );
   for (const g of ended) counts.set(g.key[by]!, (counts.get(g.key[by]!) ?? 0) + g.count);
+  last.current = counts;
   return counts;
 }
 

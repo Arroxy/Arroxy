@@ -55,9 +55,11 @@ import { OnSight } from "@/components/on-sight";
 import {
   type Action,
   type Result,
+  type Counted,
   type Task,
   useListName,
   useNamedTasks,
+  useCountsOnce,
   useWhole,
   useSetActions,
   useRefSets,
@@ -122,6 +124,7 @@ import {
   type DownloadRow,
   type Group,
   isOver,
+  openedByFind,
   pickAmong,
   rowsOf,
   standsForList,
@@ -189,6 +192,10 @@ const PressCtx = createContext<(key: string) => void>(() => undefined);
 // stays open as its rows change, Downloads is left and shown again, or a
 // Find unfolds it for a while.
 const openTroubles = new Set<string>();
+// The finished lists the person opened or closed while words stand in Find, kept until the
+// words change, as those are when Downloads is left and shown again.
+type Turned = { readonly words: string; readonly to: ReadonlyMap<string, boolean> };
+let turnedKept: Turned | undefined;
 
 /** What narrows nothing. */
 const nothing = {};
@@ -234,7 +241,12 @@ export function useTaskList({
   onSelect: (id: string | undefined, through?: ReadonlyArray<string>) => void;
 }) {
   const [chosen, setSel] = useState<Selection>(none);
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set(openTroubles));
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set(openTroubles));
+  /** What finished or was cancelled under these lists, of what the filters leave. */
+  const finishedIn = (lists: ReadonlyArray<string>) => ({
+    _tag: "task",
+    where: { ...within, origin: [...lists].sort(), section: ["done"], listTask: false },
+  });
   const read = new Set<string>(all.map((t) => t.ref.id));
   // The picks and the lists' heads `all` doesn't hold, read by id.
   const elsewhere = useNamedTasks({
@@ -251,6 +263,47 @@ export function useTaskList({
   // download as it finishes, before that read does, so its row is never
   // without it.
   const { tasks: live } = useStore();
+  // While words stand in Find, the finished lists with a match open by themselves, and what
+  // the person opens or closes of them holds until the words change: clearing them brings
+  // back what was open before.
+  const words = "text" in within && typeof within.text === "string" ? within.text : "";
+  const foundIn =
+    words === "" ? [] : groups.flatMap((g) => (g.finished ? g.tasks.filter(standsForList) : []));
+  const counted = useCountsOnce(
+    foundIn.length === 0 ? undefined : finishedIn(foundIn.map((t) => t.ref.id)),
+    "origin",
+  );
+  // As a list joins or leaves them, the last answers for the same filters stay until the new
+  // ones are whole, so no open list closes or empties meanwhile.
+  const last = useRef<{
+    readonly within: object;
+    readonly counts?: ReadonlyArray<Counted>;
+    readonly under?: ReadonlyArray<Task>;
+  }>({ within });
+  if (last.current.within !== within) last.current = { within };
+  if (counted) last.current = { ...last.current, counts: counted };
+  const [turned, setTurned] = useState(turnedKept);
+  const over = turned !== undefined && turned.words !== words;
+  useEffect(() => {
+    if (!over) return;
+    turnedKept = undefined;
+    setTurned(undefined);
+  }, [over]);
+  const found = new Set(foundIn.map((t) => `list:${t.ref.id}`));
+  const expanded = new Set([
+    ...opened,
+    ...openedByFind(
+      foundIn,
+      words,
+      new Map((last.current.counts ?? []).map((g) => [g.key["origin"]!, g.count])),
+    ),
+  ]);
+  if (!over)
+    for (const [key, open] of turned?.to ?? [])
+      // One going again is no longer Find's to open.
+      if (!found.has(key)) continue;
+      else if (open) expanded.add(key);
+      else expanded.delete(key);
   const openLists = [
     ...new Set(
       groups.flatMap((g) =>
@@ -260,20 +313,20 @@ export function useTaskList({
       ),
     ),
   ];
-  const under = useWhole<Task>(
-    openLists.length > 0
-      ? {
-          _tag: "task",
-          where: { ...within, origin: openLists.sort(), section: ["done"], listTask: false },
-        }
-      : undefined,
-    "added",
-  );
+  const under = useWhole<Task>(openLists.length > 0 ? finishedIn(openLists) : undefined, "added");
+  if (under !== undefined && under.more === undefined)
+    last.current = { ...last.current, under: under.records };
+  const paged =
+    openLists.length === 0
+      ? []
+      : under !== undefined && under.more === undefined
+        ? under.records
+        : [...(last.current.under ?? []), ...(under?.records ?? [])];
   const going = new Set(groups.flatMap((g) => (g.lists ?? []).map((l) => l.id)));
   const finished = [
     ...new Map(
       [
-        ...(under?.records ?? []),
+        ...paged,
         ...live.filter(
           (t) =>
             t.state._tag === "done" &&
@@ -497,11 +550,16 @@ export function useTaskList({
     grid,
     expanded,
     toggle: (key: string) => {
-      const next = flip(expanded, key);
+      if (found.has(key)) {
+        const to = new Map(over ? [] : turned?.to);
+        turnedKept = { words, to: to.set(key, !expanded.has(key)) };
+        return setTurned(turnedKept);
+      }
+      const next = flip(opened, key);
       if (rows.some((r) => r.key === key && r.trouble))
         if (next.has(key)) openTroubles.add(key);
         else openTroubles.delete(key);
-      setExpanded(next);
+      setOpened(next);
     },
     press,
     selectAll: () => {
@@ -1989,6 +2047,12 @@ export function BulkBar({
     const on = list.known.filter(
       (t) =>
         list.sel.picked.has(t.ref.id) &&
+        // Its videos are picked with it, and it is they that go.
+        !(
+          a.code === "remove" &&
+          standsForList(t) &&
+          list.pickedTasks.some((o) => o.origin[0]?.task === t.ref.id)
+        ) &&
         t.actions.some((b) => b.code === a.code && !isHeld(b) && !overDownloads(t, b)),
     );
     const shown = on.slice(0, 3);

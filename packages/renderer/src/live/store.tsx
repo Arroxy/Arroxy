@@ -894,12 +894,13 @@ export type Counted = {
   readonly key: Readonly<Record<string, string>>;
   readonly count: number;
 };
+const noCounts: ReadonlyArray<Counted> = [];
 /**
  * How many tasks `of` (a task set) holds for each combination of values of `by`
  * (task group keys such as `site`), read once when the caller mounts, as a menu's rows
- * each time it opens: undefined until the core answers, the last set's until another's
- * answer comes, and null when it refuses, as an older core refuses a key it doesn't
- * count by. No set has none.
+ * each time it opens, and again for another set: undefined until the core answers, and
+ * null when it refuses, as an older core refuses a key it doesn't count by. No set has
+ * none.
  */
 export function useCountsOnce(
   of: object | undefined,
@@ -909,16 +910,17 @@ export function useCountsOnce(
   if (!c) throw new Error("useCountsOnce outside StoreProvider");
   const l = c.core;
   const key = of && `${by.join(" ")} ${refKey(of)}`;
-  const [got, setGot] = useState<ReadonlyArray<Counted> | null>();
+  const [got, setGot] = useState<{ of: string; groups: ReadonlyArray<Counted> | null }>();
   useEffect(() => {
-    if (of === undefined) return setGot([]);
+    if (of === undefined || key === undefined) return;
     let stale = false;
     l.call("find", { of, groupBy: by }).then(
       (r) => {
-        if (!stale) setGot((r as { groups?: ReadonlyArray<Counted> }).groups ?? null);
+        if (!stale)
+          setGot({ of: key, groups: (r as { groups?: ReadonlyArray<Counted> }).groups ?? null });
       },
       () => {
-        if (!stale) setGot(null);
+        if (!stale) setGot({ of: key, groups: null });
       },
     );
     return () => {
@@ -926,7 +928,7 @@ export function useCountsOnce(
     };
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `of` and `by`
   }, [l, key]);
-  return got;
+  return key === undefined ? noCounts : got?.of === key ? got.groups : undefined;
 }
 
 /**

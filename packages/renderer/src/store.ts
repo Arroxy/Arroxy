@@ -506,7 +506,7 @@ export type Store = {
 /** Explore's page state, re-rendering the caller on each page event. */
 export const useExploreState = (e: Explore) => useSyncExternalStore(e.subscribe, e.get);
 
-export type { PageOrder, Paged } from "./live/store";
+export type { PageOrder, Counted, Paged } from "./live/store";
 export { AddGone } from "./live/addGone";
 export { useStore, useStoreNow } from "./live/onePress";
 export {

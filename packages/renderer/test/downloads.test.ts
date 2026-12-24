@@ -3,6 +3,7 @@ import type { Task } from "../src/store.ts";
 import {
   allAmong,
   type DownloadRow,
+  openedByFind,
   pickAmong,
   rowsBy,
   rowsOf,
@@ -133,4 +134,23 @@ it("a finished playlist picked is all its videos shown, and one unpicked leaves 
     "x",
     "y",
   ]);
+});
+
+it("Find opens the finished playlists a match is in, but none whose own title has the words, nor one with more matches than a page", () => {
+  const list = (id: string, name: string) =>
+    ({ ref: { _tag: "task", id }, name }) as unknown as Task;
+  const lists = [
+    list("one", "Holiday"),
+    list("named", "Cats of 2026"),
+    list("huge", "Animals"),
+    list("none", "Trains"),
+    list("last", "Zoo"),
+  ];
+  const counts = new Map([
+    ["one", 1],
+    ["named", 60],
+    ["huge", 3_000],
+    ["last", 2],
+  ]);
+  expect([...openedByFind(lists, "cats", counts)]).toEqual(["list:one", "list:last"]);
 });
