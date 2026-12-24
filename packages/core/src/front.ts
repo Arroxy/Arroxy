@@ -4911,6 +4911,32 @@ export const makeFront = (deps: {
             Effect.suspend(() => tasks.watchStart(w, endedSince)),
           );
           ({ members, snapshot } = set);
+          let inWatch: NonNullable<typeof matches> = set.matches;
+          if (w.finishedRow === true) {
+            const rows = tasks.rowsWatch();
+            // One change may move many rows, all at its one cursor, which a resume would go on after.
+            fresh = true;
+            // Before the members are read: a change between the two is then looked at again.
+            snapshot = Effect.andThen(rows.start, snapshot);
+            inWatch = (c, held) =>
+              Effect.gen(function* () {
+                const own = yield* set.matches(c, held);
+                const out: Array<Match> = own === undefined ? [] : [own];
+                if (c.type !== "task" || c.progress === true) return out;
+                const moved = (yield* rows.moved(c.key)).filter(
+                  (id) => id !== c.key && w.ids?.includes(id) !== false,
+                );
+                if (moved.length === 0) return out;
+                const inside = new Set(yield* tasks.idsOf({ ...w, ids: moved }));
+                for (const id of moved) {
+                  const is = inside.has(id);
+                  if (is === (told.get(id) ?? false)) continue;
+                  told.set(id, is);
+                  out.push({ ref: { _tag: "task", id }, left: !is });
+                }
+                return out;
+              });
+          }
           // A task's record also names the result it made, with that
           // result's state (records.ts, TaskRecord's `result`), which moves
           // as Library tells of the result, a drive coming or going
@@ -4922,7 +4948,7 @@ export const makeFront = (deps: {
               tasks.touchedBy(c),
               (ids): Effect.Effect<Match | ReadonlyArray<Match> | undefined, unknown> =>
                 ids === undefined
-                  ? set.matches(c, held)
+                  ? inWatch(c, held)
                   : Effect.map(
                       Effect.filter(ids, (id) => tasks.inSet(id, w)),
                       (inside): ReadonlyArray<Match> =>

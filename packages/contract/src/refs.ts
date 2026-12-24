@@ -224,7 +224,7 @@ export const TaskWhere = where("Task", TaskId, {
   // The rows of Downloads' finished part (ARCHITECTURE.md, Waits, "Each
   // finished or cancelled task has one row"): a finished or cancelled download
   // by itself, or the outermost list above it, once nothing of that list is to
-  // come.  The other filters match a list by the finished and cancelled
+  // come, unless that list's own task failed.  The other filters match a list by the finished and cancelled
   // downloads under it, one of which must match them all; `ids` names the rows.
   // For `find` and `watch`: the set's total counts the rows, and its actions
   // reach the downloads that match, by their own refs, so a write or a `wait` names no such set, nor do counts

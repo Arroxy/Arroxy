@@ -8165,7 +8165,7 @@ it.effect(
 );
 
 it.effect(
-  "a cancelled list has the row of a done one, moving to its last download's end; a failed list has none, nor have the downloads under it, a list that kept nothing stands for itself, and one with no download left has none",
+  "a cancelled list has the row of a done one, moving to its last download's end; a failed list has none and the downloads that ended under it have rows of their own until it or one under it is tried again; a list that kept nothing stands for itself, and one with no download left has none",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -8188,30 +8188,46 @@ it.effect(
       const reached = (code: string) => picked.find((a) => a["code"] === code)?.["reach"]["count"];
       expect([reached("remove"), reached("retry")]).toEqual([2, 1]);
       const failed = yield* going("BAD");
+      const under = (yield* h.entryTasks(failed.key, failed.id)).map((t) => `task:${t.id}`);
+      const fails = (c: (typeof failed)["c"]) =>
+        Effect.andThen(
+          c.end({ _tag: "gone" }),
+          h.until(failed.id, (r) => r["state"]["_tag"] === "failed"),
+        );
       yield* cancelled(h, failed.b);
-      yield* failed.c.end({ _tag: "gone" });
-      yield* h.until(failed.id, (r) => r["state"]["_tag"] === "failed");
+      expect(yield* rowsOf(h)).toEqual(["CUT"]);
+      yield* fails(failed.c);
+      expect(yield* rowsOf(h)).toEqual(["bad2", "bad1", "CUT"]);
+      expect(yield* rowsOf(h, { ids: [failed.b] })).toEqual(["bad2"]);
+      yield* h.write(failed.b, { retry: true });
+      yield* h.until(failed.b, (r) => r["state"]["_tag"] !== "cancelled");
+      expect(yield* rowsOf(h)).toEqual(["CUT"]);
+      expect(yield* rowsOf(h, { ids: [under[0]!.slice("task:".length)] })).toEqual([]);
+      yield* cancelled(h, failed.b);
+      expect(yield* rowsOf(h)).toEqual(["bad2", "bad1", "CUT"]);
+      yield* TestClock.adjust("1 minute");
       yield* listOf(h, "NONE", []);
       const emptied = yield* listOf(h, "LEFT", ["x1"]);
       yield* finished(h, emptied.of["x1"]!, "x1");
-      expect(yield* rowsOf(h)).toEqual(["LEFT", "NONE", "CUT"]);
+      const bad = ["bad2", "bad1"];
+      expect(yield* rowsOf(h)).toEqual(["LEFT", "NONE", ...bad, "CUT"]);
       yield* h.sql`DELETE FROM tasks_tasks WHERE id = ${emptied.of["x1"]!}`;
-      expect(yield* rowsOf(h)).toEqual(["NONE", "CUT"]);
+      expect(yield* rowsOf(h)).toEqual(["NONE", ...bad, "CUT"]);
       yield* h.write(stopped.b, { retry: true });
       yield* h.until(stopped.b, (r) => r["state"]["_tag"] !== "cancelled");
-      expect(yield* rowsOf(h)).toEqual(["NONE"]);
+      expect(yield* rowsOf(h)).toEqual(["NONE", ...bad]);
       yield* cancelled(h, stopped.b);
-      expect(yield* rowsOf(h)).toEqual(["CUT", "NONE"]);
+      expect(yield* rowsOf(h)).toEqual(["CUT", "NONE", ...bad]);
       // Tried again, it fails at its first look-up.
       yield* h.write(failed.id, { retry: true });
-      yield* (yield* h.probeOf(failed.id)).end({ _tag: "gone" });
-      yield* h.until(failed.id, (r) => r["state"]["_tag"] === "failed");
-      // Once the failed list is removed, what ended under it has rows, which a watch hears.
-      const under = (yield* h.entryTasks(failed.key, failed.id)).map((t) => `task:${t.id}`);
+      expect(yield* rowsOf(h)).toEqual(["CUT", "NONE"]);
+      yield* fails(yield* h.probeOf(failed.id));
+      expect(yield* rowsOf(h)).toEqual(["CUT", "NONE", ...bad]);
+      // Once the failed list is removed, they keep their rows.
       const at = h.hub.current();
       yield* h.write(failed.id, { remove: true });
       expect(yield* changesSince(h, at)).toEqual(expect.arrayContaining(under));
-      expect((yield* rowsOf(h)).toSorted()).toEqual(["CUT", "NONE", "bad1", "bad2"]);
+      expect(yield* rowsOf(h)).toEqual(["CUT", "NONE", ...bad]);
     }),
 );
 

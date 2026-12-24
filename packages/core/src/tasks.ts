@@ -10284,6 +10284,32 @@ export const makeTasks = (
       return { q, expired: w.reach !== undefined && reach === undefined, rows };
     });
 
+  // Of the ended outermost lists `tops`, those with a download in line,
+  // downloading or paused under them.  `every`: `tops` are all there are, so
+  // the unended tasks are read without first asking what is under each.
+  const goingOver = (tops: ReadonlySet<string>, every = false) =>
+    Effect.gen(function* () {
+      const going = new Set<string>();
+      if (tops.size === 0) return going;
+      const unended = yield* sql.unsafe<{ id: string; epoch: number }>(
+        `SELECT t.id, t.epoch FROM tasks_tasks t
+         WHERE t.ended IS NULL AND EXISTS (SELECT 1 FROM tasks_decisions d WHERE d.task = t.id)
+         ${every ? "" : "AND t.id IN (SELECT value FROM json_each(?))"}`,
+        every ? [] : [JSON.stringify(yield* lists.under([...tops]))],
+      );
+      const above = yield* lists.outermostOver(unended.map((t) => t.id));
+      for (const u of unended) {
+        const holds = (above.get(u.id) ?? []).filter((id) => tops.has(id) && !going.has(id));
+        if (holds.length === 0) continue;
+        const known = placed(u.id, u.epoch);
+        const [f] =
+          known === undefined ? yield* readFacts(`${withFacts} WHERE t.id = ?`, [u.id]) : [];
+        const s = known !== undefined ? known.v : f && (yield* sectionOfFacts(f));
+        if (s === "inLine" || s === "downloading" || s === "paused")
+          for (const id of holds) going.add(id);
+      }
+      return going;
+    });
   // The rows of Downloads' finished part (contract `TaskWhere.finishedRow`;
   // ARCHITECTURE.md, Waits, "Each finished or cancelled task has one row"),
   // in no order: each with the end its record shows and the tasks in the
@@ -10307,49 +10333,37 @@ export const makeTasks = (
       const light = (where: string, params: ReadonlyArray<string>) =>
         sql.unsafe<{
           id: string;
-          epoch: number;
           state: TaskState | null;
           ended: number | null;
           added: number;
           turn_order: number;
         }>(
-          `SELECT t.id, t.epoch, t.end_state AS state, t.ended, t.added, t.turn_order
+          `SELECT t.id, t.end_state AS state, t.ended, t.added, t.turn_order
            FROM tasks_tasks t WHERE ${where}`,
           params,
         );
       const scoped = scope === undefined ? [] : [scope];
       const finished = yield* light(`${inDoneWhere} ${inScope}`, scoped);
       const over = yield* lists.outermostOver(finished.map((t) => t.id));
-      const heads = new Set([...over.values()].flat());
       const standing = new Map(
-        (yield* light(
-          "t.id IN (SELECT value FROM json_each(?)) AND t.end_state IN ('done', 'cancelled')",
-          [JSON.stringify([...heads])],
-        )).map((t) => [t.id, t]),
+        (yield* light("t.id IN (SELECT value FROM json_each(?)) AND t.ended IS NOT NULL", [
+          JSON.stringify([...new Set([...over.values()].flat())]),
+        ])).map((t) => [t.id, t]),
       );
-      if (standing.size > 0) {
-        const unended = yield* light(
-          `t.ended IS NULL AND EXISTS (SELECT 1 FROM tasks_decisions d WHERE d.task = t.id)
-           ${inScope}`,
-          scoped,
-        );
-        const above = yield* lists.outermostOver(unended.map((t) => t.id));
-        for (const u of unended) {
-          const holds = (above.get(u.id) ?? []).filter((id) => standing.has(id));
-          if (holds.length === 0) continue;
-          const known = placed(u.id, u.epoch);
-          const [f] =
-            known === undefined ? yield* readFacts(`${withFacts} WHERE t.id = ?`, [u.id]) : [];
-          const s = known !== undefined ? known.v : f && (yield* sectionOfFacts(f));
-          if (s === "inLine" || s === "downloading" || s === "paused")
-            for (const id of holds) standing.delete(id);
-        }
-      }
+      // Of the ended lists, those with nothing to come.
+      for (const id of yield* goingOver(new Set(standing.keys()), ids === undefined))
+        standing.delete(id);
+      const failed = (id: string) => standing.get(id)?.state === "failed";
       const named = ids === undefined ? undefined : new Set(ids);
       type Light = (typeof finished)[number];
       const of = new Map<string, { readonly t: Light; readonly whole: Array<Light> }>();
-      for (const t of finished)
-        for (const row of over.has(t.id) ? over.get(t.id)!.map((id) => standing.get(id)) : [t]) {
+      for (const t of finished) {
+        const above = over.get(t.id) ?? [];
+        // A failed list stands in Needs you alone, so what ended under it stands for itself.
+        const rows = above.every(failed)
+          ? [t]
+          : above.flatMap((id) => (failed(id) ? [] : [standing.get(id)]));
+        for (const row of rows) {
           if (row === undefined || (named !== undefined && !named.has(row.id))) continue;
           const r = of.get(row.id) ?? of.set(row.id, { t: row, whole: [] }).get(row.id)!;
           r.whole.push(t);
@@ -19270,6 +19284,42 @@ export const makeTasks = (
       ref._tag === "task"
         ? Effect.map(taskRow(ref.id), (t) => t !== undefined)
         : Effect.map(addRow(ref.key), (a) => a !== undefined),
+    // For one watch of the finished part's rows: which rows a change of a task
+    // moves beside its own.  Where a failed list's downloads begin or cease to
+    // stand for themselves (`finishedRows`), by its own end, retry or removal or
+    // by one of its downloads', that is every row under it.  `start` reads which
+    // do, each time the watch starts over.
+    rowsWatch: () => {
+      const apart = new Set<string>();
+      return {
+        start: Effect.gen(function* () {
+          const failed = (yield* sql<{ id: string }>`SELECT t.id FROM tasks_tasks t
+            WHERE t.end_state = 'failed' AND EXISTS (
+              SELECT 1 FROM tasks_decisions d WHERE d.walk_task = t.id AND d.task IS NOT NULL)`).map(
+            (t) => t.id,
+          );
+          const over = yield* lists.outermostOver(failed);
+          const tops = new Set(failed.filter((id) => !over.has(id)));
+          const going = yield* goingOver(tops);
+          apart.clear();
+          for (const id of tops) if (!going.has(id)) apart.add(id);
+        }),
+        moved: (id: string) =>
+          Effect.gen(function* () {
+            const moved: Array<string> = [];
+            for (const top of (yield* lists.outermostOver([id])).get(id) ?? [id]) {
+              const now_ =
+                (yield* taskRow(top))?.end_state === "failed" &&
+                !(yield* goingOver(new Set([top]))).has(top);
+              if (now_ === apart.has(top)) continue;
+              if (now_) apart.add(top);
+              else apart.delete(top);
+              moved.push(top);
+            }
+            return moved.length === 0 ? [] : yield* lists.under(moved);
+          }),
+      };
+    },
     // Whether one task is in a set now, for `watch`.
     inSet: (id: string, w: TaskWhere) => {
       const one = { ...w, ids: w.ids === undefined || w.ids.includes(id) ? [id] : [] };

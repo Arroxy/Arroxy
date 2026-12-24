@@ -429,6 +429,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **Each finished or cancelled task has one row in Downloads, below what is still to come: its own, or, while a list it came from still has its task, the outermost such list's** (`find`'s and `watch`'s `finishedRow`; `tasks.ts`, `finishedRows`).
   A list has its row once its own task ended and didn't fail, and nothing under it is in line, downloading or paused; until then what finished of it has none, since the list's row above says how far it is.
   One under it that needs a person holds the row back no more than it folds into the list's row above: it stands for itself in Needs you.
+  A list whose own task failed stands in Needs you, not here, and once nothing under it is to come, what finished of it has rows of its own, as after its task is removed: with neither row, files it made would show nowhere.
   A row's place is by its record's end, so a list's moves up when a retried download ends again, and back when its last one is removed; a watch sends its record again then, so a client that pages while it watches still has it once.
   The other filters match a list by one finished or cancelled download under it that matches them all, so a site's filter finds a list whose own link is elsewhere; `ids` name the rows.
   The rows are only read: the actions that come with them reach the downloads that match, never the lists, and a write, a `wait` or a count by key that names them is refused.

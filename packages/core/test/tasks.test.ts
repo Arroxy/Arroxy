@@ -5878,6 +5878,85 @@ it.effect(
     }),
 );
 
+it.effect(
+  "a watch of the finished part's rows gets what finished under a playlist as the playlist fails, though the channel it came from was removed, and loses it once as a download under it is tried again, however many are; so does one begun after the failure",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const header = (id: string): ListHeader => ({
+        link: `https://fake.test/${id}`,
+        kind: "playlist",
+        newestFirst: false,
+      });
+      const row = (id: string, position: number) => ({
+        leadsTo: { site: "fake", id },
+        isList: false,
+        position,
+        link: `https://fake.test/${id}`,
+      });
+      const gone = { _tag: "failed", failure: { code: "gone", params: { site: "fake" } } } as const;
+      const channel = yield* addLink(h, "https://fake.test/CH", path.join(h.dir, "out"));
+      const c = yield* Queue.take(h.probes);
+      yield* c.walk!.list({ site: "fake", id: "CH" }, header("CH"));
+      yield* c.walk!.entries([row("PL", 1)], "c1", [], 0);
+      yield* probedAs(
+        c,
+        "CH",
+        video([], { link: header("CH").link, parts: [], outputs: [], list: header("CH") }),
+      );
+      const list = yield* Queue.take(h.probes);
+      yield* list.walk!.list({ site: "fake", id: "PL" }, header("PL"));
+      yield* list.walk!.entries([row("v1", 1), row("v2", 2), row("v3", 3)], "c1", [], 0);
+      const probes = new Map<string, Call<SiteEnded<Probed>>>();
+      for (let i = 0; i < 3; i++) {
+        const p = yield* Queue.take(h.probes);
+        probes.set(p.link.slice(p.link.lastIndexOf("/") + 1), p);
+      }
+      const id = (v: string) => probes.get(v)!.step.task;
+      h.passArrived.next = { height: 1080, videoCodec: "vp9" };
+      yield* probedAs(
+        probes.get("v1")!,
+        "v1",
+        video([
+          { id: "v1080", carries: ["picture"], height: 1080, videoCodec: "vp9", size: 10 },
+          { id: "a", carries: ["sound"], audioCodec: "opus", size: 10 },
+        ]),
+      );
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(id("v1"), (r) => r["state"]["_tag"] === "done");
+      for (const v of ["v2", "v3"]) {
+        yield* probes.get(v)!.end(gone);
+        yield* h.until(id(v), (r) => r["state"]["_tag"] === "failed");
+      }
+      // What a watch of the rows is told of v1, in turn: whether it has its row.
+      const rows = Effect.gen(function* () {
+        const next = yield* h.watch({ of: { _tag: "task", where: { finishedRow: true } } });
+        while ((yield* next)["_tag"] !== "live");
+        return Effect.gen(function* () {
+          for (;;) {
+            const e = yield* next;
+            const ref = (e["ref"] ?? e["record"]?.["ref"]) as Rec | undefined;
+            if (ref?.["id"] === id("v1")) return e["_tag"] === "record";
+          }
+        });
+      });
+      const early = yield* rows;
+      yield* h.call("remove", { batch: [{ ref: { _tag: "task", id: channel.id } }] });
+      yield* list.end(gone);
+      expect(yield* early).toBe(true);
+      const late = yield* rows;
+      const again = (vs: ReadonlyArray<string>) =>
+        h.call("edit", {
+          batch: vs.map((v) => ({ ref: { _tag: "task", id: id(v) }, patch: { retry: true } })),
+        });
+      yield* again(["v2", "v3"]);
+      expect([yield* early, yield* late]).toEqual([false, false]);
+      for (let i = 0; i < 2; i++) yield* (yield* Queue.take(h.probes)).end(gone);
+      // Told once each way: the second retry said nothing of it.
+      expect([yield* early, yield* late]).toEqual([true, true]);
+    }),
+);
+
 // Hundreds of downloads held or failed for one reason say it once: the
 // queue counts each section's tasks by trouble, the same hold or failure
 // about the same site, tool, folder or resource, with when the soonest of
