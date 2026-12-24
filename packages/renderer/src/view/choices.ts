@@ -218,6 +218,7 @@ type Resolved = {
         readonly inactive?: Coded;
         readonly subtitles?: SubtitlesSaid & { readonly beneath?: SubtitlesSaid };
         readonly own?: object;
+        readonly asked?: { readonly layer: string };
         readonly beneath?: {
           readonly value?: unknown;
           readonly layer: string;
@@ -250,6 +251,8 @@ export type Below = {
    * core's reason: the row keeps it, for a change that makes it act again.
    */
   readonly inactive?: Coded | undefined;
+  /** The layer that has the download's question ask it. */
+  readonly askedBy?: string | undefined;
   /** On the subtitle languages alone: what the subtitles come to. */
   readonly subtitles?: SubtitlesBelow | undefined;
 };
@@ -335,6 +338,7 @@ export const beneathOf = (
             pending: own ? undefined : r.pending,
             invalid: r.invalid && { ...r.invalid, kind: "problem" as const },
             inactive: r.inactive,
+            askedBy: r.asked?.layer,
             ...(subtitles && { subtitles }),
           }
         : {
@@ -342,6 +346,7 @@ export const beneathOf = (
             name: layerName("shipped"),
             invalid: r.invalid && { ...r.invalid, kind: "problem" as const },
             inactive: r.inactive,
+            askedBy: r.asked?.layer,
             ...(subtitles && { subtitles }),
           };
       return [[k, below]];

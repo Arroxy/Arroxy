@@ -782,7 +782,6 @@
       "torrents": "種子"
     },
     "loading": "正在載入選項",
-    "unknown": "Arroxy 無法判斷您未設定的選項會產生什麼結果，因此暫時顯示為「自動」。",
     "askAgain": "重新詢問",
     "automatic": "自動",
     "unapplied": "尚未套用：{source}",
@@ -826,8 +825,7 @@
       "changes": "您對此預設集的變更",
       "downloadHere": "此下載（編輯中）",
       "downloadsHere": "{of, select, list {這些下載} other {這 {count, number} 個下載}}（編輯中）",
-      "rule": "每一層都可以設定選項；以順序最靠後且有設定的那一層為準。",
-      "asked": "詢問：您的回答"
+      "rule": "每一層都可以設定選項；以順序最靠後且有設定的那一層為準。"
     },
     "makeDefault": "設為您的預設值",
     "makeValueDefault": "將 {value} 設為您的預設值",
@@ -852,13 +850,7 @@
       "subtitles": "此處也會保留設定：若不保留，字幕就會開啟或關閉"
     },
     "asked": {
-      "hint": "這是您對此下載提問的回答，會在您按下「下載」時送出。其他列會立即變更下載。",
-      "suggestedWhy": "詢問 · 建議：{why}",
-      "suggestedBuiltInto": "詢問 · 建議：「{name}」內建",
-      "suggestedFrom": "詢問 · 建議：來自「{name}」",
-      "suggestedAutomatic": "詢問 · 建議：自動",
-      "suggestedValue": "詢問 · 建議：{value}",
-      "changed": "詢問 · 已從建議值改為：{value}"
+      "hint": "這是您對此下載提問的回答，會在您按下「下載」時送出。其他列會立即變更下載。"
     },
     "buttons": {
       "quality": {
@@ -924,7 +916,6 @@
     },
     "subtitlesWhere": "字幕要放在影片旁邊、嵌入影片，還是兩者都要，由「字幕」區段決定。",
     "tag": {
-      "asked": "詢問",
       "profile": "您的變更",
       "download": "此下載",
       "downloads": "這些下載"

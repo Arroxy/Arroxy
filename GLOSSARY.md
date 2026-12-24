@@ -313,7 +313,10 @@ The profile a site's links get when an add names none, kept by the site apart fr
 A named group the profiles are sorted in, such as Video or For TVs, the same on every client. Each profile is in one: the one the user put it in, else the one it starts in. Arroxy's own groups, the starting groups, always exist, and the user may rename and move them; the user makes, names, moves and removes groups of their own. Never "group" alone where a set's `groupBy` group could be meant.
 
 **pin**:
-The version a task reads its profile's and the user's defaults' layers at.
+The version a task reads its profile's and the user's defaults' layers at. What a person pins is a choice (pinned choice).
+
+**pinned choice**:
+A choice that leads every choice editor, on every client. An editor starts with a few, the starting pins, which follow what the download makes; the user pins others and unpins any, and only what they changed is kept, as the setting `pinned_choices`.
 
 **kind**:
 The choice of what a task's main output is and the parts it is made from: video, audio only, picture only (video without sound), images, documents, subtitles, a transcript, or everything, which is `as_served` (every media part the item has).

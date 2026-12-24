@@ -5592,6 +5592,10 @@
       "text": "What each Conversion quality and speed word means on this computer's encoders",
       "note": "Name of a setting that holds, for each video encoder on this computer, the numbers behind the Conversion quality and speed words (higher, smaller, faster…). Shown by the command line."
     },
+    "pinned_choices": {
+      "text": "Pinned choices",
+      "note": "Name of a setting: which options (such as quality or subtitles) the person keeps at the top of every list of options. Shown by the command line."
+    },
     "site_key": {
       "tumblr": {
         "text": "Your own Tumblr key",

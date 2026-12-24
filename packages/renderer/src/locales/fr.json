@@ -782,7 +782,6 @@
       "torrents": "Torrents"
     },
     "loading": "Chargement des options",
-    "unknown": "Arroxy n'a pas pu déterminer ce que donnent vos options non définies ; elles affichent donc Automatique pour l'instant.",
     "askAgain": "Redemander",
     "automatic": "Automatique",
     "unapplied": "Pas encore appliqué : {source}",
@@ -826,8 +825,7 @@
       "changes": "Vos modifications du profil",
       "downloadHere": "Ce téléchargement (en cours d'édition)",
       "downloadsHere": "{of, select, list {Ces téléchargements} other {Ces {count, number} téléchargements}} (en cours d'édition)",
-      "rule": "Chacun peut définir une option ; le dernier qui la définit l'emporte.",
-      "asked": "Question : votre réponse"
+      "rule": "Chacun peut définir une option ; le dernier qui la définit l'emporte."
     },
     "makeDefault": "En faire votre valeur par défaut",
     "makeValueDefault": "Faire de {value} votre valeur par défaut",
@@ -852,13 +850,7 @@
       "subtitles": "Reste définie ici aussi : sans cette valeur, les sous-titres seraient activés ou désactivés"
     },
     "asked": {
-      "hint": "Votre réponse à la question de ce téléchargement : elle est envoyée quand vous choisissez Télécharger. Les autres lignes modifient le téléchargement aussitôt.",
-      "suggestedWhy": "À demander · suggestion : {why}",
-      "suggestedBuiltInto": "À demander · suggestion : intégrée à {name}",
-      "suggestedFrom": "À demander · suggestion : issue de {name}",
-      "suggestedAutomatic": "À demander · suggestion : Automatique",
-      "suggestedValue": "À demander · suggestion : {value}",
-      "changed": "Demandé · autre valeur que la suggestion : {value}"
+      "hint": "Votre réponse à la question de ce téléchargement : elle est envoyée quand vous choisissez Télécharger. Les autres lignes modifient le téléchargement aussitôt."
     },
     "buttons": {
       "quality": {
@@ -924,7 +916,6 @@
     },
     "subtitlesWhere": "La section « Sous-titres » détermine si les sous-titres sont placés à côté de la vidéo, dans la vidéo ou aux deux endroits.",
     "tag": {
-      "asked": "Question",
       "profile": "Votre modification",
       "download": "Ce téléchargement",
       "downloads": "Ces téléchargements"

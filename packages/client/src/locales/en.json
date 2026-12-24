@@ -1678,6 +1678,7 @@
       "ffmpeg": "Your own FFmpeg, run instead of Arroxy's"
     },
     "encoders": "What each Conversion quality and speed word means on this computer's encoders",
+    "pinned_choices": "Pinned choices",
     "site_key": {
       "tumblr": "Your own Tumblr key",
       "tumblrHint": "gallery-dl shares one Tumblr key among everyone who uses it, and Tumblr stops answering it most days. With a key of your own, Tumblr downloads don't wait for it. Get one at tumblr.com/oauth/apps."

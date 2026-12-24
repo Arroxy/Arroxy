@@ -12,6 +12,7 @@ import { useMainFoot } from "@/components/main-foot";
 import { byOrder } from "@arroxy/client/profiles";
 import { useEffect, useId, useRef, useState } from "react";
 import {
+  BookmarkPlus,
   ChevronRight,
   Eye,
   EyeOff,
@@ -19,7 +20,6 @@ import {
   GripVertical,
   MoreHorizontal,
   Pencil,
-  Pin,
   Plus,
   RotateCcw,
   Star,
@@ -542,7 +542,7 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
                       />
                     }
                   >
-                    <Pin aria-hidden />
+                    <BookmarkPlus aria-hidden />
                     {x.t("choices.makeTheseDefaults", { count: makeRows(makeAll).length })}
                   </Hinted>
                 ) : null}

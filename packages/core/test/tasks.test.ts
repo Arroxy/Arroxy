@@ -4731,6 +4731,30 @@ it.effect(
     }),
 );
 
+it.effect(
+  "keeps a pin a newer Arroxy made on a choice this one doesn't know through a change made here, sending its clients the pins they know",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const ref = { _tag: "setting", key: "pinned_choices" };
+      const pins = Effect.map(h.call("get", { ref }), (r: Rec) => r["spec"]["value"]);
+      const write = (value: unknown) => h.call("edit", { batch: [{ ref, patch: { value } }] });
+      yield* write({ pinned: ["quality.hdr"] });
+      yield* h.sql`UPDATE settings_values
+        SET value = '{"pinned":["quality.hdr","quality.smell"],"unpinned":["folder"]}'
+        WHERE key = 'pinned_choices'`;
+      expect(yield* pins).toEqual({ pinned: ["quality.hdr"], unpinned: ["folder"] });
+      yield* write({ pinned: ["quality.hdr", "duplicates"] });
+      expect(yield* pins).toEqual({ pinned: ["quality.hdr", "duplicates"] });
+      const kept = yield* h.sql<{
+        value: string;
+      }>`SELECT value FROM settings_values WHERE key = 'pinned_choices'`;
+      expect(JSON.parse(kept[0]!.value)).toEqual({
+        pinned: ["quality.hdr", "duplicates", "quality.smell"],
+      });
+    }),
+);
+
 // A settings write moves which tasks read an older version, which the
 // recheck after it logs; and which sign-ins a source gives, which the look
 // after that logs.  A watch resumed before either reads what moved as what

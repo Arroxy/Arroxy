@@ -981,124 +981,6 @@ export const Gentle = anyOf([
     factor: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(1, takesNote("number_one_or_more"))),
   }),
 ]);
-// Unset means Arroxy's own value: what the machine can take for a
-// resource's slots, no speed limit, this computer's proxy.
-export const settingFields = {
-  load_limit: Count, // entries a list's walk or question takes at a time
-  // Bytes per second for downloads together, each taking an equal share per
-  // network slot; link lookups and a download's thumbnail and subtitles
-  // don't count.
-  speed_limit: Count,
-  route: Route, // for every site and Host's own downloads
-  gentle: Gentle,
-  sign_in_mode: GlobalSignInMode, // each site's sign-in spec may pick its own
-  // When a site's downloads go out signed in; each site's sign-in spec may
-  // pick its own.
-  sign_in_use: SignInUse,
-  // The sign-in sources themselves, global: a site's mode picks among them,
-  // and old Arroxy's cookies.txt or Browser setting imports here.
-  cookies_file: Path,
-  browser: Browser,
-  "slots.network": Count,
-  "slots.probe": Count,
-  "slots.cpu": Count,
-  "slots.gpu": Count,
-  "slots.upload": Count,
-  // Pieces of one file fetched at once, capped by the site rules.
-  connections: Count,
-  start_at_login: Schema.Boolean,
-  // Remove finished downloads: while on, a done download without a
-  // notice leaves the list 5 s after it ends.
-  remove_done: Schema.Boolean,
-  // A watch page in the Arroxy view of a site (ARCHITECTURE.md, Site pages)
-  // lists the videos the site relates to it.
-  related_videos: Schema.Boolean,
-  incoming_port: Port,
-  // The core's daily anonymous heartbeat, its reports of tool setups, its
-  // daily counts of each downloader's answers per site and its marks of what
-  // was used, all by this one switch.
-  usage_reports: Schema.Boolean,
-  // A tool's own file on the core's computer, run instead of the version
-  // Arroxy lists, untested and never updated, until unset.  Set
-  // only from that computer; FFmpeg's `ffprobe` sits beside it.
-  "tools.yt-dlp": Path,
-  "tools.gallery-dl": Path,
-  "tools.ffmpeg": Path,
-  // The user's own key for a site whose downloader shares one among
-  // everyone who uses it, used instead of the shared one.  A secret: never
-  // served back, only whether it is set (`SettingRecord.userSet`), and never
-  // in a log, a report or a diagnostics record.  Tumblr's is gallery-dl's.
-  "site_key.tumblr": OwnText,
-  // Whether Convert may run on the graphics card: Automatic, when its
-  // encoder passed Arroxy's trial on this computer, else the processor.
-  encoder: enumOf("EncoderUse", {
-    auto: "The graphics card when it passed Arroxy's test, else the processor",
-    cpu: "The processor only",
-  }),
-  encoders: EncoderNumbers, // this computer's encoders' numbers per word
-  // The look-in folders Find it searches beside those Arroxy downloads
-  // into, which it learns from the results and lists themselves and never
-  // stores: each folder the user added, or a file the user picked was in.
-  // The core stores each folder resolved (a `~` one as written), once
-  // however it was spelled: a slash or a `..` the same place, and on a
-  // computer whose folders ignore case, another case too; the first spelling
-  // is kept.  A client that sets the list whole decides nothing about what
-  // is there already, and what it reads back is what it removes.
-  "library.look_in": arr(Path),
-} as const;
-// The tools a user may run their own file of, each the `tools.<tool>`
-// setting's, by their name for people: the core's tools table names them
-// from here, so the setting's message and every notice name a tool alike.
-export const ownToolWords = {
-  "yt-dlp": "yt-dlp",
-  "gallery-dl": "gallery-dl",
-  ffmpeg: "FFmpeg",
-} as const;
-const ownToolMessage = (tool: keyof typeof ownToolWords) =>
-  `Your own ${ownToolWords[tool]}, run instead of Arroxy's`;
-/**
- * What usage reports send and what the server they reach adds, in the
- * core's words: the `usage_reports` setting's message and the notices that
- * ask and tell about it (codes.ts, `usage_reports_unanswered`,
- * `usage_reports_uses_unanswered`, `usage_reports_on`) each name it in these
- * words, so a change to what goes out changes them all.  It is read as the
- * whole list, so every field a report has is named here, and a new sort of
- * field asks those who had allowed the rest once more (consent.ts).  When
- * each part goes is in reports.ts.
- */
-export const usageReportsSend =
-  "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. Never your links, files, sign-ins or a setting's value";
-export const settingKeyMessages = {
-  load_limit: "How many entries a list's walk or question takes at a time",
-  speed_limit: "The download speed limit, in bytes per second",
-  route: "The route every site goes out on",
-  gentle: "Go easy on sites: how much slower than the site rules requests go",
-  sign_in_mode: "Which sign-in source sites use",
-  sign_in_use:
-    "When downloads use the sign-in: only when a site requires it, also for a better file, or always",
-  cookies_file: "The cookies.txt file the File source reads",
-  browser: "The browser and profile the Browser source reads",
-  "slots.network": "How many downloads run at once",
-  "slots.probe": "How many link lookups, and downloads' thumbnails and subtitles, run at once",
-  "slots.cpu": "How many conversions run at once on the CPU",
-  "slots.gpu": "How many steps run at once on the GPU",
-  "slots.upload": "How many torrents seed at once",
-  connections: "Download connections: pieces of one file fetched at once",
-  start_at_login: "Start Arroxy at login",
-  remove_done: "Remove finished downloads from Done 5 seconds after they finish",
-  related_videos: "List the videos a site relates to a video on its page: a watch page's rows",
-  incoming_port: "The port torrents listen on",
-  usage_reports: `Send anonymous usage reports. ${usageReportsSend}`,
-  "tools.yt-dlp": ownToolMessage("yt-dlp"),
-  "tools.gallery-dl": ownToolMessage("gallery-dl"),
-  "tools.ffmpeg": ownToolMessage("ffmpeg"),
-  "site_key.tumblr": "Your own Tumblr key, used instead of the one gallery-dl shares",
-  encoder: "Whether pictures convert on the graphics card",
-  encoders: "What each Conversion quality and speed word means on this computer's encoders",
-  "library.look_in": "Folders Arroxy looks in for moved files",
-} as const satisfies { readonly [K in keyof typeof settingFields]: string };
-export const SettingKey = enumOf("SettingKey", settingKeyMessages);
-
 // Every level a library type names (ARCHITECTURE.md, Library types, "Each
 // level a library type names"): the choice `names.<level>`, its value the
 // level's name template.  Adding one is a contract change.
@@ -1210,6 +1092,134 @@ export const choiceMessages = {
 // A choice's key: what a list of choices, or a code's parameter naming one,
 // takes.
 export const ChoiceKey = enumOf("ChoiceKey", choiceMessages);
+
+// Unset means Arroxy's own value: what the machine can take for a
+// resource's slots, no speed limit, this computer's proxy.
+export const settingFields = {
+  load_limit: Count, // entries a list's walk or question takes at a time
+  // Bytes per second for downloads together, each taking an equal share per
+  // network slot; link lookups and a download's thumbnail and subtitles
+  // don't count.
+  speed_limit: Count,
+  route: Route, // for every site and Host's own downloads
+  gentle: Gentle,
+  sign_in_mode: GlobalSignInMode, // each site's sign-in spec may pick its own
+  // When a site's downloads go out signed in; each site's sign-in spec may
+  // pick its own.
+  sign_in_use: SignInUse,
+  // The sign-in sources themselves, global: a site's mode picks among them,
+  // and old Arroxy's cookies.txt or Browser setting imports here.
+  cookies_file: Path,
+  browser: Browser,
+  "slots.network": Count,
+  "slots.probe": Count,
+  "slots.cpu": Count,
+  "slots.gpu": Count,
+  "slots.upload": Count,
+  // Pieces of one file fetched at once, capped by the site rules.
+  connections: Count,
+  start_at_login: Schema.Boolean,
+  // Remove finished downloads: while on, a done download without a
+  // notice leaves the list 5 s after it ends.
+  remove_done: Schema.Boolean,
+  // A watch page in the Arroxy view of a site (ARCHITECTURE.md, Site pages)
+  // lists the videos the site relates to it.
+  related_videos: Schema.Boolean,
+  incoming_port: Port,
+  // The core's daily anonymous heartbeat, its reports of tool setups, its
+  // daily counts of each downloader's answers per site and its marks of what
+  // was used, all by this one switch.
+  usage_reports: Schema.Boolean,
+  // A tool's own file on the core's computer, run instead of the version
+  // Arroxy lists, untested and never updated, until unset.  Set
+  // only from that computer; FFmpeg's `ffprobe` sits beside it.
+  "tools.yt-dlp": Path,
+  "tools.gallery-dl": Path,
+  "tools.ffmpeg": Path,
+  // The user's own key for a site whose downloader shares one among
+  // everyone who uses it, used instead of the shared one.  A secret: never
+  // served back, only whether it is set (`SettingRecord.userSet`), and never
+  // in a log, a report or a diagnostics record.  Tumblr's is gallery-dl's.
+  "site_key.tumblr": OwnText,
+  // Whether Convert may run on the graphics card: Automatic, when its
+  // encoder passed Arroxy's trial on this computer, else the processor.
+  encoder: enumOf("EncoderUse", {
+    auto: "The graphics card when it passed Arroxy's test, else the processor",
+    cpu: "The processor only",
+  }),
+  encoders: EncoderNumbers, // this computer's encoders' numbers per word
+  // The look-in folders Find it searches beside those Arroxy downloads
+  // into, which it learns from the results and lists themselves and never
+  // stores: each folder the user added, or a file the user picked was in.
+  // The core stores each folder resolved (a `~` one as written), once
+  // however it was spelled: a slash or a `..` the same place, and on a
+  // computer whose folders ignore case, another case too; the first spelling
+  // is kept.  A client that sets the list whole decides nothing about what
+  // is there already, and what it reads back is what it removes.
+  "library.look_in": arr(Path),
+  // The choices every choice editor leads with, as the user changed them:
+  // `pinned`, those added, in the order pinned; `unpinned`, those taken away
+  // from the ones an editor starts with, which follow what the download makes
+  // (the client package's `pinnedFor`).  Unset, only those.  A choice this
+  // core doesn't know, which a newer one stored, is kept until the setting is
+  // unset, and never sent.
+  pinned_choices: vstruct({ pinned: opt(arr(ChoiceKey)), unpinned: opt(arr(ChoiceKey)) }),
+} as const;
+// The tools a user may run their own file of, each the `tools.<tool>`
+// setting's, by their name for people: the core's tools table names them
+// from here, so the setting's message and every notice name a tool alike.
+export const ownToolWords = {
+  "yt-dlp": "yt-dlp",
+  "gallery-dl": "gallery-dl",
+  ffmpeg: "FFmpeg",
+} as const;
+const ownToolMessage = (tool: keyof typeof ownToolWords) =>
+  `Your own ${ownToolWords[tool]}, run instead of Arroxy's`;
+/**
+ * What usage reports send and what the server they reach adds, in the
+ * core's words: the `usage_reports` setting's message and the notices that
+ * ask and tell about it (codes.ts, `usage_reports_unanswered`,
+ * `usage_reports_uses_unanswered`, `usage_reports_on`) each name it in these
+ * words, so a change to what goes out changes them all.  It is read as the
+ * whole list, so every field a report has is named here, and a new sort of
+ * field asks those who had allowed the rest once more (consent.ts).  When
+ * each part goes is in reports.ts.
+ */
+export const usageReportsSend =
+  "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. Never your links, files, sign-ins or a setting's value";
+export const settingKeyMessages = {
+  load_limit: "How many entries a list's walk or question takes at a time",
+  speed_limit: "The download speed limit, in bytes per second",
+  route: "The route every site goes out on",
+  gentle: "Go easy on sites: how much slower than the site rules requests go",
+  sign_in_mode: "Which sign-in source sites use",
+  sign_in_use:
+    "When downloads use the sign-in: only when a site requires it, also for a better file, or always",
+  cookies_file: "The cookies.txt file the File source reads",
+  browser: "The browser and profile the Browser source reads",
+  "slots.network": "How many downloads run at once",
+  "slots.probe": "How many link lookups, and downloads' thumbnails and subtitles, run at once",
+  "slots.cpu": "How many conversions run at once on the CPU",
+  "slots.gpu": "How many steps run at once on the GPU",
+  "slots.upload": "How many torrents seed at once",
+  connections: "Download connections: pieces of one file fetched at once",
+  start_at_login: "Start Arroxy at login",
+  remove_done: "Remove finished downloads from Done 5 seconds after they finish",
+  related_videos: "List the videos a site relates to a video on its page: a watch page's rows",
+  incoming_port: "The port torrents listen on",
+  usage_reports: `Send anonymous usage reports. ${usageReportsSend}`,
+  "tools.yt-dlp": ownToolMessage("yt-dlp"),
+  "tools.gallery-dl": ownToolMessage("gallery-dl"),
+  "tools.ffmpeg": ownToolMessage("ffmpeg"),
+  "site_key.tumblr": "Your own Tumblr key, used instead of the one gallery-dl shares",
+  encoder: "Whether pictures convert on the graphics card",
+  encoders: "What each Conversion quality and speed word means on this computer's encoders",
+  "library.look_in": "Folders Arroxy looks in for moved files",
+  pinned_choices:
+    "The choices pinned to the top of every choice editor, and the starting ones unpinned",
+} as const satisfies { readonly [K in keyof typeof settingFields]: string };
+export const SettingKey = enumOf("SettingKey", settingKeyMessages);
+
 // A filter's key: one of the filter choices, described as they are.
 export const FilterKey = enumOf(
   "FilterKey",

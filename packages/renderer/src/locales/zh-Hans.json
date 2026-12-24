@@ -782,7 +782,6 @@
       "torrents": "种子"
     },
     "loading": "正在加载选项",
-    "unknown": "Arroxy 无法确定你未设置的选项最终会是什么值，因此暂时显示为“自动”。",
     "askAgain": "重新询问",
     "automatic": "自动",
     "unapplied": "尚未生效：{source}",
@@ -826,8 +825,7 @@
       "changes": "你对它的更改",
       "downloadHere": "这项下载（正在编辑）",
       "downloadsHere": "{of, select, list {这些下载} other {这 {count, number} 项下载}}（正在编辑）",
-      "rule": "每一项都可以设置选项；最后设置它的那一项生效。",
-      "asked": "提问：你的回答"
+      "rule": "每一项都可以设置选项；最后设置它的那一项生效。"
     },
     "makeDefault": "设为默认",
     "makeValueDefault": "将 {value} 设为默认",
@@ -852,13 +850,7 @@
       "subtitles": "此值也保留在这里：如果不保留该值，字幕就会开启或关闭"
     },
     "asked": {
-      "hint": "这是你对这项下载中提问的回答：在你选择“下载”时发送。其他行会立即更改这项下载。",
-      "suggestedWhy": "已设为提问 · 建议：{why}",
-      "suggestedBuiltInto": "已设为提问 · 建议：{name} 内置的值",
-      "suggestedFrom": "已设为提问 · 建议：来自 {name}",
-      "suggestedAutomatic": "已设为提问 · 建议：自动",
-      "suggestedValue": "已设为提问 · 建议：{value}",
-      "changed": "已设为提问 · 与建议不同：{value}"
+      "hint": "这是你对这项下载中提问的回答：在你选择“下载”时发送。其他行会立即更改这项下载。"
     },
     "buttons": {
       "quality": {
@@ -924,7 +916,6 @@
     },
     "subtitlesWhere": "字幕是放在视频旁边、嵌入视频，还是两者都要，由“字幕”部分决定。",
     "tag": {
-      "asked": "向你提问",
       "profile": "你的更改",
       "download": "这项下载",
       "downloads": "这些下载"

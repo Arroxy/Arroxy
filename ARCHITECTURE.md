@@ -181,6 +181,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **Only a choice set to `ask` asks;** `"*": "ask"` asks every choice that acts on the item, set or not, but a few the planner leaves out (`planner.ts`, "What `"*": "ask"` leaves unasked").
   A prompt the answer leaves as preselected is written `accepted` (`choices.ts`, `Accepted`).
   Why: one screen can change anything for one download.
+  Each choice prompt says whether a layer set its choice to `ask` itself (`own`), so a client can tell the few a profile asks from all that `"*"` adds, as in a paste's look-up, which always asks with it.
   On a list, `ask` for a choice about each item, such as quality, is asked once, in the list's question, and one about one input, such as a section or some files, only for the list's own parts (see Lists).
   Why: 30 picked videos don't open 30 format screens.
 - **A question that asks a switch, such as the kind, a section, SponsorBlock's mode or subtitle files, asks the settings that act under some answer to it, and each prompt says which answers it acts under (`actsWhile`), which the core works out;** a choice acting under no answer to the switches asked isn't asked.

@@ -1,10 +1,11 @@
 // The one editor of choices: a profile's, an add's options, a task's, a
-// question's and the user's defaults all show it. A search on top finds any
-// choice; under it stand the line of the layers its colours name, the
-// everyday choices, then every other one in its section, which folds and stays
-// as the person left it (openSections.ts). Which rows those are and what each
+// question's and the user's defaults all show it. What a question asks for its
+// own sake stands first; then a search, which finds any choice, the line of
+// the layers its colours name, the pinned choices (view/pins.ts), and every
+// other one in its section, which folds and stays as the person left it
+// (openSections.ts). Which rows those are and what each
 // says is `editorOf`'s (view/choiceEditor.ts).
-import { ChevronRight, Info, Search, X } from "lucide-react";
+import { ChevronRight, Info, RotateCcw, Search, X } from "lucide-react";
 import { type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
 import { Hinted } from "@/components/hint";
 import { useFind } from "@/components/find";
@@ -16,8 +17,9 @@ import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/store";
 import { type Editor, type EditorInput, type Line, editorOf, rowOf } from "@/view/choiceEditor";
-import { type Below, type Beneath, type Here, legendLayers } from "@/view/choices";
+import { type Below, type Beneath, type Here, choiceGroups, legendLayers } from "@/view/choices";
 import { EditAtCtx, useEditLayer } from "@/view/editLayer";
+import { usePins } from "@/view/pins";
 import { useWaited } from "@/view/plan";
 import { profileNameOf } from "@/view/profile";
 import { useUnsavedText } from "@/view/refused";
@@ -27,7 +29,7 @@ import { kindDot, kindText } from "./layerColors";
 import { SectionIcon, isSection } from "./SectionIcon";
 import type { NamePiece } from "./words";
 
-type Props = Omit<EditorInput, "below" | "edit" | "profile" | "showKept" | "led" | "query"> & {
+type Props = Omit<EditorInput, "below" | "edit" | "profile" | "led" | "pins" | "query"> & {
   /**
    * What the layers beneath give each choice, from `plan` (`beneathFrom`).
    * While `plan` is on its way the editor shows the wait, not rows
@@ -43,7 +45,7 @@ type Props = Omit<EditorInput, "below" | "edit" | "profile" | "showKept" | "led"
   site?: ReadonlyArray<string> | undefined;
   /** False where the place has a search of its own, which finds these rows too. */
   search?: boolean;
-  /** What the place says between the everyday choices and the others. */
+  /** What the place says between the pinned choices and the others. */
   between?: ReactNode;
   /** The level of the sections' headings, one below the heading the editor sits under. */
   level?: 3 | 4;
@@ -63,7 +65,7 @@ export function ChoiceEditor({
   const s = useStore();
   const edit = useEditLayer();
   const unsavedText = useUnsavedText();
-  const [showKept, setShowKept] = useState(false);
+  const pins = usePins();
   // The choice a link led to, which shows its row until the person closes its section; that keeps nothing.
   const at = useContext(EditAtCtx);
   const [seenAt, setSeenAt] = useState(at);
@@ -77,9 +79,11 @@ export function ChoiceEditor({
   // The screen's own search, where it has one, such as Settings', finds the rows here too.
   const screen = useFind();
   const query = screen || typed;
+  const id = useId();
+  const Heading = `h${level}` as const;
+  const root = useRef<HTMLDivElement>(null);
   // Its row has the focus once, when it first shows: one that shows again, as after a change that
   // moves it, takes none from what the person does now.
-  const root = useRef<HTMLDivElement>(null);
   const arrived = useRef<string>(undefined);
   useEffect(() => {
     if (at === arrived.current) return;
@@ -92,9 +96,36 @@ export function ChoiceEditor({
     row?.scrollIntoView({ block: "center" });
     row?.querySelector<HTMLElement>("[data-control]")?.focus();
   });
+  // The row that has the focus, by whose section it stood in.
+  const held = useRef<{ row: Element; section: string | undefined }>(undefined);
+  // A row pinned or unpinned moves, and the focus goes with it: to its pin where it now stands, or
+  // to its section's heading where that is closed. A press brings it into view only from the
+  // keyboard, so a pointer that pins one row after another keeps its place.
+  const turned = useRef<{
+    choice: string;
+    from: Element;
+    was: string | null;
+    section?: string;
+    keyboard: boolean;
+  }>(undefined);
+  useEffect(() => {
+    const t = turned.current;
+    if (t === undefined) return;
+    if (t.from.isConnected) {
+      // Turned where it stands, as in what a search found: it has the focus still.
+      if (t.from.getAttribute("aria-pressed") !== t.was) turned.current = undefined;
+      return;
+    }
+    turned.current = undefined;
+    held.current = undefined;
+    if (document.activeElement !== document.body) return;
+    const at =
+      root.current?.querySelector<HTMLElement>(`[data-choice="${t.choice}"] [data-pin]`) ??
+      root.current?.querySelector<HTMLElement>(`[data-choices-section="${t.section}"]`);
+    at?.focus({ preventScroll: !t.keyboard });
+  });
   // A row its own action takes away, such as Undo on a value that does nothing now, hands the
   // focus it had to its section's heading, or to the next one where the section went with it.
-  const held = useRef<{ row: Element; section: string | undefined }>(undefined);
   useEffect(() => {
     if (!held.current || held.current.row.isConnected) return;
     const { section } = held.current;
@@ -128,16 +159,33 @@ export function ChoiceEditor({
     ...input,
     below,
     edit,
-    showKept,
     led,
     query,
+    pins,
     profile:
       profileKey === undefined
         ? undefined
         : { key: profileKey, name: profileNameOf(x.t, s.profiles, profileKey) },
   });
   const lines = (ls: ReadonlyArray<Line>) =>
-    ls.map((l) => <ChoiceLine key={l.key} line={l} name={name} site={site} />);
+    ls.map((l) => (
+      <ChoiceLine
+        key={l.key}
+        line={l}
+        name={name}
+        site={site}
+        onPin={(from, keyboard) => {
+          const section = choiceGroups.find((g) => g.rows.some((r) => r.key === l.key))?.id;
+          turned.current = {
+            choice: l.key,
+            from,
+            was: from.getAttribute("aria-pressed"),
+            keyboard,
+            ...(section === undefined ? {} : { section }),
+          };
+        }}
+      />
+    ));
   if (screen !== "")
     return editor.found?.lines.length ? (
       <div className="@container/choices">
@@ -172,6 +220,14 @@ export function ChoiceEditor({
           </Button>
         </div>
       ) : null}
+      {editor.asks.length ? (
+        <section aria-labelledby={`${id}-asks`} className="mb-1 flex flex-col gap-1.5">
+          <Heading id={`${id}-asks`} className="text-sm font-medium text-warning">
+            {x.t("choices.asks", { by: editor.asker })}
+          </Heading>
+          <Card>{lines(editor.asks)}</Card>
+        </section>
+      ) : null}
       {search ? (
         <SearchBox
           query={query}
@@ -192,17 +248,20 @@ export function ChoiceEditor({
           below={below}
           givesWay={input.givesWay === true}
           downloads={input.downloads}
-          asking={input.asked !== undefined && Object.keys(input.asked).length > 0}
         />
       </div>
       {editor.found ? (
         <Results query={query.trim()} found={editor.found} lines={lines} />
       ) : (
         <>
-          {editor.lead.length ? <Card>{lines(editor.lead)}</Card> : null}
-          {editor.kept.length ? (
-            <Kept names={editor.kept} shown={showKept} show={setShowKept} />
-          ) : null}
+          {input.lead ? (
+            <Card>{lines(editor.lead)}</Card>
+          ) : (
+            <Pinned level={level} back={pins?.pins === undefined ? undefined : pins.back}>
+              {editor.lead.length ? <Card>{lines(editor.lead)}</Card> : null}
+            </Pinned>
+          )}
+          {editor.kept.length ? <Kept kept={editor.kept} lines={lines} /> : null}
           {between}
           {editor.sections.length ? (
             <div className="flex flex-col gap-1">
@@ -319,9 +378,53 @@ const Card = ({ children }: { children: ReactNode }) => (
   </div>
 );
 
+/** The pinned choices under their heading, with the way back to the ones Arroxy starts with once the person changed any. */
+function Pinned({
+  level,
+  back,
+  children,
+}: {
+  level: 3 | 4;
+  back: (() => void) | undefined;
+  children: ReactNode;
+}) {
+  const x = useText();
+  const id = useId();
+  const Heading = `h${level}` as const;
+  if (!children && !back) return null;
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-1.5">
+      <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-2 px-1">
+        <Heading
+          id={id}
+          tabIndex={-1}
+          className="text-xs font-medium text-muted-foreground outline-none"
+        >
+          {x.t("choices.pinned")}
+        </Heading>
+        {back ? (
+          <Button
+            variant="outline"
+            size="xs"
+            onClick={() => {
+              // The button goes with the change; the pins' heading stays.
+              document.getElementById(id)?.focus();
+              back();
+            }}
+          >
+            <RotateCcw aria-hidden />
+            {x.t("choices.pinsBack")}
+          </Button>
+        ) : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 /**
- * A section of the choices past the everyday ones, which folds: closed, its
- * heading says which of its choices the question asks and which are set.
+ * A section of the choices past the pinned ones, which folds: closed, its
+ * heading names those that are set, by whose value each is.
  */
 function Section({
   section: s,
@@ -340,21 +443,20 @@ function Section({
   const x = useText();
   const id = useId();
   const [left, leave] = useSectionLeft(s.id);
-  // A question that opens it does so whatever the person left elsewhere, and what they do here
-  // is about this question alone.
-  const [here, setHere] = useState(true);
-  const open = led || (s.opens ? here : left === true);
+  const open = led || left === true;
   const Heading = level === 4 ? "h4" : "h3";
   const named = s.telling.slice(0, 3);
-  const asked = named.filter((l) => l.asked);
+  const by = [...new Set(named.map((l) => l.tag))].map((tag) => ({
+    tag,
+    of: named.filter((l) => l.tag === tag),
+  }));
   return (
     <section aria-labelledby={`${id}-name`}>
       <Collapsible
         open={open}
         onOpenChange={(to) => {
           if (led) onLeave();
-          if (s.opens) setHere(to);
-          else leave(to);
+          leave(to);
         }}
       >
         {/* The button is its name alone, with the whole line to press: what the line says of the
@@ -382,23 +484,16 @@ function Section({
               id={`${id}-inside`}
               className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground"
             >
-              {asked.length ? (
-                <>
-                  <SourceTag tone="asked">{x.t("choices.tag.asked")}</SourceTag>
+              {by.map(({ tag, of }) => (
+                <span key={tag} className="inline-flex flex-wrap items-center gap-x-1.5">
+                  {tag === undefined ? null : <SourceTag tone={of[0]!.tone}>{tag}</SourceTag>}
                   <span>
                     {new Intl.ListFormat(x.lang, { type: "unit", style: "short" }).format(
-                      asked.map((l) => l.label),
+                      of.map((l) => l.label),
                     )}
                   </span>
-                </>
-              ) : null}
-              {named
-                .filter((l) => !l.asked)
-                .map((l) => (
-                  <SourceTag key={l.key} tone={l.tone}>
-                    {l.label}
-                  </SourceTag>
-                ))}
+                </span>
+              ))}
               {s.telling.length > named.length ? (
                 <span>{x.t("choices.alsoMore", { count: s.telling.length - named.length })}</span>
               ) : null}
@@ -413,37 +508,39 @@ function Section({
   );
 }
 
-/** The choices a profile holds values of for other kinds of download, and a way to see them. */
+/** The choices a profile holds values of for other kinds of download, and a way to see them, right under it. */
 function Kept({
-  names,
-  shown,
-  show,
+  kept,
+  lines,
 }: {
-  names: ReadonlyArray<string>;
-  shown: boolean;
-  show: (to: boolean) => void;
+  kept: Editor["kept"];
+  lines: (ls: ReadonlyArray<Line>) => ReactNode;
 }) {
   const x = useText();
+  const [shown, show] = useState(false);
   return (
-    <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-      <span>
-        {names.length > 3
-          ? x.t("choices.keptMany", { count: names.length })
-          : x.t("choices.kept", {
-              names: new Intl.ListFormat(x.lang).format(names),
-              count: names.length,
-            })}
-      </span>
-      <Button
-        variant="link"
-        size="xs"
-        className="px-0"
-        aria-expanded={shown}
-        onClick={() => show(!shown)}
-      >
-        {x.t(shown ? "choices.keptHide" : "choices.keptShow")}
-      </Button>
-    </p>
+    <div className="flex flex-col gap-1.5">
+      <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+        <span>
+          {kept.length > 3
+            ? x.t("choices.keptMany", { count: kept.length })
+            : x.t("choices.kept", {
+                names: new Intl.ListFormat(x.lang).format(kept.map((l) => l.label)),
+                count: kept.length,
+              })}
+        </span>
+        <Button
+          variant="link"
+          size="xs"
+          className="px-0"
+          aria-expanded={shown}
+          onClick={() => show(!shown)}
+        >
+          {x.t(shown ? "choices.keptHide" : "choices.keptShow")}
+        </Button>
+      </p>
+      {shown ? <Card>{lines(kept)}</Card> : null}
+    </div>
   );
 }
 
@@ -457,14 +554,11 @@ function Layers({
   below,
   givesWay,
   downloads,
-  asking,
 }: {
   here: Here;
   below: Readonly<Record<string, Below>>;
   givesWay: boolean;
   downloads: number | "list" | undefined;
-  /** Rows answer the download's question: the line keys them last. */
-  asking: boolean;
 }) {
   const x = useText();
   const items = legendLayers(here, below, givesWay).map(
@@ -485,7 +579,7 @@ function Layers({
       {items.map(([k, text], i) => (
         <span key={k} className="inline-flex items-center gap-1.5">
           {i ? (
-            <span className="text-muted-foreground" aria-hidden>
+            <span className="inline-block text-muted-foreground rtl:-scale-x-100" aria-hidden>
               →
             </span>
           ) : null}
@@ -493,18 +587,6 @@ function Layers({
           <span className={kindText[k]}>{text}</span>
         </span>
       ))}
-      {asking ? (
-        // The answer stands over every layer, and waits for Download.
-        <span className="inline-flex items-center gap-1.5">
-          <span className="text-muted-foreground" aria-hidden>
-            ·
-          </span>
-          <span className="h-3 w-1 rounded-full bg-warning" aria-hidden />
-          <span className="text-warning" title={x.t("choices.asked.hint")}>
-            {x.t("choices.legend.asked")}
-          </span>
-        </span>
-      ) : null}
       <Hinted
         hint={rule}
         render={

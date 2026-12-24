@@ -258,9 +258,9 @@ export const shippedSettings: Obj = {
 // What a setting Arroxy ships unset means, as the core acts on it, for its
 // record (`unset`): the speed limit none; each slot but probes' Host's
 // automatic count, and connections each tool's own; a tool's file and the
-// encoders' numbers Arroxy's; a site's key the downloader's shared one; and
-// no cookies file or browser read, and no look-in folder beyond the
-// download folders.  Every other setting ships a value,
+// encoders' numbers Arroxy's, and so the pinned choices; a site's key the
+// downloader's shared one; and no cookies file or browser read, and no
+// look-in folder beyond the download folders.  Every other setting ships a value,
 // but usage reports (`unanswered` while they ship off) and one this core
 // doesn't act on yet, which means nothing; the core's test holds every
 // setting to that.
@@ -275,8 +275,36 @@ const unsetMeaningOf = (key: string): string | undefined =>
           ? "shared"
           : key === "cookies_file" || key === "browser" || key === "library.look_in"
             ? "none"
-            : undefined;
+            : key === "pinned_choices"
+              ? "arroxys"
+              : undefined;
 export type SettingKey = keyof typeof settingFields;
+
+// The setting `pinned_choices` may hold a choice this core doesn't know, one a
+// newer core stored.  No contract of its age can name it, so it is left out of
+// what clients read (`knownPins`) and put back into what they write
+// (`withUnknownPins`), and the newer core finds its own again.
+const pinSides = ["pinned", "unpinned"] as const;
+const pinsOf = (value: unknown, side: (typeof pinSides)[number]) =>
+  ((value as Obj | undefined)?.[side] as ReadonlyArray<string> | undefined) ?? [];
+const sidesOf = (of: (side: (typeof pinSides)[number]) => ReadonlyArray<string>) =>
+  Object.fromEntries(pinSides.map((k) => [k, of(k)] as const).filter(([, v]) => v.length > 0));
+const knownPins = (value: unknown) =>
+  sidesOf((k) => pinsOf(value, k).filter((c) => c in choiceMessages));
+// `value` as it is stored over `was`: each choice once and on one side alone,
+// `pinned` winning.  Nothing on either side is the setting unset.
+const withUnknownPins = (value: unknown, was: unknown) => {
+  if (value === undefined || value === null) return value;
+  const all = sidesOf((k) => [
+    ...new Set([...pinsOf(value, k), ...pinsOf(was, k).filter((c) => !(c in choiceMessages))]),
+  ]);
+  const pinned = pinsOf(all, "pinned");
+  const stored = sidesOf((k) =>
+    k === "pinned" ? pinned : pinsOf(all, k).filter((c) => !pinned.includes(c)),
+  );
+  return Object.keys(stored).length === 0 ? null : stored;
+};
+
 const slotResources = ["network", "probe", "cpu", "gpu", "upload"] as const;
 export const settingKeys = Object.keys(settingFields) as ReadonlyArray<SettingKey>;
 
@@ -1752,7 +1780,12 @@ export const makeSettings = (
       // a value, which no setting this core ignores should keep.
       if (notBuiltSettings.has(key) && p["value"] !== undefined && p["value"] !== null)
         return refused(ref, skipOf("not_built", ref, {}, ["patch", "value"]), now.revision);
-      const value = key === "library.look_in" ? lookInStored(p["value"]) : p["value"];
+      const value =
+        key === "library.look_in"
+          ? lookInStored(p["value"])
+          : key === "pinned_choices"
+            ? withUnknownPins(p["value"], now.value)
+            : p["value"];
       // The same value again answers the question anew, where the stored one
       // answered an older question.
       if (value === undefined || (same(now.value ?? null, value) && now.outdated !== true))
@@ -2772,7 +2805,10 @@ export const makeSettings = (
           ...more.actions,
         ],
         // A site's own key is a secret: the record says only whether it is set.
-        spec: now.value === undefined || key.startsWith("site_key.") ? {} : { value: now.value },
+        spec:
+          now.value === undefined || key.startsWith("site_key.")
+            ? {}
+            : { value: key === "pinned_choices" ? knownPins(now.value) : now.value },
         ...(shipped(key) === undefined ? {} : { shipped: shipped(key) }),
         // Usage reports that ship off wait for the user's answer.
         ...(key === "usage_reports"

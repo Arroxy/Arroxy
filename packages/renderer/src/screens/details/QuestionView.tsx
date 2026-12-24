@@ -816,6 +816,7 @@ export function QuestionView({
         suggested,
         changed: set || changed.includes(i),
         options: p.options && p.options.length > 1 ? p.options.map((o) => o.value) : undefined,
+        own: p.own === true,
         set: (v) => answerRow(i, p.choice as Key, v),
       };
     });

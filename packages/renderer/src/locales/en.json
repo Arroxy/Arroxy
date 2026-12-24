@@ -787,7 +787,7 @@
       "torrents": "Torrents"
     },
     "loading": "Loading choices",
-    "unknown": "Arroxy couldn't work out what your unset choices give, so they read Automatic for now.",
+    "unknown": "Arroxy couldn't work out what your unset choices give, so what they show may be out of date.",
     "askAgain": "Ask again",
     "automatic": "Automatic",
     "unapplied": "Not applied yet: {source}",
@@ -825,8 +825,7 @@
       "changes": "Your changes to it",
       "downloadHere": "This download (editing)",
       "downloadsHere": "{of, select, list {These downloads} other {These {count, number} downloads}} (editing)",
-      "rule": "Each one can set a choice; the last one that sets it wins.",
-      "asked": "Asked: your answer"
+      "rule": "Each one can set a choice; the last one that sets it wins."
     },
     "makeDefault": "Make this your default",
     "makeValueDefault": "Make {value} your default",
@@ -852,12 +851,7 @@
     },
     "asked": {
       "hint": "Your answer to this download's question: it's sent when you choose Download. Other rows change the download at once.",
-      "suggestedWhy": "Asked · suggested: {why}",
-      "suggestedBuiltInto": "Asked · suggested: built into {name}",
-      "suggestedFrom": "Asked · suggested: from {name}",
-      "suggestedAutomatic": "Asked · suggested: Automatic",
-      "suggestedValue": "Asked · suggested: {value}",
-      "changed": "Asked · changed from the suggestion: {value}"
+      "changed": "Changed from the suggestion: {value}"
     },
     "buttons": {
       "quality": {
@@ -911,6 +905,14 @@
     "keptHide": "Hide",
     "appliesTo": "Acts when a download is {kinds}",
     "alsoMore": "+{count} more",
+    "asks": "{by, select, profile {Your profile asks} defaults {Your defaults ask} other {Asked for this download}}",
+    "pinned": "Pinned",
+    "pinsBack": "Back to the starting pins",
+    "pin": {
+      "name": "Pin {name}",
+      "add": "Keep at the top",
+      "remove": "Take off the top"
+    },
     "listsOnly": "Used only for a list, such as a playlist or a channel",
     "moreFor": "More for {name}",
     "undoThis": "Undo this change",
@@ -927,7 +929,6 @@
     },
     "subtitlesWhere": "The Subtitles section says whether they go beside the video, inside it or both.",
     "tag": {
-      "asked": "Asked",
       "profile": "Your change",
       "download": "This download",
       "downloads": "These downloads"

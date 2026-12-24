@@ -16611,14 +16611,6 @@
       "review": "ok",
       "meaning": "a85dd99dbd3e5863"
     },
-    "choices.unknown": {
-      "hash": "4501fee300e52279",
-      "terms": {
-        "choice": "选项"
-      },
-      "review": "ok",
-      "meaning": "9dd963d123894cdb"
-    },
     "choices.askAgain": {
       "hash": "4974986a242351d1",
       "review": "ok",
@@ -16826,14 +16818,6 @@
       "review": "ok",
       "meaning": "21bba696066d9740"
     },
-    "choices.legend.asked": {
-      "hash": "33bddff2548a615c",
-      "terms": {
-        "answer": "回答"
-      },
-      "review": "ok",
-      "meaning": "a8b56954728c0a8c"
-    },
     "choices.makeDefault": {
       "hash": "1c137d03fffb272d",
       "review": "ok",
@@ -16925,36 +16909,6 @@
       },
       "review": "ok",
       "meaning": "179158b9cd0183e7"
-    },
-    "choices.asked.suggestedWhy": {
-      "hash": "8b7db131092e5bbc",
-      "review": "ok",
-      "meaning": "5379478dc672d976"
-    },
-    "choices.asked.suggestedBuiltInto": {
-      "hash": "77dac617a65fbf2f",
-      "review": "ok",
-      "meaning": "f468bf643b8f925b"
-    },
-    "choices.asked.suggestedFrom": {
-      "hash": "0bc20ec79133d43f",
-      "review": "ok",
-      "meaning": "cc5f3254b3600992"
-    },
-    "choices.asked.suggestedAutomatic": {
-      "hash": "6717792670cb120e",
-      "review": "ok",
-      "meaning": "4f04c3cc6694d2d3"
-    },
-    "choices.asked.suggestedValue": {
-      "hash": "52198594872eebaa",
-      "review": "ok",
-      "meaning": "538d9364a0d2b416"
-    },
-    "choices.asked.changed": {
-      "hash": "da50e3164785c6ea",
-      "review": "ok",
-      "meaning": "a7ec20a71bc7e19d"
     },
     "choices.buttons.quality.codec.short.any": {
       "hash": "7c2dccc87bef418e",
@@ -26922,13 +26876,6 @@
       },
       "review": "ok",
       "back": "Tick the content to get from the channel. “Automatic” takes videos, excluding Shorts, live streams and playlists."
-    },
-    "choices.tag.asked": {
-      "hash": "0df0873e915f5382",
-      "meaning": "3223a4a56e5f6326",
-      "review": "ok",
-      "back": "Asks you a question.",
-      "notes": "Use a shorter status label such as 会询问."
     },
     "choices.tag.profile": {
       "hash": "c5424ace26a875b0",

@@ -691,6 +691,81 @@ test("an editor leads with the everyday choices of what it makes, every other on
   await expect(rowOf(p, "Video file type")).toBeVisible();
 });
 
+/** Where a row says its value comes from, in full, as a screen reader hears it. */
+const sourceOf = (within: Locator, name: string) => rowOf(within, name).locator('[id$="-source"]');
+/** The choices pinned to the top of the editor on screen, by name, in order. */
+const pinned = (p: Page) =>
+  p
+    .getByRole("region", { name: "Pinned" })
+    .locator("[data-choice]")
+    .evaluateAll((els) => els.map((e) => e.getAttribute("data-found")));
+const pinOf = (within: Page | Locator, name: string) =>
+  rowOf(within, name).getByRole("button", { name: `Pin ${name}` });
+
+test("a choice pinned by its row's pin stands at the top of every editor that has it, one unpinned goes back to its section, the focus going along with each, and both hold in the window opened again, until Back to the starting pins", async () => {
+  const { page: p, a11y } = await journey(browser, "fresh");
+  await (await profiles(p)).getByRole("row", { name: /^1080p video/ }).click();
+  const back = p.getByRole("button", { name: "Back to the starting pins" });
+  await expect(pinOf(p, "Folder")).toHaveAttribute("aria-pressed", "true");
+  await expect(back).toHaveCount(0);
+  await sectionOf(p, "Picture").click();
+  await pinOf(p, "HDR").press("Enter");
+  await expect
+    .poll(() => pinned(p))
+    .toEqual(["What to download", "Highest quality", "Subtitles", "Folder", "HDR"]);
+  await expectFocus(p, pinOf(p, "HDR"), "HDR's pin, where its row now stands");
+  await pinOf(p, "Highest quality").press("Enter");
+  await expect.poll(() => pinned(p)).toEqual(["What to download", "Subtitles", "Folder", "HDR"]);
+  await expectFocus(p, sectionOf(p, "Basics"), "its closed section's heading");
+  await a11y("a profile with pins of one's own");
+  await p.reload();
+  await p.getByRole("button", { name: "Settings", exact: true }).click();
+  await p.getByRole("option", { name: "Downloads" }).click();
+  await expect.poll(() => pinned(p)).toEqual(["What to download", "Subtitles", "Folder", "HDR"]);
+  await back.click();
+  await expect
+    .poll(() => pinned(p))
+    .toEqual(["What to download", "Highest quality", "Subtitles", "Folder"]);
+  await expect(back).toHaveCount(0);
+});
+
+test("a pin made while another window or an agent pins too keeps both", async () => {
+  const { page: p, scenario } = await journey(browser, "fresh");
+  const core = await routeCore(p);
+  await (await profiles(p)).getByRole("row", { name: /^1080p video/ }).click();
+  await sectionOf(p, "Picture").click();
+  await expect(pinOf(p, "HDR")).toBeVisible();
+  // The other's pin is held on its way to this window, which pins on what it has.
+  const theirs = core.holdRecord((r) => JSON.stringify(r).includes('"pinned_choices"'));
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const s = yield* connect(scenario.data, "cli");
+        const ref = { _tag: "setting", key: "pinned_choices" };
+        yield* s.call("edit", {
+          batch: [{ ref, patch: { value: { pinned: ["duplicates"] } } }],
+        } as never);
+      }),
+    ),
+  );
+  await expect.poll(() => theirs.asked).toBeGreaterThan(0);
+  await pinOf(p, "HDR").click();
+  await expect
+    .poll(() => core.requests().filter((q) => q.includes('"pinned_choices"')).length)
+    .toBeGreaterThan(0);
+  theirs.release();
+  await expect
+    .poll(() => pinned(p))
+    .toEqual([
+      "What to download",
+      "Highest quality",
+      "Subtitles",
+      "Folder",
+      "Already downloaded",
+      "HDR",
+    ]);
+});
+
 test("a choice set in a closed section is named beside its heading, and a link to one opens its section there, which stays closed everywhere else", async () => {
   const { page: p, scenario } = await journey(browser, "fresh");
   await setDefaults(scenario.data, { "container.audio": "mp3", libraryType: "music" });
@@ -906,18 +981,17 @@ test("a profile that makes one kind shows only the choices that act on it, names
   await expect(p.getByText("Video codec is kept for other kinds of download.")).toBeVisible();
   await expect(codec).toHaveCount(0);
   await p.getByRole("button", { name: "Show", exact: true }).click();
-  // Its section comes with it, folded as any untouched one.
-  await openAll(p);
   await expect(codec).toContainText("Not used for audio only");
   await p.getByRole("button", { name: "Hide", exact: true }).click();
   await expect(codec).toHaveCount(0);
   await list.getByRole("row", { name: /^1080p video/ }).click();
+  // An audio profile has no section Picture to have opened above, nor File types.
+  await openAll(p);
   await expect(codec).toBeVisible();
   await expect(p.getByText(/kept for other kinds of download|^Acts when a download/)).toHaveCount(
     0,
   );
   await list.getByRole("row", { name: /^Everything/ }).click();
-  // An audio profile has no section File types to have opened above.
   await openAll(p);
   await expect(codec).toContainText("Acts when a download is Video");
   await expect(rowOf(p, "Sound quality")).toContainText(
@@ -1307,7 +1381,7 @@ test("a profile's open editor reads its sources again when your defaults change 
   await p.getByRole("button", { name: /^Mine/ }).click();
   await p.getByRole("button", { name: /^Profile: Mine/ }).click();
   await p.getByRole("button", { name: "Edit Mine" }).click();
-  const source = editPane(p).locator("#source-quality\\.height");
+  const source = sourceOf(editPane(p), "Highest quality");
   await expect(source).not.toHaveText("From your defaults");
   await edit({ ref: { _tag: "defaults" }, patch: { choices: { "quality.height": 720 } } });
   await expect(source).toHaveText("From your defaults");
@@ -1336,7 +1410,7 @@ test("a value a profile takes from your defaults says so, and its … switches t
   await p.getByRole("button", { name: "Edit Mine" }).click();
   const mine = editPane(p);
   await expect(mine.getByRole("heading", { level: 2, name: "Mine" })).toBeVisible();
-  const source = mine.locator("#source-quality\\.height");
+  const source = sourceOf(mine, "Highest quality");
   await expect(source).toHaveText("From your defaults");
   await act(rowOf(mine, "Highest quality"), "Edit your defaults");
   // One pane, now editing your defaults, with the 720p it set.

@@ -782,7 +782,6 @@
       "torrents": "Torrentler"
     },
     "loading": "Seçenekler yükleniyor",
-    "unknown": "Arroxy, ayarlamadığınız seçeneklerin hangi değeri vereceğini belirleyemedi; bu yüzden şimdilik “Otomatik” olarak gösteriliyor.",
     "askAgain": "Yeniden sor",
     "automatic": "Otomatik",
     "unapplied": "Henüz uygulanmadı: {source}",
@@ -826,8 +825,7 @@
       "changes": "Profile yaptığınız değişiklikler",
       "downloadHere": "Bu indirme (düzenleniyor)",
       "downloadsHere": "{of, select, list {Bu indirmeler} other {Bu {count, number} indirme}} (düzenleniyor)",
-      "rule": "Her biri bir seçeneği ayarlayabilir; onu ayarlayan sonuncusu geçerli olur.",
-      "asked": "Soruldu: yanıtınız"
+      "rule": "Her biri bir seçeneği ayarlayabilir; onu ayarlayan sonuncusu geçerli olur."
     },
     "makeDefault": "Varsayılanınız olarak ayarla",
     "makeValueDefault": "{value} değerini varsayılanınız olarak ayarla",
@@ -852,13 +850,7 @@
       "subtitles": "Bu değer burada da korunur: korunmazsa altyazılar açılır veya kapanır"
     },
     "asked": {
-      "hint": "Bu indirmenin sorusuna yanıtınız: İndir'i seçtiğinizde gönderilir. Diğer satırlar indirmeyi hemen değiştirir.",
-      "suggestedWhy": "Sorulur · önerilen: {why}",
-      "suggestedBuiltInto": "Soruldu · önerilen: {name} profilinde yerleşik",
-      "suggestedFrom": "Sorulur · önerilen: {name} profilinden",
-      "suggestedAutomatic": "Sorulur · önerilen: Otomatik",
-      "suggestedValue": "Sorulur · önerilen: {value}",
-      "changed": "Soruldu · öneriden farklı seçim: {value}"
+      "hint": "Bu indirmenin sorusuna yanıtınız: İndir'i seçtiğinizde gönderilir. Diğer satırlar indirmeyi hemen değiştirir."
     },
     "buttons": {
       "quality": {
@@ -924,7 +916,6 @@
     },
     "subtitlesWhere": "Altyazıların videonun yanına mı, içine mi yoksa her ikisine birden mi ekleneceği “Altyazı” bölümünde belirlenir.",
     "tag": {
-      "asked": "Sorulur",
       "profile": "Değişikliğiniz",
       "download": "Bu indirme",
       "downloads": "Bu indirmeler"

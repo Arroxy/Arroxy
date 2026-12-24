@@ -18304,18 +18304,6 @@
       "review": "ok",
       "back": "Loading choices"
     },
-    "choices.unknown": {
-      "hash": "4501fee300e52279",
-      "meaning": "9dd963d123894cdb",
-      "terms": {
-        "choice": "opcja"
-      },
-      "review": "ok",
-      "back": "Arroxy couldn't determine what values your unset choices will take, so for now they are displayed as ‘Automatic’.",
-      "notes": "Start with „Aplikacji Arroxy nie udało się ustalić” to make the sentence easier to parse.",
-      "refused": "read as a different meaning: The Polish says the options have the value Automatic, while the English only says they are displayed that way. (read back as: Arroxy was unable to determine what the unset options will give, so for now their value is Automatic.) / The Polish changes a statement about how the choices are displayed into a claim that their actual value is Automatic. (read back as: Arroxy couldn't determine what the unset options would yield, so for now their value is Automatic.)",
-      "polished": true
-    },
     "choices.askAgain": {
       "hash": "4974986a242351d1",
       "meaning": "d4b4b5a00660efaf",
@@ -18557,15 +18545,6 @@
       "review": "ok",
       "back": "Each can set an option, and the last one to set it wins."
     },
-    "choices.legend.asked": {
-      "hash": "33bddff2548a615c",
-      "meaning": "a8b56954728c0a8c",
-      "terms": {
-        "answer": "odpowiedź"
-      },
-      "review": "ok",
-      "back": "Question: your answer."
-    },
     "choices.makeDefault": {
       "hash": "1c137d03fffb272d",
       "meaning": "ea092a021935e13f",
@@ -18676,42 +18655,6 @@
       },
       "review": "ok",
       "back": "Your answer to this download's question will be sent when you choose “Download.” The remaining rows change the download straight away."
-    },
-    "choices.asked.suggestedWhy": {
-      "hash": "8b7db131092e5bbc",
-      "meaning": "5379478dc672d976",
-      "review": "ok",
-      "back": "Question · suggestion: {why}."
-    },
-    "choices.asked.suggestedBuiltInto": {
-      "hash": "77dac617a65fbf2f",
-      "meaning": "f468bf643b8f925b",
-      "review": "ok",
-      "back": "Question · suggestion: built into {name}."
-    },
-    "choices.asked.suggestedFrom": {
-      "hash": "0bc20ec79133d43f",
-      "meaning": "cc5f3254b3600992",
-      "review": "ok",
-      "back": "Question · suggestion: from {name}."
-    },
-    "choices.asked.suggestedAutomatic": {
-      "hash": "6717792670cb120e",
-      "meaning": "4f04c3cc6694d2d3",
-      "review": "ok",
-      "back": "Question · suggestion: Automatically."
-    },
-    "choices.asked.suggestedValue": {
-      "hash": "52198594872eebaa",
-      "meaning": "538d9364a0d2b416",
-      "review": "ok",
-      "back": "Question · suggestion: {value}."
-    },
-    "choices.asked.changed": {
-      "hash": "da50e3164785c6ea",
-      "meaning": "a7ec20a71bc7e19d",
-      "review": "ok",
-      "back": "Question · changed from the suggestion: {value}."
     },
     "choices.buttons.quality.codec.short.any": {
       "hash": "7c2dccc87bef418e",
@@ -28848,12 +28791,6 @@
       },
       "review": "ok",
       "back": "Tick what to download from the channel. “Automatically” downloads videos and skips Shorts, live streams and playlists."
-    },
-    "choices.tag.asked": {
-      "hash": "0df0873e915f5382",
-      "meaning": "3223a4a56e5f6326",
-      "review": "ok",
-      "back": "Question"
     },
     "choices.tag.profile": {
       "hash": "c5424ace26a875b0",

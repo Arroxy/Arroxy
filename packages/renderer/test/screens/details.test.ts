@@ -681,9 +681,9 @@ test("Save as new profile on a download with a long folder shows the folder on o
 });
 
 test("a question a task asked says when it was asked, where a video looked up alone says when it was looked up", async () => {
-  const { page } = await journey(browser, "item-question");
+  const { page } = await journey(browser, "list-question");
   const details = await openDetails(page);
-  await expect(details).toContainText(/Asked /);
+  await expect(details.locator("footer")).toContainText(/^Asked /);
   await expect(details).not.toContainText("Looked up");
 });
 

@@ -14,6 +14,7 @@ import {
   listType,
   type OriginList,
   pickType,
+  type Plan,
   readsFrom,
   resolve,
   screen,
@@ -655,6 +656,16 @@ describe("questions", () => {
       // A list's question asks neither: each is its items' to ask.
       const items = resolve(layers({ add: { "section.range": "ask" } }), dash, known());
       expect(listPrompts(items, dash, items).map((p) => p.key)).toEqual([]);
+      // Interactive too, the cut goes by the part's own `ask`, which leaves a Download to the
+      // person; a list asks the cut alone, for splits, and only Interactive asks it there.
+      const both = layers({ add: { "*": "ask", "section.range": "ask" } });
+      const own = (prompts: Plan["prompts"]) =>
+        (prompts ?? []).filter((p) => p.own === true).map((p) => p.key);
+      expect(own(resolve(both, dash, known()).prompts)).toEqual(["section.range", "cut"]);
+      const listed = resolve(both, dash, { ...known(), list: true });
+      const asked = listPrompts(listed, dash, listed);
+      expect(asked.map((p) => p.key)).toContain("cut");
+      expect(own(asked)).toEqual([]);
     });
   });
 });

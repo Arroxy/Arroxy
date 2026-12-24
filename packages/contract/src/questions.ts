@@ -54,6 +54,12 @@ export const Prompt = oneOf([
     // no term meets: ARCHITECTURE.md, Questions, "A question that asks a
     // switch".
     actsWhile: opt(ActsWhile),
+    // A layer set the choice itself to `ask`, as a profile that asks for the
+    // HDR at each download does (a part's cut, asked with the part, goes by
+    // the part's), so a look-up's Download waits for the person's answer.
+    // Absent, only `"*": "ask"` asks it, as a look-up and Choose first ask all
+    // they can, or the core is one that doesn't say.
+    own: opt(Yes),
   }),
   // A kind the link has none of: a layer asked it (`from`: `profile`, a
   // profile's or Your defaults', or `choice`, the add's or the task's own) and

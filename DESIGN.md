@@ -461,14 +461,17 @@ Light amber is dark enough (lightness 0.54) for amber words, such as the Needs y
 `warning-foreground` is the text on an amber fill, such as the Needs you count: white on light amber (5:1), near-black on the dark theme's bright amber (8.9:1).
 Done's count of downloads finished since it was last shown asks nothing of the user, so it is neutral: plain text on an opaque grey fill, never a colour; opaque so the collapsed sidebar's icon doesn't show through it, and ringed there in `muted-foreground`, since its fill alone is hardly told from the sidebar's.
 
-**The choices editor is calm: a few everyday choices, then sections that fold.**
-It leads with the three or four choices most people change, by what the download makes, one line each: the name, whose value it is, its control, "…".
+**The choices editor is calm: the pinned choices, then sections that fold.**
+It leads with the choices pinned to its top, under the heading Pinned, one line each: the name, whose value it is, its control, "…", and its pin.
+It starts with the three or four most people change, by what the download makes, so an audio download leads with its file type; a person adds and takes away their own, and the same pins hold in every editor, on every device.
+A pin at a row's end, blue and filled while it holds, moves the row to the top, a starting one to its place there and any other after them, or back to its section; the focus goes with the row.
+Once any pin is changed, a small button beside the heading goes back to the starting ones.
 Under them stands every other choice in its section, such as Picture or Library, with nothing to open before the sections themselves.
-A section folds, and stays open or closed as the person left it, in every editor at once and over a restart; one never touched is closed.
-Why: all open, some forty rows take too long to scroll past; behind one door, no one saw what lay there.
-Closed, its heading names what is set inside, in the colour of its layer, and what the question asks, in amber.
-A question about some choices opens their sections by itself, whatever the person left closed elsewhere; one that asks them all, each filled in already, opens none.
-A choice that can't matter here has no row: a video's download has no Playlists and channels, unless one of those is set on it, which then reads dimmed with its reason.
+A section folds, and stays open or closed as the person left it, in every editor of that window and over a restart; one never touched is closed.
+Why: all open, some forty rows take too long to scroll past; behind one door, no one saw what lay there; and which few matter differs from person to person.
+Closed, its heading says what is set inside: the word of its layer in that layer's colour, then the names.
+A choice that can't matter here has no row, pinned or not: a video's download has no choices about lists, unless one of those is set on it, which then reads dimmed with its reason.
+The filters on kind of media, size and language judge a video's own parts too, so one that is set shows undimmed.
 The line of the layers, lowest first, is the key to the rows' colours: it stands under the search, over the rows it explains, and stays there while they scroll or the search narrows them.
 A search stands on top, but where the screen has one of its own, such as Settings: it finds a choice by its name, a value or another word people use for it, one that does nothing now too, and shows the live row.
 A value that takes more than a menu (a range, a name pattern, languages) opens from the value, so every row stays one line high, and every control has one width, so their edges make one column.
@@ -489,10 +492,11 @@ Violet is the hue of your changes to a profile: both are a profile you chose to 
 It is a token of its own holding `layer-profile`'s values, so the two can part without a search through every violet.
 The words always come with it: the chip names the site, and the box beside says Remembered.
 
-**Asked rows are amber.**
-A queued download's question puts each choice it asks in the one choices editor, as a row filled with the core's suggestion.
-That row's stripe, its word ("Asked") and its legend item ("Asked: your answer") take `warning`, the Needs you amber, not a layer colour: an asked row holds no layer's value but the answer to the question that put the download in Needs you, and it waits for Download where every other row changes the download at once, so it must read as part of that question.
-Amber stays a mark here too, never a row's ground.
+**What a profile asks stands on top, in amber.**
+The choices a profile or Your defaults ask themselves, such as a profile set to ask for the HDR, are why a download waits: their rows stand together above the search, under one amber heading that says who asks ("Your profile asks"), with an amber stripe, and aren't repeated below.
+What the question asks besides, as Choose first asks all it can, is marked nowhere: the person opened it to choose, and forty marks would say nothing.
+Either way each row is filled with the core's suggestion and reads as any other: whose value that is, and "This download" in blue once the person picks another, until they put the suggestion back.
+Amber stays a mark here too, never a row's ground, and marks nothing else in the editor.
 
 **A choice that doesn't act reads dimmed.**
 Where the core says a choice doesn't act on what the download makes (a height for audio only), its row's name turns `muted-foreground` and the core's reason ("Not used for audio only") follows under it; its stripe and control keep the value, which acts again once the download makes something it acts on.
@@ -704,6 +708,7 @@ Why: when fields, selects and toggles took the buttons' pill too (the `base-rhea
 - Icons come from one set, Lucide's outlines: 16 px in rows and buttons, 12 px in extra-small buttons.
 - Each section of the choices has its icon, the same wherever it shows: a choice group's heading in a profile, a list or a download's own choices, and the same section's heading in a download's question (part to download, subtitles, picture, sound, picture and sound together).
 - Every item of a ⋯ menu starts with its verb's icon, the one that verb has wherever it shows, an action's button and a row's own button included (`components/action-icon.tsx`, by the action's code): a column of marks lets the eye find a verb without reading the list, and one icon per verb is learned once.
+- Making a value your default, or several, is a bookmark, wherever it stands: the pin is a pinned choice's alone, so each means one thing.
 - The one exception is a service's or app's own mark, where a row or a button is about that service or app (About's GitHub and Discord, the browser tab of first start's demonstration, drawn as a browser draws one, and Agents' Add to an app buttons and its list of coding agents):
   Lucide has no glyph for a brand, so it is the single-colour mark, 16 px, in the text's colour: muted in a row, the label's on a button.
 

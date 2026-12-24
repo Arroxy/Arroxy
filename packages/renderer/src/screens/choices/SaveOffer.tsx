@@ -10,7 +10,7 @@
 import { codeKey } from "@arroxy/client/text";
 import { isPlace } from "@arroxy/contract/base";
 import { useId, useRef, useState } from "react";
-import { ArrowRight, ChevronDown, CopyPlus, Pin, RotateCcw, Save } from "lucide-react";
+import { ArrowRight, BookmarkPlus, ChevronDown, CopyPlus, RotateCcw, Save } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -93,7 +93,13 @@ export function SaveOffer({
         ? x.t((a.changes?.length ?? 0) > 1 ? "choices.makeDefaults" : "save.makeIt")
         : x.t("save.asNew");
   const offerIcon = (a: Action) =>
-    isUpdate(a) ? <Save aria-hidden /> : isMake(a) ? <Pin aria-hidden /> : <CopyPlus aria-hidden />;
+    isUpdate(a) ? (
+      <Save aria-hidden />
+    ) : isMake(a) ? (
+      <BookmarkPlus aria-hidden />
+    ) : (
+      <CopyPlus aria-hidden />
+    );
   const opening = (a: Action) => {
     setReview({ a, n: (review?.n ?? 0) + 1 });
     setOpen(true);

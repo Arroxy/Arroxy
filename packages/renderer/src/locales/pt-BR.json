@@ -782,7 +782,6 @@
       "torrents": "Torrents"
     },
     "loading": "Carregando opções",
-    "unknown": "O Arroxy não conseguiu calcular o resultado das opções que você não definiu, então elas aparecem como Automático por enquanto.",
     "askAgain": "Perguntar de novo",
     "automatic": "Automático",
     "unapplied": "Ainda não aplicado: {source}",
@@ -826,8 +825,7 @@
       "changes": "Suas alterações nele",
       "downloadHere": "Este download (editando)",
       "downloadsHere": "{of, select, list {Estes downloads} other {Estes {count, number} downloads}} (editando)",
-      "rule": "Cada um pode definir uma opção; o último que a define prevalece.",
-      "asked": "Pergunta: sua resposta"
+      "rule": "Cada um pode definir uma opção; o último que a define prevalece."
     },
     "makeDefault": "Definir como seu padrão",
     "makeValueDefault": "Definir {value} como seu padrão",
@@ -852,13 +850,7 @@
       "subtitles": "Continua definido aqui também: sem este valor, as legendas seriam ativadas ou desativadas"
     },
     "asked": {
-      "hint": "Sua resposta à pergunta deste download: ela é enviada quando você escolhe Baixar. As outras linhas mudam o download na hora.",
-      "suggestedWhy": "Perguntar · sugestão: {why}",
-      "suggestedBuiltInto": "Perguntar · sugestão: valor embutido em {name}",
-      "suggestedFrom": "Perguntar · sugestão: do perfil {name}",
-      "suggestedAutomatic": "Perguntar · sugestão: Automático",
-      "suggestedValue": "Perguntar · sugestão: {value}",
-      "changed": "Pergunta · em vez da sugestão, você escolheu {value}"
+      "hint": "Sua resposta à pergunta deste download: ela é enviada quando você escolhe Baixar. As outras linhas mudam o download na hora."
     },
     "buttons": {
       "quality": {
@@ -924,7 +916,6 @@
     },
     "subtitlesWhere": "A seção “Legendas” define se elas ficam ao lado do vídeo, dentro dele ou nos dois lugares.",
     "tag": {
-      "asked": "Perguntar",
       "profile": "Sua alteração",
       "download": "Este download",
       "downloads": "Estes downloads"

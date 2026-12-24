@@ -782,7 +782,6 @@
       "torrents": "Torrent"
     },
     "loading": "Caricamento delle opzioni",
-    "unknown": "Arroxy non è riuscito a determinare i valori delle opzioni non impostate, quindi per ora appaiono come “Automatico”.",
     "askAgain": "Chiedi di nuovo",
     "automatic": "Automatico",
     "unapplied": "Non ancora applicata: {source}",
@@ -826,8 +825,7 @@
       "changes": "Le tue modifiche al profilo",
       "downloadHere": "Questo download (in modifica)",
       "downloadsHere": "{of, select, list {Questi download} other {Questi {count, number} download}} (in modifica)",
-      "rule": "Ognuno può impostare un'opzione; vale l'ultimo che la imposta.",
-      "asked": "Domanda: la tua risposta"
+      "rule": "Ognuno può impostare un'opzione; vale l'ultimo che la imposta."
     },
     "makeDefault": "Imposta come predefinito",
     "makeValueDefault": "Imposta {value} come predefinito",
@@ -852,13 +850,7 @@
       "subtitles": "Resta impostato anche qui: senza questo valore, i sottotitoli verrebbero attivati o disattivati"
     },
     "asked": {
-      "hint": "La tua risposta alla domanda di questo download: viene inviata quando scegli Scarica. Le altre righe modificano subito il download.",
-      "suggestedWhy": "Da chiedere · suggerimento: {why}",
-      "suggestedBuiltInto": "Da chiedere · suggerimento: integrato in {name}",
-      "suggestedFrom": "Da chiedere · suggerimento: da {name}",
-      "suggestedAutomatic": "Da chiedere · suggerimento: Automatico",
-      "suggestedValue": "Da chiedere · suggerimento: {value}",
-      "changed": "Da chiedere · diverso dal suggerimento: {value}"
+      "hint": "La tua risposta alla domanda di questo download: viene inviata quando scegli Scarica. Le altre righe modificano subito il download."
     },
     "buttons": {
       "quality": {
@@ -924,7 +916,6 @@
     },
     "subtitlesWhere": "Nella sezione “Sottotitoli” scegli se metterli accanto al video, al suo interno o in entrambi i posti.",
     "tag": {
-      "asked": "Domanda",
       "profile": "Tua modifica",
       "download": "Questo download",
       "downloads": "Questi download"

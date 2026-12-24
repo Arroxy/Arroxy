@@ -66,6 +66,7 @@ import { type Answered, nextAsking, noteAnswered } from "@/view/steps";
 import { paneName } from "@/screens/details/paneName";
 import { useAct, useActionText } from "@/view/action";
 import { PickProvider } from "@/view/pick";
+import { PinsProvider } from "@/view/pins";
 import { bytesText } from "@/view/task";
 import { isFinishing } from "@arroxy/client/status";
 import { SaidLines, ToastPlace, toastDuration } from "@/view/said";
@@ -102,7 +103,9 @@ export function App() {
       <Directed>
         <TooltipProvider>
           <PickProvider>
-            <Window />
+            <PinsProvider>
+              <Window />
+            </PinsProvider>
           </PickProvider>
         </TooltipProvider>
       </Directed>

@@ -782,7 +782,6 @@
       "torrents": "トレント"
     },
     "loading": "設定項目を読み込み中",
-    "unknown": "Arroxy は未設定の設定項目がどの値になるかを判断できなかったため、現在は「自動」と表示しています。",
     "askAgain": "再確認",
     "automatic": "自動",
     "unapplied": "未適用：{source}",
@@ -826,8 +825,7 @@
       "changes": "プロファイルに加えたあなたの変更",
       "downloadHere": "このダウンロード（編集中）",
       "downloadsHere": "{of, select, list {このリストのダウンロード} other {この {count, number} 件のダウンロード}}（編集中）",
-      "rule": "それぞれが設定項目を設定でき、最後に設定したものが優先されます。",
-      "asked": "質問：あなたの回答"
+      "rule": "それぞれが設定項目を設定でき、最後に設定したものが優先されます。"
     },
     "makeDefault": "既定値にする",
     "makeValueDefault": "{value}を既定値にする",
@@ -852,13 +850,7 @@
       "subtitles": "ここでの設定も維持されます：この値を保持しないと、字幕のオンとオフが切り替わってしまいます"
     },
     "asked": {
-      "hint": "このダウンロードの質問への回答です。「ダウンロード」を選ぶと送信されます。ほかの行を変更すると、ダウンロードにすぐ反映されます。",
-      "suggestedWhy": "質問・推奨：{why}",
-      "suggestedBuiltInto": "質問 · おすすめ：{name} に組み込み済み",
-      "suggestedFrom": "質問・推奨：{name} から",
-      "suggestedAutomatic": "質問・推奨：自動",
-      "suggestedValue": "質問・推奨：{value}",
-      "changed": "質問・推奨から変更：{value}"
+      "hint": "このダウンロードの質問への回答です。「ダウンロード」を選ぶと送信されます。ほかの行を変更すると、ダウンロードにすぐ反映されます。"
     },
     "buttons": {
       "quality": {
@@ -924,7 +916,6 @@
     },
     "subtitlesWhere": "字幕を動画と同じ場所に別ファイルで保存するか、動画に埋め込むか、その両方にするかは、「字幕」セクションで設定します。",
     "tag": {
-      "asked": "質問",
       "profile": "あなたの変更",
       "download": "このダウンロード",
       "downloads": "これらのダウンロード"

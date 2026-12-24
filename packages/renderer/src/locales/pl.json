@@ -782,7 +782,6 @@
       "torrents": "Torrenty"
     },
     "loading": "Wczytywanie opcji",
-    "unknown": "Arroxy nie udało się ustalić, jakie wartości przyjmą Twoje nieustawione opcje, więc na razie są wyświetlane jako „Automatycznie”.",
     "askAgain": "Zapytaj ponownie",
     "automatic": "Automatycznie",
     "unapplied": "Jeszcze niezastosowane: {source}",
@@ -826,8 +825,7 @@
       "changes": "Twoje zmiany w nim",
       "downloadHere": "To pobieranie (edycja)",
       "downloadsHere": "{of, select, list {Te pobierania} other {Zaznaczone pobierania: {count, number}}} (edycja)",
-      "rule": "Każde z nich może ustawić opcję; wygrywa ostatnie, które ją ustawia.",
-      "asked": "Pytanie: Twoja odpowiedź"
+      "rule": "Każde z nich może ustawić opcję; wygrywa ostatnie, które ją ustawia."
     },
     "makeDefault": "Ustaw jako domyślne",
     "makeValueDefault": "Ustaw {value} jako domyślne",
@@ -852,13 +850,7 @@
       "subtitles": "Pozostaje ustawiona także tutaj: bez niej napisy zostałyby włączone lub wyłączone"
     },
     "asked": {
-      "hint": "Twoja odpowiedź na pytanie tego pobierania: zostanie wysłana po wybraniu „Pobierz”. Pozostałe wiersze zmieniają pobieranie od razu.",
-      "suggestedWhy": "Pytanie · sugestia: {why}",
-      "suggestedBuiltInto": "Pytanie · sugestia: wbudowane w {name}",
-      "suggestedFrom": "Pytanie · sugestia: z {name}",
-      "suggestedAutomatic": "Pytanie · sugestia: Automatycznie",
-      "suggestedValue": "Pytanie · sugestia: {value}",
-      "changed": "Pytanie · zmieniono względem sugestii: {value}"
+      "hint": "Twoja odpowiedź na pytanie tego pobierania: zostanie wysłana po wybraniu „Pobierz”. Pozostałe wiersze zmieniają pobieranie od razu."
     },
     "buttons": {
       "quality": {
@@ -924,7 +916,6 @@
     },
     "subtitlesWhere": "W sekcji „Napisy” wybierasz, czy napisy mają być zapisane obok filmu, w jego pliku czy w obu miejscach.",
     "tag": {
-      "asked": "Pytanie",
       "profile": "Twoja zmiana",
       "download": "To pobieranie",
       "downloads": "Te pobierania"

@@ -136,6 +136,9 @@ export interface Known {
   // What `recognize` says the link names.  Item or list acts only on a link
   // naming both; absent, the planner can't tell and keeps it.
   readonly names?: "item" | "list" | "both";
+  // `names` is the core's reading until the look-up, as of a link no site's
+  // rules know.
+  readonly guessed?: true;
   // An entry's task: the lists on its origin, outermost first, which its
   // names read (`NamesOf`).  Absent or empty for a task added directly.
   readonly origin?: ReadonlyArray<OriginList>;
@@ -467,6 +470,14 @@ export const actsOnEveryItem = (key: string) =>
   key === "libraryType" ||
   key === "duplicates" ||
   isNamesKey(key);
+// Whether there is a list's folder to name, so `names.list` asks: the item is
+// a list or an entry of one, or, before its look-up, its link may name one.
+const inList = (offer: Offer | undefined, known: Known) =>
+  known.list === true ||
+  (known.origin?.length ?? 0) > 0 ||
+  (offer === undefined
+    ? known.names !== "item" || known.guessed === true
+    : offer.list !== undefined);
 
 // One value a prompt offers.  `detail`: what a client shows beside it, such
 // as a format's fields.
@@ -488,7 +499,8 @@ export interface PromptOption {
 // prompt carries them; absent when it acts under every answer.
 // `own`: the choice's own `ask` on a layer asks it (`Choice.asked.own`),
 // not Interactive covering it, so a look-up's Download leaves its question
-// to the person (questions.ts, `leftToPerson`); never served.
+// to the person (questions.ts, `leftToPerson`); a part's cut, asked with it,
+// goes by the part's, but on a list, which never asks the part.
 export interface Prompt {
   readonly key: string;
   readonly preselected?: Resolved<unknown>;
@@ -2768,7 +2780,10 @@ const resolveAll = (layers: Layers, offer: Offer | undefined, known: Known): Pla
       reason: why,
       step: readerOf(key)!,
     };
-    const own = topOf(key)?.values?.[key] === "ask" ? { own: true as const } : {};
+    const set = (k: string) => topOf(k)?.values?.[k] === "ask";
+    // A list's question asks a cut without its part (`listPrompts`).
+    const withPart = key === "cut" && known.list !== true && set("section.range");
+    const own = set(key) || withPart ? { own: true as const } : {};
     choices[key] = { ...c, asked: { layer: by.layer, ...listTask, why, ...own } };
   };
   const promptOf = (key: string, by: Level, options: ReadonlyArray<PromptOption> | undefined) => {
@@ -2796,6 +2811,7 @@ const resolveAll = (layers: Layers, offer: Offer | undefined, known: Known): Pla
   if (offer === undefined) {
     for (const key of keys) {
       if (key === "itemOrList" && !both) continue;
+      if (key === "names.list" && !inList(offer, known)) continue;
       const by = isBuilt(key) ? askedBy(key, false) : undefined;
       if (by === undefined) continue;
       mark(key, by);
@@ -2861,6 +2877,7 @@ const resolveAll = (layers: Layers, offer: Offer | undefined, known: Known): Pla
         continue;
       }
       if (!isBuilt(key) || key === "itemOrList") continue;
+      if (key === "names.list" && !inList(offer, known)) continue;
       const by = askedBy(key, star !== undefined && !notInteractive(key));
       if (by !== undefined) named.push({ key, by });
     }

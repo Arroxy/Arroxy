@@ -782,7 +782,6 @@
       "torrents": "Torrents"
     },
     "loading": "Cargando opciones",
-    "unknown": "Arroxy no pudo determinar qué valores tendrán las opciones que no definiste, así que por ahora muestran Automático.",
     "askAgain": "Volver a preguntar",
     "automatic": "Automático",
     "unapplied": "Aún no aplicado: {source}",
@@ -826,8 +825,7 @@
       "changes": "Tus cambios en el perfil",
       "downloadHere": "Esta descarga (editando)",
       "downloadsHere": "{of, select, list {Estas descargas} other {Estas {count, number} descargas}} (editando)",
-      "rule": "Cada uno puede fijar una opción; gana el último que la fija.",
-      "asked": "Pregunta: tu respuesta"
+      "rule": "Cada uno puede fijar una opción; gana el último que la fija."
     },
     "makeDefault": "Guardar como predeterminado",
     "makeValueDefault": "Guardar {value} como predeterminado",
@@ -852,13 +850,7 @@
       "subtitles": "Este valor también se conserva aquí: sin él, los subtítulos se activarían o se desactivarían"
     },
     "asked": {
-      "hint": "Tu respuesta a la pregunta de esta descarga: se envía cuando eliges Descargar. Las demás filas cambian la descarga al momento.",
-      "suggestedWhy": "Se pregunta · sugerencia: {why}",
-      "suggestedBuiltInto": "Se pregunta · sugerencia: valor integrado en {name}",
-      "suggestedFrom": "Se pregunta · sugerencia: de {name}",
-      "suggestedAutomatic": "Se pregunta · sugerencia: Automático",
-      "suggestedValue": "Se pregunta · sugerencia: {value}",
-      "changed": "Se pregunta · distinto de la sugerencia: {value}"
+      "hint": "Tu respuesta a la pregunta de esta descarga: se envía cuando eliges Descargar. Las demás filas cambian la descarga al momento."
     },
     "buttons": {
       "quality": {
@@ -924,7 +916,6 @@
     },
     "subtitlesWhere": "En la sección «Subtítulos» se define si los subtítulos van junto al video, dentro de él o en ambos lugares.",
     "tag": {
-      "asked": "Se pregunta",
       "profile": "Tu cambio",
       "download": "Esta descarga",
       "downloads": "Estas descargas"

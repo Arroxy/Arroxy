@@ -782,7 +782,6 @@
       "torrents": "Torrents"
     },
     "loading": "Optionen werden geladen",
-    "unknown": "Arroxy konnte nicht ermitteln, welche Werte sich aus Ihren nicht festgelegten Optionen ergeben. Daher werden sie vorerst als „Automatisch“ angezeigt.",
     "askAgain": "Erneut fragen",
     "automatic": "Automatisch",
     "unapplied": "Noch nicht angewendet: {source}",
@@ -826,8 +825,7 @@
       "changes": "Ihre Änderungen daran",
       "downloadHere": "Dieser Download (Bearbeitung)",
       "downloadsHere": "{of, select, list {Diese Downloads} other {Diese {count, number} Downloads}} (Bearbeitung)",
-      "rule": "Jede Ebene kann eine Option festlegen; der Wert der letzten Ebene, die sie festlegt, hat Vorrang.",
-      "asked": "Gefragt: Ihre Antwort"
+      "rule": "Jede Ebene kann eine Option festlegen; der Wert der letzten Ebene, die sie festlegt, hat Vorrang."
     },
     "makeDefault": "Als Standard festlegen",
     "makeValueDefault": "{value} als Standard festlegen",
@@ -852,13 +850,7 @@
       "subtitles": "Der Wert bleibt auch hier erhalten: Ohne ihn würden Untertitel ein- oder ausgeschaltet"
     },
     "asked": {
-      "hint": "Ihre Antwort auf die Frage dieses Downloads: Sie wird gesendet, wenn Sie „Herunterladen“ wählen. Andere Zeilen ändern den Download sofort.",
-      "suggestedWhy": "Gefragt · Vorschlag: {why}",
-      "suggestedBuiltInto": "Gefragt · Vorschlag: in {name} integriert",
-      "suggestedFrom": "Gefragt · Vorschlag: aus {name}",
-      "suggestedAutomatic": "Gefragt · Vorschlag: Automatisch",
-      "suggestedValue": "Gefragt · Vorschlag: {value}",
-      "changed": "Gefragt · abweichend vom Vorschlag: {value}"
+      "hint": "Ihre Antwort auf die Frage dieses Downloads: Sie wird gesendet, wenn Sie „Herunterladen“ wählen. Andere Zeilen ändern den Download sofort."
     },
     "buttons": {
       "quality": {
@@ -924,7 +916,6 @@
     },
     "subtitlesWhere": "Im Abschnitt „Untertitel“ legen Sie fest, ob die Untertitel neben dem Video, im Video oder an beiden Orten gespeichert werden.",
     "tag": {
-      "asked": "Frage",
       "profile": "Ihre Änderung",
       "download": "Dieser Download",
       "downloads": "Diese Downloads"

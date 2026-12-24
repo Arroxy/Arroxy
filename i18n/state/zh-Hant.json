@@ -18302,15 +18302,6 @@
       "review": "ok",
       "back": "Loading options"
     },
-    "choices.unknown": {
-      "hash": "4501fee300e52279",
-      "meaning": "9dd963d123894cdb",
-      "terms": {
-        "choice": "選項"
-      },
-      "review": "ok",
-      "back": "Arroxy can’t tell what the options you didn’t set will produce, so they’re temporarily shown as Automatic."
-    },
     "choices.askAgain": {
       "hash": "4974986a242351d1",
       "meaning": "d4b4b5a00660efaf",
@@ -18552,15 +18543,6 @@
       "back": "Any layer can set a choice; the last layer in order that sets it takes precedence.",
       "polished": true
     },
-    "choices.legend.asked": {
-      "hash": "33bddff2548a615c",
-      "meaning": "a8b56954728c0a8c",
-      "terms": {
-        "answer": "回答"
-      },
-      "review": "ok",
-      "back": "Ask: your answer"
-    },
     "choices.makeDefault": {
       "hash": "1c137d03fffb272d",
       "meaning": "ea092a021935e13f",
@@ -18669,43 +18651,6 @@
       },
       "review": "ok",
       "back": "This is your answer to the question for this download, and is sent when you press Download. Other rows change the download immediately.",
-      "polished": true
-    },
-    "choices.asked.suggestedWhy": {
-      "hash": "8b7db131092e5bbc",
-      "meaning": "5379478dc672d976",
-      "review": "ok",
-      "back": "Ask · Suggested: {why}"
-    },
-    "choices.asked.suggestedBuiltInto": {
-      "hash": "77dac617a65fbf2f",
-      "meaning": "f468bf643b8f925b",
-      "review": "ok",
-      "back": "Ask · Suggested: built into “{name}”"
-    },
-    "choices.asked.suggestedFrom": {
-      "hash": "0bc20ec79133d43f",
-      "meaning": "cc5f3254b3600992",
-      "review": "ok",
-      "back": "Ask · Suggested: from “{name}”"
-    },
-    "choices.asked.suggestedAutomatic": {
-      "hash": "6717792670cb120e",
-      "meaning": "4f04c3cc6694d2d3",
-      "review": "ok",
-      "back": "Ask · Suggested: automatic"
-    },
-    "choices.asked.suggestedValue": {
-      "hash": "52198594872eebaa",
-      "meaning": "538d9364a0d2b416",
-      "review": "ok",
-      "back": "Ask · Suggested: {value}"
-    },
-    "choices.asked.changed": {
-      "hash": "da50e3164785c6ea",
-      "meaning": "a7ec20a71bc7e19d",
-      "review": "ok",
-      "back": "Asked · changed from the suggested value to {value}.",
       "polished": true
     },
     "choices.buttons.quality.codec.short.any": {
@@ -28856,12 +28801,6 @@
       },
       "review": "ok",
       "back": "Tick the content to get from the channel. “Automatic” takes videos, excluding Shorts, live streams and playlists."
-    },
-    "choices.tag.asked": {
-      "hash": "0df0873e915f5382",
-      "meaning": "3223a4a56e5f6326",
-      "review": "ok",
-      "back": "Question"
     },
     "choices.tag.profile": {
       "hash": "c5424ace26a875b0",

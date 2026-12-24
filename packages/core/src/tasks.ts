@@ -2836,6 +2836,7 @@ export const makeTasks = (
       language: a.language ?? env.locale,
       ...(siteType === undefined ? {} : { siteType }),
       ...(r._tag === "link" ? { names: r.names } : {}),
+      ...(r._tag === "link" && r.guessed ? { guessed: true as const } : {}),
       ...(t.library_type === null ? {} : { picked: t.library_type }),
       ...(a.client === BROUGHT ? { brought: true } : {}),
       // Whether SponsorBlock covers the item's site, or the link's before the
@@ -5775,10 +5776,13 @@ export const makeTasks = (
         prompts,
       };
     });
-  // A list task's choice prompts, over its library type's sample offer.
+  // A list task's choice prompts, over its library type's sample offer: a
+  // list's from the start, though its task is known as one only once its walk
+  // has begun.
   const listPromptsOf = (t: TaskFacts, a: AddRow) =>
     Effect.gen(function* () {
-      const sample = sampled(yield* layersOf(t, a), knownOf(t, a), t.library_type ?? undefined);
+      const known = { ...knownOf(t, a), list: true as const };
+      const sample = sampled(yield* layersOf(t, a), known, t.library_type ?? undefined);
       return listPrompts(sample.plan, sample.offer, yield* planOf(t, a));
     });
 
@@ -14334,6 +14338,7 @@ export const makeTasks = (
       message: english(reasons[p.why.code].message, "params" in p.why ? p.why.params : undefined),
     },
     ...(p.actsWhile === undefined ? {} : { actsWhile: p.actsWhile }),
+    ...(p.own === true ? { own: true } : {}),
   });
   // The choices a question's composed answer writes: the draft its
   // planned view's profile offers copy.

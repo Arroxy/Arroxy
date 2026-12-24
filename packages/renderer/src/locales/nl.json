@@ -782,7 +782,6 @@
       "torrents": "Torrents"
     },
     "loading": "Keuzes worden geladen",
-    "unknown": "Arroxy kon niet bepalen wat je niet-ingestelde keuzes opleveren, dus voorlopig tonen ze Automatisch.",
     "askAgain": "Opnieuw vragen",
     "automatic": "Automatisch",
     "unapplied": "Nog niet toegepast: {source}",
@@ -826,8 +825,7 @@
       "changes": "Je wijzigingen aan dit profiel",
       "downloadHere": "Deze download (wordt bewerkt)",
       "downloadsHere": "{of, select, list {Deze downloads} other {Deze {count, number} downloads}} (worden bewerkt)",
-      "rule": "Elke bron kan een keuze instellen; de laatste die dat doet, wint.",
-      "asked": "Gevraagd: jouw antwoord"
+      "rule": "Elke bron kan een keuze instellen; de laatste die dat doet, wint."
     },
     "makeDefault": "Als standaard instellen",
     "makeValueDefault": "{value} als standaard instellen",
@@ -852,13 +850,7 @@
       "subtitles": "Blijft ook hier ingesteld: zonder deze waarde zou de ondertiteling worden in- of uitgeschakeld"
     },
     "asked": {
-      "hint": "Je antwoord op de vraag voor deze download: het wordt verstuurd wanneer je Downloaden kiest. Andere rijen wijzigen de download meteen.",
-      "suggestedWhy": "Gevraagd · voorgesteld: {why}",
-      "suggestedBuiltInto": "Gevraagd · voorgesteld: ingebouwd in {name}",
-      "suggestedFrom": "Gevraagd · voorgesteld: uit {name}",
-      "suggestedAutomatic": "Gevraagd · voorgesteld: Automatisch",
-      "suggestedValue": "Gevraagd · voorgesteld: {value}",
-      "changed": "Gevraagd · gewijzigd ten opzichte van het voorstel: {value}"
+      "hint": "Je antwoord op de vraag voor deze download: het wordt verstuurd wanneer je Downloaden kiest. Andere rijen wijzigen de download meteen."
     },
     "buttons": {
       "quality": {
@@ -924,7 +916,6 @@
     },
     "subtitlesWhere": "In het gedeelte “Ondertiteling” kies je of de ondertiteling naast de video, in de video of op beide plekken komt.",
     "tag": {
-      "asked": "Vraag",
       "profile": "Jouw wijziging",
       "download": "Deze download",
       "downloads": "Deze downloads"

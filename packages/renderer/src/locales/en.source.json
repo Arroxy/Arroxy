@@ -2860,8 +2860,8 @@
       "note": "Status text shown while the list of download options is being fetched."
     },
     "unknown": {
-      "text": "Arroxy couldn't work out what your unset choices give, so they read Automatic for now.",
-      "note": "Warning when the app could not work out what the values left unset will actually be, so they show as Automatic for now. Arroxy is the app name; Automatic is a value name."
+      "text": "Arroxy couldn't work out what your unset choices give, so what they show may be out of date.",
+      "note": "Warning when the app could not work out what the values left unset will actually be, so the ones on screen may be old. Arroxy is the app name."
     },
     "askAgain": {
       "text": "Ask again",
@@ -2999,10 +2999,6 @@
       "rule": {
         "text": "Each one can set a choice; the last one that sets it wins.",
         "note": "Sentence under the legend explaining the chain of sources: each can set a choice, and the last one in the chain overrides the earlier ones."
-      },
-      "asked": {
-        "text": "Asked: your answer",
-        "note": "Legend item for the last step: the value the person answered when the app asked them while adding a link."
       }
     },
     "makeDefault": {
@@ -3092,29 +3088,9 @@
         "text": "Your answer to this download's question: it's sent when you choose Download. Other rows change the download at once.",
         "note": "Help text for options marked as asked. The person's answer is sent when they press Download (a button name); other options change the download immediately."
       },
-      "suggestedWhy": {
-        "text": "Asked · suggested: {why}",
-        "note": "Line under an asked option: the app suggests a value and gives a reason. {why} is a short reason phrase. Asked is the state of the option."
-      },
-      "suggestedBuiltInto": {
-        "text": "Asked · suggested: built into {name}",
-        "note": "Line under an asked option: the suggested value is built into a profile. {name} is that profile's name."
-      },
-      "suggestedFrom": {
-        "text": "Asked · suggested: from {name}",
-        "note": "Line under an asked option: the suggested value comes from a profile. {name} is that profile's name."
-      },
-      "suggestedAutomatic": {
-        "text": "Asked · suggested: Automatic",
-        "note": "Line under an asked option: the suggestion is Automatic, so the app picks for itself."
-      },
-      "suggestedValue": {
-        "text": "Asked · suggested: {value}",
-        "note": "Line under an asked option showing the suggested value. {value} is that value."
-      },
       "changed": {
-        "text": "Asked · changed from the suggestion: {value}",
-        "note": "Line under an asked option: the person chose something other than the suggestion. {value} is the chosen value."
+        "text": "Changed from the suggestion: {value}",
+        "note": "Sentence about an option of a download's question whose suggested value the person changed. {value} is the value Arroxy suggested, such as 1080p."
       }
     },
     "buttons": {
@@ -3259,6 +3235,32 @@
       "text": "+{count} more",
       "note": "On a closed section of options, after the first few names of the options set or asked inside it: how many more there are. {count} is that number."
     },
+    "asks": {
+      "text": "{by, select, profile {Your profile asks} defaults {Your defaults ask} other {Asked for this download}}",
+      "note": "Heading over the one or few options a download asks the person about before it starts, because their profile, or their default options, are set to ask every time. by: profile, defaults, or other (asked on this one download). Short; amber."
+    },
+    "pinned": {
+      "text": "Pinned",
+      "note": "Heading over the options the person keeps at the top of every list of options, each with a pin button."
+    },
+    "pinsBack": {
+      "text": "Back to the starting pins",
+      "note": "Small link beside the heading Pinned: undoes every pin the person added or removed, back to the few options the app starts with at the top."
+    },
+    "pin": {
+      "name": {
+        "text": "Pin {name}",
+        "note": "Accessible name of the pin button on an option's row; pressed while the option is pinned. {name} is the option, such as Highest quality."
+      },
+      "add": {
+        "text": "Keep at the top",
+        "note": "Tooltip of that button while the option isn't pinned: it moves to the top of the list of options, in every place that shows them."
+      },
+      "remove": {
+        "text": "Take off the top",
+        "note": "Tooltip of that button while the option is pinned: it goes back to its section of the list."
+      }
+    },
     "listsOnly": {
       "text": "Used only for a list, such as a playlist or a channel",
       "note": "Small line under an option of a download that is a single video, such as How many or Order, where the person set a value: it does nothing for one video. Whole line, wraps."
@@ -3308,10 +3310,6 @@
       "note": "Line in the panel of the Subtitles option, saying where to choose where the subtitles go: as files beside the video, inside the video file, or both. Subtitles is the heading of a section of options lower on the same screen (choices.group.subtitles); use the same word."
     },
     "tag": {
-      "asked": {
-        "text": "Asked",
-        "note": "One-word mark after an option's name: the app asks the person about it before the download starts."
-      },
       "profile": {
         "text": "Your change",
         "note": "Short mark after an option's name in a profile's editor: the person set this value in the profile."

@@ -17330,18 +17330,6 @@
       "review": "ok",
       "meaning": "a85dd99dbd3e5863"
     },
-    "choices.unknown": {
-      "hash": "4501fee300e52279",
-      "meaning": "9dd963d123894cdb",
-      "terms": {
-        "choice": "Option"
-      },
-      "review": "ok",
-      "back": "Arroxy could not determine what values result from your unset options. So they are shown as Automatic for now.",
-      "notes": "Use „noch offenen Optionen“ for the more cumbersome „nicht festgelegten Optionen“.",
-      "refused": "review: „Was Ihre nicht festgelegten Optionen ergeben“ and „sie zeigen vorerst“ read like calques and obscure that the unset options are temporarily labeled „Automatisch“. (back: Arroxy could not determine what your unspecified options yield, so for now they display “Automatic.”)",
-      "polished": true
-    },
     "choices.askAgain": {
       "hash": "4974986a242351d1",
       "review": "ok",
@@ -17561,14 +17549,6 @@
       "refused": "review: „Die letzte, die sie festlegt, gilt“ is hard to parse and says that a layer applies without clearly saying that its value wins. (back: Each layer can set an option. The last one that sets it applies.)",
       "polished": true
     },
-    "choices.legend.asked": {
-      "hash": "33bddff2548a615c",
-      "terms": {
-        "answer": "Antwort"
-      },
-      "review": "ok",
-      "meaning": "a8b56954728c0a8c"
-    },
     "choices.makeDefault": {
       "hash": "1c137d03fffb272d",
       "review": "ok",
@@ -17670,36 +17650,6 @@
       },
       "review": "ok",
       "meaning": "179158b9cd0183e7"
-    },
-    "choices.asked.suggestedWhy": {
-      "hash": "8b7db131092e5bbc",
-      "review": "ok",
-      "meaning": "5379478dc672d976"
-    },
-    "choices.asked.suggestedBuiltInto": {
-      "hash": "77dac617a65fbf2f",
-      "review": "ok",
-      "meaning": "f468bf643b8f925b"
-    },
-    "choices.asked.suggestedFrom": {
-      "hash": "0bc20ec79133d43f",
-      "review": "ok",
-      "meaning": "cc5f3254b3600992"
-    },
-    "choices.asked.suggestedAutomatic": {
-      "hash": "6717792670cb120e",
-      "review": "ok",
-      "meaning": "4f04c3cc6694d2d3"
-    },
-    "choices.asked.suggestedValue": {
-      "hash": "52198594872eebaa",
-      "review": "ok",
-      "meaning": "538d9364a0d2b416"
-    },
-    "choices.asked.changed": {
-      "hash": "da50e3164785c6ea",
-      "review": "ok",
-      "meaning": "a7ec20a71bc7e19d"
     },
     "choices.buttons.quality.codec.short.any": {
       "hash": "7c2dccc87bef418e",
@@ -27942,12 +27892,6 @@
       },
       "review": "ok",
       "back": "Tick what should be downloaded from a channel. “Automatic” takes the videos and leaves out Shorts, live streams and playlists."
-    },
-    "choices.tag.asked": {
-      "hash": "0df0873e915f5382",
-      "meaning": "3223a4a56e5f6326",
-      "review": "ok",
-      "back": "Question"
     },
     "choices.tag.profile": {
       "hash": "c5424ace26a875b0",

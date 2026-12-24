@@ -1,8 +1,17 @@
 // One choice on one line: its name, whose value it reads, its control, and
 // "…" with the rest (DESIGN.md, "Where a choice's value comes from"). What it
 // says and offers is the `Line` it is given (view/choiceEditor.ts).
-import { type LucideIcon, MoreHorizontal, Pencil, Pin, RotateCcw, Undo2 } from "lucide-react";
-import { useRef } from "react";
+import {
+  BookmarkPlus,
+  type LucideIcon,
+  MoreHorizontal,
+  Pencil,
+  Pin,
+  RotateCcw,
+  Undo2,
+} from "lucide-react";
+import { useId, useRef } from "react";
+import { Hinted } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -23,7 +32,7 @@ const icons: Readonly<Record<RowAct["code"], LucideIcon>> = {
   undo: Undo2,
   built_in: Undo2,
   follow: RotateCcw,
-  make_default: Pin,
+  make_default: BookmarkPlus,
   edit: Pencil,
 };
 
@@ -41,13 +50,18 @@ export function ChoiceLine({
   line,
   name,
   site,
+  onPin,
 }: {
   line: Line;
+  /** Hears its pin pressed, before the row moves: the pin, and whether a key did it. */
+  onPin?: (pin: Element, keyboard: boolean) => void;
   name: ReadonlyArray<NamePiece> | undefined;
   site: ReadonlyArray<string> | undefined;
 }) {
   const lineText = useLineText();
-  const { key, label } = line;
+  const { key, label, pin } = line;
+  const x = useText();
+  const id = useId();
   const row = useRef<HTMLDivElement>(null);
   const control = () => row.current?.querySelector<HTMLElement>("[data-control]") ?? null;
   // What the row says under its name, each by the id its control is described by.
@@ -60,8 +74,8 @@ export function ChoiceLine({
       ["found", line.foundAs],
       ["invalid", line.invalid && lineText(line.invalid)],
     ] as const
-  ).flatMap(([what, text]) => (text ? [{ what, id: `${what}-${key}`, text }] : []));
-  const describedBy = [`source-${key}`, ...under.map((u) => u.id)].join(" ");
+  ).flatMap(([what, text]) => (text ? [{ what, id: `${id}-${what}`, text }] : []));
+  const describedBy = [`${id}-source`, ...under.map((u) => u.id)].join(" ");
   return (
     <div
       ref={row}
@@ -84,7 +98,7 @@ export function ChoiceLine({
             <SourceTag tone={line.tone}>{line.tag}</SourceTag>
           </span>
         ) : null}
-        <span id={`source-${key}`} className="sr-only">
+        <span id={`${id}-source`} className="sr-only">
           {line.from}
         </span>
         {under.map((u) => (
@@ -100,7 +114,7 @@ export function ChoiceLine({
           </span>
         ))}
       </div>
-      <div className={cn("flex items-center gap-2", controlRoom)}>
+      <div className={cn("flex items-center gap-2", pin ? controlAndPin : controlRoom)}>
         <ChoiceControl line={line} describedBy={describedBy} name={name} site={site} />
         {line.acts.length || line.says ? (
           <RowMenu line={line} control={control} />
@@ -108,6 +122,27 @@ export function ChoiceLine({
           // The room its "…" takes, so the controls line up.
           <span className="w-6 shrink-0" aria-hidden />
         )}
+        {pin ? (
+          <Hinted
+            hint={x.t(pin.on ? "choices.pin.remove" : "choices.pin.add")}
+            render={
+              <Button
+                size="icon-xs"
+                variant="ghost"
+                data-pin
+                aria-pressed={pin.on}
+                aria-label={x.t("choices.pin.name", { name: label })}
+                className={cn("-ms-1", pin.on ? "text-primary" : "text-muted-foreground")}
+                onClick={(e) => {
+                  onPin?.(e.currentTarget, e.detail === 0);
+                  pin.turn();
+                }}
+              />
+            }
+          >
+            <Pin className={cn(pin.on && "fill-current")} aria-hidden />
+          </Hinted>
+        ) : null}
       </div>
     </div>
   );
@@ -116,6 +151,9 @@ export function ChoiceLine({
 // The control and its "…": one width in every row, the name beside it wrapping first.
 const controlRoom =
   "w-[calc(16rem*var(--words)+2rem)] max-w-[calc(58%+2rem)] shrink-0 choices-narrow:w-[calc(13rem*var(--words)+2rem)]";
+// The same control with a pin after its "…".
+const controlAndPin =
+  "w-[calc(16rem*var(--words)+3.75rem)] max-w-[calc(58%+3.75rem)] shrink-0 choices-narrow:w-[calc(13rem*var(--words)+3.75rem)]";
 
 /** Where a row's value comes from, in full, and what to do about it. */
 function RowMenu({ line, control }: { line: Line; control: () => HTMLElement | null }) {
@@ -180,6 +218,7 @@ export function WaitLine() {
       </span>
       <Skeleton className="h-7 w-[calc(16rem*var(--words))] max-w-[58%] choices-narrow:w-[calc(13rem*var(--words))]" />
       <span className="w-6 shrink-0" />
+      <span className="-ms-1 w-6 shrink-0" />
     </div>
   );
 }

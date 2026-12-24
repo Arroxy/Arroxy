@@ -2,8 +2,8 @@
 // a row says and offers. Every rule about a row is here, whatever it edits (a
 // download, a profile, your defaults, or the answer to a download's question);
 // `screens/choices` draws what this returns and decides nothing.
-import { everydayChoices } from "@arroxy/client/choices";
 import { type Fit, findIn } from "@arroxy/client/find";
+import { type Pins, pinnedFor } from "@arroxy/client/pins";
 import { codeKey } from "@arroxy/client/text";
 import type { useText } from "../i18n";
 import {
@@ -38,13 +38,15 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * prompt's preselection, `suggested`) while none is made; `changed`, whether
  * the pick differs from it. `set` writes the answer, held until Download,
  * never the editor's layer; `undefined` puts the suggestion back. `options`:
- * the values the question offers, where it names more than one.
+ * the values the question offers, where it names more than one. `own`: a
+ * profile or your defaults ask it themselves, so it stands on top.
  */
 export type Asked = {
   readonly value: unknown;
   readonly suggested: unknown;
   readonly changed: boolean;
   readonly options?: ReadonlyArray<unknown> | undefined;
+  readonly own: boolean;
   readonly set: (v: unknown) => void;
 };
 
@@ -60,8 +62,19 @@ export type EditorInput = {
    * your defaults'. A value set here takes this layer's colour.
    */
   readonly here?: Here | undefined;
-  /** Leads with these in place of the everyday choices, each shown whatever it does. */
+  /** Leads with these in place of the pinned choices, each shown whatever it does; no row then has a pin. */
   readonly lead?: ReadonlyArray<Key> | undefined;
+  /** The person's pins, and what pins or unpins a choice for good. */
+  readonly pins?:
+    | {
+        readonly pins: Pins;
+        readonly pin: (change: {
+          readonly choice: Key;
+          readonly on: boolean;
+          readonly kind: unknown;
+        }) => void;
+      }
+    | undefined;
   /** Show the choices about one input, which a profile can't hold. */
   readonly perInput?: boolean | undefined;
   /**
@@ -72,8 +85,6 @@ export type EditorInput = {
   readonly oneItem?: boolean | undefined;
   /** Choices that can't change any more, or that another part of the pane holds: no row, found nowhere. */
   readonly skip?: ReadonlySet<Key> | undefined;
-  /** Show the values a profile keeps for other kinds of download (`Editor.kept`). */
-  readonly showKept?: boolean | undefined;
   /** What a person typed to find a choice (`Editor.found`). */
   readonly query?: string | undefined;
   /** The choice a link leads to, whose row shows even where it does nothing now. */
@@ -168,29 +179,33 @@ export type Line = {
   readonly guessed: Fit["guessed"];
   readonly invalid: Below["invalid"];
   readonly asked: boolean;
+  /** Whether it is pinned, and what turns that round; undefined where rows have no pins. */
+  readonly pin: { readonly on: boolean; readonly turn: () => void } | undefined;
   /** Writes `v` as this layer's value, or the answer's; `undefined` unsets it. */
   readonly set: (v: unknown) => void;
 };
 
 /** The whole editor. */
 export type Editor = {
+  /**
+   * The choices a question asks for their own sake, which stand above all
+   * else, and who asks; empty where it asks everything, as one the person
+   * opened to choose for themselves does.
+   */
+  readonly asks: ReadonlyArray<Line>;
+  readonly asker: "profile" | "defaults" | "other";
+  /** The pinned choices, or those the place leads with. */
   readonly lead: ReadonlyArray<Line>;
   /** Every other choice, by section, in the editor's order. */
   readonly sections: ReadonlyArray<{
     readonly id: string;
     readonly name: string;
     readonly lines: ReadonlyArray<Line>;
-    /** The rows its heading names while closed: those the question asks, then those someone set or whose change waits to be applied. */
+    /** The rows its heading names while closed: those someone set or whose change waits to be applied. */
     readonly telling: ReadonlyArray<Line>;
-    /**
-     * Opens by itself: the question asks some of its
-     * choices for their own sake. One that asks the everyday choices too asks
-     * them all, each filled in already, and opens none.
-     */
-    readonly opens: boolean;
   }>;
-  /** The names of the choices a profile holds values of for other kinds of download, hidden until `showKept`. */
-  readonly kept: ReadonlyArray<string>;
+  /** The choices a profile holds values of for other kinds of download, which stand in no section. */
+  readonly kept: ReadonlyArray<Line>;
   /**
    * What `query` finds, best first, among every choice here, one that does
    * nothing now included, saying why; undefined while nothing is typed.
@@ -208,13 +223,14 @@ const ofParts: ReadonlySet<Key> = new Set<Key>(["filter.media", "filter.size", "
 const ofLists: ReadonlySet<Key> = new Set(
   choiceGroups.flatMap((g) => (g.id === "lists" ? g.rows.map((r) => r.key) : [])),
 );
-// Those that act on one item only where it is in a list, or its link names one: the plan holds
-// them there alone.
-const besideList: ReadonlySet<Key> = new Set<Key>([
-  "itemOrList",
-  "extras.playlist",
-  "extras.listFiles",
-]);
+// Those that act on one item only where it is in a list, or its link names one, each with the
+// choice the plan holds there alone: a list's folder is named wherever its playlist is made.
+const besideList: { readonly [K in Key]?: Key } = {
+  itemOrList: "itemOrList",
+  "extras.playlist": "extras.playlist",
+  "extras.listFiles": "extras.listFiles",
+  "names.list": "extras.playlist",
+};
 const rows = new Map(choiceGroups.flatMap((g) => g.rows.map((r) => [r.key, r] as const)));
 /** The key of the row that edits a choice: a choice's own, or the subtitles' for exact tracks. */
 export const rowOf = (choice: string): Key =>
@@ -253,6 +269,13 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
   const kind =
     below["kind"]?.mixed && own("kind") === undefined ? undefined : (valueOf("kind") ?? "video");
 
+  const pinned = pinnedFor(kind, input.pins?.pins);
+  const pinOf = (k: Key): Line["pin"] => {
+    const { pins } = input;
+    if (pins === undefined || input.lead !== undefined) return undefined;
+    const on = pinned.includes(k);
+    return { on, turn: () => pins.pin({ choice: k, on: !on, kind }) };
+  };
   // Whether a layer beneath sets it, rather than Arroxy.
   const someones = (k: Key) => {
     const b = below[k];
@@ -278,10 +301,15 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
   };
   // A profile's values for other kinds of download, which act once it makes one of those.
   const keeps = (k: Key) => here === "profile" && idle(k)?.code === "not_for_kind";
-  // Nothing here is a list, so it does nothing.
-  const aboutLists = (k: Key) =>
-    input.oneItem === true &&
-    ((ofLists.has(k) && !ofParts.has(k)) || (besideList.has(k) && below[k] === undefined));
+  // Nothing here is a list, so it does nothing. A plan the core refused holds nothing to tell by.
+  const planned = Object.keys(below).length > 0;
+  const aboutLists = (k: Key) => {
+    if (input.oneItem !== true) return false;
+    const tells = besideList[k];
+    return tells === undefined
+      ? ofLists.has(k) && !ofParts.has(k)
+      : planned && below[tells] === undefined;
+  };
   const canShow = (d: ChoiceRow) =>
     // A choice of a feature this core doesn't ship has no row: the core says it isn't offered.
     below[d.key]?.reason?.code !== "not_built" &&
@@ -296,7 +324,7 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
     if (asked?.[k]) return true;
     if (unasked?.has(k)) return false;
     if (input.led !== undefined && rowOf(input.led) === k) return true;
-    if (keeps(k)) return input.showKept === true && (setHere(k) || someones(k));
+    if (keeps(k)) return false;
     if (setHere(k) || waits(k)) return true;
     if (idle(k) !== undefined || aboutLists(k) || (input.oneItem && ofParts.has(k)))
       return someones(k) && shownFor(d, valueOf);
@@ -367,8 +395,23 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
       invalid: below[d.key]?.invalid,
       foundAs: undefined,
       guessed: undefined,
+      pin: pinOf(d.key),
     };
   };
+
+  // The word or two after a row's name: for a value set here, and for one that comes from `b`.
+  const hereTag =
+    here === "defaults"
+      ? x.t("choices.source.defaults")
+      : here === "profile"
+        ? x.t("choices.tag.profile")
+        : x.t((input.downloads ?? 1) === 1 ? "choices.tag.download" : "choices.tag.downloads");
+  const tagOf = (tone: Kind, b: Below | undefined) =>
+    tone === "automatic" || b === undefined
+      ? undefined
+      : tone === "profile"
+        ? x.t("choices.legend.profile")
+        : sourceWord(x, b);
 
   const layerLine = (d: ChoiceRow): Line => {
     const k = d.key;
@@ -397,16 +440,8 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
     const tag = follows
       ? x.t("choices.source.defaults")
       : isSet || bySwitch
-        ? here === "defaults"
-          ? x.t("choices.source.defaults")
-          : here === "profile"
-            ? x.t("choices.tag.profile")
-            : x.t((input.downloads ?? 1) === 1 ? "choices.tag.download" : "choices.tag.downloads")
-        : tone === "automatic" || b === undefined
-          ? undefined
-          : tone === "profile"
-            ? x.t("choices.legend.profile")
-            : sourceWord(x, b);
+        ? hereTag
+        : tagOf(tone, b);
 
     const makes = input.makeDefault?.(k);
     // The value Make this your default writes, named where it is short and says something
@@ -529,28 +564,14 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
     };
   };
 
-  // An answer gives a value and writes no layer, so it has no Automatic, no Ask and nothing to save.
+  // An answer gives a value and writes no layer, so it has no Automatic, no Ask and nothing to
+  // save. It reads as any row does: whose value the suggestion is, or this download's once the
+  // person picks another.
   const askedLine = (d: ChoiceRow, a: Asked): Line => {
     const k = d.key;
     const b = beneath(k);
-    const why = b?.reason;
-    const fromBelow = b !== undefined && !b.mixed && same(b.value, a.suggested);
-    const from = a.changed
-      ? x.t("choices.asked.changed", { value: wordsOf(k, a.suggested) })
-      : !fromBelow
-        ? a.suggested === undefined
-          ? x.t("choices.asked.suggestedAutomatic")
-          : x.t("choices.asked.suggestedValue", { value: wordsOf(k, a.suggested) })
-        : b.source === "automatic"
-          ? why
-            ? x.t("choices.asked.suggestedWhy", { why: x.code("reason", why) })
-            : x.t("choices.asked.suggestedAutomatic")
-          : x.t(
-              b.source === "built_in"
-                ? "choices.asked.suggestedBuiltInto"
-                : "choices.asked.suggestedFrom",
-              { name: b.name },
-            );
+    const theirs = b !== undefined && !b.mixed && same(b.value, a.suggested) ? b : undefined;
+    const tone = kindOf(a.changed, here, theirs);
     return {
       ...common(d),
       value: a.value,
@@ -558,9 +579,13 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
       picked: a.value,
       open: false,
       inherited: a.suggested,
-      tone: "asked",
-      tag: x.t("choices.tag.asked"),
-      from,
+      tone: a.own && !a.changed ? "asked" : tone,
+      tag: a.changed ? hereTag : tagOf(tone, theirs),
+      from: a.changed
+        ? x.t("choices.asked.changed", { value: wordsOf(k, a.suggested) })
+        : theirs === undefined
+          ? ""
+          : sourceText(x, k, false, theirs),
       says: false,
       asides: [x.t("choices.asked.hint")],
       acts: a.changed
@@ -583,18 +608,22 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
   const line = (d: ChoiceRow): Line =>
     asked?.[d.key] ? askedLine(d, asked[d.key]!) : layerLine(d);
 
-  const lead = (input.lead ?? everydayChoices(kind)).flatMap((k) => {
+  const asks = [...rows.values()].filter((d) => asked?.[d.key]?.own && shows(d)).map(line);
+  const onTop = new Set(asks.map((l) => l.key));
+  const lead = (input.lead ?? pinned).flatMap((k) => {
     const d = rows.get(k);
-    return d !== undefined && (input.lead ? canShow(d) : shows(d)) ? [line(d)] : [];
+    return d !== undefined && !onTop.has(k) && (input.lead ? canShow(d) : shows(d))
+      ? [line(d)]
+      : [];
   });
-  const leads = new Set(lead.map((l) => l.key));
+  const askers = new Set(asks.map((l) => below[l.key]?.askedBy));
+  const asker = askers.size === 1 ? [...askers][0] : undefined;
+  const leads = new Set([...onTop, ...lead.map((l) => l.key)]);
   const sections = choiceGroups.flatMap((g) => {
     const lines = g.rows.filter((d) => !leads.has(d.key) && shows(d)).map(line);
     if (!lines.length) return [];
-    const asks = lines.filter((l) => l.asked);
-    const set = lines.filter(
+    const telling = lines.filter(
       (l) =>
-        !l.asked &&
         // The Subtitles row above says what its switches come to.
         !(switches.has(l.key) && leads.has(subtitles)) &&
         (l.tone !== "automatic" || l.unapplied !== undefined),
@@ -604,8 +633,7 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
         id: g.id,
         name: x.t(`choices.group.${g.id}`),
         lines,
-        telling: [...asks, ...set],
-        opens: asks.length > 0 && !lead.every((l) => l.asked),
+        telling,
       },
     ];
   });
@@ -633,9 +661,18 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
           }),
         );
   return {
+    asks,
+    asker:
+      asker === "defaults" || asker === "type_defaults"
+        ? "defaults"
+        : asker === "profile"
+          ? "profile"
+          : "other",
     lead,
     sections,
-    kept: [...rows.keys()].filter((k) => keeps(k) && own(k) !== undefined).map(label),
+    kept: [...rows.values()]
+      .filter((d) => keeps(d.key) && own(d.key) !== undefined && canShow(d) && !shows(d))
+      .map(line),
     found: hits && {
       guessed: hits[0]?.guessed !== undefined,
       lines: hits.map(({ row: { d, section }, value, guessed }) => ({

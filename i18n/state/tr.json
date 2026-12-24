@@ -16374,16 +16374,6 @@
       "review": "ok",
       "meaning": "a85dd99dbd3e5863"
     },
-    "choices.unknown": {
-      "hash": "4501fee300e52279",
-      "meaning": "9dd963d123894cdb",
-      "terms": {
-        "choice": "Seçenek"
-      },
-      "review": "ok",
-      "back": "Arroxy could not determine what values your unset choices would produce, so they are displayed as Automatic for now.",
-      "polished": true
-    },
     "choices.askAgain": {
       "hash": "4974986a242351d1",
       "review": "ok",
@@ -16592,14 +16582,6 @@
       "review": "ok",
       "meaning": "21bba696066d9740"
     },
-    "choices.legend.asked": {
-      "hash": "33bddff2548a615c",
-      "terms": {
-        "answer": "Yanıt"
-      },
-      "review": "ok",
-      "meaning": "a8b56954728c0a8c"
-    },
     "choices.makeDefault": {
       "hash": "1c137d03fffb272d",
       "review": "ok",
@@ -16697,41 +16679,6 @@
       },
       "review": "ok",
       "meaning": "179158b9cd0183e7"
-    },
-    "choices.asked.suggestedWhy": {
-      "hash": "8b7db131092e5bbc",
-      "review": "ok",
-      "meaning": "5379478dc672d976"
-    },
-    "choices.asked.suggestedBuiltInto": {
-      "hash": "77dac617a65fbf2f",
-      "meaning": "f468bf643b8f925b",
-      "review": "ok",
-      "back": "Asked · recommended value: built into the {name} profile",
-      "refused": "read as a different meaning: It describes a question still to be asked where the source labels the option as already asked. (read back as: Will be asked · suggested: built into the {name} profile.) / It says the app will ask about the option in the future, while the English says it has already asked. (read back as: Will be asked · suggested: built into the {name} profile)"
-    },
-    "choices.asked.suggestedFrom": {
-      "hash": "0bc20ec79133d43f",
-      "review": "ok",
-      "meaning": "cc5f3254b3600992"
-    },
-    "choices.asked.suggestedAutomatic": {
-      "hash": "6717792670cb120e",
-      "review": "ok",
-      "meaning": "4f04c3cc6694d2d3"
-    },
-    "choices.asked.suggestedValue": {
-      "hash": "52198594872eebaa",
-      "review": "ok",
-      "meaning": "538d9364a0d2b416"
-    },
-    "choices.asked.changed": {
-      "hash": "da50e3164785c6ea",
-      "meaning": "a7ec20a71bc7e19d",
-      "review": "ok",
-      "back": "Asked · a choice different from the suggestion: {value}",
-      "refused": "read as a different meaning: It says the question will be asked even though this label describes a choice the person already made when asked. (read back as: Will be asked · instead of the suggestion: {value}.) / It says the app will ask in the future, while the English describes an option it already asked about and the user answered. (read back as: Will be asked · instead of the suggestion: {value})",
-      "polished": true
     },
     "choices.buttons.quality.codec.short.any": {
       "hash": "7c2dccc87bef418e",
@@ -26548,12 +26495,6 @@
       },
       "review": "ok",
       "back": "Tick what to download from the channel. “Automatic” takes videos and skips Shorts, live streams and playlists."
-    },
-    "choices.tag.asked": {
-      "hash": "0df0873e915f5382",
-      "meaning": "3223a4a56e5f6326",
-      "review": "ok",
-      "back": "Asked about"
     },
     "choices.tag.profile": {
       "hash": "c5424ace26a875b0",

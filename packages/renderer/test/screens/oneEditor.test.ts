@@ -1,13 +1,14 @@
 // A queued download's question answered in the one choices editor, on a real
-// core: each choice it asks is an amber row of the download's choices,
-// filled with the core's suggestion, whose picks wait for Download, while the
-// rows it doesn't ask change the download at once.
+// core: each choice it asks is a row filled with the core's suggestion, whose
+// picks wait for Download, while the rows it doesn't ask change the download
+// at once.  What a profile asks stands on top in amber; a question that asks
+// everything marks nothing.
 // Shows: choices, details, profiles, settings.
 import type { Browser, Locator } from "playwright";
 import { Effect } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
-import { journey, openDetails, routeCore } from "./journey.ts";
+import { journey, openDetails, pasteLinks, routeCore, setBuiltInChoices } from "./journey.ts";
 import { act, openAll, pick, rowOf, sectionOf } from "./rows.ts";
 import { expect, expectFocus, launch } from "./window.ts";
 
@@ -49,13 +50,14 @@ const editorOf = (details: Locator) =>
 /** Picks a value in a row's menu; the suggested value's option is also tagged Suggested. */
 const choose = (editor: Locator, label: string, value: string) => pick(rowOf(editor, label), value);
 
-test("a download's question shows the everyday choices, then a closed section for each group of the others, its heading naming what is asked inside, with none about playlists for one video; each choice it asks is an amber row, shown once, and one line asks to pick a quality", async () => {
+test("a download's question that asks everything shows the pinned choices, then a closed section for each group of the others, none about playlists for one video, each choice shown once and nothing marked as asked, and one line asks to pick a quality", async () => {
   const { page, a11y } = await journey(browser, "item-question");
   const details = await openDetails(page);
   const editor = editorOf(details);
   await expect(rowOf(editor, "What to download")).toBeVisible();
   await expect(editor.locator("[data-choice]")).toHaveCount(4);
   await expect(editor.getByRole("heading", { level: 3 })).toHaveText([
+    "Pinned",
     "Basics",
     "Subtitles",
     "Where files go",
@@ -66,12 +68,9 @@ test("a download's question shows the everyday choices, then a closed section fo
     "SponsorBlock",
     "Library",
   ]);
-  await expect(sectionOf(editor, "Where files go")).toHaveAccessibleDescription(
-    /Asked.*List folder, File name pattern/,
-  );
   await openAll(editor);
   // One video: nothing about lists, and "A video that's in a list" only where its link has one.
-  for (const label of ["How many", "Title contains", "A video that's in a list"])
+  for (const label of ["How many", "Title contains", "A video that's in a list", "List folder"])
     await expect(rowOf(editor, label)).toHaveCount(0);
   await expect(rowOf(editor, "Already downloaded")).toBeVisible();
   const labels = await details
@@ -82,8 +81,7 @@ test("a download's question shows the everyday choices, then a closed section fo
   await expect(details.getByRole("button", { name: "Choices", exact: true })).toHaveCount(0);
   await expect(details.getByRole("group", { name: /^Choose: / })).toHaveCount(0);
   await expect(rowOf(editor, "Library type")).toBeVisible();
-  // Every row the question asks is marked; a choice it doesn't ask, such as the library type, isn't.
-  const asked = details.locator("[data-asked]");
+  // It asks all but a few, such as the library type, and no row says so: the person came to choose.
   for (const label of [
     "What to download",
     "Highest quality",
@@ -93,8 +91,7 @@ test("a download's question shows the everyday choices, then a closed section fo
   ])
     await expect(rowOf(editor, label)).toHaveAttribute("data-asked");
   await expect(rowOf(editor, "Library type")).not.toHaveAttribute("data-asked");
-  await expect(asked.first()).toContainText("Asked · suggested:");
-  await expect(editor.getByText("Asked: your answer", { exact: true })).toBeVisible();
+  await expect(editor.getByText(/\basks?\b|\basked\b/i)).toHaveCount(0);
   // The video codec is the formats picker's own, so it is no row of its own.
   await expect(rowOf(editor, "Video codec")).toHaveCount(0);
   // What to do, never how many choices it holds: every one is filled already.
@@ -124,17 +121,14 @@ test("the editor's search finds a choice in a closed section by another word for
   await expect(sectionOf(editor, "Basics")).toHaveAttribute("aria-expanded", "false");
 });
 
-test("an asked row reads the core's suggestion and says where it comes from", async () => {
+test("an asked row reads the core's suggestion and says whose value it is, as any row does", async () => {
   const { page } = await journey(browser, "item-question");
   const editor = editorOf(await openDetails(page));
   await expect(editor.getByRole("combobox", { name: "What to download" })).toHaveText(/^Video/);
-  await expect(rowOf(editor, "What to download")).toContainText(
-    "Asked · suggested: built into 1080p video",
-  );
-  await expect(editor.getByRole("combobox", { name: "Highest quality" })).toHaveText(/^1080p/);
-  await expect(rowOf(editor, "Highest quality")).toContainText(
-    "Asked · suggested: built into 1080p video",
-  );
+  await expect(rowOf(editor, "What to download")).toContainText("Built in");
+  const height = editor.getByRole("combobox", { name: "Highest quality" });
+  await expect(height).toHaveText(/^1080p/);
+  await expect(height).toHaveAccessibleDescription(/built into 1080p video/i);
   // An answer gives a value: no Automatic or Ask to pick.
   await editor.getByRole("combobox", { name: "Highest quality" }).click();
   await expect(page.getByRole("option", { name: /Automatic|Ask/ })).toHaveCount(0);
@@ -147,15 +141,15 @@ test("720p and Audio only picked in asked rows wait for Download, the height dim
   const details = await openDetails(page);
   const editor = editorOf(details);
   await choose(editor, "Highest quality", "720p");
-  await expect(rowOf(editor, "Highest quality")).toContainText(
-    "Asked · changed from the suggestion: 1080p",
-  );
+  await expect(rowOf(editor, "Highest quality")).toContainText("This download");
   await choose(editor, "What to download", "Audio only");
   await expect(rowOf(editor, "What to download")).toContainText(
-    "Asked · changed from the suggestion: Video",
+    "Changed from the suggestion: Video",
   );
   // Nothing reached the core yet.
   expect((await task(scenario.data)).spec.choices["quality.height"]).toBeUndefined();
+  // An answer that stops some choices from acting still marks none as asked.
+  await expect(editor.getByRole("region", { name: /ask/i })).toHaveCount(0);
   // No everyday choice of an audio download: its row is in its section.
   await openAll(editor);
   const height = rowOf(editor, "Highest quality");
@@ -212,7 +206,7 @@ test("an asked row put back to its suggestion counts as no change and sends noth
   ).toBeVisible();
   await act(rowOf(editor, "Highest quality"), "Back to the suggestion");
   await expect(editor.getByRole("combobox", { name: "Highest quality" })).toHaveText(/^1080p/);
-  await expect(rowOf(editor, "Highest quality")).toContainText("Asked · suggested:");
+  await expect(rowOf(editor, "Highest quality")).toContainText("Built in");
   await expect(details.getByText(/only for this download/)).toHaveCount(0);
   await details.getByRole("button", { name: "Download", exact: true }).click();
   await expect(details).toBeHidden();
@@ -270,9 +264,7 @@ test("a changed asked row brings one banner over the choices, naming the change 
     await expect(banner.getByRole("button", { name })).toBeVisible();
   await banner.getByRole("button", { name: "Back to 1080p video" }).click();
   await expect(editor.getByRole("combobox", { name: "Highest quality" })).toHaveText(/^1080p/);
-  await expect(rowOf(editor, "Highest quality")).toContainText(
-    "Asked · suggested: built into 1080p video",
-  );
+  await expect(rowOf(editor, "Highest quality")).toContainText("Built in");
   await expect(banner).toHaveCount(0);
 });
 
@@ -318,6 +310,42 @@ test("a row the question doesn't ask changes the download at once, before Downlo
     .poll(async () => (await task(scenario.data)).spec.choices["libraryType"])
     .toBe("music");
   expect((await task(scenario.data)).state.question).toBeDefined();
+});
+
+test("what a profile asks stands on top under Your profile asks, over the search, and nowhere else, in the question a pasted link's Download waits on, whose other rows say nothing of being asked; a pick there is sent with its Download", async () => {
+  const { page, scenario, a11y } = await journey(browser, "fresh");
+  await setBuiltInChoices(scenario.data, "1080p", { "quality.hdr": "ask", folder: "ask" });
+  await pasteLinks(page, "http://fixture.test/item/video");
+  await page.getByRole("button", { name: "Download", exact: true, disabled: false }).click();
+  await expect(page.getByText("Waiting for your choices")).toBeVisible();
+  const details = await openDetails(page);
+  const asks = details.getByRole("region", { name: "Your profile asks" });
+  const names = (rows: Locator) =>
+    rows
+      .locator("[data-choice]")
+      .evaluateAll((els) => els.map((e) => e.getAttribute("data-found")));
+  await expect(rowOf(asks, "HDR")).toBeVisible();
+  expect(await names(asks)).toEqual(["Folder", "HDR"]);
+  // Folder is pinned too, and stands once, on top.
+  expect(await names(details.getByRole("region", { name: "Pinned" }))).toEqual([
+    "What to download",
+    "Highest quality",
+    "Subtitles",
+  ]);
+  const top = async (l: Locator) => (await l.boundingBox())!.y;
+  expect(await top(asks)).toBeLessThan(
+    await top(details.getByRole("searchbox", { name: "Search choices" })),
+  );
+  await a11y("what a profile asks, over the choices");
+  await choose(asks, "HDR", "Prefer HDR");
+  await expect(rowOf(asks, "HDR")).toContainText("This download");
+  await expect(rowOf(details, "Highest quality")).toContainText("Built in");
+  await details.getByRole("button", { name: "Download", exact: true }).click();
+  await expect(details).toBeHidden();
+  expect((await task(scenario.data)).spec.choices).toMatchObject({
+    "quality.hdr": "prefer",
+    "quality.height": "accepted",
+  });
 });
 
 test("a question with no quality grid, as a list's, says in one line to check its choices, then Download", async () => {
