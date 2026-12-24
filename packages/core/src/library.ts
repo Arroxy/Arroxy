@@ -1578,6 +1578,16 @@ const makeLists = (
 
     entry: (id: string): Effect.Effect<EntryRow | undefined, unknown> =>
       Effect.map(byId(id), (e) => (e === undefined ? undefined : rowOf(e))),
+    // `entry` of each of `ids` the library has, in one read.
+    entriesById: (ids: ReadonlyArray<string>): Effect.Effect<ReadonlyArray<EntryRow>, unknown> =>
+      ids.length === 0
+        ? Effect.succeed([])
+        : Effect.map(
+            sql<EntryDb>`SELECT ${entryCols} FROM library_entries e
+              LEFT JOIN library_items i ON i.site = e.leads_site AND i.id = e.leads_id
+              WHERE e.id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
+            (rows) => rows.map(rowOf),
+          ),
 
     // Whether every entry `ids` names has a date among its numbers; one
     // the library doesn't have has none.
@@ -1744,6 +1754,55 @@ export const makeLibrary = (
         ]),
       ),
       itemChanged(item),
+    );
+  // The service's `knownOf`.
+  const knownOf = (items: ReadonlyArray<ItemKey>) =>
+    Effect.map(
+      items.length === 0
+        ? Effect.succeed([])
+        : sql<{
+            site: string;
+            id: string;
+            link: string;
+            catalog: string;
+            list: number;
+            total: number | null;
+            title: string | null;
+            kind: string | null;
+            duration: number | null;
+          }>`
+          SELECT i.site, i.id, i.link, i.catalog, l.site IS NOT NULL AS list, l.total, l.title, l.kind,
+            (SELECT e.duration FROM library_entries e
+              WHERE e.leads_site = i.site AND e.leads_id = i.id AND e.duration IS NOT NULL
+                AND e.live IS NOT 'live'
+              ORDER BY e.first_listed DESC, e.recorded DESC LIMIT 1) AS duration
+          FROM (SELECT DISTINCT value ->> '$[0]' AS site, value ->> '$[1]' AS id
+              FROM json_each(${JSON.stringify(items.map((x) => [x.site, x.id]))})) w
+            CROSS JOIN library_items i ON i.site = w.site AND i.id = w.id
+            LEFT JOIN library_lists l ON l.site = i.site AND l.id = i.id`,
+      (rows) =>
+        rows.map((row) => {
+          const catalog = catalogOf(row.catalog);
+          return {
+            item: { site: row.site, id: row.id } as ItemKey,
+            known: {
+              link: row.link,
+              catalog:
+                row.title === null || catalog.title !== undefined
+                  ? catalog
+                  : { ...catalog, title: row.title },
+              ...(row.list === 1
+                ? {
+                    list: {
+                      ...(row.total === null ? {} : { total: row.total }),
+                      ...(row.kind === null ? {} : { kind: row.kind as ListKind }),
+                    },
+                  }
+                : {}),
+              ...(row.list === 1 || row.duration === null ? {} : { duration: row.duration }),
+            },
+          };
+        }),
     );
   // A placed file's modification time and identity on its volume, as
   // library_files records them; fails when nothing is there.
@@ -8081,43 +8140,9 @@ export const makeLibrary = (
     // how long it runs as the entry leading to it first listed most recently
     // gave it, unless that entry was live.  Undefined for one it never
     // recorded.
-    known: (item: ItemKey) =>
-      Effect.gen(function* () {
-        const row = (yield* sql<{
-          link: string;
-          catalog: string;
-          list: number;
-          total: number | null;
-          title: string | null;
-          kind: string | null;
-          duration: number | null;
-        }>`
-          SELECT i.link, i.catalog, l.site IS NOT NULL AS list, l.total, l.title, l.kind,
-            (SELECT e.duration FROM library_entries e
-              WHERE e.leads_site = i.site AND e.leads_id = i.id AND e.duration IS NOT NULL
-                AND e.live IS NOT 'live'
-              ORDER BY e.first_listed DESC, e.recorded DESC LIMIT 1) AS duration
-          FROM library_items i LEFT JOIN library_lists l ON l.site = i.site AND l.id = i.id
-          WHERE i.site = ${item.site} AND i.id = ${item.id}`)[0];
-        if (row === undefined) return undefined;
-        const catalog = catalogOf(row.catalog);
-        return {
-          link: row.link,
-          catalog:
-            row.title === null || catalog.title !== undefined
-              ? catalog
-              : { ...catalog, title: row.title },
-          ...(row.list === 1
-            ? {
-                list: {
-                  ...(row.total === null ? {} : { total: row.total }),
-                  ...(row.kind === null ? {} : { kind: row.kind as ListKind }),
-                },
-              }
-            : {}),
-          ...(row.list === 1 || row.duration === null ? {} : { duration: row.duration }),
-        };
-      }),
+    known: (item: ItemKey) => Effect.map(knownOf([item]), ([k]) => k?.known),
+    // `known` of each of `items` it recorded, in one read.
+    knownOf,
 
     // An item the library knows, for its record: its own link, catalog
     // fields, whether it is gone at its site and whether it is a list, and

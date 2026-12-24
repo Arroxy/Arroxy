@@ -444,15 +444,21 @@ export const openDatabase = (
           failure: { code: "migration_failed", params: { schema, backup } },
         };
     }
-    const readers = yield* Effect.forEach(Array.from({ length: READERS }), () =>
-      SqliteClient.make({ filename: file, readonly: true, busyTimeout: 0 }).pipe(
-        Effect.provide(Reactivity.layer),
-      ),
+    const reading = SqliteClient.make({ filename: file, readonly: true, busyTimeout: 0 }).pipe(
+      Effect.provide(Reactivity.layer),
     );
+    const readers = yield* Effect.forEach(Array.from({ length: READERS }), () => reading);
     return {
       _tag: "open",
       sql,
-      snapshot: snapshotOn(sql, readers, wait, yield* Scope.Scope, options.beforeFix),
+      snapshot: snapshotOn(
+        sql,
+        readers,
+        yield* reading,
+        wait,
+        yield* Scope.Scope,
+        options.beforeFix,
+      ),
       heldSince: wait.heldSince,
     };
   });
@@ -477,6 +483,8 @@ export const mark: Effect.Effect<number> = Effect.sync(() => ++order);
 interface Read {
   readonly start: number;
   fixed: number;
+  // What `sameData` answers.
+  data: object | undefined;
   readonly after: Array<Effect.Effect<void>>;
 }
 const Reading = Context.Reference<Read | undefined>("arroxy/db/Reading", {
@@ -503,11 +511,26 @@ export type Snapshot = <A, E, R>(
 const snapshotOn = (
   writer: SqlClient.SqlClient,
   readers: ReadonlyArray<SqliteClient.SqliteClient>,
+  watcher: SqliteClient.SqliteClient,
   wait: Wait,
   whileOpen: Scope.Scope,
   beforeFix: Effect.Effect<void> = Effect.void,
 ): Snapshot => {
   const idle = [...readers];
+  // What the views fixed since the last commit hold.  SQLite gives a
+  // connection another `data_version` once another one committed, so
+  // `watcher`, which reads nothing else and is asked right after a view is
+  // fixed, answers one number for every reader's views of the same data.
+  // Refused, it isn't asked again, since a commit may land meanwhile.
+  let last: { readonly version: number; readonly data: object } | undefined;
+  const dataNow = watcher.unsafe<{ data_version: number }>("PRAGMA data_version").pipe(
+    Effect.map(([v]): object | undefined => {
+      const version = v!.data_version;
+      if (last?.version !== version) last = { version, data: {} };
+      return last.data;
+    }),
+    Effect.orElseSucceed(() => undefined),
+  );
   const free = Semaphore.makeUnsafe(readers.length);
   return <A, E, R>(read: Effect.Effect<A, E, R>) =>
     Effect.flatMap(Effect.serviceOption(writer.transactionService), (inside) => {
@@ -522,7 +545,7 @@ const snapshotOn = (
             return yield* Effect.acquireUseRelease(
               Effect.sync(() => {
                 const start = ++order;
-                const r: Read = { start, fixed: start, after };
+                const r: Read = { start, fixed: start, data: undefined, after };
                 reads.add(r);
                 return r;
               }),
@@ -532,12 +555,16 @@ const snapshotOn = (
                   // refused while WAL recovery runs.
                   Effect.andThen(
                     beforeFix,
-                    // The number follows the statement with no thread yield
-                    // between, so no other read is fixed and numbered in
-                    // between: the later fixed is the larger.
+                    // The number and the data's name follow the statement with
+                    // no thread yield between, so no other read is fixed and
+                    // no write committed in between: the later fixed has the
+                    // larger number, and the name is this view's own.
                     Effect.andThen(
                       wait.retrying(reader`SELECT 1 FROM sqlite_master LIMIT 1`),
-                      Effect.sync(() => void (r.fixed = ++order)),
+                      Effect.andThen(
+                        Effect.sync(() => void (r.fixed = ++order)),
+                        Effect.map(dataNow, (data) => void (r.data = data)),
+                      ),
                     ).pipe(Effect.provideService(References.PreventSchedulerYield, true)),
                   ),
                   read.pipe(
@@ -597,6 +624,14 @@ export const viewOf: Effect.Effect<number | undefined> = Effect.map(Reading, (r)
  * worked out from a read asks this.  Outside one, undefined.
  */
 export const startOf: Effect.Effect<number | undefined> = Effect.map(Reading, (r) => r?.start);
+
+/**
+ * Inside a snapshot, what stands for the data its view holds: two snapshots
+ * that answer the same object read the same rows, so what one worked out from
+ * the database alone, the other may use.  Outside one, undefined, and rarely
+ * inside one, when it couldn't be told.
+ */
+export const sameData: Effect.Effect<object | undefined> = Effect.map(Reading, (r) => r?.data);
 
 /**
  * Inside a snapshot, the oldest start of every snapshot still being read, its

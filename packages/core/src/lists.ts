@@ -4985,6 +4985,31 @@ export const makeLists = (deps: ListsDeps) => {
     // The task's kept decision, if a list added it.
     decisionOf: (task: string) =>
       Effect.map(decisionOfTask(task), (d) => (d === undefined ? undefined : decisionOfDb(d))),
+    // The entry that gave each of `tasks`, by task, in one read; none for one
+    // added directly, nor for a list entry's.
+    entriesOfTasks: (tasks: ReadonlyArray<string>) =>
+      Effect.gen(function* () {
+        const rows =
+          tasks.length === 0
+            ? []
+            : yield* sql<{ task: string; entry: string; is_list: number }>`
+                SELECT task, entry, is_list FROM tasks_decisions
+                WHERE task IN (SELECT value FROM json_each(${JSON.stringify(tasks)}))
+                ORDER BY at DESC`;
+        // The first decision is the task's own, as `decisionOf` reads it.
+        const own = [...new Map(rows.map((d) => [d.task, d])).values()].filter(
+          (d) => d.is_list === 0,
+        );
+        const entries = new Map(
+          (yield* library.entriesById(own.map((d) => d.entry))).map((e) => [e.id, e]),
+        );
+        return new Map(
+          own.flatMap((d) => {
+            const e = entries.get(d.entry);
+            return e === undefined ? [] : [[d.task, e] as const];
+          }),
+        );
+      }),
     originOf,
     under,
     fromList,
@@ -5008,6 +5033,19 @@ export const makeLists = (deps: ListsDeps) => {
               WHERE json_extract(w.data, '$.heard') = 1`,
             (rows): ReadonlySet<string> => new Set(rows.map((r) => r.task)),
           ),
+    // `ownList` of each of `walks` that has one, by task, in one read.
+    ownLists: (walks: ReadonlyArray<{ readonly task: string; readonly epoch: number }>) =>
+      Effect.map(
+        walks.length === 0
+          ? Effect.succeed([])
+          : sql<{ task: string; site: string; id: string }>`
+              SELECT w.task, w.list_site AS site, w.list_id AS id
+              FROM json_each(${JSON.stringify(walks.map((x) => [x.task, x.epoch]))}) j
+                CROSS JOIN tasks_walked w ON w.task = j.value ->> '$[0]'
+                  AND w.epoch = j.value ->> '$[1]' AND w.row = 'list' AND w.entry = ''`,
+        (rows): ReadonlyMap<string, ItemKey> =>
+          new Map(rows.map((r) => [r.task, keyOf(r.site, r.id)])),
+      ),
     // The task's own list, as its listing named it.
     ownList: (task: string, epoch: number) =>
       Effect.map(listRowOf(task, epoch, ""), (l) =>
@@ -5037,6 +5075,17 @@ export const makeLists = (deps: ListsDeps) => {
 
     // The list task whose walk added the task, if any.
     parentOf: (task: string) => Effect.map(decisionOfTask(task), (d) => d?.walk_task),
+    // `parentOf` of each of `tasks` a list added, in one read.
+    parentsOf: (tasks: ReadonlyArray<string>) =>
+      Effect.map(
+        tasks.length === 0
+          ? Effect.succeed([])
+          : sql<{ task: string; walk: string }>`SELECT j.value AS task,
+              (SELECT d.walk_task FROM tasks_decisions d WHERE d.task = j.value
+                ORDER BY d.at LIMIT 1) AS walk
+            FROM json_each(${JSON.stringify(tasks)}) j WHERE walk IS NOT NULL`,
+        (rows): ReadonlyMap<string, string> => new Map(rows.map((r) => [r.task, r.walk])),
+      ),
 
     // Whether the task is the one for its list's own parts, which probes
     // its link as an item and never walks it.

@@ -8139,6 +8139,33 @@ it.effect(
 );
 
 it.effect(
+  "a list's video never looked up is found and sorted by the title its listing gave, as its row shows it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add(linkOf("PL"));
+      const c = yield* h.probeOf(id);
+      const head = header("PL");
+      const titles = ["Windmill", "Harbour"];
+      yield* walk(c, "PL", head, [items(1, 2).map((r, i) => ({ ...r, title: titles[i]! }))], true);
+      yield* c.end(listed("PL", head));
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      const of = yield* h.sql<{ id: string }>`SELECT task AS id FROM tasks_decisions
+        WHERE walk_task = ${id} ORDER BY position`;
+      for (const t of of) yield* cancelled(h, t.id);
+      const shown = (w: TaskWhere, sort: TaskSort) =>
+        Effect.gen(function* () {
+          const p = yield* h.tasks().page({ origin: [id], ...w }, sort, undefined, 10);
+          return yield* Effect.forEach(p!.rows, ({ t }) =>
+            Effect.map(h.record(t.id), (r) => r["summary"]?.["title"]),
+          );
+        });
+      expect(yield* shown({ text: "harb" }, "added")).toEqual(["Harbour"]);
+      expect(yield* shown({}, "name")).toEqual(["Harbour", "Windmill"]);
+    }),
+);
+
+it.effect(
   "the finished part counted by a filter's values says how many rows each leaves, a list as one however many of its downloads have the value",
   () =>
     Effect.gen(function* () {
