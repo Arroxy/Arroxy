@@ -87,7 +87,9 @@
 //     Refuses (3), before anything is run, a branch none of whose commits
 //     beyond `next` carries a `Reviewed: <the review>` trailer, unless it
 //     changes only docs and tests (`docsOrTest`): a fresh reviewer read the
-//     whole change, and the trailer names where.  `--unreviewed "<why>"`
+//     whole change, and the trailer names where.  While a branch holds a
+//     landed parent's commits, it needs it at its own last change of code or
+//     later (`lacksReview`).  `--unreviewed "<why>"`
 //     lands it anyway and writes `unreviewed <branch> at <commit>: <why>` to
 //     the queue's log, which `--status` lists for the last day and the flow's
 //     digest counts; `--front` is no exception.
@@ -954,23 +956,41 @@ const parentAhead = (
   };
 };
 
-/**
- * Whether every commit `c` has beyond `next` has a copy on `next`: the queue
- * replays a branch keeping each commit's author, committer, both dates and
- * message, so a copy is told by those (an amend changes its committer date), however `next` changed its context first (which
- * `git cherry`'s patch ids miss).
- */
+/** A commit, and what tells other makings of it. */
+interface Made {
+  readonly sha: string;
+  /** Its author, author date and message, which a rebase keeps too. */
+  readonly work: string;
+  /**
+   * `work` and its committer and date, which the queue's replay keeps
+   * besides, however `next` changed the commit's context first (which `git
+   * cherry`'s patch ids miss).
+   */
+  readonly copy: string;
+}
+
+/** The commits `revs` names, newest first. */
+export const commitsOf = (cwd: string, ...revs: ReadonlyArray<string>): ReadonlyArray<Made> => {
+  const parts = git(
+    ["log", "-z", "--format=%H%x00%an%x00%ae%x00%at%x00%cn%x00%ce%x00%ct%x00%B", ...revs],
+    cwd,
+  ).split("\0");
+  const out: Array<Made> = [];
+  for (let i = 0; i + 8 <= parts.length; i += 8) {
+    const [sha = "", an, ae, at, cn, ce, ct, message = ""] = parts.slice(i, i + 8);
+    const work = [an, ae, at, message.trim()].join("\0");
+    out.push({ sha: sha.trim(), work, copy: [work, cn, ce, ct].join("\0") });
+  }
+  return out;
+};
+
+/** Whether every commit `c` has beyond `next` has a copy on `next`. */
 const copiedOnNext = (main: string, c: string, next: string): boolean => {
-  const said = (range: string) =>
-    git(["log", "--format=%an%x00%ae%x00%at%x00%cn%x00%ce%x00%ct%x00%B%x01", range], main)
-      .split("\x01")
-      .map((x) => x.trim())
-      .filter((x) => x !== "");
   try {
     const base = git(["merge-base", c, next], main).trim();
-    const mine = said(`${base}..${c}`);
-    const theirs = new Set(said(`${base}..${next}`));
-    return mine.length > 0 && mine.every((x) => theirs.has(x));
+    const theirs = new Set(commitsOf(main, `${base}..${next}`).map((x) => x.copy));
+    const mine = commitsOf(main, `${base}..${c}`);
+    return mine.length > 0 && mine.every((x) => theirs.has(x.copy));
   } catch {
     return false;
   }
@@ -1409,34 +1429,84 @@ export const docsOrTest = (path: string): boolean =>
   /\.(?:test|spec|fake)\.[cm]?[jt]sx?$/.test(path) ||
   /(?:^|\/)(?:test|tests|fixtures|__snapshots__)\//.test(path);
 
+/** Whether `path` tells users of a change that is made elsewhere: a translation or a release note. */
+const tellsOfIt = (path: string): boolean =>
+  /(?:^|\/)(?:locales|i18n\/state)\/(?!en\.)[\w-]+\.json$/.test(path) ||
+  path.startsWith("release-notes/");
+
+/** The files that differ between the two commits, a moved one under both its names. */
+const changed = (cwd: string, from: string, to: string): ReadonlyArray<string> =>
+  diffNames([from, to], cwd).flatMap((n) => [n.path, ...(n.from === undefined ? [] : [n.from])]);
+
 /**
- * The review gate: undefined when `branch` carries a `Reviewed:` trailer in a
- * commit of `base..local` or changes only docs and tests; the reason it was
- * asked to land unreviewed anyway, one line; else the refusal's code.
+ * Whether a branch, the commits `base..tip`, lacks the review its change
+ * needs: it changes more than docs and tests, and no commit of it has a
+ * `Reviewed:` trailer (`reviews`).
+ *
+ * Built on another branch, it may hold that one's commits, whose review isn't
+ * its own.  They come before what it added, so then its last commit that
+ * changes code, or a later one, must have the trailer.  Passed over are those
+ * whose change `next` holds, and those of translations or release notes
+ * alone, which often follow the reviewed commit they tell of.  It holds some
+ * when `next` has one of its commits too, copied or rebased; when `foreign`
+ * has one's `work`, those of branches it doesn't come from; and when `mixed`
+ * says so.  Not told: a branch no one names here, a reviewed commit copied
+ * from elsewhere onto its end, and a branch that adds only such words.
+ */
+export const lacksReview = (
+  cwd: string,
+  { base, tip, next }: { readonly base: string; readonly tip: string; readonly next: string },
+  {
+    foreign = new Set(),
+    mixed = false,
+    reviews = reviewTrailers,
+  }: {
+    readonly foreign?: ReadonlySet<string>;
+    readonly mixed?: boolean;
+    readonly reviews?: LandDeps["reviews"];
+  } = {},
+): boolean => {
+  const landed = new Set(commitsOf(cwd, `${base}..${next}`).map((c) => c.work));
+  const mine = commitsOf(cwd, `${base}..${tip}`);
+  if (!mixed && !mine.some((c) => landed.has(c.work) || foreign.has(c.work)))
+    return reviews(cwd, base, tip).length === 0 && !changed(cwd, base, tip).every(docsOrTest);
+  // By their content, as the replay drops them: an amend keeps a commit's
+  // author, date and message, whatever code it adds.
+  const dropped = new Set(
+    git(["cherry", next, tip, base], cwd)
+      .split("\n")
+      .flatMap((l) => (l.startsWith("- ") ? [l.slice(2).trim()] : [])),
+  );
+  const last = mine.find(
+    (c) =>
+      !dropped.has(c.sha) &&
+      !changed(cwd, `${c.sha}^`, c.sha).every((p) => docsOrTest(p) || tellsOfIt(p)),
+  );
+  return last !== undefined && reviews(cwd, `${last.sha}^`, tip).length === 0;
+};
+
+/**
+ * The review gate: undefined when `branch`, `base..local`, needs no review it
+ * lacks (`lacksReview`); the reason it was asked to land unreviewed anyway,
+ * one line; else the refusal's code.
  */
 const reviewGap = (
   branch: string,
   base: string,
   local: string,
-  main: string,
+  next: string,
   folder: string,
   why: string | undefined,
   d: LandDeps,
 ): string | number | undefined => {
-  const needed = (): boolean => {
-    if (d.reviews(folder, base, local).length > 0) return false;
-    return !diffNames([base, local], main)
-      .flatMap((n) => (n.from === undefined ? [n.path] : [n.from, n.path]))
-      .every(docsOrTest);
-  };
-  if (!needed()) {
+  if (!lacksReview(folder, { base, tip: local, next }, { reviews: d.reviews })) {
     if (why !== undefined)
       d.out(`--unreviewed isn't needed: ${branch} is reviewed, or changes only docs and tests`);
     return undefined;
   }
   if (why === undefined) {
     d.err(
-      `refused: no commit of ${branch} has a "Reviewed: <the review>" trailer, and it changes more than docs and tests: have a fresh reviewer read the whole change, put its line in the last paragraph of a commit message, as a trailer, push and land again; or, to land it without, pnpm land ${branch} --unreviewed "<why>", which the queue's log and flow's digest count`,
+      `refused: no commit of ${branch} has a "Reviewed: <the review>" trailer, and it changes more than docs and tests (while it holds a landed branch's commits, only a trailer at its own last change of code or later counts; a rebase on forgejo/next drops them): have a fresh reviewer read the whole change, put its line in the last paragraph of a commit message, as a trailer, push and land again; or, to land it without, pnpm land ${branch} --unreviewed "<why>", which the queue's log and flow's digest count`,
     );
     return REFUSED;
   }
@@ -1656,7 +1726,7 @@ export const land = async (
     );
   const unreviewed = waits
     ? undefined
-    : reviewGap(branch, from, local, main, holder.path, opts.unreviewed, d);
+    : reviewGap(branch, from, local, next, holder.path, opts.unreviewed, d);
   if (typeof unreviewed === "number") return unreviewed;
   // Behind a waiting parent, from the parent's commit (step 1 of the header).
   const guard = d.testsRemoved(holder.path, branch, from === base ? undefined : from);

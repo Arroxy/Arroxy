@@ -371,6 +371,8 @@ const main = async (): Promise<number> => {
     haveCommits(
       process.cwd(),
       record.entries.flatMap((e) => (ids.includes(e.id) ? [e.on ?? e.base, e.vetted] : [])),
+      // Every other branch's, to tell whose commits one holds.
+      record.entries.flatMap((e) => [e.vetted, ...(e.newer === undefined ? [] : [e.newer.vetted])]),
     );
     const stop = new AbortController();
     for (const s of ["SIGINT", "SIGTERM", "SIGHUP"] as const)
