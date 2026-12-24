@@ -2,7 +2,10 @@
 // checklist under DESIGN.md's list rules where the ticks are the answer:
 // every video starts ticked but the ones you have, and so does the rest of
 // the list not listed yet, which one last row stands for, pinned to the
-// list's foot with List more and List all. A click, Space or Enter turns a
+// list's foot with List more and List all. A row shows, at every width, its
+// picture with its length, its title, and under it why it is left out, else
+// its date and, where the list mixes makers, who made it (Mixes and
+// playlists of several channels do). A click, Space or Enter turns a
 // row; Shift-click turns every row from the last click to it as the clicked
 // one turns, and Shift with an arrow carries the state of the row focus
 // leaves onto the rows it passes. Find looks only in what is listed and says
@@ -215,6 +218,8 @@ const scrollHostOf = (el: HTMLElement) => {
 type Order = "list" | "newest" | "oldest";
 /** An entry's date: the listing's, which the prompt's `dated` reads, else its item's. */
 const dateOf = (e: Entry) => e.numbers.date?.day ?? e.catalog?.date;
+/** Who made an entry, as a row names it: the artist, else the uploader. */
+const byOf = (e: Entry) => e.catalog?.artist ?? e.catalog?.uploader;
 /** The entries by date, a day's by its count, those without one last; as listed otherwise. */
 const orderOf = (entries: ReadonlyArray<Entry>, order: Order): ReadonlyArray<Entry> => {
   if (order === "list") return entries;
@@ -380,6 +385,13 @@ export function EntryList({
     },
   });
   const shown = table.getRowModel().rows;
+  // A list whose entries come from more than one maker names each row's,
+  // as a Mix or a playlist of several channels does; one maker's list
+  // doesn't repeat it on every row.
+  const channels = useMemo(
+    () => new Set(entries.flatMap((e) => byOf(e) ?? [])).size > 1,
+    [entries],
+  );
   // The rows in order, the rest's last: a row the filters leave out stands for no entry.
   const rows = useMemo(
     () => [
@@ -936,6 +948,7 @@ export function EntryList({
                       ticked={isTicked(ticks, r.original, restOf)}
                       byYou={untickedByYou(ticks, r.original, restOf)}
                       positions={p.positions === true}
+                      channels={channels}
                       profile={
                         some
                           ? {
@@ -1058,6 +1071,7 @@ function EntryRow({
   ticked,
   byYou,
   positions,
+  channels,
   profile,
   height,
   top,
@@ -1069,6 +1083,8 @@ function EntryRow({
   /** The person unticked it, and nothing else says why it isn't ticked. */
   byYou: boolean;
   positions: boolean;
+  /** Its list mixes makers, so the row names its own. */
+  channels: boolean;
   /** With a different profile for some: the row's, what it may take, and a pick. */
   profile:
     | {
@@ -1086,6 +1102,10 @@ function EntryRow({
   const x = useText();
   const title = e.title ?? x.t("question.lookingUp");
   const date = dateOf(e);
+  // Under the title where no reason is: who made it where its list mixes
+  // makers, and when it came out, at every width.
+  const by = channels ? byOf(e) : undefined;
+  const facts = [by, date ? x.age(date) : undefined].filter(Boolean).join(" · ");
   // A cut title, or a cut reason, shows whole in a hint on hover and while
   // the row has keyboard focus.
   const titleRef = useRef<HTMLElement>(null);
@@ -1171,6 +1191,10 @@ function EntryRow({
             >
               {why}
             </span>
+          ) : facts ? (
+            <span className="block truncate text-xs text-muted-foreground">
+              <bdi>{facts}</bdi>
+            </span>
           ) : null}
         </span>
         {e.had && !why ? (
@@ -1182,7 +1206,7 @@ function EntryRow({
           </Hinted>
         ) : null}
         {profile ? (
-          // In place of the date, on a row that is ticked, given a profile, or
+          // On a row that is ticked, given a profile, or
           // turned away by the download's, which another may keep; a
           // pick in it turns no row.
           <span
@@ -1228,10 +1252,6 @@ function EntryRow({
                 </SelectContent>
               </Select>
             ) : null}
-          </span>
-        ) : date && !e.out ? (
-          <span className="w-[calc(6rem*var(--words))] shrink-0 text-end text-xs text-muted-foreground @max-[34rem]/rows:hidden">
-            {x.age(date)}
           </span>
         ) : null}
       </div>
