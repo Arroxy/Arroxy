@@ -15629,10 +15629,13 @@ export const makeTasks = (
         const k = yield* rememberedList(t);
         if (k?.list !== undefined) return summaryOf(k.link, k.catalog, k.list, k.key.site);
       }
+      const sized = fileSize(o);
       if (o !== undefined)
         return {
           ...summaryOf(o.link, o.catalog, o.list, t.item_site ?? "", inputUrl(t)),
-          ...(o.file === undefined ? {} : { sort: o.file.sort }),
+          ...(o.file === undefined
+            ? {}
+            : { sort: o.file.sort, ...(sized === undefined ? {} : { size: sized }) }),
           ...(o.file?.restarts === true ? { restarts: true as const } : {}),
           ...lengthOf(o.list !== undefined, o.duration, o.live),
         };

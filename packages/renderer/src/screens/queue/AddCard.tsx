@@ -392,6 +392,9 @@ export function AddCard({
                 className={cn(
                   "block h-[1lh] min-w-0 truncate @2xl/paste:empty:hidden",
                   (quiet || lacks) && "@max-2xl/paste:hidden",
+                  // With no note, how much is kept takes its line too.
+                  goesOn &&
+                    "@max-2xl/paste:h-[calc(2.5rem*var(--words))] @max-2xl/paste:whitespace-normal",
                 )}
               >
                 {facts}
@@ -400,6 +403,7 @@ export function AddCard({
                 className={cn(
                   "flex h-[calc(1.5rem*var(--words))] min-w-0 items-center gap-1.5 whitespace-nowrap @2xl/paste:shrink-0",
                   facts ? "@2xl/paste:max-w-3/4" : "@2xl/paste:max-w-full",
+                  goesOn && "@max-2xl/paste:hidden",
                   quiet &&
                     "@max-2xl/paste:h-[calc(2.5rem*var(--words))] @max-2xl/paste:items-start @max-2xl/paste:pt-1",
                   lacks &&

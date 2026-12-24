@@ -128,6 +128,8 @@ export function LinkStoppedCard({
   const from = webPage(page);
   const another = refused?.why === "another_file";
   const typed = link.trim() !== "";
+  // Text that is no link is said here, at once: nothing is sent.
+  const [noLink, setNoLink] = useState(false);
   const { takes } = stopped;
   return (
     <div ref={card} className="flex flex-col gap-3 text-sm">
@@ -151,7 +153,9 @@ export function LinkStoppedCard({
           className="flex flex-col gap-1.5"
           onSubmit={(e) => {
             e.preventDefault();
-            if (typed && !busy) void give(takes);
+            const isLink = typedLink(link.trim()) !== undefined;
+            setNoLink(typed && !isLink);
+            if (typed && isLink && !busy) void give(takes);
           }}
         >
           <Label htmlFor={id} className="text-xs font-normal text-muted-foreground">
@@ -167,8 +171,12 @@ export function LinkStoppedCard({
               spellCheck={false}
               placeholder="https://…"
               value={link}
-              onChange={(e) => setLink(e.target.value)}
-              aria-describedby={refused ? `${id}-refused` : undefined}
+              onChange={(e) => {
+                setNoLink(false);
+                setLink(e.target.value);
+              }}
+              aria-invalid={noLink || undefined}
+              aria-describedby={noLink ? `${id}-none` : refused ? `${id}-refused` : undefined}
             />
             <Button
               type="submit"
@@ -179,6 +187,11 @@ export function LinkStoppedCard({
               {x.t("details.link.continue")}
             </Button>
           </div>
+          {noLink ? (
+            <p id={`${id}-none`} role="alert" className="text-xs text-destructive">
+              {x.code("skip", { code: "ignored_input", message: "" })}
+            </p>
+          ) : null}
         </form>
       ) : null}
       {refused ? (

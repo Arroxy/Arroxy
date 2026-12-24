@@ -6914,6 +6914,7 @@ it.effect(
       yield* h.probe({ ...f.offer("os.iso", 10), link: url }, "fake", "two");
       const found = yield* h.until(id, (r) => r["state"]["wait"]?.["_tag"] === "looked_up");
       expect(found["continues"]).toBe(f.id);
+      expect(found["summary"]).toMatchObject({ sort: "disk_image", size: 10 });
       expect(yield* addAction(h, key, "download_again")).toBeDefined();
       const { _tag, ...edit } = (yield* addAction(h, key, "accept"))!["call"] as Rec;
       yield* h.call("edit", edit);

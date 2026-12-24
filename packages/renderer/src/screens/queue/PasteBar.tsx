@@ -813,10 +813,13 @@ function Panel({
           ? first
           : undefined;
   const found = t !== undefined && !looksUp(t);
+  // A link straight to a file, which is neither an item of a site nor a list, and reads no profile
+  // made for those.
+  const isFile = found && t.summary?.sort !== undefined;
   const kind: Kind =
     !mine && links.length === 0 && cardLink === undefined
       ? "none"
-      : ip?.names === "unsaid"
+      : ip?.names === "unsaid" && !isFile
         ? "unsaid"
         : offered("download_item")
           ? "both"
@@ -1010,7 +1013,7 @@ function Panel({
       }
     />
   );
-  const hint = downloadHint(x.t, p);
+  const hint = isFile ? x.t("add.bar.download") : downloadHint(x.t, p);
   const tile = (
     o: {
       title: string;
@@ -1179,7 +1182,7 @@ function Panel({
   }
   // A link straight to a file: where it lands, and that a profile made for
   // something else isn't used, which no tile or card says.
-  if (does === null && found && t?.summary?.sort !== undefined) {
+  if (does === null && isFile) {
     const at = t.resolved.folder?.value;
     const folder = typeof at === "string" ? folderName(x.t, at) : "";
     const profile = profileNameOf(x.t, s.profiles, t.readsProfile);

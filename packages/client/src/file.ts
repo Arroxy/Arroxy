@@ -7,11 +7,14 @@ import { codeKey, type Translate } from "./text.ts";
 
 /** The parts of a task's record these words read, as any client holds it. */
 export interface FileTask {
-  readonly summary?: { readonly sort?: string | undefined; readonly link: string } | undefined;
-  readonly resolved?: { readonly [choice: string]: unknown };
-  readonly offer?:
-    | { readonly parts: ReadonlyArray<{ readonly size?: number | undefined }> }
+  readonly summary?:
+    | {
+        readonly sort?: string | undefined;
+        readonly size?: number | undefined;
+        readonly link: string;
+      }
     | undefined;
+  readonly resolved?: { readonly [choice: string]: unknown };
 }
 
 /** A link's host as a person reads it; none for a text that is no link. */
@@ -34,9 +37,9 @@ export const fileFacts = (
   x: Parameters<typeof bytesText>[0],
   task: FileTask,
 ): ReadonlyArray<string> | undefined => {
-  const { summary, offer } = task;
+  const { summary } = task;
   if (summary?.sort === undefined) return undefined;
-  const size = offer?.parts[0]?.size;
+  const { size } = summary;
   const host = hostOf(summary.link);
   return [
     sortText(x.t, summary.sort),

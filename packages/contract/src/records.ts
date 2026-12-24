@@ -523,6 +523,9 @@ const OlderLayer = struct({
 // `sort`: what sort of file it is, where the link leads straight to one, a
 // document or any other; `title` is then the file's own name, its ending
 // included.  Absent for media and for a post's attached files.
+// `size`: that file's, in bytes, as its site gave it at the look-up; absent
+// where the site gave none, which a client leaves out rather than shows as 0
+// or unknown.
 // `restarts`: the file's site can't start in the middle, or gives nothing to
 // tell by whether it is still the same file, so a pause or a lost connection
 // begins its download again; absent where it can or isn't known.
@@ -532,6 +535,7 @@ export const TaskSummary = annotate(
     title: opt(SiteText),
     by: opt(SiteText),
     sort: opt(FileSort),
+    size: opt(Bytes),
     restarts: opt(Yes),
     duration: opt(Offset),
     list: opt(

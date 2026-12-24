@@ -92,6 +92,10 @@ import { holdAsks, type questionOf, statusOf, waitOf } from "@/view/task";
 import { ToneIcon, useStatusText } from "@/components/task-bits";
 import { Label } from "@/components/ui/label";
 
+// What a file's question leaves out: all but its folder, its name being asked above.
+const allButPlace: ReadonlySet<Key> = new Set(
+  choiceGroups.flatMap((g) => g.rows.map((r) => r.key)).filter((k) => k !== "folder"),
+);
 // The choices the formats picker holds, so the pane's choices list leaves them out.
 const pickerKeys: ReadonlySet<Key> = new Set<Key>(["quality.codec", "convert.missing"]);
 
@@ -206,6 +210,8 @@ export function QuestionView({
   // A quiet look-up waits on no person: it is no question in Needs you, so it isn't dressed as one.
   const own = s.tasks.find((t) => t.ref.id === keep);
   const quiet = own?.quietLookUp === true;
+  // A link straight to a file is saved as it is: only where to and under what name is chosen.
+  const isFile = own?.summary?.sort !== undefined;
   const statusText = useStatusText();
   const pasteSide = usePastePane();
   // A link of a paste of several, chosen in the paste's pane: its picks are saved as they are
@@ -1108,7 +1114,8 @@ export function QuestionView({
         </p>
       ) : null}
       {q.prompts.map((p, i) =>
-        !layout.open.includes(i) ? null : (
+        // A file's name is the field above, never a pattern too.
+        !layout.open.includes(i) || (isFile && i === nameAt) ? null : (
           <div key={i} className="contents">
             {p._tag === "unknown" ? (
               <p key={i} className="text-sm">
@@ -1267,7 +1274,7 @@ export function QuestionView({
           id={keep}
           asked={askedAt.length ? asked : undefined}
           unasked={unasked}
-          skip={formatsAt >= 0 ? pickerKeys : undefined}
+          skip={isFile ? allButPlace : formatsAt >= 0 ? pickerKeys : undefined}
           // A row the picks set acts through them, so no line says it doesn't. A failed plan says
           // nothing of the answer on screen: no row says it doesn't act, and none falls back to
           // the task layer's own plan, which isn't this answer's either.
