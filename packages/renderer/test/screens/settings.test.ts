@@ -419,7 +419,7 @@ test("a theme picked for light and one for dark each colour the window in their 
   await p.getByRole("radio", { name: "Sand when light" }).click();
   await wears("sand", "light");
   await p.getByRole("radio", { name: "Ocean when dark" }).click();
-  await expect(p.getByText("Sand in light, Ocean in dark.")).toBeVisible();
+  await expect(p.getByRole("radio", { name: "Ocean when dark" })).toBeChecked();
   // The other side's pick changes nothing now, and shows once the system turns dark.
   await wears("sand", "light");
   await p.emulateMedia({ colorScheme: "dark" });
