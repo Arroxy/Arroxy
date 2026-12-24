@@ -24682,6 +24682,21 @@
       "review": "ok",
       "back": "Arroxy was unable to find out the actual values of the options that aren't set, so the values shown may be old."
     },
+    "queue.startNowHint": {
+      "hash": "67f5fc7b27c3d569",
+      "meaning": "378c59ed96bcc5eb",
+      "terms": {
+        "in line": "بانتظار دوره"
+      },
+      "review": "ok",
+      "back": "Before the other downloads in the queue"
+    },
+    "queue.tryNowHint": {
+      "hash": "1f9f004389701b49",
+      "meaning": "88af01d36b029136",
+      "review": "ok",
+      "back": "Without waiting for the next automatic attempt"
+    },
     "coming.telegram.heading": {
       "hash": "ec755b95754d713f",
       "meaning": "e952038f2ada8f04",

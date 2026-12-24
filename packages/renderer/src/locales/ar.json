@@ -376,6 +376,8 @@
     "listRowOf": "{count, plural, zero {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}}} one {{entryWord, select, videos {فيديو واحد} tracks {مقطوعة واحدة} posts {منشور واحد} items {عنصر واحد} other {عنصر واحد}}} two {{entryWord, select, videos {فيديوهان} tracks {مقطوعتان} posts {منشوران} items {عنصران} other {عنصران}}} few {# {entryWord, select, videos {فيديوهات} tracks {مقطوعات} posts {منشورات} items {عناصر} other {عناصر}}} many {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشورًا} items {عنصرًا} other {عنصرًا}}} other {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}}}} · {status}",
     "moreFor": "المزيد لـ {title}",
     "pauseThisOne": "إيقاف هذا التنزيل مؤقتًا",
+    "startNowHint": "قبل التنزيلات الأخرى في قائمة الانتظار",
+    "tryNowHint": "دون انتظار المحاولة التلقائية التالية",
     "keepsPaused": "تبقى متوقفة مؤقتًا عند الاستئناف",
     "resumeReaches": "{label} ({count, plural, zero {لا توجد تنزيلات} one {تنزيل واحد} two {تنزيلان} few {# تنزيلات} many {# تنزيلًا} other {# تنزيل}})",
     "moreForList": "المزيد لهذه القائمة",

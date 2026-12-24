@@ -376,6 +376,8 @@
     "listRowOf": "{count, plural, other {# {entryWord, select, videos {本の動画} tracks {トラック} posts {件の投稿} items {件のアイテム} other {件のアイテム}}}}・{status}",
     "moreFor": "{title} のその他の操作",
     "pauseThisOne": "これだけ一時停止",
+    "startNowHint": "ほかの順番待ちのダウンロードより先に開始",
+    "tryNowHint": "次の自動再試行を待たずに実行",
     "keepsPaused": "再開しても一時停止したままになります",
     "resumeReaches": "{label}（{count, plural, other {# 件のダウンロード}}）",
     "moreForList": "このリストのその他の操作",

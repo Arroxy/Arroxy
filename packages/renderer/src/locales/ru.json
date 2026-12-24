@@ -376,6 +376,8 @@
     "listRowOf": "{count, plural, one {# {entryWord, select, videos {видео} tracks {трек} posts {публикация} items {элемент} other {элемент}}} few {# {entryWord, select, videos {видео} tracks {трека} posts {публикации} items {элемента} other {элемента}}} many {# {entryWord, select, videos {видео} tracks {треков} posts {публикаций} items {элементов} other {элементов}}} other {# {entryWord, select, videos {видео} tracks {трека} posts {публикации} items {элемента} other {элемента}}}} · {status}",
     "moreFor": "Действия: {title}",
     "pauseThisOne": "Приостановить только эту",
+    "startNowHint": "Раньше остальных в очереди",
+    "tryNowHint": "Не дожидаясь следующей автоматической попытки",
     "keepsPaused": "Остаются приостановленными при возобновлении",
     "resumeReaches": "{label} ({count, plural, one {# загрузка} few {# загрузки} many {# загрузок} other {# загрузки}})",
     "moreForList": "Действия со списком",

@@ -376,6 +376,8 @@
     "listRowOf": "{count, plural, one {# {entryWord, select, videos {відео} tracks {трек} posts {допис} items {елемент} other {елемент}}} few {# {entryWord, select, videos {відео} tracks {треки} posts {дописи} items {елементи} other {елементи}}} many {# {entryWord, select, videos {відео} tracks {треків} posts {дописів} items {елементів} other {елементів}}} other {# {entryWord, select, videos {відео} tracks {трека} posts {допису} items {елемента} other {елемента}}}} · {status}",
     "moreFor": "Дії із завантаженням «{title}»",
     "pauseThisOne": "Призупинити це завантаження",
+    "startNowHint": "Раніше за інші в черзі",
+    "tryNowHint": "Не чекаючи наступної автоматичної спроби",
     "keepsPaused": "Залишаються призупиненими після відновлення",
     "resumeReaches": "{label} ({count, plural, one {# завантаження} few {# завантаження} many {# завантажень} other {# завантаження}})",
     "moreForList": "Дії зі списком",

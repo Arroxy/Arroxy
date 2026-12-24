@@ -376,6 +376,8 @@
     "listRowOf": "{count, plural, one {# {entryWord, select, videos {vidéo} tracks {piste} posts {publication} items {élément} other {élément}}} many {# {entryWord, select, videos {de vidéos} tracks {de pistes} posts {de publications} items {d’éléments} other {d’éléments}}} other {# {entryWord, select, videos {vidéos} tracks {pistes} posts {publications} items {éléments} other {éléments}}}} · {status}",
     "moreFor": "Plus d'actions pour {title}",
     "pauseThisOne": "Mettre en pause celui-ci",
+    "startNowHint": "Avant les autres en file d'attente",
+    "tryNowHint": "Sans attendre la prochaine tentative automatique",
     "keepsPaused": "Restent en pause quand vous reprenez",
     "resumeReaches": "{label} ({count, plural, one {# téléchargement} many {# de téléchargements} other {# téléchargements}})",
     "moreForList": "Plus d'actions pour cette liste",

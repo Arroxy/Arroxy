@@ -27179,6 +27179,21 @@
       "review": "ok",
       "back": "Arroxy could not confirm which values the unset options will actually take, so what is shown may not be the latest."
     },
+    "queue.startNowHint": {
+      "hash": "67f5fc7b27c3d569",
+      "meaning": "378c59ed96bcc5eb",
+      "terms": {
+        "in line": "順番待ち"
+      },
+      "review": "ok",
+      "back": "Start before the other downloads waiting their turn"
+    },
+    "queue.tryNowHint": {
+      "hash": "1f9f004389701b49",
+      "meaning": "88af01d36b029136",
+      "review": "ok",
+      "back": "Run without waiting for the next automatic retry"
+    },
     "coming.telegram.heading": {
       "hash": "ec755b95754d713f",
       "meaning": "e952038f2ada8f04",

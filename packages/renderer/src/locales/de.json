@@ -376,6 +376,8 @@
     "listRowOf": "{count, plural, one {# {entryWord, select, videos {Video} tracks {Titel} posts {Beitrag} items {Element} other {Element}}} other {# {entryWord, select, videos {Videos} tracks {Titel} posts {Beiträge} items {Elemente} other {Elemente}}}} · {status}",
     "moreFor": "Weitere Aktionen für {title}",
     "pauseThisOne": "Nur diesen pausieren",
+    "startNowHint": "Vor den anderen wartenden Downloads",
+    "tryNowHint": "Ohne auf den nächsten automatischen Versuch zu warten",
     "keepsPaused": "Bleiben beim Fortsetzen pausiert",
     "resumeReaches": "{label} ({count, plural, one {# Download} other {# Downloads}})",
     "moreForList": "Weitere Aktionen für diese Liste",

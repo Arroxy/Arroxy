@@ -376,6 +376,8 @@
     "listRowOf": "{count, plural, one {# {entryWord, select, videos {video} tracks {nummer} posts {post} items {item} other {item}}} other {# {entryWord, select, videos {video's} tracks {nummers} posts {posts} items {items} other {items}}}} · {status}",
     "moreFor": "Meer opties voor {title}",
     "pauseThisOne": "Alleen deze pauzeren",
+    "startNowHint": "Vóór de andere downloads in de rij",
+    "tryNowHint": "Zonder te wachten op de volgende automatische poging",
     "keepsPaused": "Blijven gepauzeerd als je hervat",
     "resumeReaches": "{label} ({count, plural, one {# download} other {# downloads}})",
     "moreForList": "Meer opties voor deze lijst",

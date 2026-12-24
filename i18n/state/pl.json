@@ -29469,6 +29469,21 @@
       "review": "ok",
       "back": "Arroxy cannot determine what values the unset options will take, so what they show may be out of date."
     },
+    "queue.startNowHint": {
+      "hash": "67f5fc7b27c3d569",
+      "meaning": "378c59ed96bcc5eb",
+      "terms": {
+        "in line": "w kolejce"
+      },
+      "review": "ok",
+      "back": "Before the rest in the queue"
+    },
+    "queue.tryNowHint": {
+      "hash": "1f9f004389701b49",
+      "meaning": "88af01d36b029136",
+      "review": "ok",
+      "back": "Without waiting for the next automatic attempt"
+    },
     "coming.telegram.heading": {
       "hash": "ec755b95754d713f",
       "meaning": "e952038f2ada8f04",

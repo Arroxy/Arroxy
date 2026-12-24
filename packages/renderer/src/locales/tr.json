@@ -376,6 +376,8 @@
     "listRowOf": "{count, plural, one {# {entryWord, select, videos {video} tracks {şarkı} posts {gönderi} items {öğe} other {öğe}}} other {# {entryWord, select, videos {video} tracks {şarkı} posts {gönderi} items {öğe} other {öğe}}}} · {status}",
     "moreFor": "{title} için diğer işlemler",
     "pauseThisOne": "Yalnızca bunu duraklat",
+    "startNowHint": "Sıradaki diğer indirmelerden önce",
+    "tryNowHint": "Sonraki otomatik denemeyi beklemeden",
     "keepsPaused": "Devam ettirdiğinizde duraklatılmış durumda kalır",
     "resumeReaches": "{label} ({count, plural, one {# indirme} other {# indirme}})",
     "moreForList": "Bu liste için diğer işlemler",

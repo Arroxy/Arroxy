@@ -376,6 +376,8 @@
     "listRowOf": "{count, plural, other {# {entryWord, select, videos {部影片} tracks {首曲目} posts {篇貼文} items {個項目} other {個項目}}}} · {status}",
     "moreFor": "{title} 的更多動作",
     "pauseThisOne": "僅暫停這個",
+    "startNowHint": "比其他排隊中的下載先開始",
+    "tryNowHint": "不等下次自動重試，立即嘗試",
     "keepsPaused": "繼續後仍會保持暫停",
     "resumeReaches": "{label}（{count, plural, other {# 個下載}}）",
     "moreForList": "此清單的更多動作",
