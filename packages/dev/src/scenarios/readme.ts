@@ -86,9 +86,6 @@ export const readmeShots: Scenario = {
             seen.add(r["ref"]["id"]);
             if (seen.size > readme.runningList.done) return;
             const id = String(r["input"]["url"]).split("/").at(-1)!;
-            // A request not yet made would still meet its stall: `behave`
-            // drops that, `unstall` lets go of one already met.
-            yield* ctx.pull("behave", id);
             yield* ctx.pull("unstall", id);
           }),
         ),

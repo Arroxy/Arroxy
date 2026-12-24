@@ -1427,7 +1427,8 @@ export interface Site {
   readonly misbehave: (path: string, how: Misbehavior) => void;
   // Resolves once a stall or a drop on the path has sent its bytes.
   readonly reached: (path: string) => Promise<void>;
-  // Lets the request stalled on the path, if it is still open, send the rest.
+  // Ends a stall on the path: the request stalled there, if it is still open,
+  // sends the rest, and one that hasn't come yet meets no stall.
   readonly unstall: (path: string) => void;
   // Ends what `misbehave` set on the path that is still to come or lasting:
   // its next requests get the file as it is.  A stall already met stays
@@ -1582,12 +1583,14 @@ const collect = async (r: Readable) => {
 };
 
 // A stall or a drop waiting for the request it meets.  `reached` is told
-// once its bytes are sent; a stall's `release`, when the test lets it go.
+// once its bytes are sent; a stall's `release`, when the test lets it go,
+// which may come before those bytes are out (`released`).
 interface Shot {
   readonly _tag: "stall" | "drop";
   readonly at: number;
   readonly reached: () => void;
   release?: () => void;
+  released?: boolean;
 }
 
 // What the site serves besides its items: the folders static files come
@@ -1731,10 +1734,13 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
         res.write(head, () => {
           shot.reached();
           if (shot._tag === "drop") res.destroy();
-          else
-            shot.release = () => {
+          else {
+            const rest = () => {
               if (!res.destroyed) body.read(shot.at, to).pipe(res);
             };
+            if (shot.released === true) rest();
+            else shot.release = rest;
+          }
         }),
       () => res.destroy(),
     );
@@ -2359,7 +2365,10 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
       shots.delete(p);
     },
     unstall: (p) => {
-      stalls.get(p)?.release?.();
+      if (shots.get(p)?._tag === "stall") shots.delete(p);
+      const met = stalls.get(p);
+      if (met !== undefined) met.released = true;
+      met?.release?.();
       stalls.delete(p);
     },
     editList: (id, edit) => {

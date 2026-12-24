@@ -57,9 +57,6 @@ const listWith = (running: number, about: string): Scenario => ({
           return yield* Effect.fail(
             new Error(`the playlist listed no ${id}; seen: ${downloads.map(urlOf).join(", ")}`),
           );
-        // A request not yet made would still meet its stall: `behave` drops
-        // that, `unstall` lets go of one already met.
-        yield* ctx.pull("behave", id);
         yield* ctx.pull("unstall", id);
         yield* ctx.call("wait", { ref });
       }

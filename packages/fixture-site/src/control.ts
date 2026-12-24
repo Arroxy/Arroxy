@@ -197,7 +197,7 @@ export const levers: Readonly<Record<string, Lever>> = {
   },
   unstall: {
     usage: "<item or path>",
-    doc: "lets the file's stalled request send the rest",
+    doc: "lets the file's stalled request send the rest; one still to come isn't stalled",
     pull: (site, args) => site.unstall(fileOf(taking(args, 1, 1)[0])),
   },
   drop: {
