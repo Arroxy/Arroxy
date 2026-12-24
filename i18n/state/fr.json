@@ -27517,6 +27517,15 @@
       "review": "ok",
       "back": "{size, number} px"
     },
+    "add.clipboardEmpty": {
+      "hash": "cb587dbaa69acdd5",
+      "meaning": "d6778fd5f7593435",
+      "terms": {
+        "link": "lien"
+      },
+      "review": "ok",
+      "back": "The clipboard does not contain any text yet. Copy a link, then press Paste again."
+    },
     "settings.hotkeyUnreadable": {
       "hash": "bb282af9edb3b717",
       "meaning": "0673b8e02f6e2dad",

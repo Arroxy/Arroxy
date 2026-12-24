@@ -505,6 +505,7 @@
     "paste": "لصق",
     "pasteHint": "استعلام عن الروابط المنسوخة",
     "pasteKeys": "يتعذّر على Arroxy قراءة الحافظة هنا. اضغط {keys} للصق.",
+    "clipboardEmpty": "لا يوجد نص في الحافظة بعد. انسخ رابطًا، ثم اضغط على «لصق» مرة أخرى.",
     "scope": "{of, select, list {هذه التنزيلات} other {{count, plural, zero {هذه التنزيلات (#)} one {هذا التنزيل} two {هذان التنزيلان} few {هذه التنزيلات (#)} many {هذه التنزيلات (#)} other {هذه التنزيلات (#)}}}}",
     "lookingUpKind": "جارٍ الاستعلام عن {kind, select, playlist {قائمة التشغيل} album {الألبوم} mix {المزيج} uploads {القناة} liked {الفيديوهات المعجَب بها} watch_later {قائمة الفيديوهات للمشاهدة لاحقًا} channel {القناة} tab {القناة} search {نتائج البحث} show {البرنامج} feed {الخلاصة} gallery {المعرض} post {المنشور} link {الرابط} other {قائمة التشغيل}}…",
     "closeChoices": "إغلاق الخيارات",

@@ -505,6 +505,7 @@
     "paste": "Plakken",
     "pasteHint": "De gekopieerde links opzoeken",
     "pasteKeys": "Arroxy kan het klembord hier niet lezen. Druk op {keys} om te plakken.",
+    "clipboardEmpty": "Er staat nog geen tekst op het klembord. Kopieer een link en druk daarna opnieuw op Plakken.",
     "scope": "{of, select, list {Deze downloads} other {{count, plural, one {Deze download} other {Deze # downloads}}}}",
     "lookingUpKind": "{kind, select, playlist {De afspeellijst} album {Het album} mix {De Mix} uploads {Het kanaal} liked {De gelikete video's} watch_later {De lijst met video's om later te bekijken} channel {Het kanaal} tab {Het kanaal} search {De zoekresultaten} show {De show} feed {De feed} gallery {De galerij} post {De post} link {De link} other {De afspeellijst}} opzoeken…",
     "closeChoices": "Keuzes sluiten",

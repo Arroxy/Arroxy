@@ -24409,6 +24409,15 @@
       "review": "ok",
       "back": "{size} pixels"
     },
+    "add.clipboardEmpty": {
+      "hash": "cb587dbaa69acdd5",
+      "meaning": "d6778fd5f7593435",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "There is no text in the clipboard yet. Copy a link, then press \"Paste\" once more."
+    },
     "settings.hotkeyUnreadable": {
       "hash": "bb282af9edb3b717",
       "meaning": "0673b8e02f6e2dad",

@@ -505,6 +505,7 @@
     "paste": "Colar",
     "pasteHint": "Consultar os links que você copiou",
     "pasteKeys": "O Arroxy não consegue ler a área de transferência aqui. Pressione {keys} para colar.",
+    "clipboardEmpty": "Ainda não há texto na área de transferência. Copie um link e clique novamente em Colar.",
     "scope": "{of, select, list {Estes downloads} other {{count, plural, =1 {Este download} one {Estes # downloads} many {Estes # de downloads} other {Estes # downloads}}}}",
     "lookingUpKind": "Consultando {kind, select, playlist {a playlist} album {o álbum} mix {o Mix} uploads {o canal} liked {os vídeos curtidos} watch_later {a lista de vídeos para assistir mais tarde} channel {o canal} tab {o canal} search {os resultados da pesquisa} show {o programa} feed {o feed} gallery {a galeria} post {a publicação} link {o link} other {a playlist}}…",
     "closeChoices": "Fechar as opções",

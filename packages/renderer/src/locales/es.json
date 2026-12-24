@@ -505,6 +505,7 @@
     "paste": "Pegar",
     "pasteHint": "Consulta los enlaces que copiaste",
     "pasteKeys": "Arroxy no puede leer el portapapeles aquí. Presiona {keys} para pegar.",
+    "clipboardEmpty": "Todavía no hay texto en el portapapeles. Copia un enlace y vuelve a hacer clic en Pegar.",
     "scope": "{of, select, list {Estas descargas} other {{count, plural, one {Esta descarga} many {Estas # de descargas} other {Estas # descargas}}}}",
     "lookingUpKind": "Consultando {kind, select, playlist {la lista de reproducción} album {el álbum} mix {el Mix} uploads {el canal} liked {los videos que te gustan} watch_later {la lista de videos para ver más tarde} channel {el canal} tab {el canal} search {los resultados de búsqueda} show {el programa} feed {el feed} gallery {la galería} post {la publicación} link {el enlace} other {la lista de reproducción}}…",
     "closeChoices": "Cerrar las opciones",

@@ -505,6 +505,7 @@
     "paste": "粘贴",
     "pasteHint": "查询你复制的链接",
     "pasteKeys": "Arroxy 无法在此读取剪贴板。请按 {keys} 粘贴。",
+    "clipboardEmpty": "剪贴板中还没有文本。请复制链接，然后再次按“粘贴”。",
     "scope": "{of, select, list {这些下载任务} other {{count, plural, =1 {这个下载任务} other {这 # 个下载任务}}}}",
     "lookingUpKind": "正在查询{kind, select, playlist {播放列表} album {专辑} mix {合辑} uploads {频道} liked {赞过的视频} watch_later {稍后观看列表} channel {频道} tab {频道} search {搜索结果} show {节目} feed {动态} gallery {图集} post {帖子} link {链接} other {播放列表}}…",
     "closeChoices": "关闭选项",

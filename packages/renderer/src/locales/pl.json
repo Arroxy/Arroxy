@@ -505,6 +505,7 @@
     "paste": "Wklej",
     "pasteHint": "Sprawdź skopiowane linki",
     "pasteKeys": "Arroxy nie może tutaj odczytać schowka. Naciśnij {keys}, aby wkleić.",
+    "clipboardEmpty": "W schowku nie ma jeszcze tekstu. Skopiuj link, a potem ponownie naciśnij „Wklej”.",
     "scope": "{of, select, list {Te pobierania} other {{count, plural, one {To pobieranie} few {Te # pobierania} many {Te # pobierań} other {Te # pobierania}}}}",
     "lookingUpKind": "Sprawdzanie {kind, select, playlist {playlisty} album {albumu} mix {składanki} uploads {kanału} liked {polubionych filmów} watch_later {listy filmów do obejrzenia później} channel {kanału} tab {kanału} search {wyników wyszukiwania} show {programu} feed {kanału aktualności} gallery {galerii} post {posta} link {linku} other {playlisty}}…",
     "closeChoices": "Zamknij opcje",

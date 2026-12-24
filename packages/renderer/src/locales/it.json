@@ -505,6 +505,7 @@
     "paste": "Incolla",
     "pasteHint": "Analizza i link che hai copiato",
     "pasteKeys": "Arroxy non può leggere gli appunti qui. Premi {keys} per incollare.",
+    "clipboardEmpty": "Negli appunti non c'è ancora testo. Copia un link, poi premi di nuovo Incolla.",
     "scope": "{of, select, list {Questi download} other {{count, plural, one {Questo download} many {Questi # di download} other {Questi # download}}}}",
     "lookingUpKind": "Analisi {kind, select, playlist {della playlist} album {dell'album} mix {del Mix} uploads {del canale} liked {dei video piaciuti} watch_later {dell'elenco dei video da guardare più tardi} channel {del canale} tab {del canale} search {dei risultati di ricerca} show {del programma} feed {del feed} gallery {della galleria} post {del post} link {del link} other {della playlist}}…",
     "closeChoices": "Chiudi le opzioni",

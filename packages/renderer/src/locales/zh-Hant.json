@@ -505,6 +505,7 @@
     "paste": "貼上",
     "pasteHint": "查詢您複製的連結",
     "pasteKeys": "Arroxy 無法在此讀取剪貼簿。請按下 {keys} 貼上。",
+    "clipboardEmpty": "剪貼簿中還沒有文字。請複製連結，然後再次按下「貼上」。",
     "scope": "{of, select, list {這些下載} other {{count, plural, =1 {此下載} other {這 # 項下載}}}}",
     "lookingUpKind": "正在查詢{kind, select, playlist {播放清單} album {專輯} mix {合輯} uploads {頻道} liked {喜歡的影片} watch_later {稍後觀看清單} channel {頻道} tab {頻道} search {搜尋結果} show {節目} feed {動態消息} gallery {圖庫} post {貼文} link {連結} other {播放清單}}…",
     "closeChoices": "關閉選項",

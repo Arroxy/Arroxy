@@ -505,6 +505,7 @@
     "paste": "Yapıştır",
     "pasteHint": "Kopyaladığınız bağlantıları sorgulayın",
     "pasteKeys": "Arroxy burada panoyu okuyamıyor. Yapıştırmak için {keys} tuşlarına basın.",
+    "clipboardEmpty": "Panoda henüz metin yok. Bir bağlantı kopyalayın, ardından “Yapıştır” düğmesine tekrar basın.",
     "scope": "{of, select, list {Bu indirmeler} other {{count, plural, one {Bu indirme} other {Bu # indirme}}}}",
     "lookingUpKind": "{kind, select, playlist {Oynatma listesi} album {Albüm} mix {Mix} uploads {Kanal} liked {Beğenilen videolar} watch_later {Daha sonra izlenecek videolar} channel {Kanal} tab {Kanal} search {Arama sonuçları} show {Program} feed {Akış} gallery {Galeri} post {Gönderi} link {Bağlantı} other {Oynatma listesi}} sorgulanıyor…",
     "closeChoices": "Seçenekleri kapat",

@@ -505,6 +505,7 @@
     "paste": "Coller",
     "pasteHint": "Analyser les liens que vous avez copiés",
     "pasteKeys": "Arroxy ne peut pas lire le presse-papiers ici. Appuyez sur {keys} pour coller.",
+    "clipboardEmpty": "Le presse-papiers ne contient pas encore de texte. Copiez un lien, puis appuyez de nouveau sur Coller.",
     "scope": "{of, select, list {Ces téléchargements} other {{count, plural, =1 {Ce téléchargement} one {# téléchargement} many {Ces # de téléchargements} other {Ces # téléchargements}}}}",
     "lookingUpKind": "Analyse {kind, select, playlist {de la playlist} album {de l’album} mix {du Mix} uploads {de la chaîne} liked {des vidéos aimées} watch_later {de la liste des vidéos à regarder plus tard} channel {de la chaîne} tab {de la chaîne} search {des résultats de recherche} show {de l’émission} feed {du flux} gallery {de la galerie} post {de la publication} link {du lien} other {de la playlist}}…",
     "closeChoices": "Fermer les options",

@@ -505,6 +505,7 @@
     "paste": "붙여넣기",
     "pasteHint": "복사한 링크 조회",
     "pasteKeys": "Arroxy가 여기서 클립보드를 읽을 수 없습니다. 붙여넣으려면 {keys} 키를 누르세요.",
+    "clipboardEmpty": "클립보드에 아직 텍스트가 없습니다. 링크를 복사한 다음 ‘붙여넣기’를 다시 누르세요.",
     "scope": "{of, select, list {이 목록의 다운로드} other {{count, plural, other {이 다운로드 #개}}}}",
     "lookingUpKind": "{kind, select, playlist {재생목록} album {앨범} mix {믹스} uploads {채널} liked {좋아요 표시한 동영상} watch_later {나중에 볼 동영상} channel {채널} tab {채널} search {검색 결과} show {프로그램} feed {피드} gallery {갤러리} post {게시물} link {링크} other {재생목록}} 조회 중…",
     "closeChoices": "옵션 닫기",

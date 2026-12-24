@@ -505,6 +505,7 @@
     "paste": "Einfügen",
     "pasteHint": "Die kopierten Links abfragen",
     "pasteKeys": "Arroxy kann hier nicht auf die Zwischenablage zugreifen. Drücken Sie {keys}, um den Inhalt einzufügen.",
+    "clipboardEmpty": "Die Zwischenablage enthält noch keinen Text. Kopieren Sie einen Link und klicken Sie dann erneut auf „Einfügen“.",
     "scope": "{of, select, list {Diese Downloads} other {{count, plural, one {Dieser Download} other {Diese # Downloads}}}}",
     "lookingUpKind": "{kind, select, playlist {Playlist wird abgefragt} album {Album wird abgefragt} mix {Mix wird abgefragt} uploads {Kanal wird abgefragt} liked {„Mag ich“-Videos werden abgefragt} watch_later {Liste „Später ansehen“ wird abgefragt} channel {Kanal wird abgefragt} tab {Kanal wird abgefragt} search {Suchergebnisse werden abgefragt} show {Sendung wird abgefragt} feed {Feed wird abgefragt} gallery {Galerie wird abgefragt} post {Beitrag wird abgefragt} link {Link wird abgefragt} other {Playlist wird abgefragt}}…",
     "closeChoices": "Optionen schließen",

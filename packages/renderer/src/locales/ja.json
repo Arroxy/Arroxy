@@ -505,6 +505,7 @@
     "paste": "貼り付け",
     "pasteHint": "コピーしたリンクを解析",
     "pasteKeys": "ここでは Arroxy はクリップボードを読み取れません。{keys} を押して貼り付けてください。",
+    "clipboardEmpty": "クリップボードにまだテキストがありません。リンクをコピーしてから、もう一度「貼り付け」を押してください。",
     "scope": "{of, select, list {これらのダウンロード} other {{count, plural, =1 {このダウンロード} other {これら # 件のダウンロード}}}}",
     "lookingUpKind": "{kind, select, playlist {再生リスト} album {アルバム} mix {ミックスリスト} uploads {チャンネル} liked {高く評価した動画} watch_later {後で見る動画のリスト} channel {チャンネル} tab {チャンネル} search {検索結果} show {番組} feed {フィード} gallery {ギャラリー} post {投稿} link {リンク} other {再生リスト}}を解析中…",
     "closeChoices": "設定項目パネルを閉じる",
