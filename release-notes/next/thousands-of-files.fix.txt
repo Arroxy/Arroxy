@@ -1,0 +1,1 @@
+Arroxy no longer stops answering while it finds a renamed folder with thousands of downloads or starts new ones after thousands of files were moved, and removing many files you edited is about three times faster.
