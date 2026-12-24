@@ -1848,6 +1848,10 @@
       "text": "Arroxy can't read the clipboard here. Press {keys} to paste.",
       "note": "Message shown when the app cannot read the clipboard by itself. {keys} is a keyboard shortcut such as Ctrl+V."
     },
+    "clipboardEmpty": {
+      "text": "The clipboard has no text yet. Copy a link, then press Paste again.",
+      "note": "Message shown when the person presses the Paste button (key add.paste) while the clipboard is empty or holds something other than text, or a link copied on another computer hasn't arrived yet. Name the button as add.paste does."
+    },
     "scope": {
       "text": "{of, select, list {These downloads} other {{count, plural, one {This download} other {These # downloads}}}}",
       "note": "Heading naming what the open choices apply to. {of} is 'list' when it is a playlist's entries; otherwise {count} is how many downloads. Singular and plural forms."

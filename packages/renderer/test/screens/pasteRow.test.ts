@@ -395,6 +395,25 @@ test("a pasted video you have already downloaded makes another copy from its Dow
   await expect.poll(copies).toBe(2);
 });
 
+// Bug: a link that doesn't say whether it is a video or a list kept its plain Download once it was
+// found to be a video you have, and that made nothing and said nothing.
+test("a link that doesn't say whether it is a video or a list, found to be a video you have, makes another copy from either of its tiles", async () => {
+  const { page, scenario } = await journey(browser, "fresh", { everything: true });
+  const link = "http://open.test/embed/q001";
+  const copies = () => copiesOf(scenario.data, link);
+  await pasteLinks(page, link);
+  await expect(tile(page, "One video: it's not a list")).toBeEnabled();
+  await tile(page, "Download").click();
+  await expect(page.getByText("1 download finished.")).toBeVisible();
+  for (const [i, name] of ["Download again", "One video: it's not a list"].entries()) {
+    await pasteLinks(page, link);
+    await expect(tile(page, "Download again")).toBeEnabled();
+    await tile(page, name).click();
+    await expect(page.getByText(`${i + 2} downloads finished.`)).toBeVisible();
+    await expect.poll(copies).toBe(i + 2);
+  }
+});
+
 // Bug: Choose first on a video you have showed Download, which ended as a duplicate, though the
 // add bar said Download again makes another copy.
 test("Choose first on a pasted video you have reads Download again in its pane, which makes another copy, and Add again without starting on its arrow", async () => {

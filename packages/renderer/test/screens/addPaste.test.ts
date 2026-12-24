@@ -21,7 +21,7 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
-test("Paste, reached and pressed by keys alone, looks the copied links up into the paste, or where the page may not read the clipboard names the keys that paste; a paste of one link into the box or onto a button fills the box with it, its card showing what it is; the box's ✕, its hint saying so, clears the paste and the box, focus staying in the box", async () => {
+test("Paste, reached and pressed by keys alone, looks the copied links up into the paste, or where the page may not read the clipboard names the keys that paste, and says when the clipboard has no text, until the next Paste; a paste of one link into the box or onto a button fills the box with it, its card showing what it is; the box's ✕, its hint saying so, clears the paste and the box, focus staying in the box", async () => {
   const { page, a11y } = await journey(browser, "fresh");
   const box = page.getByRole("textbox", { name: "Links to download" });
   const paste = page.getByRole("button", { name: "Paste", exact: true });
@@ -33,11 +33,20 @@ test("Paste, reached and pressed by keys alone, looks the copied links up into t
   await expect(box).toBeFocused();
 
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.evaluate(() => navigator.clipboard.writeText(""));
+  await tabTo(page, paste, "Paste");
+  await page.keyboard.press("Enter");
+  const empty = page.getByText(/^The clipboard has no text yet\./);
+  await expect(empty).toBeVisible();
+  await expect(box).toHaveValue("");
+  // Under the pointer it doesn't leave by itself, so what takes it away is the next Paste.
+  await empty.hover();
   await page.evaluate(() =>
     navigator.clipboard.writeText("http://fixture.test/item/q001 http://fixture.test/item/q002"),
   );
   await tabTo(page, paste, "Paste");
   await page.keyboard.press("Enter");
+  await expect(empty).toHaveCount(0, { timeout: SOON_MS });
   await expect(pasteRow(page, "q001")).toBeVisible();
   await expect(pasteRow(page, "q002")).toBeVisible();
   await expect(box).toHaveValue("");

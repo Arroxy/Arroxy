@@ -175,12 +175,25 @@ export function PasteBar({
       window.removeEventListener("drop", drop);
     };
   }, [show]);
+  // What any paste into the bar held.  One with no text, as a clipboard shared
+  // with another computer is until its text arrives, changes nothing and is
+  // said in a toast, which the next paste takes away.
+  const emptyTold = useRef<(() => void) | undefined>(undefined);
+  const pasted = async (got: string) => {
+    emptyTold.current?.();
+    emptyTold.current = undefined;
+    if (got.trim() === "") emptyTold.current = s.toast({ key: "add.clipboardEmpty" });
+    else await flow.take(got);
+  };
+  const pastedNow = useRef(pasted);
+  pastedNow.current = pasted;
   // A paste anywhere in the window that no other field takes is the bar's.
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
       const el = document.activeElement;
       if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return;
-      void flowNow.current.take(e.clipboardData?.getData("text") ?? "");
+      if (e.defaultPrevented) return;
+      void pastedNow.current(e.clipboardData?.getData("text") ?? "");
     };
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
@@ -257,7 +270,7 @@ export function PasteBar({
       ref.current?.focus();
       return s.toast({ key: "add.pasteKeys", values: { keys: keysText("Mod+V") } });
     }
-    await flow.take(got);
+    await pasted(got);
   };
   const typed = text.trim().length > 0;
   // The panel's keys (Cmd+Enter downloads) work anywhere in the add box, the link box included.
@@ -384,7 +397,7 @@ export function PasteBar({
           }}
           onPaste={(e) => {
             e.preventDefault();
-            void flow.take(e.clipboardData.getData("text"));
+            void pasted(e.clipboardData.getData("text"));
           }}
           onKeyDown={(e) => {
             // Enter alone is Choose first, as the panel's tile says, or with an empty box the
@@ -728,6 +741,11 @@ function useDrawn(now: AddFlow, pressing: boolean): AddFlow {
   };
 }
 
+type PausedCode =
+  | "answer_paused"
+  | "download_item_paused"
+  | "download_one_paused"
+  | "download_again_paused";
 /** What the tiles are for: what the box's link is, as its look-up found it or as the link says. */
 type Kind = "none" | "pending" | "item" | "list" | "both" | "unsaid";
 
@@ -869,12 +887,16 @@ function Panel({
   const again = againOffered && kind !== "both";
   const videoAgain = againOffered && kind === "both";
   const inDownloads = verdict?._tag === "in_downloads";
-  const mainPress: Press =
-    kind === "unsaid"
-      ? { code: "download_one" }
-      : again
-        ? { code: "download_again" }
-        : { code: "accept" };
+  // A link that doesn't say whether it is an item or a list, found to be an item the core offers
+  // Download again for: either of its tiles is that.
+  const itemAgain = kind === "unsaid" && again && found && !isListRow(t);
+  const [mainCode, pausedPress]: readonly [Code, PausedCode] =
+    again && (kind !== "unsaid" || itemAgain)
+      ? ["download_again", "download_again_paused"]
+      : kind === "unsaid"
+        ? ["download_one", "download_one_paused"]
+        : ["accept", "answer_paused"];
+  const mainPress: Press = { code: mainCode };
   useCommand("add.now", () => press(mainPress), {
     area: box,
     enabled: () =>
@@ -884,8 +906,6 @@ function Panel({
     area: box,
     enabled: () => !busy && (choosable || (!mine && several && links.length === 0)),
   });
-  const pausedPress: Code =
-    kind === "unsaid" ? "download_one_paused" : again ? "download_again_paused" : "answer_paused";
   useCommand("add.paused", () => press({ code: pausedPress }), {
     area: box,
     enabled: () => can(pausedPress),
@@ -914,11 +934,6 @@ function Panel({
             : x.t("add.does.listUpTo", { limit });
   // Which part of the list Download takes; none when it takes the whole, which goes unsaid.
   const listClause = keptOf(kept);
-  type PausedCode =
-    | "answer_paused"
-    | "download_item_paused"
-    | "download_one_paused"
-    | "download_again_paused";
   const pausedOf = (code: PausedCode, hint: string, howMany?: number) =>
     function Paused(close: () => void) {
       return (
@@ -996,6 +1011,7 @@ function Panel({
   // The tiles, which keep their places from the link on: only their titles follow what is found.
   let tiles: ReactElement | ReadonlyArray<ReactElement>;
   let does: ReactNode = null;
+  const hadSays = x.t(inDownloads ? "add.does.inDownloads" : "add.does.had");
   if (kind === "both") {
     tiles = [
       tile(
@@ -1023,10 +1039,10 @@ function Panel({
           title: isList
             ? x.t("add.bar.firstOne", { word })
             : isItem
-              ? x.t("add.bar.download")
+              ? x.t(itemAgain ? "add.bar.downloadAgain" : "add.bar.download")
               : x.t("add.bar.oneItem", { images: listKind === "gallery" ? "yes" : "no" }),
-          pr: "download_one",
-          paused: "download_one_paused",
+          pr: mainCode,
+          paused: pausedPress,
           main: true,
           keys: true,
         },
@@ -1043,7 +1059,8 @@ function Panel({
             : isItem
               ? x.t("add.bar.notAList")
               : x.t("add.bar.aList", { images: listKind === "gallery" ? "yes" : "no" }),
-          pr: "accept",
+          pr: itemAgain ? "download_again" : "accept",
+          ...(itemAgain ? { paused: "download_again_paused" as const } : {}),
           main: false,
           list: !isItem,
           icon: isItem ? Clapperboard : ListVideo,
@@ -1054,7 +1071,10 @@ function Panel({
     does = isList
       ? listClause && x.t("add.does.unsaidList", { does: listClause })
       : isItem
-        ? null
+        ? // Where the copy is, known only once the plan of the link itself says so.
+          itemAgain && verdict !== undefined
+          ? hadSays
+          : null
         : x.t("add.does.unsaid", {
             images: listKind === "gallery" ? "yes" : "no",
             limit: typeof limit === "number" ? limit : 0,
@@ -1078,7 +1098,7 @@ function Panel({
         ? listClause && x.t("add.does.list", { does: listClause })
         : kind === "item"
           ? again
-            ? x.t(inDownloads ? "add.does.inDownloads" : "add.does.had")
+            ? hadSays
             : null
           : null;
   }
