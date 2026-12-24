@@ -11776,19 +11776,16 @@
       "back": "A command like {command} starts the core in the background without opening a window. After that, {help} lists all the commands."
     },
     "notice.download_folder_unanswered": {
-      "hash": "8740b358f62c06ac",
-      "meaning": "0a73a17f32fc0069",
+      "hash": "733290ba1f1f4d6a",
+      "meaning": "eabc2a4dfcf23400",
       "terms": {
         "download": "téléchargement",
         "video": "vidéo",
-        "picture": "image",
         "folder": "dossier",
-        "document": "document",
         "answer": "réponse"
       },
       "review": "ok",
-      "back": "Where should downloads be saved? Until you have answered, each is saved in your usual folder for that file type: videos, music, pictures, documents, or downloads.",
-      "polished": true
+      "back": "Where to save downloads? As long as you haven't answered, each one is saved in your usual folder for that type of file, such as the videos or music one"
     },
     "notice.start_at_login_unanswered": {
       "hash": "aa057dc1a018666a",
@@ -13176,6 +13173,22 @@
       "meaning": "d8a832c11647e1d8",
       "review": "ok",
       "back": "The first {count}"
+    },
+    "failure.folder_not_shared": {
+      "hash": "b71613752411cf46",
+      "meaning": "232944766bc4b2c9",
+      "terms": {
+        "folder": "dossier"
+      },
+      "review": "ok",
+      "back": "Arroxy's Flatpak has no access to this folder. Choose another one or share this one: in Flatseal, add {share} to Arroxy's “Other files” and restart Arroxy, or run this command and then restart it: {command}"
+    },
+    "folder_state.not_shared": {
+      "hash": "445c9797889e9dcd",
+      "meaning": "f5e5fb8e832a2a97",
+      "review": "ok",
+      "back": "Arroxy's Flatpak doesn't have access to it",
+      "polished": true
     },
     "hold.failing": {
       "hash": "e31baabaab2687d2",

@@ -43,7 +43,7 @@ import type { SqlClient, Statement } from "effect/sql";
 import type { SongTags } from "@arroxy/engine/processor";
 import { type Catalog, counted, type ListKind, type PartKind } from "@arroxy/engine/values";
 import { catalogFields, NameField } from "@arroxy/contract/values";
-import { type FolderState, joinRecorded, type TrashTakes } from "./host.ts";
+import { folderFailure, type FolderState, joinRecorded, type TrashTakes } from "./host.ts";
 import { type GroupLevel, groupLevelsOf, type LibraryType, libraryTypes } from "./shipped.ts";
 import { randomId } from "./ids.ts";
 import type { Failed, Hold } from "./model.ts";
@@ -77,6 +77,8 @@ import { pictureSize } from "./ranking.ts";
 // again elsewhere still holds it.
 export interface LibraryHost {
   readonly ensureFolder: (folder: string, at: Micros, need?: number) => Effect.Effect<FolderState>;
+  // The same look, which makes nothing.
+  readonly folderState: (folder: string, at: Micros, need?: number) => Effect.Effect<FolderState>;
   // Where a folder choice is now: followed to its drive's new mount point,
   // otherwise itself.  Every other call takes a path as given.
   readonly follow: (folder: string) => Effect.Effect<string>;
@@ -5067,7 +5069,7 @@ export const makeLibrary = (
       if (ready._tag === "failed")
         return {
           _tag: "failed",
-          failure: { code: ready.code, params: { path: l.folder } },
+          failure: folderFailure(ready, l.folder),
         } as const;
       const placed = yield* placedDir(
         {
@@ -5411,6 +5413,13 @@ export const makeLibrary = (
           ${path.join(v.within, path.basename(at))}, ${stem}, ${hash})`;
     });
 
+  // Whether the Flatpak's sandbox keeps what is written in the folder to itself.
+  const unshared = (folder: string) =>
+    Effect.gen(function* () {
+      const s = yield* host.folderState(folder, yield* now);
+      return s._tag === "failed" && s.state === "not_shared";
+    });
+
   // Writes the list's playlist of `kind` again from what the library holds
   // now: where it was written, while that file still holds what Library
   // wrote, or written there again when it is gone; a file the user changed
@@ -5420,6 +5429,9 @@ export const makeLibrary = (
   // it was first marked) taking its kind in the name.  Its
   // move is journaled as a delivery's, under the playlist's own key, so a
   // write a crash cut short is recorded where it reached by the next.
+  // Never in a folder the Flatpak's sandbox doesn't share, where it would be
+  // lost: one an earlier version recorded there is made under its name in
+  // `create`'s folder, once a file of the list's own names one.
   // Answers whether its mark is settled: written, unchanged, or
   // never to be written, as a name that can't fit in its folder or a first
   // playlist whose folder is gone; not while its folder's volume isn't
@@ -5460,6 +5472,12 @@ export const makeLibrary = (
         return (yield* host.present(create.base)) !== "offline";
       else return true;
       if ((yield* host.present(dir)) === "offline") return false;
+      if (yield* unshared(dir)) {
+        if (create === undefined || !(yield* disk.exists(create.base))) return true;
+        if (yield* unshared(create.dir)) return true;
+        dir = create.dir;
+        ours = undefined;
+      }
       // A write a crash cut short: recorded where it reached, else let go.
       for (const row of yield* sql<{ source: string; volume: string }>`
             SELECT source, volume FROM library_making_files WHERE task = ${owner}`) {
@@ -5799,7 +5817,7 @@ export const makeLibrary = (
       if (ready._tag === "failed")
         return answer({
           _tag: "failed",
-          failure: { code: ready.code, params: { path: folder } },
+          failure: folderFailure(ready, folder),
         });
       const apply = Effect.gen(function* () {
         if (placed.place !== undefined && under !== undefined)

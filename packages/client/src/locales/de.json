@@ -162,7 +162,7 @@
     "feedback_ask": "Gefällt Ihnen Arroxy? Sie haben {milestone} Downloads abgeschlossen. Sagen Sie uns, was funktioniert und was nicht.",
     "star_ask": "Gefällt Ihnen Arroxy? Ein Stern auf GitHub hilft anderen, es zu finden.",
     "usage_reports_on": "Anonyme Nutzungsberichte sind aktiviert. Arroxy sendet seine Version, Ihr System und Ihre Sprache und meldet, wie und wann Arroxy installiert wurde, wie oft Downloads auf den einzelnen Websites funktioniert haben, ob Sie dort angemeldet waren und wie die Einrichtung seiner Tools verlaufen ist. Von Funktionen, die Sie verwendet haben (auch Befehlszeile und KI-Agenten-Apps), und Einstellungen, die Sie geändert haben, sendet Arroxy nur die Namen. Unser Server zählt außerdem Ihr Land mit. Die Nutzungsberichte enthalten niemals Ihre Links, Dateien, Anmeldungen oder die Werte von Einstellungen",
-    "download_folder_unanswered": "Wo sollen Downloads gespeichert werden? Bis Sie antworten, wird jeder Download in Ihrem üblichen Ordner für den jeweiligen Dateityp gespeichert: Videos, Musik, Bilder, Dokumente oder Downloads",
+    "download_folder_unanswered": "Wo sollen Downloads gespeichert werden? Bis Sie antworten, wird jeder Download in Ihrem üblichen Ordner für den jeweiligen Dateityp gespeichert, etwa im Ordner für Videos oder Musik",
     "start_at_login_unanswered": "Arroxy bei der Anmeldung öffnen? Dann setzt es Downloads fort und prüft Abonnements, ohne dass Sie es öffnen. Bis Sie antworten, startet es nicht bei der Anmeldung",
     "profile_removed_active": "{count, plural, one {# Gerät hat dieses Profil verwendet und verwendet jetzt {profile}} other {# Geräte haben dieses Profil verwendet und verwenden jetzt {profile}}}",
     "profile_removed_sites": "{count, plural, one {# Website hatte sich dieses Profil gemerkt und hat es vergessen} other {# Websites hatten sich dieses Profil gemerkt und haben es vergessen}}",
@@ -238,6 +238,7 @@
     "host_not_found": "{site} wurde nicht gefunden: Überprüfen Sie den Link",
     "already_subscribed": "Ein anderes Abonnement deckt diese Liste und diese Art von Inhalten bereits ab",
     "pick_folder": "Dieser Computer kann den Ordner nicht verwenden",
+    "folder_not_shared": "Das Flatpak von Arroxy hat keinen Zugriff auf diesen Ordner. Wählen Sie einen anderen oder geben Sie diesen frei: Fügen Sie in Flatseal {share} unter „Andere Dateien“ von Arroxy hinzu und starten Sie Arroxy neu, oder führen Sie diesen Befehl aus und starten Sie Arroxy dann neu: {command}",
     "no_downloader_on_route": "Kein Downloader kann über {route} ins Netz gehen",
     "age_restricted": "{site} zeigt dies nur Konten, die alt genug dafür sind",
     "members_only": "{site} zeigt dies nur Mitgliedern des Kanals",
@@ -691,7 +692,8 @@
     "offline": "Offline",
     "full": "Nicht genug Speicherplatz",
     "never_seen": "Auf einem Laufwerk, das dieser Kern noch nie als eingebunden erkannt hat",
-    "invalid": "Ein Pfad, den das Betriebssystem dieses Computers nicht zulässt"
+    "invalid": "Ein Pfad, den das Betriebssystem dieses Computers nicht zulässt",
+    "not_shared": "Das Flatpak von Arroxy hat keinen Zugriff darauf"
   },
   "if_stopped": {
     "checks_stop": "{count, plural, one {# Abonnement wird nicht mehr geprüft, bis Arroxy wieder läuft} other {# Abonnements werden nicht mehr geprüft, bis Arroxy wieder läuft}}",

@@ -162,7 +162,7 @@
     "feedback_ask": "Arroxy가 마음에 드십니까? 다운로드를 {milestone}개 완료하셨습니다. 잘 되는 점과 안 되는 점을 알려 주세요.",
     "star_ask": "Arroxy가 마음에 드십니까? GitHub에서 Star를 누르면 다른 사람들이 Arroxy를 찾는 데 도움이 됩니다.",
     "usage_reports_on": "익명 사용 현황 보고가 켜져 있습니다. Arroxy는 자체 버전, 설치 방법과 시기, 사용자의 시스템과 언어, 사이트별 다운로드 성공 빈도와 로그인 여부, 도구 준비 결과를 보내고, 사용한 기능(명령줄과 AI 에이전트 앱 포함)과 변경한 설정은 이름만 보냅니다. 저희 서버는 사용자의 국가도 집계합니다. 사용 현황 보고에는 링크, 파일, 로그인 정보, 설정값이 절대 포함되지 않습니다",
-    "download_folder_unanswered": "다운로드를 어디에 저장하시겠습니까? 답변 전까지는 다운로드한 파일이 종류별로 평소 쓰는 폴더(동영상, 음악, 사진, 문서, 다운로드)에 저장됩니다",
+    "download_folder_unanswered": "다운로드를 어디에 저장하시겠습니까? 답변 전까지는 다운로드한 파일이 종류별로 평소 쓰는 폴더(동영상 폴더나 음악 폴더 등)에 저장됩니다",
     "start_at_login_unanswered": "로그인할 때 Arroxy를 여시겠습니까? 그러면 직접 열지 않아도 다운로드를 계속하고 구독을 확인합니다. 답변 전까지는 로그인 시 시작되지 않습니다",
     "profile_removed_active": "{count, plural, other {이 프로필을 사용하던 기기 #대가 이제 {profile} 프로필을 사용합니다}}",
     "profile_removed_sites": "{count, plural, other {이 프로필을 사용하도록 설정된 사이트 #개에서 해당 설정을 지웠습니다}}",
@@ -238,6 +238,7 @@
     "host_not_found": "{site} 사이트를 찾을 수 없습니다. 링크를 확인하세요.",
     "already_subscribed": "이 목록의 이 종류 콘텐츠는 이미 다른 구독에 포함되어 있습니다",
     "pick_folder": "이 컴퓨터에서는 이 폴더를 사용할 수 없습니다",
+    "folder_not_shared": "Arroxy의 Flatpak에서 이 폴더에 접근할 수 없습니다. 다른 폴더를 선택하거나 이 폴더를 공유하세요. Flatseal에서 Arroxy의 'Other files'에 {share} 항목을 추가하고 Arroxy를 다시 시작하거나, 다음 명령을 실행한 후 Arroxy를 다시 시작하면 됩니다: {command}",
     "no_downloader_on_route": "{route} 경로로 연결할 수 있는 다운로더가 없습니다",
     "age_restricted": "{site}에서는 이 항목을 연령 요건을 충족하는 계정에만 표시합니다",
     "members_only": "{site}에서는 이 항목을 채널 멤버에게만 표시합니다",
@@ -691,7 +692,8 @@
     "offline": "오프라인",
     "full": "공간 부족",
     "never_seen": "이 코어에서 한 번도 마운트된 적이 확인되지 않은 볼륨에 있습니다",
-    "invalid": "이 컴퓨터의 OS에서 사용할 수 없는 경로"
+    "invalid": "이 컴퓨터의 OS에서 사용할 수 없는 경로",
+    "not_shared": "Arroxy의 Flatpak에서 접근할 수 없습니다"
   },
   "if_stopped": {
     "checks_stop": "{count, plural, other {Arroxy가 다시 실행될 때까지 구독 #개를 확인하지 않습니다}}",

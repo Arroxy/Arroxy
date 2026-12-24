@@ -11607,19 +11607,16 @@
       "back": "When you run a command like {command}, the core starts up in the background without showing a window. After that, you can display a list of all commands with {help}."
     },
     "notice.download_folder_unanswered": {
-      "hash": "8740b358f62c06ac",
-      "meaning": "0a73a17f32fc0069",
+      "hash": "733290ba1f1f4d6a",
+      "meaning": "eabc2a4dfcf23400",
       "terms": {
         "download": "ダウンロード",
         "video": "動画",
-        "picture": "映像",
         "folder": "フォルダー",
-        "document": "ドキュメント",
         "answer": "回答"
       },
       "review": "ok",
-      "back": "Where would you like to save downloads? Until you answer, each download is saved by type in the folder you normally use (Videos, Music, Pictures, Documents, Downloads).",
-      "polished": true
+      "back": "Where do you want downloads saved? Until you answer, each download is saved in the folder you normally use for its kind (such as Videos or Music)"
     },
     "notice.start_at_login_unanswered": {
       "hash": "aa057dc1a018666a",
@@ -13012,6 +13009,22 @@
       "meaning": "d8a832c11647e1d8",
       "review": "ok",
       "back": "The first {count} items"
+    },
+    "failure.folder_not_shared": {
+      "hash": "b71613752411cf46",
+      "meaning": "232944766bc4b2c9",
+      "terms": {
+        "folder": "フォルダー"
+      },
+      "review": "ok",
+      "back": "The Flatpak version of Arroxy can't access this folder. Choose another folder, or share this folder. To share it, add {share} to Arroxy's “Other files” in Flatseal and restart Arroxy, or run the following command and then restart Arroxy: {command}"
+    },
+    "folder_state.not_shared": {
+      "hash": "445c9797889e9dcd",
+      "meaning": "f5e5fb8e832a2a97",
+      "review": "ok",
+      "back": "The Flatpak version of Arroxy can't access this folder",
+      "polished": true
     },
     "hold.failing": {
       "hash": "e31baabaab2687d2",

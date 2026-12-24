@@ -138,6 +138,47 @@ export const missingShare = (
   };
 };
 
+/**
+ * How a person shares a folder with the Flatpak to write in: `share`, as
+ * Flatseal's Other files takes it, and `command`, the `flatpak override`
+ * that does the same.  Either holds from the app's next start.
+ */
+export interface FolderShare {
+  readonly share: string;
+  readonly command: string;
+}
+
+// What Flatpak never shares (flatpak-exports.c, `dont_export_in`, and the
+// folders merged into /usr), then what no share makes a place to keep a
+// file: the computer's own /tmp, and the runtime folder, where a folder
+// picked in the system's picker shows under a name that ends with its access.
+const unshareable =
+  "/.flatpak-info /app /dev /etc /proc /run/flatpak /run/host /usr /bin /lib /lib32 /lib64 /sbin /tmp /run/user".split(
+    " ",
+  );
+
+/**
+ * How `folder`, an absolute path the sandbox doesn't share, is shared with
+ * it, for a user whose home is `home`; undefined where no share helps, and
+ * for a name with `\`, `:` or `;`: Flatseal writes what it is given into
+ * Flatpak's key file as it is, where one of those shares another folder or
+ * keeps the app from starting.  With `:create`, as Flatpak passes over a
+ * folder that isn't there yet.
+ */
+export const folderShare = (folder: string, home: string): FolderShare | undefined => {
+  const at = path.posix.normalize(folder).replace(/(?<=.)\/$/, "");
+  const inHome = within(at, home);
+  if (/[\\:;]/.test(at)) return undefined;
+  if (!inHome && (at === "/" || at === "/run" || unshareable.some((r) => within(at, r))))
+    return undefined;
+  const rel = path.posix.relative(home, at);
+  const share = rel === "" ? "home" : `${inHome ? `~/${rel}` : at}:create`;
+  return {
+    share,
+    command: `flatpak override --user ${sh(`--filesystem=${share}`)} ${FLATPAK_ID}`,
+  };
+};
+
 // An argument as POSIX sh reads it back: quoted when it holds anything
 // beyond a plain path's characters, such as a profile folder's space.
 // Flatpak expands a leading `~/` itself, so a quoted one still works.

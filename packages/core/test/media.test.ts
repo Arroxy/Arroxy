@@ -526,7 +526,6 @@ it.effect("a pass that fails while its folder is held or unusable ends as the fo
     };
     const unusable: FolderState = {
       _tag: "failed",
-      code: "pick_folder",
       path: work,
       state: "invalid",
     };

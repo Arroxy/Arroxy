@@ -162,7 +162,7 @@
     "feedback_ask": "Arroxy vous plaît ? Vous avez terminé {milestone} téléchargements. Dites-nous ce qui marche et ce qui ne marche pas.",
     "star_ask": "Arroxy vous plaît ? Une étoile sur GitHub aide d'autres personnes à le découvrir.",
     "usage_reports_on": "Les rapports d’utilisation anonymes sont activés. Arroxy envoie sa version, votre système et votre langue, et indique comment et quand Arroxy a été installé, à quelle fréquence les téléchargements ont fonctionné sur chaque site, si vous y étiez connecté et comment s’est passée la mise en place de ses outils. Des fonctionnalités que vous avez utilisées (y compris la ligne de commande et les applications d’agents IA) et des paramètres que vous avez modifiés, il n’envoie que les noms. Notre serveur comptabilise aussi votre pays. Les rapports d’utilisation ne contiennent jamais vos liens, vos fichiers, vos connexions ni les valeurs des paramètres",
-    "download_folder_unanswered": "Où enregistrer les téléchargements ? Tant que vous n’avez pas répondu, chacun est enregistré dans votre dossier habituel pour ce type de fichier : vidéos, musique, images, documents ou téléchargements",
+    "download_folder_unanswered": "Où enregistrer les téléchargements ? Tant que vous n’avez pas répondu, chacun est enregistré dans votre dossier habituel pour ce type de fichier, comme celui des vidéos ou de la musique",
     "start_at_login_unanswered": "Ouvrir Arroxy à l’ouverture de session ? Il poursuit alors les téléchargements et vérifie les abonnements sans que vous ayez à l’ouvrir. Tant que vous n’avez pas répondu, il ne démarre pas à l’ouverture de session",
     "profile_removed_active": "{count, plural, one {# appareil utilisait ce profil et utilise désormais {profile}} many {# d'appareils utilisaient ce profil et utilisent désormais {profile}} other {# appareils utilisaient ce profil et utilisent désormais {profile}}}",
     "profile_removed_sites": "{count, plural, one {# site avait mémorisé ce profil et l'a oublié} many {# de sites avaient mémorisé ce profil et l'ont oublié} other {# sites avaient mémorisé ce profil et l'ont oublié}}",
@@ -238,6 +238,7 @@
     "host_not_found": "{site} introuvable : vérifiez le lien",
     "already_subscribed": "Un autre abonnement couvre déjà cette liste et ce type de contenu",
     "pick_folder": "Cet ordinateur ne peut pas utiliser ce dossier",
+    "folder_not_shared": "Le Flatpak d’Arroxy n’a pas accès à ce dossier. Choisissez-en un autre ou partagez celui-ci : dans Flatseal, ajoutez {share} aux « Autres fichiers » d’Arroxy et redémarrez Arroxy, ou exécutez cette commande puis redémarrez-le : {command}",
     "no_downloader_on_route": "Aucun téléchargeur ne peut passer par {route}",
     "age_restricted": "{site} ne montre ceci qu'aux comptes ayant l'âge requis",
     "members_only": "{site} ne montre ceci qu'aux membres de la chaîne",
@@ -691,7 +692,8 @@
     "offline": "Hors ligne",
     "full": "Espace insuffisant",
     "never_seen": "Sur un volume que ce moteur n'a jamais vu monté",
-    "invalid": "Un chemin que le système d'exploitation de cet ordinateur ne peut pas accepter"
+    "invalid": "Un chemin que le système d'exploitation de cet ordinateur ne peut pas accepter",
+    "not_shared": "Le Flatpak d’Arroxy n’y a pas accès"
   },
   "if_stopped": {
     "checks_stop": "{count, plural, one {# abonnement ne sera pas vérifié avant le prochain lancement d'Arroxy} many {# d'abonnements ne seront pas vérifiés avant le prochain lancement d'Arroxy} other {# abonnements ne seront pas vérifiés avant le prochain lancement d'Arroxy}}",

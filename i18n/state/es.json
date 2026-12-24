@@ -11790,18 +11790,16 @@
       "back": "A command like {command} launches the core in the background without opening a window. Then {help} shows all the commands."
     },
     "notice.download_folder_unanswered": {
-      "hash": "8740b358f62c06ac",
-      "meaning": "0a73a17f32fc0069",
+      "hash": "733290ba1f1f4d6a",
+      "meaning": "eabc2a4dfcf23400",
       "terms": {
         "download": "descarga",
         "video": "video",
-        "picture": "imagen",
         "folder": "carpeta",
-        "document": "documento",
         "answer": "respuesta"
       },
       "review": "ok",
-      "back": "Where should downloads be saved? Until you reply, each one goes to your usual folder for its type: videos, music, pictures, documents, or downloads."
+      "back": "Where should downloads be saved? Until you answer, each one goes to your usual folder for its type, such as the videos one or the music one"
     },
     "notice.start_at_login_unanswered": {
       "hash": "aa057dc1a018666a",
@@ -13187,6 +13185,21 @@
       "meaning": "d8a832c11647e1d8",
       "review": "ok",
       "back": "The first {count}"
+    },
+    "failure.folder_not_shared": {
+      "hash": "b71613752411cf46",
+      "meaning": "232944766bc4b2c9",
+      "terms": {
+        "folder": "carpeta"
+      },
+      "review": "ok",
+      "back": "Arroxy's Flatpak has no access to this folder. Choose another one or share this one: in Flatseal, add {share} to Arroxy's “Other files” and restart Arroxy, or run this and restart it: {command}"
+    },
+    "folder_state.not_shared": {
+      "hash": "445c9797889e9dcd",
+      "meaning": "f5e5fb8e832a2a97",
+      "review": "ok",
+      "back": "Arroxy's Flatpak has no access to it"
     },
     "hold.failing": {
       "hash": "e31baabaab2687d2",

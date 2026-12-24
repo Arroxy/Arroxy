@@ -117,7 +117,14 @@ import {
   type YoutubeLink,
   youtubeListKind,
 } from "@arroxy/youtube-links/links";
-import { slotKey, type Host, type Lease, type Resource, type ToolFailure } from "./host.ts";
+import {
+  folderFailure,
+  slotKey,
+  type Host,
+  type Lease,
+  type Resource,
+  type ToolFailure,
+} from "./host.ts";
 import { type OrderFor, readOrders, type Shape } from "./orders.ts";
 import { makeMinters, MINTER_TOOLS, type Minters, type MinterTools } from "./minter.ts";
 import type { ItemKey, ListedRow } from "./library.ts";
@@ -6625,7 +6632,7 @@ export const makeSites = Effect.fn(function* (deps: {
       if (state._tag === "failed")
         return Effect.succeed({
           _tag: "failed",
-          failure: { code: state.code, params: { path: state.path } },
+          failure: folderFailure(state),
         } as const);
       return otherwise();
     });

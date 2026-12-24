@@ -269,6 +269,14 @@ const setupOn = () =>
         ),
     });
     const hasNone = (file: string) => trash.none === true || trash.none === file;
+    // The folder the Flatpak's sandbox doesn't share, once a test names one.
+    const sandbox: { unshared?: string } = {};
+    const state =
+      (look: typeof host.folderState): typeof host.folderState =>
+      (at, ...rest) =>
+        sandbox.unshared !== undefined && `${at}${path.sep}`.startsWith(sandbox.unshared + path.sep)
+          ? Effect.succeed({ _tag: "failed", path: at, state: "not_shared" })
+          : look(at, ...rest);
     // A Library on the database, as each start of the daemon makes one.
     const restart = () => bridged(makeOn());
     const makeOn = () =>
@@ -277,6 +285,8 @@ const setupOn = () =>
         {
           ...host,
           ...usb.volumes,
+          ensureFolder: state(host.ensureFolder),
+          folderState: state(host.folderState),
           trash: (file) =>
             Effect.suspend(() => {
               trash.during();
@@ -434,6 +444,7 @@ const setupOn = () =>
       db,
       looks,
       published,
+      sandbox,
       watches,
       lookIn,
       lists,
@@ -1743,6 +1754,33 @@ it.effect(
       expect(fs.readFileSync(playlist, "utf8")).toBe(
         m3u([-1, "Title a", "Title a.mp4"], [-1, "Title b", "Title b.mp4"]),
       );
+    }),
+);
+
+// Bug: in the Flatpak, a list first downloaded into a folder its sandbox
+// doesn't share had its .m3u written there, in memory, for good.
+it.effect(
+  "a list's .m3u goes to the folder the list downloads into now, never to one the Flatpak's sandbox doesn't share",
+  () =>
+    Effect.gen(function* () {
+      const { library, folder, dir, making, work, sandbox } = yield* setup;
+      yield* listed(library, five, "Five", ["a", "b"]);
+      const sound = { kind: "audio", parts: ["sound:en"] } as const;
+      for (const [task, more] of [
+        ["t1", {}],
+        ["t2", sound],
+      ] as const) {
+        yield* library.begin(entryOf(making, task, "a", five, "Five", more), 1);
+        yield* deliverEntry(library, work, task, "a");
+      }
+      fs.rmSync(folder, { recursive: true });
+      fs.mkdirSync(folder);
+      sandbox.unshared = folder;
+      const now = path.join(dir, "shared");
+      yield* library.begin(entryOf(making, "t3", "b", five, "Five", { folder: now }), 1);
+      yield* deliverEntry(library, work, "t3", "b");
+      expect(filesIn(folder)).toEqual([]);
+      expect(filesIn(path.join(now, "Five"))).toEqual(["Five.m3u", "Title b.mp4"]);
     }),
 );
 

@@ -162,7 +162,7 @@
     "feedback_ask": "Arroxy'yi beğendiniz mi? {milestone} indirme tamamladınız. Neyin işe yarayıp neyin yaramadığını bize söyleyin.",
     "star_ask": "Arroxy'yi beğendiniz mi? GitHub'da vereceğiniz bir yıldız, başkalarının onu bulmasına yardımcı olur.",
     "usage_reports_on": "Anonim kullanım raporları açık. Arroxy sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, o sitede oturumunuzun açık olup olmadığını ve araçlarının hazırlanmasının nasıl sonuçlandığını gönderir. Kullandığınız özelliklerin (komut satırı ve yapay zeka ajanı uygulamaları dahil) ve değiştirdiğiniz ayarların ise yalnızca adlarını gönderir. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturumlarınızı veya bir ayarın değerini asla içermez",
-    "download_folder_unanswered": "İndirmeler nereye kaydedilsin? Siz yanıt verene kadar her indirme, o tür dosyalar için kullandığınız klasöre gider: Videolar, Müzik, Resimler, Belgeler veya İndirilenler",
+    "download_folder_unanswered": "İndirmeler nereye kaydedilsin? Siz yanıt verene kadar her indirme, o tür dosyalar için genellikle kullandığınız klasöre gider; örneğin Videolar veya Müzik klasörüne",
     "start_at_login_unanswered": "Oturum açtığınızda Arroxy açılsın mı? Böylece siz açmadan indirmelere devam eder ve abonelikleri denetler. Siz yanıt verene kadar oturum açıldığında başlamaz",
     "profile_removed_active": "{count, plural, one {# cihaz bu profili kullanıyordu ve artık {profile} profilini kullanıyor} other {# cihaz bu profili kullanıyordu ve artık {profile} profilini kullanıyor}}",
     "profile_removed_sites": "{count, plural, one {# site bu profili hatırlıyordu, artık hatırlamıyor} other {# site bu profili hatırlıyordu, artık hatırlamıyor}}",
@@ -238,6 +238,7 @@
     "host_not_found": "{site} bulunamadı: bağlantıyı kontrol edin",
     "already_subscribed": "Bu liste ve tür için başka bir abonelik zaten var",
     "pick_folder": "Bu bilgisayar bu klasörü kullanamıyor",
+    "folder_not_shared": "Arroxy'nin Flatpak sürümü bu klasöre erişemiyor. Başka bir klasör seçin veya bunu paylaşın: Flatseal'de {share} konumunu Arroxy'nin “Diğer dosyalar” listesine ekleyip Arroxy'yi yeniden başlatın veya şunu çalıştırıp Arroxy'yi yeniden başlatın: {command}",
     "no_downloader_on_route": "Hiçbir indirici {route} üzerinden bağlanamıyor",
     "age_restricted": "{site} bunu yalnızca yaşı yeterli hesaplara gösteriyor",
     "members_only": "{site} bunu yalnızca kanalın üyelerine gösteriyor",
@@ -691,7 +692,8 @@
     "offline": "Çevrimdışı",
     "full": "Yeterli alan yok",
     "never_seen": "Bu çekirdeğin hiç bağlı görmediği bir birimde",
-    "invalid": "Bu bilgisayarın işletim sisteminin desteklemediği bir yol"
+    "invalid": "Bu bilgisayarın işletim sisteminin desteklemediği bir yol",
+    "not_shared": "Arroxy'nin Flatpak sürümü buna erişemiyor"
   },
   "if_stopped": {
     "checks_stop": "{count, plural, one {# abonelik, Arroxy yeniden çalışana kadar yeni videolar için kontrol edilmez} other {# abonelik, Arroxy yeniden çalışana kadar yeni videolar için kontrol edilmez}}",

@@ -104,7 +104,14 @@ import {
 } from "@arroxy/engine/values";
 import type { Dispatcher, Lane, Offered, Reply } from "./dispatcher.ts";
 import { type Files, isOffline, orOffline } from "./files.ts";
-import { type FolderState, folderOffline, type Host, joinRecorded, slotKey } from "./host.ts";
+import {
+  folderFailure,
+  type FolderState,
+  folderOffline,
+  type Host,
+  joinRecorded,
+  slotKey,
+} from "./host.ts";
 import { type Change, type Hub, isBehind, itemKeyOf, itemOfKey } from "./hub.ts";
 import { randomId } from "./ids.ts";
 import {
@@ -7212,7 +7219,7 @@ export const makeTasks = (
       if (s._tag === "hold" && s.state === "offline")
         return { _tag: "hold", hold: s.hold } as const;
       // One a version that took such a folder left: its files would be lost.
-      if (s._tag === "failed" && s.unshared === true)
+      if (s._tag === "failed" && s.state === "not_shared")
         return {
           _tag: "hold",
           hold: folderOffline(path.dirname(at.path), yield* now),
@@ -7375,7 +7382,7 @@ export const makeTasks = (
           if (v._tag === "hold") return { _tag: "hold", hold: v.hold } as const;
           if (v._tag === "failed") {
             yield* recordHad;
-            yield* end(t.id, "failed", { code: v.code, params: { path: dir } });
+            yield* end(t.id, "failed", folderFailure(v, dir));
             return { _tag: "ended" } as const;
           }
           const elsewhere = wf !== undefined && wf.volume !== v.volume;
@@ -7458,7 +7465,7 @@ export const makeTasks = (
       const state = yield* env.folderState(dir, yield* now);
       if (state._tag === "hold") return { _tag: "hold", hold: state.hold } as const;
       if (state._tag === "failed") {
-        yield* end(t.id, "failed", { code: state.code, params: { path: dir } });
+        yield* end(t.id, "failed", folderFailure(state, dir));
         return { _tag: "ended" } as const;
       }
       const wf = yield* workFolderOf(t.id);
@@ -7674,7 +7681,7 @@ export const makeTasks = (
           if (v._tag === "hold") return { _tag: "hold", hold: v.hold } as const;
           if (v._tag !== "failed")
             return yield* newWorkFolder(t.id, dir, dir, w.plan.libraryType.value);
-          reason = { code: v.code, params: { path: dir } };
+          reason = folderFailure(v, dir);
         }
         yield* sql.withTransaction(notMadeOutputs(t, w, open, reason));
       }
@@ -10431,6 +10438,7 @@ export const makeTasks = (
     "no_connection",
     "no_answer",
     "pick_folder",
+    "folder_not_shared",
     "path_too_long",
     "no_downloader_on_route",
     ...toolFailures,
@@ -14379,6 +14387,7 @@ export const makeTasks = (
     unsupported_link: none,
     already_subscribed: none, // remove: not built
     pick_folder: folderPick,
+    folder_not_shared: folderPick,
     no_downloader_on_route: none,
     // The tools folder too, for an antivirus exclusion.
     tool_blocked: setUpAgainOrShow,
@@ -17447,7 +17456,7 @@ export const makeTasks = (
       );
       // A folder this machine can't use, or one its names can't fit, needs another.
       const usable =
-        folder.state.code !== "invalid" && folder.state.code !== "never_seen" && names.fits;
+        !["invalid", "never_seen", "not_shared"].includes(folder.state.code) && names.fits;
       return {
         ...(o.input === undefined ? {} : { input: o.input }),
         ...(o.task === undefined ? {} : { task: { _tag: "task", id: o.task } }),

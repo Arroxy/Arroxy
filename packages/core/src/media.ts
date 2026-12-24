@@ -62,7 +62,7 @@ import {
   subtitleFit,
 } from "./containers.ts";
 import { isOffline } from "./files.ts";
-import { folderOffline, type Host, type Lease } from "./host.ts";
+import { folderFailure, folderOffline, type Host, type Lease } from "./host.ts";
 import { randomId } from "./ids.ts";
 import {
   chapterFiles,
@@ -1959,7 +1959,7 @@ export const makeMedia = Effect.fn(function* (
       if (state._tag === "failed")
         return {
           _tag: "failed",
-          failure: { code: state.code, params: { path: state.path } },
+          failure: folderFailure(state),
         } as const;
       return undefined;
     });

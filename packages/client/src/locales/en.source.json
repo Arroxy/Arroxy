@@ -587,8 +587,8 @@
       "note": "Notice confirming anonymous usage reports are on. It says what is sent: the version; how and when Arroxy was installed (the way, such as an installer or a package manager, and roughly how long ago); the system and language; for each site roughly how often downloads worked there, and whether the person was signed in there; how setting up Arroxy's own tools (the programs it runs, such as yt-dlp) went; and the names of the features the person used (the command line and AI agent apps such as Claude or Cursor count as features) and of the settings they changed. The server the reports reach also counts countries, from the connection. Keep it short. The reports never hold links, files, sign-ins or a setting's value: say it of the reports, not of Arroxy, since feedback can carry links."
     },
     "download_folder_unanswered": {
-      "text": "Where should downloads go? Until you answer, each goes to your usual folder for its kind: videos, music, pictures, documents or downloads",
-      "note": "Question shown while Arroxy is being set up: where downloaded files should go. Until answered, each download goes to the person's usual folder for its kind (their videos, music, pictures or documents folder, or Downloads). Answer buttons are separate."
+      "text": "Where should downloads go? Until you answer, each goes to your usual folder for its kind, such as your videos or music folder",
+      "note": "Question shown while Arroxy is being set up: where downloaded files should go. Until answered, each download goes to the person's usual folder for its kind; the videos and music folders are two examples. Answer buttons are separate."
     },
     "start_at_login_unanswered": {
       "text": "Open Arroxy when you log in? It then goes on with downloads and checks subscriptions without you opening it. Until you answer, it doesn't start at login",
@@ -871,6 +871,10 @@
     "pick_folder": {
       "text": "This machine can't use the folder",
       "note": "Error when choosing a destination folder: this computer cannot use that folder."
+    },
+    "folder_not_shared": {
+      "text": "Arroxy's Flatpak can't reach this folder. Pick another, or share it: in Flatseal, add {share} to Arroxy's Other files and restart Arroxy, or run this and restart it: {command}",
+      "note": "Why a download failed, on Linux: Arroxy was installed as a Flatpak, which may use only the folders shared with it, and not the one picked. Flatseal is an app that changes what a Flatpak may use, and Other files is the name of its list of folders: write it as Flatseal shows it in your language, or in English where Flatseal isn't translated. {share} is a folder as that list takes it, such as ~/Documents/Test:create; {command} is a terminal command that does the same."
     },
     "no_downloader_on_route": {
       "text": "No downloader can go out on {route}",
@@ -2522,6 +2526,10 @@
     "invalid": {
       "text": "A path this machine's OS can't hold",
       "note": "Status of a download folder: its path can't exist on this computer's operating system, for example illegal characters or too long."
+    },
+    "not_shared": {
+      "text": "Arroxy's Flatpak can't reach it",
+      "note": "Status of a download folder ('it'), on Linux: Arroxy was installed as a Flatpak, which may use only the folders shared with it, and not this one."
     }
   },
   "if_stopped": {

@@ -41,6 +41,7 @@ import {
   mountsKey,
   followedFrom,
   placesIn,
+  folderFailure,
   placesOffered,
   shareOf,
   seedUpgrade,
@@ -373,9 +374,12 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
           const host = makeHost(() => Effect.void, undefined, {
             mounts,
             fsId: () => Effect.succeed(undefined),
+            home,
             sandboxed,
           });
-          return Effect.map(host.ensureFolder(folder, 0), (s) => s._tag);
+          return Effect.map(host.ensureFolder(folder, 0), (s) =>
+            s._tag === "failed" ? folderFailure(s) : s._tag,
+          );
         };
         const shared = [
           under("Downloads"),
@@ -389,7 +393,10 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
           expect([folder, yield* state(true, folder)]).toEqual([folder, "ready"]);
         for (const folder of lost) {
           const there = fs.existsSync(folder);
-          expect([folder, yield* state(true, folder)]).toEqual([folder, "failed"]);
+          expect(yield* state(true, folder)).toMatchObject({
+            code: "folder_not_shared",
+            params: { path: folder },
+          });
           expect(fs.existsSync(folder)).toBe(there);
         }
         // Outside the Flatpak the same table refuses none.
@@ -1008,30 +1015,50 @@ describe("the mount table", () => {
 });
 
 describe("home folders", () => {
-  it("the Flatpak offers the places its sandbox can write, as its flatpak-info lists them, Downloads always, and a place not offered is the Downloads folder", () => {
+  // Bug: a Music or Videos folder the computer lacks, or its person turned
+  // off, was offered by the permission alone, and each download there refused.
+  it("the Flatpak offers the places its permissions let it write and its sandbox has, Downloads always, and a place not offered is the Downloads folder", () => {
     const here = homesOf("linux", "/home/me");
-    expect(placesOffered(undefined)).toEqual(placeNames);
-    expect(placesIn(here, undefined)).toEqual(here);
+    // The sandbox's mounts: its own root and the home it makes there, then
+    // each folder it shares.
+    const mount = (point: string, type = "ext4"): Mount => ({ point, type, source: "/dev/sda1" });
+    const offered = (
+      filesystems: string,
+      shares = Object.values(here),
+      real?: (p: string) => string,
+    ) => {
+      const served = placesIn(
+        here,
+        `[Context]\nfilesystems=${filesystems}\n`,
+        [mount("/", "tmpfs"), mount("/home/me", "tmpfs"), ...shares.map((p) => mount(p))],
+        real,
+      );
+      for (const p of placeNames)
+        expect(served[p]).toBe(placesOffered(served, true).includes(p) ? here[p] : here.downloads);
+      return placesOffered(served, true);
+    };
+    expect(placesOffered(here, false)).toEqual(placeNames);
     // The manifest's grants (packages/shell/package/flatpak.ts).
-    const granted = "[Context]\nfilesystems=xdg-download;xdg-videos;xdg-music;\n";
-    expect(placesOffered(granted)).toEqual(["downloads", "music", "videos"]);
-    expect(placesIn(here, granted)).toEqual({
-      downloads: "/home/me/Downloads",
-      music: "/home/me/Music",
-      videos: "/home/me/Videos",
-      pictures: "/home/me/Downloads",
-      documents: "/home/me/Downloads",
-      desktop: "/home/me/Downloads",
-    });
-    // Only Downloads granted, a grant read-only or denied, and a user's override adding one.
-    expect(placesOffered("[Context]\nfilesystems=xdg-download;\n")).toEqual(["downloads"]);
+    const granted = "xdg-download;xdg-videos;xdg-music;";
+    expect(offered(granted)).toEqual(["downloads", "music", "videos"]);
+    expect(offered(granted, ["/home/me/Downloads", "/home/me/Videos"])).toEqual([
+      "downloads",
+      "videos",
+    ]);
+    // Music a link to another disk, which is what Flatpak shares.
     expect(
-      placesOffered(
-        "[Context]\nfilesystems=xdg-download;xdg-videos:ro;!xdg-music;xdg-pictures:create;\n",
+      offered(granted, ["/home/me/Downloads", "/data/Music"], (p) =>
+        p === "/home/me/Music" ? "/data/Music" : p,
       ),
-    ).toEqual(["downloads", "pictures"]);
-    expect(placesOffered("[Context]\nfilesystems=home;\n")).toEqual(placeNames);
-    expect(placesOffered("")).toEqual(["downloads"]);
+    ).toEqual(["downloads", "music"]);
+    // Only Downloads granted, a grant read-only or denied, and a user's override adding one.
+    expect(offered("xdg-download;")).toEqual(["downloads"]);
+    expect(offered("xdg-download;xdg-videos:ro;!xdg-music;xdg-pictures:create;")).toEqual([
+      "downloads",
+      "pictures",
+    ]);
+    expect(offered("home;")).toEqual(placeNames);
+    expect(offered("")).toEqual(["downloads"]);
   });
 
   // The text `reg query` prints for the key, as Windows writes it (hand-written,

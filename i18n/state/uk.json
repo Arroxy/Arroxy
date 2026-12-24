@@ -10439,19 +10439,16 @@
       "back": "A command like {command} launches the core in the background without opening a window. Then {help} will show all the commands."
     },
     "notice.download_folder_unanswered": {
-      "hash": "8740b358f62c06ac",
-      "meaning": "0a73a17f32fc0069",
+      "hash": "733290ba1f1f4d6a",
+      "meaning": "eabc2a4dfcf23400",
       "terms": {
         "download": "завантаження",
         "video": "відео",
-        "picture": "зображення",
         "folder": "папка",
-        "document": "документ",
         "answer": "відповідь"
       },
       "review": "ok",
-      "back": "Where should downloads be saved? Until you answer, each goes into your usual folder for files of this type: “Videos,” “Music,” “Pictures,” “Documents,” or “Downloads.”",
-      "polished": true
+      "back": "Where should downloads be saved? Until you answer, each one goes to your usual folder for files of this type, for example Videos or Music"
     },
     "notice.start_at_login_unanswered": {
       "hash": "aa057dc1a018666a",
@@ -11847,6 +11844,22 @@
       "meaning": "d8a832c11647e1d8",
       "review": "ok",
       "back": "The first {count}"
+    },
+    "failure.folder_not_shared": {
+      "hash": "b71613752411cf46",
+      "meaning": "232944766bc4b2c9",
+      "terms": {
+        "folder": "папка"
+      },
+      "review": "ok",
+      "back": "The Flatpak version of Arroxy has no access to this folder. Choose another one or give access to this one: in Flatseal, add {share} to the “Other files” section for Arroxy and restart Arroxy, or run this command and restart Arroxy: {command}",
+      "polished": true
+    },
+    "folder_state.not_shared": {
+      "hash": "445c9797889e9dcd",
+      "meaning": "f5e5fb8e832a2a97",
+      "review": "ok",
+      "back": "The Flatpak version of Arroxy has no access to it"
     },
     "hold.failing": {
       "hash": "e31baabaab2687d2",

@@ -162,7 +162,7 @@
     "feedback_ask": "¿Te gusta Arroxy? Terminaste {milestone} descargas. Cuéntanos qué funciona y qué no.",
     "star_ask": "¿Te gusta Arroxy? Una estrella en GitHub ayuda a que otros lo encuentren.",
     "usage_reports_on": "Los informes de uso anónimos están activados. Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste (también la línea de comandos y las aplicaciones de agentes de IA) y los ajustes que cambiaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, inicios de sesión ni el valor de un ajuste",
-    "download_folder_unanswered": "¿Dónde se deben guardar las descargas? Hasta que respondas, cada una va a tu carpeta habitual para su tipo: videos, música, imágenes, documentos o descargas",
+    "download_folder_unanswered": "¿Dónde se deben guardar las descargas? Hasta que respondas, cada una va a tu carpeta habitual para su tipo, como la de videos o la de música",
     "start_at_login_unanswered": "¿Abrir Arroxy al iniciar sesión? Así sigue con las descargas y comprueba las suscripciones sin que tengas que abrirlo. Hasta que respondas, no se abre al iniciar sesión",
     "profile_removed_active": "{count, plural, one {# dispositivo usaba este perfil y ahora usa {profile}} many {# de dispositivos usaban este perfil y ahora usan {profile}} other {# dispositivos usaban este perfil y ahora usan {profile}}}",
     "profile_removed_sites": "{count, plural, one {# sitio recordaba este perfil y lo olvidó} many {# de sitios recordaban este perfil y lo olvidaron} other {# sitios recordaban este perfil y lo olvidaron}}",
@@ -238,6 +238,7 @@
     "host_not_found": "No se encontró {site}: verifica el enlace",
     "already_subscribed": "Otra suscripción ya cubre esta lista y este tipo de contenido",
     "pick_folder": "Este equipo no puede usar la carpeta",
+    "folder_not_shared": "El Flatpak de Arroxy no tiene acceso a esta carpeta. Elige otra o comparte esta: en Flatseal, agrega {share} a «Otros archivos» de Arroxy y reinicia Arroxy, o ejecuta esto y reinícialo: {command}",
     "no_downloader_on_route": "Ningún descargador puede salir por {route}",
     "age_restricted": "{site} solo muestra esto a cuentas con edad suficiente para verlo",
     "members_only": "{site} solo muestra esto a los miembros del canal",
@@ -691,7 +692,8 @@
     "offline": "Sin conexión",
     "full": "No hay espacio suficiente",
     "never_seen": "En un volumen que este núcleo nunca ha visto montado",
-    "invalid": "Una ruta que el sistema operativo de este equipo no admite"
+    "invalid": "Una ruta que el sistema operativo de este equipo no admite",
+    "not_shared": "El Flatpak de Arroxy no tiene acceso a ella"
   },
   "if_stopped": {
     "checks_stop": "{count, plural, one {# suscripción deja de comprobarse hasta que Arroxy vuelva a ejecutarse} many {# de suscripciones dejan de comprobarse hasta que Arroxy vuelva a ejecutarse} other {# suscripciones dejan de comprobarse hasta que Arroxy vuelva a ejecutarse}}",

@@ -11582,19 +11582,16 @@
       "back": "A command like {command} launches the core in the background without opening a window. Then {help} lists all commands."
     },
     "notice.download_folder_unanswered": {
-      "hash": "8740b358f62c06ac",
-      "meaning": "0a73a17f32fc0069",
+      "hash": "733290ba1f1f4d6a",
+      "meaning": "eabc2a4dfcf23400",
       "terms": {
         "download": "İndirme",
         "video": "Video",
-        "picture": "Görüntü",
         "folder": "Klasör",
-        "document": "Belge",
         "answer": "Yanıt"
       },
       "review": "ok",
-      "back": "Where should downloads be saved? Until you answer, each download goes to the folder you use for files of that kind: Videos, Music, Pictures, Documents, or Downloads.",
-      "notes": "Omit the redundant «Siz» since «kullandığınız» already establishes the polite form.",
+      "back": "Where should downloads be saved? Until you answer, each download goes to the folder you usually use for that kind of file; for example, to the Videos or Music folder",
       "polished": true
     },
     "notice.start_at_login_unanswered": {
@@ -12989,6 +12986,21 @@
       "meaning": "d8a832c11647e1d8",
       "review": "ok",
       "back": "First {count}"
+    },
+    "failure.folder_not_shared": {
+      "hash": "b71613752411cf46",
+      "meaning": "232944766bc4b2c9",
+      "terms": {
+        "folder": "Klasör"
+      },
+      "review": "ok",
+      "back": "The Flatpak version of Arroxy can't access this folder. Choose another folder or share this one: in Flatseal, add the location {share} to Arroxy's “Other files” list and restart Arroxy, or run this and restart Arroxy: {command}"
+    },
+    "folder_state.not_shared": {
+      "hash": "445c9797889e9dcd",
+      "meaning": "f5e5fb8e832a2a97",
+      "review": "ok",
+      "back": "The Flatpak version of Arroxy can't access this"
     },
     "hold.failing": {
       "hash": "e31baabaab2687d2",

@@ -575,7 +575,7 @@ export const runDaemon = (
                 onCreate: findOldArroxy({
                   places: oldArroxy,
                   platform: process.platform,
-                  homes: homes(process.platform),
+                  homes: homes(process.platform, install.kind === "flatpak"),
                   files,
                   at: startedAt,
                 }),
@@ -692,7 +692,7 @@ export const runDaemon = (
             sql,
             settings,
             platform: process.platform,
-            homes: homes(process.platform),
+            homes: homes(process.platform, install.kind === "flatpak"),
             files,
           }),
           // Library, Tasks, Sign-ins and Sites are made below; nothing looks
@@ -871,6 +871,7 @@ export const runDaemon = (
       // What reads left out, each once while it stands: a watch meets the
       // same part again at every change of its record.
       const leftOut = new Set<string>();
+      const served = yield* host.homes;
       const front = makeFront({
         unfit: (left) => {
           const key = JSON.stringify(left);
@@ -886,8 +887,8 @@ export const runDaemon = (
         startId,
         app: APP_VERSION,
         contract: CONTRACT_VERSION,
-        homes: yield* host.homes,
-        places: placesOffered(flatpak?.info),
+        homes: served,
+        places: placesOffered(served, flatpak !== undefined),
         home: os.homedir(),
         sites: rules.names,
         popular: rules.popular,

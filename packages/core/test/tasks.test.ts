@@ -1062,7 +1062,7 @@ const setup = Effect.gen(function* () {
   };
   const folderStateNow: typeof host.folderState = (folder, at, need) =>
     broken.has(folder)
-      ? Effect.succeed({ _tag: "failed", code: "pick_folder", path: folder, state: "invalid" })
+      ? Effect.succeed({ _tag: "failed", path: folder, state: "invalid" })
       : volume.unplugged?.() === true || under(offline, folder) || under(quiet, folder)
         ? Effect.succeed({
             _tag: "hold",

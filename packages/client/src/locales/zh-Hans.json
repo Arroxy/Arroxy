@@ -162,7 +162,7 @@
     "feedback_ask": "喜欢 Arroxy 吗？你已完成 {milestone} 次下载。告诉我们哪些好用、哪些不好用。",
     "star_ask": "喜欢 Arroxy 吗？在 GitHub 上点个星标，能帮助更多人发现它。",
     "usage_reports_on": "匿名使用情况报告已开启。Arroxy 会发送它的版本、安装方式和时间、你的系统和语言、各网站上下载成功的频率和你当时是否已登录该网站，以及其工具的配置结果；对于你使用过的功能（包括命令行和 AI 智能体应用）和更改过的设置，仅发送名称。我们的服务器还会统计你所在的国家/地区。使用情况报告绝不包含你的链接、文件、登录信息或设置值",
-    "download_folder_unanswered": "下载内容要保存到哪里？在你回答之前，每项下载都会按类型保存到常用文件夹：视频、音乐、图片、文档或下载",
+    "download_folder_unanswered": "下载内容要保存到哪里？在你回答之前，每项下载都会按类型保存到你的常用文件夹，例如视频或音乐文件夹",
     "start_at_login_unanswered": "登录时打开 Arroxy 吗？这样即使不手动打开 Arroxy，它也会继续下载并检查订阅。在你回答之前，它不会在登录时启动",
     "profile_removed_active": "{count, plural, other {# 台设备曾使用此预设，现改用 {profile}}}",
     "profile_removed_sites": "{count, plural, other {# 个网站曾记住此预设，这些记录已清除}}",
@@ -238,6 +238,7 @@
     "host_not_found": "找不到 {site}，请检查链接",
     "already_subscribed": "另一个订阅已包含此列表和内容类型",
     "pick_folder": "这台电脑无法使用该文件夹",
+    "folder_not_shared": "Arroxy 的 Flatpak 版无法访问此文件夹。请选择其他文件夹，或共享此文件夹：在 Flatseal 中将 {share} 添加到 Arroxy 的“其他文件”并重启 Arroxy，或运行以下命令后重启 Arroxy：{command}",
     "no_downloader_on_route": "没有下载器能通过 {route} 连接",
     "age_restricted": "{site} 仅向达到年龄要求的账号显示此内容",
     "members_only": "{site} 仅向该频道的会员显示此内容",
@@ -691,7 +692,8 @@
     "offline": "离线",
     "full": "空间不足",
     "never_seen": "此核心从未检测到该卷已挂载",
-    "invalid": "这台电脑的操作系统上不可能存在的路径"
+    "invalid": "这台电脑的操作系统上不可能存在的路径",
+    "not_shared": "Arroxy 的 Flatpak 版无法访问此文件夹"
   },
   "if_stopped": {
     "checks_stop": "{count, plural, other {在 Arroxy 再次运行之前，将暂停检查 # 个订阅}}",

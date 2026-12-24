@@ -7,7 +7,7 @@
 // from on Linux (cookies.py).
 
 import { describe, expect, it } from "vitest";
-import { flatpakOf, missingShare, type ReadNeeds } from "../src/flatpak.ts";
+import { flatpakOf, folderShare, missingShare, type ReadNeeds } from "../src/flatpak.ts";
 
 // The sandbox as Arroxy ships it: its downloads folder and the network,
 // with no browser's folder and no keyring.
@@ -65,4 +65,29 @@ describe("a read inside the Flatpak", () => {
   ])("needs nothing more once it shares %s", (_, filesystems) => {
     expect(missingShare(jo(shipped({ filesystems })), firefoxNeeds, true)).toBeUndefined();
   });
+});
+
+// The syntax is flatpak-override(1)'s.
+it.each([
+  ["/home/jo/Documents/Test", "~/Documents/Test:create", "~/Documents/Test:create"],
+  ["/home/jo", "home", "home"],
+  ["/mnt/My disk", "/mnt/My disk:create", "'--filesystem=/mnt/My disk:create'"],
+])("says how to share %s with the Flatpak", (folder, share, arg) => {
+  expect(folderShare(folder, "/home/jo")).toEqual({
+    share,
+    command: `flatpak override --user ${arg.startsWith("'") ? arg : `--filesystem=${arg}`} ${ID}`,
+  });
+});
+// One the system or the sandbox keeps for itself would keep no file.  A `:`
+// or `;` pasted into Flatseal ends up in Flatpak's key file as it is, where
+// it keeps the app from starting or shares another folder.
+it.each([
+  "/tmp/x",
+  "/run/user/1000/doc/df4886d2/Talks",
+  "/usr/share/x",
+  "/",
+  "/home/jo/Talk: one",
+  "/home/jo/a;b",
+])("offers no share of %s, which would do harm or keep no file", (folder) => {
+  expect(folderShare(folder, "/home/jo")).toBeUndefined();
 });

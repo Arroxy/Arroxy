@@ -556,6 +556,14 @@ export const failures = {
     key: OwnText,
   }),
   pick_folder: fl("folder", "This machine can't use the folder", { path: OwnText }),
+  // The same, inside the Flatpak, for a folder its sandbox doesn't share,
+  // where a file would be lost: `share`, as Flatseal's Other files takes it;
+  // `command`, the override that shares it.
+  folder_not_shared: fl(
+    "folder",
+    "Arroxy's Flatpak can't reach this folder. Pick another, or share it: in Flatseal, add {share} to Arroxy's Other files and restart Arroxy, or run this and restart it: {command}",
+    { path: OwnText, share: OwnText, command: OwnText },
+  ),
   no_downloader_on_route: fl("network", "No downloader can go out on {route}", {
     route: OwnText,
   }),
@@ -1474,7 +1482,7 @@ export const notices = {
   // client answered yet.  Unanswered, each goes to its kind's folder.
   download_folder_unanswered: c(
     "config",
-    "Where should downloads go? Until you answer, each goes to your usual folder for its kind: videos, music, pictures, documents or downloads",
+    "Where should downloads go? Until you answer, each goes to your usual folder for its kind, such as your videos or music folder",
   ), // actions keep_sorted_by_kind, choose_download_folder
   // The same, where a login can start Arroxy: whether it should.
   start_at_login_unanswered: c(
@@ -2894,6 +2902,7 @@ export const folderStates = {
   full: c("folder", "Not enough room", { free: Tallied, need: Tallied }),
   never_seen: c("folder", "On a volume this core has never seen mounted"),
   invalid: c("folder", "A path this machine's OS can't hold"),
+  not_shared: c("folder", "Arroxy's Flatpak can't reach it"),
 };
 
 // What a `stop` would cost now, which Quit shows first.

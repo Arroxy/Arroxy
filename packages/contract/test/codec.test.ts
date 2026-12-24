@@ -191,6 +191,7 @@ const byName: { readonly [name: string]: (r: Rng) => Json } = {
   manager: (r) => one(r, Object.keys(installManagers)),
   command: (r) =>
     one(r, ["/opt/homebrew/bin/brew install yt-dlp", "pipx install 'yt-dlp[default]'", ""]),
+  share: (r) => one(r, ["~/Documents/Test:create", "home"]),
   choice: (r) => one(r, [...choiceKeys, "names.show"]),
   won: (r) => one(r, choiceKeys),
   filters: (r) => some(r, 3, (r) => one(r, choiceKeys)),

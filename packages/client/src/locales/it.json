@@ -162,7 +162,7 @@
     "feedback_ask": "Ti piace Arroxy? Hai completato {milestone} download. Dicci cosa funziona e cosa no.",
     "star_ask": "Ti piace Arroxy? Una stella su GitHub aiuta altri a trovarlo.",
     "usage_reports_on": "I report di utilizzo anonimi sono attivi. Arroxy invia la sua versione, il tuo sistema e la tua lingua, e indica come e quando Arroxy è stato installato, con quale frequenza i download hanno funzionato su ogni sito, se vi avevi effettuato l'accesso e com'è andata la configurazione dei suoi strumenti. Delle funzioni che hai usato (comprese la riga di comando e le app di agenti IA) e delle impostazioni che hai modificato invia solo i nomi. Il nostro server conteggia anche il tuo Paese. I report di utilizzo non contengono mai i tuoi link, file, accessi o i valori delle impostazioni",
-    "download_folder_unanswered": "Dove salvare i download? Finché non rispondi, ognuno va nella cartella che usi di solito per quel tipo di file: video, musica, immagini, documenti o download",
+    "download_folder_unanswered": "Dove salvare i download? Finché non rispondi, ognuno va nella cartella che usi di solito per quel tipo di file, come quella dei video o della musica",
     "start_at_login_unanswered": "Vuoi aprire Arroxy quando accedi? Così continua i download e controlla le iscrizioni senza che tu debba aprirlo. Finché non rispondi, non si avvia all'accesso",
     "profile_removed_active": "{count, plural, one {# dispositivo usava questo profilo e ora usa {profile}} many {# di dispositivi usavano questo profilo e ora usano {profile}} other {# dispositivi usavano questo profilo e ora usano {profile}}}",
     "profile_removed_sites": "{count, plural, one {# sito ricordava questo profilo e l'ha dimenticato} many {# di siti ricordavano questo profilo e l'hanno dimenticato} other {# siti ricordavano questo profilo e l'hanno dimenticato}}",
@@ -238,6 +238,7 @@
     "host_not_found": "Impossibile trovare {site}: controlla il link",
     "already_subscribed": "Un'altra iscrizione copre già questo elenco e questo tipo di contenuto",
     "pick_folder": "Questo computer non può usare la cartella",
+    "folder_not_shared": "Il Flatpak di Arroxy non può accedere a questa cartella. Scegline un'altra oppure condividi questa: in Flatseal, aggiungi {share} ad «Altri file» di Arroxy e riavvia Arroxy, oppure esegui questo comando e riavvia Arroxy: {command}",
     "no_downloader_on_route": "Nessun downloader può connettersi tramite {route}",
     "age_restricted": "{site} mostra questo contenuto solo agli account con l'età richiesta",
     "members_only": "{site} mostra questo contenuto solo ai membri del canale",
@@ -691,7 +692,8 @@
     "offline": "Offline",
     "full": "Spazio insufficiente",
     "never_seen": "Su un volume che questo motore non ha mai visto montato",
-    "invalid": "Un percorso che il sistema operativo di questo computer non supporta"
+    "invalid": "Un percorso che il sistema operativo di questo computer non supporta",
+    "not_shared": "Il Flatpak di Arroxy non può accedervi"
   },
   "if_stopped": {
     "checks_stop": "{count, plural, one {# iscrizione non viene controllata finché Arroxy non riparte} many {# di iscrizioni non vengono controllate finché Arroxy non riparte} other {# iscrizioni non vengono controllate finché Arroxy non riparte}}",

@@ -14,7 +14,7 @@
 // Arroxy's own update, the anonymous usage reports it sends on its route
 // (reports.ts), process trees and OS differences.
 
-import { thisFlatpak, writableXdgPlaces } from "@arroxy/os/flatpak";
+import { type FolderShare, folderShare, thisFlatpak, writableXdgPlaces } from "@arroxy/os/flatpak";
 import { inertOpener, type Opened, type Opener, openFile, systemOpener } from "@arroxy/os/opening";
 import { type Place, placeNames } from "@arroxy/contract/base";
 import { execFile } from "node:child_process";
@@ -248,12 +248,24 @@ export type FolderState =
     }
   | {
       readonly _tag: "failed";
-      readonly code: "pick_folder";
       readonly path: string;
-      readonly state: "never_seen" | "invalid";
-      // The Flatpak's sandbox doesn't share it (`HostOptions.sandboxed`).
-      readonly unshared?: true;
+      // `not_shared`: the Flatpak's sandbox doesn't share it
+      // (`HostOptions.sandboxed`), and how to, where a person can.
+      readonly state: "never_seen" | "invalid" | "not_shared";
+      readonly share?: FolderShare;
     };
+
+/**
+ * The failure a task ends with for a folder that `failed`, naming it as
+ * `folder` when given, such as the folder choice it was found by.
+ */
+export const folderFailure = (
+  { path: at, share }: Extract<FolderState, { readonly _tag: "failed" }>,
+  folder = at,
+) =>
+  share === undefined
+    ? { code: "pick_folder" as const, params: { path: folder } }
+    : { code: "folder_not_shared" as const, params: { path: folder, ...share } };
 
 // Where removable volumes mount: a missing folder right under one of these
 // is on a drive that isn't plugged in.
@@ -1040,7 +1052,9 @@ export const makeHost = (
   let homesRead: Homes | undefined;
   const homesNow: Effect.Effect<Homes> = Effect.suspend(() =>
     homesRead === undefined
-      ? Effect.tap(homes(platform), (h) => Effect.sync(() => void (homesRead = h)))
+      ? Effect.tap(homes(platform, options.sandboxed === true), (h) =>
+          Effect.sync(() => void (homesRead = h)),
+        )
       : Effect.succeed(homesRead),
   );
   const slots = (r: Resource) => Math.max(1, Math.floor(settings.slots?.[r] ?? unsetSlots(r)));
@@ -1778,7 +1792,7 @@ export const makeHost = (
       const { abs, existing, here } = located;
       if (yield* goneAt(located)) return heldOffline(folder, at);
       if (options.sandboxed === true && inSandbox(here))
-        return { ...failed(folder), unshared: true as const };
+        return notShared(folder, folderShare(abs, options.home ?? os.homedir()));
       if (existing === undefined) return failed(folder, "never_seen");
       if (existing !== abs && mountParents.includes(existing)) return failed(folder, "never_seen");
       const room = yield* quietly(raw.room(existing));
@@ -3199,9 +3213,14 @@ const noSpawner = Layer.succeed(Spawner, {
 
 const failed = (folder: string, state: "never_seen" | "invalid" = "invalid"): FolderState => ({
   _tag: "failed",
-  code: "pick_folder",
   path: folder,
   state,
+});
+const notShared = (folder: string, share: FolderShare | undefined): FolderState => ({
+  _tag: "failed",
+  path: folder,
+  state: "not_shared",
+  ...(share === undefined ? {} : { share }),
 });
 
 // Whether a mount is the Flatpak's sandbox's own: its root, on which it
@@ -3774,28 +3793,31 @@ const linuxFsId = (m: Mount): Effect.Effect<string | undefined> =>
     return undefined;
   }).pipe(Effect.orElseSucceed(() => undefined)); // no device, or no links
 
+// `abs` with the links of its nearest folder that exists resolved; itself
+// when they can't be or give no answer for a while, so a share that stopped
+// answering never hangs this look.  Makes nothing.
+const realNow = (abs: string): Effect.Effect<string> =>
+  Effect.promise(
+    () =>
+      new Promise<string>((resolve) => {
+        const cancel = pathOps.timer(NO_ANSWER_MS, () => resolve(abs));
+        const done = (p: string) => {
+          cancel();
+          resolve(p);
+        };
+        pathOps.call(async () => (await resolvePath(abs)).real).then(done, () => done(abs));
+      }),
+  );
+
 // Whether `folder` is on a network share: under a mount of a network type,
-// which on Windows a UNC path is, as a mapped drive's resolves to.  The
-// links of its nearest folder that exists are resolved first, unless they
-// can't be or give no answer for a while, when its own path counts: a
-// share that stopped answering never hangs this look.  Makes nothing.
+// which on Windows a UNC path is, as a mapped drive's resolves to, judged by
+// where it really is (`realNow`).
 export const onShare = (
   folder: string,
   mounts: Effect.Effect<ReadonlyArray<Mount>, unknown> = readMounts(process.platform),
 ) =>
   Effect.gen(function* () {
-    const abs = path.resolve(folder);
-    const real = yield* Effect.promise(
-      () =>
-        new Promise<string>((resolve) => {
-          const cancel = pathOps.timer(NO_ANSWER_MS, () => resolve(abs));
-          const done = (p: string) => {
-            cancel();
-            resolve(p);
-          };
-          pathOps.call(async () => (await resolvePath(abs)).real).then(done, () => done(abs));
-        }),
-    );
+    const real = yield* realNow(path.resolve(folder));
     const table = yield* Effect.orElseSucceed(mounts, () => []);
     return networkTypes.has(mountAt(real, table, process.platform).type);
   });
@@ -4308,31 +4330,51 @@ const readUserDirs = (platform: string): Effect.Effect<string | undefined> => {
   );
 };
 
-// The usual folders a client may offer as places: all six, but in
-// the Flatpak the ones its sandbox can write, which its `/.flatpak-info`
-// lists (`info`), Downloads always.  A place it doesn't offer, which a
-// library type or a profile may still name, is the Downloads folder.
-export const placesOffered = (info: string | undefined): ReadonlyArray<Place> => {
-  if (info === undefined) return placeNames;
+// The usual folders in the Flatpak whose `/.flatpak-info` reads `info`: a
+// place its sandbox can't write, which a library type or a profile may still
+// name, is the Downloads folder.  So is one on none of the computer's
+// `mounts`, its links resolved by `real`: Flatpak passes over a folder its
+// permissions name that isn't there, or that the person has turned off
+// (`xdg-user-dirs`).  With `mounts` unread, the permissions alone tell.
+export const placesIn = (
+  homes: Homes,
+  info: string,
+  mounts: ReadonlyArray<Mount> | undefined,
+  real: (folder: string) => string = (folder) => folder,
+): Homes => {
   const writable = writableXdgPlaces(info);
-  return placeNames.filter((p) => p === "downloads" || writable.has(p));
-};
-export const placesIn = (homes: Homes, info: string | undefined): Homes => {
-  const offered = placesOffered(info);
+  const shared = (folder: string) =>
+    mounts === undefined || !inSandbox(mountAt(real(folder), mounts, "linux"));
   return Object.fromEntries(
-    placeNames.map((p) => [p, offered.includes(p) ? homes[p] : homes.downloads]),
+    placeNames.map((p) => [p, writable.has(p) && shared(homes[p]) ? homes[p] : homes.downloads]),
   ) as unknown as Homes;
 };
-// This process's Flatpak `/.flatpak-info`, undefined outside one.
-export const flatpakInfo = (env: NodeJS.ProcessEnv): string | undefined =>
-  env["FLATPAK_ID"] === undefined ? undefined : thisFlatpak(env, os.homedir())?.info;
-
+// The usual folders a client may offer as places: all six, but in the
+// Flatpak only Downloads and those `placesIn` left a folder of their own.
+export const placesOffered = (homes: Homes, inFlatpak: boolean): ReadonlyArray<Place> =>
+  inFlatpak
+    ? placeNames.filter((p) => p === "downloads" || homes[p] !== homes.downloads)
+    : placeNames;
 // The OS's folders by role on this computer, which the shipped folders sit
 // in: Host's, and old Arroxy's import's, which reads them before Host is made.
-export const homes = (platform: string): Effect.Effect<Homes> =>
-  Effect.map(readUserDirs(platform), (dirs) =>
-    placesIn(homesOf(platform, os.homedir(), dirs, process.env), flatpakInfo(process.env)),
-  );
+// `inFlatpak`: whether this is Arroxy's Flatpak, as the daemon knows from its
+// install, since its environment doesn't say (environment.ts).
+export const homes = (platform: string, inFlatpak: boolean): Effect.Effect<Homes> =>
+  Effect.gen(function* () {
+    const dirs = yield* readUserDirs(platform);
+    const here = homesOf(platform, os.homedir(), dirs, process.env);
+    const info = inFlatpak ? thisFlatpak(process.env, os.homedir())?.info : undefined;
+    if (info === undefined) return here;
+    const mounts = yield* Effect.orElseSucceed(readMounts("linux"), () => undefined);
+    const real = new Map(
+      yield* Effect.forEach(
+        Object.values(here),
+        (folder) => Effect.map(realNow(folder), (r) => [folder, r] as const),
+        { concurrency: "unbounded" },
+      ),
+    );
+    return placesIn(here, info, mounts, (folder) => real.get(folder) ?? folder);
+  });
 
 // Whether `file` can run as the user's own `tool`, which a write of
 // its setting checks first: the reason it can't, or none.

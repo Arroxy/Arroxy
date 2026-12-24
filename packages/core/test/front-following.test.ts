@@ -55,6 +55,7 @@ const harness = (opts: {
       db.sql,
       {
         ensureFolder: unused,
+        folderState: unused,
         follow: unused,
         mountsSeen: () => 0,
         untilMountsChange: unused,

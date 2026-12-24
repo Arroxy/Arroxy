@@ -163,7 +163,7 @@
     "feedback_ask": "Enjoying Arroxy? You've finished {milestone} downloads. Tell us what works and what doesn't.",
     "star_ask": "Enjoying Arroxy? A star on GitHub helps others find it.",
     "usage_reports_on": "Anonymous usage reports are on. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value",
-    "download_folder_unanswered": "Where should downloads go? Until you answer, each goes to your usual folder for its kind: videos, music, pictures, documents or downloads",
+    "download_folder_unanswered": "Where should downloads go? Until you answer, each goes to your usual folder for its kind, such as your videos or music folder",
     "start_at_login_unanswered": "Open Arroxy when you log in? It then goes on with downloads and checks subscriptions without you opening it. Until you answer, it doesn't start at login",
     "profile_removed_active": "{count, plural, one {# device used this profile and now uses {profile}} other {# devices used this profile and now use {profile}}}",
     "profile_removed_sites": "{count, plural, one {# site remembered this profile and forgot it} other {# sites remembered this profile and forgot it}}",
@@ -239,6 +239,7 @@
     "host_not_found": "{site} wasn't found: check the link",
     "already_subscribed": "Another subscription has this list and kind",
     "pick_folder": "This machine can't use the folder",
+    "folder_not_shared": "Arroxy's Flatpak can't reach this folder. Pick another, or share it: in Flatseal, add {share} to Arroxy's Other files and restart Arroxy, or run this and restart it: {command}",
     "no_downloader_on_route": "No downloader can go out on {route}",
     "age_restricted": "{site} shows this only to accounts old enough to see it",
     "members_only": "{site} shows this only to the channel's members",
@@ -697,7 +698,8 @@
     "offline": "Offline",
     "full": "Not enough room",
     "never_seen": "On a volume this core has never seen mounted",
-    "invalid": "A path this machine's OS can't hold"
+    "invalid": "A path this machine's OS can't hold",
+    "not_shared": "Arroxy's Flatpak can't reach it"
   },
   "if_stopped": {
     "checks_stop": "{count, plural, one {# subscription stops being checked until Arroxy runs again} other {# subscriptions stop being checked until Arroxy runs again}}",
