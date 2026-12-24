@@ -116,7 +116,7 @@ test("hiding a built-in profile, or deleting one of your own, that sites remembe
     batch: [{ ref: { _tag: "site", site: "fixture" }, patch: { profile: "builtin.audio" } }],
   });
   await page.getByRole("navigation").getByRole("button", { name: "Profiles" }).click();
-  await page.getByRole("option", { name: /^Audio only/ }).click();
+  await page.getByRole("row", { name: /^Audio only/ }).click();
   await expect(page.getByText("Remembered for 1 site: fixture.test")).toBeVisible();
   const more = page.getByRole("button", { name: "More for this profile" });
   const ask = page.getByRole("dialog", { name: "Hide Audio only?" });
@@ -138,13 +138,13 @@ test("hiding a built-in profile, or deleting one of your own, that sites remembe
   await ask.getByRole("button", { name: "Hide" }).focus();
   await page.keyboard.press("Enter");
   await expect(ask).toBeHidden();
-  await expect(page.getByRole("option", { name: /^Audio only/ })).toBeFocused();
+  await expect(page.getByRole("row", { name: /^Audio only/ })).toBeFocused();
   await expect(page.getByText("1 site remembered this profile and forgot it")).toBeVisible();
   expect((await call("get", { ref: { _tag: "site", site: "fixture" } })).spec).toEqual({});
   await page.getByRole("button", { name: "Undo" }).click();
   // The profile is back, shown, and the site remembers it again.
   await expect(page.getByText("Remembered for 1 site: fixture.test")).toBeVisible();
-  await expect(page.getByRole("option", { name: /^Audio only/ })).not.toContainText("Hidden");
+  await expect(page.getByRole("row", { name: /^Audio only/ })).not.toContainText("Hidden");
   expect((await call("get", { ref: { _tag: "site", site: "fixture" } })).spec).toEqual({
     profile: "builtin.audio",
   });
@@ -160,7 +160,7 @@ test("hiding a built-in profile, or deleting one of your own, that sites remembe
       patch: { profile: mine },
     })),
   });
-  await page.getByRole("option", { name: /^Mine/ }).click();
+  await page.getByRole("row", { name: /^Mine/ }).click();
   await expect(page.getByText(/^Remembered for 2 sites: /)).toBeVisible();
   await more.click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
@@ -178,6 +178,35 @@ test("hiding a built-in profile, or deleting one of your own, that sites remembe
   await expect(page.getByText(/^Remembered for 2 sites: /)).toBeVisible();
   for (const site of ["fixture", "youtube"])
     expect((await call("get", { ref: { _tag: "site", site } })).spec).toEqual({ profile: mine });
+});
+
+test("hiding from its row a profile that new downloads use and a site remembers asks first and says what moved, and showing it again while that is said gives both back", async () => {
+  const { page, scenario } = await journey(browser, "fresh");
+  const call = caller(scenario.data);
+  const site = { _tag: "site", site: "fixture" };
+  await call("edit", { batch: [{ ref: site, patch: { profile: "builtin.1080p" } }] });
+  await page.getByRole("navigation").getByRole("button", { name: "Profiles" }).click();
+  const list = page.getByRole("group", { name: "Profiles" });
+  const starred = list
+    .getByRole("row")
+    .filter({ has: page.getByRole("img", { name: "Used for new downloads" }) });
+  await expect(starred).toContainText("1080p video");
+  await expect(page.getByText("Remembered for 1 site: fixture.test")).toBeVisible();
+  // Another profile is open: the question is about the row's.
+  await list.getByRole("row", { name: /^4K video/ }).click();
+  const eye = list.getByRole("row", { name: /^1080p video/ }).getByRole("button");
+  await eye.click();
+  const ask = page.getByRole("dialog", { name: "Hide 1080p video?" });
+  await expect(ask).toContainText("fixture.test");
+  await ask.getByRole("button", { name: "Hide" }).click();
+  const said = page.locator("[data-sonner-toast]");
+  await expect(said).toContainText("1 device used this profile and now uses Best quality");
+  await expect(said).toContainText("1 site remembered this profile and forgot it");
+  await expect(starred).toContainText("Best quality");
+  await eye.click();
+  await expect(starred).toContainText("1080p video");
+  await expect(said).toHaveCount(0);
+  expect((await call("get", { ref: site })).spec).toEqual({ profile: "builtin.1080p" });
 });
 
 test("the picker and All choices… count the downloads a pick covers: the links pasted, the one typed over them while it is what the bar plans, and an uncounted playlist's as the load limit's first 100, which its Download keeps; before any link it names no site, and the pick reaches the links pasted next", async () => {

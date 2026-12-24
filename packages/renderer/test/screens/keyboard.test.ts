@@ -307,11 +307,11 @@ test("Profiles' rows are one Tab stop across its groups, and the arrow keys show
   const p = await open("fresh");
   await p.getByRole("button", { name: "Profiles" }).first().click();
   const list = p.getByRole("group", { name: "Profiles" });
-  const shown = list.getByRole("option", { selected: true });
+  const shown = list.getByRole("row", { selected: true });
   await shown.focus();
   const first = await shown.textContent();
   await p.keyboard.press("ArrowDown");
-  const next = list.getByRole("option", { selected: true });
+  const next = list.getByRole("row", { selected: true });
   await expectFocus(p, next, "the next profile");
   const nextText = (await next.textContent())!;
   expect(nextText).not.toBe(first);
@@ -322,18 +322,18 @@ test("Profiles' rows are one Tab stop across its groups, and the arrow keys show
   }, nextText);
   // Tab goes past the other profiles, to the next group's header.
   await p.keyboard.press("Tab");
-  expect(await p.evaluate(() => !!document.activeElement?.closest("[role=option]"))).toBe(false);
+  expect(await p.evaluate(() => !!document.activeElement?.closest("[role=row]"))).toBe(false);
   expect(await p.evaluate(() => document.activeElement?.getAttribute("aria-expanded"))).toBe(
     "true",
   );
   await p.keyboard.press("Shift+Tab");
   await expectFocus(p, next, "the shown profile, the rows' one Tab stop");
   // From a group's last profile, the next arrow goes on into the next group.
-  await list.getByRole("listbox", { name: "Video" }).getByRole("option").last().click();
+  await list.getByRole("grid", { name: "Video" }).getByRole("row").last().click();
   await p.keyboard.press("ArrowDown");
   await expectFocus(
     p,
-    list.getByRole("listbox", { name: "For TVs" }).getByRole("option").first(),
+    list.getByRole("grid", { name: "For TVs" }).getByRole("row").first(),
     "the first profile for TVs",
   );
 });
@@ -441,11 +441,11 @@ test("deleting a profile from its menu leaves focus on the profile in the list",
   await p.getByRole("button", { name: "Profiles" }).first().click();
   const list = p.getByRole("group", { name: "Profiles" });
   // A profile of the user's own: a copy of a built-in, which can't be deleted.
-  await list.getByRole("option", { name: /^1080p video/ }).click();
+  await list.getByRole("row", { name: /^1080p video/ }).click();
   await p.getByRole("button", { name: "More for this profile" }).click();
   await p.getByRole("menuitem", { name: "Duplicate" }).click();
   // The contract's profile_copy names it "{profile} (copy)".
-  const copy = list.getByRole("option", { selected: true, name: /^1080p video \(copy\)/ });
+  const copy = list.getByRole("row", { selected: true, name: /^1080p video \(copy\)/ });
   await copy.waitFor();
   await p.getByRole("button", { name: "More for this profile" }).focus();
   await p.keyboard.press("Enter");

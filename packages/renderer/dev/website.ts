@@ -79,7 +79,7 @@ const shots: Record<string, Shot> = {
       await p.getByRole("option", { name: "MP3" }).click();
       const field = await held(type);
       // At the top of the profiles' list, so Audio only is in sight in a window this short.
-      const topRow = await held(p.getByRole("option", { name: /^1080p for TVs/ }));
+      const topRow = await held(p.getByRole("row", { name: /^1080p for TVs/ }));
       const mp3 = p.getByRole("option", { name: "MP3" });
       return async () => {
         // Closed first when the language before left it open.

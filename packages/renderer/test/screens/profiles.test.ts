@@ -19,7 +19,7 @@ const profiles = async (p: Page) => {
   return p.getByRole("group", { name: "Profiles" });
 };
 /** The profiles of the group named `name` in the Profiles list, while it is open. */
-const group = (list: Locator, name: string) => list.getByRole("listbox", { name, exact: true });
+const group = (list: Locator, name: string) => list.getByRole("grid", { name, exact: true });
 /** A group's header in the Profiles list: the button that opens or closes it. */
 const header = (p: Page, name: string) =>
   p
@@ -67,13 +67,13 @@ test("Profiles shows on a core that sends no profiles, listing none and saying s
   await p.reload();
   const list = await profiles(p);
   await expect(p.getByText("No profiles yet.")).toBeVisible();
-  await expect(list.getByRole("option")).toHaveCount(0);
+  await expect(list.getByRole("row")).toHaveCount(0);
 });
 
 test("a renamed built-in offers Use Arroxy's name beside its heading, which brings that name back, its rows name it by Arroxy's name, and focus returns to the heading", async () => {
   const { page: p, a11y } = await journey(browser, "fresh");
   const list = await profiles(p);
-  await list.getByRole("option", { name: /^1080p video/ }).click();
+  await list.getByRole("row", { name: /^1080p video/ }).click();
   await rename(p, "asdsad");
   const heading = p.getByRole("heading", { level: 2 });
   await heading.filter({ hasText: "asdsad" }).waitFor();
@@ -90,7 +90,7 @@ test("a renamed built-in offers Use Arroxy's name beside its heading, which brin
 test("renaming types into a field that holds the name as shown: Escape restores it, a built-in's own name or an empty one brings Arroxy's name back, and Enter or leaving the field saves", async () => {
   const { page: p, a11y } = await journey(browser, "fresh");
   const list = await profiles(p);
-  await list.getByRole("option", { name: /^1080p video/ }).click();
+  await list.getByRole("row", { name: /^1080p video/ }).click();
   const heading = p.getByRole("heading", { level: 2 });
   const edit = async () => {
     await heading.getByRole("button").click();
@@ -127,7 +127,7 @@ test("renaming types into a field that holds the name as shown: Escape restores 
 test("a profile's heading has an icon button, whose grid of twelve icons marks the current one and saves the one clicked, a built-in's included", async () => {
   const { page: p, a11y } = await journey(browser, "fresh");
   const list = await profiles(p);
-  await list.getByRole("option", { name: /^1080p video/ }).click();
+  await list.getByRole("row", { name: /^1080p video/ }).click();
   await p.getByRole("button", { name: "Icon: Video. Change the icon" }).click();
   const grid = p.getByRole("dialog", { name: "Icons" });
   await expect(grid.getByRole("button")).toHaveCount(12);
@@ -140,7 +140,7 @@ test("a profile's heading has an icon button, whose grid of twelve icons marks t
   await expectFocus(p, changed, "the icon's tile, after the grid closes");
   // The core holds it: a new window reads the same, and the profile's own row wears it.
   await p.reload();
-  await (await profiles(p)).getByRole("option", { name: /^1080p video/ }).click();
+  await (await profiles(p)).getByRole("row", { name: /^1080p video/ }).click();
   await expect(p.getByRole("button", { name: "Icon: Music. Change the icon" })).toBeVisible();
   await expect(p.getByRole("button", { name: "Icon: Video. Change the icon" })).toHaveCount(0);
 });
@@ -148,7 +148,7 @@ test("a profile's heading has an icon button, whose grid of twelve icons marks t
 test("an icon the core doesn't save, as the profile changed elsewhere before the click, says why in a toast and leaves the icon as it was", async () => {
   const { page: p, scenario } = await journey(browser, "fresh");
   const core = await routeCore(p);
-  await (await profiles(p)).getByRole("option", { name: /^1080p video/ }).click();
+  await (await profiles(p)).getByRole("row", { name: /^1080p video/ }).click();
   // Changed from the command line, which this window hasn't heard of yet.
   const records = core.holdRecord(
     (r) => (r as { ref?: { _tag?: unknown } }).ref?._tag === "profile",
@@ -173,25 +173,25 @@ test("an icon the core doesn't save, as the profile changed elsewhere before the
 test("a built-in's row can follow your defaults, and Back to built in brings the built-in's value back, each kept over a restart", async () => {
   const { page: p } = await journey(browser, "fresh", { width: 1280, height: 1000 });
   const list = await profiles(p);
-  await list.getByRole("option", { name: /^1080p video/ }).click();
+  await list.getByRole("row", { name: /^1080p video/ }).click();
   const row = rowOf(p, "Highest quality");
   await expect(row).toContainText("Built into 1080p video");
   await act(row, "Follow your defaults");
   await expect(row).toContainText("Follows your defaults");
   await p.reload();
-  await (await profiles(p)).getByRole("option", { name: /^1080p video/ }).click();
+  await (await profiles(p)).getByRole("row", { name: /^1080p video/ }).click();
   await expect(row).toContainText("Follows your defaults");
   await act(row, "Back to built in");
   await expect(row).toContainText("Built into 1080p video");
   await p.reload();
-  await (await profiles(p)).getByRole("option", { name: /^1080p video/ }).click();
+  await (await profiles(p)).getByRole("row", { name: /^1080p video/ }).click();
   await expect(row).toContainText("Built into 1080p video");
 });
 
 test("a built-in's row offers Make this your default, which gives your defaults its value and leaves the row following them, and Undo takes both back; a row the built-in leaves Automatic has none", async () => {
   const { page: p } = await journey(browser, "fresh", { width: 1280, height: 1000 });
   const list = await profiles(p);
-  await list.getByRole("option", { name: /^1080p video/ }).click();
+  await list.getByRole("row", { name: /^1080p video/ }).click();
   const row = rowOf(p, "Highest quality");
   expect(await offersOf(rowOf(p, "Subtitles"))).toEqual([]);
   await act(row, "Make 1080p your default");
@@ -225,7 +225,7 @@ test("in less room, Profiles lists the profiles alone: arrows move without openi
   await list.locator("[aria-selected=true]").focus();
   await p.keyboard.press("ArrowDown");
   // The row focus reached is not picked, so its page doesn't open.
-  const reached = list.locator("[role=option][aria-selected=false]:focus");
+  const reached = list.locator("[role=row][aria-selected=false]:focus");
   await expect(reached).toHaveCount(1);
   const second = list.locator(`[data-key="${await reached.getAttribute("data-key")}"]`);
   await expect(heading).toHaveCount(0);
@@ -276,29 +276,29 @@ test("Move up and Move down keep the profile's menu open, move it within its gro
   const { page: p } = await journey(browser, "fresh");
   const list = await profiles(p);
   const tvs = group(list, "For TVs");
-  await tvs.getByRole("option", { name: /^720p for TVs/ }).click();
+  await tvs.getByRole("row", { name: /^720p for TVs/ }).click();
   await p.getByRole("button", { name: "More for this profile" }).click();
   const up = p.getByRole("menuitem", { name: "Move up" });
   const down = p.getByRole("menuitem", { name: "Move down" });
   // From the keyboard: Enter on Move up, then on Move down, the menu still open.
   await up.focus();
   await p.keyboard.press("Enter");
-  await tvs.getByRole("option").first().filter({ hasText: "720p for TVs" }).waitFor();
+  await tvs.getByRole("row").first().filter({ hasText: "720p for TVs" }).waitFor();
   // First in its group, though Video's profiles are listed above it.
   expect(await up.getAttribute("aria-disabled")).toBe("true");
   await down.focus();
   await p.keyboard.press("Enter");
-  await tvs.getByRole("option").nth(1).filter({ hasText: "720p for TVs" }).waitFor();
+  await tvs.getByRole("row").nth(1).filter({ hasText: "720p for TVs" }).waitFor();
   // And by mouse, still in the same menu.
   await up.click();
-  await tvs.getByRole("option").first().filter({ hasText: "720p for TVs" }).waitFor();
+  await tvs.getByRole("row").first().filter({ hasText: "720p for TVs" }).waitFor();
   expect(await p.getByRole("menu").isVisible()).toBe(true);
   expect(await down.getAttribute("aria-disabled")).not.toBe("true");
   // Video's last profile in use can't go further down, though its hidden ones listed after it could be stepped past.
   await p.keyboard.press("Escape");
   const video = group(list, "Video");
-  await expect(video.getByRole("option").last().getByRole("img", { name: "Hidden" })).toBeVisible();
-  await video.getByRole("option", { name: /^AV1 video/ }).click();
+  await expect(video.getByRole("row").last().getByRole("img", { name: "Hidden" })).toBeVisible();
+  await video.getByRole("row", { name: /^AV1 video/ }).click();
   await p.getByRole("button", { name: "More for this profile" }).click();
   expect(await down.getAttribute("aria-disabled")).toBe("true");
   expect(await up.getAttribute("aria-disabled")).not.toBe("true");
@@ -308,7 +308,7 @@ test("Move to group lists the groups, the profile's own picked, and moves the pr
   const { page: p, a11y } = await journey(browser, "fresh");
   const list = await profiles(p);
   await group(list, "Video")
-    .getByRole("option", { name: /^480p video/ })
+    .getByRole("row", { name: /^480p video/ })
     .click();
   await p.getByRole("button", { name: "More for this profile" }).click();
   await p.getByRole("menuitem", { name: "Move to group" }).click();
@@ -319,14 +319,14 @@ test("Move to group lists the groups, the profile's own picked, and moves the pr
   await a11y("a profile's Move to group");
   await p.getByRole("menuitemradio", { name: "For TVs" }).click();
   await group(list, "For TVs")
-    .getByRole("option", { name: /^480p video/ })
+    .getByRole("row", { name: /^480p video/ })
     .waitFor();
-  await expect(group(list, "Video").getByRole("option", { name: /^480p video/ })).toHaveCount(0);
+  await expect(group(list, "Video").getByRole("row", { name: /^480p video/ })).toHaveCount(0);
   await expect(header(p, "For TVs")).toContainText("4");
   // The core holds it: a new window reads the same.
   await p.reload();
   await group(await profiles(p), "For TVs")
-    .getByRole("option", { name: /^480p video/ })
+    .getByRole("row", { name: /^480p video/ })
     .waitFor();
 });
 
@@ -334,7 +334,7 @@ test("in a right-to-left window, the left arrow key opens Move to group and the 
   const { page: p } = await journey(browser, "fresh", { locale: "ar-XB" });
   const list = await profiles(p);
   await list
-    .getByRole("option", { name: /480p video/ })
+    .getByRole("row", { name: /480p video/ })
     .first()
     .click();
   await p.getByRole("button", { name: "More for this profile" }).click();
@@ -364,21 +364,18 @@ test("New group in the list's foot is named in place, and a profile dragged onto
   await expect(phone).toBeFocused();
   // Onto the header: the profile goes into the group.
   await group(list, "Video")
-    .getByRole("option", { name: /^720p video/ })
+    .getByRole("row", { name: /^720p video/ })
     .dragTo(phone);
   await group(list, "Phone")
-    .getByRole("option", { name: /^720p video/ })
+    .getByRole("row", { name: /^720p video/ })
     .waitFor();
   await expect(phone).toContainText("1");
   // Onto a row of another group: into that group, in that row's place.
   await group(list, "Video")
-    .getByRole("option", { name: /^1080p video/ })
-    .dragTo(group(list, "Phone").getByRole("option", { name: /^720p video/ }));
-  await expect(group(list, "Phone").getByRole("option")).toHaveText([
-    /^1080p video/,
-    /^720p video/,
-  ]);
-  await expect(group(list, "Video").getByRole("option", { name: /^1080p video/ })).toHaveCount(0);
+    .getByRole("row", { name: /^1080p video/ })
+    .dragTo(group(list, "Phone").getByRole("row", { name: /^720p video/ }));
+  await expect(group(list, "Phone").getByRole("row")).toHaveText([/^1080p video/, /^720p video/]);
+  await expect(group(list, "Video").getByRole("row", { name: /^1080p video/ })).toHaveCount(0);
 });
 
 test("a group is renamed in place from a double-click on its header or its menu's Rename: Enter saves, Escape takes the edit back, a name another group has is refused with why, and an empty name gives a starting group Arroxy's name back", async () => {
@@ -414,7 +411,7 @@ test("a group of the user's own moves up from its menu, and Ungroup puts its pro
   const { page: p } = await journey(browser, "fresh");
   const list = await profiles(p);
   await group(list, "For TVs")
-    .getByRole("option", { name: /^720p for TVs/ })
+    .getByRole("row", { name: /^720p for TVs/ })
     .click();
   await p.getByRole("button", { name: "More for this profile" }).click();
   await p.getByRole("menuitem", { name: "Move to group" }).click();
@@ -424,7 +421,7 @@ test("a group of the user's own moves up from its menu, and Ungroup puts its pro
   await name.fill("Kids");
   await name.press("Enter");
   await group(list, "Kids")
-    .getByRole("option", { name: /^720p for TVs/ })
+    .getByRole("row", { name: /^720p for TVs/ })
     .waitFor();
   const heads = list.locator("button[aria-expanded]").filter({ hasText: /\d$/ });
   await expect(heads).toHaveText([/^Video/, /^For TVs/, /^Other/, /^Yours/, /^Kids/]);
@@ -439,13 +436,13 @@ test("a group of the user's own moves up from its menu, and Ungroup puts its pro
   await p.getByRole("menuitem", { name: "Ungroup" }).click();
   await expect(heads).toHaveText([/^Video/, /^For TVs/, /^Other/, /^Yours/]);
   await group(list, "For TVs")
-    .getByRole("option", { name: /^720p for TVs/ })
+    .getByRole("row", { name: /^720p for TVs/ })
     .waitFor();
   await expect(p.getByText("Ungrouped Kids")).toBeVisible();
   await p.getByRole("button", { name: "Undo" }).click();
   await expect(heads).toHaveText([/^Video/, /^For TVs/, /^Other/, /^Kids/, /^Yours/]);
   await group(list, "Kids")
-    .getByRole("option", { name: /^720p for TVs/ })
+    .getByRole("row", { name: /^720p for TVs/ })
     .waitFor();
 });
 
@@ -464,25 +461,27 @@ test("a closed group shows its header alone, an empty one counts 0, and a closed
   list = await profiles(p);
   await expect(header(p, "For TVs")).toHaveAttribute("aria-expanded", "false");
   await expect(group(list, "For TVs")).toHaveCount(0);
-  await group(list, "Video").getByRole("option").first().waitFor();
+  await group(list, "Video").getByRole("row").first().waitFor();
   await header(p, "For TVs").click();
   await group(list, "For TVs")
-    .getByRole("option", { name: /^720p for TVs/ })
+    .getByRole("row", { name: /^720p for TVs/ })
     .waitFor();
 });
 
 test("under the pointer a profile's row shows a grip with the grab cursor in its icon's place, and a hidden profile's row none", async () => {
   const { page: p } = await journey(browser, "fresh");
   const list = await profiles(p);
-  const row = group(list, "Video").getByRole("option", { name: /^720p video/ });
+  const row = group(list, "Video").getByRole("row", { name: /^720p video/ });
   const grip = row.locator("[data-grip]");
   await expect(grip).toBeHidden();
   await row.hover();
   await expect(grip).toBeVisible();
   await expect(grip).toHaveCSS("cursor", "grab");
-  await expect(row.locator("svg")).toHaveCount(2);
-  await expect(row.locator("svg").nth(1)).toBeHidden();
-  const hidden = group(list, "Video").getByRole("option", { name: /^240p video/ });
+  // The row's own icons, its eye aside.
+  const icons = row.getByRole("gridcell").first().locator("svg");
+  await expect(icons).toHaveCount(2);
+  await expect(icons.nth(1)).toBeHidden();
+  const hidden = group(list, "Video").getByRole("row", { name: /^240p video/ });
   await hidden.hover();
   await expect(hidden.getByRole("img", { name: "Hidden" })).toBeVisible();
   await expect(hidden.locator("[data-grip]")).toHaveCount(0);
@@ -491,7 +490,7 @@ test("under the pointer a profile's row shows a grip with the grab cursor in its
 test("a built-in's menu lists what applies to the whole profile, never Make this your default, which the core offers once per choice", async () => {
   const { page: p } = await journey(browser, "fresh");
   const list = await profiles(p);
-  await list.getByRole("option", { name: /^1080p video/ }).click();
+  await list.getByRole("row", { name: /^1080p video/ }).click();
   await p.getByRole("button", { name: "More for this profile" }).click();
   await p.getByRole("menuitem", { name: "Duplicate" }).waitFor();
   expect(await p.getByRole("menuitem", { name: "Make this your default" }).count()).toBe(0);
@@ -500,11 +499,11 @@ test("a built-in's menu lists what applies to the whole profile, never Make this
 test("clearing your own profile's name keeps it, and says the core didn't take an empty one", async () => {
   const { page: p } = await journey(browser, "fresh");
   const list = await profiles(p);
-  await list.getByRole("option", { name: /^1080p video/ }).click();
+  await list.getByRole("row", { name: /^1080p video/ }).click();
   await p.getByRole("button", { name: "More for this profile" }).click();
   await p.getByRole("menuitem", { name: "Duplicate" }).click();
-  const copy = list.getByRole("option", { name: /^1080p video \(copy\)/ });
-  await copy.and(list.getByRole("option", { selected: true })).waitFor();
+  const copy = list.getByRole("row", { name: /^1080p video \(copy\)/ });
+  await copy.and(list.getByRole("row", { selected: true })).waitFor();
   await rename(p, "");
   await expect(p.getByText("Not settable here")).toBeVisible();
   await expect(p.getByRole("heading", { level: 2 }).locator("bdi")).toHaveText(
@@ -515,12 +514,12 @@ test("clearing your own profile's name keeps it, and says the core didn't take a
 test("a deleted profile stays in the list marked Deleted, since Show deleted and hidden profiles starts on, leaves it once that is turned off, and Restore brings it back", async () => {
   const { page: p } = await journey(browser, "fresh");
   const list = await profiles(p);
-  await list.getByRole("option", { name: /^1080p video/ }).click();
+  await list.getByRole("row", { name: /^1080p video/ }).click();
   await p.getByRole("button", { name: "More for this profile" }).click();
   await p.getByRole("menuitem", { name: "Duplicate" }).click();
   // The contract's profile_copy names it "{profile} (copy)".
-  const copy = list.getByRole("option", { name: /^1080p video \(copy\)/ });
-  await copy.and(list.getByRole("option", { selected: true })).waitFor();
+  const copy = list.getByRole("row", { name: /^1080p video \(copy\)/ });
+  await copy.and(list.getByRole("row", { selected: true })).waitFor();
   await p.getByRole("button", { name: "More for this profile" }).click();
   await p.getByRole("menuitem", { name: "Delete" }).click();
   await copy.getByRole("img", { name: "Deleted" }).waitFor();
@@ -528,7 +527,7 @@ test("a deleted profile stays in the list marked Deleted, since Show deleted and
   await expect(shows).toBeChecked();
   // Another profile picked, the deleted one stays listed.
   await list
-    .getByRole("option")
+    .getByRole("row")
     .filter({ hasText: /^1080p video$/ })
     .click();
   await expect(copy.getByRole("img", { name: "Deleted" })).toBeVisible();
@@ -540,7 +539,7 @@ test("a deleted profile stays in the list marked Deleted, since Show deleted and
   await copy.getByRole("img", { name: "Deleted" }).waitFor({ state: "detached" });
   await shows.click();
   await list
-    .getByRole("option")
+    .getByRole("row")
     .filter({ hasText: /^1080p video$/ })
     .click();
   expect(await copy.count()).toBe(1);
@@ -560,11 +559,11 @@ test("a new device starts on 1080p video; after Use for new downloads on another
   const inUse = list.getByRole("img", { name: "Used for new downloads" });
   await expect(
     list
-      .getByRole("option", { name: /^1080p video/ })
+      .getByRole("row", { name: /^1080p video/ })
       .getByRole("img", { name: "Used for new downloads" }),
   ).toHaveCount(1);
-  await list.getByRole("option", { name: /^720p video/ }).click();
-  const using = list.getByRole("option", { selected: true });
+  await list.getByRole("row", { name: /^720p video/ }).click();
+  const using = list.getByRole("row", { selected: true });
   const name = (await using.locator("bdi").textContent())!;
   // The name's column: the heading, then what it is and whether new downloads use it.
   const header = p.locator("h2").locator("xpath=../..");
@@ -585,26 +584,64 @@ test("a new device starts on 1080p video; after Use for new downloads on another
   await using.getByRole("img", { name: "Hidden" }).waitFor();
   await usesStart();
   list = await profiles(p);
-  await list.getByRole("option", { selected: true }).waitFor();
+  await list.getByRole("row", { selected: true }).waitFor();
   await expect(inUse).toHaveCount(1);
   await expect(
     list
-      .getByRole("option", { name: /^1080p video/ })
+      .getByRole("row", { name: /^1080p video/ })
       .getByRole("img", { name: "Used for new downloads" }),
   ).toHaveCount(1);
   // Listed, marked Hidden: the list shows deleted and hidden profiles from the start.
   await expect(
     list
-      .getByRole("option")
+      .getByRole("row")
       .filter({ has: p.locator("bdi", { hasText: new RegExp(`^${name}$`) }) })
       .getByRole("img", { name: "Hidden" }),
   ).toBeVisible();
 });
 
+test("the eye on a built-in profile's row hides it and shows it again in its place, from the pointer or the keyboard, keeping focus and the profile open beside the list; while hidden profiles aren't listed, a message offers it back", async () => {
+  const { page: p, a11y } = await journey(browser, "fresh");
+  const list = await profiles(p);
+  const open = p.getByRole("heading", { level: 2 }).locator("bdi");
+  await expect(open).toHaveText("1080p video");
+  const names = () => group(list, "Video").getByRole("row").locator("bdi").allTextContents();
+  const before = await names();
+  const at = list.getByRole("row", { name: /^720p video/ });
+  const eye = at.getByRole("button");
+  await eye.click();
+  await expect(eye).toHaveAccessibleName("Show again 720p video");
+  await expect(at.getByRole("img", { name: "Hidden" })).toHaveCount(1);
+  await expect(eye).toBeFocused();
+  await a11y("a built-in profile hidden from its row");
+  // From the keyboard: along the row to its eye, and back on it.
+  await p.keyboard.press("ArrowLeft");
+  await expect(at).toBeFocused();
+  await p.keyboard.press("ArrowRight");
+  await p.keyboard.press("Enter");
+  await expect(eye).toHaveAccessibleName("Hide 720p video");
+  await expect(eye).toBeFocused();
+  expect(await names()).toEqual(before);
+  await expect(open).toHaveText("1080p video");
+  // The row was its own way back: no message covered the list.
+  const said = p.locator("[data-sonner-toast]");
+  await expect(said).toHaveCount(0);
+  await p.getByRole("switch", { name: "Show deleted and hidden profiles" }).click();
+  await eye.click();
+  await expect(at).toHaveCount(0);
+  await said.getByRole("button", { name: "Undo" }).click();
+  await expect(eye).toHaveAccessibleName("Hide 720p video");
+  // The open profile's row stays only until another is picked, so it gets the message too.
+  await at.click();
+  await eye.click();
+  await expect(eye).toHaveAccessibleName("Show again 720p video");
+  await expect(said).toContainText("720p video");
+});
+
 test("a yes/no choice is on, off, asked or Automatic: Off after On stays the user's own, Ask is kept over a restart, and Automatic gives the row back", async () => {
   const { page: p } = await journey(browser, "fresh");
   const open = async () => {
-    await (await profiles(p)).getByRole("option", { name: /^1080p video/ }).click();
+    await (await profiles(p)).getByRole("row", { name: /^1080p video/ }).click();
     await openAll(p);
   };
   await open();
@@ -627,7 +664,7 @@ test("an editor leads with the everyday choices of what it makes; All choices op
   const shown = () =>
     p.locator("[data-choice]").evaluateAll((els) => els.map((e) => e.getAttribute("data-found")));
   const pickProfile = async (name: RegExp) => {
-    await (await profiles(p)).getByRole("option", { name }).click();
+    await (await profiles(p)).getByRole("row", { name }).click();
     await expect(rowOf(p, "What to download")).toBeVisible();
   };
   const all = p.getByRole("button", { name: "All choices", exact: true });
@@ -656,7 +693,7 @@ test("an editor leads with the everyday choices of what it makes; All choices op
 test("a choice set inside All choices is named on it while it is closed, and a link to it opens the list there, which stays closed everywhere else", async () => {
   const { page: p, scenario } = await journey(browser, "fresh");
   await setDefaults(scenario.data, { "container.audio": "mp3", libraryType: "music" });
-  await (await profiles(p)).getByRole("option", { name: /^Audio only/ }).click();
+  await (await profiles(p)).getByRole("row", { name: /^Audio only/ }).click();
   const all = (within: Page | Locator) =>
     within.getByRole("button", { name: "All choices", exact: true });
   await expect(all(p)).toHaveAccessibleDescription(/Library type/);
@@ -678,7 +715,7 @@ const editors = [
   {
     name: "a profile's",
     open: async (p: Page) => {
-      await (await profiles(p)).getByRole("option", { name: /^1080p video/ }).click();
+      await (await profiles(p)).getByRole("row", { name: /^1080p video/ }).click();
       await openAll(p);
     },
   },
@@ -750,7 +787,7 @@ test("a profile's entry filters read back after a reload: a length of at most 10
     a11y,
   } = await journey(browser, "fresh", { width: 1280, height: 1000 });
   const open = async () => {
-    await (await profiles(p)).getByRole("option", { name: /^1080p video/ }).click();
+    await (await profiles(p)).getByRole("row", { name: /^1080p video/ }).click();
     await openAll(p);
   };
   await open();
@@ -806,7 +843,7 @@ test("a profile's entry filters read back after a reload: a length of at most 10
 test("a profile lists the folder names of its own library type, each built from the file name's fields: General's List folder, Music's Album folder once it is Music, and a folder name it sets stays, to be undone, after its library type changes", async () => {
   const { page: p, a11y } = await journey(browser, "fresh");
   const list = await profiles(p);
-  await list.getByRole("option", { name: /^1080p video/ }).click();
+  await list.getByRole("row", { name: /^1080p video/ }).click();
   await openAll(p);
   const listFolder = rowOf(p, "List folder");
   const album = rowOf(p, "Album folder");
@@ -864,7 +901,7 @@ test("a profile that makes one kind shows only the choices that act on it, names
   await setChoices(scenario.data, "audio", { "quality.codec": "av1" });
   const list = await profiles(p);
   const codec = rowOf(p, "Video codec");
-  await list.getByRole("option", { name: /^Audio only/ }).click();
+  await list.getByRole("row", { name: /^Audio only/ }).click();
   await openAll(p);
   await expect(p.getByText("Video codec is kept for other kinds of download.")).toBeVisible();
   await expect(codec).toHaveCount(0);
@@ -872,12 +909,12 @@ test("a profile that makes one kind shows only the choices that act on it, names
   await expect(codec).toContainText("Not used for audio only");
   await p.getByRole("button", { name: "Hide", exact: true }).click();
   await expect(codec).toHaveCount(0);
-  await list.getByRole("option", { name: /^1080p video/ }).click();
+  await list.getByRole("row", { name: /^1080p video/ }).click();
   await expect(codec).toBeVisible();
   await expect(p.getByText(/kept for other kinds of download|^Acts when a download/)).toHaveCount(
     0,
   );
-  await list.getByRole("option", { name: /^Everything/ }).click();
+  await list.getByRole("row", { name: /^Everything/ }).click();
   await expect(codec).toContainText("Acts when a download is Video");
   await expect(rowOf(p, "Sound quality")).toContainText(
     "Acts when a download is Video or Audio only",
@@ -889,7 +926,7 @@ test("a profile's segment types show once it marks the segments, ticked as your 
   const { page: p, scenario, a11y } = await journey(browser, "fresh");
   await setDefaults(scenario.data, { "sponsorBlock.categories": ["intro", "outro"] });
   const open = async () => {
-    await (await profiles(p)).getByRole("option", { name: /^1080p video/ }).click();
+    await (await profiles(p)).getByRole("row", { name: /^1080p video/ }).click();
     await openAll(p);
   };
   await open();
@@ -961,7 +998,7 @@ async function pickerOpen() {
 
 test("Convert shows only under a codec it makes, its quality and speed only while it is on, and set, it stays under a codec it can't make, saying why it does nothing; a TV built-in has it on", async () => {
   const { page: p } = await journey(browser, "fresh");
-  await (await profiles(p)).getByRole("option", { name: /^1080p for TVs/ }).click();
+  await (await profiles(p)).getByRole("row", { name: /^1080p for TVs/ }).click();
   await openAll(p);
   const codec = rowOf(p, "Video codec");
   const convert = rowOf(p, "Convert when the site doesn\\'t have it");
@@ -970,7 +1007,7 @@ test("Convert shows only under a codec it makes, its quality and speed only whil
   await expect(convert.getByRole("combobox")).toHaveText(/^On/);
   await expect(quality).toBeVisible();
 
-  await (await profiles(p)).getByRole("option", { name: /^1080p video/ }).click();
+  await (await profiles(p)).getByRole("row", { name: /^1080p video/ }).click();
   await expect(codec).toBeVisible();
   await expect(convert).toHaveCount(0);
   await pick(codec, /^H\.264/);
@@ -1319,7 +1356,7 @@ test("a value a profile takes from your defaults says so, and its … switches t
     "the picker, after Done from the switched editor",
   );
   // The same on the Profiles page, outside any pane, and Done leaves focus on the row.
-  await (await profiles(p)).getByRole("option", { name: /^Mine/ }).click();
+  await (await profiles(p)).getByRole("row", { name: /^Mine/ }).click();
   const page = rowOf(p, "Highest quality");
   await act(page, "Edit your defaults");
   await expect(editPane(p).getByRole("heading", { level: 2, name: "Your defaults" })).toBeVisible();
@@ -1331,7 +1368,7 @@ test("a value a profile takes from your defaults says so, and its … switches t
 test("a profile's editor lists no choice of a feature this core doesn't build, such as how long to share a torrent", async () => {
   const { page: p } = await journey(browser, "fresh");
   const list = await profiles(p);
-  await list.getByRole("option", { name: /^1080p video/ }).click();
+  await list.getByRole("row", { name: /^1080p video/ }).click();
   await openAll(p);
   await expect(p.locator("[data-found='Split into chapters']")).toBeVisible();
   await expect(p.getByRole("region", { name: "Torrents" })).toHaveCount(0);
@@ -1357,11 +1394,11 @@ test("a built-in profile's line under its name says what it makes, and says so w
   ] as const;
   for (const [name, line] of lines) {
     const list = await profiles(p);
-    await list.getByRole("option", { name }).click();
+    await list.getByRole("row", { name }).click();
     await expect(p.getByText(line, { exact: true })).toBeVisible();
   }
   const list = await profiles(p);
-  await list.getByRole("option", { name: /^1080p video/ }).click();
+  await list.getByRole("row", { name: /^1080p video/ }).click();
   await rename(p, "Big");
   await expect(
     p.getByText(

@@ -83,11 +83,13 @@ const failureKinds = new Set([
   "call_failure",
 ]);
 
-// Whether the core refused the write, rather than the call failing, as one
-// a lost connection kept from the core does: every write with coded lines
-// but those whose lines all say the call failed, so a refusal that names
-// no reason is still said.
-const byCore = (u: Unsaved) =>
+/**
+ * Whether the core refused the write, rather than the call failing, as one
+ * a lost connection kept from the core does: every write with coded lines
+ * but those whose lines all say the call failed, so a refusal that names
+ * no reason is still said.
+ */
+export const byCore = (u: Unsaved) =>
   "lines" in u && !(u.lines.length > 0 && u.lines.every((l) => failureKinds.has(l.kind)));
 
 // Each coded line of `all` once: the same reason for another row differs

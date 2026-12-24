@@ -465,54 +465,60 @@ it.effect(
     }),
 );
 
-it.effect("places profiles before, after, first and last, and refuses a removed neighbour", () =>
-  Effect.gen(function* () {
-    const { settings, profile, remove } = yield* setup;
-    yield* profile("a", { new: true, name: "A" });
-    yield* profile("b", { new: true, name: "B" });
-    yield* profile("c", { new: true, name: "C", place: "first" });
-    const order = () => Effect.map(settings.profileKeys({ builtIn: false }), (k) => k.join(" "));
-    expect(yield* order()).toBe("c a b");
-    expect((yield* settings.profileKeys())[0]).toBe("c");
-    yield* profile("c", { place: { after: "a" } });
-    expect(yield* order()).toBe("a c b");
-    yield* profile("b", { place: { before: "a" } });
-    expect(yield* order()).toBe("b a c");
-    yield* profile("b", { place: "last" });
-    expect(yield* order()).toBe("a c b");
-    // Placing where it stands changes nothing.
-    expect((yield* profile("c", { place: { after: "a" } })).outcome).toBe("unchanged");
-    yield* profile("builtin.audio", { place: { before: "builtin.best" } });
-    expect((yield* settings.profileKeys())[0]).toBe("builtin.audio");
+it.effect(
+  "places profiles before, after, first and last, and refuses a removed neighbour, offering it back in its own place",
+  () =>
+    Effect.gen(function* () {
+      const { settings, profile, remove, run } = yield* setup;
+      yield* profile("a", { new: true, name: "A" });
+      yield* profile("b", { new: true, name: "B" });
+      yield* profile("c", { new: true, name: "C", place: "first" });
+      const order = () => Effect.map(settings.profileKeys({ builtIn: false }), (k) => k.join(" "));
+      expect(yield* order()).toBe("c a b");
+      expect((yield* settings.profileKeys())[0]).toBe("c");
+      yield* profile("c", { place: { after: "a" } });
+      expect(yield* order()).toBe("a c b");
+      yield* profile("b", { place: { before: "a" } });
+      expect(yield* order()).toBe("b a c");
+      yield* profile("b", { place: "last" });
+      expect(yield* order()).toBe("a c b");
+      // Placing where it stands changes nothing.
+      expect((yield* profile("c", { place: { after: "a" } })).outcome).toBe("unchanged");
+      yield* profile("builtin.audio", { place: { before: "builtin.best" } });
+      expect((yield* settings.profileKeys())[0]).toBe("builtin.audio");
 
-    yield* remove("b");
-    const refused = yield* profile("a", { place: { after: "b" } });
-    expect(refused).toMatchObject({
-      outcome: "refused",
-      skipped: [
-        {
-          code: "profile_removed",
-          params: { key: "b" },
-          of: { _tag: "profile", key: "a" },
-          removed: { _tag: "profile", key: "b" },
-        },
-      ],
-      actions: [{ code: "restore_profile" }],
-    });
-    // A place beside no profile is about the profile placed, at its patch's
-    // place, with the key it looked for, which is how a client names it.
-    expect(yield* profile("a", { place: { after: "zz" } })).toMatchObject({
-      skipped: [
-        {
-          code: "not_found",
-          params: { key: "zz" },
-          path: ["patch", "place"],
-          of: { _tag: "profile", key: "a" },
-          missing: { _tag: "profile", key: "zz" },
-        },
-      ],
-    });
-  }),
+      yield* remove("b");
+      const refused = yield* profile("a", { place: { after: "b" } });
+      expect(refused).toMatchObject({
+        outcome: "refused",
+        skipped: [
+          {
+            code: "profile_removed",
+            params: { key: "b" },
+            of: { _tag: "profile", key: "a" },
+            removed: { _tag: "profile", key: "b" },
+          },
+        ],
+        actions: [{ code: "restore_profile" }],
+      });
+      // A place beside no profile is about the profile placed, at its patch's
+      // place, with the key it looked for, which is how a client names it.
+      expect(yield* profile("a", { place: { after: "zz" } })).toMatchObject({
+        skipped: [
+          {
+            code: "not_found",
+            params: { key: "zz" },
+            path: ["patch", "place"],
+            of: { _tag: "profile", key: "a" },
+            missing: { _tag: "profile", key: "zz" },
+          },
+        ],
+      });
+      yield* remove("a");
+      expect(yield* order()).toBe("c");
+      yield* run((yield* profile("c", { place: { after: "a" } })).actions![0]);
+      expect(yield* order()).toBe("a c");
+    }),
 );
 
 it.effect(

@@ -718,7 +718,9 @@ One exception keeps bare text: the add bar keeps old Arroxy's look, so the peopl
 Every state a screen test checks fails on any other bare-text button (`packages/renderer/test/screens/bareText.ts`).
 Every choice of one of several (a list's filters, first start's light or dark, a list's one profile or several) is one joined track of outlined toggles, the `ToggleGroup` with `variant="outline"`, so it reads as one choice rather than as actions; the selected one is tinted blue with a blue ring.
 What is picked by its looks, light or dark and a theme, is picked from small drawings in its own colours instead: the picked one has a blue ring and a mark beside it (a check, a sun, a moon), so colour isn't its only sign.
-Rare actions (duplicate, reorder, hide; a choice row's Undo this change, Make … your default, Follow your defaults) go into one "…" menu, as on a queue row.
+Rare actions (duplicate, reorder; a choice row's Undo this change, Make … your default, Follow your defaults) go into one "…" menu, as on a queue row.
+Hiding a built-in profile is in that menu too, and one click away on its row in Profiles' list: an eye that always shows, open on a shown profile and crossed on a hidden one, in a column of its own.
+Why: a list of 19 is tidied many at a time, and a menu for each is three clicks.
 A status never looks like a button, and an editable field never looks disabled.
 
 **The add bar's tiles are the one place a button grows.**
@@ -798,7 +800,7 @@ Nothing is reachable only by hover or drag: a row's actions take focus, a border
   An action that applies to fewer rows than are selected says how many ("Pause 8"), and its hint names them.
 - _Long lists_ select their rows not drawn yet, in ranges and select-all alike.
 - _A list beside what it shows_ (Profiles, Settings' sections) picks one row at a time, and the pick follows focus: the arrow keys show each row's page as they move, and there are no ranges or Cmd/Ctrl picks.
-  It is still one Tab stop, a listbox.
+  It is still one Tab stop: Settings' sections a listbox, Profiles' rows, which hold buttons, a grid.
 
 **Keyboard shortcuts are named in tooltips**, not as key chips inside buttons, and no shortcut is the only way to do something: every hidden capability has a visible way in.
 

@@ -1324,13 +1324,14 @@ export const makeSettings = (
       (r) => r[0]!.seq,
     );
 
-  const restoreAction = (p: ProfileNow) =>
-    actionOf(
-      "restore_profile",
-      editCall([
-        { ref: profileRef(p.key), patch: { restore: true }, revision: String(p.revision) },
-      ]),
-    );
+  // A removed profile back where it stands: lists show it there meanwhile,
+  // so what a person hides and shows again must not move.
+  const restoreItem = (p: ProfileNow) => ({
+    ref: profileRef(p.key),
+    patch: { restore: true, place: { after: p.key } },
+    revision: String(p.revision),
+  });
+  const restoreAction = (p: ProfileNow) => actionOf("restore_profile", editCall([restoreItem(p)]));
 
   // A new order key for `self` from a `place` intent (`placeIn`), with the
   // profiles whose keys are written again, or the skip that refuses it.
@@ -1999,8 +2000,7 @@ export const makeSettings = (
         }
         changes.push({ type: "profile", key });
       }
-      // Placed where it stands, the Undo keeps its order key; a Restore
-      // puts it last.
+      // Placed where it stands, it keeps its order key.
       const undo = actionOf(
         "undo",
         editCall([
@@ -2822,14 +2822,7 @@ export const makeSettings = (
               : [
                   actionOf(
                     "restore_profile",
-                    editCall([
-                      {
-                        ref: profileRef(key),
-                        patch: { restore: true },
-                        revision: String(prof.revision),
-                      },
-                      { ...device, patch: { activeProfile: key } },
-                    ]),
+                    editCall([restoreItem(prof), { ...device, patch: { activeProfile: key } }]),
                   ),
                 ]),
           ],

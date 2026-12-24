@@ -100,7 +100,7 @@ test("the details' border moves with the arrow keys, is remembered, and a double
 test("choosing a field for a file name keeps the profile on screen as it is written", async () => {
   const p = (await journey(browser, "fresh")).page;
   await p.getByRole("button", { name: "Profiles" }).first().click();
-  await p.getByRole("option", { name: /^1080p video/ }).click();
+  await p.getByRole("row", { name: /^1080p video/ }).click();
   const name = p.getByRole("heading", { level: 2 }).getByRole("button");
   await name.evaluate((el) => {
     const seen = { gone: false };

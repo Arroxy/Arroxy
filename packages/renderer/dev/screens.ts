@@ -164,7 +164,7 @@ export const editorGroup = async (p: Page, profile: string, group: string) => {
   await sidebar(p)
     .getByRole("button", { name: /^Profiles/ })
     .click();
-  await p.getByRole("option", { name: new RegExp(`^${profile}`) }).click();
+  await p.getByRole("row", { name: new RegExp(`^${profile}`) }).click();
   await p
     .locator("main")
     .getByRole("button", { name: new RegExp(`^${group}\\b`) })

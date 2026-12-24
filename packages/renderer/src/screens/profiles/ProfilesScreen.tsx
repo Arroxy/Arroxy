@@ -12,6 +12,7 @@ import { useMainFoot } from "@/components/main-foot";
 import { useEffect, useId, useRef, useState } from "react";
 import {
   ChevronRight,
+  Eye,
   EyeOff,
   FolderPlus,
   GripVertical,
@@ -56,7 +57,7 @@ import { cn } from "@/lib/utils";
 import { type Draft } from "@/view/choices";
 import { makeAllDefaults, makeRows, savedToast, takenIn } from "@/view/makeDefault";
 import { useEdit } from "@/view/edit";
-import { unsaved, unsavedIn, unsavedToast } from "@/view/refused";
+import { byCore, type Unsaved, unsaved, unsavedIn, unsavedToast } from "@/view/refused";
 import { useAct, useActionText } from "@/view/action";
 import {
   activeProfileOf,
@@ -78,6 +79,19 @@ import { ListPage } from "@/components/list-page";
 // A header button's long words wrap inside it rather than run past a narrow page.
 const wraps = "h-auto min-h-6 max-w-full min-w-0 shrink py-1 text-start whitespace-normal";
 
+/** A profile's Hide or Delete, and whether its row's eye was pressed rather than the open profile's menu. */
+type Removal = { readonly of: Profile; readonly remove: Action; readonly byEye: boolean };
+
+/**
+ * The toast of each profile's last removal, by the profile's key, for
+ * showing it again to know what the removal moved.  Of the window, not the
+ * screen, as a toast outlives the screen.
+ */
+const told = new Map<
+  string,
+  { readonly actions: ReadonlyArray<Action>; readonly withdraw: () => void }
+>();
+
 /** `at`: the profile to show first, such as the one a pencil edits; else the active one. */
 export function ProfilesScreen({ at }: { at?: string | undefined }) {
   const s = useStore();
@@ -92,8 +106,10 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
   // The profile new downloads use.
   const using = activeProfileOf(s.profiles, s.prefs.activeProfile);
   const [picked, setPicked] = useState(at ?? using?.ref.key);
-  // The removal waiting for a yes, while sites remember the profile.
-  const [asking, setAsking] = useState<Action>();
+  // The removal the dialog asks about, with the sites that remember its
+  // profile; kept once answered, so the dialog closes on the words it asked.
+  const [asked, setAsked] = useState<Removal & { readonly sites: ReadonlyArray<string> }>();
+  const [asking, setAsking] = useState(false);
   // In less room, whether the picked profile's page covers the list.
   const [opened, setOpened] = useState(at !== undefined);
   const pick = (key: string) => {
@@ -186,7 +202,10 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
   const makeHintId = useId();
   const refocus = useRef(false);
   useEffect(() => {
-    if (!refocus.current || document.activeElement !== document.body) return;
+    if (!refocus.current) return;
+    // The list put it on a row itself.
+    if (list.current?.contains(document.activeElement)) refocus.current = false;
+    if (document.activeElement !== document.body) return;
     refocus.current = false;
     selectedRowOf(list.current)?.focus();
   });
@@ -204,28 +223,63 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
         </div>
       </Page>
     );
-  // The sites that remember this profile, by the hosts a person knows them by.
-  const sites = s.sites.filter((q) => q.spec.profile === p.ref.key);
-  const sitesText = new Intl.ListFormat(x.lang).format(sites.map((q) => q.hosts[0] ?? q.ref.site));
+  // The sites that remember a profile, by the hosts a person knows them by.
+  const sitesOf = (q: Profile) =>
+    s.sites.filter((t) => t.spec.profile === q.ref.key).map((t) => t.hosts[0] ?? t.ref.site);
+  const listed = (names: ReadonlyArray<string>) => new Intl.ListFormat(x.lang).format(names);
+  const sites = sitesOf(p);
+  const sitesText = listed(sites);
   // Hide and Delete report what the core offers next, its Undo first, in a
   // toast, with what the removal moved: the devices and the sites that
-  // used it. Removing one that sites remember asks first, naming them.
-  const removeIt = (a: Action) => {
-    // The removed profile stays shown, even when it was shown only for want of a pick.
+  // used it. Removing one that sites remember asks first, naming them. While
+  // hidden profiles are listed, the eye that hid one is the way back, so its
+  // toast comes only to tell what else moved: one for each hidden row would
+  // cover the list being tidied.
+  const removeIt = ({ of, remove, byEye }: Removal) => {
+    // The open profile stays open, even when it was shown only for want of a pick.
     setPicked(p.ref.key);
-    refocus.current = true;
-    void act(a).then((r) => {
+    const stays = byEye && hidden;
+    refocus.current = !stays;
+    void act(remove).then((r) => {
       const next = r?.results.flatMap((q) => q.actions ?? []) ?? [];
-      if (next.length)
-        s.toast({
-          key: p.builtIn ? "profiles.hiddenToast" : "profiles.deletedToast",
-          values: { name: profileName(x.t, p) },
-          lines: reportNotices(r).map((n) => ({ ...n, kind: "notice" as const })),
+      const lines = reportNotices(r).map((n) => ({ ...n, kind: "notice" as const }));
+      if (next.length && (!stays || lines.length))
+        told.set(of.ref.key, {
           actions: next,
+          withdraw: s.toast({
+            key: of.builtIn ? "profiles.hiddenToast" : "profiles.deletedToast",
+            values: { name: profileName(x.t, of) },
+            lines,
+            actions: next,
+          }),
         });
     });
   };
-  const askRemove = (a: Action) => (sites.length ? setAsking(a) : removeIt(a));
+  // Shows a removed profile again. While its removal's toast stands, the
+  // toast's Undo follows, for the devices and the sites the removal moved,
+  // which Restore leaves where they went. What has changed since keeps its
+  // change, as an Undo's does: that is no failure to tell, as the profile is back.
+  const showAgain = async (q: Profile, restore: Action) => {
+    const t = told.get(q.ref.key);
+    const undo =
+      t && s.toasts.some((k) => k.actions === t.actions)
+        ? t.actions.find((a) => a.code === "undo")
+        : undefined;
+    const r = await act(restore);
+    if (!r || unsavedIn(r)) return;
+    const failed = (u: Unsaved) => (byCore(u) ? undefined : s.toast(unsavedToast(u)));
+    // Its call failed: the toast stays, with the Undo to press again.
+    if (undo && !(await act(undo, [], undefined, failed))) return;
+    t?.withdraw();
+    told.delete(q.ref.key);
+  };
+  const askRemove = (r: Removal) => {
+    const sites = sitesOf(r.of);
+    if (!sites.length) return removeIt(r);
+    setAsked({ ...r, sites });
+    setAsking(true);
+  };
+  const askedOf = asked?.of ?? p;
   const active = p === using;
   const restore = p.actions.find((a) => a.code === "restore_profile");
   // Make this your default is a button on each row of the profile's choices,
@@ -279,7 +333,7 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
         list={(how) => (
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2">
             <ListGrid
-              kind="listbox"
+              kind="grid"
               sections
               pick={how}
               elementRef={list}
@@ -326,6 +380,9 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
                             onDrop={() => (dragged && q.state === "active" ? drop(q) : undefined)}
                             canDrop={!!dragged && q.state === "active"}
                             onPick={() => pick(q.ref.key)}
+                            actText={actText}
+                            onHide={(a) => askRemove({ of: q, remove: a, byEye: true })}
+                            onShow={(a) => void showAgain(q, a)}
                           />
                         ))}
                       </ListSection>
@@ -373,7 +430,7 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
               </div>
               <div className="flex shrink-0 items-center gap-1 pt-1.5">
                 {restore ? (
-                  <Button size="sm" variant="outline" onClick={() => run(restore)}>
+                  <Button size="sm" variant="outline" onClick={() => void showAgain(p, restore)}>
                     {actText(restore)}
                   </Button>
                 ) : null}
@@ -452,7 +509,7 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
                             variant={p.builtIn ? "default" : "destructive"}
-                            onClick={() => askRemove(remove)}
+                            onClick={() => askRemove({ of: p, remove, byEye: false })}
                           >
                             {actText(remove)}
                           </DropdownMenuItem>
@@ -514,41 +571,41 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
           </div>
         </div>
       </ListPage>
-      <Dialog
-        open={asking !== undefined}
-        onOpenChange={(o) => (o ? undefined : setAsking(undefined))}
-      >
+      <Dialog open={asking} onOpenChange={setAsking}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
               {x.t(
-                p.builtIn ? "profiles.removeSitesTitleHide" : "profiles.removeSitesTitleDelete",
-                { name: profileName(x.t, p) },
+                askedOf.builtIn
+                  ? "profiles.removeSitesTitleHide"
+                  : "profiles.removeSitesTitleDelete",
+                { name: profileName(x.t, askedOf) },
               )}
             </DialogTitle>
             <DialogDescription>
               {x.t("profiles.removeSites", {
-                count: sites.length,
-                sites: sitesText,
-                name: profileName(x.t, p),
+                count: asked?.sites.length ?? 0,
+                sites: listed(asked?.sites ?? []),
+                name: profileName(x.t, askedOf),
                 yours:
-                  using && using !== p ? profileName(x.t, using) : x.t("profiles.yourProfileNext"),
+                  using && using.ref.key !== askedOf.ref.key
+                    ? profileName(x.t, using)
+                    : x.t("profiles.yourProfileNext"),
               })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setAsking(undefined)}>
+            <Button variant="outline" onClick={() => setAsking(false)}>
               {x.t("common.cancel")}
             </Button>
             <Button
-              variant={p.builtIn ? "default" : "destructive"}
+              variant={askedOf.builtIn ? "default" : "destructive"}
               onClick={() => {
-                const a = asking;
-                setAsking(undefined);
-                if (a) removeIt(a);
+                setAsking(false);
+                if (asked) removeIt(asked);
               }}
             >
-              {asking ? actText(asking) : ""}
+              {asked ? actText(asked.remove) : ""}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -662,7 +719,10 @@ function ProfileName({ p }: { p: Profile }) {
 
 /**
  * A profile in the list: shown beside it when picked, and dragged to another
- * place or group, a grip taking its icon's place under the pointer.
+ * place or group, a grip taking its icon's place under the pointer. A
+ * built-in one ends with an eye, open while it is shown and crossed while it
+ * is hidden, which hides it or shows it again and picks nothing; its place is
+ * kept in every row, so the marks before it stay in line.
  */
 function ProfileRow({
   q,
@@ -673,6 +733,9 @@ function ProfileRow({
   onDrag,
   onDrop,
   onPick,
+  actText,
+  onHide,
+  onShow,
 }: {
   q: Profile;
   shown: boolean;
@@ -683,19 +746,32 @@ function ProfileRow({
   onDrag: (key: string | undefined) => void;
   onDrop: () => void;
   onPick: () => void;
+  actText: (a: Action) => string;
+  onHide: (a: Action) => void;
+  onShow: (a: Action) => void;
 }) {
   const x = useText();
   const row = useListRow(q.ref.key, shown);
   const Icon = profileIcon(q);
+  const removed = q.state === "removed";
+  const flip = q.builtIn
+    ? q.actions.find((a) => a.code === (removed ? "restore_profile" : "remove"))
+    : undefined;
+  const id = useId();
+  // While the pointer or the keyboard is on the eye, its hint shows and the row's own doesn't.
+  const [eyeHovered, setEyeHovered] = useState(false);
+  const [eyeFocused, setEyeFocused] = useState(false);
   // The row's markers, which its own hint names, since a hint of their own
   // can't open inside the row the keyboard is on.
   const marks = [
     ...(q.modified ? [{ hint: x.t("profiles.modified") }] : []),
-    ...(q.state === "removed"
+    ...(removed
       ? [
           {
             icon: q.builtIn ? EyeOff : Trash2,
             hint: x.t(q.builtIn ? "profiles.hidden" : "profiles.deleted"),
+            // The eye draws it.
+            unseen: flip !== undefined,
           },
         ]
       : []),
@@ -722,41 +798,77 @@ function ProfileRow({
     >
       <Hinted
         hint={marks.map((m) => m.hint).join(" · ")}
-        open={marks.length ? undefined : false}
+        open={marks.length && !eyeHovered && !eyeFocused ? undefined : false}
         // Beside the row, not below it, where it would cover the next one.
         side="inline-end"
         render={
-          <Button
-            variant="ghost"
+          <div
             {...row}
-            onClick={onPick}
+            aria-labelledby={id}
+            onClick={(e) => {
+              if (!(e.target as HTMLElement).closest("button")) onPick();
+            }}
             className={cn(
-              "h-9 w-full justify-start gap-2 rounded-md px-2 text-start font-normal",
-              shown && "bg-muted text-primary hover:text-primary",
-              q.state === "removed" && "text-muted-foreground",
+              "relative flex h-9 w-full cursor-default items-center gap-2 rounded-md ps-2 pe-1 text-sm select-none hover:bg-muted border border-transparent outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 dark:hover:bg-muted/50",
+              shown && "bg-muted text-primary",
+              removed && "text-muted-foreground",
             )}
           />
         }
       >
-        {q.state === "active" ? (
-          <GripVertical
-            data-grip
-            className="hidden size-4 shrink-0 cursor-grab text-muted-foreground group-hover/row:block group-has-focus-visible/row:block"
+        <div id={id} role="gridcell" className="flex min-w-0 flex-1 items-center gap-2">
+          {q.state === "active" ? (
+            <GripVertical
+              data-grip
+              className="hidden size-4 shrink-0 cursor-grab text-muted-foreground group-hover/row:block group-has-focus-visible/row:block"
+              aria-hidden
+            />
+          ) : null}
+          <Icon
+            className={cn(
+              "size-4 shrink-0",
+              !shown && "text-muted-foreground",
+              q.state === "active" && "group-hover/row:hidden group-has-focus-visible/row:hidden",
+            )}
             aria-hidden
           />
-        ) : null}
-        <Icon
-          className={cn(
-            "size-4 shrink-0",
-            !shown && "text-muted-foreground",
-            q.state === "active" && "group-hover/row:hidden group-has-focus-visible/row:hidden",
-          )}
-          aria-hidden
-        />
-        <bdi className="min-w-0 flex-1 truncate">{profileName(x.t, q)}</bdi>
-        {marks.map((m) => (
-          <Marker key={m.hint} {...m} />
-        ))}
+          <bdi id={`${id}-name`} className="min-w-0 flex-1 truncate">
+            {profileName(x.t, q)}
+          </bdi>
+          {marks.map((m) => (
+            <Marker key={m.hint} {...m} />
+          ))}
+        </div>
+        <div role="gridcell" className="flex size-6 shrink-0 pointer-coarse:size-9">
+          {flip ? (
+            <Hinted
+              hint={actText(flip)}
+              side="inline-end"
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  tabIndex={-1}
+                  id={`${id}-eye`}
+                  aria-label={actText(flip)}
+                  aria-labelledby={`${id}-eye ${id}-name`}
+                  className="size-full text-muted-foreground"
+                  onPointerEnter={() => setEyeHovered(true)}
+                  onPointerLeave={() => setEyeHovered(false)}
+                  onFocus={(e) => setEyeFocused(e.currentTarget.matches(":focus-visible"))}
+                  onBlur={() => setEyeFocused(false)}
+                  onClick={() => (removed ? onShow(flip) : onHide(flip))}
+                />
+              }
+            >
+              {removed ? (
+                <EyeOff className="size-3.5" aria-hidden />
+              ) : (
+                <Eye className="size-3.5" aria-hidden />
+              )}
+            </Hinted>
+          ) : null}
+        </div>
       </Hinted>
     </div>
   );
@@ -771,13 +883,20 @@ function Marker({
   icon: Icon,
   hint,
   filled,
+  unseen,
 }: {
   icon?: typeof Star;
   hint: string;
   filled?: boolean;
+  /** For a screen reader alone, where the row draws the state another way. */
+  unseen?: boolean;
 }) {
   return (
-    <span role="img" aria-label={hint} className="flex shrink-0 items-center">
+    <span
+      role="img"
+      aria-label={hint}
+      className={unseen ? "sr-only" : "flex shrink-0 items-center"}
+    >
       {Icon ? (
         <Icon
           className={cn("size-3.5", filled ? "fill-current text-primary" : "text-muted-foreground")}

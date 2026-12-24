@@ -913,7 +913,7 @@ export const ProfileW = writable(
     // Clears the choices, name and icon a user set, never the removed
     // state; a built-in's only.
     reset: Yes,
-    restore: Yes, // undo a removal, a built-in's included; it goes last
+    restore: Yes, // undo a removal, a built-in's included; it goes last unless `place` says where
     ...created,
     ...dismiss,
   },
