@@ -4,7 +4,7 @@
 // value, else what Arroxy ships, and writes through `edit`; Reset is its
 // record's `unset`. A setting a newer core serves that this window doesn't
 // place shows under Other, by its own message.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { type ComponentProps, useEffect, useRef, useState, type ReactNode } from "react";
 import { isPlace } from "@arroxy/contract/base";
 import {
   ChevronDown,
@@ -824,23 +824,23 @@ function EncoderWords({
               {words.map((w) => {
                 const id = `${scale}-${e.encoder}-${w}`;
                 return (
-                  <Input
-                    key={`${w}-${String(mine?.[w])}`}
+                  <SavedInput
+                    key={w}
                     className="h-8 w-24"
                     inputMode={scale === "quality" ? "decimal" : "text"}
                     dir="ltr"
                     aria-label={x.t("settings.encoders.field", { encoder: name, word: heading(w) })}
                     aria-invalid={bad === id || undefined}
                     aria-describedby={bad === id ? `${id}-refused` : whyId}
-                    defaultValue={mine?.[w] === undefined ? "" : String(mine[w])}
+                    shown={mine?.[w] === undefined ? "" : String(mine[w])}
                     placeholder={arroxy[w] === undefined ? "" : String(arroxy[w])}
-                    onBlur={(ev) => {
-                      const typed = ev.target.value.trim();
+                    save={(text) => {
+                      const typed = text.trim();
+                      const n = scale === "speed" ? undefined : numberTyped(typed, []);
+                      setRefused(n === undefined || n.ok ? undefined : id);
                       if (String(mine?.[w] ?? "") === typed) return;
-                      if (scale === "speed") return write(e.encoder, w, typed || undefined);
-                      const n = numberTyped(typed, []);
-                      setRefused(n.ok ? undefined : id);
-                      if (n.ok) write(e.encoder, w, n.value);
+                      if (n === undefined) write(e.encoder, w, typed || undefined);
+                      else if (n.ok) write(e.encoder, w, n.value);
                     }}
                   />
                 );
@@ -1233,11 +1233,50 @@ const counts = new Set([
 ]);
 // Paths to a file on the core's computer: typed, or chosen in the app's dialog.
 const files = new Set(["cookies_file"]);
-// A long path shows its end, the file's name, as its field mounts: stable,
-// so a re-render never moves the caret of someone typing.
-const showEnd = (el: HTMLInputElement | null) => {
-  if (el) el.scrollLeft = el.scrollWidth;
-};
+/**
+ * A field whose text `save` takes on Enter, which keeps it focused, and as
+ * it is left with text not saved yet. It shows `shown`, and again whenever
+ * that changes, as a save the core took or a Reset does, unless the person
+ * is typing another. A text too long for it shows its end, such as a path's
+ * file name.
+ */
+function SavedInput({
+  shown,
+  save,
+  ...props
+}: Omit<ComponentProps<typeof Input>, "defaultValue" | "value"> & {
+  shown: string;
+  save: (typed: string) => void;
+}) {
+  const field = useRef<HTMLInputElement>(null);
+  const saved = useRef(shown);
+  useEffect(() => {
+    const el = field.current;
+    if (!el) return;
+    const typing = document.activeElement === el && el.value !== saved.current;
+    saved.current = shown;
+    if (typing) return;
+    if (el.value !== shown) el.value = shown;
+    el.scrollLeft = el.scrollWidth;
+  }, [shown]);
+  const send = (typed: string) => {
+    saved.current = typed;
+    save(typed);
+  };
+  return (
+    <Input
+      {...props}
+      ref={field}
+      defaultValue={shown}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && !e.nativeEvent.isComposing) send(e.currentTarget.value);
+      }}
+      onBlur={(e) => {
+        if (e.target.value !== saved.current) send(e.target.value);
+      }}
+    />
+  );
+}
 
 function SwitchControl({
   on,
@@ -1287,6 +1326,7 @@ function Control({
   // What the user typed isn't a number this row takes: kept on screen with why.
   const [refused, setRefused] = useState(false);
   const own = (r.spec as { value?: unknown }).value;
+  useEffect(() => setRefused(false), [own]);
   const value = own ?? r.shipped;
   const k = r.ref.key;
   // What the core says leaving it unset means, where no shipped value says it.
@@ -1341,14 +1381,7 @@ function Control({
     );
   if (k === "route")
     return (
-      <RouteControl
-        key={JSON.stringify(value)}
-        value={value}
-        computer={r.computer}
-        name={name}
-        disabled={disabled}
-        set={set}
-      />
+      <RouteControl value={value} computer={r.computer} name={name} disabled={disabled} set={set} />
     );
   const placedHere = placed.has(k);
   if (typeof value === "boolean" || switches.has(k))
@@ -1366,8 +1399,7 @@ function Control({
     const unit = speed ? x.t("settings.mbps") : undefined;
     return (
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-        <Input
-          key={String(own)}
+        <SavedInput
           // As wide as what it shows, the placeholder's words as long as the language makes them, within its column.
           className="field-sizing-content h-8 w-auto max-w-full min-w-24"
           inputMode="decimal"
@@ -1375,10 +1407,10 @@ function Control({
           aria-label={name}
           aria-invalid={refused || unsaved !== undefined || undefined}
           aria-describedby={refused ? `${k}-refused` : unsaved}
-          defaultValue={own === undefined ? "" : String(speed ? (own as number) / MB : own)}
+          shown={own === undefined ? "" : String(speed ? (own as number) / MB : own)}
           placeholder={r.shipped !== undefined ? x.number(r.shipped as number) : unsetWords}
-          onBlur={(e) => {
-            const n = numberTyped(e.target.value, unit ? [unit, "MB/s"] : []);
+          save={(typed) => {
+            const n = numberTyped(typed, unit ? [unit, "MB/s"] : []);
             setRefused(!n.ok);
             if (!n.ok) return;
             if (n.value === undefined) set(undefined);
@@ -1397,19 +1429,17 @@ function Control({
   if (placedHere && files.has(k))
     return (
       <span className="flex flex-wrap items-center gap-2">
-        <Input
-          key={String(own)}
+        <SavedInput
           className="h-8 w-64"
           dir="ltr"
           disabled={disabled}
           aria-label={name}
           aria-invalid={unsaved !== undefined || undefined}
           aria-describedby={unsaved}
-          defaultValue={typeof own === "string" ? own : ""}
+          shown={typeof own === "string" ? own : ""}
           title={typeof own === "string" ? own : undefined}
-          ref={showEnd}
           placeholder={unsetWords}
-          onBlur={(e) => set(e.target.value === "" ? undefined : e.target.value)}
+          save={(typed) => set(typed === "" ? undefined : typed)}
         />
         {/* A file on the core's computer, which the core checks once it is set. */}
         <Button
@@ -1456,6 +1486,7 @@ function RouteControl({
   const x = useText();
   const route = (value ?? { _tag: "system" }) as { _tag: string; url?: string };
   const [picked, setPicked] = useState(route._tag);
+  useEffect(() => setPicked(route._tag), [route._tag, route.url]);
   return (
     <span className="flex flex-wrap items-center gap-2">
       <ToggleGroup
@@ -1475,15 +1506,15 @@ function RouteControl({
         <ToggleGroupItem value="proxy">{x.t("settings.proxy")}</ToggleGroupItem>
       </ToggleGroup>
       {picked === "proxy" ? (
-        <Input
+        <SavedInput
           className="h-8 w-64"
           dir="ltr"
           placeholder="socks5://host:1080"
           aria-label={x.t("settings.proxyAddress")}
-          defaultValue={route.url}
+          shown={route.url ?? ""}
           disabled={disabled}
-          onBlur={(e) => {
-            const url = e.target.value.trim();
+          save={(typed) => {
+            const url = typed.trim();
             if (url && url !== route.url) set({ _tag: "proxy", url });
           }}
         />

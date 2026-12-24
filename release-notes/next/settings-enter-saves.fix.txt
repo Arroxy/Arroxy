@@ -1,0 +1,1 @@
+In Settings, Enter now saves a value you type, such as the speed limit or a proxy's address.

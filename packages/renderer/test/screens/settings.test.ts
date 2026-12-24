@@ -183,18 +183,20 @@ test("a language with no words brought over from an earlier Arroxy leaves a Germ
   await expect(p.locator("html")).toHaveAttribute("lang", "de");
 });
 
-test("the speed limit takes a number with its unit, and says why it refuses what isn't a number", async () => {
+test("the speed limit takes a number with its unit, on Enter, which keeps the field focused, as on leaving it, and says why it refuses what isn't a number", async () => {
   const { page: p, a11y } = await journey(browser, "fresh");
   const limit = await downloads(p);
   const refused = p.getByText("Type a number, such as 5");
-  for (const [typed, kept] of [
-    ["5 MB/s", "5"],
-    ["fast", "fast"],
+  for (const [typed, key, kept] of [
+    ["5 MB/s", "Tab", "5"],
+    ["7 MB/s", "Enter", "7"],
+    ["fast", "Tab", "fast"],
   ] as const) {
     await limit.fill(typed);
-    await limit.press("Tab");
+    await limit.press(key);
     // A value the row took comes back from the core as the number alone.
     await expect(limit).toHaveValue(kept);
+    if (key === "Enter") await expect(limit).toBeFocused();
     await expect(refused, typed).toHaveCount(typed === "fast" ? 1 : 0);
   }
   await a11y("Settings' Downloads, refusing a speed limit");
