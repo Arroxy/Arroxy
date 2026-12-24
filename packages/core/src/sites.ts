@@ -5509,6 +5509,9 @@ export const makeSites = Effect.fn(function* (deps: {
       readonly route: Route;
       // The task has an origin: a list's walk added it.
       readonly fromList?: boolean;
+      // The step makes an extra or plays the item, beside the download,
+      // which never waits for it.
+      readonly beside?: boolean;
       // A turn of a probe's ladder, and whether a downloader comes after it.
       readonly ladder?: { readonly next: boolean };
       // The user's own key the run used, if it had one: an allowance a run
@@ -5743,6 +5746,12 @@ export const makeSites = Effect.fn(function* (deps: {
         const waitFor = (w: SignInWhy) =>
           Effect.gen(function* () {
             yield* keepWho(step, who.key, "signed_in", at, w);
+            // A fetch goes out as its data's probe did, so one that went out
+            // signed out never uses the sign-in it would wait for: its item
+            // is probed again, and that probe waits.  One beside the download
+            // waits as it is, since the download goes on without it.
+            if (a.request !== "probe" && a.identity === "anonymous" && signed.beside !== true)
+              return { _tag: "reprobe" } as const;
             const st = yield* signIns.credential(site);
             return { _tag: "hold", hold: signInHold(site, at, st, w) } as const;
           });
@@ -6726,6 +6735,9 @@ export const makeSites = Effect.fn(function* (deps: {
                                   ...(origin === undefined ? {} : { origin }),
                                   trying: () => trying,
                                   ...(opts.fromList === true ? { fromList: true } : {}),
+                                  ...(opts.role === "extra" || opts.noSlot === true
+                                    ? { beside: true }
+                                    : {}),
                                   ...(opts.ladder === true
                                     ? { ladder: { next: opts.elsewhere !== undefined } }
                                     : {}),

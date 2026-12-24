@@ -5859,6 +5859,53 @@ it.effect(
     }),
 );
 
+// Bug: such a fetch waited for a sign-in, got it, and went out signed out
+// again, since a fetch goes out as its data's probe did.
+it.effect(
+  "a fetch refused signed out, whose item was already refused signed in, has the item probed again, which waits for another sign-in and goes out with it; an extra's waits itself, so its download goes on",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const linkOf = (task: string) => `https://example.org/${task}`;
+      const refused = { error: failing({ _tag: "downloader", why: "refused" }) } as const;
+      const push = (value: string) =>
+        h.push("example.org", [{ name: "sid", value, domain: ".example.org", path: "/" }]);
+      h.signInSettings.use = "always";
+      yield* push("v");
+      // Probed and fetched as `identity`, the fetch refused: how it ends.
+      const refusedAs = (task: string, identity: string, role?: "extra") =>
+        Effect.gen(function* () {
+          const link = linkOf(task);
+          expect(yield* h.probe(task, link)).toEqual({ _tag: "started" });
+          const ok = yield* h.finish(yield* h.call, { ok: probed(link) });
+          const data = (ok.e as { value: Probed }).value.fetchData;
+          expect(data.identity).toBe(identity);
+          yield* TestClock.adjust("10 minutes");
+          expect(
+            yield* h.fetch(task, "example.org", data, role === undefined ? {} : { role }),
+          ).toEqual({ _tag: "started" });
+          const { e } = yield* h.finish(yield* h.call, refused);
+          yield* TestClock.adjust("10 minutes");
+          return e;
+        });
+      for (const task of ["a", "b"])
+        expect(yield* refusedAs(task, "signed_in")).toMatchObject({ _tag: "reprobe" });
+      expect(yield* refusedAs("b", "anonymous", "extra")).toMatchObject({
+        _tag: "hold",
+        hold: { code: "sign_in" },
+      });
+      expect(yield* refusedAs("a", "anonymous")).toMatchObject({ _tag: "reprobe" });
+      expect(yield* h.probe("a", linkOf("a"))).toMatchObject({
+        _tag: "hold",
+        hold: { code: "sign_in", params: { site: "example.org" } },
+      });
+      yield* push("w");
+      yield* TestClock.adjust("1 minute");
+      expect(yield* h.probe("a", linkOf("a"))).toEqual({ _tag: "started" });
+      expect((yield* h.call).run.cookies).toBeDefined();
+    }),
+);
+
 // Bug: under Very gently a look-up's tool slept 40 s between its own
 // requests, so a Mix took minutes to look up.
 it.effect(
