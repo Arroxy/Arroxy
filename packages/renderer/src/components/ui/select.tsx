@@ -5,7 +5,34 @@ import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { cn } from "@/lib/utils";
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react";
 
-const Select = SelectPrimitive.Root;
+/**
+ * Base UI's menu, whose store takes a new value a moment after its options
+ * change. An option listed only while it is set goes as another is picked:
+ * the menu, still holding the old value, then finds no option for it and
+ * picks its first value or none for the person. That pick is dropped. One
+ * typed on a closed menu has the same reason (`none`), but comes when the menu
+ * holds the value it was given.
+ */
+function Select<Value, Multiple extends boolean | undefined = false>({
+  onValueChange,
+  ...props
+}: SelectPrimitive.Root.Props<Value, Multiple>) {
+  const { value } = props;
+  // Set after the menu's own layout effects, which make that pick.
+  const held = React.useRef(value);
+  React.useLayoutEffect(() => {
+    held.current = value;
+  });
+  return (
+    <SelectPrimitive.Root
+      {...props}
+      onValueChange={(v, details) => {
+        if (details.reason === "none" && held.current !== value) details.cancel();
+        else onValueChange?.(v, details);
+      }}
+    />
+  );
+}
 
 function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
   return (

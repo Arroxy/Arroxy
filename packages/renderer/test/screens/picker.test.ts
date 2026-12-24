@@ -12,7 +12,7 @@ import type { Browser, Locator, Page } from "playwright";
 import { Effect } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
-import { journey, openDetails, routeCore } from "./journey.ts";
+import { journey, openDetails, pasteLinks, pasteRow, routeCore } from "./journey.ts";
 import { openAll, rowOf } from "./rows.ts";
 import { expect, launch } from "./window.ts";
 
@@ -601,6 +601,29 @@ test("under a subtitles only profile the picker shows the subtitles alone, with 
     "subtitle:en-x-auto",
     "subtitle:ja",
   ]);
+});
+
+test("a pasted link's Highest quality, reading the format picked for it, keeps the quality picked over that, the format going", async () => {
+  const { page } = await journey(browser, "fresh");
+  await pasteLinks(page, "http://fixture.test/item/dubbed-many\nhttp://fixture.test/item/q001");
+  await pasteRow(page, "Fixture dubbed video")
+    .getByRole("button", { name: /^Choose what to download from / })
+    .click();
+  const details = page.getByRole("complementary", { name: "Download this video" });
+  const picture = regionOf(details, "Picture").getByRole("radio");
+  await picture.last().click();
+  await expect(picture.last()).toBeChecked();
+  const editor = editorOf(details);
+  await editor.getByRole("button", { name: /^This download's choices/ }).click();
+  const quality = editor.getByRole("combobox", { name: "Highest quality" });
+  await expect(quality).toHaveText(/^144p/);
+  await quality.click();
+  await page.getByRole("option", { name: /^720p/ }).click();
+  await expect(
+    editor.getByText("Quality changed to 720p, so the formats were picked again"),
+  ).toBeVisible();
+  await expect(quality).toHaveText(/^720p/);
+  await expect(picture.last()).not.toBeChecked();
 });
 
 test("720p set in the side pane after ticks picks the picture again but keeps the sound codec, languages and subtitle tracks; Audio only then drops the picture and the subtitles", async () => {
