@@ -271,7 +271,11 @@ export const secret = (prompt: string, fromStdin: boolean) =>
     r.on("SIGINT", () => process.kill(process.pid, "SIGINT"));
     process.stdout.write(prompt);
     shown = false;
-    const typed = await new Promise<string>((done) => r.question("", done));
+    const typed = await new Promise<string>((done) => {
+      r.question("", done);
+      // Ctrl-D ends input, which leaves the question unanswered.
+      r.on("close", () => done(""));
+    });
     r.close();
     process.stdout.write("\n");
     return typed.trim();
