@@ -1094,7 +1094,7 @@ export const choiceMessages = {
   itemOrList: "For a link that names both: the item or its list",
   entries: "Which of a list's entries: all, or ask",
   howMany:
-    "How many of each list's entries the add keeps: a number, or all, though all keeps at most 1,000 of a list, whose Download the rest then asks the person's yes",
+    "How many of each list's entries the add keeps: a number, or all; under all, a list no one has seen yet keeps at most 1,000, and its Download the rest then asks the person's yes",
   order: "The order a list's kept entries download in: list order or reversed",
   duplicates: "What to do when the item already has a result of this kind",
   "filter.title": "Keep entries whose title matches, turn away those it excludes",
