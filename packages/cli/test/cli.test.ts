@@ -152,6 +152,7 @@ const run = async (
         call: (method, payload) => {
           calls.push({ method, payload: payload as Obj });
           const a = answer(method, payload as Obj);
+          if (a === staysOpen) return Effect.never;
           return a instanceof Refused || a instanceof ConnectError
             ? Effect.fail(a)
             : Effect.succeed(a);
@@ -9723,6 +9724,35 @@ it("--timeout takes a length as a person types it and asks the core to wait that
     m === "get" ? asking : m === "wait" ? settled : changed,
   );
   expect(timeoutOf(answered)).toBe(90_000);
+});
+
+it("answer on a question still being looked up gives up once --timeout passes, exiting 5, and doesn't wait for a download that asks nothing to end", async () => {
+  // Hand-written, as the core shows a question it still looks up (contract records.ts, `pending`).
+  const waiting = (question: object) => ({
+    ref: { _tag: "task", id: "7" },
+    message: "A talk",
+    revision: "3",
+    state: { _tag: "queued", question },
+  });
+  const lookedUp = waiting({ pending: true, actions: [] });
+  const late = await run(
+    ["answer", "7", "--yes", "--timeout", "10s"],
+    (m) => (m === "get" ? lookedUp : { ...settled, settled: false }),
+    [{ _tag: "record", record: lookedUp }, staysOpen],
+  );
+  expect(late.calls.find((c) => c.method === "wait")?.payload["timeout"]).toBe(10_000);
+  expect({ code: late.code, sent: late.calls.some((c) => c.method === "edit") }).toEqual({
+    code: 5,
+    sent: false,
+  });
+  const downloading = { ...lookedUp, state: { _tag: "active" } };
+  let gets = 0;
+  const askedNothing = await run(
+    ["answer", "7", "--yes"],
+    (m) => (m === "get" ? (gets++ === 0 ? lookedUp : downloading) : staysOpen),
+    [{ _tag: "record", record: lookedUp }, { _tag: "record", record: downloading }, staysOpen],
+  );
+  expect(askedNothing.code).toBe(1);
 });
 
 it("--timeout of a length it can't read is a usage error naming the forms, and nothing is sent", async () => {

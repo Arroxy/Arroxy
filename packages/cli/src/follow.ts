@@ -5,7 +5,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { Effect, Exit as EffectExit, Fiber, Option, Stream } from "effect";
-import type { Refused } from "@arroxy/client/session";
+import { ConnectError, type Refused } from "@arroxy/client/session";
 import { Argument, Command, Flag } from "effect/cli";
 import { formatBytes } from "@arroxy/client/bytes";
 import { soundTilesOf, unusualSound } from "@arroxy/client/formats";
@@ -1138,23 +1138,55 @@ const toldStopping = Effect.gen(function* () {
   return Effect.map(Fiber.join(watching), EffectExit.isSuccess);
 });
 
-// Follows a wait to its end.  Each question a task waits on is asked then
-// and there when the CLI may ask, and the wait goes on; otherwise it is
-// printed with its options, so a script or an agent can answer it.  A core
-// that said it was stopping before it closed the session was stopped, and
-// the CLI says so with how to start one; any other close is no core.
-export const settle = (ref: Obj, timeout: number | undefined) =>
+// Runs `waiting`, a wait on the core.  A core that said it was stopping
+// before it closed the session was stopped, and the CLI says so with how to
+// start one; any other close is no core.
+const sayingStopped = <A, E, R>(waiting: Effect.Effect<A, E | ConnectError, R>) =>
   Effect.gen(function* () {
     const told = yield* toldStopping;
-    return yield* following(ref, timeout).pipe(
-      Effect.catchTag("ConnectError", (e) =>
-        Effect.gen(function* () {
-          if (e.code === "closed" && (yield* told)) return yield* coreStopped(dataFolder());
-          return yield* e;
-        }),
+    return yield* waiting.pipe(
+      Effect.catchIf(
+        (e): e is ConnectError => e instanceof ConnectError,
+        (e) =>
+          Effect.gen(function* () {
+            if (e.code === "closed" && (yield* told)) return yield* coreStopped(dataFolder());
+            return yield* e;
+          }),
       ),
     );
   }).pipe(Effect.scoped);
+
+// Follows a wait to its end.  Each question a task waits on is asked then
+// and there when the CLI may ask, and the wait goes on; otherwise it is
+// printed with its options, so a script or an agent can answer it.
+export const settle = (ref: Obj, timeout: number | undefined) =>
+  sayingStopped(following(ref, timeout));
+
+/** Whether a task's question is still being looked up, so it asks nothing yet. */
+export const lookingUp = (task: Obj) =>
+  (stateOf(task).fields["question"] as Obj | undefined)?.["pending"] === true;
+
+/**
+ * Waits while the question of the task `ref` is looked up, at most
+ * `timeout`.  Answers none once it isn't, whether it asks, asks nothing or
+ * its task is gone; else the wait that ended first: the timeout passed, or
+ * the look-up needs a person, such as a sign-in.  A wait alone would answer
+ * a look-up that asks nothing only once the download has ended.
+ */
+export const untilLookedUp = (ref: Obj, timeout: number | undefined) =>
+  Effect.gen(function* () {
+    const core = yield* Core;
+    const known = core.watch({ of: ref }).pipe(
+      Stream.map((e) => e as Obj),
+      Stream.filter(
+        (e) => e["_tag"] === "left" || (e["_tag"] === "record" && !lookingUp(e["record"] as Obj)),
+      ),
+      Stream.runHead,
+      // A watch that ends is a core that stops: the wait then says so.
+      Effect.flatMap(Option.match({ onNone: () => Effect.never, onSome: () => Effect.void })),
+    );
+    return yield* Effect.raceFirst(known, waitOn(ref, timeout));
+  }).pipe(sayingStopped);
 
 const following = (ref: Obj, timeout: number | undefined) =>
   Effect.gen(function* () {

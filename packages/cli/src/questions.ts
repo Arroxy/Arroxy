@@ -2,7 +2,7 @@
 // the answer the core composed and sends it unread.  A choice flag fills
 // the prompt asking that choice; the CLI never builds a patch.
 
-import { Effect, Option } from "effect";
+import { Clock, Effect, Option } from "effect";
 import { Argument, Command, Flag, type GlobalFlag } from "effect/cli";
 import type { SchemaView } from "@arroxy/client/schema";
 import { answerSlot, type Fill, slotNeeding } from "@arroxy/client/slots";
@@ -18,12 +18,15 @@ import {
   readsProfileName,
   sendAnswer,
   settle,
+  lookingUp,
+  untilLookedUp,
+  waitText,
   timeoutFlag,
 } from "./follow.ts";
 import { fieldFlags } from "./flags.ts";
 import { reportWrite } from "./report.ts";
 import { entriesValue, howManyValue, setPairs, stateOf, usage, usageSay } from "./values.ts";
-import { Exit, exitCodes } from "./out.ts";
+import { emit, Exit, exitCodes } from "./out.ts";
 import { Wording } from "./words.ts";
 
 type Obj = { readonly [k: string]: unknown };
@@ -193,9 +196,21 @@ export const answerCommand = (view: SchemaView) => {
         const ref = { _tag: "task", id };
         let task = (yield* core.call("get", { ref })) as Obj;
         const questionOf = (t: Obj) => stateOf(t).fields["question"] as Obj | undefined;
-        if (questionOf(task)?.["pending"] === true) {
-          yield* core.call("wait", { ref });
+        let timeout = Option.getOrUndefined(i["timeout"] as Option.Option<number>);
+        if (lookingUp(task)) {
+          const since = yield* Clock.currentTimeMillis;
+          const waited = yield* untilLookedUp(ref, timeout);
           task = (yield* core.call("get", { ref })) as Obj;
+          if (lookingUp(task)) {
+            const w = yield* Wording;
+            if (waited !== undefined)
+              yield* emit("wait", waited.json, () => waitText(waited.wait, w));
+            yield* emitQuestion(task);
+            return yield* new Exit({ code: exitOf(waited?.wait) || exitCodes.failed });
+          }
+          // What is left of it is for the download's own wait.
+          if (timeout !== undefined)
+            timeout = Math.max(0, timeout - ((yield* Clock.currentTimeMillis) - since));
         }
         const q = questionOf(task);
         // Add without starting is the same answer with the pause beside it.
@@ -425,10 +440,7 @@ export const answerCommand = (view: SchemaView) => {
           return yield* usageSay("questions.noAnswerAsItStands", { id: ref.id });
         yield* reportWrite(yield* sendAnswer(accept, fills, i["yes"] === true));
         if (i["noWait"] === true) return;
-        const wait = yield* settle(
-          ref,
-          Option.getOrUndefined(i["timeout"] as Option.Option<number>),
-        );
+        const wait = yield* settle(ref, timeout);
         const code = exitOf(wait);
         if (code !== 0) return yield* new Exit({ code });
       }).pipe(Effect.catchTag("Refused", refused)),
