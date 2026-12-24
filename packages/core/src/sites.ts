@@ -9585,7 +9585,10 @@ export const makeSites = Effect.fn(function* (deps: {
           const is =
             inst.continues === undefined
               ? "cannot"
-              : yield* inst.continues({ data, picks: kept, folder, newLink: false, run });
+              : // Never unchecked, though it may be the download's own link: it
+                // begins again since what is here is known, or was said, not to
+                // be this file's.
+                yield* inst.continues({ data, picks: kept, folder, newLink: true, run });
           // With nothing kept, whatever comes is begun again.
           return { data, fresh: is !== "yes" || (own !== undefined && !(yield* own.kept)) };
         }).pipe(

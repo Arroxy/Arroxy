@@ -2258,6 +2258,41 @@ describe("fetch", () => {
       }),
   );
 
+  // Bug: a site that said that the file had changed, and then refused the check
+  // or was busy, had the new file's end joined to the old one's beginning.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([403, 429, 503])(
+    "a person's own file that its site said had changed is never gone on from unchecked, as where the check meets %i",
+    (code) =>
+      Effect.gen(function* () {
+        const folder = yield* tempFolder;
+        const { part } = held(folder);
+        const picks = [{ format: "0", parts: ["file:1"] }];
+        const changed = { http: siteAnswering(says({ etag: '"b"' })), info: ownFile };
+        yield* fetchWith(folder, {}, picks, changed);
+        const http = siteAnswering(status(code));
+        for (let i = 0; i < 3; i++) {
+          const { commands, result } = yield* fetchWith(folder, {}, picks, { http, info: ownFile });
+          expect(commands).toEqual([]);
+          expect(result._tag).toBe("Failure");
+          const asked = yield* Effect.exit(
+            Effect.flatMap(ytdlp.open({ identity: { _tag: "anonymous" }, route: direct }), (inst) =>
+              inst.continues!({
+                data: ownFile as unknown as Json,
+                picks,
+                folder,
+                newLink: false,
+                run: { ...runOf(), http },
+              }),
+            ).pipe(Effect.scoped, Effect.provide(playback({}).layer)),
+          );
+          if (code === 403) expect(asked).toEqual(Exit.succeed("cannot"));
+          else expect(asked._tag).toBe("Failure");
+        }
+        expect(new Uint8Array(nodeFs.readFileSync(part))).toEqual(kept);
+      }),
+  );
+
   // yt-dlp goes on by itself after a dropped connection, unseen.
   it.effect(
     "a person's own file that changed while it came starts over only once that is said, never as the mix",

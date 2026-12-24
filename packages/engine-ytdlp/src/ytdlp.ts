@@ -2586,6 +2586,8 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
     // The files whose link serves yt-dlp alone, or a single request: from then
     // on each is yt-dlp's alone to use (`goesOn`).
     const spent = new Set<string>();
+    // The files that their own link's site said can't go on, when last compared.
+    const differs = new Set<string>();
     // The files that their site's word alone called another version, and those
     // begun again for that: once for each download, since a site whose servers
     // each give their own word would start it over at every pause.
@@ -2607,6 +2609,7 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
       if (o["tried"] === true) tried.add(id);
       if (o["mixed"] === true) mixed.add(id);
       if (o["spent"] === true) spent.add(id);
+      if (o["differs"] === true) differs.add(id);
       if (o["doubted"] === true) doubted.add(id);
       if (o["unsure"] === true) unsure.add(id);
       const at = str(o, "at");
@@ -2625,6 +2628,7 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
       tried.delete(id);
       mixed.delete(id);
       spent.delete(id);
+      differs.delete(id);
       doubted.delete(id);
       unsure.delete(id);
     };
@@ -2647,6 +2651,7 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
               ...(tried.has(id) ? { tried: true } : {}),
               ...(mixed.has(id) ? { mixed: true } : {}),
               ...(spent.has(id) ? { spent: true } : {}),
+              ...(differs.has(id) ? { differs: true } : {}),
               ...(doubted.has(id) ? { doubted: true } : {}),
               ...(unsure.has(id) ? { unsure: true } : {}),
             },
@@ -2664,7 +2669,7 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
           Effect.ignore,
         );
     }).pipe(Semaphore.makeUnsafe(1).withPermits(1));
-    return { sizes, seen, tried, mixed, spent, doubted, unsure, forget, keep };
+    return { sizes, seen, tried, mixed, spent, differs, doubted, unsure, forget, keep };
   });
 type Notes = Effect.Success<ReturnType<typeof notesIn>>;
 
@@ -2728,10 +2733,11 @@ const clear = (fs: FileSystem.FileSystem, file: string) =>
 // leads straight to is never gone on past.  `asking`: `again`, that look-up of
 // the link it came from, just answered, so the file goes on unchecked at once;
 // `new`, a link that may lead to another file, which is never gone on from
-// unchecked: where its site refuses the check, it `cannot`.
+// unchecked: where its site refuses the check, it `cannot`.  Nor is one whose
+// site said before that it can't go on (`differs`), whatever asks.
 const goesOn = (
   c: { readonly fs: FileSystem.FileSystem; readonly run: Run; readonly data: Obj },
-  { sizes, seen, tried, mixed, spent, doubted, unsure, keep }: Notes,
+  { sizes, seen, tried, mixed, spent, differs, doubted, unsure, keep }: Notes,
   id: string,
   format: Obj,
   file: string,
@@ -2740,7 +2746,7 @@ const goesOn = (
   const passing = (error: DownloaderError, then: "yes" | "cannot" = "yes") =>
     Effect.suspend(() => {
       // A busy site says no more of a new link than that it is to be asked later.
-      if (asking === "new")
+      if (asking === "new" || differs.has(id))
         return error._tag === "engine_error" && error.class._tag === "reprobe"
           ? Effect.succeed("cannot" as const)
           : Effect.fail(error);
@@ -2770,6 +2776,10 @@ const goesOn = (
       (unsure.has(id) ? undefined : seen[id]) ?? compact<Seen>({ at: "", size }),
     );
     tried.delete(id);
+    if (asking !== "new") {
+      if (is === "yes") differs.delete(id);
+      else differs.add(id);
+    }
     if (byWord === true) doubted.add(id);
     if (is === "yes") doubted.delete(id);
     if (is === "yes" && now !== undefined && seen[id] === undefined) {
@@ -5541,7 +5551,7 @@ const instance = (
           `${folder}/${name}`,
           newLink ? "new" : "again",
         );
-        if (is === "another") yield* notes.keep;
+        yield* notes.keep;
         if (is !== "yes") return is;
       }
       return "yes" as const;

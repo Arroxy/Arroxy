@@ -185,9 +185,14 @@ const fake = (calls: Queue.Queue<Call>): Downloader => ({
           });
           return (yield* Deferred.await(end)) as ReadonlyArray<Fetched>;
         }),
-      // As the look-up's data says.
-      continues: ({ data }) =>
-        Effect.succeed((data as { readonly continues?: Continues } | null)?.continues ?? "cannot"),
+      // As the look-up's data says; the download's own link goes on unchecked, as
+      // at a site that refuses the check.
+      continues: ({ data, newLink }) =>
+        Effect.succeed(
+          newLink
+            ? ((data as { readonly continues?: Continues } | null)?.continues ?? "cannot")
+            : "yes",
+        ),
       play: ({ run }) =>
         Effect.gen(function* () {
           const end = yield* Deferred.make<unknown, DownloaderError>();
