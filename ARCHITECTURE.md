@@ -707,7 +707,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 
 - **An engine is a downloader, which gets, or a processor, which makes.**
   The fetch gets what the planner picked from the offer, as the site serves it, repairing only a stream the site served broken, such as with yt-dlp's fixups.
-  Every change to the files, from merging to tags, is a Media pass, which makes no network request, caps its threads and re-encodes the picture only for Convert or a cut made exactly.
+  Every change to the files, from merging to tags, is a Media pass, which makes no network request and re-encodes the picture only for Convert or a cut made exactly.
   Convert re-encodes the whole picture into the codec the user picked, only where the site served another or, for H.264, one not every app plays (8-bit 4:2:0 at a constant frame rate, SDR), in the words Conversion quality and speed set, which Media turns into each encoder's own numbers on the core's computer.
   A quality word aims at the same look on every encoder of a codec: the processor's numbers are the anchors, and each card's are matched to them by measurement where the card was at hand (`media.ts`, `encoderSpecs`).
   Below Higher, a conversion into a codec no less efficient than the download's whose picture came out at a higher rate than the download's runs once more, held to that rate, and the smaller file stands, so a picture that didn't grow is never capped (`media.ts`, `encodeOf` and the pass).
