@@ -9432,6 +9432,22 @@ const send = (h: Effect.Success<typeof setup>, action: Rec) => {
   return h.call(_tag, payload);
 };
 
+it.effect(
+  "a finished file with no cover is remade even where the cover it gets can't be read",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add({ choices: { kind: "audio", "embed.cover": false } });
+      yield* h.probe(rich());
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      yield* h.write(id, { choices: { "embed.cover": true }, retry: true, rework: ["media"] });
+      yield* h.fetched((yield* takeFetches(h, ["thumbnail"]))["thumbnail"]!);
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
+      expect(h.passes.at(-1)).toMatchObject({ coverOptional: true, embed: { cover: {} } });
+    }),
+);
+
 // A finished audio file's cover is cropped square by a rework, whose record
 // keeps the shape the cover has, so another such rework is nothing to do.
 it.effect("reworks a finished audio file's cover to square once, and no more", () =>
@@ -9449,6 +9465,8 @@ it.effect("reworks a finished audio file's cover to square once, and no more", (
     yield* h.write(id, { choices: { "cover.shape": "square" }, retry: true, rework: ["media"] });
     yield* h.until(id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
     expect(h.passes.at(-1)?.embed?.cover).toEqual({ square: true });
+    // A cover that can't be read never costs a finished file the one it has.
+    expect(h.passes.map((p) => p.coverOptional)).toEqual([true, undefined]);
     const again = yield* h.write(id, { retry: true, rework: ["media"] });
     expect(again.skipped).toEqual([
       { code: "rework_refused", ids: [id], params: { why: "nothing" } },

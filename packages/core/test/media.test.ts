@@ -1281,7 +1281,8 @@ describe("files of their own", () => {
       const work = yield* folder;
       fs.writeFileSync(
         path.join(work, "thumbnail.jpeg"),
-        Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]),
+        // Its start and its frame's header, 160x90 (hand-written).
+        Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 90, 0, 160, 3]),
       );
       const media = yield* toolless;
       const e = yield* makeFiles(media, {

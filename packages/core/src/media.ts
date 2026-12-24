@@ -85,7 +85,7 @@ import {
   servedOf,
   type SubtitleFormat,
 } from "./media-subtitles.ts";
-import { jpegHead, type OutputInput, type OutputKey, outputMakers } from "./media-outputs.ts";
+import { isJpeg, type OutputInput, type OutputKey, outputMakers } from "./media-outputs.ts";
 import {
   type Ended,
   type Failed,
@@ -145,6 +145,10 @@ export interface PassInput {
   // rest is every picture and sound the file holds.  Absent, or where it
   // isn't, the pass ends `lacks`.
   readonly leavesOut?: true;
+  // A cover the tool can't read is left out, with the notice
+  // `extra_not_made`.  Absent, as for a finished file that has a cover, it
+  // fails the pass, which leaves that file the one it has.
+  readonly coverOptional?: true;
   readonly languages: { readonly [part: string]: string }; // BCP 47, per sound part
   // `auto` or unset may be replaced for embedding; a concrete value stays.
   readonly container: { readonly video?: string; readonly audio?: string };
@@ -237,6 +241,11 @@ export type MediaNotice =
     }
   | { readonly code: "picture_made_playable"; readonly params: Record<string, never> }
   | { readonly code: "taken_as_served"; readonly params: { readonly kind: PassInput["made"] } }
+  // The cover, left out (`PassInput.coverOptional`).
+  | {
+      readonly code: "extra_not_made";
+      readonly params: { readonly output: "thumbnail"; readonly reason: Failed };
+    }
   | { readonly code: "encoder_fallback"; readonly params: { readonly encoder: string } }
   | { readonly code: "made_sdr"; readonly params: Record<string, never> }
   | { readonly code: "picture_made_8bit"; readonly params: Record<string, never> }
@@ -1444,9 +1453,9 @@ export const makeMedia = Effect.fn(function* (
   // leaves a finished file's name on one that isn't.
   const rename = (from: string, to: string) =>
     disk(Effect.andThen(files.sync(from), files.rename(from, to)));
-  // A file's first bytes, none when it can't be read; fails only `Offline`.
-  const headOf = (file: string) =>
-    files.read(file, 3).pipe(
+  // A picture file's bytes, none when it can't be read; fails only `Offline`.
+  const pictureOf = (file: string) =>
+    files.read(file).pipe(
       Effect.catchIf(
         (e) => !isOffline(e),
         () => Effect.succeed(undefined),
@@ -2090,7 +2099,7 @@ export const makeMedia = Effect.fn(function* (
           const facts: Facts = {
             served: subtitles.map((f, i) => servedOf(f.path, texts[i])),
             texts,
-            ...(cover === undefined ? {} : { coverIsJpeg: jpegHead(yield* disk(headOf(cover))) }),
+            ...(cover === undefined ? {} : { coverIsJpeg: isJpeg(yield* disk(pictureOf(cover))) }),
           };
           let d = decide(input, inspected, facts);
           let keyframes = known?.keyframes;
@@ -2130,7 +2139,6 @@ export const makeMedia = Effect.fn(function* (
               arrived: arrivedOf(inspected[0] ?? { streams: [] }),
             });
           const replaced = d.replaced === undefined ? {} : { replaced: d.replaced };
-          const told = { embedded: d.embedded, cut: d.cut, notices: d.notices };
           if (d._tag === "none")
             return {
               path: input.files[0]!.path,
@@ -2138,7 +2146,9 @@ export const makeMedia = Effect.fn(function* (
               arrived: arrivedOf(inspected[0]!),
               unchanged: true,
               ...replaced,
-              ...told,
+              embedded: d.embedded,
+              cut: d.cut,
+              notices: d.notices,
             } satisfies Passed;
           // A slot it holds until it ends, or `undefined` with the hold it
           // waits on, keeping what it read for its next wake.  Start now runs
@@ -2183,16 +2193,40 @@ export const makeMedia = Effect.fn(function* (
           }
           if (d.cover !== undefined && d.make.cover !== undefined) {
             temps.push(d.make.cover);
-            yield* inst.still({
-              still: {
-                input: d.cover.from,
-                ...(d.cover.stream === undefined ? {} : { stream: d.cover.stream }),
-                ...(d.cover.square ? { square: true as const } : {}),
-                output: d.make.cover,
-              },
-              run,
-            });
+            const unread = yield* inst
+              .still({
+                still: {
+                  input: d.cover.from,
+                  ...(d.cover.stream === undefined ? {} : { stream: d.cover.stream }),
+                  ...(d.cover.square ? { square: true as const } : {}),
+                  output: d.make.cover,
+                },
+                run,
+              })
+              .pipe(
+                Effect.as(undefined),
+                Effect.catch((e) =>
+                  input.coverOptional === true &&
+                  e._tag === "engine_error" &&
+                  e.code === "unreadable"
+                    ? Effect.succeed(failed("thumbnail", undefined, e.said).failure)
+                    : Effect.fail(e),
+                ),
+              );
+            if (unread !== undefined) {
+              const { cover: _, ...make } = d.make;
+              d = {
+                ...d,
+                make,
+                embedded: { ...d.embedded, cover: false },
+                notices: [
+                  ...d.notices,
+                  { code: "extra_not_made", params: { output: "thumbnail", reason: unread } },
+                ],
+              };
+            }
           }
+          const told = { embedded: d.embedded, cut: d.cut, notices: d.notices };
           if (chosen !== undefined) {
             const spec = encoderSpecs[chosen.encoder]!;
             encoders.set(id, { on: spec.on, name: spec.name });
@@ -2448,7 +2482,7 @@ export const makeMedia = Effect.fn(function* (
           disk,
           files,
           rename,
-          headOf,
+          pictureOf,
           writeWhole,
           removeAtEnd,
           offlineHold: (folder) => Effect.map(now, (at) => folderOffline(folder, at)),

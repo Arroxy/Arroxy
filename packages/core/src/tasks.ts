@@ -6648,7 +6648,15 @@ export const makeTasks = (
               });
             if (e.value.replaced !== undefined)
               yield* notice(t.id, t.epoch, "container_replaced", { ...e.value.replaced });
-            for (const n of e.value.notices) yield* notice(t.id, t.epoch, n.code, n.params);
+            for (const n of e.value.notices) {
+              // Its own output is made from the same picture, and says so.
+              if (
+                n.code === "extra_not_made" &&
+                w?.outputs.some((x) => x.o.output === n.params.output) === true
+              )
+                continue;
+              yield* notice(t.id, t.epoch, n.code, n.params);
+            }
             if (!rework && w !== undefined && lacksH264(w, e.value.arrived.videoCodec))
               yield* notice(t.id, t.epoch, "no_h264", {});
           }),
@@ -6936,6 +6944,8 @@ export const makeTasks = (
       ...(w.rework === undefined && w.source === undefined && !asksKind(w.plan)
         ? { leavesOut: true as const }
         : {}),
+      // Only a finished file that has a cover has one to lose.
+      ...(w.rework?.record.embedded?.cover === true ? {} : { coverOptional: true as const }),
       languages,
       container: w.plan.container,
       bitrate: Number(w.plan.audioBitrate.value) * 1000,

@@ -815,6 +815,44 @@ describe("Media with the real FFmpeg", () => {
       }),
   );
 
+  // Bug: a cover FFmpeg couldn't read, as a page a site sent in a picture's
+  // place, failed the whole video.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.live.each
+  it.live.each([
+    ["a page in a picture's place", () => "<html><body>Not found</body></html>".repeat(20)],
+    [
+      "a JPEG broken off before its size",
+      () => {
+        run(["-i", s("thumbnail.webp"), "-frames:v", "1", s("whole-cover.jpg")]);
+        return fs.readFileSync(s("whole-cover.jpg")).subarray(0, 100);
+      },
+    ],
+  ] as const)(
+    "makes a video without a cover it can't read and says so, but fails a remake for its cover: %s",
+    ([, bytes]) =>
+      Effect.gen(function* () {
+        const cover = s("unreadable.jpg");
+        fs.writeFileSync(cover, bytes());
+        const embed = { tags: { catalog }, cover: { path: cover } };
+        const out = yield* pass({ coverOptional: true, embed });
+        expect(out.embedded).toMatchObject({ tags: true, cover: false });
+        expect(out.notices).toEqual([
+          {
+            code: "extra_not_made",
+            params: {
+              output: "thumbnail",
+              reason: { code: "pass_failed", params: { tool: "ffmpeg", output: "thumbnail" } },
+            },
+          },
+        ]);
+        expect(streams(probe(out.path)).some((x) => x.cover === true)).toBe(false);
+        expect((yield* passEnd({ embed })).e).toMatchObject({
+          _tag: "failed",
+          failure: { code: "pass_failed" },
+        });
+      }),
+  );
+
   it.live(
     "ends a pass whose input FFmpeg can't read as that input's, with FFmpeg's words for it naming the file alone",
     () =>

@@ -18,6 +18,7 @@
 import * as path from "node:path";
 import type { NodeFileSystem } from "@effect/platform-node";
 import { Effect, type Layer, type Scope } from "effect";
+import { jpegSize } from "@arroxy/engine-ffmpeg/ffmpeg";
 import type { Kept, Processor, ProcessorRun } from "@arroxy/engine/processor";
 import type { Host } from "./host.ts";
 import type { Gated, Made, MediaNotice, PassError, SubtitleFile } from "./media.ts";
@@ -104,8 +105,8 @@ export interface MakeContext {
   readonly disk: <A>(call: Effect.Effect<A, unknown>) => Effect.Effect<A, PassError>;
   readonly files: Host["files"];
   readonly rename: (from: string, to: string) => Effect.Effect<void, PassError>;
-  // A file's first bytes, none when it can't be read; fails only `Offline`.
-  readonly headOf: (file: string) => Effect.Effect<Uint8Array | undefined, unknown>;
+  // A picture file's bytes, none when it can't be read; fails only `Offline`.
+  readonly pictureOf: (file: string) => Effect.Effect<Uint8Array | undefined, unknown>;
   // Writes `text` into the work folder under `name`, whole or not at all.
   readonly writeWhole: (
     work: string,
@@ -160,9 +161,11 @@ export interface OutputMaker {
   ) => Naming | undefined;
 }
 
-// Whether a file's first bytes are a JPEG's.
-export const jpegHead = (b: Uint8Array | undefined): boolean =>
-  b !== undefined && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+// Whether a file is a JPEG that can be used as it is: one broken off before
+// its size only starts like one, and FFmpeg fails the file it is embedded in,
+// often without naming it.
+export const isJpeg = (b: Uint8Array | undefined): boolean =>
+  b !== undefined && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff && jpegSize(b).width > 0;
 
 const madeOf = (p: string): Made => ({ files: [{ path: p }], notices: [] });
 
@@ -299,10 +302,10 @@ export const outputMakers: { readonly [K in OutputKey]: OutputMaker } = {
       Effect.gen(function* () {
         const { path: from, work: folder } = i as Of<"thumbnail">;
         const to = path.join(folder, "thumbnail.jpg");
-        const head = yield* Effect.result(ctx.headOf(from));
-        if (head._tag === "Failure")
+        const picture = yield* Effect.result(ctx.pictureOf(from));
+        if (picture._tag === "Failure")
           return { _tag: "hold", hold: yield* ctx.offlineHold(folder) } as const;
-        if (jpegHead(head.success))
+        if (isJpeg(picture.success))
           return yield* ctx.start(
             folder,
             Effect.gen(function* () {
