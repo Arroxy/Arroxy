@@ -17,6 +17,10 @@ case "$(uname -s)-$(uname -m)" in
     name=node-v$version-darwin-arm64.tar.gz
     sum=ff6e17d4874b76d272212b908cc020d6e815fba5a6c7eaaa06add725840307fd
     ;;
+  Darwin-x86_64)
+    name=node-v$version-darwin-x64.tar.gz
+    sum=977614af0504c81045e7fd85596dbca0e5f951b96681516dadafedcca8c447f7
+    ;;
   MINGW64*-x86_64 | MSYS*-x86_64)
     name=node-v$version-win-x64.zip
     sum=e612af99f626ab415ea225af6bce5c971feb448cb5cae250bb1c3fa50c5f7d9f

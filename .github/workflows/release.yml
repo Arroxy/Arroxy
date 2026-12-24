@@ -49,9 +49,9 @@ on:
         required: false
         default: ""
       mac:
-        description: "The Mac that builds the Mac's packages: the other one only when GitHub has none of the first"
+        description: "The Mac that builds the Mac's packages: another one only when GitHub has none of the first"
         type: choice
-        options: [macos-15, macos-26]
+        options: [macos-15, macos-26, macos-15-intel]
         default: macos-15
 permissions: {}
 jobs:
@@ -177,9 +177,14 @@ jobs:
           git -C src remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
           git -C src fetch -q --depth 1 origin "$COMMIT"
           git -C src checkout -q --detach FETCH_HEAD
+      # This run's own copy, not the built commit's: that one may be older than
+      # the newest of the machines above, and name no Node for it.
       - name: node
         working-directory: src
-        run: bash scripts/ci-node.sh
+        run: |
+          git fetch -q --depth 1 origin "$GITHUB_SHA"
+          git show FETCH_HEAD:scripts/ci-node.sh >"$RUNNER_TEMP/ci-node.sh"
+          bash "$RUNNER_TEMP/ci-node.sh"
       - name: tools
         working-directory: src
         env:
