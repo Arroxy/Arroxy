@@ -40,7 +40,6 @@
 //                         the commit is its tip, so it is the landing's
 //                         newest run too; `--repeat` starts that run alone
 //   pnpm gate build [--feed <url>] [--without-mac] [--parent]
-//                   [--mac macos-26|macos-15-intel]
 //                         starts the release build of the commit and of its
 //                         parent; once both ended green, downloads, checks
 //                         and records them, then deletes their drafts.  A
@@ -66,12 +65,8 @@
 //                         job, which no Forgejo job can run.  `--parent`
 //                         starts and records the parent's build alone, so it
 //                         can be done before the candidate's is wanted.
-//                         `--mac macos-26` or `--mac macos-15-intel`
-//                         starts, on that Mac, each release
-//                         build that has no run yet or whose last run GitHub
-//                         gave no Mac, and nothing else: `build` alone always
-//                         asks for macos-15.  Its row says which Mac built
-//                         it, and a release's Mac packages are refused when
+//                         A release's row says which of GitHub's Macs built
+//                         it, and its Mac packages are refused when
 //                         they need a newer macOS than promised (`macos.ts`)
 //   pnpm gate step2 <file>
 //                         installs package <file> of the candidate on its
@@ -573,8 +568,6 @@ export interface Reach {
   readonly carriedProblems: typeof carriedProblems;
   /** What keeps the Mac's packages from running on the oldest macOS promised (`macos.ts`). */
   readonly macosProblems: typeof macosProblems;
-  /** Whether the release.yml on GitHub's `main`, which every release build runs, offers `mac` in its `mac` input. */
-  readonly takesMac: (mac: string) => boolean;
   /** Whether `commit` is an ancestor of `of`, or `of` itself. */
   readonly isAncestor: (commit: string, of: string) => boolean;
   /** The commit this gate runs from, and whether its checkout is that commit. */
@@ -651,10 +644,6 @@ const reach = (): Reach => {
     },
     carriedProblems,
     macosProblems,
-    takesMac: (mac) => {
-      git(["fetch", "-q", "origin", "main"], ROOT);
-      return offersMac(git(["show", "origin/main:.github/workflows/release.yml"], ROOT), mac);
-    },
     isAncestor: (commit, of) => gitOk(["merge-base", "--is-ancestor", commit, of], ROOT),
     runner: () => ({
       commit: git(["rev-parse", "HEAD"], ROOT).trim(),
@@ -769,37 +758,6 @@ const triesOf = (r: Record, label: string): ReadonlyArray<number> => {
     runs.push(run);
   }
 };
-
-/** GitHub's Mac that builds a release's packages, and those `build --mac` may name in its place: the last is an Intel one. */
-const MAC = "macos-15";
-const OTHER_MACS: ReadonlyArray<string> = ["macos-26", "macos-15-intel"];
-
-/** Whether `workflow`, a release.yml, has a `mac` input whose choices include `mac`. */
-export const offersMac = (workflow: string, mac: string): boolean =>
-  (/^ {6}mac:\n(?: {8}.*\n)*? {8}options: \[(.*)\]$/m.exec(workflow)?.[1] ?? "")
-    .split(",")
-    .some((choice) => choice.trim() === mac);
-
-/** Whether the last run of release build `label` was passed over because GitHub had no Mac for it. */
-const gotNoMac = (r: Record, label: string): boolean => {
-  const run = triesOf(r, label).at(-1);
-  if (run === undefined) return false;
-  const key = ciKey(RELEASE_WORKFLOW, run);
-  return (
-    !r.rows.some((row) => row.key === `${key}/rerun`) &&
-    r.rows.some(
-      (row) =>
-        row.key === key && row.verdict === "passed_over" && /\bbuild \(macos-/.test(row.note),
-    )
-  );
-};
-
-/** The Mac the dispatch of release build `run` asked GitHub for. */
-const macOf = (r: Record, run: number): string =>
-  / mac=(\S+)/.exec(
-    r.rows.find((row) => row.key.startsWith(dispatchKey("release-")) && row.run === String(run))
-      ?.note ?? "",
-  )?.[1] ?? MAC;
 
 /** Workflows the gate starts and no one else should; `check.yml` is anyone's. */
 const GATE_ONLY: ReadonlySet<string> = new Set([RELEASE_WORKFLOW, MUTANTS]);
@@ -1138,7 +1096,7 @@ const buildHost = (reach: Reach, header: Header): BuildHost => {
             const g = reach.github();
             const run = await g.run(id);
             const failed = run.status === "completed" && run.conclusion !== "success";
-            return judgeGitHub(run, sha, failed ? await g.gotNoRunner(id) : []);
+            return judgeGitHub(run, sha, failed ? await g.gotNoRunner(id) : undefined);
           });
         }),
       ),
@@ -1988,11 +1946,6 @@ export const commands: globalThis.Record<
       console.log(
         `  every screens test needs a green run at the commit on ${named(screensToStart(r))}: pnpm gate step1 starts it`,
       );
-    for (const label of ["candidate", "parent"])
-      if (gotNoMac(r, `release-${label}`))
-        console.log(
-          `  GitHub had no Mac for build/${label}: pnpm gate build asks for ${MAC} again, pnpm gate build --mac ${OTHER_MACS.join("|")} for another`,
-        );
     if (suiteRepeat(r) !== undefined)
       console.log(
         "  a red full suite the gate didn't start counts until our own runners repeat it: pnpm gate step1 --repeat starts that, and once it is green pnpm gate repeat sets the red one aside",
@@ -2057,7 +2010,6 @@ export const commands: globalThis.Record<
         feed: { type: "string" },
         "without-mac": { type: "boolean" },
         parent: { type: "boolean" },
-        mac: { type: "string" },
       },
     });
     // Each machine serves the feed itself, so its address is its own.
@@ -2123,25 +2075,7 @@ export const commands: globalThis.Record<
         },
       },
     ];
-    let asked = builds.filter((x) => values.parent !== true || x.label === "parent");
-    if (values.mac !== undefined) {
-      if (!OTHER_MACS.includes(values.mac)) throw new Usage(`build --mac ${OTHER_MACS.join("|")}`);
-      await sweep(c, reach, current(c));
-      asked = asked.filter(
-        ({ label }) =>
-          triesOf(current(c), `release-${label}`).length === 0 ||
-          gotNoMac(current(c), `release-${label}`),
-      );
-      if (header.dryRun || asked.length === 0)
-        throw new Error(
-          `--mac ${values.mac} only starts a release build that has no run yet, or whose last run got no Mac from GitHub, and none here is one`,
-        );
-      if (!reach.takesMac(values.mac))
-        throw new Error(
-          `the release.yml on GitHub's main offers no "mac" input with ${values.mac}: main needs that choice first, and until then pnpm gate build asks for ${MAC} again`,
-        );
-    }
-    for (const b of asked) {
+    for (const b of builds.filter((x) => values.parent !== true || x.label === "parent")) {
       const key = `build/${b.label}`;
       const label = `release-${b.label}`;
       const folder = path.join(storeOf(c, current(c)), b.label);
@@ -2153,18 +2087,16 @@ export const commands: globalThis.Record<
           await (await host.draft(recorded, b.inputs)).drop(folder, done.verdict === "green");
         continue;
       }
-      const start = (n: number) => {
-        const inputs = values.mac === undefined ? b.inputs : { ...b.inputs, mac: values.mac };
-        return ensureRun(
+      const start = (n: number) =>
+        ensureRun(
           c,
           current(c),
           tryLabel(label, n),
           RELEASE_WORKFLOW,
           b.sha,
-          inputs,
-          host.starter(b.sha, inputs),
+          b.inputs,
+          host.starter(b.sha, b.inputs),
         );
-      };
       const tries = Math.max(1, triesOf(current(c), label).length);
       const run = await start(tries);
       if (run.started) {
@@ -2236,7 +2168,7 @@ export const commands: globalThis.Record<
           end: now(),
           verdict: green ? "green" : "red",
           note: green
-            ? `${SUMS} sha256 ${sha256(path.join(folder, SUMS))}${header.dryRun ? "" : `; the Mac's packages built on GitHub's ${macOf(r, run.number)}`}`
+            ? `${SUMS} sha256 ${sha256(path.join(folder, SUMS))}${header.dryRun ? "" : `; the Mac's packages built on GitHub's ${await reach.github().builtOn(run.number)}`}`
             : bad.length > 0
               ? `fails its sums: ${bad.join(", ")}`
               : unfit.join("; "),

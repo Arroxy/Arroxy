@@ -63,21 +63,37 @@ describe("the gate on GitHub", () => {
   const ran = { conclusion: "success", runner_id: 7, steps: [{}] };
   const waited = { conclusion: "cancelled", runner_id: 0, steps: [] };
   it.each([
-    ["gave one job no runner while the rest passed", {}, NO_RUNNER, ["build (macos)"]],
-    ["gave one job no runner while another failed", { linux: "failure" }, NO_RUNNER, []],
-    ["gave one job no runner while another was cancelled", { linux: "cancelled" }, NO_RUNNER, []],
-    ["had cancelled by someone before a runner came", {}, "The run was canceled by @o.", []],
-    ["cancelled on its runner", { mac: { runner_id: 9 } }, NO_RUNNER, []],
-    ["cancelled after a step", { mac: { steps: [{}] } }, NO_RUNNER, []],
-    ["stopped at a job's time limit", { mac: { conclusion: "timed_out" } }, NO_RUNNER, []],
+    [
+      "gave one job no runner while the rest passed",
+      {},
+      NO_RUNNER,
+      { jobs: ["mac (macos-15)"], whole: false },
+    ],
+    [
+      "gave one Mac no runner while another built every package",
+      { sums: "success" },
+      NO_RUNNER,
+      { jobs: ["mac (macos-15)"], whole: true },
+    ],
+    ["gave one job no runner while another failed", { linux: "failure" }, NO_RUNNER],
+    ["gave one job no runner while another was cancelled", { linux: "cancelled" }, NO_RUNNER],
+    ["had cancelled by someone before a runner came", {}, "The run was canceled by @o."],
+    ["cancelled on its runner", { mac: { runner_id: 9 } }, NO_RUNNER],
+    ["cancelled after a step", { mac: { steps: [{}] } }, NO_RUNNER],
+    ["stopped at a job's time limit", { mac: { conclusion: "timed_out" } }, NO_RUNNER],
   ])(
     "names the jobs that got no runner only when nothing else kept the run from passing: a run GitHub %s",
-    async (_, { linux = "success", mac = {} }: { linux?: string; mac?: object }, said, names) => {
+    async (
+      _,
+      { linux = "success", mac = {}, sums = "skipped" }: Record<string, string | object>,
+      said,
+      answer?: object,
+    ) => {
       const jobs = [
         { id: 1, name: "draft", ...ran },
         { id: 2, name: "build (linux)", ...ran, conclusion: linux },
-        { id: 3, name: "build (macos)", ...waited, ...mac },
-        { id: 4, name: "sums", conclusion: "skipped", runner_id: null, steps: [] },
+        { id: 3, name: "mac (macos-15)", ...waited, ...(mac as object) },
+        { id: 4, name: "sums", conclusion: sums, runner_id: null, steps: [] },
       ];
       const get = (async (url: string) => {
         const { pathname } = new URL(url);
@@ -90,7 +106,7 @@ describe("the gate on GitHub", () => {
           ]);
         return Response.json({ message: "Not Found" }, { status: 404 });
       }) as typeof fetch;
-      expect(await gateGitHub("o/r", "t", get).gotNoRunner(50)).toEqual(names);
+      expect(await gateGitHub("o/r", "t", get).gotNoRunner(50)).toEqual(answer);
     },
   );
 

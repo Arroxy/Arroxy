@@ -11,7 +11,7 @@ import { PACKAGES as SHIPPED } from "../../packages/shell/package/packages.ts";
 import { PARENT_LATER } from "./answer.ts";
 import type { Config } from "./config.ts";
 import type { Draft, GateForgejo, GateRun } from "./forgejo.ts";
-import { type GateGitHub, type GitHubRun, publicInputsProblem } from "./github.ts";
+import { type GateGitHub, type GitHubRun, type NoRunner, publicInputsProblem } from "./github.ts";
 import type { Asset, Release, ReleaseHost } from "../release-host.ts";
 import type { HostedJob, HostedRun } from "./hosted.ts";
 import { HOSTED_WORKFLOW, passedJobs } from "./hosted.fake.ts";
@@ -181,7 +181,7 @@ const fakeGitHub = () => {
   let next = 1000;
   const runs: Array<{ run: GitHubRun; inputs: Readonly<globalThis.Record<string, string>> }> = [];
   /** The jobs GitHub found no runner for, by run. */
-  const noRunner = new Map<number, ReadonlyArray<string>>();
+  const noRunner = new Map<number, NoRunner>();
   /** The full suite's runs that tested the release's tree, each with its jobs. */
   const suites: Array<{ run: HostedRun; jobs: ReadonlyArray<HostedJob> }> = [];
   const releases: Array<Release & { files: Map<string, Asset & { text: string }> }> = [];
@@ -246,7 +246,8 @@ const fakeGitHub = () => {
       if (r === undefined) throw new Error(`no run ${id}`);
       return r.run;
     },
-    gotNoRunner: async (id) => noRunner.get(id) ?? [],
+    gotNoRunner: async (id) => noRunner.get(id),
+    builtOn: async () => "macos-15-intel",
     has: async () => true,
     going: async () => runs.map((r) => r.run).filter((r) => r.status !== "completed"),
     checks: async (tree) => suites.map((s) => s.run).filter((r) => r.headTree === tree),
@@ -277,9 +278,16 @@ const fakeGitHub = () => {
         jobs: passedJobs(CUT).map((j) => (j.name === failed ? { ...j, conclusion: how } : j)),
       });
     },
-    end: (id: number, conclusion: string, attempt = 1, without: ReadonlyArray<string> = []) => {
+    end: (
+      id: number,
+      conclusion: string,
+      attempt = 1,
+      without: ReadonlyArray<string> = [],
+      whole = false,
+    ) => {
       const r = runs.find((x) => x.run.id === id);
-      noRunner.set(id, without);
+      if (without.length > 0) noRunner.set(id, { jobs: without, whole });
+      else noRunner.delete(id);
       if (r !== undefined)
         r.run = { ...r.run, status: "completed", conclusion, run_attempt: attempt };
     },
@@ -322,7 +330,6 @@ const gate = async (
     },
     carriedProblems = () => [],
     macosProblems = () => [],
-    takesMac = () => true,
     runner = HEADER.runner,
     clean = true,
     landed = true,
@@ -347,7 +354,6 @@ const gate = async (
     publishCheck?: (tag: string, commit: string, folder: string) => { ok: boolean; said: string };
     carriedProblems?: Reach["carriedProblems"];
     macosProblems?: Reach["macosProblems"];
-    takesMac?: Reach["takesMac"];
     /** The commit the gate runs from. */
     runner?: string;
     clean?: boolean;
@@ -370,7 +376,6 @@ const gate = async (
     publishCheck,
     carriedProblems,
     macosProblems,
-    takesMac,
     queueBusy: () => queueBusy,
     isAncestor: ancestor,
     saved: () => saved,
@@ -873,19 +878,19 @@ describe("a release's candidate, built on GitHub", () => {
   it("a release build GitHub gave no runner is built again as a new run, as often as that happens, each on record, and a re-run of an earlier one is red", async () => {
     const { fake, gh } = await built();
     const first = gh.runs()[0]?.run.id ?? 0;
-    gh.end(first, "failure", 1, ["build (macos-15)"]);
+    gh.end(first, "failure", 1, ["mac (macos-15)"]);
     await gate("status", fake, { github: gh });
     await gate("build", fake, { github: gh });
     const second = gh.runs()[2]?.run.id ?? 0;
     expect(gh.runs()[2]?.inputs).toEqual(gh.runs()[0]?.inputs);
     expect(rowsOf().find((r) => r.key === `ci/release-${first}`)).toMatchObject({
       verdict: "passed_over",
-      note: expect.stringMatching(/no runner for build \(macos-15\)/),
+      note: expect.stringMatching(/no runner for mac \(macos-15\)/),
     });
     await gate("build", fake, { github: gh });
     expect(gh.runs()).toHaveLength(3);
     gh.draft("v0.8.0", buildFiles());
-    gh.end(second, "failure", 1, ["build (macos-15)"]);
+    gh.end(second, "failure", 1, ["mac (macos-15)"]);
     await gate("build", fake, { github: gh });
     const third = gh.runs()[3]?.run.id ?? 0;
     gh.end(third, "success");
@@ -903,67 +908,16 @@ describe("a release's candidate, built on GitHub", () => {
     ]);
   });
 
-  it("build --mac macos-26 starts a build that has no run yet there, never a second one beside it, and one GitHub then gave no Mac goes back to macos-15 when build alone asks, or to the Intel Mac when that is named", async () => {
-    create(c, RELEASE);
-    const fake = fakeForgejo();
-    const gh = fakeGitHub();
-    const other = { github: gh, args: ["--mac", "macos-26"] };
-    await gate("build", fake, { github: gh, args: ["--parent"] });
-    await gate("build", fake, other);
-    const macs = () => gh.runs().map((r) => [r.inputs["version"], r.inputs["mac"]]);
-    expect(macs()).toEqual([
-      ["0.7.999", undefined],
-      ["0.8.0", "macos-26"],
-    ]);
-    await expect(gate("build", fake, other)).rejects.toThrow(/none here is one/);
-    gh.draft("v0.8.0", buildFiles());
-    gh.end(gh.runs()[1]?.run.id ?? 0, "failure", 1, ["build (macos-26)"]);
-    await gate("build", fake, { github: gh });
-    expect(macs().slice(2)).toEqual([["0.8.0", undefined]]);
-    gh.draft("v0.8.0", buildFiles());
-    gh.end(gh.runs()[2]?.run.id ?? 0, "failure", 1, ["build (macos-15)"]);
-    const asked: Array<string> = [];
-    await gate("build", fake, {
-      github: gh,
-      args: ["--mac", "macos-15-intel"],
-      takesMac: (mac) => asked.push(mac) > 0,
-    });
-    expect(asked).toEqual(["macos-15-intel"]);
-    expect(macs().slice(3)).toEqual([["0.8.0", "macos-15-intel"]]);
-    await expect(gate("build", fake, { github: gh, args: ["--mac", "macos-13"] })).rejects.toThrow(
-      /build --mac macos-26\|macos-15-intel/,
-    );
-  });
-
-  it("build --mac macos-26 starts again only the build GitHub gave no Mac, only when asked, and the build's row names that Mac", async () => {
+  it("a release build whose Mac another one stood in for is recorded as built, on the Mac that built it, though GitHub calls the run failed", async () => {
     const { fake, gh } = await built();
-    const other = { github: gh, args: ["--mac", "macos-26"] };
-    gh.end(gh.runs()[0]?.run.id ?? 0, "failure", 1, ["build (ubuntu-24.04)"]);
-    await expect(gate("build", fake, other)).rejects.toThrow(/none here is one/);
+    gh.end(gh.runs()[0]?.run.id ?? 0, "failure", 1, ["mac (macos-15)", "mac (macos-26)"], true);
+    await gate("build", fake, { github: gh });
+    expect(buildRows().map((r) => [r.key, r.verdict])).toEqual([
+      ["build/candidate", "green"],
+      ["build/parent", "green"],
+    ]);
+    expect(buildRows()[0]?.note).toMatch(/built on GitHub's macos-15-intel$/);
     expect(gh.runs()).toHaveLength(2);
-    await gate("build", fake, { github: gh });
-    const second = gh.runs()[2];
-    gh.draft("v0.8.0", buildFiles());
-    gh.end(second?.run.id ?? 0, "failure", 1, ["build (macos-15)"]);
-    await expect(gate("build", fake, { ...other, takesMac: () => false })).rejects.toThrow(
-      /main offers no "mac" input with macos-26/,
-    );
-    expect(gh.runs()).toHaveLength(3);
-    expect(gh.releases().map((r) => r.tag)).toContain("v0.8.0");
-    await gate("build", fake, other);
-    expect(gh.runs().map((r) => r.inputs["mac"])).toEqual([
-      undefined,
-      undefined,
-      undefined,
-      "macos-26",
-    ]);
-    gh.end(gh.runs()[3]?.run.id ?? 0, "success");
-    gh.draft("v0.8.0", buildFiles());
-    await gate("build", fake, { github: gh });
-    expect(buildRows().map((r) => [r.key, /GitHub's (\S+)$/.exec(r.note)?.[1]])).toEqual([
-      ["build/parent", "macos-15"],
-      ["build/candidate", "macos-26"],
-    ]);
   });
 
   it("a release's build whose Mac package needs a newer macOS than promised is red and its draft deleted whole", async () => {
@@ -977,7 +931,7 @@ describe("a release's candidate, built on GitHub", () => {
     const { fake, gh } = await built();
     const first = gh.runs()[0];
     if (first === undefined) throw new Error("the build should start");
-    gh.end(first.run.id, "failure", 1, ["build (macos-15)"]);
+    gh.end(first.run.id, "failure", 1, ["mac (macos-15)"]);
     await gate("status", fake, { github: gh });
     first.run = { ...first.run, status: "in_progress", conclusion: null, run_attempt: 2 };
     await gate("build", fake, { github: gh });
@@ -2771,7 +2725,6 @@ describe("step 3, an update from the commit's parent", () => {
           publishCheck: () => ({ ok: true, said: "" }),
           carriedProblems: () => [],
           macosProblems: () => [],
-          takesMac: () => true,
           queueBusy: () => false,
           queueTip: () => undefined,
           hostedCheck: () => HOSTED_WORKFLOW,

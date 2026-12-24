@@ -43,6 +43,20 @@ interface GitHubJob {
 /** GitHub's annotation on a job it cancelled itself, after no runner took it. */
 const NOT_ACQUIRED = /was not acquired by Runner/;
 
+/**
+ * The job of `release.yml` that passes only once every package is on the
+ * draft, and after which none can change: it starts when every other job has
+ * ended.
+ */
+const LAST = "sums";
+
+/** The jobs of a run that got no runner, and whether its packages are whole without them. */
+export interface NoRunner {
+  readonly jobs: ReadonlyArray<string>;
+  /** Whether `LAST` passed: the jobs were Macs asked for beside the one that built. */
+  readonly whole: boolean;
+}
+
 /** What the gate asks of GitHub.  Each call throws on any answer but the one it reads. */
 export interface GateGitHub {
   /**
@@ -59,7 +73,9 @@ export interface GateGitHub {
    * other job passed, or was skipped.  None otherwise, so a failure, a
    * time limit or someone's cancel anywhere in the run answers none.
    */
-  readonly gotNoRunner: (id: number) => Promise<ReadonlyArray<string>>;
+  readonly gotNoRunner: (id: number) => Promise<NoRunner | undefined>;
+  /** The Mac that built the packages of run `id`, one of those `release.yml` asks for at once. */
+  readonly builtOn: (id: number) => Promise<string>;
   /** Whether the repository has commit `sha`, on any branch. */
   readonly has: (sha: string) => Promise<boolean>;
   /** The dispatches of `release.yml` that haven't ended. */
@@ -196,13 +212,25 @@ export const gateGitHub = (repo: string, token: string, get: typeof fetch = fetc
       const stopped = jobs.filter((j) => j.conclusion !== "success" && j.conclusion !== "skipped");
       for (const j of stopped) {
         if (j.conclusion !== "cancelled" || (j.runner_id ?? 0) !== 0 || j.steps.length > 0)
-          return [];
+          return undefined;
         const said = await call<ReadonlyArray<{ readonly message: string | null }>>(
           `/check-runs/${j.id}/annotations`,
         );
-        if (!said.some((a) => NOT_ACQUIRED.test(a.message ?? ""))) return [];
+        if (!said.some((a) => NOT_ACQUIRED.test(a.message ?? ""))) return undefined;
       }
-      return stopped.map((j) => j.name);
+      if (stopped.length === 0) return undefined;
+      return {
+        jobs: stopped.map((j) => j.name),
+        whole: jobs.some((j) => j.name === LAST && j.conclusion === "success"),
+      };
+    },
+    builtOn: async (id) => {
+      const mac = (await jobsOf(id)).find(
+        (j) =>
+          j.name.startsWith("mac (") &&
+          j.steps.some((s) => s.name === "build" && s.conclusion === "success"),
+      );
+      return /\((.*)\)/.exec(mac?.name ?? "")?.[1] ?? "unknown Mac";
     },
     has: async (sha) => {
       try {
@@ -293,13 +321,14 @@ export const gateGitHubOf = (cwd: string): GateGitHub => {
  * its id stands for Forgejo's run number.  A run past its first attempt
  * is red once it ends, as a Forgejo job run twice is (`judge.ts`); until
  * then it is going, since it may still write to its draft.  One that ended
- * without success only because jobs `noRunner` got no runner
- * (`gotNoRunner`) gives no verdict and is passed over.
+ * without success only because jobs got no runner (`noRunner`, from
+ * `gotNoRunner`) is green when its packages are whole without them, and else
+ * gives no verdict and is passed over.
  */
 export const judgeGitHub = (
   run: GitHubRun,
   commit: string,
-  noRunner: ReadonlyArray<string>,
+  noRunner: NoRunner | undefined,
 ): Judged<GateRun> => {
   const ended = run.status === "completed";
   const status = ended ? (run.conclusion ?? "unknown") : run.status;
@@ -323,11 +352,16 @@ export const judgeGitHub = (
         ? { verdict: "red", why: `GitHub ran it ${run.run_attempt} times (re-run)` }
         : status === "success"
           ? { verdict: "green", why: `GitHub: ${status}` }
-          : noRunner.length > 0
-            ? {
-                verdict: "passed_over",
-                why: `GitHub: ${status}, as it found no runner for ${noRunner.join(", ")}; no other job failed`,
-              }
-            : { verdict: "red", why: `GitHub: ${status}` }),
+          : noRunner === undefined
+            ? { verdict: "red", why: `GitHub: ${status}` }
+            : noRunner.whole
+              ? {
+                  verdict: "green",
+                  why: `every package built; GitHub says ${status} only as it found no runner for ${noRunner.jobs.join(", ")}, which nothing needed`,
+                }
+              : {
+                  verdict: "passed_over",
+                  why: `GitHub: ${status}, as it found no runner for ${noRunner.jobs.join(", ")}; no other job failed`,
+                }),
   };
 };
