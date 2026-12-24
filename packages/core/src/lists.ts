@@ -1048,16 +1048,17 @@ export const itemOffer = ({ list: _list, ...item }: Offer): Offer => item;
 const namedOf = (
   rows: ReadonlyArray<{ readonly entry: string; readonly position: number }>,
   sel: PickEntries,
-) =>
-  new Set(
+) => {
+  const ids = new Set(sel.filter((x) => typeof x === "string"));
+  const ranges = sel.filter((x) => typeof x !== "string");
+  return new Set(
     rows
-      .filter((r) =>
-        sel.some((x) =>
-          typeof x === "string" ? x === r.entry : r.position >= x.from && r.position <= x.to,
-        ),
+      .filter(
+        (r) => ids.has(r.entry) || ranges.some((x) => r.position >= x.from && r.position <= x.to),
       )
       .map((r) => r.entry),
   );
+};
 const isAllBut = (k: ListPick["keep"]): k is { readonly allBut: PickEntries } =>
   typeof k === "object" && k !== null && !Array.isArray(k) && "allBut" in k;
 // The preselection, edited: absent `keep` is the same with nothing named.
@@ -1146,14 +1147,13 @@ export const pickOutcome = (
   const alsoLater = unshown(edited?.also);
   if ([...but].some((e) => also.has(e)) || [...butLater].some((e) => alsoLater.has(e)))
     return { _tag: "refused", why: "but_also" };
+  const leftOut = isAllBut(keep) ? namedOf(rows, keep.allBut) : but;
   const kept =
-    edited !== undefined
-      ? new Set([...ids].filter((e) => !but.has(e)))
+    edited !== undefined || isAllBut(keep)
+      ? new Set([...ids].filter((e) => !leftOut.has(e)))
       : keep === "none"
         ? new Set<string>()
-        : isAllBut(keep)
-          ? new Set([...ids].filter((e) => !namedOf(rows, keep.allBut).has(e)))
-          : namedOf(rows, keep as PickEntries);
+        : namedOf(rows, keep as PickEntries);
   const again = namedOf(rows, pick.again ?? []);
   const againLater = unshown(pick.again);
   // What the answer keeps of the ids the page doesn't show.
