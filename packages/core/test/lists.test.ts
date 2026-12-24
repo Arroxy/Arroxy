@@ -408,6 +408,7 @@ const setup = Effect.gen(function* () {
     forgetRun: () => undefined,
     attemptOf: () => undefined,
     againOf: () => undefined,
+    othersWaitOn: () => false,
     triedOf: () => [],
     quietOf: () => undefined,
     taskEnded: () => Effect.void,

@@ -8819,3 +8819,385 @@ it.effect(
       expect((yield* h.finish(begun, { ok: [] })).e._tag).toBe("done");
     }),
 );
+
+// A site with no rule that refuses with a plain 403 says neither "not from
+// this network" nor "signed-in people only".  The account may tell the two
+// apart, and is a person's: a site that did refuse the network must see it
+// from there once, not once for each download or retry.
+const bareSetup = Effect.gen(function* () {
+  const h = yield* setup;
+  h.set.gentle = "off";
+  const refusal = { error: failing({ _tag: "cooldown", on: "site", blocked: true }) };
+  const at = (task: string) => `https://example.org/${task}`;
+  // One that lasts and one a site renews, which page code can't read, and a
+  // counter that every visit changes.
+  const signIn = (value: string, visit = "1") =>
+    h.push("example.org", [
+      { name: "sid", value, domain: ".example.org", path: "/", httpOnly: true },
+      { name: "token", value: visit, domain: ".example.org", path: "/", httpOnly: true },
+      { name: "visits", value: visit, domain: ".example.org", path: "/" },
+    ]);
+  const signedIn = (c: Call) => c.run.cookies !== undefined;
+  // The task's look-up some seconds on, past the site's and the account's
+  // spacing, and past every slot.
+  const offered = (task: string, x: Parameters<typeof h.probe>[2] = {}) =>
+    Effect.andThen(TestClock.adjust("5 seconds"), h.probe(task, at(task), { extra: 1, ...x }));
+  // Its look-up's first request and how the step ended, or went on.
+  const asks = (task: string, x: Parameters<typeof h.probe>[2] = {}) =>
+    Effect.gen(function* () {
+      expect(yield* offered(task, x)).toEqual({ _tag: "started" });
+      const c = yield* h.call;
+      expect(c.link).toBe(at(task));
+      return c;
+    });
+  // Refused signed out, some seconds after it asked, so nothing paces what follows.
+  const refused = (c: Call) =>
+    Effect.andThen(TestClock.adjust("5 seconds"), Deferred.fail(c.end, refusal.error));
+  return {
+    ...h,
+    get sites() {
+      return h.sites;
+    },
+    at,
+    refusal,
+    signIn,
+    signedIn,
+    offered,
+    asks,
+    refused,
+  };
+});
+const oneTries = { _tag: "hold", hold: { code: "after_trial", params: { site: "example.org" } } };
+const blockedBoth = {
+  code: "blocked",
+  params: {
+    site: "example.org",
+    tried: [
+      { identity: "anonymous", answer: "refused" },
+      { identity: "signed_in", answer: "refused" },
+    ],
+  },
+};
+
+// Bug: a link to a file refused alone went on to the account with no turn, once
+// for each link, and past a refusal of that account.
+it.effect(
+  "of the links to files a site with no rule refuses, one uses the account, however many are refused and after the site's block too, which that one doesn't cause; nor does a stopped link of a person's own use it then",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* bareSetup;
+      yield* h.signIn("v");
+      const error = failing({ _tag: "cooldown", on: "site", blocked: true, oneFile: true });
+      const out = (name: string) =>
+        Effect.gen(function* () {
+          const c = yield* h.asks(`${name}.mp4`);
+          expect(h.signedIn(c)).toBe(false);
+          return c;
+        });
+      const alone = { e: { _tag: "hold", hold: { code: "sign_in" } } };
+      const first = yield* out("a");
+      yield* TestClock.adjust("5 seconds");
+      yield* Deferred.fail(first.end, error);
+      const account = yield* h.call;
+      expect(h.signedIn(account)).toBe(true);
+      expect(yield* h.offered("page")).toMatchObject(oneTries);
+      expect(yield* h.finish(account, { error })).toMatchObject(alone);
+      // The site is open to every other download.
+      yield* h.finish(yield* h.asks("page"), { error: failing({ _tag: "backoff" }) });
+      expect(yield* h.finish(yield* out("b"), { error })).toMatchObject(alone);
+      expect(yield* h.finish(yield* out("c"), { error })).toMatchObject({
+        e: { hold: { code: "blocked" } },
+      });
+      yield* TestClock.adjust("15 minutes");
+      expect(yield* h.finish(yield* out("c"), { error })).toMatchObject(alone);
+      yield* TestClock.adjust("1 minute");
+      yield* h.sites.lookAgain(
+        h.step("own", "probe"),
+        {
+          link: "https://example.org/os.iso?key=1",
+          item: { site: "example.org", id: "os" },
+          downloader: "fake",
+          picks: [{ format: "f", parts: ["file:1"] }],
+          folder: h.dir,
+          newLink: false,
+        },
+        h.onEnd("own") as never,
+      );
+      const own = yield* h.call;
+      expect(h.signedIn(own)).toBe(false);
+      expect((yield* h.finish(own, { error })).e).toEqual({ _tag: "stopped" });
+    }),
+);
+
+it.effect(
+  "links to files that wait since the account was refused at a site with no rule: Try now on all of them is one fresh try of it, before and after a restart; a look-up let through wakes the others, the first of which tries it alone, and never the ones it was refused for themselves, which a restart leaves waiting too",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* bareSetup;
+      yield* h.signIn("v");
+      const error = failing({ _tag: "cooldown", on: "site", blocked: true, oneFile: true });
+      const offered = (name: string, tryAt?: number) =>
+        h.offered(`${name}.mp4`, tryAt === undefined ? {} : { tryAt });
+      const started = { _tag: "started" };
+      const waits = { _tag: "hold", hold: { code: "sign_in", tryNow: true } };
+      const held = (e: unknown) => e as { readonly _tag: string; readonly hold: Hold };
+      // Its look-up's next request is the account's, and refused.
+      const accountRefused = Effect.gen(function* () {
+        const c = yield* h.call;
+        expect(h.signedIn(c)).toBe(true);
+        const { e } = yield* h.finish(c, { error });
+        expect(e).toMatchObject(waits);
+        return held(e);
+      });
+      const refusedOut = (name: string) =>
+        Effect.gen(function* () {
+          expect(yield* offered(name)).toEqual(started);
+          const c = yield* h.call;
+          expect(h.signedIn(c)).toBe(false);
+          yield* TestClock.adjust("5 seconds");
+          yield* Deferred.fail(c.end, error);
+        });
+      yield* refusedOut("a");
+      const a = yield* accountRefused;
+      yield* refusedOut("b");
+      const b = held((yield* Queue.take(h.ended)).e);
+      expect(b).toMatchObject(waits);
+
+      const press = Effect.map(Clock.currentTimeMillis, (ms) => ms * 1000);
+      const all = yield* press;
+      expect(yield* offered("a", all)).toEqual(started);
+      expect(yield* offered("b", all)).toMatchObject(oneTries);
+      yield* accountRefused;
+      expect(yield* offered("b", all)).toMatchObject(waits);
+      yield* h.restart;
+      expect(yield* offered("b", all)).toMatchObject(waits);
+      expect(yield* offered("a", all)).toMatchObject(waits);
+      yield* TestClock.adjust("1 second");
+      const again = yield* press;
+      expect(yield* offered("a", again)).toEqual(started);
+      yield* accountRefused;
+      expect(yield* offered("b", again)).toMatchObject(waits);
+
+      h.keys.length = 0;
+      yield* h.finish(yield* h.asks("page"), { ok: probed(h.at("page")) });
+      expect([woke(h.keys, a), woke(h.keys, b)]).toEqual([false, true]);
+      expect(yield* offered("a")).toMatchObject(waits);
+      yield* h.restart;
+      expect(yield* offered("a")).toMatchObject(waits);
+      expect(yield* offered("b")).toEqual(started);
+      expect(yield* offered("a", again)).toMatchObject(waits);
+      yield* accountRefused;
+    }),
+);
+
+it.effect(
+  "of many downloads refused at once at a site with no rule, one uses the account until its answer is in, across a restart too; refused with it, the site is blocked, and no retry, new download, Try now or restart uses that account there again",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* bareSetup;
+      yield* h.signIn("v");
+      const tasks = Array.from({ length: 40 }, (_, i) => `t${i}`);
+      const calls = [];
+      for (const t of tasks) {
+        // As fast as the site's spacing lets them, so all are still asking.
+        yield* TestClock.adjust("2 seconds");
+        yield* h.probe(t, h.at(t), { extra: tasks.length });
+        calls.push(yield* h.call);
+      }
+      expect(calls.some(h.signedIn)).toBe(false);
+      yield* TestClock.adjust("5 seconds");
+      for (const c of calls) yield* Deferred.fail(c.end, h.refusal.error);
+      const first = yield* h.call;
+      expect(h.signedIn(first)).toBe(true);
+      const rest = [];
+      for (const _ of tasks.slice(1)) rest.push(yield* h.end);
+      for (const { e } of rest) expect(e).toMatchObject(oneTries);
+      expect(yield* Queue.size(h.calls)).toBe(0);
+
+      yield* h.restart;
+      const waiting = rest.map((r) => r.task);
+      for (const t of waiting.slice(0, 5)) expect(yield* h.offered(t)).toMatchObject(oneTries);
+      const mine = tasks.find((t) => !waiting.includes(t))!;
+      const again = yield* h.asks(mine);
+      expect(h.signedIn(again)).toBe(true);
+      expect(yield* h.offered(waiting[5]!)).toMatchObject(oneTries);
+      const { e } = yield* h.finish(again, h.refusal);
+      expect(e).toMatchObject({ hold: { ...blockedBoth, tryNow: true } });
+      // Using it always is still the person's to choose.
+      expect(e).toMatchObject({ hold: { followsUse: true } });
+      const held = yield* h.offered(waiting[0]!);
+      expect(held).toMatchObject({ _tag: "hold", hold: blockedBoth });
+
+      // Each asks signed out and is refused, which is only the block now.
+      const signedOut = (task: string, x: Parameters<typeof h.probe>[2] = {}) =>
+        Effect.gen(function* () {
+          const c = yield* h.asks(task, x);
+          expect(h.signedIn(c)).toBe(false);
+          expect(yield* h.finish(c, h.refusal)).toMatchObject({
+            // It goes on naming the account's try, but where Try now's own says more.
+            e: { hold: x.tryAt === undefined ? blockedBoth : { code: "blocked" } },
+          });
+        });
+      yield* signedOut(waiting[0]!, { tryAt: yield* h.stamp });
+      const later = TestClock.adjust("2 hours");
+      yield* later;
+      yield* signedOut(waiting[1]!);
+      yield* later;
+      yield* signedOut(waiting[2]!, { epoch: 2 });
+      yield* later;
+      yield* signedOut("new");
+      yield* h.restart;
+      yield* later;
+      yield* signedOut(waiting[3]!);
+      // Another visit makes the account no other.
+      yield* h.signIn("v", "2");
+      yield* later;
+      yield* signedOut("newer");
+      // Another sign-in does.
+      yield* h.signIn("w", "3");
+      yield* later;
+      yield* h.refused(yield* h.asks("newest"));
+      expect(h.signedIn(yield* h.call)).toBe(true);
+    }),
+);
+
+it.effect(
+  "a download a site with no rule refused signed out is read with the account and leaves no block; those refused meanwhile follow with it, the next starts signed out, and once the site lets a look-up through, an account it refused is tried again",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* bareSetup;
+      yield* h.signIn("v");
+      const [a, b] = [yield* h.asks("a"), yield* h.asks("b")];
+      yield* h.refused(a);
+      const read = yield* h.call;
+      yield* h.refused(b);
+      expect(yield* h.end).toMatchObject({ task: "b", e: oneTries });
+      // Nor does one that hasn't asked yet ask a site that may refuse it.
+      expect(yield* h.offered("c")).toMatchObject(oneTries);
+      expect(yield* h.finish(read, { ok: probed(h.at("a")) })).toMatchObject({
+        task: "a",
+        e: { _tag: "done", value: { fetchData: { identity: "signed_in" } } },
+      });
+      const follows = yield* h.asks("b");
+      expect(h.signedIn(follows)).toBe(true);
+      yield* h.finish(follows, { ok: probed(h.at("b")) });
+      const next = yield* h.asks("c");
+      expect(h.signedIn(next)).toBe(false);
+      const open = yield* h.asks("open");
+      yield* h.refused(next);
+      const refusedToo = yield* h.call;
+      expect(h.signedIn(refusedToo)).toBe(true);
+      yield* h.finish(refusedToo, h.refusal);
+      // Sent before the account was refused, it says nothing of it.
+      yield* h.finish(open, { ok: probed(h.at("open")) });
+      yield* TestClock.adjust("1 hour");
+      const still = yield* h.asks("d");
+      expect(yield* h.finish(still, h.refusal)).toMatchObject({ e: { hold: { code: "blocked" } } });
+      yield* TestClock.adjust("1 hour");
+      yield* h.finish(yield* h.asks("public"), { ok: probed(h.at("public")) });
+      yield* h.refused(yield* h.asks("e"));
+      expect(h.signedIn(yield* h.call)).toBe(true);
+    }),
+);
+
+it.effect(
+  "the account isn't tried for a plain refusal at a site with a rule, for a video opened to watch, or where the site's sign-in is Off",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* bareSetup;
+      yield* h.signIn("v");
+      const name = rules.sessionCookiesOf("vimeo")[0] ?? "sid";
+      yield* h.push("vimeo", [{ name, value: "v", domain: ".vimeo.com", path: "/" }]);
+      const blocked = { e: { hold: { code: "blocked" } } };
+      yield* h.probe("ruled", "https://vimeo.com/1");
+      const ruled = yield* h.call;
+      yield* TestClock.adjust("1 minute");
+      expect(yield* h.finish(ruled, h.refusal)).toMatchObject(blocked);
+      const watched = yield* h.asks("watched", { watching: true });
+      expect(yield* h.finish(watched, h.refusal)).toMatchObject(blocked);
+      yield* TestClock.adjust("1 hour");
+      h.signInSettings.mode = "off";
+      expect(yield* h.finish(yield* h.asks("off"), h.refusal)).toMatchObject(blocked);
+    }),
+);
+
+it.effect(
+  "a download that waits while another tries the account takes its place once that one stops or its site no longer answers; an account refused in other words, as by a check that it is a person, isn't tried by the next either, nor again by the one that tried it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* bareSetup;
+      yield* h.signIn("v");
+      const [a, b] = [yield* h.asks("a"), yield* h.asks("b")];
+      yield* h.refused(a);
+      expect(h.signedIn(yield* h.call)).toBe(true);
+      yield* h.refused(b);
+      const { e } = yield* h.end;
+      expect(e).toMatchObject(oneTries);
+      yield* h.sites.stop(h.step("a", "probe"));
+      expect(woke(h.keys, e as never)).toBe(true);
+      const silent = { error: failing({ _tag: "backoff", noAnswer: true }) };
+      const lost = yield* h.asks("b");
+      expect(h.signedIn(lost)).toBe(true);
+      yield* h.finish(lost, silent);
+      const waits = yield* h.offered("c");
+      expect(waits).toMatchObject(oneTries);
+      yield* TestClock.adjust("1 minute");
+      h.set.hostAnswers = false;
+      h.keys.length = 0;
+      expect(yield* h.finish(yield* h.asks("b"), silent)).toMatchObject({
+        e: { hold: { code: "no_answer" } },
+      });
+      expect(woke(h.keys, waits as never)).toBe(true);
+      h.set.hostAnswers = true;
+      yield* TestClock.adjust("1 minute");
+      const tried = yield* h.asks("b");
+      expect(h.signedIn(tried)).toBe(true);
+      expect(yield* h.offered("c")).toMatchObject(oneTries);
+      const block = {
+        code: "blocked",
+        params: { tried: [{ answer: "refused" }, { answer: "turned_away" }] },
+      };
+      const turnedAway = { error: failing({ _tag: "downloader", why: "turned_away" }) };
+      expect(yield* h.finish(tried, turnedAway)).toMatchObject({ e: { hold: block } });
+      expect(yield* h.offered("c")).toMatchObject({ hold: block });
+      // Nor by the one that tried it, once the site renewed a cookie and the
+      // core started again.
+      yield* h.signIn("v", "2");
+      yield* h.restart;
+      yield* TestClock.adjust("8 hours");
+      const again = yield* h.asks("b");
+      expect(h.signedIn(again)).toBe(false);
+      expect(yield* h.finish(again, h.refusal)).toMatchObject({ e: { hold: block } });
+    }),
+);
+
+it.effect(
+  "a page no downloader read with the account isn't tried with it again once the site refused that account to another download, nor does a link with nothing to download there keep the others from it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* bareSetup;
+      yield* h.signIn("v");
+      // Every downloader that reads the link answers `why` with the account.
+      const ends = (task: string, why: "no_reader" | "unreadable") =>
+        Effect.gen(function* () {
+          yield* h.refused(yield* h.asks(task));
+          for (;;) {
+            const c = yield* h.call;
+            expect(h.signedIn(c)).toBe(true);
+            yield* Deferred.fail(c.end, failing({ _tag: "downloader", why }));
+            yield* TestClock.adjust("1 minute");
+            if ((yield* Queue.size(h.calls)) === 0) return (yield* h.end).e;
+          }
+        });
+      expect(yield* ends("text", "no_reader")).toMatchObject({
+        failure: { code: "unsupported_link" },
+      });
+      expect(yield* ends("broken", "unreadable")).toMatchObject({ hold: { code: "page_unread" } });
+      yield* h.refused(yield* h.asks("other"));
+      const other = yield* h.call;
+      expect(h.signedIn(other)).toBe(true);
+      expect(yield* h.finish(other, h.refusal)).toMatchObject({ e: { hold: blockedBoth } });
+      yield* TestClock.adjust("12 hours");
+      expect(h.signedIn(yield* h.asks("broken"))).toBe(false);
+    }),
+);

@@ -707,6 +707,7 @@ const setup = Effect.gen(function* () {
     forgetRun: (step: StepRef) => void progress.delete(stepId(step)),
     attemptOf: (step: StepRef) => attempts.get(stepId(step)),
     againOf: (step: StepRef) => agains.get(stepId(step)),
+    othersWaitOn: (step: StepRef) => agains.has(stepId(step)),
     triedOf: (step: StepRef) => tries.get(stepId(step)) ?? [],
     quietOf: (step: StepRef) => stalls.get(stepId(step)),
     taskEnded: (task: string) =>

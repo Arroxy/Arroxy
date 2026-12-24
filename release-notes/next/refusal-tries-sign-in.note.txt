@@ -1,0 +1,1 @@
+When a site Arroxy has no special support for refuses a download and you're signed in there, Arroxy now tries once with your sign-in before it says the site refused this network. If the site refuses that too, it leaves your account alone.

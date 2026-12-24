@@ -5132,7 +5132,7 @@ export const makeTasks = (
   const takeBack = (step: StepRef) =>
     Effect.gen(function* () {
       yield* dispatcher().withdraw(step);
-      if (!runningStep(step) && sites().againOf(step) !== undefined) yield* sites().stop(step);
+      if (!runningStep(step) && sites().othersWaitOn(step)) yield* sites().stop(step);
       yield* waitsNoMore(step);
     });
   // The wait a step is trying to get past (contract `Step.again`): from when
@@ -5540,7 +5540,7 @@ export const makeTasks = (
       const lanes = new Map<string, Readied>();
       const walked = byStep(walk.steps);
       for (const s of steps) lanes.set(stepId(s.step), yield* walkReadied(t, a, s.step, walked));
-      for (const s of d.readyOf(t.id)) if (!lanes.has(stepId(s))) yield* d.withdraw(s);
+      for (const s of d.readyOf(t.id)) if (!lanes.has(stepId(s))) yield* takeBack(s);
       // Paused by its own want, it stays paused until Resume, as a task
       // whose step a pause stopped does, so that Resume reaches the tasks
       // that copied its pause.
@@ -5649,7 +5649,7 @@ export const makeTasks = (
     Effect.gen(function* () {
       yield* dispatcher().withdrawTask(id);
       for (const s of yield* lists.candidates(id, epoch))
-        if (s.on !== undefined && runningStep(s)) yield* stopStep(s);
+        if (s.on !== undefined && (runningStep(s) || sites().othersWaitOn(s))) yield* stopStep(s);
     });
 
   // After an edit: each held step is offered again at once, since the edit
@@ -15557,8 +15557,10 @@ export const makeTasks = (
     no_answer: showRoute,
     failing: none,
     // A site that refuses whoever isn't signed in may read as one that
-    // refuses the network.  Arroxy never tries the account by itself: at a
-    // site that did refuse the network, that puts it at risk.
+    // refuses the network.  Whether Sites tried the account by itself or not
+    // (ARCHITECTURE.md, Failures, "A bare refusal tries the sign-in once"),
+    // using it always is the person's to choose: at a site that did refuse the
+    // network, it is a risk.
     blocked: (p, _t, c) => [
       ...(c.unused.has(String(p["site"]))
         ? [
