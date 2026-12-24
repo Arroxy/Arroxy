@@ -47,6 +47,21 @@ describe("the words' files merge by key", () => {
       expect(en).toBe(builtFrom(JSON.parse(source!) as Source));
     }
   });
+
+  it("two records that name other models as the last ones run still merge, keeping this side's", () => {
+    const file = (review: string, client: Record<string, unknown>) =>
+      jsonText({ client, models: { translate: "t", review } });
+    const merged = mergeJson(
+      file("r1", {}),
+      file("r2", { "a.a": record("a") }),
+      file("r3", { "a.b": record("b") }),
+      STATE,
+    );
+    expect(JSON.parse(merged ?? "null")).toEqual({
+      client: { "a.a": record("a"), "a.b": record("b") },
+      models: { translate: "t", review: "r2" },
+    });
+  });
 });
 
 // The definition `land` writes into a clone runs the checkout's own copy of

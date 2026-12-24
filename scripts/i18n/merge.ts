@@ -11,7 +11,9 @@
 // it, is a conflict.  An object is merged key by key, except a string's
 // record (`i18n/state`'s second level: one translation's hash, review and
 // reading belong together) and a string of English (an object with a `text`,
-// `en.source.json`), each one value.  Keys keep the current side's order; a
+// `en.source.json`), each one value.  A record's `models`, the note of which
+// models last ran, keeps the current side's word where both changed it: two
+// branches translated in the same week would else always conflict there.  Keys keep the current side's order; a
 // key only the other side added goes after the key it follows there, so a
 // built `en.json` merges into the build of the merged source.  The result is
 // written as the words' tools write it (`jsonText`).  When the key merge finds
@@ -101,11 +103,11 @@ const object = (
   return Object.fromEntries(out);
 };
 
+const isRecord = (path: string) => /(^|\/)i18n\/state\/[^/]+\.json$/.test(path);
+
 /** What is one value in the file at `path`, as `.gitattributes` names it from the repo's top. */
 const wholeAt = (path: string): Whole =>
-  /(^|\/)i18n\/state\/[^/]+\.json$/.test(path)
-    ? (_, depth) => depth >= 2
-    : (v) => typeof v["text"] === "string";
+  isRecord(path) ? (_, depth) => depth >= 2 : (v) => typeof v["text"] === "string";
 
 /**
  * The key merge of three texts of the file at `path`: the merged text, or
@@ -126,7 +128,21 @@ export const mergeJson = (
   }
   const [b, o, t] = parsed;
   if (!isObj(b) || !isObj(o) || !isObj(t)) return undefined;
-  const merged = object(b, o, t, wholeAt(path), 0);
+  const [bm, om, tm] = [b["models"], o["models"], t["models"]];
+  const noted =
+    isRecord(path) && isObj(om) && isObj(tm)
+      ? {
+          ...t,
+          models: Object.fromEntries(
+            Object.entries(tm).map(([k, v]) => {
+              const was = isObj(bm) ? bm[k] : undefined;
+              const mine = om[k];
+              return [k, mine === undefined || same(was, mine) ? v : mine];
+            }),
+          ),
+        }
+      : t;
+  const merged = object(b, o, noted, wholeAt(path), 0);
   return merged === CONFLICT ? undefined : jsonText(merged);
 };
 
