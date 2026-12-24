@@ -1,0 +1,1 @@
+A SponsorBlock cut that finished just as Arroxy stopped no longer cuts the same video again at the next start, which could remove parts that weren't sponsors.

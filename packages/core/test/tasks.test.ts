@@ -306,6 +306,11 @@ const setup = Effect.gen(function* () {
     db.sql,
     {
       ...host,
+      // It looks for a file as Tasks does: a drive that left fails offline.
+      files: {
+        ...host.files,
+        exists: (p: string) => Effect.suspend(() => files.exists(p)),
+      },
       // No folder watch tells of a change: a test's own act or read starts
       // each check.  It watches the folders that are there, as Host does,
       // and `watches` keeps each set.
@@ -364,6 +369,9 @@ const setup = Effect.gen(function* () {
     // The next delivery links its first file into place, and the daemon
     // dies there: this is told once it has.
     crashDelivery?: Deferred.Deferred<void>;
+    // The next rework's replace puts its file in place, and the daemon dies
+    // before Tasks hears of it: this is told once it has.
+    crashReplace?: Deferred.Deferred<void>;
     // Runs right before a rework's replace, as a user's app may touch the file.
     beforeReplace?: () => void;
     // Every replace answers the hold of an earlier, unfinished one, to be
@@ -437,6 +445,13 @@ const setup = Effect.gen(function* () {
         const g = gates.beforeReplace;
         delete gates.beforeReplace;
         g?.();
+        const crashed = gates.crashReplace;
+        delete gates.crashReplace;
+        if (crashed !== undefined)
+          return Effect.andThen(
+            real.replace(...a),
+            Effect.andThen(Deferred.succeed(crashed, undefined), Effect.never),
+          );
         const unfinished = gates.unfinishedReplace;
         return unfinished === undefined
           ? real.replace(...a)
@@ -10634,6 +10649,36 @@ it.effect(
       expect(twice.skipped).toEqual([
         { code: "rework_refused", ids: [id], params: { why: "cut" } },
       ]);
+    }),
+);
+
+// Bug: the cut was made again on the file already cut, and took parts that
+// were no sponsor out of it.
+it.effect(
+  "a SponsorBlock cut in place when the daemon stops, before its end is written, is done at the next start, the file cut once",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add({
+        choices: { "sponsorBlock.mode": "cut", cut: "exact", "embed.cover": false },
+      });
+      yield* h.probe(rich(), "fixture");
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      const none = yield* Queue.take(h.segmentCalls);
+      yield* none.end({ _tag: "done", value: { segments: [], none: "none_yet" } });
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      yield* send(h, actionOfNotice(done, "segments_missing", "rework"));
+      const later = yield* Queue.take(h.segmentCalls);
+      const passes = h.passes.length;
+      const inPlace = yield* Deferred.make<void>();
+      h.gates.crashReplace = inPlace;
+      const segments = [{ start: 10_000, end: 20_000, category: "sponsor" }];
+      yield* later.end({ _tag: "done", value: { segments } });
+      yield* Deferred.await(inPlace);
+      yield* h.restart;
+      const again = yield* h.until(id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
+      expect(h.passes).toHaveLength(passes + 1);
+      expect(again["result"]["ref"]["id"]).toBe(done["result"]["ref"]["id"]);
     }),
 );
 

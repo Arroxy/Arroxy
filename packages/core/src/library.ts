@@ -67,7 +67,7 @@ import { Format } from "@arroxy/contract/plan";
 import { actions } from "@arroxy/contract/codes";
 import { audioContainers, videoContainers } from "./containers.ts";
 import { resultActs, timed } from "./kindUses.ts";
-import type { Made } from "./planner.ts";
+import { type Made, same } from "./planner.ts";
 import { pictureSize } from "./ranking.ts";
 
 // What Library needs of Host: the folder `begin` makes, and the volume
@@ -7696,6 +7696,10 @@ export const makeLibrary = (
     // answers a hold (`ReplaceAnswer`).  Another task's, its outcome to
     // report, answers `offline` while its drive is away and a hold until it
     // goes otherwise.
+    // Safe to ask again when a crash lost the answer: with the remade file
+    // gone and the result holding `record` on another file than `from`, it
+    // answers `replaced`.  `lost` says the remade file went and the result is
+    // still the file it was made from.
     replace: (
       task: string,
       result: string,
@@ -7704,6 +7708,7 @@ export const makeLibrary = (
       record: ResultRecord,
       // The hash of the file the remade one was made from: a result remade
       // meanwhile by another task is refused `changed`, never undone.
+      // Without it a replace already done, asked again, answers `lost`.
       from?: string,
     ): Effect.Effect<ReplaceAnswer, unknown> =>
       Effect.gen(function* () {
@@ -7764,11 +7769,13 @@ export const makeLibrary = (
         // A revoked replace in place but unfinished still holds the records
         // it will write: this one waits for it rather than journal over it.
         else if (before.still) return yield* held("revoked");
+        const stale = { _tag: "refused", why: "changed" } as const;
         // The result's media file as its record names it, or why it can't
-        // be replaced.
+        // be replaced; `remade`, another than `from` with the record this
+        // replace gives it.
         const check = Effect.gen(function* () {
-          const r = (yield* sql<{ deleted: number | null }>`
-            SELECT deleted FROM library_results WHERE id = ${result}`)[0];
+          const r = (yield* sql<{ deleted: number | null; record: string }>`
+            SELECT deleted, record FROM library_results WHERE id = ${result}`)[0];
           if (r === undefined || r.deleted !== null)
             return { _tag: "refused", why: "deleted" } as const;
           const f = (yield* sql<{ path: string; volume: string; hash: string }>`
@@ -7776,16 +7783,26 @@ export const makeLibrary = (
             WHERE result = ${result} AND output = 'media' ORDER BY length(path), path`)[0];
           if (f === undefined) return { _tag: "refused", why: "not_found" } as const;
           if (from !== undefined && from !== f.hash)
-            return { _tag: "refused", why: "changed" } as const;
+            return same(JSON.parse(r.record), record) ? ({ _tag: "remade", ...f } as const) : stale;
           if (made.volume !== f.volume)
             return yield* Effect.die("a remade file lies on another volume than its result");
           return { _tag: "file", ...f } as const;
         });
         const early = yield* check;
-        if (early._tag !== "file") return early;
+        if (early._tag === "refused") return early;
         const mount = yield* host.mountOf(made.volume, true);
         if (mount === undefined) return { _tag: "offline" } as const;
         const madeAt = path.join(mount, made.within);
+        const there = yield* disk.exists(madeAt);
+        if (early._tag === "remade") {
+          if (there) return stale;
+          // The user may have moved it to another volume since.
+          const at = yield* host.mountOf(early.volume, true);
+          return at === undefined
+            ? ({ _tag: "offline" } as const)
+            : ({ _tag: "replaced", path: path.join(at, early.path) } as const);
+        }
+        if (!there) return { _tag: "lost" } as const;
         const hash = yield* disk.hash(madeAt);
         const size = (yield* disk.stat(madeAt))?.size;
         if (size === undefined) return { _tag: "lost" } as const;
@@ -7796,7 +7813,7 @@ export const makeLibrary = (
           if ((yield* sql`SELECT 1 FROM library_replacing WHERE result = ${result}`).length > 0)
             return yield* held("another");
           const f = yield* check;
-          if (f._tag !== "file") return f;
+          if (f._tag !== "file") return f._tag === "remade" ? stale : f;
           const ext = path.extname(f.path);
           const dest =
             ext.slice(1).toLowerCase() === made.ext.toLowerCase()

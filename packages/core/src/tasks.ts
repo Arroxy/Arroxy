@@ -8251,18 +8251,6 @@ export const makeTasks = (
         },
         w.remake === undefined ? w.plan.embed?.square : w.remake.square,
       );
-      // The pass's file where its work folder's volume is mounted now, read
-      // afresh.
-      const wf = yield* workFolderOf(t.id);
-      const rel = pass === undefined ? undefined : relInWork(t.id, pass.path);
-      const at = wf === undefined ? undefined : yield* workAt(wf);
-      if (pass !== undefined && at?._tag === "offline")
-        return yield* runDelivery(
-          t,
-          step,
-          Effect.succeed<ReplaceAnswer>({ _tag: "offline" }),
-          onReworkEnd(step),
-        );
       if (pass === undefined || pass.path === r.path)
         return yield* runDelivery(
           t,
@@ -8270,19 +8258,10 @@ export const makeTasks = (
           Effect.succeed<ReplaceAnswer>({ _tag: "replaced", path: r.path }),
           onReworkEnd(step),
         );
-      if (wf === undefined || at === undefined || rel === undefined)
+      const wf = yield* workFolderOf(t.id);
+      const rel = relInWork(t.id, pass.path);
+      if (wf === undefined || rel === undefined)
         return yield* Effect.die("a rework's pass lies outside its task's work folder");
-      // A file missing is gone only while its drive is there: Host's call
-      // fails offline for a drive that left.
-      const there = yield* orOffline(files.exists(path.join(at.path, rel)), "offline" as const);
-      if (there !== true) {
-        return yield* runDelivery(
-          t,
-          step,
-          Effect.succeed<ReplaceAnswer>({ _tag: there === "offline" ? "offline" : "lost" }),
-          onReworkEnd(step),
-        );
-      }
       return yield* runDelivery(
         t,
         step,

@@ -871,6 +871,36 @@ it.effect(
     }),
 );
 
+// A crash can lose a replace's answer once its file is in place.  Told it
+// was lost, its rework would run again on the remade file, and cut a video
+// twice.
+it.effect(
+  "a replace asked again with its remade file gone answers replaced while the result is what it made, changed once another remake followed, and lost only while the result is as it was",
+  () =>
+    Effect.gen(function* () {
+      const { library, making, deliver, folder } = yield* setup;
+      yield* library.begin(making("t1"), 1);
+      const d = yield* deliver("t1");
+      const hashNow = Effect.map(library.reworkable(d.result, "t1"), (r) =>
+        r._tag === "ready" ? r.hash : expect.fail(r._tag),
+      );
+      const remade = path.join(folder, "One.mkv");
+      const from = path.join(folder, ".arroxy-t1", "media.mkv");
+      fs.mkdirSync(path.dirname(from), { recursive: true });
+      const made = { from, ext: "mkv" };
+      const delivered = yield* hashNow;
+      const first = library.replace("t1", d.result, made, reworked, delivered);
+      expect(yield* first).toEqual({ _tag: "lost" });
+      fs.writeFileSync(from, "remade");
+      expect(yield* first).toEqual({ _tag: "replaced", path: remade });
+      expect(yield* first).toEqual({ _tag: "replaced", path: remade });
+      fs.writeFileSync(from, "remade by another");
+      yield* library.replace("t1", d.result, made, {}, yield* hashNow);
+      expect(yield* first).toEqual({ _tag: "refused", why: "changed" });
+      expect(fs.readFileSync(remade, "utf8")).toBe("remade by another");
+    }),
+);
+
 // The OS refusing to remove `file`, as Windows does one another program
 // holds open; every other removal goes through.  Hand-written, modeled on
 // Node's EPERM from unlink.
