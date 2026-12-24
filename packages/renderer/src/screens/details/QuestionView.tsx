@@ -17,6 +17,7 @@ import { listLevel } from "@arroxy/contract/choices";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { type More, PaneCommand, type PaneFoot, PaneFooter, SplitButton } from "@/components/pane";
 import { keysOf } from "@/commands/dispatch";
+import { useEdit } from "@/view/edit";
 import { clearKept, useKept } from "@/view/kept";
 import { ChevronLeft, ChevronRight, Download, Hand, ListPlus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -149,6 +150,16 @@ const savedPicks = (q: Question): ReadonlyArray<Pick | undefined> => {
   });
 };
 
+// What a question asks a prompt about, which no other prompt of it asks.
+const nameOf = (p: Prompt) => (p._tag === "choice" ? `choice ${p.choice}` : p._tag);
+const picksByName = (
+  prompts: ReadonlyArray<Prompt>,
+  picks: ReadonlyArray<Pick | undefined>,
+): Readonly<Record<string, Pick>> =>
+  Object.fromEntries(
+    prompts.flatMap((p, i) => (picks[i] === undefined ? [] : [[nameOf(p), picks[i]]])),
+  );
+
 /** The choices "Pick formats and files…" writes beside the exact formats, which go once they stop acting. */
 const pickerChoices = [
   "subtitles.tracks",
@@ -185,6 +196,7 @@ export function QuestionView({
   others?: ReadonlyArray<More>;
 }) {
   const s = useStore();
+  const edit = useEdit();
   const x = useText();
   const go = useGo();
   const actionText = useActionText();
@@ -208,10 +220,15 @@ export function QuestionView({
   const save = holds ? q.actions.find((a) => a.code === "save_answer") : undefined;
   const kept = `answer.${keep}.${q.opened}`;
   // A saved answer, from this window or another, is where the picks start.
-  const [picks, setPicks] = useKept<ReadonlyArray<Pick | undefined>>(
+  // Kept by the prompt each answers, not by its place: a choice changed
+  // elsewhere while the question is open adds or drops a prompt before others.
+  const [byName, setByName] = useKept<Readonly<Record<string, Pick>>>(
     kept,
-    holds ? savedPicks(q) : [],
+    picksByName(q.prompts, holds ? savedPicks(q) : []),
   );
+  const picks = q.prompts.map((p) => byName[nameOf(p)]);
+  const setPicks = (next: ReadonlyArray<Pick | undefined>) =>
+    setByName(picksByName(q.prompts, next));
   // Sent or discarded: nothing is left to keep.
   const done = () => {
     clearKept(kept);
@@ -379,7 +396,7 @@ export function QuestionView({
         const own = Object.entries(c).filter(([k]) => choiceAt(k) < 0);
         if (Object.keys(asked).length) setChoices(asked);
         if (own.length && keep !== undefined)
-          void s.edit([
+          void edit([
             {
               ref: { _tag: "task", id: keep },
               patch: { choices: Object.fromEntries(own.map(([k, v]) => [k, v ?? null])) },
