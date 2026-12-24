@@ -59,13 +59,23 @@ export type Coded = {
  * updating its database, failed (a boot failure's code) or stopping;
  * one that takes the connection and never proves itself (`hung`), which
  * only Force stop ends; one this window had a session with that went
- * away and doesn't answer (`lost`); or one that ended its watches, as a
+ * away and doesn't answer (`lost`); one that ended its watches, as a
  * core does only when it stops, and then no longer answers, until another
- * does (`stopped`).
+ * does (`stopped`); or none answering a window that nothing starts a core
+ * for (`Reach`'s `startsCore`), which has had no session (`absent`).  The
+ * window keeps trying in every state but `unreadable`.
  */
 export type Connection =
   | {
-      readonly _tag: "ready" | "starting" | "stopping" | "hung" | "lost" | "stopped" | "unreadable";
+      readonly _tag:
+        | "ready"
+        | "starting"
+        | "stopping"
+        | "hung"
+        | "lost"
+        | "stopped"
+        | "absent"
+        | "unreadable";
     }
   | { readonly _tag: "migrating"; readonly from: number; readonly to: number }
   | { readonly _tag: "failed"; readonly reason: Coded };
@@ -94,6 +104,12 @@ export type Reach = {
    * `handshake.ts`); a browser's window, which isn't, leaves it out.
    */
   readonly translated?: () => Promise<boolean>;
+  /**
+   * Whether the app this window belongs to starts its core, so one that
+   * doesn't answer yet is starting; a browser's window, whose core someone
+   * else starts, leaves it out, and is told no core answers (`absent`).
+   */
+  readonly startsCore?: true;
   /** The client's name in the hello, such as `renderer`. */
   readonly client: string;
   /** The locale of the app or browser the window runs in, which the session reports as its device's. */
@@ -372,15 +388,18 @@ export const dial = (reach: Reach): Effect.Effect<Dialed, never, Scope.Scope> =>
   });
 
 /** Opens the live store on `reach`; it connects at once and keeps trying until closed. */
-export const live = (reach: Reach): Live => liveOn(dial(reach));
+export const live = (reach: Reach): Live =>
+  liveOn(dial(reach), RETRY_MS, reach.startsCore === true);
 
 /**
  * The live store over `dial`, which each try to reach the daemon runs;
- * `retryMs`, the waits between tries, the last repeating.
+ * `retryMs`, the waits between tries, the last repeating; `startsCore`,
+ * as `Reach` says.
  */
 export const liveOn = (
   dial: Effect.Effect<Dialed, never, Scope.Scope>,
   retryMs: ReadonlyArray<number> = RETRY_MS,
+  startsCore = true,
 ): Live => {
   let state: LiveState = { connection: { _tag: "starting" }, sets: {}, names: noNames };
   const listeners = new Set<() => void>();
@@ -712,7 +731,11 @@ export const liveOn = (
           setState({ connection: { _tag: stopping ? "stopping" : "starting" } });
         } else if (r === "hung") setState({ connection: { _tag: "hung" } });
         else if (r === "unreachable")
-          setState({ connection: { _tag: stopping ? "stopped" : had ? "lost" : "starting" } });
+          setState({
+            connection: {
+              _tag: stopping ? "stopped" : had ? "lost" : startsCore ? "starting" : "absent",
+            },
+          });
         yield* Effect.sleep(retryMs[Math.min(tries++, retryMs.length - 1)]!);
       }
     }),

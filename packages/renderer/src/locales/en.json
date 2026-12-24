@@ -1770,6 +1770,10 @@
       "title": "Arroxy was stopped",
       "text": "Start Arroxy again where it runs; downloads pick up where they left off."
     },
+    "absent": {
+      "title": "Arroxy isn't running",
+      "browser": "Open Arroxy on the computer it runs on. This page connects once it answers."
+    },
     "unreadable": {
       "title": "Arroxy and this window don't agree",
       "text": "Quit Arroxy and open it again. If this stays, install the latest Arroxy; your downloads pick up where they left off.",

@@ -6319,6 +6319,16 @@
         "note": "Explanation: the app was stopped; start it again where it runs (e.g. the server or computer); downloads continue where they left off."
       }
     },
+    "absent": {
+      "title": {
+        "text": "Arroxy isn't running",
+        "note": "Full-window heading shown in a web browser when no Arroxy answers it, as when the app isn't open on the computer it runs on."
+      },
+      "browser": {
+        "text": "Open Arroxy on the computer it runs on. This page connects once it answers.",
+        "note": "Explanation under that heading: start the app on the computer or server it runs on; the page then connects by itself, with no reload."
+      }
+    },
     "unreadable": {
       "title": {
         "text": "Arroxy and this window don't agree",

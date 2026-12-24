@@ -196,12 +196,21 @@ export type { Coded };
  * or stopping; one that holds the lock but never proves itself
  * (`hung`), which only Force stop ends; one that died without draining
  * (`lost`); one that said it was stopping before its session ended
- * (`stopped`); or one that sent a frame this window can't read, so that
- * the two don't agree (`unreadable`).
+ * (`stopped`); none answering a browser's window, which nothing starts a
+ * core for (`absent`); or one that sent a frame this window can't read, so
+ * that the two don't agree (`unreadable`).
  */
 export type Connection =
   | {
-      readonly _tag: "ready" | "starting" | "stopping" | "hung" | "lost" | "stopped" | "unreadable";
+      readonly _tag:
+        | "ready"
+        | "starting"
+        | "stopping"
+        | "hung"
+        | "lost"
+        | "stopped"
+        | "absent"
+        | "unreadable";
     }
   | { readonly _tag: "migrating"; readonly from: number; readonly to: number }
   | { readonly _tag: "failed"; readonly reason: Coded };

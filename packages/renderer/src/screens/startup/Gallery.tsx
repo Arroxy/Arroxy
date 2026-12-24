@@ -43,6 +43,7 @@ const startups: ReadonlyArray<[string, NotReady]> = [
   ["unreadable", { _tag: "unreadable" }],
   ["stopping", { _tag: "stopping" }],
   ["stopped", { _tag: "stopped" }],
+  ["absent", { _tag: "absent" }],
 ];
 
 export function Gallery() {

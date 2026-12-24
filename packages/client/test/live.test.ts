@@ -118,7 +118,8 @@ const dialing = (found: ReadonlyArray<Dialed>) => {
 
 let open: Live | undefined;
 afterEach(() => open?.close());
-const start = (found: ReadonlyArray<Dialed>) => (open = liveOn(dialing(found), [0]));
+const start = (found: ReadonlyArray<Dialed>, startsCore = true) =>
+  (open = liveOn(dialing(found), [0], startsCore));
 
 // Resolves with the state once `ok` holds, checked after each change.
 const until = (l: Live, ok: (s: LiveState) => boolean) =>
@@ -205,6 +206,27 @@ it("a set two screens follow stays until both let go, and following it again wit
   expect(l.get().sets["sel"]).toBeDefined();
   second();
   await until(l, (s) => s.sets["sel"] === undefined);
+});
+
+// Bug: a browser's window with no core running said Arroxy was starting
+// forever, though nothing would start one.
+it("a window nothing starts a core for says none answers until a session opens, then is ready, and lost once that session's daemon no longer answers", async () => {
+  const a = fakeSession();
+  const l = start([{ _tag: "unreachable" }, { _tag: "session", session: a.session }], false);
+  const seen: Array<unknown> = [l.get().connection];
+  l.subscribe(() => {
+    const c = l.get().connection;
+    if (JSON.stringify(seen.at(-1)) !== JSON.stringify(c)) seen.push(c);
+  });
+  await ready(l);
+  a.drop();
+  await until(l, (s) => s.connection._tag === "lost");
+  expect(seen).toEqual([
+    { _tag: "absent" },
+    { _tag: "ready" },
+    { _tag: "starting" },
+    { _tag: "lost" },
+  ]);
 });
 
 // Bug: a window whose core stopped cleanly said it stopped unexpectedly,

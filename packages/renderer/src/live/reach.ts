@@ -27,6 +27,7 @@ export const reachOf = (): Reach => {
       endpoint: shell.endpoint,
       prover: shell.prover,
       translated: shell.translated,
+      startsCore: true,
       client: "renderer",
       language: navigator.language,
     };

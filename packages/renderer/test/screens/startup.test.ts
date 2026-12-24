@@ -22,7 +22,7 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
-test("once its core is stopped, the window in a browser says Arroxy was stopped and how to start it again, offering no Restart, and opened again it says Arroxy is starting in the dark look and the theme for it picked by keys alone in Settings, and at the 125% size picked there", async () => {
+test("once its core is stopped, the window in a browser says Arroxy was stopped and how to start it again, offering no Restart, and opened again with no core it says Arroxy isn't running and how to start it, in the dark look and the theme for it picked by keys alone in Settings, and at the 125% size picked there", async () => {
   const { page, scenario, a11y } = await journey(browser, "item-question");
   await tabTo(page, page.getByRole("button", { name: "Settings", exact: true }), "Settings");
   await page.keyboard.press("Enter");
@@ -54,14 +54,18 @@ test("once its core is stopped, the window in a browser says Arroxy was stopped 
   await a11y("the core was stopped, in dark");
 
   await page.reload();
-  await expect(page.getByText("Starting Arroxy…")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Arroxy isn't running" })).toBeVisible();
+  await expect(
+    page.getByText("Open Arroxy on the computer it runs on. This page connects once it answers."),
+  ).toBeVisible();
+  await expect(page.getByText("Starting Arroxy…")).toHaveCount(0);
   await expect(html).toHaveClass(/\bdark\b/);
   await expect(page.locator("body")).toHaveCSS(
     "background-color",
     themeColours("graphite", "dark")["background"]!,
   );
   await expect(html).toHaveCSS("font-size", "20px");
-  await a11y("starting, in dark");
+  await a11y("no core running, in dark");
 });
 
 test("a core that can't start because a newer Arroxy wrote its database says so, what to do and its error code, which Copy details copies, saying so; in the app it offers nothing until the app asks about it, then the Try again and Quit the app's question offers", async () => {
@@ -196,6 +200,29 @@ test("in a browser, once its core dies, the window says Arroxy stopped unexpecte
     page.getByText("Start Arroxy again where it runs; downloads pick up where they left off."),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Restart" })).toHaveCount(0);
+});
+
+test("in the app, while no core answers yet the window says Arroxy is starting, never that it isn't running, as the app starts its own", async () => {
+  const { page } = await journey(
+    browser,
+    {
+      name: "no-core",
+      broken: true,
+      // No daemon at all: the window starts, finding none.
+      open: async (folder) => {
+        const data = path.join(folder, "data");
+        mkdirSync(data, { recursive: true });
+        return { data, stop: async () => {} };
+      },
+    },
+    { shell: true },
+  );
+  // A try that found no core: the app starts its own, so it is starting. The
+  // window tries again only once it has said how the last try went.
+  let tries = 0;
+  await page.waitForEvent("websocket", (ws) => ws.url().endsWith("/core/socket") && ++tries === 2);
+  await expect(page.getByRole("heading", { name: "Starting Arroxy…" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Arroxy isn't running" })).toHaveCount(0);
 });
 
 test("in the app, a core that takes the connection but never answers offers nothing until the app asks about it, then the Force stop and Quit its question offers: Force stop says why it couldn't end it, naming its process, as the app's question asked again after its own Force stop says, and once it did, says Arroxy starts again, offering only Quit", async () => {

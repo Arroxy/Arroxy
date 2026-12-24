@@ -158,7 +158,7 @@ export function StartupScreen({ c }: { c: NotReady }) {
             <Mascot pose="main" className="h-28 [@media(max-height:360px)]:hidden" />
             <Loader className="size-5 animate-spin text-muted-foreground" aria-hidden />
           </>
-        ) : c._tag === "stopped" ? (
+        ) : c._tag === "stopped" || c._tag === "absent" ? (
           <Power className="size-8 text-muted-foreground" aria-hidden />
         ) : (
           <CircleAlert className="size-8 text-destructive" aria-hidden />
@@ -185,9 +185,10 @@ export function StartupScreen({ c }: { c: NotReady }) {
           </div>
         ) : busy ? null : (
           <p className="text-sm text-muted-foreground">
-            {/* A browser offers no Force stop or Restart, and may be on the core's own computer. */}
+            {/* A browser offers no Force stop or Restart, and may be on the core's own computer.
+                No core running is a browser's state alone: what it says is a browser's. */}
             {x.t(
-              shell || c._tag === "stopped"
+              (shell && c._tag !== "absent") || c._tag === "stopped"
                 ? `startup.${c._tag}.text`
                 : `startup.${c._tag}.browser`,
             )}
