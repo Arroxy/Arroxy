@@ -114,6 +114,7 @@ import {
   type Files,
   type FileStat,
   dataFolderFiles as plainFiles,
+  type Answered,
   type Guard,
   isOffline,
   makeFiles,
@@ -1544,15 +1545,32 @@ export const makeHost = (
       if (path.dirname(at) === at) return abs;
     }
   };
+  // What waits for a volume that gives no answer, by the volume.
+  const waiting = new Map<string, Set<() => void>>();
+  // The last table read: a file call never waits on a read of it.
+  const pointOf = (p: string) =>
+    Effect.gen(function* () {
+      const mounts = table?.mounts ?? (yield* mountTable());
+      return mountAt(realOf(path.resolve(p)), mounts, platform).point;
+    });
+  const answersAgain: Answered = (p) =>
+    Effect.gen(function* () {
+      const key = yield* pointOf(p);
+      return yield* Effect.callback<boolean>((resume) => {
+        if (!stuck.has(key)) return resume(Effect.succeed(false));
+        const all = waiting.get(key) ?? new Set<() => void>();
+        const done = () => resume(Effect.succeed(true));
+        waiting.set(key, all.add(done));
+        return Effect.sync(() => void all.delete(done));
+      });
+    });
   const guard: Guard = <A>(
     p: string,
     f: (alive: () => void) => Promise<A>,
     within = NO_ANSWER_MS,
   ) =>
     Effect.gen(function* () {
-      // The last table read: a file call never waits on a read of it.
-      const mounts = table?.mounts ?? (yield* mountTable());
-      const key = mountAt(realOf(path.resolve(p)), mounts, platform).point;
+      const key = yield* pointOf(p);
       if (stuck.has(key)) return yield* Effect.fail(new Offline({ path: p }));
       return yield* Effect.callback<A, unknown>((resume) => {
         let over = false;
@@ -1565,6 +1583,9 @@ export const makeHost = (
           if (n > 0) return void stuck.set(key, n);
           stuck.delete(key);
           signal();
+          const all = waiting.get(key);
+          waiting.delete(key);
+          all?.forEach((done) => done());
         };
         const arm = () => {
           cancel = pathOps.timer(within, () => {
@@ -1601,7 +1622,7 @@ export const makeHost = (
         });
       });
     });
-  const raw = makeFiles(guard, platform);
+  const raw = makeFiles(guard, platform, undefined, answersAgain);
 
   // Each local mount's filesystem ID once read, by its source and point,
   // for as long as the table lists it; a read that found none is tried
@@ -1916,7 +1937,7 @@ export const makeHost = (
       const known = answered.get(located.here.point);
       return known !== undefined && (yield* recordedAt(located.here))?.key !== known;
     });
-  const { mkdirFirst, ...others } = makeFiles(guard, platform, goneAfter);
+  const { mkdirFirst, ...others } = makeFiles(guard, platform, goneAfter, answersAgain);
 
   // `mkdir`, the one every folder the core makes is made by (a tool's own
   // output folders, yt-dlp's `-o` and gallery-dl's `-D`, are not), checked

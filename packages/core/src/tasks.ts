@@ -4678,7 +4678,8 @@ export const makeTasks = (
   // Tasks removed while their rework's replace ran, removed once it ends.
   const removing = new Set<string>();
   const removeLater = (id: string) => (removing.delete(id) ? removeNow(id) : Effect.void);
-  // Deliveries' fibers, which a drain interrupts.
+  // Deliveries' fibers, and those of work folders whose drive is waited for,
+  // which a drain interrupts.
   const deliveries = new Set<Fiber.Fiber<void, unknown>>();
   // For a step held for a free slot of the processor or the graphics card:
   // how many conversions run on it, and how many steps of any kind wait for
@@ -5434,13 +5435,31 @@ export const makeTasks = (
   // folder no task's never deletes one a task made at its path meanwhile.
   const workFolders = Semaphore.makeUnsafe(1);
   type WorkKey = Pick<WorkFolder, "volume" | "path" | "made_by">;
-  const sweepWorkFolder = (wf: WorkKey) => workFolders.withPermits(1)(sweepWhileHeld(wf));
+  // The folders waiting for a drive that gave no answer, by their paths.
+  const sweepsWaiting = new Set<string>();
+  const sweepWorkFolder = (wf: WorkKey): Effect.Effect<void, unknown> =>
+    Effect.gen(function* () {
+      if (yield* workFolders.withPermits(1)(sweepWhileHeld(wf))) return;
+      const at = yield* workAt(wf, false);
+      if (sweepsWaiting.has(at.path)) return;
+      sweepsWaiting.add(at.path);
+      const fiber = yield* forkFree(
+        files.answered(at.path).pipe(
+          Effect.ensuring(Effect.sync(() => sweepsWaiting.delete(at.path))),
+          Effect.flatMap((waited) => (waited ? sweepWorkFolder(wf) : Effect.void)),
+          Effect.ignoreCause,
+        ),
+      );
+      deliveries.add(fiber);
+      fiber.addObserver(() => deliveries.delete(fiber));
+    });
   // Deletes a work folder no task owns, and its record, unless it can't go
-  // now (`emptyWorkFolder`): the record then stays, and the folder goes at
-  // the next sweep, at the next start, after a delivery lands or before its
-  // path is reused (`workPathOf`), never on a drive's return, which keeps no
-  // watch going for it.  Whether no such folder is left there.  Its caller
-  // holds `workFolders`.
+  // now (`emptyWorkFolder`): the record then stays, and the folder goes once
+  // a drive that gives no answer, as one busy writing, answers again
+  // (`sweepWorkFolder`), else at the next sweep, at the next start, after a
+  // delivery lands or before its path is reused (`workPathOf`), never on the
+  // return of a drive that left, which keeps no watch going for it.  Whether
+  // no such folder is left there.  Its caller holds `workFolders`.
   const sweepWhileHeld = (wf: WorkKey) =>
     Effect.gen(function* () {
       const owner = yield* sql<{ task: string | null }>`

@@ -2,12 +2,12 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
-import { Deferred, Effect, Fiber, Queue } from "effect";
+import { Deferred, Effect, Fiber, Option, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import type { Report } from "@arroxy/engine/downloader";
 import type { About, Inspected, Make, MakeDone, Processor, Tags } from "@arroxy/engine/processor";
 import type { Catalog, ProcessorError, ToolName } from "@arroxy/engine/values";
-import { makeFiles as filesWith, Offline } from "../src/files.ts";
+import { fileOps, type Flushed, makeFiles as filesWith, Offline } from "../src/files.ts";
 import { folderFull, type FolderState, makeHost } from "../src/host.ts";
 import {
   decide,
@@ -26,6 +26,9 @@ import type { OutputInput } from "../src/media-outputs.ts";
 import type { Ended, Hold } from "../src/model.ts";
 import { now } from "../src/time.ts";
 import { fixedMounts } from "./mounts.ts";
+import { manualTimers } from "./timers.ts";
+
+const tick = () => new Promise<void>((done) => setImmediate(done));
 
 const hostOf = () => makeHost(() => Effect.void, undefined, { mounts: fixedMounts });
 
@@ -126,12 +129,16 @@ const endless = (wrote: Deferred.Deferred<void>): Processor => ({
 const passWith = (
   make: (wrote: Deferred.Deferred<void>) => Processor,
   more: (work: string) => Partial<PassInput> = () => ({}),
+  // The work folder an earlier one left; a new one else.
+  left?: string,
 ) =>
   Effect.gen(function* () {
-    const work = yield* Effect.acquireRelease(
-      Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-media-"))),
-      (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
-    );
+    const work =
+      left ??
+      (yield* Effect.acquireRelease(
+        Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-media-"))),
+        (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
+      ));
     for (const f of ["picture.mp4", "sound.m4a"]) fs.writeFileSync(path.join(work, f), "x");
     const base = hostOf();
     const host = {
@@ -496,6 +503,97 @@ it.effect("a running pass says the container it chose, Matroska for a styled sub
     expect(p.media.containerOf(p.step)).toBe("mkv");
     yield* p.media.stop(p.step);
   }).pipe(Effect.scoped),
+);
+
+// A pass whose finished file is on a drive that has given no answer to its
+// flush for longer than one is given; `answers` ends that flush, failing it
+// with the OS's code where one is given.
+const onSilentDrive = <A, E, R>(
+  body: (d: {
+    readonly p: Effect.Success<ReturnType<typeof passWith>>;
+    readonly whole: () => Processor;
+    readonly made: () => number;
+    readonly answers: (code?: string) => void;
+  }) => Effect.Effect<A, E, R>,
+) =>
+  Effect.gen(function* () {
+    const timers = manualTimers();
+    const real = fileOps.sync;
+    const began = Promise.withResolvers<void>();
+    const written = Promise.withResolvers<Flushed>();
+    const answers = (code?: string) => {
+      fileOps.sync = real;
+      if (code === undefined) written.resolve("flushed");
+      else written.reject(Object.assign(new Error(`${code}: fsync`), { code }));
+    };
+    fileOps.sync = () => (began.resolve(), written.promise);
+    let made = 0;
+    const whole = (): Processor => ({
+      ...breaking,
+      open: () =>
+        Effect.map(breaking.open(), (inst) => ({
+          ...inst,
+          make: ({ make }) =>
+            Effect.sync(() => (made++, fs.writeFileSync(make.output, `file ${made}`), {})),
+        })),
+    });
+    try {
+      const p = yield* passWith(whole);
+      yield* Effect.promise(() => began.promise);
+      yield* Effect.promise(tick);
+      timers.pass(10 * 60_000);
+      yield* Effect.promise(tick);
+      return yield* body({ p, whole, made: () => made, answers });
+    } finally {
+      answers();
+      timers.restore();
+    }
+  }).pipe(Effect.scoped);
+
+// Bug: gigabytes to a slow stick take longer to reach it than a flush is
+// given.  The finished file was deleted and made again, with as much to
+// flush, without end.
+it.effect(
+  "a finished file its drive is slow to take is kept until the drive has it, and never made again",
+  () =>
+    onSilentDrive(({ p, made, answers }) =>
+      Effect.gen(function* () {
+        answers();
+        expect(yield* Deferred.await(p.ended)).toMatchObject({ _tag: "done" });
+        expect(made()).toBe(1);
+        expect(fs.readFileSync(path.join(p.work, "media.mp4"), "utf8")).toBe("file 1");
+      }),
+    ),
+);
+
+// A second flush after one that failed succeeds, on Linux at least, though
+// the bytes the first one lost are gone.
+it.effect(
+  "a finished file its drive says after minutes it couldn't write is never taken for whole",
+  () =>
+    onSilentDrive(({ p, answers }) =>
+      Effect.gen(function* () {
+        answers("EIO");
+        expect(yield* Deferred.await(p.ended)).toMatchObject({ _tag: "failed" });
+        expect(fs.existsSync(path.join(p.work, "media.mp4"))).toBe(false);
+      }),
+    ),
+);
+
+it.effect(
+  "a stop while a finished file waits for its drive doesn't wait with it, and the next start makes the file once more, leaving one",
+  () =>
+    onSilentDrive(({ p, whole, made, answers }) =>
+      Effect.gen(function* () {
+        yield* p.media.drain;
+        expect(yield* Deferred.poll(p.ended)).toEqual(Option.none());
+        answers();
+        const next = yield* passWith(whole, () => ({}), p.work);
+        expect(yield* Deferred.await(next.ended)).toMatchObject({ _tag: "done" });
+        expect(made()).toBe(2);
+        expect(fs.readdirSync(p.work).sort()).toEqual(["media.mp4", "picture.mp4", "sound.m4a"]);
+      }),
+    ),
 );
 
 // Bug: only `no_space` asked about the folder, and a folder that had gone

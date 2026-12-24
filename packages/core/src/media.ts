@@ -1594,10 +1594,9 @@ export const makeMedia = Effect.fn(function* (
   const disk = <A>(call: Effect.Effect<A, unknown>): Effect.Effect<A, PassError> =>
     Effect.mapError(call, (error) => ({ _tag: "file", error }) as const);
   const files = host.files;
-  // On the drive before its name says it is whole, so a power cut never
-  // leaves a finished file's name on one that isn't.
-  const rename = (from: string, to: string) =>
-    disk(Effect.andThen(files.sync(from), files.rename(from, to)));
+  // A finished file's name, given once its drive has it: a drive slow to take
+  // it is waited for, since the file made again would have as much to write.
+  const rename = (from: string, to: string) => disk(files.finish(from, to));
   // A picture file's bytes, none when it can't be read; fails only `Offline`.
   const pictureOf = (file: string) =>
     files.read(file).pipe(
@@ -1610,6 +1609,9 @@ export const makeMedia = Effect.fn(function* (
     string,
     "merge" | "extract" | "convert" | "convert_picture" | "embed" | "cut" | "split" | "inspect"
   >();
+  // The passes whose conversion is over and that hold no slot any more, by
+  // key: their file may be on its way to a slow drive for long.
+  const converted = new Set<string>();
   // The container a pass makes its file in, by its key, as it decided it
   // (Matroska for a styled subtitle an Automatic choice would put in MP4),
   // kept as `ops` is.
@@ -2237,8 +2239,12 @@ export const makeMedia = Effect.fn(function* (
         // CPU slot is leased once a conversion is decided, before anything
         // is written, and a pass held for it keeps what it read.
         const work = Effect.gen(function* () {
-          // Added first, so it runs last: a pass that fails or is stopped
-          // leaves no temp file.
+          // Added first, so they run last: a pass that fails or is stopped
+          // leaves no temp file, and counts as converting no more until then.
+          yield* Scope.addFinalizer(
+            yield* Effect.scope,
+            Effect.sync(() => void converted.delete(id)),
+          );
           const temps: Array<string> = [];
           yield* removeAtEnd(temps);
           const inst = yield* processor.open();
@@ -2355,7 +2361,7 @@ export const makeMedia = Effect.fn(function* (
               ? d.make.picture
               : onEncoder(d.make.picture, chosen.encoder, words!, chosen.numbers);
           const onCard = chosen !== undefined && encoderSpecs[chosen.encoder]?.on === "gpu";
-          const held: Lease | undefined =
+          let held: Lease | undefined =
             chosen?.lease !== undefined
               ? chosen.lease
               : d.convert || d.make.exact === true || encode !== undefined
@@ -2482,7 +2488,7 @@ export const makeMedia = Effect.fn(function* (
                     yield* retest(run, chosen!.encoder);
                     fellBack.set(id, chosen!.encoder);
                     if (held !== undefined) yield* held.release;
-                    yield* slot("cpu");
+                    held = yield* slot("cpu");
                     const software = softwareEncoder[encode!.codec];
                     encoders.set(id, { on: "cpu", name: encoderSpecs[software]!.name });
                     yield* disk(files.remove(temp));
@@ -2516,6 +2522,12 @@ export const makeMedia = Effect.fn(function* (
           // download's picture at VMAF 78.0 uncapped, and 0.58 times at 76.2
           // capped, below Smaller files' 76.6 uncapped.
           let done = first;
+          // Another conversion may run while this one's file is written.
+          const slotFree = Effect.gen(function* () {
+            if (held === undefined) return;
+            converted.add(id);
+            yield* held.release;
+          });
           const made =
             d.holdTo === undefined ? undefined : yield* inst.inspect({ path: temp, run });
           const madePicture = made?.streams.find((t) => t.kind === "picture");
@@ -2534,7 +2546,7 @@ export const makeMedia = Effect.fn(function* (
             const again = path.join(input.work, `media.again.${ext}`);
             temps.push(again);
             yield* disk(files.remove(again));
-            const held = yield* make({ ...used, maxRate: d.holdTo }, again).pipe(
+            const capped = yield* make({ ...used, maxRate: d.holdTo }, again).pipe(
               Effect.map((m): typeof first | undefined => m),
               Effect.catchIf(
                 (e) => e._tag === "engine_error",
@@ -2543,9 +2555,10 @@ export const makeMedia = Effect.fn(function* (
             );
             const sizeOf = (f: string) =>
               Effect.map(disk(files.stat(f)), (st) => st?.size ?? Infinity);
-            if (held !== undefined && (yield* sizeOf(again)) < (yield* sizeOf(temp))) {
+            if (capped !== undefined && (yield* sizeOf(again)) < (yield* sizeOf(temp))) {
+              yield* slotFree;
               yield* rename(again, temp);
-              done = held;
+              done = capped;
             } else yield* disk(files.remove(again));
           }
           const out = yield* inst.inspect({ path: temp, run });
@@ -2563,6 +2576,7 @@ export const makeMedia = Effect.fn(function* (
           const overstates = delivered && input.files.every((f) => /\.flac$/i.test(f.path));
           const short = d.whole && !overstates ? shortBy(d.make.duration, out.duration) : undefined;
           if (short !== undefined) return yield* Effect.fail({ _tag: "short", ...short } as const);
+          yield* slotFree;
           yield* rename(temp, final);
           const untagged: ReadonlyArray<MediaNotice> =
             unmeasured || done.untagged === true
@@ -2966,6 +2980,7 @@ export const makeMedia = Effect.fn(function* (
       [...encoders].filter(
         ([k, e]) =>
           e.on === on &&
+          !converted.has(k) &&
           ops.get(k) === "convert_picture" &&
           Option.match(FiberMap.getUnsafe(fibers, k), {
             onNone: () => false,

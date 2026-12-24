@@ -116,10 +116,12 @@ const flipCase = (name: string) =>
     })
     .join("");
 
-// How long a flush may give no answer before its volume counts as offline.
-// The file is on its way out of memory meanwhile: 18 s for 1 GB at a slow
-// hard disk's 40 MB/s, minutes on a USB stick.  A drive that leaves fails
-// the flush at once, and one that hangs is found by any other call on it.
+// How long a flush may give no answer before its volume counts as offline
+// for the calls after it.  The file is on its way out of memory meanwhile:
+// 18 s for 1 GB at a slow hard disk's 40 MB/s, minutes on a USB stick, more
+// than these for gigabytes on a slow one, whose finished file waits for its
+// drive (`Files.finish`).  A drive that leaves fails the flush at once, and
+// one that hangs is found by any other call on it.
 const FLUSH_MS = 5 * 60_000;
 // How long a new folder waits to be hidden on Windows (`hide`).
 const HIDE_MS = 3_000;
@@ -419,10 +421,16 @@ const unguarded: Guard = (_p, f) => Effect.tryPromise({ try: () => f(() => {}), 
 // their two exits.  Host's reads a fresh mount table (host.ts, `goneAfter`).
 export type Gone = (p: string) => Effect.Effect<boolean>;
 
+// Waits while the drive a path is on gives no answer to a call already
+// given up on: true once each such call ended, however it did, which the OS
+// sees to for a drive that left; false at once when none is out.
+export type Answered = (p: string) => Effect.Effect<boolean>;
+
 export const makeFiles = (
   guard: Guard = unguarded,
   platform: NodeJS.Platform = process.platform,
   gone?: Gone,
+  answered: Answered = () => Effect.succeed(false),
 ) => {
   const on = <A>(p: string, f: (alive: () => void) => A | Promise<A>, within?: number) =>
     guard(p, async (alive) => f(alive), within);
@@ -483,6 +491,71 @@ export const makeFiles = (
       on(p, () => fs.promises.stat(p, { bigint: true }).then(statOf, orAbsent<FileStat>)),
     );
 
+  const exists = (p: string): Effect.Effect<boolean, unknown> =>
+    Effect.map(stat(p), (s) => s !== undefined);
+  // A rename Windows refuses is tried again (the module's comment).
+  const rename = (from: string, dest: string): Effect.Effect<void, unknown> =>
+    checked(
+      [from, dest],
+      noEmptyAnswer,
+      Effect.gen(function* () {
+        for (let wait = 10; ; wait *= 2) {
+          const r = yield* Effect.result(on(dest, () => fileOps.rename(from, dest)));
+          if (r._tag === "Success") return;
+          if (platform !== "win32" || !held.has(codeOf(r.failure)) || wait > 640)
+            return yield* Effect.fail(r.failure);
+          yield* Effect.promise(() => fileOps.pause(wait));
+        }
+      }),
+    );
+  // Whether to ask a drive again that gave no answer: once it answers, or
+  // at once, one time in a row, where it did before it could be waited for.
+  const askAgain = (p: string) => {
+    let answering = false;
+    return (e: unknown): Effect.Effect<boolean> =>
+      !isOffline(e)
+        ? Effect.succeed(false)
+        : Effect.map(answered(p), (waited) => {
+            const again = waited || !answering;
+            answering = !waited;
+            return again;
+          });
+  };
+  const finish = (from: string, dest: string): Effect.Effect<void, unknown> =>
+    Effect.gen(function* () {
+      // Flushed once: a second flush after one that failed succeeds, the
+      // bytes it lost forgotten, so the first one's own answer is waited for.
+      let flush: Promise<Flushed> | undefined;
+      const ask = askAgain(from);
+      yield* checked(
+        [from],
+        noEmptyAnswer,
+        flushes
+          .withPermits(1)(on(from, () => (flush = Promise.resolve(fileOps.sync(from))), FLUSH_MS))
+          .pipe(
+            Effect.catchIf(
+              (e) => isOffline(e) && flush !== undefined,
+              // Its answer is told once the drive counts as answering again, so
+              // a failure is read as the file's, not as a drive offline.
+              () =>
+                Effect.tryPromise({ try: () => flush!, catch: (e) => e }).pipe(
+                  Effect.result,
+                  Effect.tap(() => answered(from)),
+                  Effect.flatMap(Effect.fromResult),
+                ),
+            ),
+            Effect.retry({ while: (e) => (flush === undefined ? ask(e) : Effect.succeed(false)) }),
+          ),
+      );
+      let asked = false;
+      yield* Effect.gen(function* () {
+        // The rename that got no answer may have happened since.
+        if (asked && !(yield* exists(from)) && (yield* exists(dest))) return;
+        asked = true;
+        yield* rename(from, dest);
+      }).pipe(Effect.retry({ while: askAgain(from) }));
+    });
+
   // A folder named with a dot, as a download's work folder, is hidden on
   // Windows too, whose Explorer shows such names: other systems hide them.
   // One it can't mark stays shown: on a share that keeps no attributes, at
@@ -542,8 +615,7 @@ export const makeFiles = (
         (s) => s === undefined,
         on(p, () => fs.promises.lstat(p, { bigint: true }).then(statOf, orAbsent<FileStat>)),
       ),
-    exists: (p: string): Effect.Effect<boolean, unknown> =>
-      Effect.map(stat(p), (s) => s !== undefined),
+    exists,
     // Whether the OS lets this user reach `p`, or write it: false for any
     // refusal, nothing there included.
     access: (p: string, writable = false): Effect.Effect<boolean, unknown> =>
@@ -700,20 +772,7 @@ export const makeFiles = (
           [tooLong, "too_long" as const],
         ]),
       ),
-    rename: (from: string, dest: string): Effect.Effect<void, unknown> =>
-      checked(
-        [from, dest],
-        noEmptyAnswer,
-        Effect.gen(function* () {
-          for (let wait = 10; ; wait *= 2) {
-            const r = yield* Effect.result(on(dest, () => fileOps.rename(from, dest)));
-            if (r._tag === "Success") return;
-            if (platform !== "win32" || !held.has(codeOf(r.failure)) || wait > 640)
-              return yield* Effect.fail(r.failure);
-            yield* Effect.promise(() => fileOps.pause(wait));
-          }
-        }),
-      ),
+    rename,
     // Gone, with whatever it holds; nothing when it wasn't there, unless
     // the drive it was on has left.  On Windows, a file another program
     // holds open a moment is tried again a few times.
@@ -838,6 +897,14 @@ export const makeFiles = (
           on(file, () => fileOps.sync(file), FLUSH_MS),
         ),
       ),
+    answered,
+    // Gives a finished file its name, on its drive first, so a power cut
+    // never leaves that name on one that isn't whole.  A drive that gives no
+    // answer meanwhile is waited for, however long: one slow to write what it
+    // was given, as a USB stick is with gigabytes, gives none until it has.
+    // No time says which drive is dead: the OS ends what it asked of one that
+    // left or broke, and this then fails, `Offline` where the drive left.
+    finish,
     refuses: (dir: string, name: string): Effect.Effect<boolean, unknown> =>
       on(dir, () => fileOps.refuses(dir, name)),
   };

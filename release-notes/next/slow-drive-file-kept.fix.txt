@@ -1,0 +1,1 @@
+A large download to a slow USB stick no longer joins or converts its file over and over: once made, the file is kept until the stick has taken it.
