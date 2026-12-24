@@ -610,6 +610,11 @@ export const explore = (opts: {
     });
   };
 
+  // Whether the page gets the keyboard once it opens: one the user asked for
+  // does, for its search box or its keys, unless they press something in the
+  // window first, such as the address.  A page that goes on by itself, as a
+  // redirect does, never takes it from the window.
+  let givesKeys = false;
   const make = () => {
     const v = new WebContentsView({
       webPreferences: {
@@ -617,6 +622,8 @@ export const explore = (opts: {
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,
+        // Else each page that opens has it (`givesKeys`).
+        focusOnNavigation: false,
       },
     });
     const wc = v.webContents;
@@ -635,6 +642,9 @@ export const explore = (opts: {
       // Chromium keeps zoom per host: each host Explore reaches gets its zoom.
       wc.setZoomFactor(pageZoom / 100);
       if (web(wc.getURL())) keep({ url: wc.getURL() });
+      // In a window behind another app's, the keyboard would bring it to the front.
+      if (givesKeys && v.getVisible() && opts.window()?.isFocused() === true) wc.focus();
+      givesKeys = false;
       tell();
     });
     wc.on("did-fail-load", (_e, code, description, _url, mainFrame) => {
@@ -703,12 +713,14 @@ export const explore = (opts: {
   // The page, made on first use and opened at `first`.
   const viewNow = (first: string) => {
     if (view !== undefined) return view;
+    givesKeys = true;
     view = make();
     load(view, first);
     return view;
   };
   const go = (url: string) => {
     if (!web(url)) return;
+    givesKeys = true;
     if (view === undefined) viewNow(url);
     else load(view, url);
   };
@@ -726,10 +738,17 @@ export const explore = (opts: {
     // commits, so only a committed one counts.
     w.webContents.on("did-navigate", leave);
     w.webContents.on("render-process-gone", leave);
+    w.webContents.on("input-event", (_e, input) => {
+      // Control alone silences a screen reader, so it and Shift ask for nothing.
+      const { type, key } = input as Electron.InputEvent & { readonly key?: string };
+      if (key === "Control" || key === "Shift") return;
+      if (["rawKeyDown", "keyDown", "mouseDown", "touchStart"].includes(type)) givesKeys = false;
+    });
   };
   const reload = () => {
     const wc = view?.webContents;
     if (wc === undefined) return;
+    givesKeys = true;
     if (pageProblem?.code === "crashed") void wc.loadURL(wc.getURL() || kept.url || "");
     else wc.reload();
   };
@@ -849,8 +868,10 @@ export const explore = (opts: {
           signingIn = undefined;
           return tell();
         case "back":
+          givesKeys = true;
           return wc?.navigationHistory.goBack();
         case "forward":
+          givesKeys = true;
           return wc?.navigationHistory.goForward();
         case "reload":
           return reload();
