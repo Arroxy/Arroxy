@@ -689,6 +689,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A remake in place rewrites that, and one that encodes or cuts a stream of the copy leaves it no action's copy.
   A copy counts toward having its item for downloads, lists and subscriptions as any result does, and removing it never touches its source, nor removing the source its copies.
   An action has its copy already, or waits for one being made, only when, as far as its plan tells, it would make the same file of the same result again, whatever its folder or name, its duplicates choice judging that copy alone; a source cut or converted since makes another.
+  Evening the loudness of an action's copy that is evened already changes nothing: sent over every finished file again, the action would otherwise make one more file of each copy at every round.
   A copy 1.1.0 or older made recorded only the choices set: it is judged by those over the layers as they are now, but as the type its file is, and as made from its source as it is now.
   Why: having a video's sound says nothing of its format, so an MP3 must not turn away the Opus asked for next, while the same action sent again over many files makes only the copies missing, those of an older release included.
   One call keeps the sort out of every client, an agent's additive tool is never made to remake a file, and having can't sort them, since it ignores the container and SponsorBlock on purpose.

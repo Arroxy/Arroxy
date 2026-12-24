@@ -7935,15 +7935,17 @@ export const makeLibrary = (
     // What a result's recorded media was made of, read from the database
     // alone (no file is read), for an action on it: its type, the kind and
     // parts its file holds (`inFile`), what it holds beside them (`record`,
-    // or `asFetched`, that nobody recorded it) and the picture's codec as the
-    // file arrived.  Undefined for an id never recorded.
+    // or `asFetched`, that nobody recorded it), the picture's codec as the
+    // file arrived, and for an action's copy, what it was made from (`from`).
+    // Undefined for an id never recorded.
     recordOf: (id: string) =>
       Effect.gen(function* () {
         const r = (yield* sql<{
           kind: string;
           library_type: string;
           record: string;
-        }>`SELECT kind, library_type, record FROM library_results WHERE id = ${id}`)[0];
+          made_from: string | null;
+        }>`SELECT kind, library_type, record, made_from FROM library_results WHERE id = ${id}`)[0];
         if (r === undefined) return undefined;
         const parts = (yield* sql<{ part: string }>`
           SELECT part FROM library_result_parts WHERE result = ${id} ORDER BY part`).map(
@@ -7964,6 +7966,7 @@ export const makeLibrary = (
           asFetched: asFetched({ kind: r.kind, parts }, record.container),
           libraryType: r.library_type,
           record,
+          ...(r.made_from === null ? {} : { from: JSON.parse(r.made_from) as MadeFrom }),
           ...(codec === undefined ? {} : { codec }),
           ...(soundCodec === undefined ? {} : { soundCodec }),
         };

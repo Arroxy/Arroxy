@@ -3902,6 +3902,9 @@ export const soundFor = (plan: Plan, container: Container) => ({
  * so a choice that changes nothing in the file is no difference: a bitrate
  * for a sound copied whole, or a cover, chapters or subtitles, which no
  * copy's offer has.  The parts it takes and its kind are its result's own.
+ * Results keep it, and `same` compares it whole: a field added or renamed
+ * makes every copy recorded before unlike its plan, so each would be made
+ * once more, unless such a record is judged by its choices (`copyMadeOf`).
  */
 export interface CopyFile {
   readonly container: string;

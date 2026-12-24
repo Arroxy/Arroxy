@@ -12471,6 +12471,29 @@ it.effect(
       expect((yield* h.write(paused, { choices: opus }))["skipped"]).toEqual([]);
       yield* h.write(paused, { want: "go" });
       expect([yield* ended(paused), yield* comes(opus)]).toEqual(["made", "had"]);
+      // So it does for one paused as its pass, cut off by a quit, hasn't begun again.
+      const flac = { "container.audio": "flac" };
+      const wav = { "container.audio": "wav" };
+      h.passWaits.next = true;
+      const quit = yield* sent(flac);
+      yield* Queue.take(h.passRuns);
+      expect((yield* h.write(quit, { choices: wav }))["skipped"]).toMatchObject([
+        { code: "started" },
+      ]);
+      const [begun] = yield* h.sql<{ started_values: string }>`
+        SELECT started_values FROM tasks_tasks WHERE id = ${quit}`;
+      yield* h.write(quit, { want: "paused" });
+      // As a core cut off leaves it: the pause above let go of what was read.
+      yield* h.sql`UPDATE tasks_tasks SET started_values = ${begun!.started_values}
+        WHERE id = ${quit}`;
+      yield* h.restart;
+      expect((yield* h.write(quit, { choices: wav }))["skipped"]).toEqual([]);
+      yield* h.write(quit, { want: "go" });
+      expect([yield* ended(quit), yield* comes(wav), yield* comes(flac)]).toEqual([
+        "made",
+        "had",
+        "made",
+      ]);
 
       // Remade in place in another type, its streams as they were.
       const first = yield* sent(even);
@@ -12514,6 +12537,46 @@ it.effect(
         WHERE result = ${source} AND output = 'media'`;
       expect(yield* comes(mp3)).toBe("had");
       expect(yield* twice(even)).toEqual(["made", "had"]);
+    }),
+);
+
+// Bug: an action sent again over every finished file met the copies it had
+// made, each a file with no copy of its own, and made one more of each.
+it.effect(
+  "evening the loudness of every finished file, again and again, makes each its copy once and leaves the copies as they are",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.passArrived.next = { videoCodec: "h264", audioCodec: "aac" };
+      const source = yield* finished(h, path.join(h.dir, "out"), false, { duplicates: "again" });
+      const { ended } = copying(h, source);
+      const files = Effect.map(h.call("find", { of: { _tag: "result", where: {} } }), (f) =>
+        (f["records"] as ReadonlyArray<Rec>).map((r) => r["ref"]["id"] as string),
+      );
+      // How many files the action makes, sent over every one there is.
+      const round = (choices: Rec, audioCodec: string) =>
+        Effect.gen(function* () {
+          h.passArrived.next = {
+            ...(choices["kind"] === "audio" ? {} : { videoCodec: "h264" }),
+            audioCodec,
+          };
+          const before = yield* files;
+          for (const id of before) {
+            const added = yield* h.call("add", { inputs: [{ _tag: "result", id }], choices });
+            for (const t of added["tasks"]) yield* ended(t["ref"]["id"] as string);
+          }
+          return (yield* files).length - before.length;
+        });
+      const even = { loudness: "adjust" };
+      expect([yield* round(even, "aac"), yield* round(even, "aac")]).toEqual([1, 0]);
+      // The video and its copy each give an MP3, and an MP3 none.
+      const mp3 = { kind: "audio", "container.audio": "mp3", ...even };
+      expect([yield* round(mp3, "mp3"), yield* round(mp3, "mp3")]).toEqual([2, 0]);
+      expect(yield* round(even, "aac")).toBe(0);
+      // Nor of the copies a release up to 1.1.0 made and recorded.
+      yield* h.sql`UPDATE library_results SET made_from = json_remove(made_from, '$.made')
+        WHERE made_from IS NOT NULL`;
+      expect([yield* round(even, "aac"), yield* round(mp3, "mp3")]).toEqual([0, 0]);
     }),
 );
 

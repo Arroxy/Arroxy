@@ -150,6 +150,7 @@ import {
   mayOpen,
   type ReplaceAnswer,
   type ResultRecord,
+  type MadeFrom,
 } from "./library.ts";
 import {
   asksFor,
@@ -3941,6 +3942,43 @@ export const makeTasks = (
       return { src, plan, remade, choices, ...actionSort(plan, remade, offer, src, choices) };
     });
 
+  // Whether `plan` would only even out the loudness of `src` where it is an
+  // action's copy that is evened already, or whose type no evening reaches:
+  // the copy it would make is that file again.  Why: an action sent over
+  // every finished file meets the copies it made the last time, and would
+  // make one more of each at every round.
+  const evenedAlready = (
+    plan: Plan,
+    offer: Offer,
+    src: {
+      readonly kind: string;
+      readonly parts: ReadonlyArray<string>;
+      readonly record: ResultRecord;
+      readonly from?: MadeFrom;
+    },
+  ): boolean => {
+    const { from, record } = src;
+    if (from === undefined || plan.loudness !== "adjust") return false;
+    if (plan.section !== undefined || plan.split !== undefined || plan.made !== src.kind)
+      return false;
+    if (plan.parts?.length !== src.parts.length) return false;
+    const next = copyFileOf(plan, offer);
+    // One that converts, or encodes the sound, makes another file.
+    if (next === undefined || next.convert !== undefined || next.loudness === "adjust")
+      return false;
+    // A copy of 1.1.0 or older says it by the choices its add set.
+    const is = from.made ?? {
+      container: record.container,
+      tags: record.embedded?.tags === true,
+      loudness: from.set["loudness"] ?? (record.embedded?.loudness === true ? "tags" : "off"),
+    };
+    return (
+      next.container === is.container &&
+      next.tags === is.tags &&
+      (next.loudness === "off" || is.loudness === "tags" || is.loudness === "adjust")
+    );
+  };
+
   // What an action on a result comes to, read from the plan its choices
   // resolve to over the result's own offer, layers included: a copy when
   // anything the plan does cuts, drops or re-encodes a stream, so a profile
@@ -3959,6 +3997,7 @@ export const makeTasks = (
       readonly codec?: string;
       readonly soundCodec?: string;
       readonly asFetched: boolean;
+      readonly from?: MadeFrom;
     },
     own: Obj,
   ) => {
@@ -3969,6 +4008,7 @@ export const makeTasks = (
       record: src.record,
       ...(src.codec === undefined ? {} : { codec: src.codec }),
     });
+    if (evenedAlready(plan, offer, src)) return { outcome: "nothing" } as const;
     if (
       plan.section !== undefined ||
       (plan.made !== undefined && plan.made !== src.kind) ||
@@ -5289,6 +5329,10 @@ export const makeTasks = (
             yield* releaseIfEmpty(id, t.epoch);
             yield* hub.publish({ type: "task", key: id });
           } else if (w?.main?.step === kind) yield* settleEmpty(step);
+          // An action's copy has no main step: its pass, stopped as Arroxy
+          // quit and not begun again, holds nothing either.
+          else if (kind === "pass" && w?.source !== undefined && w.rework === undefined)
+            yield* releaseIfEmpty(id, t.epoch);
           continue;
         }
         if (runningStep(step)) continue;
