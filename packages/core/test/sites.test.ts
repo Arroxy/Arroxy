@@ -5422,6 +5422,7 @@ it.each([
 // a rule's own reading, `NONE` included, says.
 it.each([
   ["https://unknown-host.example/watch/42", true],
+  ["https://unknown-host.example/harbor-os-2.4.iso?expires=1", false],
   ["https://rumble.com/c/Styxhexenhammer666", true],
   ["https://www.deviantart.com/Jo/favourites/", true],
   ["http://fixture.test/page/7", true],

@@ -1,6 +1,7 @@
 // A task's details in the side pane: its status, its open question's
 // pickers, then its files, choices and steps, with what to do about it in the
 // pane's footer. Every button is one of the record's actions, labelled by its code.
+import { fileFacts } from "@arroxy/client/file";
 import { codeKey } from "@arroxy/client/text";
 import { isPlace } from "@arroxy/contract/base";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
@@ -155,7 +156,7 @@ export function TaskDetails({
     : [];
   const st = counted ? listStatusOf(t, under) : statusOf(t, "pane");
   const q = questionOf(t);
-  const by = byOf(t);
+  const by = fileFacts(x, t)?.join(" · ") ?? byOf(t);
   const run = useAct();
   // What deletes the task leaves nothing here to look at; what deletes its
   // list's downloads leaves the list.
@@ -431,8 +432,8 @@ export function TaskDetails({
   const heading = looking
     ? x.t("chooser.lookingUpList", { kind: listKindOf(t) })
     : (t.offer?.catalog.title ?? titleOf(t));
-  // One line under it: a list says what it is, who made it and how many it holds; else who
-  // made it and how long it runs.
+  // One line under it: a list says what it is, who made it and how many it holds; a file,
+  // its sort, size and site; else who made it and how long it runs.
   const length = t.summary?.duration ? x.length(t.summary.duration) : undefined;
   const facts =
     q === undefined || !isList

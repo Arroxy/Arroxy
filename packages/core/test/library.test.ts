@@ -174,8 +174,11 @@ const setupOn = () =>
       // each one the predicate picks, as a share's passing error does,
       // while it still deletes.
       unreadable: false as boolean | ((file: string) => boolean),
-      // Each file marked as downloaded, with the link it came from.
-      marked: [] as Array<[string, string]>,
+      // Each file marked as downloaded: where it was then, its identity,
+      // which a move keeps, and the link it came from.
+      marked: [] as Array<{ at: string; file: number; link: string }>,
+      // The drive has no place for that mark.
+      markless: false,
       at:
         process.platform === "darwin"
           ? path.join(home, ".Trash")
@@ -298,7 +301,13 @@ const setupOn = () =>
                   : host.trash(file);
             }),
           trashLook: () => (file) => Effect.sync(() => (hasNone(file) ? "no_trash" : "takes")),
-          markDownloaded: (file, link) => Effect.sync(() => void trash.marked.push([file, link])),
+          markDownloaded: (paths, link) =>
+            Effect.sync(() =>
+              paths.map((at) => {
+                trash.marked.push({ at, file: fs.statSync(at).ino, link });
+                return trash.markless ? "refused" : "kept";
+              }),
+            ),
           // As Media reads a file's tags: here `tag:<site>/<id>` in its
           // contents; each file read goes on `tagged`, after `tagging.on`.
           keyOf: (file) =>
@@ -847,9 +856,10 @@ it.effect(
 
 // Each file delivered from the internet is marked so, with its
 // item's link, as a browser marks its downloads, so the OS warns before
-// running a program from it; one from the user's own disk isn't.
+// running a program from it; one from the user's own disk isn't.  Marked
+// before it takes its name, so none can be opened there unmarked.
 it.effect(
-  "marks each delivered file as downloaded from its item's link, and none of a file from disk",
+  "marks each delivered file as downloaded from its item's link before it takes its name, says when the drive kept no mark, and marks none of a file from disk",
   () =>
     Effect.gen(function* () {
       const { library, folder, making, deliver, trash } = yield* setup;
@@ -861,10 +871,17 @@ it.effect(
       yield* library.deliverBeside("t1", d.result, [
         { output: "subtitles", parts: ["subtitle:en"], from: path.join(w, "en.srt"), tag: "en" },
       ]);
-      expect(trash.marked).toEqual([
-        [path.join(folder, "One.mp4"), "https://fixture.test/one"],
-        [path.join(folder, "One.en.srt"), "https://fixture.test/one"],
-      ]);
+      const link = "https://fixture.test/one";
+      const names = [path.join(folder, "One.mp4"), path.join(folder, "One.en.srt")];
+      expect(trash.marked).toEqual(
+        names.map((n) => ({ at: expect.any(String), file: fs.statSync(n).ino, link })),
+      );
+      expect(names).not.toContain(trash.marked[0]!.at);
+      expect(names).not.toContain(trash.marked[1]!.at);
+      expect(d.unmarked).toBeUndefined();
+      trash.markless = true;
+      yield* library.begin(making("t3", { item: { site: "fixture", id: "three", link } }), 1);
+      expect((yield* deliver("t3", "Three")).unmarked).toBe(true);
       trash.marked.length = 0;
       yield* library.begin(
         making("t2", {
@@ -1887,10 +1904,9 @@ it.effect(
         ],
       });
       // Each is marked as downloaded from the list's own link.
-      expect(trash.marked.filter(([, link]) => link === where.link)).toEqual([
-        [path.join(folder, "Show", "tvshow.nfo"), where.link],
-        [path.join(folder, "Show", "poster (2).jpg"), where.link],
-      ]);
+      expect(trash.marked.filter((m) => m.link === where.link).map((m) => m.file)).toEqual(
+        ["tvshow.nfo", "poster (2).jpg"].map((n) => fs.statSync(path.join(folder, "Show", n)).ino),
+      );
       // A later walk's NFO replaces the one Arroxy wrote; one the user
       // edited stays, the new one beside it.
       yield* library.deliverToList("list", where, [made("tvshow.nfo", "tvshow", "two")]);
@@ -3294,6 +3310,30 @@ it.effect(
         _tag: "had",
         result: other.result,
       });
+    }),
+);
+
+// Arroxy 1.1.0 recorded a `.zip` at a link as a document, as a list still does.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+it.effect.each([
+  ["documents", "document:1", "files", "file:1"],
+  ["files", "file:1", "documents", "document:1"],
+] as const)(
+  "a link's one file recorded under %s as %s is had for one asked as %s, and several files aren't",
+  ([kind, part, asked, its]) =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      yield* s.library.begin(s.making("t1", { kind, parts: [part] }), 1);
+      const { result } = yield* s.deliver("t1");
+      expect(
+        yield* s.library.begin(s.making("t2", { kind: asked, parts: [its] }), 1),
+      ).toMatchObject({ _tag: "had", result });
+      const several = { item: two, kind, parts: [part, `${part}2`] };
+      yield* s.library.begin(s.making("t3", several), 1);
+      yield* s.deliver("t3", "Two");
+      expect(
+        yield* s.library.begin(s.making("t4", { ...several, kind: asked, parts: [its] }), 1),
+      ).toMatchObject({ _tag: "started" });
     }),
 );
 

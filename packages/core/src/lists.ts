@@ -238,6 +238,7 @@ import { listLevel } from "@arroxy/contract/choices";
 import { createHash } from "node:crypto";
 import { Effect } from "effect";
 import type { SqlClient, Statement } from "effect/sql";
+import { asEntry } from "@arroxy/engine/files";
 import type {
   Catalog,
   Json as EngineJson,
@@ -3362,7 +3363,7 @@ export const makeLists = (deps: ListsDeps) => {
         return { _tag: "held", hold: e.hold } as const;
       const outcome: EntryOutcome =
         e._tag === "done"
-          ? { _tag: "offer", probed: e.value }
+          ? { _tag: "offer", probed: { ...e.value, offer: asEntry(e.value.offer) } }
           : e._tag === "gone"
             ? { _tag: "gone" }
             : e._tag === "hold"

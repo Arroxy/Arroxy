@@ -93,6 +93,7 @@ import {
   subtitlePartId,
 } from "@arroxy/engine/downloader";
 import { instantOf, staleAtOfUrls } from "@arroxy/engine/expiry";
+import { fileOfLink, type NamedFile, partOfFile } from "@arroxy/engine/files";
 import {
   type Asked,
   cameWhole,
@@ -1396,6 +1397,7 @@ const soundOnly =
   /^(?:3ga|aac|ac3|aif|aiff|alac|ape|au|dts|f4a|f4b|flac|m4a|m4b|m4r|mka|mp2|mp3|mpga|oga|opus|spx|wav|weba|wma)$/;
 const pictured =
   /^(?:3g2|3gp|asf|avi|divx|f4v|flv|m2t|m2ts|m2v|m4v|mk3d|mkv|mov|mp4|mpe|mpeg|mpg|mxf|ogg|ogm|ogv|ogx|qt|rm|ts|vob|webm|wmv)$/;
+const isMedia = (ext: string) => soundOnly.test(ext) || pictured.test(ext);
 // What an answer tells of the item, never of its file.  yt-dlp lays the format
 // it fetches over the item, so a list left in the format would undo a change
 // made to the item's own, as the one thumbnail a fetch asks for.
@@ -1411,25 +1413,25 @@ const ofItem = new Set([
 // list, and yt-dlp takes the item itself as its one format, yet leaves that
 // out of what it prints (YoutubeDL.py, `process_video_result`, yt-dlp
 // 2026.10.26).  So does the generic one, as `direct`, for any bytes that are no
-// page and that the site gives no media type: only a media file's ending says
-// such an address leads to one, and that a sound file has no picture.  yt-dlp
-// knows no ending in capitals (`GX010001.MP4`), so that one is read here.
+// page and that the site gives no media type: they are media where the address
+// ends as a media file's does, in capitals too (`GX010001.MP4`), which yt-dlp
+// doesn't know; a file (`directFileOf`) or unknown where yt-dlp knows no such
+// ending; and nothing to fetch where it knows one of another kind, as a
+// subtitle's.
 const answerOf = (line: string): Json => withFormats(JSON.parse(line) as Json);
 const withFormats = (j: Json): Json => {
   if (!isObj(j)) return j;
   if (Array.isArray(j["entries"])) return { ...j, entries: j["entries"].map(withFormats) };
   const url = str(j, "url");
   const named = str(j, "ext");
-  const ext =
-    named === "unknown_video"
-      ? /^[^?#]*\.([a-z0-9]+)(?:[?#]|$)/i.exec(url ?? "")?.[1]?.toLowerCase()
-      : named;
+  const ending = /^[^?#]*\.([a-z0-9]+)(?:[?#]|$)/i.exec(url ?? "")?.[1]?.toLowerCase();
+  const ext = named === "unknown_video" && ending !== undefined && isMedia(ending) ? ending : named;
   if (
     (str(j, "_type") ?? "video") !== "video" ||
     j["formats"] !== undefined ||
     url === undefined ||
     ext === undefined ||
-    (j["direct"] === true && !soundOnly.test(ext) && !pictured.test(ext))
+    (j["direct"] === true && ext !== "unknown_video" && !isMedia(ext))
   )
     return j;
   const unsaid = j["vcodec"] === undefined || j["vcodec"] === null;
@@ -1878,6 +1880,46 @@ const archivedLink = (info: Obj): string | undefined => {
     : undefined;
 };
 
+// The file a link leads straight to, where it is no media.  For bytes that are
+// no page and that the site gives no media type, yt-dlp's generic extractor
+// answers `direct` with the address alone (`answerOf`), its ending
+// `unknown_video` where the address's isn't on yt-dlp's own list (generic.py and
+// `_UnsafeExtensionError`, yt-dlp 2026.10.26), and passes on neither the site's
+// type nor its file name.  A real video served as bare bytes answers the same
+// way, so only an ending known to be a file's makes one: that of the address
+// the link led to, else the link's.
+const directFileOf = (info: Obj, link: string): NamedFile | undefined => {
+  const [format, ...others] = objs(info, "formats");
+  return info["direct"] === true &&
+    others.length === 0 &&
+    format !== undefined &&
+    str(format, "ext") === "unknown_video"
+    ? (fileOfLink(str(format, "url") ?? "") ?? fileOfLink(link))
+    : undefined;
+};
+// Its offer, under the link asked for: the address that link leads to may be
+// signed anew each time, and the item is known by its link.
+const fileOffer = (info: Obj, link: string, file: NamedFile): Offer => {
+  const format = objs(info, "formats")[0]!;
+  const size = whole(measure(format, "filesize"));
+  const part = partOfFile(file, size);
+  return {
+    link,
+    file,
+    catalog: { title: file.name },
+    parts: [part],
+    formats: [
+      compact<Format>({
+        id: str(format, "format_id") ?? "0",
+        carries: [part.id],
+        container: file.ending.toLowerCase(),
+        size,
+      }),
+    ],
+    outputs: ["media"],
+  };
+};
+
 /**
  * The offer of an info dict that names one item.  A codec yt-dlp leaves
  * unset is unknown, not absent, as its own format selection reads it, so a
@@ -1887,6 +1929,8 @@ const archivedLink = (info: Obj): string | undefined => {
  * is the site's order the planner reads: a probe never passes `-S`.
  */
 export const offerOf = (info: Obj, link: string, route: Route): Offer => {
+  const file = directFileOf(info, link);
+  if (file !== undefined) return fileOffer(info, link, file);
   const formats: Array<Format> = [];
   const sounds = new Map<string, SoundTrack>();
   let picture = false;
@@ -1935,7 +1979,8 @@ export const offerOf = (info: Obj, link: string, route: Route): Offer => {
       compact<Format>({
         id,
         carries,
-        container: str(f, "ext"),
+        // yt-dlp's word for an ending it doesn't know, which names nothing.
+        container: str(f, "ext") === "unknown_video" ? undefined : str(f, "ext"),
         size: whole(measure(f, "filesize")),
         sizeApprox: whole(approxOf(f, measure(info, "duration"))),
         width: hasPicture ? whole(measure(f, "width")) : undefined,

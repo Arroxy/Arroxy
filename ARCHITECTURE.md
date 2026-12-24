@@ -61,7 +61,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **Each output is delivered when the last step that writes it ends:** moved from the work folder into its folder and recorded in the library, with a copy kept while a later step still reads it, as a hard link where the drive allows.
   Once every file is hashed, the delivery is Library's (`library.ts`, "Deliveries Library carries out on its own"), which no task's Cancel or Remove stops, so Cancel ends the task at once with the file counting as delivered, Remove goes at once, and the task's work folder stays until the files land.
   A restart while the earlier epoch's files still land waits for them.
-  Each delivered file of an item that came from the web carries the mark browsers add to their downloads (`host.ts`, "Marks a delivered file"), and a file from the user's own disk none (`library.ts`, "The link whose files are marked").
+  Each delivered file of an item that came from the web carries the mark browsers add to their downloads (`host.ts`, "Marks files as downloaded from the internet"), and a file from the user's own disk none (`library.ts`, "The link whose files are marked").
   Why: a file the user's apps take away breaks no later step, a seeded torrent costs its size once, and no Cancel, Remove or crash leaves a file in the user's folder that the library never recorded; and the OS warns before running a downloaded program or a document's macros, wherever the user opens it.
 - **A premiere, which its offer marks as a video the site serves whole once it ends, is held until then and fetched as a video, never recorded live.**
   Why: a premiere the laptop woke late for still arrives whole.
@@ -78,6 +78,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   The list's `entries_wrong_kind` notice counts the entries its walks turned away `wrong_kind`, those after an unanswered `missing` prompt too, in every walk of the list, since a Retry's walk decides none of them again.
   Its fix, offered when the entries have a kind, takes those entries again as the kind they have, as served when they have several, kept entries or none, in a new add that skips the entries the walks kept.
   An Automatic kind only steers: an item without it is taken as served, with a notice.
+  A person's own link that leads straight to a file or a document is never asked for the kind a profile or Your defaults set (see Library types, "A link's own file"); a kind the add or the task sets still asks.
   Why: no profile can order steps wrongly or ask for what only one engine understands, and a container picked for a TV is the one delivered.
 
 ## Choices, profiles and settings
@@ -712,7 +713,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 
 ## Library types
 
-- **A library type says what the user is building:** Channels, Music, Podcasts, Shows, Films, Courses, Manga and comics, Books and audiobooks, Pictures, or General as the fallback.
+- **A library type says what the user is building:** Channels, Music, Podcasts, Shows, Films, Courses, Manga and comics, Books and audiobooks, Pictures, Files, or General as the fallback.
   It ships as data, shipped values with its naming, numbering, packaging and grouping, steering kind, extras, names, folders, numbers, the list's own files, the tab filter and an audio file's cover shape (square for Music and Podcasts, as their players show a cover) where no layer above sets them.
   Why: music, shows and manga are built differently, and a podcast subscription whose library type the user set never fills with image posts.
 - **When Automatic, the library type is the site rules' for the link, which `recognize` names, such as Music for YouTube Music, and otherwise the planner's pick from the offer's catalog fields,** such as Podcasts for an episode of a show with no picture, or General for an official music video; either is a shipped value every user layer beats.
@@ -722,6 +723,14 @@ A few rules describe features designed but not built yet, such as subscriptions,
   a link that names only the playlist keeps that from its add on, through a restart;
   any other playlist or video is typed as if there were no podcasts, since neither its link nor yt-dlp says it is one, and a title is no proof.
   Why: re-adding a channel builds the same library, a Retry for a failed thumbnail never turns a video into audio after an update changed the site rules, and Arroxy turns nothing away for a choice nobody made.
+- **A link's own file, such as a disk image, an app or a PDF, is saved as it is, whatever the profile** (`planner.ts`, `layersForFile`).
+  Its library type is Files, whose folder is the "Folder for files" in Settings, and it keeps its own name, never a pattern.
+  A profile's and Your defaults' kind, library type, names and filters on parts don't act on it, nor does the folder of a profile whose kind is another's; the plan lists that kind as one that doesn't act, so a client can say the profile wasn't used.
+  What the add or the task sets stands, and so does Your defaults' folder, under the one for files.
+  What the file is comes from the ending of its name alone, in one function of the `engine` package (`files.ts`), which every downloader's offer goes by; an ending it doesn't know leaves the link what its downloader took it for.
+  An entry of a list is judged as every entry is, its archive a document, as a post's attached one is.
+  Why: a profile is made for media, and every new device starts on a video profile, so each file would stop at a question; and a video subscription never fills with attachments, while one for documents keeps its archives.
+  Ruled out: a kind asked and answered per file; widening `documents` to every file, which would show an installer as a document everywhere.
 - **A list's own files, such as a show's `tvshow.nfo` or an album's cover, are extras of the list's task** when the library type asks for them, made once its walk is complete, its walk standing in for a main output, and delivered into the folder Library keeps for the list's own level (see Lists), which the library type's naming gives the first time, such as `Artist/Album/`,
   and recorded like a result's files.
   Why: a media server finds them where it looks, and an offline folder never stops a subscription's checks.

@@ -1,5 +1,6 @@
 // How a task reads in a row: one status line, taken from the record's
 // state, wait, steps and section as the core sent them.
+import { hostOf } from "@arroxy/client/file";
 import { TaskSection } from "@arroxy/contract/base";
 import type { TFunction } from "i18next";
 import type { Action, Task } from "../store";
@@ -81,8 +82,9 @@ export const inputText = (i: Task["input"]): string =>
 /** The title a row shows: the core's name for the download. */
 export const titleOf = (t: Task) => t.name;
 export const hasTitle = (t: Task) => t.summary?.title !== undefined;
-/** Who made it, as the site names them. */
-export const byOf = (t: Task) => t.summary?.by;
+/** Who made it, as the site names them; a link's own file names no one, so the site it is from. */
+export const byOf = (t: Task) =>
+  t.summary?.by ?? (t.summary?.sort === undefined ? undefined : hostOf(t.summary.link));
 
 // A step's kind, a pass, a step's state, an output or an output's state a
 // newer core adds, which this client's catalog has no words for, reads as

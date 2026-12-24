@@ -29,6 +29,7 @@ import type {
   SitePageRow,
   SiteRecord,
   TaskRecord,
+  TypeDefaultsRecord,
 } from "@arroxy/contract/records";
 import type { WriteReport as ReportDef } from "@arroxy/contract/calls";
 import type { Coded, CodeKind, Problem } from "@arroxy/client/text";
@@ -111,6 +112,7 @@ export type PlanPayload = In<typeof PlanDef>;
 export type Action = Read<typeof ActionDef>;
 export type Setting = Read<(typeof SettingRecords)[number]>;
 export type Defaults = Read<typeof DefaultsRecord>;
+export type TypeDefaults = Read<typeof TypeDefaultsRecord>;
 export type AddPayload = In<typeof AddDef>;
 /** One item of the contract's `edit`: a ref, its patch and the revision it was read at. */
 export type EditItem = In<typeof EditDef>;
@@ -351,6 +353,8 @@ export type Store = {
   readonly sites: ReadonlyArray<Site>;
   readonly settings: ReadonlyArray<Setting>;
   readonly defaults: Defaults;
+  /** Your defaults for files alone: the folder a link's own file goes to. */
+  readonly fileDefaults: TypeDefaults;
   readonly prefs: Prefs;
   /** This window's device, as the core's record shows it; none until it answers. */
   readonly device?: Device;

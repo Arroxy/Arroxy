@@ -8,6 +8,7 @@ import { Effect, Exit as EffectExit, Fiber, Option, Stream } from "effect";
 import { ConnectError, type Refused } from "@arroxy/client/session";
 import { Argument, Command, Flag } from "effect/cli";
 import { formatBytes } from "@arroxy/client/bytes";
+import { type FileTask, profileUnused } from "@arroxy/client/file";
 import { soundTilesOf, unusualSound } from "@arroxy/client/formats";
 import { lengthText, lengthTyped } from "@arroxy/client/length";
 import { linksFoundIn, typedLink } from "@arroxy/client/links";
@@ -212,15 +213,28 @@ const settledNotices = (wait: Wait, w: Wording) =>
     return lines;
   });
 
+// What the file a download's link leads straight to is, and that its profile
+// isn't used for it; none for any other download.
+const fileLines = (task: Obj, w: Wording): ReadonlyArray<string> => {
+  const facts = w.file(task);
+  return [
+    ...(facts === undefined ? [] : [facts]),
+    ...(profileUnused(task as unknown as FileTask)
+      ? [say("follow.asItIs", { profile: w.name.profile(String(task["readsProfile"])) })]
+      : []),
+  ];
+};
+
 // What a settled wait made, as finding the file is the job after it: each
 // download it ended done, the first few by name, one that ended as a
 // duplicate saying it was already had, each with the first files its
-// delivered outputs list, the main output's first; then, when there are
+// delivered outputs list, the main output's first, a link's own file with
+// what it is (`fileLines`); then, when there are
 // more, how many in all and, for the wait of an add or of one task, the
 // command that lists them all.  A list's own task makes no file of its own.
 const DONE_SHOWN = 10;
 const FILES_SHOWN = 3;
-const doneFiles = (wait: Wait, ref: Obj) =>
+const doneFiles = (wait: Wait, ref: Obj, w: Wording) =>
   Effect.gen(function* () {
     const core = yield* Core;
     const lines: Array<string> = [];
@@ -255,6 +269,7 @@ const doneFiles = (wait: Wait, ref: Obj) =>
         );
         lines.push(
           `  ${say("follow.doneTask", { title: String(t["name"] ?? ""), had: String(had) })}`,
+          ...(had ? [] : fileLines(t, w).map((l) => `    ${l}`)),
           ...files.slice(0, FILES_SHOWN).map((f) => `    ${f}`),
           ...(files.length > FILES_SHOWN
             ? [`    ${say("follow.moreFiles", { count: files.length - FILES_SHOWN })}`]
@@ -1230,7 +1245,7 @@ const following = (ref: Obj, timeout: number | undefined) =>
         // Only the text says them: --json prints the wait's answer as it came.
         const settled = wait.settled && asked.length === 0 && !(yield* Json);
         const made = settled
-          ? yield* doneFiles(wait, ref).pipe(Effect.orElseSucceed(() => []))
+          ? yield* doneFiles(wait, ref, w).pipe(Effect.orElseSucceed(() => []))
           : [];
         const why = settled
           ? yield* settledNotices(wait, w).pipe(Effect.orElseSucceed(() => []))
@@ -1632,6 +1647,7 @@ const unreadLines = (names: Read<typeof PlanAnswer>["planned"][number]["names"])
 // the look-up opened says them.
 const lookedUpText = (task: Obj, w: Wording): string => {
   const lines = [recordName(task, w)];
+  lines.push(...fileLines(task, w).map((l) => `  ${l}`));
   for (const p of entriesPrompts(task)) {
     const list = (p["list"] as Obj | undefined) ?? {};
     if (typeof list["kind"] === "string")

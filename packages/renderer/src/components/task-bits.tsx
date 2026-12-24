@@ -5,11 +5,17 @@ import {
   CircleAlert,
   CircleX,
   Clock,
+  Disc3,
   Download,
+  File,
+  FileArchive,
+  FileText,
   Hand,
   Image as ImageIcon,
   ListVideo,
+  type LucideIcon,
   Music,
+  Package,
   Pause,
   Search,
   SearchCheck,
@@ -81,11 +87,21 @@ export function useThumbnail(t: Task): string | undefined {
   return shown;
 }
 
+/** The icon of each sort of file; a sort a newer core sends reads as any file. */
+const sortIcons: Readonly<Record<string, LucideIcon>> = {
+  document: FileText,
+  disk_image: Disc3,
+  app: Package,
+  archive: FileArchive,
+};
+
 // The item's picture, over a tint from its id with the kind's icon while
 // the core has none, and in its bottom end corner a list's count of
 // entries or how long the item runs, picture or not. The end corner, as a
 // row's checkbox covers the start. `length={false}` leaves the length out
 // where the words beside it say it, and a `small` tile has no room for it.
+// A file has no picture to wait for: its tile is quiet, with the icon of its
+// sort.
 export function Thumb({
   t,
   small = false,
@@ -104,6 +120,18 @@ export function Thumb({
   const hue = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
   const list = t.summary?.list !== undefined;
   const total = t.summary?.list?.total;
+  const sort = t.summary?.sort;
+  if (sort !== undefined) {
+    const Sort = sortIcons[sort] ?? File;
+    return (
+      <div
+        className={cn("grid shrink-0 place-items-center rounded-md bg-muted", className)}
+        aria-hidden
+      >
+        <Sort className="size-5 max-h-3/5 text-muted-foreground" />
+      </div>
+    );
+  }
   const kind = t.resolved.kind?.value;
   const Icon =
     small && total

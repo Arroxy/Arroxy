@@ -312,6 +312,11 @@ const own: {
     ],
     folder: "pictures",
   },
+  files: {
+    kind: "as_served",
+    levels: [{ level: "item", names: "{title}" }],
+    folder: "downloads",
+  },
 };
 
 export const libraryTypes = Object.keys(own) as ReadonlyArray<LibraryType>;
@@ -340,6 +345,7 @@ const grouping: { readonly [T in LibraryType]?: ReadonlyArray<GroupLevel> } = {
   manga: [{ level: "series", from: ["show", "title"] }],
   books: [{ level: "series", from: ["show", "title"] }],
   pictures: [{ level: "uploader", from: ["uploader"] }],
+  files: [{ level: "site", from: "site" }],
 };
 export const groupLevelsOf = (type: LibraryType): ReadonlyArray<GroupLevel> => grouping[type] ?? [];
 /**
@@ -492,6 +498,11 @@ const samples: { readonly [T in LibraryType]: Offer } = {
     { title: "A picture", uploader: "A creator" },
     [{ id: "image:1", kind: "image" }],
     [{ id: "image:1", carries: ["image:1"], container: "jpg" }],
+  ),
+  files: sample(
+    { title: "A file" },
+    [{ id: "file:1", kind: "file" }],
+    [{ id: "file:1", carries: ["file:1"], container: "zip" }],
   ),
 };
 // The item a sample offer stands for: every item has a site and an id, so a

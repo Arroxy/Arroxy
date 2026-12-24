@@ -96,7 +96,7 @@
     "sites_refused": "{count, plural, other {# 个{entryWord, select, videos {视频} tracks {曲目} posts {帖子} items {项目} other {项目}}位于 Arroxy 不支持下载的网站}}",
     "entries_unrecognized": "{count, plural, other {# 个{entryWord, select, videos {视频} tracks {曲目} posts {帖子} items {项目} other {项目}}指向 Arroxy 无法下载的页面}}",
     "nothing_kept": "{count, plural, other {没有可下载的内容：{filters} 排除了 # 个{entryWord, select, videos {视频} tracks {曲目} posts {帖子} items {项目} other {项目}}}}",
-    "entries_wrong_kind": "{count, plural, other {# 个{entryWord, select, videos {视频} tracks {曲目} posts {帖子} items {项目} other {项目}}没有{kind, select, as_served {媒体} video {视频} audio {音频} picture {画面} images {图片} documents {文档} subtitles {字幕} transcript {音频} other {{kind}}}部分，因此未下载}}",
+    "entries_wrong_kind": "{count, plural, other {# 个{entryWord, select, videos {视频} tracks {曲目} posts {帖子} items {项目} other {项目}}没有{kind, select, as_served {媒体} video {视频} audio {音频} picture {画面} images {图片} documents {文档} files {文件} subtitles {字幕} transcript {音频} other {{kind}}}部分，因此未下载}}",
     "better_signed_in": "{what, select, quality {{site} 为已登录的用户提供此项目的更高质量版本} original {{site} 为已登录的用户提供此项目的原始文件} files {{site} 为已登录的用户提供此帖子的更多文件} formats {{site} 为已登录的用户提供此项目的更多格式} other {{site} 为已登录的用户提供此项目的更多内容}}",
     "site_proof_missing": "已在没有 {site} 站点验证令牌的情况下继续下载；部分格式或字幕可能缺失",
     "formats_streamed_only": "{site} 以下载器暂时无法读取的形式发送了部分格式，因此其中一些格式可能缺失；请稍后重试",
@@ -104,8 +104,8 @@
     "took_item": "该链接也指向一个列表；只下载了该项目",
     "not_honored": "没有下载器能为此项目应用“{choice}”",
     "container_forced": "已采用 {container} 格式生成，以便嵌入{kind, select, text {文本字幕} styled {带样式的字幕} bitmap {图像字幕} other {{kind} 字幕}}",
-    "taken_as_served": "该项目没有{kind, select, as_served {媒体} video {视频} audio {音频} picture {画面} images {图片} documents {文档} subtitles {字幕} transcript {音频} other {{kind}}}部分，因此 Arroxy 下载了它现有的内容",
-    "wrong_kind": "该列表自身的项目没有{kind, select, as_served {媒体} video {视频} audio {音频} picture {画面} images {图片} documents {文档} subtitles {字幕} transcript {音频} other {{kind}}}部分",
+    "taken_as_served": "该项目没有{kind, select, as_served {媒体} video {视频} audio {音频} picture {画面} images {图片} documents {文档} files {文件} subtitles {字幕} transcript {音频} other {{kind}}}部分，因此 Arroxy 下载了它现有的内容",
+    "wrong_kind": "该列表自身的项目没有{kind, select, as_served {媒体} video {视频} audio {音频} picture {画面} images {图片} documents {文档} files {文件} subtitles {字幕} transcript {音频} other {{kind}}}部分",
     "extra_not_made": "{output, select, media {未能生成下载文件} subtitles {未能生成字幕} thumbnail {未能生成缩略图} description {未能生成简介} metadata {未能生成信息文件} transcript {未能生成转写文稿} list_files {未能生成列表本身的文件} playlist {未能生成播放列表文件} other {{output}}}",
     "name_taken": "已保存为 {name}：原名称已被占用",
     "output_missing": "{output, select, media {未找到下载的文件，已重新生成} subtitles {未找到字幕，已重新生成} thumbnail {未找到缩略图，已重新生成} description {未找到简介，已重新生成} metadata {未找到信息文件，已重新生成} transcript {未找到转写文稿，已重新生成} list_files {未找到列表本身的文件，已重新生成} playlist {未找到播放列表文件，已重新生成} other {{output}}}",
@@ -118,6 +118,7 @@
     "older_versions": "已读取旧版本的预设或默认设置",
     "path_too_long": "{count, plural, other {# 个任务保留了原名称，原名称长度未超限}}",
     "name_shortened": "名称已缩短以符合长度限制：{name}",
+    "mark_not_kept": "此驱动器无法保留文件来自互联网的标记，因此 {system, select, windows {Windows} macos {macOS} other {{system}}} 不会在文件打开前进行检查",
     "segments_missing": "未经剪辑：没有 SponsorBlock 片段",
     "subtitles_missing": "没有以下语言的字幕：{languages}",
     "subtitles_not_embedded": "字幕未能嵌入",
@@ -229,7 +230,7 @@
     "after_trial": "{count, plural, =1 {一个下载正在测试 {site}；若其成功，另一个随后进行} other {一个下载正在测试 {site}；若其成功，其余 # 个随后进行}}"
   },
   "failure": {
-    "wrong_kind": "该项目没有{kind, select, as_served {媒体} video {视频} audio {音频} picture {画面} images {图片} documents {文档} subtitles {字幕} transcript {音频} other {{kind}}}部分",
+    "wrong_kind": "该项目没有{kind, select, as_served {媒体} video {视频} audio {音频} picture {画面} images {图片} documents {文档} files {文件} subtitles {字幕} transcript {音频} other {{kind}}}部分",
     "filtered_out": "筛选条件排除了它的所有部分",
     "gone": "已从 {site} 移除",
     "unsupported_link": "没有下载器在此链接中找到任何内容",
@@ -286,14 +287,14 @@
   "turned_away": {
     "filter": "已被“{filter}”筛除",
     "before_start": "日期早于订阅的开始日期",
-    "wrong_kind": "没有{kind, select, as_served {媒体} video {视频} audio {音频} picture {画面} images {图片} documents {文档} subtitles {字幕} transcript {音频} other {{kind}}}部分",
+    "wrong_kind": "没有{kind, select, as_served {媒体} video {视频} audio {音频} picture {画面} images {图片} documents {文档} files {文件} subtitles {字幕} transcript {音频} other {{kind}}}部分",
     "not_picked": "未选择",
     "pasted_as": "粘贴内容中的另一个链接会下载它"
   },
   "draft_turned_away": {
     "filter": "已被“{filter}”筛除",
     "before_start": "日期早于订阅的开始日期",
-    "wrong_kind": "没有{kind, select, as_served {媒体} video {视频} audio {音频} picture {画面} images {图片} documents {文档} subtitles {字幕} transcript {音频} other {{kind}}}部分",
+    "wrong_kind": "没有{kind, select, as_served {媒体} video {视频} audio {音频} picture {画面} images {图片} documents {文档} files {文件} subtitles {字幕} transcript {音频} other {{kind}}}部分",
     "not_picked": "未选择",
     "pasted_as": "粘贴内容中的另一个链接会下载它"
   },
@@ -347,7 +348,7 @@
     "take_list": "下载整个列表",
     "take_rest": "下载其余项目",
     "walk_again": "重新读取列表",
-    "take_kind": "{kind, select, as_served {下载全部内容} video {下载视频} audio {仅下载音频} picture {下载不含音频的视频} images {下载图片} documents {下载文档} subtitles {仅下载字幕} transcript {生成转写文稿} other {{kind}}}",
+    "take_kind": "{kind, select, as_served {下载全部内容} video {下载视频} audio {仅下载音频} picture {下载不含音频的视频} images {下载图片} documents {下载文档} files {下载文件} subtitles {仅下载字幕} transcript {生成转写文稿} other {{kind}}}",
     "unset_filters": "不使用这些筛选条件下载",
     "download_whole": "下载整个项目",
     "take_languages": "下载{languages}字幕",
@@ -617,7 +618,7 @@
   "reason": {
     "layer": "来自 {layer}",
     "library_type": "此媒体库类型的默认值",
-    "kind_missing": "此链接没有{kind, select, as_served {媒体} video {视频} audio {音频} picture {画面} images {图片} documents {文件} subtitles {字幕} transcript {音频} other {{kind}}}",
+    "kind_missing": "此链接没有{kind, select, as_served {媒体} video {视频} audio {音频} picture {画面} images {图片} documents {文件} files {文件} subtitles {字幕} transcript {音频} other {{kind}}}",
     "planner_pick": "Arroxy 为此项目所选",
     "beside_source": "与原文件位于同一文件夹",
     "subtitle_languages": "因为已选择字幕",
@@ -627,7 +628,7 @@
     "not_built": "尚未实现"
   },
   "inactive": {
-    "not_for_kind": "不用于{kind, select, as_served {全部内容} video {视频} audio {仅音频} picture {仅画面} images {图片} documents {文档} subtitles {仅字幕} transcript {生成转写文稿} other {{kind}}}",
+    "not_for_kind": "不用于{kind, select, as_served {全部内容} video {视频} audio {仅音频} picture {仅画面} images {图片} documents {文档} files {文件} subtitles {仅字幕} transcript {生成转写文稿} other {{kind}}}",
     "needs_choice": "仅在开启“{choice}”时使用",
     "replaced": "已被“{choice}”取代",
     "subtitles_off": "仅在开启字幕时使用",
@@ -674,6 +675,10 @@
     "documents": {
       "name": "文档",
       "makes": "书籍或帖子的文件"
+    },
+    "files": {
+      "name": "文件",
+      "makes": "镜像文件、应用、压缩包或任何其他文件，按原样保存"
     },
     "subtitles": {
       "name": "仅字幕",
@@ -969,6 +974,13 @@
     }
   },
   "value": {
+    "FileSort": {
+      "document": "文档",
+      "disk_image": "镜像文件",
+      "app": "应用",
+      "archive": "压缩包",
+      "other": "文件"
+    },
     "BuiltInCode": {
       "best": "最佳质量",
       "2160p": "4K 视频",
@@ -1501,7 +1513,8 @@
       "courses": "课程",
       "manga": "漫画",
       "books": "图书与有声书",
-      "pictures": "图片"
+      "pictures": "图片",
+      "files": "文件"
     },
     "entries": {
       "all": "全部"
@@ -2065,7 +2078,8 @@
       "missingEntriesHas": "{count, plural, =1 {它包含{has}。} other {它们包含{has}。}}",
       "missingEntriesTitle": "{count, plural, other {其中 # 个}}没有{kind}",
       "missingEntriesSkip": "不处理则跳过这些条目；使用 --instead 时，以该选项指定的预设下载。",
-      "missingKind": "{kind, select, audio {音频} images {图片} documents {文件} subtitles {字幕} picture {画面} video {视频} transcript {转写文稿} as_served {全部内容} other {{kind}}}",
+      "missingKind": "{kind, select, audio {音频} images {图片} documents {文件} files {文件} subtitles {字幕} picture {画面} video {视频} transcript {转写文稿} as_served {全部内容} other {{kind}}}",
+      "asItIs": "按原样保存：当前预设 {profile} 不用于文件",
       "nothingToLookUp": "Arroxy 无法查询这些链接：没有下载器支持它们。",
       "listKind": "{kind, select, playlist {播放列表} album {专辑} mix {合辑} uploads {频道} liked {赞过的视频} watch_later {稍后观看} channel {频道} tab {频道} search {搜索结果} show {节目} feed {动态} gallery {图集} post {帖子} other {列表}}",
       "overTab": "（来自该频道的{tab, select, videos {“视频”标签页} shorts {“Shorts”标签页} streams {往期直播} podcasts {“播客”标签页} releases {“发行作品”标签页} playlists {“播放列表”标签页} other {}}）",

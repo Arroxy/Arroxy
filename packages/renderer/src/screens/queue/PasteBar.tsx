@@ -86,6 +86,8 @@ import {
 import type { Size } from "@/view/size";
 import { useAct, useActionText } from "@/view/action";
 import { useValueText } from "@/screens/choices/words";
+import { profileUnused } from "@arroxy/client/file";
+import { folderName } from "@/view/value";
 import { activeProfileOf, downloadHint, profileNameOf } from "@/view/profile";
 import { type PasteSite, profileLine, shownProfileOf } from "@/view/siteProfile";
 import { SaidLines } from "@/view/said";
@@ -1101,6 +1103,17 @@ function Panel({
             ? hadSays
             : null
           : null;
+  }
+  // A link straight to a file: where it lands, and that a profile made for
+  // something else isn't used, which no tile or card says.
+  if (does === null && found && t?.summary?.sort !== undefined) {
+    const at = t.resolved.folder?.value;
+    const folder = typeof at === "string" ? folderName(x.t, at) : "";
+    const profile = profileNameOf(x.t, s.profiles, t.readsProfile);
+    if (folder !== "")
+      does = profileUnused(t)
+        ? x.t("add.does.fileNoProfile", { folder, profile })
+        : x.t("add.does.file", { folder });
   }
   if (missing) does = x.t("add.does.missing");
   if (kind === "none" || failed) does = null;

@@ -70,6 +70,7 @@ import type {
   Store,
   Task,
   Toast,
+  TypeDefaults,
   WriteReport,
 } from "../store";
 import { toast as sonner } from "sonner";
@@ -123,6 +124,11 @@ const noQueue = {
   needsYou: 0,
 } as unknown as Queue;
 const noDefaults = { ref: { _tag: "defaults" }, spec: {}, actions: [] } as unknown as Defaults;
+const noFileDefaults = {
+  ref: { _tag: "defaults", libraryType: "files" },
+  spec: {},
+  actions: [],
+} as unknown as TypeDefaults;
 
 // Explore's search engine: a convenience of this window, kept across starts;
 // null while the user hasn't picked one.
@@ -446,7 +452,14 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
     allSignIns: records<SignIn>(s, "allSignIns"),
     sites: records<Site>(s, "sites"),
     settings: records<Setting>(s, "settings"),
-    defaults: records<Defaults>(s, "defaults")[0] ?? noDefaults,
+    defaults:
+      records<Defaults | TypeDefaults>(s, "defaults").find(
+        (d): d is Defaults => !("libraryType" in d.ref),
+      ) ?? noDefaults,
+    fileDefaults:
+      records<Defaults | TypeDefaults>(s, "defaults").find(
+        (d): d is TypeDefaults => "libraryType" in d.ref && d.ref.libraryType === "files",
+      ) ?? noFileDefaults,
     prefs: prefsOf(device, engine),
     ...(device === undefined ? {} : { device }),
     ...(votes === undefined ? {} : { votes }),

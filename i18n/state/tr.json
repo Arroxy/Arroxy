@@ -547,8 +547,8 @@
       "back": "It was created in {container} format to embed {kind, select, text {the text subtitles} styled {the formatted subtitles} bitmap {the image-based subtitles} other {the {kind} subtitles}}."
     },
     "notice.taken_as_served": {
-      "hash": "e03bea80c31f5796",
-      "meaning": "2893136696bf9b4e",
+      "hash": "ba9c68de2bba1343",
+      "meaning": "c166b62a0e96d741",
       "terms": {
         "item": "Öğe",
         "video": "Video",
@@ -560,11 +560,11 @@
         "image": "görsel"
       },
       "review": "ok",
-      "back": "The item has no {media/video/sound/picture/image/document/subtitle/sound} part, so Arroxy took whatever there is"
+      "back": "The item has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part, so Arroxy took whatever there was"
     },
     "notice.wrong_kind": {
-      "hash": "cfe141c2ed409047",
-      "meaning": "6128ee7d05041fb8",
+      "hash": "5ac83d0165b9874c",
+      "meaning": "4f0117c26ce2c992",
       "terms": {
         "list": "Liste",
         "item": "Öğe",
@@ -577,7 +577,7 @@
         "image": "görsel"
       },
       "review": "ok",
-      "back": "The list's own item has no {media/video/sound/picture/image/document/subtitle/sound} part"
+      "back": "The list's own item has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part"
     },
     "notice.extra_not_made": {
       "hash": "f9eef80bdab26eae",
@@ -1317,8 +1317,8 @@
       "meaning": "ac886f26a0c4c640"
     },
     "failure.wrong_kind": {
-      "hash": "f0f797a1c176d553",
-      "meaning": "22ff366959f01716",
+      "hash": "d3248f6fee61ae0a",
+      "meaning": "3576164878327e95",
       "terms": {
         "item": "Öğe",
         "video": "Video",
@@ -1330,7 +1330,7 @@
         "image": "görsel"
       },
       "review": "ok",
-      "back": "The item has no {media/video/sound/picture/image/document/subtitle/sound} part"
+      "back": "The item has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part"
     },
     "failure.filtered_out": {
       "hash": "448f23f26bb345a1",
@@ -1595,8 +1595,8 @@
       "meaning": "c008a00424ed7696"
     },
     "turned_away.wrong_kind": {
-      "hash": "5ef78e5614c58ca5",
-      "meaning": "820cd98689664be5",
+      "hash": "0c46a23d313f9ad2",
+      "meaning": "af7b5c655d54d5f5",
       "terms": {
         "video": "Video",
         "sound": "Ses",
@@ -1607,7 +1607,7 @@
         "image": "görsel"
       },
       "review": "ok",
-      "back": "Has no {Media/Video/Sound/Picture/Image/Document/Subtitle/Sound} part"
+      "back": "No {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part"
     },
     "turned_away.not_picked": {
       "hash": "0b5c9a109adca9b3",
@@ -1638,8 +1638,8 @@
       "meaning": "c008a00424ed7696"
     },
     "draft_turned_away.wrong_kind": {
-      "hash": "4a432081bbbaa461",
-      "meaning": "820cd98689664be5",
+      "hash": "2075f178adec1598",
+      "meaning": "af7b5c655d54d5f5",
       "terms": {
         "video": "Video",
         "sound": "Ses",
@@ -1650,7 +1650,7 @@
         "image": "görsel"
       },
       "review": "ok",
-      "back": "Has no {Media/Video/Sound/Picture/Image/Document/Subtitle/Sound} part"
+      "back": "No {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part"
     },
     "draft_turned_away.not_picked": {
       "hash": "ff5de1e1a5a30c53",
@@ -1958,8 +1958,8 @@
       "meaning": "53737166a675193f"
     },
     "action.take_kind": {
-      "hash": "7fc33a77779743fa",
-      "meaning": "946bffb820c2b70b",
+      "hash": "d357eedced70d93d",
+      "meaning": "ba488b55f30cd652",
       "terms": {
         "download": "İndirme",
         "video": "Video",
@@ -1971,8 +1971,7 @@
         "image": "görsel"
       },
       "review": "ok",
-      "back": "{Download everything / Download the video / Download only the sound / Download the video silent / Download the images / Download the documents / Download only the subtitles / Create a transcript}",
-      "polished": true
+      "back": "{kind, select, as_served {Download everything} video {Download the video} audio {Download only the sound} picture {Download the video silent} images {Download the images} documents {Download the documents} files {Download the file} subtitles {Download only the subtitles} transcript {Create a transcr"
     },
     "action.unset_filters": {
       "hash": "9f5bc2166735d835",
@@ -3352,8 +3351,8 @@
       "meaning": "0d39b01fda004ccb"
     },
     "reason.kind_missing": {
-      "hash": "2163e477b2689d61",
-      "meaning": "68de56b276239ed3",
+      "hash": "7fdeb962b3ff986c",
+      "meaning": "7f3366ec01a84fe6",
       "terms": {
         "video": "Video",
         "sound": "Ses",
@@ -3363,7 +3362,7 @@
         "image": "görsel"
       },
       "review": "ok",
-      "back": "This link has no {media/video/sound/picture/image/file/subtitle/sound}"
+      "back": "There is no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {file} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} at this link"
     },
     "reason.planner_pick": {
       "hash": "02c2b21168c1a544",
@@ -3405,8 +3404,8 @@
       "back": "not implemented yet"
     },
     "inactive.not_for_kind": {
-      "hash": "001a0e94bc0caa80",
-      "meaning": "5a1bda972ed3958e",
+      "hash": "3c4c383bd1abd92f",
+      "meaning": "629dc5f9230ae0df",
       "terms": {
         "video": "Video",
         "picture": "Görüntü",
@@ -3417,7 +3416,7 @@
         "image": "görsel"
       },
       "review": "ok",
-      "back": "Not used for {\"Everything\"/Video/Sound only/Picture only/Images/Documents/Subtitles only/Transcript}"
+      "back": "Not used for {kind, select, as_served {“Everything”} video {video} audio {sound only} picture {picture only} images {images} documents {documents} files {a file} subtitles {subtitles only} transcript {a transcript} other {{kind}}}"
     },
     "inactive.needs_choice": {
       "hash": "3c9e255932b976e1",
@@ -8730,8 +8729,8 @@
       "polished": true
     },
     "cli.follow.missingKind": {
-      "hash": "9440446abb8a6012",
-      "meaning": "e991e187cb4613c6",
+      "hash": "5801354ffe45a563",
+      "meaning": "fb21f3e3713f3ef3",
       "terms": {
         "video": "Video",
         "sound": "Ses",
@@ -8741,7 +8740,7 @@
         "image": "görsel"
       },
       "review": "ok",
-      "back": "{sound / images / files / subtitles / a picture / video / a transcript / everything}"
+      "back": "{kind, select, as_served {everything} video {video} audio {sound} picture {a picture} images {images} documents {files} files {a file} subtitles {subtitles} transcript {a transcript} other {{kind}}}"
     },
     "cli.follow.overTab": {
       "hash": "7e70469ee56b35d2",
@@ -9776,8 +9775,8 @@
       "back": "The main file was deleted"
     },
     "notice.entries_wrong_kind": {
-      "hash": "f37fb1aeca356d38",
-      "meaning": "046c346aa15d8367",
+      "hash": "132ec1ad977b72ef",
+      "meaning": "061fc8bf8d77cc60",
       "terms": {
         "item": "Öğe",
         "video": "Video",
@@ -9791,7 +9790,7 @@
         "image": "görsel"
       },
       "review": "ok",
-      "back": "{count} video/track/post/item was not downloaded because it contains no media/video/sound/picture/image/document/subtitle/sound part (same wording for every number, with the noun in the singular after the number)."
+      "back": "{count, plural, one {# {entryWord, select, videos {video} tracks {song} posts {post} items {item} other {item}} was not downloaded because it contains no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitl"
     },
     "cli.follow.taskNotice": {
       "hash": "46e18ecbe7207e0a",
@@ -12992,6 +12991,85 @@
       "review": "ok",
       "back": "First {count}"
     },
+    "notice.mark_not_kept": {
+      "hash": "1e01ecabd3981bd3",
+      "meaning": "9e7406c2a2902c9e",
+      "terms": {
+        "drive": "Sürücü"
+      },
+      "review": "ok",
+      "back": "This drive can't store the mark showing that the file came from the internet; so {system, select, windows {Windows} macos {macOS} other {{system}}} will not check the file before it is opened"
+    },
+    "kind.files.name": {
+      "hash": "b088a76de1d08153",
+      "meaning": "46f34be08d302937",
+      "review": "ok",
+      "back": "File"
+    },
+    "kind.files.makes": {
+      "hash": "1080696b3e2dfcc1",
+      "meaning": "5f999d3746a69baa",
+      "terms": {
+        "app": "Uygulama",
+        "image": "görsel"
+      },
+      "review": "ok",
+      "back": "A disk image, app, archive or any other file, as it is"
+    },
+    "value.FileSort.document": {
+      "hash": "af302e664b1ea7c7",
+      "meaning": "7c15a3f7dbc5a338",
+      "terms": {
+        "document": "Belge"
+      },
+      "review": "ok",
+      "back": "Document"
+    },
+    "value.FileSort.disk_image": {
+      "hash": "0b1012ea859306d1",
+      "meaning": "9849e1a6155884f3",
+      "terms": {
+        "image": "görsel"
+      },
+      "review": "ok",
+      "back": "Disk image"
+    },
+    "value.FileSort.app": {
+      "hash": "db4a5f575a3562aa",
+      "meaning": "640c820d4280ad81",
+      "terms": {
+        "app": "Uygulama"
+      },
+      "review": "ok",
+      "back": "App"
+    },
+    "value.FileSort.archive": {
+      "hash": "90773741903bc629",
+      "meaning": "e0151f48e1992c85",
+      "review": "ok",
+      "back": "Archive"
+    },
+    "value.FileSort.other": {
+      "hash": "539a2bba53d48e99",
+      "meaning": "46f34be08d302937",
+      "review": "ok",
+      "back": "File"
+    },
+    "choice.libraryType.files": {
+      "hash": "530419011db23edb",
+      "meaning": "4b7adbbf83c89f58",
+      "review": "ok",
+      "back": "Files"
+    },
+    "cli.follow.asItIs": {
+      "hash": "80d9cf9e9a432820",
+      "meaning": "1d72513d5f435675",
+      "terms": {
+        "profile": "Profil"
+      },
+      "review": "ok",
+      "back": "saved as it is: your profile {profile} is not used for files"
+    },
     "failure.folder_not_shared": {
       "hash": "b71613752411cf46",
       "meaning": "232944766bc4b2c9",
@@ -13201,59 +13279,8 @@
         "download": "İndirme"
       },
       "review": "ok",
-      "back": "These rows can only be listed: to change their downloads, use one of the actions on the row",
-      "notes": "Use «bu satırlara ait indirmeleri» to make the referent of «indirmelerini» clear.",
+      "back": "These rows can only be listed. To change their downloads, use one of the actions in the row.",
       "polished": true
-    },
-    "action.delete_for_good": {
-      "hash": "562586cff38a47c5",
-      "meaning": "d832e4580b327ac9",
-      "review": "ok",
-      "back": "Delete permanently"
-    },
-    "skip.not_deleted": {
-      "hash": "e3b82a6eecf94145",
-      "meaning": "f57b7ccabed8963f",
-      "review": "ok",
-      "back": "{path} could not be deleted"
-    },
-    "skip.goes_for_good": {
-      "hash": "31ed32052d866453",
-      "meaning": "9a77122a4327ea41",
-      "terms": {
-        "drive": "Sürücü"
-      },
-      "review": "ok",
-      "back": "{path} will be permanently deleted: {why, select, no_trash {the drive it is on has no trash} too_large {it's too big for the trash on its drive} other {{why}}}"
-    },
-    "cli.tree.forGoodAsk": {
-      "hash": "55a92dbdb2275c13",
-      "meaning": "cd9ea58393e0bcaa",
-      "review": "ok",
-      "back": "{count, plural, one {Should this file be permanently deleted?} other {Should these # files be permanently deleted?}} Deletion cannot be undone."
-    },
-    "failure.preview_only": {
-      "hash": "f4ed71ccf321c32b",
-      "meaning": "2749ea84f9c849cc",
-      "review": "ok",
-      "back": "{site} supplied just the preview of this"
-    },
-    "failure_help.preview_only": {
-      "hash": "4c2005fc68a3f2cd",
-      "meaning": "a111a23d0a6daf00",
-      "terms": {
-        "retry": "Yeniden dene",
-        "account": "Hesap"
-      },
-      "review": "ok",
-      "back": "{signedIn, select, true {The account you logged in with can only get the preview. Log in with a different account, and then press the “Retry” button.} other {The full version is for paid members. If you have a membership, log in with that account, and then press the “Retry” button.}}",
-      "notes": "Use «Oturum açtığınız hesapla yalnızca önizlemeye erişebilirsiniz» for more natural phrasing."
-    },
-    "tried.preview": {
-      "hash": "ed02bfdaa8052841",
-      "meaning": "a417c9c0a3ce380f",
-      "review": "ok",
-      "back": "{identity, select, signed_in {While logged in, {engine} could only get a preview from the site {site}.} other {While logged out, {engine} could only get a preview from the site {site}.}}"
     },
     "action.delete_for_good": {
       "hash": "562586cff38a47c5",
@@ -13278,21 +13305,34 @@
       "notes": "Say «sürücüsündeki çöp kutusuna sığmayacak kadar büyük» to make the size explanation read more naturally.",
       "refused": "read as a different meaning: It says the file WILL be deleted for good, as if that were decided. The person is asked first: say what WOULD happen if they went ahead, conditionally, in the way natural to the language (the text was: {path} kalıcı olarak silinecek: {why, select, no_trash {sürücüsünde çöp kutusu yok} too_large {sürücüsünün çöp kutusu için çok büyük} other {{why}}})"
     },
-    "problem.rows_only_read": {
-      "hash": "556733f03fda74c1",
-      "meaning": "5156ff1976c51141",
-      "terms": {
-        "download": "İndirme"
-      },
-      "review": "ok",
-      "back": "These rows can only be listed. To change their downloads, use one of the actions in the row.",
-      "polished": true
-    },
     "cli.tree.forGoodAsk": {
       "hash": "55a92dbdb2275c13",
       "meaning": "cd9ea58393e0bcaa",
       "review": "ok",
       "back": "{count, plural, one {Permanently delete this file?} other {Permanently delete these # files?}} {count, plural, one {The file can't be recovered.} other {The files can't be recovered.}}"
+    },
+    "failure.preview_only": {
+      "hash": "f4ed71ccf321c32b",
+      "meaning": "2749ea84f9c849cc",
+      "review": "ok",
+      "back": "{site} supplied just the preview of this"
+    },
+    "failure_help.preview_only": {
+      "hash": "4c2005fc68a3f2cd",
+      "meaning": "a111a23d0a6daf00",
+      "terms": {
+        "retry": "Yeniden dene",
+        "account": "Hesap"
+      },
+      "review": "ok",
+      "back": "{signedIn, select, true {The account you logged in with can only get the preview. Log in with a different account, and then press the “Retry” button.} other {The full version is for paid members. If you have a membership, log in with that account, and then press the “Retry” button.}}",
+      "notes": "Use «Oturum açtığınız hesapla yalnızca önizlemeye erişebilirsiniz» for more natural phrasing."
+    },
+    "tried.preview": {
+      "hash": "ed02bfdaa8052841",
+      "meaning": "a417c9c0a3ce380f",
+      "review": "ok",
+      "back": "{identity, select, signed_in {While logged in, {engine} could only get a preview from the site {site}.} other {While logged out, {engine} could only get a preview from the site {site}.}}"
     }
   },
   "renderer": {
@@ -27128,6 +27168,54 @@
       },
       "review": "ok",
       "back": "Arroxy could not determine which values the options you haven't set will take; so what is shown may not be current."
+    },
+    "add.does.file": {
+      "hash": "97dc511f87130529",
+      "meaning": "298ceedb2d1fb61f",
+      "review": "ok",
+      "back": "The file is saved as it is to the folder {folder}."
+    },
+    "add.does.fileNoProfile": {
+      "hash": "19652433c61e650c",
+      "meaning": "9ab5ed10523cae3f",
+      "terms": {
+        "profile": "Profil"
+      },
+      "review": "ok",
+      "back": "The file is saved as it is to the folder {folder}. The profile “{profile}” is not used for this file."
+    },
+    "question.missing.kinds.files": {
+      "hash": "f32b467026116b7b",
+      "meaning": "1d28c7e95c038e3a",
+      "review": "ok",
+      "back": "a file"
+    },
+    "settings.fileFolder": {
+      "hash": "3f0f17c7fd9e7487",
+      "meaning": "e4d749102c564cd2",
+      "terms": {
+        "folder": "Klasör"
+      },
+      "review": "ok",
+      "back": "Folder for files"
+    },
+    "settings.fileFolderHint": {
+      "hash": "763ab87b48731587",
+      "meaning": "62ca2d7c0cd9daed",
+      "terms": {
+        "profile": "Profil",
+        "video": "Video",
+        "app": "Uygulama",
+        "image": "görsel"
+      },
+      "review": "ok",
+      "back": "Disk images, apps, archives and other files are saved here. A profile prepared for video or music doesn't change this folder."
+    },
+    "formats.file": {
+      "hash": "64be9e5a81097ef1",
+      "meaning": "46f34be08d302937",
+      "review": "ok",
+      "back": "File"
     },
     "agents.fixedLineHint": {
       "hash": "514baa2eeb3d299f",

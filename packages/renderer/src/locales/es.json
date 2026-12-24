@@ -646,6 +646,8 @@
     },
     "does": {
       "had": "Ya lo tienes: «Descargar de nuevo» hace otra copia",
+      "file": "El archivo se guarda tal cual en {folder}.",
+      "fileNoProfile": "El archivo se guarda tal cual en {folder}. El perfil “{profile}” no se usa para este archivo.",
       "inDownloads": "Ya está en Descargas: «Descargar de nuevo» agrega otra copia",
       "list": "Descargar: {does}",
       "listFirstOf": "los primeros {kept, number} de {total, number} («Todos ({total, number})» en el menú ▾)",
@@ -1156,6 +1158,7 @@
         "audio": "audio",
         "images": "imágenes",
         "documents": "archivos",
+        "files": "un archivo",
         "subtitles": "subtítulos",
         "picture": "una imagen",
         "video": "video",
@@ -1493,6 +1496,8 @@
     "profile": "Perfil",
     "profileHint": "Lo que usan las nuevas descargas en este equipo.",
     "defaults": "Tus valores predeterminados",
+    "fileFolder": "Carpeta para archivos",
+    "fileFolderHint": "Aquí se guardan las imágenes de disco, las aplicaciones, los archivos comprimidos y otros archivos. Un perfil para video o música no cambia esta carpeta.",
     "defaultsHint": "Lo que usa cada perfil para las opciones que no define.",
     "profileFolder": "{profile} guarda en su propia carpeta: {folder}",
     "speed": "Velocidad",
@@ -2030,7 +2035,8 @@
     "heightUnknown": "Altura desconocida",
     "convertedFrom": "se convierte a partir de {codec}",
     "image": "Imagen",
-    "document": "Documento"
+    "document": "Documento",
+    "file": "Archivo"
   },
   "picker": {
     "original": "Original",

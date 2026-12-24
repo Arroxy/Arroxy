@@ -537,8 +537,8 @@
       "back": "The file was created in {container} format so it could embed text, formatted, image-based, or {kind} subtitles."
     },
     "notice.taken_as_served": {
-      "hash": "e03bea80c31f5796",
-      "meaning": "2893136696bf9b4e",
+      "hash": "ba9c68de2bba1343",
+      "meaning": "c166b62a0e96d741",
       "terms": {
         "item": "アイテム",
         "video": "動画",
@@ -550,11 +550,11 @@
         "image": "画像"
       },
       "review": "ok",
-      "back": "This item has no {media/video/sound/picture/image/document/subtitle/sound} part, so Arroxy took what there is as it is"
+      "back": "This item has no media/video/audio/picture/image/document/file/subtitles/audio part, so Arroxy got what there is, as it is"
     },
     "notice.wrong_kind": {
-      "hash": "cfe141c2ed409047",
-      "meaning": "6128ee7d05041fb8",
+      "hash": "5ac83d0165b9874c",
+      "meaning": "4f0117c26ce2c992",
       "terms": {
         "list": "リスト",
         "item": "アイテム",
@@ -567,7 +567,7 @@
         "image": "画像"
       },
       "review": "ok",
-      "back": "The list's own item has no {media/video/sound/picture/image/document/subtitle/sound} part"
+      "back": "The item of the list itself has no media/video/audio/picture/image/document/file/subtitles/audio part"
     },
     "notice.extra_not_made": {
       "hash": "f9eef80bdab26eae",
@@ -1300,8 +1300,8 @@
       "objection": "The first branch does not specify that the exhausted key belongs to the user. (read back as: The {site} key's allowance has been used up and will replenish at {at}, or {engine}'s allowance at {site} has been used up and will replenish at {at}.)"
     },
     "failure.wrong_kind": {
-      "hash": "f0f797a1c176d553",
-      "meaning": "22ff366959f01716",
+      "hash": "d3248f6fee61ae0a",
+      "meaning": "3576164878327e95",
       "terms": {
         "item": "アイテム",
         "video": "動画",
@@ -1313,7 +1313,7 @@
         "image": "画像"
       },
       "review": "ok",
-      "back": "This item has no {media/video/sound/picture/image/document/subtitle/sound} part"
+      "back": "This item has no media/video/audio/picture/image/document/file/subtitles/audio part"
     },
     "failure.filtered_out": {
       "hash": "448f23f26bb345a1",
@@ -1577,8 +1577,8 @@
       "meaning": "c008a00424ed7696"
     },
     "turned_away.wrong_kind": {
-      "hash": "5ef78e5614c58ca5",
-      "meaning": "820cd98689664be5",
+      "hash": "0c46a23d313f9ad2",
+      "meaning": "af7b5c655d54d5f5",
       "terms": {
         "video": "動画",
         "sound": "音声",
@@ -1589,7 +1589,7 @@
         "image": "画像"
       },
       "review": "ok",
-      "back": "There is no {media/video/sound/picture/image/document/subtitle/sound} part"
+      "back": "There is no media/video/audio/picture/image/document/file/subtitles/audio part"
     },
     "turned_away.not_picked": {
       "hash": "0b5c9a109adca9b3",
@@ -1619,8 +1619,8 @@
       "meaning": "c008a00424ed7696"
     },
     "draft_turned_away.wrong_kind": {
-      "hash": "4a432081bbbaa461",
-      "meaning": "820cd98689664be5",
+      "hash": "2075f178adec1598",
+      "meaning": "af7b5c655d54d5f5",
       "terms": {
         "video": "動画",
         "sound": "音声",
@@ -1631,7 +1631,7 @@
         "image": "画像"
       },
       "review": "ok",
-      "back": "There is no {media/video/sound/picture/image/document/subtitle/sound} part"
+      "back": "There is no media/video/audio/picture/image/document/file/subtitles/audio part"
     },
     "draft_turned_away.not_picked": {
       "hash": "ff5de1e1a5a30c53",
@@ -1941,8 +1941,8 @@
       "meaning": "53737166a675193f"
     },
     "action.take_kind": {
-      "hash": "7fc33a77779743fa",
-      "meaning": "946bffb820c2b70b",
+      "hash": "d357eedced70d93d",
+      "meaning": "ba488b55f30cd652",
       "terms": {
         "download": "ダウンロード",
         "video": "動画",
@@ -1954,7 +1954,7 @@
         "image": "画像"
       },
       "review": "ok",
-      "back": "{Download everything / Download the video / Download sound only / Download the video without sound / Download the images / Download the documents / Download subtitles only / Create a transcript}"
+      "back": "Download everything / Download the video / Download only the audio / Download the video without audio / Download the images / Download the documents / Download the file / Download only the subtitles / Create a transcript"
     },
     "action.unset_filters": {
       "hash": "9f5bc2166735d835",
@@ -3315,8 +3315,8 @@
       "meaning": "0d39b01fda004ccb"
     },
     "reason.kind_missing": {
-      "hash": "2163e477b2689d61",
-      "meaning": "68de56b276239ed3",
+      "hash": "7fdeb962b3ff986c",
+      "meaning": "7f3366ec01a84fe6",
       "terms": {
         "video": "動画",
         "sound": "音声",
@@ -3326,7 +3326,7 @@
         "image": "画像"
       },
       "review": "ok",
-      "back": "This link has no {media/video/sound/picture/images/files/subtitles/sound}"
+      "back": "This link has no media/video/audio/picture/images/files/file/subtitles/audio"
     },
     "reason.planner_pick": {
       "hash": "02c2b21168c1a544",
@@ -3367,8 +3367,8 @@
       "meaning": "73d5c9f1ad5ce4ba"
     },
     "inactive.not_for_kind": {
-      "hash": "001a0e94bc0caa80",
-      "meaning": "5a1bda972ed3958e",
+      "hash": "3c4c383bd1abd92f",
+      "meaning": "629dc5f9230ae0df",
       "terms": {
         "video": "動画",
         "picture": "映像",
@@ -3379,7 +3379,7 @@
         "image": "画像"
       },
       "review": "ok",
-      "back": "Not used for {\"Everything\"/video/sound only/picture only/images/documents/subtitles only/transcript}"
+      "back": "Not used for “everything”/video/audio only/picture only/images/documents/files/subtitles only/transcripts"
     },
     "inactive.needs_choice": {
       "hash": "3c9e255932b976e1",
@@ -8723,8 +8723,8 @@
       "meaning": "1e1f01de1d8b4868"
     },
     "cli.follow.missingKind": {
-      "hash": "9440446abb8a6012",
-      "meaning": "e991e187cb4613c6",
+      "hash": "5801354ffe45a563",
+      "meaning": "fb21f3e3713f3ef3",
       "terms": {
         "video": "動画",
         "sound": "音声",
@@ -8734,7 +8734,7 @@
         "image": "画像"
       },
       "review": "ok",
-      "back": "{sound/images/files/subtitles/picture/video/transcript/everything}"
+      "back": "audio/images/files/a file/subtitles/picture/video/a transcript/everything"
     },
     "cli.follow.overTab": {
       "hash": "7e70469ee56b35d2",
@@ -9795,8 +9795,8 @@
       "polished": true
     },
     "notice.entries_wrong_kind": {
-      "hash": "f37fb1aeca356d38",
-      "meaning": "046c346aa15d8367",
+      "hash": "132ec1ad977b72ef",
+      "meaning": "061fc8bf8d77cc60",
       "terms": {
         "item": "アイテム",
         "video": "動画",
@@ -9810,7 +9810,7 @@
         "image": "画像"
       },
       "review": "ok",
-      "back": "Because # videos/tracks/posts/items have no media/video/sound/picture/image/document/subtitle/sound part, they were not downloaded."
+      "back": "# videos/tracks/posts/items have no media/video/audio/picture/image/document/file/subtitles/audio part, so they were not downloaded"
     },
     "cli.follow.taskNotice": {
       "hash": "46e18ecbe7207e0a",
@@ -13013,6 +13013,85 @@
       "review": "ok",
       "back": "The first {count} items"
     },
+    "notice.mark_not_kept": {
+      "hash": "1e01ecabd3981bd3",
+      "meaning": "9e7406c2a2902c9e",
+      "terms": {
+        "drive": "ドライブ"
+      },
+      "review": "ok",
+      "back": "The mark showing that a file was obtained from the internet cannot be saved on this drive, so Windows/macOS will not do its check before the file is opened"
+    },
+    "kind.files.name": {
+      "hash": "b088a76de1d08153",
+      "meaning": "46f34be08d302937",
+      "review": "ok",
+      "back": "File"
+    },
+    "kind.files.makes": {
+      "hash": "1080696b3e2dfcc1",
+      "meaning": "5f999d3746a69baa",
+      "terms": {
+        "app": "アプリ",
+        "image": "画像"
+      },
+      "review": "ok",
+      "back": "Save files such as disk images, apps and archives just as they are"
+    },
+    "value.FileSort.document": {
+      "hash": "af302e664b1ea7c7",
+      "meaning": "7c15a3f7dbc5a338",
+      "terms": {
+        "document": "ドキュメント"
+      },
+      "review": "ok",
+      "back": "Document"
+    },
+    "value.FileSort.disk_image": {
+      "hash": "0b1012ea859306d1",
+      "meaning": "9849e1a6155884f3",
+      "terms": {
+        "image": "画像"
+      },
+      "review": "ok",
+      "back": "Disk image"
+    },
+    "value.FileSort.app": {
+      "hash": "db4a5f575a3562aa",
+      "meaning": "640c820d4280ad81",
+      "terms": {
+        "app": "アプリ"
+      },
+      "review": "ok",
+      "back": "App"
+    },
+    "value.FileSort.archive": {
+      "hash": "90773741903bc629",
+      "meaning": "e0151f48e1992c85",
+      "review": "ok",
+      "back": "Archive"
+    },
+    "value.FileSort.other": {
+      "hash": "539a2bba53d48e99",
+      "meaning": "46f34be08d302937",
+      "review": "ok",
+      "back": "File"
+    },
+    "choice.libraryType.files": {
+      "hash": "530419011db23edb",
+      "meaning": "4b7adbbf83c89f58",
+      "review": "ok",
+      "back": "Files"
+    },
+    "cli.follow.asItIs": {
+      "hash": "80d9cf9e9a432820",
+      "meaning": "1d72513d5f435675",
+      "terms": {
+        "profile": "プロファイル"
+      },
+      "review": "ok",
+      "back": "Saved just as it is (the profile “{profile}” is not used for files)"
+    },
     "failure.folder_not_shared": {
       "hash": "b71613752411cf46",
       "meaning": "232944766bc4b2c9",
@@ -13224,59 +13303,8 @@
         "download": "ダウンロード"
       },
       "review": "ok",
-      "back": "These rows can only be displayed in a list. To change a download, use the actions available on the row",
+      "back": "These rows can only be shown as a list. To change the downloads, use the actions for each row.",
       "polished": true
-    },
-    "action.delete_for_good": {
-      "hash": "562586cff38a47c5",
-      "meaning": "d832e4580b327ac9",
-      "review": "ok",
-      "back": "Delete completely"
-    },
-    "skip.not_deleted": {
-      "hash": "e3b82a6eecf94145",
-      "meaning": "f57b7ccabed8963f",
-      "review": "ok",
-      "back": "Could not delete {path}"
-    },
-    "skip.goes_for_good": {
-      "hash": "31ed32052d866453",
-      "meaning": "9a77122a4327ea41",
-      "terms": {
-        "drive": "ドライブ"
-      },
-      "review": "ok",
-      "back": "{path} will be deleted completely: {why, select, no_trash {the drive it's saved on has no trash} too_large {it is too big to fit in the trash on the drive it's saved on} other {{why}}}"
-    },
-    "cli.tree.forGoodAsk": {
-      "hash": "55a92dbdb2275c13",
-      "meaning": "cd9ea58393e0bcaa",
-      "review": "ok",
-      "back": "{count, plural, =1 {Do you want to delete this file completely?} other {Do you want to delete these # files completely?}} Once deleted, this cannot be undone."
-    },
-    "failure.preview_only": {
-      "hash": "f4ed71ccf321c32b",
-      "meaning": "2749ea84f9c849cc",
-      "review": "ok",
-      "back": "On {site}, only a preview of this was provided.",
-      "notes": "Use 「このコンテンツのプレビュー」 for a more natural reference to the item."
-    },
-    "failure_help.preview_only": {
-      "hash": "4c2005fc68a3f2cd",
-      "meaning": "a111a23d0a6daf00",
-      "terms": {
-        "retry": "再試行",
-        "account": "アカウント"
-      },
-      "review": "ok",
-      "back": "{signedIn, select, true {With the account you're logged in to, only a preview is provided. Log in with a different account and then press Retry.} other {The full version is for paying members. If you're a member, log in with that account and then press Retry.}}"
-    },
-    "tried.preview": {
-      "hash": "ed02bfdaa8052841",
-      "meaning": "a417c9c0a3ce380f",
-      "review": "ok",
-      "back": "{identity, select, signed_in {With login: {engine} was provided only a preview by {site}.} other {Without login: {engine} was provided only a preview by {site}.}}",
-      "notes": "Use 「{engine}が{site}から受け取ったのはプレビューだけでした」 for more natural phrasing in both branches."
     },
     "action.delete_for_good": {
       "hash": "562586cff38a47c5",
@@ -13301,22 +13329,36 @@
       "notes": "Use a simpler conditional with 「完全に削除されます」 in place of the wordy 「完全に削除されることになります」.",
       "polished": true
     },
-    "problem.rows_only_read": {
-      "hash": "556733f03fda74c1",
-      "meaning": "5156ff1976c51141",
-      "terms": {
-        "download": "ダウンロード"
-      },
-      "review": "ok",
-      "back": "These rows can only be shown as a list. To change the downloads, use the actions for each row.",
-      "polished": true
-    },
     "cli.tree.forGoodAsk": {
       "hash": "55a92dbdb2275c13",
       "meaning": "cd9ea58393e0bcaa",
       "review": "ok",
       "back": "Permanently delete the files in question ({count, plural, other {#}})? This cannot be undone.",
       "polished": true
+    },
+    "failure.preview_only": {
+      "hash": "f4ed71ccf321c32b",
+      "meaning": "2749ea84f9c849cc",
+      "review": "ok",
+      "back": "On {site}, only a preview of this was provided.",
+      "notes": "Use 「このコンテンツのプレビュー」 for a more natural reference to the item."
+    },
+    "failure_help.preview_only": {
+      "hash": "4c2005fc68a3f2cd",
+      "meaning": "a111a23d0a6daf00",
+      "terms": {
+        "retry": "再試行",
+        "account": "アカウント"
+      },
+      "review": "ok",
+      "back": "{signedIn, select, true {With the account you're logged in to, only a preview is provided. Log in with a different account and then press Retry.} other {The full version is for paying members. If you're a member, log in with that account and then press Retry.}}"
+    },
+    "tried.preview": {
+      "hash": "ed02bfdaa8052841",
+      "meaning": "a417c9c0a3ce380f",
+      "review": "ok",
+      "back": "{identity, select, signed_in {With login: {engine} was provided only a preview by {site}.} other {Without login: {engine} was provided only a preview by {site}.}}",
+      "notes": "Use 「{engine}が{site}から受け取ったのはプレビューだけでした」 for more natural phrasing in both branches."
     }
   },
   "renderer": {
@@ -27137,6 +27179,54 @@
       },
       "review": "ok",
       "back": "Arroxy could not confirm which values the unset options will actually take, so what is shown may not be the latest."
+    },
+    "add.does.file": {
+      "hash": "97dc511f87130529",
+      "meaning": "298ceedb2d1fb61f",
+      "review": "ok",
+      "back": "The file is saved to {folder} just as it is."
+    },
+    "add.does.fileNoProfile": {
+      "hash": "19652433c61e650c",
+      "meaning": "9ab5ed10523cae3f",
+      "terms": {
+        "profile": "プロファイル"
+      },
+      "review": "ok",
+      "back": "The file is saved to {folder} just as it is. The profile “{profile}” is not used."
+    },
+    "question.missing.kinds.files": {
+      "hash": "f32b467026116b7b",
+      "meaning": "1d28c7e95c038e3a",
+      "review": "ok",
+      "back": "file"
+    },
+    "settings.fileFolder": {
+      "hash": "3f0f17c7fd9e7487",
+      "meaning": "e4d749102c564cd2",
+      "terms": {
+        "folder": "フォルダー"
+      },
+      "review": "ok",
+      "back": "Folder where files are saved"
+    },
+    "settings.fileFolderHint": {
+      "hash": "763ab87b48731587",
+      "meaning": "62ca2d7c0cd9daed",
+      "terms": {
+        "profile": "プロファイル",
+        "video": "動画",
+        "app": "アプリ",
+        "image": "画像"
+      },
+      "review": "ok",
+      "back": "Where files such as disk images, apps and archives are saved. It does not change even when a profile for video or music is used."
+    },
+    "formats.file": {
+      "hash": "64be9e5a81097ef1",
+      "meaning": "46f34be08d302937",
+      "review": "ok",
+      "back": "File"
     },
     "agents.fixedLineHint": {
       "hash": "514baa2eeb3d299f",

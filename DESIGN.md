@@ -769,11 +769,15 @@ Hiding a built-in profile is in that menu too, and one click away on its row in 
 Why: a list of 19 is tidied many at a time, and a menu for each is three clicks.
 A status never looks like a button, and an editable field never looks disabled.
 
+**A file has a quiet tile in the picture's place**, on the add bar's card and in every row: the muted fill with the icon of its sort (a document, a disk image, an app, an archive, or any file), never the tint a video wears while its picture loads.
+Why: a file has no picture to wait for, and the icon says what it is before its name is read.
+
 **The add bar's tiles are the one place a button grows.**
 Under the paste box, the buttons that start a download (Download; or This video and The playlist; or One video and A playlist) are 48 px tiles with an 8 px radius, sharing the bar's width with the profile card, which is as tall: its picker and its Remember box are 24 px each.
 Choose first… and Several links are 32 px outlined tiles with a chevron, sharing the row beneath them whatever the box holds, so no link moves them.
 A tile holds its icon, its title and, when it has a menu, its ▾.
-A line at the bar's foot, under every button of it, says what pressing Download does only where neither the tiles nor the card do, never only in a hint: which part of a list it takes, that it makes another copy of what you have, or left out what is already in Downloads, that the link lacks what the profile makes, or that a link may be a list.
+A line at the bar's foot, under every button of it, says what pressing Download does only where neither the tiles nor the card do, never only in a hint:
+which part of a list it takes, that it makes another copy of what you have, or left out what is already in Downloads, that the link lacks what the profile makes, that a link may be a list, or where a link's own file lands and that the picked profile isn't used for it.
 For one plain video, or a list taken whole, there is none.
 Every other button keeps the 32 px and the full rounding of Layout and Shapes.
 Why: adding a link is the app's one everyday job and the bar its front door, so its first press gets the biggest target, in the shape old Arroxy's users know; two tiles of one size side by side read as two ways to take the link, a video or its list, not an action and an extra; and a tile keeps its place and size while late facts change only its label (No button waits).

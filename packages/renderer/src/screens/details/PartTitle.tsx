@@ -21,6 +21,7 @@ const parts: Readonly<Record<PartKind, { readonly section?: SectionId; readonly 
     subtitle: { section: "subtitles", words: "picker.subtitles.name" },
     image: { words: "formats.image" },
     document: { words: "formats.document" },
+    file: { words: "formats.file" },
   };
 
 /** A part kind's icon and name; a kind a newer core sends that this window doesn't know reads as the kind itself. */

@@ -52,6 +52,7 @@ export const LibraryType = annotate(
     manga: "Series and chapters of images, packed as .cbz",
     books: "Books and audiobooks",
     pictures: "Images, by gallery or creator",
+    files: "A link's own file, such as a disk image or an app, under its own name",
   }),
   { identifier: "LibraryType" },
 );
@@ -84,6 +85,7 @@ export const Kind = annotate(
     picture: "Video without sound: the picture alone",
     images: "Images: a post's images",
     documents: "Documents: a book's or a post's files",
+    files: "Files: a disk image, an app, an archive or any other file, as it is",
     subtitles: "Subtitles only: the subtitles, no video",
     transcript: "A transcript: text made from the sound",
   }),
@@ -806,11 +808,25 @@ export const OutputCode = annotate(
   }),
   { identifier: "OutputCode" },
 );
+// What sort of file a link leads straight to, worked out by the core from the
+// file's name: a client shows it and never guesses it from the name.  A
+// document's kind is `documents`, every other's `files`.
+export const FileSort = annotate(
+  enumOf("FileSort", {
+    document: "Document",
+    disk_image: "Disk image",
+    app: "App",
+    archive: "Archive",
+    other: "File",
+  }),
+  { identifier: "FileSort" },
+);
 export const PartKind = enumOf("PartKind", {
   picture: "A video's picture",
   sound: "A sound track",
   image: "One image",
   document: "A document",
+  file: "Any other file, such as a disk image or an app",
   subtitle: "A subtitle track",
 });
 

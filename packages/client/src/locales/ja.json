@@ -96,7 +96,7 @@
     "sites_refused": "{count, plural, other {#件の{entryWord, select, videos {動画} tracks {トラック} posts {投稿} items {アイテム} other {アイテム}}は、Arroxyがダウンロードしないサイトにあります}}",
     "entries_unrecognized": "{count, plural, other {#件の{entryWord, select, videos {動画} tracks {トラック} posts {投稿} items {アイテム} other {アイテム}}は、Arroxyがダウンロードしないページにつながっています}}",
     "nothing_kept": "{count, plural, other {ダウンロード対象がありません：{filters}によって#件の{entryWord, select, videos {動画} tracks {トラック} posts {投稿} items {アイテム} other {アイテム}}が除外されました}}",
-    "entries_wrong_kind": "{count, plural, other {#件の{entryWord, select, videos {動画} tracks {トラック} posts {投稿} items {アイテム} other {アイテム}}には{kind, select, as_served {メディア} video {動画} audio {音声} picture {映像} images {画像} documents {ドキュメント} subtitles {字幕} transcript {音声} other {{kind}}}のパートがないため、ダウンロードされませんでした}}",
+    "entries_wrong_kind": "{count, plural, other {#件の{entryWord, select, videos {動画} tracks {トラック} posts {投稿} items {アイテム} other {アイテム}}には{kind, select, as_served {メディア} video {動画} audio {音声} picture {映像} images {画像} documents {ドキュメント} files {ファイル} subtitles {字幕} transcript {音声} other {{kind}}}のパートがないため、ダウンロードされませんでした}}",
     "better_signed_in": "{what, select, quality {{site} ではログインすると、より高い品質で入手できます} original {{site} ではログインすると、元のファイルを入手できます} files {{site} ではログインすると、この投稿のファイルをさらに入手できます} formats {{site} ではログインすると、より多くのフォーマットで入手できます} other {{site} ではログインすると、より多くの内容を入手できます}}",
     "site_proof_missing": "{site} のサイト証明なしで続行しました。一部のフォーマットや字幕を利用できない可能性があります",
     "formats_streamed_only": "{site} から送られた一部のフォーマットはダウンローダーでまだ読み取れない形式のため、表示されない場合があります。しばらくしてからもう一度お試しください。",
@@ -104,8 +104,8 @@
     "took_item": "リンクはリストも指していますが、アイテムのみを取得しました",
     "not_honored": "このアイテムでは「{choice}」に対応するダウンローダーがありません",
     "container_forced": "{kind, select, text {テキスト字幕} styled {書式付き字幕} bitmap {画像ベースの字幕} other {{kind} 字幕}}を埋め込むため、{container} フォーマットで作成しました",
-    "taken_as_served": "このアイテムには{kind, select, as_served {メディア} video {動画} audio {音声} picture {映像} images {画像} documents {ドキュメント} subtitles {字幕} transcript {音声} other {{kind}}}のパートがないため、Arroxy はあるものをそのまま取得しました",
-    "wrong_kind": "リスト自体のアイテムには{kind, select, as_served {メディア} video {動画} audio {音声} picture {映像} images {画像} documents {ドキュメント} subtitles {字幕} transcript {音声} other {{kind}}}のパートがありません",
+    "taken_as_served": "このアイテムには{kind, select, as_served {メディア} video {動画} audio {音声} picture {映像} images {画像} documents {ドキュメント} files {ファイル} subtitles {字幕} transcript {音声} other {{kind}}}のパートがないため、Arroxy はあるものをそのまま取得しました",
+    "wrong_kind": "リスト自体のアイテムには{kind, select, as_served {メディア} video {動画} audio {音声} picture {映像} images {画像} documents {ドキュメント} files {ファイル} subtitles {字幕} transcript {音声} other {{kind}}}のパートがありません",
     "extra_not_made": "{output, select, media {ダウンロードは作成されませんでした} subtitles {字幕は作成されませんでした} thumbnail {サムネイルは作成されませんでした} description {説明は作成されませんでした} metadata {情報ファイルは作成されませんでした} transcript {文字起こしは作成されませんでした} list_files {リスト自体のファイルは作成されませんでした} playlist {再生リストファイルは作成されませんでした} other {{output}}}",
     "name_taken": "同じ名前が既にあるため、{name}として保存しました",
     "output_missing": "{output, select, media {ダウンロードが見つからなかったため、再作成しました} subtitles {字幕が見つからなかったため、再作成しました} thumbnail {サムネイルが見つからなかったため、再作成しました} description {説明が見つからなかったため、再作成しました} metadata {情報ファイルが見つからなかったため、再作成しました} transcript {文字起こしが見つからなかったため、再作成しました} list_files {リスト自体のファイルが見つからなかったため、再作成しました} playlist {再生リストファイルが見つからなかったため、再作成しました} other {{output}}}",
@@ -118,6 +118,7 @@
     "older_versions": "古いバージョンのプロファイルまたはデフォルト設定を読み込みました",
     "path_too_long": "{count, plural, other {# 件のタスクは名前が上限内に収まるため、元の名前のままです}}",
     "name_shortened": "収まるように名前を短くしました：{name}",
+    "mark_not_kept": "このドライブには、ファイルがインターネットから取得されたことを示すマークを保存できないため、{system, select, windows {Windows} macos {macOS} other {{system}}} はファイルを開く前の確認を行いません",
     "segments_missing": "SponsorBlockのセグメントがないため、カットせずに保存しました",
     "subtitles_missing": "{languages}の字幕はありません",
     "subtitles_not_embedded": "字幕を埋め込めませんでした",
@@ -229,7 +230,7 @@
     "after_trial": "{count, plural, =1 {1 件のダウンロードが {site} を試行中。通過すれば残りの 1 件も続きます} other {1 件のダウンロードが {site} を試行中。通過すれば残りの # 件も続きます}}"
   },
   "failure": {
-    "wrong_kind": "このアイテムには{kind, select, as_served {メディア} video {動画} audio {音声} picture {映像} images {画像} documents {ドキュメント} subtitles {字幕} transcript {音声} other {{kind}}}のパートがありません",
+    "wrong_kind": "このアイテムには{kind, select, as_served {メディア} video {動画} audio {音声} picture {映像} images {画像} documents {ドキュメント} files {ファイル} subtitles {字幕} transcript {音声} other {{kind}}}のパートがありません",
     "filtered_out": "フィルターによってすべてのパートが除外されました",
     "gone": "{site} で削除されました",
     "unsupported_link": "このリンクではどのダウンローダーも何も見つけられませんでした",
@@ -286,14 +287,14 @@
   "turned_away": {
     "filter": "「{filter}」で除外",
     "before_start": "購読の開始日より前の日付です",
-    "wrong_kind": "{kind, select, as_served {メディア} video {動画} audio {音声} picture {映像} images {画像} documents {ドキュメント} subtitles {字幕} transcript {音声} other {{kind}}}のパートがありません",
+    "wrong_kind": "{kind, select, as_served {メディア} video {動画} audio {音声} picture {映像} images {画像} documents {ドキュメント} files {ファイル} subtitles {字幕} transcript {音声} other {{kind}}}のパートがありません",
     "not_picked": "未選択",
     "pasted_as": "貼り付けた別のリンクでダウンロードされます"
   },
   "draft_turned_away": {
     "filter": "「{filter}」で除外",
     "before_start": "購読の開始日より前の日付です",
-    "wrong_kind": "{kind, select, as_served {メディア} video {動画} audio {音声} picture {映像} images {画像} documents {ドキュメント} subtitles {字幕} transcript {音声} other {{kind}}}のパートがありません",
+    "wrong_kind": "{kind, select, as_served {メディア} video {動画} audio {音声} picture {映像} images {画像} documents {ドキュメント} files {ファイル} subtitles {字幕} transcript {音声} other {{kind}}}のパートがありません",
     "not_picked": "未選択",
     "pasted_as": "貼り付けた別のリンクでダウンロードされます"
   },
@@ -347,7 +348,7 @@
     "take_list": "リストをダウンロード",
     "take_rest": "残りをダウンロード",
     "walk_again": "リストを再スキャン",
-    "take_kind": "{kind, select, as_served {すべてダウンロード} video {動画をダウンロード} audio {音声のみダウンロード} picture {動画を音声なしでダウンロード} images {画像をダウンロード} documents {ドキュメントをダウンロード} subtitles {字幕のみダウンロード} transcript {文字起こしを作成} other {{kind}}}",
+    "take_kind": "{kind, select, as_served {すべてダウンロード} video {動画をダウンロード} audio {音声のみダウンロード} picture {動画を音声なしでダウンロード} images {画像をダウンロード} documents {ドキュメントをダウンロード} files {ファイルをダウンロード} subtitles {字幕のみダウンロード} transcript {文字起こしを作成} other {{kind}}}",
     "unset_filters": "フィルターなしでダウンロード",
     "download_whole": "アイテム全体をダウンロード",
     "take_languages": "{languages} の字幕をダウンロード",
@@ -617,7 +618,7 @@
   "reason": {
     "layer": "{layer} から",
     "library_type": "このライブラリの種類の既定値",
-    "kind_missing": "このリンクには{kind, select, as_served {メディア} video {動画} audio {音声} picture {映像} images {画像} documents {ファイル} subtitles {字幕} transcript {音声} other {{kind}}}がありません",
+    "kind_missing": "このリンクには{kind, select, as_served {メディア} video {動画} audio {音声} picture {映像} images {画像} documents {ファイル} files {ファイル} subtitles {字幕} transcript {音声} other {{kind}}}がありません",
     "planner_pick": "Arroxy がこのアイテム用に選択",
     "beside_source": "元のファイルと同じ場所",
     "subtitle_languages": "字幕が選択されているため",
@@ -627,7 +628,7 @@
     "not_built": "未実装"
   },
   "inactive": {
-    "not_for_kind": "{kind, select, as_served {「すべて」} video {動画} audio {音声のみ} picture {映像のみ} images {画像} documents {ドキュメント} subtitles {字幕のみ} transcript {文字起こし} other {{kind}}}では使用されません",
+    "not_for_kind": "{kind, select, as_served {「すべて」} video {動画} audio {音声のみ} picture {映像のみ} images {画像} documents {ドキュメント} files {ファイル} subtitles {字幕のみ} transcript {文字起こし} other {{kind}}}では使用されません",
     "needs_choice": "「{choice}」がオンの場合のみ使用されます",
     "replaced": "「{choice}」に置き換えられています",
     "subtitles_off": "字幕がオンのときのみ使用",
@@ -674,6 +675,10 @@
     "documents": {
       "name": "ドキュメント",
       "makes": "書籍または投稿のファイル"
+    },
+    "files": {
+      "name": "ファイル",
+      "makes": "ディスクイメージ、アプリ、アーカイブなどのファイルをそのまま保存"
     },
     "subtitles": {
       "name": "字幕のみ",
@@ -969,6 +974,13 @@
     }
   },
   "value": {
+    "FileSort": {
+      "document": "ドキュメント",
+      "disk_image": "ディスクイメージ",
+      "app": "アプリ",
+      "archive": "アーカイブ",
+      "other": "ファイル"
+    },
     "BuiltInCode": {
       "best": "最高品質",
       "2160p": "4K動画",
@@ -1501,7 +1513,8 @@
       "courses": "講座",
       "manga": "マンガ・コミック",
       "books": "書籍・オーディオブック",
-      "pictures": "画像"
+      "pictures": "画像",
+      "files": "ファイル"
     },
     "entries": {
       "all": "すべて"
@@ -2065,7 +2078,8 @@
       "missingEntriesHas": "{count, plural, other {{has}は含まれています。}}",
       "missingEntriesTitle": "{count, plural, other {このうち#件}}には{kind}がありません",
       "missingEntriesSkip": "そのままにするとスキップされます。--instead を指定すると、指定したプロファイルでダウンロードされます。",
-      "missingKind": "{kind, select, audio {音声} images {画像} documents {ファイル} subtitles {字幕} picture {映像} video {動画} transcript {文字起こし} as_served {すべて} other {{kind}}}",
+      "missingKind": "{kind, select, audio {音声} images {画像} documents {ファイル} files {ファイル} subtitles {字幕} picture {映像} video {動画} transcript {文字起こし} as_served {すべて} other {{kind}}}",
+      "asItIs": "そのまま保存されます（プロファイル「{profile}」はファイルには使用されません）",
       "nothingToLookUp": "Arroxy はこれらのリンクをどれも解析できません。対応するダウンローダーがありません。",
       "listKind": "{kind, select, playlist {再生リスト} album {アルバム} mix {ミックスリスト} uploads {チャンネル} liked {高く評価した動画} watch_later {後で見る} channel {チャンネル} tab {チャンネル} search {検索結果} show {番組} feed {フィード} gallery {ギャラリー} post {投稿} other {リスト}}",
       "overTab": "（チャンネルの{tab, select, videos {動画タブ} shorts {Shorts タブ} streams {過去のライブ配信} podcasts {ポッドキャストタブ} releases {リリースタブ} playlists {再生リストタブ} other {}}）",

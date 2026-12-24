@@ -2365,6 +2365,14 @@
         "text": "You have it: Download again makes another copy",
         "note": "Line under the tiles when the library already has the link's video."
       },
+      "file": {
+        "text": "A file is saved as it is, in {folder}.",
+        "note": "Line under the tiles when the link leads straight to a file, such as a disk image or an app. {folder} is the folder's name, such as Downloads, or its path."
+      },
+      "fileNoProfile": {
+        "text": "A file is saved as it is, in {folder}. The profile “{profile}” isn't used for it.",
+        "note": "Line under the tiles when the link leads straight to a file, such as a disk image or an app, and the picked profile is made for something else, such as video. {folder} is the folder's name, such as Downloads, or its path; {profile} is the profile's name."
+      },
       "inDownloads": {
         "text": "Already in Downloads: Download again adds another copy",
         "note": "Line under the tiles when the link's video is already in the Downloads list (waiting, downloading or paused): the Download again button adds a second copy."
@@ -4109,6 +4117,10 @@
           "text": "files",
           "note": "Word for a link's files, such as a book or a post's attachments, in the line saying what a link has."
         },
+        "files": {
+          "text": "a file",
+          "note": "Word for the one file a link leads straight to, such as a disk image or an app, in the line saying what a link has."
+        },
         "subtitles": {
           "text": "subtitles",
           "note": "Word for a link's subtitles, in the line saying what a link has."
@@ -5307,6 +5319,14 @@
     "defaults": {
       "text": "Your defaults",
       "note": "Heading or label for the person's own default choices, which every profile falls back on for choices it does not set."
+    },
+    "fileFolder": {
+      "text": "Folder for files",
+      "note": "Name of a setting: the folder where plain files go, such as disk images, apps and archives a link leads straight to."
+    },
+    "fileFolderHint": {
+      "text": "Where disk images, apps, archives and other files go. A profile made for video or music doesn't change it.",
+      "note": "Line under the setting Folder for files."
     },
     "defaultsHint": {
       "text": "What every profile uses for the choices it leaves unset.",
@@ -7260,6 +7280,10 @@
     "document": {
       "text": "Document",
       "note": "Heading of a document part, such as a PDF or an e-book, in the Why this pick popover, the list of reasons behind each part's chosen format."
+    },
+    "file": {
+      "text": "File",
+      "note": "Heading of a file part that is no document, such as a disk image or an app, in the Why this pick popover, the list of reasons behind each part's chosen format."
     }
   },
   "picker": {

@@ -646,6 +646,8 @@
     },
     "does": {
       "had": "入手済みです：「もう一度ダウンロード」で別のコピーを作成します",
+      "file": "ファイルは {folder} にそのまま保存されます。",
+      "fileNoProfile": "ファイルは {folder} にそのまま保存されます。プロファイル「{profile}」は使用されません。",
       "inDownloads": "すでに「ダウンロード」にあります。「もう一度ダウンロード」で別のコピーを追加します",
       "list": "ダウンロード：{does}",
       "listFirstOf": "{total, number}件中、最初の{kept, number}件（全{total, number}件は ▾ から）",
@@ -1156,6 +1158,7 @@
         "audio": "音声",
         "images": "画像",
         "documents": "ファイル",
+        "files": "ファイル",
         "subtitles": "字幕",
         "picture": "映像",
         "video": "動画",
@@ -1493,6 +1496,8 @@
     "profile": "プロファイル",
     "profileHint": "このコンピューターで新しいダウンロードに使うプロファイルです。",
     "defaults": "あなたの既定値",
+    "fileFolder": "ファイルの保存先フォルダー",
+    "fileFolderHint": "ディスクイメージ、アプリ、アーカイブなどのファイルの保存先です。動画用や音楽用のプロファイルを使っても変わりません。",
     "defaultsHint": "各プロファイルで未設定の設定項目に使われます。",
     "profileFolder": "{profile} は専用のフォルダーに保存します：{folder}",
     "speed": "速度",
@@ -2030,7 +2035,8 @@
     "heightUnknown": "高さ不明",
     "convertedFrom": "{codec} から変換",
     "image": "画像",
-    "document": "ドキュメント"
+    "document": "ドキュメント",
+    "file": "ファイル"
   },
   "picker": {
     "original": "オリジナル",

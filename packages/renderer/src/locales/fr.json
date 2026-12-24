@@ -646,6 +646,8 @@
     },
     "does": {
       "had": "Vous l’avez déjà : « Télécharger à nouveau » en fait une autre copie",
+      "file": "Le fichier est enregistré tel quel dans {folder}.",
+      "fileNoProfile": "Le fichier est enregistré tel quel dans {folder}. Le profil « {profile} » n'est pas utilisé pour ce fichier.",
       "inDownloads": "Déjà dans Téléchargements : « Télécharger à nouveau » ajoute une autre copie",
       "list": "Télécharger : {does}",
       "listFirstOf": "les {kept, number} premiers sur {total, number} (« Tous ({total, number}) » dans le menu ▾)",
@@ -1156,6 +1158,7 @@
         "audio": "de l'audio",
         "images": "des images",
         "documents": "des fichiers",
+        "files": "un fichier",
         "subtitles": "des sous-titres",
         "picture": "une image",
         "video": "de la vidéo",
@@ -1493,6 +1496,8 @@
     "profile": "Profil",
     "profileHint": "Ce qu'utilisent les nouveaux téléchargements sur cet ordinateur.",
     "defaults": "Vos valeurs par défaut",
+    "fileFolder": "Dossier pour les fichiers",
+    "fileFolderHint": "Emplacement des images disque, applications, archives et autres fichiers. Un profil conçu pour la vidéo ou la musique ne le modifie pas.",
     "defaultsHint": "Ce que chaque profil utilise pour les options qu'il ne définit pas.",
     "profileFolder": "{profile} enregistre dans son propre dossier : {folder}",
     "speed": "Vitesse",
@@ -2030,7 +2035,8 @@
     "heightUnknown": "Hauteur inconnue",
     "convertedFrom": "converti à partir de {codec}",
     "image": "Image",
-    "document": "Document"
+    "document": "Document",
+    "file": "Fichier"
   },
   "picker": {
     "original": "Original",

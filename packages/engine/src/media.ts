@@ -44,8 +44,8 @@ export const takesLanguage = (asked: string, served: string): boolean => {
   return a === s || (!a.includes("-") && s.startsWith(`${a}-`));
 };
 
-// `picture`; `sound:<lang>`; `subtitle:<lang>`; `image:<n>` and
-// `document:<n>`, numbered from 1 in the item's own order.
+// `picture`; `sound:<lang>`; `subtitle:<lang>`; `image:<n>`, `document:<n>`
+// and `file:<n>`, numbered from 1 in the item's own order.
 export const partId = (
   kind: PartKind,
   by?: { readonly language?: string; readonly n?: number },
@@ -58,13 +58,19 @@ export const partId = (
       return `${kind}:${languageTag(by?.language)}`;
     case "image":
     case "document":
+    case "file":
       return `${kind}:${by?.n ?? 1}`;
   }
 };
 
 export const kindOfPart = (id: string): PartKind | undefined => {
   const k = id.split(":")[0];
-  return k === "picture" || k === "sound" || k === "image" || k === "document" || k === "subtitle"
+  return k === "picture" ||
+    k === "sound" ||
+    k === "image" ||
+    k === "document" ||
+    k === "file" ||
+    k === "subtitle"
     ? k
     : undefined;
 };

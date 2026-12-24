@@ -646,6 +646,8 @@
     },
     "does": {
       "had": "你已经有了：“重新下载”会再创建一份副本",
+      "file": "文件将按原样保存到 {folder}。",
+      "fileNoProfile": "文件将按原样保存到 {folder}。此文件不使用预设“{profile}”。",
       "inDownloads": "已在“下载”中：“重新下载”会再添加一份副本",
       "list": "下载：{does}",
       "listFirstOf": "前 {kept, number} 个，共 {total, number} 个（点按 ▾ 可选全部 {total, number} 个）",
@@ -1156,6 +1158,7 @@
         "audio": "音频",
         "images": "图片",
         "documents": "文件",
+        "files": "文件",
         "subtitles": "字幕",
         "picture": "一幅画面",
         "video": "视频",
@@ -1493,6 +1496,8 @@
     "profile": "预设",
     "profileHint": "这台电脑上新添加的下载所使用的预设。",
     "defaults": "你的默认设置",
+    "fileFolder": "存放文件的文件夹",
+    "fileFolderHint": "镜像文件、应用、压缩包和其他文件会保存到此处。用于视频或音乐的预设不会更改此文件夹。",
     "defaultsHint": "各预设中未设置的选项所采用的值。",
     "profileFolder": "{profile} 会把下载的文件保存到它自己的文件夹：{folder}",
     "speed": "速度",
@@ -2030,7 +2035,8 @@
     "heightUnknown": "高度未知",
     "convertedFrom": "由 {codec} 转换",
     "image": "图片",
-    "document": "文档"
+    "document": "文档",
+    "file": "文件"
   },
   "picker": {
     "original": "原声",

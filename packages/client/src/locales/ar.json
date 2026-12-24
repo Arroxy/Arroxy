@@ -96,7 +96,7 @@
     "sites_refused": "{count, plural, zero {يوجد # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} على مواقع لا يُنزّل منها Arroxy} one {يوجد {entryWord, select, videos {فيديو واحد} tracks {مقطوعة واحدة} posts {منشور واحد} items {عنصر واحد} other {عنصر واحد}} على موقع لا يُنزّل منه Arroxy} two {يوجد {entryWord, select, videos {فيديوهان} tracks {مقطوعتان} posts {منشوران} items {عنصران} other {عنصران}} على مواقع لا يُنزّل منها Arroxy} few {يوجد # {entryWord, select, videos {فيديوهات} tracks {مقطوعات} posts {منشورات} items {عناصر} other {عناصر}} على مواقع لا يُنزّل منها Arroxy} many {يوجد # {entryWord, select, videos {فيديو} tracks {مقطوعةً} posts {منشورًا} items {عنصرًا} other {عنصرًا}} على مواقع لا يُنزّل منها Arroxy} other {يوجد # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} على مواقع لا يُنزّل منها Arroxy}}",
     "entries_unrecognized": "{count, plural, zero {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} تؤدي إلى صفحات لا يُنزّلها Arroxy} one {{entryWord, select, videos {فيديو واحد يؤدي} tracks {مقطوعة واحدة تؤدي} posts {منشور واحد يؤدي} items {عنصر واحد يؤدي} other {عنصر واحد يؤدي}} إلى صفحة لا يُنزّلها Arroxy} two {{entryWord, select, videos {فيديوهان يؤديان} tracks {مقطوعتان تؤديان} posts {منشوران يؤديان} items {عنصران يؤديان} other {عنصران يؤديان}} إلى صفحات لا يُنزّلها Arroxy} few {# {entryWord, select, videos {فيديوهات} tracks {مقطوعات} posts {منشورات} items {عناصر} other {عناصر}} تؤدي إلى صفحات لا يُنزّلها Arroxy} many {# {entryWord, select, videos {فيديو} tracks {مقطوعةً} posts {منشورًا} items {عنصرًا} other {عنصرًا}} تؤدي إلى صفحات لا يُنزّلها Arroxy} other {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} تؤدي إلى صفحات لا يُنزّلها Arroxy}}",
     "nothing_kept": "{count, plural, zero {لم يُحتفظ بأي شيء للتنزيل: تم استبعاد # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} بسبب {filters}} one {لم يُحتفظ بأي شيء للتنزيل: تم استبعاد {entryWord, select, videos {فيديو واحد} tracks {مقطوعة واحدة} posts {منشور واحد} items {عنصر واحد} other {عنصر واحد}} بسبب {filters}} two {لم يُحتفظ بأي شيء للتنزيل: تم استبعاد {entryWord, select, videos {فيديوهين} tracks {مقطوعتين} posts {منشورين} items {عنصرين} other {عنصرين}} بسبب {filters}} few {لم يُحتفظ بأي شيء للتنزيل: تم استبعاد # {entryWord, select, videos {فيديوهات} tracks {مقطوعات} posts {منشورات} items {عناصر} other {عناصر}} بسبب {filters}} many {لم يُحتفظ بأي شيء للتنزيل: تم استبعاد # {entryWord, select, videos {فيديو} tracks {مقطوعةً} posts {منشورًا} items {عنصرًا} other {عنصرًا}} بسبب {filters}} other {لم يُحتفظ بأي شيء للتنزيل: تم استبعاد # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} بسبب {filters}}}",
-    "entries_wrong_kind": "{count, plural, zero {لم يتم تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} subtitles {ترجمة} transcript {صوت} other {{kind}}}} one {لم يتم تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} subtitles {ترجمة} transcript {صوت} other {{kind}}}} two {لم يتم تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} subtitles {ترجمة} transcript {صوت} other {{kind}}}} few {لم يتم تنزيل # {entryWord, select, videos {فيديوهات} tracks {مقطوعات} posts {منشورات} items {عناصر} other {عناصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} subtitles {ترجمة} transcript {صوت} other {{kind}}}} many {لم يتم تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} subtitles {ترجمة} transcript {صوت} other {{kind}}}} other {لم يتم تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} subtitles {ترجمة} transcript {صوت} other {{kind}}}}}",
+    "entries_wrong_kind": "{count, plural, zero {لم يتم تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} files {ملف} subtitles {ترجمة} transcript {صوت} other {{kind}}}} one {لم يتم تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} files {ملف} subtitles {ترجمة} transcript {صوت} other {{kind}}}} two {لم يتم تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} files {ملف} subtitles {ترجمة} transcript {صوت} other {{kind}}}} few {لم يتم تنزيل # {entryWord, select, videos {فيديوهات} tracks {مقطوعات} posts {منشورات} items {عناصر} other {عناصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} files {ملف} subtitles {ترجمة} transcript {صوت} other {{kind}}}} many {لم يتم تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} files {ملف} subtitles {ترجمة} transcript {صوت} other {{kind}}}} other {لم يتم تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} files {ملف} subtitles {ترجمة} transcript {صوت} other {{kind}}}}}",
     "better_signed_in": "{what, select, quality {يقدّم {site} جودة أعلى لهذا المحتوى لمن سجّلوا الدخول} original {يقدّم {site} الملف الأصلي لهذا المحتوى لمن سجّلوا الدخول} files {يقدّم {site} مزيدًا من ملفات هذا المنشور لمن سجّلوا الدخول} formats {يقدّم {site} مزيدًا من تنسيقات هذا المحتوى لمن سجّلوا الدخول} other {يقدّم {site} مزيدًا من هذا المحتوى لمن سجّلوا الدخول}}",
     "site_proof_missing": "جرى التنزيل دون إثبات الموقع من {site}؛ قد تكون بعض التنسيقات أو الترجمات مفقودة",
     "formats_streamed_only": "أرسل {site} بعض التنسيقات بشكل لا تستطيع أداة التنزيل قراءته بعد، لذا قد تكون مفقودة؛ يُرجى إعادة المحاولة لاحقًا",
@@ -104,8 +104,8 @@
     "took_item": "يشير الرابط إلى قائمة أيضًا؛ تم تنزيل العنصر وحده",
     "not_honored": "لا توجد أداة تنزيل تطبّق «{choice}» على هذا العنصر",
     "container_forced": "تم الإنشاء بتنسيق {container} لتضمين {kind, select, text {ترجمة نصية} styled {ترجمة منسّقة} bitmap {ترجمة قائمة على الصور} other {ترجمة {kind}}}",
-    "taken_as_served": "لا يتضمن العنصر جزءًا من نوع {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} subtitles {ترجمة} transcript {صوت} other {{kind}}}، لذا نزّل Arroxy المتاح فيه أيًا كان نوعه",
-    "wrong_kind": "لا يتضمن العنصر الخاص بالقائمة نفسها جزءًا من نوع {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} subtitles {ترجمة} transcript {صوت} other {{kind}}}",
+    "taken_as_served": "لا يتضمن العنصر جزءًا من نوع {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} files {ملف} subtitles {ترجمة} transcript {صوت} other {{kind}}}، لذا نزّل Arroxy المتاح فيه أيًا كان نوعه",
+    "wrong_kind": "لا يتضمن العنصر الخاص بالقائمة نفسها جزءًا من نوع {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} files {ملف} subtitles {ترجمة} transcript {صوت} other {{kind}}}",
     "extra_not_made": "{output, select, media {تعذّر التنزيل} subtitles {تعذّر إنشاء الترجمة} thumbnail {تعذّر إنشاء الصورة المصغّرة} description {تعذّر إنشاء الوصف} metadata {تعذّر إنشاء ملف المعلومات} transcript {تعذّر إنشاء نص الفيديو} list_files {تعذّر إنشاء ملفات القائمة نفسها} playlist {تعذّر إنشاء ملف قائمة التشغيل} other {{output}}}",
     "name_taken": "حُفظ باسم {name}: الاسم المطلوب مستخدَم بالفعل",
     "output_missing": "{output, select, media {لم يُعثر على التنزيل فأُعيد تنزيله} subtitles {لم يُعثر على الترجمة فأُعيد إنشاؤها} thumbnail {لم يُعثر على الصورة المصغّرة فأُعيد إنشاؤها} description {لم يُعثر على الوصف فأُعيد إنشاؤه} metadata {لم يُعثر على ملف المعلومات فأُعيد إنشاؤه} transcript {لم يُعثر على نص الفيديو فأُعيد إنشاؤه} list_files {لم يُعثر على ملفات القائمة نفسها فأُعيد إنشاؤها} playlist {لم يُعثر على ملف قائمة التشغيل فأُعيد إنشاؤه} other {{output}}}",
@@ -118,6 +118,7 @@
     "older_versions": "تمت قراءة إصدار أقدم من ملف التعريف أو الإعدادات الافتراضية",
     "path_too_long": "{count, plural, zero {احتفظت # مهمة بأسمائها القديمة لأنها ضمن الحد} one {احتفظت مهمة واحدة باسمها القديم لأنه ضمن الحد} two {احتفظت مهمتان باسميهما القديمين لأنهما ضمن الحد} few {احتفظت # مهام بأسمائها القديمة لأنها ضمن الحد} many {احتفظت # مهمةً بأسمائها القديمة لأنها ضمن الحد} other {احتفظت # مهمة بأسمائها القديمة لأنها ضمن الحد}}",
     "name_shortened": "تم اختصار الاسم ليناسب الحد: {name}",
+    "mark_not_kept": "لا يمكن لمحرك الأقراص هذا الاحتفاظ بالعلامة التي تشير إلى أن الملف من الإنترنت، لذا لن يفحصه {system, select, windows {Windows} macos {macOS} other {{system}}} قبل فتحه",
     "segments_missing": "حُفظ دون قص: لا توجد مقاطع محددة في SponsorBlock",
     "subtitles_missing": "لا تتوفر ترجمة باللغات: {languages}",
     "subtitles_not_embedded": "لم يتم تضمين الترجمة",
@@ -229,7 +230,7 @@
     "after_trial": "{count, plural, zero {يجرّب تنزيل واحد {site}} one {يجرّب تنزيل واحد {site}؛ ويتبعه التنزيل الآخر إن نجح} two {يجرّب تنزيل واحد {site}؛ ويتبعه التنزيلان الآخران إن نجح} few {يجرّب تنزيل واحد {site}؛ وتتبعه # تنزيلات أخرى إن نجح} many {يجرّب تنزيل واحد {site}؛ ويتبعه # تنزيلًا آخر إن نجح} other {يجرّب تنزيل واحد {site}؛ ويتبعه # تنزيل آخر إن نجح}}"
   },
   "failure": {
-    "wrong_kind": "لا يتضمن العنصر جزءًا من نوع {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} subtitles {ترجمة} transcript {صوت} other {{kind}}}",
+    "wrong_kind": "لا يتضمن العنصر جزءًا من نوع {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} files {ملف} subtitles {ترجمة} transcript {صوت} other {{kind}}}",
     "filtered_out": "لم تُبقِ عوامل التصفية أيًا من أجزائه",
     "gone": "أُزيل من {site}",
     "unsupported_link": "لم تعثر أي أداة تنزيل على شيء في هذا الرابط",
@@ -286,14 +287,14 @@
   "turned_away": {
     "filter": "استبعده عامل التصفية «{filter}»",
     "before_start": "تاريخه يسبق بدء الاشتراك",
-    "wrong_kind": "لا يتضمن جزءًا من نوع {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} subtitles {ترجمة} transcript {صوت} other {{kind}}}",
+    "wrong_kind": "لا يتضمن جزءًا من نوع {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} files {ملف} subtitles {ترجمة} transcript {صوت} other {{kind}}}",
     "not_picked": "لم يتم اختياره",
     "pasted_as": "يُنزّله رابط آخر من الروابط الملصقة نفسها"
   },
   "draft_turned_away": {
     "filter": "استبعده عامل التصفية «{filter}»",
     "before_start": "تاريخه يسبق بدء الاشتراك",
-    "wrong_kind": "لا يتضمن جزءًا من نوع {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} subtitles {ترجمة} transcript {صوت} other {{kind}}}",
+    "wrong_kind": "لا يتضمن جزءًا من نوع {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} files {ملف} subtitles {ترجمة} transcript {صوت} other {{kind}}}",
     "not_picked": "لم يتم اختياره",
     "pasted_as": "يُنزّله رابط آخر من الروابط الملصقة نفسها"
   },
@@ -347,7 +348,7 @@
     "take_list": "تنزيل القائمة",
     "take_rest": "تنزيل الباقي",
     "walk_again": "فحص صفحات القائمة مجددًا",
-    "take_kind": "{kind, select, as_served {تنزيل كل شيء} video {تنزيل الفيديو} audio {تنزيل الصوت فقط} picture {تنزيل الفيديو بدون صوت} images {تنزيل الصور} documents {تنزيل المستندات} subtitles {تنزيل الترجمة فقط} transcript {إنشاء نص الفيديو} other {{kind}}}",
+    "take_kind": "{kind, select, as_served {تنزيل كل شيء} video {تنزيل الفيديو} audio {تنزيل الصوت فقط} picture {تنزيل الفيديو بدون صوت} images {تنزيل الصور} documents {تنزيل المستندات} files {تنزيل الملف} subtitles {تنزيل الترجمة فقط} transcript {إنشاء نص الفيديو} other {{kind}}}",
     "unset_filters": "التنزيل بدون عوامل التصفية هذه",
     "download_whole": "تنزيل العنصر كاملاً",
     "take_languages": "تنزيل الترجمة باللغات: {languages}",
@@ -617,7 +618,7 @@
   "reason": {
     "layer": "من {layer}",
     "library_type": "الإعداد الافتراضي لنوع المكتبة هذا",
-    "kind_missing": "لا يحتوي هذا الرابط على {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صور} documents {ملفات} subtitles {ترجمة} transcript {صوت} other {{kind}}}",
+    "kind_missing": "لا يحتوي هذا الرابط على {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صور} documents {ملفات} files {ملف} subtitles {ترجمة} transcript {صوت} other {{kind}}}",
     "planner_pick": "اختيار Arroxy لهذا العنصر",
     "beside_source": "بجانب الملف الذي أُنشئ منه",
     "subtitle_languages": "لأن الترجمة اختيرت",
@@ -627,7 +628,7 @@
     "not_built": "لم يُنفَّذ بعد"
   },
   "inactive": {
-    "not_for_kind": "لا يُستخدم مع {kind, select, as_served {كل شيء} video {الفيديو} audio {الصوت فقط} picture {الصورة فقط} images {الصور} documents {المستندات} subtitles {الترجمة فقط} transcript {نص الفيديو} other {{kind}}}",
+    "not_for_kind": "لا يُستخدم مع {kind, select, as_served {كل شيء} video {الفيديو} audio {الصوت فقط} picture {الصورة فقط} images {الصور} documents {المستندات} files {الملف} subtitles {الترجمة فقط} transcript {نص الفيديو} other {{kind}}}",
     "needs_choice": "يُستخدَم فقط عند تفعيل “{choice}”",
     "replaced": "يحلّ محله “{choice}”",
     "subtitles_off": "يُستخدم فقط عند تشغيل الترجمة",
@@ -674,6 +675,10 @@
     "documents": {
       "name": "مستندات",
       "makes": "ملفات كتاب أو منشور"
+    },
+    "files": {
+      "name": "ملف",
+      "makes": "صورة قرص أو تطبيق أو أرشيف أو أي ملف آخر، كما هو"
     },
     "subtitles": {
       "name": "ترجمة فقط",
@@ -969,6 +974,13 @@
     }
   },
   "value": {
+    "FileSort": {
+      "document": "مستند",
+      "disk_image": "صورة قرص",
+      "app": "تطبيق",
+      "archive": "أرشيف",
+      "other": "ملف"
+    },
     "BuiltInCode": {
       "best": "أفضل جودة",
       "2160p": "فيديو 4K",
@@ -1501,7 +1513,8 @@
       "courses": "الدورات التدريبية",
       "manga": "المانغا والقصص المصوّرة",
       "books": "الكتب والكتب الصوتية",
-      "pictures": "الصور"
+      "pictures": "الصور",
+      "files": "ملفات"
     },
     "entries": {
       "all": "الكل"
@@ -2065,7 +2078,8 @@
       "missingEntriesHas": "{count, plural, zero {تحتوي على {has}.} one {يحتوي على {has}.} two {يحتويان على {has}.} few {تحتوي على {has}.} many {تحتوي على {has}.} other {تحتوي على {has}.}}",
       "missingEntriesTitle": "{count, plural, zero {لا شيء منها} one {عنصر واحد منها} two {عنصران منها} few {# عناصر منها} many {# عنصرًا منها} other {# عنصر منها}} بلا {kind}",
       "missingEntriesSkip": "دون --instead يتم تخطّيها؛ ومع --instead يتم تنزيلها باستخدام ملف التعريف المحدد.",
-      "missingKind": "{kind, select, audio {صوت} images {صور} documents {ملفات} subtitles {ترجمة} picture {صورة} video {فيديو} transcript {نص الفيديو} as_served {كل شيء} other {{kind}}}",
+      "missingKind": "{kind, select, audio {صوت} images {صور} documents {ملفات} files {ملف} subtitles {ترجمة} picture {صورة} video {فيديو} transcript {نص الفيديو} as_served {كل شيء} other {{kind}}}",
+      "asItIs": "يُحفظ كما هو: لا يُستخدم ملف تعريفك {profile} مع هذا الملف",
       "nothingToLookUp": "لا يستطيع Arroxy الاستعلام عن أي من هذه الروابط: لا تقبلها أي أداة تنزيل.",
       "listKind": "{kind, select, playlist {قائمة تشغيل} album {ألبوم} mix {مزيج} uploads {قناة} liked {الفيديوهات المعجَب بها} watch_later {المشاهدة لاحقًا} channel {قناة} tab {قناة} search {نتائج البحث} show {برنامج} feed {خلاصة} gallery {معرض} post {منشور} other {قائمة}}",
       "overTab": "({tab, select, videos {علامة تبويب «الفيديوهات»} shorts {علامة تبويب «Shorts»} streams {البث المباشر السابق} podcasts {علامة تبويب «البودكاست»} releases {علامة تبويب «الإصدارات»} playlists {علامة تبويب «قوائم التشغيل»} other {}} في القناة)",

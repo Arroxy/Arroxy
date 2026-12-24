@@ -1,5 +1,6 @@
 // One link of a paste of several, as the paste's pane shows it, and how its
 // look-up stands.
+import { fileFacts } from "@arroxy/client/file";
 import { type ReactNode, useId } from "react";
 import { ChevronRight, CopyCheck, ListVideo, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -157,7 +158,7 @@ export function PasteRow({
   const facts =
     listed === undefined
       ? embedded === undefined
-        ? undefined
+        ? fileFacts(x, t)?.join(" · ")
         : x.t("add.embedFacts", { host: embedded.host, word: embedded.entryWord })
       : x.t(entries?.list.changes ? "add.listMixFacts" : "add.listFacts", {
           kind: listed.kind ?? "playlist",

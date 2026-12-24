@@ -326,6 +326,7 @@ const byCode: { readonly [codeParam: string]: (r: Rng) => Json } = {
   "old_data_came.imported": imported,
   "rework_refused.why": (r) =>
     one(r, ["not_found", "deleted", "changed", "cut", "nothing", "other_task", "split"]),
+  "mark_not_kept.system": (r) => one(r, ["windows", "macos"]),
   "segments_missing.why": (r) => one(r, ["none_yet", "unreachable"]),
   "subtitle_left_out.why": (r) => one(r, ["no_words", "unreadable"]),
   "file_relocated.by": (r) => one(r, ["id", "hash", "key", "pick"]),

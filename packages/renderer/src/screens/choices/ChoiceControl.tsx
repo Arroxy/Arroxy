@@ -7,6 +7,7 @@ import {
   Captions,
   Clapperboard,
   Download,
+  File,
   FileText,
   Image,
   Images,
@@ -48,6 +49,7 @@ const kindIcons: Readonly<Record<string, LucideIcon>> = {
   picture: Image,
   images: Images,
   documents: FileText,
+  files: File,
   subtitles: Captions,
   transcript: ScrollText,
 };

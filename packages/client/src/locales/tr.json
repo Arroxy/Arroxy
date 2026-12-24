@@ -96,7 +96,7 @@
     "sites_refused": "{count, plural, one {# {entryWord, select, videos {video} tracks {şarkı} posts {gönderi} items {öğe} other {öğe}} Arroxy'nin indirme yapmadığı bir sitede} other {# {entryWord, select, videos {video} tracks {şarkı} posts {gönderi} items {öğe} other {öğe}} Arroxy'nin indirme yapmadığı sitelerde}}",
     "entries_unrecognized": "{count, plural, one {# {entryWord, select, videos {video} tracks {şarkı} posts {gönderi} items {öğe} other {öğe}} Arroxy'nin indirmediği bir sayfaya yönlendiriyor} other {# {entryWord, select, videos {video} tracks {şarkı} posts {gönderi} items {öğe} other {öğe}} Arroxy'nin indirmediği sayfalara yönlendiriyor}}",
     "nothing_kept": "{count, plural, one {İndirilecek bir şey kalmadı: {filters} # {entryWord, select, videos {videoyu} tracks {şarkıyı} posts {gönderiyi} items {öğeyi} other {öğeyi}} eledi} other {İndirilecek bir şey kalmadı: {filters} # {entryWord, select, videos {videoyu} tracks {şarkıyı} posts {gönderiyi} items {öğeyi} other {öğeyi}} eledi}}",
-    "entries_wrong_kind": "{count, plural, one {# {entryWord, select, videos {video} tracks {şarkı} posts {gönderi} items {öğe} other {öğe}}, {kind, select, as_served {medya} video {video} audio {ses} picture {görüntü} images {görsel} documents {belge} subtitles {altyazı} transcript {ses} other {{kind}}} parçası içermediği için indirilmedi} other {# {entryWord, select, videos {video} tracks {şarkı} posts {gönderi} items {öğe} other {öğe}}, {kind, select, as_served {medya} video {video} audio {ses} picture {görüntü} images {görsel} documents {belge} subtitles {altyazı} transcript {ses} other {{kind}}} parçası içermediği için indirilmedi}}",
+    "entries_wrong_kind": "{count, plural, one {# {entryWord, select, videos {video} tracks {şarkı} posts {gönderi} items {öğe} other {öğe}}, {kind, select, as_served {medya} video {video} audio {ses} picture {görüntü} images {görsel} documents {belge} files {dosya} subtitles {altyazı} transcript {ses} other {{kind}}} parçası içermediği için indirilmedi} other {# {entryWord, select, videos {video} tracks {şarkı} posts {gönderi} items {öğe} other {öğe}}, {kind, select, as_served {medya} video {video} audio {ses} picture {görüntü} images {görsel} documents {belge} files {dosya} subtitles {altyazı} transcript {ses} other {{kind}}} parçası içermediği için indirilmedi}}",
     "better_signed_in": "{what, select, quality {{site} oturum açanlara bunu daha yüksek kalitede sunuyor} original {{site} oturum açanlara bunun orijinal dosyasını sunuyor} files {{site} oturum açanlara bu gönderinin daha fazla dosyasını sunuyor} formats {{site} oturum açanlara bunu daha fazla biçimde sunuyor} other {{site} oturum açanlara bundan daha fazlasını sunuyor}}",
     "site_proof_missing": "{site} için site kanıtı olmadan devam edildi; bazı biçimler veya altyazılar eksik olabilir",
     "formats_streamed_only": "{site} bazı biçimleri indiricinin henüz okuyamadığı bir şekilde gönderdi, bu yüzden eksik olabilirler; daha sonra yeniden deneyin",
@@ -104,8 +104,8 @@
     "took_item": "Bağlantı bir listeyi de gösteriyor; yalnızca öğe indirildi",
     "not_honored": "Hiçbir indirici bu öğe için “{choice}” seçeneğini uygulamıyor",
     "container_forced": "{kind, select, text {Metin altyazılarını} styled {Biçimlendirilmiş altyazıları} bitmap {Görüntü tabanlı altyazıları} other {{kind} altyazılarını}} gömmek için {container} biçiminde oluşturuldu",
-    "taken_as_served": "Öğenin {kind, select, as_served {medya} video {video} audio {ses} picture {görüntü} images {görsel} documents {belge} subtitles {altyazı} transcript {ses} other {{kind}}} parçası yok, bu yüzden Arroxy ne varsa onu aldı",
-    "wrong_kind": "Listenin kendi öğesinin {kind, select, as_served {medya} video {video} audio {ses} picture {görüntü} images {görsel} documents {belge} subtitles {altyazı} transcript {ses} other {{kind}}} parçası yok",
+    "taken_as_served": "Öğenin {kind, select, as_served {medya} video {video} audio {ses} picture {görüntü} images {görsel} documents {belge} files {dosya} subtitles {altyazı} transcript {ses} other {{kind}}} parçası yok, bu yüzden Arroxy ne varsa onu aldı",
+    "wrong_kind": "Listenin kendi öğesinin {kind, select, as_served {medya} video {video} audio {ses} picture {görüntü} images {görsel} documents {belge} files {dosya} subtitles {altyazı} transcript {ses} other {{kind}}} parçası yok",
     "extra_not_made": "{output, select, media {İndirme dosyası oluşturulamadı} subtitles {Altyazılar oluşturulamadı} thumbnail {Küçük resim oluşturulamadı} description {Açıklama oluşturulamadı} metadata {Bilgi dosyası oluşturulamadı} transcript {Transkript oluşturulamadı} list_files {Listenin kendi dosyaları oluşturulamadı} playlist {Oynatma listesi dosyası oluşturulamadı} other {{output}}}",
     "name_taken": "{name} olarak kaydedildi: ad zaten kullanılıyordu",
     "output_missing": "{output, select, media {İndirme dosyası bulunamadı, yeniden oluşturuldu} subtitles {Altyazılar bulunamadı, yeniden oluşturuldu} thumbnail {Küçük resim bulunamadı, yeniden oluşturuldu} description {Açıklama bulunamadı, yeniden oluşturuldu} metadata {Bilgi dosyası bulunamadı, yeniden oluşturuldu} transcript {Transkript bulunamadı, yeniden oluşturuldu} list_files {Listenin kendi dosyaları bulunamadı, yeniden oluşturuldu} playlist {Oynatma listesi dosyası bulunamadı, yeniden oluşturuldu} other {{output}}}",
@@ -118,6 +118,7 @@
     "older_versions": "Bir profil veya varsayılan ayarlar eski bir sürümün biçiminde okundu",
     "path_too_long": "{count, plural, one {# görev, eski adı sığdığı için onu korudu} other {# görev, eski adları sığdığı için onları korudu}}",
     "name_shortened": "Ad, sığması için kısaltıldı: {name}",
+    "mark_not_kept": "Bu sürücü, dosyanın internetten geldiğini belirten işareti saklayamıyor; bu yüzden {system, select, windows {Windows} macos {macOS} other {{system}}} dosyayı açılmadan önce denetlemeyecek",
     "segments_missing": "Kesilmeden teslim edildi: SponsorBlock segmenti yok",
     "subtitles_missing": "Şu dillerde altyazı yok: {languages}",
     "subtitles_not_embedded": "Altyazılar gömülemedi",
@@ -229,7 +230,7 @@
     "after_trial": "{count, plural, one {Bir indirme {site} sitesini deniyor; o geçerse diğeri de ardından gelir} other {Bir indirme {site} sitesini deniyor; o geçerse diğer # indirme de ardından gelir}}"
   },
   "failure": {
-    "wrong_kind": "Öğenin {kind, select, as_served {medya} video {video} audio {ses} picture {görüntü} images {görsel} documents {belge} subtitles {altyazı} transcript {ses} other {{kind}}} parçası yok",
+    "wrong_kind": "Öğenin {kind, select, as_served {medya} video {video} audio {ses} picture {görüntü} images {görsel} documents {belge} files {dosya} subtitles {altyazı} transcript {ses} other {{kind}}} parçası yok",
     "filtered_out": "Filtreler öğenin tüm parçalarını dışarıda bıraktı",
     "gone": "{site} sitesinden kaldırıldı",
     "unsupported_link": "Hiçbir indirici bu bağlantıda bir şey bulamadı",
@@ -286,14 +287,14 @@
   "turned_away": {
     "filter": "“{filter}” filtresiyle elendi",
     "before_start": "Tarihi aboneliğin başlangıcından önce",
-    "wrong_kind": "{kind, select, as_served {Medya} video {Video} audio {Ses} picture {Görüntü} images {Görsel} documents {Belge} subtitles {Altyazı} transcript {Ses} other {{kind}}} parçası yok",
+    "wrong_kind": "{kind, select, as_served {Medya} video {Video} audio {Ses} picture {Görüntü} images {Görsel} documents {Belge} files {Dosya} subtitles {Altyazı} transcript {Ses} other {{kind}}} parçası yok",
     "not_picked": "Seçilmedi",
     "pasted_as": "Birlikte yapıştırılan başka bir bağlantı bunu indiriyor"
   },
   "draft_turned_away": {
     "filter": "“{filter}” filtresiyle elendi",
     "before_start": "Tarihi aboneliğin başlangıcından önce",
-    "wrong_kind": "{kind, select, as_served {Medya} video {Video} audio {Ses} picture {Görüntü} images {Görsel} documents {Belge} subtitles {Altyazı} transcript {Ses} other {{kind}}} parçası yok",
+    "wrong_kind": "{kind, select, as_served {Medya} video {Video} audio {Ses} picture {Görüntü} images {Görsel} documents {Belge} files {Dosya} subtitles {Altyazı} transcript {Ses} other {{kind}}} parçası yok",
     "not_picked": "Seçilmedi",
     "pasted_as": "Birlikte yapıştırılan başka bir bağlantı bunu indiriyor"
   },
@@ -347,7 +348,7 @@
     "take_list": "Listeyi indir",
     "take_rest": "Kalanını indir",
     "walk_again": "Listeyi yeniden tara",
-    "take_kind": "{kind, select, as_served {Her şeyi indir} video {Videoyu indir} audio {Yalnızca sesi indir} picture {Videoyu sessiz indir} images {Görselleri indir} documents {Belgeleri indir} subtitles {Yalnızca altyazıları indir} transcript {Transkript oluştur} other {{kind}}}",
+    "take_kind": "{kind, select, as_served {Her şeyi indir} video {Videoyu indir} audio {Yalnızca sesi indir} picture {Videoyu sessiz indir} images {Görselleri indir} documents {Belgeleri indir} files {Dosyayı indir} subtitles {Yalnızca altyazıları indir} transcript {Transkript oluştur} other {{kind}}}",
     "unset_filters": "Bu filtreler olmadan indir",
     "download_whole": "Öğenin tamamını indir",
     "take_languages": "Altyazıyı şu dillerde indir: {languages}",
@@ -617,7 +618,7 @@
   "reason": {
     "layer": "{layer} kaynaklı",
     "library_type": "bu kitaplık türüyle gelen",
-    "kind_missing": "Bu bağlantıda {kind, select, as_served {medya} video {video} audio {ses} picture {görüntü} images {görsel} documents {dosya} subtitles {altyazı} transcript {ses} other {{kind}}} yok",
+    "kind_missing": "Bu bağlantıda {kind, select, as_served {medya} video {video} audio {ses} picture {görüntü} images {görsel} documents {dosya} files {dosya} subtitles {altyazı} transcript {ses} other {{kind}}} yok",
     "planner_pick": "Arroxy'nin bu öğe için seçimi",
     "beside_source": "oluşturulduğu dosyanın yanında",
     "subtitle_languages": "altyazı seçildiği için",
@@ -627,7 +628,7 @@
     "not_built": "henüz uygulanmadı"
   },
   "inactive": {
-    "not_for_kind": "{kind, select, as_served {“Her şey”} video {Video} audio {Yalnızca ses} picture {Yalnızca görüntü} images {Görseller} documents {Belgeler} subtitles {Yalnızca altyazı} transcript {Transkript} other {{kind}}} için kullanılmaz",
+    "not_for_kind": "{kind, select, as_served {“Her şey”} video {Video} audio {Yalnızca ses} picture {Yalnızca görüntü} images {Görseller} documents {Belgeler} files {Dosya} subtitles {Yalnızca altyazı} transcript {Transkript} other {{kind}}} için kullanılmaz",
     "needs_choice": "Yalnızca “{choice}” açıkken kullanılır",
     "replaced": "Yerini “{choice}” aldı",
     "subtitles_off": "Yalnızca altyazı açıkken kullanılır",
@@ -674,6 +675,10 @@
     "documents": {
       "name": "Belgeler",
       "makes": "Bir kitabın veya gönderinin dosyaları"
+    },
+    "files": {
+      "name": "Dosya",
+      "makes": "Disk görüntüsü, uygulama, arşiv veya başka herhangi bir dosya, olduğu gibi"
     },
     "subtitles": {
       "name": "Yalnızca altyazı",
@@ -969,6 +974,13 @@
     }
   },
   "value": {
+    "FileSort": {
+      "document": "Belge",
+      "disk_image": "Disk görüntüsü",
+      "app": "Uygulama",
+      "archive": "Arşiv",
+      "other": "Dosya"
+    },
     "BuiltInCode": {
       "best": "En iyi kalite",
       "2160p": "4K video",
@@ -1501,7 +1513,8 @@
       "courses": "Kurslar",
       "manga": "Manga ve çizgi roman",
       "books": "Kitaplar ve sesli kitaplar",
-      "pictures": "Fotoğraflar ve görseller"
+      "pictures": "Fotoğraflar ve görseller",
+      "files": "Dosyalar"
     },
     "entries": {
       "all": "Tümü"
@@ -2065,7 +2078,8 @@
       "missingEntriesHas": "{count, plural, one {Bu girdide {has} var.} other {Bu girdilerde {has} var.}}",
       "missingEntriesTitle": "{count, plural, one {Bunlardan # tanesinde} other {Bunlardan # tanesinde}} {kind} yok",
       "missingEntriesSkip": "Hiçbir şey yapılmazsa bu girdiler atlanır; --instead kullanılırsa belirtilen profille indirilir.",
-      "missingKind": "{kind, select, audio {ses} images {görseller} documents {dosyalar} subtitles {altyazı} picture {bir görüntü} video {video} transcript {bir transkript} as_served {her şey} other {{kind}}}",
+      "missingKind": "{kind, select, audio {ses} images {görseller} documents {dosyalar} files {bir dosya} subtitles {altyazı} picture {bir görüntü} video {video} transcript {bir transkript} as_served {her şey} other {{kind}}}",
+      "asItIs": "olduğu gibi kaydedilir: {profile} profiliniz dosyalar için kullanılmaz",
       "nothingToLookUp": "Arroxy bu bağlantıların hiçbirini sorgulayamıyor: Hiçbir indirici bunları kabul etmiyor.",
       "listKind": "{kind, select, playlist {Oynatma listesi} album {Albüm} mix {Mix} uploads {Kanal} liked {Beğenilen videolar} watch_later {Daha sonra izle} channel {Kanal} tab {Kanal} search {Arama sonuçları} show {Program} feed {Akış} gallery {Galeri} post {Gönderi} other {Liste}}",
       "overTab": "(kanalın {tab, select, videos {Videolar sekmesi} shorts {Shorts sekmesi} streams {geçmiş canlı yayınları} podcasts {Podcast'ler sekmesi} releases {Yayınlar sekmesi} playlists {Oynatma listeleri sekmesi} other {}} üzerinden)",

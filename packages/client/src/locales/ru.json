@@ -96,7 +96,7 @@
     "sites_refused": "{count, plural, =1 {# {entryWord, select, videos {видео} tracks {трек} posts {публикация} items {элемент} other {элемент}} находится на сайте, с которого Arroxy не загружает} one {# {entryWord, select, videos {видео} tracks {трек} posts {публикация} items {элемент} other {элемент}} находится на сайтах, с которых Arroxy не загружает} few {# {entryWord, select, videos {видео} tracks {трека} posts {публикации} items {элемента} other {элемента}} находятся на сайтах, с которых Arroxy не загружает} many {# {entryWord, select, videos {видео} tracks {треков} posts {публикаций} items {элементов} other {элементов}} находятся на сайтах, с которых Arroxy не загружает} other {# {entryWord, select, videos {видео} tracks {трека} posts {публикации} items {элемента} other {элемента}} находятся на сайтах, с которых Arroxy не загружает}}",
     "entries_unrecognized": "{count, plural, =1 {# {entryWord, select, videos {видео ведёт} tracks {трек ведёт} posts {публикация ведёт} items {элемент ведёт} other {элемент ведёт}} на страницу, которую Arroxy не загружает} one {# {entryWord, select, videos {видео ведёт} tracks {трек ведёт} posts {публикация ведёт} items {элемент ведёт} other {элемент ведёт}} на страницы, которые Arroxy не загружает} few {# {entryWord, select, videos {видео ведут} tracks {трека ведут} posts {публикации ведут} items {элемента ведут} other {элемента ведут}} на страницы, которые Arroxy не загружает} many {# {entryWord, select, videos {видео ведут} tracks {треков ведут} posts {публикаций ведут} items {элементов ведут} other {элементов ведут}} на страницы, которые Arroxy не загружает} other {# {entryWord, select, videos {видео ведут} tracks {трека ведут} posts {публикации ведут} items {элемента ведут} other {элемента ведут}} на страницы, которые Arroxy не загружает}}",
     "nothing_kept": "{count, plural, one {Фильтры ({filters}) отсеяли # {entryWord, select, videos {видео} tracks {трек} posts {публикацию} items {элемент} other {элемент}}, загружать нечего} few {Фильтры ({filters}) отсеяли # {entryWord, select, videos {видео} tracks {трека} posts {публикации} items {элемента} other {элемента}}, загружать нечего} many {Фильтры ({filters}) отсеяли # {entryWord, select, videos {видео} tracks {треков} posts {публикаций} items {элементов} other {элементов}}, загружать нечего} other {Фильтры ({filters}) отсеяли # {entryWord, select, videos {видео} tracks {трека} posts {публикации} items {элемента} other {элемента}}, загружать нечего}}",
-    "entries_wrong_kind": "{count, plural, one {# {entryWord, select, videos {видео не загружено: в нём} tracks {трек не загружен: в нём} posts {публикация не загружена: в ней} items {элемент не загружен: в нём} other {элемент не загружен: в нём}} нет {kind, select, as_served {медиа} video {видео} audio {звука} picture {изображения} images {изображений} documents {документов} subtitles {субтитров} transcript {звука} other {части «{kind}»}}} few {# {entryWord, select, videos {видео не загружены} tracks {трека не загружены} posts {публикации не загружены} items {элемента не загружены} other {элемента не загружены}}: в них нет {kind, select, as_served {медиа} video {видео} audio {звука} picture {изображения} images {изображений} documents {документов} subtitles {субтитров} transcript {звука} other {части «{kind}»}}} many {# {entryWord, select, videos {видео не загружено} tracks {треков не загружено} posts {публикаций не загружено} items {элементов не загружено} other {элементов не загружено}}: в них нет {kind, select, as_served {медиа} video {видео} audio {звука} picture {изображения} images {изображений} documents {документов} subtitles {субтитров} transcript {звука} other {части «{kind}»}}} other {# {entryWord, select, videos {видео не загружено} tracks {трека не загружено} posts {публикации не загружено} items {элемента не загружено} other {элемента не загружено}}: в них нет {kind, select, as_served {медиа} video {видео} audio {звука} picture {изображения} images {изображений} documents {документов} subtitles {субтитров} transcript {звука} other {части «{kind}»}}}}",
+    "entries_wrong_kind": "{count, plural, one {# {entryWord, select, videos {видео не загружено: в нём} tracks {трек не загружен: в нём} posts {публикация не загружена: в ней} items {элемент не загружен: в нём} other {элемент не загружен: в нём}} нет {kind, select, as_served {медиа} video {видео} audio {звука} picture {изображения} images {изображений} documents {документов} files {файла} subtitles {субтитров} transcript {звука} other {части «{kind}»}}} few {# {entryWord, select, videos {видео не загружены} tracks {трека не загружены} posts {публикации не загружены} items {элемента не загружены} other {элемента не загружены}}: в них нет {kind, select, as_served {медиа} video {видео} audio {звука} picture {изображения} images {изображений} documents {документов} files {файлов} subtitles {субтитров} transcript {звука} other {части «{kind}»}}} many {# {entryWord, select, videos {видео не загружено} tracks {треков не загружено} posts {публикаций не загружено} items {элементов не загружено} other {элементов не загружено}}: в них нет {kind, select, as_served {медиа} video {видео} audio {звука} picture {изображения} images {изображений} documents {документов} files {файлов} subtitles {субтитров} transcript {звука} other {части «{kind}»}}} other {# {entryWord, select, videos {видео не загружено} tracks {трека не загружено} posts {публикации не загружено} items {элемента не загружено} other {элемента не загружено}}: в них нет {kind, select, as_served {медиа} video {видео} audio {звука} picture {изображения} images {изображений} documents {документов} files {файлов} subtitles {субтитров} transcript {звука} other {части «{kind}»}}}}",
     "better_signed_in": "{what, select, quality {{site} даёт тем, кто вошёл в аккаунт, более высокое качество этого элемента} original {{site} даёт тем, кто вошёл в аккаунт, оригинальный файл этого элемента} files {{site} даёт тем, кто вошёл в аккаунт, больше файлов этой публикации} formats {{site} даёт тем, кто вошёл в аккаунт, больше форматов этого элемента} other {{site} даёт тем, кто вошёл в аккаунт, больше содержимого этого элемента}}",
     "site_proof_missing": "Загрузка выполнена без токена подтверждения {site}; некоторые форматы или субтитры могут отсутствовать",
     "formats_streamed_only": "Сайт {site} передал часть форматов в форме, которую загрузчик пока не может прочитать, поэтому некоторых из них может не быть; попробуйте позже",
@@ -104,8 +104,8 @@
     "took_item": "Ссылка указывает и на список; загружен элемент",
     "not_honored": "Ни один загрузчик не поддерживает «{choice}» для этого элемента",
     "container_forced": "Файл создан в формате {container}, чтобы встроить {kind, select, text {текстовые субтитры} styled {форматированные субтитры} bitmap {субтитры в виде изображений} other {субтитры {kind}}}",
-    "taken_as_served": "У элемента нет {kind, select, as_served {медиа} video {видео} audio {звука} picture {изображения} images {изображений} documents {документов} subtitles {субтитров} transcript {звука} other {{kind}}}, поэтому Arroxy загрузил то, что есть",
-    "wrong_kind": "У элемента, представляющего сам список, нет {kind, select, as_served {медиа} video {видео} audio {звука} picture {изображения} images {изображений} documents {документа} subtitles {субтитров} transcript {звука} other {части «{kind}»}}",
+    "taken_as_served": "У элемента нет {kind, select, as_served {медиа} video {видео} audio {звука} picture {изображения} images {изображений} documents {документов} files {файла} subtitles {субтитров} transcript {звука} other {{kind}}}, поэтому Arroxy загрузил то, что есть",
+    "wrong_kind": "У элемента, представляющего сам список, нет {kind, select, as_served {медиа} video {видео} audio {звука} picture {изображения} images {изображений} documents {документа} files {файла} subtitles {субтитров} transcript {звука} other {части «{kind}»}}",
     "extra_not_made": "{output, select, media {Файл загрузки не создан} subtitles {Субтитры не созданы} thumbnail {Миниатюра не создана} description {Описание не создано} metadata {Файл сведений не создан} transcript {Расшифровка не создана} list_files {Собственные файлы списка не созданы} playlist {Файл плейлиста не создан} other {{output}}}",
     "name_taken": "Сохранено как {name}: имя было занято",
     "output_missing": "{output, select, media {Файл загрузки не найден и создан заново} subtitles {Субтитры не найдены и созданы заново} thumbnail {Миниатюра не найдена и создана заново} description {Описание не найдено и создано заново} metadata {Файл сведений не найден и создан заново} transcript {Расшифровка не найдена и создана заново} list_files {Собственные файлы списка не найдены и созданы заново} playlist {Файл плейлиста не найден и создан заново} other {{output}}}",
@@ -118,6 +118,7 @@
     "older_versions": "Прочитан профиль или значения по умолчанию в формате более старой версии",
     "path_too_long": "{count, plural, =1 {# задача сохранила прежнее имя, так как оно помещается} one {# задача сохранила прежние имена, так как они помещаются} few {# задачи сохранили прежние имена, так как они помещаются} many {# задач сохранили прежние имена, так как они помещаются} other {# задачи сохранили прежние имена, так как они помещаются}}",
     "name_shortened": "Имя сокращено, чтобы путь уместился: {name}",
+    "mark_not_kept": "На этом диске нельзя сохранить метку о том, что файл получен из интернета, поэтому {system, select, windows {Windows} macos {macOS} other {{system}}} не проверит его перед открытием",
     "segments_missing": "Сохранено без вырезания: в SponsorBlock нет сегментов",
     "subtitles_missing": "Нет субтитров на языках: {languages}",
     "subtitles_not_embedded": "Субтитры не встроены",
@@ -229,7 +230,7 @@
     "after_trial": "{count, plural, =1 {Одна загрузка проверяет {site}; вторая последует, если та пройдёт} one {Одна загрузка проверяет {site}; ещё # последует, если та пройдёт} few {Одна загрузка проверяет {site}; ещё # последуют, если та пройдёт} many {Одна загрузка проверяет {site}; ещё # последуют, если та пройдёт} other {Одна загрузка проверяет {site}; ещё # последуют, если та пройдёт}}"
   },
   "failure": {
-    "wrong_kind": "В элементе нет {kind, select, as_served {медиаконтента} video {видео} audio {звука} picture {изображения} images {изображений} documents {документа} subtitles {субтитров} transcript {звука} other {{kind}}}",
+    "wrong_kind": "В элементе нет {kind, select, as_served {медиаконтента} video {видео} audio {звука} picture {изображения} images {изображений} documents {документа} files {файла} subtitles {субтитров} transcript {звука} other {{kind}}}",
     "filtered_out": "Фильтры исключили все его части",
     "gone": "Удалено с сайта {site}",
     "unsupported_link": "Ни один загрузчик ничего не нашёл по этой ссылке",
@@ -286,14 +287,14 @@
   "turned_away": {
     "filter": "Исключено фильтром «{filter}»",
     "before_start": "Дата раньше начала подписки",
-    "wrong_kind": "Нет {kind, select, as_served {медиаконтента} video {видео} audio {звука} picture {изображения} images {изображений} documents {документа} subtitles {субтитров} transcript {звука} other {{kind}}}",
+    "wrong_kind": "Нет {kind, select, as_served {медиаконтента} video {видео} audio {звука} picture {изображения} images {изображений} documents {документа} files {файла} subtitles {субтитров} transcript {звука} other {{kind}}}",
     "not_picked": "Не выбрано",
     "pasted_as": "Уже загружается по другой ссылке из вставленного текста"
   },
   "draft_turned_away": {
     "filter": "Исключено фильтром «{filter}»",
     "before_start": "Дата раньше начала подписки",
-    "wrong_kind": "Нет {kind, select, as_served {медиаконтента} video {видео} audio {звука} picture {изображения} images {изображений} documents {документа} subtitles {субтитров} transcript {звука} other {{kind}}}",
+    "wrong_kind": "Нет {kind, select, as_served {медиаконтента} video {видео} audio {звука} picture {изображения} images {изображений} documents {документа} files {файла} subtitles {субтитров} transcript {звука} other {{kind}}}",
     "not_picked": "Не выбрано",
     "pasted_as": "Будет загружено по другой ссылке из вставленного текста"
   },
@@ -347,7 +348,7 @@
     "take_list": "Загрузить список",
     "take_rest": "Загрузить остальное",
     "walk_again": "Пройти заново",
-    "take_kind": "{kind, select, as_served {Загрузить всё} video {Загрузить видео} audio {Загрузить только звук} picture {Загрузить видео без звука} images {Загрузить изображения} documents {Загрузить документы} subtitles {Загрузить только субтитры} transcript {Сделать расшифровку} other {{kind}}}",
+    "take_kind": "{kind, select, as_served {Загрузить всё} video {Загрузить видео} audio {Загрузить только звук} picture {Загрузить видео без звука} images {Загрузить изображения} documents {Загрузить документы} files {Загрузить файл} subtitles {Загрузить только субтитры} transcript {Сделать расшифровку} other {{kind}}}",
     "unset_filters": "Загрузить без этих фильтров",
     "download_whole": "Загрузить элемент целиком",
     "take_languages": "Загрузить субтитры на языках: {languages}",
@@ -617,7 +618,7 @@
   "reason": {
     "layer": "источник — {layer}",
     "library_type": "по умолчанию для этого типа библиотеки",
-    "kind_missing": "По этой ссылке нет {kind, select, as_served {медиа} video {видео} audio {звука} picture {изображения} images {изображений} documents {файлов} subtitles {субтитров} transcript {звука} other {{kind}}}",
+    "kind_missing": "По этой ссылке нет {kind, select, as_served {медиа} video {видео} audio {звука} picture {изображения} images {изображений} documents {файлов} files {файла} subtitles {субтитров} transcript {звука} other {{kind}}}",
     "planner_pick": "выбор Arroxy для этого элемента",
     "beside_source": "рядом с исходным файлом",
     "subtitle_languages": "поскольку выбраны субтитры",
@@ -627,7 +628,7 @@
     "not_built": "ещё не реализовано"
   },
   "inactive": {
-    "not_for_kind": "Не используется при загрузке {kind, select, as_served {в исходном виде} video {видео} audio {только звука} picture {только изображения} images {изображений} documents {документов} subtitles {только субтитров} transcript {расшифровки} other {{kind}}}",
+    "not_for_kind": "Не используется при загрузке {kind, select, as_served {в исходном виде} video {видео} audio {только звука} picture {только изображения} images {изображений} documents {документов} files {файла} subtitles {только субтитров} transcript {расшифровки} other {{kind}}}",
     "needs_choice": "Используется, только если включён параметр «{choice}»",
     "replaced": "Заменено параметром «{choice}»",
     "subtitles_off": "Используется, только когда субтитры включены",
@@ -674,6 +675,10 @@
     "documents": {
       "name": "Документы",
       "makes": "Файлы книги или публикации"
+    },
+    "files": {
+      "name": "Файл",
+      "makes": "Образ диска, приложение, архив или любой другой файл без изменений"
     },
     "subtitles": {
       "name": "Только субтитры",
@@ -969,6 +974,13 @@
     }
   },
   "value": {
+    "FileSort": {
+      "document": "Документ",
+      "disk_image": "Образ диска",
+      "app": "Приложение",
+      "archive": "Архив",
+      "other": "Файл"
+    },
     "BuiltInCode": {
       "best": "Лучшее качество",
       "2160p": "Видео 4K",
@@ -1501,7 +1513,8 @@
       "courses": "Курсы",
       "manga": "Манга и комиксы",
       "books": "Книги и аудиокниги",
-      "pictures": "Изображения"
+      "pictures": "Изображения",
+      "files": "Файлы"
     },
     "entries": {
       "all": "Все"
@@ -2065,7 +2078,8 @@
       "missingEntriesHas": "{count, plural, =1 {У неё есть {has}.} one {У них есть {has}.} few {У них есть {has}.} many {У них есть {has}.} other {У них есть {has}.}}",
       "missingEntriesTitle": "{count, plural, one {У # из них отсутствует} few {У # из них отсутствует} many {У # из них отсутствует} other {У # из них отсутствует}} {kind}",
       "missingEntriesSkip": "Если ничего не указать, они пропускаются; с --instead они загружаются с указанным профилем.",
-      "missingKind": "{kind, select, audio {звук} images {изображения} documents {файлы} subtitles {субтитры} picture {изображение} video {видео} transcript {расшифровка} as_served {всё} other {{kind}}}",
+      "missingKind": "{kind, select, audio {звук} images {изображения} documents {файлы} files {файл} subtitles {субтитры} picture {изображение} video {видео} transcript {расшифровка} as_served {всё} other {{kind}}}",
+      "asItIs": "сохраняется без изменений: ваш профиль {profile} не используется для файла",
       "nothingToLookUp": "Arroxy не может проверить ни одну из этих ссылок: ни один загрузчик их не принимает.",
       "listKind": "{kind, select, playlist {Плейлист} album {Альбом} mix {Микс} uploads {Канал} liked {Понравившиеся видео} watch_later {Смотреть позже} channel {Канал} tab {Канал} search {Результаты поиска} show {Шоу} feed {Лента} gallery {Галерея} post {Публикация} other {Список}}",
       "overTab": "(по {tab, select, videos {вкладке «Видео»} shorts {вкладке «Shorts»} streams {прошедшим прямым трансляциям} podcasts {вкладке «Подкасты»} releases {вкладке «Релизы»} playlists {вкладке «Плейлисты»} other {}} канала)",

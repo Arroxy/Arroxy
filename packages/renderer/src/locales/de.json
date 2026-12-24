@@ -646,6 +646,8 @@
     },
     "does": {
       "had": "Bereits vorhanden: „Erneut herunterladen“ erstellt eine weitere Kopie",
+      "file": "Die Datei wird unverändert in {folder} gespeichert.",
+      "fileNoProfile": "Die Datei wird unverändert in {folder} gespeichert. Das Profil „{profile}“ wird dafür nicht verwendet.",
       "inDownloads": "Bereits in „Downloads“: „Erneut herunterladen“ fügt eine weitere Kopie hinzu",
       "list": "Herunterladen: {does}",
       "listFirstOf": "die ersten {kept, number} von {total, number} (alle {total, number} über ▾)",
@@ -1156,6 +1158,7 @@
         "audio": "Audio",
         "images": "Bilder",
         "documents": "Dateien",
+        "files": "eine Datei",
         "subtitles": "Untertitel",
         "picture": "ein Bild",
         "video": "Video",
@@ -1493,6 +1496,8 @@
     "profile": "Profil",
     "profileHint": "Was neue Downloads auf diesem Computer verwenden.",
     "defaults": "Ihre Standardwerte",
+    "fileFolder": "Ordner für Dateien",
+    "fileFolderHint": "Hier werden Datenträgerabbilder, Apps, Archive und andere Dateien gespeichert. Ein Profil für Video oder Musik ändert daran nichts.",
     "defaultsHint": "Was jedes Profil für die Optionen verwendet, die es nicht festlegt.",
     "profileFolder": "{profile} speichert in einem eigenen Ordner: {folder}",
     "speed": "Geschwindigkeit",
@@ -2030,7 +2035,8 @@
     "heightUnknown": "Höhe unbekannt",
     "convertedFrom": "aus {codec} konvertiert",
     "image": "Bilddatei",
-    "document": "Dokument"
+    "document": "Dokument",
+    "file": "Datei"
   },
   "picker": {
     "original": "Original",

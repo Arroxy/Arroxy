@@ -96,7 +96,7 @@
     "sites_refused": "{count, plural, one {# {entryWord, select, videos {video} tracks {pista} posts {publicación} items {elemento} other {elemento}} está en un sitio del que Arroxy no descarga} many {# de {entryWord, select, videos {videos} tracks {pistas} posts {publicaciones} items {elementos} other {elementos}} están en sitios de los que Arroxy no descarga} other {# {entryWord, select, videos {videos} tracks {pistas} posts {publicaciones} items {elementos} other {elementos}} están en sitios de los que Arroxy no descarga}}",
     "entries_unrecognized": "{count, plural, one {# {entryWord, select, videos {video} tracks {pista} posts {publicación} items {elemento} other {elemento}} lleva a una página que Arroxy no descarga} many {# de {entryWord, select, videos {videos} tracks {pistas} posts {publicaciones} items {elementos} other {elementos}} llevan a páginas que Arroxy no descarga} other {# {entryWord, select, videos {videos} tracks {pistas} posts {publicaciones} items {elementos} other {elementos}} llevan a páginas que Arroxy no descarga}}",
     "nothing_kept": "{count, plural, one {No se conservó nada para descargar: se descartó # {entryWord, select, videos {video} tracks {pista} posts {publicación} items {elemento} other {elemento}} por {filters}} many {No se conservó nada para descargar: se descartaron # de {entryWord, select, videos {videos} tracks {pistas} posts {publicaciones} items {elementos} other {elementos}} por {filters}} other {No se conservó nada para descargar: se descartaron # {entryWord, select, videos {videos} tracks {pistas} posts {publicaciones} items {elementos} other {elementos}} por {filters}}}",
-    "entries_wrong_kind": "{count, plural, one {# {entryWord, select, videos {video} tracks {pista} posts {publicación} items {elemento} other {elemento}} no tiene parte {kind, select, as_served {multimedia} video {de video} audio {de audio} picture {de imagen} images {de imagen} documents {de documento} subtitles {de subtítulos} transcript {de audio} other {de {kind}}}, por lo que no se descargó} many {# de {entryWord, select, videos {videos} tracks {pistas} posts {publicaciones} items {elementos} other {elementos}} no tienen parte {kind, select, as_served {multimedia} video {de video} audio {de audio} picture {de imagen} images {de imagen} documents {de documento} subtitles {de subtítulos} transcript {de audio} other {de {kind}}}, por lo que no se descargaron} other {# {entryWord, select, videos {videos} tracks {pistas} posts {publicaciones} items {elementos} other {elementos}} no tienen parte {kind, select, as_served {multimedia} video {de video} audio {de audio} picture {de imagen} images {de imagen} documents {de documento} subtitles {de subtítulos} transcript {de audio} other {de {kind}}}, por lo que no se descargaron}}",
+    "entries_wrong_kind": "{count, plural, one {# {entryWord, select, videos {video} tracks {pista} posts {publicación} items {elemento} other {elemento}} no tiene parte {kind, select, as_served {multimedia} video {de video} audio {de audio} picture {de imagen} images {de imagen} documents {de documento} files {de archivo} subtitles {de subtítulos} transcript {de audio} other {de {kind}}}, por lo que no se descargó} many {# de {entryWord, select, videos {videos} tracks {pistas} posts {publicaciones} items {elementos} other {elementos}} no tienen parte {kind, select, as_served {multimedia} video {de video} audio {de audio} picture {de imagen} images {de imagen} documents {de documento} files {de archivo} subtitles {de subtítulos} transcript {de audio} other {de {kind}}}, por lo que no se descargaron} other {# {entryWord, select, videos {videos} tracks {pistas} posts {publicaciones} items {elementos} other {elementos}} no tienen parte {kind, select, as_served {multimedia} video {de video} audio {de audio} picture {de imagen} images {de imagen} documents {de documento} files {de archivo} subtitles {de subtítulos} transcript {de audio} other {de {kind}}}, por lo que no se descargaron}}",
     "better_signed_in": "{what, select, quality {{site} ofrece este contenido en mayor calidad a quien inicia sesión} original {{site} ofrece el archivo original de este contenido a quien inicia sesión} files {{site} ofrece más archivos de esta publicación a quien inicia sesión} formats {{site} ofrece más formatos de este contenido a quien inicia sesión} other {{site} ofrece más de este contenido a quien inicia sesión}}",
     "site_proof_missing": "Se continuó sin la prueba del sitio de {site}; es posible que falten algunos formatos o subtítulos",
     "formats_streamed_only": "{site} envió algunos formatos de una forma que el descargador aún no puede leer, así que podrían faltar; vuelve a intentarlo más tarde",
@@ -104,8 +104,8 @@
     "took_item": "El enlace también apunta a una lista; se descargó solo el elemento",
     "not_honored": "Ningún descargador respeta “{choice}” para este elemento",
     "container_forced": "Creado en formato {container} para incrustar {kind, select, text {subtítulos de texto} styled {subtítulos con estilos} bitmap {subtítulos basados en imágenes} other {subtítulos {kind}}}",
-    "taken_as_served": "El elemento no incluye {kind, select, as_served {contenido multimedia} video {video} audio {audio} picture {imagen} images {imágenes} documents {documentos} subtitles {subtítulos} transcript {audio} other {{kind}}}, así que Arroxy descargó lo que había",
-    "wrong_kind": "El elemento propio de la lista no incluye {kind, select, as_served {contenido multimedia} video {video} audio {audio} picture {imagen} images {imágenes} documents {documentos} subtitles {subtítulos} transcript {audio} other {{kind}}}",
+    "taken_as_served": "El elemento no incluye {kind, select, as_served {contenido multimedia} video {video} audio {audio} picture {imagen} images {imágenes} documents {documentos} files {ningún archivo} subtitles {subtítulos} transcript {audio} other {{kind}}}, así que Arroxy descargó lo que había",
+    "wrong_kind": "El elemento propio de la lista no incluye {kind, select, as_served {contenido multimedia} video {video} audio {audio} picture {imagen} images {imágenes} documents {documentos} files {ningún archivo} subtitles {subtítulos} transcript {audio} other {{kind}}}",
     "extra_not_made": "{output, select, media {No se creó la descarga} subtitles {No se crearon los subtítulos} thumbnail {No se creó la miniatura} description {No se creó la descripción} metadata {No se creó el archivo de información} transcript {No se creó la transcripción} list_files {No se crearon los archivos propios de la lista} playlist {No se creó el archivo de la lista de reproducción} other {{output}}}",
     "name_taken": "Se guardó como {name}: el nombre ya existía",
     "output_missing": "{output, select, media {No se encontró la descarga y se creó de nuevo} subtitles {No se encontraron los subtítulos y se crearon de nuevo} thumbnail {No se encontró la miniatura y se creó de nuevo} description {No se encontró la descripción y se creó de nuevo} metadata {No se encontró el archivo de información y se creó de nuevo} transcript {No se encontró la transcripción y se creó de nuevo} list_files {No se encontraron los archivos propios de la lista y se crearon de nuevo} playlist {No se encontró el archivo de la lista de reproducción y se creó de nuevo} other {{output}}}",
@@ -118,6 +118,7 @@
     "older_versions": "Se leyó una versión antigua de un perfil o de los valores predeterminados",
     "path_too_long": "{count, plural, one {# tarea conservó su nombre anterior, que cabe} many {# de tareas conservaron sus nombres anteriores, que caben} other {# tareas conservaron sus nombres anteriores, que caben}}",
     "name_shortened": "El nombre se acortó para que cupiera: {name}",
+    "mark_not_kept": "Esta unidad no puede conservar la marca que indica que un archivo proviene de internet, así que {system, select, windows {Windows} macos {macOS} other {{system}}} no lo verificará antes de que se abra",
     "segments_missing": "Entregado sin cortes: no hay segmentos de SponsorBlock",
     "subtitles_missing": "No hay subtítulos en {languages}",
     "subtitles_not_embedded": "No se incrustaron los subtítulos",
@@ -229,7 +230,7 @@
     "after_trial": "{count, plural, one {Una descarga está probando {site}; la otra sigue si lo logra} many {Una descarga está probando {site}; las otras # siguen si lo logra} other {Una descarga está probando {site}; las otras # siguen si lo logra}}"
   },
   "failure": {
-    "wrong_kind": "El elemento no incluye {kind, select, as_served {contenido multimedia} video {video} audio {audio} picture {imagen} images {imágenes} documents {documentos} subtitles {subtítulos} transcript {audio} other {{kind}}}",
+    "wrong_kind": "El elemento no incluye {kind, select, as_served {contenido multimedia} video {video} audio {audio} picture {imagen} images {imágenes} documents {documentos} files {ningún archivo} subtitles {subtítulos} transcript {audio} other {{kind}}}",
     "filtered_out": "Los filtros no dejaron ninguna de sus partes",
     "gone": "Eliminado de {site}",
     "unsupported_link": "Ningún descargador encontró nada en este enlace",
@@ -286,14 +287,14 @@
   "turned_away": {
     "filter": "Excluido por el filtro «{filter}»",
     "before_start": "Con fecha anterior al inicio de la suscripción",
-    "wrong_kind": "No incluye {kind, select, as_served {contenido multimedia} video {video} audio {audio} picture {imagen} images {imágenes} documents {documentos} subtitles {subtítulos} transcript {audio} other {{kind}}}",
+    "wrong_kind": "No incluye {kind, select, as_served {contenido multimedia} video {video} audio {audio} picture {imagen} images {imágenes} documents {documentos} files {ningún archivo} subtitles {subtítulos} transcript {audio} other {{kind}}}",
     "not_picked": "No elegido",
     "pasted_as": "Otro enlace pegado junto a este ya lo descarga"
   },
   "draft_turned_away": {
     "filter": "Excluido por el filtro «{filter}»",
     "before_start": "Con fecha anterior al inicio de la suscripción",
-    "wrong_kind": "No incluye {kind, select, as_served {contenido multimedia} video {video} audio {audio} picture {imagen} images {imágenes} documents {documentos} subtitles {subtítulos} transcript {audio} other {{kind}}}",
+    "wrong_kind": "No incluye {kind, select, as_served {contenido multimedia} video {video} audio {audio} picture {imagen} images {imágenes} documents {documentos} files {ningún archivo} subtitles {subtítulos} transcript {audio} other {{kind}}}",
     "not_picked": "No elegido",
     "pasted_as": "Otro enlace pegado junto a este ya lo descarga"
   },
@@ -347,7 +348,7 @@
     "take_list": "Descargar la lista",
     "take_rest": "Descargar el resto",
     "walk_again": "Recorrerla de nuevo",
-    "take_kind": "{kind, select, as_served {Descargar todo} video {Descargar el video} audio {Descargar solo el audio} picture {Descargar el video sin audio} images {Descargar las imágenes} documents {Descargar los documentos} subtitles {Descargar solo los subtítulos} transcript {Crear una transcripción} other {{kind}}}",
+    "take_kind": "{kind, select, as_served {Descargar todo} video {Descargar el video} audio {Descargar solo el audio} picture {Descargar el video sin audio} images {Descargar las imágenes} documents {Descargar los documentos} files {Descargar el archivo} subtitles {Descargar solo los subtítulos} transcript {Crear una transcripción} other {{kind}}}",
     "unset_filters": "Descargar sin esos filtros",
     "download_whole": "Descargar el elemento completo",
     "take_languages": "Descargar los subtítulos en {languages}",
@@ -617,7 +618,7 @@
   "reason": {
     "layer": "según {layer}",
     "library_type": "lo que trae este tipo de biblioteca",
-    "kind_missing": "Este enlace no tiene {kind, select, as_served {contenido multimedia} video {video} audio {audio} picture {imagen} images {imágenes} documents {archivos} subtitles {subtítulos} transcript {audio} other {{kind}}}",
+    "kind_missing": "Este enlace no tiene {kind, select, as_served {contenido multimedia} video {video} audio {audio} picture {imagen} images {imágenes} documents {archivos} files {ningún archivo} subtitles {subtítulos} transcript {audio} other {{kind}}}",
     "planner_pick": "La elección de Arroxy para este elemento",
     "beside_source": "junto al archivo de origen",
     "subtitle_languages": "porque se eligieron subtítulos",
@@ -627,7 +628,7 @@
     "not_built": "todavía no implementado"
   },
   "inactive": {
-    "not_for_kind": "No se usa para {kind, select, as_served {todo} video {video} audio {solo audio} picture {solo imagen} images {imágenes} documents {documentos} subtitles {solo subtítulos} transcript {una transcripción} other {{kind}}}",
+    "not_for_kind": "No se usa para {kind, select, as_served {todo} video {video} audio {solo audio} picture {solo imagen} images {imágenes} documents {documentos} files {un archivo} subtitles {solo subtítulos} transcript {una transcripción} other {{kind}}}",
     "needs_choice": "Solo se usa con “{choice}” activado",
     "replaced": "Reemplazado por “{choice}”",
     "subtitles_off": "Solo se usa cuando los subtítulos están activados",
@@ -674,6 +675,10 @@
     "documents": {
       "name": "Documentos",
       "makes": "Los archivos de un libro o una publicación"
+    },
+    "files": {
+      "name": "Archivo",
+      "makes": "Una imagen de disco, una aplicación, un archivo comprimido o cualquier otro archivo, tal cual"
     },
     "subtitles": {
       "name": "Solo subtítulos",
@@ -969,6 +974,13 @@
     }
   },
   "value": {
+    "FileSort": {
+      "document": "Documento",
+      "disk_image": "Imagen de disco",
+      "app": "Aplicación",
+      "archive": "Archivo comprimido",
+      "other": "Archivo"
+    },
     "BuiltInCode": {
       "best": "Máxima calidad",
       "2160p": "Video 4K",
@@ -1501,7 +1513,8 @@
       "courses": "Cursos",
       "manga": "Manga y cómics",
       "books": "Libros y audiolibros",
-      "pictures": "Imágenes"
+      "pictures": "Imágenes",
+      "files": "Archivos"
     },
     "entries": {
       "all": "Todas"
@@ -2065,7 +2078,8 @@
       "missingEntriesHas": "{count, plural, one {Tiene {has}.} many {Tienen {has}.} other {Tienen {has}.}}",
       "missingEntriesTitle": "{count, plural, one {# de estas no tiene} many {# de estas no tienen} other {# de estas no tienen}} {kind}",
       "missingEntriesSkip": "Si no haces nada, se omiten; con --instead se descargan con el perfil indicado.",
-      "missingKind": "{kind, select, audio {audio} images {imágenes} documents {archivos} subtitles {subtítulos} picture {una imagen} video {video} transcript {una transcripción} as_served {todo} other {{kind}}}",
+      "missingKind": "{kind, select, audio {audio} images {imágenes} documents {archivos} files {un archivo} subtitles {subtítulos} picture {una imagen} video {video} transcript {una transcripción} as_served {todo} other {{kind}}}",
+      "asItIs": "guardado tal cual: tu perfil {profile} no se usa para este archivo",
       "nothingToLookUp": "Arroxy no puede consultar ninguno de estos enlaces: ningún descargador los acepta.",
       "listKind": "{kind, select, playlist {Lista de reproducción} album {Álbum} mix {Mix} uploads {Canal} liked {Videos que te gustan} watch_later {Ver más tarde} channel {Canal} tab {Canal} search {Resultados de búsqueda} show {Programa} feed {Feed} gallery {Galería} post {Publicación} other {Lista}}",
       "overTab": "(en {tab, select, videos {la pestaña Videos del canal} shorts {la pestaña Shorts del canal} streams {las transmisiones en vivo anteriores del canal} podcasts {la pestaña Podcasts del canal} releases {la pestaña Lanzamientos del canal} playlists {la pestaña Listas de reproducción del canal} other {el canal}})",

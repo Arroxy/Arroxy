@@ -97,7 +97,7 @@
     "sites_refused": "{count, plural, one {# {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}} is at a site Arroxy doesn't download from} other {# {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}} are at sites Arroxy doesn't download from}}",
     "entries_unrecognized": "{count, plural, one {# {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}} leads to a page Arroxy doesn't download} other {# {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}} lead to pages Arroxy doesn't download}}",
     "nothing_kept": "{count, plural, one {Nothing kept to download: {filters} turned # {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}} away} other {Nothing kept to download: {filters} turned # {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}} away}}",
-    "entries_wrong_kind": "{count, plural, one {# {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}} has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} subtitles {subtitle} transcript {sound} other {{kind}}} part, so it wasn't downloaded} other {# {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}} have no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} subtitles {subtitle} transcript {sound} other {{kind}}} part, so they weren't downloaded}}",
+    "entries_wrong_kind": "{count, plural, one {# {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}} has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part, so it wasn't downloaded} other {# {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}} have no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part, so they weren't downloaded}}",
     "better_signed_in": "{what, select, quality {{site} gives signed-in people a higher quality of this} original {{site} gives signed-in people the original file of this} files {{site} gives signed-in people more of this post's files} formats {{site} gives signed-in people more formats of this} other {{site} gives signed-in people more of this}}",
     "site_proof_missing": "Went without {site}'s site proof; some formats or subtitles may be missing",
     "formats_streamed_only": "{site} sent some formats in a form the downloader can't read yet, so they may be missing; try again later",
@@ -105,8 +105,8 @@
     "took_item": "The link names a list too; took the item",
     "not_honored": "No downloader honors “{choice}” for this item",
     "container_forced": "Made as {container} to embed {kind, select, text {text subtitles} styled {styled subtitles} bitmap {bitmap subtitles} other {{kind} subtitles}}",
-    "taken_as_served": "The item has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} subtitles {subtitle} transcript {sound} other {{kind}}} part, so Arroxy took whatever it is",
-    "wrong_kind": "The list's own item has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} subtitles {subtitle} transcript {sound} other {{kind}}} part",
+    "taken_as_served": "The item has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part, so Arroxy took whatever it is",
+    "wrong_kind": "The list's own item has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part",
     "extra_not_made": "{output, select, media {The download wasn't made} subtitles {The subtitles weren't made} thumbnail {The thumbnail wasn't made} description {The description wasn't made} metadata {The info file wasn't made} transcript {The transcript wasn't made} list_files {The list's own files weren't made} playlist {The playlist file wasn't made} other {{output}}}",
     "name_taken": "Delivered as {name}: the name was taken",
     "output_missing": "{output, select, media {The download wasn't found and was made again} subtitles {The subtitles weren't found and were made again} thumbnail {The thumbnail wasn't found and was made again} description {The description wasn't found and was made again} metadata {The info file wasn't found and was made again} transcript {The transcript wasn't found and was made again} list_files {The list's own files weren't found and were made again} playlist {The playlist file wasn't found and was made again} other {{output}}}",
@@ -119,6 +119,7 @@
     "older_versions": "Read an older profile or defaults version",
     "path_too_long": "{count, plural, one {# task kept its old name, which fits} other {# tasks kept their old names, which fit}}",
     "name_shortened": "The name was shortened to fit: {name}",
+    "mark_not_kept": "This drive can't keep the mark that a file came from the internet, so {system, select, windows {Windows} macos {macOS} other {{system}}} won't check it before it opens",
     "segments_missing": "Delivered uncut: no SponsorBlock segments",
     "subtitles_missing": "No subtitles in {languages}",
     "subtitles_not_embedded": "Subtitles weren't embedded",
@@ -230,7 +231,7 @@
     "after_trial": "{count, plural, one {One download is trying {site}; the other one follows if it gets through} other {One download is trying {site}; the other # follow if it gets through}}"
   },
   "failure": {
-    "wrong_kind": "The item has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} subtitles {subtitle} transcript {sound} other {{kind}}} part",
+    "wrong_kind": "The item has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part",
     "filtered_out": "The filters left none of its parts",
     "gone": "Removed at {site}",
     "unsupported_link": "No downloader found anything at this link",
@@ -287,14 +288,14 @@
   "turned_away": {
     "filter": "Filtered out by “{filter}”",
     "before_start": "Dated before the subscription's start",
-    "wrong_kind": "Has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} subtitles {subtitle} transcript {sound} other {{kind}}} part",
+    "wrong_kind": "Has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part",
     "not_picked": "Not picked",
     "pasted_as": "Another link of the paste downloads it"
   },
   "draft_turned_away": {
     "filter": "Filtered out by “{filter}”",
     "before_start": "Dated before the subscription's start",
-    "wrong_kind": "Has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} subtitles {subtitle} transcript {sound} other {{kind}}} part",
+    "wrong_kind": "Has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part",
     "not_picked": "Not picked",
     "pasted_as": "Another link of the paste downloads it"
   },
@@ -348,7 +349,7 @@
     "take_list": "Download the list",
     "take_rest": "Download the rest",
     "walk_again": "Walk it again",
-    "take_kind": "{kind, select, as_served {Download everything} video {Download the video} audio {Download the audio only} picture {Download the video without sound} images {Download the images} documents {Download the documents} subtitles {Download the subtitles only} transcript {Make a transcript} other {{kind}}}",
+    "take_kind": "{kind, select, as_served {Download everything} video {Download the video} audio {Download the audio only} picture {Download the video without sound} images {Download the images} documents {Download the documents} files {Download the file} subtitles {Download the subtitles only} transcript {Make a transcript} other {{kind}}}",
     "unset_filters": "Download without those filters",
     "download_whole": "Download the whole item",
     "take_languages": "Download the subtitles in {languages}",
@@ -619,7 +620,7 @@
   "reason": {
     "layer": "from {layer}",
     "library_type": "what this library type ships",
-    "kind_missing": "This link has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {images} documents {files} subtitles {subtitles} transcript {sound} other {{kind}}}",
+    "kind_missing": "This link has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {images} documents {files} files {file} subtitles {subtitles} transcript {sound} other {{kind}}}",
     "planner_pick": "Arroxy's pick for this item",
     "beside_source": "beside the file it is made from",
     "subtitle_languages": "since subtitles are picked",
@@ -629,7 +630,7 @@
     "not_built": "not built yet"
   },
   "inactive": {
-    "not_for_kind": "Not used for {kind, select, as_served {everything} video {video} audio {audio only} picture {picture only} images {images} documents {documents} subtitles {subtitles only} transcript {a transcript} other {{kind}}}",
+    "not_for_kind": "Not used for {kind, select, as_served {everything} video {video} audio {audio only} picture {picture only} images {images} documents {documents} files {a file} subtitles {subtitles only} transcript {a transcript} other {{kind}}}",
     "needs_choice": "Used only with “{choice}” on",
     "replaced": "Replaced by “{choice}”",
     "subtitles_off": "Used only when subtitles are on",
@@ -676,6 +677,10 @@
     "documents": {
       "name": "Documents",
       "makes": "A book's or a post's files"
+    },
+    "files": {
+      "name": "File",
+      "makes": "A disk image, an app, an archive or any other file, as it is"
     },
     "subtitles": {
       "name": "Subtitles only",
@@ -983,6 +988,13 @@
     "whale": "Naver Whale"
   },
   "value": {
+    "FileSort": {
+      "document": "Document",
+      "disk_image": "Disk image",
+      "app": "App",
+      "archive": "Archive",
+      "other": "File"
+    },
     "BuiltInCode": {
       "best": "Best quality",
       "2160p": "4K video",
@@ -1549,7 +1561,8 @@
       "courses": "Courses",
       "manga": "Manga and comics",
       "books": "Books and audiobooks",
-      "pictures": "Pictures"
+      "pictures": "Pictures",
+      "files": "Files"
     },
     "entries": {
       "all": "All"
@@ -2116,7 +2129,8 @@
       "missingEntriesHas": "{count, plural, one {It has {has}.} other {They have {has}.}}",
       "missingEntriesTitle": "{count, plural, one {# of these has} other {# of these have}} no {kind}",
       "missingEntriesSkip": "Left alone they are skipped; with --instead they are downloaded with the profile named.",
-      "missingKind": "{kind, select, audio {sound} images {images} documents {files} subtitles {subtitles} picture {a picture} video {video} transcript {a transcript} as_served {everything} other {{kind}}}",
+      "missingKind": "{kind, select, audio {sound} images {images} documents {files} files {a file} subtitles {subtitles} picture {a picture} video {video} transcript {a transcript} as_served {everything} other {{kind}}}",
+      "asItIs": "saved as it is: your profile {profile} isn't used for a file",
       "nothingToLookUp": "Arroxy can't look up any of these links: no downloader takes them.",
       "listKind": "{kind, select, playlist {Playlist} album {Album} mix {Mix} uploads {Channel} liked {Liked videos} watch_later {Watch later} channel {Channel} tab {Channel} search {Search results} show {Show} feed {Feed} gallery {Gallery} post {Post} other {List}}",
       "overTab": "(over the channel's {tab, select, videos {Videos tab} shorts {Shorts tab} streams {past live streams} podcasts {Podcasts tab} releases {Releases tab} playlists {Playlists tab} other {}})",

@@ -112,6 +112,7 @@ import {
 import { releaseNotesPage, type UpdateCheck } from "./update.ts";
 import {
   type Files,
+  codeOf,
   type FileStat,
   dataFolderFiles as plainFiles,
   type Answered,
@@ -119,6 +120,7 @@ import {
   isOffline,
   makeFiles,
   Offline,
+  onceLetGo,
   orOffline,
   resolvePath,
   watchDir,
@@ -998,49 +1000,121 @@ const volumeTrash = (
   });
 
 const MARK_MS = 10_000;
-// Marks a delivered file as downloaded from the internet, as browsers do,
+// The bytes of paths one `xattr` takes, well under macOS's 1 MiB for a
+// command line with its environment, and how many files at most, so a run
+// on a slow share still ends within `MARK_MS`.
+const MARK_ARGS = 256 * 1024;
+const MARK_FILES = 100;
+// Whether a file holds the mark of a download: `refused` only when its drive
+// has no place for one, as FAT hasn't on Windows (macOS keeps it there in a
+// `._` file beside, which moves with the file); `untold` where this system has
+// no such mark, or the file couldn't be marked now: it is gone or closed to us,
+// another program holds it, or its drive didn't answer in time.
+export type Marked = "kept" | "refused" | "untold";
+// What Windows answers a stream on a drive without them, the file being there.
+const streamless = new Set(["ENOENT", "EINVAL", "ENOTSUP"]);
+// Marks files as downloaded from the internet, as browsers do,
 // so the OS warns before running a program or opening a document
-// with macros from it, wherever the user opens it: on Windows the
+// with macros from one, wherever the user opens it: on Windows the
 // `Zone.Identifier` stream (the Internet zone, with `link` as where it came
 // from, with any user name and password left out, as Chrome does), on
 // macOS the `com.apple.quarantine` attribute, as Chrome writes it, through
-// the OS's own `xattr`, since Node has no call for it.  Linux has no
-// system-wide mark, so nothing is written there.  Never fails, and gives up
-// on a drive that doesn't answer: a volume that holds no such mark, as FAT,
-// leaves the file unmarked.
+// the OS's own `xattr`, since Node has no call for it, one process for
+// many files.  Linux has no system-wide mark, so nothing is written there.
+// Never fails, and gives up on a drive that doesn't answer within `MARK_MS`
+// for a run of up to `MARK_FILES`.  Answers for each file in turn, from the
+// mark read back; one it can't mark leaves the rest marked.
 export const markDownloaded = (
-  file: string,
+  paths: ReadonlyArray<string>,
   link: string,
   platform: NodeJS.Platform,
   files: Files,
   at: Date = new Date(),
-): Effect.Effect<void> => {
+): Effect.Effect<ReadonlyArray<Marked>> => {
   if (platform === "win32") {
     const from = URL.parse(link);
     if (from !== null) from.username = from.password = "";
-    // Only onto a file that is there: writing a stream makes its file.
-    return Effect.ignore(
-      Effect.flatMap(files.exists(file), (there) =>
-        !there
-          ? Effect.void
-          : files.write(
-              `${file}:Zone.Identifier`,
-              `[ZoneTransfer]\r\nZoneId=3\r\n${from === null ? "" : `HostUrl=${from.href}\r\n`}`,
-            ),
-      ),
-    );
+    const zone = `[ZoneTransfer]\r\nZoneId=3\r\n${from === null ? "" : `HostUrl=${from.href}\r\n`}`;
+    // A folder that closes every file to us is waited on once, not per file.
+    let waited = false;
+    return Effect.forEach(paths, (file) => {
+      const there = Effect.orElseSucceed(files.exists(file), () => false);
+      return Effect.gen(function* () {
+        // Only onto a file that is there: writing a stream makes its file.
+        if (!(yield* there)) return "untold";
+        const stream = `${file}:Zone.Identifier`;
+        const write = files.write(stream, zone);
+        const wrote = yield* Effect.result(waited ? write : onceLetGo(platform, write));
+        if (wrote._tag === "Success")
+          return (yield* files.exists(stream)) ? "kept" : (yield* there) ? "refused" : "untold";
+        if (streamless.has(codeOf(wrote.failure))) return (yield* there) ? "refused" : "untold";
+        waited = true;
+        return "untold";
+      }).pipe(Effect.orElseSucceed((): Marked => "untold"));
+    });
   }
-  if (platform !== "darwin") return Effect.void;
-  const secs = Math.floor(at.getTime() / 1000).toString(16);
-  return Effect.ignore(
-    Effect.callback<void, unknown>((resume) => {
+  if (platform !== "darwin") return Effect.succeed(paths.map(() => "untold"));
+  const name = "com.apple.quarantine";
+  const value = `0081;${Math.floor(at.getTime() / 1000).toString(16)};Arroxy;`;
+  // How a call of `xattr` on every file of `of` ended, in the words of its
+  // errors: `without` where a drive has no such attributes, or none is there.
+  const xattr = (args: ReadonlyArray<string>, of: ReadonlyArray<string>) =>
+    Effect.callback<"done" | "without" | "failed" | "late">((resume) => {
       execFile(
         "/usr/bin/xattr",
-        ["-w", "com.apple.quarantine", `0081;${secs};Arroxy;`, file],
-        { timeout: MARK_MS },
-        (error) => resume(error === null ? Effect.void : Effect.fail(error)),
+        [...args, ...of],
+        { timeout: MARK_MS, env: { LC_ALL: "C" } },
+        (error, _out, said) =>
+          resume(
+            Effect.succeed(
+              error === null
+                ? "done"
+                : error.killed === true
+                  ? "late"
+                  : /Operation not supported|No such xattr/.test(said)
+                    ? "without"
+                    : "failed",
+            ),
+          ),
       );
-    }).pipe(Effect.timeout(MARK_MS)),
+    }).pipe(
+      Effect.timeout(MARK_MS),
+      Effect.orElseSucceed(() => "late" as const),
+    );
+  const mark = (of: ReadonlyArray<string>) =>
+    Effect.gen(function* () {
+      const written = yield* xattr(["-w", name, value], of);
+      return written === "done" ? yield* xattr(["-p", name], of) : written;
+    });
+  const runs: Array<Array<string>> = [];
+  let bytes = Infinity;
+  for (const file of paths) {
+    const b = Buffer.byteLength(file) + 1;
+    if (bytes + b > MARK_ARGS || runs.at(-1)!.length >= MARK_FILES) {
+      runs.push([]);
+      bytes = 0;
+    }
+    runs.at(-1)!.push(file);
+    bytes += b;
+  }
+  return Effect.map(
+    Effect.forEach(runs, (run) =>
+      Effect.gen(function* () {
+        const together = yield* mark(run);
+        if (together === "done") return run.map((): Marked => "kept");
+        // Its one answer is for them all, so each is asked alone, until the
+        // drive stops answering.
+        const marks: Array<Marked> = [];
+        let late = together === "late";
+        for (const file of run) {
+          const alone = late ? "late" : run.length === 1 ? together : yield* mark([file]);
+          late = alone === "late";
+          marks.push(alone === "done" ? "kept" : alone === "without" ? "refused" : "untold");
+        }
+        return marks;
+      }),
+    ),
+    (marks) => marks.flat(),
   );
 };
 
@@ -2520,9 +2594,11 @@ export const makeHost = (
         ): Effect.Effect<FolderWatch> =>
           watchFolders(platform, folders, mountTable(), files, changed, options.watchTree)
       : undefined,
-    // Marks a delivered file as downloaded from `link` (`markDownloaded`).
-    markDownloaded: (file: string, link: string): Effect.Effect<void> =>
-      markDownloaded(file, link, platform, files),
+    // Marks files as downloaded from `link` (`markDownloaded`).
+    markDownloaded: (
+      paths: ReadonlyArray<string>,
+      link: string,
+    ): Effect.Effect<ReadonlyArray<Marked>> => markDownloaded(paths, link, platform, files),
     // Every call the core makes on a user's files and folders (files.ts).
     files,
 

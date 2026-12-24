@@ -62,18 +62,21 @@ describe("real tools", () => {
 
   // Many file servers and storage buckets send every file so: yt-dlp then names
   // one address and no format.
-  it.live("delivers a video the site sends as plain bytes", () =>
-    Effect.gen(function* () {
-      fs.copyFileSync(path.join(media, "clip.mp4"), path.join(media, "untyped.m4v"));
-      const { record, files } = yield* download(fixture.openMediaLink("untyped.m4v"), {});
-      expect(record["state"]["failure"]).toBeUndefined();
-      expect(record["state"]["_tag"]).toBe("done");
-      expect(files).toHaveLength(1);
-      expect(streams(files[0]!).map((x) => [x.type, x.codec])).toEqual([
-        ["video", "h264"],
-        ["audio", "aac"],
-      ]);
-    }),
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.live.each's Effect.gen
+  it.live.each(["untyped.m4v", "untyped"])(
+    "delivers a video the site sends as plain bytes, at /media/%s",
+    (name) =>
+      Effect.gen(function* () {
+        fs.copyFileSync(path.join(media, "clip.mp4"), path.join(media, name));
+        const { record, files } = yield* download(fixture.openMediaLink(name), {});
+        expect(record["state"]["failure"]).toBeUndefined();
+        expect(record["state"]["_tag"]).toBe("done");
+        expect(files).toHaveLength(1);
+        expect(streams(files[0]!).map((x) => [x.type, x.codec])).toEqual([
+          ["video", "h264"],
+          ["audio", "aac"],
+        ]);
+      }),
   );
 
   it.live("merges a DASH picture with the original sound track", () =>

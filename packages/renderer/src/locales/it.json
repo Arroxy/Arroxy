@@ -646,6 +646,8 @@
     },
     "does": {
       "had": "Ce l'hai già: «Scarica di nuovo» ne crea un'altra copia",
+      "file": "Il file viene salvato così com'è in {folder}.",
+      "fileNoProfile": "Il file viene salvato così com'è in {folder}. Il profilo “{profile}” non viene usato per questo file.",
       "inDownloads": "Già in Download: «Scarica di nuovo» ne aggiunge un'altra copia",
       "list": "Scarica: {does}",
       "listFirstOf": "i primi {kept, number} su {total, number} («Tutti ({total, number})» nel menu ▾)",
@@ -1156,6 +1158,7 @@
         "audio": "audio",
         "images": "immagini",
         "documents": "file",
+        "files": "un file",
         "subtitles": "sottotitoli",
         "picture": "un'immagine",
         "video": "video",
@@ -1493,6 +1496,8 @@
     "profile": "Profilo",
     "profileHint": "Quello che usano i nuovi download su questo computer.",
     "defaults": "Le tue opzioni predefinite",
+    "fileFolder": "Cartella per i file",
+    "fileFolderHint": "Qui vengono salvati immagini disco, app, archivi e altri file. Un profilo creato per video o musica non cambia questa cartella.",
     "defaultsHint": "Cosa usa ogni profilo per le opzioni che non imposta.",
     "profileFolder": "{profile} salva nella propria cartella: {folder}",
     "speed": "Velocità",
@@ -2030,7 +2035,8 @@
     "heightUnknown": "Altezza sconosciuta",
     "convertedFrom": "da {codec}, convertito",
     "image": "Immagine",
-    "document": "Documento"
+    "document": "Documento",
+    "file": "File"
   },
   "picker": {
     "original": "Originale",

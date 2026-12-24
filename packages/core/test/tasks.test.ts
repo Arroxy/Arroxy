@@ -7,6 +7,7 @@ import { AddReport, RefReport } from "@arroxy/contract/calls";
 import { PlanAnswer } from "@arroxy/contract/plan";
 import { decodeStrict, forward } from "@arroxy/contract/decode";
 import { AnyRecord, strayActions } from "@arroxy/contract/records";
+import { fileOfName, partOfFile } from "@arroxy/engine/files";
 import type { Fetched, ListHeader, Offer, Part, Pick, VideoCodec } from "@arroxy/engine/values";
 import { expect, it } from "@effect/vitest";
 import {
@@ -35,6 +36,7 @@ import {
   folderOffline,
   type HostNotice,
   homesOf,
+  type Marked,
   makeHost,
   mountsKey,
   redact,
@@ -303,6 +305,8 @@ const setup = Effect.gen(function* () {
   } = {};
   // The room each `begin` asked of its folder, in bytes.
   const needs: Array<number> = [];
+  // What marking a file as downloaded answers, where a test says; else Host's.
+  const marks: { answer?: Marked } = {};
   // Each set of folders Library's watch watched, and `armed` run as each is.
   const watches = {
     folders: [] as Array<ReadonlyArray<string>>,
@@ -339,6 +343,10 @@ const setup = Effect.gen(function* () {
           watches.armed.shift()?.();
           return { watched, close: () => {} };
         }),
+      markDownloaded: (paths, link) =>
+        marks.answer === undefined
+          ? host.markDownloaded(paths, link)
+          : Effect.succeed(paths.map(() => marks.answer!)),
       ensureFolder: (folder, at, need) => {
         needs.push(need ?? 0);
         return host.ensureFolder(folder, at, need);
@@ -1758,6 +1766,7 @@ const setup = Effect.gen(function* () {
     ending,
     volume,
     needs,
+    marks,
     watches,
     drive,
     offline,
@@ -6576,6 +6585,63 @@ it.effect(
     }),
 );
 
+// Bug: a link to a file that is no media downloaded it whole, failed to read
+// it, and downloaded it whole again before it failed.
+it.effect("bytes no downloader could name that turn out to be no media are fetched only once", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const { id } = yield* h.add();
+    yield* h.probe(directVideo());
+    h.fail.corrupt = 1;
+    yield* h.fetched(yield* Queue.take(h.fetches));
+    const ended = yield* h.until(
+      id,
+      (r) =>
+        r["state"]["_tag"] === "failed" ||
+        (h.fail.corrupt === 0 &&
+          r["steps"].some((s: Rec) => s["kind"] === "fetch" && s["state"] === "running")),
+    );
+    expect(ended["state"]["_tag"]).toBe("failed");
+    // It may have been a video that came broken: Retry asks the site for it.
+    yield* h.write(id, { retry: true });
+    yield* h.probe(directVideo());
+    yield* h.fetched(yield* Queue.take(h.fetches));
+    yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+  }),
+);
+
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["Photo-Tools.AppImage", "app", true],
+  ["harbor-maps.tar.gz", "archive", true],
+  ["washing-machine-manual.pdf", "document", false],
+] as const)(
+  "a link's own file, %s, arrives under that very name as its sort, %s, and says that its drive can't keep the mark of a download only where the system reads it",
+  ([name, sort, said]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.marks.answer = "refused";
+      const { id } = yield* h.add({ profile: "builtin.1080p" });
+      const file = fileOfName(name)!;
+      const part = partOfFile(file);
+      yield* h.probe({
+        link: "https://fake.test/one",
+        file,
+        catalog: { title: name },
+        parts: [part],
+        formats: [{ id: "f", carries: [part.id], container: file.ending.toLowerCase(), size: 10 }],
+        outputs: ["media"],
+      });
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      expect(done["summary"]["sort"]).toBe(sort);
+      expect(path.basename(done["outputs"][0]["files"][0] as string)).toBe(name);
+      expect(done["notices"].map((n: Rec) => n["code"])).toEqual(said ? ["mark_not_kept"] : []);
+      // Open starts nothing that could run, so there its folder leads.
+      expect(done["actions"][0]["code"]).toBe(said ? "show_folder" : "open_file");
+    }),
+);
+
 // Bug: a virus scanner that removed the finished file each time had it
 // downloaded again without end.
 it.effect(
@@ -9142,6 +9208,7 @@ it.effect(
           "manga",
           "books",
           "pictures",
+          "files",
         ].sort(),
       );
       const music = schema["shipped"].find((s: Rec) => s["libraryType"] === "music");
@@ -16492,7 +16559,7 @@ it.effect(
       // suggests are the core's, so every client names the same.
       expect(first!["params"]["folders"]).toMatchObject({
         sorted: [
-          { place: "downloads", types: ["general"] },
+          { place: "downloads", types: ["general", "files"] },
           {
             place: "videos",
             types: expect.arrayContaining(["channels", "shows", "films", "courses"]),

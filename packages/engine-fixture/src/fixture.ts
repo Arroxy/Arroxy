@@ -502,7 +502,7 @@ const probedOf = (
     ...(thumbnails.length > 0 ? (["thumbnail"] as const) : []),
     ...(description === undefined ? [] : (["description"] as const)),
   ];
-  const order = { picture: 0, sound: 1, image: 2, document: 2, subtitle: 3 } as const;
+  const order = { picture: 0, sound: 1, image: 2, document: 2, file: 2, subtitle: 3 } as const;
   const served = [...parts.keys()];
   return {
     offer: compact<Offer>({

@@ -96,7 +96,7 @@
     "sites_refused": "{count, plural, other {有 # {entryWord, select, videos {部影片} tracks {首曲目} posts {則貼文} items {個項目} other {個項目}}位於 Arroxy 不下載的網站}}",
     "entries_unrecognized": "{count, plural, other {有 # {entryWord, select, videos {部影片} tracks {首曲目} posts {則貼文} items {個項目} other {個項目}}連往 Arroxy 不下載的頁面}}",
     "nothing_kept": "{count, plural, other {沒有保留任何要下載的內容：{filters} 排除了 # {entryWord, select, videos {部影片} tracks {首曲目} posts {則貼文} items {個項目} other {個項目}}}}",
-    "entries_wrong_kind": "{count, plural, other {有 # {entryWord, select, videos {部影片} tracks {首曲目} posts {則貼文} items {個項目} other {個項目}}沒有{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {文件} subtitles {字幕} transcript {音訊} other {{kind}}}部分，因此未下載}}",
+    "entries_wrong_kind": "{count, plural, other {有 # {entryWord, select, videos {部影片} tracks {首曲目} posts {則貼文} items {個項目} other {個項目}}沒有{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {文件} files {檔案} subtitles {字幕} transcript {音訊} other {{kind}}}部分，因此未下載}}",
     "better_signed_in": "{what, select, quality {{site} 為已登入者提供更高品質的版本} original {{site} 為已登入者提供此內容的原始檔案} files {{site} 為已登入者提供此貼文的更多檔案} formats {{site} 為已登入者提供此內容的更多格式} other {{site} 為已登入者提供更多此內容}}",
     "site_proof_missing": "未取得 {site} 的網站驗證權杖，仍繼續下載。可能缺少部分格式或字幕",
     "formats_streamed_only": "{site} 以下載器目前還無法讀取的形式傳送部分格式，因此可能有所缺漏；請稍後再試",
@@ -104,8 +104,8 @@
     "took_item": "此連結也指向一個清單；已只取該項目",
     "not_honored": "沒有下載器能為此項目套用「{choice}」",
     "container_forced": "已製作為 {container} 格式，以嵌入{kind, select, text {文字字幕} styled {含樣式的字幕} bitmap {圖像式字幕} other {{kind} 字幕}}",
-    "taken_as_served": "此項目沒有{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {文件} subtitles {字幕} transcript {音訊} other {{kind}}}部分，因此 Arroxy 照原樣取得",
-    "wrong_kind": "清單本身的項目沒有{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {文件} subtitles {字幕} transcript {音訊} other {{kind}}}部分",
+    "taken_as_served": "此項目沒有{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {文件} files {檔案} subtitles {字幕} transcript {音訊} other {{kind}}}部分，因此 Arroxy 照原樣取得",
+    "wrong_kind": "清單本身的項目沒有{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {文件} files {檔案} subtitles {字幕} transcript {音訊} other {{kind}}}部分",
     "extra_not_made": "{output, select, media {未產生下載內容} subtitles {未產生字幕} thumbnail {未產生縮圖} description {未產生說明} metadata {未產生資訊檔} transcript {未產生轉錄稿} list_files {未產生清單本身的檔案} playlist {未產生播放清單檔案} other {{output}}}",
     "name_taken": "已另存為 {name}：原名稱已被使用",
     "output_missing": "{output, select, media {找不到下載內容，已重新產生} subtitles {找不到字幕，已重新產生} thumbnail {找不到縮圖，已重新產生} description {找不到說明，已重新產生} metadata {找不到資訊檔，已重新產生} transcript {找不到轉錄稿，已重新產生} list_files {找不到清單本身的檔案，已重新產生} playlist {找不到播放清單檔案，已重新產生} other {{output}}}",
@@ -118,6 +118,7 @@
     "older_versions": "已讀取舊版的預設集或預設值",
     "path_too_long": "{count, plural, other {# 個工作保留了原本的名稱，因為未超出長度限制}}",
     "name_shortened": "名稱已縮短以符合長度限制：{name}",
+    "mark_not_kept": "此磁碟機無法保留檔案來自網際網路的標記，因此 {system, select, windows {Windows} macos {macOS} other {{system}}} 不會在檔案開啟前進行檢查",
     "segments_missing": "未經剪輯即完成：沒有 SponsorBlock 片段",
     "subtitles_missing": "沒有{languages}字幕",
     "subtitles_not_embedded": "未嵌入字幕",
@@ -229,7 +230,7 @@
     "after_trial": "{count, plural, =1 {一項下載正在嘗試 {site}；若成功，另一項會接著進行} other {一項下載正在嘗試 {site}；若成功，其他 # 項會接著進行}}"
   },
   "failure": {
-    "wrong_kind": "此項目沒有{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {文件} subtitles {字幕} transcript {音訊} other {{kind}}}部分",
+    "wrong_kind": "此項目沒有{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {文件} files {檔案} subtitles {字幕} transcript {音訊} other {{kind}}}部分",
     "filtered_out": "篩選條件排除了它的所有部分",
     "gone": "已從 {site} 移除",
     "unsupported_link": "沒有任何下載器在此連結找到內容",
@@ -286,14 +287,14 @@
   "turned_away": {
     "filter": "已被「{filter}」篩除",
     "before_start": "日期早於訂閱的開始日期",
-    "wrong_kind": "沒有{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {文件} subtitles {字幕} transcript {音訊} other {{kind}}}部分",
+    "wrong_kind": "沒有{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {文件} files {檔案} subtitles {字幕} transcript {音訊} other {{kind}}}部分",
     "not_picked": "未選取",
     "pasted_as": "此項目會由貼上內容中的另一個連結下載"
   },
   "draft_turned_away": {
     "filter": "已被「{filter}」篩除",
     "before_start": "日期早於訂閱的開始日期",
-    "wrong_kind": "沒有{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {文件} subtitles {字幕} transcript {音訊} other {{kind}}}部分",
+    "wrong_kind": "沒有{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {文件} files {檔案} subtitles {字幕} transcript {音訊} other {{kind}}}部分",
     "not_picked": "未選取",
     "pasted_as": "此項目會由貼上內容中的另一個連結下載"
   },
@@ -347,7 +348,7 @@
     "take_list": "下載清單",
     "take_rest": "下載其餘項目",
     "walk_again": "重新讀取清單",
-    "take_kind": "{kind, select, as_served {下載全部內容} video {下載影片} audio {僅下載音訊} picture {下載無音訊的影片} images {下載圖片} documents {下載文件} subtitles {僅下載字幕} transcript {製作轉錄稿} other {{kind}}}",
+    "take_kind": "{kind, select, as_served {下載全部內容} video {下載影片} audio {僅下載音訊} picture {下載無音訊的影片} images {下載圖片} documents {下載文件} files {下載檔案} subtitles {僅下載字幕} transcript {製作轉錄稿} other {{kind}}}",
     "unset_filters": "不套用這些篩選條件下載",
     "download_whole": "下載整個項目",
     "take_languages": "下載 {languages} 字幕",
@@ -617,7 +618,7 @@
   "reason": {
     "layer": "來自{layer}",
     "library_type": "此媒體櫃類型的預設值",
-    "kind_missing": "此連結沒有{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {檔案} subtitles {字幕} transcript {音訊} other {{kind}}}",
+    "kind_missing": "此連結沒有{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {檔案} files {檔案} subtitles {字幕} transcript {音訊} other {{kind}}}",
     "planner_pick": "Arroxy 為此項目的選擇",
     "beside_source": "與來源檔案放在一起",
     "subtitle_languages": "因為已選擇字幕",
@@ -627,7 +628,7 @@
     "not_built": "尚未推出"
   },
   "inactive": {
-    "not_for_kind": "不適用於{kind, select, as_served {全部內容} video {影片} audio {僅音訊} picture {僅畫面} images {圖片} documents {文件} subtitles {僅字幕} transcript {轉錄稿} other {{kind}}}",
+    "not_for_kind": "不適用於{kind, select, as_served {全部內容} video {影片} audio {僅音訊} picture {僅畫面} images {圖片} documents {文件} files {檔案} subtitles {僅字幕} transcript {轉錄稿} other {{kind}}}",
     "needs_choice": "僅在開啟「{choice}」時使用",
     "replaced": "已由「{choice}」取代",
     "subtitles_off": "僅在開啟字幕時使用",
@@ -674,6 +675,10 @@
     "documents": {
       "name": "文件",
       "makes": "書籍或貼文的檔案"
+    },
+    "files": {
+      "name": "檔案",
+      "makes": "磁碟映像檔、應用程式、壓縮檔或任何其他檔案，照原樣儲存"
     },
     "subtitles": {
       "name": "僅字幕",
@@ -969,6 +974,13 @@
     }
   },
   "value": {
+    "FileSort": {
+      "document": "文件",
+      "disk_image": "磁碟映像檔",
+      "app": "應用程式",
+      "archive": "壓縮檔",
+      "other": "檔案"
+    },
     "BuiltInCode": {
       "best": "最佳品質",
       "2160p": "4K 影片",
@@ -1501,7 +1513,8 @@
       "courses": "課程",
       "manga": "漫畫",
       "books": "書籍與有聲書",
-      "pictures": "圖片"
+      "pictures": "圖片",
+      "files": "檔案"
     },
     "entries": {
       "all": "全部"
@@ -2065,7 +2078,8 @@
       "missingEntriesHas": "{count, plural, =1 {這個條目包含{has}。} other {這些條目包含{has}。}}",
       "missingEntriesTitle": "{count, plural, other {其中 # 個}}沒有{kind}",
       "missingEntriesSkip": "若不處理，這些條目會被略過；若使用 --instead，則會以指定的預設集下載。",
-      "missingKind": "{kind, select, audio {音訊} images {圖片} documents {檔案} subtitles {字幕} picture {畫面} video {影片} transcript {轉錄稿} as_served {所有內容} other {{kind}}}",
+      "missingKind": "{kind, select, audio {音訊} images {圖片} documents {檔案} files {檔案} subtitles {字幕} picture {畫面} video {影片} transcript {轉錄稿} as_served {所有內容} other {{kind}}}",
+      "asItIs": "照原樣儲存：目前的預設集 {profile} 不用於檔案",
       "nothingToLookUp": "Arroxy 無法查詢這些連結：沒有任何下載器能處理它們。",
       "listKind": "{kind, select, playlist {播放清單} album {專輯} mix {合輯} uploads {頻道} liked {喜歡的影片} watch_later {稍後觀看清單} channel {頻道} tab {頻道} search {搜尋結果} show {節目} feed {動態消息} gallery {圖庫} post {貼文} other {清單}}",
       "overTab": "（涵蓋頻道的{tab, select, videos {「影片」分頁} shorts {「Shorts」分頁} streams {過往直播} podcasts {「Podcast」分頁} releases {「發行作品」分頁} playlists {「播放清單」分頁} other {}}）",

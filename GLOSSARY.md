@@ -319,7 +319,13 @@ The version a task reads its profile's and the user's defaults' layers at. What 
 A choice that leads every choice editor, on every client. An editor starts with a few, the starting pins, which follow what the download makes; the user pins others and unpins any, and only what they changed is kept, as the setting `pinned_choices`.
 
 **kind**:
-The choice of what a task's main output is and the parts it is made from: video, audio only, picture only (video without sound), images, documents, subtitles, a transcript, or everything, which is `as_served` (every media part the item has).
+The choice of what a task's main output is and the parts it is made from: video, audio only, picture only (video without sound), images, documents, files, subtitles, a transcript, or everything, which is `as_served` (every media part the item has).
+
+**file** (the kind):
+What a link leads straight to that is no video, sound, picture or document, such as a disk image, an app or an archive, saved as it is under its own name. A document is a kind of its own, and a post's attached archive is one of its documents.
+
+**sort of file**:
+What a link's own file is, as the core reads it from the file's name: a document, a disk image, an app, an archive or other. Clients show it as the file's icon and words, and never guess it.
 
 **library type**:
 What a user is building from their downloads, such as music, shows, manga or pictures, the way a media server types its libraries; General is the fallback.

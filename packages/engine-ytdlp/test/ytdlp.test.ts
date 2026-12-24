@@ -217,52 +217,81 @@ const probed = (info: object, link?: string) =>
         : Effect.die(result),
     ),
   );
-
-// What yt-dlp's generic extractor answers for a link to bytes the site gives no
-// media type, the address alone with no `formats`: hand-written, less the fields
-// nothing here reads, after what yt-dlp 2026.12.12 printed on 2026-12-24 for
-// `yt-dlp --ignore-config -J http://127.0.0.1:8080/<file>`, a `film.mp4` and an
-// `image.iso`, from a server that sends all as `application/octet-stream`.
+// What yt-dlp's generic extractor answers for a link to bytes it can't name, the
+// address alone with no `formats`: hand-written, less the fields nothing here
+// reads, after what yt-dlp 2026.12.12 printed on 2026-12-24 for
+// `yt-dlp --ignore-config -J http://127.0.0.1:8080/image.iso`, and for a
+// `film.mp4`, from a server that sends all as `application/octet-stream`.
 describe("a link straight to bytes the site gives no media type", () => {
-  const answered = (name: string, more: object) => {
-    const link = `https://cdn.example.org/${name}`;
-    return probed(
-      {
-        extractor_key: "Generic",
-        direct: true,
-        title: name.split(".")[0],
-        webpage_url: link,
-        url: link,
-        format_id: "0",
-        protocol: "https",
-        audio_ext: "none",
-        dynamic_range: "SDR",
-        _type: "video",
-        ...more,
-      },
-      link,
-    );
-  };
+  const answer = (url: string, ext = "unknown_video") => ({
+    extractor_key: "Generic",
+    direct: true,
+    title: "one",
+    webpage_url: url,
+    url,
+    ext,
+    format_id: "0",
+    protocol: "https",
+    video_ext: ext,
+    audio_ext: "none",
+    dynamic_range: "SDR",
+    _type: "video",
+  });
   // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
   it.effect.each([
-    ["a video", "clip.mp4", { ext: "mp4" }, "mp4", ["picture", "sound"]],
-    ["a video", "clip.mkv", { ext: "mkv" }, "mkv", ["picture", "sound"]],
-    ["a video", "GX010001.MP4?dl=1", { ext: "unknown_video" }, "mp4", ["picture", "sound"]],
-    ["sound", "song.mp3", { ext: "mp3", acodec: "mp3" }, "mp3", ["sound"]],
-  ] as const)("is %s at %s, its one format kept for the download", ([, name, says, ext, kinds]) =>
+    [
+      "a disk image",
+      "https://files.example.org/harbor-os-2.4.iso?expires=1",
+      "https://files.example.org/harbor-os-2.4.iso?expires=1",
+      { name: "harbor-os-2.4.iso", ending: "iso", sort: "disk_image" },
+      "file:1",
+    ],
+    [
+      "the file the link leads to, by the address it led to",
+      "https://files.example.org/latest.zip",
+      "https://cdn.example.org/a1/photo-tools-8.2.exe",
+      { name: "photo-tools-8.2.exe", ending: "exe", sort: "app" },
+      "file:1",
+    ],
+    [
+      "a file whose address after a redirect names none, by the link",
+      "https://files.example.org/tools/setup.exe",
+      "https://cdn.example.org/objects/7f3a?sig=x",
+      { name: "setup.exe", ending: "exe", sort: "app" },
+      "file:1",
+    ],
+    [
+      "a document",
+      "https://files.example.org/letter.docx",
+      "https://files.example.org/letter.docx",
+      { name: "letter.docx", ending: "docx", sort: "document" },
+      "document:1",
+    ],
+  ] as const)("is %s, known by the link itself", ([, link, led, file, part]) =>
     Effect.gen(function* () {
-      const { offer, data } = yield* answered(name, says);
-      expect(offer.parts.map((p) => p.kind)).toEqual(kinds);
-      expect(data).toMatchObject({
-        formats: [{ format_id: "0", ext, url: `https://cdn.example.org/${name}` }],
+      const { offer } = yield* probed(answer(led), link);
+      expect({ link: offer.link, file: offer.file, parts: offer.parts.map((p) => p.id) }).toEqual({
+        link,
+        file,
+        parts: [part],
       });
     }),
   );
 
-  it.effect("is nothing to fetch as a video where its ending is no media file's", () =>
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    ["a video", "https://cdn.example.org/play/42", "unknown_video", ["picture", "sound"]],
+    ["a video", "https://cdn.example.org/clip.mp4", "mp4", ["picture", "sound"]],
+    ["a video", "https://cdn.example.org/clip.mkv", "mkv", ["picture", "sound"]],
+    ["a video", "https://cdn.example.org/GX010001.MP4?dl=1", "unknown_video", ["picture", "sound"]],
+    ["sound", "https://cdn.example.org/song.mp3", "mp3", ["sound"]],
+  ] as const)("stays %s at %s", ([, link, ext, kinds]) =>
     Effect.gen(function* () {
-      const { offer } = yield* answered("image.iso", { ext: "unknown_video" });
-      expect(offer.parts).toEqual([]);
+      const { offer, data } = yield* probed(answer(link, ext), link);
+      expect(offer.file).toBeUndefined();
+      expect(offer.parts.map((p) => p.kind)).toEqual(kinds);
+      // What the download reads holds the one format too.
+      expect(data).toMatchObject({ formats: [{ format_id: "0", url: link }] });
     }),
   );
 });

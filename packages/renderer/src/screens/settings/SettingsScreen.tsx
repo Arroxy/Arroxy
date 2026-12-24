@@ -4,7 +4,7 @@
 // value, else what Arroxy ships, and writes through `edit`; Reset is its
 // record's `unset`. A setting a newer core serves that this window doesn't
 // place shows under Other, by its own message.
-import { type ComponentProps, useEffect, useRef, useState, type ReactNode } from "react";
+import { type ComponentProps, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { isPlace } from "@arroxy/contract/base";
 import {
   ChevronDown,
@@ -57,16 +57,25 @@ import { NoticeLine } from "@/components/notice";
 import { keysText } from "@/components/shortcut";
 import { UpdateDetails } from "@/components/update-details";
 import { keysOf, useCommand } from "@/commands/dispatch";
-import { type Action, type Setting, type PlanPayload, type Shell, useStore } from "@/store";
+import {
+  type Action,
+  type EditItem,
+  type Setting,
+  type PlanPayload,
+  type Shell,
+  useStore,
+} from "@/store";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { useValueText } from "@/screens/choices/words";
 import { engines } from "@/view/explore";
 import { useAct, useActionText } from "@/view/action";
+import { useEdit } from "@/view/edit";
 import { usePick } from "@/view/pick";
 import { usePress } from "@/view/press";
 import { unsaved, type Unsaved } from "@/view/refused";
 import { UnsavedLine } from "@/view/said";
+import { FolderField } from "@/screens/choices/FolderField";
 import { reveal } from "@/screens/choices/openSections";
 import { DefaultsEditors } from "@/screens/profiles/EditPane";
 import { ProfileSwitcher } from "@/screens/profiles/ProfileSwitcher";
@@ -622,6 +631,7 @@ function Downloads() {
         <Row label={x.t("settings.profile")} hint={x.t("settings.profileHint")}>
           <ProfileSwitcher defaultsInPlace saves={saves} />
         </Row>
+        <FileFolderRow />
       </Group>
       {finding ? (
         <FoundDefaults title={x.t("settings.defaults")}>{editors}</FoundDefaults>
@@ -672,6 +682,56 @@ function Downloads() {
       ) : null}
       <Others />
     </>
+  );
+}
+
+/**
+ * Where a file a link leads straight to goes, such as a disk image or an app:
+ * the folder of your defaults for files, which a profile made for something
+ * else never changes.
+ */
+function FileFolderRow() {
+  const s = useStore();
+  const x = useText();
+  const edit = useEdit();
+  const own = s.fileDefaults;
+  const planned = usePlan(
+    {
+      of: {
+        _tag: "edit",
+        batch: [{ ref: own.ref, patch: { choices: { folder: null } }, revision: own.revision }],
+      },
+    } as PlanPayload,
+    undefined,
+    "fileFolder",
+  )?.planned[0];
+  const beneath = planned?.choices["folder"]?.value;
+  const set = own.spec.choices?.["folder"];
+  const save = (folder: string | null) =>
+    void edit([
+      { ref: own.ref, patch: { choices: { folder } }, revision: own.revision } as EditItem,
+    ]);
+  const name = x.t("settings.fileFolder");
+  const hint = useId();
+  return (
+    <Row
+      label={name}
+      hint={<span id={hint}>{x.t("settings.fileFolderHint")}</span>}
+      reset={
+        set === undefined
+          ? undefined
+          : { label: x.t("settings.reset", { name }), onReset: () => save(null) }
+      }
+    >
+      <FolderField
+        label={name}
+        describedBy={hint}
+        className="w-56"
+        value={typeof set === "string" ? set : undefined}
+        inherited={typeof beneath === "string" ? beneath : undefined}
+        onChange={save}
+      />
+    </Row>
   );
 }
 

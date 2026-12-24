@@ -31,7 +31,7 @@ import { pipeline } from "node:stream/promises";
 import { Data, Effect, Semaphore } from "effect";
 
 type Errno = NodeJS.ErrnoException;
-const codeOf = (e: unknown) => (e as Errno | undefined)?.code ?? "";
+export const codeOf = (e: unknown) => (e as Errno | undefined)?.code ?? "";
 
 // A volume that gave no answer in time: what was asked may still happen,
 // so a caller decides nothing from it but that the folder is offline for
@@ -237,8 +237,22 @@ const noLinks = new Set(["EXDEV", "EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "E
 // What a drive answers a flush it can't do, and a file one it won't take.
 const unsyncable = new Set(["EINVAL", "ENOTSUP", "EOPNOTSUPP", "ENOSYS"]);
 const closedToFlush = new Set(["EPERM", "EACCES", "EBUSY", "EROFS"]);
-// What Windows answers a rename of, or over, a file another program holds.
+// What Windows answers a call on a file another program holds.
 const held = new Set(["EPERM", "EACCES", "EBUSY"]);
+/** `call`, tried again for about a second while Windows answers that another program, such as a virus scanner, holds its file. */
+export const onceLetGo = <A>(
+  platform: NodeJS.Platform,
+  call: Effect.Effect<A, unknown>,
+): Effect.Effect<A, unknown> =>
+  Effect.gen(function* () {
+    for (let wait = 10; ; wait *= 2) {
+      const r = yield* Effect.result(call);
+      if (r._tag === "Success") return r.success;
+      if (platform !== "win32" || !held.has(codeOf(r.failure)) || wait > 640)
+        return yield* Effect.fail(r.failure);
+      yield* Effect.promise(() => fileOps.pause(wait));
+    }
+  });
 // What a look at a path answers when nothing is there.
 const absent = new Set(["ENOENT", "ENOTDIR"]);
 
@@ -500,15 +514,7 @@ export const makeFiles = (
     checked(
       [from, dest],
       noEmptyAnswer,
-      Effect.gen(function* () {
-        for (let wait = 10; ; wait *= 2) {
-          const r = yield* Effect.result(on(dest, () => fileOps.rename(from, dest)));
-          if (r._tag === "Success") return;
-          if (platform !== "win32" || !held.has(codeOf(r.failure)) || wait > 640)
-            return yield* Effect.fail(r.failure);
-          yield* Effect.promise(() => fileOps.pause(wait));
-        }
-      }),
+      onceLetGo(platform, Effect.asVoid(on(dest, () => fileOps.rename(from, dest)))),
     );
   // Whether to ask a drive again that gave no answer: once it answers, or
   // at once, one time in a row, where it did before it could be waited for.

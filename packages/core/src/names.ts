@@ -8,7 +8,8 @@
 // The rules, in order: a field's runs of white space are one space, with none
 // at its ends, except in a name a person typed, and its text loses what no
 // file name holds on Windows, on every OS (`@arroxy/contract/base`,
-// `isIllegalNameChar`); a level whose fields are all missing is dropped,
+// `isIllegalNameChar`), and the characters that turn its direction, which can
+// disguise an ending; a level whose fields are all missing is dropped,
 // literal text included; a missing field's separators collapse into the run
 // before it, brackets the template wrote that it left empty go (a field's own
 // text keeps its brackets), and each level is trimmed of separators at both
@@ -28,6 +29,7 @@
 import * as path from "node:path";
 import { isDeviceName, isIllegalNameChar } from "@arroxy/contract/base";
 import type { NameFieldName } from "@arroxy/contract/values";
+import { withoutTurns } from "@arroxy/engine/files";
 
 // One piece of a rendered name: literal text, where `/` separates levels,
 // or a field's text.  A field is present, missing (its text empty) or
@@ -101,7 +103,8 @@ const emptyBrackets = new RegExp(`(${sep}*)[(\\[{]${sep}*[)\\]}](${sep}*)`, "g")
 // What no file name holds on Windows: its reserved characters and control
 // characters.  `/` is among them: in a field's text it never makes a folder.
 const illegal = (c: string) => c === "/" || isIllegalNameChar(c);
-const clean = (s: string) => [...s.normalize("NFC")].map((c) => (illegal(c) ? "_" : c)).join("");
+const clean = (s: string) =>
+  [...withoutTurns(s).normalize("NFC")].map((c) => (illegal(c) ? "_" : c)).join("");
 
 // The longest prefix of `g` within both limits, by running sums, so a cut
 // costs one pass whatever the length.
@@ -384,16 +387,23 @@ const endings: ReadonlySet<string> = new Set(
 // No file name comes near it, and a longer text costs only time.
 const TYPED_MAX = 1000;
 // The name a person typed for one file, as the one field of its level: its
-// text less one ending such a file has, since the file gets its own, whose
-// container only delivery knows for sure; and whether making it safe
+// text less one ending such a file has, or `own`, a link's own file's, since
+// the file gets its own, whose container only delivery knows for sure; and
+// whether making it safe
 // changes it.  None when nothing of it is left, which is the pattern's name.
 export const typedName = (
   text: string,
+  own?: string,
 ): { readonly text: string; readonly cleaned: boolean } | undefined => {
   const typed = text.slice(0, TYPED_MAX).normalize("NFC").trim();
   const dot = typed.lastIndexOf(".");
-  const ended = dot >= 0 && endings.has(typed.slice(dot + 1).toLowerCase());
-  const name = ended ? typed.slice(0, dot).trimEnd() : typed;
+  const lower = typed.toLowerCase();
+  const name =
+    own !== undefined && lower.endsWith(`.${own.toLowerCase()}`)
+      ? typed.slice(0, -own.length - 1).trimEnd()
+      : dot >= 0 && endings.has(lower.slice(dot + 1))
+        ? typed.slice(0, dot).trimEnd()
+        : typed;
   const safe = cut(clean(name), Infinity, Infinity);
   return safe === "" ? undefined : { text: name, cleaned: safe !== name };
 };

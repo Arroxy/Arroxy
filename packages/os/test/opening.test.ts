@@ -62,6 +62,25 @@ it("a path at home opens; one not there is missing; a relative or network path i
   expect(o.started).toEqual([]);
 });
 
+it.each([
+  "setup.exe",
+  "tool.AppImage",
+  "install.sh",
+  "os.iso",
+  "app.dmg",
+  "pack.zip",
+  "letter.docm",
+])(
+  "a downloaded %s, which could run something, is shown in its folder, never started",
+  async (name) => {
+    const o = opener();
+    const f = file(name);
+    expect(await openFile(f, o.to)).toBe("shown");
+    expect(o.started).toEqual([]);
+    expect(o.revealed).toEqual([f]);
+  },
+);
+
 // Hand-written, modeled on Linux's xdg-open without the `mimetype` tool,
 // which types a file by `file --mime-type`: a download's text starting with
 // `#!` is `text/x-shellscript` whatever its name says.

@@ -39,6 +39,13 @@ export const bareWords = (x: ValueWords): ValueWords => ({
   number: x.number,
 });
 
+/** A folder within a sentence that already says it is one: a place by its own name ("Downloads"), any other as it is. */
+export const folderName = (t: TFunction, folder: string): string => {
+  const place = parsePlace(folder);
+  const word = place && t(`code.place.${place.place}`, { defaultValue: "" });
+  return place && word ? [word, ...place.under].join(" / ") : folder;
+};
+
 export const valueText = (x: ValueWords, key: Key, v: unknown): string => {
   // As every client words it; a value the catalog lacks reads as the
   // contract's message, else as its code, or a tagged value's tag.

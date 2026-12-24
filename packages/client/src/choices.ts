@@ -124,6 +124,7 @@ export const everydayChoices = (kind: unknown): ReadonlyArray<Key> => {
     case undefined:
     case "images":
     case "documents":
+    case "files":
       return ["kind", "folder"];
     case "audio":
       return ["kind", "container.audio", "audioBitrate", "folder"];

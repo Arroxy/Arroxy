@@ -90,6 +90,23 @@ describe("a probe's offer", () => {
   });
 });
 
+it.each([
+  ["directlink", "file:1", "scans.zip"],
+  ["patreon", "document:1", undefined],
+])("a .zip read as %s is the part %s, under the file name %s", (category, part, name) => {
+  const { offer } = offerOf(
+    "https://files.example.org/scans.zip",
+    lines(
+      [2, { filename: "scans", extension: "zip", category }],
+      [3, "https://files.example.org/scans.zip", { filename: "scans", extension: "zip", category }],
+    ),
+  );
+  expect({ part: offer.parts.map((p) => p.id), name: offer.file?.name }).toEqual({
+    part: [part],
+    name,
+  });
+});
+
 describe("errors", () => {
   const refused = { _tag: "downloader", why: "refused" };
   const noReader = { _tag: "downloader", why: "no_reader" };

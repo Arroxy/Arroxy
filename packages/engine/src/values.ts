@@ -8,6 +8,8 @@
 import { Context, type Effect, type Option, type Scope, type Sink, type Stream } from "effect";
 import type { HttpClient } from "effect/http";
 
+import type { NamedFile } from "./files.ts";
+
 export type Json =
   | null
   | boolean
@@ -272,7 +274,9 @@ export interface Run {
 // library compares across downloaders and releases; build them with
 // `partId` (media.ts), never by hand.
 
-export type PartKind = "picture" | "sound" | "image" | "document" | "subtitle";
+// `file`: a file that is none of the others, such as a disk image or an app,
+// saved as it is.
+export type PartKind = "picture" | "sound" | "image" | "document" | "file" | "subtitle";
 export interface Part {
   readonly id: string;
   readonly kind: PartKind;
@@ -432,6 +436,11 @@ export interface Offer {
   // last: the planner's last tie-break.
   readonly formats: ReadonlyArray<Format>;
   readonly outputs: ReadonlyArray<OutputKind>; // what the item can give
+  // Set when the link leads straight to one file that is no media, a document
+  // or any other (files.ts): the file by its own name, which it is saved
+  // under.  Its one part is `partOfFile`'s.  `listed`: a list's entry leads
+  // to it, not a person's own link (`asEntry`).
+  readonly file?: NamedFile & { readonly listed?: true };
   readonly vr?: true; // a 360° or VR picture, a label clients show
   // The post's files the downloader left out because it can make nothing of
   // their kind, each by its file name, in the post's order; absent when it

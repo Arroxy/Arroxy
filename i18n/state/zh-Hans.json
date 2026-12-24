@@ -657,7 +657,7 @@
       "meaning": "fa46a83e5d7f4420"
     },
     "notice.taken_as_served": {
-      "hash": "e03bea80c31f5796",
+      "hash": "ba9c68de2bba1343",
       "terms": {
         "item": "项目",
         "video": "视频",
@@ -669,10 +669,11 @@
         "image": "图片"
       },
       "review": "ok",
-      "meaning": "2893136696bf9b4e"
+      "back": "This item has no {kind, select, as_served {media} video {video} audio {audio} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {audio} other {{kind}}} part, so Arroxy downloaded the content it does have",
+      "meaning": "c166b62a0e96d741"
     },
     "notice.wrong_kind": {
-      "hash": "cfe141c2ed409047",
+      "hash": "5ac83d0165b9874c",
       "terms": {
         "list": "列表",
         "item": "项目",
@@ -685,7 +686,8 @@
         "image": "图片"
       },
       "review": "ok",
-      "meaning": "6128ee7d05041fb8"
+      "back": "The list's own item has no {kind, select, as_served {media} video {video} audio {audio} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {audio} other {{kind}}} part",
+      "meaning": "4f0117c26ce2c992"
     },
     "notice.extra_not_made": {
       "hash": "f9eef80bdab26eae",
@@ -1392,7 +1394,7 @@
       "meaning": "ac886f26a0c4c640"
     },
     "failure.wrong_kind": {
-      "hash": "f0f797a1c176d553",
+      "hash": "d3248f6fee61ae0a",
       "terms": {
         "item": "项目",
         "video": "视频",
@@ -1404,7 +1406,8 @@
         "image": "图片"
       },
       "review": "ok",
-      "meaning": "22ff366959f01716"
+      "back": "This item has no {kind, select, as_served {media} video {video} audio {audio} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {audio} other {{kind}}} part",
+      "meaning": "3576164878327e95"
     },
     "failure.filtered_out": {
       "hash": "448f23f26bb345a1",
@@ -1664,7 +1667,7 @@
       "meaning": "c008a00424ed7696"
     },
     "turned_away.wrong_kind": {
-      "hash": "5ef78e5614c58ca5",
+      "hash": "0c46a23d313f9ad2",
       "terms": {
         "video": "视频",
         "sound": "音频",
@@ -1675,7 +1678,8 @@
         "image": "图片"
       },
       "review": "ok",
-      "meaning": "820cd98689664be5"
+      "back": "Has no {kind, select, as_served {media} video {video} audio {audio} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {audio} other {{kind}}} part",
+      "meaning": "af7b5c655d54d5f5"
     },
     "turned_away.not_picked": {
       "hash": "0b5c9a109adca9b3",
@@ -1705,7 +1709,7 @@
       "meaning": "c008a00424ed7696"
     },
     "draft_turned_away.wrong_kind": {
-      "hash": "4a432081bbbaa461",
+      "hash": "2075f178adec1598",
       "terms": {
         "video": "视频",
         "sound": "音频",
@@ -1716,7 +1720,8 @@
         "image": "图片"
       },
       "review": "ok",
-      "meaning": "820cd98689664be5"
+      "back": "Has no {kind, select, as_served {media} video {video} audio {audio} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {audio} other {{kind}}} part",
+      "meaning": "af7b5c655d54d5f5"
     },
     "draft_turned_away.not_picked": {
       "hash": "ff5de1e1a5a30c53",
@@ -2022,7 +2027,7 @@
       "meaning": "53737166a675193f"
     },
     "action.take_kind": {
-      "hash": "7fc33a77779743fa",
+      "hash": "d357eedced70d93d",
       "terms": {
         "download": "下载",
         "video": "视频",
@@ -2034,7 +2039,8 @@
         "image": "图片"
       },
       "review": "ok",
-      "meaning": "946bffb820c2b70b"
+      "back": "{kind, select, as_served {Download all the content} video {Download the video} audio {Download the audio only} picture {Download the video without audio} images {Download the images} documents {Download the documents} files {Download the file} subtitles {Download the subtitles only} transcript {Gene",
+      "meaning": "ba488b55f30cd652"
     },
     "action.unset_filters": {
       "hash": "9f5bc2166735d835",
@@ -3382,7 +3388,7 @@
       "meaning": "0d39b01fda004ccb"
     },
     "reason.kind_missing": {
-      "hash": "2163e477b2689d61",
+      "hash": "7fdeb962b3ff986c",
       "terms": {
         "video": "视频",
         "sound": "音频",
@@ -3392,7 +3398,8 @@
         "image": "图片"
       },
       "review": "ok",
-      "meaning": "68de56b276239ed3"
+      "back": "This link has no {kind, select, as_served {media} video {video} audio {audio} picture {picture} images {images} documents {files} files {file} subtitles {subtitles} transcript {audio} other {{kind}}}",
+      "meaning": "7f3366ec01a84fe6"
     },
     "reason.planner_pick": {
       "hash": "02c2b21168c1a544",
@@ -3433,7 +3440,7 @@
       "meaning": "73d5c9f1ad5ce4ba"
     },
     "inactive.not_for_kind": {
-      "hash": "001a0e94bc0caa80",
+      "hash": "3c4c383bd1abd92f",
       "terms": {
         "video": "视频",
         "picture": "画面",
@@ -3444,7 +3451,8 @@
         "image": "图片"
       },
       "review": "ok",
-      "meaning": "5a1bda972ed3958e"
+      "back": "Not used for {kind, select, as_served {all content} video {video} audio {audio only} picture {picture only} images {images} documents {documents} files {a file} subtitles {subtitles only} transcript {generating a transcript} other {{kind}}}",
+      "meaning": "629dc5f9230ae0df"
     },
     "inactive.needs_choice": {
       "hash": "3c9e255932b976e1",
@@ -8840,7 +8848,7 @@
       "meaning": "1e1f01de1d8b4868"
     },
     "cli.follow.missingKind": {
-      "hash": "9440446abb8a6012",
+      "hash": "5801354ffe45a563",
       "terms": {
         "video": "视频",
         "sound": "音频",
@@ -8850,7 +8858,8 @@
         "image": "图片"
       },
       "review": "ok",
-      "meaning": "e991e187cb4613c6"
+      "back": "{kind, select, as_served {all content} video {video} audio {audio} picture {picture} images {images} documents {files} files {a file} subtitles {subtitles} transcript {a transcript} other {{kind}}}",
+      "meaning": "fb21f3e3713f3ef3"
     },
     "cli.follow.overTab": {
       "hash": "7e70469ee56b35d2",
@@ -9901,8 +9910,8 @@
       "back": "The main file has been deleted"
     },
     "notice.entries_wrong_kind": {
-      "hash": "f37fb1aeca356d38",
-      "meaning": "046c346aa15d8367",
+      "hash": "132ec1ad977b72ef",
+      "meaning": "061fc8bf8d77cc60",
       "terms": {
         "item": "项目",
         "video": "视频",
@@ -9916,7 +9925,7 @@
         "image": "图片"
       },
       "review": "ok",
-      "back": "# {videos/tracks/posts/items/items} have no {media/video/sound/picture/image/document/subtitle/sound/{kind}} part, so they were not downloaded"
+      "back": "{count, plural, other {# {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}} have no {kind, select, as_served {media} video {video} audio {audio} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {audio} othe"
     },
     "cli.follow.taskNotice": {
       "hash": "46e18ecbe7207e0a",
@@ -13104,6 +13113,85 @@
       "review": "ok",
       "back": "The first {count}"
     },
+    "notice.mark_not_kept": {
+      "hash": "1e01ecabd3981bd3",
+      "meaning": "9e7406c2a2902c9e",
+      "terms": {
+        "drive": "驱动器"
+      },
+      "review": "ok",
+      "back": "This drive can't keep the mark that a file came from the internet, so {system, select, windows {Windows} macos {macOS} other {{system}}} won't check it before the file is opened"
+    },
+    "kind.files.name": {
+      "hash": "b088a76de1d08153",
+      "meaning": "46f34be08d302937",
+      "review": "ok",
+      "back": "File"
+    },
+    "kind.files.makes": {
+      "hash": "1080696b3e2dfcc1",
+      "meaning": "5f999d3746a69baa",
+      "terms": {
+        "app": "应用",
+        "image": "图片"
+      },
+      "review": "ok",
+      "back": "An image file (of a disk), an app, a compressed package or any other file, saved as it is"
+    },
+    "value.FileSort.document": {
+      "hash": "af302e664b1ea7c7",
+      "meaning": "7c15a3f7dbc5a338",
+      "terms": {
+        "document": "文档"
+      },
+      "review": "ok",
+      "back": "Document"
+    },
+    "value.FileSort.disk_image": {
+      "hash": "0b1012ea859306d1",
+      "meaning": "9849e1a6155884f3",
+      "terms": {
+        "image": "图片"
+      },
+      "review": "ok",
+      "back": "Disk image file"
+    },
+    "value.FileSort.app": {
+      "hash": "db4a5f575a3562aa",
+      "meaning": "640c820d4280ad81",
+      "terms": {
+        "app": "应用"
+      },
+      "review": "ok",
+      "back": "App"
+    },
+    "value.FileSort.archive": {
+      "hash": "90773741903bc629",
+      "meaning": "e0151f48e1992c85",
+      "review": "ok",
+      "back": "Compressed package"
+    },
+    "value.FileSort.other": {
+      "hash": "539a2bba53d48e99",
+      "meaning": "46f34be08d302937",
+      "review": "ok",
+      "back": "File"
+    },
+    "choice.libraryType.files": {
+      "hash": "530419011db23edb",
+      "meaning": "4b7adbbf83c89f58",
+      "review": "ok",
+      "back": "Files"
+    },
+    "cli.follow.asItIs": {
+      "hash": "80d9cf9e9a432820",
+      "meaning": "1d72513d5f435675",
+      "terms": {
+        "profile": "预设"
+      },
+      "review": "ok",
+      "back": "saved as it is: the current profile {profile} is not used for files"
+    },
     "failure.folder_not_shared": {
       "hash": "b71613752411cf46",
       "meaning": "232944766bc4b2c9",
@@ -13314,58 +13402,7 @@
         "download": "下载"
       },
       "review": "ok",
-      "back": "These rows are for viewing only: to change the corresponding download, use an action on the corresponding row",
-      "notes": "Drop one of the repeated modifiers «对应» and «相应».",
-      "polished": true
-    },
-    "action.delete_for_good": {
-      "hash": "562586cff38a47c5",
-      "meaning": "d832e4580b327ac9",
-      "review": "ok",
-      "back": "Permanently delete"
-    },
-    "skip.not_deleted": {
-      "hash": "e3b82a6eecf94145",
-      "meaning": "f57b7ccabed8963f",
-      "review": "ok",
-      "back": "Unable to delete {path}"
-    },
-    "skip.goes_for_good": {
-      "hash": "31ed32052d866453",
-      "meaning": "9a77122a4327ea41",
-      "terms": {
-        "drive": "驱动器"
-      },
-      "review": "ok",
-      "back": "{path} will be permanently deleted: {why, select, no_trash {the drive it's on has no recycle bin} too_large {the file is too large to fit in the recycle bin on that drive} other {{why}}}"
-    },
-    "cli.tree.forGoodAsk": {
-      "hash": "55a92dbdb2275c13",
-      "meaning": "cd9ea58393e0bcaa",
-      "review": "ok",
-      "back": "{count, plural, other {Permanently delete these # files?}} They cannot be recovered once deleted."
-    },
-    "failure.preview_only": {
-      "hash": "f4ed71ccf321c32b",
-      "meaning": "2749ea84f9c849cc",
-      "review": "ok",
-      "back": "{site} provided only a preview clip of this content."
-    },
-    "failure_help.preview_only": {
-      "hash": "4c2005fc68a3f2cd",
-      "meaning": "a111a23d0a6daf00",
-      "terms": {
-        "retry": "重试",
-        "account": "账号"
-      },
-      "review": "ok",
-      "back": "{signedIn, select, true {The account you logged in with can only get the preview clip. Please log in with a different account, then click Retry.} other {The full version is only for paid members. If you're a member, please log in with the corresponding account, then click Retry.}}"
-    },
-    "tried.preview": {
-      "hash": "ed02bfdaa8052841",
-      "meaning": "a417c9c0a3ce380f",
-      "review": "ok",
-      "back": "{identity, select, signed_in {Logged in: {site} provided {engine} with only a preview clip.} other {Logged out: {site} provided {engine} with only a preview clip.}}"
+      "back": "These rows are view-only: use the actions provided with each row to change the downloads in it"
     },
     "action.delete_for_good": {
       "hash": "562586cff38a47c5",
@@ -13389,20 +13426,33 @@
       "back": "If you continue, {path} will be deleted permanently: {why, select, no_trash {the drive it is on has no Recycle Bin} too_large {the file is too big to fit in the Recycle Bin on that drive} other {{why}}}",
       "refused": "read as a different meaning: It says the file WILL be deleted for good, as if that were decided. The person is asked first: say what WOULD happen if they went ahead, conditionally, in the way natural to the language (the text was: {path} 将被永久删除：{why, select, no_trash {它所在的驱动器没有回收站} too_large {文件太大，所在驱动器的回收站放不下} other {{why}}})"
     },
-    "problem.rows_only_read": {
-      "hash": "556733f03fda74c1",
-      "meaning": "5156ff1976c51141",
-      "terms": {
-        "download": "下载"
-      },
-      "review": "ok",
-      "back": "These rows are view-only: use the actions provided with each row to change the downloads in it"
-    },
     "cli.tree.forGoodAsk": {
       "hash": "55a92dbdb2275c13",
       "meaning": "cd9ea58393e0bcaa",
       "review": "ok",
       "back": "Permanently delete {count, plural, =1 {this file} other {these # files}}? Recovery is impossible after deletion."
+    },
+    "failure.preview_only": {
+      "hash": "f4ed71ccf321c32b",
+      "meaning": "2749ea84f9c849cc",
+      "review": "ok",
+      "back": "{site} provided only a preview clip of this content."
+    },
+    "failure_help.preview_only": {
+      "hash": "4c2005fc68a3f2cd",
+      "meaning": "a111a23d0a6daf00",
+      "terms": {
+        "retry": "重试",
+        "account": "账号"
+      },
+      "review": "ok",
+      "back": "{signedIn, select, true {The account you logged in with can only get the preview clip. Please log in with a different account, then click Retry.} other {The full version is only for paid members. If you're a member, please log in with the corresponding account, then click Retry.}}"
+    },
+    "tried.preview": {
+      "hash": "ed02bfdaa8052841",
+      "meaning": "a417c9c0a3ce380f",
+      "review": "ok",
+      "back": "{identity, select, signed_in {Logged in: {site} provided {engine} with only a preview clip.} other {Logged out: {site} provided {engine} with only a preview clip.}}"
     }
   },
   "renderer": {
@@ -27519,6 +27569,54 @@
       },
       "review": "ok",
       "back": "Arroxy cannot determine what values the options you haven't set will take, so what is shown may not be the latest."
+    },
+    "add.does.file": {
+      "hash": "97dc511f87130529",
+      "meaning": "298ceedb2d1fb61f",
+      "review": "ok",
+      "back": "The file will be saved as it is to {folder}."
+    },
+    "add.does.fileNoProfile": {
+      "hash": "19652433c61e650c",
+      "meaning": "9ab5ed10523cae3f",
+      "terms": {
+        "profile": "预设"
+      },
+      "review": "ok",
+      "back": "The file will be saved as it is to {folder}. This file does not use the profile “{profile}”."
+    },
+    "question.missing.kinds.files": {
+      "hash": "f32b467026116b7b",
+      "meaning": "1d28c7e95c038e3a",
+      "review": "ok",
+      "back": "a file"
+    },
+    "settings.fileFolder": {
+      "hash": "3f0f17c7fd9e7487",
+      "meaning": "e4d749102c564cd2",
+      "terms": {
+        "folder": "文件夹"
+      },
+      "review": "ok",
+      "back": "Folder for storing files"
+    },
+    "settings.fileFolderHint": {
+      "hash": "763ab87b48731587",
+      "meaning": "62ca2d7c0cd9daed",
+      "terms": {
+        "profile": "预设",
+        "video": "视频",
+        "app": "应用",
+        "image": "图片"
+      },
+      "review": "ok",
+      "back": "Disk image files, apps, compressed packages and other files are saved here. A profile for video or music won't change this folder."
+    },
+    "formats.file": {
+      "hash": "64be9e5a81097ef1",
+      "meaning": "46f34be08d302937",
+      "review": "ok",
+      "back": "File"
     },
     "agents.fixedLineHint": {
       "hash": "514baa2eeb3d299f",

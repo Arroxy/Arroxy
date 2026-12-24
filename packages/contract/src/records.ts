@@ -146,6 +146,7 @@ import {
   Kind,
   LibraryType,
   EntryWord,
+  FileSort,
   ListKind,
   OutputCode,
   SettingKey,
@@ -519,11 +520,15 @@ const OlderLayer = struct({
 // link pasted, as a page's embedded video is, that site, its host as a
 // person reads it and what it calls its media, and the pasted page's own
 // host (`page`); the page's site stays the link's, whose profile applies.
+// `sort`: what sort of file it is, where the link leads straight to one, a
+// document or any other; `title` is then the file's own name, its ending
+// included.  Absent for media and for a post's attached files.
 export const TaskSummary = annotate(
   struct({
     link: SiteText,
     title: opt(SiteText),
     by: opt(SiteText),
+    sort: opt(FileSort),
     duration: opt(Offset),
     list: opt(
       struct({
@@ -1103,6 +1108,7 @@ export const Hits = struct({ count: Tallied, top: arr(Hit) });
 export const ResultRecord = record("result", SiteText, ResultOne, {
   item: ItemKey,
   kind: opt(Kind), // absent until it holds a main output
+  sort: opt(FileSort), // as its task's summary has it; absent on one made before it was kept
   parts: arr(PartId),
   partCopy: Schema.Boolean, // a section or some files: never had
   libraryType: LibraryType,

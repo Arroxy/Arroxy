@@ -646,6 +646,8 @@
     },
     "does": {
       "had": "您已有這個項目：「重新下載」會再建立一份副本",
+      "file": "檔案會照原樣儲存到 {folder}。",
+      "fileNoProfile": "檔案會照原樣儲存到 {folder}。此檔案不會使用預設集「{profile}」。",
       "inDownloads": "已在「下載」中：「重新下載」會再新增一份副本",
       "list": "下載：{does}",
       "listFirstOf": "{total, number} 個中的前 {kept, number} 個（可在 ▾ 中選擇「全部 {total, number}」）",
@@ -1156,6 +1158,7 @@
         "audio": "音訊",
         "images": "圖片",
         "documents": "檔案",
+        "files": "檔案",
         "subtitles": "字幕",
         "picture": "畫面",
         "video": "影片",
@@ -1493,6 +1496,8 @@
     "profile": "預設集",
     "profileHint": "這台電腦上新下載使用的預設集。",
     "defaults": "您的預設值",
+    "fileFolder": "存放檔案的資料夾",
+    "fileFolderHint": "磁碟映像檔、應用程式、壓縮檔和其他檔案會儲存到這裡。用於影片或音樂的預設集不會變更此資料夾。",
     "defaultsHint": "每個預設集未設定的選項所使用的值。",
     "profileFolder": "「{profile}」會儲存到自己的資料夾：{folder}",
     "speed": "速度",
@@ -2030,7 +2035,8 @@
     "heightUnknown": "高度不明",
     "convertedFrom": "由 {codec} 轉換",
     "image": "圖片",
-    "document": "文件"
+    "document": "文件",
+    "file": "檔案"
   },
   "picker": {
     "original": "原始",

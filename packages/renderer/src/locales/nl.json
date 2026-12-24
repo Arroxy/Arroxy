@@ -646,6 +646,8 @@
     },
     "does": {
       "had": "Heb je al: ‘Opnieuw downloaden’ maakt nog een kopie",
+      "file": "Een bestand wordt ongewijzigd opgeslagen in {folder}.",
+      "fileNoProfile": "Een bestand wordt ongewijzigd opgeslagen in {folder}. Het profiel “{profile}” wordt daarvoor niet gebruikt.",
       "inDownloads": "Staat al in Downloads: ‘Opnieuw downloaden’ voegt nog een kopie toe",
       "list": "Downloaden: {does}",
       "listFirstOf": "de eerste {kept, number} van {total, number} (alle {total, number} via ▾)",
@@ -1156,6 +1158,7 @@
         "audio": "audio",
         "images": "afbeeldingen",
         "documents": "bestanden",
+        "files": "een bestand",
         "subtitles": "ondertiteling",
         "picture": "een beeld",
         "video": "video",
@@ -1493,6 +1496,8 @@
     "profile": "Profiel",
     "profileHint": "Wat nieuwe downloads op deze computer gebruiken.",
     "defaults": "Je standaardinstellingen",
+    "fileFolder": "Map voor bestanden",
+    "fileFolderHint": "Hier komen schijfkopieën, apps, archieven en andere bestanden. Een profiel voor video of muziek verandert dat niet.",
     "defaultsHint": "Wat elk profiel gebruikt voor de keuzes die het niet instelt.",
     "profileFolder": "{profile} slaat op in een eigen map: {folder}",
     "speed": "Snelheid",
@@ -2030,7 +2035,8 @@
     "heightUnknown": "Hoogte onbekend",
     "convertedFrom": "geconverteerd vanuit {codec}",
     "image": "Afbeelding",
-    "document": "Document"
+    "document": "Document",
+    "file": "Bestand"
   },
   "picker": {
     "original": "Origineel",

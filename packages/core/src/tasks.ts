@@ -91,6 +91,7 @@ import { BUILT_IN_PREFIX, TaskSection as TaskSectionSchema } from "@arroxy/contr
 import { choiceOptions, profileHolds } from "@arroxy/contract/choices";
 import { compareNames } from "@arroxy/contract/order";
 import type { remakeNotBuilt } from "@arroxy/contract/plan";
+import { asEntry } from "@arroxy/engine/files";
 import type { Chapter, Container, Kept as KeptStretch } from "@arroxy/engine/processor";
 import {
   bytesOf,
@@ -146,6 +147,7 @@ import {
   type Landed,
   type Library,
   type ListTarget,
+  mayOpen,
   type ReplaceAnswer,
   type ResultRecord,
 } from "./library.ts";
@@ -1588,6 +1590,11 @@ export type Editable =
 // whose turning off ends early.  Its step never holds it as a started
 // value.
 const switches = (key: string) => key.startsWith("extras.") || key === "sponsorBlock.mode";
+
+// The sorts of file a system checks for the mark of a download before they
+// open; an archive's files take its mark on as it is unpacked.
+const checkedOnOpening: ReadonlySet<string | undefined> = new Set(["app", "disk_image", "archive"]);
+
 // The site's chapters as a result's file holds them: shifted and trimmed to
 // the stretches its cut kept (a part's included), else, for a record from
 // before they were recorded, to the ones its segments asked for.  Every end
@@ -6664,11 +6671,13 @@ export const makeTasks = (
           // The task for a list's own parts is an item's task whatever its
           // probe finds, as at a Retry, which probes the list's link again
           // (ARCHITECTURE.md, Lists).
-          const offer = (yield* lists.isSelf(t.id)) ? itemOffer(e.value.offer) : e.value.offer;
+          const decision = yield* lists.decisionOf(t.id);
+          const found = decision === undefined ? e.value.offer : asEntry(e.value.offer);
+          const offer = (yield* lists.isSelf(t.id)) ? itemOffer(found) : found;
           const plan = yield* planOf(t, a, offer);
           // An entry's task knows its item by what its entry leads to (see docs/adr/0010-items-keyed-by-site-id.md),
           // a list it finds by its probe's key.
-          const entry = offer.list === undefined ? yield* lists.decisionOf(t.id) : undefined;
+          const entry = offer.list === undefined ? decision : undefined;
           const item = entry?.leadsTo ?? e.value.item;
           // A list's offer and its walk's start are written together, so a
           // crash between them leaves the probe to run again.
@@ -6917,8 +6926,24 @@ export const makeTasks = (
         // An input the pass found corrupt is fetched again once an epoch,
         // which its `refetched` row records; a second fails the pass.  A
         // rework's or an action's input is its result's own file, which
-        // no fetch makes, so it is left as it is.
+        // no fetch makes, so it is left as it is.  Bytes its downloader
+        // never named, neither their type nor a codec, are more likely no
+        // media than a broken file, so only the person's Retry fetches them
+        // again.
         if (e._tag === "corrupt") {
+          const w = yield* workOf(t);
+          const unnamed =
+            w !== undefined &&
+            w.inputs.length > 0 &&
+            w.inputs.every((i) => {
+              const f = w.offer.formats.find((x) => x.id === i.format);
+              return (
+                f !== undefined &&
+                f.container === undefined &&
+                f.videoCodec === undefined &&
+                f.audioCodec === undefined
+              );
+            });
           if (
             rework ||
             sourceOf(t) !== undefined ||
@@ -6942,10 +6967,11 @@ export const makeTasks = (
             return yield* readyHeld(t, step, folderOffline(path.dirname(e.path), yield* now));
           yield* sql.withTransaction(
             Effect.andThen(
-              setStepEnd(t.id, t.epoch, "refetched", "done"),
+              unnamed ? Effect.void : Effect.asVoid(setStepEnd(t.id, t.epoch, "refetched", "done")),
               sql`DELETE FROM tasks_files WHERE task = ${t.id} AND epoch = ${t.epoch} AND path = ${inWork(t.id, e.path)}`,
             ),
           );
+          if (unnamed) return yield* end(t.id, "failed", e.failure);
           return yield* advanceU(t.id);
         }
         if (e._tag === "gone")
@@ -8473,6 +8499,8 @@ export const makeTasks = (
                 output: "media",
                 parts: f.parts,
                 from: f.path,
+                // A file keeps its own ending, whatever its downloader named it.
+                ...(w.offer.file === undefined ? {} : { ext: w.offer.file.ending }),
                 ...(i === 0 ? {} : { suffix: ` ${i + 1}` }),
               }));
       // The formats the files came from, as fetched, whatever a later
@@ -8496,6 +8524,7 @@ export const makeTasks = (
       const record = withShape(
         {
           ...passed,
+          ...(w.offer.file === undefined ? {} : { sort: w.offer.file.sort }),
           ...(held.length === 0 ? {} : { chapters: held }),
           ...((w.split ?? []).length > 0
             ? {
@@ -8899,6 +8928,11 @@ export const makeTasks = (
               yield* notice(t.id, t.epoch, "name_taken", { name: path.basename(f.path) });
           if (r.shortened !== undefined)
             yield* notice(t.id, t.epoch, "name_shortened", { name: r.shortened });
+          // Said only of what the system would have checked as it opens.
+          if (r.unmarked === true && checkedOnOpening.has(w?.offer.file?.sort))
+            yield* notice(t.id, t.epoch, "mark_not_kept", {
+              system: process.platform === "win32" ? "windows" : "macos",
+            });
           if (w !== undefined && first && w.rework === undefined) {
             for (const n of w.plan.notices ?? [])
               if (n.code !== "container_replaced") yield* notice(t.id, t.epoch, n.code, n.params);
@@ -15048,6 +15082,7 @@ export const makeTasks = (
       if (o !== undefined)
         return {
           ...summaryOf(o.link, o.catalog, o.list, t.item_site ?? "", inputUrl(t)),
+          ...(o.file === undefined ? {} : { sort: o.file.sort }),
           ...lengthOf(o.list !== undefined, o.duration, o.live),
         };
       // A list's video no probe has answered yet, as one added paused, or
@@ -16470,14 +16505,18 @@ export const makeTasks = (
                 .filter((f) => f.output === "media")
                 .slice(0, 1)
                 .flatMap((f) => [
-                  {
-                    code: "open_file",
-                    message: english(actionMessage("open_file"), {}),
-                    call: {
-                      _tag: "edit",
-                      batch: [{ ref: { _tag: "task", id: t.id }, patch: { open: true } }],
-                    },
-                  },
+                  ...(mayOpen(made.sort)
+                    ? [
+                        {
+                          code: "open_file",
+                          message: english(actionMessage("open_file"), {}),
+                          call: {
+                            _tag: "edit",
+                            batch: [{ ref: { _tag: "task", id: t.id }, patch: { open: true } }],
+                          },
+                        },
+                      ]
+                    : []),
                   {
                     code: "show_folder",
                     params: { path: f.path },
@@ -17306,7 +17345,7 @@ export const makeTasks = (
       const known = segments.every((g) => g.field === undefined || g.state !== "unknown");
       const at = known && placed._tag === "fits" ? placed.name : undefined;
       const dir = at === undefined ? "" : path.join((placed as { dir: string }).dir, ...at.dirs);
-      const expected = unknown ? undefined : plan.expected;
+      const expected = unknown ? undefined : (plan.ending ?? plan.expected);
       const ending = expected === undefined ? "" : `.${expected}`;
       const number =
         // With the ending not known yet, only a folder of chapters says what to look for.

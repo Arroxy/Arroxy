@@ -63,6 +63,7 @@ import {
 import { HttpClient } from "effect/http";
 import type { SqlClient } from "effect/sql";
 import type { Downloader, Instance, Playable, Probe, ProbeReport } from "@arroxy/engine/downloader";
+import { fileOfLink } from "@arroxy/engine/files";
 import type {
   DownloaderError,
   DownloaderWhy,
@@ -2097,9 +2098,15 @@ const readerOf = (o: { readonly fixture: boolean }) => {
     const host = u.hostname.replace(/^www\./, "");
     const rule = ruleOfHost(rules, host);
     // A link no known site claims names an item of the generic site for its
-    // host, known by its path and query.
+    // host, known by its path and query.  One whose ending is a file's says it
+    // is that file; any other doesn't say whether it is an item or a list.
     const named: Named =
-      rule === undefined ? { item: `${u.pathname}${u.search}`, guessed: true } : rule.names(u);
+      rule !== undefined
+        ? rule.names(u)
+        : {
+            item: `${u.pathname}${u.search}`,
+            ...(fileOfLink(u.href) === undefined ? { guessed: true as const } : {}),
+          };
     return { u, host, site: rule?.site ?? genericKey(host), rule, named, fragment };
   };
   // A link as a report may carry it (reportLink.ts).

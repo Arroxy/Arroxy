@@ -2314,7 +2314,7 @@ const deliveredBefore = (
   h: Effect.Success<typeof setup>,
   v: string,
   lost = false,
-  kind: "video" | "audio" | "documents" = "video",
+  kind: "video" | "audio" | "documents" | "files" = "video",
 ) =>
   Effect.gen(function* () {
     const folder = yield* Effect.acquireRelease(
@@ -2327,7 +2327,11 @@ const deliveredBefore = (
     );
     fs.writeFileSync(from, v);
     const parts =
-      kind === "video" ? ["picture", "sound"] : kind === "audio" ? ["sound"] : ["document"];
+      kind === "video"
+        ? ["picture", "sound"]
+        : kind === "audio"
+          ? ["sound"]
+          : [kind === "files" ? "file:1" : "document"];
     yield* h.library.begin(
       {
         task: `earlier-${v}`,
@@ -3530,6 +3534,20 @@ it.effect(
         count: 1,
         known: true,
       });
+    }),
+);
+
+it.effect(
+  "a list says you have its file you already downloaded, though it is asked for video",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* deliveredBefore(h, "v1", false, "files");
+      const { id } = yield* h.add(linkOf("PL"), { choices: { kind: "video" } });
+      const c = yield* h.probeOf(id);
+      yield* walk(c, "PL", header("PL"), [items(1, 2, (n) => `v${n}`)]);
+      yield* c.end(listed("PL", header("PL")));
+      expect((yield* h.record(id))["summary"]["list"]["had"]).toBe(1);
     }),
 );
 

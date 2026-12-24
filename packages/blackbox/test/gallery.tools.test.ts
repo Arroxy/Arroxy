@@ -23,6 +23,9 @@ let site: fixture.Site;
 let daemon: Daemon;
 let data: string;
 const photo = fixture.contentOf("photo", 8192);
+// Files that are no media, read by yt-dlp (`.iso`, `.exe`) and by gallery-dl (`.zip`).
+const files = ["harbor-os-2.4.iso", "photo-tools-setup.exe", "field-recordings.zip"];
+const fileBytes = fixture.contentOf("file", 65_536);
 
 const call = (method: string, payload: unknown) =>
   Effect.scoped(
@@ -48,6 +51,7 @@ beforeAll(async () => {
   const media = tempFolder("media");
   fs.writeFileSync(path.join(media, "photo.jpg"), photo);
   fs.writeFileSync(path.join(media, "warm.jpg"), photo);
+  for (const name of files) fs.writeFileSync(path.join(media, name), fileBytes);
   site = await fixture.start([], { media, tools: cache });
   data = tempFolder("data");
   daemon = startDaemon(data, ["--tools", cache]);
@@ -86,4 +90,21 @@ it.live("a direct link to an image goes to gallery-dl and arrives as that image"
     expect(new Uint8Array(fs.readFileSync(path.join(folder, files[0]!)))).toEqual(photo);
     expect(site.requests).toContain("GET /media/photo.jpg");
   }),
+);
+
+// Under the profile every device starts with, 1080p video.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.live.each's Effect.gen
+it.live.each(files)(
+  "a link to %s is downloaded once and saved as it is, under its own name",
+  (name) =>
+    Effect.gen(function* () {
+      const { record, folder } = yield* download(fixture.openMediaLink(name));
+      expect(record["state"]["_tag"]).toBe("done");
+      expect(record["summary"]["title"]).toBe(name);
+      expect(fs.readdirSync(folder)).toEqual([name]);
+      expect(new Uint8Array(fs.readFileSync(path.join(folder, name)))).toEqual(fileBytes);
+      // At most one request looks at it before the one that downloads it.
+      const asked = site.requests.filter((r) => r === `GET /media/${name}`);
+      expect(asked.length).toBeLessThanOrEqual(2);
+    }),
 );

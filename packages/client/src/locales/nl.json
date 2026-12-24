@@ -96,7 +96,7 @@
     "sites_refused": "{count, plural, one {# {entryWord, select, videos {video} tracks {nummer} posts {post} items {item} other {item}} staat op een site waar Arroxy niets vandaan downloadt} other {# {entryWord, select, videos {video's} tracks {nummers} posts {posts} items {items} other {items}} staan op sites waar Arroxy niets vandaan downloadt}}",
     "entries_unrecognized": "{count, plural, one {# {entryWord, select, videos {video} tracks {nummer} posts {post} items {item} other {item}} leidt naar een pagina die Arroxy niet downloadt} other {# {entryWord, select, videos {video's} tracks {nummers} posts {posts} items {items} other {items}} leiden naar pagina's die Arroxy niet downloadt}}",
     "nothing_kept": "{count, plural, one {Niets over om te downloaden: # {entryWord, select, videos {video} tracks {nummer} posts {post} items {item} other {item}} afgewezen door {filters}} other {Niets over om te downloaden: # {entryWord, select, videos {video's} tracks {nummers} posts {posts} items {items} other {items}} afgewezen door {filters}}}",
-    "entries_wrong_kind": "{count, plural, one {# {entryWord, select, videos {video} tracks {nummer} posts {post} items {item} other {item}} heeft geen onderdeel met {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeelding} documents {document} subtitles {ondertiteling} transcript {audio} other {{kind}}} en is daarom niet gedownload} other {# {entryWord, select, videos {video's} tracks {nummers} posts {posts} items {items} other {items}} hebben geen onderdeel met {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeelding} documents {document} subtitles {ondertiteling} transcript {audio} other {{kind}}} en zijn daarom niet gedownload}}",
+    "entries_wrong_kind": "{count, plural, one {# {entryWord, select, videos {video} tracks {nummer} posts {post} items {item} other {item}} heeft geen onderdeel met {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeelding} documents {document} files {een bestand} subtitles {ondertiteling} transcript {audio} other {{kind}}} en is daarom niet gedownload} other {# {entryWord, select, videos {video's} tracks {nummers} posts {posts} items {items} other {items}} hebben geen onderdeel met {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeelding} documents {document} files {een bestand} subtitles {ondertiteling} transcript {audio} other {{kind}}} en zijn daarom niet gedownload}}",
     "better_signed_in": "{what, select, quality {Wie bij {site} is aangemeld, krijgt hiervan een hogere kwaliteit} original {Wie bij {site} is aangemeld, krijgt hiervan het originele bestand} files {Wie bij {site} is aangemeld, krijgt meer bestanden van deze post} formats {Wie bij {site} is aangemeld, krijgt hiervan meer formaten} other {Wie bij {site} is aangemeld, krijgt hiervan meer}}",
     "site_proof_missing": "Doorgegaan zonder het sitebewijs van {site}; sommige formaten of ondertiteling ontbreken mogelijk",
     "formats_streamed_only": "{site} heeft sommige formaten aangeleverd in een vorm die de downloader nog niet kan lezen, dus ze kunnen ontbreken. Probeer het later opnieuw",
@@ -104,8 +104,8 @@
     "took_item": "De link wijst ook naar een lijst; alleen het item is gedownload",
     "not_honored": "Geen downloader past “{choice}” toe voor dit item",
     "container_forced": "Gemaakt in het formaat {container} om {kind, select, text {tekstondertiteling} styled {opgemaakte ondertiteling} bitmap {op beeld gebaseerde ondertiteling} other {{kind}-ondertiteling}} in te sluiten",
-    "taken_as_served": "Het item heeft geen onderdeel met {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeeldingen} documents {documenten} subtitles {ondertiteling} transcript {audio} other {{kind}}}, dus Arroxy heeft genomen wat er is",
-    "wrong_kind": "Het eigen item van de lijst heeft geen onderdeel met {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeeldingen} documents {documenten} subtitles {ondertiteling} transcript {audio} other {{kind}}}",
+    "taken_as_served": "Het item heeft geen onderdeel met {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeeldingen} documents {documenten} files {een bestand} subtitles {ondertiteling} transcript {audio} other {{kind}}}, dus Arroxy heeft genomen wat er is",
+    "wrong_kind": "Het eigen item van de lijst heeft geen onderdeel met {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeeldingen} documents {documenten} files {een bestand} subtitles {ondertiteling} transcript {audio} other {{kind}}}",
     "extra_not_made": "{output, select, media {De download kon niet worden aangemaakt} subtitles {De ondertiteling kon niet worden aangemaakt} thumbnail {De miniatuur kon niet worden aangemaakt} description {De beschrijving kon niet worden aangemaakt} metadata {Het infobestand kon niet worden aangemaakt} transcript {Het transcript kon niet worden aangemaakt} list_files {De eigen bestanden van de lijst konden niet worden aangemaakt} playlist {Het afspeellijstbestand kon niet worden aangemaakt} other {{output}}}",
     "name_taken": "Opgeslagen als {name}: de naam was al in gebruik",
     "output_missing": "{output, select, media {De download werd niet gevonden en is opnieuw aangemaakt} subtitles {De ondertiteling werd niet gevonden en is opnieuw aangemaakt} thumbnail {De miniatuur werd niet gevonden en is opnieuw aangemaakt} description {De beschrijving werd niet gevonden en is opnieuw aangemaakt} metadata {Het infobestand werd niet gevonden en is opnieuw aangemaakt} transcript {Het transcript werd niet gevonden en is opnieuw aangemaakt} list_files {De eigen bestanden van de lijst werden niet gevonden en zijn opnieuw aangemaakt} playlist {Het afspeellijstbestand werd niet gevonden en is opnieuw aangemaakt} other {{output}}}",
@@ -118,6 +118,7 @@
     "older_versions": "Een oudere versie van een profiel of de standaardinstellingen gelezen",
     "path_too_long": "{count, plural, one {# taak heeft de oude naam behouden, want die past} other {# taken hebben hun oude namen behouden, want die passen}}",
     "name_shortened": "De naam is ingekort zodat hij past: {name}",
+    "mark_not_kept": "Deze schijf kan de markering dat een bestand van internet komt niet bewaren, dus {system, select, windows {Windows} macos {macOS} other {{system}}} controleert het bestand niet voordat het wordt geopend",
     "segments_missing": "Ongeknipt geleverd: geen SponsorBlock-segmenten",
     "subtitles_missing": "Geen ondertiteling in {languages}",
     "subtitles_not_embedded": "De ondertiteling is niet ingesloten",
@@ -229,7 +230,7 @@
     "after_trial": "{count, plural, one {Eén download probeert {site}; de andere volgt als die erdoor komt} other {Eén download probeert {site}; de andere # volgen als die erdoor komt}}"
   },
   "failure": {
-    "wrong_kind": "Het item heeft geen onderdeel met {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeeldingen} documents {documenten} subtitles {ondertiteling} transcript {audio} other {{kind}}}",
+    "wrong_kind": "Het item heeft geen onderdeel met {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeeldingen} documents {documenten} files {een bestand} subtitles {ondertiteling} transcript {audio} other {{kind}}}",
     "filtered_out": "De filters lieten geen van de onderdelen over",
     "gone": "Verwijderd op {site}",
     "unsupported_link": "Geen enkele downloader heeft iets gevonden via deze link",
@@ -286,14 +287,14 @@
   "turned_away": {
     "filter": "Weggefilterd door “{filter}”",
     "before_start": "Gedateerd vóór de start van het abonnement",
-    "wrong_kind": "Heeft geen onderdeel met {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeeldingen} documents {documenten} subtitles {ondertiteling} transcript {audio} other {{kind}}}",
+    "wrong_kind": "Heeft geen onderdeel met {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeeldingen} documents {documenten} files {een bestand} subtitles {ondertiteling} transcript {audio} other {{kind}}}",
     "not_picked": "Niet gekozen",
     "pasted_as": "Wordt al gedownload via een andere link in de geplakte tekst"
   },
   "draft_turned_away": {
     "filter": "Weggefilterd door “{filter}”",
     "before_start": "Gedateerd vóór de start van het abonnement",
-    "wrong_kind": "Heeft geen onderdeel met {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeeldingen} documents {documenten} subtitles {ondertiteling} transcript {audio} other {{kind}}}",
+    "wrong_kind": "Heeft geen onderdeel met {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeeldingen} documents {documenten} files {een bestand} subtitles {ondertiteling} transcript {audio} other {{kind}}}",
     "not_picked": "Niet gekozen",
     "pasted_as": "Een andere link in de geplakte tekst downloadt dit item"
   },
@@ -347,7 +348,7 @@
     "take_list": "De lijst downloaden",
     "take_rest": "De rest downloaden",
     "walk_again": "Opnieuw doorlopen",
-    "take_kind": "{kind, select, as_served {Alles downloaden} video {De video downloaden} audio {Alleen de audio downloaden} picture {De video zonder audio downloaden} images {De afbeeldingen downloaden} documents {De documenten downloaden} subtitles {Alleen de ondertiteling downloaden} transcript {Een transcript maken} other {{kind}}}",
+    "take_kind": "{kind, select, as_served {Alles downloaden} video {De video downloaden} audio {Alleen de audio downloaden} picture {De video zonder audio downloaden} images {De afbeeldingen downloaden} documents {De documenten downloaden} files {Het bestand downloaden} subtitles {Alleen de ondertiteling downloaden} transcript {Een transcript maken} other {{kind}}}",
     "unset_filters": "Zonder die filters downloaden",
     "download_whole": "Het hele item downloaden",
     "take_languages": "De ondertiteling in {languages} downloaden",
@@ -617,7 +618,7 @@
   "reason": {
     "layer": "uit {layer}",
     "library_type": "wat dit soort bibliotheek standaard heeft",
-    "kind_missing": "Deze link bevat geen {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeeldingen} documents {bestanden} subtitles {ondertiteling} transcript {audio} other {{kind}}}",
+    "kind_missing": "Deze link bevat geen {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeeldingen} documents {bestanden} files {bestand} subtitles {ondertiteling} transcript {audio} other {{kind}}}",
     "planner_pick": "Arroxy's keuze voor dit item",
     "beside_source": "naast het bestand waaruit het is gemaakt",
     "subtitle_languages": "omdat er ondertiteling is gekozen",
@@ -627,7 +628,7 @@
     "not_built": "nog niet gebouwd"
   },
   "inactive": {
-    "not_for_kind": "Wordt niet gebruikt voor {kind, select, as_served {alles} video {video} audio {alleen audio} picture {alleen beeld} images {afbeeldingen} documents {documenten} subtitles {alleen ondertiteling} transcript {een transcript} other {{kind}}}",
+    "not_for_kind": "Wordt niet gebruikt voor {kind, select, as_served {alles} video {video} audio {alleen audio} picture {alleen beeld} images {afbeeldingen} documents {documenten} files {een bestand} subtitles {alleen ondertiteling} transcript {een transcript} other {{kind}}}",
     "needs_choice": "Alleen gebruikt als “{choice}” is ingeschakeld",
     "replaced": "Vervangen door “{choice}”",
     "subtitles_off": "Alleen gebruikt als ondertiteling aanstaat",
@@ -674,6 +675,10 @@
     "documents": {
       "name": "Documenten",
       "makes": "De bestanden van een boek of een post"
+    },
+    "files": {
+      "name": "Bestand",
+      "makes": "Een schijfkopie, een app, een archief of een ander bestand, ongewijzigd"
     },
     "subtitles": {
       "name": "Alleen ondertiteling",
@@ -969,6 +974,13 @@
     }
   },
   "value": {
+    "FileSort": {
+      "document": "Document",
+      "disk_image": "Schijfkopie",
+      "app": "App",
+      "archive": "Archief",
+      "other": "Bestand"
+    },
     "BuiltInCode": {
       "best": "Beste kwaliteit",
       "2160p": "4K-video",
@@ -1501,7 +1513,8 @@
       "courses": "Cursussen",
       "manga": "Manga en strips",
       "books": "Boeken en luisterboeken",
-      "pictures": "Afbeeldingen"
+      "pictures": "Afbeeldingen",
+      "files": "Bestanden"
     },
     "entries": {
       "all": "Alle"
@@ -2065,7 +2078,8 @@
       "missingEntriesHas": "{count, plural, one {Het heeft {has}.} other {Ze hebben {has}.}}",
       "missingEntriesTitle": "{count, plural, one {# hiervan heeft} other {# hiervan hebben}} geen {kind}",
       "missingEntriesSkip": "Zonder actie worden ze overgeslagen; met --instead worden ze gedownload met het genoemde profiel.",
-      "missingKind": "{kind, select, audio {audio} images {afbeeldingen} documents {bestanden} subtitles {ondertiteling} picture {beeld} video {video} transcript {een transcript} as_served {alles} other {{kind}}}",
+      "missingKind": "{kind, select, audio {audio} images {afbeeldingen} documents {bestanden} files {een bestand} subtitles {ondertiteling} picture {beeld} video {video} transcript {een transcript} as_served {alles} other {{kind}}}",
+      "asItIs": "ongewijzigd opgeslagen: je profiel {profile} wordt niet gebruikt voor een bestand",
       "nothingToLookUp": "Arroxy kan geen van deze links opzoeken: geen enkele downloader accepteert ze.",
       "listKind": "{kind, select, playlist {Afspeellijst} album {Album} mix {Mix} uploads {Kanaal} liked {Gelikete video's} watch_later {Later bekijken} channel {Kanaal} tab {Kanaal} search {Zoekresultaten} show {Show} feed {Feed} gallery {Galerij} post {Post} other {Lijst}}",
       "overTab": "(over {tab, select, videos {het tabblad Video's} shorts {het tabblad Shorts} streams {de eerdere livestreams} podcasts {het tabblad Podcasts} releases {het tabblad Releases} playlists {het tabblad Afspeellijsten} other {}} van het kanaal)",

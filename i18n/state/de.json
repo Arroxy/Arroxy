@@ -708,7 +708,7 @@
       "back": "Created in {container} format to embed text subtitles, formatted subtitles, image-based subtitles, or subtitles of type {kind}."
     },
     "notice.taken_as_served": {
-      "hash": "e03bea80c31f5796",
+      "hash": "ba9c68de2bba1343",
       "terms": {
         "item": "Element",
         "video": "Video",
@@ -720,10 +720,11 @@
         "image": "Bild"
       },
       "review": "ok",
-      "meaning": "2893136696bf9b4e"
+      "back": "The item has no media/video/audio/picture/image/document/file/subtitles/audio part, so Arroxy took what is there",
+      "meaning": "c166b62a0e96d741"
     },
     "notice.wrong_kind": {
-      "hash": "cfe141c2ed409047",
+      "hash": "5ac83d0165b9874c",
       "terms": {
         "list": "Liste",
         "item": "Element",
@@ -736,7 +737,8 @@
         "image": "Bild"
       },
       "review": "ok",
-      "meaning": "6128ee7d05041fb8"
+      "back": "The list's own item has no media/video/audio/picture/image/document/file/subtitles/audio part",
+      "meaning": "4f0117c26ce2c992"
     },
     "notice.extra_not_made": {
       "hash": "f9eef80bdab26eae",
@@ -1479,8 +1481,8 @@
       "meaning": "ac886f26a0c4c640"
     },
     "failure.wrong_kind": {
-      "hash": "f0f797a1c176d553",
-      "meaning": "22ff366959f01716",
+      "hash": "d3248f6fee61ae0a",
+      "meaning": "3576164878327e95",
       "terms": {
         "item": "Element",
         "video": "Video",
@@ -1492,8 +1494,7 @@
         "image": "Bild"
       },
       "review": "ok",
-      "back": "The item contains no media / no video / no audio / no picture / no images / no document / no subtitles / no audio / nothing of type {kind}.",
-      "refused": "review: Compounds such as „Bildteil“ and „Untertitelteil“ sound like sections of an image or of the subtitles themselves. (back: The item has {kind, select, as_served {no media section} video {no video section} audio {no audio section} picture {no image section} images {no image section} documents {"
+      "back": "The item contains no media/video/audio/picture/images/document/file/subtitles/audio/nothing of type {kind}"
     },
     "failure.filtered_out": {
       "hash": "448f23f26bb345a1",
@@ -1767,8 +1768,8 @@
       "meaning": "c008a00424ed7696"
     },
     "turned_away.wrong_kind": {
-      "hash": "5ef78e5614c58ca5",
-      "meaning": "820cd98689664be5",
+      "hash": "0c46a23d313f9ad2",
+      "meaning": "af7b5c655d54d5f5",
       "terms": {
         "video": "Video",
         "sound": "Audio",
@@ -1779,8 +1780,7 @@
         "image": "Bild"
       },
       "review": "ok",
-      "back": "Contains no media / no video / no audio / no picture / no images / no document / no subtitles / no audio / nothing of type {kind}.",
-      "refused": "review: Compounds such as „Bildteil“ and „Untertitelteil“ sound like sections of an image or of the subtitles themselves. (back: Has {kind, select, as_served {no media section} video {no video section} audio {no audio section} picture {no image section} images {no image section} documents {no docume"
+      "back": "Contains no media/video/audio/picture/images/document/file/subtitles/audio/nothing of type {kind}"
     },
     "turned_away.not_picked": {
       "hash": "0b5c9a109adca9b3",
@@ -1814,8 +1814,8 @@
       "meaning": "c008a00424ed7696"
     },
     "draft_turned_away.wrong_kind": {
-      "hash": "4a432081bbbaa461",
-      "meaning": "820cd98689664be5",
+      "hash": "2075f178adec1598",
+      "meaning": "af7b5c655d54d5f5",
       "terms": {
         "video": "Video",
         "sound": "Audio",
@@ -1826,8 +1826,7 @@
         "image": "Bild"
       },
       "review": "ok",
-      "back": "Contains no media / no video / no audio / no picture / no images / no document / no subtitles / no audio / nothing of type {kind}.",
-      "refused": "review: Compounds such as „Bildteil“ and „Untertitelteil“ sound like sections of an image or of the subtitles themselves. (back: Has {kind, select, as_served {no media section} video {no video section} audio {no audio section} picture {no image section} images {no image section} documents {no docume"
+      "back": "Contains no media/video/audio/picture/images/document/file/subtitles/audio/nothing of type {kind}"
     },
     "draft_turned_away.not_picked": {
       "hash": "ff5de1e1a5a30c53",
@@ -2138,8 +2137,8 @@
       "meaning": "53737166a675193f"
     },
     "action.take_kind": {
-      "hash": "7fc33a77779743fa",
-      "meaning": "946bffb820c2b70b",
+      "hash": "d357eedced70d93d",
+      "meaning": "ba488b55f30cd652",
       "terms": {
         "download": "Download",
         "video": "Video",
@@ -2151,7 +2150,7 @@
         "image": "Bild"
       },
       "review": "ok",
-      "back": "Download everything, download the video, download audio only, download the video without audio, download images, download documents, download subtitles only, create a transcript, or {kind}."
+      "back": "Download everything / Download the video / Download only the audio / Download the video without audio / Download the images / Download the documents / Download the file / Download only the subtitles / Create a transcript"
     },
     "action.unset_filters": {
       "hash": "9f5bc2166735d835",
@@ -3592,8 +3591,8 @@
       "meaning": "0d39b01fda004ccb"
     },
     "reason.kind_missing": {
-      "hash": "2163e477b2689d61",
-      "meaning": "68de56b276239ed3",
+      "hash": "7fdeb962b3ff986c",
+      "meaning": "7f3366ec01a84fe6",
       "terms": {
         "video": "Video",
         "sound": "Audio",
@@ -3603,8 +3602,7 @@
         "image": "Bild"
       },
       "review": "ok",
-      "back": "This link contains {kind, select, as_served {no media} video {no video} audio {no audio} picture {no picture} images {no images} documents {no files} subtitles {no subtitles} transcript {no audio} other {no content of type “{kind}”}}",
-      "refused": "review: The fallback fixes the negative determiner to „kein“, which cannot agree with a feminine or plural kind. (back: This link contains {kind, select, as_served {no media} video {no video} audio {no audio} picture {no picture} images {no images} documents {no files} subtitles {no subtitles} trans"
+      "back": "This link contains no media/video/audio/picture/images/files/file/subtitles/audio/no content of type “{kind}”"
     },
     "reason.planner_pick": {
       "hash": "02c2b21168c1a544",
@@ -3645,7 +3643,7 @@
       "meaning": "73d5c9f1ad5ce4ba"
     },
     "inactive.not_for_kind": {
-      "hash": "001a0e94bc0caa80",
+      "hash": "3c4c383bd1abd92f",
       "terms": {
         "video": "Video",
         "picture": "Bild",
@@ -3656,7 +3654,8 @@
         "image": "Bild"
       },
       "review": "ok",
-      "meaning": "5a1bda972ed3958e"
+      "back": "Not used for everything/video/audio only/picture only/images/documents/a file/subtitles only/a transcript",
+      "meaning": "629dc5f9230ae0df"
     },
     "inactive.needs_choice": {
       "hash": "3c9e255932b976e1",
@@ -9382,7 +9381,7 @@
       "meaning": "1e1f01de1d8b4868"
     },
     "cli.follow.missingKind": {
-      "hash": "9440446abb8a6012",
+      "hash": "5801354ffe45a563",
       "terms": {
         "video": "Video",
         "sound": "Audio",
@@ -9392,7 +9391,8 @@
         "image": "Bild"
       },
       "review": "ok",
-      "meaning": "e991e187cb4613c6"
+      "back": "audio/images/files/a file/subtitles/a picture/video/a transcript/everything",
+      "meaning": "fb21f3e3713f3ef3"
     },
     "cli.follow.overTab": {
       "hash": "7e70469ee56b35d2",
@@ -10431,8 +10431,8 @@
       "back": "The main file was deleted"
     },
     "notice.entries_wrong_kind": {
-      "hash": "f37fb1aeca356d38",
-      "meaning": "046c346aa15d8367",
+      "hash": "132ec1ad977b72ef",
+      "meaning": "061fc8bf8d77cc60",
       "terms": {
         "item": "Element",
         "video": "Video",
@@ -10446,7 +10446,7 @@
         "image": "Bild"
       },
       "review": "ok",
-      "back": "{count, plural, one {# {video/track/post/item} has no {media/video/sound/picture/image/document/subtitle/sound} part and therefore was not downloaded} other {# {videos/tracks/posts/items} have no {media/video/sound/picture/image/document/subtitle/sound} part and therefore were not downloaded}}"
+      "back": "# video(s)/track(s)/post(s)/item(s) has/have no media/video/audio/picture/image/document/file/subtitles/audio part and was/were therefore not downloaded"
     },
     "cli.follow.taskNotice": {
       "hash": "46e18ecbe7207e0a",
@@ -13669,6 +13669,85 @@
       "review": "ok",
       "back": "The first {count}"
     },
+    "notice.mark_not_kept": {
+      "hash": "1e01ecabd3981bd3",
+      "meaning": "9e7406c2a2902c9e",
+      "terms": {
+        "drive": "Laufwerk"
+      },
+      "review": "ok",
+      "back": "It cannot be recorded on this drive that a file comes from the internet, so it is not checked by Windows/macOS before opening"
+    },
+    "kind.files.name": {
+      "hash": "b088a76de1d08153",
+      "meaning": "46f34be08d302937",
+      "review": "ok",
+      "back": "File"
+    },
+    "kind.files.makes": {
+      "hash": "1080696b3e2dfcc1",
+      "meaning": "5f999d3746a69baa",
+      "terms": {
+        "app": "App",
+        "image": "Bild"
+      },
+      "review": "ok",
+      "back": "A disk image, an app, an archive or any other file, unchanged"
+    },
+    "value.FileSort.document": {
+      "hash": "af302e664b1ea7c7",
+      "meaning": "7c15a3f7dbc5a338",
+      "terms": {
+        "document": "Dokument"
+      },
+      "review": "ok",
+      "back": "Document"
+    },
+    "value.FileSort.disk_image": {
+      "hash": "0b1012ea859306d1",
+      "meaning": "9849e1a6155884f3",
+      "terms": {
+        "image": "Bild"
+      },
+      "review": "ok",
+      "back": "Disk image"
+    },
+    "value.FileSort.app": {
+      "hash": "db4a5f575a3562aa",
+      "meaning": "640c820d4280ad81",
+      "terms": {
+        "app": "App"
+      },
+      "review": "ok",
+      "back": "App"
+    },
+    "value.FileSort.archive": {
+      "hash": "90773741903bc629",
+      "meaning": "e0151f48e1992c85",
+      "review": "ok",
+      "back": "Archive"
+    },
+    "value.FileSort.other": {
+      "hash": "539a2bba53d48e99",
+      "meaning": "46f34be08d302937",
+      "review": "ok",
+      "back": "File"
+    },
+    "choice.libraryType.files": {
+      "hash": "530419011db23edb",
+      "meaning": "4b7adbbf83c89f58",
+      "review": "ok",
+      "back": "Files"
+    },
+    "cli.follow.asItIs": {
+      "hash": "80d9cf9e9a432820",
+      "meaning": "1d72513d5f435675",
+      "terms": {
+        "profile": "Profil"
+      },
+      "review": "ok",
+      "back": "saved unchanged: your profile {profile} is not used for this file"
+    },
     "failure.folder_not_shared": {
       "hash": "b71613752411cf46",
       "meaning": "232944766bc4b2c9",
@@ -13876,58 +13955,8 @@
         "download": "Download"
       },
       "review": "ok",
-      "back": "These rows can only be listed: to change the associated downloads, use one of the available actions for these rows",
-      "notes": "Use a natural read-only formulation such as „Diese Zeilen dienen nur zur Anzeige“.",
+      "back": "These rows can only be listed. To change their downloads, use one of the associated actions.",
       "polished": true
-    },
-    "action.delete_for_good": {
-      "hash": "562586cff38a47c5",
-      "meaning": "d832e4580b327ac9",
-      "review": "ok",
-      "back": "Delete permanently"
-    },
-    "skip.not_deleted": {
-      "hash": "e3b82a6eecf94145",
-      "meaning": "f57b7ccabed8963f",
-      "review": "ok",
-      "back": "{path} could not be deleted"
-    },
-    "skip.goes_for_good": {
-      "hash": "31ed32052d866453",
-      "meaning": "9a77122a4327ea41",
-      "terms": {
-        "drive": "Laufwerk"
-      },
-      "review": "ok",
-      "back": "{path} would be permanently deleted: {why, select, no_trash {the drive has no recycle bin} too_large {the file is too large for the drive's recycle bin} other {{why}}}"
-    },
-    "cli.tree.forGoodAsk": {
-      "hash": "55a92dbdb2275c13",
-      "meaning": "cd9ea58393e0bcaa",
-      "review": "ok",
-      "back": "{count, plural, one {Permanently delete this file?} other {Permanently delete these # files?}} {count, plural, one {It can't be restored.} other {They can't be restored.}}"
-    },
-    "failure.preview_only": {
-      "hash": "f4ed71ccf321c32b",
-      "meaning": "2749ea84f9c849cc",
-      "review": "ok",
-      "back": "{site} made just a preview of this available"
-    },
-    "failure_help.preview_only": {
-      "hash": "4c2005fc68a3f2cd",
-      "meaning": "a111a23d0a6daf00",
-      "terms": {
-        "retry": "Wiederholen",
-        "account": "Konto"
-      },
-      "review": "ok",
-      "back": "{signedIn, select, true {The account you are logged in with receives only the preview. Log in with a different account and then click “Retry”.} other {The complete version is reserved for paying members. If you have a membership, log in with the associated account and then click “Retry”.}}"
-    },
-    "tried.preview": {
-      "hash": "ed02bfdaa8052841",
-      "meaning": "a417c9c0a3ce380f",
-      "review": "ok",
-      "back": "{identity, select, signed_in {Logged in: {engine} received just a preview from {site}.} other {Not logged in: {engine} received just a preview from {site}.}}"
     },
     "action.delete_for_good": {
       "hash": "562586cff38a47c5",
@@ -13950,21 +13979,33 @@
       "review": "ok",
       "back": "{path} would be permanently deleted: {why, select, no_trash {the drive has no recycle bin} too_large {the file is too large for the drive’s recycle bin} other {{why}}}"
     },
-    "problem.rows_only_read": {
-      "hash": "556733f03fda74c1",
-      "meaning": "5156ff1976c51141",
-      "terms": {
-        "download": "Download"
-      },
-      "review": "ok",
-      "back": "These rows can only be listed. To change their downloads, use one of the associated actions.",
-      "polished": true
-    },
     "cli.tree.forGoodAsk": {
       "hash": "55a92dbdb2275c13",
       "meaning": "cd9ea58393e0bcaa",
       "review": "ok",
       "back": "Permanently delete {count, plural, one {this file} other {these # files}}? {count, plural, one {It cannot} other {They cannot}} be restored."
+    },
+    "failure.preview_only": {
+      "hash": "f4ed71ccf321c32b",
+      "meaning": "2749ea84f9c849cc",
+      "review": "ok",
+      "back": "{site} made just a preview of this available"
+    },
+    "failure_help.preview_only": {
+      "hash": "4c2005fc68a3f2cd",
+      "meaning": "a111a23d0a6daf00",
+      "terms": {
+        "retry": "Wiederholen",
+        "account": "Konto"
+      },
+      "review": "ok",
+      "back": "{signedIn, select, true {The account you are logged in with receives only the preview. Log in with a different account and then click “Retry”.} other {The complete version is reserved for paying members. If you have a membership, log in with the associated account and then click “Retry”.}}"
+    },
+    "tried.preview": {
+      "hash": "ed02bfdaa8052841",
+      "meaning": "a417c9c0a3ce380f",
+      "review": "ok",
+      "back": "{identity, select, signed_in {Logged in: {engine} received just a preview from {site}.} other {Not logged in: {engine} received just a preview from {site}.}}"
     }
   },
   "renderer": {
@@ -28511,6 +28552,54 @@
       },
       "review": "ok",
       "back": "Arroxy could not determine which values result for the options you haven't set. What is displayed may therefore not be current."
+    },
+    "add.does.file": {
+      "hash": "97dc511f87130529",
+      "meaning": "298ceedb2d1fb61f",
+      "review": "ok",
+      "back": "The file is saved unchanged in {folder}."
+    },
+    "add.does.fileNoProfile": {
+      "hash": "19652433c61e650c",
+      "meaning": "9ab5ed10523cae3f",
+      "terms": {
+        "profile": "Profil"
+      },
+      "review": "ok",
+      "back": "The file is saved unchanged in {folder}. The profile “{profile}” is not used for it."
+    },
+    "question.missing.kinds.files": {
+      "hash": "f32b467026116b7b",
+      "meaning": "1d28c7e95c038e3a",
+      "review": "ok",
+      "back": "a file"
+    },
+    "settings.fileFolder": {
+      "hash": "3f0f17c7fd9e7487",
+      "meaning": "e4d749102c564cd2",
+      "terms": {
+        "folder": "Ordner"
+      },
+      "review": "ok",
+      "back": "Folder for files"
+    },
+    "settings.fileFolderHint": {
+      "hash": "763ab87b48731587",
+      "meaning": "62ca2d7c0cd9daed",
+      "terms": {
+        "profile": "Profil",
+        "video": "Video",
+        "app": "App",
+        "image": "Bild"
+      },
+      "review": "ok",
+      "back": "Disk images, apps, archives and other files are saved here. A profile for video or music changes nothing about that."
+    },
+    "formats.file": {
+      "hash": "64be9e5a81097ef1",
+      "meaning": "46f34be08d302937",
+      "review": "ok",
+      "back": "File"
     },
     "agents.fixedLineHint": {
       "hash": "514baa2eeb3d299f",

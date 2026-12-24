@@ -1258,6 +1258,14 @@ export const notices = {
   // A names change kept the old names on tasks the new ones can't fit.
   path_too_long: c("folder", "{count} tasks kept their old names, which fit", counted),
   name_shortened: c("folder", "The name was shortened to fit: {name}", { name: SiteText }),
+  // An app, a disk image or an archive on a drive that can't hold the mark
+  // browsers put on what they download, which this system reads before the
+  // file first opens.  The file itself is whole.
+  mark_not_kept: c(
+    "folder",
+    "This drive can't keep the mark that a file came from the internet, so {system} won't check it before it opens",
+    { system: enumOf("MarkSystem", { windows: "Windows", macos: "macOS" }).strict },
+  ),
   // Delivered uncut: SponsorBlock had no segments for it yet, or couldn't
   // be reached within the wait it gets.
   segments_missing: c("site", "Delivered uncut: no SponsorBlock segments", {

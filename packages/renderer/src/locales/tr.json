@@ -646,6 +646,8 @@
     },
     "does": {
       "had": "Zaten sizde var: “Yeniden indir” başka bir kopya oluşturur",
+      "file": "Dosya, olduğu gibi {folder} klasörüne kaydedilir.",
+      "fileNoProfile": "Dosya, olduğu gibi {folder} klasörüne kaydedilir. “{profile}” profili bu dosya için kullanılmaz.",
       "inDownloads": "Zaten İndirmeler ekranında: “Yeniden indir” bir kopya daha ekler",
       "list": "İndir: {does}",
       "listFirstOf": "{total, number} içinden ilk {kept, number} (▾ içinde tümü: {total, number})",
@@ -1156,6 +1158,7 @@
         "audio": "ses",
         "images": "görsel",
         "documents": "dosyalar",
+        "files": "bir dosya",
         "subtitles": "altyazı",
         "picture": "bir görüntü",
         "video": "video",
@@ -1493,6 +1496,8 @@
     "profile": "Profil",
     "profileHint": "Bu bilgisayardaki yeni indirmelerin kullandığı profil.",
     "defaults": "Varsayılanlarınız",
+    "fileFolder": "Dosyalar için klasör",
+    "fileFolderHint": "Disk görüntüleri, uygulamalar, arşivler ve diğer dosyalar buraya kaydedilir. Video veya müzik için hazırlanmış bir profil bu klasörü değiştirmez.",
     "defaultsHint": "Her profilin ayarlamadığı seçenekler için kullandığı değerler.",
     "profileFolder": "{profile} kendi klasörüne kaydeder: {folder}",
     "speed": "Hız",
@@ -2030,7 +2035,8 @@
     "heightUnknown": "Yükseklik bilinmiyor",
     "convertedFrom": "kaynak: {codec}, dönüştürülür",
     "image": "Görsel",
-    "document": "Belge"
+    "document": "Belge",
+    "file": "Dosya"
   },
   "picker": {
     "original": "Orijinal",

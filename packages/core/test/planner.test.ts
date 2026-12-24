@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import type { Format, Offer, Part } from "@arroxy/engine/values";
+import { asEntry, fileOfName, partOfFile } from "@arroxy/engine/files";
 import { offerOf } from "@arroxy/engine-ytdlp/ytdlp";
 import {
   changes,
@@ -91,6 +92,109 @@ const dash = offer(
 );
 const plan = (l: Draft, o: Offer = dash, language?: string) =>
   resolve(layers(l), o, known(language === undefined ? {} : { language }));
+
+// The offer of a link that leads straight to the file `name`.
+const fileOffer = (name: string): Offer => {
+  const file = fileOfName(name)!;
+  const part = partOfFile(file);
+  return {
+    ...offer([part], [f("0", [part.id], { container: file.ending })], { title: name }),
+    file,
+  };
+};
+const textOf = (p: Plan) => (p.name ?? []).map((s) => s.text).join("");
+const profile = (values: Layers["types"][string]) => ({ values, builtIn: new Set<string>() });
+
+describe("a link that leads straight to a file", () => {
+  const video = profile({
+    kind: "video",
+    folder: "videos",
+    "names.item": "{date} {title} [{id}]",
+    "filter.media": ["video"],
+  });
+  it.each([
+    ["harbor-os-2.4.iso", "files", "harbor-os-2.4"],
+    ["photo_tools-setup.exe", "files", "photo_tools-setup"],
+    ["field-recordings.tar.gz", "files", "field-recordings"],
+    ["washing-machine-manual.pdf", "documents", "washing-machine-manual"],
+  ])(
+    "saves %s under its own name in Downloads, whatever a video profile sets",
+    (name, made, stem) => {
+      const p = plan({ profile: video, defaults: { kind: "audio" } }, fileOffer(name));
+      expect({ made: p.made, name: textOf(p), folder: p.folder.value, notices: p.notices }).toEqual(
+        {
+          made,
+          name: stem,
+          folder: homes.downloads,
+          notices: [],
+        },
+      );
+      expect(p.inactive?.["kind"]).toMatchObject({
+        choice: { value: "video", layer: "profile" },
+        why: { code: "not_for_kind", params: { kind: made } },
+      });
+    },
+  );
+
+  it.each([
+    ["the folder set for files", { types: { files: { folder: "documents" } } }, homes.documents],
+    [
+      "the folder set for files over your defaults'",
+      { defaults: { folder: "music" }, types: { files: { folder: "documents" } } },
+      homes.documents,
+    ],
+    ["your one folder for everything", { defaults: { folder: "music" } }, homes.music],
+    [
+      "a profile's that takes everything",
+      { profile: profile({ kind: "as_served", folder: "pictures" }) },
+      homes.pictures,
+    ],
+    [
+      "a profile's made for files",
+      { profile: profile({ kind: "files", folder: "pictures" }) },
+      homes.pictures,
+    ],
+    ["the add's", { profile: video, add: { folder: "desktop" } }, homes.desktop],
+  ] as ReadonlyArray<[string, Draft, string]>)("lands in %s", (_, l, folder) => {
+    expect(plan(l, fileOffer("one.iso")).folder.value).toBe(folder);
+  });
+
+  // Arroxy 1.1 stored General for such a link before it failed, and Retry keeps the type.
+  it("is Files, under its own name, though an older Arroxy had picked another type for it", () => {
+    const p = resolve(
+      layers({ types: { files: { folder: "documents" } } }),
+      fileOffer("harbor-os-2.4.iso"),
+      known({ picked: "general" }),
+    );
+    expect({ type: p.libraryType.value, name: textOf(p), folder: p.folder.value }).toEqual({
+      type: "files",
+      name: "harbor-os-2.4",
+      folder: homes.documents,
+    });
+  });
+
+  it("asks when the add itself wants a kind the file isn't", () => {
+    expect(plan({ add: { kind: "video" } }, fileOffer("one.iso")).wrongKind).toEqual({
+      kind: "video",
+      has: ["files"],
+    });
+  });
+
+  it("is judged as any entry in a list, where an archive stays the document it was", () => {
+    const documents = { profile: profile({ kind: "documents" }) };
+    const kept = plan(documents, asEntry(fileOffer("scans.zip")));
+    expect({ made: kept.made, parts: kept.parts }).toEqual({
+      made: "documents",
+      parts: ["document:1"],
+    });
+    expect(
+      plan({ profile: profile({ kind: "video" }) }, asEntry(fileOffer("one.iso"))).wrongKind,
+    ).toEqual({
+      kind: "video",
+      has: ["files"],
+    });
+  });
+});
 
 describe("the library type's pick", () => {
   const still = (catalog: Offer["catalog"]) => offer([picture, en], [], catalog);

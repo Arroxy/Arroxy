@@ -537,8 +537,8 @@
       "back": "Nothing was kept to download: {filters} excluded # [videos / tracks / posts / items]."
     },
     "notice.entries_wrong_kind": {
-      "hash": "f37fb1aeca356d38",
-      "meaning": "046c346aa15d8367",
+      "hash": "132ec1ad977b72ef",
+      "meaning": "061fc8bf8d77cc60",
       "terms": {
         "item": "項目",
         "video": "影片",
@@ -552,7 +552,7 @@
         "image": "圖片"
       },
       "review": "ok",
-      "back": "# [videos / tracks / posts / items] weren't downloaded because they contain no [media / video / audio / picture / images / documents / subtitles / audio / {kind}] part."
+      "back": "{count, plural, other {There are # {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}} with no {kind, select, as_served {media} video {video} audio {audio} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {a"
     },
     "notice.better_signed_in": {
       "hash": "efcf89ccd3e65128",
@@ -634,8 +634,8 @@
       "polished": true
     },
     "notice.taken_as_served": {
-      "hash": "e03bea80c31f5796",
-      "meaning": "2893136696bf9b4e",
+      "hash": "ba9c68de2bba1343",
+      "meaning": "c166b62a0e96d741",
       "terms": {
         "item": "項目",
         "video": "影片",
@@ -647,11 +647,11 @@
         "image": "圖片"
       },
       "review": "ok",
-      "back": "This item has no [media / video / audio / picture / images / documents / subtitles / audio / {kind}] part, so Arroxy fetched it as served."
+      "back": "This item has no {kind, select, as_served {media} video {video} audio {audio} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {audio} other {{kind}}} part, so Arroxy fetched it just as it is"
     },
     "notice.wrong_kind": {
-      "hash": "cfe141c2ed409047",
-      "meaning": "6128ee7d05041fb8",
+      "hash": "5ac83d0165b9874c",
+      "meaning": "4f0117c26ce2c992",
       "terms": {
         "list": "清單",
         "item": "項目",
@@ -664,7 +664,7 @@
         "image": "圖片"
       },
       "review": "ok",
-      "back": "The list's own items have no [media / video / audio / picture / images / documents / subtitles / audio / {kind}] part."
+      "back": "The item of the list itself has no {kind, select, as_served {media} video {video} audio {audio} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {audio} other {{kind}}} part"
     },
     "notice.extra_not_made": {
       "hash": "f9eef80bdab26eae",
@@ -1555,8 +1555,8 @@
       "back": "For one: A download is trying {site} and another will follow if it works. Otherwise: A download is trying {site} and # others will follow if it works."
     },
     "failure.wrong_kind": {
-      "hash": "f0f797a1c176d553",
-      "meaning": "22ff366959f01716",
+      "hash": "d3248f6fee61ae0a",
+      "meaning": "3576164878327e95",
       "terms": {
         "item": "項目",
         "video": "影片",
@@ -1568,9 +1568,7 @@
         "image": "圖片"
       },
       "review": "ok",
-      "back": "This item has no media, video, audio, picture, image, document, subtitle, audio for the transcript branch, or {kind} part",
-      "notes": "Use 的內容 to avoid the literal 部分 directly after each content type.",
-      "polished": true
+      "back": "This item has no {kind, select, as_served {media} video {video} audio {audio} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {audio} other {{kind}}} part"
     },
     "failure.filtered_out": {
       "hash": "448f23f26bb345a1",
@@ -1941,8 +1939,8 @@
       "back": "Dated before the subscription started"
     },
     "turned_away.wrong_kind": {
-      "hash": "5ef78e5614c58ca5",
-      "meaning": "820cd98689664be5",
+      "hash": "0c46a23d313f9ad2",
+      "meaning": "af7b5c655d54d5f5",
       "terms": {
         "video": "影片",
         "sound": "音訊",
@@ -1953,9 +1951,7 @@
         "image": "圖片"
       },
       "review": "ok",
-      "back": "No media, video, audio, picture, image, document, subtitle, audio for the transcript branch, or {kind} part",
-      "notes": "Use 的內容 to avoid the literal 部分 after each content type.",
-      "polished": true
+      "back": "Has no {kind, select, as_served {media} video {video} audio {audio} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {audio} other {{kind}}} part"
     },
     "turned_away.not_picked": {
       "hash": "0b5c9a109adca9b3",
@@ -1990,8 +1986,8 @@
       "back": "Dated before the subscription started"
     },
     "draft_turned_away.wrong_kind": {
-      "hash": "4a432081bbbaa461",
-      "meaning": "820cd98689664be5",
+      "hash": "2075f178adec1598",
+      "meaning": "af7b5c655d54d5f5",
       "terms": {
         "video": "影片",
         "sound": "音訊",
@@ -2002,9 +1998,7 @@
         "image": "圖片"
       },
       "review": "ok",
-      "back": "No media, video, audio, picture, image, document, subtitle, audio for the transcript branch, or {kind} part",
-      "notes": "Use 的內容 to avoid the literal 部分 after each content type.",
-      "polished": true
+      "back": "Has no {kind, select, as_served {media} video {video} audio {audio} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {audio} other {{kind}}} part"
     },
     "draft_turned_away.not_picked": {
       "hash": "ff5de1e1a5a30c53",
@@ -2366,8 +2360,8 @@
       "back": "Read the list again"
     },
     "action.take_kind": {
-      "hash": "7fc33a77779743fa",
-      "meaning": "946bffb820c2b70b",
+      "hash": "d357eedced70d93d",
+      "meaning": "ba488b55f30cd652",
       "terms": {
         "download": "下載",
         "video": "影片",
@@ -2379,7 +2373,7 @@
         "image": "圖片"
       },
       "review": "ok",
-      "back": "Download everything, video, audio only, video without sound, images, documents, subtitles only, or make a transcript; otherwise {kind}"
+      "back": "{kind, select, as_served {Download all the content} video {Download the video} audio {Download the audio only} picture {Download the video with no audio} images {Download the images} documents {Download the documents} files {Download the file} subtitles {Download the subtitles only} transcript {Make"
     },
     "action.unset_filters": {
       "hash": "9f5bc2166735d835",
@@ -4148,8 +4142,8 @@
       "back": "Defaults for this library type"
     },
     "reason.kind_missing": {
-      "hash": "2163e477b2689d61",
-      "meaning": "68de56b276239ed3",
+      "hash": "7fdeb962b3ff986c",
+      "meaning": "7f3366ec01a84fe6",
       "terms": {
         "video": "影片",
         "sound": "音訊",
@@ -4159,7 +4153,7 @@
         "image": "圖片"
       },
       "review": "ok",
-      "back": "This link has no media, video, audio, picture, image, file, subtitles, audio for transcripts, or {kind} otherwise"
+      "back": "This link has no {kind, select, as_served {media} video {video} audio {audio} picture {picture} images {images} documents {files} files {file} subtitles {subtitles} transcript {audio} other {{kind}}}"
     },
     "reason.planner_pick": {
       "hash": "02c2b21168c1a544",
@@ -4212,8 +4206,8 @@
       "back": "Not released yet"
     },
     "inactive.not_for_kind": {
-      "hash": "001a0e94bc0caa80",
-      "meaning": "5a1bda972ed3958e",
+      "hash": "3c4c383bd1abd92f",
+      "meaning": "629dc5f9230ae0df",
       "terms": {
         "video": "影片",
         "picture": "畫面",
@@ -4224,7 +4218,7 @@
         "image": "圖片"
       },
       "review": "ok",
-      "back": "Doesn’t apply to all content, video, audio only, picture only, images, documents, subtitles only, transcript, or {kind} otherwise"
+      "back": "Does not apply to {kind, select, as_served {all content} video {video} audio {audio only} picture {picture only} images {images} documents {documents} files {a file} subtitles {subtitles only} transcript {a transcript} other {{kind}}}"
     },
     "inactive.needs_choice": {
       "hash": "3c9e255932b976e1",
@@ -10857,8 +10851,8 @@
       "back": "If you take no action, these entries are skipped. Using --instead downloads them with the specified profile."
     },
     "cli.follow.missingKind": {
-      "hash": "9440446abb8a6012",
-      "meaning": "e991e187cb4613c6",
+      "hash": "5801354ffe45a563",
+      "meaning": "fb21f3e3713f3ef3",
       "terms": {
         "video": "影片",
         "sound": "音訊",
@@ -10868,7 +10862,7 @@
         "image": "圖片"
       },
       "review": "ok",
-      "back": "Audio, image, file, subtitle, picture, video, transcript, all content, or {kind} by default"
+      "back": "{kind, select, as_served {all content} video {video} audio {audio} picture {picture} images {images} documents {files} files {a file} subtitles {subtitles} transcript {a transcript} other {{kind}}}"
     },
     "cli.follow.overTab": {
       "hash": "7e70469ee56b35d2",
@@ -14115,6 +14109,85 @@
       "review": "ok",
       "back": "The first {count}"
     },
+    "notice.mark_not_kept": {
+      "hash": "1e01ecabd3981bd3",
+      "meaning": "9e7406c2a2902c9e",
+      "terms": {
+        "drive": "磁碟機"
+      },
+      "review": "ok",
+      "back": "This drive can't keep the mark that a file came from the internet, so {system, select, windows {Windows} macos {macOS} other {{system}}} won't check it before the file is opened"
+    },
+    "kind.files.name": {
+      "hash": "b088a76de1d08153",
+      "meaning": "46f34be08d302937",
+      "review": "ok",
+      "back": "File"
+    },
+    "kind.files.makes": {
+      "hash": "1080696b3e2dfcc1",
+      "meaning": "5f999d3746a69baa",
+      "terms": {
+        "app": "應用程式",
+        "image": "圖片"
+      },
+      "review": "ok",
+      "back": "A disk image file, an application, a compressed file or any other file, saved as it is"
+    },
+    "value.FileSort.document": {
+      "hash": "af302e664b1ea7c7",
+      "meaning": "7c15a3f7dbc5a338",
+      "terms": {
+        "document": "文件"
+      },
+      "review": "ok",
+      "back": "Document"
+    },
+    "value.FileSort.disk_image": {
+      "hash": "0b1012ea859306d1",
+      "meaning": "9849e1a6155884f3",
+      "terms": {
+        "image": "圖片"
+      },
+      "review": "ok",
+      "back": "Disk image file"
+    },
+    "value.FileSort.app": {
+      "hash": "db4a5f575a3562aa",
+      "meaning": "640c820d4280ad81",
+      "terms": {
+        "app": "應用程式"
+      },
+      "review": "ok",
+      "back": "Application"
+    },
+    "value.FileSort.archive": {
+      "hash": "90773741903bc629",
+      "meaning": "e0151f48e1992c85",
+      "review": "ok",
+      "back": "Compressed file"
+    },
+    "value.FileSort.other": {
+      "hash": "539a2bba53d48e99",
+      "meaning": "46f34be08d302937",
+      "review": "ok",
+      "back": "File"
+    },
+    "choice.libraryType.files": {
+      "hash": "530419011db23edb",
+      "meaning": "4b7adbbf83c89f58",
+      "review": "ok",
+      "back": "Files"
+    },
+    "cli.follow.asItIs": {
+      "hash": "80d9cf9e9a432820",
+      "meaning": "1d72513d5f435675",
+      "terms": {
+        "profile": "預設集"
+      },
+      "review": "ok",
+      "back": "saved as it is: the current profile {profile} is not used for files"
+    },
     "failure.folder_not_shared": {
       "hash": "b71613752411cf46",
       "meaning": "232944766bc4b2c9",
@@ -14323,58 +14396,8 @@
         "download": "下載"
       },
       "review": "ok",
-      "back": "These rows are for viewing only: to change the corresponding download, use an action offered by that row",
+      "back": "These rows are for viewing only. To change the downloads in them, use the actions provided on each row",
       "polished": true
-    },
-    "action.delete_for_good": {
-      "hash": "562586cff38a47c5",
-      "meaning": "d832e4580b327ac9",
-      "review": "ok",
-      "back": "Permanently delete"
-    },
-    "skip.not_deleted": {
-      "hash": "e3b82a6eecf94145",
-      "meaning": "f57b7ccabed8963f",
-      "review": "ok",
-      "back": "Unable to delete {path}"
-    },
-    "skip.goes_for_good": {
-      "hash": "31ed32052d866453",
-      "meaning": "9a77122a4327ea41",
-      "terms": {
-        "drive": "磁碟機"
-      },
-      "review": "ok",
-      "back": "{path} will be permanently deleted: {why, select, no_trash {the drive it's on has no trash} too_large {the file is too large to fit in the trash on that drive} other {{why}}}"
-    },
-    "cli.tree.forGoodAsk": {
-      "hash": "55a92dbdb2275c13",
-      "meaning": "cd9ea58393e0bcaa",
-      "review": "ok",
-      "back": "{count, plural, other {Do you want to delete these # files permanently?}} Deletion cannot be undone."
-    },
-    "failure.preview_only": {
-      "hash": "f4ed71ccf321c32b",
-      "meaning": "2749ea84f9c849cc",
-      "review": "ok",
-      "back": "{site} provided only a preview clip of this content."
-    },
-    "failure_help.preview_only": {
-      "hash": "4c2005fc68a3f2cd",
-      "meaning": "a111a23d0a6daf00",
-      "terms": {
-        "retry": "重試",
-        "account": "帳戶"
-      },
-      "review": "ok",
-      "back": "{signedIn, select, true {The account you're signed in with can only get the preview clip. Please sign in with another account and then click Retry.} other {The full version is available only to paid members. If you're a member, please sign in with that account and then click Retry.}}"
-    },
-    "tried.preview": {
-      "hash": "ed02bfdaa8052841",
-      "meaning": "a417c9c0a3ce380f",
-      "review": "ok",
-      "back": "{identity, select, signed_in {While signed in, {site} provided {engine} with only a preview clip.} other {While not signed in, {site} provided {engine} with only a preview clip.}}",
-      "notes": "Use 「已登入：」 and 「未登入：」 as compact status labels."
     },
     "action.delete_for_good": {
       "hash": "562586cff38a47c5",
@@ -14399,21 +14422,34 @@
       "notes": "Use 「將遭永久刪除」 for a clearer, more concise warning.",
       "refused": "read as a different meaning: It says the file WILL be deleted for good, as if that were decided. The person is asked first: say what WOULD happen if they went ahead, conditionally, in the way natural to the language (the text was: {path} 將會永久刪除：{why, select, no_trash {它所在的磁碟機沒有垃圾桶} too_large {檔案太大，所在磁碟機的垃圾桶放不下} other {{why}}})"
     },
-    "problem.rows_only_read": {
-      "hash": "556733f03fda74c1",
-      "meaning": "5156ff1976c51141",
-      "terms": {
-        "download": "下載"
-      },
-      "review": "ok",
-      "back": "These rows are for viewing only. To change the downloads in them, use the actions provided on each row",
-      "polished": true
-    },
     "cli.tree.forGoodAsk": {
       "hash": "55a92dbdb2275c13",
       "meaning": "cd9ea58393e0bcaa",
       "review": "ok",
       "back": "Permanently delete {count, plural, =1 {this file} other {these # files}}? The deletion cannot be undone."
+    },
+    "failure.preview_only": {
+      "hash": "f4ed71ccf321c32b",
+      "meaning": "2749ea84f9c849cc",
+      "review": "ok",
+      "back": "{site} provided only a preview clip of this content."
+    },
+    "failure_help.preview_only": {
+      "hash": "4c2005fc68a3f2cd",
+      "meaning": "a111a23d0a6daf00",
+      "terms": {
+        "retry": "重試",
+        "account": "帳戶"
+      },
+      "review": "ok",
+      "back": "{signedIn, select, true {The account you're signed in with can only get the preview clip. Please sign in with another account and then click Retry.} other {The full version is available only to paid members. If you're a member, please sign in with that account and then click Retry.}}"
+    },
+    "tried.preview": {
+      "hash": "ed02bfdaa8052841",
+      "meaning": "a417c9c0a3ce380f",
+      "review": "ok",
+      "back": "{identity, select, signed_in {While signed in, {site} provided {engine} with only a preview clip.} other {While not signed in, {site} provided {engine} with only a preview clip.}}",
+      "notes": "Use 「已登入：」 and 「未登入：」 as compact status labels."
     }
   },
   "renderer": {
@@ -29415,6 +29451,54 @@
       },
       "review": "ok",
       "back": "Arroxy cannot determine what values the options you haven't set will take, so what is shown may not be the latest."
+    },
+    "add.does.file": {
+      "hash": "97dc511f87130529",
+      "meaning": "298ceedb2d1fb61f",
+      "review": "ok",
+      "back": "The file will be saved as it is to {folder}."
+    },
+    "add.does.fileNoProfile": {
+      "hash": "19652433c61e650c",
+      "meaning": "9ab5ed10523cae3f",
+      "terms": {
+        "profile": "預設集"
+      },
+      "review": "ok",
+      "back": "The file will be saved as it is to {folder}. This file will not use the profile “{profile}”."
+    },
+    "question.missing.kinds.files": {
+      "hash": "f32b467026116b7b",
+      "meaning": "1d28c7e95c038e3a",
+      "review": "ok",
+      "back": "a file"
+    },
+    "settings.fileFolder": {
+      "hash": "3f0f17c7fd9e7487",
+      "meaning": "e4d749102c564cd2",
+      "terms": {
+        "folder": "資料夾"
+      },
+      "review": "ok",
+      "back": "Folder for storing files"
+    },
+    "settings.fileFolderHint": {
+      "hash": "763ab87b48731587",
+      "meaning": "62ca2d7c0cd9daed",
+      "terms": {
+        "profile": "預設集",
+        "video": "影片",
+        "app": "應用程式",
+        "image": "圖片"
+      },
+      "review": "ok",
+      "back": "Disk image files, applications, compressed files and other files are saved here. A profile for video or music won't change this folder."
+    },
+    "formats.file": {
+      "hash": "64be9e5a81097ef1",
+      "meaning": "46f34be08d302937",
+      "review": "ok",
+      "back": "File"
     },
     "agents.fixedLineHint": {
       "hash": "514baa2eeb3d299f",

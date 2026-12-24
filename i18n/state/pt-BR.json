@@ -663,7 +663,7 @@
       "meaning": "fa46a83e5d7f4420"
     },
     "notice.taken_as_served": {
-      "hash": "e03bea80c31f5796",
+      "hash": "ba9c68de2bba1343",
       "terms": {
         "item": "item",
         "video": "vídeo",
@@ -675,10 +675,11 @@
         "image": "imagem"
       },
       "review": "ok",
-      "meaning": "2893136696bf9b4e"
+      "back": "The item has no part of the type {kind, select, as_served {media} video {video} audio {audio} picture {image} images {image} documents {document} files {file} subtitles {subtitle} transcript {audio} other {{kind}}}, so Arroxy downloaded what was available",
+      "meaning": "c166b62a0e96d741"
     },
     "notice.wrong_kind": {
-      "hash": "cfe141c2ed409047",
+      "hash": "5ac83d0165b9874c",
       "terms": {
         "list": "lista",
         "item": "item",
@@ -691,7 +692,8 @@
         "image": "imagem"
       },
       "review": "ok",
-      "meaning": "6128ee7d05041fb8"
+      "back": "The item of the list itself has no part of the type {kind, select, as_served {media} video {video} audio {audio} picture {image} images {image} documents {document} files {file} subtitles {subtitle} transcript {audio} other {{kind}}}",
+      "meaning": "4f0117c26ce2c992"
     },
     "notice.extra_not_made": {
       "hash": "f9eef80bdab26eae",
@@ -1413,7 +1415,7 @@
       "meaning": "ac886f26a0c4c640"
     },
     "failure.wrong_kind": {
-      "hash": "f0f797a1c176d553",
+      "hash": "d3248f6fee61ae0a",
       "terms": {
         "item": "item",
         "video": "vídeo",
@@ -1425,7 +1427,8 @@
         "image": "imagem"
       },
       "review": "ok",
-      "meaning": "22ff366959f01716"
+      "back": "The item has no part of the type {kind, select, as_served {media} video {video} audio {audio} picture {image} images {image} documents {document} files {file} subtitles {subtitle} transcript {audio} other {{kind}}}",
+      "meaning": "3576164878327e95"
     },
     "failure.filtered_out": {
       "hash": "448f23f26bb345a1",
@@ -1685,7 +1688,7 @@
       "meaning": "c008a00424ed7696"
     },
     "turned_away.wrong_kind": {
-      "hash": "5ef78e5614c58ca5",
+      "hash": "0c46a23d313f9ad2",
       "terms": {
         "video": "vídeo",
         "sound": "áudio",
@@ -1696,7 +1699,8 @@
         "image": "imagem"
       },
       "review": "ok",
-      "meaning": "820cd98689664be5"
+      "back": "Has no part of the type {kind, select, as_served {media} video {video} audio {audio} picture {image} images {image} documents {document} files {file} subtitles {subtitle} transcript {audio} other {{kind}}}",
+      "meaning": "af7b5c655d54d5f5"
     },
     "turned_away.not_picked": {
       "hash": "0b5c9a109adca9b3",
@@ -1726,7 +1730,7 @@
       "meaning": "c008a00424ed7696"
     },
     "draft_turned_away.wrong_kind": {
-      "hash": "4a432081bbbaa461",
+      "hash": "2075f178adec1598",
       "terms": {
         "video": "vídeo",
         "sound": "áudio",
@@ -1737,7 +1741,8 @@
         "image": "imagem"
       },
       "review": "ok",
-      "meaning": "820cd98689664be5"
+      "back": "Has no part of the type {kind, select, as_served {media} video {video} audio {audio} picture {image} images {image} documents {document} files {file} subtitles {subtitle} transcript {audio} other {{kind}}}",
+      "meaning": "af7b5c655d54d5f5"
     },
     "draft_turned_away.not_picked": {
       "hash": "ff5de1e1a5a30c53",
@@ -2042,7 +2047,7 @@
       "meaning": "53737166a675193f"
     },
     "action.take_kind": {
-      "hash": "7fc33a77779743fa",
+      "hash": "d357eedced70d93d",
       "terms": {
         "download": "download",
         "video": "vídeo",
@@ -2054,7 +2059,8 @@
         "image": "imagem"
       },
       "review": "ok",
-      "meaning": "946bffb820c2b70b"
+      "back": "{kind, select, as_served {Download everything} video {Download the video} audio {Download just the audio} picture {Download the video without audio} images {Download the images} documents {Download the documents} files {Download the file} subtitles {Download just the subtitles} transcript {Generate ",
+      "meaning": "ba488b55f30cd652"
     },
     "action.unset_filters": {
       "hash": "9f5bc2166735d835",
@@ -3407,7 +3413,7 @@
       "meaning": "0d39b01fda004ccb"
     },
     "reason.kind_missing": {
-      "hash": "2163e477b2689d61",
+      "hash": "7fdeb962b3ff986c",
       "terms": {
         "video": "vídeo",
         "sound": "áudio",
@@ -3417,7 +3423,8 @@
         "image": "imagem"
       },
       "review": "ok",
-      "meaning": "68de56b276239ed3"
+      "back": "This link has no {kind, select, as_served {media} video {video} audio {audio} picture {image} images {images} documents {files} files {file} subtitles {subtitles} transcript {audio} other {{kind}}}",
+      "meaning": "7f3366ec01a84fe6"
     },
     "reason.planner_pick": {
       "hash": "02c2b21168c1a544",
@@ -3458,7 +3465,7 @@
       "meaning": "73d5c9f1ad5ce4ba"
     },
     "inactive.not_for_kind": {
-      "hash": "001a0e94bc0caa80",
+      "hash": "3c4c383bd1abd92f",
       "terms": {
         "video": "vídeo",
         "picture": "imagem",
@@ -3469,7 +3476,8 @@
         "image": "imagem"
       },
       "review": "ok",
-      "meaning": "5a1bda972ed3958e"
+      "back": "Not used when downloading {kind, select, as_served {everything} video {video} audio {just the audio} picture {just the picture} images {images} documents {documents} files {a file} subtitles {just the subtitles} transcript {a transcript} other {{kind}}}",
+      "meaning": "629dc5f9230ae0df"
     },
     "inactive.needs_choice": {
       "hash": "3c9e255932b976e1",
@@ -8944,7 +8952,7 @@
       "meaning": "1e1f01de1d8b4868"
     },
     "cli.follow.missingKind": {
-      "hash": "9440446abb8a6012",
+      "hash": "5801354ffe45a563",
       "terms": {
         "video": "vídeo",
         "sound": "áudio",
@@ -8954,7 +8962,8 @@
         "image": "imagem"
       },
       "review": "ok",
-      "meaning": "e991e187cb4613c6"
+      "back": "{kind, select, as_served {everything} video {video} audio {audio} picture {an image} images {images} documents {files} files {a file} subtitles {subtitles} transcript {a transcript} other {{kind}}}",
+      "meaning": "fb21f3e3713f3ef3"
     },
     "cli.follow.overTab": {
       "hash": "7e70469ee56b35d2",
@@ -9967,8 +9976,8 @@
       "back": "The main file was deleted"
     },
     "notice.entries_wrong_kind": {
-      "hash": "f37fb1aeca356d38",
-      "meaning": "046c346aa15d8367",
+      "hash": "132ec1ad977b72ef",
+      "meaning": "061fc8bf8d77cc60",
       "terms": {
         "item": "item",
         "video": "vídeo",
@@ -9982,9 +9991,7 @@
         "image": "imagem"
       },
       "review": "ok",
-      "back": "{count, plural, one {# video/track/post/item does not have video/sound/picture/image/document/subtitle/media, so it was left out of the download} many {# (of) videos/tracks/posts/items do not have ..., so they were left out of the download} other {# videos/tracks/posts/items do not have ..., so they",
-      "notes": "«não tem vídeo» / «não tem áudio» reads more naturally than the calque «não tem parte de vídeo».",
-      "polished": true
+      "back": "{count, plural, one {# {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}} has no {kind, select, as_served {media} video {video} audio {audio} picture {image} images {image} documents {document} files {file} subtitles {subtitle} transcript {audio} other {{kind}}"
     },
     "cli.follow.taskNotice": {
       "hash": "46e18ecbe7207e0a",
@@ -13189,6 +13196,85 @@
       "review": "ok",
       "back": "First {count}"
     },
+    "notice.mark_not_kept": {
+      "hash": "1e01ecabd3981bd3",
+      "meaning": "9e7406c2a2902c9e",
+      "terms": {
+        "drive": "unidade"
+      },
+      "review": "ok",
+      "back": "This drive can't keep the mark that a file came from the internet, so {system, select, windows {Windows} macos {macOS} other {{system}}} will not check it before it is opened"
+    },
+    "kind.files.name": {
+      "hash": "b088a76de1d08153",
+      "meaning": "46f34be08d302937",
+      "review": "ok",
+      "back": "File"
+    },
+    "kind.files.makes": {
+      "hash": "1080696b3e2dfcc1",
+      "meaning": "5f999d3746a69baa",
+      "terms": {
+        "app": "aplicativo",
+        "image": "imagem"
+      },
+      "review": "ok",
+      "back": "A disk image, an app, a compressed file or any other file, without changes"
+    },
+    "value.FileSort.document": {
+      "hash": "af302e664b1ea7c7",
+      "meaning": "7c15a3f7dbc5a338",
+      "terms": {
+        "document": "documento"
+      },
+      "review": "ok",
+      "back": "Document"
+    },
+    "value.FileSort.disk_image": {
+      "hash": "0b1012ea859306d1",
+      "meaning": "9849e1a6155884f3",
+      "terms": {
+        "image": "imagem"
+      },
+      "review": "ok",
+      "back": "Disk image"
+    },
+    "value.FileSort.app": {
+      "hash": "db4a5f575a3562aa",
+      "meaning": "640c820d4280ad81",
+      "terms": {
+        "app": "aplicativo"
+      },
+      "review": "ok",
+      "back": "App"
+    },
+    "value.FileSort.archive": {
+      "hash": "90773741903bc629",
+      "meaning": "e0151f48e1992c85",
+      "review": "ok",
+      "back": "Compressed file"
+    },
+    "value.FileSort.other": {
+      "hash": "539a2bba53d48e99",
+      "meaning": "46f34be08d302937",
+      "review": "ok",
+      "back": "File"
+    },
+    "choice.libraryType.files": {
+      "hash": "530419011db23edb",
+      "meaning": "4b7adbbf83c89f58",
+      "review": "ok",
+      "back": "Files"
+    },
+    "cli.follow.asItIs": {
+      "hash": "80d9cf9e9a432820",
+      "meaning": "1d72513d5f435675",
+      "terms": {
+        "profile": "perfil"
+      },
+      "review": "ok",
+      "back": "saved without changes: your profile {profile} is not used for a file"
+    },
     "failure.folder_not_shared": {
       "hash": "b71613752411cf46",
       "meaning": "232944766bc4b2c9",
@@ -13398,59 +13484,9 @@
         "download": "download"
       },
       "review": "ok",
-      "back": "These rows can only be listed: to change the downloads, use one of the actions available on them",
-      "notes": "Use «Estas linhas são somente para consulta» to express the restriction naturally.",
+      "back": "These rows can only be listed. To change their downloads, use an action available on those rows.",
+      "notes": "Use «os downloads correspondentes» in place of «os downloads delas» to avoid the repeated pronouns.",
       "polished": true
-    },
-    "action.delete_for_good": {
-      "hash": "562586cff38a47c5",
-      "meaning": "d832e4580b327ac9",
-      "review": "ok",
-      "back": "Delete permanently"
-    },
-    "skip.not_deleted": {
-      "hash": "e3b82a6eecf94145",
-      "meaning": "f57b7ccabed8963f",
-      "review": "ok",
-      "back": "Unable to delete {path}"
-    },
-    "skip.goes_for_good": {
-      "hash": "31ed32052d866453",
-      "meaning": "9a77122a4327ea41",
-      "terms": {
-        "drive": "unidade"
-      },
-      "review": "ok",
-      "back": "{path} would be deleted permanently: {why, select, no_trash {its drive doesn't have a trash folder} too_large {it is too big for the drive's trash} other {{why}}}"
-    },
-    "cli.tree.forGoodAsk": {
-      "hash": "55a92dbdb2275c13",
-      "meaning": "cd9ea58393e0bcaa",
-      "review": "ok",
-      "back": "{count, plural, =1 {Delete this file permanently?} one {Delete these # files permanently?} many {Delete # files permanently?} other {Delete these # files permanently?}} {count, plural, =1 {It will not be possible to restore it.} one {It will not be possible to restore them.} many {It will not be pos"
-    },
-    "failure.preview_only": {
-      "hash": "f4ed71ccf321c32b",
-      "meaning": "2749ea84f9c849cc",
-      "review": "ok",
-      "back": "{site} supplied just a preview of this content"
-    },
-    "failure_help.preview_only": {
-      "hash": "4c2005fc68a3f2cd",
-      "meaning": "a111a23d0a6daf00",
-      "terms": {
-        "retry": "tentar novamente",
-        "account": "conta"
-      },
-      "review": "ok",
-      "back": "{signedIn, select, true {The account you logged in with gets just the preview. Log in with a different account and then press “Try again”.} other {The full version is for paying subscribers. If you have a subscription, log in with that account and then press “Try again”.}}"
-    },
-    "tried.preview": {
-      "hash": "ed02bfdaa8052841",
-      "meaning": "a417c9c0a3ce380f",
-      "review": "ok",
-      "back": "{identity, select, signed_in {With a login, {engine} got just a preview from {site}.} other {Without a login, {engine} got just a preview from {site}.}}",
-      "notes": "Move «de {site}» after «só uma prévia» for more natural word order."
     },
     "action.delete_for_good": {
       "hash": "562586cff38a47c5",
@@ -13474,17 +13510,6 @@
       "back": "{path} would be permanently deleted for this reason: {why, select, no_trash {the drive that holds the file has no recycle bin} too_large {the file is too large for the drive's recycle bin} other {{why}}}",
       "polished": true
     },
-    "problem.rows_only_read": {
-      "hash": "556733f03fda74c1",
-      "meaning": "5156ff1976c51141",
-      "terms": {
-        "download": "download"
-      },
-      "review": "ok",
-      "back": "These rows can only be listed. To change their downloads, use an action available on those rows.",
-      "notes": "Use «os downloads correspondentes» in place of «os downloads delas» to avoid the repeated pronouns.",
-      "polished": true
-    },
     "cli.tree.forGoodAsk": {
       "hash": "55a92dbdb2275c13",
       "meaning": "cd9ea58393e0bcaa",
@@ -13492,6 +13517,29 @@
       "back": "Permanently delete this file? It cannot be recovered. In the other count branches, permanently delete these # files? They cannot be recovered.",
       "notes": "Use «# de arquivos da lista» in the million branch to avoid the awkward «estes» before the count.",
       "polished": true
+    },
+    "failure.preview_only": {
+      "hash": "f4ed71ccf321c32b",
+      "meaning": "2749ea84f9c849cc",
+      "review": "ok",
+      "back": "{site} supplied just a preview of this content"
+    },
+    "failure_help.preview_only": {
+      "hash": "4c2005fc68a3f2cd",
+      "meaning": "a111a23d0a6daf00",
+      "terms": {
+        "retry": "tentar novamente",
+        "account": "conta"
+      },
+      "review": "ok",
+      "back": "{signedIn, select, true {The account you logged in with gets just the preview. Log in with a different account and then press “Try again”.} other {The full version is for paying subscribers. If you have a subscription, log in with that account and then press “Try again”.}}"
+    },
+    "tried.preview": {
+      "hash": "ed02bfdaa8052841",
+      "meaning": "a417c9c0a3ce380f",
+      "review": "ok",
+      "back": "{identity, select, signed_in {With a login, {engine} got just a preview from {site}.} other {Without a login, {engine} got just a preview from {site}.}}",
+      "notes": "Move «de {site}» after «só uma prévia» for more natural word order."
     }
   },
   "renderer": {
@@ -27790,6 +27838,54 @@
       },
       "review": "ok",
       "back": "Arroxy could not determine the values of the options you didn't set, so what they show may be out of date."
+    },
+    "add.does.file": {
+      "hash": "97dc511f87130529",
+      "meaning": "298ceedb2d1fb61f",
+      "review": "ok",
+      "back": "The file is saved without changes in {folder}."
+    },
+    "add.does.fileNoProfile": {
+      "hash": "19652433c61e650c",
+      "meaning": "9ab5ed10523cae3f",
+      "terms": {
+        "profile": "perfil"
+      },
+      "review": "ok",
+      "back": "The file is saved without changes in {folder}. The profile “{profile}” is not used for it."
+    },
+    "question.missing.kinds.files": {
+      "hash": "f32b467026116b7b",
+      "meaning": "1d28c7e95c038e3a",
+      "review": "ok",
+      "back": "a file"
+    },
+    "settings.fileFolder": {
+      "hash": "3f0f17c7fd9e7487",
+      "meaning": "e4d749102c564cd2",
+      "terms": {
+        "folder": "pasta"
+      },
+      "review": "ok",
+      "back": "Folder for files"
+    },
+    "settings.fileFolderHint": {
+      "hash": "763ab87b48731587",
+      "meaning": "62ca2d7c0cd9daed",
+      "terms": {
+        "profile": "perfil",
+        "video": "vídeo",
+        "app": "aplicativo",
+        "image": "imagem"
+      },
+      "review": "ok",
+      "back": "Where disk images, apps, compressed files and other files go. A profile made for video or music doesn't change that."
+    },
+    "formats.file": {
+      "hash": "64be9e5a81097ef1",
+      "meaning": "46f34be08d302937",
+      "review": "ok",
+      "back": "File"
     },
     "agents.fixedLineHint": {
       "hash": "514baa2eeb3d299f",

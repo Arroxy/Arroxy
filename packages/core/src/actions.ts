@@ -9,6 +9,7 @@
 // format is one a part can't be made from (`Format.noPart`): what says so of
 // the site's copy says nothing of the file, which Media cuts as it is.
 
+import { kindOfPart as knownKindOfPart } from "@arroxy/engine/media";
 import type { Catalog, Format, Offer, Part, PartKind } from "@arroxy/engine/values";
 
 /** What Library records of a result that an offer can be made from. */
@@ -33,16 +34,8 @@ export interface ResultFacts {
   readonly container?: string;
 }
 
-const kindOfPart = (id: string): PartKind => {
-  const kind = id.split(":")[0];
-  return kind === "picture" ||
-    kind === "sound" ||
-    kind === "image" ||
-    kind === "document" ||
-    kind === "subtitle"
-    ? kind
-    : "document";
-};
+// A part no release knows reads as a document.
+const kindOfPart = (id: string): PartKind => knownKindOfPart(id) ?? "document";
 
 /** The offer a result's own record makes, for the plan of an action on it. */
 export const offerOfResult = (

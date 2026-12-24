@@ -30,16 +30,25 @@ describe("templates", () => {
   });
 });
 
+it("never lets a name turn its text around, which would show another ending", () => {
+  const name = [{ text: "holiday\u202egpj", field: "title", state: "present" }] as const;
+  expect(fit(name, { folder: "/d", platform: "linux" })).toMatchObject({ stem: "holidaygpj" });
+});
+
 describe("a typed name", () => {
   it.each([
     ["Grandma's birthday", { text: "Grandma's birthday", cleaned: false }],
     // The file has its own ending, whichever a person writes.
     ["Talk.mp4", { text: "Talk", cleaned: false }],
     ["Dr. Strange 1.5", { text: "Dr. Strange 1.5", cleaned: false }],
+    // A link's own file's, whatever its case.
+    ["harbor.ISO", { text: "harbor", cleaned: false }, "iso"],
+    ["maps.tar.gz", { text: "maps", cleaned: false }, "tar.gz"],
+    ["Version 2.iso", { text: "Version 2.iso", cleaned: false }, "exe"],
     // Nothing left: the pattern's name.
     ["...", undefined],
-  ])("%j gives %j", (typed, gives) => {
-    expect(typedName(typed)).toEqual(gives);
+  ] as ReadonlyArray<[string, object | undefined, string?]>)("%j gives %j", (typed, gives, own) => {
+    expect(typedName(typed, own)).toEqual(gives);
   });
 });
 

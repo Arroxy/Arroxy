@@ -1172,14 +1172,23 @@ describe("home folders", () => {
 // reads, with Chrome's flags; on Windows the Internet zone with the link it
 // came from, which SmartScreen and Office's Protected View read.
 it.skipIf(process.platform !== "darwin" && process.platform !== "win32")(
-  "marks a file as downloaded from the internet, as browsers do, and gives up quietly where it can't",
+  "marks files as downloaded from the internet, as browsers do, and says of each whether it kept its mark",
   async () => {
     const file = path.join(tmp(), "One.mp4");
     fs.writeFileSync(file, "one");
     const at = new Date("2026-11-16T12:00:00Z");
-    await Effect.runPromise(
-      markDownloaded(file, "https://fixture.test/one", process.platform, makeFiles(), at),
-    );
+    // One closed to writing, which says nothing of its drive, and one moved
+    // away meanwhile, which is never made again.
+    const shut = path.join(tmp(), "shut.mp4");
+    fs.writeFileSync(shut, "shut");
+    fs.chmodSync(shut, 0o444);
+    const gone = path.join(tmp(), "gone.mp4");
+    const mark_ = (paths: ReadonlyArray<string>) =>
+      Effect.runPromise(
+        markDownloaded(paths, "https://fixture.test/one", process.platform, makeFiles(), at),
+      );
+    expect(await mark_([shut, gone, file])).toEqual(["untold", "untold", "kept"]);
+    expect(await mark_([file])).toEqual(["kept"]);
     const win = process.platform === "win32";
     const mark = win
       ? fs.readFileSync(`${file}:Zone.Identifier`, "utf8")
@@ -1192,15 +1201,41 @@ it.skipIf(process.platform !== "darwin" && process.platform !== "win32")(
         : `0081;${(at.getTime() / 1000).toString(16)};Arroxy;`,
     );
     expect(fs.readFileSync(file, "utf8")).toBe("one");
-    // A file it can't mark, as one moved away meanwhile, is left as it is,
-    // never made again, and the delivery goes on.
-    const gone = path.join(tmp(), "gone.mp4");
-    await Effect.runPromise(
-      markDownloaded(gone, "https://fixture.test/one", process.platform, makeFiles()),
-    );
     expect(fs.existsSync(gone)).toBe(false);
   },
 );
+
+// The line that a drive can't keep the mark is said only where it is true: a
+// file a virus scanner holds as it arrives is on a drive that can.
+it("a file is said to be on a drive without marks only for that drive's own answer, and one held a moment is marked once let go", async () => {
+  const refusal = (code: string) => Object.assign(new Error(code), { code });
+  const real = fileOps.pause;
+  fileOps.pause = () => Promise.resolve();
+  try {
+    const marked = (answers: ReadonlyArray<string>) => {
+      const left = [...answers];
+      const wrote = new Set<string>(["C:\\One.exe"]);
+      return Effect.runPromise(
+        markDownloaded(["C:\\One.exe"], "https://fixture.test/one", "win32", {
+          ...makeFiles(),
+          exists: (p) => Effect.succeed(wrote.has(p)),
+          write: (p) =>
+            Effect.suspend(() => {
+              const code = left.shift();
+              return code === undefined
+                ? Effect.sync(() => void wrote.add(p))
+                : Effect.fail(refusal(code));
+            }),
+        }),
+      );
+    };
+    expect(await marked(["ENOENT"])).toEqual(["refused"]);
+    expect(await marked(["EBUSY", "EPERM"])).toEqual(["kept"]);
+    expect(await marked(Array.from({ length: 50 }, () => "EBUSY"))).toEqual(["untold"]);
+  } finally {
+    fileOps.pause = real;
+  }
+});
 
 // Bug: on Windows a file "moved to the trash" was deleted outright, and a
 // trash that refused a file threw where nothing could catch it.

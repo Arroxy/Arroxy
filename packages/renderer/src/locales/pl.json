@@ -646,6 +646,8 @@
     },
     "does": {
       "had": "Już to masz: „Pobierz ponownie” utworzy kolejną kopię",
+      "file": "Plik jest zapisywany bez zmian w folderze {folder}.",
+      "fileNoProfile": "Plik jest zapisywany bez zmian w folderze {folder}. Profil „{profile}” nie jest do niego używany.",
       "inDownloads": "Już jest na liście „Pobieranie”: „Pobierz ponownie” doda kolejną kopię",
       "list": "Pobierz: {does}",
       "listFirstOf": "pierwsze {kept, number} z {total, number} („Wszystkie {total, number}” pod ▾)",
@@ -1156,6 +1158,7 @@
         "audio": "dźwięk",
         "images": "grafiki",
         "documents": "pliki",
+        "files": "plik",
         "subtitles": "napisy",
         "picture": "obraz",
         "video": "film",
@@ -1493,6 +1496,8 @@
     "profile": "Profil",
     "profileHint": "Profil nowych pobierań na tym komputerze.",
     "defaults": "Twoje ustawienia domyślne",
+    "fileFolder": "Folder na pliki",
+    "fileFolderHint": "Tu trafiają obrazy dysków, aplikacje, archiwa i inne pliki. Profil przeznaczony do filmów lub muzyki tego nie zmienia.",
     "defaultsHint": "Z nich korzysta każdy profil w opcjach, których nie ustawia.",
     "profileFolder": "{profile} zapisuje do własnego folderu: {folder}",
     "speed": "Szybkość",
@@ -2030,7 +2035,8 @@
     "heightUnknown": "Nieznana wysokość",
     "convertedFrom": "z {codec}, po konwersji",
     "image": "Grafika",
-    "document": "Dokument"
+    "document": "Dokument",
+    "file": "Plik"
   },
   "picker": {
     "original": "Oryginalna",

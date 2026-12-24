@@ -650,6 +650,8 @@
     },
     "does": {
       "had": "You have it: Download again makes another copy",
+      "file": "A file is saved as it is, in {folder}.",
+      "fileNoProfile": "A file is saved as it is, in {folder}. The profile “{profile}” isn't used for it.",
       "inDownloads": "Already in Downloads: Download again adds another copy",
       "list": "Download: {does}",
       "listFirstOf": "the first {kept, number} of {total, number} (All {total, number} in its ▾)",
@@ -1160,6 +1162,7 @@
         "audio": "sound",
         "images": "images",
         "documents": "files",
+        "files": "a file",
         "subtitles": "subtitles",
         "picture": "a picture",
         "video": "video",
@@ -1500,6 +1503,8 @@
     "profile": "Profile",
     "profileHint": "What new downloads use on this computer.",
     "defaults": "Your defaults",
+    "fileFolder": "Folder for files",
+    "fileFolderHint": "Where disk images, apps, archives and other files go. A profile made for video or music doesn't change it.",
     "defaultsHint": "What every profile uses for the choices it leaves unset.",
     "profileFolder": "{profile} saves to its own folder: {folder}",
     "speed": "Speed",
@@ -2052,7 +2057,8 @@
     "convertedSize": "~{size}",
     "convertedFrom": "from {codec}, converted",
     "image": "Image",
-    "document": "Document"
+    "document": "Document",
+    "file": "File"
   },
   "picker": {
     "original": "Original",

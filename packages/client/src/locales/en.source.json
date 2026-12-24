@@ -323,7 +323,7 @@
       "note": "Notice that the person's filters rejected every item of a list, so nothing will download. {count} is the number of items; {filters} names the filters; {entryWord} picks the noun."
     },
     "entries_wrong_kind": {
-      "text": "{count, plural, one {# {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}} has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} subtitles {subtitle} transcript {sound} other {{kind}}} part, so it wasn't downloaded} other {# {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}} have no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} subtitles {subtitle} transcript {sound} other {{kind}}} part, so they weren't downloaded}}",
+      "text": "{count, plural, one {# {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}} has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part, so it wasn't downloaded} other {# {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}} have no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part, so they weren't downloaded}}",
       "note": "Notice that some items of a list were not downloaded because they have none of the kind of content the person asked for (for example an album of songs asked for as video). {count} is the number of items; {entryWord} picks the noun (videos, tracks, posts, items); {kind} selects the noun for the missing content: video, sound, picture, image, document, subtitle."
     },
     "better_signed_in": {
@@ -355,11 +355,11 @@
       "note": "Notice that the output file format was changed to Matroska to embed subtitles the first one could not hold. {container} is a file format such as MKV, named as a format of the file (made in the MKV format). {kind} selects the subtitles' kind. text: plain text. styled: text carrying its own formatting (fonts, colours, positions), not decorated or artistic; word it as formatted or with-styles. bitmap: subtitles stored as one picture per line, as on a disc, not illustrated; word it as picture-based or image-based."
     },
     "taken_as_served": {
-      "text": "The item has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} subtitles {subtitle} transcript {sound} other {{kind}}} part, so Arroxy took whatever it is",
+      "text": "The item has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part, so Arroxy took whatever it is",
       "note": "Notice that the item lacks the kind of part the person asked for, so the app downloaded whatever the site offers. {kind} selects the noun: media, video, sound, picture, image, document, subtitle."
     },
     "wrong_kind": {
-      "text": "The list's own item has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} subtitles {subtitle} transcript {sound} other {{kind}}} part",
+      "text": "The list's own item has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part",
       "note": "Notice that the list's own item (its cover or description file, for example) has no part of the requested kind. {kind} selects what it lacks (sound for a video with no sound): media, video, sound, picture, image, document, subtitle."
     },
     "extra_not_made": {
@@ -409,6 +409,10 @@
     "name_shortened": {
       "text": "The name was shortened to fit: {name}",
       "note": "Notice that the file name was cut down so the full path fits the system's length limit. {name} is the shortened file name."
+    },
+    "mark_not_kept": {
+      "text": "This drive can't keep the mark that a file came from the internet, so {system, select, windows {Windows} macos {macOS} other {{system}}} won't check it before it opens",
+      "note": "Quiet notice in a download's details for an app, a disk image or an archive saved on a drive, such as a USB stick, that can't store the 'downloaded from the internet' mark browsers put on files. The system then shows no safety warning when the file is first opened. The file itself is fine."
     },
     "segments_missing": {
       "text": "Delivered uncut: no SponsorBlock segments",
@@ -837,7 +841,7 @@
   },
   "failure": {
     "wrong_kind": {
-      "text": "The item has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} subtitles {subtitle} transcript {sound} other {{kind}}} part",
+      "text": "The item has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part",
       "note": "Error: the item lacks the requested kind of content. {kind} selects what it lacks (sound for a video with no sound): media, video, sound, picture, image, document, subtitle. Same wording as the notice and turned-away variants."
     },
     "filtered_out": {
@@ -1053,7 +1057,7 @@
       "note": "Reason an item was skipped: its date is earlier than the date a subscription started, so it is not downloaded."
     },
     "wrong_kind": {
-      "text": "Has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} subtitles {subtitle} transcript {sound} other {{kind}}} part",
+      "text": "Has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part",
       "note": "Reason an item was skipped: it lacks the wanted kind of content. {kind} selects what it lacks (sound for a video with no sound): media, video, sound, picture, image, document, subtitle."
     },
     "not_picked": {
@@ -1075,7 +1079,7 @@
       "note": "Reason in the preview that an item is excluded: dated before the subscription's start."
     },
     "wrong_kind": {
-      "text": "Has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} subtitles {subtitle} transcript {sound} other {{kind}}} part",
+      "text": "Has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part",
       "note": "Reason in the preview that an item is excluded: it lacks the wanted kind of content. {kind} selects what it lacks (sound for a video with no sound): media, video, sound, picture, image, document, subtitle."
     },
     "not_picked": {
@@ -1279,7 +1283,7 @@
       "note": "Button on a list that was not fully read; goes through the list again to find its entries. 'Walk' means step through the list's pages."
     },
     "take_kind": {
-      "text": "{kind, select, as_served {Download everything} video {Download the video} audio {Download the audio only} picture {Download the video without sound} images {Download the images} documents {Download the documents} subtitles {Download the subtitles only} transcript {Make a transcript} other {{kind}}}",
+      "text": "{kind, select, as_served {Download everything} video {Download the video} audio {Download the audio only} picture {Download the video without sound} images {Download the images} documents {Download the documents} files {Download the file} subtitles {Download the subtitles only} transcript {Make a transcript} other {{kind}}}",
       "note": "Button offering to download a link as a given kind of content (video, audio only, silent video, images, documents, subtitles, transcript); 'Everything' means as the site serves it."
     },
     "unset_filters": {
@@ -2286,7 +2290,7 @@
       "note": "Short reason beside a choice's value: the value is the default for the kind of library (for example video or music) the download goes to."
     },
     "kind_missing": {
-      "text": "This link has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {images} documents {files} subtitles {subtitles} transcript {sound} other {{kind}}}",
+      "text": "This link has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {images} documents {files} files {file} subtitles {subtitles} transcript {sound} other {{kind}}}",
       "note": "Reason a question is asked: the profile or choice asked for a kind of download, such as video, which the link lacks. {kind} selects what the link lacks: video, sound (as for a video with no sound), picture, images, files or subtitles."
     },
     "planner_pick": {
@@ -2320,7 +2324,7 @@
   },
   "inactive": {
     "not_for_kind": {
-      "text": "Not used for {kind, select, as_served {everything} video {video} audio {audio only} picture {picture only} images {images} documents {documents} subtitles {subtitles only} transcript {a transcript} other {{kind}}}",
+      "text": "Not used for {kind, select, as_served {everything} video {video} audio {audio only} picture {picture only} images {images} documents {documents} files {a file} subtitles {subtitles only} transcript {a transcript} other {{kind}}}",
       "note": "Note beside a setting saying it is ignored for this kind of download. {kind} is the kind: as served, video, audio only, picture only, images, documents, subtitles only, transcript. Follows 'for'."
     },
     "needs_choice": {
@@ -2461,6 +2465,16 @@
       "makes": {
         "text": "A book's or a post's files",
         "note": "Short description under the Documents option: files belonging to a book or a post. Possessives 'a book's or a post's'."
+      }
+    },
+    "files": {
+      "name": {
+        "text": "File",
+        "note": "Option name in the 'what to make' choice: save one file that is no video, sound, picture or document, such as a disk image, an app or an archive."
+      },
+      "makes": {
+        "text": "A disk image, an app, an archive or any other file, as it is",
+        "note": "Short description under the File option: any file a link leads straight to, saved without changing it."
       }
     },
     "subtitles": {
@@ -3423,6 +3437,28 @@
     }
   },
   "value": {
+    "FileSort": {
+      "document": {
+        "text": "Document",
+        "note": "What sort of file a download is, shown before its size, such as 'Document · 6 MB': a PDF, an e-book or an office file."
+      },
+      "disk_image": {
+        "text": "Disk image",
+        "note": "What sort of file a download is, shown before its size, such as 'Disk image · 5.9 GB': an .iso, .dmg or .img file."
+      },
+      "app": {
+        "text": "App",
+        "note": "What sort of file a download is, shown before its size: a program or an installer, such as an .exe, .pkg or .apk file."
+      },
+      "archive": {
+        "text": "Archive",
+        "note": "What sort of file a download is, shown before its size: a packed file, such as a .zip or .7z file. Not the act of archiving."
+      },
+      "other": {
+        "text": "File",
+        "note": "What sort of file a download is, shown before its size, when it is no document, disk image, app or archive."
+      }
+    },
     "BuiltInCode": {
       "best": {
         "text": "Best quality",
@@ -5177,6 +5213,10 @@
       "pictures": {
         "text": "Pictures",
         "note": "Name of a kind of library for pictures and photos."
+      },
+      "files": {
+        "text": "Files",
+        "note": "Name of a kind of library for files that links lead straight to, such as disk images, apps and archives."
       }
     },
     "entries": {
@@ -7174,8 +7214,12 @@
         "note": "Line under that question in the terminal: without the --instead option the entries that lack the kind are left out; with it they are downloaded with the profile the option names."
       },
       "missingKind": {
-        "text": "{kind, select, audio {sound} images {images} documents {files} subtitles {subtitles} picture {a picture} video {video} transcript {a transcript} as_served {everything} other {{kind}}}",
+        "text": "{kind, select, audio {sound} images {images} documents {files} files {a file} subtitles {subtitles} picture {a picture} video {video} transcript {a transcript} as_served {everything} other {{kind}}}",
         "note": "A kind of what a link holds, as a noun in the line saying what a link has: \"It has sound.\"; {kind} is the kind."
+      },
+      "asItIs": {
+        "text": "saved as it is: your profile {profile} isn't used for a file",
+        "note": "Quiet line on the command line under a file a link leads straight to, such as a disk image: the profile in use is made for video or music, so nothing of it is used. {profile} is the profile's name. Starts lowercase."
       },
       "nothingToLookUp": {
         "text": "Arroxy can't look up any of these links: no downloader takes them.",

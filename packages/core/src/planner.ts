@@ -38,6 +38,7 @@ import {
   parseTemplate,
 } from "@arroxy/contract/values";
 import { subtitleOfPartId } from "@arroxy/engine/downloader";
+import { type NamedFile, stemOfFile } from "@arroxy/engine/files";
 import { languageKey, takesLanguage } from "@arroxy/engine/media";
 import type { Container } from "@arroxy/engine/processor";
 import {
@@ -518,6 +519,11 @@ export interface ActsWhen {
   readonly values?: ReadonlyArray<unknown>;
 }
 
+// The file a person's own link leads straight to, a document or any other;
+// undefined for an entry of a list, which is judged as every entry is.
+const directFile = (offer: Offer | undefined): NamedFile | undefined =>
+  offer?.file?.listed === true ? undefined : offer?.file;
+
 // ---- The library type's pick (ARCHITECTURE.md, Library types).  The site
 // rules' type wins; then the catalog: no picture with a show and an episode
 // is Podcasts; no picture with an artist, album or track is Music; a picture
@@ -525,7 +531,9 @@ export interface ActsWhen {
 // is Music; a picture with a season or an episode is Shows; everything else,
 // an official music video included, is General.  Undefined while neither the
 // site rules nor an offer give one.
+// A link's own file (`directFile`) is Files, whatever its site's type.
 export const pickType = (offer: Offer | undefined, known: Some<Known, "siteType">) => {
+  if (directFile(offer) !== undefined) return "files";
   if (known.siteType !== undefined && isLibraryType(known.siteType)) return known.siteType;
   if (offer === undefined) return undefined;
   const c = offer.catalog;
@@ -846,7 +854,7 @@ const reasonOf = (g: Resolved<unknown>, type: string): Reason =>
 const typeBound: ReadonlySet<LayerCode> = new Set(["shipped", "defaults", "type_defaults"]);
 
 // ---- What an item's main output is, once its parts are known.
-export type Made = "video" | "audio" | "picture" | "images" | "documents" | "subtitles";
+export type Made = "video" | "audio" | "picture" | "images" | "documents" | "files" | "subtitles";
 
 // Something the plan couldn't honor or had to replace; Tasks attaches it to
 // the task as the notice of its code.  `not_honored` names the choice
@@ -1249,6 +1257,8 @@ export interface Plan {
   // The container the main output is expected in, judged from the offer's
   // codecs; Media decides it again from the files themselves.
   readonly expected?: Container;
+  // A link's own file's ending, which it keeps.
+  readonly ending?: string;
   // The sound codec a pass must convert to: AAC for H.264 with Convert
   // when the picked sound isn't.
   readonly soundCodec?: "aac";
@@ -1336,6 +1346,7 @@ const kindsOf = (h: Held): ReadonlyArray<Made> => [
   ...(h.has("picture") ? (["picture"] as const) : []),
   ...(h.has("image") ? (["images"] as const) : []),
   ...(h.has("document") ? (["documents"] as const) : []),
+  ...(h.has("file") ? (["files"] as const) : []),
   ...(h.has("subtitle") ? (["subtitles"] as const) : []),
 ];
 // As served takes every media part: picture and sound make a video.
@@ -1350,7 +1361,9 @@ const servedAs = (h: Held): Made | undefined =>
           ? "images"
           : h.has("document")
             ? "documents"
-            : undefined;
+            : h.has("file")
+              ? "files"
+              : undefined;
 
 const primary = (lang: string | undefined) => (lang ?? "").toLowerCase().split("-")[0] ?? "";
 // What two tags of one language share, whatever its region or spelling.
@@ -1668,7 +1681,8 @@ const nameFieldsOf = (offer: Offer, known: Known, height?: number): NameFields =
   const c = offer.catalog;
   const year = c.year ?? (c.date === undefined ? undefined : Number(c.date.slice(0, 4)));
   const all: { [F in NameFieldName]?: string | number | undefined } = {
-    title: c.title,
+    // A file's ending is its own, which delivery puts back.
+    title: offer.file === undefined ? c.title : stemOfFile(offer.file),
     id: known.item?.named ?? known.item?.id,
     site: known.item?.site,
     uploader: c.uploader,
@@ -1885,6 +1899,7 @@ const madeOf = (kind: string): Made | undefined =>
   kind === "picture" ||
   kind === "images" ||
   kind === "documents" ||
+  kind === "files" ||
   kind === "subtitles"
     ? kind
     : undefined;
@@ -2023,9 +2038,11 @@ export const madeFrom = (parts: ReadonlyArray<string>): Made | undefined => {
           ? "images"
           : k("document")
             ? "documents"
-            : k("subtitle")
-              ? "subtitles"
-              : undefined;
+            : k("file")
+              ? "files"
+              : k("subtitle")
+                ? "subtitles"
+                : undefined;
 };
 
 // Whether the item has two chapters or more, which Split splits it into: for
@@ -2624,11 +2641,72 @@ export const resolve = (layers: Layers, offer: Offer | undefined, known: Known):
     ...(image === undefined ? {} : { thumbnail: image.thumbnail }),
   };
 };
-const resolveAll = (layers: Layers, offer: Offer | undefined, known: Known): Plan => {
+const madeOfFile = (file: NamedFile): Made => (file.sort === "document" ? "documents" : "files");
+// The layers as a person's own link to a file reads them.  A profile and your
+// defaults are made for media, so their kind isn't asked of a file, and a
+// profile whose kind is another's gives no folder either; the file keeps its
+// own name, so no pattern of theirs names it, and neither their library type
+// nor their filters on parts judge it.  What the add or the task sets stands,
+// and so does your defaults' folder, under the one set for files.
+// `kind`: the kind not asked, which the plan tells as one that doesn't act.
+const layersForFile = (
+  layers: Layers,
+  file: NamedFile,
+): { readonly layers: Layers; readonly kind?: Resolved<unknown> } => {
+  const made = madeOfFile(file);
+  const isOther = (kind: unknown) => sets(kind) && kind !== "as_served" && kind !== made;
+  const unread = (folder: boolean) => (key: string) =>
+    key === "kind" ||
+    key === "libraryType" ||
+    isNamesKey(key) ||
+    partFilters.some((k) => k === key) ||
+    (folder && key === "folder");
+  const without = (values: Obj, drops: (key: string) => boolean): Obj =>
+    Object.fromEntries(Object.entries(values).filter(([key]) => !drops(key)));
+  const levels = levelsOf(layers, {}, "files");
+  const from = (is: (layer: LayerCode) => boolean) =>
+    giversOf(
+      levels.filter((l) => is(l.layer)),
+      "kind",
+    )[0];
+  const profileKind = from((l) => l === "profile");
+  const kind = profileKind ?? from((l) => typeBound.has(l));
+  const { profile, defaults } = layers;
+  const drops = unread(isOther(profileKind?.value));
+  return {
+    layers: {
+      ...layers,
+      ...(profile === undefined
+        ? {}
+        : {
+            profile: {
+              ...profile,
+              values: without(profile.values, drops),
+              ...(profile.builtInValues === undefined
+                ? {}
+                : { builtInValues: without(profile.builtInValues, drops) }),
+            },
+          }),
+      ...(defaults === undefined ? {} : { defaults: without(defaults, unread(false)) }),
+      types: Object.fromEntries(
+        Object.entries(layers.types).map(([type, values]) => [
+          type,
+          without(values, unread(false)),
+        ]),
+      ),
+    },
+    ...(kind !== undefined && isOther(kind.value) ? { kind } : {}),
+  };
+};
+const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan => {
+  const file = directFile(offer);
+  const forFile = file === undefined ? undefined : layersForFile(given, file);
+  const layers = forFile?.layers ?? given;
   // The library type first, from every layer but the types' defaults; else
-  // the stored pick, else a fresh one.
+  // the stored pick, else a fresh one.  A file is Files whatever was stored,
+  // which an Arroxy that knew no files picked.
   const picked =
-    known.picked !== undefined && isLibraryType(known.picked)
+    file === undefined && known.picked !== undefined && isLibraryType(known.picked)
       ? known.picked
       : pickType(offer, known);
   const pickedAs: Resolved<unknown> | undefined =
@@ -2900,7 +2978,9 @@ const resolveAll = (layers: Layers, offer: Offer | undefined, known: Known): Pla
       }
       if (!isBuilt(key) || key === "itemOrList") continue;
       if (key === "names.list" && !inList(offer, known)) continue;
-      const by = askedBy(key, star !== undefined && !notInteractive(key));
+      // A file has one kind, so Interactive has nothing to ask of it.
+      const covered = !notInteractive(key) && !(key === "kind" && file !== undefined);
+      const by = askedBy(key, star !== undefined && covered);
       if (by !== undefined) named.push({ key, by });
     }
     // A part is asked with how it is cut, so an answer never sets a part
@@ -3015,7 +3095,7 @@ const resolveAll = (layers: Layers, offer: Offer | undefined, known: Known): Pla
     const own = { ...n, name: [...n.name, ...(range === undefined ? [] : [{ text: range }])] };
     const text =
       unnamed === undefined ? value<In<typeof FileName> | undefined>("fileName") : undefined;
-    const typed = text === undefined ? undefined : typedName(text.text);
+    const typed = text === undefined ? undefined : typedName(text.text, offer?.file?.ending);
     return typed === undefined
       ? own
       : {
@@ -3067,6 +3147,19 @@ const resolveAll = (layers: Layers, offer: Offer | undefined, known: Known): Pla
   if (unnamed !== undefined) deactivate("fileName", unnamed);
   else if (blindNames.typed !== undefined)
     deactivate("names.item", { code: "replaced", params: { choice: "fileName" } });
+  // The kind a profile or your defaults set, which a file isn't asked for,
+  // unless the add or the task sets one.
+  if (forFile?.kind !== undefined && kind.source === "automatic") {
+    inactive["kind"] = {
+      choice: {
+        ...forFile.kind,
+        reason: reasonOf(forFile.kind, type),
+        step: readerOf("kind")!,
+      },
+      why: { code: "not_for_kind", params: { kind: madeOfFile(file!) } },
+    };
+    delete choices["kind"];
+  }
   const held = heldOf(offer);
   // A list with no media part of its own makes nothing itself; its
   // entries' tasks do.  On an item, nothing reads what a walk reads.
@@ -3623,6 +3716,7 @@ const resolveAll = (layers: Layers, offer: Offer | undefined, known: Known): Pla
         : {};
     })(),
     ...(ex === undefined ? {} : { expected: ex.container }),
+    ...(offer.file === undefined ? {} : { ending: offer.file.ending }),
     ...(toAac ? { soundCodec: "aac" as const } : {}),
     ...(convertTo === undefined
       ? {}

@@ -103,7 +103,8 @@ export function useReveal() {
  * A finished download's file opened (`file`) or shown in its folder
  * (`folder`), as its row's double-click and Cmd/Ctrl+double-click and the
  * list's keys do: by the download's own Open or Show in folder, which the
- * core offers for its main file. Where the core finds the files away, it says
+ * core offers for its main file; one it offers no Open for, as an app, is shown
+ * in its folder by either. Where the core finds the files away, it says
  * so instead: a drive not connected, or else that the file isn't there
  * anymore. `offers` says whether either applies, so a download not finished
  * yet leaves the gesture to whatever else takes it.
@@ -112,7 +113,8 @@ export function useOpenFile() {
   const now = useStoreNow();
   const act = useAct();
   const what = (t: Task, where: "file" | "folder") => {
-    const a = t.actions.find((a) => a.code === (where === "file" ? "open_file" : "show_folder"));
+    const by = (code: string) => t.actions.find((a) => a.code === code);
+    const a = (where === "file" ? by("open_file") : undefined) ?? by("show_folder");
     const away = filesGone(t);
     const path = t.outputs.find((o) => o.required && o.state === "delivered")?.files[0];
     return a ?? (away !== undefined && path !== undefined ? { away, path } : undefined);

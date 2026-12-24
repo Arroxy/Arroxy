@@ -35,6 +35,7 @@ import {
   noticeWhy,
 } from "@arroxy/client/text";
 import { formatBytes } from "@arroxy/client/bytes";
+import { fileFacts, type FileTask } from "@arroxy/client/file";
 import {
   formatDateTime,
   formatLeft,
@@ -119,6 +120,8 @@ export type Wording = {
    * (`from 1:30; to 2:00`), as its flags take them; undefined for any other.
    */
   readonly lengths: (choice: string, value: unknown) => string | undefined;
+  /** What the file a task's link leads straight to is (`fileFacts`), in one line; none for any other download. */
+  readonly file: (task: Obj) => string | undefined;
   /** The core's sites and tools, catalog first. */
   readonly name: Namer;
   /** The import from old Arroxy's report, one line each (`importedText`). */
@@ -180,6 +183,11 @@ export const wordingOf = (names: Names, choices: ReadonlyArray<Field> = []): Wor
   return {
     code: (kind, c) => text(en, kind, c, timeParams(language(), Date.now(), c.params), named()),
     skip: (s) => skipText(en, s, named()),
+    file: (task) =>
+      fileFacts(
+        { t: en, bytes: (n) => formatBytes(language(), n) },
+        task as unknown as FileTask,
+      )?.join(" · "),
     takes: (expected) => takesText(en, expected, named()),
     value: (enumId, value, fallback) =>
       en(codeKey("value", `${enumId}.${value}`), { defaultValue: fallback ?? value }),

@@ -43,7 +43,13 @@ import type { SqlClient, Statement } from "effect/sql";
 import type { SongTags } from "@arroxy/engine/processor";
 import { type Catalog, counted, type ListKind, type PartKind } from "@arroxy/engine/values";
 import { catalogFields, NameField } from "@arroxy/contract/values";
-import { folderFailure, type FolderState, joinRecorded, type TrashTakes } from "./host.ts";
+import {
+  folderFailure,
+  type FolderState,
+  joinRecorded,
+  type Marked,
+  type TrashTakes,
+} from "./host.ts";
 import { type GroupLevel, groupLevelsOf, type LibraryType, libraryTypes } from "./shipped.ts";
 import { meant, randomId } from "./ids.ts";
 import type { Failed, Hold } from "./model.ts";
@@ -132,9 +138,12 @@ export interface LibraryHost {
   readonly trash: (file: string) => Effect.Effect<"trashed" | "no_trash", unknown>;
   // Whether `trash` would take a file of that size, for one removal's files.
   readonly trashLook: () => (file: string, size: number) => Effect.Effect<TrashTakes>;
-  // Marks a delivered file as downloaded from the internet at `link`, as
-  // browsers do; never fails.
-  readonly markDownloaded: (file: string, link: string) => Effect.Effect<void>;
+  // Marks files as downloaded from the internet at `link`, as browsers do,
+  // and answers for each in turn; never fails.
+  readonly markDownloaded: (
+    paths: ReadonlyArray<string>,
+    link: string,
+  ) => Effect.Effect<ReadonlyArray<Marked>>;
   // Every call Library makes on files and folders (files.ts).
   readonly files: Files;
   // A folder as the user gives one, as a path on this computer (`Host.folderAt`).
@@ -304,6 +313,7 @@ export interface ListTarget {
 // made it reported, which a rework starts from.
 export interface ResultRecord {
   readonly container?: string;
+  readonly sort?: string; // what sort of file its link led straight to (contract `FileSort`)
   readonly embedded?: {
     readonly subtitles: ReadonlyArray<{ readonly language: string; readonly automatic: boolean }>;
     readonly chapters: boolean;
@@ -524,6 +534,14 @@ export interface WorkFile extends Omit<DeliveryFile, "from"> {
   readonly chapterAs?: string;
 }
 
+/**
+ * Whether Open is offered for a file of `sort`: never for an app, a disk
+ * image, an archive or any other file but a document, which the opener only
+ * shows in its folder (`@arroxy/os/opening`), so Show in folder leads.
+ */
+export const mayOpen = (sort: string | undefined): boolean =>
+  sort === undefined || sort === "document";
+
 // The files a delivery moved, each where it landed.
 export interface Moved {
   readonly files: ReadonlyArray<{
@@ -533,6 +551,9 @@ export interface Moved {
   }>;
   // The stem, when the name was shortened to fit: `name_shortened`.
   readonly shortened?: string;
+  // Its drive has no place for the mark of a download, so a file of the
+  // result is without it (`markDownloaded`).
+  readonly unmarked?: true;
   // The files `deliverBeside` couldn't move, each left in the work folder.
   readonly notMade?: ReadonlyArray<NotMade>;
 }
@@ -688,6 +709,10 @@ const holdsParts = (kind: string, recorded: ReadonlyArray<string>, asked: Readon
   (recorded.length === 0 && kind !== "subtitles") || sameParts(recorded, asked);
 const sameParts = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
   a.length === b.length && [...a].sort().every((p, i) => p === [...b].sort()[i]);
+
+// The one file of an item, such as a `.zip`, is a file where a person's own
+// link led to it, and a document where a list did or before there were files.
+const alsoKept: { readonly [kind: string]: string } = { files: "documents", documents: "files" };
 
 // The key a `same_parts` hold waits on: the item whose parts are being made.
 export const makingKey = (site: string, id: string) => `making:${site}/${id}`;
@@ -884,6 +909,7 @@ export interface ResultView {
   readonly loudnessTags: boolean; // the file holds loudness tags Arroxy wrote
   readonly loudnessNotTagged: boolean; // its pass was asked for them and wrote none
   readonly container?: string; // that its pass made
+  readonly sort?: string; // what sort of file its link led straight to
   readonly cut: boolean; // its file was cut, by a section or SponsorBlock's segments
   readonly chapters: ResultRecord["chapters"];
 }
@@ -1898,6 +1924,7 @@ export const makeLibrary = (
         loudness_not_tagged: number | null;
         chapters: string | null;
         container: string | null;
+        sort: string | null;
         cut: number;
       }>`
         SELECT r.item_site, r.item_id, r.kind, r.part_copy, r.library_type, r.task, r.made,
@@ -1906,6 +1933,7 @@ export const makeLibrary = (
           json_extract(r.record, '$.embedded.loudnessNotTagged') AS loudness_not_tagged,
           json_extract(r.record, '$.chapters') AS chapters,
           json_extract(r.record, '$.container') AS container,
+          json_extract(r.record, '$.sort') AS sort,
           (json_extract(r.record, '$.cut.section') IS NOT NULL
             OR json_extract(r.record, '$.cut.segments') IS NOT NULL) AS cut
         FROM library_results r
@@ -1983,6 +2011,7 @@ export const makeLibrary = (
         loudnessTags: r.loudness_tags === 1,
         loudnessNotTagged: r.loudness_not_tagged === 1,
         ...(r.container === null ? {} : { container: r.container }),
+        ...(r.sort === null ? {} : { sort: r.sort }),
         cut: r.cut === 1,
         chapters:
           r.chapters === null ? undefined : (JSON.parse(r.chapters) as ResultRecord["chapters"]),
@@ -2961,7 +2990,8 @@ export const makeLibrary = (
     // picture in `codec` when Convert makes one, part copies left out, in a
     // state the choice skips: present or offline, or, for "ever had", not
     // found and deleted too; the best such result first.  Never one for
-    // "again".  `begin` and completeness both ask it.
+    // "again".  `begin` and completeness both ask it.  A link's one file is
+    // had whichever of `alsoKept`'s kinds it was recorded as.
     const hadOf = (
       item: { readonly site: string; readonly id: string },
       kind: string,
@@ -2977,6 +3007,10 @@ export const makeLibrary = (
             (codec === undefined || r.codec === codec || r.parts.length === 0)
           )
             found.push({ r, state: yield* stateOf(r) });
+        const other = alsoKept[kind];
+        if (other !== undefined && (parts?.length ?? 1) === 1)
+          for (const r of yield* resultsOf(item.site, item.id, other))
+            if (r.parts.length <= 1) found.push({ r, state: yield* stateOf(r) });
         const skips: ReadonlyArray<ResultState> =
           duplicates === "again"
             ? []
@@ -6024,6 +6058,12 @@ export const makeLibrary = (
           group.push({ f, ...s0 });
         }
         yield* own;
+        // Before any takes its name, so none is ever seen there unmarked.
+        if (b.link !== undefined)
+          yield* host.markDownloaded(
+            group.map((g) => g.at),
+            b.link,
+          );
         for (const g of group) {
           const f = g.f;
           const r = yield* placeFile(task, g, (n) => b.destAt(f, n), b.as, b.ours(f));
@@ -6033,7 +6073,6 @@ export const makeLibrary = (
           }
           placed.push(g);
           delivered.push({ output: f.output, path: g.at, renamed: r.renamed });
-          if (b.link !== undefined) yield* host.markDownloaded(g.at, b.link);
         }
         const ats = new Map<
           Member,
@@ -6896,6 +6935,8 @@ export const makeLibrary = (
         let shortened = m.stem_shortened === 1;
         // The whole path was refused, though its names fit: the shortest name.
         let pathRefused = false;
+        const link = yield* itemLinkOf({ site: m0.item_site, id: m0.item_id });
+        let marks: ReadonlyArray<Marked> | undefined;
 
         // A stem for the whole group under `m.folder`: the name fitted, its
         // folders made, numbered past any clash with any of its names, and
@@ -7020,6 +7061,13 @@ export const makeLibrary = (
             }
             ({ stem, number, shortened } = c);
           }
+          // Before any takes its name, so none is ever seen there unmarked,
+          // and before their times are read, as a mark may move them.
+          if (link !== undefined && marks === undefined)
+            marks = yield* host.markDownloaded(
+              group.map((g) => g.at),
+              link,
+            );
           let failed: { readonly why: "taken" | "too_long"; readonly dest: string } | undefined;
           for (const g of group) {
             if (g.placed && g.at === at_(stem, g)) continue;
@@ -7042,9 +7090,6 @@ export const makeLibrary = (
           }
           stem = undefined;
         }
-        // Marked before their times are read, as a mark may move them.
-        const link = yield* itemLinkOf({ site: m0.item_site, id: m0.item_id });
-        if (link !== undefined) for (const g of group) yield* host.markDownloaded(g.at, link);
         const id = randomId("r");
         // Every file sits beside the stem, or in a folder beside it, on its volume.
         const v = yield* host.volumeOf(path.dirname(stem));
@@ -7112,6 +7157,7 @@ export const makeLibrary = (
           result: id,
           files: group.map((g) => ({ output: g.f.output, path: g.at, renamed: number > 1 })),
           ...(shortened ? { shortened: path.basename(stem!) } : {}),
+          ...(marks?.includes("refused") ? { unmarked: true as const } : {}),
         } as const;
       }).pipe(
         Effect.catchIf(isOffline, (e) =>
@@ -7287,6 +7333,7 @@ export const makeLibrary = (
             readonly height?: number;
             readonly codec?: string;
           };
+          readonly sort?: string; // what sort of file its link led straight to
         }
       | undefined,
       unknown
@@ -7299,8 +7346,9 @@ export const makeLibrary = (
           size: number | null;
           images: number;
           images_size: number | null;
+          sort: string | null;
         }>`
-          SELECT id, deleted,
+          SELECT id, deleted, json_extract(record, '$.sort') AS sort,
             (SELECT sum(size) FROM library_files f WHERE f.result = r.id) AS size,
             (SELECT count(*) FROM library_files f WHERE f.result = r.id AND f.output = 'media'
               AND f.part GLOB 'image:*' AND f.part NOT GLOB '*,*') AS images,
@@ -7332,6 +7380,7 @@ export const makeLibrary = (
           ...(r.size === null ? {} : { size: r.size }),
           ...(r.images < 2 ? {} : { images: r.images }),
           ...(r.images < 2 || r.images_size === null ? {} : { imagesSize: r.images_size }),
+          ...(r.sort === null ? {} : { sort: r.sort }),
         };
       }),
 
@@ -7524,7 +7573,7 @@ export const makeLibrary = (
           revision,
           message: v.title ?? v.item.id,
           notices: [],
-          // Open while its file is where Arroxy put it; Find it, by a
+          // Open while its file is where Arroxy put it (`mayOpen`); Find it, by a
           // search or a file the user points at, while a media file it
           // recorded isn't, and the pick alone once one was relocated, so
           // a wrong relocation is undone, or while its drive never came
@@ -7533,7 +7582,7 @@ export const makeLibrary = (
             v.state === "deleted"
               ? []
               : [
-                  ...(v.state === "present"
+                  ...(v.state === "present" && mayOpen(v.sort)
                     ? [
                         {
                           code: "open_file",
@@ -7606,6 +7655,7 @@ export const makeLibrary = (
           item: v.item,
           kind: v.kind,
           parts: v.parts,
+          ...(v.sort === undefined ? {} : { sort: v.sort }),
           partCopy: v.partCopy,
           libraryType: v.libraryType,
           state: v.state,
@@ -8090,11 +8140,11 @@ export const makeLibrary = (
                   AND t.leads_site = e.list_site AND t.leads_id = e.list_id)))
             AND EXISTS (SELECT 1 FROM library_results r
               WHERE r.item_site = e.leads_site AND r.item_id = e.leads_id AND r.part_copy = 0)`;
-        // An item with no picture or sound is taken as served, as a document
-        // or images, whatever media kind the choices ask for.
+        // An item with no picture or sound is taken as served, as a document,
+        // a file or images, whatever media kind the choices ask for.
         const kinds =
           kind === "video" || kind === "audio" || kind === "picture"
-            ? [kind, "documents", "images"]
+            ? [kind, "documents", "files", "images"]
             : [kind];
         const judged = new Map<string, boolean>();
         let had = 0;
@@ -8795,6 +8845,7 @@ const StoredFile = Schema.Struct({
 const Span = Schema.Struct({ start: Num, end: Num, category: Str });
 const StoredRecord = Schema.Struct({
   container: optional(Str),
+  sort: optional(Str),
   embedded: optional(
     Schema.Struct({
       subtitles: Schema.Array(Schema.Struct({ language: Str, automatic: Bool })),

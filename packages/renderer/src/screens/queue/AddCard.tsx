@@ -1,9 +1,8 @@
 // What the look-up of the box's one link found, above the bar's tiles: its
-// picture, title, who made it and how long it runs; a list's kind and
-// size; a video in a list, its own facts and the list it is in. A link you
-// have shows the title and picture of what you have until then, from
-// before any look-up. Its note
-// shares the facts' line, or has its own where the bar is narrow. It keeps
+// picture, title, who made it and how long it runs; a file's name, sort, size
+// and site; a list's kind and size; a video in a list, its own facts and the
+// list it is in. A link you have shows the title and picture of what you have
+// until then, from before any look-up. Its note shares the facts' line, or has its own where the bar is narrow. It keeps
 // its height from the paste on, so nothing under it moves as facts come,
 // and its wait follows DESIGN.md's ladder: nothing under 0.1 s, then the
 // words, then a spinner after 1 s. It also says what the look-up found
@@ -12,6 +11,7 @@
 // its site waits for, and why it failed.
 import { useEffect, useId, useState } from "react";
 import { Info, ListVideo } from "lucide-react";
+import { fileFacts } from "@arroxy/client/file";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { CodedText, OneLine, TaskTitle } from "@/components/coded";
@@ -257,6 +257,8 @@ export function AddCard({
     listFacts
   ) : embedded ? (
     x.t("add.embedFacts", { host: embedded.host, word: embedded.entryWord })
+  ) : t && fileFacts(x, t) ? (
+    x.joined(fileFacts(x, t) ?? [])
   ) : t?.summary?.by || t?.summary?.duration ? (
     x.joined([t.summary.by, t.summary.duration ? x.length(t.summary.duration) : undefined])
   ) : undefined;

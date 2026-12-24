@@ -18,6 +18,7 @@ export const partKindsOf: Readonly<Record<Made, ReadonlyArray<PartKind>>> = {
   picture: ["picture"],
   images: ["image"],
   documents: ["document"],
+  files: ["file"],
   subtitles: ["subtitle"],
 };
 
@@ -28,6 +29,7 @@ export const madeKinds: ReadonlyArray<Made> = [
   "picture",
   "images",
   "documents",
+  "files",
   "subtitles",
 ];
 
@@ -64,6 +66,8 @@ export const kindActs = (
   made: Made,
   takes: ReadonlyArray<PartKind> = partKindsOf[made],
 ): boolean => {
+  // A file is saved as it is, with nothing made beside it.
+  if (made === "files" && (key.startsWith("extras.") || key === "quality.formats")) return false;
   if (pictureKeys.has(key)) return moving(made);
   if (soundKeys.has(key)) return sounding(made);
   // SponsorBlock cuts a picture's timeline, never audio's or a subtitle's.
