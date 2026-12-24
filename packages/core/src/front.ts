@@ -15,7 +15,7 @@ import { deletingParts } from "./deletes.ts";
 import * as path from "node:path";
 import { createHash } from "node:crypto";
 import { viewOf } from "./db.ts";
-import { Effect, Result, Schema, Semaphore, Stream } from "effect";
+import { Deferred, Effect, Exit, Result, Schema, Semaphore, Stream } from "effect";
 import {
   AddReport,
   FindPage,
@@ -612,6 +612,7 @@ export const makeFront = (deps: {
   // Whether the daemon is stopping (`stopping` below), which the queue's
   // record says and which ends every watch.
   let stopping = false;
+  const stopped = Deferred.makeUnsafe<void>();
 
   const absent = (ref: Obj, what: string) => ({
     _tag: "absent",
@@ -3440,6 +3441,19 @@ export const makeFront = (deps: {
       return { report, trash };
     });
 
+  // A write goes on to its end though its client goes, as on Ctrl-C: it
+  // brings one task after another in line with what is wanted, and those it
+  // hadn't reached would never follow.  Only the daemon's stop
+  // ends it, since the next start follows what is stored: a queue's or an
+  // add's want whole, a set's as far as it came.  It runs in a
+  // fiber of its own, so it wraps the locks it takes, which are a fiber's.
+  const whole = <A, E>(self: Effect.Effect<A, E>) =>
+    Effect.uninterruptible(
+      Effect.raceFirst(
+        Effect.interruptible(self),
+        Effect.interruptible(Effect.andThen(Deferred.await(stopped), Effect.interrupt)),
+      ),
+    );
   // A write, then what it left for once `writes` is released: each
   // result's trashing, whose report takes the place of its check's.
   const write = (p: Obj, session: Session, removing: boolean) =>
@@ -4165,7 +4179,7 @@ export const makeFront = (deps: {
       );
       if (recheckAfter) yield* tasks.recheckVersions;
       return done;
-    }).pipe(writes.withPermits(1));
+    }).pipe(p["dryRun"] === true ? (x) => x : whole, writes.withPermits(1));
 
   // ---- Reads.
 
@@ -5276,6 +5290,7 @@ export const makeFront = (deps: {
     // The daemon is stopping (ARCHITECTURE.md, Daemon, "Startup state").
     stopping: Effect.suspend(() => {
       stopping = true;
+      Deferred.doneUnsafe(stopped, Exit.void);
       return hub.publish({ type: "queue", key: "" });
     }),
     methods: Object.keys(methods),

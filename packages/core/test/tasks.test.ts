@@ -498,8 +498,8 @@ const setup = Effect.gen(function* () {
   // Whether a slot and the site's cap have room for one moved into its turn.
   const roomInTurn = { value: false };
   // While set, a stop of a running step ends once it is done, as a tool's
-  // stop waits for its process to end.
-  const stopGate: { value?: Deferred.Deferred<void> } = {};
+  // stop waits for its process to end; `reached` is done once one waits.
+  const stopGate: { value?: Deferred.Deferred<void>; reached?: Deferred.Deferred<void> } = {};
   // Each task whose end the core told Sites of.
   const ended: Array<string> = [];
   // Each item Get it signed in sent to Sites, with the epoch it applies from.
@@ -628,6 +628,7 @@ const setup = Effect.gen(function* () {
         if (running.delete(stepId(step))) stopped.push(stepId(step));
         // As Sites does, a step's try ends with it, held between requests or not.
         agains.delete(stepId(step));
+        if (stopGate.reached !== undefined) yield* Deferred.succeed(stopGate.reached, undefined);
         if (stopGate.value !== undefined) yield* Deferred.await(stopGate.value);
       }),
     progressOf: (step: StepRef) => progress.get(stepId(step)),
@@ -3371,6 +3372,54 @@ it.effect(
       const own = yield* h.add();
       yield* h.until(own.id, (x) => x["state"]["wait"]?.["hold"]?.["code"] === "page_unread");
       expect(codesOf((yield* h.record(own.id))["state"]["wait"]["hold"])).toEqual(["reset_tool"]);
+    }),
+);
+
+// Bug: Ctrl-C right after Pause downloads left the tasks after the first
+// downloading under a queue that said paused.
+it.effect(
+  "Pause downloads stops every download, though its client goes while the first one stops",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      for (const n of [1, 2]) {
+        yield* h.add({ inputs: [{ _tag: "link", url: `https://fake.test/${n}` }] });
+        yield* h.probe(combined("18", 360), "fake", `${n}`);
+        yield* Queue.take(h.fetches);
+      }
+      const gate = yield* Deferred.make<void>();
+      const reached = yield* Deferred.make<void>();
+      Object.assign(h.stopGate, { value: gate, reached });
+      const edit = yield* Effect.forkChild(
+        h.call("edit", { batch: [{ ref: { _tag: "queue" }, patch: { want: "paused" } }] }),
+      );
+      yield* Deferred.await(reached);
+      const gone = yield* Effect.forkChild(Fiber.interrupt(edit), { startImmediately: true });
+      yield* Deferred.succeed(gate, undefined);
+      yield* Fiber.join(gone);
+      expect(h.stopped).toHaveLength(2);
+    }),
+);
+
+// The daemon ends each session before it stops every download at once.
+it.effect(
+  "a Quit doesn't wait for a Pause downloads that still stops one download after another",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.add();
+      yield* h.probe(separate);
+      yield* Queue.take(h.fetches);
+      const reached = yield* Deferred.make<void>();
+      const stop = yield* Deferred.make<void>();
+      Object.assign(h.stopGate, { value: stop, reached });
+      const edit = yield* Effect.forkChild(
+        h.call("edit", { batch: [{ ref: { _tag: "queue" }, patch: { want: "paused" } }] }),
+      );
+      yield* Deferred.await(reached);
+      yield* h.front.stopping;
+      expect(yield* Deferred.isDone(stop)).toBe(false);
+      yield* Fiber.interrupt(edit);
     }),
 );
 
