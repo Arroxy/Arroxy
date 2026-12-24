@@ -3826,8 +3826,8 @@ class CoreFault {
 }
 
 // A step's own retries since it last got an answer: its backoffs in a row,
-// which pick its next wait from `BACKOFFS`, its reprobes, of which only the
-// first asks for a fresh probe, and the backoff it last met, which holds it
+// which pick its next wait from `BACKOFFS`, the fresh probes it asked for,
+// never more than one past its backoffs, and the backoff it last met, which holds it
 // until `until` on `route` alone (its key): on another route the step
 // goes, its ladder starting over there.
 interface Retries {
@@ -5439,7 +5439,7 @@ export const makeSites = Effect.fn(function* (deps: {
     });
 
   // `answered`: progress past the most any of the step's attempts got,
-  // which means the site answers: the step's backoffs and its one reprobe
+  // which means the site answers: the step's backoffs and its reprobes
   // start over (`Retries`).  An attempt that gets no further than an
   // earlier one, as one that fetches the same files again and meets the
   // same error, is no answer, so its ladder climbs.  The most is kept
@@ -5492,10 +5492,11 @@ export const makeSites = Effect.fn(function* (deps: {
   // downloader has its turn, and with none left, or after a wall, the
   // ladder ends as `endOf` says.  Elsewhere a downloader's own allowance
   // holds the site's steps as the site's cooldown does, and a probe stopped
-  // at a ceiling backs off.  A second reprobe in one step before it succeeds
-  // is a backoff, so a site that keeps refusing fresh data isn't asked
-  // again at once.  `retries`: the step's, which a backoff or a reprobe
-  // adds to.
+  // at a ceiling backs off.  A fetch whose fresh data the site refuses too
+  // backs off before it is probed again, so it is never asked again at once,
+  // nor for long with links the site refused; a step beside the download, as
+  // an extra's, asks for it once, since that takes the download's offer.  `retries`: the
+  // step's, which a backoff or a reprobe adds to.
   const outcomeOf = (
     step: StepRef,
     a: Attempt,
@@ -5549,13 +5550,21 @@ export const makeSites = Effect.fn(function* (deps: {
     const id = stepId(step);
     const site = a.site;
     const ended = (x: SiteEnded<never>) => Effect.succeed(x);
+    // Whether the step's item may be probed again now for fresh data (the
+    // header above), and that ask.
+    const mayReprobe =
+      a.request !== "probe" && retries.reprobes <= (signed.beside === true ? 0 : retries.backoffs);
+    const reprobe = (kept: Retries, reprobes: number) =>
+      Effect.as(keepRetries(step, { ...kept, reprobes }, at), {
+        _tag: "reprobe",
+      } satisfies SiteEnded<never>);
     // What Arroxy expects to lift is a hold, never a failure: past the
     // last step of the ladder it keeps trying at the longest wait.  From
     // its second request in a row that got no answer, the step holds
     // `no_answer`, which says a VPN or proxy may be needed.
     // `fromSite`: the site's own error or silence brought it, which a trial's turn names.
     const backoff = (after?: number, noAnswer?: true, fromSite?: true) =>
-      Effect.gen(function* () {
+      Effect.gen(function* (): Effect.fn.Return<SiteEnded<never>> {
         const n = retries.backoffs;
         const wait =
           after === undefined ? BACKOFFS[Math.min(n, BACKOFFS.length - 1)]! : after * 1000;
@@ -5598,6 +5607,11 @@ export const makeSites = Effect.fn(function* (deps: {
         // on where it was once the host answers.
         if (onHost !== undefined) {
           const { backoff: _, ...rest } = retries;
+          // The site answered a check just before, so what is silent may be
+          // the server its links name, as one of YouTube's media servers:
+          // new links may name another.
+          if (onHost.answered === true && mayReprobe && signed.beside !== true)
+            return yield* reprobe(rest, rest.reprobes + 1);
           yield* keepRetries(step, rest, at);
           return {
             _tag: "hold",
@@ -6149,10 +6163,8 @@ export const makeSites = Effect.fn(function* (deps: {
       }
       case "reprobe": {
         // A probe can't be answered by probing again: it backs off.
-        if (a.request === "probe" || retries.reprobes > 0) return backoff();
-        return Effect.as(keepRetries(step, { ...retries, reprobes: 1 }, at), {
-          _tag: "reprobe",
-        } satisfies SiteEnded<never>);
+        // Past every backoff it had, for other errors too, so the next waits.
+        return mayReprobe ? reprobe(retries, retries.backoffs + 1) : backoff();
       }
       case "wall":
         return signInMayHelp();
@@ -6361,8 +6373,8 @@ export const makeSites = Effect.fn(function* (deps: {
         // alone changes them.
         let retries = yield* retriesOf(step, at);
         if (retries.backoff !== undefined && retries.backoff.route !== a.route) {
-          const { backoff: _, ...rest } = retries;
-          retries = { ...rest, backoffs: 0 };
+          // Its own object: the row stays until bytes come, which drop it.
+          retries = { ...noRetries };
           silent.delete(stepId(step));
           failedTries.delete(stepId(step));
         }

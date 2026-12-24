@@ -799,6 +799,36 @@ it.effect(
     }),
 );
 
+// Bug: a download whose links named a media server that had stopped
+// answering went back to it until the links expired.
+it.effect(
+  "a fetch that gets no answer though its site answers a check is probed again for new links, twice at most until bytes come, and never while the site gives no answer either",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const link = "https://example.org/a";
+      const silent = { error: failing({ _tag: "backoff", noAnswer: true }) } as const;
+      const quiet = { _tag: "hold", hold: { code: "no_answer" } };
+      yield* h.probe("a", link);
+      const ok = yield* h.finish(yield* h.call, { ok: probed(link) });
+      const data = (ok.e as { value: Probed }).value.fetchData;
+      const next = Effect.gen(function* () {
+        yield* TestClock.adjust("1 minute");
+        expect(yield* h.fetch("a", "example.org", data)).toEqual({ _tag: "started" });
+        return (yield* h.finish(yield* h.call, silent)).e;
+      });
+      expect(yield* next).toMatchObject({ _tag: "hold", hold: { code: "backoff" } });
+      expect(yield* next).toMatchObject(quiet);
+      h.set.hostAnswers = false;
+      yield* TestClock.adjust("1 minute");
+      expect(yield* h.fetch("a", "example.org", data)).toMatchObject(quiet);
+      h.set.hostAnswers = true;
+      const ends: Array<string> = [];
+      for (let i = 0; i < 6; i++) ends.push((yield* next)._tag);
+      expect(ends).toEqual(["reprobe", "reprobe", "hold", "hold", "hold", "hold"]);
+    }),
+);
+
 // A link added while the network was down: its host goes quiet, and once
 // the network is back the check of that host still fails on its name, so
 // the step must still reach its tool to be told the host doesn't exist.
@@ -1193,9 +1223,10 @@ it.effect(
 );
 
 // A fetch whose data the site calls stale asks for one fresh probe; a
-// second before the site answers would only ask again, so it backs off.
+// second at once would only ask again, so it backs off first.
+// Bug: it then went on with the refused links until they expired.
 it.effect(
-  "a fetch reprobes once, across a restart too, until bytes come, which start its retries over",
+  "a fetch whose links the site refuses is probed again once, then once after each wait, across a restart too, until bytes come, which start its retries over",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -1205,6 +1236,20 @@ it.effect(
       const ok = yield* h.finish(yield* h.call, { ok: probed(link) });
       const data = (ok.e as { value: Probed }).value.fetchData;
       const stale = failing({ _tag: "reprobe" });
+      // Backoffs for other errors don't pay for one look-up after another.
+      for (const wait of ["5 seconds", "30 seconds", "2 minutes"] as const) {
+        yield* h.fetch("g", "fixture", data);
+        yield* h.finish(yield* h.call, { error: failing({ _tag: "backoff" }) });
+        yield* TestClock.adjust(wait);
+      }
+      const ends: Array<string> = [];
+      for (let i = 0; i < 2; i++) {
+        yield* h.fetch("g", "fixture", data);
+        ends.push((yield* h.finish(yield* h.call, { error: stale })).e._tag);
+      }
+      expect(ends).toEqual(["reprobe", "hold"]);
+      yield* h.sites.taskEnded("g");
+      const from = 155 * S;
       yield* h.fetch("f", "fixture", data);
       expect(yield* h.finish(yield* h.call, { error: stale })).toMatchObject({
         e: { _tag: "reprobe" },
@@ -1212,9 +1257,18 @@ it.effect(
       yield* h.restart;
       yield* h.fetch("f", "fixture", data);
       expect(yield* h.finish(yield* h.call, { error: stale })).toMatchObject({
-        e: { _tag: "hold", hold: { code: "backoff", until: 5 * S } },
+        e: { _tag: "hold", hold: { code: "backoff", until: from + 5 * S } },
       });
       yield* TestClock.adjust("5 seconds");
+      yield* h.fetch("f", "fixture", data);
+      expect(yield* h.finish(yield* h.call, { error: stale })).toMatchObject({
+        e: { _tag: "reprobe" },
+      });
+      yield* h.fetch("f", "fixture", data);
+      expect(yield* h.finish(yield* h.call, { error: stale })).toMatchObject({
+        e: { _tag: "hold", hold: { code: "backoff", until: from + 35 * S } },
+      });
+      yield* TestClock.adjust("30 seconds");
       yield* h.fetch("f", "fixture", data);
       const second = (yield* h.finish(yield* h.call, { error: failing({ _tag: "backoff" }) }))
         .e as { readonly hold: Hold };
@@ -1222,7 +1276,7 @@ it.effect(
       // Bytes come: the site answers, and though the step is paused before
       // it meets another error, its next backoff and next reprobe are its
       // first again.
-      yield* TestClock.adjust("30 seconds");
+      yield* TestClock.adjust("2 minutes");
       yield* h.fetch("f", "fixture", data);
       const c = yield* h.call;
       yield* c.report.progress({ done: 10, total: 100, unit: "bytes" });

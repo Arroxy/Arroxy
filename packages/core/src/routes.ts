@@ -149,9 +149,12 @@ const QUIET_WAITS = [10, 30, 60].map((s) => s * 1_000_000);
 
 // What a step waiting on a quiet host is told: since when it is quiet,
 // when it is checked next, absent while a trial is out, which wakes it by
-// its key, and the keys that wake it.
+// its key, and the keys that wake it.  `answered`: the step was the host's
+// trial, so the host answered a check (or its name is unknown) just before
+// the step's request got no answer.
 export interface QuietHold {
   readonly since: Micros;
+  readonly answered?: true;
   readonly until?: Micros;
   readonly keys: ReadonlyArray<string>;
 }
@@ -357,8 +360,9 @@ export const makeRoutes = (
                 }
               : was;
         quiet.set(key, q);
-        if (was?.trial === step) yield* onKey(trialKey(key));
-        return quietHold(key, q);
+        if (was?.trial !== step) return quietHold(key, q);
+        yield* onKey(trialKey(key));
+        return { ...quietHold(key, q), answered: true };
       }),
   };
 };

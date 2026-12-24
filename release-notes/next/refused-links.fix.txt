@@ -1,0 +1,1 @@
+A download whose links the site refuses gets new ones instead of trying the old ones for hours, and so does one whose media server stops answering.
