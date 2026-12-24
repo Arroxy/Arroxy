@@ -39,6 +39,7 @@ import {
   stderr,
   stdinText,
   stdout,
+  textOf,
 } from "./out.ts";
 import { type FieldFlags, fieldFlags, overFlags } from "./flags.ts";
 import { actionText, noticesText, reportWrite, sizeSkip, sizeText, skipLines } from "./report.ts";
@@ -1442,7 +1443,7 @@ const linksFrom = (from: string, all: boolean) =>
   Effect.gen(function* () {
     if (from === "-" && process.stdin.isTTY === true) return yield* usageSay("follow.pipeLinks");
     const text = yield* Effect.tryPromise(async () =>
-      from === "-" ? stdinText() : fs.readFileSync(from, "utf8"),
+      from === "-" ? stdinText() : textOf(fs.readFileSync(from)),
     ).pipe(Effect.catch(() => usageSay("follow.cantReadFile", { from })));
     // A plain list, one word to a line, means each line as a link, those
     // that hold none too, which the core says why it leaves out, as it does

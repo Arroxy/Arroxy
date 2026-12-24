@@ -3713,6 +3713,12 @@ describe("add --from a file of links", () => {
       "see it with arroxy task show t_named, or add it again with --again",
     );
     expect(r.printed).toContain("Skipped 1 link Arroxy can't download");
+    // The same list as Windows PowerShell's `>` saves it, in UTF-16.
+    const utf16 = path.join(dir, "utf16.txt");
+    fs.writeFileSync(utf16, `\uFEFF${fs.readFileSync(file, "utf8")}`, "utf16le");
+    expect(
+      sent(await run(["add", "https://x.test/named", "--from", utf16, "--no-wait"], handler)),
+    ).toEqual(sent(r));
     // Notes, with words on their own lines, send their links alone.
     const notes = path.join(dir, "notes.md");
     fs.writeFileSync(
