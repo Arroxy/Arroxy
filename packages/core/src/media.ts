@@ -40,7 +40,7 @@ import type {
   SongTags,
   Tags,
 } from "@arroxy/engine/processor";
-import { artistLine, dayIn, yearIn } from "./media-text.ts";
+import { artistLine, dayIn, songDate, yearIn } from "./media-text.ts";
 import type {
   AudioCodec,
   Catalog,
@@ -516,15 +516,13 @@ const ownTitle = (c: Catalog): string | undefined => {
 };
 
 // The tags a catalog gives, in the processor's terms: the uploader stands
-// in for an artist, the year for a date.  A song is dated by its release,
-// anything else by the day its site got it, though a premiere has a release
-// day too.
+// in for an artist, the year for a date.  A song is dated by its release
+// (`songDate`), anything else by the day its site got it.
 // `own`: the file's own tags, where it came as a song (`ownSong`).
 export const tagsOf = (t: TagSource, own: SongTags = {}): Tags => {
   const c = named(t.catalog);
   const artist = own.artist || c.artist || c.uploader || own.artist;
   const album = own.album ?? c.album;
-  const song = [c.artist, c.album, c.track, c.songTitle].some((x) => x !== undefined);
   const year = c.year === undefined ? undefined : String(c.year);
   return Object.fromEntries(
     Object.entries({
@@ -539,7 +537,7 @@ export const tagsOf = (t: TagSource, own: SongTags = {}): Tags => {
       show: c.show,
       season: c.season,
       episode: c.episode,
-      date: own.date ?? (song ? (c.releaseDate ?? year) : undefined) ?? c.date ?? year,
+      date: own.date ?? songDate(t.catalog) ?? c.date ?? year,
       genre: c.genre ?? c.category,
       description: t.description?.trim(),
       link: t.link,

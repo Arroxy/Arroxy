@@ -1,0 +1,1 @@
+A song's info file has the day the song came out, as its tags do, not the day it was uploaded.

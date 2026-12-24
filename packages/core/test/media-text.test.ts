@@ -59,6 +59,27 @@ describe("the NFO", () => {
     expect(out).not.toContain("2024");
   });
 
+  it("dates a song by the day it came out, as its file's tags do", () => {
+    const out = nfo({
+      libraryType: "music",
+      catalog: { title: "Safehouse", artist: "Ana", date: "2018-04-02", releaseDate: "2002-05-13" },
+      site: "youtube",
+      id: "1",
+    });
+    expect(out).toContain("<year>2002</year>");
+    expect(out).toContain("<premiered>2002-05-13</premiered>");
+  });
+
+  it("keeps the day an episode with an artist aired", () => {
+    const out = nfo({
+      libraryType: "podcasts",
+      catalog: { title: "Pilot", artist: "Ana", date: "2024-05-01", year: 2020 },
+      site: "example",
+      id: "1",
+    });
+    expect(out).toContain("<aired>2024-05-01</aired>");
+  });
+
   it("keeps an episode's day beside its file's year", () => {
     const out = nfo({
       libraryType: "podcasts",

@@ -50,6 +50,14 @@ export const yearIn = (date: string): string | undefined =>
 export const dayIn = (date: string): string | undefined =>
   /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])/.exec(date)?.[0];
 
+// When the page says a song came out: its release day, else its year.  None
+// for what is no song, whose date is the day its site got it, though a
+// premiere has a release day too.
+export const songDate = (c: Catalog): string | undefined =>
+  [artistLine(c.artist), c.album, c.track, c.songTitle].some((x) => x !== undefined && x !== "")
+    ? (c.releaseDate ?? (c.year === undefined ? undefined : String(c.year)))
+    : undefined;
+
 // What an NFO says about one item.
 export interface NfoInput {
   readonly libraryType: string; // the contract's library type
@@ -94,19 +102,22 @@ const xml = (s: string): string =>
 export const nfo = (n: NfoInput): string => {
   const root = nfoRoot(n.libraryType);
   const c = { ...n.catalog, ...n.own };
-  // A date of the file's own may be a year alone: the page's day then stands
-  // beside it only where it is in that year.
-  const own = n.own?.date;
+  const episodic = root === "episodedetails";
+  // The date the file's tags have (`tagsOf`), which may be a year alone: the
+  // day the site got it then stands beside it only where it is in that year.
+  // An episode aired when its site got it, whoever its artist is.
+  const dated = n.own?.date ?? (episodic ? undefined : songDate(n.catalog));
   const year =
-    own !== undefined
-      ? yearIn(own)
+    dated !== undefined
+      ? yearIn(dated)
       : (c.year ?? (c.date === undefined ? undefined : Number(c.date.slice(0, 4))));
   const page = n.catalog.date;
   const day =
-    own === undefined ? page : (dayIn(own) ?? (page?.startsWith(own) === true ? page : undefined));
+    dated === undefined
+      ? page
+      : (dayIn(dated) ?? (page?.startsWith(dated) === true ? page : undefined));
   const el = (name: string, v: string | number | undefined): ReadonlyArray<string> =>
     v === undefined || v === "" ? [] : [`  <${name}>${xml(String(v))}</${name}>`];
-  const episodic = root === "episodedetails";
   return [
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
     `<${root}>`,
