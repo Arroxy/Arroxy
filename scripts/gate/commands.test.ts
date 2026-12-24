@@ -894,7 +894,7 @@ describe("a release's candidate, built on GitHub", () => {
     ]);
   });
 
-  it("build --mac macos-26 starts a build that has no run yet there, never a second one beside it, and one GitHub then gave no Mac goes back to macos-15 when build alone asks", async () => {
+  it("build --mac macos-26 starts a build that has no run yet there, never a second one beside it, and one GitHub then gave no Mac goes back to macos-15 when build alone asks, or to the Intel Mac when that is named", async () => {
     create(c, RELEASE);
     const fake = fakeForgejo();
     const gh = fakeGitHub();
@@ -911,6 +911,19 @@ describe("a release's candidate, built on GitHub", () => {
     gh.end(gh.runs()[1]?.run.id ?? 0, "failure", 1, ["build (macos-26)"]);
     await gate("build", fake, { github: gh });
     expect(macs().slice(2)).toEqual([["0.8.0", undefined]]);
+    gh.draft("v0.8.0", buildFiles());
+    gh.end(gh.runs()[2]?.run.id ?? 0, "failure", 1, ["build (macos-15)"]);
+    const asked: Array<string> = [];
+    await gate("build", fake, {
+      github: gh,
+      args: ["--mac", "macos-15-intel"],
+      takesMac: (mac) => asked.push(mac) > 0,
+    });
+    expect(asked).toEqual(["macos-15-intel"]);
+    expect(macs().slice(3)).toEqual([["0.8.0", "macos-15-intel"]]);
+    await expect(gate("build", fake, { github: gh, args: ["--mac", "macos-13"] })).rejects.toThrow(
+      /build --mac macos-26\|macos-15-intel/,
+    );
   });
 
   it("build --mac macos-26 starts again only the build GitHub gave no Mac, only when asked, and the build's row names that Mac", async () => {
@@ -924,7 +937,7 @@ describe("a release's candidate, built on GitHub", () => {
     gh.draft("v0.8.0", buildFiles());
     gh.end(second?.run.id ?? 0, "failure", 1, ["build (macos-15)"]);
     await expect(gate("build", fake, { ...other, takesMac: () => false })).rejects.toThrow(
-      /main has no "mac" input/,
+      /main offers no "mac" input with macos-26/,
     );
     expect(gh.runs()).toHaveLength(3);
     expect(gh.releases().map((r) => r.tag)).toContain("v0.8.0");

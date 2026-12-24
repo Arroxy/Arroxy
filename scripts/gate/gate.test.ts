@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isReleaseVersion } from "../release-build.ts";
 import type { ForgejoCall } from "../ci-wait.ts";
 import { gateForgejo } from "./forgejo.ts";
-import { parentVersion } from "./gate.ts";
+import { offersMac, parentVersion } from "./gate.ts";
 
 describe("the gate runner", () => {
   it.each(["0.8.0", "0.8.3", "1.0.0", "2.10.0"])(
@@ -31,5 +31,29 @@ describe("the gate runner", () => {
     const forgejo = gateForgejo(".", call);
     expect((await forgejo.statuses("abc")).at(-1)).toMatchObject({ context: "job 50" });
     expect((await forgejo.runs("abc")).at(-1)).toMatchObject({ id: 50 });
+  });
+});
+
+describe("offersMac", () => {
+  // The shape of release.yml's inputs, hand-written after the file of 2026-12-24.
+  const workflow = (options: string) =>
+    [
+      "on:",
+      "  workflow_dispatch:",
+      "    inputs:",
+      "      mac:",
+      '        description: "The Mac"',
+      "        type: choice",
+      `        options: [${options}]`,
+      "        default: macos-15",
+      "permissions: {}",
+      "",
+    ].join("\n");
+  it("is whether the workflow's mac input lists that very Mac, not one whose name begins the same", () => {
+    expect(offersMac(workflow("macos-15, macos-26, macos-15-intel"), "macos-15-intel")).toBe(true);
+    expect(offersMac(workflow("macos-15, macos-26"), "macos-26")).toBe(true);
+    expect(offersMac(workflow("macos-15, macos-26"), "macos-15-intel")).toBe(false);
+    expect(offersMac(workflow("macos-15-intel"), "macos-15")).toBe(false);
+    expect(offersMac("on:\n  push:\n", "macos-26")).toBe(false);
   });
 });
