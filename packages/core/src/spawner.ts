@@ -64,8 +64,8 @@ import { dataFolderFiles as files } from "./files.ts";
 // as `sites:t_1.1.fetch` or `media:t_1.1.pass`, and for a Media file of its
 // own `:<output>` more (`media:t_1.1.files:thumbnail`).  Whoever runs the
 // step provides it; a process Sites holds for no step, a site proof's
-// minter, is `sites:minter:<site>:<route key>`, and Host's run of a user's
-// tool for its version `host:version`.
+// minter, is `sites:minter:<site>`, and Host's run of a user's tool for its
+// version `host:version`.
 export const SpawnScope = Context.Reference<string>("arroxy/core/SpawnScope", {
   defaultValue: () => "unknown",
 });

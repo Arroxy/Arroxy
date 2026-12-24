@@ -45,6 +45,7 @@ export interface MinterTools {
 
 interface Warm {
   readonly id: number;
+  readonly site: string;
   readonly version: string; // its `bgutils`
   readonly scope: Scope.Closeable;
   // When its integrity token runs out, or undefined: it failed or stopped.
@@ -92,14 +93,14 @@ export const makeMinters = Effect.fn(function* (deps: {
       if (warm.get(key) === w) warm.delete(key);
       return Effect.asVoid(Effect.forkIn(Scope.close(w.scope, Exit.void), parent));
     });
+  // Names the site, never `key`: that holds the route, a proxy's address with
+  // its password, which no log may carry.
   const failedNow = (key: string, w: Warm, why: string, stderr: ReadonlyArray<string>) =>
     Effect.gen(function* () {
       failed.set(key, { until: (yield* now) + FAILED_FOR, version: w.version });
-      // The key's route is a proxy's address, which may hold a password.
-      const site = key.slice(0, key.indexOf(":"));
-      const by = key === `${site}:direct` ? "directly" : "through a proxy";
+      const by = key === `${w.site}:direct` ? "directly" : "through a proxy";
       yield* Effect.logWarning(
-        `site proof minter of ${site}, ${by}, failed: ${why}`,
+        `site proof minter of ${w.site}, ${by}, failed: ${why}`,
         stderr.join("\n"),
       );
       yield* stop(key, w);
@@ -126,6 +127,7 @@ export const makeMinters = Effect.fn(function* (deps: {
 
   const start = (
     key: string,
+    site: string,
     home: string,
     client: HttpClient.HttpClient,
     tools: MinterTools,
@@ -150,6 +152,7 @@ export const makeMinters = Effect.fn(function* (deps: {
         });
       const w: Warm = {
         id: ++lastMinter,
+        site,
         version: tools.bgutils.version,
         scope,
         ready,
@@ -210,7 +213,7 @@ export const makeMinters = Effect.fn(function* (deps: {
       }).pipe(
         Effect.scoped,
         Effect.provide(deps.spawner),
-        Effect.provideService(SpawnScope, `sites:minter:${key}`),
+        Effect.provideService(SpawnScope, `sites:minter:${site}`),
         Effect.catch((e) => Effect.succeed(e.reason)),
         // However it ended, what waits gets none; one that ended by itself
         // before it was ready failed.
@@ -250,6 +253,7 @@ export const makeMinters = Effect.fn(function* (deps: {
   // while a failed one of the same `bgutils` holds the site off.
   const minterFor = (
     key: string,
+    site: string,
     home: string,
     client: HttpClient.HttpClient,
     tools: MinterTools,
@@ -267,7 +271,7 @@ export const makeMinters = Effect.fn(function* (deps: {
             (w.expires !== undefined && at >= w.expires - MARGIN));
         if (w !== undefined && !stale) return w;
         if (w !== undefined) yield* stop(key, w);
-        return yield* start(key, home, client, tools, at);
+        return yield* start(key, site, home, client, tools, at);
       }),
     );
 
@@ -275,7 +279,7 @@ export const makeMinters = Effect.fn(function* (deps: {
     proof: ({ site, route, home, client, tools, binding }) =>
       Effect.gen(function* () {
         const at = yield* now;
-        const w = yield* minterFor(`${site}:${route}`, home, client, tools, at);
+        const w = yield* minterFor(`${site}:${route}`, site, home, client, tools, at);
         if (w === undefined) return { proof: Option.none() };
         w.used = at;
         const proof = yield* Effect.map(

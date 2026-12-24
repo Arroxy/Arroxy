@@ -6219,7 +6219,7 @@ it.effect(
       expect(yield* a.run.siteProof!("visitor-1")).toEqual(Option.some("proof-1:visitor-1"));
       // One BotGuard run, on the app's JS runtime, from YouTube's home page.
       expect(m.spawned.map((p) => [p.scope, p.command.tool, p.command.args])).toEqual([
-        [`sites:minter:youtube:${api.route.url}`, jsRuntimeRef, [bgutilsRef.files["minter"]]],
+        ["sites:minter:youtube", jsRuntimeRef, [bgutilsRef.files["minter"]]],
       ]);
       const start = m.spawned[0]?.said[0]?.["start"];
       expect(start?.home).toBe("https://www.youtube.com/");
