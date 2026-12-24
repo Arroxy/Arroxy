@@ -1,0 +1,1 @@
+When your computer sends some sites around its proxy, a share link or a preview picture that leads from such a site to another now goes through the proxy there, instead of straight to it.

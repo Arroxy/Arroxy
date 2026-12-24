@@ -4945,6 +4945,67 @@ it.effect(
     }),
 );
 
+// Bug: with one host sent around the computer's proxy, what its share led to
+// was asked for around it too, on a host the proxy is for.  Hand-written answers.
+it.effect(
+  "a share link's redirects, and the post they lead to, each go out on their own host's route, where a refusal holds only what goes that way",
+  () =>
+    Effect.gen(function* () {
+      const gdl = yield* Queue.unbounded<Call>();
+      const { set, probe, end } = yield* setupWith(undefined, [{ ...fake(gdl), id: "gallery-dl" }]);
+      const [around, proxy] = [yield* proxiedSite, yield* proxiedSite];
+      set.route = proxy.route;
+      set.routeOf = (link) => (new URL(link).host === "reddit.com" ? around.route : undefined);
+      const post = "https://www.reddit.com/r/pics/comments/abc123/a_title/";
+      const share = "www.reddit.com/r/pics/s/abc456GHIJ";
+      around.answers.push({ status: 301, headers: { location: `http://${share}` } });
+      yield* probe("a", "http://reddit.com/r/pics/s/abc456GHIJ");
+      expect(yield* end).toMatchObject({ e: { _tag: "hold", hold: { code: "pacing" } } });
+      expect([around.asked, proxy.asked]).toEqual([["reddit.com/r/pics/s/abc456GHIJ"], []]);
+      yield* TestClock.adjust("1 minute"); // past the site's spacing
+      proxy.answers.push({ status: 429 });
+      yield* probe("a", "http://reddit.com/r/pics/s/abc456GHIJ");
+      expect(yield* end).toMatchObject({ e: { _tag: "hold", hold: { code: "cooldown" } } });
+      expect(proxy.asked).toEqual([share]);
+      // One that leads to another site's share is asked no further.
+      around.answers.push({ status: 301, headers: { location: "http://vt.tiktok.com/ZSabc/" } });
+      yield* TestClock.adjust("1 minute");
+      yield* probe("b", "http://reddit.com/r/pics/s/zzz456GHIJ");
+      expect(yield* end).toMatchObject({ task: "b" });
+      yield* TestClock.adjust("15 minutes");
+      proxy.answers.push({ status: 301, headers: { location: post } });
+      yield* probe("a", "http://reddit.com/r/pics/s/abc456GHIJ");
+      expect(yield* end).toMatchObject({ e: { _tag: "hold", hold: { code: "pacing" } } });
+      expect(around.asked.slice(1)).toEqual(["reddit.com/r/pics/s/zzz456GHIJ"]);
+      expect(proxy.asked).toEqual([share, share]);
+      yield* TestClock.adjust("1 minute");
+      yield* probe("a", "http://reddit.com/r/pics/s/abc456GHIJ");
+      expect(yield* Queue.take(gdl)).toMatchObject({ link: post, route: proxy.route });
+    }),
+);
+
+// Bug: with one host sent around the computer's proxy, a signed-in request
+// it turned down had the account asked about around the proxy too, on the
+// site's own host.  Hand-written answers.
+it.effect("whether a sign-in still stands is asked on the route of the page asked", () =>
+  Effect.gen(function* () {
+    const { set, probe, end, push, signInSettings } = yield* setup;
+    const [around, proxy] = [yield* proxiedSite, yield* proxiedSite];
+    set.route = proxy.route;
+    set.routeOf = (link) =>
+      new URL(link).host === "slowskyfilms.video" ? around.route : undefined;
+    signInSettings.use = "always";
+    yield* push("fixture", [
+      { name: "fixture_session", value: "s3cret", domain: "fixture.test", path: "/" },
+    ]);
+    around.answers.push({ status: 200 });
+    yield* probe("a", "http://slowskyfilms.video/share/abc");
+    yield* end;
+    expect(around.asked).toEqual(["slowskyfilms.video/share/abc"]);
+    expect(proxy.asked).toEqual(["fixture.test/account"]);
+  }),
+);
+
 // A share only the sign-in can follow, as a site may show a share only to
 // its members: the post it leads to is probed signed in, as the
 // same item, never anonymous first.  Hand-written answers.
@@ -6517,6 +6578,43 @@ it.effect(
       expect(yield* get(0)).toEqual(served(pictures[0]!));
       expect(yield* get(1)).toEqual(served(pictures[1]!));
       expect(ids.map((id) => shown(site, id, id))).toEqual([1, 2, 1]);
+    }),
+);
+
+// Bug: as a share's redirect, a picture's stayed on the first host's route.
+it.effect(
+  "a thumbnail's redirect goes out on its own host's route, waits while that is down, and one that gave no picture is asked again once that changes",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const [around, proxy, other] = [yield* proxiedSite, yield* proxiedSite, yield* proxiedSite];
+      const first = "http://fixture.test/t.jpg";
+      const elsewhere = "http://slowskyfilms.video/t.jpg";
+      h.set.route = proxy.route;
+      h.set.routeOf = (link) => (new URL(link).host === "fixture.test" ? around.route : undefined);
+      yield* probedWithPictures(h, "a", fixtureSite.link("one"), [
+        { id: "t", width: 480, url: first },
+      ]);
+      const get = Effect.suspend(() => h.sites.thumbnail({ site: "fixture", id: "one" }));
+      const moved = { status: 302, headers: { location: elsewhere } };
+      around.answers.push(moved, moved, moved);
+      h.set.route = { _tag: "proxy", url: "", computer: true };
+      expect(yield* get).toMatchObject({ _tag: "hold", hold: { code: "system_proxy_down" } });
+      h.set.route = proxy.route;
+      proxy.answers.push({ status: 404 });
+      expect(yield* get).toMatchObject({ _tag: "failed" });
+      expect(proxy.asked).toEqual(["slowskyfilms.video/t.jpg"]);
+      expect(yield* get).toMatchObject({ _tag: "failed" });
+      expect(proxy.asked).toHaveLength(1);
+      h.set.route = other.route;
+      const p = picture("t", 480);
+      other.answers.push({
+        status: 200,
+        raw: Buffer.from(p.bytes),
+        headers: { "content-type": p.type },
+      });
+      expect(yield* get).toEqual(served(p));
+      expect(around.asked).toHaveLength(3);
     }),
 );
 

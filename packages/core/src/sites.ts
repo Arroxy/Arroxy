@@ -3603,10 +3603,16 @@ const noKey = (code: "no_item_id" | "no_list_id", link: string): DownloaderError
   class: { _tag: "final" },
   raw: link,
 });
+// How far a share link was followed: the link it led to and its redirects.
+interface Followed {
+  readonly link: string;
+  readonly hops: number;
+}
 // A share link as what it shares: its redirects followed as Firefox
 // follows a link opened from its address bar, by `browser`, which goes on
-// its probe's route and as its identity, until a link that isn't one,
-// which it gives without trackers.  A site that refuses the request may
+// `share`'s route and as its probe's identity, until a link that isn't one,
+// which it gives without trackers, or a share of the same site that `leaves`
+// that route, for an attempt on its own.  A site that refuses the request may
 // take another identity, one that answers it gone has removed
 // what was shared, and one that answers with no redirect, as an expired
 // sign-in may be answered too, takes the identity ladder and fails
@@ -3622,29 +3628,31 @@ const noKey = (code: "no_item_id" | "no_list_id", link: string): DownloaderError
 // apart.
 const followShare = (
   readLink: ReturnType<typeof readerOf>["readLink"],
-  link: string,
+  share: Followed,
   browser: Browser,
+  leaves: (link: string) => Effect.Effect<boolean>,
   refuses: (link: string) => boolean,
-) =>
+): Effect.Effect<Followed, DownloaderError> =>
   Effect.gen(function* () {
-    const first = readLink(link);
-    if ("_tag" in first || first.named.share === undefined) return link;
+    const first = readLink(share.link);
+    if ("_tag" in first || first.named.share === undefined) return share;
     const shares = first.named.share;
-    let at = link;
-    for (let hops = 0; hops <= MAX_REDIRECTS; hops++) {
+    let at = share.link;
+    for (let hops = share.hops; hops <= MAX_REDIRECTS; hops++) {
       if (refuses(at)) return yield* Effect.fail(refusal(at));
       const read = readLink(at);
-      if ("_tag" in read) break;
+      if ("_tag" in read || read.site !== first.site) break;
       if (read.named.share === undefined) {
         const list = read.named.list;
         const named =
           shares.list === undefined
             ? read.named.item !== undefined
             : list?.kind === shares.list && list.byPath !== true && list.mine !== true;
-        if (read.site !== first.site || !named) break;
-        return read.u.href;
+        if (!named) break;
+        return { link: read.u.href, hops };
       }
       if (hops === MAX_REDIRECTS) break;
+      if (hops > share.hops && (yield* leaves(at))) return { link: at, hops };
       const res = yield* browser
         .get(at, { _tag: "navigation" })
         .pipe(
@@ -5279,13 +5287,15 @@ export const makeSites = Effect.fn(function* (deps: {
   // (`signInAccount`), only another account.
   //
   // The request is the site's page opened as the credential's browser opens
-  // it, on the attempt's route.  `undefined`: the site has no such request,
+  // it, on that page's own route.  `undefined`: the site has no such request,
   // or didn't answer it yes or no; `client`: it answered with an anti-bot
   // challenge, which says nothing of the account.
-  const stillSignedIn = (site: string, credential: Credential, route: Route) =>
+  const stillSignedIn = (site: string, credential: Credential) =>
     Effect.gen(function* () {
       const check = signInRuleOf(site)?.stillSignedIn;
       if (check === undefined) return undefined;
+      const route = yield* settings.routeTo(check.url).pipe(Effect.orDie);
+      if ((yield* host.routeGate(route, yield* now)) !== undefined) return undefined;
       const browser = makeBrowser(yield* clientFor(route), credential);
       return yield* browser.get(check.url, { _tag: "navigation" }).pipe(
         Effect.flatMap((res): Effect.Effect<boolean | "client" | undefined, unknown> =>
@@ -5741,11 +5751,11 @@ export const makeSites = Effect.fn(function* (deps: {
       );
     // `stillSignedIn` for this attempt's account, asked at most once.
     let known: { readonly answer: boolean | "client" | undefined } | undefined;
-    const knowsAccount = (credential: Credential, route: Route) =>
+    const knowsAccount = (credential: Credential) =>
       Effect.suspend(() =>
         known !== undefined
           ? Effect.succeed(known.answer)
-          : Effect.tap(stillSignedIn(site, credential, route), (answer) =>
+          : Effect.tap(stillSignedIn(site, credential), (answer) =>
               Effect.sync(() => void (known = { answer })),
             ),
       );
@@ -5755,7 +5765,7 @@ export const makeSites = Effect.fn(function* (deps: {
     // probe's ladder ended asking for a sign-in, with `why`.
     const signInMayHelp = (refusal?: "client" | "account_check", why?: SignInWhy) =>
       Effect.gen(function* (): Effect.fn.Return<SiteEnded<never> | Again | Elsewhere> {
-        const { who, credential, route } = signed;
+        const { who, credential } = signed;
         // SponsorBlock's requests have no identity to switch, nor has a site
         // whose rule takes no sign-in (pixiv's, Tumblr's and Bluesky's take a
         // token or a password), which no wait would bring.  A 401 or 403 is
@@ -5818,7 +5828,7 @@ export const makeSites = Effect.fn(function* (deps: {
         // refused the client too.
         const asks = signInRuleOf(site)?.stillSignedIn !== undefined;
         if (a.identity === "signed_in" && credential !== undefined && !clientBound) {
-          const check = yield* knowsAccount(credential, route);
+          const check = yield* knowsAccount(credential);
           if (check === "client") {
             if (credential.userAgent === undefined) return yield* needsAgent;
             clientBound = true;
@@ -5989,11 +5999,11 @@ export const makeSites = Effect.fn(function* (deps: {
         // with no way to ask may mean the sign-in, which a stale one meets
         // too, so there the sign-in is asked for anew.
         const connectionAlone = Effect.gen(function* () {
-          const { credential, route } = signed;
+          const { credential } = signed;
           if (waiting !== "turned_away" || client !== undefined || credential === undefined)
             return false;
           if (signInRuleOf(site)?.stillSignedIn === undefined) return false;
-          const check = yield* knowsAccount(credential, route);
+          const check = yield* knowsAccount(credential);
           return check === true || check === undefined;
         });
         // On to the other identity, or a wait for one, which says nothing to
@@ -7073,15 +7083,25 @@ export const makeSites = Effect.fn(function* (deps: {
   const failedTries = new Map<string, ReadonlyArray<Tried>>();
   // The link each step's share link led to, by step, until it ends, so a
   // step held after following it starts from there (see `probe`).
-  const followed = new Map<string, string>();
+  const followed = new Map<string, Followed>();
   // A share link's redirects followed, in an attempt of Sites' own.
-  const shareRunner = (link: string): Runner<string> => ({
+  const shareRunner = (share: Followed): Runner<Followed> => ({
     engine: "share",
     tools: [],
     siteProofs: false,
     routes: anyRoute,
-    attempt: (_run, _r, _route, _identity, browser) =>
-      followShare(readLink, link, browser, refused),
+    attempt: (_run, _r, route, _identity, browser) =>
+      followShare(
+        readLink,
+        share,
+        browser,
+        (link) =>
+          Effect.map(
+            settings.routeTo(link).pipe(Effect.orDie),
+            (its) => routeKey(its) !== routeKey(route),
+          ),
+        refused,
+      ),
   });
 
   const drop = (key: FreshKey) => {
@@ -7283,28 +7303,33 @@ export const makeSites = Effect.fn(function* (deps: {
       const gate = gateOf(a, THUMBNAILS, at, undefined);
       return gate._tag === "hold" ? gate.hold : undefined;
     });
-  // The links that last gave no picture, each with the route it was asked
-  // on, its failure and when it may be asked for again: never while this
-  // core runs where the site's answer was no picture, so a row scrolled in
-  // and out of view asks once.  Another route, or a probe that shows the
-  // link again (`forgetPictureless`), asks anew.
+  // The links that last gave no picture, each with the routes it was asked
+  // on, by link, its redirects' included, its failure and when it may be
+  // asked for again: never while this core runs where the site's answer was
+  // no picture, so a row scrolled in and out of view asks once.  Another
+  // route, or a probe that shows the link again (`forgetPictureless`), asks
+  // anew.
   const pictureless = new Map<
     string,
     {
-      readonly route: string;
+      readonly routes: ReadonlyMap<string, string>;
       readonly until: Micros;
       readonly answer: ThumbnailAnswer & { readonly _tag: "failed" };
     }
   >();
   const forgetPictureless = (link: string) => Effect.sync(() => void pictureless.delete(link));
   // One thumbnail's bytes and content type from the site, following its
-  // redirects, each checked as the link was; or why not.
+  // redirects, each checked as the link was and on its own route; or why not.
   const fetchThumbnail = (site: string, link: string) =>
     Effect.gen(function* () {
       const rule = thumbnailRuleOf(site);
       const route = yield* settings.routeTo(link).pipe(Effect.orDie);
       const known = pictureless.get(link);
-      const last = known?.route === routeKey(route) ? known : undefined;
+      const same = yield* Effect.forEach(known?.routes ?? [], ([at, on]) =>
+        Effect.map(settings.routeTo(at).pipe(Effect.orDie), (r) => routeKey(r) === on),
+      );
+      const last = same.every((s) => s) ? known : undefined;
+      const routes = new Map([[link, routeKey(route)]]);
       if (last !== undefined && (yield* now) < last.until) return last.answer;
       // `passing`: a failure a later try may not meet, so the first is
       // forgiven, as one broken connection is.
@@ -7315,7 +7340,7 @@ export const makeSites = Effect.fn(function* (deps: {
             failure: { code: "engine_error", params: { engine: THUMBNAILS, output } },
           } as const;
           pictureless.set(link, {
-            route: routeKey(route),
+            routes,
             until: !passing
               ? Number.POSITIVE_INFINITY
               : last === undefined
@@ -7337,20 +7362,23 @@ export const makeSites = Effect.fn(function* (deps: {
         site,
         rule,
         Effect.gen(function* () {
-          const held = yield* thumbnailGate(a, route);
-          if (held !== undefined) return { _tag: "hold", hold: held } as const;
-          const browser = makeBrowser(yield* clientFor(route, true), undefined);
           const page = rule.page ?? homeOf(site);
           let at = link;
           for (let hops = 0; ; hops++) {
             const why = thumbnailRefusal(at, hostsOf(site), rule);
             if (why !== undefined) return yield* failed(why);
             if (refused(at)) return refusedAt(at);
+            const on = hops === 0 ? route : yield* settings.routeTo(at).pipe(Effect.orDie);
+            routes.set(at, routeKey(on));
+            const asked: Attempt = { ...a, route: routeKey(on) };
+            const held = yield* thumbnailGate(asked, on);
+            if (held !== undefined) return { _tag: "hold", hold: held } as const;
+            const browser = makeBrowser(yield* clientFor(on, true), undefined);
             const sent = yield* Effect.result(browser.get(at, { _tag: "image", page }));
             if (sent._tag === "Failure") {
               if (refusedPrivate(sent.failure))
                 return yield* failed("refused a private address", true);
-              const hold = yield* host.routeDownAfter(route, yield* now);
+              const hold = yield* host.routeDownAfter(on, yield* now);
               return hold === undefined
                 ? yield* failed(String(sent.failure), true)
                 : ({ _tag: "hold", hold } as const);
@@ -7367,12 +7395,12 @@ export const makeSites = Effect.fn(function* (deps: {
               yield* Effect.ignore(decodedBody(res, 0));
               const after = waitAsked(Number(res.headers["retry-after"]) * 1000);
               const l = yield* limit(
-                { site, route: a.route, identity: "anonymous", request: "thumbnail" },
+                { site, route: asked.route, identity: "anonymous", request: "thumbnail" },
                 THUMBNAILS,
                 yield* now,
                 after === undefined || after <= 0 ? COOLDOWN : after,
               );
-              return { _tag: "hold", hold: holdOf(l, a) } as const;
+              return { _tag: "hold", hold: holdOf(l, asked) } as const;
             }
             const type = (res.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase();
             if (res.status !== 200 || !THUMBNAIL_TYPES.has(type)) {
@@ -8232,7 +8260,6 @@ export const makeSites = Effect.fn(function* (deps: {
           return { _tag: "ended" } as const;
         }
         const id = stepId(step);
-        const route = yield* settings.routeTo(link).pipe(Effect.orDie);
         // The probe of `link`, not a share link, from its own fiber when
         // `inFiber`, as after following a share, answering what it found;
         // `carried`: who the share was followed as after a switch, which
@@ -8243,6 +8270,7 @@ export const makeSites = Effect.fn(function* (deps: {
           carried?: Identity["_tag"],
         ): Effect.Effect<Next<Probed>> =>
           Effect.gen(function* () {
+            const route = yield* settings.routeTo(link).pipe(Effect.orDie);
             const known = recognize(link);
             const site = known._tag === "link" ? known.site : "";
             // The item the probe asks for, which a fresh offer may answer and
@@ -8623,41 +8651,55 @@ export const makeSites = Effect.fn(function* (deps: {
               });
             return yield* climb(rungs, 0, who, inFiber);
           });
-        // A share link is followed first, in an attempt of its own on the
-        // probe's route and as its identity, and the step goes on in its
+        // A share link is followed first, in an attempt of its own on its
+        // route and as the probe's identity, and the step goes on in its
         // fiber to the probe of what it leads to, keyed, led and answered
-        // as that item's; held after following, it starts there.
-        const target = followed.get(id) ?? link;
-        const read = readLink(target);
-        if ("_tag" in read || read.named.share === undefined) {
-          // Out of its fiber it reports its own end: it goes on in no fiber.
-          const n = yield* from(target, false);
-          if (n._tag === "run" || n._tag === "end")
-            return yield* Effect.die("a probe went on in a fiber it doesn't have");
-          return n;
-        }
-        const shareKey = JSON.stringify(["link", target]);
-        return yield* start<Probed, false, string>(
-          step,
-          read.site,
-          shareRunner(target),
-          "probe",
-          (e) => (e._tag === "reprobe" ? Effect.die("a share ended asking for a probe") : end(e)),
-          {
-            extra,
-            tryAt,
-            picked: route,
-            who: yield* whoFor(step, read.site, shareKey),
-            link: target,
-            goesOn: (to) => ({
-              prepare: Effect.gen(function* () {
-                followed.set(id, to);
-                const as = yield* whoFor(step, read.site, shareKey);
-                return from(to, true, as.switched ? as.identity : undefined);
-              }),
-            }),
-          },
-        );
+        // as that item's; held after following, it starts there.  Led to a
+        // share on another route, it follows that one in an attempt there,
+        // so a refusal or a silence is that route's and host's.
+        const follow = (
+          share: Followed,
+          inFiber: boolean,
+          carried?: Identity["_tag"],
+        ): Effect.Effect<Next<Probed>> =>
+          Effect.gen(function* () {
+            const read = readLink(share.link);
+            if ("_tag" in read || read.named.share === undefined)
+              return yield* from(share.link, inFiber, carried);
+            const shareKey = JSON.stringify(["link", share.link]);
+            let who = yield* whoFor(step, read.site, shareKey);
+            if (carried !== undefined && !who.switched) {
+              yield* keepWho(step, shareKey, carried, yield* now);
+              who = { key: shareKey, identity: carried, switched: true };
+            }
+            return yield* start<Probed, boolean, Followed>(
+              step,
+              read.site,
+              shareRunner(share),
+              "probe",
+              (e) =>
+                e._tag === "reprobe" ? Effect.die("a share ended asking for a probe") : end(e),
+              {
+                extra,
+                tryAt,
+                who,
+                link: share.link,
+                inFiber,
+                goesOn: (to) => ({
+                  prepare: Effect.gen(function* () {
+                    followed.set(id, to);
+                    const as = yield* whoFor(step, read.site, shareKey);
+                    return follow(to, true, as.switched ? as.identity : undefined);
+                  }),
+                }),
+              },
+            );
+          });
+        const n = yield* follow(followed.get(id) ?? { link, hops: 0 }, false);
+        // Out of its fiber it reports its own end: it goes on in no fiber.
+        if (n._tag === "run" || n._tag === "end")
+          return yield* Effect.die("a probe went on in a fiber it doesn't have");
+        return n;
       }).pipe(Effect.map(wakesOnRefusal)),
 
     // `more.request`: an extra's subtitles or thumbnail, a fetch of its own
@@ -9029,8 +9071,7 @@ export const makeSites = Effect.fn(function* (deps: {
         const url = signInRuleOf(site)?.stillSignedIn?.url;
         if (st._tag !== "signed_in" || st.credential.source !== "explore" || url === undefined)
           return true;
-        const route = yield* settings.routeTo(url).pipe(Effect.orDie);
-        const answer = yield* stillSignedIn(site, st.credential, route).pipe(
+        const answer = yield* stillSignedIn(site, st.credential).pipe(
           Effect.timeoutOption(STANDS_LIMIT),
         );
         if (Option.getOrUndefined(answer) !== false) return true;
