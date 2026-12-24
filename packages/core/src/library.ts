@@ -713,6 +713,16 @@ const sameParts = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
 // The one file of an item, such as a `.zip`, is a file where a person's own
 // link led to it, and a document where a list did or before there were files.
 const alsoKept: { readonly [kind: string]: string } = { files: "documents", documents: "files" };
+// Whether a result recorded as `recorded`, of `parts` parts, is one of `kind`.
+const isOfKind = (kind: string, recorded: string, parts: number) =>
+  recorded === kind || (recorded === alsoKept[kind] && parts <= 1);
+// The states a duplicates choice counts as had (`hadOf`).
+const skippedBy = (duplicates: Duplicates): ReadonlyArray<ResultState> =>
+  duplicates === "again"
+    ? []
+    : duplicates === "skip_ever_had"
+      ? ["present", "offline", "not_found", "deleted"]
+      : ["present", "offline"];
 
 // The key a `same_parts` hold waits on: the item whose parts are being made.
 export const makingKey = (site: string, id: string) => `making:${site}/${id}`;
@@ -2979,7 +2989,10 @@ export const makeLibrary = (
 
     // A result's state from its main output's files alone: a missing extra
     // is one the result lacks, never a reason to make its media again.
-    const stateOf = (r: Pick<Found, "deleted" | "media">): Effect.Effect<RecordedState> =>
+    const stateOf = (r: {
+      readonly deleted: boolean;
+      readonly media: ReadonlyArray<Pick<Found["media"][number], "volume" | "not_found">>;
+    }): Effect.Effect<RecordedState> =>
       r.deleted
         ? Effect.succeed("deleted")
         : Effect.map(Effect.forEach(r.media, fileState), (states) => stateFrom(false, states));
@@ -3010,13 +3023,8 @@ export const makeLibrary = (
         const other = alsoKept[kind];
         if (other !== undefined && (parts?.length ?? 1) === 1)
           for (const r of yield* resultsOf(item.site, item.id, other))
-            if (r.parts.length <= 1) found.push({ r, state: yield* stateOf(r) });
-        const skips: ReadonlyArray<ResultState> =
-          duplicates === "again"
-            ? []
-            : duplicates === "skip_ever_had"
-              ? ["present", "offline", "not_found", "deleted"]
-              : ["present", "offline"];
+            if (isOfKind(kind, other, r.parts.length)) found.push({ r, state: yield* stateOf(r) });
+        const skips = skippedBy(duplicates);
         const top = best(found.map((f) => f.state).filter((s) => skips.includes(s)));
         return { had: found.find((f) => f.state === top), found };
       });
@@ -8108,8 +8116,6 @@ export const makeLibrary = (
     // an item the library has as `duplicates` counts it, for a result of
     // `kind` made from any parts, over every entry ever recorded for them,
     // kept until the library next changes.
-    // Only entries whose item has a result are judged, so a list the
-    // library mostly lacks costs little however long it is.
     hadIn: (
       list: { readonly site: string; readonly id: string },
       kind: string,
@@ -8129,41 +8135,67 @@ export const makeLibrary = (
           (yield* sql`SELECT 1 FROM library_entries
             WHERE list_site = ${list.site} AND list_id = ${list.id} AND is_list = 1 LIMIT 1`)
             .length > 0;
+        // Read in one query and judged by `hadOf`'s rule, since a list's
+        // record is read again after each delivery: asked entry by entry, a
+        // playlist of thousands took tens of thousands of queries each time.
+        // CROSS JOIN keeps SQLite from starting at the results, which goes
+        // through a whole large library for a short list.
         const rows = holdsLists
           ? []
-          : yield* sql<{ leads_site: string; leads_id: string }>`
-          SELECT e.leads_site, e.leads_id FROM library_entries e
+          : yield* sql<{
+              entry: string;
+              result: string;
+              kind: string;
+              deleted: number | null;
+              parts: number;
+              part: string | null;
+              volume: string | null;
+              not_found: number | null;
+            }>`
+          SELECT e.id AS entry, r.id AS result, r.kind, r.deleted,
+            (SELECT count(*) FROM library_result_parts p WHERE p.result = r.id) AS parts,
+            f.part, f.volume, f.not_found
+          FROM library_entries e
+          CROSS JOIN library_results r
+            ON r.item_site = e.leads_site AND r.item_id = e.leads_id AND r.part_copy = 0
+          LEFT JOIN library_files f ON f.result = r.id AND f.output = 'media'
           WHERE e.is_list = 0
             AND ((e.list_site = ${list.site} AND e.list_id = ${list.id})
               OR (${own === true ? 0 : 1} = 1 AND EXISTS (SELECT 1 FROM library_entries t
                 WHERE t.list_site = ${list.site} AND t.list_id = ${list.id} AND t.is_list = 1
-                  AND t.leads_site = e.list_site AND t.leads_id = e.list_id)))
-            AND EXISTS (SELECT 1 FROM library_results r
-              WHERE r.item_site = e.leads_site AND r.item_id = e.leads_id AND r.part_copy = 0)`;
+                  AND t.leads_site = e.list_site AND t.leads_id = e.list_id)))`;
         // An item with no picture or sound is taken as served, as a document,
         // a file or images, whatever media kind the choices ask for.
         const kinds =
           kind === "video" || kind === "audio" || kind === "picture"
             ? [kind, "documents", "files", "images"]
             : [kind];
-        const judged = new Map<string, boolean>();
-        let had = 0;
-        for (const r of rows) {
-          const k = `${r.leads_site}\u0000${r.leads_id}`;
-          let h = judged.get(k);
-          if (h === undefined) {
-            h = false;
-            for (const k of kinds) {
-              const j = yield* judgeEntry({ site: r.leads_site, id: r.leads_id }, k, duplicates);
-              if (j.had) {
-                h = true;
-                break;
-              }
-            }
-            judged.set(k, h);
+        const results = new Map<
+          string,
+          {
+            readonly deleted: boolean;
+            readonly entries: Set<string>;
+            readonly media: Array<{ part: string; volume: string; not_found: number | null }>;
           }
-          if (h) had += 1;
+        >();
+        for (const r of rows) {
+          if (kind !== "as_served" && !kinds.some((k) => isOfKind(k, r.kind, r.parts))) continue;
+          const one = results.get(r.result) ?? {
+            deleted: r.deleted !== null,
+            entries: new Set<string>(),
+            media: [],
+          };
+          one.entries.add(r.entry);
+          if (r.part !== null && r.volume !== null)
+            one.media.push({ part: r.part, volume: r.volume, not_found: r.not_found });
+          results.set(r.result, one);
         }
+        const skips = skippedBy(duplicates ?? SHIPPED_DUPLICATES);
+        const hadEntries = new Set<string>();
+        for (const r of results.values())
+          if (skips.includes(yield* stateOf({ deleted: r.deleted, media: decidingOf(r.media) })))
+            for (const e of r.entries) hadEntries.add(e);
+        const had = hadEntries.size;
         if (hadMemo.size >= 1_000) hadMemo.clear();
         hadMemo.set(memoKey, { version: seen, had });
         return had;

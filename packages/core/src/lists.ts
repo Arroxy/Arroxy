@@ -4845,7 +4845,9 @@ export const makeLists = (deps: ListsDeps) => {
     // entries to decide, those it still takes.  `total` is absent while a
     // list's entries can't be counted: one its site gives no number for and
     // that isn't listed to its end, or a list under it still walked by a
-    // task of its own.
+    // task of its own.  Only an entry noted to walk a list (`noteWalks`) has
+    // its offer read, which is tens of kilobytes: by CASE, since SQLite works
+    // out both sides of an AND.
     downloadsUnder: (task: string, c?: WalkContext) =>
       Effect.gen(function* () {
         const [n] = yield* sql<{ done: number; kept: number; walking: number }>`
@@ -4855,7 +4857,9 @@ export const makeLists = (deps: ListsDeps) => {
             SELECT d.task FROM tasks_decisions d JOIN sub ON d.walk_task = sub.id
             WHERE d.task IS NOT NULL),
           own AS (SELECT t.end_state AS state, d.removed, d.removed_with_result AS made,
-              t.id IS NOT NULL AND (json_extract(t.offer, '$.list') IS NOT NULL
+              t.id IS NOT NULL AND (
+                CASE WHEN d.walks_site IS NOT NULL
+                  THEN json_extract(t.offer, '$.list') IS NOT NULL ELSE 0 END
                 OR EXISTS (SELECT 1 FROM tasks_decisions k WHERE k.walk_task = t.id)) AS list
             FROM tasks_decisions d JOIN sub ON d.walk_task = sub.id
             LEFT JOIN tasks_tasks t ON t.id = d.task
