@@ -7,12 +7,11 @@
 // NORTHERN_LIGHTS to read as `uFar` from a coarser picture; they also read
 // `uNoise`, a 256-pixel tile of random greys.
 //
-// Two authors' code is in here and in painter.ts, under the licence below: `dice` is Dave
-// Hoskins' hash12, with his hash22's factors ("Hash without Sine",
-// shadertoy.com/view/4djSRW); `noise`, and how `fbm` turns and adds it, are
-// Inigo Quilez's ("Noise - value - 2D", shadertoy.com/view/lsf3WH), and so
-// is the rounded box's distance ("Rounded Box - distance 2D",
-// shadertoy.com/view/4llXD7).
+// Two authors' code is in here and in painter.ts, under the licence below:
+// `HASHES` are Dave Hoskins' ("Hash without Sine", shadertoy.com/view/4djSRW);
+// `noise`, and how `fbm` turns and adds it, are Inigo Quilez's ("Noise -
+// value - 2D", shadertoy.com/view/lsf3WH), and so is the distance to a
+// rounded box ("Rounded Box - distance 2D", shadertoy.com/view/4llXD7).
 //
 // MIT License
 //
@@ -38,16 +37,26 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
+// Random numbers from 0 to 1 for a place: one, or two.
+const HASHES = `
+float hash12(vec2 p) {
+  vec3 v = fract(vec3(p.xyx) * 0.1031);
+  v += dot(v, v.yzx + 33.33);
+  return fract((v.x + v.y) * v.z);
+}
+vec2 hash22(vec2 p) {
+  vec3 v = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  v += dot(v, v.yzx + 33.33);
+  return fract((v.xx + v.yz) * v.zy);
+}
+`;
+
 export const NORTHERN_LIGHTS = `
 precision highp float;
 uniform vec2 uRes;
 uniform float uTime;
 uniform sampler2D uFar;
-vec2 hash22(in vec2 n) {
-  vec2 p = vec2(dot(n, vec2(127.1, 311.7)), dot(n, vec2(269.5, 183.3)));
-  return fract(sin(p) * 43758.5453);
-}
-
+${HASHES}
 float starLayer(vec2 uv, float scale, float threshold, float minSize, float maxSize) {
   vec2 grid = uv * scale;
   vec2 id = floor(grid);
@@ -138,7 +147,7 @@ uniform float uTime;
 // The far curtains. Light stands in patches over the ground: each ray climbs through a layer of
 // air, and what it meets on the way fades with height, so far patches stand as short bright curtains on the
 // horizon and near ones spread overhead.
-float dice(vec2 p) { vec3 v = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); v += dot(v, v.yzx + 33.33); return fract((v.x + v.y) * v.z); }
+${HASHES}
 uniform sampler2D uNoise;
 // Smooth noise, one read of a tile of random greys (greys in painter.ts): the picture card blends the four corners.
 float soft(vec2 p) {
@@ -175,7 +184,7 @@ vec4 farCurtains(vec2 q) {
   float up = q.y - 0.04;
   if (up <= 0.0) return vec4(0.0);
   float climb = 0.2636 + up * 0.7318;           // never quite level, as the sky bends down to the ground
-  float jitter = dice(gl_FragCoord.xy);
+  float jitter = hash12(gl_FragCoord.xy);
   vec4 light = vec4(0.0);
   float trail = 0.0;
   for (int k = 0; k < STEPS; k++) {
@@ -199,17 +208,16 @@ precision highp float;
 uniform vec2 uRes;
 uniform float uTime;
 
-float hash21(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 34.45);
-  return fract(p.x * p.y);
-}
-
 float noise(vec2 p) {
   vec2 i = floor(p);
   vec2 f = fract(p);
   vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x), u.y);
+  // hash12 of the four corners at once, multiplied out so they share its work.
+  vec2 x = fract(vec2(i.x, i.x + 1.0) * 0.1031);
+  vec2 y = fract(vec2(i.y, i.y + 1.0) * 0.1031);
+  vec4 v = (x * (x + 67.66)).xyxy + y.xxyy * (x + x + 33.33).xyxy;
+  vec4 corners = fract(v * (v + v + y.xxyy - x.xyxy));
+  return mix(mix(corners.x, corners.y, u.x), mix(corners.z, corners.w, u.x), u.y);
 }
 
 float fbm(vec2 p) {
