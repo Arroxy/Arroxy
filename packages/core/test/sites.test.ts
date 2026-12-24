@@ -2467,7 +2467,12 @@ it.effect(
       // It goes on from earlier, as HLS does from its last whole piece
       // (a download paused at 13 MB once read 8.2 MB when resumed).
       yield* second.report.progress({ done: 12, total: 57, unit: "bytes", rate: 4 });
-      expect(sites.progressOf(fetchStep)).toMatchObject({ done: 17, total: 57, unit: "bytes", rate: 4 });
+      expect(sites.progressOf(fetchStep)).toMatchObject({
+        done: 17,
+        total: 57,
+        unit: "bytes",
+        rate: 4,
+      });
       yield* second.report.progress({ done: 20, total: 57, unit: "bytes", rate: 4 });
       const { eta: _, ...said } = sites.progressOf(fetchStep)!;
       expect(said).toEqual({ done: 20, total: 57, unit: "bytes", rate: 4 });

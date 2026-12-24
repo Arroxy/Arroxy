@@ -5,20 +5,20 @@
 // them safe and short enough.  Pure: the volume's learned limit and the
 // platform come in.
 //
-// The rules, in order: a field's runs of white space are one space, with
-// none at its ends, and its text loses what no file name holds on
-// Windows, on every OS (`@arroxy/contract/base`, `isIllegalNameChar`); a
-// level whose fields are all missing is dropped, literal text included; a
-// missing field's separators collapse into the run before it, brackets the
-// template wrote that it left empty go (a field's own text keeps its
-// brackets), and each level is trimmed of separators at both ends.  Each
-// component then fits 255 bytes and 255 UTF-16 units, or the volume's lower
-// learned limit, the stem keeping 32 of them for suffixes and a clash
-// number; the whole path fits the platform's limit with 32 more, and the
-// work folder keeps 40 for engines' temporary names.  When it doesn't fit,
-// fields shorten in the order `fit` gives, longest first within each step;
-// the cut comes before trimming, and a Windows device name is checked on
-// the part before the first dot.
+// The rules, in order: a field's runs of white space are one space, with none
+// at its ends, except in a name a person typed, and its text loses what no
+// file name holds on Windows, on every OS (`@arroxy/contract/base`,
+// `isIllegalNameChar`); a level whose fields are all missing is dropped,
+// literal text included; a missing field's separators collapse into the run
+// before it, brackets the template wrote that it left empty go (a field's own
+// text keeps its brackets), and each level is trimmed of separators at both
+// ends.  Each component then fits 255 bytes and 255 UTF-16 units, or the
+// volume's lower learned limit, the stem keeping 32 of them for suffixes and
+// a clash number; the whole path fits the platform's limit with 32 more, and
+// the work folder keeps 40 for engines' temporary names.  When it doesn't
+// fit, fields shorten in the order `fit` gives, longest first within each
+// step; the cut comes before trimming, and a Windows device name is checked
+// on the part before the first dot.
 //
 // A new result whose name an earlier result of the same item already takes
 // gets the label the planner renders for what sets it apart (` - H.264`),
@@ -145,7 +145,8 @@ const levelsOf = (segments: ReadonlyArray<Segment>): Array<Array<Tok>> => {
       continue;
     }
     // An unknown field fits as a missing one: the shortest it can be.
-    const g = s.state === "present" ? split(clean(s.text.replace(/\s+/g, " ").trim())) : [];
+    const text = s.typed === true ? s.text : s.text.replace(/\s+/g, " ").trim();
+    const g = s.state === "present" ? split(clean(text)) : [];
     levels.at(-1)!.push({
       literal: false,
       field: s.field,
