@@ -6833,7 +6833,7 @@ it.effect(
 );
 
 it.effect(
-  "a file its site can't continue starts over only when asked twice, keeps what is here until new bytes come, then says so, and fails once it started over too often",
+  "a file its site can't continue starts over only when asked twice, says so as its new bytes come, and fails once it started over too often",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -6925,9 +6925,18 @@ it.effect(
       expect((yield* h.call("get", { ref: { _tag: "add", key } }))["repeats"]).toMatchObject([
         { input: 0, task: f.id },
       ]);
+      // A wait on the paste's add is on that download now.
+      const waited = (timeout: number) => h.call("wait", { ref: { _tag: "add", key }, timeout });
+      const wait = yield* Effect.forkChild(waited(60_000));
       yield* f.looked(look, f.offer("os.iso", 10), "yes");
-      yield* h.fetched(yield* Queue.take(h.fetches));
+      const last = yield* Queue.take(h.fetches);
+      expect((yield* h.call("get", { ref: { _tag: "add", key } }))["repeats"]).toHaveLength(1);
+      yield* h.fetched(last);
       yield* h.until(f.id, (r) => r["state"]["_tag"] === "done");
+      expect(yield* Fiber.join(wait)).toMatchObject({
+        settled: true,
+        groups: [{ key: { state: "done" }, count: 1, of: { where: { ids: [f.id] } } }],
+      });
       expect(yield* Queue.size(h.fetches)).toBe(0);
     }),
 );
@@ -6941,6 +6950,13 @@ it.effect(
       yield* f.stop;
       const add = (name: string, more: Rec = {}) =>
         h.call("add", { inputs: [{ _tag: "link", url: `https://fake.test/${name}` }], ...more });
+      // Paused by a person, it waits for nobody's link.
+      yield* h.write(f.id, { want: "paused" });
+      const { id: beside } = (yield* add("zero"))["tasks"][0]["ref"] as Rec;
+      yield* h.probe(f.offer("os.iso", 10), "fake", "zero");
+      expect((yield* Queue.take(h.fetches)).step.task).toBe(beside);
+      yield* h.write(f.id, { want: "go" });
+      yield* f.heldOn("link_stopped");
       const { id: other } = (yield* add("two"))["tasks"][0]["ref"] as Rec;
       yield* h.probe(f.offer("os.iso", 12), "fake", "two");
       expect((yield* Queue.take(h.fetches)).step.task).toBe(other);
@@ -6959,7 +6975,18 @@ it.effect(
       expect((yield* Queue.take(h.fetches)).step.task).toBe(copy);
       const again = yield* add("one");
       expect(again["skipped"][0]).toMatchObject({ code: "in_downloads", copy: { id: f.id } });
-      expect((yield* Queue.take(h.looks)).link).toBe("https://fake.test/one");
+      const dead = yield* Queue.take(h.looks);
+      expect(dead.link).toBe("https://fake.test/one");
+      yield* dead.end({ _tag: "stopped" });
+      yield* f.heldOn("link_stopped");
+      // While a new link is asked, the stopped one added again leaves it be.
+      yield* h.write(f.id, { newLink: "https://fake.test/five" });
+      const fifth = yield* Queue.take(h.looks);
+      yield* add("one");
+      yield* f.looked(fifth, f.offer("os.iso", 10), "yes");
+      const on = yield* Queue.take(h.fetches);
+      expect(on).toMatchObject({ step: { task: f.id }, work: f.first.work });
+      expect(yield* Queue.size(h.looks)).toBe(0);
     }),
 );
 

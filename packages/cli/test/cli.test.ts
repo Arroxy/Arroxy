@@ -1089,52 +1089,6 @@ it("a wait that settles while a download still waits for a newer downloader says
   expect(r.printed).toContain("Waiting for a yt-dlp update.");
 });
 
-// Bug: the wait ended as done while the unfinished file one of the links went
-// on with had only begun again, so a script took half a file as whole.
-it("an add whose link goes on with an unfinished download waits for that one too, beside what else it added, and ends as it ended", async () => {
-  const unfinished = {
-    ...task7,
-    ref: { _tag: "task", id: "8" },
-    summary: { sort: "disk_image" },
-    steps: [],
-    state: { _tag: "queued" },
-  };
-  const of7 = { _tag: "task", where: { ids: ["7"] } };
-  const waits: Array<unknown> = [];
-  const r = await run(["add", "https://example.org/a.iso", "https://example.org/b.iso"], (m, p) => {
-    if (m === "add")
-      return {
-        outcome: "created",
-        add: { _tag: "add", key: "k" },
-        tasks: ["7", "9"].map((id, input) => ({
-          ref: { _tag: "task", id },
-          input,
-          state: { _tag: "active" },
-        })),
-        skipped: [],
-        notices: [],
-      };
-    if (m === "get")
-      return (p["ref"] as Obj)["_tag"] === "add"
-        ? { repeats: [{ input: 1, task: "8" }] }
-        : unfinished;
-    if (m !== "wait") return { records: [] };
-    waits.push(p["ref"]);
-    const group = (state: string) => ({ key: { state }, count: 1, of: of7 });
-    return {
-      settled: true,
-      groups: waits.length === 1 ? [group("done"), group("cancelled")] : [group("failed")],
-      onPerson: { count: 0, of: of7, tasks: [] },
-    };
-  });
-  expect(waits).toEqual([
-    { _tag: "add", key: "k" },
-    { _tag: "task", id: "8" },
-  ]);
-  expect(r.printed.match(/Continues task 8/g)).toHaveLength(1);
-  expect(r.code).toBe(1);
-});
-
 it("a wait on a download that is cancelled ends as failed, not as done, so a script that goes on to use its file stops; while others go on, as still going", async () => {
   const of = { _tag: "task", where: { ids: ["7"] } };
   const waited = (settled: boolean, ...states: ReadonlyArray<string>) =>

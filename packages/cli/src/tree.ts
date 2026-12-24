@@ -1054,7 +1054,8 @@ const reportNewLink = (ref: Obj, answer: unknown, link: string) =>
             : (w.status(task) ?? String(task["message"])),
       );
       if (hold?.["movedBy"] === "person") return yield* new Exit({ code: exitCodes.onPerson });
-      if (stateOf(task).name === "failed") return yield* new Exit({ code: exitCodes.failed });
+      if (["failed", "cancelled"].includes(stateOf(task).name ?? ""))
+        return yield* new Exit({ code: exitCodes.failed });
       return;
     }
     const { refused, size } = hold.params as {

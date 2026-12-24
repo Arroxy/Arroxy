@@ -63,13 +63,16 @@ export class Ask {
 /**
  * The next call, as data: `wait` again while unsettled; else `find` on the
  * tasks that wait on a person when there are any; else `find` on the
- * waited ref's tasks, for their files.
+ * waited ref's tasks, for their files.  Where that is one task, it is named:
+ * an add's one download may be another add's, which went on with its link.
  */
 export const nextOf = (answer: Obj, ref: Obj): Obj => {
   if (answer["settled"] !== true) return { tool: "wait", arguments: { ref } };
   const on = answer["onPerson"] as Obj | undefined;
   if (Number(on?.["count"] ?? 0) > 0) return { tool: "find", arguments: { of: on!["of"] } };
-  const of = tasksOf(ref);
+  const groups = (answer["groups"] as ReadonlyArray<Obj> | undefined) ?? [];
+  const one = ref["_tag"] === "add" && groups.length === 1 && groups[0]!["count"] === 1;
+  const of = one ? (groups[0]!["of"] as Obj) : tasksOf(ref);
   return { tool: "find", arguments: of["_tag"] === "task" ? { of, fields: SETTLED } : { of } };
 };
 

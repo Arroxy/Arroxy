@@ -532,7 +532,8 @@ export const WaitPayload = struct({
 });
 
 // Waiting on a list waits for its tasks: settled once the ref's own tasks
-// (a task itself, or an add's tasks; for a set of adds, the tasks of the
+// (a task itself, or an add's tasks and the unfinished downloads its links
+// went on with, `AddRecord.repeats`; for a set of adds, the tasks of the
 // adds it names when the call arrives) and every task whose origin leads to
 // them (`where.under`) have ended, wait on a person, or wait for a newer
 // downloader (`page_unread`) or a site that refused this connection

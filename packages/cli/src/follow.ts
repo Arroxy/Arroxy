@@ -109,25 +109,36 @@ export const continuesText = (task: Obj) => {
     size: size === undefined ? "" : formatBytes(language(), size),
   });
 };
-// The unfinished files' downloads that went on with links of the add `ref`,
-// in place of tasks of its own (`AddRecord.repeats`).
-const wentOn = (ref: Obj) =>
+// Says each unfinished file's download that goes on with a link of the add
+// `ref`, in place of a task of its own (`AddRecord.repeats`), as it does; never
+// ends by itself.  The wait on the add covers it.
+const sayingWentOn = (ref: Obj) =>
   Effect.gen(function* () {
     const core = yield* Core;
-    const add = (yield* core.call("get", { ref })) as Obj;
-    const ids = new Set(
-      ((add["repeats"] as ReadonlyArray<Obj> | undefined) ?? []).flatMap((r) =>
-        r["of"] === undefined ? [String(r["task"])] : [],
+    const said = new Set<string>();
+    yield* core.watch({ of: ref }).pipe(
+      Stream.map((e) => e as Obj),
+      Stream.filter((e) => e["_tag"] === "record"),
+      Stream.runForEach((e) =>
+        Effect.gen(function* () {
+          const add = e["record"] as Obj;
+          for (const r of (add["repeats"] as ReadonlyArray<Obj> | undefined) ?? []) {
+            const id = String(r["task"]);
+            if (r["of"] !== undefined || said.has(id)) continue;
+            said.add(id);
+            const t = (yield* core
+              .call("get", { ref: { _tag: "task", id } })
+              .pipe(Effect.orElseSucceed(() => undefined))) as Obj | undefined;
+            if ((t?.["summary"] as Obj | undefined)?.["sort"] === undefined) continue;
+            yield* emit("status", { code: "continues", params: { task: id } }, () =>
+              continuesText(t!),
+            );
+          }
+        }),
       ),
     );
-    const tasks = yield* Effect.forEach(ids, (id) =>
-      core.call("get", { ref: { _tag: "task", id } }).pipe(
-        Effect.map((t) => [t as Obj]),
-        Effect.orElseSucceed(() => [] as ReadonlyArray<Obj>),
-      ),
-    );
-    return tasks.flat().filter((t) => (t["summary"] as Obj | undefined)?.["sort"] !== undefined);
-  }).pipe(Effect.orElseSucceed(() => [] as ReadonlyArray<Obj>));
+    return yield* Effect.never;
+  });
 
 // Says of each link an add left out as already in Downloads, where its
 // download waits because that very link stopped working, why it waits and what
@@ -140,6 +151,10 @@ const sayStopped = (
   Effect.gen(function* () {
     const w = yield* Wording;
     const core = yield* Core;
+    const holdOf = (t: Obj) =>
+      (stateOf(t).fields["wait"] as { readonly hold?: Coded & Obj } | undefined)?.hold;
+    // Its step to come says that it checks the link while it waits for a person too.
+    const checking = (t: Obj) => checksLink(t as never) && holdOf(t)?.["movedBy"] !== "person";
     const said = new Set<string>();
     for (const s of skipped) {
       const copy = s.copy as Obj | undefined;
@@ -152,20 +167,20 @@ const sayStopped = (
         Effect.orElseSucceed(() => undefined),
       );
       const t =
-        now === undefined || noWait || !checksLink(now as never)
+        now === undefined || noWait || !checking(now)
           ? now
           : Option.getOrUndefined(
               Option.flatten(
                 yield* core.watch({ of: copy }).pipe(
                   Stream.map((e) => e as Obj),
-                  Stream.filter((e) => e["_tag"] === "record" && !checksLink(e["record"] as never)),
+                  Stream.filter((e) => e["_tag"] === "record" && !checking(e["record"] as Obj)),
                   Stream.map((e) => e["record"] as Obj),
                   Stream.runHead,
                   Effect.timeoutOption("1 minute"),
                 ),
               ),
             );
-      const hold = t && (stateOf(t).fields["wait"] as { readonly hold?: Coded } | undefined)?.hold;
+      const hold = t && holdOf(t);
       if (t === undefined || hold?.code !== "link_stopped") continue;
       yield* emit("record", t, () =>
         [
@@ -1300,7 +1315,11 @@ const sayingStopped = <A, E, R>(waiting: Effect.Effect<A, E | ConnectError, R>) 
 // and there when the CLI may ask, and the wait goes on; otherwise it is
 // printed with its options, so a script or an agent can answer it.
 export const settle = (ref: Obj, timeout: number | undefined) =>
-  sayingStopped(following(ref, timeout));
+  sayingStopped(
+    ref["_tag"] === "add"
+      ? Effect.raceFirst(following(ref, timeout), sayingWentOn(ref))
+      : following(ref, timeout),
+  );
 
 /** Whether a task's question is still being looked up, so it asks nothing yet. */
 export const lookingUp = (task: Obj) =>
@@ -1328,46 +1347,10 @@ export const untilLookedUp = (ref: Obj, timeout: number | undefined) =>
     return yield* Effect.raceFirst(known, waitOn(ref, timeout));
   }).pipe(sayingStopped);
 
-// Two waits as one, for the exit code of both.
-const bothWaits = (a: Wait, b: Wait): Wait => ({
-  ...a,
-  settled: a.settled && b.settled,
-  groups: [...a.groups, ...b.groups],
-  onPerson: {
-    ...a.onPerson,
-    count: a.onPerson.count + b.onPerson.count,
-    tasks: [...a.onPerson.tasks, ...b.onPerson.tasks],
-  },
-});
-
-const following = (
-  ref: Obj,
-  timeout: number | undefined,
-): Effect.Effect<
-  Wait | undefined,
-  Effect.Error<ReturnType<typeof followingOne>>,
-  Effect.Services<ReturnType<typeof followingOne>>
-> =>
-  Effect.gen(function* () {
-    const { wait, on } = yield* followingOne(ref, timeout);
-    if (on.length === 0) return wait;
-    // The downloads its links continue are followed as its own are.
-    const rest = yield* following(
-      on.length === 1
-        ? (on[0]!["ref"] as Obj)
-        : { _tag: "task", where: { ids: on.map((t) => (t["ref"] as Obj)["id"]) } },
-      timeout,
-    );
-    return wait === undefined || rest === undefined ? rest : bothWaits(wait, rest);
-  });
-
-// Follows `ref` alone; `on`, the unfinished downloads its links went on with
-// (`wentOn`), each said once, and no `wait` where it made nothing else.
-const followingOne = (ref: Obj, timeout: number | undefined) =>
+const following = (ref: Obj, timeout: number | undefined) =>
   Effect.gen(function* () {
     const w = yield* Wording;
     const core = yield* Core;
-    const on = new Map<string, Obj>();
     for (let first = true; ; first = false) {
       // Removed while a question was asked here, as from the window or by
       // its Discard: nothing is left to follow.
@@ -1375,21 +1358,8 @@ const followingOne = (ref: Obj, timeout: number | undefined) =>
         Effect.map(Option.some),
         Effect.catchTag("Refused", (r) => (!first && notFound(r) ? Effect.succeedNone : r)),
       );
-      if (Option.isNone(got)) return { wait: undefined, on: [...on.values()] };
+      if (Option.isNone(got)) return undefined;
       const { json, wait } = got.value;
-      // A link to a file an unfinished download holds part of made a task that gave way to it,
-      // which the wait counts as cancelled, as any removed one.
-      for (const t of ref["_tag"] === "add" ? yield* wentOn(ref) : []) {
-        const task = String((t["ref"] as Obj)["id"]);
-        if (on.has(task)) continue;
-        on.set(task, t);
-        yield* emit("status", { code: "continues", params: { task } }, () => continuesText(t));
-      }
-      if (
-        on.size > 0 &&
-        wait.groups.every((g) => g.count === 0 || (g.key as Obj)["state"] === "cancelled")
-      )
-        return { wait: undefined, on: [...on.values()] };
       const asked: Array<Obj> = [];
       for (const t of wait.onPerson.tasks)
         if (
@@ -1413,7 +1383,7 @@ const followingOne = (ref: Obj, timeout: number | undefined) =>
           : [];
         yield* emit("wait", json, () => [waitText(wait, w), ...still, ...made, ...why].join("\n"));
         for (const task of asked) yield* emitQuestion(task);
-        return { wait, on: [...on.values()] };
+        return wait;
       }
       for (const task of asked) yield* askInTerminal(task);
     }

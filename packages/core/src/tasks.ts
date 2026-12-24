@@ -6835,6 +6835,7 @@ export const makeTasks = (
       yield* advanceU(t.id, step);
     });
 
+  const needsPerson = (h: Hold) => holds[h.code].fixed?.["movedBy"] === "person";
   const writeLinkState = (t: TaskRow, s: LinkState) =>
     sql`UPDATE tasks_tasks
       SET link_state = ${Object.keys(s).length === 0 ? null : JSON.stringify(s)}
@@ -6889,13 +6890,14 @@ export const makeTasks = (
         const kept = at === undefined ? undefined : yield* workAt(at);
         const uw = u !== undefined && awaitsLink(u) ? yield* workOf(u) : undefined;
         const its = parse<FetchData>(u?.fetch_data ?? null)?.downloader;
-        if (kept?._tag !== "mounted" || uw === undefined || its === undefined) {
+        const alone = Effect.gen(function* () {
           yield* writeLinkState(t, onItsOwn(s));
           yield* hub.publish({ type: "task", key: t.id });
           yield* advanceU(t.id);
           return { _tag: "ended" } as const;
-        }
-        return yield* sites().lookAgain(
+        });
+        if (kept?._tag !== "mounted" || uw === undefined || its === undefined) return yield* alone;
+        const r = yield* sites().lookAgain(
           step,
           {
             link: linkNow(t),
@@ -6908,6 +6910,7 @@ export const makeTasks = (
           extra,
           tryAt,
         );
+        return r._tag === "hold" && needsPerson(r.hold) ? yield* alone : r;
       }
       const by = parse<FetchData>(t.fetch_data)?.downloader;
       // Nothing is left to go on with, or nobody knows what fetched it: the
@@ -6989,8 +6992,11 @@ export const makeTasks = (
         const t = yield* current(step);
         if (t === undefined) return;
         if (t.link_state !== asked) return yield* advanceU(t.id);
-        if (e._tag === "hold") return yield* readyHeld(t, step, e.hold);
         const s = linkStateOf(t);
+        // Asked for another download, it waits for nobody: on its own, its
+        // fetch says what it needs.
+        if (e._tag === "hold" && (s.for === undefined || !needsPerson(e.hold)))
+          return yield* readyHeld(t, step, e.hold);
         if (s.for !== undefined) {
           if (e._tag === "done" && e.value.continues === "yes")
             return yield* Effect.asVoid(
@@ -11643,11 +11649,12 @@ export const makeTasks = (
     });
 
   // Whether a file's download waits for a new link, its own having stopped
-  // working, with none on trial.
+  // working, with none on trial and nobody having paused it.
   const awaitsLink = (t: TaskFacts) => {
     const s = linkStateOf(t);
     return (
       t.ended === null &&
+      t.want !== "paused" &&
       t.quiet !== 1 &&
       ownFile(t) &&
       t.rework === null &&
@@ -11724,9 +11731,10 @@ export const makeTasks = (
           yield* hub.publish({ type: "task", key: id });
           return yield* advanceU(id);
         }
-        // Recorded before the removal, as a repeat's is (`foldInto`).
-        yield* repeated(t, u);
+        // Recorded before the removal, as a repeat's is (`foldInto`), and once
+        // the other goes on, so a wait on the add never sees it still stopped.
         yield* takeLink(target, linkNow(t), { device: a.device, client: a.client } as Session);
+        yield* repeated(t, u);
         gaveWay.add(id);
         yield* removeNow(id);
         yield* hub.publish({ type: "task", key: target });
@@ -20242,7 +20250,16 @@ export const makeTasks = (
       timeout?: number,
     ) =>
       Effect.gen(function* () {
-        const idsOf = waitIds(ref);
+        const idsOf = Effect.gen(function* () {
+          const own = yield* waitIds(ref);
+          if (!("key" in ref)) return own;
+          // An add waits for the downloads its links went on with too, in place
+          // of its own tasks that gave way to them (`continueInto`).
+          const on = (
+            parse<ReadonlyArray<Repeat>>((yield* addRow(ref.key))?.repeats ?? null) ?? []
+          ).flatMap((r) => (r.of === undefined ? [r.task] : []));
+          return [...new Set([...own.filter((id) => !gaveWay.has(id)), ...on])];
+        });
         let ids = new Set<string>();
         const answer = Effect.flatMap(idsOf, (xs) => {
           ids = new Set(xs);
@@ -20457,7 +20474,7 @@ export const makeTasks = (
         const repeats: Array<Repeat> = [];
         // The inputs a task in Downloads already makes, with that task.
         const making = new Map<number, string>();
-        const asksAgain: Array<string> = [];
+        const asksAgain = new Map<string, string>(); // a task and the link it asks again
         // The kept inputs a Download again copies, by index; the links
         // naming both whose item it copies if their task takes the item; and
         // those, without it, whose item a task in Downloads makes, left out
@@ -20513,7 +20530,8 @@ export const makeTasks = (
             const repeated = lookUp ? undefined : yield* verdictOfLink(t.link, asList);
             // The very link of a download it stopped working for asks that
             // one again.
-            if (p.again !== true && repeated?._tag === "continues") asksAgain.push(repeated.task);
+            if (p.again !== true && repeated?._tag === "continues")
+              asksAgain.set(repeated.task, t.link.cleaned);
             const task =
               p.again !== true &&
               (repeated?._tag === "in_downloads" || repeated?._tag === "continues")
@@ -20543,13 +20561,11 @@ export const makeTasks = (
         // when every link was skipped, so a typo never hides behind a skip.
         if (p.profile !== undefined && (yield* settings.used(p.profile, pin)) === undefined)
           return { _tag: "no_profile", profile: p.profile } as const;
-        for (const id of asksAgain)
+        for (const [id, link] of asksAgain)
           yield* forkFree(
             locked(id)(
               Effect.flatMap(taskRow(id), (t) =>
-                t !== undefined && linkStateOf(t).stopped !== undefined
-                  ? takeLink(id, linkNow(t), session)
-                  : Effect.void,
+                t !== undefined && awaitsLink(t) ? takeLink(id, link, session) : Effect.void,
               ),
             ).pipe(failOnDefect(id)),
           );

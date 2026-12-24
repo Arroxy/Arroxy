@@ -86,7 +86,7 @@ export const newLinkRefused = (s: LinkState, refused: RefusedLink, at: Micros): 
 export const personAsks = (s: LinkState, link?: string): LinkState => ({
   // A start over due was its own link's: a new one says for itself whether
   // it goes on, so nothing kept goes before it answered.
-  ...but(s, "tries", "asked", "odd", "wait", "stopped", "refused", "overs", "fresh"),
+  ...but(s, "tries", "asked", "odd", "wait", "stopped", "refused", "overs", "fresh", "for"),
   // Refused, a new link leaves the wait it came to.
   ...(link === undefined || s.stopped === undefined ? {} : { stopped: s.stopped }),
   asks: true,
