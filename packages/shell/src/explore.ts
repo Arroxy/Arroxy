@@ -635,7 +635,11 @@ export const explore = (opts: {
         tell();
       }
     });
-    wc.on("did-navigate-in-page", tell);
+    // A site such as YouTube goes from page to page without loading one.
+    wc.on("did-navigate-in-page", (_e, url, mainFrame) => {
+      if (mainFrame && web(url) && url !== kept.url) keep({ url });
+      tell();
+    });
     wc.on("did-start-loading", tell);
     wc.on("did-stop-loading", tell);
     wc.on("did-navigate", () => {
