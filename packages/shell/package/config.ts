@@ -220,6 +220,11 @@ export const configuration = (
     ...(release
       ? { forceCodeSigning: true, hardenedRuntime: true, notarize: true }
       : { identity: null }),
+    // Chromium's language data, which the signer would otherwise sign file by
+    // file, some 670 calls an app, one after another.  It is no code, so it
+    // needs no signature of its own: the seal of the bundle around it covers
+    // each file, and a changed one still fails `codesign --verify`.
+    signIgnore: ["\\.pak$"],
     target: targetsOf(packages, "mac"),
     icon: path.join(app, "assets", "icon.png"),
     category: "public.app-category.utilities",
