@@ -471,6 +471,35 @@ export const explore = (opts: {
     Read<typeof ProfileRecord> & { readonly record: Record<string, unknown> }
   >();
   const profileGroups = new Map<string, Read<typeof ProfileGroupRecord>>();
+  // Keeps the pointer in sight while a menu is open over `wc`'s page, between
+  // the menu's `onShow` and `onClose`.  A player hides the pointer once the
+  // mouse has been still a moment, and on macOS that reaches the open menu
+  // too, which then has none until it closes.  Only a page that does so gets
+  // the style, whose `user` origin wins over the page's own, in its shadow
+  // roots too; one hidden before the menu opened, macOS shows by itself.
+  // Not a frame in the page: Electron styles the page alone.
+  const pointerOver = (wc: WebContents) => {
+    let style: Promise<string> | undefined;
+    const changed = (_e: Electron.Event, type: string) => {
+      if (type !== "none" || style !== undefined) return;
+      style = wc.insertCSS("* { cursor: default !important; }", { cssOrigin: "user" });
+      // The page may be gone by now.
+      void style.catch(() => {});
+    };
+    return {
+      onShow: () => {
+        if (process.platform !== "darwin") return;
+        // Each submenu opening says so again; the closing comes once.
+        wc.off("cursor-changed", changed);
+        wc.on("cursor-changed", changed);
+      },
+      onClose: () => {
+        wc.off("cursor-changed", changed);
+        void style?.then((key) => wc.removeInsertedCSS(key)).catch(() => {});
+        style = undefined;
+      },
+    };
+  };
   // What the core says a link leads to, as its menu offers it.
   const linkMenuFor = async (wc: WebContents, url: string, image: string | undefined) => {
     const c = core;
@@ -514,7 +543,11 @@ export const explore = (opts: {
     if (image !== undefined && web(image))
       items.push({ type: "separator" }, ...imageItems(wc, image));
     const host = BrowserWindow.fromWebContents(wc) ?? opts.window();
-    Menu.buildFromTemplate(items).popup(host === undefined ? {} : { window: host });
+    const menu = Menu.buildFromTemplate(items);
+    const pointer = pointerOver(wc);
+    menu.on("menu-will-show", pointer.onShow);
+    menu.on("menu-will-close", pointer.onClose);
+    menu.popup(host === undefined ? {} : { window: host });
   };
 
   // What every page of Explore's, its own or a popup, may and may not do.
@@ -560,6 +593,7 @@ export const explore = (opts: {
     // its download is told from a page's.
     contextMenu({
       window: wc,
+      ...pointerOver(wc),
       showSearchWithGoogle: false,
       showSaveImageAs: false,
       showCopyImageAddress: false,
