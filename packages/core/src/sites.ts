@@ -2738,6 +2738,9 @@ interface Runner<A> {
     browser: Browser,
     // Signed in, which sign-in: its cookies' hash (`Credential.hash`).
     account: string | undefined,
+    // Run once it is through with the site for good, though it goes on: gives
+    // back what it holds of the site's and the network's.
+    offSite: Effect.Effect<void>,
   ) => Effect.Effect<A, DownloaderError, Scope.Scope | Spawner | FileSystem.FileSystem>;
 }
 // A work folder whose drive won't let what a stopped fetch left be made safe
@@ -2812,15 +2815,16 @@ const runnerOf = <A>(
     route: Route,
     identity: Identity,
     account: string | undefined,
+    offSite: Effect.Effect<void>,
   ) => Effect.Effect<A, DownloaderError, Scope.Scope>,
 ): Runner<A> => ({
   engine: d.id,
   tools: d.tools[call],
   siteProofs: d.siteProofs === true,
   routes: d.routes,
-  attempt: (run, r, route, identity, _browser, account) =>
+  attempt: (run, r, route, identity, _browser, account, offSite) =>
     Effect.flatMap(d.open({ identity, route: toolsRoute(route) }), (inst) =>
-      attempt(inst, run, r, route, identity, account),
+      attempt(inst, run, r, route, identity, account, offSite),
     ),
 });
 
@@ -4459,8 +4463,8 @@ export const makeSites = Effect.fn(function* (deps: {
   // and the site it waits on.
   const quietSteps = new Map<string, { readonly since: Micros; readonly site: string }>();
   // The steps whose running attempt went out past the slots and the cap,
-  // as Start now's and the question lane's do, until it ends or moves into
-  // its turn: its site and its lease.
+  // as Start now's and the question lane's do, until it is through with the
+  // site or moves into its turn: its site and its lease.
   // The steps Back in line moved into their turn (`intoTurn`): every later
   // attempt of their run, at the next downloader or as another identity,
   // goes in its turn too, until the run ends.
@@ -4471,7 +4475,7 @@ export const makeSites = Effect.fn(function* (deps: {
   >();
   // The steps whose running attempt someone waits on, a look-up's own
   // probe or a task's extra, past its site's cap, though in a slot,
-  // until it ends.
+  // until it is through with the site.
   const waitedOnPast = new Set<string>();
   // The most each step's attempts got, by step, in the unit they said it
   // in, until the step ends (a step run again, as a fetch after its file
@@ -7135,10 +7139,12 @@ export const makeSites = Effect.fn(function* (deps: {
             last: at,
             gap,
           });
-        // Released however the attempt ends, an interruption included.
-        const cleanup = Effect.suspend(() => {
-          if (refusable.get(id)?.refusedNow === refusedNow) refusable.delete(id);
-          cutBack.delete(id);
+        // Gives back, once, what the attempt holds of the site's and the
+        // network's: as it ends, or before, when it is through with the site.
+        let away = false;
+        const leave = Effect.suspend(() => {
+          if (away) return Effect.void;
+          away = true;
           // A stopped attempt's bytes stay what the step has, without a
           // speed (see `progress`).
           const p = progress.get(id);
@@ -7162,6 +7168,27 @@ export const makeSites = Effect.fn(function* (deps: {
             wasQuiet ? onQuiet(step) : Effect.void,
           );
         });
+        // Released however the attempt ends, an interruption included.
+        const cleanup = Effect.suspend(() => {
+          if (refusable.get(id)?.refusedNow === refusedNow) refusable.delete(id);
+          cutBack.delete(id);
+          return leave;
+        });
+        // The site gave all it was asked for: what a trial held goes on.  Said
+        // once, since a site may fall silent while the attempt waits for its drive.
+        let told = false;
+        const answeredAll = (end: Settled) =>
+          Effect.suspend(() => {
+            if (told) return Effect.void;
+            told = true;
+            if (end === "through") refusedFiles.delete(refusedFilesKey(a));
+            return Effect.andThen(
+              settle(id, end),
+              origin === undefined
+                ? Effect.void
+                : host.hostEnded(id, { _tag: "answered", route, origin }),
+            );
+          });
         const accountBefore = accountLast.get(site);
         // The account's hour is counted from what is written, so a start that
         // can't be written isn't made either.
@@ -7216,6 +7243,9 @@ export const makeSites = Effect.fn(function* (deps: {
             identity,
             makeBrowser(routed, credential),
             credential?.hash,
+            Effect.uninterruptible(
+              Effect.andThen(Effect.andThen(leave, answeredAll("through")), onProgress(step)),
+            ),
           );
         }).pipe(
           Effect.scoped,
@@ -7248,18 +7278,9 @@ export const makeSites = Effect.fn(function* (deps: {
                 restore(
                   Effect.andThen(
                     Effect.andThen(
-                      Effect.andThen(
-                        Effect.suspend(() => {
-                          // A person's own link that led nowhere, or elsewhere,
-                          // says nothing sure of the site's limits.
-                          if (endedOwn(value)) return settle(id, "stopped");
-                          refusedFiles.delete(refusedFilesKey(a));
-                          return settle(id, "through");
-                        }),
-                        origin === undefined
-                          ? Effect.void
-                          : host.hostEnded(id, { _tag: "answered", route, origin }),
-                      ),
+                      // A person's own link that led nowhere, or elsewhere,
+                      // says nothing sure of the site's limits.
+                      answeredAll(endedOwn(value) ? "stopped" : "through"),
                       opts.ladder === true ? countAnswer(id, a, runner.engine, "ok") : Effect.void,
                     ),
                     () => {
@@ -9695,48 +9716,52 @@ export const makeSites = Effect.fn(function* (deps: {
               start<Got | OwnEnd>(
                 step,
                 site,
-                runnerOf(downloader, "fetch", (inst, run, r) =>
-                  ownEnds(
-                    fetchInto(
-                      {
-                        files: host.files,
-                        folder,
-                        // Apart by what is fetched alone, so Start now or a
-                        // later turn finds the same note.
-                        name: step.kind,
-                        marks: path.join(dataFolder, "failed-writes"),
-                        leaves: downloader.leaves({
-                          data: fetchData.data,
-                          picks,
-                          connections: run.connections ?? 1,
-                        }),
-                        unsafe,
-                        atSite: failedAtSite,
-                        cutBack: (bytes) => Effect.sync(() => cutBack.set(stepId(step), bytes)),
-                      },
-                      beganAgain((fresh) =>
-                        Effect.scoped(
-                          Effect.gen(function* () {
-                            const now_ =
-                              own?.fresh === true
-                                ? yield* askedFirst(inst, run, r)
-                                : { data: fetchData.data, fresh };
-                            begunAgain = now_.fresh;
-                            return yield* inst.fetch({
-                              data: now_.data,
-                              picks,
-                              folder,
-                              ...(more.range === undefined ? {} : { range: more.range }),
-                              ...(now_.fresh ? { fresh: true as const } : {}),
-                              run,
-                              ending: Effect.never,
-                              report: first(r),
-                            });
+                runnerOf(
+                  downloader,
+                  "fetch",
+                  (inst, run, r, _route, _identity, _account, offSite) =>
+                    ownEnds(
+                      fetchInto(
+                        {
+                          files: host.files,
+                          folder,
+                          // Apart by what is fetched alone, so Start now or a
+                          // later turn finds the same note.
+                          name: step.kind,
+                          marks: path.join(dataFolder, "failed-writes"),
+                          leaves: downloader.leaves({
+                            data: fetchData.data,
+                            picks,
+                            connections: run.connections ?? 1,
                           }),
+                          unsafe,
+                          atSite: failedAtSite,
+                          fetched: offSite,
+                          cutBack: (bytes) => Effect.sync(() => cutBack.set(stepId(step), bytes)),
+                        },
+                        beganAgain((fresh) =>
+                          Effect.scoped(
+                            Effect.gen(function* () {
+                              const now_ =
+                                own?.fresh === true
+                                  ? yield* askedFirst(inst, run, r)
+                                  : { data: fetchData.data, fresh };
+                              begunAgain = now_.fresh;
+                              return yield* inst.fetch({
+                                data: now_.data,
+                                picks,
+                                folder,
+                                ...(more.range === undefined ? {} : { range: more.range }),
+                                ...(now_.fresh ? { fresh: true as const } : {}),
+                                run,
+                                ending: Effect.never,
+                                report: first(r),
+                              });
+                            }),
+                          ),
                         ),
                       ),
                     ),
-                  ),
                 ),
                 more.request ?? "fetch",
                 ended,

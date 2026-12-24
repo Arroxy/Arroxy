@@ -128,6 +128,9 @@ export interface Folder {
   // Told the bytes cut off after a failure that may be the drive's: room the
   // next try needs again, though the drive now shows it as free.
   readonly cutBack: (bytes: number) => Effect.Effect<void>;
+  // Run once the fetch ended well, before the wait for its drive to take the
+  // last of it, which can be minutes on a slow one.
+  readonly fetched: Effect.Effect<void>;
 }
 /** What the fetch fails with when the folder can't be made safe, and how. */
 interface Failures<E> {
@@ -634,9 +637,10 @@ export const fetchInto = <A, E, R>(o: Folder & Failures<E>, fetch: Effect.Effect
       });
       // A finished fetch's files are recorded as whole next, so it waits
       // for their flush, however long a slow drive takes, unless it is stopped.
-      if (Exit.isSuccess(exit))
+      if (Exit.isSuccess(exit)) {
+        yield* o.fetched;
         yield* restore(Effect.ignore(Effect.retry(ended, { while: o.files.askAgain(o.folder) })));
-      else if (written && run.lost === undefined)
+      } else if (written && run.lost === undefined)
         // First the lengths of the last save: the flush of the rest may take
         // longer than there is, and no write failed.
         yield* last(

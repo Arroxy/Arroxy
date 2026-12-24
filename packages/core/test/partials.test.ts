@@ -53,6 +53,7 @@ const setup = (connections = 1, cut: Array<number> = []) => {
         unsafe: () => "unsafe" as const,
         atSite: (e) => e === "refused",
         cutBack: (bytes) => Effect.sync(() => cut.push(bytes)),
+        fetched: Effect.void,
       },
       body,
     );

@@ -593,6 +593,7 @@ const setupWith = (
       call,
       calls,
       end,
+      ended,
       finish,
       pauseNext,
       pauseFolderCheck,
@@ -2486,6 +2487,53 @@ it.effect(
       yield* TestClock.adjust("1 second");
       const only = yield* h.fetch("c", "example.org", data, { request: "subtitles" });
       expect(only._tag === "hold" && only.hold.keys).toContain("slot:network");
+    }),
+);
+
+// A slow USB stick takes minutes for the last bytes of a large file.
+it.effect(
+  "a download that has all its bytes leaves its slot and its place at the site to the next one while its drive takes the last of them",
+  () =>
+    Effect.gen(function* () {
+      // As many slots as the site takes requests at once.
+      const h = yield* setupWith({ slots: { network: 2 } });
+      h.set.gentle = "off";
+      yield* h.probe("a", "https://example.org/a");
+      const a = yield* h.call;
+      const data = ((yield* h.finish(a, { ok: probed(a.link) })).e as { value: Probed }).value
+        .fetchData;
+      const folder = (name: string) => {
+        const to = path.join(h.dir, name);
+        fs.mkdirSync(to);
+        return { folder: to };
+      };
+      const { sync } = fileOps;
+      const asked = Promise.withResolvers<void>();
+      const answer = Promise.withResolvers<"flushed">();
+      fileOps.sync = (file) =>
+        file.endsWith(".ended") ? (asked.resolve(), answer.promise) : sync(file);
+      yield* Effect.gen(function* () {
+        yield* TestClock.adjust("1 second");
+        yield* h.fetch("a", "example.org", data, folder("a"));
+        yield* Deferred.succeed((yield* h.call).end, []);
+        yield* Effect.promise(() => asked.promise);
+        for (const next of ["b", "c"]) {
+          yield* TestClock.adjust("1 second");
+          expect(yield* h.fetch(next, "example.org", data, folder(next))).toEqual({
+            _tag: "started",
+          });
+          yield* h.call;
+        }
+        expect(yield* Queue.size(h.ended)).toBe(0);
+        answer.resolve("flushed");
+        expect(yield* h.end).toMatchObject({ task: "a", e: { _tag: "done" } });
+        // Its end gives nothing back again.
+        yield* TestClock.adjust("1 second");
+        expect(yield* h.fetch("d", "example.org", data, folder("d"))).toMatchObject({
+          _tag: "hold",
+          hold: { code: "pacing", params: { cap: true } },
+        });
+      }).pipe(Effect.ensuring(Effect.sync(() => void (fileOps.sync = sync))));
     }),
 );
 
