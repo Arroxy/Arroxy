@@ -2,7 +2,7 @@
 // site first start's demonstration shows in its browser's tab, which Lucide's
 // set has no glyph for (DESIGN.md, Shapes). One colour, so they take the
 // text's.
-//
+
 // The apps' marks are Lobe Icons' monochrome ones (MIT, Copyright (c) 2023
 // LobeHub, github.com/lobehub/lobe-icons), but VS Code's, which is Devicon's
 // plain mark (MIT, Copyright (c) 2015 konpa, github.com/devicons/devicon),

@@ -204,8 +204,9 @@ it("the bundle carries Explore's look extension beside the code that loads it, a
 // copy.  One package per way into a bundle: the core's code, the shell's,
 // the renderer's, a stylesheet the renderer's imports pull in, and the ad
 // blocker's preload, copied beside the code; among them licence texts not
-// named LICENSE and a NOTICE beside a LICENSE.
-it("the staged app carries Arroxy's licence and, for each package its bundles include, that package's own licence text and where its source is", () => {
+// named LICENSE and a NOTICE beside a LICENSE.  And for code copied into
+// Arroxy's own files, whose comments the bundles drop.
+it("the staged app carries Arroxy's licence and, for each package its bundles include, that package's own licence text and where its source is, and the notice of each piece of code copied into its own", () => {
   expect(fs.readFileSync(path.join(app, "LICENSE.txt"), "utf8")).toMatch(
     /^\s*GNU AFFERO GENERAL PUBLIC LICENSE\s+Version 3,/,
   );
@@ -249,4 +250,13 @@ it("the staged app carries Arroxy's licence and, for each package its bundles in
   expect(notices).toMatch(
     /^@ghostery\/adblocker-electron-preload@.*\nLicence: MPL-2\.0\nSource: https:\/\/github\.com\/ghostery\/adblocker\n/m,
   );
+  for (const author of [
+    /2023\s+LobeHub/,
+    /2015 konpa/,
+    /2014 David Hoskins/,
+    /2013, 2015 Inigo Quilez/,
+  ]) {
+    const entry = notices.split(/^={78}$/m).find((e) => author.test(e));
+    expect(entry, String(author)).toMatch(/Permission is hereby granted[^]*IN THE\s+SOFTWARE\./);
+  }
 });

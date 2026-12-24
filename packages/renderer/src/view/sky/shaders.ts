@@ -6,7 +6,7 @@
 // curtains cost most and are soft, so they are painted by themselves, for
 // NORTHERN_LIGHTS to read as `uFar` from a coarser picture; they also read
 // `uNoise`, a 256-pixel tile of random greys.
-//
+
 // Two authors' code is in here and in painter.ts, under the licence below:
 // `HASHES` are Dave Hoskins' ("Hash without Sine", shadertoy.com/view/4djSRW);
 // `noise`, and how `fbm` turns and adds it, are Inigo Quilez's ("Noise -
