@@ -18,7 +18,8 @@ const SKIES = {
 export const fullScale = (mode: keyof typeof SKIES) => SKIES[mode].scale;
 
 // One picture fading into the next, inside a pane's rounded box and with
-// stronger colours there, or over the whole canvas.
+// stronger colours there, or over the whole canvas.  The distance to the box
+// is Inigo Quilez's (MIT: the notice is in shaders.ts).
 const FADE = `
 precision highp float;
 uniform sampler2D uFrom, uTo;

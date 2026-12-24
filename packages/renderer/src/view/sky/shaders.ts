@@ -1,13 +1,42 @@
 // The Aurora theme's two skies, as WebGL fragment shaders: northern lights
-// over water in dark, a sunny sea in light.  Both are old Arroxy's, but for
-// the far curtains, which are written fresh: its own came from a work whose
-// licence allows no commercial use.  The curtains' numbers were fitted to the
-// old sky's brightness and movement, so none of them means much alone.
+// over water in dark, a sunny sea in light.  The far curtains' numbers make
+// one look together, so none of them means much alone.
 //
 // All read `uRes`, the picture in pixels, and `uTime`, in seconds.  The far
 // curtains cost most and are soft, so they are painted by themselves, for
 // NORTHERN_LIGHTS to read as `uFar` from a coarser picture; they also read
 // `uNoise`, a 256-pixel tile of random greys.
+//
+// Two authors' code is in here and in painter.ts, under the licence below: `dice` is Dave
+// Hoskins' hash12, with his hash22's factors ("Hash without Sine",
+// shadertoy.com/view/4djSRW); `noise`, and how `fbm` turns and adds it, are
+// Inigo Quilez's ("Noise - value - 2D", shadertoy.com/view/lsf3WH), and so
+// is the rounded box's distance ("Rounded Box - distance 2D",
+// shadertoy.com/view/4llXD7).
+//
+// MIT License
+//
+// Copyright (c) 2014 David Hoskins
+// Copyright (c) 2013, 2015 Inigo Quilez
+//
+// Permission is hereby granted, free of charge, to any person obtaining a
+// copy of this software and associated documentation files (the
+// "Software"), to deal in the Software without restriction, including
+// without limitation the rights to use, copy, modify, merge, publish,
+// distribute, sublicense, and/or sell copies of the Software, and to permit
+// persons to whom the Software is furnished to do so, subject to the
+// following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+// THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
 
 export const NORTHERN_LIGHTS = `
 precision highp float;
@@ -106,7 +135,7 @@ export const FAR_CURTAINS = `
 precision highp float;
 uniform vec2 uRes;
 uniform float uTime;
-// The far curtains, written new. Light stands in patches over the ground: each ray climbs through a layer of
+// The far curtains. Light stands in patches over the ground: each ray climbs through a layer of
 // air, and what it meets on the way fades with height, so far patches stand as short bright curtains on the
 // horizon and near ones spread overhead.
 float dice(vec2 p) { vec3 v = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); v += dot(v, v.yzx + 33.33); return fract((v.x + v.y) * v.z); }
