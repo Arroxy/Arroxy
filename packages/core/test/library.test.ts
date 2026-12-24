@@ -482,12 +482,13 @@ const crashing = <A>(
     () => Effect.exit(body),
     (real) => Effect.sync(() => void (fileOps[op] = real as never)),
   );
+// A drive without hard links, answering as FAT32 and exFAT do on Windows.
 const noLinks = <A, E, R>(body: Effect.Effect<A, E, R>) =>
   Effect.acquireUseRelease(
     Effect.sync(() => {
       const real = fileOps.link;
       fileOps.link = () => {
-        throw Object.assign(new Error("no links here"), { code: "EXDEV" });
+        throw Object.assign(new Error("no links here"), { code: "EISDIR" });
       };
       return real;
     }),

@@ -227,8 +227,9 @@ export const fileOps = {
 };
 
 // What a drive answers a hard link it can't make (FAT, exFAT, many network
-// shares).
-const noLinks = new Set(["EXDEV", "EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "EMLINK"]);
+// shares).  Windows says "incorrect function" for FAT and exFAT, which Node
+// reads as EISDIR.
+const noLinks = new Set(["EXDEV", "EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "EMLINK", "EISDIR"]);
 // What a drive answers a flush it can't do, and a file one it won't take.
 const unsyncable = new Set(["EINVAL", "ENOTSUP", "EOPNOTSUPP", "ENOSYS"]);
 const closedToFlush = new Set(["EPERM", "EACCES", "EBUSY", "EROFS"]);
