@@ -1,1 +1,0 @@
-A download says how long is left, in its row and in its details, and so does the total under the sidebar while downloads run.

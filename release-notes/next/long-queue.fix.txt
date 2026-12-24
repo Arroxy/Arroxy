@@ -1,1 +1,0 @@
-Lists of downloads open several times faster when you have thousands of them.

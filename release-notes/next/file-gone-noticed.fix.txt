@@ -1,1 +1,0 @@
-On a Mac, a file you delete or move in Finder right after your first downloads is noticed without a restart.

@@ -1,1 +1,0 @@
-arroxy task cancel, pause and resume, and AI agents, now work on a list whose look-up is over, over its downloads that haven't finished. In the window, a list's Cancel asks first, and its downloads keep the list's name after you remove it.

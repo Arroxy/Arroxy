@@ -31,6 +31,28 @@
       "tool-updates_lead": "yt-dlp se actualiza solo.",
       "tool-updates": "Los sitios que dejan de funcionar se arreglan más rápido.",
       "wait-exit-code": "En scripts, el código de salida 6 significa que una descarga continuará sola más tarde."
+    },
+    "v1_1_0": {
+      "aurora_lead": "Aurora está de vuelta.",
+      "aurora": "Una aurora boreal en el modo oscuro, un mar soleado en el claro. Y cualquier tema puede tener efecto de vidrio.",
+      "calm-choices_lead": "Opciones más despejadas.",
+      "calm-choices": "Las pocas que cambias con frecuencia aparecen primero. La búsqueda encuentra el resto, aunque te equivoques al escribir.",
+      "compact-add_lead": "Agregar enlaces ocupa menos espacio.",
+      "compact-add": "Si son varios, se abren junto a tus descargas.",
+      "done-sort_lead": "Ordena las descargas terminadas.",
+      "done-sort": "Primero las más recientes, las más antiguas o las más grandes, o bien por nombre.",
+      "file-name_lead": "Ponle tú el nombre al archivo.",
+      "file-name": "En «Elegir primero» hay un campo «Nombre de archivo».",
+      "fixes": "Decenas de correcciones. Entre ellas: los enlaces de Wikimedia Commons ya no dejan trabado a Arroxy, la aplicación vuelve a abrirse si se instaló con AM o AppMan y, en Windows, «Abrir» funciona con nombres que tienen emojis o letras de otros alfabetos.",
+      "podcasts_lead": "Podcasts de YouTube.",
+      "podcasts": "Se descargan como audio, cada programa en su propia carpeta.",
+      "report-this_lead": "Avisa si una descarga salió mal.",
+      "report-this": "«Reportar este problema» abre el formulario, que ya indica de qué descarga se trata.",
+      "themes_lead": "Temas claros y oscuros.",
+      "themes": "Elige uno para el día y otro para la noche, con el color de énfasis, el contraste, la fuente y el tamaño de texto que prefieras.",
+      "time-left_lead": "Mira cuánto tiempo falta.",
+      "time-left": "Para cada descarga y para todas juntas.",
+      "usage-marks": "Los informes de uso anónimos ahora pueden indicar qué funciones y opciones de configuración usas, solo por su nombre. Puedes desactivar todos los informes en Configuración."
     }
   }
 }

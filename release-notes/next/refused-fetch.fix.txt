@@ -1,1 +1,0 @@
-A download refused without your sign-in now uses the sign-in you then give it, instead of asking again.

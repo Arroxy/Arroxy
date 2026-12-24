@@ -1,1 +1,0 @@
-A video whose download you cancelled just after a full disk had room again can be downloaded again, instead of waiting for the cancelled one for ever.

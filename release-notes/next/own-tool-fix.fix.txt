@@ -1,1 +1,0 @@
-When your own copy of a tool fails several downloads, Use Arroxy's own and retry mends them all at once, and asks you first.

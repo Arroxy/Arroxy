@@ -1,1 +1,0 @@
-A video you pick far down a long list is kept even if you had left it out before, and a list never downloads more than the number you set.

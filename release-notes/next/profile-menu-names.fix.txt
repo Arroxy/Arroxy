@@ -1,1 +1,0 @@
-The profile menu shows the full name of each profile, without repeating what the name already says.

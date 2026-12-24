@@ -1,1 +1,0 @@
-When yt-dlp can't read some of a YouTube video's qualities, the download now says they may be missing also when a code challenge went unsolved or only the 360p file was left.

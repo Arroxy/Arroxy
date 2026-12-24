@@ -1,1 +1,0 @@
-A YouTube video that yt-dlp can't read yet waits for a newer yt-dlp and goes on by itself, instead of failing.

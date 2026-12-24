@@ -1,2 +1,0 @@
-Aurora is back, and any theme can be glass
-Aurora, the moving sky from your earlier Arroxy, is a theme again: northern lights in dark, a sunny sea in light. The new Glass slider in Settings, Appearance makes the panels of any theme see-through, from Off to Maximum. On a computer whose graphics can't draw it, the window stays flat and says why.

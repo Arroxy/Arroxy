@@ -1,1 +1,0 @@
-Bringing over only some profiles from an earlier Arroxy no longer says one was refused when it came over.

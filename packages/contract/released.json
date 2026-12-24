@@ -149,6 +149,9 @@
                                 "type": "string",
                                 "x-site-text": true
                               },
+                              "from": {
+                                "$ref": "#/$defs/AddFrom"
+                              },
                               "entry": {
                                 "type": "string"
                               },
@@ -1441,6 +1444,9 @@
                                                           "type": "string",
                                                           "x-site-text": true
                                                         },
+                                                        "from": {
+                                                          "$ref": "#/$defs/AddFrom"
+                                                        },
                                                         "entry": {
                                                           "type": "string"
                                                         },
@@ -1854,6 +1860,9 @@
                                                           "type": "string",
                                                           "x-site-text": true
                                                         },
+                                                        "from": {
+                                                          "$ref": "#/$defs/AddFrom"
+                                                        },
                                                         "entry": {
                                                           "type": "string"
                                                         },
@@ -2228,6 +2237,9 @@
                                                         "page": {
                                                           "type": "string",
                                                           "x-site-text": true
+                                                        },
+                                                        "from": {
+                                                          "$ref": "#/$defs/AddFrom"
                                                         },
                                                         "entry": {
                                                           "type": "string"
@@ -2846,6 +2858,13 @@
                                   "x-values": {
                                     "had": "The library has a result of the item, its file on disk or on a drive that is away"
                                   }
+                                },
+                                "result": {
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "type": "string",
+                                  "x-site-text": true
                                 }
                               },
                               "required": ["_tag"],
@@ -2994,6 +3013,9 @@
                       "page": {
                         "type": "string",
                         "x-site-text": true
+                      },
+                      "from": {
+                        "$ref": "#/$defs/AddFrom"
                       },
                       "entry": {
                         "type": "string"
@@ -4664,6 +4686,16 @@
           "now": "Now, on the core's clock"
         }
       },
+      "AddFrom": {
+        "type": "string",
+        "enum": ["hotkey", "tray", "clipboard", "explore"],
+        "x-values": {
+          "hotkey": "The global keyboard shortcut",
+          "tray": "The tray's menu",
+          "clipboard": "A link the clipboard watch offered",
+          "explore": "The built-in browser"
+        }
+      },
       "LookUpHolder": {
         "type": "string",
         "enum": ["watch", "caller"],
@@ -5714,7 +5746,7 @@
             ],
             "allOf": [
               {
-                "description": "Embed subtitles in the media file"
+                "description": "Embed subtitles in the media file; set alone, no subtitle files are made beside it"
               }
             ]
           },
@@ -6033,7 +6065,7 @@
             ],
             "allOf": [
               {
-                "description": "Exactly these subtitle tracks of one item, in place of the languages and sources"
+                "description": "Exactly these subtitle tracks of one item, in place of the languages and sources; turns subtitles on as subtitles.languages does"
               }
             ]
           },
@@ -6060,7 +6092,7 @@
             ],
             "allOf": [
               {
-                "description": "Which subtitle languages, or auto: the add's language"
+                "description": "Which subtitle languages, or auto: the add's language; setting it saves them as files unless the same layer or one above sets extras.subtitles or embed.subtitles; an empty list means none"
               }
             ]
           },
@@ -6426,6 +6458,34 @@
               }
             ]
           },
+          "fileName": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": ["text"],
+                "additionalProperties": false
+              },
+              {
+                "$ref": "#/$defs/AskValue"
+              },
+              {
+                "$ref": "#/$defs/Accepted"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "allOf": [
+              {
+                "description": "One download's own file name, in place of the name the pattern gives"
+              }
+            ]
+          },
           "folder": {
             "anyOf": [
               {
@@ -6511,7 +6571,7 @@
             ],
             "allOf": [
               {
-                "description": "How many of each list's entries the add keeps: a number, or all"
+                "description": "How many of each list's entries the add keeps: a number, or all, though all keeps at most 1,000 of a list, whose Download the rest then asks the person's yes"
               }
             ]
           },
@@ -7049,6 +7109,7 @@
           "names.series",
           "names.uploader",
           "names.item",
+          "fileName",
           "folder",
           "itemOrList",
           "entries",
@@ -7090,7 +7151,7 @@
           "container.documents": "The file format of documents",
           "soundTracks": "Which sound tracks: auto (the add's language, else the original), single, selected or all",
           "audioBitrate": "The bitrate a sound conversion makes",
-          "embed.subtitles": "Embed subtitles in the media file",
+          "embed.subtitles": "Embed subtitles in the media file; set alone, no subtitle files are made beside it",
           "embed.chapters": "Embed the site's chapters in the media file",
           "embed.tags": "Embed tags in the media file",
           "embed.cover": "Embed the cover in the media file",
@@ -7105,8 +7166,8 @@
           "extras.transcript": "A transcript made from the sound",
           "extras.listFiles": "A list's own files, such as tvshow.nfo or an album's cover",
           "extras.playlist": "A list's .m3u",
-          "subtitles.tracks": "Exactly these subtitle tracks of one item, in place of the languages and sources",
-          "subtitles.languages": "Which subtitle languages, or auto: the add's language",
+          "subtitles.tracks": "Exactly these subtitle tracks of one item, in place of the languages and sources; turns subtitles on as subtitles.languages does",
+          "subtitles.languages": "Which subtitle languages, or auto: the add's language; setting it saves them as files unless the same layer or one above sets extras.subtitles or embed.subtitles; an empty list means none",
           "subtitles.sources": "Which subtitle sources, per language",
           "subtitles.format": "The subtitle files' format",
           "subtitles.place": "Where subtitle files go",
@@ -7122,10 +7183,11 @@
           "names.series": "The series' folder, in Manga and Books",
           "names.uploader": "The uploader's folder, in Pictures",
           "names.item": "The item's file name; `/` makes folders under the list's",
+          "fileName": "One download's own file name, in place of the name the pattern gives",
           "folder": "Where results go, on the core's machine",
           "itemOrList": "For a link that names both: the item or its list",
           "entries": "Which of a list's entries: all, or ask",
-          "howMany": "How many of each list's entries the add keeps: a number, or all",
+          "howMany": "How many of each list's entries the add keeps: a number, or all, though all keeps at most 1,000 of a list, whose Download the rest then asks the person's yes",
           "order": "The order a list's kept entries download in: list order or reversed",
           "duplicates": "What to do when the item already has a result of this kind",
           "filter.title": "Keep entries whose title matches, turn away those it excludes",
@@ -7643,7 +7705,7 @@
             ],
             "allOf": [
               {
-                "description": "Embed subtitles in the media file"
+                "description": "Embed subtitles in the media file; set alone, no subtitle files are made beside it"
               }
             ]
           },
@@ -7920,7 +7982,7 @@
             ],
             "allOf": [
               {
-                "description": "Exactly these subtitle tracks of one item, in place of the languages and sources"
+                "description": "Exactly these subtitle tracks of one item, in place of the languages and sources; turns subtitles on as subtitles.languages does"
               }
             ]
           },
@@ -7944,7 +8006,7 @@
             ],
             "allOf": [
               {
-                "description": "Which subtitle languages, or auto: the add's language"
+                "description": "Which subtitle languages, or auto: the add's language; setting it saves them as files unless the same layer or one above sets extras.subtitles or embed.subtitles; an empty list means none"
               }
             ]
           },
@@ -8265,6 +8327,31 @@
               }
             ]
           },
+          "fileName": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": ["text"],
+                "additionalProperties": false
+              },
+              {
+                "$ref": "#/$defs/AskValue"
+              },
+              {
+                "$ref": "#/$defs/Accepted"
+              }
+            ],
+            "allOf": [
+              {
+                "description": "One download's own file name, in place of the name the pattern gives"
+              }
+            ]
+          },
           "folder": {
             "anyOf": [
               {
@@ -8338,7 +8425,7 @@
             ],
             "allOf": [
               {
-                "description": "How many of each list's entries the add keeps: a number, or all"
+                "description": "How many of each list's entries the add keeps: a number, or all, though all keeps at most 1,000 of a list, whose Download the rest then asks the person's yes"
               }
             ]
           },
@@ -9411,7 +9498,7 @@
             ],
             "allOf": [
               {
-                "description": "Embed subtitles in the media file"
+                "description": "Embed subtitles in the media file; set alone, no subtitle files are made beside it"
               }
             ]
           },
@@ -9733,7 +9820,7 @@
             ],
             "allOf": [
               {
-                "description": "Exactly these subtitle tracks of one item, in place of the languages and sources"
+                "description": "Exactly these subtitle tracks of one item, in place of the languages and sources; turns subtitles on as subtitles.languages does"
               }
             ]
           },
@@ -9760,7 +9847,7 @@
             ],
             "allOf": [
               {
-                "description": "Which subtitle languages, or auto: the add's language"
+                "description": "Which subtitle languages, or auto: the add's language; setting it saves them as files unless the same layer or one above sets extras.subtitles or embed.subtitles; an empty list means none"
               }
             ]
           },
@@ -10129,6 +10216,34 @@
               }
             ]
           },
+          "fileName": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": ["text"],
+                "additionalProperties": false
+              },
+              {
+                "$ref": "#/$defs/AskValue"
+              },
+              {
+                "$ref": "#/$defs/Accepted"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "allOf": [
+              {
+                "description": "One download's own file name, in place of the name the pattern gives"
+              }
+            ]
+          },
           "folder": {
             "anyOf": [
               {
@@ -10214,7 +10329,7 @@
             ],
             "allOf": [
               {
-                "description": "How many of each list's entries the add keeps: a number, or all"
+                "description": "How many of each list's entries the add keeps: a number, or all, though all keeps at most 1,000 of a list, whose Download the rest then asks the person's yes"
               }
             ]
           },
@@ -10874,6 +10989,7 @@
           "start_at_login_on",
           "start_at_login_left_on",
           "usage_reports_unanswered",
+          "usage_reports_uses_unanswered",
           "usage_reports_on",
           "download_folder_unanswered",
           "start_at_login_unanswered",
@@ -10890,6 +11006,8 @@
           "updated_asks",
           "old_data_asks",
           "old_data_came",
+          "aurora_back",
+          "aurora_offered",
           "failed_before",
           "update_available",
           "update_not_downloaded",
@@ -10906,7 +11024,7 @@
           "browser_keyring_not_shared": "Arroxy's Flatpak can't read {browser}'s sign-ins. Sharing the keyring lets Arroxy reach every secret saved in it, not only {browser}'s. In Flatseal, add {files} to Arroxy's Other files and org.freedesktop.secrets to its session bus Talks and restart Arroxy, or run this and restart it: {command}",
           "duplicate": "Already had: ended as a duplicate",
           "paste_downloading": "Downloading what the paste takes",
-          "kept_first": "Kept the first {count}",
+          "kept_first": "Kept {count}",
           "list_not_walked": "A list inside it wasn't walked",
           "sites_refused": "{count} entries are at sites Arroxy doesn't download from",
           "entries_unrecognized": "{count} entries lead to pages Arroxy doesn't download",
@@ -10977,8 +11095,9 @@
           "subscription_exists": "Already subscribed to this list and kind",
           "start_at_login_on": "Arroxy now starts at login, so checks run",
           "start_at_login_left_on": "No subscription is left; Arroxy still starts at login",
-          "usage_reports_unanswered": "Allow anonymous usage reports? Once a day Arroxy sends its version, your system and language and, for each site, whether each downloader worked; when it sets up a tool, that the setup began and how it went. Never your links, files or sign-ins. Nothing is sent until you answer",
-          "usage_reports_on": "Anonymous usage reports are on. Once a day Arroxy sends its version, your system and language and, for each site, whether each downloader worked; when it sets up a tool, that the setup began and how it went. Never your links, files or sign-ins",
+          "usage_reports_unanswered": "Allow anonymous usage reports? Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. Never your links, files, sign-ins or a setting's value. Nothing is sent until you answer",
+          "usage_reports_uses_unanswered": "Usage reports now say more. Still allow them? Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. Never your links, files, sign-ins or a setting's value",
+          "usage_reports_on": "Anonymous usage reports are on. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. Never your links, files, sign-ins or a setting's value",
           "download_folder_unanswered": "Where should downloads go? Until you answer, each goes to your usual folder for its kind: videos, music, pictures, documents or downloads",
           "start_at_login_unanswered": "Open Arroxy when you log in? It then goes on with downloads and checks subscriptions without you opening it. Until you answer, it doesn't start at login",
           "profile_removed_active": "{count} devices used this profile and now use {profile}",
@@ -10994,6 +11113,8 @@
           "updated_asks": "Arroxy {version} is installed. What you had in your earlier Arroxy hasn't come over: choose what comes over, or start fresh",
           "old_data_asks": "Arroxy can now bring over more from your earlier Arroxy: choose what comes over, or leave it behind",
           "old_data_came": "From your earlier Arroxy",
+          "aurora_back": "Aurora is back: the moving sky from your earlier Arroxy is your theme again",
+          "aurora_offered": "Aurora, the moving sky your earlier Arroxy could have, is now a theme here",
           "failed_before": "It failed in your earlier Arroxy",
           "update_available": "Arroxy {version} is available; you have {current}",
           "update_not_downloaded": "Arroxy {version} didn't download: {why}",
@@ -11027,6 +11148,7 @@
           "not_live",
           "geo_restricted",
           "blocked_in_country",
+          "restricted_here",
           "drm",
           "streamed_only",
           "token_sign_in_not_supported_yet",
@@ -11070,6 +11192,7 @@
           "not_live": "This channel isn't live now",
           "geo_restricted": "{site} doesn't show this in the country this computer connects from",
           "blocked_in_country": "A rights holder blocked this at {site} in the country this computer connects from",
+          "restricted_here": "This network or account restricts what {site} shows, as at a school or an office; another network or account may show this",
           "drm": "{site} serves this only with copy protection, which Arroxy can't download",
           "streamed_only": "{site} sent this item only in a form the downloader can't read yet; try again later",
           "token_sign_in_not_supported_yet": "{site} sign-in isn't supported in this release: it doesn't take the cookies Arroxy signs in with",
@@ -11136,7 +11259,7 @@
           "folder_full": "The folder has no room",
           "same_parts": "Another task is making the same result",
           "earlier_delivery": "Waiting for its earlier files to finish moving",
-          "replace_unfinished": "Waiting to finish tidying an earlier copy of this file",
+          "replace_unfinished": "Waiting for another change to this file to finish",
           "day_open": "Waiting until every entry of {day} is listed",
           "route_down": "The route is down",
           "proxy_unusable": "{why, select, socks4 {Arroxy doesn't support SOCKS4 proxies} kind {Arroxy doesn't support this type of proxy} unreadable {Arroxy can't read your proxy's address} other {Arroxy can't use your proxy}}",
@@ -12359,7 +12482,7 @@
             ],
             "allOf": [
               {
-                "description": "Embed subtitles in the media file"
+                "description": "Embed subtitles in the media file; set alone, no subtitle files are made beside it"
               }
             ]
           },
@@ -12680,7 +12803,7 @@
             ],
             "allOf": [
               {
-                "description": "Which subtitle languages, or auto: the add's language"
+                "description": "Which subtitle languages, or auto: the add's language; setting it saves them as files unless the same layer or one above sets extras.subtitles or embed.subtitles; an empty list means none"
               }
             ]
           },
@@ -13087,7 +13210,7 @@
             ],
             "allOf": [
               {
-                "description": "How many of each list's entries the add keeps: a number, or all"
+                "description": "How many of each list's entries the add keeps: a number, or all, though all keeps at most 1,000 of a list, whose Download the rest then asks the person's yes"
               }
             ]
           },
@@ -14070,7 +14193,7 @@
             ],
             "allOf": [
               {
-                "description": "Embed subtitles in the media file"
+                "description": "Embed subtitles in the media file; set alone, no subtitle files are made beside it"
               }
             ]
           },
@@ -14346,7 +14469,7 @@
             ],
             "allOf": [
               {
-                "description": "Which subtitle languages, or auto: the add's language"
+                "description": "Which subtitle languages, or auto: the add's language; setting it saves them as files unless the same layer or one above sets extras.subtitles or embed.subtitles; an empty list means none"
               }
             ]
           },
@@ -14696,7 +14819,7 @@
             ],
             "allOf": [
               {
-                "description": "How many of each list's entries the add keeps: a number, or all"
+                "description": "How many of each list's entries the add keeps: a number, or all, though all keeps at most 1,000 of a list, whose Download the rest then asks the person's yes"
               }
             ]
           },
@@ -15512,7 +15635,7 @@
             ],
             "allOf": [
               {
-                "description": "Embed subtitles in the media file"
+                "description": "Embed subtitles in the media file; set alone, no subtitle files are made beside it"
               }
             ]
           },
@@ -15788,7 +15911,7 @@
             ],
             "allOf": [
               {
-                "description": "Which subtitle languages, or auto: the add's language"
+                "description": "Which subtitle languages, or auto: the add's language; setting it saves them as files unless the same layer or one above sets extras.subtitles or embed.subtitles; an empty list means none"
               }
             ]
           },
@@ -16138,7 +16261,7 @@
             ],
             "allOf": [
               {
-                "description": "How many of each list's entries the add keeps: a number, or all"
+                "description": "How many of each list's entries the add keeps: a number, or all, though all keeps at most 1,000 of a list, whose Download the rest then asks the person's yes"
               }
             ]
           },
@@ -16726,6 +16849,41 @@
           "dark": "Dark"
         }
       },
+      "ThemeId": {
+        "type": "string",
+        "enum": ["arroxy", "aurora", "graphite", "ocean", "forest", "lavender", "rose", "sand"],
+        "x-values": {
+          "arroxy": "Arroxy",
+          "aurora": "Aurora",
+          "graphite": "Graphite",
+          "ocean": "Ocean",
+          "forest": "Forest",
+          "lavender": "Lavender",
+          "rose": "Rose",
+          "sand": "Sand"
+        }
+      },
+      "Contrast": {
+        "type": "string",
+        "enum": ["softest", "softer", "standard", "stronger", "strongest"],
+        "x-values": {
+          "softest": "Softest",
+          "softer": "Softer",
+          "standard": "Standard",
+          "stronger": "Stronger",
+          "strongest": "Strongest"
+        }
+      },
+      "Glass": {
+        "type": "string",
+        "enum": ["off", "soft", "medium", "maximum"],
+        "x-values": {
+          "off": "Off",
+          "soft": "Soft",
+          "medium": "Medium",
+          "maximum": "Maximum"
+        }
+      },
       "HotkeyModifier": {
         "type": "string",
         "enum": ["primary", "shift", "alt"],
@@ -16775,7 +16933,12 @@
           "automations",
           "plugins",
           "vocalSeparation",
-          "songIdentification"
+          "songIdentification",
+          "textSearch",
+          "scheduler",
+          "aiSummary",
+          "musicServices",
+          "themes"
         ],
         "x-values": {
           "library": "Library",
@@ -16788,7 +16951,12 @@
           "automations": "Automations",
           "plugins": "Plugins",
           "vocalSeparation": "Vocal separation",
-          "songIdentification": "Song identification"
+          "songIdentification": "Song identification",
+          "textSearch": "Search",
+          "scheduler": "Scheduled downloads",
+          "aiSummary": "Summaries",
+          "musicServices": "Music services",
+          "themes": "Your own themes"
         }
       },
       "ImportGroup": {
@@ -19184,6 +19352,9 @@
                                     "type": "string",
                                     "x-site-text": true
                                   },
+                                  "from": {
+                                    "$ref": "#/$defs/AddFrom"
+                                  },
                                   "entry": {
                                     "type": "string"
                                   },
@@ -19596,6 +19767,9 @@
                                   "page": {
                                     "type": "string",
                                     "x-site-text": true
+                                  },
+                                  "from": {
+                                    "$ref": "#/$defs/AddFrom"
                                   },
                                   "entry": {
                                     "type": "string"
@@ -20012,6 +20186,9 @@
                                   "page": {
                                     "type": "string",
                                     "x-site-text": true
+                                  },
+                                  "from": {
+                                    "$ref": "#/$defs/AddFrom"
                                   },
                                   "entry": {
                                     "type": "string"
@@ -20735,6 +20912,9 @@
                                   "page": {
                                     "type": "string",
                                     "x-site-text": true
+                                  },
+                                  "from": {
+                                    "$ref": "#/$defs/AddFrom"
                                   },
                                   "entry": {
                                     "type": "string"
@@ -22844,7 +23024,7 @@
                     "type": "string",
                     "enum": ["usage_reports"],
                     "x-values": {
-                      "usage_reports": "Send anonymous usage reports. Once a day Arroxy sends its version, your system and language and, for each site, whether each downloader worked; when it sets up a tool, that the setup began and how it went. Never your links, files or sign-ins"
+                      "usage_reports": "Send anonymous usage reports. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. Never your links, files, sign-ins or a setting's value"
                     }
                   }
                 },
@@ -22865,7 +23045,7 @@
                     ],
                     "allOf": [
                       {
-                        "description": "Send anonymous usage reports. Once a day Arroxy sends its version, your system and language and, for each site, whether each downloader worked; when it sets up a tool, that the setup began and how it went. Never your links, files or sign-ins"
+                        "description": "Send anonymous usage reports. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. Never your links, files, sign-ins or a setting's value"
                       }
                     ]
                   },
@@ -24042,6 +24222,115 @@
                       }
                     ]
                   },
+                  "lightTheme": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/ThemeId"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "allOf": [
+                      {
+                        "description": "The theme its windows take while light"
+                      }
+                    ]
+                  },
+                  "darkTheme": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/ThemeId"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "allOf": [
+                      {
+                        "description": "The theme its windows take while dark"
+                      }
+                    ]
+                  },
+                  "contrast": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/Contrast"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "allOf": [
+                      {
+                        "description": "How far words and lines stand out"
+                      }
+                    ]
+                  },
+                  "accent": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 195,
+                        "maximum": 345
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "allOf": [
+                      {
+                        "description": "The hue of its own accent colour, in place of the theme's"
+                      }
+                    ]
+                  },
+                  "glass": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/Glass"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "allOf": [
+                      {
+                        "description": "How much its windows are made of glass"
+                      }
+                    ]
+                  },
+                  "font": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "allOf": [
+                      {
+                        "description": "Its font: system, or the name of one installed on the device"
+                      }
+                    ]
+                  },
+                  "textSize": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 11,
+                        "maximum": 24
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "allOf": [
+                      {
+                        "description": "The size of its text, in pixels, without its buttons and icons"
+                      }
+                    ]
+                  },
                   "language": {
                     "anyOf": [
                       {
@@ -24273,6 +24562,115 @@
                     "allOf": [
                       {
                         "description": "Light, dark or as the system"
+                      }
+                    ]
+                  },
+                  "lightTheme": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/ThemeId"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "allOf": [
+                      {
+                        "description": "The theme its windows take while light"
+                      }
+                    ]
+                  },
+                  "darkTheme": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/ThemeId"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "allOf": [
+                      {
+                        "description": "The theme its windows take while dark"
+                      }
+                    ]
+                  },
+                  "contrast": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/Contrast"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "allOf": [
+                      {
+                        "description": "How far words and lines stand out"
+                      }
+                    ]
+                  },
+                  "accent": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 195,
+                        "maximum": 345
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "allOf": [
+                      {
+                        "description": "The hue of its own accent colour, in place of the theme's"
+                      }
+                    ]
+                  },
+                  "glass": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/Glass"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "allOf": [
+                      {
+                        "description": "How much its windows are made of glass"
+                      }
+                    ]
+                  },
+                  "font": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "allOf": [
+                      {
+                        "description": "Its font: system, or the name of one installed on the device"
+                      }
+                    ]
+                  },
+                  "textSize": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 11,
+                        "maximum": 24
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "allOf": [
+                      {
+                        "description": "The size of its text, in pixels, without its buttons and icons"
                       }
                     ]
                   },
@@ -24630,6 +25028,14 @@
                     "x-values": {
                       "feedback": "What a report to Arroxy's maintainers carries beside its words"
                     }
+                  },
+                  "about": {
+                    "type": "string",
+                    "allOf": [
+                      {
+                        "description": "The download the report is about, whose row then comes first"
+                      }
+                    ]
                   }
                 },
                 "required": ["_tag"],
@@ -24665,6 +25071,46 @@
                       "type": "string"
                     },
                     "maxItems": 3
+                  },
+                  "links": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "_tag": {
+                          "type": "string",
+                          "enum": ["task"],
+                          "x-values": {
+                            "task": "A task"
+                          }
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["_tag", "id"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "linksOk": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "_tag": {
+                          "type": "string",
+                          "enum": ["task"],
+                          "x-values": {
+                            "task": "A task"
+                          }
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["_tag", "id"],
+                      "additionalProperties": false
+                    }
                   }
                 },
                 "additionalProperties": false
@@ -25318,6 +25764,9 @@
                     "type": "string",
                     "x-site-text": true
                   },
+                  "from": {
+                    "$ref": "#/$defs/AddFrom"
+                  },
                   "entry": {
                     "type": "string"
                   },
@@ -25803,7 +26252,8 @@
           "message",
           "contact",
           "diagnostics",
-          "images"
+          "images",
+          "links"
         ],
         "x-values": {
           "folder": "A folder on the core's machine",
@@ -25821,7 +26271,8 @@
           "message": "The person's words, which a report needs",
           "contact": "How the maintainers may reach the person; as written, the contact the record shows, if any; empty sends none",
           "diagnostics": "false sends no diagnostics; as written, the diagnostics the record shows go with the report",
-          "images": "Screenshots, each a base64 WebP within the record's images limits"
+          "images": "Screenshots, each a base64 WebP within the record's images limits",
+          "links": "The tasks of the record's links the person said may go, as refs; as written, none goes"
         }
       },
       "Slot": {
@@ -26453,7 +26904,7 @@
           "remove_done": "Remove finished downloads from Done 5 seconds after they finish",
           "related_videos": "List the videos a site relates to a video on its page: a watch page's rows",
           "incoming_port": "The port torrents listen on",
-          "usage_reports": "Send anonymous usage reports. Once a day Arroxy sends its version, your system and language and, for each site, whether each downloader worked; when it sets up a tool, that the setup began and how it went. Never your links, files or sign-ins",
+          "usage_reports": "Send anonymous usage reports. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. Never your links, files, sign-ins or a setting's value",
           "tools.yt-dlp": "Your own yt-dlp, run instead of Arroxy's",
           "tools.gallery-dl": "Your own gallery-dl, run instead of Arroxy's",
           "tools.ffmpeg": "Your own FFmpeg, run instead of Arroxy's",
@@ -27254,6 +27705,14 @@
                 "x-values": {
                   "feedback": "What a report to Arroxy's maintainers carries beside its words"
                 }
+              },
+              "about": {
+                "type": "string",
+                "allOf": [
+                  {
+                    "description": "The download the report is about, whose row then comes first"
+                  }
+                ]
               }
             },
             "required": ["_tag"],
@@ -27346,9 +27805,10 @@
       },
       "ChangeStays": {
         "type": "string",
-        "enum": ["type_defaults"],
+        "enum": ["type_defaults", "subtitles"],
         "x-values": {
-          "type_defaults": "A library type's defaults set another value"
+          "type_defaults": "A library type's defaults set another value",
+          "subtitles": "Given up alone, it would turn subtitles on or off"
         }
       },
       "ChoiceChange": {
@@ -34733,6 +35193,148 @@
             "properties": {
               "code": {
                 "type": "string",
+                "enum": ["send_report_with_links"],
+                "x-values": {
+                  "send_report_with_links": "Send with the links"
+                }
+              },
+              "params": {
+                "not": {
+                  "type": "null"
+                }
+              },
+              "message": {
+                "type": "string"
+              },
+              "call": {
+                "$ref": "#/$defs/Call"
+              },
+              "slots": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Slot"
+                }
+              },
+              "reach": {
+                "$ref": "#/$defs/Tally"
+              },
+              "leftOut": {
+                "$ref": "#/$defs/Tally"
+              },
+              "size": {
+                "$ref": "#/$defs/Size"
+              },
+              "confirm": {
+                "type": "boolean",
+                "enum": [true],
+                "x-values": {
+                  "true": "Yes"
+                }
+              },
+              "deletes": {
+                "type": "boolean",
+                "enum": [true],
+                "x-values": {
+                  "true": "Yes"
+                }
+              },
+              "changes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ChoiceChange"
+                }
+              },
+              "outcome": {
+                "$ref": "#/$defs/ActionSort"
+              },
+              "unavailable": {
+                "$ref": "#/$defs/ResultState"
+              }
+            },
+            "required": ["code", "message"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["report_download"],
+                "x-values": {
+                  "report_download": "Report this"
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "about": {
+                    "type": "string",
+                    "allOf": [
+                      {
+                        "description": "The download's id. `get` {\"ref\": {\"_tag\": \"feedback\", \"about\": <it>}} gives what a report about it carries, and the action that sends one once the person has said what went wrong"
+                      }
+                    ]
+                  }
+                },
+                "required": ["about"],
+                "additionalProperties": false
+              },
+              "message": {
+                "type": "string"
+              },
+              "call": {
+                "$ref": "#/$defs/Call"
+              },
+              "slots": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Slot"
+                }
+              },
+              "reach": {
+                "$ref": "#/$defs/Tally"
+              },
+              "leftOut": {
+                "$ref": "#/$defs/Tally"
+              },
+              "size": {
+                "$ref": "#/$defs/Size"
+              },
+              "confirm": {
+                "type": "boolean",
+                "enum": [true],
+                "x-values": {
+                  "true": "Yes"
+                }
+              },
+              "deletes": {
+                "type": "boolean",
+                "enum": [true],
+                "x-values": {
+                  "true": "Yes"
+                }
+              },
+              "changes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ChoiceChange"
+                }
+              },
+              "outcome": {
+                "$ref": "#/$defs/ActionSort"
+              },
+              "unavailable": {
+                "$ref": "#/$defs/ResultState"
+              }
+            },
+            "required": ["code", "params", "message"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
                 "enum": ["send_feedback"],
                 "x-values": {
                   "send_feedback": "Send feedback"
@@ -37281,6 +37883,138 @@
             "properties": {
               "code": {
                 "type": "string",
+                "enum": ["use_arroxy_theme"],
+                "x-values": {
+                  "use_arroxy_theme": "Use Arroxy's own theme"
+                }
+              },
+              "params": {
+                "not": {
+                  "type": "null"
+                }
+              },
+              "message": {
+                "type": "string"
+              },
+              "call": {
+                "$ref": "#/$defs/Call"
+              },
+              "slots": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Slot"
+                }
+              },
+              "reach": {
+                "$ref": "#/$defs/Tally"
+              },
+              "leftOut": {
+                "$ref": "#/$defs/Tally"
+              },
+              "size": {
+                "$ref": "#/$defs/Size"
+              },
+              "confirm": {
+                "type": "boolean",
+                "enum": [true],
+                "x-values": {
+                  "true": "Yes"
+                }
+              },
+              "deletes": {
+                "type": "boolean",
+                "enum": [true],
+                "x-values": {
+                  "true": "Yes"
+                }
+              },
+              "changes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ChoiceChange"
+                }
+              },
+              "outcome": {
+                "$ref": "#/$defs/ActionSort"
+              },
+              "unavailable": {
+                "$ref": "#/$defs/ResultState"
+              }
+            },
+            "required": ["code", "message"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["use_aurora"],
+                "x-values": {
+                  "use_aurora": "Use Aurora"
+                }
+              },
+              "params": {
+                "not": {
+                  "type": "null"
+                }
+              },
+              "message": {
+                "type": "string"
+              },
+              "call": {
+                "$ref": "#/$defs/Call"
+              },
+              "slots": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Slot"
+                }
+              },
+              "reach": {
+                "$ref": "#/$defs/Tally"
+              },
+              "leftOut": {
+                "$ref": "#/$defs/Tally"
+              },
+              "size": {
+                "$ref": "#/$defs/Size"
+              },
+              "confirm": {
+                "type": "boolean",
+                "enum": [true],
+                "x-values": {
+                  "true": "Yes"
+                }
+              },
+              "deletes": {
+                "type": "boolean",
+                "enum": [true],
+                "x-values": {
+                  "true": "Yes"
+                }
+              },
+              "changes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ChoiceChange"
+                }
+              },
+              "outcome": {
+                "$ref": "#/$defs/ActionSort"
+              },
+              "unavailable": {
+                "$ref": "#/$defs/ResultState"
+              }
+            },
+            "required": ["code", "message"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
                 "enum": ["choose_sites"],
                 "x-values": {
                   "choose_sites": "Choose the sites that read {browser}'s sign-ins"
@@ -38018,6 +38752,33 @@
             "properties": {
               "code": {
                 "type": "string",
+                "enum": ["subtitle_languages"],
+                "x-values": {
+                  "subtitle_languages": "Subtitles are picked in {layer}"
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "layer": {
+                    "$ref": "#/$defs/LayerCode"
+                  }
+                },
+                "required": ["layer"],
+                "additionalProperties": false
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": ["code", "params", "message"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
                 "enum": ["offer_lacks"],
                 "x-values": {
                   "offer_lacks": "The item doesn't offer it"
@@ -38144,6 +38905,92 @@
           }
         },
         "required": ["at", "client"],
+        "additionalProperties": false
+      },
+      "Subtitles": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["off"],
+                "x-values": {
+                  "off": "No subtitles come with the download"
+                }
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "$ref": "#/$defs/AddLanguage"
+              }
+            ]
+          },
+          "tracks": {
+            "type": "boolean",
+            "enum": [true],
+            "x-values": {
+              "true": "Yes"
+            }
+          },
+          "layer": {
+            "$ref": "#/$defs/LayerCode"
+          },
+          "listTask": {
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/$defs/ChoiceSource"
+          },
+          "beneath": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["off"],
+                    "x-values": {
+                      "off": "No subtitles come with the download"
+                    }
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  {
+                    "$ref": "#/$defs/AddLanguage"
+                  }
+                ]
+              },
+              "tracks": {
+                "type": "boolean",
+                "enum": [true],
+                "x-values": {
+                  "true": "Yes"
+                }
+              },
+              "layer": {
+                "$ref": "#/$defs/LayerCode"
+              },
+              "listTask": {
+                "type": "string"
+              },
+              "source": {
+                "$ref": "#/$defs/ChoiceSource"
+              }
+            },
+            "required": ["value", "layer", "source"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["value", "layer", "source"],
         "additionalProperties": false
       },
       "FixedWhy": {
@@ -38437,6 +39284,50 @@
             "properties": {
               "code": {
                 "type": "string",
+                "enum": ["no_subtitle_languages"],
+                "x-values": {
+                  "no_subtitle_languages": "Used only with a subtitle language picked"
+                }
+              },
+              "params": {
+                "not": {
+                  "type": "null"
+                }
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": ["code", "message"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["no_sound_bitrate"],
+                "x-values": {
+                  "no_sound_bitrate": "Used only where the sound is converted to MP3, M4A or Opus"
+                }
+              },
+              "params": {
+                "not": {
+                  "type": "null"
+                }
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": ["code", "message"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
                 "enum": ["no_chapters"],
                 "x-values": {
                   "no_chapters": "The item has no chapters"
@@ -38528,6 +39419,50 @@
                 "enum": ["no_convert_codec"],
                 "x-values": {
                   "no_convert_codec": "Used only with AV1, H.264 or H.265 as the video codec"
+                }
+              },
+              "params": {
+                "not": {
+                  "type": "null"
+                }
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": ["code", "message"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["list_has_files"],
+                "x-values": {
+                  "list_has_files": "Not used for a list, whose files each need a name of their own"
+                }
+              },
+              "params": {
+                "not": {
+                  "type": "null"
+                }
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": ["code", "message"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["named_beside"],
+                "x-values": {
+                  "named_beside": "Not used here: the file is named after the one it goes beside"
                 }
               },
               "params": {
@@ -38751,6 +39686,33 @@
               }
             },
             "required": ["code", "message"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["import_failed"],
+                "x-values": {
+                  "import_failed": "Nothing came over from old Arroxy: {why}. Try again, or choose what else comes over"
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "why": {
+                    "$ref": "#/$defs/ImportFailed"
+                  }
+                },
+                "required": ["why"],
+                "additionalProperties": false
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": ["code", "params", "message"],
             "additionalProperties": false
           },
           {
@@ -39758,6 +40720,57 @@
               },
               "message": {
                 "type": "string"
+              }
+            },
+            "required": ["code", "params", "message"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["links_unconfirmed"],
+                "x-values": {
+                  "links_unconfirmed": "It would send the links of {count} downloads: ask the person first"
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "links": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "task": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string",
+                          "x-site-text": true
+                        },
+                        "link": {
+                          "type": "string",
+                          "x-site-text": true
+                        }
+                      },
+                      "required": ["task", "title", "link"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["count", "links"],
+                "additionalProperties": false
+              },
+              "message": {
+                "type": "string",
+                "x-site-text": true
               }
             },
             "required": ["code", "params", "message"],
@@ -41002,6 +42015,74 @@
             "properties": {
               "code": {
                 "type": "string",
+                "enum": ["text_size"],
+                "x-values": {
+                  "text_size": "a text size in pixels, {min} to {max}"
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "max": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": ["min", "max"],
+                "additionalProperties": false
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": ["code", "params", "message"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["accent_hue"],
+                "x-values": {
+                  "accent_hue": "a colour's hue in degrees, {min} (teal) to {max} (rose)"
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "max": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": ["min", "max"],
+                "additionalProperties": false
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": ["code", "params", "message"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
                 "enum": ["name_with_text"],
                 "x-values": {
                   "name_with_text": "a name with some text in it"
@@ -41249,6 +42330,33 @@
                   }
                 },
                 "required": ["fields", "example"],
+                "additionalProperties": false
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": ["code", "params", "message"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["exactly_one_of"],
+                "x-values": {
+                  "exactly_one_of": "exactly one of {names}"
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "names": {
+                    "type": "string"
+                  }
+                },
+                "required": ["names"],
                 "additionalProperties": false
               },
               "message": {
@@ -42116,6 +43224,38 @@
             "properties": {
               "code": {
                 "type": "string",
+                "enum": ["file_name_one_link"],
+                "x-values": {
+                  "file_name_one_link": "A file name is for one link's download, not an add of several"
+                }
+              },
+              "params": {
+                "not": {
+                  "type": "null"
+                }
+              },
+              "message": {
+                "type": "string"
+              },
+              "value": {},
+              "allowed": {
+                "type": "array"
+              },
+              "expected": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Takes"
+                }
+              }
+            },
+            "required": ["code", "message", "value"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
                 "enum": ["template_unmatched_close"],
                 "x-values": {
                   "template_unmatched_close": "An unmatched }"
@@ -42495,6 +43635,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -42582,6 +43725,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -42688,6 +43834,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -42804,6 +43953,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -42901,6 +44053,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -42988,6 +44143,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -43077,6 +44235,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -43164,6 +44325,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -43253,6 +44417,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -43340,6 +44507,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -43429,6 +44599,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -43517,6 +44690,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -43604,6 +44780,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -43699,6 +44878,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -43790,6 +44972,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -43877,6 +45062,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -43966,6 +45154,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -44053,6 +45244,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -44268,6 +45462,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -44419,6 +45616,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -44506,6 +45706,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -44595,6 +45798,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -44682,6 +45888,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -44771,6 +45980,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -44858,6 +46070,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -44947,6 +46162,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -45034,6 +46252,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -45123,6 +46344,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -45210,6 +46434,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -45299,6 +46526,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -45386,6 +46616,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -45475,6 +46708,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -45562,6 +46798,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -45651,6 +46890,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -45738,6 +46980,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -45848,6 +47093,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -45968,6 +47216,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -46066,6 +47317,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -46153,6 +47407,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -46242,6 +47499,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -46329,6 +47589,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -46423,6 +47686,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -46575,6 +47841,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -46693,6 +47962,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -46780,6 +48052,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -46869,6 +48144,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -46956,6 +48234,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -47045,6 +48326,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -47132,6 +48416,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -47221,6 +48508,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -47308,6 +48598,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -47397,6 +48690,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -47485,11 +48781,126 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
                   "later": {
                     "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "editable": {
+                "$ref": "#/$defs/Editable"
+              },
+              "inactive": {
+                "$ref": "#/$defs/Inactive"
+              },
+              "refused": {
+                "$ref": "#/$defs/Refused"
+              },
+              "invalid": {
+                "$ref": "#/$defs/InvalidChoice"
+              }
+            },
+            "required": ["layer", "source", "reason"],
+            "additionalProperties": false
+          },
+          "fileName": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": ["text"],
+                "additionalProperties": false
+              },
+              "asked": {
+                "type": "object",
+                "properties": {
+                  "layer": {
+                    "$ref": "#/$defs/LayerCode"
+                  },
+                  "listTask": {
+                    "type": "string"
+                  }
+                },
+                "required": ["layer"],
+                "additionalProperties": false
+              },
+              "layer": {
+                "$ref": "#/$defs/LayerCode"
+              },
+              "listTask": {
+                "type": "string"
+              },
+              "source": {
+                "$ref": "#/$defs/ChoiceSource"
+              },
+              "reason": {
+                "$ref": "#/$defs/Reason"
+              },
+              "setBy": {
+                "$ref": "#/$defs/Stamp"
+              },
+              "step": {
+                "type": "string"
+              },
+              "beneath": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["text"],
+                    "additionalProperties": false
+                  },
+                  "layer": {
+                    "$ref": "#/$defs/LayerCode"
+                  },
+                  "listTask": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "$ref": "#/$defs/ChoiceSource"
+                  }
+                },
+                "required": ["layer", "source"],
+                "additionalProperties": false
+              },
+              "pending": {
+                "type": "boolean",
+                "enum": [true],
+                "x-values": {
+                  "true": "Yes"
+                }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
+              "own": {
+                "type": "object",
+                "properties": {
+                  "later": {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["text"],
+                    "additionalProperties": false
                   }
                 },
                 "additionalProperties": false
@@ -47572,6 +48983,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -47661,6 +49075,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -47748,6 +49165,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -47855,6 +49275,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -47952,6 +49375,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -48039,6 +49465,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -48171,6 +49600,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -48341,6 +49773,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -48520,6 +49955,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -48698,6 +50136,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -48830,6 +50271,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -48944,6 +50388,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -49103,6 +50550,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -49240,6 +50690,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -49399,6 +50852,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -49537,6 +50993,9 @@
                   "true": "Yes"
                 }
               },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
+              },
               "own": {
                 "type": "object",
                 "properties": {
@@ -49634,6 +51093,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -49798,6 +51260,9 @@
                 "x-values": {
                   "true": "Yes"
                 }
+              },
+              "subtitles": {
+                "$ref": "#/$defs/Subtitles"
               },
               "own": {
                 "type": "object",
@@ -50623,7 +52088,7 @@
                 "type": "string",
                 "enum": ["kept_first"],
                 "x-values": {
-                  "kept_first": "Kept the first {count}"
+                  "kept_first": "Kept {count}"
                 }
               },
               "params": {
@@ -51288,6 +52753,30 @@
                             "enum": ["blocked_in_country"],
                             "x-values": {
                               "blocked_in_country": "A rights holder blocked this at {site} in the country this computer connects from"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["site"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["restricted_here"],
+                            "x-values": {
+                              "restricted_here": "This network or account restricts what {site} shows, as at a school or an office; another network or account may show this"
                             }
                           },
                           "params": {
@@ -52943,7 +54432,7 @@
                             "type": "string",
                             "enum": ["replace_unfinished"],
                             "x-values": {
-                              "replace_unfinished": "Waiting to finish tidying an earlier copy of this file"
+                              "replace_unfinished": "Waiting for another change to this file to finish"
                             }
                           },
                           "params": {
@@ -54267,6 +55756,30 @@
                             "enum": ["blocked_in_country"],
                             "x-values": {
                               "blocked_in_country": "A rights holder blocked this at {site} in the country this computer connects from"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["site"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["restricted_here"],
+                            "x-values": {
+                              "restricted_here": "This network or account restricts what {site} shows, as at a school or an office; another network or account may show this"
                             }
                           },
                           "params": {
@@ -55848,6 +57361,30 @@
                             "enum": ["blocked_in_country"],
                             "x-values": {
                               "blocked_in_country": "A rights holder blocked this at {site} in the country this computer connects from"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["site"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["restricted_here"],
+                            "x-values": {
+                              "restricted_here": "This network or account restricts what {site} shows, as at a school or an office; another network or account may show this"
                             }
                           },
                           "params": {
@@ -59430,7 +60967,61 @@
                 "type": "string",
                 "enum": ["usage_reports_unanswered"],
                 "x-values": {
-                  "usage_reports_unanswered": "Allow anonymous usage reports? Once a day Arroxy sends its version, your system and language and, for each site, whether each downloader worked; when it sets up a tool, that the setup began and how it went. Never your links, files or sign-ins. Nothing is sent until you answer"
+                  "usage_reports_unanswered": "Allow anonymous usage reports? Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. Never your links, files, sign-ins or a setting's value. Nothing is sent until you answer"
+                }
+              },
+              "params": {
+                "not": {
+                  "type": "null"
+                }
+              },
+              "message": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "cause": {
+                "type": "string",
+                "enum": ["config"],
+                "x-values": {
+                  "config": "Configuration as code: managedBy batches and exports"
+                }
+              },
+              "at": {
+                "$ref": "#/$defs/Instant"
+              },
+              "actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Action"
+                }
+              },
+              "needsPerson": {
+                "type": "boolean",
+                "enum": [true],
+                "x-values": {
+                  "true": "Yes"
+                }
+              },
+              "tool": {
+                "type": "string"
+              },
+              "noInstall": {
+                "$ref": "#/$defs/NoInstall"
+              }
+            },
+            "required": ["code", "message", "id", "cause", "at", "actions"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["usage_reports_uses_unanswered"],
+                "x-values": {
+                  "usage_reports_uses_unanswered": "Usage reports now say more. Still allow them? Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. Never your links, files, sign-ins or a setting's value"
                 }
               },
               "params": {
@@ -59484,7 +61075,7 @@
                 "type": "string",
                 "enum": ["usage_reports_on"],
                 "x-values": {
-                  "usage_reports_on": "Anonymous usage reports are on. Once a day Arroxy sends its version, your system and language and, for each site, whether each downloader worked; when it sets up a tool, that the setup began and how it went. Never your links, files or sign-ins"
+                  "usage_reports_on": "Anonymous usage reports are on. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. Never your links, files, sign-ins or a setting's value"
                 }
               },
               "params": {
@@ -60775,6 +62366,114 @@
             "properties": {
               "code": {
                 "type": "string",
+                "enum": ["aurora_back"],
+                "x-values": {
+                  "aurora_back": "Aurora is back: the moving sky from your earlier Arroxy is your theme again"
+                }
+              },
+              "params": {
+                "not": {
+                  "type": "null"
+                }
+              },
+              "message": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "cause": {
+                "type": "string",
+                "enum": ["update"],
+                "x-values": {
+                  "update": "Updating Arroxy"
+                }
+              },
+              "at": {
+                "$ref": "#/$defs/Instant"
+              },
+              "actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Action"
+                }
+              },
+              "needsPerson": {
+                "type": "boolean",
+                "enum": [true],
+                "x-values": {
+                  "true": "Yes"
+                }
+              },
+              "tool": {
+                "type": "string"
+              },
+              "noInstall": {
+                "$ref": "#/$defs/NoInstall"
+              }
+            },
+            "required": ["code", "message", "id", "cause", "at", "actions"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["aurora_offered"],
+                "x-values": {
+                  "aurora_offered": "Aurora, the moving sky your earlier Arroxy could have, is now a theme here"
+                }
+              },
+              "params": {
+                "not": {
+                  "type": "null"
+                }
+              },
+              "message": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "cause": {
+                "type": "string",
+                "enum": ["update"],
+                "x-values": {
+                  "update": "Updating Arroxy"
+                }
+              },
+              "at": {
+                "$ref": "#/$defs/Instant"
+              },
+              "actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Action"
+                }
+              },
+              "needsPerson": {
+                "type": "boolean",
+                "enum": [true],
+                "x-values": {
+                  "true": "Yes"
+                }
+              },
+              "tool": {
+                "type": "string"
+              },
+              "noInstall": {
+                "$ref": "#/$defs/NoInstall"
+              }
+            },
+            "required": ["code", "message", "id", "cause", "at", "actions"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
                 "enum": ["failed_before"],
                 "x-values": {
                   "failed_before": "It failed in your earlier Arroxy"
@@ -60987,7 +62686,7 @@
                             "type": "string",
                             "enum": ["replace_unfinished"],
                             "x-values": {
-                              "replace_unfinished": "Waiting to finish tidying an earlier copy of this file"
+                              "replace_unfinished": "Waiting for another change to this file to finish"
                             }
                           },
                           "params": {
@@ -62311,6 +64010,30 @@
                             "enum": ["blocked_in_country"],
                             "x-values": {
                               "blocked_in_country": "A rights holder blocked this at {site} in the country this computer connects from"
+                            }
+                          },
+                          "params": {
+                            "type": "object",
+                            "properties": {
+                              "site": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["site"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["code", "params"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": ["restricted_here"],
+                            "x-values": {
+                              "restricted_here": "This network or account restricts what {site} shows, as at a school or an office; another network or account may show this"
                             }
                           },
                           "params": {
@@ -64890,6 +66613,13 @@
                         "x-values": {
                           "had": "The library has a result of the item, its file on disk or on a drive that is away"
                         }
+                      },
+                      "result": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string",
+                        "x-site-text": true
                       }
                     },
                     "required": ["_tag"],
@@ -65014,6 +66744,39 @@
                 "path": {
                   "type": "string",
                   "x-site-text": true
+                },
+                "stem": {
+                  "type": "string",
+                  "x-site-text": true
+                },
+                "pattern": {
+                  "type": "string",
+                  "x-site-text": true
+                },
+                "ending": {
+                  "type": "string",
+                  "x-site-text": true
+                },
+                "cleaned": {
+                  "type": "boolean",
+                  "enum": [true],
+                  "x-values": {
+                    "true": "Yes"
+                  }
+                },
+                "shortened": {
+                  "type": "boolean",
+                  "enum": [true],
+                  "x-values": {
+                    "true": "Yes"
+                  }
+                },
+                "taken": {
+                  "type": "boolean",
+                  "enum": [true],
+                  "x-values": {
+                    "true": "Yes"
+                  }
                 }
               },
               "required": ["output", "segments"],
@@ -66291,7 +68054,7 @@
                 "type": "string",
                 "enum": ["replace_unfinished"],
                 "x-values": {
-                  "replace_unfinished": "Waiting to finish tidying an earlier copy of this file"
+                  "replace_unfinished": "Waiting for another change to this file to finish"
                 }
               },
               "params": {
@@ -70049,6 +71812,59 @@
             "properties": {
               "code": {
                 "type": "string",
+                "enum": ["restricted_here"],
+                "x-values": {
+                  "restricted_here": "This network or account restricts what {site} shows, as at a school or an office; another network or account may show this"
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "site": {
+                    "type": "string"
+                  }
+                },
+                "required": ["site"],
+                "additionalProperties": false
+              },
+              "message": {
+                "type": "string"
+              },
+              "cause": {
+                "type": "string",
+                "enum": ["site"],
+                "x-values": {
+                  "site": "What the site serves or allows"
+                }
+              },
+              "movedBy": {
+                "type": "string",
+                "enum": ["person"],
+                "x-values": {
+                  "person": "Waits for a person"
+                }
+              },
+              "at": {
+                "$ref": "#/$defs/Instant"
+              },
+              "step": {
+                "type": "string"
+              },
+              "actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Action"
+                }
+              }
+            },
+            "required": ["code", "params", "message", "cause", "movedBy", "at", "actions"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
                 "enum": ["drm"],
                 "x-values": {
                   "drm": "{site} serves this only with copy protection, which Arroxy can't download"
@@ -71571,6 +73387,76 @@
               }
             },
             "required": ["code", "message", "count", "of"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["import_failed"],
+                "x-values": {
+                  "import_failed": "Nothing came over from old Arroxy: {why}. Try again, or choose what else comes over"
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "why": {
+                    "$ref": "#/$defs/ImportFailed"
+                  }
+                },
+                "required": ["why"],
+                "additionalProperties": false
+              },
+              "message": {
+                "type": "string"
+              },
+              "path": {
+                "$ref": "#/$defs/PathIn"
+              },
+              "inputs": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "of": {
+                "$ref": "#/$defs/Ref"
+              },
+              "missing": {
+                "$ref": "#/$defs/Ref"
+              },
+              "nearest": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Ref"
+                }
+              },
+              "changed": {
+                "$ref": "#/$defs/Ref"
+              },
+              "copy": {
+                "$ref": "#/$defs/Ref"
+              },
+              "holder": {
+                "$ref": "#/$defs/Ref"
+              },
+              "remaking": {
+                "$ref": "#/$defs/Ref"
+              },
+              "removed": {
+                "$ref": "#/$defs/Ref"
+              }
+            },
+            "required": ["code", "params", "message", "count", "of"],
             "additionalProperties": false
           },
           {
@@ -74179,6 +76065,100 @@
             "properties": {
               "code": {
                 "type": "string",
+                "enum": ["links_unconfirmed"],
+                "x-values": {
+                  "links_unconfirmed": "It would send the links of {count} downloads: ask the person first"
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "links": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "task": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string",
+                          "x-site-text": true
+                        },
+                        "link": {
+                          "type": "string",
+                          "x-site-text": true
+                        }
+                      },
+                      "required": ["task", "title", "link"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["count", "links"],
+                "additionalProperties": false
+              },
+              "message": {
+                "type": "string",
+                "x-site-text": true
+              },
+              "path": {
+                "$ref": "#/$defs/PathIn"
+              },
+              "inputs": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "of": {
+                "$ref": "#/$defs/Ref"
+              },
+              "missing": {
+                "$ref": "#/$defs/Ref"
+              },
+              "nearest": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Ref"
+                }
+              },
+              "changed": {
+                "$ref": "#/$defs/Ref"
+              },
+              "copy": {
+                "$ref": "#/$defs/Ref"
+              },
+              "holder": {
+                "$ref": "#/$defs/Ref"
+              },
+              "remaking": {
+                "$ref": "#/$defs/Ref"
+              },
+              "removed": {
+                "$ref": "#/$defs/Ref"
+              }
+            },
+            "required": ["code", "params", "message", "count", "of"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
                 "enum": ["part_past_end"],
                 "x-values": {
                   "part_past_end": "The part runs past the end of the video"
@@ -75936,7 +77916,16 @@
       },
       "DefaultsField": {
         "type": "string",
-        "enum": ["message", "notices", "actions", "spec", "managedBy", "version", "overridden"],
+        "enum": [
+          "message",
+          "notices",
+          "actions",
+          "spec",
+          "managedBy",
+          "version",
+          "overridden",
+          "setBy"
+        ],
         "x-values": {
           "message": "Its message field",
           "notices": "Its notices field",
@@ -75944,7 +77933,8 @@
           "spec": "Its spec field",
           "managedBy": "Its managedBy field",
           "version": "Its version field",
-          "overridden": "Its overridden field"
+          "overridden": "Its overridden field",
+          "setBy": "Its setBy field"
         }
       },
       "SettingField": {
@@ -76158,6 +78148,7 @@
           "told",
           "setups",
           "crashes",
+          "recent",
           "imported"
         ],
         "x-values": {
@@ -76171,6 +78162,7 @@
           "told": "Its told field",
           "setups": "Its setups field",
           "crashes": "Its crashes field",
+          "recent": "Its recent field",
           "imported": "Its imported field"
         }
       },
@@ -76184,6 +78176,8 @@
           "platform",
           "language",
           "diagnostics",
+          "sites",
+          "links",
           "lineRevision",
           "contact",
           "images"
@@ -76196,6 +78190,8 @@
           "platform": "Its platform field",
           "language": "Its language field",
           "diagnostics": "Its diagnostics field",
+          "sites": "Its sites field",
+          "links": "Its links field",
           "lineRevision": "Its lineRevision field",
           "contact": "Its contact field",
           "images": "Its images field"
@@ -77262,6 +79258,14 @@
                     "x-values": {
                       "feedback": "What a report to Arroxy's maintainers carries beside its words"
                     }
+                  },
+                  "about": {
+                    "type": "string",
+                    "allOf": [
+                      {
+                        "description": "The download the report is about, whose row then comes first"
+                      }
+                    ]
                   }
                 },
                 "required": ["_tag"],
@@ -79108,6 +81112,30 @@
                                   "properties": {
                                     "code": {
                                       "type": "string",
+                                      "enum": ["restricted_here"],
+                                      "x-values": {
+                                        "restricted_here": "This network or account restricts what {site} shows, as at a school or an office; another network or account may show this"
+                                      }
+                                    },
+                                    "params": {
+                                      "type": "object",
+                                      "properties": {
+                                        "site": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": ["site"],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "required": ["code", "params"],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "code": {
+                                      "type": "string",
                                       "enum": ["drm"],
                                       "x-values": {
                                         "drm": "{site} serves this only with copy protection, which Arroxy can't download"
@@ -79981,6 +82009,13 @@
                                       "x-values": {
                                         "had": "The library has a result of the item, its file on disk or on a drive that is away"
                                       }
+                                    },
+                                    "result": {
+                                      "type": "string"
+                                    },
+                                    "title": {
+                                      "type": "string",
+                                      "x-site-text": true
                                     }
                                   },
                                   "required": ["_tag"],
@@ -81148,6 +83183,30 @@
                                   "properties": {
                                     "code": {
                                       "type": "string",
+                                      "enum": ["restricted_here"],
+                                      "x-values": {
+                                        "restricted_here": "This network or account restricts what {site} shows, as at a school or an office; another network or account may show this"
+                                      }
+                                    },
+                                    "params": {
+                                      "type": "object",
+                                      "properties": {
+                                        "site": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": ["site"],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "required": ["code", "params"],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "code": {
+                                      "type": "string",
                                       "enum": ["drm"],
                                       "x-values": {
                                         "drm": "{site} serves this only with copy protection, which Arroxy can't download"
@@ -82021,6 +84080,13 @@
                                       "x-values": {
                                         "had": "The library has a result of the item, its file on disk or on a drive that is away"
                                       }
+                                    },
+                                    "result": {
+                                      "type": "string"
+                                    },
+                                    "title": {
+                                      "type": "string",
+                                      "x-site-text": true
                                     }
                                   },
                                   "required": ["_tag"],
@@ -83312,7 +85378,7 @@
             ],
             "allOf": [
               {
-                "description": "Embed subtitles in the media file"
+                "description": "Embed subtitles in the media file; set alone, no subtitle files are made beside it"
               }
             ]
           },
@@ -83586,7 +85652,7 @@
             ],
             "allOf": [
               {
-                "description": "Exactly these subtitle tracks of one item, in place of the languages and sources"
+                "description": "Exactly these subtitle tracks of one item, in place of the languages and sources; turns subtitles on as subtitles.languages does"
               }
             ]
           },
@@ -83610,7 +85676,7 @@
             ],
             "allOf": [
               {
-                "description": "Which subtitle languages, or auto: the add's language"
+                "description": "Which subtitle languages, or auto: the add's language; setting it saves them as files unless the same layer or one above sets extras.subtitles or embed.subtitles; an empty list means none"
               }
             ]
           },
@@ -83928,6 +85994,31 @@
               }
             ]
           },
+          "fileName": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": ["text"],
+                "additionalProperties": false
+              },
+              {
+                "$ref": "#/$defs/AskValue"
+              },
+              {
+                "$ref": "#/$defs/Accepted"
+              }
+            ],
+            "allOf": [
+              {
+                "description": "One download's own file name, in place of the name the pattern gives"
+              }
+            ]
+          },
           "folder": {
             "anyOf": [
               {
@@ -84001,7 +86092,7 @@
             ],
             "allOf": [
               {
-                "description": "How many of each list's entries the add keeps: a number, or all"
+                "description": "How many of each list's entries the add keeps: a number, or all, though all keeps at most 1,000 of a list, whose Download the rest then asks the person's yes"
               }
             ]
           },
@@ -84867,7 +86958,7 @@
             ],
             "allOf": [
               {
-                "description": "Embed subtitles in the media file"
+                "description": "Embed subtitles in the media file; set alone, no subtitle files are made beside it"
               }
             ]
           },
@@ -85143,7 +87234,7 @@
             ],
             "allOf": [
               {
-                "description": "Which subtitle languages, or auto: the add's language"
+                "description": "Which subtitle languages, or auto: the add's language; setting it saves them as files unless the same layer or one above sets extras.subtitles or embed.subtitles; an empty list means none"
               }
             ]
           },
@@ -85493,7 +87584,7 @@
             ],
             "allOf": [
               {
-                "description": "How many of each list's entries the add keeps: a number, or all"
+                "description": "How many of each list's entries the add keeps: a number, or all, though all keeps at most 1,000 of a list, whose Download the rest then asks the person's yes"
               }
             ]
           },
@@ -88100,7 +90191,7 @@
             ],
             "allOf": [
               {
-                "description": "Embed subtitles in the media file"
+                "description": "Embed subtitles in the media file; set alone, no subtitle files are made beside it"
               }
             ]
           },
@@ -88331,7 +90422,7 @@
             ],
             "allOf": [
               {
-                "description": "Which subtitle languages, or auto: the add's language"
+                "description": "Which subtitle languages, or auto: the add's language; setting it saves them as files unless the same layer or one above sets extras.subtitles or embed.subtitles; an empty list means none"
               }
             ]
           },
@@ -88624,7 +90715,7 @@
             ],
             "allOf": [
               {
-                "description": "How many of each list's entries the add keeps: a number, or all"
+                "description": "How many of each list's entries the add keeps: a number, or all, though all keeps at most 1,000 of a list, whose Download the rest then asks the person's yes"
               }
             ]
           },
@@ -89359,7 +91450,7 @@
             ],
             "allOf": [
               {
-                "description": "Embed subtitles in the media file"
+                "description": "Embed subtitles in the media file; set alone, no subtitle files are made beside it"
               }
             ]
           },
@@ -89590,7 +91681,7 @@
             ],
             "allOf": [
               {
-                "description": "Which subtitle languages, or auto: the add's language"
+                "description": "Which subtitle languages, or auto: the add's language; setting it saves them as files unless the same layer or one above sets extras.subtitles or embed.subtitles; an empty list means none"
               }
             ]
           },
@@ -89883,7 +91974,7 @@
             ],
             "allOf": [
               {
-                "description": "How many of each list's entries the add keeps: a number, or all"
+                "description": "How many of each list's entries the add keeps: a number, or all, though all keeps at most 1,000 of a list, whose Download the rest then asks the person's yes"
               }
             ]
           },
@@ -90494,6 +92585,18 @@
           "failed": "Failed until a person acts",
           "stopped": "Stopped: nothing wanted it, or a newer version replaced it",
           "quit": "The core stopped first"
+        }
+      },
+      "RecentState": {
+        "type": "string",
+        "enum": ["done", "failed", "cancelled", "held", "asking", "unfinished"],
+        "x-values": {
+          "done": "Finished",
+          "failed": "Failed",
+          "cancelled": "Cancelled",
+          "held": "Waits on what holds it",
+          "asking": "Asks a question",
+          "unfinished": "In line or running"
         }
       },
       "ImportOn": {
@@ -91231,6 +93334,9 @@
                   "page": {
                     "type": "string",
                     "x-site-text": true
+                  },
+                  "from": {
+                    "$ref": "#/$defs/AddFrom"
                   },
                   "entry": {
                     "type": "string"
@@ -93406,6 +95512,23 @@
                   "required": ["choice", "profile", "value"],
                   "additionalProperties": false
                 }
+              },
+              "setBy": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "choice": {
+                      "$ref": "#/$defs/ChoiceKey"
+                    },
+                    "profile": {
+                      "$ref": "#/$defs/ProfileKey"
+                    },
+                    "value": {}
+                  },
+                  "required": ["choice", "profile", "value"],
+                  "additionalProperties": false
+                }
               }
             },
             "required": [
@@ -93478,6 +95601,23 @@
                 "$ref": "#/$defs/Version"
               },
               "overridden": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "choice": {
+                      "$ref": "#/$defs/ChoiceKey"
+                    },
+                    "profile": {
+                      "$ref": "#/$defs/ProfileKey"
+                    },
+                    "value": {}
+                  },
+                  "required": ["choice", "profile", "value"],
+                  "additionalProperties": false
+                }
+              },
+              "setBy": {
                 "type": "array",
                 "items": {
                   "type": "object",
@@ -96733,7 +98873,7 @@
                     "type": "string",
                     "enum": ["usage_reports"],
                     "x-values": {
-                      "usage_reports": "Send anonymous usage reports. Once a day Arroxy sends its version, your system and language and, for each site, whether each downloader worked; when it sets up a tool, that the setup began and how it went. Never your links, files or sign-ins"
+                      "usage_reports": "Send anonymous usage reports. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. Never your links, files, sign-ins or a setting's value"
                     }
                   }
                 },
@@ -96765,7 +98905,7 @@
                     "type": "boolean",
                     "allOf": [
                       {
-                        "description": "Send anonymous usage reports. Once a day Arroxy sends its version, your system and language and, for each site, whether each downloader worked; when it sets up a tool, that the setup began and how it went. Never your links, files or sign-ins"
+                        "description": "Send anonymous usage reports. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. Never your links, files, sign-ins or a setting's value"
                       }
                     ]
                   }
@@ -98392,6 +100532,74 @@
                       }
                     ]
                   },
+                  "lightTheme": {
+                    "allOf": [
+                      {
+                        "$ref": "#/$defs/ThemeId"
+                      },
+                      {
+                        "description": "The theme its windows take while light"
+                      }
+                    ]
+                  },
+                  "darkTheme": {
+                    "allOf": [
+                      {
+                        "$ref": "#/$defs/ThemeId"
+                      },
+                      {
+                        "description": "The theme its windows take while dark"
+                      }
+                    ]
+                  },
+                  "contrast": {
+                    "allOf": [
+                      {
+                        "$ref": "#/$defs/Contrast"
+                      },
+                      {
+                        "description": "How far words and lines stand out"
+                      }
+                    ]
+                  },
+                  "accent": {
+                    "type": "integer",
+                    "minimum": 195,
+                    "maximum": 345,
+                    "allOf": [
+                      {
+                        "description": "The hue of its own accent colour, in place of the theme's"
+                      }
+                    ]
+                  },
+                  "glass": {
+                    "allOf": [
+                      {
+                        "$ref": "#/$defs/Glass"
+                      },
+                      {
+                        "description": "How much its windows are made of glass"
+                      }
+                    ]
+                  },
+                  "font": {
+                    "type": "string",
+                    "allOf": [
+                      {
+                        "description": "Its font: system, or the name of one installed on the device"
+                      }
+                    ]
+                  },
+                  "textSize": {
+                    "type": "integer",
+                    "minimum": 11,
+                    "maximum": 24,
+                    "allOf": [
+                      {
+                        "description": "The size of its text, in pixels, without its buttons and icons"
+                      }
+                    ]
+                  },
                   "language": {
                     "type": "string",
                     "allOf": [
@@ -98479,6 +100687,20 @@
                 "properties": {
                   "theme": {
                     "$ref": "#/$defs/Theme"
+                  },
+                  "lightTheme": {
+                    "$ref": "#/$defs/ThemeId"
+                  },
+                  "darkTheme": {
+                    "$ref": "#/$defs/ThemeId"
+                  },
+                  "contrast": {
+                    "$ref": "#/$defs/Contrast"
+                  },
+                  "textSize": {
+                    "type": "integer",
+                    "minimum": 11,
+                    "maximum": 24
                   },
                   "clipboardWatch": {
                     "type": "boolean"
@@ -99934,6 +102156,94 @@
                   "additionalProperties": false
                 }
               },
+              "recent": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "$ref": "#/$defs/Instant"
+                    },
+                    "site": {
+                      "type": "string"
+                    },
+                    "list": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "x-values": {
+                        "true": "Yes"
+                      }
+                    },
+                    "kind": {
+                      "$ref": "#/$defs/Kind"
+                    },
+                    "state": {
+                      "$ref": "#/$defs/RecentState"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "downloader": {
+                      "type": "string"
+                    },
+                    "tried": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "downloader": {
+                            "type": "string"
+                          },
+                          "answer": {
+                            "$ref": "#/$defs/TryAnswer"
+                          }
+                        },
+                        "required": ["downloader", "answer"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "choices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "choice": {
+                            "type": "string"
+                          },
+                          "layer": {
+                            "$ref": "#/$defs/LayerCode"
+                          },
+                          "value": {}
+                        },
+                        "required": ["choice", "layer"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "names": {
+                      "type": "object",
+                      "properties": {
+                        "pattern": {
+                          "type": "string"
+                        },
+                        "layer": {
+                          "$ref": "#/$defs/LayerCode"
+                        }
+                      },
+                      "required": ["pattern", "layer"],
+                      "additionalProperties": false
+                    },
+                    "renamed": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "x-values": {
+                        "true": "Yes"
+                      }
+                    }
+                  },
+                  "required": ["at", "state", "choices"],
+                  "additionalProperties": false
+                }
+              },
               "imported": {
                 "type": "object",
                 "properties": {
@@ -100002,6 +102312,14 @@
                     "x-values": {
                       "feedback": "What a report to Arroxy's maintainers carries beside its words"
                     }
+                  },
+                  "about": {
+                    "type": "string",
+                    "allOf": [
+                      {
+                        "description": "The download the report is about, whose row then comes first"
+                      }
+                    ]
                   }
                 },
                 "required": ["_tag"],
@@ -100049,6 +102367,61 @@
               },
               "diagnostics": {
                 "type": "string"
+              },
+              "sites": {
+                "type": "object",
+                "properties": {
+                  "named": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "others": {
+                    "type": "boolean",
+                    "enum": [true],
+                    "x-values": {
+                      "true": "Yes"
+                    }
+                  }
+                },
+                "required": ["named"],
+                "additionalProperties": false
+              },
+              "links": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "task": {
+                      "type": "object",
+                      "properties": {
+                        "_tag": {
+                          "type": "string",
+                          "enum": ["task"],
+                          "x-values": {
+                            "task": "A task"
+                          }
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["_tag", "id"],
+                      "additionalProperties": false
+                    },
+                    "title": {
+                      "type": "string",
+                      "x-site-text": true
+                    },
+                    "link": {
+                      "type": "string",
+                      "x-site-text": true
+                    }
+                  },
+                  "required": ["task", "title", "link"],
+                  "additionalProperties": false
+                }
               },
               "lineRevision": {
                 "type": "string"
@@ -101349,12 +103722,15 @@
       },
       "Sort": {
         "type": "string",
-        "enum": ["added", "number", "updated", "ended"],
+        "enum": ["added", "number", "updated", "ended", "ended_oldest", "largest", "name"],
         "x-values": {
           "added": "When added, oldest first",
           "number": "By entry number",
           "updated": "When last changed",
-          "ended": "When ended, newest first; tasks that haven't ended come last. A task that ends while you page won't appear on later pages: watch the set to catch it"
+          "ended": "When ended, newest first; tasks that haven't ended come last. A task that ends while you page won't appear on later pages: watch the set to catch it",
+          "ended_oldest": "When ended, oldest first; tasks that haven't ended come last",
+          "largest": "By the size of the files a finished task made, largest first; tasks that finished with none, or haven't finished, come last",
+          "name": "By name, A to Z, numbers in it by their value"
         }
       },
       "Export": {
@@ -105634,6 +108010,40 @@
                 "enum": ["none_one_link"],
                 "x-values": {
                   "none_one_link": "none turns a choice off for one link's download, not an add of several"
+                }
+              },
+              "params": {
+                "not": {
+                  "type": "null"
+                }
+              },
+              "message": {
+                "type": "string"
+              },
+              "path": {
+                "$ref": "#/$defs/PathIn"
+              },
+              "allowed": {
+                "type": "array"
+              },
+              "expected": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Takes"
+                }
+              }
+            },
+            "required": ["code", "message", "path"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["file_name_one_link"],
+                "x-values": {
+                  "file_name_one_link": "A file name is for one link's download, not an add of several"
                 }
               },
               "params": {

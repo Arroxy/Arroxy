@@ -1,1 +1,0 @@
-On a wide window your downloads keep to one column under the panel for adding links, so each title stays close to its buttons.

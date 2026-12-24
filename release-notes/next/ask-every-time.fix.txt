@@ -1,1 +1,0 @@
-A choice you set to Ask every time is asked even when you press Download before Arroxy has finished looking a link up.

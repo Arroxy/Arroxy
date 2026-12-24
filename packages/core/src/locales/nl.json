@@ -31,6 +31,28 @@
       "tool-updates_lead": "yt-dlp werkt zichzelf bij.",
       "tool-updates": "Sites die niet meer werken, worden sneller gerepareerd.",
       "wait-exit-code": "In scripts betekent afsluitcode 6 dat een download later vanzelf verdergaat."
+    },
+    "v1_1_0": {
+      "aurora_lead": "Aurora is terug.",
+      "aurora": "Noorderlicht in de donkere modus, een zonnige zee in de lichte. En elk thema kan een glaseffect krijgen.",
+      "calm-choices_lead": "Rustigere keuzes.",
+      "calm-choices": "De paar keuzes die je vaak aanpast, staan vooraan. De rest vind je met zoeken, zelfs met een typfout.",
+      "compact-add_lead": "Links toevoegen kost minder ruimte.",
+      "compact-add": "Meerdere links worden naast je downloads geopend.",
+      "done-sort_lead": "Sorteer je voltooide downloads.",
+      "done-sort": "Nieuwste, oudste of grootste eerst, of op naam.",
+      "file-name_lead": "Geef het bestand zelf een naam.",
+      "file-name": "Bij “Eerst kiezen” vind je het veld “Bestandsnaam”.",
+      "fixes": "Tientallen problemen opgelost. Zo loopt Arroxy niet meer vast op links van Wikimedia Commons, opent het weer als het met AM of AppMan is geïnstalleerd en werkt “Openen” in Windows ook bij namen met emoji of letters uit andere alfabetten.",
+      "podcasts_lead": "Podcasts van YouTube.",
+      "podcasts": "Ze worden als audio gedownload, elk programma in een eigen map.",
+      "report-this_lead": "Meld een download die misging.",
+      "report-this": "“Dit probleem melden” opent het formulier, waarin die download al vermeld staat.",
+      "themes_lead": "Lichte en donkere thema's.",
+      "themes": "Kies er één voor overdag en één voor 's nachts, met je eigen accentkleur, contrast, lettertype en tekstgrootte.",
+      "time-left_lead": "Zie hoelang het nog duurt.",
+      "time-left": "Voor elke download apart en voor alles samen.",
+      "usage-marks": "Anonieme gebruiksrapporten kunnen nu aangeven welke functies en instellingen je gebruikt, maar alleen de naam ervan. Je kunt alle rapporten uitzetten in Instellingen."
     }
   }
 }

@@ -31,6 +31,28 @@
       "tool-updates_lead": "yt-dlp aktualizuje się samo.",
       "tool-updates": "Niedziałające witryny są szybciej naprawiane.",
       "wait-exit-code": "W skryptach kod wyjścia 6 oznacza, że pobieranie będzie później kontynuowane automatycznie."
+    },
+    "v1_1_0": {
+      "aurora_lead": "Aurora wróciła.",
+      "aurora": "Zorza polarna w trybie ciemnym, słoneczne morze w jasnym. A każdy motyw może mieć efekt szkła.",
+      "calm-choices_lead": "Mniej tłoku w opcjach.",
+      "calm-choices": "Te, które często zmieniasz, są na początku. Resztę znajdzie wyszukiwarka, nawet z literówką.",
+      "compact-add_lead": "Dodawanie linków zajmuje mniej miejsca.",
+      "compact-add": "Kilka linków naraz otwiera się obok listy pobierania.",
+      "done-sort_lead": "Sortuj ukończone pobierania.",
+      "done-sort": "Od najnowszych, najstarszych lub największych albo według nazwy.",
+      "file-name_lead": "Nazwij plik po swojemu.",
+      "file-name": "Po kliknięciu „Najpierw wybierz” znajdziesz pole „Nazwa pliku”.",
+      "fixes": "Dziesiątki poprawek. Między innymi: linki z Wikimedia Commons nie zawieszają już Arroxy, aplikacja znów się otwiera, gdy zainstalowano ją przez AM lub AppMan, a w systemie Windows „Otwórz” działa też przy nazwach z emoji lub literami innych alfabetów.",
+      "podcasts_lead": "Podcasty z YouTube.",
+      "podcasts": "Pobierają się jako pliki dźwiękowe, każdy podcast do własnego folderu.",
+      "report-this_lead": "Zgłoś nieudane pobieranie.",
+      "report-this": "„Zgłoś ten problem” otwiera formularz, w którym to pobieranie jest już wskazane.",
+      "themes_lead": "Motywy jasne i ciemne.",
+      "themes": "Wybierz jeden na dzień i jeden na noc, z własnym kolorem akcentu, kontrastem, czcionką i rozmiarem tekstu.",
+      "time-left_lead": "Zobacz, ile czasu zostało.",
+      "time-left": "Dla każdego pobierania i dla wszystkich razem.",
+      "usage-marks": "Anonimowe statystyki użytkowania mogą teraz obejmować funkcje i ustawienia, z których korzystasz, ale tylko ich nazwy. Wszystkie statystyki możesz wyłączyć na ekranie „Ustawienia”."
     }
   }
 }

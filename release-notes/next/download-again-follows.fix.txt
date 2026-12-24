@@ -1,1 +1,0 @@
-Explore's Download button turns into Download again once the page's download finishes; now and then it kept saying Download.

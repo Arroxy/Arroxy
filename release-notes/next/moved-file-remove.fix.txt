@@ -1,1 +1,0 @@
-A Remove pressed while a file still showed at its old place no longer removes the file Arroxy has since found at a new one.

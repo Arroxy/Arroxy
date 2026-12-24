@@ -1,1 +1,0 @@
-On a Mac, the note that Arroxy still runs in the menu bar now comes again at the next close when macOS's question about notifications covered it.

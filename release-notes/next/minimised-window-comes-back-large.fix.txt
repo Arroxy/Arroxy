@@ -1,1 +1,0 @@
-A maximised window that was minimised when Arroxy or the computer was shut down opens maximised again.

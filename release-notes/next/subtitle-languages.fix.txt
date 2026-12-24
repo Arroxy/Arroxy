@@ -1,1 +1,0 @@
-Picking subtitle languages is now enough to get subtitles, saved as files beside the video. Profiles and defaults that name languages, with subtitles neither on nor off, now give them too, also to downloads already added, paused or retried.

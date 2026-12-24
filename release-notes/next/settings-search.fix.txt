@@ -1,1 +1,0 @@
-Settings' search finds a setting even with a typo, and by other words for it.

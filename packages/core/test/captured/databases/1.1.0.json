@@ -1,0 +1,65 @@
+{
+  "provenance": "captured: Arroxy 1.1.0's core, 2026-12-24, at commit 53b584e5f85e630f77729b13d57120dd8ca16e5e, by `node scripts/save-database.ts 1.1.0`: the dev scenario ended-downloads, then a paused add, a new profile and the gentle setting, all through the contract; the daemon stopped, the file checkpointed and VACUUMed",
+  "schema": 6,
+  "migrations": [
+    "c03eeb8f72751fe1aa04a83ccb0ccb05bd25e0f1b53b9f927a737605e94ce3dc",
+    "b8162dff6d0ea58898027f8582ca3cf45c9d5673993b05b18dc5c2a7874d41d6",
+    "f6819b5dbc862e10128d0d0594ece9992bca771a9214e5a1cb5b7308b4ef00c6",
+    "787e5ae15654a97ae9ca2719e1ba2b68fb1845eb0f28353d0161c31843161487",
+    "619f222dc23f1fc3386aca9b247a7095c7b7908f35135469bc49e318d4d71726",
+    "0efeaa486e226c284e68e8528818838166bed9c305c87c18ac47fdadf24c67c1"
+  ],
+  "inventory": {
+    "tasks": [
+      {
+        "id": "t_0626t4d96v3htswc",
+        "state": "done",
+        "wait": null,
+        "link": "http://fixture.test/item/q001"
+      },
+      {
+        "id": "t_0sd8s8bnfnqgmy6w",
+        "state": "done",
+        "wait": null,
+        "link": "http://fixture.test/item/q002"
+      },
+      {
+        "id": "t_gxex50gevzm3hes7",
+        "state": "cancelled",
+        "wait": null,
+        "link": "http://fixture.test/item/q003"
+      },
+      {
+        "id": "t_v74bm0dt977964qj",
+        "state": "failed",
+        "wait": null,
+        "link": "http://fixture.test/item/q004"
+      },
+      {
+        "id": "t_0h0qs8qr9ynrf5wf",
+        "state": "queued",
+        "wait": {
+          "_tag": "paused",
+          "by": "add"
+        },
+        "link": "http://fixture.test/item/later"
+      }
+    ],
+    "results": ["Fixture q002", "Fixture q001"],
+    "profiles": [
+      {
+        "key": "p_g5xk75k4remyertc",
+        "name": "Saved profile",
+        "layer": {
+          "quality.height": {
+            "value": 720,
+            "source": "set"
+          }
+        }
+      }
+    ],
+    "settings": {
+      "gentle": "careful"
+    }
+  }
+}

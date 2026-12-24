@@ -1,1 +1,0 @@
-On Windows, Force stop answers faster on a computer with many PowerShell modules installed.

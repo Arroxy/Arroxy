@@ -115,6 +115,88 @@
         "text": "In scripts, exit code 6 means a download will go on by itself later.",
         "note": "A thing worth knowing in Arroxy 1.0.1's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
       }
+    },
+    "v1_1_0": {
+      "aurora_lead": {
+        "text": "Aurora is back.",
+        "note": "The lead-in of a highlight in Arroxy 1.1.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "aurora": {
+        "text": "Northern lights in dark, a sunny sea in light. And any theme can be glass.",
+        "note": "A highlight in Arroxy 1.1.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "calm-choices_lead": {
+        "text": "Calmer choices.",
+        "note": "The lead-in of a highlight in Arroxy 1.1.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "calm-choices": {
+        "text": "The few you change often come first. Search finds the rest, even with a typo.",
+        "note": "A highlight in Arroxy 1.1.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "compact-add_lead": {
+        "text": "Adding links takes less room.",
+        "note": "The lead-in of a highlight in Arroxy 1.1.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "compact-add": {
+        "text": "Several links open beside your downloads.",
+        "note": "A highlight in Arroxy 1.1.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "done-sort_lead": {
+        "text": "Sort what's done.",
+        "note": "The lead-in of a highlight in Arroxy 1.1.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "done-sort": {
+        "text": "Newest, oldest, largest or by name.",
+        "note": "A highlight in Arroxy 1.1.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "file-name_lead": {
+        "text": "Name the file yourself.",
+        "note": "The lead-in of a highlight in Arroxy 1.1.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "file-name": {
+        "text": "Choose first has a File name field.",
+        "note": "A highlight in Arroxy 1.1.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "fixes": {
+        "text": "Dozens of fixes. Among them: links from Wikimedia Commons no longer leave Arroxy stuck, it opens again when installed with AM or AppMan, and on Windows Open works for names with emoji or other alphabets.",
+        "note": "A fix in Arroxy 1.1.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "podcasts_lead": {
+        "text": "Podcasts from YouTube.",
+        "note": "The lead-in of a highlight in Arroxy 1.1.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "podcasts": {
+        "text": "They download as audio, each show in its own folder.",
+        "note": "A highlight in Arroxy 1.1.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "report-this_lead": {
+        "text": "Report a download that went wrong.",
+        "note": "The lead-in of a highlight in Arroxy 1.1.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "report-this": {
+        "text": "Report this opens the form, already about that download.",
+        "note": "A highlight in Arroxy 1.1.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "themes_lead": {
+        "text": "Themes, light and dark.",
+        "note": "The lead-in of a highlight in Arroxy 1.1.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "themes": {
+        "text": "Pick one for day and one for night, with your own accent colour, contrast, font and text size.",
+        "note": "A highlight in Arroxy 1.1.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "time-left_lead": {
+        "text": "See how long is left.",
+        "note": "The lead-in of a highlight in Arroxy 1.1.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "time-left": {
+        "text": "For each download, and for all of them together.",
+        "note": "A highlight in Arroxy 1.1.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "usage-marks": {
+        "text": "Anonymous usage reports can now say which features and settings you use, by name only. You can turn all reports off in Settings.",
+        "note": "A thing worth knowing in Arroxy 1.1.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      }
     }
   }
 }

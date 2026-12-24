@@ -1,5 +1,55 @@
 [
   {
+    "version": "1.1.0",
+    "notes": [
+      {
+        "slug": "themes",
+        "kind": "highlight"
+      },
+      {
+        "slug": "aurora",
+        "kind": "highlight",
+        "oldArroxyHad": true
+      },
+      {
+        "slug": "calm-choices",
+        "kind": "highlight"
+      },
+      {
+        "slug": "file-name",
+        "kind": "highlight"
+      },
+      {
+        "slug": "time-left",
+        "kind": "highlight"
+      },
+      {
+        "slug": "compact-add",
+        "kind": "highlight"
+      },
+      {
+        "slug": "podcasts",
+        "kind": "highlight"
+      },
+      {
+        "slug": "done-sort",
+        "kind": "highlight"
+      },
+      {
+        "slug": "report-this",
+        "kind": "highlight"
+      },
+      {
+        "slug": "fixes",
+        "kind": "fix"
+      },
+      {
+        "slug": "usage-marks",
+        "kind": "note"
+      }
+    ]
+  },
+  {
     "version": "1.0.1",
     "notes": [
       {

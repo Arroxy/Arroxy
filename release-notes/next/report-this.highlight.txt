@@ -1,2 +1,0 @@
-Report a download that went wrong
-A failed download now has Report this, which opens the feedback form about it. With diagnostics on, a report says how your last downloads went and names the sites it knows, never their titles, and after Send it asks whether their links may go too, so we can try the same download.

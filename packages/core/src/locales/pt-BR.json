@@ -31,6 +31,28 @@
       "tool-updates_lead": "O yt-dlp se atualiza sozinho.",
       "tool-updates": "Sites com problema são corrigidos mais rápido.",
       "wait-exit-code": "Em scripts, o código de saída 6 indica que um download vai continuar sozinho mais tarde."
+    },
+    "v1_1_0": {
+      "aurora_lead": "O tema Aurora voltou.",
+      "aurora": "Aurora boreal no modo escuro, um mar ensolarado no claro. E qualquer tema pode ter efeito de vidro.",
+      "calm-choices_lead": "Opções mais enxutas.",
+      "calm-choices": "As poucas que você muda com frequência aparecem primeiro. A pesquisa encontra o resto, mesmo com erro de digitação.",
+      "compact-add_lead": "Adicionar links ocupa menos espaço.",
+      "compact-add": "Quando são vários, eles abrem ao lado dos seus downloads.",
+      "done-sort_lead": "Ordene os downloads concluídos.",
+      "done-sort": "Mais recentes, mais antigos ou maiores primeiro, ou por nome.",
+      "file-name_lead": "Dê você mesmo o nome ao arquivo.",
+      "file-name": "“Escolher antes” tem um campo “Nome do arquivo”.",
+      "fixes": "Dezenas de correções. Entre elas: links do Wikimedia Commons não travam mais o Arroxy, o aplicativo volta a abrir quando instalado com AM ou AppMan e, no Windows, “Abrir” funciona com nomes que têm emojis ou letras de outros alfabetos.",
+      "podcasts_lead": "Podcasts do YouTube.",
+      "podcasts": "Eles são baixados como áudio, cada programa em sua própria pasta.",
+      "report-this_lead": "Avise quando um download der errado.",
+      "report-this": "“Relatar este problema” abre o formulário, que já indica qual foi o download.",
+      "themes_lead": "Temas claros e escuros.",
+      "themes": "Escolha um para o dia e outro para a noite, com a cor de destaque, o contraste, a fonte e o tamanho de texto que preferir.",
+      "time-left_lead": "Veja quanto tempo falta.",
+      "time-left": "Para cada download e para todos juntos.",
+      "usage-marks": "Os relatórios de uso anônimos agora podem informar quais recursos e configurações você usa, apenas pelo nome. Você pode desativar todos os relatórios em Configurações."
     }
   }
 }

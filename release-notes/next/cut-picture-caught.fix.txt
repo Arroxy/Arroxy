@@ -1,1 +1,0 @@
-A video whose picture arrived cut short is downloaded again. Before, it was saved with a picture that stops part way while the sound goes on.

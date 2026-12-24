@@ -1,1 +1,0 @@
-Pressing a switch in Settings twice in a row now takes the first press back, instead of sending the same change again.

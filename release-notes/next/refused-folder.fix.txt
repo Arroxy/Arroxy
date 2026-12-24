@@ -1,1 +1,0 @@
-A download whose folder Arroxy may not write to fails and says which folder, instead of trying for ever.

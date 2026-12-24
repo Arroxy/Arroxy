@@ -1,1 +1,0 @@
-Done has a Sort menu: newest first, oldest first, largest first or by name. Arroxy remembers the order you pick.

@@ -1,1 +1,0 @@
-When a network, VPN or proxy blocks a site's secure connection, the download waits and says what to try, whichever tool reads that site.

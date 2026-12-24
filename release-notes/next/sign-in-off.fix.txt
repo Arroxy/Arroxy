@@ -1,1 +1,0 @@
-Turning a site's sign-in off, or no longer choosing signed-in downloads, lets go of the downloads that waited for a sign-in only because you had chosen it.

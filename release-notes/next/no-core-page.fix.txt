@@ -1,1 +1,0 @@
-On a Linux computer with no desktop session, the command line no longer promises that a command can start Arroxy there.

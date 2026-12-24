@@ -1,1 +1,0 @@
-Changing a finished download's file twice in a row no longer lets the first change replace the second.

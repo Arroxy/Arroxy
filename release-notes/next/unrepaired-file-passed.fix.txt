@@ -1,1 +1,0 @@
-A download stopped while its file was being finished no longer ends with a file some players can't open, when nothing is embedded in it.

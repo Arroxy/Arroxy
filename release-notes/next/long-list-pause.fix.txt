@@ -1,1 +1,0 @@
-Pausing, resuming or cancelling a list with hundreds of downloads left no longer takes many seconds, or minutes for a very long one.

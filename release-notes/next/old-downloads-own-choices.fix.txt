@@ -1,1 +1,0 @@
-An unfinished download brought over from the earlier Arroxy keeps its own subtitles, SponsorBlock choice and file name.

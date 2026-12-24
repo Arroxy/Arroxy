@@ -1,1 +1,0 @@
-Pasting many links over a large paste no longer freezes Arroxy for 15 seconds and more.

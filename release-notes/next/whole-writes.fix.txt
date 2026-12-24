@@ -1,1 +1,0 @@
-Pause, Resume, Cancel and Retry of many downloads reach every one, even when the command line or browser that asked closes right after.

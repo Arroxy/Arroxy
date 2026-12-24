@@ -1,1 +1,0 @@
-Remove no longer puts a file in the trash that you moved back just as it ran.

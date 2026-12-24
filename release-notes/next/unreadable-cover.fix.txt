@@ -1,1 +1,0 @@
-A cover that can't be read no longer fails the whole download: the file is made without it and the download says so.

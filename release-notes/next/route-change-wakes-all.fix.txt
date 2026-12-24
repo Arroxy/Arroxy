@@ -1,1 +1,0 @@
-After you change the route, one site asking Arroxy to slow down no longer keeps other sites' downloads waiting.

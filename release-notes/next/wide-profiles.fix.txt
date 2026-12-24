@@ -1,1 +1,0 @@
-On a wide window a profile opens right beside the list of profiles, not in the middle of an empty page.

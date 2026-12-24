@@ -1,1 +1,0 @@
-A pasted link stops offering Download again once you remove its video from the Library, without pasting it again.

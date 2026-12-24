@@ -1,1 +1,0 @@
-When Arroxy can't save several changes at once, it now says why for each of them, and no longer counts pasted links you clear as downloads.

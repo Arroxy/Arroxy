@@ -1,1 +1,0 @@
-Two links to the same video in one paste no longer download it twice when you press Download just as Arroxy finishes looking them up.

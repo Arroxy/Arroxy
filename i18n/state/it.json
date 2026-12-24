@@ -27882,6 +27882,161 @@
       },
       "review": "ok",
       "back": "Each playlist and each channel now occupies a single row, which shows how many videos have been downloaded."
+    },
+    "notes.v1_1_0.aurora_lead": {
+      "hash": "410f66b12531a96a",
+      "meaning": "11a3691ade0c8d5d",
+      "review": "ok",
+      "back": "Aurora returns."
+    },
+    "notes.v1_1_0.aurora": {
+      "hash": "378f7b459e8148ba",
+      "meaning": "ba0cb040e45f827c",
+      "review": "ok",
+      "back": "Northern lights in dark mode, a sun-drenched sea in light mode. And any theme can have the glass effect."
+    },
+    "notes.v1_1_0.calm-choices_lead": {
+      "hash": "95a147a6a731f443",
+      "meaning": "a9e7dc4321552aef",
+      "terms": {
+        "choice": "opzione"
+      },
+      "review": "ok",
+      "back": "Tidier options."
+    },
+    "notes.v1_1_0.calm-choices": {
+      "hash": "cc223285fe023947",
+      "meaning": "a625abc91a5bf599",
+      "review": "ok",
+      "back": "The few you change often come first. Search finds the others, even with a typo."
+    },
+    "notes.v1_1_0.compact-add_lead": {
+      "hash": "1265460691a1eb3f",
+      "meaning": "2f78bc1e9fb13c88",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Adding links takes up less space."
+    },
+    "notes.v1_1_0.compact-add": {
+      "hash": "a281868673f89af2",
+      "meaning": "7a4f77444129474f",
+      "terms": {
+        "download": "download",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "If there is more than one, they open beside your downloads."
+    },
+    "notes.v1_1_0.done-sort_lead": {
+      "hash": "4343c1bc7f4c55ee",
+      "meaning": "e306e405083274aa",
+      "review": "ok",
+      "back": "Sort the completed downloads."
+    },
+    "notes.v1_1_0.done-sort": {
+      "hash": "a93efdbee9472d5b",
+      "meaning": "8092bae438ece71e",
+      "review": "ok",
+      "back": "Most recent, oldest or largest first, or by name."
+    },
+    "notes.v1_1_0.file-name_lead": {
+      "hash": "1084bebfb2930222",
+      "meaning": "0cbbeddce5ed6415",
+      "review": "ok",
+      "back": "Give the file its name yourself."
+    },
+    "notes.v1_1_0.file-name": {
+      "hash": "8cad32b4a3c3b01f",
+      "meaning": "6fab907d210664fa",
+      "terms": {
+        "file name": "nome file"
+      },
+      "review": "ok",
+      "back": "In \"Choose first\" there is the \"File name\" field."
+    },
+    "notes.v1_1_0.fixes": {
+      "hash": "f5c3b477c028cf15",
+      "meaning": "2734eedea7641584",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Dozens of fixes. Among these: Wikimedia Commons links no longer block Arroxy, the app opens again if installed with AM or AppMan, and on Windows \"Open\" works with names containing emoji or letters of other alphabets."
+    },
+    "notes.v1_1_0.podcasts_lead": {
+      "hash": "975d704557631fa9",
+      "meaning": "575c0dd474660777",
+      "review": "ok",
+      "back": "Podcasts from YouTube."
+    },
+    "notes.v1_1_0.podcasts": {
+      "hash": "ec946ff209edc008",
+      "meaning": "03cac50aba36426b",
+      "terms": {
+        "download": "download",
+        "folder": "cartella",
+        "audio": "audio"
+      },
+      "review": "ok",
+      "back": "They download as audio, each show in its own folder."
+    },
+    "notes.v1_1_0.report-this_lead": {
+      "hash": "71d5b770101588c1",
+      "meaning": "b28e85e3041c853a",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "Report a download that went wrong."
+    },
+    "notes.v1_1_0.report-this": {
+      "hash": "6f472192cc37aca3",
+      "meaning": "d4eb5bfe87d96e46",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "\"Report this problem\" opens the form, where that download is already indicated."
+    },
+    "notes.v1_1_0.themes_lead": {
+      "hash": "2269a6761abc4684",
+      "meaning": "30c0875d5301e8dc",
+      "review": "ok",
+      "back": "Light and dark themes."
+    },
+    "notes.v1_1_0.themes": {
+      "hash": "187bb308e5db6edd",
+      "meaning": "cae603b1c2386c94",
+      "review": "ok",
+      "back": "Choose one for the day and one for the night, with the accent colour, contrast, font and text size you prefer."
+    },
+    "notes.v1_1_0.time-left_lead": {
+      "hash": "4d6a24c5a0f65843",
+      "meaning": "b4efb4fa33cd4d98",
+      "review": "ok",
+      "back": "See how much time is left."
+    },
+    "notes.v1_1_0.time-left": {
+      "hash": "fa0a8a5d3f937dfc",
+      "meaning": "52f954fdee4b5666",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "For each download and for all together."
+    },
+    "notes.v1_1_0.usage-marks": {
+      "hash": "75e57e437946e5eb",
+      "meaning": "e5be4a6ead6d8569",
+      "terms": {
+        "usage reports": "report di utilizzo",
+        "Settings": "Impostazioni"
+      },
+      "review": "ok",
+      "back": "Anonymous usage reports can now indicate which features and settings you use, giving only their names. You can turn off all reports in Settings.",
+      "polished": true
     }
   },
   "models": {

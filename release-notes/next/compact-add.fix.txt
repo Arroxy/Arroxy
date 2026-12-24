@@ -1,1 +1,0 @@
-The panel for adding links takes less room, so more of your downloads show below it.

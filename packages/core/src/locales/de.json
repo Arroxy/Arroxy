@@ -31,6 +31,28 @@
       "tool-updates_lead": "yt-dlp aktualisiert sich von selbst.",
       "tool-updates": "Probleme mit Websites werden schneller behoben.",
       "wait-exit-code": "In Skripten bedeutet Exit-Code 6, dass ein Download später von selbst weitergeht."
+    },
+    "v1_1_0": {
+      "aurora_lead": "Aurora ist zurück.",
+      "aurora": "Nordlichter im dunklen Modus, ein sonniges Meer im hellen. Und jedes Design gibt es auch in Glasoptik.",
+      "calm-choices_lead": "Übersichtlichere Optionen.",
+      "calm-choices": "Die wenigen, die Sie oft ändern, stehen ganz vorn. Den Rest findet die Suche, selbst mit Tippfehler.",
+      "compact-add_lead": "Links hinzufügen braucht weniger Platz.",
+      "compact-add": "Mehrere Links öffnen sich neben Ihren Downloads.",
+      "done-sort_lead": "Sortieren Sie Ihre erledigten Downloads.",
+      "done-sort": "Neueste, älteste oder größte zuerst, oder nach Namen.",
+      "file-name_lead": "Benennen Sie die Datei selbst.",
+      "file-name": "Unter „Erst auswählen“ gibt es das Feld „Dateiname“.",
+      "fixes": "Dutzende Fehlerbehebungen. Unter anderem: Arroxy bleibt bei Links von Wikimedia Commons nicht mehr hängen, es startet wieder, wenn es mit AM oder AppMan installiert wurde, und unter Windows funktioniert „Öffnen“ auch bei Namen mit Emojis oder Buchstaben aus anderen Alphabeten.",
+      "podcasts_lead": "Podcasts von YouTube.",
+      "podcasts": "Sie werden als Audio heruntergeladen, jede Sendung in einen eigenen Ordner.",
+      "report-this_lead": "Melden Sie einen Download, der schiefging.",
+      "report-this": "„Problem melden“ öffnet das Formular, in dem dieser Download schon angegeben ist.",
+      "themes_lead": "Helle und dunkle Designs.",
+      "themes": "Wählen Sie eins für den Tag und eins für die Nacht und passen Sie Akzentfarbe, Kontrast, Schriftart und Textgröße an.",
+      "time-left_lead": "Sehen Sie, wie lange es noch dauert.",
+      "time-left": "Für jeden Download einzeln und für alle zusammen.",
+      "usage-marks": "Anonyme Nutzungsberichte können jetzt angeben, welche Funktionen und Einstellungen Sie nutzen, aber nur deren Namen. Unter „Einstellungen“ können Sie alle Berichte abschalten."
     }
   }
 }

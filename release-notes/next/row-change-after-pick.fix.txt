@@ -1,1 +1,0 @@
-In a paste of several links, a choice you change after picking another one for the same link is no longer dropped by Download.

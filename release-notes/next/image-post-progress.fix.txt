@@ -1,1 +1,0 @@
-A post's images say how far their download is as a percentage, such as "Downloading · 40%", not as "40 bytes of 100 bytes".

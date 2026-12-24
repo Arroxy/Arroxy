@@ -1,1 +1,0 @@
-The number a pasted list's Download shows no longer counts entries it leaves out because they aren't videos, or aren't what you chose.

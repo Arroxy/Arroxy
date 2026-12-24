@@ -1,1 +1,0 @@
-When Arroxy asks you to confirm a big download and refuses part of it for another reason, it now says why at once, not after you confirm.

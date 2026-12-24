@@ -1,1 +1,0 @@
-When your earlier Arroxy's settings can't be read, the question about bringing them over now stays, with Try again. It used to count as your answer, so they could never come over. If that happened to you, Arroxy asks once more.

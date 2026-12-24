@@ -31,6 +31,28 @@
       "tool-updates_lead": "yt-dlp 會自動更新。",
       "tool-updates": "出問題的網站能更快修好。",
       "wait-exit-code": "在指令碼中，結束代碼 6 表示下載稍後會自動繼續。"
+    },
+    "v1_1_0": {
+      "aurora_lead": "Aurora 回來了。",
+      "aurora": "深色模式是北極光，淺色模式是陽光燦爛的大海。任何主題都能換上玻璃效果。",
+      "calm-choices_lead": "選項更清爽。",
+      "calm-choices": "您常改的幾項會排在最前面。其餘的用搜尋就能找到，打錯字也沒關係。",
+      "compact-add_lead": "新增連結更省空間。",
+      "compact-add": "一次新增多個連結時，會在下載清單旁開啟。",
+      "done-sort_lead": "排序已完成的下載。",
+      "done-sort": "最新、最舊或最大的在前，也可以依名稱。",
+      "file-name_lead": "檔案名稱由您決定。",
+      "file-name": "「先選擇」裡有「檔案名稱」欄位。",
+      "fixes": "修正了數十個問題。例如：Wikimedia Commons 的連結不再讓 Arroxy 卡住；透過 AM 或 AppMan 安裝的 Arroxy 又能開啟了；在 Windows 上，檔案名稱含有表情符號或其他語言的文字時，「開啟」也能正常運作。",
+      "podcasts_lead": "YouTube 上的 Podcast 節目。",
+      "podcasts": "以音訊格式下載，每個節目都有自己的資料夾。",
+      "report-this_lead": "回報出錯的下載。",
+      "report-this": "按一下「回報問題」就會開啟表單，裡面已註明是哪個下載。",
+      "themes_lead": "淺色與深色主題。",
+      "themes": "白天一個，晚上一個，強調色、對比、字型和文字大小都能自己調整。",
+      "time-left_lead": "看看還要多久。",
+      "time-left": "每個下載的剩餘時間，以及全部下載的總剩餘時間。",
+      "usage-marks": "匿名的使用情況報告現在可以包含您使用了哪些功能和設定，但只有名稱。您可以在「設定」中關閉所有報告。"
     }
   }
 }

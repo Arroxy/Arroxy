@@ -1,1 +1,0 @@
-Adding a video you already have, with an extra such as its description, now goes on once its drive, such as a network drive, answers again. It used to stay unfinished until you cancelled it and tried again.

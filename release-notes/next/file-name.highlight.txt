@@ -1,2 +1,0 @@
-Name the file yourself
-Choose first has a File name field under the title, for the one download you are choosing. The pattern every file is named by is now called File name pattern.

@@ -1,1 +1,0 @@
-Edit links keeps what you already have in Several links, and a link you type while a download is being added stays in the box.

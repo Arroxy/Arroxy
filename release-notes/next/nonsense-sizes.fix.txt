@@ -1,1 +1,0 @@
-Pasting a link whose site gives a wrong size for a video, as Wikimedia Commons sometimes does, no longer stops the downloads list or keeps Arroxy from opening. If your Arroxy stayed at Starting Arroxy…, it opens again now, with your downloads as you left them.

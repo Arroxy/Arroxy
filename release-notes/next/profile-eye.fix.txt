@@ -1,1 +1,0 @@
-Every profile Arroxy ships with has an eye on its row in Profiles: one click hides it, one more shows it again.

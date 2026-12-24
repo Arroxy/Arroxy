@@ -1,1 +1,0 @@
-Anonymous usage reports can now also say which features you used and which settings you changed, by name only. Where the law asks first, Arroxy asks you again before it sends that, and you can turn all reports off in Settings at any time.

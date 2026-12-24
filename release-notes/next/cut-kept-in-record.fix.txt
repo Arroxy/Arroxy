@@ -1,1 +1,0 @@
-When the disk fills just as a video is cut or converted, the Library no longer forgets what was cut from it.

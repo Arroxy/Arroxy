@@ -31,6 +31,28 @@
       "tool-updates_lead": "yt-dlp se met à jour tout seul.",
       "tool-updates": "Les sites qui ne fonctionnent plus sont réparés plus vite.",
       "wait-exit-code": "Dans les scripts, le code de sortie 6 signifie qu'un téléchargement reprendra tout seul plus tard."
+    },
+    "v1_1_0": {
+      "aurora_lead": "Aurora est de retour.",
+      "aurora": "Une aurore boréale en mode sombre, une mer ensoleillée en mode clair. Et chaque thème peut prendre un effet de verre.",
+      "calm-choices_lead": "Des options plus épurées.",
+      "calm-choices": "Celles que vous changez souvent viennent en premier. La recherche trouve les autres, même avec une faute de frappe.",
+      "compact-add_lead": "L’ajout de liens prend moins de place.",
+      "compact-add": "Quand il y en a plusieurs, ils s’ouvrent à côté de vos téléchargements.",
+      "done-sort_lead": "Triez vos téléchargements terminés.",
+      "done-sort": "Les plus récents, les plus anciens ou les plus lourds d’abord, ou par nom.",
+      "file-name_lead": "Nommez le fichier vous-même.",
+      "file-name": "« Choisir d’abord » propose un champ « Nom de fichier ».",
+      "fixes": "Des dizaines de corrections. Entre autres : les liens de Wikimedia Commons ne bloquent plus Arroxy, l’application s’ouvre de nouveau quand elle est installée avec AM ou AppMan et, sous Windows, « Ouvrir » fonctionne avec les noms contenant des emojis ou des lettres d’autres alphabets.",
+      "podcasts_lead": "Podcasts de YouTube.",
+      "podcasts": "Ils se téléchargent en audio, chaque émission dans son propre dossier.",
+      "report-this_lead": "Signalez un téléchargement qui s’est mal passé.",
+      "report-this": "« Signaler ce problème » ouvre le formulaire, où ce téléchargement est déjà indiqué.",
+      "themes_lead": "Des thèmes clairs et sombres.",
+      "themes": "Choisissez-en un pour le jour et un pour la nuit, avec la couleur d’accentuation, le contraste, la police et la taille de texte qui vous plaisent.",
+      "time-left_lead": "Voyez combien de temps il reste.",
+      "time-left": "Pour chaque téléchargement, et pour tous ensemble.",
+      "usage-marks": "Les rapports d’utilisation anonymes peuvent maintenant indiquer les fonctionnalités et les réglages que vous utilisez, uniquement par leur nom. Vous pouvez désactiver tous les rapports dans Paramètres."
     }
   }
 }

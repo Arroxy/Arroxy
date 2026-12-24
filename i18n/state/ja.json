@@ -27240,6 +27240,162 @@
       },
       "review": "ok",
       "back": "Playlists and channels are now displayed on one line each, and you can see how many videos have finished downloading."
+    },
+    "notes.v1_1_0.aurora_lead": {
+      "hash": "410f66b12531a96a",
+      "meaning": "11a3691ade0c8d5d",
+      "review": "ok",
+      "back": "Aurora has come back."
+    },
+    "notes.v1_1_0.aurora": {
+      "hash": "378f7b459e8148ba",
+      "meaning": "ba0cb040e45f827c",
+      "review": "ok",
+      "back": "In dark, an aurora in the night sky; in light, a sea full of sunlight. Any theme can be made glass-like."
+    },
+    "notes.v1_1_0.calm-choices_lead": {
+      "hash": "95a147a6a731f443",
+      "meaning": "a9e7dc4321552aef",
+      "terms": {
+        "choice": "設定項目"
+      },
+      "review": "ok",
+      "back": "The options are neat and uncluttered."
+    },
+    "notes.v1_1_0.calm-choices": {
+      "hash": "cc223285fe023947",
+      "meaning": "a625abc91a5bf599",
+      "review": "ok",
+      "back": "The options you change often are listed first. The others can be found by search even with a typing mistake."
+    },
+    "notes.v1_1_0.compact-add_lead": {
+      "hash": "1265460691a1eb3f",
+      "meaning": "2f78bc1e9fb13c88",
+      "terms": {
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "Adding links is now compact."
+    },
+    "notes.v1_1_0.compact-add": {
+      "hash": "a281868673f89af2",
+      "meaning": "7a4f77444129474f",
+      "terms": {
+        "download": "ダウンロード",
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "Several links open beside the list of downloads."
+    },
+    "notes.v1_1_0.done-sort_lead": {
+      "hash": "4343c1bc7f4c55ee",
+      "meaning": "e306e405083274aa",
+      "review": "ok",
+      "back": "Sort completed downloads."
+    },
+    "notes.v1_1_0.done-sort": {
+      "hash": "a93efdbee9472d5b",
+      "meaning": "8092bae438ece71e",
+      "review": "ok",
+      "back": "Choose from newest first, oldest first, largest first and by name."
+    },
+    "notes.v1_1_0.file-name_lead": {
+      "hash": "1084bebfb2930222",
+      "meaning": "0cbbeddce5ed6415",
+      "review": "ok",
+      "back": "You can decide the file name yourself."
+    },
+    "notes.v1_1_0.file-name": {
+      "hash": "8cad32b4a3c3b01f",
+      "meaning": "6fab907d210664fa",
+      "terms": {
+        "file name": "ファイル名"
+      },
+      "review": "ok",
+      "back": "\"Choose first\" has a \"File name\" field."
+    },
+    "notes.v1_1_0.fixes": {
+      "hash": "f5c3b477c028cf15",
+      "meaning": "2734eedea7641584",
+      "terms": {
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "Dozens of problems were fixed. For example, Arroxy no longer freezes on Wikimedia Commons links, and it starts again when installed with AM or AppMan too. On Windows, files whose names contain emoji or characters of other languages can also be opened with Open.",
+      "polished": true
+    },
+    "notes.v1_1_0.podcasts_lead": {
+      "hash": "975d704557631fa9",
+      "meaning": "575c0dd474660777",
+      "review": "ok",
+      "back": "YouTube podcasts."
+    },
+    "notes.v1_1_0.podcasts": {
+      "hash": "ec946ff209edc008",
+      "meaning": "03cac50aba36426b",
+      "terms": {
+        "download": "ダウンロード",
+        "folder": "フォルダー",
+        "audio": "音声"
+      },
+      "review": "ok",
+      "back": "They are downloaded as audio, and each show goes into a separate folder."
+    },
+    "notes.v1_1_0.report-this_lead": {
+      "hash": "71d5b770101588c1",
+      "meaning": "b28e85e3041c853a",
+      "terms": {
+        "download": "ダウンロード"
+      },
+      "review": "ok",
+      "back": "Report a download that didn't go well."
+    },
+    "notes.v1_1_0.report-this": {
+      "hash": "6f472192cc37aca3",
+      "meaning": "d4eb5bfe87d96e46",
+      "terms": {
+        "download": "ダウンロード"
+      },
+      "review": "ok",
+      "back": "Pressing Report this opens the form with that download already specified.",
+      "polished": true
+    },
+    "notes.v1_1_0.themes_lead": {
+      "hash": "2269a6761abc4684",
+      "meaning": "30c0875d5301e8dc",
+      "review": "ok",
+      "back": "Light and dark themes."
+    },
+    "notes.v1_1_0.themes": {
+      "hash": "187bb308e5db6edd",
+      "meaning": "cae603b1c2386c94",
+      "review": "ok",
+      "back": "You can choose one each for day and for night. The accent colour, contrast, font and text size are also up to your taste."
+    },
+    "notes.v1_1_0.time-left_lead": {
+      "hash": "4d6a24c5a0f65843",
+      "meaning": "b4efb4fa33cd4d98",
+      "review": "ok",
+      "back": "You can tell the remaining time."
+    },
+    "notes.v1_1_0.time-left": {
+      "hash": "fa0a8a5d3f937dfc",
+      "meaning": "52f954fdee4b5666",
+      "terms": {
+        "download": "ダウンロード"
+      },
+      "review": "ok",
+      "back": "You can check it per download and for the whole."
+    },
+    "notes.v1_1_0.usage-marks": {
+      "hash": "75e57e437946e5eb",
+      "meaning": "e5be4a6ead6d8569",
+      "terms": {
+        "usage reports": "使用状況レポート",
+        "Settings": "設定"
+      },
+      "review": "ok",
+      "back": "Anonymous usage reports can now also send which features and settings are used. Only the names of the features and settings are sent. You can turn all reports off in \"Settings\"."
     }
   },
   "models": {
