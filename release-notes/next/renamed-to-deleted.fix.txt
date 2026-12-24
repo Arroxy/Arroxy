@@ -1,0 +1,1 @@
+A download you rename to the name of one you deleted, or number anew, stays that download's file instead of turning up as the old one's, and Find it finds it there.
