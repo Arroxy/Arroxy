@@ -205,12 +205,14 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     outcome: final,
     keepsLine: true,
   },
-  // Any other error of the drive's own, which yt-dlp raises as the video's
-  // (YoutubeDL.py's `UnavailableVideoError`), where a network error is one of
-  // its "video data"; above the site's rows, since a share that stalls also
-  // says "timed out".  Not the refusals above, which may be a connection's.
+  // Any other error of the drive's own: of a write, or one yt-dlp raises as
+  // the video's (YoutubeDL.py's `UnavailableVideoError`), where a network error
+  // is one of its "video data"; above the site's rows, since a share that stalls
+  // also says "timed out", and a piece that wasn't written is then "not found".
+  // Not the refusals above, which may be a connection's.
   {
-    match: /Unable to download video: \[(?:Errno (?!(?:1|13|30)\])|WinError (?!(?:5|19)\]))\d+\]/i,
+    match:
+      /unable to write data: \[|Unable to download video: \[(?:Errno (?!(?:1|13|30)\])|WinError (?!(?:5|19)\]))\d+\]/i,
     code: "write",
     outcome: backoff,
   },

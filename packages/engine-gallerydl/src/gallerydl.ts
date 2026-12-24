@@ -843,6 +843,14 @@ export const classifyLog = (
   now: Date = new Date(),
 ): DownloaderError => {
   for (const line of stderr.toReversed()) {
+    // An error of a file's own, which ends the run (job.py, `run`): it says
+    // nothing of the site, whatever an earlier file met there.
+    if (
+      /\]\[error\] Unable to download data:\s+(?!Connection|gaierror)\w+: \[(?:Errno|WinError) \d+\]/.test(
+        line,
+      )
+    )
+      return engineError("gallery_dl", unreadable, line);
     const e = /^\[[^\]]+\]\[error\] (\w+): (.*)$/.exec(line);
     if (e !== null) return classify(e[1]!, e[2]!, now);
     // An extraction that aborts is logged by its message alone, with no class

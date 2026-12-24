@@ -10,20 +10,46 @@
 // fetch runs, every few seconds, each file a later fetch would go on from or
 // trust (`Downloader.leaves`) is flushed to its drive and its length noted,
 // in a small file of the work folder; and once more when the fetch has
-// ended, however it did.  Before the next fetch in that folder, each such
-// file longer than its note is cut back to it, and one shorter, or not in
-// the note, goes.  A finished file that isn't as noted goes whole, and a
-// downloader's small note is put back as it was.  After an ordinary stop the
-// note says what is there and nothing changes, but that a stream fetched over
-// several connections goes back to where it is proven whole (`Left.beside`).
-// After a failure that may be the drive's a stream goes back to the last note
-// made while it ran, or to the last piece its downloader had gone on past.
-// After a crash or a power cut, or on a drive that left alone, the bytes
-// since the last note are fetched again: a few seconds of them, and of a
-// stream also the piece being fetched.  Over several connections a join
-// counts only once a save sees a later one: the last joins and every piece
-// fetched ahead of them go too, a pause costs the last joins, and a run cut
-// off before a save sees two of them leaves the stream where it was.
+// ended, unless a write may have failed.  Before the next fetch in that
+// folder, each such file longer than its note is cut back to it, and one
+// shorter, or not in the note, goes.  A finished file that isn't as noted goes
+// whole, and a downloader's small note is put back as it was.  After an
+// ordinary stop the note says what is there and nothing changes, but that a
+// stream fetched over several connections goes back to where it is proven whole
+// (`Left.beside`).
+//
+// A drive can keep what a write it failed was given, so that the tool, which
+// writes those bytes again as it ends, leaves them twice, and every length
+// from there on is wrong (macOS, on a full FAT or exFAT drive).  A save may
+// see such a file twice before the run ends: after the failed write and after
+// the last one.  So while a fetch runs, the note says of an unfinished file
+// the length before the last two its drive took (`sureOf`), and that is where
+// the next fetch goes on after a failure that may be the drive's, a crash or a
+// power cut: the last seconds are fetched again, and a file with no such
+// length goes back to where the run found it.  A stream goes back to its last
+// proven piece, so the piece being fetched is fetched again; over several
+// connections a join counts only once a save sees a later one, so the last
+// joins and every piece fetched ahead of them go too, a pause costs the last
+// joins, and a run cut off before a save sees two of them leaves the stream
+// where it was.  A flush that fails is a write
+// that failed, whose bytes are lost though the next flush may pass: from there
+// on nothing more is noted, and the fetch fails, whatever its tool says.
+//
+// A drive that can't flush, as some shares, has only the OS's word that it took
+// a length.  After a pause, a crash or a power cut that counts, with the same
+// margin for a whole file and none for a stream, or a crash would cost all that
+// a run had fetched.  After a failure that may be the drive's it doesn't: every
+// unfinished file starts over, and what earlier runs fetched of it goes too,
+// since the drive may tell late of bytes it lost and the tool may have started
+// the file over itself.  Where the drive is gone by then, the next fetch does it
+// (`unsettled`).  Two such files keep what the note says after all: one whose
+// core ends before that fetch, and one whose drive went away before it answered
+// this run's first flush.
+//
+// A pause may come between a failed write and its tool's end, so one with the
+// drive nearly full (`FULL`) counts as such a failure.  Where someone made room
+// within that moment it doesn't, and the file is trusted: closing that too
+// would make every pause lose its last seconds.
 //
 // A folder with no note is one an older Arroxy left: what can be told
 // without one is, from the zeros.
@@ -35,9 +61,12 @@
 import * as path from "node:path";
 import { Effect, Exit, Fiber, Option, Schedule } from "effect";
 import type { Leaves, Left } from "@arroxy/engine/downloader";
-import { type Files, refusedByOs } from "./files.ts";
+import { type Files, isOffline, refusedByOs } from "./files.ts";
 
-// How often a running fetch's files are flushed and noted.
+// How often a running fetch's files are flushed and noted.  A failed write, a
+// crash or a power cut costs a whole file up to the last three saves that saw
+// it longer: some 12 seconds of download, more on a drive slow to flush, and all
+// of a file the run began that hasn't grown as often.
 const EVERY = "4 seconds";
 // How often the folder is listed between saves for a stream over several
 // connections: a piece seen there before it was joined proves the
@@ -51,6 +80,9 @@ const LOOKS = [25, 40, 60, 100, 150, 250, 400, 600, 900];
 // How long the last note of a stopped fetch may take, since a pause waits
 // for it: past that, the one before it stands.
 const LAST = "5 seconds";
+// The room, in bytes, under which a write may have failed: more than yt-dlp
+// writes at once (4 MB at most) and holds back between writes.
+const FULL = 16 * 1024 * 1024;
 // The tries again, before a fetch, of a file the OS refuses: another program
 // may hold it for a moment, as a virus scanner on Windows does.
 const REFUSED = { times: 10, schedule: Schedule.spaced("500 millis") };
@@ -61,6 +93,10 @@ type Noted =
   | {
       readonly size: number;
       readonly beside?: { readonly file: string; readonly text: string };
+      // The last length its drive took while its tool wrote, until the file is
+      // cut to `size`: one shorter than it was started over since, and `size`
+      // says nothing of that one.
+      readonly reached?: number;
     }
   | { readonly text: string };
 type Note = { readonly [file: string]: Noted };
@@ -77,6 +113,9 @@ export interface Folder {
   // and an extra's.
   readonly name: string;
   readonly leaves: Leaves;
+  // Told the bytes cut off after a failure that may be the drive's: room the
+  // next try needs again, though the drive now shows it as free.
+  readonly cutBack: (bytes: number) => Effect.Effect<void>;
 }
 /** What the fetch fails with when the folder can't be made safe, and how. */
 interface Failures<E> {
@@ -86,14 +125,19 @@ interface Failures<E> {
   readonly atSite: (e: E) => boolean;
 }
 
+const codeOf = (e: unknown) => (e as { readonly code?: unknown } | undefined)?.code;
+const isGone = (e: unknown) => codeOf(e) === "ENOENT";
+// As Windows says of a file another program holds.
+const isBusy = (e: unknown) => codeOf(e) === "EBUSY";
 const noteOf = (o: Folder) => path.join(o.folder, `.kept.${o.name}.json`);
+// One that can't be read vouches for nothing.
 const readNote = (o: Folder) =>
   Effect.map(o.files.read(noteOf(o)), (b): Note | undefined => {
     if (b === undefined) return undefined;
     try {
       return JSON.parse(b.toString("utf8")) as Note;
     } catch {
-      return undefined;
+      return {};
     }
   });
 
@@ -113,12 +157,21 @@ const textOf = (o: Folder, file: string) =>
     b === undefined || b.length === 0 || b.includes(0) ? undefined : b.toString("utf8"),
   );
 
+// A downloader's note as it was noted.  Written only when it differs: on a
+// full drive a write would only empty it.
+const putBack = (o: Folder, file: string, text: string) =>
+  Effect.flatMap(textOf(o, file), (is) =>
+    is === text ? Effect.void : o.files.write(path.join(o.folder, file), text),
+  );
+
 /**
- * Leaves in the folder only what a fetch may go on from.  Runs while no
- * tool writes there; does the same again if it was cut short.
+ * Leaves in the folder only what a fetch may go on from, answering how many
+ * bytes went.  Runs while no tool writes there; does the same again if it was
+ * cut short.
  */
 const mend = (o: Folder, note: Note | undefined) =>
   Effect.gen(function* () {
+    let cut = 0;
     for (const l of o.leaves(yield* o.files.readdir(o.folder))) {
       const file = path.join(o.folder, l.file);
       const size = (yield* o.files.stat(file))?.size;
@@ -127,7 +180,7 @@ const mend = (o: Folder, note: Note | undefined) =>
         if (l.state === "whole" || l.state === "note") continue;
         const end = yield* o.files.dataEnd(file);
         if (l.state === "partial" && l.beside === undefined) {
-          if (end < size) yield* o.files.truncate(file, end);
+          yield* o.files.truncate(file, end);
         } else if (
           end < size ||
           (l.beside !== undefined && (yield* textOf(o, l.beside.file)) === undefined)
@@ -137,28 +190,83 @@ const mend = (o: Folder, note: Note | undefined) =>
       }
       const n = Object.hasOwn(note, l.file) ? note[l.file] : undefined;
       if (n !== undefined && "text" in n) {
-        yield* o.files.write(file, n.text);
+        yield* putBack(o, l.file, n.text);
         continue;
       }
-      if (n === undefined || size < n.size || (size > n.size && l.state === "whole")) {
+      if (
+        n === undefined ||
+        size < n.size ||
+        (size > n.size && (l.state === "whole" || size < (n.reached ?? 0)))
+      ) {
         yield* drop(o, l);
+        cut += size;
         continue;
       }
-      if (size > n.size) yield* o.files.truncate(file, n.size);
-      if (n.beside !== undefined)
-        yield* o.files.write(path.join(o.folder, n.beside.file), n.beside.text);
+      cut += size - n.size;
+      // Though it is no longer than noted, since a write may have failed in it.
+      if (l.state !== "whole") yield* o.files.truncate(file, n.size);
+      if (n.beside !== undefined) yield* putBack(o, n.beside.file, n.beside.text);
     }
+    return cut;
   });
 
 // What a run's saves have learned so far: the names `seen` in the folder, and
 // the pairs that hold only once their file is longer, and whether a file
-// needs such; and the names there when it began (`first`).
+// needs such; the `flushed` lengths of each unfinished file, a new one only
+// when it differs, and whether the drive is `unable` to flush, which makes them
+// only what the OS took; the last flush asked for, which goes on when its save
+// is stopped; what the first one that failed said; and the names there when the
+// run began (`first`).
 interface Run {
   watch: boolean;
   first: ReadonlySet<string>;
+  flushing?: Fiber.Fiber<unknown, unknown>;
+  readonly flushed: Map<string, ReadonlyArray<number>>;
+  lost?: { readonly error: unknown };
+  unable: boolean;
   readonly seen: Set<string>;
   readonly unproven: Map<string, Pair>;
 }
+
+// How far an unfinished file is sure while its tool still writes: the length
+// before the last two.
+const sureOf = (run: Run, file: string) => run.flushed.get(file)?.at(-3);
+
+// The note once its files are cut to it.
+const cutNote = (note: Note): Note =>
+  Object.fromEntries(
+    Object.entries(note).map(([file, n]) =>
+      "size" in n && n.reached !== undefined ? [file, { size: n.size }] : [file, n],
+    ),
+  );
+
+// The notes of fetches that may have failed at a drive that can't flush, until
+// one that vouches for no unfinished file of theirs is made (`finishedIn`).  By
+// the work folder's own name, which is its task's: a drive may come back at
+// another path.
+const unsettled = new Set<string>();
+const keyOf = (o: Folder) => path.join(path.basename(o.folder), o.name);
+
+// What a note says of the finished files and the downloader's own notes in
+// `left`.  What it says of files not listed there, as other picks', goes too.
+const finishedIn = (note: Note, left: ReadonlyArray<Left>): Note =>
+  Object.fromEntries(
+    Object.entries(note).filter(([file]) =>
+      left.some((l) => l.file === file && (l.state === "whole" || l.state === "note")),
+    ),
+  );
+
+// Makes the note, whole or not at all: a cut mid-write leaves the one before
+// it.  Each kind of save has a temporary name of its own, since a stopped one's
+// write may still be on its way.
+const writeNote = (o: Folder, note: Note, when: string, run: Run) =>
+  Effect.gen(function* () {
+    const made = `${noteOf(o)}.${when}`;
+    yield* o.files.write(made, JSON.stringify(note));
+    if ((yield* o.files.sync(made)) === "unable") run.unable = true;
+    yield* o.files.rename(made, noteOf(o));
+    unsettled.delete(keyOf(o));
+  });
 
 // The names in the folder, remembered as seen in this run.
 const lookIn = (o: Folder, run: Run) =>
@@ -175,11 +283,40 @@ const lookIn = (o: Folder, run: Run) =>
 // and too short-lived to flush each time; `ended`, once it no longer does;
 // `failed`, the same after a failure that may be the drive's.  A full one can
 // keep out bytes the downloader's note counts, and ends the run, so while it
-// runs or has failed so, a pair holds only once its file is longer or the
-// downloader has gone on past it (`Left.beside`, `passed`).
+// runs a pair holds only once its file is longer or the downloader has gone on
+// past it (`Left.beside`, `passed`).  After a failure the note of the running
+// fetch stands, but for the files finished since and a pair its downloader had
+// gone on past, or, on a drive that can't flush, only the finished files' does;
+// and the folder is cut back to it at once: a full drive takes no note until
+// there is room.
 const keep = (o: Folder, before: Note, when: "start" | "running" | "ended" | "failed", run: Run) =>
   Effect.gen(function* () {
+    if (when === "running" && run.lost !== undefined) return before;
     const look = lookIn(o, run);
+    // A flush of its own fiber: an OS may tell of lost bytes once, so its
+    // answer is heard though its save is stopped.
+    const flush = (file: string) =>
+      Effect.gen(function* () {
+        const flushing = yield* Effect.forkDetach(
+          o.files.sync(file).pipe(
+            Effect.tap((flushed) =>
+              Effect.sync(() => {
+                if (flushed === "unable") run.unable = true;
+              }),
+            ),
+            Effect.tapError((error) =>
+              Effect.sync(() => {
+                if (!isOffline(error) && !isGone(error)) run.lost ??= { error };
+              }),
+            ),
+          ),
+        );
+        run.flushing = flushing;
+        return yield* Fiber.join(flushing);
+      }).pipe(
+        // Its tool gave it its finished name since it was listed.
+        Effect.catchIf(isGone, () => Effect.succeed("refused" as const)),
+      );
     // A partial file's length with its downloader's note, once both are read
     // while the folder says they agree.
     const pairOf = (l: Left, beside: { readonly file: string }) =>
@@ -218,10 +355,45 @@ const keep = (o: Folder, before: Note, when: "start" | "running" | "ended" | "fa
         if (text !== undefined) note[l.file] = { text };
         continue;
       }
-      if (l.state === "piece" && when === "running") {
+      if (l.state === "piece" && (when === "running" || when === "failed")) {
         // Nor does what an earlier run said of one: this one may have
         // fetched it again from its start.
         delete note[l.file];
+        continue;
+      }
+      if (when === "failed") {
+        // yt-dlp and gallery-dl give a file its finished name only once every
+        // write has passed, and yt-dlp begins a piece only once the one before it
+        // is written, unless it fetches several at once.
+        const pair = l.beside === undefined ? undefined : yield* pairOf(l, l.beside);
+        const passed = pair !== undefined && l.beside!.passed(pair.beside.text, run.first);
+        if ((l.state !== "whole" && !passed) || run.lost !== undefined) continue;
+        const size = pair?.size ?? (yield* o.files.stat(file))?.size;
+        const flushed = yield* Effect.orElseSucceed(flush(file), () => "refused" as const);
+        // Lost by this flush or by one still under way before it.
+        if (run.lost !== undefined) continue;
+        if (size !== undefined && flushed !== "refused") note[l.file] = pair ?? { size };
+        continue;
+      }
+      if (l.state === "partial" && l.beside === undefined && when === "running") {
+        const size = (yield* o.files.stat(file))?.size;
+        if (size === undefined) continue;
+        const was = note[l.file];
+        // A stream whose downloader's note went first, as below.
+        if (was !== undefined && "beside" in was) continue;
+        let lengths = run.flushed.get(l.file) ?? [];
+        // Its tool started it over: no earlier length says anything of it.
+        if (size < (lengths.at(-1) ?? (was !== undefined && "size" in was ? was.size : 0))) {
+          run.flushed.set(l.file, (lengths = []));
+          delete note[l.file];
+        }
+        if (size !== lengths.at(-1)) {
+          const flushed = yield* flush(file);
+          if (flushed !== "refused") run.flushed.set(l.file, [...lengths, size].slice(-3));
+        }
+        const sure = sureOf(run, l.file);
+        if (sure !== undefined)
+          note[l.file] = { size: sure, reached: run.flushed.get(l.file)!.at(-1)! };
         continue;
       }
       if (l.beside?.onceLonger === true) run.watch = true;
@@ -238,7 +410,7 @@ const keep = (o: Folder, before: Note, when: "start" | "running" | "ended" | "fa
       // it gets its name: it is still a file of pieces.
       if (l.beside === undefined && was !== undefined && "beside" in was) continue;
       if (was === undefined || !("size" in was) || was.size !== size) {
-        const flushed = yield* o.files.sync(file);
+        const flushed = yield* flush(file);
         if (flushed === "refused" && when === "running") continue;
       }
       if (onceLonger && pair !== undefined) unproven.set(l.file, pair);
@@ -248,18 +420,24 @@ const keep = (o: Folder, before: Note, when: "start" | "running" | "ended" | "fa
     // Only once the note is made: until then the pairs before these are what
     // the next save can prove.
     const learned = () => unproven.forEach((pair, file) => run.unproven.set(file, pair));
-    if (when !== "start" && JSON.stringify(note) === JSON.stringify(before)) {
+    if (when === "failed") {
+      let cut = 0;
+      // Once more when only the note's own flush told that the drive can't.
+      for (;;) {
+        const known = run.unable;
+        const sure = known ? finishedIn(note, left) : note;
+        cut += yield* mend(o, sure);
+        yield* o.cutBack(cut);
+        yield* writeNote(o, cutNote(sure), when, run);
+        if (run.unable === known) return cutNote(sure);
+        unsettled.add(keyOf(o));
+      }
+    }
+    if (when === "running" && JSON.stringify(note) === JSON.stringify(before)) {
       learned();
       return before;
     }
-    // Whole or not at all: a cut mid-write leaves the note before it.  Each
-    // kind of save has a temporary name of its own, since a stopped one's
-    // write may still be on its way.
-    const to = noteOf(o);
-    const made = `${to}.${when}`;
-    yield* o.files.write(made, JSON.stringify(note));
-    yield* o.files.sync(made);
-    yield* o.files.rename(made, to);
+    yield* writeNote(o, note, when, run);
     learned();
     return note as Note;
   });
@@ -275,20 +453,43 @@ export const fetchInto = <A, E, R>(o: Folder & Failures<E>, fetch: Effect.Effect
   Effect.uninterruptibleMask((restore) =>
     Effect.gen(function* () {
       let note: Note = {};
-      const run: Run = { watch: false, first: new Set(), seen: new Set(), unproven: new Map() };
+      const run: Run = {
+        watch: false,
+        first: new Set(),
+        unable: false,
+        flushed: new Map(),
+        seen: new Set(),
+        unproven: new Map(),
+      };
       const save = (when: "start" | "running" | "ended" | "failed") =>
-        Effect.suspend(() => Effect.map(keep(o, note, when, run), (n) => void (note = n)));
+        Effect.suspend(() =>
+          Effect.map(keep(o, note, when, run), (n) => {
+            note = n;
+          }),
+        );
       yield* Effect.mapError(
         restore(
           Effect.gen(function* () {
-            const was = yield* readNote(o);
+            const read = yield* readNote(o);
+            const was = unsettled.has(keyOf(o))
+              ? finishedIn(read ?? {}, o.leaves(yield* o.files.readdir(o.folder)))
+              : read;
             yield* mend(o, was);
             // A note from the start, so what a cut in the first seconds
             // leaves is never taken for an older Arroxy's.
             if (was === undefined) yield* save("start");
-            else note = was;
+            else {
+              const names = yield* o.files.readdir(o.folder);
+              note = Object.fromEntries(
+                Object.entries(cutNote(was)).filter(([file]) => names.includes(file)),
+              );
+              // A full drive takes none yet, and the old one says the same of
+              // the files as they are now, or stays unsettled.
+              if (JSON.stringify(note) !== JSON.stringify(read))
+                yield* Effect.ignore(writeNote(o, note, "start", run));
+            }
             run.first = new Set(yield* o.files.readdir(o.folder));
-          }).pipe(Effect.retry({ while: refusedByOs, ...REFUSED })),
+          }).pipe(Effect.retry({ while: (e) => refusedByOs(e) || isBusy(e), ...REFUSED })),
         ),
         o.unsafe,
       );
@@ -312,18 +513,42 @@ export const fetchInto = <A, E, R>(o: Folder & Failures<E>, fetch: Effect.Effect
       );
       const exit = yield* Effect.exit(restore(fetch));
       yield* Fiber.interrupt(saving);
+      const stopped = Exit.hasInterrupts(exit);
+      const full =
+        stopped &&
+        ((yield* Effect.orElseSucceed(o.files.room(o.folder), () => undefined)) ?? FULL) < FULL;
+      const written = Exit.isSuccess(exit) || failedAtSite(exit) || (stopped && !full);
+      const last = (saves: Effect.Effect<void, unknown>) =>
+        Effect.timeoutOption(Effect.interruptible(Effect.ignore(saves)), LAST);
+      const ended = Effect.gen(function* () {
+        if (run.flushing !== undefined) yield* Fiber.await(run.flushing);
+        if (run.lost === undefined) yield* save("ended");
+      });
       // A finished fetch's files are recorded as whole next, so it waits
       // for their flush as a delivery does, unless it is stopped.
-      yield* Exit.isSuccess(exit)
-        ? restore(Effect.ignore(save("ended")))
-        : Effect.timeoutOption(
-            Effect.interruptible(
-              Effect.ignore(
-                save(failedAtSite(exit) || Exit.hasInterrupts(exit) ? "ended" : "failed"),
-              ),
-            ),
-            LAST,
-          );
+      if (Exit.isSuccess(exit)) yield* restore(Effect.ignore(ended));
+      else if (written && run.lost === undefined)
+        // First the lengths of the last save: the flush of the rest may take
+        // longer than there is, and no write failed.
+        yield* last(
+          Effect.andThen(
+            Effect.suspend(() => {
+              const flushed: { [file: string]: Noted } = { ...note };
+              for (const [file, lengths] of run.flushed) {
+                const size = lengths.at(-1);
+                if (size !== undefined) flushed[file] = { size };
+              }
+              return writeNote(o, flushed, "flushed", run);
+            }),
+            ended,
+          ),
+        );
+      if (!written || run.lost !== undefined) {
+        if (run.unable) unsettled.add(keyOf(o));
+        yield* last(save("failed"));
+      }
+      if (Exit.isSuccess(exit) && run.lost !== undefined)
+        return yield* Effect.fail(o.unsafe(run.lost.error));
       return yield* exit;
     }),
   );

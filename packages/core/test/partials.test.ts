@@ -10,8 +10,8 @@ import { fetchInto } from "../src/partials.ts";
 
 // A work folder as yt-dlp fills it, fetching one whole file (137), one
 // stream in pieces (hls) and a sound (140).
-const setup = (connections = 1) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "partials-"));
+const setup = (connections = 1, cut: Array<number> = []) => {
+  let folder = fs.mkdtempSync(path.join(os.tmpdir(), "partials-"));
   const at = (f: string) => path.join(folder, f);
   const put = (files: { readonly [f: string]: string }) => {
     for (const [f, text] of Object.entries(files)) fs.writeFileSync(at(f), text);
@@ -27,6 +27,7 @@ const setup = (connections = 1) => {
   const fetch = <A>(
     body: Effect.Effect<A, "refused" | "disk" | "unsafe">,
     files: Files = dataFolderFiles,
+    picks: ReadonlyArray<string> = ["137", "hls", "140"],
   ) =>
     fetchInto(
       {
@@ -35,22 +36,30 @@ const setup = (connections = 1) => {
         name: "fetch",
         leaves: ytdlp.leaves({
           data: {},
-          picks: ["137", "hls", "140"].map((format) => ({ format, parts: [] })),
+          picks: picks.map((format) => ({ format, parts: [] })),
           connections,
         }),
         unsafe: () => "unsafe" as const,
         atSite: (e) => e === "refused",
+        cutBack: (bytes) => Effect.sync(() => cut.push(bytes)),
       },
       body,
     );
   // What the next fetch finds.
-  const next = fetch(Effect.sync(there));
+  const next = Effect.suspend(() => fetch(Effect.sync(there)));
+  // Its drive comes back at another path, first for a fetch of other files.
+  const backElsewhere = Effect.suspend(() => {
+    const to = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "back-")), path.basename(folder));
+    fs.renameSync(folder, to);
+    folder = to;
+    return fetch(Effect.void, dataFolderFiles, ["140"]);
+  });
   // A fetch that writes what `files` says, then runs until it is stopped or
   // `until` ends it.
   const running = (
     files: { readonly [f: string]: string },
     on?: Files,
-    until: Effect.Effect<never, "refused" | "disk"> = Effect.never,
+    until: Effect.Effect<void, "refused" | "disk"> = Effect.never,
   ) =>
     Effect.gen(function* () {
       const written = yield* Deferred.make<void>();
@@ -74,7 +83,7 @@ const setup = (connections = 1) => {
       for (const end of ["", ".part"])
         fs.rmSync(at(`hls.mp4.part-Frag${i}${end}`), { force: true });
   };
-  return { put, joined, running, next };
+  return { put, joined, running, next, backElsewhere };
 };
 // The file service, saying each time a running fetch's note was made.
 const notedOn = (noted: Queue.Queue<void>, listed?: Queue.Queue<void>): Files => ({
@@ -111,6 +120,7 @@ describe("what a stopped fetch left", () => {
       const files: Files = {
         ...notedOn(noted),
         readdir: (dir) => (power ? dataFolderFiles.readdir(dir) : Effect.fail("off")),
+        write: (file, text) => (power ? dataFolderFiles.write(file, text) : Effect.fail("off")),
         sync: (file) =>
           held && file.endsWith("137.mp4.part")
             ? Effect.succeed("refused")
@@ -126,6 +136,11 @@ describe("what a stopped fetch left", () => {
         },
         files,
       );
+      for (const film of ["film g", "film go"]) {
+        yield* TestClock.adjust("4 seconds");
+        yield* Queue.take(noted);
+        t.put({ "137.mp4.part": film, "sizes.json": film });
+      }
       yield* TestClock.adjust("4 seconds");
       yield* Queue.take(noted);
       held = true;
@@ -226,7 +241,7 @@ describe("what a stopped fetch left", () => {
     "a stream over one connection goes on from its last piece after a refusal, and from before a join a full disk may have cut short",
     () =>
       Effect.gen(function* () {
-        const failing = (how: "refused" | "disk") =>
+        const failing = (how: "refused" | "disk", inPiece5 = false) =>
           Effect.gen(function* () {
             const t = setup();
             // An earlier run's, over several connections: no sign that this
@@ -245,6 +260,10 @@ describe("what a stopped fetch left", () => {
             // Even when a save sees that join before the run ends.
             yield* TestClock.adjust("4 seconds");
             yield* Queue.take(noted);
+            if (inPiece5) {
+              t.joined("onetwothfour", 4, 4);
+              t.put({ "hls.mp4.part-Frag5.part": "fi" });
+            }
             yield* Deferred.fail(end, how);
             yield* Fiber.await(fetching);
             return yield* t.next;
@@ -256,6 +275,12 @@ describe("what a stopped fetch left", () => {
         expect(yield* failing("disk")).toMatchObject({
           "hls.mp4.part": "onetwo",
           "hls.mp4.ytdl": ytdl(2),
+        });
+        // The write that failed was the fifth piece's own, begun once the fourth was joined.
+        expect(yield* failing("disk", true)).toEqual({
+          "sizes.json": "{}",
+          "hls.mp4.part": "onetwothfour",
+          "hls.mp4.ytdl": ytdl(4),
         });
       }),
   );
@@ -278,8 +303,8 @@ describe("what a stopped fetch left", () => {
             "hls.mp4.part": text,
             "hls.mp4.ytdl": ytdl(n - 1),
             [`hls.mp4.part-Frag${n}.part`]: "",
-            // Longer each time, so every save makes a note.
-            "137.mp4.part": "film".repeat(n),
+            // Another each time, so every save makes a note.
+            "sizes.json": String(n),
           },
           files,
         );
@@ -292,9 +317,186 @@ describe("what a stopped fetch left", () => {
         expect(yield* t.next).toEqual({
           "hls.mp4.part": `${text}${pieces[n]}`,
           "hls.mp4.ytdl": ytdl(n),
-          "137.mp4.part": "film".repeat(n),
+          "sizes.json": String(n),
         });
       }
+    }),
+  );
+
+  // A run whose saves see its file as each of `film`, and which leaves it as
+  // `last`, ending as `how` says (`gone`: a write fails as the drive goes away,
+  // and it comes back elsewhere); then what the next one finds.  An earlier run was paused at
+  // the first letter of `film`.
+  const after = (
+    how: "refused" | "disk" | "success" | "paused" | "crashed" | "gone",
+    film: ReadonlyArray<string>,
+    on: Files = dataFolderFiles,
+    last = film.at(-1)!,
+  ) =>
+    Effect.gen(function* () {
+      const cut: Array<number> = [];
+      const t = setup(1, cut);
+      const noted = yield* Queue.unbounded<void>();
+      const end = yield* Deferred.make<void, "refused" | "disk">();
+      let alive = true;
+      const files: Files = {
+        ...on,
+        readdir: (dir) => (alive ? on.readdir(dir) : Effect.fail("crashed")),
+        write: (file, text) => (alive ? on.write(file, text) : Effect.fail("crashed")),
+        rename: notedOn(noted).rename,
+        sync: (file) => Effect.tapError(on.sync(file), () => Queue.offer(noted, undefined)),
+      };
+      yield* Fiber.interrupt(yield* t.running({ "137.mp4.part": film[0]![0]! }));
+      const fetching = yield* t.running(
+        { "sizes.json": "0", "137.mp4.part": film[0]!, "hls.mp4.part-Frag1.part": "on" },
+        files,
+        Deferred.await(end),
+      );
+      for (const [i, text] of film.entries()) {
+        t.put({ "137.mp4.part": text, "sizes.json": String(i) });
+        yield* TestClock.adjust("4 seconds");
+        yield* Queue.take(noted);
+      }
+      t.put({ "137.mp4.part": last });
+      alive = how !== "crashed" && how !== "gone";
+      if (how === "paused" || how === "crashed") yield* Fiber.interrupt(fetching);
+      else if (how === "success") yield* Deferred.succeed(end, undefined);
+      else yield* Deferred.fail(end, how === "gone" ? "disk" : how);
+      const { _tag } = yield* Fiber.await(fetching);
+      if (how === "gone") yield* t.backElsewhere;
+      return { _tag, cut, left: yield* t.next };
+    });
+  // The third holds the failed write's stretch, the fourth has it twice, and
+  // the tool goes on to another file.
+  const failed = ["one", "onetwo", "onetwoth", "onetwothree", "onetwothree"];
+  const all = { "137.mp4.part": "onetwothree", "hls.mp4.part-Frag1.part": "on" };
+  const kept = { "sizes.json": "4", "137.mp4.part": "onetwo" };
+
+  // Bug: a drive that had been full refused yt-dlp's next write but kept its
+  // bytes, so yt-dlp wrote them again as it ended (FAT and exFAT on macOS
+  // 27.0).  The next fetch went on from that length, and the download
+  // finished with a stretch twice inside.
+  it.effect(
+    "a file goes on from every byte after a refusal, and after a failed write only from what was right before it",
+    () =>
+      Effect.gen(function* () {
+        expect((yield* after("refused", failed)).left).toMatchObject(all);
+        // The cut's bytes are told, since a full drive needs them again.
+        expect(yield* after("disk", failed)).toMatchObject({ cut: [7], left: kept });
+        // A full drive takes no new file until something on it is cut.
+        let room = false;
+        const full: Files = {
+          ...dataFolderFiles,
+          write: (file, data) =>
+            room || !file.endsWith(".failed")
+              ? dataFolderFiles.write(file, data)
+              : Effect.fail("full"),
+          truncate: (...of) => {
+            room = true;
+            return dataFolderFiles.truncate(...of);
+          },
+        };
+        expect((yield* after("disk", failed, full)).left).toEqual(kept);
+        // A share that can't flush: nothing it took is sure once a write failed,
+        // though it was away when that was to be noted.
+        const unable: Files = {
+          ...dataFolderFiles,
+          sync: (file) => Effect.as(dataFolderFiles.sync(file), "unable" as const),
+        };
+        expect((yield* after("crashed", failed, unable)).left).toEqual(kept);
+        for (const how of ["disk", "gone"] as const)
+          expect((yield* after(how, failed, unable)).left).toEqual({ "sizes.json": "4" });
+        // Its tool started it over since the last save, past what was right.
+        const over = yield* after("disk", ["one", "onetwo", "onetwoth"], dataFolderFiles, "wxyz");
+        expect(over.left).toEqual({ "sizes.json": "2" });
+      }),
+  );
+
+  // Bug: once cut back, a file was as short as one its tool had started over.
+  it.effect("after a crash, a file cut back stays while another program holds the next one", () =>
+    Effect.gen(function* () {
+      const t = setup();
+      const noted = yield* Queue.unbounded<void>();
+      let alive = true;
+      const films = (text: string) => ({
+        "137.mp4.part": text,
+        "140.m4a.part": text,
+        "sizes.json": text,
+      });
+      const on = notedOn(noted);
+      const fetching = yield* t.running(films("a"), {
+        ...on,
+        readdir: (dir) => (alive ? on.readdir(dir) : Effect.fail("crashed")),
+        write: (file, text) => (alive ? on.write(file, text) : Effect.fail("crashed")),
+      });
+      for (const text of ["a", "ab", "abc", "abcd"]) {
+        t.put(films(text));
+        yield* TestClock.adjust("4 seconds");
+        yield* Queue.take(noted);
+      }
+      alive = false;
+      yield* Fiber.interrupt(fetching);
+      const refused = yield* Deferred.make<void>();
+      let held = true;
+      const again = yield* Effect.forkChild(
+        t.running(
+          {},
+          {
+            ...dataFolderFiles,
+            truncate: (file, size) =>
+              file.endsWith("140.m4a.part") && held
+                ? Effect.andThen(
+                    Effect.andThen(
+                      Effect.sync(() => (held = false)),
+                      Deferred.succeed(refused, undefined),
+                    ),
+                    Effect.fail(Object.assign(new Error("held"), { code: "EBUSY" })),
+                  )
+                : dataFolderFiles.truncate(file, size),
+          },
+        ),
+      );
+      yield* Deferred.await(refused);
+      yield* TestClock.adjust("500 millis");
+      yield* Fiber.interrupt(yield* Fiber.join(again));
+      expect(yield* t.next).toMatchObject({ "137.mp4.part": "ab", "140.m4a.part": "ab" });
+    }),
+  );
+
+  it.effect(
+    "a pause with no room left goes on only from what was right before a failed write",
+    () =>
+      Effect.gen(function* () {
+        expect((yield* after("paused", failed)).left).toMatchObject(all);
+        const noRoom: Files = { ...dataFolderFiles, room: () => Effect.succeed(5) };
+        expect((yield* after("paused", failed, noRoom)).left).toEqual(kept);
+      }),
+  );
+
+  // Linux tells of the bytes a drive lost once: the next flush passes.
+  it.effect("a download whose drive lost bytes fails, and goes on from before them", () =>
+    Effect.gen(function* () {
+      const losing = (error: unknown): Files => {
+        let flushes = 0;
+        return {
+          ...dataFolderFiles,
+          sync: (file) =>
+            file.endsWith("137.mp4.part") && ++flushes === 4
+              ? Effect.fail(error)
+              : dataFolderFiles.sync(file),
+        };
+      };
+      const film = ["ab", "abc", "abcd", "abcde"];
+      expect(yield* after("success", film, losing("lost"))).toMatchObject({
+        _tag: "Failure",
+        left: { "sizes.json": "3", "137.mp4.part": "ab" },
+      });
+      // Not when the file only got its finished name meanwhile.
+      const named = Object.assign(new Error("gone"), { code: "ENOENT" });
+      expect(yield* after("success", film, losing(named))).toMatchObject({
+        _tag: "Success",
+        left: { "137.mp4.part": "abcde" },
+      });
     }),
   );
 

@@ -143,27 +143,6 @@ const stillRunning = (ps: ReadonlyArray<Proc>) => {
 // `yt-dlp_linux` or `ffmpeg.exe`.
 const isTool = (p: Proc, name: string) => path.parse(p.exe).name.startsWith(name);
 
-// Once the core has noted some of a partial file in the work folder `dir` as
-// on the disk, which is what a start after a crash goes on from (the core's
-// partials.ts).
-const noted = (dir: string) =>
-  Effect.promise(async () => {
-    const some = Promise.withResolvers<void>();
-    const look = () => {
-      try {
-        const note = JSON.parse(fs.readFileSync(path.join(dir, ".kept.fetch.json"), "utf8")) as Obj;
-        if (Object.entries(note).some(([f, n]) => f.endsWith(".part") && n.size > 0))
-          some.resolve();
-      } catch {
-        // not there yet
-      }
-    };
-    const watcher = fs.watch(dir, look);
-    look();
-    await some.promise;
-    watcher.close();
-  });
-
 describe("real tools, stopped partway", () => {
   it.live("pauses a DASH download and resumes it from the bytes it had", () =>
     Effect.gen(function* () {
@@ -192,10 +171,16 @@ describe("real tools, stopped partway", () => {
       Effect.gen(function* () {
         const { manifest, picture } = split("killed");
         site.misbehave(picture, { _tag: "stall", at: PART });
-        const { task, out } = yield* addLink(manifest, { kind: "video" });
+        const { task } = yield* addLink(manifest, { kind: "video" });
         yield* Effect.promise(() => site.reached(picture));
         yield* begun(task);
-        yield* noted(path.join(out, `.arroxy-${task["id"]}`));
+        // What a pause left is on the disk for certain; what comes after counts
+        // only some seconds later (the core's partials.ts).
+        yield* act(task, "pause");
+        yield* call("wait", { ref: task });
+        site.misbehave(picture, { _tag: "stall", at: 2 * PART });
+        yield* act(task, "resume");
+        yield* until(task, () => requestsFor(picture).length === 2);
         const tools = descendants(daemon.process.pid!);
         expect(tools.some((p) => isTool(p, "yt-dlp"))).toBe(true);
         daemon.process.kill("SIGKILL");
@@ -218,7 +203,10 @@ describe("real tools, stopped partway", () => {
         const { record, files } = yield* settled(task);
         expect(record["state"]["_tag"]).toBe("done");
         playable(files[0]!);
-        resumedOnce(picture);
+        const [first, resumed, afterKill] = requestsFor(picture);
+        expect(first).toBe(`GET ${picture}`);
+        expect(resumed).toMatch(/ bytes=[1-9]\d*-$/);
+        expect(afterKill).toBe(resumed);
         expect(stillRunning(tools)).toEqual([]);
       }),
   );

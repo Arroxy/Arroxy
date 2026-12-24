@@ -238,6 +238,16 @@ const held = new Set(["EPERM", "EACCES", "EBUSY"]);
 // What a look at a path answers when nothing is there.
 const absent = new Set(["ENOENT", "ENOTDIR"]);
 
+// Makes the file at `p`, which goes again when that fails.
+const noneLeft = async (p: string, make: () => unknown): Promise<void> => {
+  try {
+    await make();
+  } catch (e) {
+    await fs.promises.rm(p, { force: true }).catch(() => undefined);
+    throw e;
+  }
+};
+
 // Reads back from the end, a block at a time, to the last byte that isn't 0.
 const dataEndOf = async (p: string, alive: () => void): Promise<number> => {
   const h = await fs.promises.open(p, "r");
@@ -742,19 +752,30 @@ export const makeFiles = (
     // Host's `mkdir` takes back what it made with it.
     removeFolderIfEmpty: (p: string): Effect.Effect<void> =>
       Effect.ignore(on(p, () => fs.promises.rmdir(p))),
-    // A file holding `text`, replacing one there; `mode`, a new file's.
+    // A file holding `text`, replacing one there; `mode`, a new file's.  None
+    // is left when it fails, since a later write must not go into one a write
+    // failed in (`truncate`).
     write: (p: string, text: string, mode?: number): Effect.Effect<void, unknown> =>
       checked(
         [p],
         noEmptyAnswer,
-        on(p, () => fs.promises.writeFile(p, text, mode === undefined ? {} : { mode })),
+        on(p, () =>
+          noneLeft(p, () => fs.promises.writeFile(p, text, mode === undefined ? {} : { mode })),
+        ),
       ),
-    // A file cut to its first `size` bytes.
+    // A file cut to its first `size` bytes, so that a program may add to it.
+    // One that is no longer is made a byte longer first, for macOS (27.0): a
+    // FAT or exFAT drive that ran out of room during a write keeps a stretch of
+    // that file which loses whatever is written to it next, shows it only once
+    // it is mounted again, and lets go of it only when the file gets shorter.
     truncate: (p: string, size: number): Effect.Effect<void, unknown> =>
       checked(
         [p],
         noEmptyAnswer,
-        on(p, () => fs.promises.truncate(p, size)),
+        on(p, async () => {
+          if ((await fs.promises.stat(p)).size <= size) await fs.promises.truncate(p, size + 1);
+          await fs.promises.truncate(p, size);
+        }),
       ),
     // How long a file is without the zeros it ends in.
     dataEnd: (p: string): Effect.Effect<number, unknown> =>
@@ -784,12 +805,13 @@ export const makeFiles = (
           close: Effect.promise(() => h.close().catch(() => undefined)),
         }),
       ),
-    // A copy of a file, guarded on the drive it is read from.
+    // A copy of a file, guarded on the drive it is read from; none is left
+    // when it fails, as `write`'s.
     copy: (from: string, dest: string): Effect.Effect<void, unknown> =>
       checked(
         [from, dest],
         noEmptyAnswer,
-        on(from, (alive) => fileOps.copy(from, dest, alive)),
+        on(from, (alive) => noneLeft(dest, () => fileOps.copy(from, dest, alive))),
       ),
     // A file's SHA-256 in hex, or its SHA-512 in base64, as an update feed
     // lists it.

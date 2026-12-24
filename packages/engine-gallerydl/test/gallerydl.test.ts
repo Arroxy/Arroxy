@@ -400,6 +400,17 @@ describe("errors", () => {
           4,
         ),
       ).toMatchObject({ class: { _tag: "backoff", noAnswer: true } });
+    // Its own disk's error, after a file the site didn't have (hand-written
+    // from gallery-dl's `job.py`).
+    expect(
+      classifyLog(
+        [
+          "[downloader.http][warning] '404 Not Found' for 'http://fixture.test/media/missing.png'",
+          "[fixture][error] Unable to download data:  OSError: [Errno 28] No space left on device",
+        ],
+        4,
+      ),
+    ).toMatchObject({ code: "gallery_dl", class: { why: "unreadable" } });
     expect(
       classifyLog(["[twitter][error] HttpError: '429 Too Many Requests' for 'https://x'"], 4),
     ).toMatchObject({ class: { _tag: "cooldown" } });

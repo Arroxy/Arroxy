@@ -4374,6 +4374,8 @@ export const makeSites = Effect.fn(function* (deps: {
   // The most each step's attempts reported, in their unit, while the step
   // runs (see `progressOf`).
   const shownMost = new Map<string, { readonly unit: Progress["unit"]; readonly done: number }>();
+  // The bytes `fetchInto` cut off an attempt's files, until the attempt ends.
+  const cutBack = new Map<string, number>();
   // Since when each probe step running now has been quiet (`ceilinged`),
   // and the site it waits on.
   const quietSteps = new Map<string, { readonly since: Micros; readonly site: string }>();
@@ -7021,6 +7023,7 @@ export const makeSites = Effect.fn(function* (deps: {
         // Released however the attempt ends, an interruption included.
         const cleanup = Effect.suspend(() => {
           if (refusable.get(id)?.refusedNow === refusedNow) refusable.delete(id);
+          cutBack.delete(id);
           // A stopped attempt's bytes stay what the step has, without a
           // speed (see `progress`).
           const p = progress.get(id);
@@ -7112,7 +7115,8 @@ export const makeSites = Effect.fn(function* (deps: {
           restore(guarded).pipe(
             // An error, with the bytes the attempt still had to write as it
             // last said, or an earlier attempt's when this one failed before its
-            // first line, which is what its partial file still lacks.
+            // first line, which is what its partial file still lacks; and those
+            // cut off that file since.
             Effect.mapError((e0) => {
               // The key is a secret: no downloader's words carry it on.
               const e = siteKey === undefined ? e0 : withoutSecret(e0, siteKey);
@@ -7121,7 +7125,7 @@ export const makeSites = Effect.fn(function* (deps: {
                 p?.unit === "bytes" && p.total !== undefined
                   ? Math.max(1, p.total - (p.done ?? 0))
                   : 1;
-              return { e, left };
+              return { e, left: left + (cutBack.get(id) ?? 0) };
             }),
             Effect.ensuring(cleanup),
             Effect.matchCauseEffect({
@@ -9346,6 +9350,7 @@ export const makeSites = Effect.fn(function* (deps: {
                       }),
                       unsafe,
                       atSite: failedAtSite,
+                      cutBack: (bytes) => Effect.sync(() => cutBack.set(stepId(step), bytes)),
                     },
                     Effect.scoped(
                       inst.fetch({

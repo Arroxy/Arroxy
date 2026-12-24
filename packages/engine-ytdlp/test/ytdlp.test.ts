@@ -2810,11 +2810,15 @@ describe("error table", () => {
         class: { _tag: "final" },
         raw: line.replace("\r", ""),
       });
-    expect(
-      classify([
-        "ERROR: Unable to download video: [Errno 5] Input/output error: '/Volumes/captcha/a.part'",
-      ]),
-    ).toMatchObject({ code: "write", class: { _tag: "backoff" } });
+    for (const lines of [
+      ["ERROR: Unable to download video: [Errno 5] Input/output error: '/Volumes/captcha/a.part'"],
+      ["ERROR: unable to write data: [Errno 60] Operation timed out"],
+      [
+        "ERROR: \r[download] unable to write data: [Errno 22] Invalid argument",
+        "ERROR: fragment 3 not found, unable to continue",
+      ],
+    ])
+      expect(classify(lines)).toMatchObject({ code: "write", class: { _tag: "backoff" } });
     expect(
       classify(["ERROR: Unable to download video: [Errno 13] Permission denied"]),
     ).toMatchObject({ code: "network", class: { _tag: "backoff" } });
