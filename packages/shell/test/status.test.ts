@@ -176,6 +176,25 @@ it.each([
   },
 );
 
+// Bug: with a window that couldn't show its screens, nothing told of the
+// newer Arroxy that would have mended it.
+it("the menu offers the queue's own Download the update until the update is down, then Restart to update", () => {
+  const download = { code: "update", message: "x", call: { _tag: "edit", batch: [] } };
+  const restart = { code: "restart_to_update", message: "x", call: { _tag: "edit" } };
+  const offered = trayStatus({ actions: [pause, download] });
+  expect([offered.update, offered.updateLabel, offered.restart]).toEqual([
+    download,
+    "Download the update",
+    undefined,
+  ]);
+  const down = trayStatus({ actions: [pause, restart] });
+  expect([down.update, down.updateLabel, down.restart]).toEqual([
+    undefined,
+    undefined,
+    "Restart to update",
+  ]);
+});
+
 it("Pause asks what its dry run says it costs, then applies all or nothing at the dry run's revision", () => {
   expect(
     reviewed(pause, {

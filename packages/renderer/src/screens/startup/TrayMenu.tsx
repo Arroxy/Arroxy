@@ -1,9 +1,9 @@
 // The tray menu's design, which the shell draws with the platform's own
 // menu (9D): a status line, Open, Download the copied link with its
-// shortcut, the queue's own Pause or Resume, and Quit. While the core isn't
+// shortcut, the queue's own Pause or Resume and its update's next step, and Quit. While the core isn't
 // ready, only Open and Quit work. Shown here for the state gallery, which
 // passes `c` to show a state in place of the core's.
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Shortcut } from "@/components/shortcut";
 import { ofHotkey, usableHotkey } from "@/commands/keys";
 import { type Connection, useStore } from "@/store";
@@ -19,9 +19,10 @@ export function TrayMenu({ c }: { c?: Connection }) {
   const label = useActionText();
   const ready = connection._tag === "ready";
   const line = useQueueLine();
-  const queueAction = s.queue.actions.find(
-    (a) => a.code === "pause_downloads" || a.code === "resume_downloads",
-  );
+  const queueActions = [
+    ["pause_downloads", "resume_downloads"],
+    ["update", "restart_to_update"],
+  ].flatMap((codes) => s.queue.actions.find((a) => codes.includes(a.code)) ?? []);
   const item = (text: string, opts: { hint?: ReactNode; off?: boolean } = {}) => (
     <div
       role="menuitem"
@@ -52,7 +53,9 @@ export function TrayMenu({ c }: { c?: Connection }) {
           ) : undefined,
         off: !ready,
       })}
-      {queueAction ? item(label(queueAction), { off: !ready }) : null}
+      {queueActions.map((a) => (
+        <Fragment key={a.code}>{item(label(a), { off: !ready })}</Fragment>
+      ))}
       <div className="my-1 h-px bg-border" />
       {item(x.t("tray.quit"))}
     </div>

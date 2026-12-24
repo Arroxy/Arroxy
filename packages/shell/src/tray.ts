@@ -173,10 +173,10 @@ export const presence = (opts: {
     await send({ inputs: links.map((url) => ({ _tag: "link", url })) }, from);
   };
 
-  // Pause downloads or Resume downloads, as the core offers it.  What the
-  // change would cost, such as a gap in a live recording, is asked first,
-  // and the change lands only as asked.
-  const toggle = async (a: Action) => {
+  // An action of the queue's, such as Pause downloads or Download the
+  // update, as the core offers it.  What the change would cost, such as a
+  // gap in a live recording, is asked first, and it lands only as asked.
+  const carryOut = async (a: Action) => {
     const c = core;
     if (c === undefined) return;
     const failed = couldNot(actionLabel(a));
@@ -211,10 +211,12 @@ export const presence = (opts: {
       : say(starting === "migrating" ? "tray.updatingDatabase" : "tray.starting");
     const toggleNow = status.toggle;
     const toggleLabel = status.toggleLabel ?? "";
+    const update = status.update;
+    const updateLabel = status.updateLabel ?? "";
     const restart = status.restart;
     const now = shortcut.state();
     const hotkey = now._tag === "registered" ? accelerator(now.keys) : undefined;
-    const seen = JSON.stringify([spoken(), line, ready, hotkey, toggleNow, restart]);
+    const seen = JSON.stringify([spoken(), line, ready, hotkey, toggleNow, update, restart]);
     if (tray !== undefined && seen !== menu) {
       menu = seen;
       tray.setToolTip(say("tray.tooltip", { line }));
@@ -235,9 +237,12 @@ export const presence = (opts: {
                 {
                   label: toggleLabel,
                   enabled: ready,
-                  click: () => void toggle(toggleNow),
+                  click: () => void carryOut(toggleNow),
                 },
               ]),
+          ...(update === undefined
+            ? []
+            : [{ label: updateLabel, enabled: ready, click: () => void carryOut(update) }]),
           ...(restart === undefined
             ? []
             : [

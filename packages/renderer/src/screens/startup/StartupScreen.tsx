@@ -15,8 +15,11 @@ import type { AppAnswer, AppQuestion } from "@arroxy/client/bridge";
 import { notKilledText } from "@arroxy/client/text";
 import { Mascot } from "@/components/mascot";
 import { Button } from "@/components/ui/button";
+import { UpdateDetails } from "@/components/update-details";
 import { type AppResult, type Coded, type Connection, type Shell, useStore } from "@/store";
 import { useText } from "@/i18n";
+import { useAct, useActionText } from "@/view/action";
+import { useUpdate } from "@/view/update";
 
 type NotReady = Exclude<Connection, { _tag: "ready" }>;
 
@@ -55,6 +58,61 @@ type Said = {
   readonly q: number | undefined;
   readonly latest: number;
 } & (AppResult | { readonly _tag: "refused"; readonly reason: string });
+
+// How long the core has answered before a start still under way offers a
+// newer Arroxy: past any that goes well.
+const STUCK_MS = 5000;
+
+// A newer Arroxy, while the core answers but one of the window's lists
+// doesn't come, as when a record can't be read: the newer one may be what
+// mends the start.  The update's bar isn't here, and the sidebar's item
+// leads to Settings, which this screen covers.
+function NewerArroxy() {
+  const x = useText();
+  const u = useUpdate();
+  const act = useAct();
+  const label = useActionText();
+  const [stuck, setStuck] = useState(false);
+  const [busy, setBusy] = useState(false);
+  // The offer comes with the queue's record, the core's first answer here.
+  const answered = u !== undefined;
+  useEffect(() => {
+    if (!answered) return;
+    const timer = setTimeout(() => setStuck(true), STUCK_MS);
+    return () => clearTimeout(timer);
+  }, [answered]);
+  if (!stuck || u === undefined) return null;
+  const next = u.next;
+  return (
+    <section
+      aria-label={x.t("update.label")}
+      className="flex w-full flex-col items-center gap-2 text-sm"
+    >
+      <p role="status">
+        {x.t(`settings.update.${u.byHand ? "steps" : u.state === "failed" ? "offered" : u.state}`, {
+          version: u.version,
+        })}
+      </p>
+      <div className="flex w-full flex-col items-center text-xs text-muted-foreground">
+        <UpdateDetails />
+        {u.failure ? <p>{x.code("notice", u.failure)}</p> : null}
+      </div>
+      {next ? (
+        <Button
+          size="sm"
+          variant={u.state === "downloading" ? "outline" : "default"}
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            void act(next).finally(() => setBusy(false));
+          }}
+        >
+          {label(next)}
+        </Button>
+      ) : null}
+    </section>
+  );
+}
 
 export function StartupScreen({ c }: { c: NotReady }) {
   const s = useStore();
@@ -146,11 +204,11 @@ export function StartupScreen({ c }: { c: NotReady }) {
   // middle of the pane; what hangs below it (an answer, the error code) grows
   // downward, so an answer appearing never moves the buttons.
   return (
-    <div
-      className="grid h-full min-w-0 flex-1 grid-rows-[1fr_auto_1fr] justify-items-center overflow-auto bg-background p-6"
-      role="status"
-    >
-      <div className="row-start-2 flex w-full max-w-sm flex-col items-center gap-3 text-center">
+    <div className="grid h-full min-w-0 flex-1 grid-rows-[1fr_auto_1fr] justify-items-center overflow-auto bg-background p-6">
+      <div
+        className="row-start-2 flex w-full max-w-sm flex-col items-center gap-3 text-center"
+        role="status"
+      >
         {busy ? (
           <>
             {/* Gone in a window too short for it, where the column would
@@ -220,6 +278,7 @@ export function StartupScreen({ c }: { c: NotReady }) {
         ) : null}
       </div>
       <div className="row-start-3 flex w-full max-w-sm flex-col items-center gap-3 self-start pt-3 text-center">
+        {c._tag === "starting" && again === undefined ? <NewerArroxy /> : null}
         {alert !== undefined ? (
           // Under the title, never above it in weight: the mark is red, the
           // words muted, as the failed state's reason and advice are.

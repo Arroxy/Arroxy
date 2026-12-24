@@ -75,6 +75,11 @@ export interface TrayStatus {
   readonly toggle: Action | undefined;
   // The toggle's words, as the catalog has them.
   readonly toggleLabel: string | undefined;
+  // The queue's own Download the update, while a newer Arroxy is offered that
+  // the app updates to, and its words: the way to it in a window that can't
+  // show its screens.
+  readonly update: Action | undefined;
+  readonly updateLabel: string | undefined;
   // Restart to update's words, once the core's copy of the app's update is
   // down (see docs/adr/0011-every-request-on-the-users-route.md); the core offers it only to the app on its own computer.
   readonly restart: string | undefined;
@@ -101,6 +106,7 @@ const skipWords = (s: {
 }) => skipText(translate(), s, name());
 
 const restartToUpdate: keyof typeof actions = "restart_to_update";
+const downloadUpdate: keyof typeof actions = "update";
 const downloadingSection: typeof TaskSection.strict.Type = "downloading";
 
 /** The queue as the tray shows it. */
@@ -119,6 +125,7 @@ export const trayStatus = (q: QueueSeen): TrayStatus => {
   const toggle = q.actions?.find(
     (a) => a.code === "pause_downloads" || a.code === "resume_downloads",
   );
+  const update = q.actions?.find((a) => a.code === downloadUpdate);
   return {
     line:
       !paused && downloading > 0 && isFinishing(p)
@@ -135,6 +142,8 @@ export const trayStatus = (q: QueueSeen): TrayStatus => {
     paused,
     toggle,
     toggleLabel: toggle === undefined ? undefined : actionLabel(toggle),
+    update,
+    updateLabel: update === undefined ? undefined : actionLabel(update),
     restart: (() => {
       const a = q.actions?.find((x) => x.code === restartToUpdate);
       return a === undefined ? undefined : actionLabel(a);

@@ -570,6 +570,7 @@ A newer Arroxy shows as a bar under the top row on every screen, over the whole 
 An item in the sidebar's foot, above Settings, stays while there is an update and says where it stands ("Update to 1.2.0", "Updating · 54%", "1.2.0 is ready", in red "Update failed"); it opens Settings, Updates and tools, where the update can always be taken.
 An install that updates by hand, such as by a package manager's command, has How to update in the bar, which opens Settings too, where the steps are.
 Downloads doesn't say it again.
+A window that stays at Starting Arroxy… shows no bar, so after 5 seconds that screen offers the update itself, closed bar or not, and the tray has Download the update and then Restart to update: the newer version may be what mends the start.
 Why: as a grey line on Downloads nobody on another screen saw it, and once dismissed nothing outside Settings said there was an update.
 
 **The sidebar's figure says what it counts.**

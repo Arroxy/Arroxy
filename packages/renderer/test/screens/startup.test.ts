@@ -12,8 +12,8 @@ import { themeColours } from "@arroxy/client/themes";
 import { afterAll, beforeAll, onTestFinished, test } from "vitest";
 import { startDaemon, stopDaemon } from "@arroxy/dev/daemon";
 import { nothingRuns } from "@arroxy/dev/scenarios";
-import { journey, tabTo } from "./journey.ts";
-import { answer, appAsked } from "./shell.ts";
+import { journey, routeCore, tabTo } from "./journey.ts";
+import { answer, appAsked, restartedToUpdate } from "./shell.ts";
 import { expect, launch } from "./window.ts";
 
 let browser: Browser;
@@ -311,3 +311,24 @@ test("in a browser, a core that sends a frame the window can't read makes the wi
   await expect(page.getByRole("textbox", { name: "Links to download" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Starting Arroxy…" })).toHaveCount(0);
 });
+
+// Bug: a record the core couldn't send kept the window here, and nothing in it
+// told of the newer Arroxy that mended that.  A Mac build without a Developer
+// ID signature, as a dev one is, updates by hand.
+test.skipIf(process.platform === "darwin")(
+  "a start that never gets the downloads list offers the newer Arroxy once it takes too long, and updates from there: Download the update, then Restart to update",
+  async () => {
+    const { page: p, a11y } = await journey(browser, "update-offer", { shell: true });
+    const core = await routeCore(p);
+    core.hold((payload) => payload.includes('"of":{"_tag":"task","where":{}}'));
+    await p.reload();
+    await expect(p.getByRole("heading", { name: "Starting Arroxy…" })).toBeVisible();
+    const newer = p.getByRole("region", { name: "Update", exact: true });
+    await expect(newer).toContainText("Version 99.0.0 is out.");
+    await a11y("a start that takes too long, a newer Arroxy offered");
+    await newer.getByRole("button", { name: "Download the update" }).click();
+    await expect(newer).toContainText("Version 99.0.0 is downloaded.");
+    await newer.getByRole("button", { name: "Restart to update" }).click();
+    await restartedToUpdate(p, 1);
+  },
+);
