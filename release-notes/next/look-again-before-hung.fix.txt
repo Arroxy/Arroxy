@@ -1,0 +1,1 @@
+On a busy Windows computer, Arroxy no longer says its core doesn't answer when the core began to answer during a slow check.

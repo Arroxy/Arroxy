@@ -5,7 +5,7 @@ import * as fs from "node:fs";
 import * as net from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
-import { Effect, Exit, Fiber } from "effect";
+import { Clock, Effect, Exit, Fiber } from "effect";
 import { TestClock } from "effect/testing";
 import { afterEach, expect, it, vi } from "vitest";
 import { encodeFrame, proofMac, randomToken } from "@arroxy/contract/proof";
@@ -361,6 +361,42 @@ it("a daemon its own start ran that ended without draining before it proved itse
     code: "not_started",
     offers: "restart",
     stop: false,
+  });
+});
+
+// Bug: on a slow Windows computer, reading whether the process the discovery
+// file names has ended outlasted the whole wait, and the core that began to
+// answer during that read was called hung.
+it("a daemon that begins to answer while a slow look at its data folder outlasts the wait is proved, not called hung", async () => {
+  const ready = await scriptedDaemon(["ready"]);
+  const data = dataFolder();
+  leftBehind(data, "before");
+  let late = 0;
+  cleanups.push(() => (lockRead.read = undefined));
+  // The look takes a minute, and the daemon answers by its end.
+  lockRead.read = () => {
+    if (late === 0) discovers(data, ready.dir);
+    late = 60_000;
+    return true;
+  };
+  const r = await Effect.runPromise(
+    Effect.clockWith((real) =>
+      ensure(data, "test", () => Effect.succeed("other")).pipe(
+        Effect.provideService(Clock.Clock, {
+          currentTimeMillisUnsafe: () => real.currentTimeMillisUnsafe() + late,
+          currentTimeMillis: Effect.map(real.currentTimeMillis, (at) => at + late),
+          currentTimeNanosUnsafe: () => real.currentTimeNanosUnsafe(),
+          currentTimeNanos: real.currentTimeNanos,
+          monotonicTimeNanosUnsafe: () => real.monotonicTimeNanosUnsafe(),
+          monotonicTimeNanos: real.monotonicTimeNanos,
+          sleep: (d) => real.sleep(d),
+        }),
+      ),
+    ),
+  );
+  expect({ state: r.hello.state.code, started: r.started }).toEqual({
+    state: "ready",
+    started: true,
   });
 });
 

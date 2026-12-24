@@ -545,20 +545,26 @@ const absent = (e: ConnectError) =>
 // that daemon ended is read only once no daemon answered, so a start whose
 // daemon answers at once never pays the read (on Windows about a second),
 // and before the lock, so a holder that ends during the read is seen gone.
-// An unreadable start is read once and taken as not ended.  Once the
-// daemon of this start (`whose` is `own`), which wrote its discovery file,
-// no longer holds the lock, `left` says how it went: a stop ends the wait
-// with `ENDED_AFTER_START`, as a client's stop does, and a crash or a
-// folder it can't read is a failed start.  Any other lock that frees ends
-// it with `ENDED_AFTER_START`: the holder of another's start is no daemon
-// of this start's, whatever it left, and `ensure()` starts again once it is
-// gone.
+// The read can outlast the whole wait on a busy computer, and a daemon may
+// begin to answer meanwhile, so only a look that began once the wait was
+// over calls the holder hung; one the wait ran out during is followed by
+// that last look at once.  An unreadable start is read once and taken as
+// not ended.
+// Once the daemon of this start (`whose` is `own`), which wrote its
+// discovery file, no longer holds the lock, `left` says how it went: a stop
+// ends the wait with `ENDED_AFTER_START`, as a client's stop does, and a
+// crash or a folder it can't read is a failed start.  Any other lock that
+// frees ends it with `ENDED_AFTER_START`: the holder of another's start is
+// no daemon of this start's, whatever it left, and `ensure()` starts again
+// once it is gone.
 const proved = (dataFolder: string, client: string, whose: "own" | "other", look: Duration.Input) =>
   Effect.gen(function* () {
     const holder: Duration.Input = `${startSeconds(runsTranslated())} seconds`;
     const ended = endedCheck();
     const since = yield* Clock.currentTimeMillis;
+    const waited = Effect.map(Clock.currentTimeMillis, (now) => now - since);
     for (;;) {
+      const began = yield* waited;
       const r = yield* Effect.catchIf(hello(dataFolder, client), absent, (e) => Effect.succeed(e));
       if (!(r instanceof ConnectError)) return r;
       const d = readDiscovery(dataFolder);
@@ -582,15 +588,15 @@ const proved = (dataFolder: string, client: string, whose: "own" | "other", look
         return yield* Effect.fail(
           new ConnectError({ code: "not_started", message: `${ENDED_AFTER_START}: ${r.message}` }),
         );
-      const waited = (yield* Clock.currentTimeMillis) - since;
-      if (waited >= Duration.toMillis(Duration.fromInputUnsafe(dead ? TEARDOWN : holder)))
+      const limit = Duration.toMillis(Duration.fromInputUnsafe(dead ? TEARDOWN : holder));
+      if (began >= limit)
         return yield* Effect.fail(
           new ConnectError({
             code: "not_answering",
             message: "A daemon holds the data folder but never proves itself",
           }),
         );
-      yield* Effect.sleep(look);
+      if ((yield* waited) < limit) yield* Effect.sleep(look);
     }
   });
 // How often `proved` looks.
