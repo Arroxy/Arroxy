@@ -210,21 +210,25 @@ export const contrasts = Object.keys(STEPS) as ReadonlyArray<Contrast>;
 
 /** The grounds a word is drawn on: a colour by name, or a tint of one over it. */
 type Ground = string | readonly [under: string, tint: string, alpha: number];
+/** How strong the accent's tint is on a selected row that is pointed at or open. */
+const POINTED = 0.15;
 const GROUNDS = ((): Readonly<Record<string, ReadonlyArray<Ground>>> => {
   const selected = ["background", "primary", 0.1] as const;
   // Its own words on a colour's tint, as a layer's chip and a done paste draw them.
   const own = (name: string) => ["background", name, 0.1] as const;
-  const everywhere = ["background", "card", "popover", "muted", "sidebar", selected];
+  // A selected row pointed at, or whose details are open: the deepest its words stand on.
+  const pointed = ["background", "primary", POINTED] as const;
+  const everywhere = ["background", "card", "popover", "muted", "sidebar"];
   return {
-    // First, as the selected ground of the words below is its tint.
-    primary: everywhere,
-    foreground: everywhere,
-    "muted-foreground": everywhere,
+    // First, as the selected grounds of the words below are its tint.
+    primary: [...everywhere, selected],
+    foreground: [...everywhere, pointed],
+    "muted-foreground": [...everywhere, pointed],
     destructive: [
       "background",
       "popover",
       "sidebar",
-      selected,
+      pointed,
       // A failed update's row in the sidebar, hovered.
       "sidebar-accent",
       // Its button and its menu item, hovered, on the page and in a dialog or a menu.
@@ -359,7 +363,8 @@ const build = (
     return [
       behind.pane,
       behind.nav,
-      on("primary", 0.1),
+      // Red held to the deeper tint turns white in the dark themes, and says nothing any more.
+      on("primary", name.endsWith("foreground") ? POINTED : 0.1),
       // A row pointed at, a key's name, or, in the accent's colour, the row of what a list shows beside it.
       ...(name === "primary" || name.endsWith("foreground")
         ? [on("muted", t["muted"]![1] ?? 1)]

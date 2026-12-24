@@ -83,6 +83,15 @@ it.each(themeIds)(
         ),
         JSON.stringify(tuning),
       ).toEqual([]);
+      // The hardest a selected row is drawn, pointed at or open: its tint isn't a pair the lint can mix.
+      for (const mode of ["", "-dark"]) {
+        const [page, tint] = ["background", "primary"].map((n) => drawn(colours[n + mode]!)[0]);
+        for (const name of ["foreground", "muted-foreground", "destructive"])
+          expect(
+            ratio(drawn(colours[name + mode]!)[0], over(tint!, 0.15, page!)),
+            `${name}${mode} on a selected row, ${JSON.stringify(tuning)}`,
+          ).toBeGreaterThanOrEqual(4.5);
+      }
     }
   },
 );
@@ -145,7 +154,8 @@ it.each(themeIds)(
               ),
               ...lit(under("glass-edge-3", "glass-stage", "glass-wash-end", "glass-veil")),
             ];
-            const picked = panes.map((g) => over(drawn(all["primary"]!)[0], 0.1, g));
+            const picked = (alpha: number) =>
+              panes.map((g) => over(drawn(all["primary"]!)[0], alpha, g));
             const pointed = panes.map((g) => over(...drawn(all["muted"]!), g));
             const everywhere = [...panes, ...under("glass-nav")];
             const reads = (name: string, on: ReadonlyArray<Rgb>) => {
@@ -155,7 +165,8 @@ it.each(themeIds)(
             for (const name of ["foreground", "muted-foreground", "primary"])
               reads(name, [...everywhere, ...pointed]);
             for (const name of ["warning", "destructive"]) reads(name, everywhere);
-            reads("primary", picked);
+            reads("primary", picked(0.1));
+            for (const name of ["foreground", "muted-foreground"]) reads(name, picked(0.15));
             reads("success", panes);
             // A section's heading, which names what is set inside, is solid while it is pointed at.
             for (const name of ["layer-defaults", "layer-profile", "layer-builtin"])
