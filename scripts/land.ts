@@ -2,7 +2,7 @@
 // move `next`, so `next` only ever holds a commit whose run on `queue`
 // passed on Linux and Windows.
 //
-//   node scripts/land.ts <branch> [--keep] [--front|--after <parent>] [--closes <item>]... [--unreviewed "<why>"] [--hold]   land a branch
+//   node scripts/land.ts <branch> [--keep] [--front|--after <parent>] [--closes <item>]... [--unreviewed "<why>"] [--tested "<where>"] [--hold]   land a branch
 //   node scripts/land.ts --verdict <branch>  how the branch's landing ended, or 6 while it waits; never waits
 //   node scripts/land.ts --wait <branch>    wait for that verdict and exit with it
 //   node scripts/land.ts --status           show the queue and its drivers
@@ -93,6 +93,9 @@
 //     lands it anyway and writes `unreviewed <branch> at <commit>: <why>` to
 //     the queue's log, which `--status` lists for the last day and the flow's
 //     digest counts; `--front` is no exception.
+//     `--tested "<where>"`: the real-tool and screens tests passed on these very
+//     files elsewhere, as on GitHub's machines, so the join doesn't wait for the
+//     gate runners to run them; the log says where.
 //     Refuses (3) first a branch whose commits beyond `next`, or beyond its
 //     waiting parent's commit, would publish what may not go public
 //     (queue/public-scan.ts, `publicScan`), and every branch while there is
@@ -1552,6 +1555,8 @@ export const land = async (
     readonly closes?: ReadonlyArray<string>;
     /** Lands a branch no review is recorded for, saying why; it is logged. */
     readonly unreviewed?: string;
+    /** Where the real-tool and screens tests passed on the branch's very files (`--tested`). */
+    readonly tested?: string;
     /** Follows the entry to its verdict and exits with it, rather than returning once joined. */
     readonly hold?: boolean;
   },
@@ -2198,7 +2203,12 @@ export const land = async (
       d.out(
         `${screens.left} screens tests its changes reach (more than ${SCREENS_REACHED_MAX}) are left to the queue's run`,
       );
-    if ((toolsFiles?.length ?? 0) > 0 || (screens?.run.length ?? 0) > 0) {
+    if (opts.tested !== undefined) {
+      toolsLines.docker = `passed elsewhere: ${opts.tested}`;
+      d.out(
+        `joining without the real-tool and screens tests: they passed elsewhere, ${opts.tested}`,
+      );
+    } else if ((toolsFiles?.length ?? 0) > 0 || (screens?.run.length ?? 0) > 0) {
       // Whether they run on Windows too.
       const matters = (toolsFiles?.length ?? 0) > 0 && windowsMatters(main, from, local);
       toolsPlan = {
@@ -5041,7 +5051,7 @@ const UNREACHABLE_STATE =
   "Forgejo, which holds the landing queue's state, is out of reach, so nothing changed: run it again once Forgejo answers";
 
 const USAGE =
-  "usage: pnpm land <branch> [--keep] [--front | --after <parent>] [--closes <item>]... [--unreviewed <why>] [--hold] | pnpm land --verdict <branch> | pnpm land --wait <branch> | pnpm land --status | pnpm land | pnpm land --withdraw <branch> | pnpm land --stop <why> | pnpm land --go | pnpm land --group [<branch>] | pnpm land --help";
+  "usage: pnpm land <branch> [--keep] [--front | --after <parent>] [--closes <item>]... [--unreviewed <why>] [--tested <where>] [--hold] | pnpm land --verdict <branch> | pnpm land --wait <branch> | pnpm land --status | pnpm land | pnpm land --withdraw <branch> | pnpm land --stop <why> | pnpm land --go | pnpm land --group [<branch>] | pnpm land --help";
 
 /** A command of the header's usage, as `parseCommand` reads it from the arguments. */
 export type Command =
@@ -5079,6 +5089,7 @@ const parsed = (args: ReadonlyArray<string>): Command => {
       after: { type: "string" },
       closes: { type: "string", multiple: true },
       unreviewed: { type: "string" },
+      tested: { type: "string" },
       status: { type: "boolean", default: false },
       withdraw: { type: "boolean", default: false },
       wait: { type: "boolean", default: false },
@@ -5115,6 +5126,13 @@ const parsed = (args: ReadonlyArray<string>): Command => {
   )
     throw new Error(
       `--closes takes one item a time, with no space, comma or semicolon, and only with a branch to land\n${USAGE}`,
+    );
+  if (
+    values.tested !== undefined &&
+    (values.tested.trim() === "" || branch === undefined || alone > 0)
+  )
+    throw new Error(
+      `--tested takes where the branch's real-tool tests passed, and only with a branch to land\n${USAGE}`,
     );
   if (
     values.unreviewed !== undefined &&
@@ -5155,6 +5173,7 @@ const parsed = (args: ReadonlyArray<string>): Command => {
       ...(values.after === undefined ? {} : { after: values.after }),
       ...(closes.length === 0 ? {} : { closes }),
       ...(values.unreviewed === undefined ? {} : { unreviewed: values.unreviewed }),
+      ...(values.tested === undefined ? {} : { tested: values.tested }),
       ...(values.hold ? { hold: true } : {}),
     },
   };
