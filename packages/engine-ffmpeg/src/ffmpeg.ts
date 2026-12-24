@@ -25,6 +25,7 @@ import type {
   ProcessorRun,
   Still,
   Stream as Track,
+  SongTags,
   SubtitleCodec,
 } from "@arroxy/engine/processor";
 import { LOUDNESS_TARGET, replayGain } from "@arroxy/engine/processor";
@@ -124,6 +125,44 @@ interface Probed {
 // A file's or stream's tags as ffprobe prints them, by the container's own key.
 type TagsRead = Readonly<Record<string, string | undefined>>;
 
+// The first of `from` with a tag by this key, in any case, that isn't blank.
+const readTag = (from: ReadonlyArray<TagsRead | undefined>, key: string): string | undefined => {
+  for (const t of from)
+    for (const [k, v] of Object.entries(t ?? {}))
+      if (k.toLowerCase() === key && typeof v === "string" && v.trim() !== "") return v.trim();
+  return undefined;
+};
+
+// `p`'s own tags of a song (`SongTags`).  Ogg keeps the file's tags on its
+// sound track; anywhere else a track's title is the track's own.
+const songOf = (p: Probed): SongTags | undefined => {
+  const ogg = p.format?.format_name === "ogg";
+  const from = [
+    p.format?.tags,
+    ...(ogg ? (p.streams ?? []).filter((s) => s.codec_type === "audio").map((s) => s.tags) : []),
+  ];
+  // ffprobe writes U+FFFD for bytes that are no text.
+  const text = (key: string) => {
+    const v = readTag(from, key)
+      ?.replace(/\p{Cc}+/gu, " ")
+      .trim();
+    return v === "" || v?.includes("\ufffd") ? undefined : v;
+  };
+  // "3", or "3/12" with how many the album has.
+  const [track = 0, tracks = 0] = (/^(\d+)(?:\s*\/\s*(\d+))?/.exec(text("track") ?? "") ?? [])
+    .slice(1)
+    .map((n) => Number(n ?? 0));
+  const song = present<SongTags>({
+    title: text("title"),
+    artist: text("artist"),
+    albumArtist: text("album_artist"),
+    album: text("album"),
+    track: track > 0 ? track : undefined,
+    tracks: track > 0 && tracks > 0 ? tracks : undefined,
+  });
+  return Object.keys(song).length === 0 ? undefined : song;
+};
+
 // The tag of Arroxy's own holding its key for the item (`Tags.item`).
 const ITEM_TAG = "ARROXY_ITEM";
 // What `p`'s tags say of its item (`About`), by any case of
@@ -131,12 +170,7 @@ const ITEM_TAG = "ARROXY_ITEM";
 // them.  A comment counts as the item's link only when it is one.
 const aboutOf = (p: Probed): About => {
   const all = [p.format?.tags, ...(p.streams ?? []).map((x) => x.tags)];
-  const read = (key: string) => {
-    for (const t of all)
-      for (const [k, v] of Object.entries(t ?? {}))
-        if (k.toLowerCase() === key && typeof v === "string" && v.trim() !== "") return v.trim();
-    return undefined;
-  };
+  const read = (key: string) => readTag(all, key);
   const isLink = (v: string | undefined) =>
     v !== undefined && /^https?:\/\/\S+$/i.test(v) ? v : undefined;
   return present<About>({
@@ -310,6 +344,7 @@ const inspectedOf = (p: Probed): Inspected | undefined => {
     duration: numberOf(p.format?.duration),
     bitrate: numberOf(p.format?.bit_rate),
     streams,
+    song: songOf(p),
     pictureStart: after > 0 ? after : undefined,
   });
 };
@@ -1144,6 +1179,7 @@ const artistsApart = (m: Tagged) => {
 
 // Each tag as FFmpeg's generic key, which its muxers map to their own
 // (movenc.c, id3v2enc.c, vorbiscomment.c, matroskaenc.c).
+const songKeys = new Set(["title", "artist", "album_artist", "album", "track"]);
 const tagPairs = (m: Tagged): ReadonlyArray<readonly [string, string]> => {
   if (m.tags === undefined || m.tags === "none") return [];
   const t = m.tags;
@@ -1160,7 +1196,7 @@ const tagPairs = (m: Tagged): ReadonlyArray<readonly [string, string]> => {
     ],
     ["album_artist", t.albumArtist],
     ["album", t.album],
-    ["track", t.track],
+    ["track", t.track !== undefined && t.tracks !== undefined ? `${t.track}/${t.tracks}` : t.track],
     ["show", t.show],
     ["season_number", t.season],
     ["episode_sort", t.episode],
@@ -1175,7 +1211,8 @@ const tagPairs = (m: Tagged): ReadonlyArray<readonly [string, string]> => {
   // No argument and no tag holds a NUL.
   return pairs.flatMap(([k, v]) => {
     const text = v === undefined ? "" : String(v).replaceAll("\0", "");
-    return text === "" ? [] : [[k, text] as const];
+    const out = v === "" && (k === "artist" || k === "album_artist");
+    return text === "" && !out ? [] : [[k, text] as const];
   });
 };
 // The tags that go in the FFMETADATA file, for being too long to be
@@ -1432,7 +1469,12 @@ export const makeArgs = (make: Make, run: ProcessorRun, prepared: Prepared = {})
       for (const k of ["creation_time", "company_name", "product_name", "product_version"])
         args.push("-metadata", `${k}=`);
   }
-  for (const [k, v] of tagPairs(make)) if (!long.includes(k)) args.push("-metadata", `${k}=${v}`);
+  for (const [k, v] of tagPairs(make)) {
+    if (!long.includes(k)) args.push("-metadata", `${k}=${v}`);
+    // Ogg keeps the file's tags on its sound track, and FFmpeg writes those a
+    // track brings from its input over the file's.  Its other tags stay.
+    if (isOgg(c) && songKeys.has(k)) args.push("-metadata:s:a:0", `${k}=`);
+  }
   // FFmpeg reads several artists as one value or as the first alone, so
   // those of the file it copies tags from are left out, never written wrong.
   const apart = artistsApart(make);

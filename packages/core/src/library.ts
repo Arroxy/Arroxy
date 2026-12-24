@@ -40,6 +40,7 @@ import { createHash } from "node:crypto";
 import * as path from "node:path";
 import { Cause, Duration, Effect, Exit, Fiber, Option, Queue, Schema, Semaphore } from "effect";
 import type { SqlClient, Statement } from "effect/sql";
+import type { SongTags } from "@arroxy/engine/processor";
 import { type Catalog, counted, type ListKind, type PartKind } from "@arroxy/engine/values";
 import { catalogFields, NameField } from "@arroxy/contract/values";
 import { type FolderState, joinRecorded } from "./host.ts";
@@ -330,6 +331,8 @@ export interface ResultRecord {
     // moved them from `segments`; a record written before this has none.
     readonly kept?: ReadonlyArray<{ readonly from: number; readonly to?: number }>;
   };
+  // What the file's own tags said over its page's (Media's `Passed.own`).
+  readonly own?: SongTags;
   // The item's chapters as the file spans them, in ms of its own time: the
   // site's, shifted and trimmed to what its cut kept, which Trim offers as
   // parts.  None for an item with none, or a record from before they were
@@ -8642,6 +8645,16 @@ const StoredRecord = Schema.Struct({
       segments: optional(Schema.Array(Span)),
       marked: optional(Schema.Array(Span)),
       kept: optional(Schema.Array(Schema.Struct({ from: Num, to: optional(Num) }))),
+    }),
+  ),
+  own: optional(
+    Schema.Struct({
+      title: optional(Str),
+      artist: optional(Str),
+      albumArtist: optional(Str),
+      album: optional(Str),
+      track: optional(Num),
+      tracks: optional(Num),
     }),
   ),
   chapters: optional(Schema.Array(Schema.Struct({ start: Num, end: optional(Num), title: Str }))),

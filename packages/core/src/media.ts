@@ -37,8 +37,10 @@ import type {
   ProcessorRun,
   Stream,
   SubtitleCodec,
+  SongTags,
   Tags,
 } from "@arroxy/engine/processor";
+import { artistLine } from "./media-text.ts";
 import type {
   AudioCodec,
   Catalog,
@@ -141,6 +143,9 @@ export interface PassInput {
   // what a disk the tool filled is asked to have again.
   readonly room: number;
   readonly made: "video" | "audio" | "picture";
+  // Where the input is a file Arroxy made: the tags that came with the item's
+  // own file, as its result's record says (`Passed.own`), if any.
+  readonly own?: SongTags;
   // The order of the parts in the output: the picture, then each sound track.
   readonly parts: ReadonlyArray<string>;
   // A part its one file lacks is left out, with the notice `taken_as_served`,
@@ -295,6 +300,9 @@ export interface Passed {
   readonly path: string; // the main output, in the work folder
   readonly container: Container;
   readonly arrived: Arrived;
+  // What the file's own tags said over its page's, for what else tells of
+  // the song: its info file and the files it is split into.
+  readonly own?: SongTags;
   // A set container the picture couldn't go into without re-encoding.
   readonly replaced?: { readonly asked: string; readonly used: Container };
   readonly embedded: Embedded;
@@ -409,13 +417,59 @@ const artistsApart = (c: Catalog): ReadonlyArray<string> | undefined =>
   wide(c.artist) === wide(c.artists.join(", "))
     ? c.artists
     : undefined;
+// `c` with no email address for a name (`artistLine`).
+const named = (c: Catalog): Catalog => {
+  const { artist, uploader, albumArtist, artists, ...rest } = c;
+  const lines = {
+    artist: artistLine(artist),
+    uploader: artistLine(uploader),
+    albumArtist: artistLine(albumArtist),
+    artists: artists?.flatMap((a) => artistLine(a) ?? []),
+  };
+  return { ...rest, ...Object.fromEntries(Object.entries(lines).filter(([, v]) => v)) };
+};
+// What a sound file's own tags say of its song, which wins over its page's;
+// the page fills in only what they lack.  An address for an artist counts as
+// none: it is empty here, so that it is taken out where the page has none
+// either.  Only for a file that came as sound alone: a video's tags are
+// seldom a song's.  A file Arroxy made holds its page's among them, so there
+// `input.own` says which came with it.
+const ownSong = (
+  input: Pick<PassInput, "own">,
+  inspected: ReadonlyArray<Inspected>,
+): SongTags | undefined => {
+  const [file, another] = inspected;
+  if (
+    file?.song === undefined ||
+    another !== undefined ||
+    file.streams.some((s) => s.kind === "picture")
+  )
+    return input.own;
+  const { artist, albumArtist, ...song } = file.song;
+  const names = {
+    ...(artist === undefined ? {} : { artist: artistLine(artist) ?? "" }),
+    ...(albumArtist === undefined ? {} : { albumArtist: artistLine(albumArtist) ?? "" }),
+  };
+  return input.own === undefined
+    ? { ...song, ...names }
+    : { ...Object.fromEntries(Object.entries(names).filter(([, v]) => v === "")), ...input.own };
+};
 // The one artist an album is filed under, the same for each of its songs,
 // or players split it: the site's own, else the song's first artist, so a
 // guest on one song changes nothing.  That artist is written as the line of
 // a song of its own writes it.
-export const albumArtistOf = (c: Catalog): string | undefined => {
+// `own`: the song's file's own tags (`ownSong`), whose artist's album it is
+// unless the site names one for that same album; an artist line that is the
+// page's too is read as the page lists it.
+export const albumArtistOf = (page: Catalog, own: SongTags = {}): string | undefined => {
+  const c = named(page);
   const first = artistsApart(c)?.[0];
-  return c.albumArtist ?? (first === undefined ? (c.artist ?? c.uploader) : wide(first));
+  return (
+    own.albumArtist ||
+    (own.album === undefined || own.album === c.album ? c.albumArtist : undefined) ||
+    (own.artist === c.artist ? undefined : own.artist) ||
+    (first === undefined ? (c.artist ?? c.uploader) : wide(first))
+  );
 };
 // A song's own title for an item titled more, as a music video is: only on
 // the artist's own channel or page, whose title holds it as whole words.
@@ -442,18 +496,23 @@ const ownTitle = (c: Catalog): string | undefined => {
 // in for an artist, the year for a date.  A song is dated by its release,
 // anything else by the day its site got it, though a premiere has a release
 // day too.
-export const tagsOf = (t: TagSource): Tags => {
-  const c = t.catalog;
+// `own`: the file's own tags, where it came as a song (`ownSong`).
+export const tagsOf = (t: TagSource, own: SongTags = {}): Tags => {
+  const c = named(t.catalog);
+  const artist = own.artist || c.artist || c.uploader || own.artist;
+  const album = own.album ?? c.album;
   const song = [c.artist, c.album, c.track, c.songTitle].some((x) => x !== undefined);
   const year = c.year === undefined ? undefined : String(c.year);
   return Object.fromEntries(
     Object.entries({
-      title: ownTitle(c) ?? c.title,
-      artist: c.artist ?? c.uploader,
-      artists: artistsApart(c),
-      albumArtist: c.album === undefined ? undefined : albumArtistOf(c),
-      album: c.album,
-      track: c.track ?? t.place,
+      title: own.title ?? ownTitle(c) ?? c.title,
+      artist,
+      artists: artist === c.artist ? artistsApart(c) : undefined,
+      albumArtist:
+        album === undefined ? own.albumArtist : (albumArtistOf(c, own) ?? own.albumArtist),
+      album,
+      track: own.track ?? c.track ?? t.place,
+      tracks: own.tracks,
       show: c.show,
       season: c.season,
       episode: c.episode,
@@ -462,7 +521,7 @@ export const tagsOf = (t: TagSource): Tags => {
       description: t.description?.trim(),
       link: t.link,
       item: t.item === undefined ? undefined : `${t.item.site}/${t.item.id}`,
-    }).filter(([, v]) => v !== undefined && v !== ""),
+    }).filter(([k, v]) => v !== undefined && (v !== "" || k === "artist" || k === "albumArtist")),
   ) as Tags;
 };
 
@@ -1195,7 +1254,7 @@ export const decide = (
         ? coverFrom.from
         : path.join(input.work, "cover.jpg");
 
-  const tags = embed.tags === undefined ? undefined : tagsOf(embed.tags);
+  const tags = embed.tags === undefined ? undefined : tagsOf(embed.tags, ownSong(input, inspected));
   const ownChapters = embed.chapters === "own" && holdsChapters(container) && kept === undefined;
   const embedded: Embedded = {
     subtitles: embeddedSubs,
@@ -2186,11 +2245,14 @@ export const makeMedia = Effect.fn(function* (
               arrived: arrivedOf(inspected[0] ?? { streams: [] }),
             });
           const replaced = d.replaced === undefined ? {} : { replaced: d.replaced };
+          const said = Object.entries(ownSong(input, inspected) ?? {}).filter(([, v]) => v !== "");
+          const own = said.length === 0 ? {} : { own: Object.fromEntries(said) as SongTags };
           if (d._tag === "none")
             return {
               path: input.files[0]!.path,
               container: d.container,
               arrived: arrivedOf(inspected[0]!),
+              ...own,
               unchanged: true,
               ...replaced,
               embedded: d.embedded,
@@ -2466,6 +2528,7 @@ export const makeMedia = Effect.fn(function* (
             path: final,
             container: d.make.container,
             arrived: arrivedOf(out),
+            ...own,
             ...(encode !== undefined && before > 0 ? { converted: { before, after } } : {}),
             ...replaced,
             ...told,

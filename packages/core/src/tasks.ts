@@ -1975,6 +1975,7 @@ interface ActionSource {
   readonly path: string;
   readonly parts: ReadonlyArray<string>;
   readonly stem: string;
+  readonly own?: ResultRecord["own"]; // the tags that came with its item's file
 }
 const sourceOf = (t: {
   readonly input: string;
@@ -6640,6 +6641,7 @@ export const makeTasks = (
               container: e.value.container,
               embedded: e.value.embedded,
               cut: e.value.cut,
+              ...(e.value.own === undefined ? {} : { own: e.value.own }),
               ...(own ? { unchanged: true } : {}),
             });
             // What the pass did and on which encoder, which its step shows once
@@ -6866,6 +6868,10 @@ export const makeTasks = (
       Effect.forEach(inputs, (f) => orOffline(files.stat(f.path), undefined)),
       (stats) => stats.reduce((sum, st) => sum + (st?.size ?? 0), 0),
     );
+  // What the file's own tags said over its page's, from the pass that ended,
+  // else from the one that made the file a rework starts from.
+  const ownTagsOf = (w: Work) =>
+    (w.passEnd as ResultRecord | undefined)?.own ?? w.rework?.record.own;
   // What the split into chapters reads: the pass's file, what it cut and
   // marked, the offer's chapters and the tracks it embedded from files.
   const splitInputOf = (w: Work, work: string): Omit<SplitInput, "room"> | undefined => {
@@ -6876,7 +6882,9 @@ export const makeTasks = (
       marked?: ReadonlyArray<CutSegment>;
     };
     const c = w.offer.catalog;
-    const albumArtist = albumArtistOf(c);
+    const own = ownTagsOf(w);
+    const album = own?.album ?? c.album ?? own?.title ?? c.title;
+    const albumArtist = albumArtistOf(c, own);
     const subtitles = passInputOf(w, work)?.embed?.subtitles;
     return {
       path: w.pass.path,
@@ -6891,7 +6899,7 @@ export const makeTasks = (
       ...(split.tracks
         ? {
             tracks: {
-              ...((c.album ?? c.title) === undefined ? {} : { album: c.album ?? c.title }),
+              ...(album === undefined ? {} : { album }),
               ...(albumArtist === undefined ? {} : { artist: albumArtist }),
             },
           }
@@ -6968,6 +6976,9 @@ export const makeTasks = (
     return {
       files,
       made,
+      ...(w.rework === undefined && w.source === undefined
+        ? {}
+        : { own: (w.rework === undefined ? w.source?.own : rec?.own) ?? {} }),
       parts,
       ...(w.rework === undefined && w.source === undefined && !asksKind(w.plan)
         ? { leavesOut: true as const }
@@ -7451,7 +7462,16 @@ export const makeTasks = (
       }
       const offer = yield* resultOffer(rec, held.parts, path.extname(source.path).slice(1));
       const stem = path.basename(source.path, path.extname(source.path));
-      const data = { source: { result: id, path: source.path, parts: held.parts, stem } };
+      const own = held.record.own;
+      const data = {
+        source: {
+          result: id,
+          path: source.path,
+          parts: held.parts,
+          stem,
+          ...(own === undefined ? {} : { own: { ...own } }),
+        },
+      };
       yield* sql.withTransaction(
         storeProbed(
           t,
@@ -7949,6 +7969,12 @@ export const makeTasks = (
         const kept = (w.passEnd?.cut as { readonly kept?: ReadonlyArray<KeptStretch> } | undefined)
           ?.kept;
         const header = w.offer.list;
+        // One made for a file delivered before asks the file's record.
+        const own =
+          ownTagsOf(w) ??
+          (w.mediaResult === undefined
+            ? undefined
+            : (yield* library.recordOf(w.mediaResult))?.record.own);
         const lf = w.plan.listFiles;
         const facts: OutputFacts = {
           work,
@@ -7958,6 +7984,7 @@ export const makeTasks = (
           offer: {
             libraryType: t.wf_type ?? w.plan.libraryType.value,
             catalog: w.offer.catalog,
+            ...(own === undefined ? {} : { own }),
             ...(w.offer.description === undefined ? {} : { description: w.offer.description }),
             ...(w.offer.duration === undefined ? {} : { duration: w.offer.duration }),
             site: t.item_site,

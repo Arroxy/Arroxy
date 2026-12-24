@@ -46,6 +46,17 @@ export interface Stream {
   readonly language?: string; // BCP 47; absent when the file says none or und
   readonly title?: string;
 }
+// What a file's own tags say of a song: its artist as the one line they
+// hold.  A blank one is absent, and so is one whose text can't be read; a
+// track is 1 or more.
+export interface SongTags {
+  readonly title?: string;
+  readonly artist?: string;
+  readonly albumArtist?: string;
+  readonly album?: string;
+  readonly track?: number;
+  readonly tracks?: number; // how many the album has, beside `track`
+}
 export interface Inspected {
   readonly container?: string; // the processor's own name for it, for diagnosis
   // A stream's pieces as they were served, whatever the file's name says:
@@ -55,6 +66,7 @@ export interface Inspected {
   readonly duration?: number; // seconds
   readonly bitrate?: number; // bits/s of the whole file
   readonly streams: ReadonlyArray<Stream>;
+  readonly song?: SongTags; // absent when its tags say none of it
   // In ms, how far the picture's first frame lies after the file's own start;
   // absent when it starts with the file.  A muxer's shift of the whole
   // timeline, as FFmpeg 8.1's Matroska gives a copy of AAC with priming,
@@ -89,7 +101,9 @@ export interface Chapter {
 // cost a copy of the whole file after the pass.  WAV keeps neither.
 // `artist` is the line a player shows; `artists`, two or more, each by
 // itself, goes beside it where the container has a way to hold several
-// (`artists-tag.ts` in engine-ffmpeg), and is left out elsewhere.
+// (`artists-tag.ts` in engine-ffmpeg), and is left out elsewhere.  A tag
+// left out stays as the first input has it; `artist` and `albumArtist` given
+// empty are taken out.
 export interface Tags {
   readonly title?: string;
   readonly artist?: string;
@@ -97,6 +111,7 @@ export interface Tags {
   readonly albumArtist?: string;
   readonly album?: string;
   readonly track?: number;
+  readonly tracks?: number; // how many the album has, beside `track`
   readonly show?: string;
   readonly season?: number;
   readonly episode?: number;

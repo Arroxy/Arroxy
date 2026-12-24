@@ -5,8 +5,8 @@ import { describe, expect, it } from "@effect/vitest";
 import { Deferred, Effect, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import type { Report } from "@arroxy/engine/downloader";
-import type { About, Inspected, Make, MakeDone, Processor } from "@arroxy/engine/processor";
-import type { ProcessorError, ToolName } from "@arroxy/engine/values";
+import type { About, Inspected, Make, MakeDone, Processor, Tags } from "@arroxy/engine/processor";
+import type { Catalog, ProcessorError, ToolName } from "@arroxy/engine/values";
 import { makeFiles as filesWith, Offline } from "../src/files.ts";
 import { folderFull, type FolderState, makeHost } from "../src/host.ts";
 import {
@@ -982,6 +982,113 @@ describe("a song's tags", () => {
   it.each(rows)("%s", (_, source, want) => {
     const got: Readonly<Record<string, unknown>> = { ...tagsOf(source) };
     expect(Object.fromEntries(Object.keys(want).map((k) => [k, got[k]]))).toEqual(want);
+  });
+
+  const page = { title: "gd77 d1t01", uploader: "ana@example.com", date: "2024-05-01" };
+  const own = { title: "Turning", artist: "The Band", album: "Barton Hall", track: 4 };
+  const kept: ReadonlyArray<
+    readonly [
+      name: string,
+      came: "sound" | "video",
+      own: Inspected["song"],
+      page: Catalog,
+      want: Tags,
+    ]
+  > = [
+    [
+      "a sound file's own over its page's, the page filling in the rest",
+      "sound",
+      own,
+      { ...page, title: "Page", artist: "Cy", album: "Else", albumArtist: "Cy", track: 9 },
+      { ...own, albumArtist: "The Band", date: "2024-05-01" },
+    ],
+    [
+      "an album whole where a file with a guest names no album artist",
+      "sound",
+      { ...own, artist: "Ana, Bo" },
+      { ...page, artist: "Ana, Bo", artists: ["Ana", "Bo"] },
+      {
+        ...own,
+        artist: "Ana, Bo",
+        artists: ["Ana", "Bo"],
+        albumArtist: "Ana",
+        date: "2024-05-01",
+      },
+    ],
+    [
+      "the page's where the file has none of its own",
+      "sound",
+      { album: "Winter" },
+      { title: "Safehouse", artist: "Ana", album: "Winter", albumArtist: "Various", track: 2 },
+      { title: "Safehouse", artist: "Ana", album: "Winter", albumArtist: "Various", track: 2 },
+    ],
+    [
+      "the page's artist, never an address the file has for one",
+      "sound",
+      { ...own, artist: "me@example.com", albumArtist: "me@example.com" },
+      { ...page, artist: "Ana" },
+      { ...own, artist: "Ana", albumArtist: "Ana", date: "2024-05-01" },
+    ],
+    [
+      "no artist where the file and its page have only addresses, taking the file's out",
+      "sound",
+      { title: "Turning", artist: "me@example.com" },
+      page,
+      { title: "Turning", artist: "", date: "2024-05-01" },
+    ],
+    [
+      "a name without the address beside it",
+      "sound",
+      { title: "Safehouse", artist: "Ana/ana@example.com" },
+      { title: "Page", artist: "Bo" },
+      { title: "Safehouse", artist: "Ana" },
+    ],
+    [
+      "a video's page over the video's own",
+      "video",
+      own,
+      { title: "Page", artist: "Ana" },
+      { title: "Page", artist: "Ana" },
+    ],
+  ];
+  it.each(kept)("keeps %s", (_, came, song, catalog, want) => {
+    const kinds = came === "sound" ? (["sound"] as const) : (["picture", "sound"] as const);
+    const d = made(
+      decide(
+        input({
+          files: [{ path: "/w/song.mp3", parts: ["sound"] }],
+          made: "audio",
+          parts: ["sound"],
+          container: { audio: "mp3" },
+          embed: { tags: { catalog } },
+        }),
+        [
+          {
+            duration: 60,
+            streams: kinds.map((kind, index) => ({ index, kind })),
+            ...(song === undefined ? {} : { song }),
+          },
+        ],
+      ),
+    );
+    expect(d.make.tags).toEqual(want);
+  });
+
+  it("remakes a file with the tags that came with it, not all that Arroxy wrote", () => {
+    const d = made(
+      decide(
+        input({
+          files: [{ path: "/w/song.mp3", parts: ["sound"] }],
+          made: "audio",
+          parts: ["sound"],
+          container: { audio: "mp3" },
+          own: { title: "Turning" },
+          embed: { tags: { catalog: { title: "Page", artist: "Bo" } } },
+        }),
+        [{ duration: 60, streams: [{ index: 0, kind: "sound" }], song: { ...own, title: "Page" } }],
+      ),
+    );
+    expect(d.make.tags).toEqual({ title: "Turning", artist: "Bo" });
   });
 });
 

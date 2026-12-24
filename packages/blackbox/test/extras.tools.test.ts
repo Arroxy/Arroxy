@@ -114,11 +114,33 @@ beforeAll(async () => {
       ),
     ) as Obj;
   const bytes = new Uint8Array(fs.readFileSync(clip));
+  // A sound with tags of its own, an address for its artist.
+  const songFile = path.join(path.dirname(clip), "own.mp3");
+  const own = ["title=Turning", "album=Barton Hall", "artist=taper@example.com"];
+  execFileSync(
+    bin("ffmpeg"),
+    ["-v", "error", "-i", clip, "-vn", ...own.flatMap((t) => ["-metadata", t]), songFile],
+    run,
+  );
+  const recording: fixture.Item = {
+    ...itemOf("recording", bytes),
+    formats: [
+      {
+        id: "sound",
+        ext: "mp3",
+        type: "audio/mpeg",
+        bytes: new Uint8Array(fs.readFileSync(songFile)),
+        audio: { codec: "mp3", channels: 1 },
+      },
+    ],
+    catalog: { artist: "The Band", album: "Uploads" },
+  };
   site = await fixture.start(
     [
       ...["warm", "subbed", "covered", "cut", "section", "late", "acted"].map((id) =>
         itemOf(id, bytes),
       ),
+      recording,
       ...["first", "second"].map((id) => ({ ...itemOf(id, bytes), catalog: song })),
     ],
     {
@@ -226,6 +248,34 @@ describe("extras with the real tools", () => {
         { type: "video", codec: "mjpeg", cover: true },
       ]);
     }),
+  );
+
+  it.live(
+    "keeps a sound file's own title and album, in its tags and in an info file asked for later",
+    () =>
+      Effect.gen(function* () {
+        const { task, record, file, out } = yield* download("recording", {
+          kind: "audio",
+          libraryType: "music",
+        });
+        expect(record["state"]["_tag"]).toBe("done");
+        expect(ffprobe(file)["format"]["tags"]).toMatchObject({
+          title: "Turning",
+          artist: "The Band",
+          album: "Barton Hall",
+        });
+        yield* call("edit", {
+          batch: [{ ref: task, patch: { choices: { "extras.nfo": true }, retry: true } }],
+        });
+        yield* call("wait", { ref: task });
+        const info = fs
+          .readdirSync(out, { recursive: true, encoding: "utf8" })
+          .find((f) => f.endsWith(".nfo"));
+        const text = fs.readFileSync(path.join(out, info!), "utf8");
+        expect(text).toContain("<title>Turning</title>");
+        expect(text).toContain("<artist>The Band</artist>");
+        expect(text).toContain("<album>Barton Hall</album>");
+      }),
   );
 
   // Bug: a YouTube Music album's songs had their number in the file's name

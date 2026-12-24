@@ -10,7 +10,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { beforeAll, describe, expect, it } from "@effect/vitest";
 import { Deferred, Effect, Layer } from "effect";
-import { type Command, Spawner, type ToolRef } from "@arroxy/engine/values";
+import { type Catalog, type Command, Spawner, type ToolRef } from "@arroxy/engine/values";
 import { loudnessArgs, loudnessOf } from "@arroxy/engine-ffmpeg/ffmpeg";
 import { tempFolder } from "@arroxy/dev/temp";
 import { unpackDevTool } from "@arroxy/dev/tools";
@@ -1152,6 +1152,78 @@ describe("Media with the real FFmpeg", () => {
         });
         expect(decodeErrors(out.path)).toBe("");
       }).pipe(Effect.scoped, Effect.runPromise),
+  );
+
+  // Ogg keeps a file's tags on its sound track, where FFmpeg lets them win
+  // over any it is given for the file.
+  it.each(["mp3", "flac", "ogg", "opus", "m4a"])(
+    "keeps a sound file's own album and number in %s, fills in its blank title and never leaves an address as its artist",
+    (audio) =>
+      Effect.gen(function* () {
+        const codec = { ogg: "libvorbis", opus: "libopus", m4a: "aac" }[audio];
+        const address = "me@example.com";
+        const had = ["title= ", "album=Own", "track=3/12"];
+        had.push(`artist=${address}`, `album_artist=${address}`);
+        const file = path.join(tempFolder("own"), `own.${audio}`);
+        run([
+          "-i",
+          s("sound.webm"),
+          ...(codec === undefined ? [] : ["-c:a", codec]),
+          ...had.flatMap((t) => ["-metadata", t]),
+          file,
+        ]);
+        const tagged = (catalog: Catalog) =>
+          Effect.map(
+            pass({
+              files: [{ path: file, parts: ["sound:en"] }],
+              made: "audio",
+              parts: ["sound:en"],
+              container: { audio },
+              embed: { tags: { catalog } },
+            }),
+            (out) => {
+              const got = tags(probe(out.path));
+              return ["title", "artist", "album_artist", "album", "track"].map((k) => got[k]);
+            },
+          );
+        const page = { title: "Page", album: "Else", track: 9 };
+        expect(yield* tagged({ ...page, artist: "Ana" })).toEqual([
+          "Page",
+          "Ana",
+          "Ana",
+          "Own",
+          "3/12",
+        ]);
+        expect(yield* tagged({ ...page, uploader: address })).toEqual([
+          "Page",
+          undefined,
+          undefined,
+          "Own",
+          "3/12",
+        ]);
+      }).pipe(Effect.scoped, Effect.runPromise),
+  );
+
+  // Bug: Ogg's chapters all had the whole file's title and number.
+  it.live(
+    "splits Opus sound into files titled and numbered as chapters, by the whole's artist",
+    () =>
+      Effect.gen(function* () {
+        const whole = yield* pass({
+          files: [{ path: s("sound.webm"), parts: ["sound:en"] }],
+          made: "audio",
+          parts: ["sound:en"],
+          container: { audio: "opus" },
+          embed: { tags: { catalog: { title: "Clip", artist: "Ana", track: 9 } } },
+        });
+        const out = yield* splitInto({ path: whole.path, container: "opus", tracks: {} });
+        expect(
+          out.files.map((f) => {
+            const t = tags(probe(f.path));
+            return [t["title"], t["track"], t["artist"]];
+          }),
+        ).toEqual(chapters.map((c, i) => [c.title, String(i + 1), "Ana"]));
+      }),
   );
 
   // A chapter's file starts from the whole one's tags, of which FFmpeg reads

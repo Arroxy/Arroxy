@@ -2,6 +2,7 @@
 // description, and an NFO for media servers (Kodi, Jellyfin, Emby).
 // Pure.
 
+import type { SongTags } from "@arroxy/engine/processor";
 import type { Catalog } from "@arroxy/engine/values";
 
 // The description as a text file: the site's text, line breaks made `\n`,
@@ -16,10 +17,37 @@ export const descriptionText = (description: string): string => {
   return `${text}\n`;
 };
 
+// A line of artists without the addresses some sites give for an uploader's
+// name: an email address is no artist.  Undefined where nothing else is left.
+// The pattern's lengths are an address's own, so that a tag of any length is
+// read in a moment.
+export const artistLine = (line: string | undefined): string | undefined => {
+  const kept = line?.replace(
+    /(?:mailto:)?[^\s@,;<>()[\]/|"'\uff0c]{1,64}@[^\s@,;<>()[\]/|"'\uff0c]{1,255}\.[\p{L}\d-]{2,63}/giu,
+    "",
+  );
+  if (kept === undefined || kept === line) return line;
+  // What stood round the address goes with it; the other names stay as the
+  // line joins them.
+  const [first = "", ...rest] = kept
+    .replace(/<\s*>|\(\s*\)|\[\s*\]|["']\s*["']/g, "")
+    .split(/([,;/|\uff0c])/);
+  const bare = (name: string) => name.replace(/\s+/g, " ").replace(/^[\s.&+-]+|[\s.&+-]+$/g, "");
+  let names = bare(first);
+  for (let i = 0; i < rest.length; i += 2) {
+    const name = bare(rest[i + 1] ?? "");
+    const by = /[,;]/.test(rest[i]!) ? `${rest[i]} ` : rest[i]!;
+    if (name !== "") names += names === "" ? name : by + name;
+  }
+  return names === "" ? undefined : names;
+};
+
 // What an NFO says about one item.
 export interface NfoInput {
   readonly libraryType: string; // the contract's library type
   readonly catalog: Catalog;
+  // What the file's own tags kept over the page's (`ownSong` in media.ts).
+  readonly own?: SongTags;
   readonly description?: string;
   readonly site: string;
   readonly id: string;
@@ -57,7 +85,7 @@ const xml = (s: string): string =>
 
 export const nfo = (n: NfoInput): string => {
   const root = nfoRoot(n.libraryType);
-  const c = n.catalog;
+  const c = { ...n.catalog, ...n.own };
   const year = c.year ?? (c.date === undefined ? undefined : Number(c.date.slice(0, 4)));
   const el = (name: string, v: string | number | undefined): ReadonlyArray<string> =>
     v === undefined || v === "" ? [] : [`  <${name}>${xml(String(v))}</${name}>`];
@@ -75,7 +103,11 @@ export const nfo = (n: NfoInput): string => {
         ]
       : []),
     ...(root === "musicvideo"
-      ? [...el("artist", c.artist ?? c.uploader), ...el("album", c.album), ...el("track", c.track)]
+      ? [
+          ...el("artist", artistLine(c.artist) ?? artistLine(c.uploader)),
+          ...el("album", c.album),
+          ...el("track", c.track),
+        ]
       : []),
     ...el("plot", n.description?.replace(/\r\n?/g, "\n").trim()),
     ...el("year", year),

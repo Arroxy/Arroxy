@@ -60,6 +60,7 @@ export interface OutputFacts {
   readonly offer: {
     readonly libraryType: string;
     readonly catalog: NfoInput["catalog"];
+    readonly own?: NfoInput["own"];
     readonly description?: string;
     readonly duration?: number;
     readonly site: string;
@@ -268,6 +269,7 @@ export const outputMakers: { readonly [K in OutputKey]: OutputMaker } = {
       nfo: {
         libraryType: f.offer.libraryType,
         catalog: f.offer.catalog,
+        ...(f.offer.own === undefined ? {} : { own: f.offer.own }),
         ...(f.offer.description === undefined ? {} : { description: f.offer.description }),
         site: f.offer.site,
         id: f.offer.id,

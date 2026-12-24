@@ -39,6 +39,14 @@ describe("the NFO", () => {
     );
   });
 
+  it("never names an artist by an email address", () => {
+    const song = { libraryType: "music", site: "archive.org", id: "1" };
+    const by = (catalog: { artist?: string; uploader?: string }) =>
+      /<artist>(.*)<\/artist>/.exec(nfo({ ...song, catalog }))?.[1];
+    expect(by({ uploader: "ana@example.com" })).toBeUndefined();
+    expect(by({ artist: "ana@example.com", uploader: "Ana" })).toBe("Ana");
+  });
+
   it("writes a music video with its artist, album and track", () => {
     const out = nfo({
       libraryType: "music",
