@@ -21,9 +21,11 @@ export type LinkStopped = {
 /** `t`'s wait for a new link; none while it waits for none. */
 export const linkStoppedOf = (t: Task): LinkStopped | undefined => {
   const w = waitOf(t);
-  return w?._tag === "held" && w.hold.code === "link_stopped"
-    ? { hold: w.hold, takes: w.hold.actions.find((a) => a.code === "new_link") }
-    : undefined;
+  if (w?._tag === "held" && w.hold.code === "link_stopped")
+    return { hold: w.hold, takes: w.hold.actions.find((a) => a.code === "new_link") };
+  // Paused, it waits on the pause, and offers the new link itself.
+  const takes = t.actions.find((a) => a.code === "new_link");
+  return takes && { hold: { code: "link_stopped", message: "" }, takes };
 };
 /** A page's address a window may open: a web page's alone. */
 export const webPage = (page: unknown): string | undefined =>
@@ -95,12 +97,15 @@ export function useNewLink(): NewLinkField {
 export function LinkStoppedCard({
   stopped,
   status,
+  restarts,
   field: { link, setLink, give, separately, busy, given, settled },
   focus,
 }: {
   stopped: LinkStopped;
   /** The task's status line and its bar. */
   status: React.ReactNode;
+  /** Its site can't start in the middle, so a new link there starts it over. */
+  restarts: boolean;
   field: NewLinkField;
   focus: unknown;
 }) {
@@ -135,7 +140,9 @@ export function LinkStoppedCard({
     <div ref={card} className="flex flex-col gap-3 text-sm">
       <div className="flex flex-col gap-2">
         {status}
-        <p className="text-muted-foreground">{x.holdHelp(stopped.hold)}</p>
+        <p className="text-muted-foreground">
+          {restarts ? x.t("details.link.restarts") : x.holdHelp(stopped.hold)}
+        </p>
       </div>
       {from ? (
         <Button
@@ -205,7 +212,11 @@ export function LinkStoppedCard({
             {x.t(another ? "details.link.another" : "details.link.notWorking")}
           </p>
           <p>
-            {another && refused.size !== undefined && size !== undefined && refused.size !== size
+            {another &&
+            refused.size !== undefined &&
+            size !== undefined &&
+            // Two sizes that read alike would say that it is the same file.
+            x.bytes(refused.size) !== x.bytes(size)
               ? x.t("details.link.sizes", { size: x.bytes(refused.size), yours: x.bytes(size) })
               : x.t("details.link.unchanged")}
           </p>

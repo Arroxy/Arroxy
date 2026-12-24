@@ -3528,6 +3528,10 @@
         "text": "Or paste a new link",
         "note": "Label of the text box for a new link to the same file, under the button that opens the page the old link came from."
       },
+      "restarts": {
+        "text": "Get a new link to the same file. This site can't continue a stopped download, so a new link from it starts the file over.",
+        "note": "Under \"This link stopped working\" in a download's details, where the file's site can only send it from the beginning. A link from another site may still continue it."
+      },
       "paste": {
         "text": "Paste a new link",
         "note": "Label of the text box for a new link to the same file, where the page the old link came from isn't known."

@@ -993,6 +993,7 @@
     "link": {
       "openPage": "Open the page it came from",
       "orPaste": "Or paste a new link",
+      "restarts": "Get a new link to the same file. This site can't continue a stopped download, so a new link from it starts the file over.",
       "paste": "Paste a new link",
       "continue": "Continue",
       "another": "That's another file",

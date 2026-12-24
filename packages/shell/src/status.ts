@@ -271,7 +271,7 @@ interface WaitSeen {
   readonly _tag: string;
   readonly message: string;
   readonly step?: string;
-  readonly hold?: Coded;
+  readonly hold?: Coded & { readonly since?: string };
 }
 
 /** What an `add`'s report says, as far as the shell reads it. */
@@ -309,6 +309,7 @@ export interface NeedsSeen {
   readonly ref: unknown;
   readonly epoch: number;
   readonly input?: { readonly url?: string; readonly path?: string };
+  readonly summary?: { readonly sort?: string; readonly title?: string };
   readonly state?: {
     readonly wait?: WaitSeen;
     readonly failure?: Coded;
@@ -321,7 +322,8 @@ export interface NeedsSeen {
  * per attempt and reason (a failure, or a question or hold of one step
  * and code), so a pause and Resume, which take it out of the
  * set and back, tell nothing new, while a Retry that fails again, or a
- * failure after a question, does.  Records that come within one `later`
+ * failure after a question, does; and so does each time a file's link stops
+ * working, but not a new link refused, whose giver sees the answer.  Records that come within one `later`
  * are one notification.  The core record's notices that need a person,
  * such as a tool that can't be set up, are told each once, as they come.
  * With notifications off, tasks and notices are still marked told, so
@@ -340,8 +342,14 @@ export const needsYou = (
     pending = false;
     const fresh = waiting.splice(0).filter((t) => {
       const w = t.state?.wait;
+      const { hold } = w ?? {};
+      const stopped = hold?.code === "link_stopped";
+      if (stopped && (hold.params as { refused?: unknown } | undefined)?.refused !== undefined)
+        return false;
       const why =
-        t.state?.failure === undefined ? `${w?._tag}:${w?.step}:${w?.hold?.code}` : "failed";
+        t.state?.failure === undefined
+          ? `${w?._tag}:${w?.step}:${hold?.code}${stopped ? `:${hold.since}` : ""}`
+          : "failed";
       const key = `${JSON.stringify(t.ref)}#${t.epoch}#${why}`;
       if (told.has(key)) return false;
       told.add(key);
@@ -358,7 +366,9 @@ export const needsYou = (
         : wait === undefined
           ? undefined
           : waitText(translate(), wait, name());
-    const what = t.input?.url ?? t.input?.path;
+    // A file by its name: its link is often a long one with a key in it.
+    const file = t.summary?.sort === undefined ? undefined : t.summary.title;
+    const what = file ?? t.input?.url ?? t.input?.path;
     notify(say("notice.oneNeedsYou"), [why, what].filter((l) => l !== undefined).join("\n"));
   };
   return {

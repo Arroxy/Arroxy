@@ -590,6 +590,7 @@ export function TaskDetails({
           <LinkStoppedCard
             stopped={stopped}
             status={stateLine(cardSt)}
+            restarts={t.summary?.restarts === true}
             field={newLinkField}
             focus={newLink}
           />
@@ -661,7 +662,8 @@ export function TaskDetails({
                 }
               : {})}
           >
-            {n.code === "started_over" ? (
+            {/* It says that nothing is left to do, which holds while it goes on by itself. */}
+            {n.code === "started_over" && t.state._tag !== "failed" && !stopped ? (
               <span className="text-muted-foreground">
                 {x.t("details.startedOver.why", {
                   why: (n.params as { readonly why?: string } | undefined)?.why ?? "",

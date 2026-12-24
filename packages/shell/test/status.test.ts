@@ -391,6 +391,33 @@ it("a download that comes to need you is told once per attempt and reason, with 
   useNames(undefined);
 });
 
+// Bug: the second link of one download that stopped, hours after the first, told nobody.
+it("a file's download tells each time its link stops working, by the file's name, and not again for a new link that was refused", () => {
+  const { burst } = teller();
+  const stopped = (since: string, refused?: string): NeedsSeen => {
+    const t = held("link_stopped", "the core's words");
+    const hold = {
+      ...t.state!.wait!.hold!,
+      since,
+      params: { site: "example", ...(refused === undefined ? {} : { refused: { why: refused } }) },
+    };
+    return {
+      ...t,
+      summary: { sort: "disk_image", title: "harbor-os.iso" },
+      state: { wait: { ...t.state!.wait!, hold } },
+    };
+  };
+  const told = [
+    { title: "A download needs you", body: "This link stopped working\nharbor-os.iso" },
+  ];
+  expect({
+    first: burst(stopped("1")),
+    pausedAndResumed: burst(stopped("1")),
+    refused: burst(stopped("2", "another_file")),
+    again: burst(stopped("3")),
+  }).toEqual({ first: told, pausedAndResumed: [], refused: [], again: told });
+});
+
 it("downloads that come to need you at once are one notification, counting only the new ones", () => {
   const { burst } = teller();
   burst(failed("t1"));
