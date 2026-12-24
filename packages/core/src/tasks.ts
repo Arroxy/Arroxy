@@ -11895,15 +11895,9 @@ export const makeTasks = (
           const { parts, size: sizeAsked } = yield* verdicts(p, t, a, q, tq);
           const all = [...parts.values()];
           const verdict = overall(all);
-          // The profile a part skipped `not_found` names: the task's new one,
-          // or the first of an answer's the user doesn't have.
-          const missingFor = (field: string) =>
-            Effect.map(
-              field === "pick"
-                ? Effect.map(goneProfiles(p.pick as Obj), (g) => [...g][0])
-                : Effect.succeed(p.profile),
-              (key) => (typeof key === "string" ? { about: { _tag: "profile", key } } : {}),
-            );
+          // The task's new profile, which a part skipped `not_found` names.
+          const newProfile =
+            typeof p.profile === "string" ? { about: { _tag: "profile", key: p.profile } } : {};
           if (m.revision !== undefined && m.revision !== t.revision)
             return verdict === "unchanged"
               ? ({ _tag: "unchanged" } as const)
@@ -11957,6 +11951,12 @@ export const makeTasks = (
               code: "rework_refused",
               params: { why: reworkWhy.get(t.id) ?? "not_found" },
             } as const;
+          // An answer under a profile the user doesn't have is no answer:
+          // its choices alone would leave the question open, half answered.
+          if (parts.get("pick") === "not_found") {
+            const [key] = yield* goneProfiles(p.pick as Obj);
+            return { _tag: "skipped", code: "not_found", about: { _tag: "profile", key } } as const;
+          }
           if (
             verb !== undefined &&
             !verb.applies(
@@ -11968,14 +11968,12 @@ export const makeTasks = (
             )
           )
             return { _tag: "skipped", code: "no_longer_applies" } as const;
-          if (verdict !== "apply" && verdict !== "unchanged") {
-            const at = [...parts].find(([, v]) => v === "not_found")?.[0];
+          if (verdict !== "apply" && verdict !== "unchanged")
             return {
               _tag: "skipped",
               code: verdict,
-              ...(verdict === "not_found" && at !== undefined ? yield* missingFor(at) : {}),
+              ...(verdict === "not_found" ? newProfile : {}),
             } as const;
-          }
           // Taking the video another task in Downloads makes asks first, as
           // an add taking it unasked does (ARCHITECTURE.md, Contract and
           // handshake, "An add of a link the verdict calls already in
@@ -12326,11 +12324,7 @@ export const makeTasks = (
             startedFixed,
             kept,
             rework,
-            partSkips: yield* Effect.forEach(partSkips, (s) =>
-              s.code === "not_found"
-                ? Effect.map(missingFor(String(s.path[1])), (m) => ({ ...s, ...m }))
-                : Effect.succeed(s),
-            ),
+            partSkips: partSkips.map((s) => (s.code === "not_found" ? { ...s, ...newProfile } : s)),
             ...(refiltered.length === 0 ? {} : { notices: refiltered }),
           } as const;
         });
@@ -13196,6 +13190,7 @@ export const makeTasks = (
               ids: [t.id],
               path: ["patch", "accept"],
               ...(o.params === undefined ? {} : { params: o.params }),
+              ...(o.about === undefined ? {} : { about: o.about }),
             });
           else reach.add(t.id);
         }

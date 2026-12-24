@@ -271,8 +271,17 @@ export type { Bounds, ExplorePlace, ExploreProblem, ExploreState, ExploreVerb };
 /** What a person picks on the core's computer: a folder or a file. */
 export type Need = "folder" | "file";
 
-/** A coded line the core gave, by its catalog kind and what it is about, such as a link; a problem carries what its field takes. */
-export type Line = Problem & { readonly kind: CodeKind; readonly about?: string };
+/**
+ * A coded line the core gave, by its catalog kind and what it is about, such
+ * as a link; a problem carries what its field takes, and a skip the record it
+ * is about (`of`) and the one it says isn't there (`missing`).
+ */
+export type Line = Problem & {
+  readonly kind: CodeKind;
+  readonly about?: string;
+  readonly of?: { readonly [field: string]: unknown };
+  readonly missing?: { readonly [field: string]: unknown };
+};
 
 /**
  * Why the core didn't save a change: its refusal's problems, its report's

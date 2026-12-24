@@ -1,0 +1,1 @@
+Downloading a list with a profile you removed meanwhile, such as on your phone, now says so and keeps your picks. If you had also changed a choice, it closed as if the download had started.

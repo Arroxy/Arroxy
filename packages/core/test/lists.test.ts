@@ -3471,7 +3471,7 @@ it.effect(
 );
 
 it.effect(
-  "a list's question asks once, for all the shown entries its profile's kind leaves none of, which profile they read, preselecting none: the answer's missing profile keeps them, and left out they are turned away as before; a kind the add set asks nothing",
+  "a list's question asks once, for all the shown entries its profile's kind leaves none of, which profile they read, preselecting none: the answer's missing profile keeps them, and left out they are turned away as before; an answer under a profile the user doesn't have writes nothing, not even its other choices; a kind the add set asks nothing",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -3537,6 +3537,12 @@ it.effect(
       expect((yield* send(h, answering(q, { missing: "builtin.nothere" }))).skipped).toMatchObject([
         { code: "not_found", about: { _tag: "profile", key: "builtin.nothere" } },
       ]);
+      // Bug: the choices beside it were written, and the question stayed open.
+      const beside = answering(q, { missing: "builtin.nothere" }, { "quality.height": 480 });
+      expect((yield* send(h, beside)).skipped).toMatchObject([
+        { code: "not_found", about: { _tag: "profile", key: "builtin.nothere" } },
+      ]);
+      expect((yield* h.record(id))["spec"]["choices"] ?? {}).not.toHaveProperty(["quality.height"]);
       // `null` takes back a missing profile a saved answer held: they are left out again.
       expect((yield* acceptOf(h, answering(q, { missing: null })))?.["size"]).toEqual({
         count: 1,

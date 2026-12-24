@@ -1276,6 +1276,8 @@ export function AddFlowProvider({
                 code: k.code,
                 params: k.params,
                 message: k.message ?? k.code,
+                of: k.of,
+                ...(k.missing ? { missing: k.missing } : {}),
                 ...(row ? { about: titleOf(row) } : {}),
               },
             ];

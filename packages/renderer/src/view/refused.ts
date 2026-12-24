@@ -18,8 +18,11 @@ export const problemsOf = (e: unknown): UnsavedLines | undefined => {
 export const refusedBy = (e: unknown): boolean =>
   (callFailureLines(e) ?? []).some((l) => l.kind === "refusal");
 
+/** A report's skip, as far as its line reads it. */
+type Skipped = Coded & Pick<Line, "of" | "missing">;
+
 /** A refused write's skips. */
-export const skipsOf = (skipped: ReadonlyArray<Coded>): UnsavedLines =>
+export const skipsOf = (skipped: ReadonlyArray<Skipped>): UnsavedLines =>
   skipped.map((k) => ({ ...k, kind: "skip" as const }));
 
 export type { Unsaved };
@@ -28,7 +31,7 @@ export type { Unsaved };
 export type Answered = {
   readonly results: ReadonlyArray<{
     readonly outcome: string;
-    readonly skipped: ReadonlyArray<Coded>;
+    readonly skipped: ReadonlyArray<Skipped>;
   }>;
 };
 
@@ -139,11 +142,14 @@ export const unsavedToasts = (
  * with its details (`x.line`), and for a problem in a field typed freely,
  * such as a path, the kind of value it takes. A field with a list of values
  * is a menu here, picked from the window's own words for them, so its
- * problem names none of the core's.
+ * problem names none of the core's. A download given a profile that is
+ * no longer there says to pick another, not that the download is gone.
  */
 export function useLineText() {
   const x = useText();
   return (l: Line) => {
+    if (l.kind === "skip" && l.missing?.["_tag"] === "profile" && l.of?.["_tag"] === "task")
+      return x.t("toast.profileGone");
     const said = x.line(l);
     if (l.kind !== "problem") return said;
     const expected = takesOf(l).length > 0 ? undefined : x.takes(l.expected);

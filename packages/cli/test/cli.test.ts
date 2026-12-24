@@ -5365,7 +5365,7 @@ it("when no record is the one a read names, says so first, named as it was looke
 // A write's skip said "No such record", and "refused".
 it("a write that names a record the core has none of says which, by the record or by the field that named it, then the ones nearest it", async () => {
   // Hand-written, modeled on a task's write that names a profile the core
-  // has none of (tasks.ts, `missingFor`): the task skipped, the profile
+  // has none of (tasks.ts, `newProfile`): the task skipped, the profile
   // missing, with the profiles nearest it.
   const written = await run(["task", "polish", "7"], (method) =>
     method === "get"
