@@ -913,7 +913,10 @@ describe("probe", () => {
         // The signature's warning, the challenge's other half, is hand-written
         // from yt-dlp's source (`_video.py`, 2026.12.12).
         const unsigned = unsolved.replace("n challenge", "Signature");
-        for (const warned of [unsolved, unsigned]) {
+        // Bug: formats sent only by SABR, which only a newer yt-dlp may read,
+        // failed the look-up for good.
+        const streamed = sabrSkippedLine.replace("jNQXAC9IVRw", "aBcDeFgHiJk");
+        for (const warned of [unsolved, unsigned, streamed]) {
           const none = {
             stderr: [
               warned,

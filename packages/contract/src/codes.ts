@@ -590,7 +590,8 @@ export const failures = {
   // own the downloader's tool can't read yet (YouTube's SABR-only streaming,
   // which it turns on per session), so nothing was left to download; a
   // Retry later may get them (`formats_streamed_only` for an offer that
-  // kept some).
+  // kept some).  Only a task an older core failed holds it: such an item
+  // now waits for a newer downloader.
   streamed_only: fl(
     "site",
     "{site} sent this item only in a form the downloader can't read yet; try again later",

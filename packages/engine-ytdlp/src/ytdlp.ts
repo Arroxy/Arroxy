@@ -356,11 +356,20 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
   },
   // A probe's warning that YouTube served a client's formats only by SABR,
   // read where the item came with no media (`reasonOf`): a download never
-  // decides by it, since it warns of what yt-dlp then works around.
+  // decides by it, since it warns of what yt-dlp then works around.  A newer
+  // yt-dlp may read them, and another session may get others: the code is
+  // none the contract names, as a named one fails a list's entry.
   {
     match: /formats have been skipped as they are missing a URL/i,
-    code: "streamed_only",
-    outcome: final,
+    code: "sabr_only",
+    outcome: notReadable,
+  },
+  {
+    match: /Requested format is not available/i,
+    warned: /formats have been skipped as they are missing a URL/,
+    probing: true,
+    code: "sabr_only",
+    outcome: notReadable,
   },
   // One of YouTube's two code challenges, the signature's or `n`, went
   // unsolved and left no media, which a newer yt-dlp solves; a download
