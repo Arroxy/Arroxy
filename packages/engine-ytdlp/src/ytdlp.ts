@@ -227,7 +227,7 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
   // file, since a refused connection has the same numbers.
   {
     match:
-      /unable to write data: \[(?:Errno (?:1|13|27|30)|WinError (?:5|19))\]|\[(?:Errno (?:1|13|30)|WinError (?:5|19))\] [^:]*: <file>$/i,
+      /unable to write data: \[(?:Errno (?:1|13|27|30)|WinError (?:5|19))\]|Unable to download video: \[Errno 27\]|\[(?:Errno (?:1|13|30)|WinError (?:5|19))\] [^:]*: <file>$/i,
     code: "write_refused",
     outcome: final,
     keepsLine: true,

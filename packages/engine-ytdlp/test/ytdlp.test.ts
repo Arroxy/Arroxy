@@ -3560,6 +3560,7 @@ describe("error table", () => {
       "ERROR: unable to write data: [Errno 13] Permission denied",
       // Bug: a file over 4 GB on a FAT32 stick was fetched again from 1 GB back, without end.
       "ERROR: unable to write data: [Errno 27] File too large",
+      "ERROR: \rUnable to download video: [Errno 27] File too large",
     ])
       expect(classify([line])).toMatchObject({
         code: "write_refused",
