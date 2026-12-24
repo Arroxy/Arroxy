@@ -3329,6 +3329,9 @@ export interface Tried {
   readonly version?: string;
   // The site asked to confirm the visitor isn't a bot, which the hold says.
   readonly bot?: true;
+  // The downloader read the post and named its files, none of which Arroxy
+  // can download: `nothing`, on a page that wasn't empty.
+  readonly unusable?: true;
 }
 // How a Try now's trial past a cooldown or a backoff ended, which started
 // the wait again: the site asked to slow down again, refused this network
@@ -3429,9 +3432,8 @@ export const endOf = (
   },
 ): LadderEnd => {
   const identity = trail.at(-1)?.identity ?? "anonymous";
-  const answers = trail
-    .filter((t) => t.identity === identity && t.answer !== "no_reader")
-    .map((t) => t.answer);
+  const turns = trail.filter((t) => t.identity === identity && t.answer !== "no_reader");
+  const answers = turns.map((t) => t.answer);
   if (answers.length === 0) return { _tag: "unsupported_link" };
   if (answers.includes("allowance")) return { _tag: "allowance" };
   const refusal = answers.some(isRefusal);
@@ -3439,8 +3441,13 @@ export const endOf = (
   // couldn't read it, found nothing or was refused is no evidence of a
   // removal, as signed out a real profile and a mistyped one read alike.
   const gone = answers.every((a) => a === "gone");
-  const mayChange = site.own ? signInMayChange : isRefusal;
-  if (identity === "anonymous" && !site.switched && site.signIn === "on" && answers.some(mayChange))
+  // Where one was shown the post's files, the page wasn't empty for any, and
+  // no sign-in makes those files ones Arroxy can take.
+  const shown = turns.some((t) => t.unusable === true);
+  const mayChange = answers.some(
+    (a) => !(shown && a === "nothing") && (site.own ? signInMayChange : isRefusal)(a),
+  );
+  if (identity === "anonymous" && !site.switched && site.signIn === "on" && mayChange)
     return {
       _tag: "sign_in",
       why: whyOfAnswers(answers),
@@ -3453,7 +3460,7 @@ export const endOf = (
     on:
       refusal && (identity === "signed_in" || site.switched)
         ? "refusal"
-        : site.signIn === "off" && answers.some(mayChange)
+        : site.signIn === "off" && mayChange
           ? "off"
           : "not_read",
   };
@@ -6116,6 +6123,9 @@ export const makeSites = Effect.fn(function* (deps: {
             ...(said === undefined ? {} : { said }),
             ...(version === undefined ? {} : { version }),
             ...(asksIfBot(e) ? { bot: true as const } : {}),
+            ...(e._tag === "engine_error" && e.code === "files_unsupported"
+              ? { unusable: true as const }
+              : {}),
           },
           namedOf(e, site, a.identity === "signed_in"),
         );

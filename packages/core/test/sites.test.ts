@@ -2531,14 +2531,29 @@ it.effect(
 );
 
 // A post its downloader read with no file, or only files Arroxy can make
-// nothing of, is that downloader's answer, which leaves the others and the
-// sign-in their turns; where none of them reads it, the failure says what
-// was found, the files left out named.
+// nothing of, is that downloader's answer, which leaves the others their
+// turns, and the sign-in its own where the page was empty; where none of them
+// reads it, the failure says what was found, the files left out named.
 it.effect(
-  "a post with no file, or only files its downloader can make nothing of, that no sign-in reads either fails saying so, naming them and how many",
+  "a post with no file, or only files its downloader can make nothing of, that no sign-in reads either fails saying so, naming them and how many, with no sign-in asked for files it was shown",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
+      const shown = { names: "c.psd", count: 1 };
+      yield* h.probe("c", "https://example.org/c");
+      expect(
+        yield* h.finish(yield* h.call, {
+          error: {
+            _tag: "engine_error",
+            code: "files_unsupported",
+            class: { _tag: "downloader", why: "nothing" },
+            params: shown,
+          },
+        }),
+      ).toMatchObject({
+        e: { _tag: "failed", failure: { code: "files_unsupported", params: shown } },
+      });
+      yield* TestClock.adjust("1 minute"); // past the site's spacing
       yield* signedInAt(h, "example.org");
       for (const [task, params] of [
         ["a", { names: "a.mp3, b.psd", count: 2 }],
