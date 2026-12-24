@@ -183,7 +183,7 @@ const renderLevel = (toks: ReadonlyArray<Tok>): string | undefined => {
     if (gap && t.literal && (out === "" || endsInSep.test(out))) s = s.replace(leadingSeps, "");
     gap = false;
     out += s;
-    literal.push(...Array.from({ length: s.length }, () => t.literal));
+    for (let i = 0; i < s.length; i++) literal.push(t.literal);
   }
   emptyBrackets.lastIndex = 0;
   for (let m = emptyBrackets.exec(out); m !== null; m = emptyBrackets.exec(out)) {
