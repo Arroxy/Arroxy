@@ -382,9 +382,9 @@ const withOldArroxy = (dir: string): ReadonlyArray<string> => [
 ];
 
 it.each([
-  ["who starts it for the first time", undefined, { done: 4, downloads: 2, sites: 1 }],
-  ["who brought everything over in 1.0.0", "everything", { done: 7, downloads: 4, sites: 1 }],
-  ["who started fresh in 1.0.0", "startFresh", { done: 3, downloads: 2, sites: 0 }],
+  ["who starts it for the first time", undefined, { downloads: 6, sites: 1 }],
+  ["who brought everything over in 1.0.0", "everything", { downloads: 11, sites: 1 }],
+  ["who started fresh in 1.0.0", "startFresh", { downloads: 5, sites: 0 }],
 ] as const)(
   "a user of old Arroxy %s is asked about their downloads and sign-ins once: the packaged app's window then shows them, or none once left behind, and old Arroxy's folder and files stay as they were",
   async (_, answered, shown) => {
