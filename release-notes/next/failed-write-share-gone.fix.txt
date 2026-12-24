@@ -1,0 +1,1 @@
+On a network share that goes away while Arroxy downloads to it, a download no longer goes on from parts the share may have lost, even when Arroxy was closed in between.

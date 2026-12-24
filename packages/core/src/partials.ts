@@ -41,10 +41,11 @@
 // a run had fetched.  After a failure that may be the drive's it doesn't: every
 // unfinished file starts over, and what earlier runs fetched of it goes too,
 // since the drive may tell late of bytes it lost and the tool may have started
-// the file over itself.  Where the drive is gone by then, the next fetch does it
-// (`unsettled`).  Two such files keep what the note says after all: one whose
-// core ends before that fetch, and one whose drive went away before it answered
-// this run's first flush.
+// the file over itself.  A drive that goes away counts as such a failure however
+// the run ends, but in success: the OS may have taken bytes for it that never
+// got there.  Where the drive is gone by then, the next fetch does it, by a mark
+// the core keeps in its own data folder (`marked`), so also after a restart.  A
+// share gone and back between two saves, with no write failed, isn't noticed.
 //
 // A pause may come between a failed write and its tool's end, so one with the
 // drive nearly full (`FULL`) counts as such a failure.  Where someone made room
@@ -61,7 +62,7 @@
 import * as path from "node:path";
 import { Effect, Exit, Fiber, Option, Schedule } from "effect";
 import type { Leaves, Left } from "@arroxy/engine/downloader";
-import { type Files, isOffline, refusedByOs } from "./files.ts";
+import { dataFolderFiles, type Files, type Flushed, isOffline, refusedByOs } from "./files.ts";
 
 // How often a running fetch's files are flushed and noted.  A failed write, a
 // crash or a power cut costs a whole file up to the last three saves that saw
@@ -113,6 +114,9 @@ export interface Folder {
   // and an extra's.
   readonly name: string;
   readonly leaves: Leaves;
+  // Where the marks of failed fetches are kept, a folder of the core's own data
+  // folder: the work folder's drive may be gone by then.
+  readonly marks: string;
   // Told the bytes cut off after a failure that may be the drive's: room the
   // next try needs again, though the drive now shows it as free.
   readonly cutBack: (bytes: number) => Effect.Effect<void>;
@@ -129,6 +133,10 @@ const codeOf = (e: unknown) => (e as { readonly code?: unknown } | undefined)?.c
 const isGone = (e: unknown) => codeOf(e) === "ENOENT";
 // As Windows says of a file another program holds.
 const isBusy = (e: unknown) => codeOf(e) === "EBUSY";
+// Whether a save's error may say that its drive is gone: an OS may tell of it
+// in any words for a while.  Not a file another program holds, nor a full drive.
+const mayBeGone = (e: unknown) => !isHeld(e) && codeOf(e) !== "ENOSPC" && codeOf(e) !== "EDQUOT";
+const isHeld = (e: unknown) => refusedByOs(e) || isBusy(e);
 const noteOf = (o: Folder) => path.join(o.folder, `.kept.${o.name}.json`);
 // One that can't be read vouches for nothing.
 const readNote = (o: Folder) =>
@@ -214,19 +222,24 @@ const mend = (o: Folder, note: Note | undefined) =>
 // the pairs that hold only once their file is longer, and whether a file
 // needs such; the `flushed` lengths of each unfinished file, a new one only
 // when it differs, and whether the drive is `unable` to flush, which makes them
-// only what the OS took; the last flush asked for, which goes on when its save
-// is stopped; what the first one that failed said; and the names there when the
-// run began (`first`).
+// only what the OS took, absent until one flush is answered; the last flush
+// asked for, which goes on when its save is stopped; what the first one that
+// failed said; and the names there when the run began (`first`).
 interface Run {
   watch: boolean;
   first: ReadonlySet<string>;
   flushing?: Fiber.Fiber<unknown, unknown>;
   readonly flushed: Map<string, ReadonlyArray<number>>;
   lost?: { readonly error: unknown };
-  unable: boolean;
+  unable?: boolean;
   readonly seen: Set<string>;
   readonly unproven: Map<string, Pair>;
 }
+
+// What a flush said of the drive: once unable, unable for the whole run.
+const answered = (run: Run, flushed: Flushed) => {
+  if (flushed !== "refused") run.unable = run.unable === true || flushed === "unable";
+};
 
 // How far an unfinished file is sure while its tool still writes: the length
 // before the last two.
@@ -240,13 +253,6 @@ const cutNote = (note: Note): Note =>
     ),
   );
 
-// The notes of fetches that may have failed at a drive that can't flush, until
-// one that vouches for no unfinished file of theirs is made (`finishedIn`).  By
-// the work folder's own name, which is its task's: a drive may come back at
-// another path.
-const unsettled = new Set<string>();
-const keyOf = (o: Folder) => path.join(path.basename(o.folder), o.name);
-
 // What a note says of the finished files and the downloader's own notes in
 // `left`.  What it says of files not listed there, as other picks', goes too.
 const finishedIn = (note: Note, left: ReadonlyArray<Left>): Note =>
@@ -256,6 +262,53 @@ const finishedIn = (note: Note, left: ReadonlyArray<Left>): Note =>
     ),
   );
 
+// The fetches that may have failed at a drive that can't flush, or that hadn't
+// answered a flush yet, each until the drive is known to flush or a note is made
+// that vouches for no unfinished file (`finishedIn`).  By the work folder's own
+// name, which is its task's: a drive may come back at another path.  Each is in
+// a small file too, for the next core; here as well, since the data folder's
+// drive may be the full one.  The file of a task removed meanwhile stays.
+type Mark = "unable" | "unknown";
+const marked = new Map<string, Mark>();
+const markOf = (o: Folder) => path.join(o.marks, `${path.basename(o.folder)}.${o.name}`);
+const mark = (o: Folder, run: Run) =>
+  Effect.suspend(() => {
+    const file = markOf(o);
+    const was = marked.get(file);
+    if (run.unable === false || was === "unable") return Effect.void;
+    const as = run.unable ? "unable" : "unknown";
+    if (was === as) return Effect.void;
+    marked.set(file, as);
+    return Effect.gen(function* () {
+      yield* dataFolderFiles.mkdir(o.marks);
+      yield* dataFolderFiles.write(file, as);
+      yield* dataFolderFiles.sync(file);
+    }).pipe(Effect.ignore, Effect.uninterruptible);
+  });
+const unmark = (o: Folder) =>
+  Effect.suspend(() =>
+    marked.delete(markOf(o))
+      ? Effect.uninterruptible(Effect.ignore(dataFolderFiles.remove(markOf(o))))
+      : Effect.void,
+  );
+// Whether the note may vouch for bytes its drive lost, asking a drive that
+// hadn't answered.
+const isUnsure = (o: Folder) =>
+  Effect.gen(function* () {
+    if (!marked.has(markOf(o))) {
+      const kept = yield* dataFolderFiles.read(markOf(o));
+      if (kept === undefined) return false;
+      marked.set(markOf(o), kept.toString("utf8") === "unknown" ? "unknown" : "unable");
+    }
+    if (marked.get(markOf(o)) === "unable") return true;
+    const flushed = yield* Effect.catchIf(o.files.sync(noteOf(o)), isGone, () =>
+      Effect.succeed("unable" as const),
+    );
+    // As one another program holds for a moment: asked again.
+    if (flushed === "refused") return yield* Effect.fail({ code: "EBUSY" });
+    return flushed === "unable";
+  });
+
 // Makes the note, whole or not at all: a cut mid-write leaves the one before
 // it.  Each kind of save has a temporary name of its own, since a stopped one's
 // write may still be on its way.
@@ -263,9 +316,13 @@ const writeNote = (o: Folder, note: Note, when: string, run: Run) =>
   Effect.gen(function* () {
     const made = `${noteOf(o)}.${when}`;
     yield* o.files.write(made, JSON.stringify(note));
-    if ((yield* o.files.sync(made)) === "unable") run.unable = true;
+    answered(run, yield* o.files.sync(made));
     yield* o.files.rename(made, noteOf(o));
-    unsettled.delete(keyOf(o));
+    const sure = finishedIn(note, o.leaves(Object.keys(note)));
+    // One that a later note of the run follows may only not name a file yet.
+    const lastOne = when !== "running" && when !== "flushed";
+    if (run.unable === false || (lastOne && Object.keys(sure).length === Object.keys(note).length))
+      yield* unmark(o);
   });
 
 // The names in the folder, remembered as seen in this run.
@@ -299,11 +356,7 @@ const keep = (o: Folder, before: Note, when: "start" | "running" | "ended" | "fa
       Effect.gen(function* () {
         const flushing = yield* Effect.forkDetach(
           o.files.sync(file).pipe(
-            Effect.tap((flushed) =>
-              Effect.sync(() => {
-                if (flushed === "unable") run.unable = true;
-              }),
-            ),
+            Effect.tap((flushed) => Effect.sync(() => answered(run, flushed))),
             Effect.tapError((error) =>
               Effect.sync(() => {
                 if (!isOffline(error) && !isGone(error)) run.lost ??= { error };
@@ -424,13 +477,12 @@ const keep = (o: Folder, before: Note, when: "start" | "running" | "ended" | "fa
       let cut = 0;
       // Once more when only the note's own flush told that the drive can't.
       for (;;) {
-        const known = run.unable;
+        const known = run.unable === true;
         const sure = known ? finishedIn(note, left) : note;
         cut += yield* mend(o, sure);
         yield* o.cutBack(cut);
         yield* writeNote(o, cutNote(sure), when, run);
-        if (run.unable === known) return cutNote(sure);
-        unsettled.add(keyOf(o));
+        if ((run.unable === true) === known) return cutNote(sure);
       }
     }
     if (when === "running" && JSON.stringify(note) === JSON.stringify(before)) {
@@ -456,7 +508,6 @@ export const fetchInto = <A, E, R>(o: Folder & Failures<E>, fetch: Effect.Effect
       const run: Run = {
         watch: false,
         first: new Set(),
-        unable: false,
         flushed: new Map(),
         seen: new Set(),
         unproven: new Map(),
@@ -471,7 +522,8 @@ export const fetchInto = <A, E, R>(o: Folder & Failures<E>, fetch: Effect.Effect
         restore(
           Effect.gen(function* () {
             const read = yield* readNote(o);
-            const was = unsettled.has(keyOf(o))
+            const unsure = yield* isUnsure(o);
+            const was = unsure
               ? finishedIn(read ?? {}, o.leaves(yield* o.files.readdir(o.folder)))
               : read;
             yield* mend(o, was);
@@ -484,12 +536,12 @@ export const fetchInto = <A, E, R>(o: Folder & Failures<E>, fetch: Effect.Effect
                 Object.entries(cutNote(was)).filter(([file]) => names.includes(file)),
               );
               // A full drive takes none yet, and the old one says the same of
-              // the files as they are now, or stays unsettled.
-              if (JSON.stringify(note) !== JSON.stringify(read))
+              // the files as they are now, or stays marked.
+              if (unsure || JSON.stringify(note) !== JSON.stringify(read))
                 yield* Effect.ignore(writeNote(o, note, "start", run));
             }
             run.first = new Set(yield* o.files.readdir(o.folder));
-          }).pipe(Effect.retry({ while: (e) => refusedByOs(e) || isBusy(e), ...REFUSED })),
+          }).pipe(Effect.retry({ while: isHeld, ...REFUSED })),
         ),
         o.unsafe,
       );
@@ -499,7 +551,15 @@ export const fetchInto = <A, E, R>(o: Folder & Failures<E>, fetch: Effect.Effect
         Effect.interruptible(
           Effect.all(
             [
-              Effect.forever(Effect.andThen(Effect.sleep(EVERY), Effect.ignore(save("running")))),
+              Effect.forever(
+                Effect.andThen(
+                  Effect.sleep(EVERY),
+                  save("running").pipe(
+                    Effect.tapError((e) => (mayBeGone(e) ? mark(o, run) : Effect.void)),
+                    Effect.ignore,
+                  ),
+                ),
+              ),
               Effect.forever(
                 Effect.andThen(
                   Effect.sleep(WATCH),
@@ -518,8 +578,15 @@ export const fetchInto = <A, E, R>(o: Folder & Failures<E>, fetch: Effect.Effect
         stopped &&
         ((yield* Effect.orElseSucceed(o.files.room(o.folder), () => undefined)) ?? FULL) < FULL;
       const written = Exit.isSuccess(exit) || failedAtSite(exit) || (stopped && !full);
+      // Marked when the drive is gone, but not when it is only slow.
       const last = (saves: Effect.Effect<void, unknown>) =>
-        Effect.timeoutOption(Effect.interruptible(Effect.ignore(saves)), LAST);
+        Effect.timeoutOrElse(Effect.interruptible(saves), {
+          duration: LAST,
+          orElse: () => Effect.asVoid(o.files.readdir(o.folder)),
+        }).pipe(
+          Effect.tapError((e) => (mayBeGone(e) ? mark(o, run) : Effect.void)),
+          Effect.ignore,
+        );
       const ended = Effect.gen(function* () {
         if (run.flushing !== undefined) yield* Fiber.await(run.flushing);
         if (run.lost === undefined) yield* save("ended");
@@ -544,7 +611,7 @@ export const fetchInto = <A, E, R>(o: Folder & Failures<E>, fetch: Effect.Effect
           ),
         );
       if (!written || run.lost !== undefined) {
-        if (run.unable) unsettled.add(keyOf(o));
+        yield* mark(o, run);
         yield* last(save("failed"));
       }
       if (Exit.isSuccess(exit) && run.lost !== undefined)

@@ -9343,6 +9343,7 @@ export const makeSites = Effect.fn(function* (deps: {
                       // Apart by what is fetched alone, so Start now or a
                       // later turn finds the same note.
                       name: step.kind,
+                      marks: path.join(dataFolder, "failed-writes"),
                       leaves: downloader.leaves({
                         data: fetchData.data,
                         picks,
