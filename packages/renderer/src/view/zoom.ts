@@ -3,12 +3,14 @@
 /** The sizes Settings offers and the keys step through. */
 export const ZOOMS = [80, 90, 100, 110, 125, 150, 175] as const;
 
-/** The zoom after a step `d` from `zoom`, which may sit between the steps: never past either end. */
+/**
+ * The zoom after a step `d` from `zoom`, which may sit between the steps, or
+ * past either end, as the command line sets it: the next step that way, else
+ * `zoom` as it is.
+ */
 export const stepZoom = (zoom: number, d: -1 | 1): number => {
-  const first = ZOOMS[0];
-  const last = ZOOMS[ZOOMS.length - 1]!;
-  if (d > 0) return ZOOMS.find((z) => z > zoom) ?? last;
-  return [...ZOOMS].reverse().find((z) => z < zoom) ?? first;
+  if (d > 0) return ZOOMS.find((z) => z > zoom) ?? zoom;
+  return [...ZOOMS].reverse().find((z) => z < zoom) ?? zoom;
 };
 
 /** What a key press asks of the zoom, when it is one of the three; else undefined. */
