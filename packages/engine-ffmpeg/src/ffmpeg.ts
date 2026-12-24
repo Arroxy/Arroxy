@@ -1420,7 +1420,12 @@ export const makeArgs = (make: Make, run: ProcessorRun, prepared: Prepared = {})
     if (prepared.picture.codec === "hevc" && (c === "mp4" || c === "m4a"))
       args.push("-tag:v:0", "hvc1");
   }
-  if (make.sound === "copy") args.push("-c:a", "copy");
+  // A FLAC's header says how long its sound is and what it sums to, and a
+  // copy keeps the whole file's: a cut one is written again, which loses
+  // nothing.  FFmpeg calls more than 24 bits a sample experimental.
+  if (make.sound === "copy" && c === "flac" && at.some((x) => x.pieces.sound))
+    args.push("-c:a", "flac", "-strict:a", "experimental");
+  else if (make.sound === "copy") args.push("-c:a", "copy");
   else {
     const { codec, bitrate } = make.sound;
     args.push("-c:a", encoders[codec]);

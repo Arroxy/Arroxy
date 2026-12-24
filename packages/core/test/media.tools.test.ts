@@ -2632,6 +2632,21 @@ describe("Media with the real FFmpeg", () => {
       }),
   );
 
+  // Bug: a cut FLAC said it was as long as the whole.
+  it.live("splits FLAC sound into files as long as they say, no sample lost or changed", () =>
+    Effect.gen(function* () {
+      const whole = path.join(tempFolder("flac"), "whole.flac");
+      const noise = `anoisesrc=duration=${SECONDS}:sample_rate=8000:seed=1`;
+      const deep = ["-sample_fmt", "s32", "-bits_per_raw_sample", "32", "-strict", "experimental"];
+      run(["-f", "lavfi", "-i", noise, "-c:a", "flac", ...deep, whole]);
+      const samples = (file: string) => run(["-i", file, "-f", "s32le", "-"]);
+      const out = yield* splitInto({ path: whole, container: "flac" });
+      expect(out.files.map((f) => Math.round(seconds(f.path)))).toEqual([5, 4, 3]);
+      const joined = Buffer.concat(out.files.map((f) => samples(f.path)));
+      expect(joined.equals(samples(whole))).toBe(true);
+    }),
+  );
+
   // The pass kept 0–3 s and 5 s on of the item, so the item's chapters at
   // 5 and 9 s start at 3 and 7 s of its file, on its keyframes at 2 and
   // 6 s; a sponsor marked at the item's 10–11 s lies 2–3 s into the last.
