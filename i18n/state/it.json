@@ -5741,7 +5741,7 @@
       "meaning": "c1ae0867184dea83"
     },
     "value.ChoiceKey.cut": {
-      "hash": "327b15bdac48b4c0",
+      "hash": "0aaed78f5b76ecb6",
       "review": "ok",
       "meaning": "00301ed87f19c4d9"
     },
@@ -13501,6 +13501,91 @@
       "meaning": "d8a832c11647e1d8",
       "review": "ok",
       "back": "First {count}"
+    },
+    "choice.subtitles.place.beside": {
+      "hash": "57f75969960a7b3e",
+      "meaning": "ef63f67c664f40f4",
+      "terms": {
+        "video": "video",
+        "sound": "audio"
+      },
+      "review": "ok",
+      "back": "Beside the video or the audio"
+    },
+    "choice.subtitles.place.folder": {
+      "hash": "b3e1bc1271224ce8",
+      "meaning": "dfe6055760b22a3e",
+      "terms": {
+        "video": "video",
+        "sound": "audio",
+        "subtitles": "sottotitoli",
+        "folder": "cartella"
+      },
+      "review": "ok",
+      "back": "In a subtitles folder beside the video or the audio"
+    },
+    "choice.container.images.auto": {
+      "hash": "6014a0c601907bef",
+      "meaning": "cb2cba052e9d4263",
+      "review": "ok",
+      "back": "The way the site provides them"
+    },
+    "choice.container.images.cbz": {
+      "hash": "975562de144a19b1",
+      "meaning": "50d2de95a8243bd1",
+      "review": "ok",
+      "back": "A single comics file (CBZ)"
+    },
+    "choice.container.documents.auto": {
+      "hash": "276ef865b0147fea",
+      "meaning": "cb2cba052e9d4263",
+      "review": "ok",
+      "back": "The way the site provides them"
+    },
+    "choice.quality.channels.auto": {
+      "hash": "ca5b6ef8a9df910a",
+      "meaning": "81ab110c229b926b",
+      "terms": {
+        "sound": "audio"
+      },
+      "review": "ok",
+      "back": "The best audio, stereo or surround"
+    },
+    "choice.quality.channels.stereo": {
+      "hash": "6dde627da0eb8a5e",
+      "meaning": "e7de03c3f02c2f3d",
+      "review": "ok",
+      "back": "Stereo when available"
+    },
+    "choice.quality.channels.surround": {
+      "hash": "6db16e1f288ab7cb",
+      "meaning": "9efc0b6a381914a6",
+      "review": "ok",
+      "back": "Surround when available"
+    },
+    "choice.quality.aiUpscaled.avoid": {
+      "hash": "5926551c25dc3862",
+      "meaning": "f56a893a7f8fd5b6",
+      "review": "ok",
+      "back": "Only if nothing else is suitable"
+    },
+    "choice.quality.aiUpscaled.allow": {
+      "hash": "954e0e9cd47bd2ce",
+      "meaning": "e11205aa01114d9d",
+      "review": "ok",
+      "back": "Allowed"
+    },
+    "choice.cut.keyframes": {
+      "hash": "44fa3247ab306757",
+      "meaning": "972a0076be3622ab",
+      "review": "ok",
+      "back": "Near the exact points (faster)"
+    },
+    "choice.cut.exact": {
+      "hash": "54a148fb12162eed",
+      "meaning": "b925b8059747fee9",
+      "review": "ok",
+      "back": "At the exact points (slower)"
     }
   },
   "renderer": {

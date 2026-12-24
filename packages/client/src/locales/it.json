@@ -1349,6 +1349,10 @@
         "both": "Scritti da persone e automatici",
         "uploaded": "Solo scritti da persone",
         "automatic": "Solo automatici"
+      },
+      "place": {
+        "beside": "Accanto al video o all'audio",
+        "folder": "In una cartella sottotitoli accanto al video o all'audio"
       }
     },
     "order": {
@@ -1387,6 +1391,13 @@
       },
       "audio": {
         "auto": "Come lo fornisce il sito"
+      },
+      "images": {
+        "auto": "Come le fornisce il sito",
+        "cbz": "Un unico file di fumetti (CBZ)"
+      },
+      "documents": {
+        "auto": "Come li fornisce il sito"
       }
     },
     "audioBitrate": {
@@ -1410,6 +1421,15 @@
         "best": "Migliore",
         "smallest": "File più piccolo",
         "lossless": "Senza perdita di qualità"
+      },
+      "channels": {
+        "auto": "Il miglior audio, stereo o surround",
+        "stereo": "Stereo quando disponibile",
+        "surround": "Surround quando disponibile"
+      },
+      "aiUpscaled": {
+        "avoid": "Solo se nient'altro è adatto",
+        "allow": "Consentite"
       }
     },
     "cover": {
@@ -1518,6 +1538,10 @@
       "system": "Come questo computer",
       "direct": "Direttamente",
       "proxy": "Tramite il proxy {url}"
+    },
+    "cut": {
+      "keyframes": "Vicino ai punti esatti (più veloce)",
+      "exact": "Nei punti esatti (più lento)"
     }
   },
   "fileName": {

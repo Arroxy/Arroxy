@@ -1349,6 +1349,10 @@
         "both": "人工與自動字幕",
         "uploaded": "僅人工字幕",
         "automatic": "僅自動字幕"
+      },
+      "place": {
+        "beside": "影片或音訊所在的資料夾中",
+        "folder": "影片或音訊所在位置的字幕資料夾中"
       }
     },
     "order": {
@@ -1387,6 +1391,13 @@
       },
       "audio": {
         "auto": "維持網站提供的格式"
+      },
+      "images": {
+        "auto": "維持網站提供的格式",
+        "cbz": "單一漫畫檔案（CBZ）"
+      },
+      "documents": {
+        "auto": "維持網站提供的格式"
       }
     },
     "audioBitrate": {
@@ -1410,6 +1421,15 @@
         "best": "最佳",
         "smallest": "最小檔案",
         "lossless": "無損"
+      },
+      "channels": {
+        "auto": "最佳音訊，立體聲或環繞聲皆可",
+        "stereo": "有立體聲時選立體聲",
+        "surround": "有環繞聲時選環繞聲"
+      },
+      "aiUpscaled": {
+        "avoid": "僅在沒有其他合適的版本時",
+        "allow": "允許"
       }
     },
     "cover": {
@@ -1518,6 +1538,10 @@
       "system": "與這台電腦相同",
       "direct": "直接連線",
       "proxy": "透過 Proxy {url}"
+    },
+    "cut": {
+      "keyframes": "在精確時間點附近剪輯（較快）",
+      "exact": "在精確時間點剪輯（較慢）"
     }
   },
   "fileName": {

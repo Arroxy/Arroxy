@@ -1349,6 +1349,10 @@
         "both": "Elle yazılan ve otomatik oluşturulan",
         "uploaded": "Yalnızca kişilerin yazdığı",
         "automatic": "Yalnızca otomatik"
+      },
+      "place": {
+        "beside": "Videonun veya sesin yanında",
+        "folder": "Videonun veya sesin yanındaki bir altyazı klasöründe"
       }
     },
     "order": {
@@ -1387,6 +1391,13 @@
       },
       "audio": {
         "auto": "Sitenin sunduğu gibi"
+      },
+      "images": {
+        "auto": "Sitenin sunduğu gibi",
+        "cbz": "Tek bir çizgi roman dosyası (CBZ)"
+      },
+      "documents": {
+        "auto": "Sitenin sunduğu gibi"
       }
     },
     "audioBitrate": {
@@ -1410,6 +1421,15 @@
         "best": "En iyi",
         "smallest": "En küçük dosya",
         "lossless": "Kayıpsız"
+      },
+      "channels": {
+        "auto": "En iyi ses, stereo veya surround",
+        "stereo": "Sunulduğunda stereo",
+        "surround": "Sunulduğunda surround"
+      },
+      "aiUpscaled": {
+        "avoid": "Yalnızca başka uygun seçenek yoksa",
+        "allow": "İzin verilir"
       }
     },
     "cover": {
@@ -1518,6 +1538,10 @@
       "system": "Bu bilgisayardaki gibi",
       "direct": "Doğrudan",
       "proxy": "{url} proxy'si üzerinden"
+    },
+    "cut": {
+      "keyframes": "Belirtilen zamanlara yakın (daha hızlı)",
+      "exact": "Tam belirtilen zamanlarda (daha yavaş)"
     }
   },
   "fileName": {

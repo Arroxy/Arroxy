@@ -1349,6 +1349,10 @@
         "both": "人工和自动字幕",
         "uploaded": "仅人工字幕",
         "automatic": "仅自动字幕"
+      },
+      "place": {
+        "beside": "视频或音频所在的文件夹中",
+        "folder": "视频或音频所在位置的字幕文件夹中"
       }
     },
     "order": {
@@ -1387,6 +1391,13 @@
       },
       "audio": {
         "auto": "保持网站提供的格式"
+      },
+      "images": {
+        "auto": "保持网站提供的格式",
+        "cbz": "单个漫画文件（CBZ）"
+      },
+      "documents": {
+        "auto": "保持网站提供的格式"
       }
     },
     "audioBitrate": {
@@ -1410,6 +1421,15 @@
         "best": "最佳",
         "smallest": "最小文件",
         "lossless": "无损"
+      },
+      "channels": {
+        "auto": "最佳音频，立体声或环绕声均可",
+        "stereo": "有立体声时用立体声",
+        "surround": "有环绕声时用环绕声"
+      },
+      "aiUpscaled": {
+        "avoid": "仅在没有其他合适的版本时",
+        "allow": "允许"
       }
     },
     "cover": {
@@ -1518,6 +1538,10 @@
       "system": "跟随这台电脑",
       "direct": "直接连接",
       "proxy": "通过代理 {url}"
+    },
+    "cut": {
+      "keyframes": "在精确时间点附近剪切（较快）",
+      "exact": "在精确时间点剪切（较慢）"
     }
   },
   "fileName": {

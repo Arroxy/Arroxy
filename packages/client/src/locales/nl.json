@@ -1349,6 +1349,10 @@
         "both": "Door mensen en automatisch",
         "uploaded": "Alleen door mensen",
         "automatic": "Alleen automatisch"
+      },
+      "place": {
+        "beside": "Naast de video of audio",
+        "folder": "In een ondertitelingsmap naast de video of audio"
       }
     },
     "order": {
@@ -1387,6 +1391,13 @@
       },
       "audio": {
         "auto": "Zoals de site het levert"
+      },
+      "images": {
+        "auto": "Zoals de site het levert",
+        "cbz": "Eén stripbestand (CBZ)"
+      },
+      "documents": {
+        "auto": "Zoals de site het levert"
       }
     },
     "audioBitrate": {
@@ -1410,6 +1421,15 @@
         "best": "Beste",
         "smallest": "Kleinste bestand",
         "lossless": "Verliesvrij"
+      },
+      "channels": {
+        "auto": "De beste audio, stereo of surround",
+        "stereo": "Stereo indien aangeboden",
+        "surround": "Surround indien aangeboden"
+      },
+      "aiUpscaled": {
+        "avoid": "Alleen als niets anders past",
+        "allow": "Toegestaan"
       }
     },
     "cover": {
@@ -1518,6 +1538,10 @@
       "system": "Zoals op deze computer",
       "direct": "Direct",
       "proxy": "Via de proxy {url}"
+    },
+    "cut": {
+      "keyframes": "Dicht bij de exacte tijden (sneller)",
+      "exact": "Op de exacte tijden (langzamer)"
     }
   },
   "fileName": {

@@ -65,5 +65,10 @@
   "VR",
   "Telegram",
   "Usenet",
-  "NZB"
+  "NZB",
+  "SRT",
+  "WebVTT",
+  "ASS",
+  "PDF",
+  "EPUB"
 ]

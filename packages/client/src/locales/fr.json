@@ -1349,6 +1349,10 @@
         "both": "Écrits par des personnes et automatiques",
         "uploaded": "Écrits par des personnes uniquement",
         "automatic": "Automatiques uniquement"
+      },
+      "place": {
+        "beside": "À côté de la vidéo ou de l'audio",
+        "folder": "Dans un dossier de sous-titres à côté de la vidéo ou de l'audio"
       }
     },
     "order": {
@@ -1387,6 +1391,13 @@
       },
       "audio": {
         "auto": "Tel que fourni par le site"
+      },
+      "images": {
+        "auto": "Telles que fournies par le site",
+        "cbz": "Un seul fichier de bande dessinée (CBZ)"
+      },
+      "documents": {
+        "auto": "Tels que fournis par le site"
       }
     },
     "audioBitrate": {
@@ -1410,6 +1421,15 @@
         "best": "Meilleure",
         "smallest": "Fichier le plus léger",
         "lossless": "Sans perte"
+      },
+      "channels": {
+        "auto": "Le meilleur audio, stéréo ou surround",
+        "stereo": "Stéréo si disponible",
+        "surround": "Surround si disponible"
+      },
+      "aiUpscaled": {
+        "avoid": "Seulement si rien d'autre ne convient",
+        "allow": "Autorisées"
       }
     },
     "cover": {
@@ -1518,6 +1538,10 @@
       "system": "Comme sur cet ordinateur",
       "direct": "Directement",
       "proxy": "Via le proxy {url}"
+    },
+    "cut": {
+      "keyframes": "Près des instants exacts (plus rapide)",
+      "exact": "Aux instants exacts (plus lent)"
     }
   },
   "fileName": {

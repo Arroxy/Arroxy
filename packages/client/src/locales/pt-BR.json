@@ -1349,6 +1349,10 @@
         "both": "De pessoas e automáticas",
         "uploaded": "Só de pessoas",
         "automatic": "Só automáticas"
+      },
+      "place": {
+        "beside": "Ao lado do vídeo ou áudio",
+        "folder": "Em uma pasta de legendas ao lado do vídeo ou áudio"
       }
     },
     "order": {
@@ -1387,6 +1391,13 @@
       },
       "audio": {
         "auto": "Como o site fornece"
+      },
+      "images": {
+        "auto": "Como o site fornece",
+        "cbz": "Um único arquivo de quadrinhos (CBZ)"
+      },
+      "documents": {
+        "auto": "Como o site fornece"
       }
     },
     "audioBitrate": {
@@ -1410,6 +1421,15 @@
         "best": "Melhor",
         "smallest": "Menor arquivo",
         "lossless": "Sem perdas"
+      },
+      "channels": {
+        "auto": "O melhor áudio, estéreo ou surround",
+        "stereo": "Estéreo quando houver",
+        "surround": "Surround quando houver"
+      },
+      "aiUpscaled": {
+        "avoid": "Só se nada mais servir",
+        "allow": "Permitidas"
       }
     },
     "cover": {
@@ -1518,6 +1538,10 @@
       "system": "Igual a este computador",
       "direct": "Diretamente",
       "proxy": "Pelo proxy {url}"
+    },
+    "cut": {
+      "keyframes": "Perto dos tempos exatos (mais rápido)",
+      "exact": "Nos tempos exatos (mais lento)"
     }
   },
   "fileName": {
