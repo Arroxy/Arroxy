@@ -221,7 +221,8 @@ export const InputPlan = struct({
   // task of the item that Downloads shows (`task`, the earliest), which a
   // look-up waiting for its Download, the asking paste's own row among
   // them, never is, or `continues` where this very link of that task stopped
-  // working, so its bytes wait for it; else `had`, the library has a result of it, as a page
+  // working, so its bytes wait for it, unless a person paused it or gave it
+  // another link that is still asked; else `had`, the library has a result of it, as a page
   // row's `downloaded` (`RowHave`) counts one: `result`, the newest whose
   // files are there, else the newest on a drive that is away, and the
   // `title` of what it is, so a client can name it with no look-up; an
