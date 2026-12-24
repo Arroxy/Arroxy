@@ -115,15 +115,32 @@ close() {
   esac
 }
 
+# An `apt-get` command that only downloads, so it can be stopped at any point:
+# three tries of a minute each.
+fetched() {
+  local try
+  for try in 1 2 3; do
+    sudo timeout --kill-after=5 60 apt-get -qq "$@" >/dev/null && return
+    echo "ci-hosted: apt-get $1 failed or took over a minute (try $try of 3)" >&2
+  done
+  return 1
+}
+
 case "${1:-}" in
   setup)
     case "$(uname -s)" in
       Linux)
         # ci-prepare.sh installs what is missing as root, which this user
         # isn't, so nothing may be.
-        sudo apt-get update -qq
-        sudo apt-get install -y -qq --no-install-recommends \
-          zsh xvfb xauth subversion gpgv >/dev/null
+        packages=(zsh xvfb xauth subversion gpgv)
+        # The image's first mirror at times sends next to nothing for ten
+        # minutes (actions/runner-images#14823).  Left out for the later
+        # steps' packages too.
+        mirrors=/etc/apt/apt-mirrors.txt
+        [ ! -f "$mirrors" ] || sudo sed -i '/azure\.archive\.ubuntu\.com/d' "$mirrors"
+        fetched update
+        fetched install -y --no-install-recommends --download-only "${packages[@]}"
+        sudo apt-get install -y -qq --no-install-recommends --no-download "${packages[@]}" >/dev/null
         # Ubuntu keeps user namespaces from programs with no profile of its
         # own, and Chromium's, Electron's and Flatpak's sandboxes need them.
         sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0
