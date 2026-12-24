@@ -2223,6 +2223,14 @@ const errorLines: ReadonlyArray<readonly [string, string, string | DownloaderCla
     "sign_in",
     { _tag: "downloader", why: "refused" },
   ],
+  // Bug: X no longer taking a sign-in's cookies read as a page a newer
+  // yt-dlp would read.  The line as yt-dlp issue 17950 quotes it, its id
+  // replaced.
+  [
+    "ERROR: [twitter] 1900000000000000000: Error(s) while querying API: Could not authenticate you; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template. Confirm you are on the latest version using  yt-dlp -U",
+    "sign_in",
+    { _tag: "downloader", why: "refused" },
+  ],
   [
     "ERROR: [Instagram] DgPp9LYDPXF: Instagram sent an empty media response. Check if this post is accessible in your browser without being logged-in. If it is not, then use --cookies-from-browser or --cookies for the authentication.",
     "sign_in",
@@ -2376,6 +2384,14 @@ const errorLines: ReadonlyArray<readonly [string, string, string | DownloaderCla
   // Hand-written from yt-dlp's source (2026.12.12, `_video.py`).
   [
     "ERROR: [youtube] aBcDeFgHiJk: All player responses are invalid. Your IP is likely being blocked by Youtube",
+    "page_turned_away",
+    { _tag: "downloader", why: "turned_away" },
+  ],
+  // Bug: Instagram's limit on signed-out visitors read as a post only
+  // signed-in people see, and was never tried again.  Hand-written from
+  // yt-dlp's source (2026.12.12, `instagram.py`).
+  [
+    "ERROR: [Instagram] DgPp9LYDPXF: The webpage request was redirected to the login page. You have exceeded the rate-limit for accessing posts anonymously. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies",
     "page_turned_away",
     { _tag: "downloader", why: "turned_away" },
   ],

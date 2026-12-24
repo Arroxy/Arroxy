@@ -125,6 +125,10 @@ describe("errors", () => {
       "HTTP redirect to login page (https://www.instagram.com/accounts/login/)",
       { code: "sign_in", class: refused },
     ],
+    // Bug: X no longer taking a sign-in's cookies read as a page a newer
+    // gallery-dl would read.  Hand-written from `twitter.py`'s `_call` at the
+    // pinned commit, which quotes X's words.
+    ["AbortExtraction", "'Could not authenticate you'", { code: "sign_in", class: refused }],
     // Reddit's block page, which it serves an anonymous visitor from any
     // address, in the words of test/captured/reddit-network-block.json.
     [

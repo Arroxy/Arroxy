@@ -262,6 +262,16 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     keepsLine: true,
     said: true,
   },
+  // Instagram sending a signed-out visitor to its login page, which yt-dlp
+  // reads as too many posts opened signed out (instagram.py, 2026.12.12):
+  // time lifts it, as a sign-in does.
+  {
+    match: /exceeded the rate-limit for accessing posts anonymously/i,
+    code: "page_turned_away",
+    outcome: turnedAway,
+    keepsLine: true,
+    said: true,
+  },
   // YouTube's country block on a rights holder's claim, which says
   // "copyright" but leaves the video up elsewhere.
   { match: /blocked it in your country/i, code: "blocked_in_country", outcome: final },
@@ -331,9 +341,10 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
   // signed out (2026-12-01): its extractors' guess from a status or a page.
   // And Vimeo's web client, which answers every vimeo.com page signed out
   // with "only works when logged-in" (2026-12-02).
+  // And X's API, once the cookies it was sent no longer sign in.
   {
     match:
-      /Sign in to confirm|only available for registered users|login required|Account authentication is required|You need to log in|only works when logged-in/i,
+      /Sign in to confirm|only available for registered users|login required|Account authentication is required|You need to log in|only works when logged-in|Could not authenticate you/i,
     code: "sign_in",
     outcome: refused,
     keepsLine: true,

@@ -675,6 +675,10 @@ export const classify = (
   // a redirect to the site's sign-in page.
   if (error === "AbortExtraction" && /^HTTP redirect to login page\b/.test(message))
     return engineError("sign_in", refused, raw);
+  // X's API, once the cookies it was sent no longer sign in, in its own
+  // words, which twitter.py quotes.
+  if (error === "AbortExtraction" && message.startsWith("'Could not authenticate you"))
+    return engineError("sign_in", refused, raw);
   // Instagram's, on a redirect to its challenge page: the account must
   // confirm it's a person there.
   if (error === "AbortExtraction" && /^HTTP redirect to challenge page\b/.test(message))
