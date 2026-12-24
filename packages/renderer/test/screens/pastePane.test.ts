@@ -18,7 +18,8 @@ afterAll(() => browser?.close());
 const magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567";
 
 test("a paste of several links looked up from the window shows in the side pane: a row per link with its number, tick and facts, a list's door saying what Download takes of it, and the links not added last with why, which Copy these links copies; the foot names the total and its biggest list, and unticking a link lowers the ticked count, the total and Download at once, which a reload keeps", async () => {
-  const { page, a11y } = await journey(browser, "fresh");
+  // Under a profile that takes the playlist's videos, which are plain files.
+  const { page, a11y } = await journey(browser, "fresh", { everything: true });
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await pasteLinks(
     page,
@@ -417,7 +418,8 @@ test("a new paste over a paste shows its rows before the paste's own set answers
 });
 
 test("a row's More menu that is open while the paste's own set answers stays open, and the row never leaves ready to download", async () => {
-  const { page } = await journey(browser, "fresh");
+  // Under a profile that takes the playlist's videos, which are plain files.
+  const { page } = await journey(browser, "fresh", { everything: true });
   const core = await routeCore(page);
   const own = core.hold(ownSet);
   await pasteLinks(
@@ -564,7 +566,8 @@ test("a link whose look-up waits for a sign-in says so on its row with the hold'
 });
 
 test("a link naming a video in a playlist shows as the playlist in a paste of several, and its row's Just this video makes it the video alone", async () => {
-  const { page } = await journey(browser, "fresh");
+  // Under a profile that takes the playlist's videos, which are plain files.
+  const { page } = await journey(browser, "fresh", { everything: true });
   await pasteLinks(
     page,
     "http://fixture.test/item/p004?list=playlist\nhttp://fixture.test/item/q001",
@@ -582,7 +585,8 @@ test("a link naming a video in a playlist shows as the playlist in a paste of se
 });
 
 test("a pasted playlist's door opens its chooser with no Download of its own, naming which link of the paste it is while the bar's paste row stays closed up with no Choose… or Download: a video another link downloads starts unticked there, saying which link, the picks are saved as they are made and wait for the paste's Download, Back to the paste shows the door counting them and the tick line counting the playlist picked, and a reload keeps them", async () => {
-  const { page } = await journey(browser, "fresh");
+  // Under a profile that takes the playlist's videos, which are plain files.
+  const { page } = await journey(browser, "fresh", { everything: true });
   await pasteLinks(page, "http://fixture.test/item/p002\nhttp://fixture.test/list/playlist");
   const pane = page.getByRole("complementary", { name: "Your paste" });
   await expect(pasteRow(page, "Fixture playlist")).toContainText("Looked up, ready to download");
@@ -622,7 +626,8 @@ test("a pasted playlist's door opens its chooser with no Download of its own, na
 });
 
 test("a playlist's chooser opened from a paste has ← N links you pasted at its header's start, which returns to the paste, and its ✕ closes the pane for good with the picks kept, leaving the paste's one row in the bar with Choose… and Download", async () => {
-  const { page } = await journey(browser, "fresh");
+  // Under a profile that takes the playlist's videos, which are plain files.
+  const { page } = await journey(browser, "fresh", { everything: true });
   const box = page.getByRole("textbox", { name: "Links to download" });
   await pasteLinks(page, "http://fixture.test/item/p002\nhttp://fixture.test/list/playlist");
   const pane = page.getByRole("complementary", { name: "Your paste" });
@@ -658,7 +663,8 @@ test("a playlist's chooser opened from a paste has ← N links you pasted at its
 });
 
 test("a playlist's chooser reopened from a paste and closed before its list has arrived keeps the picks it was reopened with, the door still counting them", async () => {
-  const { page } = await journey(browser, "fresh");
+  // Under a profile that takes the playlist's videos, which are plain files.
+  const { page } = await journey(browser, "fresh", { everything: true });
   const core = await routeCore(page);
   await pasteLinks(page, "http://fixture.test/item/p002\nhttp://fixture.test/list/playlist");
   await expect(pasteRow(page, "Fixture playlist")).toContainText("Looked up, ready to download");
@@ -686,7 +692,8 @@ test("a playlist's chooser reopened from a paste and closed before its list has 
 });
 
 test("a playlist's chooser reopened from a paste offers One for all of them and A different profile for some only once its list has arrived, so a change is never made where it would be lost, and one made after is kept when the chooser is closed and reopened", async () => {
-  const { page } = await journey(browser, "fresh");
+  // Under a profile that takes the playlist's videos, which are plain files.
+  const { page } = await journey(browser, "fresh", { everything: true });
   const core = await routeCore(page);
   await pasteLinks(page, "http://fixture.test/item/p002\nhttp://fixture.test/list/playlist");
   await expect(pasteRow(page, "Fixture playlist")).toContainText("Looked up, ready to download");

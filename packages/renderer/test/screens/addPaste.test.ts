@@ -131,7 +131,8 @@ test("a paste the core holds is one row in the bar whose Choose… shows its lin
 });
 
 test("after a reload the paste is the same and the one the site removed is left out of Download; a link Arroxy doesn't open says why once typed and is left out, the bar saying what it left out and why until dismissed, while the rest replace the paste and the box empties; Download starts them, the box's ✕ off until the core answers", async () => {
-  const { page, a11y } = await journey(browser, "pasted");
+  // Under a profile that takes the playlist's videos, which are plain files.
+  const { page, a11y } = await journey(browser, "pasted", { everything: true });
   const core = await routeCore(page);
   await pastedInOrder(page);
   // The video and the playlist's five; the failed one starts nothing.

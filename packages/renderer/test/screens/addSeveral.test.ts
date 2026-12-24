@@ -153,7 +153,8 @@ test("a paste of several links some of which no known site claims opens Several 
 });
 
 test("while Several links' pane is open the bar narrows, its field reading Paste links; in the composer Enter looks up the ticked links, the composer coming back with them when the core refuses, and Shift+Enter starts a new line, which a hint under the box says, and a pasted list's door is named by its list", async () => {
-  const { page } = await journey(browser, "fresh");
+  // Under a profile that takes the playlist's videos, which are plain files.
+  const { page } = await journey(browser, "fresh", { everything: true });
   const core = await routeCore(page);
   const field = page.getByRole("textbox", { name: "Links to download" });
   await expect(field).toHaveAttribute("placeholder", "Paste links to download");

@@ -82,10 +82,12 @@ test("pasted links show in the paste as their look-up stands and not among downl
 });
 
 // Both parts below open on the paste the core already holds (`pasted`: a video
-// and a playlist's five wait for Download), so no look-up is repeated.
+// and a playlist of five wait for Download), so no look-up is repeated.  The
+// playlist's videos are plain files, which 1080p video turns away and
+// Everything takes.
 test("a profile picked by keys in place of the user's defaults a new device starts with is the one the paste's switcher names", async () => {
   const { page, a11y } = await journey(browser, "pasted");
-  await page.getByRole("button", { name: "Download 6", disabled: false }).waitFor();
+  await page.getByRole("button", { name: "Download", exact: true, disabled: false }).waitFor();
   await tabTo(page, page.getByRole("button", { name: /^Profile: 1080p video/ }), "the profile");
   await page.keyboard.press("Enter");
   const audio = page.getByRole("button", { name: /^Audio only/ });
@@ -98,10 +100,10 @@ test("a profile picked by keys in place of the user's defaults a new device star
 test("Download, counting what the paste starts, starts its links with the profile picked in place of the user's defaults, says so and empties the paste, and the next link is back on your profile", async () => {
   const { page, a11y } = await journey(browser, "pasted");
   const box = page.getByRole("textbox", { name: "Links to download" });
-  await page.getByRole("button", { name: "Download 6", disabled: false }).waitFor();
+  await page.getByRole("button", { name: "Download", exact: true, disabled: false }).waitFor();
   await page.getByRole("button", { name: /^Profile: 1080p video/ }).click();
-  await page.getByRole("button", { name: /^Audio only/ }).click();
-  await expect(page.getByRole("button", { name: /^Profile: Audio only/ })).toBeVisible();
+  await page.getByRole("button", { name: /^Everything/ }).click();
+  await expect(page.getByRole("button", { name: /^Profile: Everything/ })).toBeVisible();
   // Download is off until the pick's write lands (`options.settled`), and the
   // key does nothing meanwhile.
   await page.getByRole("button", { name: "Download 6", disabled: false }).waitFor();
@@ -131,7 +133,7 @@ test("Download, counting what the paste starts, starts its links with the profil
     await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await expect(choices).toHaveAttribute("aria-selected", "true");
-  await expect(details.getByRole("tabpanel", { name: "Choices" })).toContainText("Audio only");
+  await expect(details.getByRole("tabpanel", { name: "Choices" })).toContainText("Everything");
   // The pick was for those downloads: the next link gets your profile.
   await nav.getByRole("button", { name: /^Downloads/ }).click();
   await box.fill("http://fixture.test/item/q001");
