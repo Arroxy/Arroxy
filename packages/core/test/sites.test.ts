@@ -3504,7 +3504,7 @@ it.effect(
 
 // A Retry of a download a list added never goes signed in for these.
 it.effect(
-  "a download a list added ends the same way with no sign-in offered, and one whose files a downloader named, though Arroxy can make none of them, says which, whatever the next one answers",
+  "a download a list added ends the same way with no sign-in offered, and one whose files a downloader named, though Arroxy can make none of them, says which, whatever the next one answers; one a downloader found nothing in while the next broke still waits for a newer one",
   () =>
     Effect.gen(function* () {
       const h = yield* toolSetup;
@@ -3551,6 +3551,8 @@ it.effect(
         expect(yield* ends(task, end, files)).toMatchObject({
           failure: { code: "files_unsupported", params },
         });
+      // Read empty by one that the next, broken now, may read.
+      expect(yield* ends("e", h.unread.error, nothing)).toMatchObject({ hold: unreadWait });
     }),
 );
 

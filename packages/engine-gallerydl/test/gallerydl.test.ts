@@ -266,11 +266,58 @@ describe("errors", () => {
     // make out.
     [
       "AbortExtraction",
-      "Tweet unavailable ('Suspended')",
-      { class: answered, said: "Tweet unavailable ('Suspended')" },
+      "Tweet unavailable ('BounceDeleted')",
+      { class: answered, said: "Tweet unavailable ('BounceDeleted')" },
     ],
     ["AbortExtraction", "Failed to load API data (KeyError: 'data')", { class: unreadable }],
     ["AbortExtraction", "Account closed for terror offences", { class: answered }],
+    // Bug: these sites' common answers read as a gallery-dl that needs an
+    // update, or as a sign-in the site refused.  Hand-written from
+    // `bluesky.py`, `tumblr.py`, `twitter.py` and `imgur.py` at the pinned
+    // commit; Tumblr's body as seen in gallery-dl's issue 5664, Bluesky's
+    // profile in its issue 5429.
+    ["AbortExtraction", "Tweet unavailable ('Suspended')", { _tag: "gone" }],
+    [
+      "AbortExtraction",
+      "API request failed ('InvalidRequest: Profile not found')",
+      { _tag: "gone" },
+    ],
+    [
+      "AbortExtraction",
+      "API request failed (403 Forbidden)",
+      { class: { _tag: "cooldown", on: "site", blocked: true } },
+    ],
+    [
+      "AbortExtraction",
+      "API request failed (900 HTTPSConnectionPool(host='api.bsky.app', port=443): Read timed out. (read timeout=30.0))",
+      { class: { _tag: "backoff", noAnswer: true } },
+    ],
+    [
+      "AbortExtraction",
+      "{'meta': {'status': 429, 'msg': 'Limit Exceeded'}, 'response': [], 'errors': []}",
+      { class: { _tag: "cooldown", on: "site" } },
+    ],
+    [
+      "AbortExtraction",
+      "You've been temporarily blocked from viewing images.\nPlease try using a different account, using a VPN or waiting before you retry.",
+      {
+        class: { _tag: "downloader", why: "turned_away" },
+        said: "You've been temporarily blocked from viewing images.",
+      },
+    ],
+    // `smugmug.py`'s words for the site's limit.
+    ["AbortExtraction", "Rate limit reached", { class: { _tag: "cooldown", on: "site" } }],
+    ["AuthorizationError", "Account temporarily locked", { class: { _tag: "account_check" } }],
+    [
+      "AuthorizationError",
+      "someone's Tweets are protected",
+      { class: { _tag: "wall", reason: "private" } },
+    ],
+    [
+      "HttpError",
+      "'403 Forbidden' for 'https://api.imgur.com/post/v1/media/abc'",
+      { class: { _tag: "cooldown", on: "site", blocked: true } },
+    ],
   ])("%s %s", (error, message, expected) => {
     const got = classify(error, message);
     expect(got).toMatchObject(expected);
@@ -351,6 +398,17 @@ describe("errors", () => {
         0,
       ),
     ).toEqual({ _tag: "gone" });
+    // Hand-written from gallery-dl's `common.py` `request` and `pinterest.py`:
+    // the reason is only in the warning before its last words.
+    expect(
+      classifyLog(
+        [
+          "[pinterest][warning] '429 Too Many Requests' for 'https://www.pinterest.com/resource/PinResource/get/'",
+          "[pinterest][error] API request failed",
+        ],
+        4,
+      ),
+    ).toMatchObject({ class: { _tag: "cooldown", on: "site" } });
     expect(classifyLog(["something else"], 16)).toMatchObject({
       class: { _tag: "downloader", why: "refused" },
     });

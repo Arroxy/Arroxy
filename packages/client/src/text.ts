@@ -454,12 +454,19 @@ export const failureHelpText = (
   const ps = failure.params as { readonly said?: unknown } | undefined;
   const help = t(`code.failure_help.${failure.code}`, { ...worded, defaultValue: "" }) || undefined;
   if (typeof ps?.said !== "string" || ps.said === "") return help;
-  const tool = String(worded["tool"] ?? worded["site"] ?? "");
-  const said = t("code.failure_said", {
-    tool,
-    said: ps.said,
-    defaultValue: `${tool} said: “${ps.said}”`,
-  });
+  // A failure that names no tool has the site's words or its downloader's,
+  // which nobody can tell apart, so the line says neither spoke.
+  const said =
+    worded["tool"] === undefined
+      ? t("code.failure_answer", {
+          said: ps.said,
+          defaultValue: `What came back: “${ps.said}”`,
+        })
+      : t("code.failure_said", {
+          tool: String(worded["tool"]),
+          said: ps.said,
+          defaultValue: `${String(worded["tool"])} said: “${ps.said}”`,
+        });
   return help === undefined ? said : `${help} ${said}`;
 };
 

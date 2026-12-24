@@ -570,12 +570,13 @@ const probedFrom = (r: {
 
 // ---- Errors.
 
-// Who spoke (`DownloaderClass`): gallery-dl relays a site's own reason for
-// a wall only in TikTok's status; its other "log in" is a guess from a
-// status or a redirect, so `refused`.
+// Who spoke (`DownloaderClass`): a wall only where gallery-dl relays the
+// site's own reason, as TikTok's status; its other "log in" is a guess from
+// a status or a redirect, so `refused`.
 const final: DownloaderClass = { _tag: "final" };
 const backoff: DownloaderClass = { _tag: "backoff" };
 const reprobe: DownloaderClass = { _tag: "reprobe" };
+const blocked: DownloaderClass = { _tag: "cooldown", on: "site", blocked: true };
 const refused: DownloaderClass = { _tag: "downloader", why: "refused" };
 const noReader: DownloaderClass = { _tag: "downloader", why: "no_reader" };
 const answered: DownloaderClass = { _tag: "downloader", why: "answered" };
@@ -650,6 +651,17 @@ export const classify = (
   // request, which no other downloader or sign-in changes.
   if (error === "AuthenticationError" && /'refresh-token' required/.test(message))
     return engineError("token_sign_in_not_supported_yet", final, raw);
+  // X's lock of the account signed in (twitter.py), which its owner lifts
+  // there.
+  if (error === "AuthorizationError" && message === "Account temporarily locked")
+    return engineError("account_check", { _tag: "account_check" }, raw);
+  // X's word for a protected account's post, signed out and as an account it
+  // doesn't let in, and for an owner that blocked the account (twitter.py).
+  if (
+    /^Auth(?:Required|orizationError)$/.test(error) &&
+    /^Protected Tweet$|'s Tweets are protected$| blocked your account$/.test(message)
+  )
+    return engineError("private", { _tag: "wall", reason: "private" }, raw);
   // gallery-dl's own "log in", which its extractors raise on a status or a
   // redirect as often as on the site's word.
   if (/^(?:AuthRequired|AuthorizationError|AuthenticationError)$/.test(error))
@@ -674,6 +686,25 @@ export const classify = (
         ?.trim()
         .replace(/^"(.*)"$/, "$1"),
     );
+  // Facebook refusing the network or the account for a while (facebook.py),
+  // whose words go on with gallery-dl's own advice.
+  if (error === "AbortExtraction" && /^You've been temporarily blocked\b/.test(message))
+    return engineError(
+      "sign_in",
+      { _tag: "downloader", why: "turned_away" },
+      raw,
+      undefined,
+      message.split("\n")[0],
+    );
+  // Any site's limit, and its check that the visitor is a person, as
+  // extractors word them.
+  if (
+    error === "AbortExtraction" &&
+    /^(?:(?:API )?rate limit (?:reached|exceeded)|too many requests)\b/i.test(message)
+  )
+    return byStatus(429, raw);
+  if (error === "AbortExtraction" && /^bot check\b/i.test(message))
+    return engineError("challenge", { _tag: "downloader", why: "bot_check" }, raw);
   // Tumblr's daily limit, which the API key gallery-dl carries, shared by
   // everyone who uses it, runs out of: the key's allowance, not the site's
   // limit on the user, which only waiting for the reset lifts.
@@ -696,10 +727,50 @@ export const classify = (
   // words, which twitter.py quotes.
   if (error === "AbortExtraction" && message.startsWith("'Could not authenticate you"))
     return engineError("sign_in", refused, raw);
+  // Bluesky's API, in its error's name and words (bluesky.py): the post, or
+  // the account by its handle, isn't there; it takes no cookies, so what it
+  // shows only to a session no sign-in Arroxy has can answer; and, answered
+  // by a page instead, it refused the network.  900 is gallery-dl's own, for
+  // no answer, read below.
+  const bluesky = /^API request failed \((?:'(\w+): (.*)'|(?!900)(\d{3}) .*)\)$/s.exec(message);
+  if (error === "AbortExtraction" && bluesky !== null) {
+    const [, name = "", words = "", status] = bluesky;
+    if (status === "403") return engineError("page_refused", blocked, raw);
+    if (status !== undefined) return byStatus(Number(status), raw);
+    if (
+      /^(?:NotFound|AccountTakedown|AccountDeactivated)$/.test(name) ||
+      /^(?:Profile not found|Unable to resolve handle)/.test(words)
+    )
+      return { _tag: "gone" };
+    if (/^(?:AuthMissing|AuthenticationRequired)$/.test(name))
+      return engineError("token_sign_in_not_supported_yet", final, raw);
+    return engineError("api_answered", answered, raw, undefined, words);
+  }
+  // Tumblr's API, whose whole reply gallery-dl prints (tumblr.py): its limit
+  // on the user, or its reason.
+  const tumblr = /^\{'meta': \{'status': (\d{3}), 'msg': '([^']*)'/.exec(message);
+  if (error === "AbortExtraction" && tumblr !== null)
+    return tumblr[1] === "429"
+      ? byStatus(429, raw)
+      : engineError("api_answered", answered, raw, undefined, tumblr[2]);
+  // X's reason for the posts of an account it suspended (twitter.py).
+  if (error === "AbortExtraction" && message === "Tweet unavailable ('Suspended')")
+    return { _tag: "gone" };
+  // Imgur's API, which gallery-dl asks with a key of its own, never as the
+  // account, refusing the network.
+  if (error === "HttpError" && /^'403 [^']*' for 'https:\/\/api\.imgur\.com\//.test(message))
+    return engineError("page_refused", blocked, raw);
   // Instagram's, on a redirect to its challenge page: the account must
   // confirm it's a person there.
   if (error === "AbortExtraction" && /^HTTP redirect to challenge page\b/.test(message))
     return engineError("account_check", { _tag: "account_check" }, raw);
+  // A status of TikTok's gallery-dl has no reading of, which is its answer
+  // all the same.
+  if (error === "AbortExtraction" && /: Received unknown error code \d+/.test(message))
+    return engineError("status_code", answered, raw, undefined, /Received .*$/s.exec(message)?.[0]);
+  // Pinterest's word for an account that shows its boards to followers.
+  if (error === "AbortExtraction" && /^"?This account is private/.test(message))
+    return engineError("private", { _tag: "wall", reason: "private" }, raw);
   // TikTok's own status codes, which its reader logs as `<link>: <words>`
   // and goes on from (tiktok.py's `_check_status_code`).  An account that
   // doesn't exist (10221): the site's word that it's gone.
@@ -776,6 +847,12 @@ export const classifyLog = (
     }
     const w = /^\[downloader\.\w+\]\[warning\] (.*'(\d{3}) .*)$/.exec(line);
     if (w !== null) return byStatus(Number(w[2]), w[1]!);
+    // What an extractor only warned of before it gave up (common.py,
+    // `request`): the site asking to slow down, in trouble or silent, which
+    // its last words, as Pinterest's "API request failed", leave out.
+    const passing =
+      /^\[(?!gallery-dl\])[^\]]+\]\[warning\] (.*'(?:429|5\d\d) .*|.*timed out.*)$/.exec(line);
+    if (passing !== null) return classify("HttpError", passing[1]!, now);
     if (line.startsWith("[gallery-dl][error] Unsupported URL"))
       return engineError("unsupported", noReader, line);
   }

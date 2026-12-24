@@ -144,6 +144,9 @@ type Obj = { readonly [k: string]: Json };
 // often a guess from a status or a page it couldn't parse, so `refused`.
 export interface ErrorRule {
   readonly match: RegExp;
+  // The row holds only for a line of the extractor this matches, by the name
+  // yt-dlp puts before it: one site's words may mean another thing at another.
+  readonly from?: RegExp;
   // The row holds only where a warning of the run matches this too, for an
   // ERROR line that says nothing of its cause.
   readonly warned?: RegExp;
@@ -169,6 +172,8 @@ const siteAnswered = { _tag: "downloader", why: "answered" } as const;
 const notReadable = { _tag: "downloader", why: "unreadable" } as const;
 const backoff = { _tag: "backoff" } as const;
 const noAnswer = { _tag: "backoff", noAnswer: true } as const;
+const membersWall = { _tag: "wall", reason: "members" } as const;
+const privateWall = { _tag: "wall", reason: "private" } as const;
 const reprobe = { _tag: "reprobe" } as const;
 const cooldown = { _tag: "cooldown", on: "site" } as const;
 const blocked = { ...cooldown, blocked: true } as const;
@@ -176,7 +181,9 @@ const blocked = { ...cooldown, blocked: true } as const;
 // Read top to bottom; the first row matching any ERROR line wins, so a
 // specific message sits above the general one it also matches ("Sign in
 // to confirm your age" is an age gate, not a bot check; a 429 while
-// downloading a webpage is a rate limit, not a network error).
+// downloading a webpage is a rate limit, not a network error).  One site's
+// rows come first and so win over every row below them, limits included: a
+// new line that one site alone words goes there, with `from`.
 export const errorTable: ReadonlyArray<ErrorRule> = [
   // Python's words for ENOSPC on POSIX and ERROR_DISK_FULL on Windows.
   // Sites holds the step on its folder while the disk is still full, so
@@ -206,6 +213,300 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     outcome: backoff,
   },
   { match: /DRM protected/i, code: "drm", outcome: final },
+  // ---- One site's own words, each row held to its site by `from`.
+
+  // Bilibili.  Its 404 page reads the same for a removed video and one not
+  // shown in this country: its words say both.
+  {
+    from: /^bili/i,
+    match: /may be deleted or geo-restricted/,
+    code: "removed_or_geo",
+    outcome: siteAnswered,
+    keepsLine: true,
+    said: true,
+  },
+  {
+    from: /^bili/i,
+    match: /exceeded the rate limit/,
+    code: "rate_limited",
+    outcome: cooldown,
+  },
+  {
+    from: /^bili/i,
+    match: /Request is rejected by server/,
+    code: "page_turned_away",
+    outcome: turnedAway,
+    keepsLine: true,
+    said: true,
+  },
+  { from: /^bili/i, match: /Streamer is not live/, code: "not_live", outcome: final },
+  {
+    from: /^bili/i,
+    match: /episode is not yet available/,
+    code: "upcoming",
+    outcome: { _tag: "not_yet" },
+  },
+  { from: /^bili/i, match: /supporter-only video/, code: "members_only", outcome: membersWall },
+  {
+    from: /^bili/i,
+    match: /private (?:favorites list|playlist)\. You need to/,
+    code: "private",
+    outcome: privateWall,
+  },
+  {
+    from: /^bili/i,
+    match: /No valid video URL found/,
+    probing: true,
+    code: "no_video",
+    outcome: nothing,
+  },
+  // Pornhub refusing this network, which it answers 410 for videos that are
+  // up (yt-dlp issues 16729 and 16744): on the page, or on every quality's
+  // manifest; or with a challenge yt-dlp needs another program to pass.
+  {
+    from: /^PornHub/,
+    match: /Unable to download webpage: HTTP Error 410/,
+    code: "page_refused",
+    outcome: blocked,
+  },
+  {
+    from: /^PornHub/,
+    match: /No video formats found/,
+    warned: /Failed to download m3u8 information: HTTP Error 410/,
+    code: "page_refused",
+    outcome: blocked,
+  },
+  {
+    from: /^PornHub/,
+    match: /PhantomJS not found/,
+    code: "page_turned_away",
+    outcome: turnedAway,
+  },
+  {
+    from: /^PornHub/,
+    match: /said: (?:This video has been disabled|Video has been flagged)/,
+    code: "removed",
+    outcome: "gone",
+  },
+  // X.  An 18+ post and a protected account's, which its reason for hiding
+  // the post says; and its Spaces and broadcasts.
+  {
+    from: /^twitter/,
+    match: /NSFW tweet requires/,
+    code: "age_restricted",
+    outcome: { _tag: "wall", reason: "age" },
+    keepsLine: true,
+    said: true,
+  },
+  {
+    from: /^twitter/,
+    match: /view this protected tweet/,
+    code: "private",
+    outcome: privateWall,
+    keepsLine: true,
+    said: true,
+  },
+  {
+    from: /^twitter/,
+    match: /Space not started yet|broadcast is scheduled to start at|broadcast has not yet started/,
+    code: "upcoming",
+    outcome: { _tag: "not_yet" },
+  },
+  {
+    from: /^twitter/,
+    match: /Space ended but not downloadable yet/,
+    code: "live_processing",
+    outcome: { _tag: "not_yet", liveRecording: true },
+  },
+  { from: /^twitter/, match: /Space not found|: Suspended$/, code: "removed", outcome: "gone" },
+  // TikTok.  A status yt-dlp has no reading of, which it asks a report of
+  // though the site did answer, ends in its words; but 0, which yt-dlp also
+  // says of a page it found none in.
+  {
+    from: /^tiktok/i,
+    match: /may not be comfortable for some audiences/,
+    code: "age_restricted",
+    outcome: { _tag: "wall", reason: "age" },
+    keepsLine: true,
+    said: true,
+  },
+  {
+    from: /^tiktok/i,
+    match: /do not have permission to view this post/,
+    code: "private",
+    outcome: privateWall,
+    keepsLine: true,
+    said: true,
+  },
+  { from: /^tiktok/i, match: /This livestream has ended/, code: "not_live", outcome: final },
+  {
+    from: /^tiktok/i,
+    match: /Video not available, status code [1-9]/,
+    code: "status_code",
+    outcome: siteAnswered,
+    keepsLine: true,
+    said: true,
+  },
+  // Reddit refusing the network, which yt-dlp says only signed in.
+  {
+    from: /^Reddit/i,
+    match: /Your IP address is unable to access the Reddit API/,
+    code: "page_turned_away",
+    outcome: turnedAway,
+    keepsLine: true,
+    said: true,
+  },
+  // Instagram's and Reddit's, for what only the people let in may see.
+  {
+    from: /^Instagram/i,
+    match: /registered users who follow this account/,
+    code: "private",
+    outcome: privateWall,
+    keepsLine: true,
+    said: true,
+  },
+  {
+    from: /^Reddit/i,
+    match: /Private subreddit/,
+    code: "private",
+    outcome: privateWall,
+    keepsLine: true,
+    said: true,
+  },
+  // Twitch and Kick.  A stream that ended as yt-dlp read it has no manifest
+  // any more.
+  {
+    from: /^(?:twitch:stream|kick:live)$/,
+    match: /Failed to download m3u8 information: HTTP Error 404/,
+    code: "not_live",
+    outcome: final,
+  },
+  {
+    from: /^(?:twitch|kick)/,
+    match: /subscriber-only content|requires a channel subscription/,
+    code: "members_only",
+    outcome: membersWall,
+  },
+  { from: /^twitch/, match: /Channel "[^"]*" not found/, code: "removed", outcome: "gone" },
+  { from: /^kick/, match: /Clip not found|NOT_FOUND: /, code: "removed", outcome: "gone" },
+  // Patreon.
+  {
+    from: /^patreon/,
+    match: /do not have (?:access to this post|permission to view post)/,
+    code: "members_only",
+    outcome: membersWall,
+  },
+  {
+    from: /^patreon/,
+    match: /No supported media found in this post/,
+    probing: true,
+    code: "no_video",
+    outcome: nothing,
+  },
+  // SoundCloud, whose API is asked for the track, the user or the set alone,
+  // so its 404 is the item's.
+  {
+    from: /^soundcloud(?::user)?$/,
+    match: /Unable to download JSON metadata: HTTP Error 404/,
+    code: "removed",
+    outcome: "gone",
+  },
+  {
+    from: /^soundcloud:set$/,
+    match: /unable to download video webpage: 404/,
+    code: "removed",
+    outcome: "gone",
+  },
+  // Vimeo, whose API is asked for the event alone, and whose key for signed-in
+  // requests a refused network doesn't get.
+  { from: /^vimeo:event$/, match: /HTTP Error 404/, code: "removed", outcome: "gone" },
+  {
+    from: /^vimeo:event$/,
+    match: /has not been made available to anyone/,
+    code: "private",
+    outcome: "private",
+  },
+  {
+    from: /^vimeo/,
+    match: /Failed to download web token info: HTTP Error 403/,
+    code: "page_refused",
+    outcome: blocked,
+  },
+  // VK, whose removals yt-dlp relays in Russian.
+  {
+    from: /^vk\b/,
+    match: /Unable to solve JS challenge: HTTP Error 403/,
+    code: "page_turned_away",
+    outcome: turnedAway,
+    keepsLine: true,
+    said: true,
+  },
+  {
+    from: /^vk\b/,
+    match: /log in from an unusual location/,
+    code: "account_check",
+    outcome: { _tag: "account_check" },
+  },
+  {
+    from: /^vk\b/,
+    match: /Sign up to watch videos/,
+    code: "sign_in",
+    outcome: refused,
+    keepsLine: true,
+    said: true,
+  },
+  {
+    from: /^vk\b/,
+    match: /restricted by the community.s managers|Access denied to video/,
+    code: "private",
+    outcome: "private",
+  },
+  {
+    from: /^vk\b/,
+    match: /автор был заблокирован|изъята из публичного доступа/,
+    code: "removed",
+    outcome: "gone",
+  },
+  // Dailymotion, in the language of the country it is asked from.
+  {
+    from: /^dailymotion/,
+    match: /said: Contenu privé/,
+    code: "private",
+    outcome: "private",
+  },
+  // Bandcamp's radio, whose API is asked for the show alone; and a release
+  // with no tracks, as a record sold alone, which yt-dlp asks a report of.
+  { from: /^Bandcamp:weekly$/, match: /HTTP Error 404/, code: "removed", outcome: "gone" },
+  {
+    from: /^Bandcamp/,
+    match: /The page doesn't contain any tracks/,
+    code: "no_tracks",
+    outcome: siteAnswered,
+    keepsLine: true,
+    said: true,
+  },
+  // Commons' API, whose answer for a missing file yt-dlp takes for a reply it
+  // couldn't read: no word that it's removed, since an odd reply reads alike.
+  {
+    from: /^wikimedia\.org$/,
+    match: /Unable to extract video info/,
+    code: "no_video_info",
+    outcome: siteAnswered,
+    keepsLine: true,
+    said: true,
+  },
+
+  // ---- Rows held to no site: the general ones, and older ones of one site
+  // whose words no other uses.
+
+  // The provider or the network answering in the site's place
+  // (extractor/common.py, `__check_blocked`): another network gets through,
+  // as past one that gives no answer.
+  {
+    match: /Access to this webpage has been blocked by /i,
+    code: "network",
+    outcome: noAnswer,
+  },
   // YouTube's own message says how long it lasts.
   {
     match: /rate-limited by YouTube for up to an hour/i,
@@ -218,9 +519,11 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     outcome: cooldown,
   },
   { match: /captcha/i, code: "captcha", outcome: cooldown },
+  // A country block, in any site's words: yt-dlp ends each it knows for one
+  // with its advice on a VPN (`GEO_ADVICE`).
   {
     match:
-      /not (?:made this video )?available (?:from|in) your (?:location|country)|geo[- ]?restrict/i,
+      /not (?:made this video )?available (?:from|in) your (?:location|country|region)|geo[- ]?restrict|use a VPN or a proxy server \(with --proxy\) to workaround/i,
     code: "geo_restricted",
     outcome: final,
   },
@@ -544,14 +847,21 @@ const engineError = (
   extra: { readonly params?: Obj; readonly raw?: string; readonly said?: string } = {},
 ): DownloaderError => ({ _tag: "engine_error", code, class: cls, ...extra });
 
+// yt-dlp's advice at a country block (`GeoRestrictedError`), on a line of its
+// own after the error's, or after the countries that may watch (YoutubeDL.py).
+const GEO_ADVICE = "You might want to use a VPN or a proxy server";
 // yt-dlp's ERROR lines, whole.  A download error starts with a carriage
 // return (`ERROR: \r[download] Got error: …`), which a line splitter may
-// have taken for a line end, leaving `ERROR: ` alone on its line.
+// have taken for a line end, leaving `ERROR: ` alone on its line; a country
+// block's advice joins the error it is about.
 const errorLines = (stderr: ReadonlyArray<string>): ReadonlyArray<string> => {
   const lines = stderr.map((l) => l.replace(/\r/g, ""));
-  return lines.flatMap((l, i) =>
-    !l.startsWith("ERROR:") ? [] : l.trim() === "ERROR:" ? [`ERROR: ${lines[i + 1] ?? ""}`] : [l],
-  );
+  return lines.flatMap((l, i) => {
+    if (!l.startsWith("ERROR:")) return [];
+    if (l.trim() === "ERROR:") return [`ERROR: ${lines[i + 1] ?? ""}`];
+    const advice = lines.slice(i + 1, i + 3).find((n) => n.startsWith(GEO_ADVICE));
+    return [advice === undefined ? l : `${l} ${advice}`];
+  });
 };
 
 // Python's words for an error about a file end with its path, quoted
@@ -579,7 +889,7 @@ const RAW_LINE_CHARS = 300;
 // to install its impersonation and pass a flag, none of which is an Arroxy
 // command: `raw` is what it said without it.
 const FLAG_ADVICE =
-  /\s*(?:If it is not, then )?[Uu]se --(?:cookies|username|netrc)[^.]*\.(?:\s*See\s+\S+\s+for how to manually pass cookies\.?)?(?:\s*Also see\s+\S+\s+for tips on effectively exporting YouTube cookies\.?)?|,\s*use the --video-password option\b|;\s*see\s+\S+\s+for how to install the required impersonation dependency[\s\S]*$/g;
+  /\s*(?:If it is not, then )?[Uu]se --(?:cookies|username|netrc)[^.]*\.(?:\s*See\s+\S+\s+for how to manually pass cookies\.?)?(?:\s*Also see\s+\S+\s+for tips on effectively exporting YouTube cookies\.?)?|,?\s*use (?:the --video-password option\b|--video-password <password>)|\s*\(with --proxy\)|;\s*see\s+\S+\s+for how to install the required impersonation dependency[\s\S]*$/g;
 // Whether yt-dlp raised the ERROR line on purpose, as its extractor's reading
 // of the site's answer: it names its extractor before one, and asks for a
 // report after one it didn't expect (utils/_utils.py, `ExtractorError`),
@@ -587,23 +897,26 @@ const FLAG_ADVICE =
 const expected = (line: string) =>
   /^ERROR:\s*\[(?!download\])[^\]]+\] /.test(line) && !/please report this issue on\s/i.test(line);
 // An ERROR line's words for a person: without `ERROR:`, the extractor's
-// `[name]` and the item's id before them, and, after them, Python's cause and
+// `[name]`, the item's id and "X said:" before them, and, after them, Python's cause and
 // yt-dlp's plea to report the error to its own tracker (`bug_reports_message`).
 const wordsOf = (line: string): { readonly said?: string } => {
   const said = line
     .replace(/^ERROR:\s*(?:\[[^\]]*\]\s*)?(?:[^\s:]+:\s+)?/, "")
+    .replace(/^\S+ (?:API )?sa(?:id|ys): /, "")
     .replace(/[;.]?\s*please report this issue on\s[\s\S]*$/i, "")
     .replace(/\s*\(caused by [\s\S]*$/, "")
     .trim();
   return said === "" ? {} : { said };
 };
+// The extractor an ERROR line names, such as `kick:clip`; none reads as "".
+const extractorOf = (line: string) => /^ERROR:\s*\[([^\]]+)\]/.exec(line)?.[1] ?? "";
 export const classify = (stderr: ReadonlyArray<string>, probing = false): DownloaderError => {
   const errors = errorLines(stderr);
   const read = errors.map((l) => l.replace(FILE_ERROR, "$1<file>"));
   const warned = (r: RegExp) => stderr.some((l) => l.startsWith("WARNING:") && r.test(l));
   const rule = errorTable.find(
     (r) =>
-      read.some((l) => r.match.test(l)) &&
+      read.some((l) => r.match.test(l) && (r.from === undefined || r.from.test(extractorOf(l)))) &&
       (r.warned === undefined || warned(r.warned)) &&
       (r.probing !== true || probing),
   );

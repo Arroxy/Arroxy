@@ -2134,8 +2134,8 @@ const errorLines: ReadonlyArray<readonly [string, string, string | DownloaderCla
   // gets past: never the site refusing it.
   [
     "ERROR: [generic] Access to this webpage has been blocked by Indian censorship. Use a VPN or proxy server (with --proxy) to route around it.",
-    "yt_dlp_error",
-    { _tag: "downloader", why: "unreadable" },
+    "network",
+    { _tag: "backoff", noAnswer: true },
   ],
   [
     "ERROR: \r[download] Got error: HTTP Error 403: Forbidden. Giving up after 10 retries",
@@ -2220,8 +2220,8 @@ const errorLines: ReadonlyArray<readonly [string, string, string | DownloaderCla
   ],
   [
     "ERROR: [twitter] 1900000000000000000: NSFW tweet requires authentication. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies",
-    "sign_in",
-    { _tag: "downloader", why: "refused" },
+    "age_restricted",
+    { _tag: "wall", reason: "age" },
   ],
   // Bug: X no longer taking a sign-in's cookies read as a page a newer
   // yt-dlp would read.  The line as yt-dlp issue 17950 quotes it, its id
@@ -2279,6 +2279,86 @@ const errorLines: ReadonlyArray<readonly [string, string, string | DownloaderCla
     "ERROR: [youtube] aBcDeFgHiJk: Please confirm you are human. YouTube is requiring a captcha challenge before playback",
     "captcha",
     "cooldown",
+  ],
+  // Bug: these sites' common answers read as a yt-dlp that needs an update,
+  // or as a refusal with no reason.  Hand-written from yt-dlp's source
+  // (2026.12.12, each site's own extractor), but Commons' line, from a run of
+  // 2026-12-24, VK's community's (issue 6238), Kick's (issue 17917) and
+  // Pornhub's 410 (issue 16729).
+  [
+    "ERROR: [BiliBili] 1ab: You have exceeded the rate limit. Try again later",
+    "rate_limited",
+    "cooldown",
+  ],
+  [
+    "ERROR: [BilibiliSpaceVideo] 1: Request is rejected by server (352)",
+    "page_turned_away",
+    { _tag: "downloader", why: "turned_away" },
+  ],
+  [
+    "ERROR: [BiliBili] 1ab: This video may be deleted or geo-restricted. You might want to try a VPN or a proxy server (with --proxy)",
+    "removed_or_geo",
+    { _tag: "downloader", why: "answered" },
+  ],
+  [
+    "ERROR: [twitch:stream] a: Failed to download m3u8 information: HTTP Error 404: Not Found (caused by <HTTPError 404: Not Found>)",
+    "not_live",
+    "final",
+  ],
+  [
+    "ERROR: [twitter:spaces] A: Twitter Space ended but not downloadable yet",
+    "live_processing",
+    { _tag: "not_yet", liveRecording: true },
+  ],
+  [
+    "ERROR: [twitch:vod] 1: Your account does not have access to this subscriber-only content",
+    "members_only",
+    { _tag: "wall", reason: "members" },
+  ],
+  [
+    "ERROR: [vk] -1_2: You are trying to log in from an unusual location. You should confirm ownership at vk.com to log in with this IP.",
+    "account_check",
+    "account_check",
+  ],
+  ["ERROR: [vk] -1_2: The video -1_2 is not available in your region.", "geo_restricted", "final"],
+  ["ERROR: [kick:vod] a: NOT_FOUND: Requested resource not found", "removed", "gone"],
+  [
+    "ERROR: [soundcloud] a/b: Unable to download JSON metadata: HTTP Error 404: Not Found (caused by <HTTPError 404: Not Found>)",
+    "removed",
+    "gone",
+  ],
+  [
+    "ERROR: [wikimedia.org] A.webm: Unable to extract video info; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template.",
+    "no_video_info",
+    { _tag: "downloader", why: "answered" },
+  ],
+  [
+    "ERROR: [PornHub] ph1: Unable to download webpage: HTTP Error 410: Gone (caused by <HTTPError 410: Gone>)",
+    "page_refused",
+    { _tag: "cooldown", on: "site", blocked: true },
+  ],
+  [
+    "ERROR: [Reddit] a: Your IP address is unable to access the Reddit API",
+    "page_turned_away",
+    { _tag: "downloader", why: "turned_away" },
+  ],
+  // YouTube's API refusing how yt-dlp asked, which a newer one mends: never
+  // the end of every channel's downloads, as another site's 400 is of a post's.
+  [
+    "ERROR: [youtube:tab] @channel page 2: Unable to download API page: HTTP Error 400: Bad Request (caused by <HTTPError 400: Bad Request>)",
+    "http_status",
+    { _tag: "downloader", why: "unreadable" },
+  ],
+  // yt-dlp's 0 is also a page whose data it didn't find (tiktok.py).
+  [
+    "ERROR: [TikTok] 1: Video not available, status code 10231; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template.",
+    "status_code",
+    { _tag: "downloader", why: "answered" },
+  ],
+  [
+    "ERROR: [TikTok] 1: Video not available, status code 0; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template.",
+    "yt_dlp_error",
+    { _tag: "downloader", why: "unreadable" },
   ],
   // A name that didn't resolve, with the host the core asks the name
   // servers about when the line names one.  Hand-written: the first modeled
@@ -2488,6 +2568,49 @@ describe("error table", () => {
       expect(classify([broken], true)).toMatchObject({ class: { why: "unreadable" } });
   });
 
+  // Hand-written from yt-dlp's source (2026.12.12, YoutubeDL.py's wrapper for
+  // `GeoRestrictedError`; `dailymotion.py`, which passes the site's title).
+  it("a country block a site words its own way is one by yt-dlp's advice on the next line", () => {
+    expect(
+      classify(
+        [
+          "ERROR: [dailymotion] x1: Contenu indisponible",
+          "This video is available in France.",
+          "You might want to use a VPN or a proxy server (with --proxy) to workaround.",
+        ],
+        true,
+      ),
+    ).toMatchObject({ code: "geo_restricted", class: { _tag: "final" } });
+  });
+
+  // The first as Pornhub's reader gives it (issue 14812), the second from
+  // `iqiyi.py`, which runs that program for every video.
+  it("one site's words are read so at that site alone, and a video Pornhub refuses every quality of is this network's refusal", () => {
+    const needs =
+      "PhantomJS not found, Please download it from https://phantomjs.org/download.html";
+    expect(classify([`ERROR: [PornHub] ph1: ${needs}`], true)).toMatchObject({
+      class: { why: "turned_away" },
+    });
+    expect(classify([`ERROR: [iq.com] a: ${needs}`], true)).toMatchObject({
+      class: { why: "answered" },
+    });
+    const none =
+      "ERROR: [PornHub] ph1: No video formats found!; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template.";
+    const refused =
+      "WARNING: [PornHub] ph1: Failed to download m3u8 information: HTTP Error 410: Gone";
+    expect(classify([refused, none], true)).toMatchObject({ class: { blocked: true } });
+    expect(classify([none], true)).toMatchObject({ class: { why: "unreadable" } });
+  });
+
+  it("a look-up's line saying a community closed its video says it is private", () => {
+    expect(
+      classify(
+        ["ERROR: [vk] -1_2: Access to this video has been restricted by the community's managers"],
+        true,
+      ),
+    ).toEqual({ _tag: "gone", private: true });
+  });
+
   // Hand-written from yt-dlp's source (2026.12.12: `twitter.py`, `reddit.py`,
   // `imgur.py`, `instagram.py`, `facebook.py`).
   it("a look-up's line saying a post has no video is nothing found, not the site's refusal, but where yt-dlp asks for a report of it", () => {
@@ -2496,6 +2619,7 @@ describe("error table", () => {
       "ERROR: [Reddit] a: No media found",
       "ERROR: [Imgur] a: a is not a video or animated image",
       "ERROR: [Instagram] a: There is no video in this post",
+      "ERROR: [patreon] 1: No supported media found in this post",
     ])
       expect(classify([line], true)).toMatchObject({ class: { why: "nothing" } });
     expect(

@@ -915,6 +915,7 @@
     "private": "{identity, select, signed_in {Signed in, {engine} was told by {site} that this is for accounts its owner lets in.} other {Not signed in, {engine} was told by {site} that this is for accounts its owner lets in.}}"
   },
   "failure_said": "{tool} said: “{said}”",
+  "failure_answer": "What came back: “{said}”",
   "tried_said": "{turn} {engine} said: “{said}”",
   "fix_after": {
     "hold": "Arroxy checks again by itself",
