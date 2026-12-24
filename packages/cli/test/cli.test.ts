@@ -6488,6 +6488,10 @@ it("plan of a link that doesn't say whether it is one video or a list says so fi
       "audio",
       "--how-many",
       "5",
+      "--section.range-from",
+      "1:30",
+      "--section.range-to",
+      "2:00.5",
       "--set",
       'names.item="<title>"',
       "--set",
@@ -6496,7 +6500,7 @@ it("plan of a link that doesn't say whether it is one video or a list says so fi
     () => ({ planned: [planned("https://x.test/page/7", "unsaid")] }),
   );
   expect(own.printed).toContain(
-    `  just one video, the list's first if it is one: ${commandLine(["arroxy", "add", "--profile", "music", "--kind", "audio", "--names.item", "<title>", "--how-many", "1", "https://x.test/page/7", "--set", 'names.list={"a":1}'])}\n`,
+    `  just one video, the list's first if it is one: ${commandLine(["arroxy", "add", "--profile", "music", "--kind", "audio", "--section.range-from", "1:30", "--section.range-to", "2:00.5", "--names.item", "<title>", "--how-many", "1", "https://x.test/page/7", "--set", 'names.list={"a":1}'])}\n`,
   );
 });
 

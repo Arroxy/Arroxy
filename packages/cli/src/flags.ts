@@ -10,7 +10,7 @@
 import { bytesOf } from "@arroxy/client/bytes";
 import { Option } from "effect";
 import { Flag } from "effect/cli";
-import { lengthTyped } from "@arroxy/client/length";
+import { lengthText, lengthTyped } from "@arroxy/client/length";
 import { folderTyped } from "@arroxy/contract/base";
 import type { Field } from "@arroxy/client/schema";
 import { jsonWord } from "@arroxy/os/commandLine";
@@ -69,6 +69,14 @@ const lengthOf = (text: string): unknown => {
   const read = lengthTyped(text);
   return read.ok && read.value !== undefined ? read.value : text;
 };
+// A value as its field's flag reads it back: a length as a time, since a
+// bare number there is seconds, a choice's key as flags are spelled.
+const typedAs = (f: Field, x: unknown): string =>
+  f.length === true && typeof x === "number"
+    ? lengthText(x)
+    : f.choice === true && typeof x === "string"
+      ? flagName(x)
+      : String(x);
 const timeHint = "a time such as 90, 1:30 or 1:02:05";
 const sizeHint = "such as 5M, 500K or 1.5G";
 const timeTyped = (text: string): Option.Option<string> => {
@@ -376,13 +384,7 @@ export const fieldFlags = (
         const all = Array.isArray(v) ? v : [v];
         const whole = kept.find((x) => typesWhole(x) && x.field.key === k);
         if (whole !== undefined && all.every((x) => scalar(x) || x === null))
-          return all.map(
-            (x) =>
-              [
-                `--${whole.name}`,
-                whole.field.choice === true && typeof x === "string" ? flagName(x) : String(x),
-              ] as const,
-          );
+          return all.map((x) => [`--${whole.name}`, typedAs(whole.field, x)] as const);
         const troubles = whole?.field.troubleOf ? all.map((x) => troubleWords(whole.field, x)) : [];
         if (whole !== undefined && troubles.length > 0 && troubles.every((x) => x !== undefined))
           return troubles.map((x) => [`--${whole.name}`, x] as const);
@@ -397,7 +399,9 @@ export const fieldFlags = (
           parts.length > 0 &&
           named.every((n) => n.flag !== undefined && n.xs.length > 0 && n.xs.every(scalar))
         )
-          return named.flatMap((n) => n.xs.map((x) => [`--${n.flag!.name}`, String(x)] as const));
+          return named.flatMap(({ flag, xs }) =>
+            xs.map((x) => [`--${flag!.name}`, typedAs(flag!.field, x)] as const),
+          );
         return [["--set", `${k}=${jsonWord(v)}`] as const];
       });
       return [...pairs.filter(([f]) => f !== "--set"), ...pairs.filter(([f]) => f === "--set")];
