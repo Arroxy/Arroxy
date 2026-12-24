@@ -40,7 +40,7 @@ import { createHash } from "node:crypto";
 import * as path from "node:path";
 import { Cause, Duration, Effect, Exit, Fiber, Option, Queue, Schema, Semaphore } from "effect";
 import type { SqlClient, Statement } from "effect/sql";
-import type { Catalog, ListKind, PartKind } from "@arroxy/engine/values";
+import { type Catalog, counted, type ListKind, type PartKind } from "@arroxy/engine/values";
 import { catalogFields, NameField } from "@arroxy/contract/values";
 import { type FolderState, joinRecorded } from "./host.ts";
 import { type GroupLevel, groupLevelsOf, type LibraryType, libraryTypes } from "./shipped.ts";
@@ -771,15 +771,21 @@ export interface ResultFileView {
 }
 // A stored format as the contract's `Format` shows it: the offer's fields
 // the contract names, carrying the parts the delivery recorded when the
-// offer said none.
+// offer said none.  A number the contract refuses is left out: one record
+// it refuses stops the whole list a client watches.
 const FORMAT_FIELDS = Object.keys(Format.strict.fields).filter(
   (k) => k !== "id" && k !== "carries",
 );
+const formatField = (k: string, v: unknown) =>
+  typeof v !== "number" || (k === "frameRate" && Number.isFinite(v)) ? v : counted(v);
 const formatView = (f: StoredFormat) => ({
   id: f.format.id,
   carries: Array.isArray(f.format["carries"]) ? f.format["carries"] : f.parts,
   ...Object.fromEntries(
-    FORMAT_FIELDS.flatMap((k) => (f.format[k] === undefined ? [] : [[k, f.format[k]]])),
+    FORMAT_FIELDS.flatMap((k) => {
+      const v = formatField(k, f.format[k]);
+      return v === undefined ? [] : [[k, v]];
+    }),
   ),
 });
 // What removing a result did (`removeResult`): a file it couldn't take
@@ -6817,11 +6823,12 @@ export const makeLibrary = (
           })),
           formats:
             v.formats.length === 0 ? [] : [{ output: "media", formats: v.formats.map(formatView) }],
-          // In whole ms, as the contract's offsets are: a fast cut's
-          // keyframe moves them by fractions of one.
+          // In whole ms from the file's start, as the contract's offsets are:
+          // a fast cut's keyframe moves them by fractions of one, and a site
+          // may start the first before it.
           ...((held) => (held.length === 0 ? {} : { chapters: held }))(
             (v.chapters ?? []).flatMap((c) => {
-              const start = Math.round(c.start);
+              const start = Math.max(0, Math.round(c.start));
               const end = c.end === undefined ? undefined : Math.round(c.end);
               return end === undefined || end <= start
                 ? []

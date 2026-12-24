@@ -7682,33 +7682,39 @@ it.effect(
     }),
 );
 
-// Bug: one such number, in an offer an older core kept, failed every update
-// of the list the task stood in.
+// Bug: one such number, in an offer or a file's record an older core kept,
+// failed every update of the list the record stood in.
 it.effect(
-  "a question whose picked format has a size and a bitrate below zero reads whole, its size not known",
+  "a download's question and its finished file read whole though the site's numbers can't be: a format's below zero or too large left out, a chapter's start below zero read as 0",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      const { id } = yield* h.add({ choices: { "*": "ask" } });
-      const stream = { height: 1080, videoCodec: "h264", sizeApprox: -79_319, bitrate: -1000 };
+      const choices = { "*": "ask", folder: path.join(h.dir, "out") };
+      const { id } = yield* h.add({ choices });
+      const format = { id: "3", carries: ["picture", "sound"], height: 1080, videoCodec: "h264" };
+      const nonsense = { sizeApprox: -79_319, bitrate: -1000, audioBitrate: 2 ** 60 };
       yield* h.probe(
-        video([
-          { id: "3", carries: ["picture", "sound"], ...stream } as SiteOffer["formats"][number],
-        ]),
+        video([{ ...format, ...nonsense } as SiteOffer["formats"][number]], {
+          duration: 60_000,
+          chapters: [{ start: -1000, end: 30_000, title: "A" }],
+        }),
       );
       // Each record read here is checked against the contract.
       const asked = yield* h.until(id, asking);
-      const [format] = asked["state"]["question"]["offer"]["formats"];
-      expect(format).toEqual({
-        id: "3",
-        carries: ["picture", "sound"],
-        height: 1080,
-        videoCodec: "h264",
-      });
+      const chapters = [{ title: "A", start: 0, end: 30_000 }];
+      expect(asked["state"]["question"]["offer"]).toMatchObject({ chapters });
+      expect(asked["state"]["question"]["offer"]["formats"]).toEqual([format]);
       expect(asked["state"]["question"]["plan"]["planned"][0]["size"]).toMatchObject({
         bytes: 0,
         partial: true,
       });
+      const { _tag, ...answer } = asked["state"]["question"]["answer"]["call"];
+      yield* h.call(_tag, answer);
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      const file = yield* h.call("get", { ref: done["result"]["ref"] });
+      expect(file["chapters"]).toEqual(chapters);
+      expect(file["formats"]).toEqual([{ output: "media", formats: [format] }]);
     }),
 );
 

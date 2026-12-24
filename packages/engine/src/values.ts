@@ -322,12 +322,14 @@ export interface Format {
   readonly flaw?: "damaged" | "watermarked";
   readonly spatialAudio?: true;
 }
+// A format's size, rate or measure as the contract takes it: rounded, and
+// absent when it is below zero or no safe integer, as an older core kept
+// some.  Zero stays.
+export const counted = (n: unknown): number | undefined =>
+  typeof n === "number" && n >= 0 && n <= Number.MAX_SAFE_INTEGER ? Math.round(n) : undefined;
 // A format's size in bytes, exact or estimated, for sums that take either.
-// An offer kept from an older core may hold a size below zero: not known.
-export const bytesOf = (f: Format | undefined): number | undefined => {
-  const n = f?.size ?? f?.sizeApprox;
-  return n === undefined || n < 0 ? undefined : Math.round(n);
-};
+export const bytesOf = (f: Format | undefined): number | undefined =>
+  counted(f?.size ?? f?.sizeApprox);
 export type VideoCodec = "h264" | "hevc" | "vp9" | "av1" | "vp8" | "other";
 export type AudioCodec =
   | "aac"

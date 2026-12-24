@@ -96,6 +96,7 @@ import type { remakeNotBuilt } from "@arroxy/contract/plan";
 import type { Chapter, Container, Kept as KeptStretch } from "@arroxy/engine/processor";
 import {
   bytesOf,
+  counted,
   type Fetched,
   type ListHeader,
   type ListKind,
@@ -13527,10 +13528,6 @@ export const makeTasks = (
         ? { site: t.item_site, id: t.item_id }
         : yield* lists.ownList(t.id, t.epoch);
     });
-  // A format's number as the contract takes it, absent where it can't be
-  // one, as in an offer kept from an older core: one record the contract
-  // refuses stops the whole list a client watches.
-  const counted = (v: number | undefined) => (v === undefined || v < 0 ? undefined : Math.round(v));
   const offerView = (t: TaskRow, o: SiteOffer) => ({
     item: { site: t.item_site, id: t.item_id },
     link: o.link,
