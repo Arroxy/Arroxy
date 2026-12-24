@@ -133,6 +133,14 @@ const readTag = (from: ReadonlyArray<TagsRead | undefined>, key: string): string
   return undefined;
 };
 
+// Whether `p` names several artists each by itself: ffprobe joins them with a
+// bare `;`, where one line of names has a space after it.
+const hasArtistsApart = (p: Probed): boolean =>
+  /;(?=\S)/.test(
+    readTag([p.format?.tags, ...(p.streams ?? []).map((s) => s.tags)], ARTISTS_TAG.toLowerCase()) ??
+      "",
+  );
+
 // `p`'s own tags of a song (`SongTags`).  Ogg keeps the file's tags on its
 // sound track; anywhere else a track's title is the track's own.
 const songOf = (p: Probed): SongTags | undefined => {
@@ -346,6 +354,7 @@ const inspectedOf = (p: Probed): Inspected | undefined => {
     bitrate: numberOf(p.format?.bit_rate),
     streams,
     song: songOf(p),
+    artistsApart: hasArtistsApart(p) ? true : undefined,
     pictureStart: after > 0 ? after : undefined,
   });
 };
@@ -1501,7 +1510,8 @@ export const makeArgs = (make: Make, run: ProcessorRun, prepared: Prepared = {})
   const apart = artistsApart(make);
   if (make.tags !== "none" && (apart === undefined || apart.way === "mp4"))
     args.push("-metadata:g", `${ARTISTS_TAG}=`);
-  for (let n = 0; n < soundTracks(make); n++) args.push(`-metadata:s:a:${n}`, `${ARTISTS_TAG}=`);
+  if (make.tags !== "none" || make.artists === "left_out")
+    for (let n = 0; n < soundTracks(make); n++) args.push(`-metadata:s:a:${n}`, `${ARTISTS_TAG}=`);
   if (make.loudness === "left_out") {
     // An empty value removes a tag, the file's and each sound track's.
     for (const k of loudnessKeys) args.push("-metadata", `${k}=`);

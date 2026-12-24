@@ -68,6 +68,8 @@ export interface Inspected {
   readonly bitrate?: number; // bits/s of the whole file
   readonly streams: ReadonlyArray<Stream>;
   readonly song?: SongTags; // absent when its tags say none of it
+  // Its tags name several artists each by itself, which a copy joins into one.
+  readonly artistsApart?: true;
   // In ms, how far the picture's first frame lies after the file's own start;
   // absent when it starts with the file.  A muxer's shift of the whole
   // timeline, as FFmpeg 8.1's Matroska gives a copy of AAC with priming,
@@ -201,8 +203,11 @@ export interface Make {
   // at both ends.
   readonly picture?: Encode;
   // Absent: the first input's own tags; present: those over them.
-  // `none`: no tags at all.
+  // `none`: no tags but those a sound track brings with it, as Ogg's does.
   readonly tags?: Tags | "none";
+  // The list of artists a sound track brings with it stays behind.  Always so
+  // where `tags` isn't `none`.
+  readonly artists?: "left_out";
   // Even loudness from each sound track's measured loudness, `measured` in
   // the order the output's sound tracks come out, none for a track too
   // quiet or too odd to measure, which is left as it is.  Each track's

@@ -779,6 +779,7 @@ const setup = Effect.gen(function* () {
         value: {
           path: out,
           container: container as "mp4",
+          own: {},
           // With what Media reads of any picture and any sound it made.
           arrived:
             passArrived.next === undefined
@@ -891,6 +892,7 @@ const setup = Effect.gen(function* () {
               path: input.files[0]!.path,
               container: "mp4" as const,
               arrived: {},
+              own: {},
               embedded: { subtitles: [], chapters: false, tags: false, cover: false },
               cut: {},
               notices: [],
@@ -9736,6 +9738,45 @@ it.effect(
       yield* h.fetched((yield* takeFetches(h, ["thumbnail"]))["thumbnail"]!);
       yield* h.until(id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
       expect(h.passes.at(-1)).toMatchObject({ coverOptional: true, embed: { cover: {} } });
+    }),
+);
+
+// Bug: Media was told that no tags had come with such a file, so the page's
+// were written over the ones it had.
+it.effect(
+  "a remake and a copy of a file an older Arroxy made say that nobody recorded which tags came with it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add({ choices: { kind: "audio", "embed.cover": false } });
+      yield* h.probe(rich());
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      const source = done["result"]["ref"]["id"] as string;
+      const toldOf = (change: { readonly recorded: boolean }) =>
+        Effect.gen(function* () {
+          if (!change.recorded)
+            yield* h.sql`UPDATE library_results SET record = json_remove(record, '$.own')`;
+          const added = yield* h.call("add", {
+            inputs: [{ _tag: "result", id: source }],
+            choices: {
+              "embed.cover": false,
+              "section.range": { from: 0, to: change.recorded ? 10_000 : 20_000 },
+            },
+          });
+          const copy = added["tasks"][0]["ref"]["id"] as string;
+          yield* h.until(copy, (r) => r["state"]["_tag"] === "done");
+          return h.passes.at(-1)?.own;
+        });
+      expect(yield* toldOf({ recorded: true })).toEqual({});
+      expect(yield* toldOf({ recorded: false })).toBe("unrecorded");
+      yield* h.write(id, {
+        choices: { "container.audio": "mp3" },
+        retry: true,
+        rework: ["media"],
+      });
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
+      expect(h.passes.at(-1)?.own).toBe("unrecorded");
     }),
 );
 

@@ -143,9 +143,11 @@ export interface PassInput {
   // what a disk the tool filled is asked to have again.
   readonly room: number;
   readonly made: "video" | "audio" | "picture";
-  // Where the input is a file Arroxy made: the tags that came with the item's
-  // own file, as its result's record says (`Passed.own`), if any.
-  readonly own?: SongTags;
+  // Set exactly when the input is a delivered file: the tags that came with
+  // the item's own file, as its result's record says (`Passed.own`), or
+  // `unrecorded` where the record says nothing of them, as one an older
+  // Arroxy wrote.
+  readonly own?: SongTags | "unrecorded";
   // The order of the parts in the output: the picture, then each sound track.
   readonly parts: ReadonlyArray<string>;
   // A part its one file lacks is left out, with the notice `taken_as_served`,
@@ -301,8 +303,9 @@ export interface Passed {
   readonly container: Container;
   readonly arrived: Arrived;
   // What the file's own tags said over its page's, for what else tells of
-  // the song: its info file and the files it is split into.
-  readonly own?: SongTags;
+  // the song: its info file and the files it is split into.  Empty where they
+  // said nothing, so that a record without it is an older Arroxy's.
+  readonly own: SongTags;
   // A set container the picture couldn't go into without re-encoding.
   readonly replaced?: { readonly asked: string; readonly used: Container };
   readonly embedded: Embedded;
@@ -439,28 +442,30 @@ const isPast = (date: string, today = "9999-12-31"): boolean => {
 // none: it is empty here, so that it is taken out where the page has none
 // either.  Only for a file that came as sound alone: a video's tags are
 // seldom a song's.  A file Arroxy made holds its page's among them, so there
-// `input.own` says which came with it.
+// `input.own` says which came with it; where nobody recorded that, all the
+// file has stays, since the page's can't be told from the person's.
 // `today`: `Facts.today`, which no date of a song is after.
 const ownSong = (
   input: Pick<PassInput, "own">,
   inspected: ReadonlyArray<Inspected>,
   today: string | undefined,
 ): SongTags | undefined => {
+  const recorded = input.own === "unrecorded" ? undefined : input.own;
   const [file, another] = inspected;
   if (
     file?.song === undefined ||
     another !== undefined ||
     file.streams.some((s) => s.kind === "picture")
   )
-    return input.own;
+    return recorded;
   const { artist, albumArtist, date, ...song } = file.song;
   const names = {
     ...(artist === undefined ? {} : { artist: artistLine(artist) ?? "" }),
     ...(albumArtist === undefined ? {} : { albumArtist: artistLine(albumArtist) ?? "" }),
   };
-  return input.own === undefined
+  return recorded === undefined
     ? { ...song, ...names, ...(date !== undefined && isPast(date, today) ? { date } : {}) }
-    : { ...Object.fromEntries(Object.entries(names).filter(([, v]) => v === "")), ...input.own };
+    : { ...Object.fromEntries(Object.entries(names).filter(([, v]) => v === "")), ...recorded };
 };
 // The one artist an album is filed under, the same for each of its songs,
 // or players split it: the site's own, else the song's first artist, so a
@@ -1414,8 +1419,10 @@ export const decide = (
         : "copy",
       ...(exact ? { exact: true } : {}),
       ...(encode === undefined ? {} : { picture: encode }),
-      // Embedding tags off leaves none, not the input's own.
+      // Embedding tags off leaves none, not the input's own, but those an Ogg's
+      // sound track brings with it.
       tags: tags ?? "none",
+      ...(inspected.some((i) => i.artistsApart === true) ? { artists: "left_out" as const } : {}),
       ...(chapters.length > 0 ? { chapters } : ownChapters ? { chapters: "own" as const } : {}),
       ...(coverPath === undefined ? {} : { cover: coverPath }),
       ...(length === undefined ? {} : { duration: length / 1000 }),
@@ -2298,16 +2305,14 @@ export const makeMedia = Effect.fn(function* (
               arrived: arrivedOf(inspected[0] ?? { streams: [] }),
             });
           const replaced = d.replaced === undefined ? {} : { replaced: d.replaced };
-          const said = Object.entries(ownSong(input, inspected, facts.today) ?? {}).filter(
-            ([, v]) => v !== "",
-          );
-          const own = said.length === 0 ? {} : { own: Object.fromEntries(said) as SongTags };
+          const said = Object.entries(ownSong(input, inspected, facts.today) ?? {});
+          const own = Object.fromEntries(said.filter(([, v]) => v !== "")) as SongTags;
           if (d._tag === "none")
             return {
               path: input.files[0]!.path,
               container: d.container,
               arrived: arrivedOf(inspected[0]!),
-              ...own,
+              own,
               unchanged: true,
               ...replaced,
               embedded: d.embedded,
@@ -2583,7 +2588,7 @@ export const makeMedia = Effect.fn(function* (
             path: final,
             container: d.make.container,
             arrived: arrivedOf(out),
-            ...own,
+            own,
             ...(encode !== undefined && before > 0 ? { converted: { before, after } } : {}),
             ...replaced,
             ...told,

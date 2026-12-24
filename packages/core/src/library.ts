@@ -333,7 +333,8 @@ export interface ResultRecord {
     // moved them from `segments`; a record written before this has none.
     readonly kept?: ReadonlyArray<{ readonly from: number; readonly to?: number }>;
   };
-  // What the file's own tags said over its page's (Media's `Passed.own`).
+  // What the file's own tags said over its page's (Media's `Passed.own`);
+  // absent in a record from before it was kept.
   readonly own?: SongTags;
   // The item's chapters as the file spans them, in ms of its own time: the
   // site's, shifted and trimmed to what its cut kept, which Trim offers as

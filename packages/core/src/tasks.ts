@@ -6720,7 +6720,7 @@ export const makeTasks = (
               container: e.value.container,
               embedded: e.value.embedded,
               cut: e.value.cut,
-              ...(e.value.own === undefined ? {} : { own: e.value.own }),
+              own: e.value.own,
               ...(own ? { unchanged: true } : {}),
             });
             // What the pass did and on which encoder, which its step shows once
@@ -7057,7 +7057,7 @@ export const makeTasks = (
       made,
       ...(w.rework === undefined && w.source === undefined
         ? {}
-        : { own: (w.rework === undefined ? w.source?.own : rec?.own) ?? {} }),
+        : { own: (w.rework === undefined ? w.source?.own : rec?.own) ?? "unrecorded" }),
       parts,
       ...(w.rework === undefined && w.source === undefined && !asksKind(w.plan)
         ? { leavesOut: true as const }

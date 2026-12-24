@@ -1134,7 +1134,16 @@ describe("a song's tags", () => {
     expect(d.make.tags).toEqual(want);
   });
 
-  it("remakes a file with the tags that came with it, not all that Arroxy wrote", () => {
+  // Bug: remaking an Opus file an older Arroxy had left with its own title and
+  // album wrote the page's over them.
+  it.each([
+    [
+      "with the tags that came with it, not all that Arroxy wrote",
+      { title: "Turning" },
+      { title: "Turning", artist: "Bo" },
+    ],
+    ["of an older Arroxy with all it has", "unrecorded", { ...own, albumArtist: "The Band" }],
+  ] as const)("remakes a file %s", (_, came, want) => {
     const d = made(
       decide(
         input({
@@ -1142,13 +1151,13 @@ describe("a song's tags", () => {
           made: "audio",
           parts: ["sound"],
           container: { audio: "mp3" },
-          own: { title: "Turning" },
+          own: came,
           embed: { tags: { catalog: { title: "Page", artist: "Bo" } } },
         }),
-        [{ duration: 60, streams: [{ index: 0, kind: "sound" }], song: { ...own, title: "Page" } }],
+        [{ duration: 60, streams: [{ index: 0, kind: "sound" }], song: own }],
       ),
     );
-    expect(d.make.tags).toEqual({ title: "Turning", artist: "Bo" });
+    expect(d.make.tags).toEqual(want);
   });
 });
 

@@ -1208,6 +1208,39 @@ describe("Media with the real FFmpeg", () => {
       }).pipe(Effect.scoped, Effect.runPromise),
   );
 
+  // Bug: the list of artists an Opus file came with was taken out.  Several,
+  // each by itself, would come out joined, which no player reads right.
+  it("leaves the tags an Opus sound came with as they are where tags are off, but never its artists joined into one", () =>
+    Effect.gen(function* () {
+      const file = path.join(tempFolder("own"), "own.opus");
+      const had = { title: "Turning", artist: "me@example.com", ARTISTS: "Ana", album: "Own" };
+      run([
+        "-i",
+        s("sound.webm"),
+        ...Object.entries(had).flatMap(([k, v]) => ["-metadata", `${k}=${v}`]),
+        file,
+      ]);
+      const out = yield* pass({
+        files: [{ path: file, parts: ["sound:en"] }],
+        made: "audio",
+        parts: ["sound:en"],
+        container: { audio: "opus" },
+        embed: { cover: { path: s("cover.jpg") } },
+      });
+      expect(probe(out.path).streams[0].tags).toMatchObject(had);
+      const several = yield* pass(song("opus", false));
+      const again = yield* pass({
+        files: [{ path: several.path, parts: ["sound:en"] }],
+        own: {},
+        made: "audio",
+        parts: ["sound:en"],
+        container: { audio: "opus" },
+        embed: { cover: { path: s("cover.jpg") } },
+      });
+      const { artist, ARTISTS } = probe(again.path).streams[0].tags;
+      expect([artist, ARTISTS]).toEqual(["Ana, Björk\uff0c Jr.", undefined]);
+    }).pipe(Effect.scoped, Effect.runPromise));
+
   // Bug: Ogg's chapters all had the whole file's title and number.
   it.live(
     "splits Opus sound into files titled and numbered as chapters, by the whole's artist",
