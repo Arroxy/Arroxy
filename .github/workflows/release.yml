@@ -48,6 +48,11 @@ on:
         description: "Also build every package naming this feed, for the gate's update answers (optional)"
         required: false
         default: ""
+      mac:
+        description: "The Mac that builds the Mac's packages: the other one only when GitHub has none of the first"
+        type: choice
+        options: [macos-15, macos-26]
+        default: macos-15
 permissions: {}
 jobs:
   draft:
@@ -149,7 +154,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, windows-2025, macos-15]
+        runner: [ubuntu-24.04, windows-2025, "${{ inputs.mac }}"]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     defaults:
