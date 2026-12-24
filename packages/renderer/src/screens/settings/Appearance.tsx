@@ -425,7 +425,7 @@ function useMoved<K extends "accent" | "contrast" | "glass" | "textSize">(key: K
 }
 
 const dot =
-  "flex size-7 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+  "flex size-7 shrink-0 items-center justify-center rounded-full outline-none forced-color-adjust-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
 /** The offered accent nearest `hue`. */
 const nearestTo = (hue: number) =>
@@ -467,7 +467,7 @@ function Accent() {
         >
           <span
             aria-hidden
-            className="size-3.5 rounded-full"
+            className="size-3.5 rounded-full forced-color-adjust-none"
             style={{ background: colour(undefined) }}
           />
           {x.t("settings.accentTheme")}

@@ -103,6 +103,51 @@
     outline: 2px solid Highlight !important;
     outline-offset: 2px;
   }
+  /* `outline-hidden` draws an outline here at all times, so a list of buttons or menu items overlaps itself. */
+  :is(button, a, [role^="menuitem"], [role="option"]).outline-hidden:not(
+      :focus,
+      [data-highlighted]
+    ) {
+    outline: none;
+  }
+  /* A panel over the page has only a shadow for an edge, which goes too. */
+  :is(
+    [data-slot="dialog-content"],
+    [data-slot="dropdown-menu-content"],
+    [data-slot="select-content"],
+    [data-slot="combobox-content"],
+    [data-slot="popover-content"],
+    [data-slot="tooltip-content"]
+  ) {
+    outline: 1px solid CanvasText;
+  }
+  /* These themes drop fills too, so what a fill alone says is drawn in the theme's own colours. */
+  :is(
+    [data-slot="progress-track"],
+    [data-slot="slider-track"],
+    [role="progressbar"]:not([data-slot="progress"])
+  ) {
+    forced-color-adjust: none;
+    background: Canvas !important;
+    outline: 1px solid CanvasText;
+
+    & > * {
+      background: Highlight !important;
+    }
+  }
+  [data-slot="slider-mark"] {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  :is([role="row"], [role="option"])[aria-selected="true"]:not(:focus-visible) {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+  [data-sidebar="menu-button"][data-active] {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
+  }
 }
 
 /* Reduced motion: nothing moves, so state shows by icon, text and colour alone. */
