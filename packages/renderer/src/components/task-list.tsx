@@ -337,12 +337,11 @@ export function useTaskList({
       ].map((t) => [t.ref.id, t] as const),
     ).values(),
   ].filter((t) => !read.has(t.ref.id));
+  const finishedIds = new Set<string>(finished.map((t) => t.ref.id));
   const known = [
     ...all,
     ...finished,
-    ...elsewhere.tasks.filter(
-      (t) => !read.has(t.ref.id) && !finished.some((f) => f.ref.id === t.ref.id),
-    ),
+    ...elsewhere.tasks.filter((t) => !read.has(t.ref.id) && !finishedIds.has(t.ref.id)),
   ];
   const shown = groups.map((g) => ({
     ...g,

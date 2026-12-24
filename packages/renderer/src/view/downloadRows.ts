@@ -281,9 +281,9 @@ export function rowsOf(
       if (expanded.has(key))
         for (const k of [
           ...kids.toSorted(byComing),
-          ...ended
-            .filter((f) => f.origin[0]?.task === whole.id && f.state._tag === "done")
-            .toSorted((a, b) => endOf(b).localeCompare(endOf(a))),
+          ...underList(ended, whole.id).filter(
+            (f) => f.origin[0]?.task === whole.id && f.state._tag === "done",
+          ),
         ])
           out.push({ key: k.ref.id, ids: [k.ref.id], task: k, nested: true });
       continue;
@@ -340,6 +340,27 @@ const sorted = (
 /** Whether a record is a list's task its downloads stand for, whose row in the finished part is the list's. */
 export const standsForList = (t: Task) => t.section === undefined && t.downloads !== undefined;
 
+/**
+ * `ended` by every list a download came from, since the outermost may be one whose task was
+ * removed, the last to end first. Kept for the array, which every row of one drawing reads.
+ */
+const underLists = new WeakMap<ReadonlyArray<Task>, ReadonlyMap<string, ReadonlyArray<Task>>>();
+const underList = (ended: ReadonlyArray<Task>, list: string): ReadonlyArray<Task> => {
+  let by = underLists.get(ended);
+  if (by === undefined) {
+    const lists = new Map<string, Array<Task>>();
+    for (const t of ended.toSorted(lastEnded))
+      for (const id of new Set(t.origin.map((o) => o.task))) {
+        if (id === undefined) continue;
+        const of = lists.get(id);
+        if (of) of.push(t);
+        else lists.set(id, [t]);
+      }
+    underLists.set(ended, (by = lists));
+  }
+  return by.get(list) ?? [];
+};
+
 const finishedRow = (
   t: Task,
   expanded: ReadonlySet<string>,
@@ -347,10 +368,7 @@ const finishedRow = (
 ): ReadonlyArray<DownloadRow> => {
   if (!standsForList(t)) return [{ key: t.ref.id, ids: [t.ref.id], task: t }];
   const key = `list:${t.ref.id}`;
-  // Any list it came from, since the outermost may be one whose task was removed.
-  const kids = ended
-    .filter((f) => f.origin.some((o) => o.task === t.ref.id))
-    .toSorted((a, b) => endOf(b).localeCompare(endOf(a)));
+  const kids = underList(ended, t.ref.id);
   return [
     { key, ids: [t.ref.id], kids, listTask: t.ref.id, head: t, over: true },
     ...(expanded.has(key)
@@ -472,6 +490,10 @@ const byComing = (a: Task, b: Task) => {
 };
 
 const endOf = (t: Task) => ("ended" in t.state ? t.state.ended : "");
+const lastEnded = (a: Task, b: Task) => {
+  const [x, y] = [endOf(a), endOf(b)];
+  return x === y ? 0 : x < y ? 1 : -1;
+};
 
 /**
  * Whether a record still stands in the finished part, read before the core's
