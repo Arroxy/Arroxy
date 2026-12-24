@@ -94,8 +94,10 @@ const setup = Effect.gen(function* () {
     });
   // A file in `quiet` is on a drive that doesn't answer.  A path in
   // `piped` answers a read with its text, as a FIFO a writer fills would,
-  // with no read the OS may leave waiting.
+  // with no read the OS may leave waiting.  One in `refused` may be looked
+  // at but not read, which file permissions can't arrange for root.
   const piped = new Map<string, string>();
+  const refused = new Set<string>();
   const files = makeFiles((p, call) =>
     quiet.has(p)
       ? Effect.fail(new Offline({ path: p }))
@@ -120,7 +122,11 @@ const setup = Effect.gen(function* () {
     files: {
       ...files,
       read: (p, bytes) =>
-        piped.has(p) ? Effect.succeed(Buffer.from(piped.get(p)!)) : files.read(p, bytes),
+        refused.has(p)
+          ? Effect.fail(Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" }))
+          : piped.has(p)
+            ? Effect.succeed(Buffer.from(piped.get(p)!))
+            : files.read(p, bytes),
     },
     sites: rules.signInSites,
     profiled: Effect.sync(() => [...profiled]),
@@ -234,6 +240,7 @@ const setup = Effect.gen(function* () {
     osReports,
     quiet,
     piped,
+    refused,
     signIns,
     make,
     push,
@@ -265,6 +272,21 @@ it.effect("keeps a cookies.txt file's sign-in while its drive doesn't answer", (
     expect(sourceOf(yield* signIns.credential("youtube"))).toBe("file");
     quiet.delete(file);
     expect((yield* signIns.credential("youtube"))._tag).toBe("none");
+  }),
+);
+
+// Bug: a refused read was kept as a file with no cookies until its size,
+// time or inode changed, and giving it back to its owner changes none.
+it.effect("a cookies.txt file whose read was refused signs in once it can be read again", () =>
+  Effect.gen(function* () {
+    const { dir, set, signIns, refused } = yield* setup;
+    const file = path.join(dir, "cookies.txt");
+    fs.writeFileSync(file, cookiesTxt([yt("SID", "from-file")]));
+    refused.add(file);
+    set.cookiesFile = file;
+    expect((yield* signIns.credential("youtube"))._tag).toBe("none");
+    refused.delete(file);
+    expect(sourceOf(yield* signIns.credential("youtube"))).toBe("file");
   }),
 );
 

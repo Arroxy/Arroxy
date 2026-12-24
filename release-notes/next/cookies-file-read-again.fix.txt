@@ -1,0 +1,1 @@
+A cookies.txt file that couldn't be read once signs you in again as soon as it can be read.

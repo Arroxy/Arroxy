@@ -471,8 +471,10 @@ export const makeSignIns = Effect.fn(function* (deps: {
           user_agent = excluded.user_agent, at = excluded.at`.pipe(Effect.orDie);
     });
   // The cookies.txt file, never rewritten, as its stat last showed it: read
-  // again only when its size, time or inode changed.  A missing or
-  // unreadable one holds none, and so does anything at its path but a file,
+  // again only when its size, time or inode changed, or its last read was
+  // refused, since giving it back to its owner changes none of the three.
+  // A missing or unreadable one holds none, and so does anything at its
+  // path but a file,
   // such as a FIFO or a device put there after Settings took the path,
   // which is never read: a read of one may never end.  One on a drive that
   // doesn't answer holds what the last look read, and is read again at the
@@ -503,6 +505,10 @@ export const makeSignIns = Effect.fn(function* (deps: {
       if (fileView?.file === file && fileView.stamp === stamp) return fileView;
       const raw = stamp === "missing" ? undefined : yield* lookAt(deps.files.read(file));
       if (raw === "offline") return quiet;
+      if (raw === undefined && stamp !== "missing")
+        return fileView?.file === file && fileView.stamp === "refused"
+          ? fileView
+          : { file, stamp: "refused", cookies: [] };
       let cookies: ReadonlyArray<Cookie> = [];
       try {
         if (raw !== undefined) cookies = parseCookiesTxt(raw.toString("utf8"));
