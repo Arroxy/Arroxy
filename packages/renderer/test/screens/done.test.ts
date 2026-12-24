@@ -95,7 +95,7 @@ test("Done lists every download that finished or was cancelled, the last to end 
   ).toHaveText([/Fixture q004/]);
 });
 
-test("Clear… in Done, confirmed, removes every download its filter shows and no other", async () => {
+test("Clear… in Done, confirmed, removes every download its filter shows and no other, and Delete the row a right click picked and no other", async () => {
   const { page } = await journeyOnOneDay(browser, "ended-downloads");
   await done(page);
   await show(page, "Finished");
@@ -116,10 +116,27 @@ test("Clear… in Done, confirmed, removes every download its filter shows and n
   // Every one it shows, those on pages not read yet too.
   const many = await journeyOnOneDay(browser, "done-many");
   const big = await done(many.page);
-  await expect(big.getByRole("row").filter({ hasText: "fixture.test/item/b" })).toHaveCount(100);
+  const read = big.getByRole("row").filter({ hasText: "fixture.test/item/b" });
+  await expect(read).toHaveCount(100);
+
+  // A right click lets go of the row ticked before it.
+  const keyOf = async (n: number) => `[data-key="${await read.nth(n).getAttribute("data-key")}"]`;
+  const [ticked, picked] = [big.locator(await keyOf(0)), big.locator(await keyOf(1))];
+  await ticked.getByRole("checkbox").click();
+  await picked.click({ button: "right" });
+  await expect(many.page.getByRole("menu")).toBeVisible();
+  await many.page.keyboard.press("Escape");
+  await expect(many.page.getByRole("menu")).toHaveCount(0);
+  await many.page.keyboard.press(process.platform === "darwin" ? "Backspace" : "Delete");
+  const one = many.page.getByRole("dialog", { name: "Remove 1 download from the list?" });
+  await expect(one.getByRole("button", { name: /^Remove/ })).toBeFocused();
+  await many.page.keyboard.press("Enter");
+  await expect(picked).toHaveCount(0);
+  await expect(ticked).toBeVisible();
+
   await many.page.getByRole("button", { name: "Clear…" }).click();
   await many.page
-    .getByRole("dialog", { name: "Remove 105 downloads from the list?" })
+    .getByRole("dialog", { name: "Remove 104 downloads from the list?" })
     .getByRole("button", { name: /Remove/ })
     .click();
   await expect(many.page.getByText("Finished and cancelled downloads show here.")).toBeVisible();
