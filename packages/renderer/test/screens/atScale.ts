@@ -16,7 +16,8 @@ const downloads = (page: Page) => page.getByRole("grid", { name: "Downloads" });
 export const retryFailed = (page: Page) =>
   downloads(page).getByRole("button", { name: /^Retry\b.*\bfailed\b/ });
 
-const withCore = <A>(data: string, f: (c: Rec) => Effect.Effect<A, unknown, never>) =>
+/** Runs `f` on a session of its own with the core of data folder `data`, as another client's. */
+export const withCore = <A>(data: string, f: (c: Rec) => Effect.Effect<A, unknown, never>) =>
   Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
