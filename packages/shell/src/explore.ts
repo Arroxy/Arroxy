@@ -466,7 +466,9 @@ export const explore = (opts: {
     void within(5_000, pushes.now()).then(() => opts.add(call));
   ses.on("will-download", (e, item, from) => {
     const url = item.getURL();
-    const d = pageDownload(url, savingAs.delete(url), from?.getURL() ?? "");
+    // The address asked for, before any redirect led to `url`.
+    const asked = item.getURLChain()[0] ?? url;
+    const d = pageDownload(url, savingAs.delete(asked), from?.getURL() ?? "");
     if (d._tag === "save") return;
     e.preventDefault();
     addAfterPush(d.call);
