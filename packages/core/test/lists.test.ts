@@ -4866,6 +4866,21 @@ it.effect(
     }),
 );
 
+// Bug: each link a new paste removed told every other link of the old one, so
+// a paste of 400 links over one of 200 held the core for 15 s and more.
+it.effect(
+  "a paste over a large one tells a few changes a link, not one for each pair of links",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const links = (name: string) => Array.from({ length: 40 }, (_, i) => linkOf(`${name}${i}`));
+      yield* pasted(h, links("old"));
+      const before = Number(h.hub.current());
+      yield* pasted(h, links("new"));
+      expect(Number(h.hub.current()) - before).toBeLessThan(40 * 10);
+    }),
+);
+
 // Bug: a video pasted with its podcast's playlist, taken alone, stayed typed
 // as podcasts, so it was saved as sound only, among them.
 it.effect(

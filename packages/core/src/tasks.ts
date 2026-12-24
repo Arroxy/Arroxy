@@ -707,8 +707,10 @@ interface WantRow {
   readonly ended: number | null;
 }
 // Inside `toldOnce`: the adds whose pause its writes moved a download into or
-// out of, and the lists above what they changed.
+// out of, the pastes whose links are told of another's change, and the lists
+// above what they changed.
 interface ToTell {
+  readonly pastes: Set<string>;
   readonly adds: Set<string>;
   readonly lists: Set<string>;
 }
@@ -9171,13 +9173,20 @@ export const makeTasks = (
     });
   // Each other link of `t`'s paste is told, so a question of it, whose
   // preselection the links' ticks and items move (lists.ts,
-  // `overlapsOf`), and its listed entries are read again.
+  // `overlapsOf`), and its listed entries are read again: at once, or,
+  // inside `toldOnce`, every link once its writes are done.
   const toldPaste = (t: TaskRow) =>
     Effect.gen(function* () {
       if (t.input_index === null || !(yield* isLookUpAdd(t.add_key))) return;
-      for (const u of yield* sql<{ id: string }>`SELECT id FROM tasks_tasks
-        WHERE add_key = ${t.add_key} AND input_index IS NOT NULL AND id <> ${t.id}`)
-        yield* hub.publish({ type: "task", key: u.id });
+      const later = yield* ToldOnce;
+      if (later !== undefined) later.pastes.add(t.add_key);
+      else yield* publishLinks(t.add_key, t.id);
+    });
+  const publishLinks = (add: string, except?: string) =>
+    Effect.gen(function* () {
+      const links = yield* sql<{ id: string }>`SELECT id FROM tasks_tasks
+        WHERE add_key = ${add} AND input_index IS NOT NULL AND id IS NOT ${except ?? null}`;
+      yield* hub.publishAll(links.map((u) => ({ type: "task" as const, key: u.id })));
     });
   // Whether the add is a look-up's, a paste.
   const isLookUpAdd = (key: string) =>
@@ -9605,19 +9614,23 @@ export const makeTasks = (
     });
   // Runs a write of many tasks so that what sums them is told once, at its
   // end, not once per task: each add whose pause it moves downloads into or
-  // out of publishes its held downloads, and each list above a task it
+  // out of publishes its held downloads, each paste it changed its links,
+  // and each list above a task it
   // changed its own record, which costs the list's length to read.  Never
   // inside a transaction: what is told after its commit would come too late.
   const toldOnce = <A, E, R>(write: Effect.Effect<A, E, R>) =>
     Effect.gen(function* () {
       if ((yield* ToldOnce) !== undefined) return yield* write;
-      const later: ToTell = { adds: new Set(), lists: new Set() };
+      const later: ToTell = { adds: new Set(), pastes: new Set(), lists: new Set() };
       // What it wrote before a failure is written all the same.
       return yield* Effect.provideService(write, ToldOnce, later).pipe(
         Effect.ensuring(
           Effect.orDie(
             Effect.andThen(
-              Effect.forEach(later.adds, publishHeld, { discard: true }),
+              Effect.andThen(
+                Effect.forEach(later.adds, publishHeld, { discard: true }),
+                Effect.forEach(later.pastes, (add) => publishLinks(add), { discard: true }),
+              ),
               Effect.suspend(() => publishTasks([...later.lists])),
             ),
           ),
