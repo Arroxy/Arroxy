@@ -827,11 +827,11 @@ export interface ResultView {
 }
 
 /**
- * The revision a client is shown for a result: the stored one, and while a
- * file is offline or not found, where each file is. A file's presence changes
- * with no write, so a call made at a revision read while a file was missing
- * is refused once the file is back, never acting on a file its sender
- * hadn't seen.
+ * The revision a client is shown for a result: the stored one, which moves
+ * when a file is found at another place, and while a file is offline or not
+ * found, where each file is. A file's presence changes with no write, so a
+ * call made at a revision read while a file was missing is refused once the
+ * file is back, never acting on a file its sender hadn't seen.
  */
 const shownRevision = (v: Pick<ResultView, "revision" | "files">): string =>
   v.files.every((f) => f.state === "present" || f.state === "deleted")
@@ -3782,11 +3782,11 @@ export const makeLibrary = (
   // the file's volume and path, size and time, when it
   // was relocated and whether it changed, seen now with its identity, its
   // delivered hash kept.  A media file that isn't a chapter moves its
-  // result's stem with it.  A `result` change for each result, and its
-  // lists' `.m3u` written again.  Answers those that landed, and, apart,
-  // those whose file is no longer the one matched (`stale`) and those whose
-  // volume stopped answering as it was read again (`offline`), both from
-  // `stillMatches`.
+  // result's stem with it.  A `result` change and a new revision for each
+  // result (`shownRevision`), and its lists' `.m3u` written again.  Answers
+  // those that landed, and, apart, those whose file is no longer the one
+  // matched (`stale`) and those whose volume stopped answering as it was
+  // read again (`offline`), both from `stillMatches`.
   const writeRelocations = (all: ReadonlyArray<Relocation>) =>
     Effect.gen(function* () {
       const seen = yield* Effect.forEach(all, (r) =>
@@ -3865,6 +3865,7 @@ export const makeLibrary = (
           }
           const lists = new Map<string, ItemKey>();
           for (const result of new Set(landed.map((r) => r.m.result))) {
+            yield* sql`UPDATE library_results SET revision = revision + 1 WHERE id = ${result}`;
             yield* changed({ type: "result", key: result });
             const r = (yield* sql<{
               item_site: string;

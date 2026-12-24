@@ -2066,6 +2066,27 @@ it.effect(
 );
 
 it.effect(
+  "a Remove read before its file was found at a new place removes nothing, and one read since removes it",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      yield* s.library.begin(s.making("t1"), 1);
+      const d = yield* s.deliver("t1", "One", big("one"));
+      const read = () => Effect.map(s.library.resultRecord(d.result), (r) => r!["revision"]);
+      const remove = (revision: string) =>
+        Effect.map(s.library.removeResult(d.result, revision, false, 10), (r) => r._tag);
+      const before = yield* read();
+      const to = path.join(s.folder, "Show", "Renamed.mp4");
+      moveTo(d.files[0]!.path, to);
+      yield* s.library.locate(d.result, undefined, false);
+      expect(yield* remove(before)).toBe("changed_since");
+      expect(fs.existsSync(to)).toBe(true);
+      expect(yield* remove(yield* read())).toBe("removed");
+      expect(fs.existsSync(to)).toBe(false);
+    }),
+);
+
+it.effect(
   "a drive unplugged is never searched as empty: its file isn't marked not found, a missing file on it answers offline, and a look-in folder on it answers that it didn't",
   () =>
     Effect.gen(function* () {
