@@ -1467,10 +1467,10 @@ export const makeLists = (deps: ListsDeps) => {
   const listDataOf = (r: WalkedDb) => JSON.parse(r.data) as ListData;
   // The Download the rest stamps of a walk (`ListData.restAt`), from its
   // list rows `lists`: what a step reads, for the list it lists or whose
-  // row it probes (`site`, `id`) and the entry it reaches that by, the
-  // newest of that list's own, an older core's stamp for it on the add's
-  // budget row, and the walk's ask for that entry before it had a row
-  // (`ListData.restsBelow`); none when none was asked.
+  // row it probes (`site`, `id`), the newest of that list's own, an older
+  // core's stamp for it on the add's budget row, and the walk's ask by the
+  // entry that leads to it before it had a row (`ListData.restsBelow`);
+  // none when none was asked.
   const restsOf = (add: string, lists: ReadonlyArray<WalkedDb>) =>
     Effect.gen(function* () {
       const asked = new Map<string, number>();
@@ -1479,16 +1479,16 @@ export const makeLists = (deps: ListsDeps) => {
       };
       const below = lists.find((l) => l.entry === "");
       const own = below === undefined ? {} : (listDataOf(below).restsBelow ?? {});
-      for (const l of lists) ask(`${l.list_site}\0${l.list_id}`, listDataOf(l).restAt);
+      for (const l of lists) {
+        ask(`${l.list_site}\0${l.list_id}`, listDataOf(l).restAt);
+        ask(`${l.list_site}\0${l.list_id}`, own[l.entry]);
+      }
       if (lists.length > 0)
         for (const r of yield* sql<{ site: string; id: string; at: number }>`
           SELECT list_site AS site, list_id AS id, rest_at AS at FROM tasks_budgets
           WHERE add_key = ${add} AND rest_at IS NOT NULL`)
           ask(`${r.site}\0${r.id}`, r.at);
-      const of = (site: string, id: string, entry: string) => {
-        const at = Math.max(asked.get(`${site}\0${id}`) ?? -1, own[entry] ?? -1);
-        return at < 0 ? undefined : at;
-      };
+      const of = (site: string, id: string) => asked.get(`${site}\0${id}`);
       return { of, newest: Math.max(-1, ...asked.values(), ...Object.values(own)) };
     });
   // What a walked list's site calls its entries, by its kind and tab.  A
@@ -3188,8 +3188,8 @@ export const makeLists = (deps: ListsDeps) => {
       // own rows' probes list through its add's pause, not the other lists
       // of the walk, which the person didn't ask for.
       const rests = yield* restsOf(c.add, lists);
-      const restAt = (site: string, id: string, entry: string) => {
-        const at = rests.of(site, id, entry);
+      const restAt = (site: string, id: string) => {
+        const at = rests.of(site, id);
         return at === undefined ? {} : { restAt: at };
       };
       for (const l of lists)
@@ -3197,7 +3197,7 @@ export const makeLists = (deps: ListsDeps) => {
           steps.push({
             step: ref(l.entry),
             ...(asking !== null && sameRow(asking, l) ? { question: "opens" as const } : {}),
-            ...restAt(l.list_site, l.list_id, l.entry),
+            ...restAt(l.list_site, l.list_id),
           });
       if (c.probing) {
         const i = steps.findIndex((s) => s.step.on === undefined);
@@ -3220,7 +3220,7 @@ export const makeLists = (deps: ListsDeps) => {
           ...(r.state === "probing" && rowDataOf(r).answered === true
             ? { answered: true as const }
             : {}),
-          ...restAt(own.list_site, own.list_id, r.entry),
+          ...restAt(own.list_site, own.list_id),
         });
       }
       // Undecided: a row held for `reversed` or a question, one a paused
@@ -4752,7 +4752,7 @@ export const makeLists = (deps: ListsDeps) => {
         const s = yield* stepOf(step);
         if (s === undefined) return undefined;
         const rests = yield* restsOf(s.row.add_key, yield* listRowsOf(step.task, step.epoch));
-        return rests.of(s.row.list_site, s.row.list_id, step.on ?? "");
+        return rests.of(s.row.list_site, s.row.list_id);
       }),
     // Of `tasks`, those whose walk, at its current epoch, holds a Download
     // the rest (`restsOf`).
