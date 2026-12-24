@@ -699,9 +699,18 @@ export function EntryList({
                     setFind("");
                   } else if (e.key === "ArrowDown") {
                     e.preventDefault();
-                    listRef.current
-                      ?.querySelector<HTMLElement>("[data-key][tabindex='0']")
-                      ?.focus();
+                    // Where the list was left, or a find's first match.
+                    const key = find ? rows[0]?.key : undefined;
+                    const to = () =>
+                      listRef.current?.querySelector<HTMLElement>(
+                        key === undefined
+                          ? "[data-key][tabindex='0']"
+                          : `[data-key="${CSS.escape(key)}"]`,
+                      );
+                    if (to()) return to()?.focus();
+                    // A long find's first match is drawn a frame after the list is back at its top.
+                    v.scrollToIndex(0);
+                    requestAnimationFrame(() => to()?.focus());
                   }
                 }}
               />

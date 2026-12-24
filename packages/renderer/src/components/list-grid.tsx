@@ -212,11 +212,23 @@ export function ListGrid({
   // The row the last move went to: a row shown a frame later takes focus only
   // if no move has gone elsewhere since.
   const going = useRef<string>(undefined);
-  const current = rows.some((r) => r.key === focus)
-    ? focus
-    : rows.some((r) => r.key === start)
-      ? start
-      : rows[0]?.key;
+  // The rows when the focused one was last among them. When it goes, the Tab
+  // stop, and focus with it, falls to the next of them still there, else to
+  // the last before it, also while focus is elsewhere: what removed the row,
+  // such as a question's button, may give focus back only after it went.
+  const were = useRef(rows);
+  const heir = () => {
+    if (focus === undefined) return undefined;
+    const i = were.current.findIndex((r) => r.key === focus);
+    const left = new Set(rows.map((r) => r.key));
+    const stays = (r: Row) => left.has(r.key);
+    return (were.current.slice(i + 1).find(stays) ?? were.current.slice(0, i).findLast(stays))?.key;
+  };
+  const has = (key: string | undefined) => rows.some((r) => r.key === key);
+  const current = has(focus) ? focus : (heir() ?? (has(start) ? start : rows[0]?.key));
+  useEffect(() => {
+    if (focus !== undefined && rows.some((r) => r.key === focus)) were.current = rows;
+  }, [focus, rows]);
   useEffect(() => onFocusRow?.(current), [current, onFocusRow]);
   const rowEl = (key: string | undefined) =>
     key === undefined

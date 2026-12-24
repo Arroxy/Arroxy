@@ -802,7 +802,7 @@ Nothing is reachable only by hover or drag: a row's actions take focus, a border
   A right click on a row, or the keyboard's menu key, opens the row's ⋯ menu at the pointer; on a row of a selection it opens what the bulk bar can do (a trouble's row picked alone keeps its own), and any other row it picks alone first, opening no details and no bulk bar, so what is picked is always what the menu acts on.
   Delete (⌫ on a Mac) runs the Remove of what is picked, as its menu or the bulk bar does, but asks first even for one download, since a key takes one stray press and nothing brings the row back: Enter goes ahead, and Escape keeps the pick. It does nothing on a row that only has the focus, in a text field, or while a menu or dialog is open.
   In a row, the right arrow moves into its buttons and the left arrow back.
-  Focus shows, and stays on its row when the list changes.
+  Focus shows, and stays on its row when the list changes; when that row goes, it moves to the one that takes its place.
 - _Screen readers._
   A list whose rows hold buttons is a grid of rows with `aria-multiselectable` and each row's `aria-selected`; one without is a listbox.
   The number selected is announced, and the bulk bar is a labelled toolbar.
