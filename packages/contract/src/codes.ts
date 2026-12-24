@@ -628,11 +628,12 @@ export const failures = {
   // make, which no cookie stands for, as pixiv's does.
   token_sign_in_not_supported_yet: fl("sign_in", tokenSignIn.message, tokenSignIn.params),
   // The site refuses the item in words it uses both for a removed one and for
-  // a network it turns away, as TikTok does.
+  // a network it turns away, as TikTok does.  `signIn`: no account tried it,
+  // and a Retry would, once signed in.
   gone_or_closed: fl(
     "site",
     "{site} won't show this: it may be removed, or closed to this network",
-    site,
+    { ...site, signIn: Schema.optionalKey(Schema.Boolean) },
   ),
   // The video opens only with a password its owner gives out, which no choice
   // takes yet; no sign-in stands for it.

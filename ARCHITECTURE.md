@@ -539,7 +539,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   every downloader said it doesn't read the link, `unsupported_link`;
   a downloader's own allowance is spent, the `allowance` hold until it resets;
   signed out, at a site whose sign-in is on and was never tried for the item, an answer a sign-in may change (a refusal, a page read empty or not read, an answer no rule knows, a private item read as gone), the sign-in, from the top of the signed-in order, waiting for one where the site has none, with why kept with the switch,
-  but where the turns say a newer downloader or time may lift it, that wait instead (see A wait a newer downloader or time may lift);
+  but where the turns say a newer downloader or time may lift it, that wait instead (see A wait a newer downloader or time may lift), unless the site refused the item in words with a failure of their own, as TikTok does a post that may be removed: with no working sign-in, that failure at once, offering one;
   and where the site has no working sign-in, a preview alone, or, where it refused none, an answer no rule knows, or a page every one read empty, ends as it does below instead, offering the sign-in, waiting first for a read of the browser that is still to say;
   an item the site itself says is private, of a link a person added, waits for the sign-in as any wall does, while a list's entry ends gone;
   a private item every downloader that read the link found gone ends gone where the site has no working sign-in, waiting first for a read of the browser that is still to say, and one another downloader couldn't read, found nothing in or was refused waits for the sign-in, since signed out a real profile and a mistyped one can read alike;

@@ -14361,6 +14361,7 @@ export const makeTasks = (
     age_restricted: (p, t, _plan, off, src, offers) => siteReasonFixes(p, t, off, src, offers),
     members_only: (p, t, _plan, off, src, offers) => siteReasonFixes(p, t, off, src, offers),
     site_answered: (p, ...rest) => (p["signIn"] === true ? signInHere(p, ...rest) : []),
+    gone_or_closed: (p, ...rest) => (p["signIn"] === true ? signInHere(p, ...rest) : []),
     nothing_signed_out: signInHere,
     preview_only: (p, t, plan, off, src, offers) =>
       off || p["signedIn"] !== true
@@ -14393,7 +14394,6 @@ export const makeTasks = (
     drm: none,
     streamed_only: none, // retry is the task's verb
     token_sign_in_not_supported_yet: none,
-    gone_or_closed: none, // retry is the task's verb
     password_needed: none, // a choice that takes one: not built
     reddit_list_refused: none,
     share_not_followed: none,

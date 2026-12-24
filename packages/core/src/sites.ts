@@ -3232,8 +3232,9 @@ type DownloaderClassOf = Extract<DownloaderError, { readonly _tag: "engine_error
 // Whether an engine's or Sites' own error code is a failure the contract
 // names with no parameters, as `live_not_supported_yet`, or with the
 // step's site alone, as `geo_restricted`, or one of the few that carry the
-// engine's own parameters (`files_unsupported`): a step ends with it in
-// place of `engine_error`.  Undefined for any other code.
+// engine's own parameters (`files_unsupported`) or one a ladder adds
+// (`gone_or_closed`): a step ends with it in place of `engine_error`.
+// Undefined for any other code.
 const namedFailure = (
   code: string,
   site: string,
@@ -3245,7 +3246,7 @@ const namedFailure = (
     ? { code, params: { names: params["names"], count: params["count"] } }
     : isUnparamed(code)
       ? { code, params: {} }
-      : isSiteOnly(code)
+      : isSiteOnly(code) || code === "gone_or_closed"
         ? { code, params: { site } }
         : undefined;
 // The failure a wall's reason names, as the site gave it, which names the
@@ -5298,6 +5299,8 @@ export const makeSites = Effect.fn(function* (deps: {
       const kept = keptWhy(row?.why);
       const waiting = kept === undefined ? undefined : waitingOf(kept);
       if (row === undefined || kept === undefined || waiting === undefined) return undefined;
+      // One that ends without a sign-in has no try to wait for.
+      if (endWithoutSignIn(kept) !== undefined) return undefined;
       const st = yield* signIns.credential(site);
       // One an older core switched to a sign-in that has expired since waits
       // for that sign-in.
@@ -6290,17 +6293,19 @@ export const makeSites = Effect.fn(function* (deps: {
               ),
             };
           });
+        // A refusal with a failure of its own is of the item, as TikTok's of
+        // a post that may be removed: waiting for the connection would ask
+        // for it forever.
+        const refusedItem = answer === "turned_away" ? namedOf(e, site, true) : undefined;
         // Whether the site turned away the connection, not the account: it
         // still knows the account, doesn't answer that either, or gives no
         // way to ask.  There it may mean a stale sign-in too, which the wait
-        // offers to renew (`waitHold`).  A refusal with a failure of its own
-        // is of the item, as TikTok's of a post that may be removed: waiting
-        // for the connection would ask for it forever.
+        // offers to renew (`waitHold`).
         const connectionAlone = Effect.gen(function* () {
           const { credential } = signed;
           if (waiting !== "turned_away" || client !== undefined || credential === undefined)
             return false;
-          if (answer === "turned_away" && namedOf(e, site, true) !== undefined) return false;
+          if (refusedItem !== undefined) return false;
           const check = yield* knowsAccount(credential);
           return check === true || check === undefined;
         });
@@ -6318,11 +6323,10 @@ export const makeSites = Effect.fn(function* (deps: {
         // there, with the sign-in offered where a Retry would try it (`endOf`,
         // `site.own`) and no account was.  A failure a turn named, such as the
         // files Arroxy can't make, says more than either.
-        const signedOutOnly =
-          own && a.identity === "anonymous" && !who.switched && takesSignIn(site);
-        const understood = (
-          how: "preview" | "answered" | "nothing",
-        ): { readonly _tag: "failed"; readonly failure: Failed } => {
+        const noAccountTried = a.identity === "anonymous" && !who.switched && takesSignIn(site);
+        const signedOutOnly = own && noAccountTried;
+        type FailedEnd = { readonly _tag: "failed"; readonly failure: Failed };
+        const understood = (how: "preview" | "answered" | "nothing"): FailedEnd => {
           if (how === "preview")
             return {
               _tag: "failed",
@@ -6356,6 +6360,19 @@ export const makeSites = Effect.fn(function* (deps: {
                     : { code: "no_files", params: {} },
           };
         };
+        // How an item refused by name (`refusedItem`) ends with no account to
+        // try it, offering the sign-in to a list's download too, since a
+        // refusal sends each of those to the account (`endOf`).
+        const refusedEnd: FailedEnd | undefined =
+          refusedItem === undefined
+            ? undefined
+            : {
+                _tag: "failed",
+                failure:
+                  refusedItem.code === "gone_or_closed" && noAccountTried
+                    ? { code: "gone_or_closed", params: { site, signIn: true } }
+                    : refusedItem,
+              };
         switch (end._tag) {
           case "unsupported_link":
             return { _tag: "failed", failure: { code: "unsupported_link", params: {} } } as const;
@@ -6374,13 +6391,17 @@ export const makeSites = Effect.fn(function* (deps: {
           case "sign_in":
             const without =
               end.or === undefined
-                ? undefined
+                ? refusedEnd
                 : end.or === "gone"
                   ? ({ _tag: "gone" } as const)
                   : understood(end.or);
             if (without !== undefined && (yield* withoutSignInNow(site))) return without;
             // With a sign-in there already, the item goes out with it.
-            if (waiting !== undefined && (yield* signIns.credential(site))._tag !== "signed_in")
+            if (
+              without === undefined &&
+              waiting !== undefined &&
+              (yield* signIns.credential(site))._tag !== "signed_in"
+            )
               return yield* waits(waiting, "signed_in");
             return yield* otherwise(client, {
               why: end.why,
@@ -6394,6 +6415,7 @@ export const makeSites = Effect.fn(function* (deps: {
           case "failed":
             if (end.on === "preview" || end.on === "answered" || end.on === "nothing")
               return understood(end.on);
+            if (end.on === "off" && refusedEnd !== undefined) return refusedEnd;
             if (end.on === "off" && waiting !== undefined)
               return yield* waits(waiting, "signed_in");
             if (end.on === "refusal" && waiting !== undefined && (yield* connectionAlone))

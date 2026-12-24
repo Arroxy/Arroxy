@@ -6588,6 +6588,34 @@ it.effect(
     }),
 );
 
+// Bug: signed out, the same post was asked for again every few hours, and
+// read as a refused network.
+it.effect(
+  "signed out, a post its site refuses as removed or closed to this network ends saying so, offering a sign-in, one a list added too, and with the site's sign-in Off",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      const refused = {
+        error: {
+          ...failing({ _tag: "downloader", why: "turned_away" }),
+          code: "gone_or_closed",
+        } as DownloaderError,
+      };
+      const ends = {
+        e: {
+          _tag: "failed",
+          failure: { code: "gone_or_closed", params: { site: "example.org", signIn: true } },
+        },
+      };
+      expect(yield* h.tries("a", refused)).toMatchObject(ends);
+      expect(yield* h.tries("list", refused, { fromList: true })).toMatchObject(ends);
+      h.signInSettings.mode = "off";
+      expect(yield* h.tries("b", refused)).toMatchObject(ends);
+      // Another refusal of the connection still waits for the site.
+      expect(yield* h.tries("c", h.away)).toMatchObject({ e: { _tag: "hold" } });
+    }),
+);
+
 // Anonymously a private playlist reads like one that never existed, so
 // on a site whose sign-in rule says a private item can look missing (YouTube)
 // the task's own probe that ends gone is tried once signed in.
@@ -6650,7 +6678,7 @@ it.effect(
 
 // Bug: it went on waiting for a sign-in after the prompt was answered.
 it.effect(
-  "an item found gone, or given no download, while the system asks to unlock the browser's sign-ins waits until it is answered, then ends so when they hold none for its site, and goes out with one they hold, waiting for another once that one is gone",
+  "an item found gone, given no download, or refused as removed, while the system asks to unlock the browser's sign-ins waits until it is answered, then ends so when they hold none for its site, and goes out with one they hold, waiting for another once that one is gone",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -6691,6 +6719,15 @@ it.effect(
       });
       expect(yield* h.end).toMatchObject({
         e: { failure: { code: "site_answered", params: { said: "Not here", signIn: true } } },
+      });
+      yield* TestClock.adjust("2 minutes");
+      const closed = {
+        ...failing({ _tag: "downloader", why: "turned_away" }),
+        code: "gone_or_closed",
+      } as DownloaderError;
+      expect(yield* answered("d", watchLink("d"), [], closed)).toEqual({ _tag: "ended" });
+      expect(yield* h.end).toMatchObject({
+        e: { failure: { code: "gone_or_closed", params: { signIn: true } } },
       });
       yield* TestClock.adjust("2 minutes");
       const hidden = watchLink("h");

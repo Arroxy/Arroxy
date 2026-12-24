@@ -2491,7 +2491,7 @@ it.effect.each([
 );
 
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
-it.effect.each(["site_answered", "nothing_signed_out", "preview_only"] as const)(
+it.effect.each(["site_answered", "gone_or_closed", "nothing_signed_out", "preview_only"] as const)(
   "a task failed %s, which no account tried, offers a sign-in where the site's comes from, and turning it on while it is Off",
   (code) =>
     Effect.gen(function* () {
@@ -2501,7 +2501,7 @@ it.effect.each(["site_answered", "nothing_signed_out", "preview_only"] as const)
       const f = yield* Queue.take(h.fetches);
       const params = {
         site: "fake",
-        ...(code === "site_answered" ? { signIn: true } : {}),
+        ...(code === "site_answered" || code === "gone_or_closed" ? { signIn: true } : {}),
         ...(code === "preview_only" ? { signedIn: false } : {}),
       };
       yield* f.end({ _tag: "failed", failure: { code, params } } as never);
