@@ -4547,6 +4547,29 @@ it.effect(
     }),
 );
 
+// The Internet Archive names an item's uploader by the address they signed up
+// with.
+it.effect(
+  "a download never shows an email address as who made it, nor is found by one, while a name that only holds an @ shows",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const shown: Array<unknown> = [];
+      const uploaders = ["someone@example.org", "@handle", "Tom @ Home"];
+      for (const [i, uploader] of uploaders.entries()) {
+        const { id } = yield* h.add();
+        yield* h.probe({ ...separate, catalog: { title: `One ${i}`, uploader } }, "fake", `v${i}`);
+        const r = yield* h.until(id, (x) => x["summary"]?.["title"] === `One ${i}`);
+        shown.push(r["summary"]["by"]);
+      }
+      expect(shown).toEqual([undefined, "@handle", "Tom @ Home"]);
+      const found = yield* h.call("find", {
+        of: { _tag: "task", where: { text: "someone@example" } },
+      });
+      expect(found["records"]).toEqual([]);
+    }),
+);
+
 // History counts its tasks by state under the same search and span
 // it lists them with, and each count leads to its tasks.
 it.effect(

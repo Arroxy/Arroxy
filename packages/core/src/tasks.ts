@@ -167,6 +167,7 @@ import {
   type Split,
   type SplitInput,
 } from "./media.ts";
+import { artistLine } from "./media-text.ts";
 import {
   type NamingPlan,
   type OutputFacts,
@@ -14620,7 +14621,8 @@ export const makeTasks = (
   // Who made an item, as a row names it (`TaskSummary.by`, `named.by`,
   // a listed entry's `by`): its artist, else its uploader, unless that only
   // repeats its title, as a channel's does; an artist never is left out, as
-  // of a self-titled song.
+  // of a self-titled song.  An email address, as the Internet Archive gives
+  // for one, is no name and no one's to show.
   const makerOf = (
     c:
       | {
@@ -14629,7 +14631,7 @@ export const makeTasks = (
           readonly uploader?: string | undefined;
         }
       | undefined,
-  ) => c?.artist ?? (c?.uploader === c?.title ? undefined : c?.uploader);
+  ) => artistLine(c?.artist) ?? (c?.uploader === c?.title ? undefined : artistLine(c?.uploader));
   // What a task's row shows of its item (contract `TaskSummary`), its
   // maker as `makerOf` names it.  `pasted`: the link
   // the task was added by, whose site an embed's media's own link is not

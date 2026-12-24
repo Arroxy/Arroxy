@@ -501,7 +501,8 @@ const OlderLayer = struct({
 // answers it, what Library knows of its item.  Its link at its site, its
 // title and who made it
 // when the site says (the artist, else the uploader unless it only repeats
-// the title, as a channel's does), how long it runs when the site says
+// the title, as a channel's does; never an email address, which some sites
+// give for a name), how long it runs when the site says
 // (`duration`; never on a list, nor on a live stream, whose length is still
 // growing), and `list` when it is a list, with how many entries
 // the site says it has when it says, its `kind` as Library recorded it from
