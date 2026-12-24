@@ -68,6 +68,22 @@
 //                         A release's row says which of GitHub's Macs built
 //                         it, and its Mac packages are refused when
 //                         they need a newer macOS than promised (`macos.ts`)
+//   pnpm gate defender <file>
+//                         asks Microsoft Defender about Windows package <file>
+//                         (scripts/defender.ps1), on a machine of its own:
+//                         holds its clean machine, makes it fresh, scans the
+//                         package, checks its hash, installs it by its own
+//                         script and scans the folder it installed, then
+//                         releases the machine, whatever came out, so no other
+//                         step meets the definitions it fetched.  Green only
+//                         when Defender flags neither.  Red for one of two
+//                         reasons, which its note says: Defender flags a file,
+//                         so the note holds the package's sha256 and the
+//                         threat, and only the maintainer's `call` ships it;
+//                         or Defender couldn't be asked, which `repeat` sets
+//                         aside.  The tools aren't in it: each new one is
+//                         scanned before the list names it (tools.yml).  Only
+//                         a record that asks for it waits for it (`asks`)
 //   pnpm gate step2 <file>
 //                         installs package <file> of the candidate on its
 //                         clean machine (`<os>-<arch>` in the config) and
@@ -252,6 +268,9 @@
 //                         records the maintainer's call on step 6's red
 //                         run: shipped as a known issue, which passes the
 //                         step, or fixed first, which keeps it red
+//   pnpm gate call defender/<file> known-issue|fix <why>
+//                         the same for a package Defender flags, for that
+//                         candidate alone
 //   pnpm gate step7 --cite <run> --at <commit>
 //                         records step 7 from Stryker's run `<run>` of the full
 //                         commit `<commit>` instead of starting one: the run
@@ -375,6 +394,7 @@ import {
   builtAt,
   CAUSES,
   ciKey,
+  DEFENDER,
   dispatchKey,
   type Cut,
   type Header,
@@ -383,6 +403,8 @@ import {
   gateOf,
   gateRow,
   FIRST_RELEASE,
+  flaggedBy,
+  flaggedNote,
   mayRace,
   NONE_OLDER,
   olderThan,
@@ -393,6 +415,7 @@ import {
   type Record,
   type Row,
   SCREENS_SYSTEMS,
+  SCAN,
   screensLabel,
   screensToStart,
   setAside,
@@ -421,6 +444,8 @@ import { isRoundSystem, readSheet, roundKey, ROUNDS } from "./round.ts";
 import { appendRow, create, openRecord, records } from "./vault.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+/** What this gate asks of each record it opens, a release's rounds apart (`Header.asks`). */
+const ASKS = [SCAN];
 const CHECK = "check.yml";
 const CHECK_MACOS = "check-macos";
 /** Every label `step1` starts a run under that may be at a fixed test's commit. */
@@ -505,6 +530,7 @@ const storeOf = (c: Config, r: Record) => path.join(c.store, title(r.header));
 
 /** The row a command that runs on a machine ends, given its first words. */
 const JUDGES: globalThis.Record<string, (word: string, second?: string) => string> = {
+  defender: (f) => `${DEFENDER}${f}`,
   step2: (f) => `2/${f}`,
   step3: (f) => `3/${f}/from-parent`,
   step3old: (f) => `3/${f}/from-0.7.4`,
@@ -561,11 +587,15 @@ const testsOf = (c: Config, r: Record) => {
 /** Where the store keeps the sheet of the round on `system`. */
 const sheetOf = (system: string) => path.join("round", `${system}.txt`);
 
+/** Where the store keeps what Defender said of package `file`. */
+const scanOf = (file: string) => path.join(SCAN, `${file}.txt`);
+
 /** What check `key` left in the store, each file by its path there. */
 const leftBy = (store: string, key: string): ReadonlyArray<string> => {
   const [step = "", name = "", from] = key.split("/");
   if (step === "build") return fs.existsSync(path.join(store, name)) ? [name] : [];
   if (step === "round") return [sheetOf(name)].filter((f) => fs.existsSync(path.join(store, f)));
+  if (step === SCAN) return [scanOf(name)].filter((f) => fs.existsSync(path.join(store, f)));
   const folder = path.join(store, `step${step}`);
   if (!/^[234568]$/.test(step) || !fs.existsSync(folder)) return [];
   return fs
@@ -1454,6 +1484,10 @@ const tookUpdate = (taken: TakeReport): ReadonlyArray<string> => {
     .map((s) => `SLOW UPDATE: its ${s.name} took ${Math.ceil(s.ms / 1000)} s, over 180 s`);
 };
 
+/** The scan by Microsoft Defender, put on a Windows machine by name, and what it exits with for a flagged file. */
+const DEFENDER_SCRIPT = "defender.ps1";
+const DEFENDER_FILE = path.join(ROOT, "scripts", DEFENDER_SCRIPT);
+const DEFENDER_FLAGS = 3;
 /** The Windows machines' feed server, a script beside this file, put on the machine by name. */
 const FEED_SERVER = "feed-server.ps1";
 const FEED_SERVER_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), FEED_SERVER);
@@ -1619,17 +1653,20 @@ const holding = (r: Record): ReadonlyArray<string> =>
     .map((row) => row.key.slice("2/".length))
     .filter((f) => !r.rows.some((row) => row.key === `uninstall/${f}`));
 
-/** The rows of steps 3 to 5 that started and haven't ended, as their step and package: each holds its machine while it runs. */
+/** The rows of steps 3 to 5 and Defender's that started and haven't ended, as their step and package: each holds its machine while it runs. */
 const runningFresh = (r: Record): ReadonlyArray<{ readonly step: string; readonly file: string }> =>
   r.rows
-    .filter((row) => row.phase === "started" && /^[345]\//.test(row.key) && row.key !== NONE_OLDER)
+    .filter(
+      (row) =>
+        row.phase === "started" && /^([345]|defender)\//.test(row.key) && row.key !== NONE_OLDER,
+    )
     .filter((row) => !r.rows.some((o) => o.key === row.key && o.phase === "ended"))
-    .map((row) => ({
-      step: row.key.slice(0, 1),
-      file: row.key.slice(2).replace(/\/from-.*$/, ""),
-    }));
+    .map((row) => {
+      const [step = "", file = ""] = row.key.split("/");
+      return { step, file };
+    });
 
-/** Why machine `name` can't take another of steps 2 to 5 now, or undefined: a step 2 not yet uninstalled, or a step 3, 4 or 5 still running, holds it. */
+/** Why machine `name` can't take another check now, or undefined: a step 2 not yet uninstalled, or a check on a fresh machine still running, holds it. */
 const machineBusy = (
   r: Record,
   packages: ReadonlyArray<Placed>,
@@ -1837,25 +1874,37 @@ const saidOfOld = (report: Report): ReadonlyArray<string> => {
   ];
 };
 
+/** What a check on a fresh machine works with, and what its row says when it throws (`onFresh`). */
+interface Fresh extends ReturnType<typeof onMachine> {
+  /** What it moves as it goes and its row says, thrown or not: the stage it is at, what else the note says, and the file it kept, `-` for none. */
+  readonly at: { stage: string; extra: ReadonlyArray<string>; run: string };
+  /** Puts the package on the machine with `beside` it, the gate's scripts for it included. */
+  readonly put: (beside: ReadonlyArray<string>) => void;
+  /** Installs the package once its copy's hash is the candidate's, answering the installed app's path. */
+  readonly install: () => string;
+}
+
 /**
- * Runs row `key` of step 4 or 5: the candidate's `file` installed on its
- * clean machine, made fresh, and one journey of it, then the machine
- * released, whatever came out.  Refuses while the candidate's
- * build isn't green, the row is recorded or the machine is busy.
+ * Runs row `key`, a check of the candidate's `file` on its clean machine made
+ * fresh, which `check` does, answering how the row ends; then the machine is
+ * released, whatever came out.  A check that throws ends its row red, naming
+ * its stage.  Refuses while the candidate's build isn't green, the row is
+ * recorded or the machine is busy.
  */
-const freshRun = async (c: Config, reach: Reach, key: string, file: string, o: FreshRun) => {
-  const n = key.slice(0, 1);
+const onFresh = async (
+  c: Config,
+  reach: Reach,
+  key: string,
+  file: string,
+  check: (on: Fresh) => Promise<{ readonly green: boolean; readonly note: string }>,
+) => {
   const r = current(c);
-  // A real candidate's tools set themselves up from its start, which its quit
-  // then stops: each step keeps its own limit, as when it downloads.
-  // So does a run with old Arroxy's data, which quits and starts the app again.
-  const limit = r.header.dryRun && !o.withOld ? STEP_LIMIT : DOWNLOAD_STEP_LIMIT;
-  const link = o.downloads ? downloading(c, r).link : [];
   if (r.rows.find((row) => row.key === "build/candidate")?.verdict !== "green")
-    throw new Error(`step ${n} needs the candidate's build recorded green: pnpm gate build`);
+    throw new Error(`${key} needs the candidate's build recorded green: pnpm gate build`);
   if (r.rows.some((row) => row.key === key))
     throw new Error(`${key} is recorded; it runs once per candidate`);
-  const { name, m, packages, script, mark, session } = onMachine(c, reach, r, file);
+  const on = onMachine(c, reach, r, file);
+  const { name, m, packages, script, mark, session } = on;
   const busy = machineBusy(r, packages as ReadonlyArray<Placed>, name);
   if (busy !== undefined) throw new Error(busy);
   const folder = path.join(storeOf(c, r), "candidate");
@@ -1887,45 +1936,89 @@ const freshRun = async (c: Config, reach: Reach, key: string, file: string, o: F
     release(errors);
     throwAll(errors);
   }
+  const at: Fresh["at"] = { stage: "copy", extra: [], run: "-" };
+  const errors: Array<unknown> = [];
+  let ended: Awaited<ReturnType<typeof check>>;
+  try {
+    ended = await check({
+      ...on,
+      at,
+      put: (beside) =>
+        m.put([
+          path.join(folder, file),
+          ...(["install", "node", "uninstall", "left"] as const).map((s) =>
+            path.join(testsOf(c, r), script(s)),
+          ),
+          ...beside,
+        ]),
+      install: () => {
+        at.stage = "hash";
+        const copied = m.sha256(inWork(file));
+        if (copied !== expected)
+          throw new Error(`the copy's sha256 is ${copied}, where ${SUMS} says ${expected}`);
+        at.stage = "install";
+        const app = m
+          .run(inWork(script("install")), [inWork(file), APP])
+          .trim()
+          .split("\n")
+          .at(-1)
+          ?.trim();
+        if (app === undefined || app === "") throw new Error("the install printed no app path");
+        return app;
+      },
+    });
+  } catch (e) {
+    errors.push(e);
+    ended = {
+      green: false,
+      note: [`${at.stage} failed: ${(e as Error).message}`, ...at.extra, session].join("; "),
+    };
+  }
+  try {
+    appendRow(c, r.file, {
+      key,
+      phase: "ended",
+      where: name,
+      run: at.run,
+      start,
+      end: now(),
+      verdict: ended.green ? "green" : "red",
+      note: ended.note,
+    });
+  } catch (e) {
+    errors.push(e);
+  }
+  release(errors);
+  throwAll(errors);
+  console.log(`${key}: ${ended.green ? "green" : "red"} on ${name}, which is released`);
+};
+
+/** Runs row `key` of step 4 or 5: the candidate's `file` installed on a fresh machine and one journey of it (`onFresh`). */
+const freshRun = async (c: Config, reach: Reach, key: string, file: string, o: FreshRun) => {
+  const r = current(c);
+  // A real candidate's tools set themselves up from its start, which its quit
+  // then stops: each step keeps its own limit, as when it downloads.
+  // So does a run with old Arroxy's data, which quits and starts the app again.
+  const limit = r.header.dryRun && !o.withOld ? STEP_LIMIT : DOWNLOAD_STEP_LIMIT;
+  const link = o.downloads ? downloading(c, r).link : [];
   const saved = path.join(
     storeOf(c, r),
-    `step${n}`,
+    `step${key.slice(0, 1)}`,
     `${[file, ...key.split("/").slice(2)].join(".")}.report.json`,
   );
-  let stage = "copy";
-  // What the row says of an emulated machine (`emulated`).
-  let extra: ReadonlyArray<string> = [];
-  let verdict: ReturnType<typeof judged>;
-  let note: string;
-  try {
-    m.put(
-      [
-        path.join(folder, file),
-        ...[JOURNEY, ...(["install", "node", "uninstall", "left"] as const).map(script)].map((f) =>
-          path.join(testsOf(c, r), f),
-        ),
-        ...o.beside(name),
-      ].flat(),
-    );
-    stage = "hash";
-    const copied = m.sha256(inWork(file));
-    if (copied !== expected)
-      throw new Error(`the copy's sha256 is ${copied}, where ${SUMS} says ${expected}`);
-    stage = "install";
-    const app = m
-      .run(inWork(script("install")), [inWork(file), APP])
-      .trim()
-      .split("\n")
-      .at(-1);
-    if (app === undefined || app.trim() === "") throw new Error("the install printed no app path");
-    stage = "warm-up";
+  await onFresh(c, reach, key, file, async ({ name, m, packages, script, session, ...on }) => {
+    on.put([path.join(testsOf(c, r), JOURNEY), ...o.beside(name)]);
+    const app = on.install();
+    on.at.stage = "warm-up";
     const placed = (packages as ReadonlyArray<Placed>).find((p) => p.file === file);
-    extra = await emulated(reach, placed, (more) =>
-      m.attempt(inWork(script("node")), [app.trim(), ...more]),
+    // What the row says of an emulated machine.
+    const extra = await emulated(reach, placed, (more) =>
+      m.attempt(inWork(script("node")), [app, ...more]),
     );
-    stage = "journey";
+    on.at.extra = extra;
+    on.at.stage = "journey";
     const { code, output } = m.attempt(inWork(script("node")), [
-      app.trim(),
+      app,
       inWork(JOURNEY),
       ...o.argv(name),
       ...(o.withOld === true && translated(placed) ? ["--emulated"] : []),
@@ -1939,17 +2032,17 @@ const freshRun = async (c: Config, reach: Reach, key: string, file: string, o: F
     ]);
     const said = tail(output) === "" ? "" : `: ${tail(output)}`;
     if (code !== 0 && code !== 1) throw new Error(`the journey exited ${code}${said}`);
-    stage = "fetch";
+    on.at.stage = "fetch";
     let text: string;
     try {
       text = m.read(REPORT);
     } catch (e) {
       if (code !== 1) throw e;
-      stage = "journey";
+      on.at.stage = "journey";
       throw new Error(`the journey exited 1 and wrote no report${said}`);
     }
     const report = JSON.parse(text) as Report;
-    verdict = judged(
+    const verdict = judged(
       report,
       session,
       o.withOld,
@@ -1958,37 +2051,12 @@ const freshRun = async (c: Config, reach: Reach, key: string, file: string, o: F
     );
     fs.mkdirSync(path.dirname(saved), { recursive: true });
     fs.writeFileSync(saved, text);
-    note = [...verdict.body, ...o.said(report, name), ...extra, session].join("; ");
-  } catch (e) {
-    appendRow(c, r.file, {
-      key,
-      phase: "ended",
-      where: name,
-      run: "-",
-      start,
-      end: now(),
-      verdict: "red",
-      note: [`${stage} failed: ${(e as Error).message}`, ...extra, session].join("; "),
-    });
-    const errors: Array<unknown> = [e];
-    release(errors);
-    throwAll(errors);
-    return;
-  }
-  appendRow(c, r.file, {
-    key,
-    phase: "ended",
-    where: name,
-    run: saved,
-    start,
-    end: now(),
-    verdict: verdict.green ? "green" : "red",
-    note,
+    on.at.run = saved;
+    return {
+      green: verdict.green,
+      note: [...verdict.body, ...o.said(report, name), ...extra, session].join("; "),
+    };
   });
-  const errors: Array<unknown> = [];
-  release(errors);
-  throwAll(errors);
-  console.log(`${key}: ${verdict.green ? "green" : "red"} on ${name}, which is released`);
 };
 
 /** `systems` as a message names them. */
@@ -2099,7 +2167,7 @@ export const commands: globalThis.Record<
       ...(parentTree === undefined ? {} : { parentTree }),
       number: ok.number,
       dryRun: dry,
-      ...(dry ? {} : { asks: Object.keys(ROUNDS).filter(isRoundSystem).map(roundKey) }),
+      asks: [...ASKS, ...(dry ? [] : Object.keys(ROUNDS).filter(isRoundSystem).map(roundKey))],
       runner: clean ? runner : `${runner} with changes`,
       opened: now(),
     });
@@ -2364,6 +2432,89 @@ export const commands: globalThis.Record<
       await draft.drop(folder, green);
       console.log(`${key}: release build ${run.number} recorded from ${folder}`);
     }
+  },
+
+  defender: async (c, reach, args) => {
+    const [file, ...more] = args;
+    if (file === undefined || more.length > 0) throw new Usage("defender <file>");
+    const r = current(c);
+    if (r.header.asks?.includes(SCAN) !== true)
+      throw new Error(
+        `${title(r.header)} doesn't ask for ${SCAN}, so a row of it would count for nothing`,
+      );
+    const { m, packages } = onMachine(c, reach, r, file);
+    if (m.shell !== "powershell")
+      throw new Error(`${file} isn't a Windows package, and Microsoft Defender is Windows' own`);
+    const saved = path.join(storeOf(c, r), scanOf(file));
+    const key = `${DEFENDER}${file}`;
+    await onFresh(c, reach, key, file, async ({ m, at, put, install, session }) => {
+      const said: Array<string> = [];
+      // What Defender flags at `where`, or took since the machine started.
+      const flagged = (where?: string): string | undefined => {
+        at.stage = "Defender's scan";
+        const { code, output } = m.attempt(
+          inWork(DEFENDER_SCRIPT),
+          where === undefined ? [] : [where],
+        );
+        said.push(output.trim());
+        fs.mkdirSync(path.dirname(saved), { recursive: true });
+        fs.writeFileSync(saved, `${said.join("\n")}\n`);
+        at.run = saved;
+        if (code !== 0 && code !== DEFENDER_FLAGS)
+          throw new Error(
+            `the machine or the network, not the package: ${tail(output) || `it exited ${code}`}`,
+          );
+        return code === DEFENDER_FLAGS ? tail(output) : undefined;
+      };
+      // What `act` came to, or what Defender took that stopped it.
+      const unlessTaken = <A>(act: () => A): { readonly done: A } | { readonly taken: string } => {
+        try {
+          return { done: act() };
+        } catch (e) {
+          const { stage } = at;
+          let taken: string | undefined;
+          try {
+            taken = flagged();
+          } catch (f) {
+            throwAll([e, f]);
+          } finally {
+            at.stage = stage;
+          }
+          if (taken === undefined) throw e;
+          return { taken };
+        }
+      };
+      const inInstalled = (): string | undefined => {
+        const app = unlessTaken(install);
+        return "taken" in app
+          ? app.taken
+          : flagged(path.win32.dirname(app.done).replaceAll("\\", "/"));
+      };
+      m.put([DEFENDER_FILE]);
+      // The package first, since Defender may stop a flagged one from installing.
+      const copied = unlessTaken(() => put([]));
+      const found = "taken" in copied ? copied.taken : (flagged(inWork(file)) ?? inInstalled());
+      if (found !== undefined) {
+        const sum = sumOf(path.join(storeOf(c, r), "candidate"), file);
+        return { green: false, note: flaggedNote(sum, found) };
+      }
+      const placed = packages.find((p) => p.file === file)?.install.by === "placing";
+      return {
+        green: true,
+        note: [
+          placed
+            ? "Defender flags nothing in the package; the app it unpacks at its start is the installer's, scanned in that row"
+            : "Defender flags neither the package nor what it installs",
+          /^definitions .*$/m.exec(said.join("\n"))?.[0] ?? "definitions unnamed",
+          session,
+        ].join("; "),
+      };
+    });
+    const row = current(c).rows.find((x) => x.key === key && x.phase === "ended");
+    if (row !== undefined && flaggedBy(row) !== undefined)
+      console.log(
+        `${row.note}\nthe maintainer decides: pnpm gate call ${key} known-issue|fix <why>`,
+      );
   },
 
   step2: async (c, reach, args) => {
@@ -3582,22 +3733,28 @@ export const commands: globalThis.Record<
 
   call: async (c, _reach, args) => {
     const [label, call, ...why] = args;
+    const defender = label?.startsWith(DEFENDER) === true;
     if (
-      (label !== "signed-in" && label !== "anonymous") ||
+      (label !== "signed-in" && label !== "anonymous" && !defender) ||
       (call !== "known-issue" && call !== "fix") ||
       why.join(" ").trim() === ""
     )
-      throw new Usage("call signed-in|anonymous known-issue|fix <why>");
+      throw new Usage("call signed-in|anonymous|defender/<file> known-issue|fix <why>");
     const r = current(c);
-    const run = r.rows.find((row) => row.key === `6/${label}` && row.phase === "ended");
+    const key = defender ? label : `6/${label}`;
+    const run = r.rows.find((row) => row.key === key && row.phase === "ended");
     if (run?.verdict !== "red")
-      throw new Error(`6/${label} hasn't ended red, so there is no failure to call`);
-    if (call === "known-issue" && !/(^|; )failed: /.test(run.note))
+      throw new Error(`${key} hasn't ended red, so there is no failure to call`);
+    if (defender && flaggedBy(run) === undefined)
       throw new Error(
-        `6/${label} names no failed test (${run.note}): a run that ran no tests is the gate's own failure, not a known issue`,
+        `Defender flagged nothing in ${key} (${run.note}): pnpm gate repeat runs it again`,
+      );
+    if (!defender && call === "known-issue" && !/(^|; )failed: /.test(run.note))
+      throw new Error(
+        `${key} names no failed test (${run.note}): a run that ran no tests is the gate's own failure, not a known issue`,
       );
     appendRow(c, r.file, {
-      key: `6/${label}/call`,
+      key: `${key}/call`,
       phase: "ended",
       where: "-",
       run: "-",

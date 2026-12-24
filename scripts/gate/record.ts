@@ -33,6 +33,10 @@
 //                                Mac's packages (`--without-mac`)
 //   2/<file>, 8/<file>, uninstall/<file>   a package on a clean machine:
 //                                its journey, using it cold, its uninstall
+//   defender/<file>              a Windows package, and what it installs,
+//                                scanned by Microsoft Defender on a machine of
+//                                its own; its note names what was flagged,
+//                                or says that Defender couldn't be asked
 //   3/<file>/from-parent, 3/<file>/from-0.7.4, 4/<file>   updates, import
 //   5/<file>/from-<version>      an older release's saved database opened by
 //                                the candidate's package; 5/none-older when
@@ -91,7 +95,8 @@ export type Phase = "started" | "ended" | "final";
  * A row's verdict: `green` or `red`; `passed_over` for a run that
  * gives no verdict (`judge.ts`, `github.ts`), and for a `repeat/`, `unsteady/` or `race/` row; `read` for Stryker's report,
  * never gated; `none_older` where nothing older exists to test;
- * `known_issue` for a real-site failure the maintainer ships with;
+ * `known_issue` for a real-site failure, or a file Defender flags, the
+ * maintainer ships with;
  * `not_provable` for what a dry run can't test and release day does (the
  * Flatpak's update, since a keyless dry run's bundle names no origin
  * repository, and a Mac bundle's update from the app, since a keyless dry
@@ -429,6 +434,10 @@ export const setAside = (
   const race = (what: "files" | "unjudged") => of(raceKey(ended?.run ?? "", what)).length > 0;
   if (cause !== "test" && cause !== "gate" && race("files") && !race("unjudged"))
     return { refused: "its failed files run alone (repeat --cause race), and only that says why" };
+  if (key.startsWith(DEFENDER) && ended !== undefined && flaggedBy(ended) !== undefined)
+    return {
+      refused: `${key} is red for a file Defender flags, which no second run changes: that is the maintainer's call (pnpm gate call)`,
+    };
   const file = /^(?:2|8|uninstall)\/(.*)$/.exec(key)?.[1];
   const label = /^build\/(.*)$/.exec(key)?.[1];
   // The run a CI row judged, or the one a build came from.
@@ -451,7 +460,7 @@ export const setAside = (
         (r) =>
           r.key === key ||
           ofRun.includes(r) ||
-          (built("candidate") && /^(2|3|4|5|8|uninstall|round)\//.test(r.key)) ||
+          (built("candidate") && /^(2|3|4|5|8|uninstall|round|defender)\//.test(r.key)) ||
           (built("parent") && /^3\/.*\/from-parent$/.test(r.key)) ||
           (file !== undefined && [`2/${file}`, `8/${file}`, `uninstall/${file}`].includes(r.key)) ||
           (key.startsWith("6/") && r.key === `${key}/call`),
@@ -555,9 +564,22 @@ export const readKey = (n: number) => `read/${n}`;
 /** Step 5's key on a candidate whose commit holds no older release's database. */
 export const NONE_OLDER = "5/none-older";
 
+/** The check Microsoft Defender's scans are, as a header asks for it; its rows are `DEFENDER` and a Windows package. */
+export const SCAN = "defender";
+export const DEFENDER = `${SCAN}/`;
+const FLAGGED = "Defender flags ";
+
+/** The note of a red row whose files Defender flags, as it `said`; `sha256` is the package's. */
+export const flaggedNote = (sha256: string, said: string): string =>
+  `${FLAGGED}the package with sha256 ${sha256}: ${said}`;
+
+/** What Defender flagged, by a red `defender/` row's note, or undefined when it flagged nothing. */
+export const flaggedBy = (row: Row): string | undefined =>
+  row.verdict === "red" && row.note.startsWith(FLAGGED) ? row.note : undefined;
+
 /** Keys of journeys, which are `started` before they run. */
 const journey = (key: string) =>
-  /^(2|3|4|5|6)\//.test(key) && key !== NONE_OLDER && !key.endsWith("/call");
+  /^(2|3|4|5|6|defender)\//.test(key) && key !== NONE_OLDER && !key.endsWith("/call");
 
 /**
  * The line that appends `row` to `record`, or why it can't: the record has
@@ -637,6 +659,7 @@ export const testedAt = (record: Record, key: string): string => {
 /** What no package holds: the gate, the landing queue, tests, the journeys, CI and docs. */
 const NOT_SHIPPED = [
   /^scripts\/(gate|queue)\//,
+  /^scripts\/defender\.ps1$/,
   /\.test\.tsx?$/,
   /^packages\/[^/]+\/test\//,
   /^packages\/(journey|blackbox)\//,
@@ -889,7 +912,7 @@ const PASSING: ReadonlySet<string> = new Set([
  * Where `record` stands: each step's items, from the candidate's
  * `packages` (every package a user installs; the updater's own file is
  * none; `undefined` until the build brings the candidate's table, when
- * steps 2, 3, 4, 5 and 8 each wait on it), with `running` the keys whose
+ * steps 2, 3, 4, 5 and 8 and Defender's scans each wait on it), with `running` the keys whose
  * journey's runner still runs and of CI runs still going (`sweepRows`),
  * and `older` the older releases whose databases step 5 opens (`olderThan`).
  * Step 1 waits for the candidate's landing too while it hasn't `landed`.
@@ -939,12 +962,23 @@ export const standing = (
     if (run.state !== "red" || !ended.has(run.key)) return run;
     return { key: run.key, state: stateOf(`6/${label}/call`) };
   };
-  const asked = (record.header.asks ?? []).map(item);
   // An unsteady failure is read before the candidate closes.
   const unread = record.rows.flatMap((r) => {
     const of = unsteadyOf(r);
     return of === undefined ? [] : [item(readKey(of.n))];
   });
+  // Red until the maintainer's call ships what Defender flags.
+  const defender = (key: string): Item =>
+    stateOf(`${key}/call`) === "green" ? { key, state: "green" } : item(key);
+  const asked = (record.header.asks ?? []).flatMap((name) =>
+    name === SCAN
+      ? perPackage(
+          SCAN,
+          (p) => [defender(`${DEFENDER}${p.file}`)],
+          installed.filter((p) => p.os === "win"),
+        )
+      : [item(name)],
+  );
   const listed = [
     {
       step: "1",
@@ -1016,7 +1050,7 @@ export const standing = (
         .map((r): Item => ({ key: r.key, state: "red" })),
     ],
   }));
-  // A real-site failure the maintainer ships as a known issue isn't red.
+  // What the maintainer ships as a known issue isn't red.
   const shipped = (r: Row) => stateOf(`${r.key}/call`) === "green";
   const firstRed = record.rows.findIndex(
     (r) =>

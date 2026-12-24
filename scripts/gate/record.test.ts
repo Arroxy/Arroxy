@@ -257,6 +257,7 @@ describe("setAside", () => {
         `4/${EXE}`,
         `8/${EXE}`,
         "round/linux",
+        `defender/${EXE}`,
       ],
     ],
     ["parent", [`3/${EXE}/from-parent`]],
@@ -266,10 +267,12 @@ describe("setAside", () => {
       run(row(`dispatch/release-${label}`, "ended", "dispatched")),
       ...GREEN.map((r) => (r.key === `build/${label}` || r.key === "ci/release-3" ? run(r) : r)),
       row("round/linux", "ended", "green"),
+      row(`defender/${EXE}`, "started", "-"),
+      row(`defender/${EXE}`, "ended", "green"),
       run(row("ci/release-3/rerun", "ended", "red")),
     ];
     const left = recordOf([...rows, aside(rows, "ci/release-3/rerun")]).rows.map((r) => r.key);
-    const checks = rows.map((r) => r.key).filter((k) => /^([2348]|round)\//.test(k));
+    const checks = rows.map((r) => r.key).filter((k) => /^([2348]|round|defender)\//.test(k));
     expect(new Set(checks.filter((k) => !left.includes(k)))).toEqual(new Set(gone));
     expect(left).not.toContain(`build/${label}`);
   });

@@ -1729,6 +1729,8 @@ describe("step 2 and the uninstall on a clean machine", () => {
     ],
   });
 
+  const DEFINITIONS = "definitions 1.467.152.0 of 12/24/2026 10:00:00, engine 1.1.26110.1";
+
   /** What the fake app prints, which a failed journey's note shows. */
   const SAID = "Error: Cannot find module 'arroxy-gate/journey.mjs'";
 
@@ -1739,12 +1741,15 @@ describe("step 2 and the uninstall on a clean machine", () => {
     report = passing,
     shell = "bash",
     cold = {},
+    defender = () => ({ code: 0, output: DEFINITIONS }),
   }: {
     heldBy?: string;
     failAt?: Failure | undefined;
     report?: object;
     cold?: { [phase: string]: object };
     shell?: Machine["shell"];
+    /** What scripts/defender.ps1 says of a path. */
+    defender?: (path: string) => { readonly code: number; readonly output: string };
   } = {}) => {
     let holder = heldBy;
     const files = new Map<string, string>();
@@ -1797,6 +1802,7 @@ describe("step 2 and the uninstall on a clean machine", () => {
       attempt: (file, args) => {
         acts.push(path.posix.basename(file));
         if (!files.has(file)) throw new Error(`${file} on linux-x64 exited 127: no such file`);
+        if (file === inWork("defender.ps1")) return defender(args[0] ?? "");
         journeys.push(args);
         if (failAt === "journey") return { code: 2, output: `${SAID}\n` };
         if (failAt === "no report") return { code: 1, output: `${SAID}\n` };
@@ -2336,6 +2342,140 @@ describe("step 2 and the uninstall on a clean machine", () => {
       const stuck = fakeMachine({ failAt: "release", report: passingOld });
       await expect(run(stuck)).rejects.toThrow(/VM locked/);
       expect(ended("4/a.AppImage")?.verdict).toBe("green");
+    });
+  });
+
+  describe("Microsoft Defender's scan of a Windows package", () => {
+    const FLAG = "Threat                  : Trojan:Win32/Wacatac.B!ml";
+    const scan = (defender?: (path: string) => { code: number; output: string }) => {
+      const m = fakeMachine({
+        shell: "powershell",
+        ...(defender === undefined ? {} : { defender }),
+      });
+      return {
+        m,
+        ran: gate("defender", fakeForgejo(), {
+          args: ["a.exe"],
+          machine: { "win-x64": m.machine },
+        }),
+      };
+    };
+    const state = () => {
+      return standing(openRecord(c)!, PACKAGES, new Set(), []).steps.find((x) => x.step === "asked")
+        ?.items;
+    };
+    const ASKING: Header = { ...HEADER, asks: ["defender"] };
+
+    it("is green on the package and what it installs, on a machine it gives back, and then holds no step of it", async () => {
+      candidate(ASKING);
+      expect(state()).toEqual([{ key: "defender/a.exe", state: "pending" }]);
+      const asked: Array<string> = [];
+      const { m, ran } = scan((at) => (asked.push(at), { code: 0, output: DEFINITIONS }));
+      await ran;
+      expect(asked).toEqual([inWork("a.exe"), `/home/gate/${inWork("app")}`]);
+      expect(ended("defender/a.exe")).toMatchObject({
+        verdict: "green",
+        note: expect.stringContaining(DEFINITIONS),
+      });
+      expect(state()).toEqual([{ key: "defender/a.exe", state: "green" }]);
+      expect(m.holder()).toBeUndefined();
+    });
+
+    it("a flagged file is red until the maintainer's call ships that very package, and no repeat sets it aside", async () => {
+      candidate(ASKING);
+      const { m, ran } = scan((at) =>
+        at === inWork("a.exe")
+          ? { code: 0, output: DEFINITIONS }
+          : { code: 3, output: `${DEFINITIONS}\n${FLAG}` },
+      );
+      await ran;
+      expect(m.holder()).toBeUndefined();
+      expect(ended("defender/a.exe")).toMatchObject({ verdict: "red" });
+      expect(ended("defender/a.exe")?.note).toContain(sha256(BUILT));
+      expect(ended("defender/a.exe")?.note).toContain("Trojan:Win32/Wacatac.B!ml");
+      await expect(
+        gate("repeat", fakeForgejo(), {
+          args: ["defender/a.exe", "--cause", "network", "--evidence", "e", "--fixed", "f"],
+        }),
+      ).rejects.toThrow(/the maintainer's call/);
+      expect(state()).toEqual([{ key: "defender/a.exe", state: "red" }]);
+      await gate("call", fakeForgejo(), {
+        args: ["defender/a.exe", "known-issue", "Microsoft calls it a false positive"],
+      });
+      expect(state()).toEqual([{ key: "defender/a.exe", state: "green" }]);
+    });
+
+    it("a Defender that couldn't be asked is red for the machine or the network, which only a repeat sets aside, never a call", async () => {
+      candidate(ASKING);
+      const { ran } = scan(() => ({
+        code: 1,
+        output: "Defender couldn't be asked: its definitions are over a day old",
+      }));
+      await expect(ran).rejects.toThrow(/over a day old/);
+      expect(ended("defender/a.exe")).toMatchObject({
+        verdict: "red",
+        note: expect.stringContaining("the machine or the network, not the package"),
+        run: expect.stringMatching(/a\.exe\.txt$/),
+      });
+      await expect(
+        gate("call", fakeForgejo(), { args: ["defender/a.exe", "known-issue", "why"] }),
+      ).rejects.toThrow(/flagged nothing/);
+      await gate("repeat", fakeForgejo(), {
+        args: ["defender/a.exe", "--cause", "network", "--evidence", "e", "--fixed", "f"],
+      });
+      expect(state()).toEqual([{ key: "defender/a.exe", state: "pending" }]);
+      const aside = path.join(c.store, title(ASKING), "set-aside");
+      expect(fs.readdirSync(aside, { recursive: true }).map(String)).toContainEqual(
+        expect.stringMatching(/a\.exe\.txt$/),
+      );
+      await scan().ran;
+      expect(state()).toEqual([{ key: "defender/a.exe", state: "green" }]);
+    });
+
+    it("an install that fails because Defender took one of its files is red for that file, any other for the install", async () => {
+      candidate(ASKING);
+      const failing = (taken: { code: number; output: string }) =>
+        gate("defender", fakeForgejo(), {
+          args: ["a.exe"],
+          machine: {
+            "win-x64": fakeMachine({
+              shell: "powershell",
+              failAt: "install",
+              defender: (at) => (at === "" ? taken : { code: 0, output: DEFINITIONS }),
+            }).machine,
+          },
+        });
+      await expect(failing({ code: 0, output: DEFINITIONS })).rejects.toThrow(/install exited 1/);
+      expect(ended("defender/a.exe")?.note).toMatch(/^install failed: /);
+      await gate("repeat", fakeForgejo(), {
+        args: ["defender/a.exe", "--cause", "machine", "--evidence", "e", "--fixed", "f"],
+      });
+      await failing({ code: 3, output: FLAG });
+      expect(ended("defender/a.exe")?.note).toContain("Trojan:Win32/Wacatac.B!ml");
+    });
+
+    it("can't be set aside while it runs", async () => {
+      candidate(ASKING);
+      let repeat: Promise<void> | undefined;
+      const { m, ran } = scan(() => {
+        repeat ??= gate("repeat", fakeForgejo(), {
+          args: ["defender/a.exe", "--cause", "machine", "--evidence", "e", "--fixed", "f"],
+        });
+        // Read below; without this Node calls it unhandled.
+        repeat.catch(() => {});
+        return { code: 0, output: DEFINITIONS };
+      });
+      await ran;
+      await expect(repeat).rejects.toThrow(/is running/);
+      expect(m.holder()).toBeUndefined();
+    });
+
+    it("isn't asked of a record opened before the gate knew it", async () => {
+      candidate();
+      await expect(scan().ran).rejects.toThrow(/doesn't ask for defender/);
+      expect(
+        standing(openRecord(c)!, PACKAGES, new Set(), []).steps.some((x) => x.step === "asked"),
+      ).toBe(false);
     });
   });
 
