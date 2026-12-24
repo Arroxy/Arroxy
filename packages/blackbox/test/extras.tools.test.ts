@@ -322,9 +322,19 @@ describe("extras with the real tools", () => {
         codec: "mov_text",
         language: "eng",
       });
-      expect(fs.readdirSync(first.out).filter((f) => !f.startsWith(".arroxy-"))).toEqual([
-        path.basename(first.file),
-      ]);
+      // The old file goes to the trash.  On Windows that is asked through
+      // PowerShell, which a busy machine may not answer in time: the old one
+      // then stays beside the new, and a notice names it.
+      const kept = (again["notices"] as ReadonlyArray<Obj>)
+        .filter((x) => x["code"] === "old_file_kept")
+        .map((x) => x["params"]["path"] as string);
+      if (process.platform !== "win32") expect(kept).toEqual([]);
+      expect(
+        fs
+          .readdirSync(first.out)
+          .filter((f) => !f.startsWith(".arroxy-"))
+          .toSorted(),
+      ).toEqual([first.file, ...kept].map((f) => path.basename(f)).toSorted());
     }),
   );
 });
