@@ -9379,6 +9379,7 @@ export const makeSites = Effect.fn(function* (deps: {
         readonly downloader: string;
         readonly picks: ReadonlyArray<Pick>;
         readonly folder: string;
+        readonly newLink: boolean; // not the one the bytes came from (`Instance.continues`)
       },
       onEnd_: (e: OwnEnded<LookedAgain>) => Effect.Effect<void>,
       extra = 0,
@@ -9447,7 +9448,13 @@ export const makeSites = Effect.fn(function* (deps: {
               const continues =
                 inst.continues === undefined
                   ? "cannot"
-                  : yield* inst.continues({ data, picks: what.picks, folder: what.folder, run });
+                  : yield* inst.continues({
+                      data,
+                      picks: what.picks,
+                      folder: what.folder,
+                      newLink: what.newLink,
+                      run,
+                    });
               return {
                 item: what.item,
                 offer,

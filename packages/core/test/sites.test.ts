@@ -8482,6 +8482,7 @@ it.effect.each([
           downloader: "fake",
           picks: [{ format: "f", parts: ["file:1"] }],
           folder: h.dir,
+          newLink: false,
         },
         h.onEnd("a") as never,
       );
@@ -8508,6 +8509,7 @@ it.effect(
             downloader: "fake",
             picks: [{ format: "f", parts: ["file:1"] }],
             folder: h.dir,
+            newLink: false,
           },
           h.onEnd(task) as never,
         );

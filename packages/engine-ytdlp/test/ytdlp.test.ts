@@ -2250,6 +2250,7 @@ describe("fetch", () => {
               data: info as unknown as Json,
               picks,
               folder,
+              newLink: true,
               run: { ...runOf(), http },
             }),
         ).pipe(Effect.scoped, Effect.provide(playback({}).layer));
@@ -2345,43 +2346,54 @@ describe("fetch", () => {
 
   // Bug: a new link to something else, which gives no such file, was said to
   // go on; and a look-up whose site named the file otherwise began it at 0.
-  it.effect("a new link is checked against what is there, whatever its file is called now", () =>
-    Effect.gen(function* () {
-      const folder = yield* tempFolder;
-      const { part } = held(folder);
-      const picks = [{ format: "0", parts: ["file:1"] }];
-      const same = siteAnswering(says({ etag: '"a"' }));
-      const asked = (info: object, http = same) =>
-        Effect.flatMap(ytdlp.open({ identity: { _tag: "anonymous" }, route: direct }), (inst) =>
-          inst.continues!({
-            data: info as unknown as Json,
-            picks,
-            folder,
-            run: { ...runOf(), http },
-          }),
-        ).pipe(Effect.scoped, Effect.provide(playback({}).layer));
-      const named = { ...image, formats: [{ ...image.formats[0]!, ext: "mkv" }] };
-      expect(yield* asked({ ...image, formats: [], direct: undefined })).toBe("another");
-      expect(yield* asked(named)).toBe("yes");
-      // One whose site refuses the check may lead to anything, however often.
-      for (let i = 0; i < 3; i++)
-        expect(yield* Effect.flip(asked(ownFile, siteAnswering(status(403))))).toMatchObject({
-          code: "media_url_refused",
+  it.effect(
+    "a new link is checked against what is there, whatever its file is called now, and the download's own goes on where only the check is refused",
+    () =>
+      Effect.gen(function* () {
+        const folder = yield* tempFolder;
+        const { part } = held(folder);
+        const picks = [{ format: "0", parts: ["file:1"] }];
+        const same = siteAnswering(says({ etag: '"a"' }));
+        const asked = (info: object, http = same, newLink = true) =>
+          Effect.flatMap(ytdlp.open({ identity: { _tag: "anonymous" }, route: direct }), (inst) =>
+            inst.continues!({
+              data: info as unknown as Json,
+              picks,
+              folder,
+              newLink,
+              run: { ...runOf(), http },
+            }),
+          ).pipe(Effect.scoped, Effect.provide(playback({}).layer));
+        const named = { ...image, formats: [{ ...image.formats[0]!, ext: "mkv" }] };
+        expect(yield* asked({ ...image, formats: [], direct: undefined })).toBe("another");
+        expect(yield* asked(named)).toBe("yes");
+        // One whose site refuses the check may lead to anything, however often;
+        // one that is busy is asked later.
+        const refusing = siteAnswering(status(403));
+        for (let i = 0; i < 3; i++) expect(yield* asked(ownFile, refusing)).toBe("cannot");
+        expect(yield* Effect.flip(asked(ownFile, siteAnswering(status(503))))).toMatchObject({
+          class: { _tag: "backoff" },
         });
-      // What is there is known to be of two versions: no link can go on from
-      // it, and none is another file's for that.
-      const notes = `${folder}/sizes.json`;
-      const noted = nodeFs.readFileSync(notes, "utf8");
-      nodeFs.writeFileSync(notes, JSON.stringify({ "0": { size: 1_000_000, mixed: true } }));
-      expect(yield* asked(ownFile)).toBe("cannot");
-      nodeFs.writeFileSync(notes, noted);
-      let met = false;
-      yield* fetchWith(folder, { started: () => (met = nodeFs.existsSync(part)) }, picks, {
-        http: same,
-        info: named,
-      });
-      expect(met).toBe(true);
-    }),
+        // Bug: the download's own link, which still worked, was said to have
+        // stopped working where its site serves the tool alone.
+        const before = nodeFs.readFileSync(`${folder}/sizes.json`, "utf8");
+        expect(yield* asked(ownFile, refusing, false)).toBe("yes");
+        nodeFs.writeFileSync(`${folder}/sizes.json`, before);
+        // What is there is known to be of two versions: no link can go on from
+        // it, and none is another file's for that.
+        const notes = `${folder}/sizes.json`;
+        const noted = nodeFs.readFileSync(notes, "utf8");
+        nodeFs.writeFileSync(notes, JSON.stringify({ "0": { size: 1_000_000, mixed: true } }));
+        expect(yield* asked(ownFile)).toBe("cannot");
+        expect(yield* asked(ownFile, same, false)).toBe("another");
+        nodeFs.writeFileSync(notes, noted);
+        let met = false;
+        yield* fetchWith(folder, { started: () => (met = nodeFs.existsSync(part)) }, picks, {
+          http: same,
+          info: named,
+        });
+        expect(met).toBe(true);
+      }),
   );
   it.effect("a file begun again goes before yt-dlp starts, finished or not", () =>
     Effect.gen(function* () {

@@ -167,6 +167,9 @@ export interface Instance {
     readonly data: Json; // from its own probe
     readonly picks: ReadonlyArray<Pick | ThumbnailPick>;
     readonly folder: string;
+    // Not the link the files came from, so it may lead to another: `yes` only
+    // where the site let the two be compared.
+    readonly newLink: boolean;
     readonly run: Run;
   }) => Effect.Effect<Continues, DownloaderError, Scope.Scope>;
   // Only for a downloader that can show an item as it plays: what a player

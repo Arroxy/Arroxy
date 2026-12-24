@@ -2725,20 +2725,26 @@ const clear = (fs: FileSystem.FileSystem, file: string) =>
 // as does one whose link serves a single request, which the check used up.
 // Then only its size tells of a change, which yt-dlp reports, and the check at
 // its end, where that gets through.  A web page in the place of a file its link
-// leads straight to is never gone on past.  `newLink`: one that may lead to
-// another file, which is never gone on from unchecked.
+// leads straight to is never gone on past.  `asking`: `again`, that look-up of
+// the link it came from, just answered, so the file goes on unchecked at once;
+// `new`, a link that may lead to another file, which is never gone on from
+// unchecked: where its site refuses the check, it `cannot`.
 const goesOn = (
   c: { readonly fs: FileSystem.FileSystem; readonly run: Run; readonly data: Obj },
   { sizes, seen, tried, mixed, spent, doubted, unsure, keep }: Notes,
   id: string,
   format: Obj,
   file: string,
-  newLink = false,
+  asking: "fetch" | "again" | "new" = "fetch",
 ): Effect.Effect<Continues, DownloaderError> => {
   const passing = (error: DownloaderError, then: "yes" | "cannot" = "yes") =>
     Effect.suspend(() => {
-      if (newLink) return then === "yes" ? Effect.fail(error) : Effect.succeed(then);
-      if (!tried.has(id)) {
+      // A busy site says no more of a new link than that it is to be asked later.
+      if (asking === "new")
+        return error._tag === "engine_error" && error.class._tag === "reprobe"
+          ? Effect.succeed("cannot" as const)
+          : Effect.fail(error);
+      if (asking === "fetch" && !tried.has(id)) {
         tried.add(id);
         return Effect.andThen(keep, Effect.fail(error));
       }
@@ -2747,8 +2753,8 @@ const goesOn = (
     });
   return Effect.gen(function* () {
     // A mix tells nothing of a new link, which may well be the same file's.
-    if (mixed.has(id)) return newLink ? "cannot" : "another";
-    if (spent.has(id) && !newLink) return "yes";
+    if (mixed.has(id)) return asking === "new" ? "cannot" : "another";
+    if (spent.has(id) && asking !== "new") return "yes";
     const from = askedOf(c.run, format);
     const kept = yield* keptAs(c.fs, file);
     if (sizes[id] === undefined || from === undefined) return "cannot";
@@ -2782,7 +2788,10 @@ const goesOn = (
       // All it told was the kept file's, and the link still serves it.
       if (!usedUp(status)) return Effect.succeed("yes" as const);
       spent.add(id);
-      return Effect.andThen(keep, newLink ? Effect.succeed("yes" as const) : Effect.fail(refused));
+      return Effect.andThen(
+        keep,
+        asking === "fetch" ? Effect.fail(refused) : Effect.succeed("yes" as const),
+      );
     }),
     Effect.catchTag("NoAnswer", ({ reason, reached, packed }) =>
       reached
@@ -5501,7 +5510,7 @@ const instance = (
     }),
 
   // Of files fetched whole, as a link straight to a file gives one.
-  continues: ({ data, picks, folder, run }) =>
+  continues: ({ data, picks, folder, newLink, run }) =>
     Effect.gen(function* () {
       if (!isObj(data)) return yield* Effect.fail(engineError("bad_data", notReadable));
       const notes = yield* notesIn(fs, folder);
@@ -5530,7 +5539,7 @@ const instance = (
           id,
           format,
           `${folder}/${name}`,
-          true,
+          newLink ? "new" : "again",
         );
         if (is === "another") yield* notes.keep;
         if (is !== "yes") return is;
