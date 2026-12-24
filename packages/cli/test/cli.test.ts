@@ -7925,6 +7925,27 @@ it("takes a line typed in a terminal at a prompt of options by an option's value
   ).toEqual([{ choices: { "quality.height": 720 } }]);
 });
 
+// Bug: `answer` sent a folder as typed, or as a number, where `add` sends
+// `videos`, and the core refused it.
+it("a folder answers a question by the same words add takes, by its flag or typed in a terminal", async () => {
+  // Hand-written, modeled on planner.ts' prompt for a folder, which lists no options.
+  const question = choicesAsked([{ _tag: "choice", message: "Folder", choice: "folder" }]);
+  for (const [text, folder] of [
+    ["Videos", "videos"],
+    ["2024", "2024"],
+  ] as const) {
+    const r = await run(["answer", "7", "--folder", text, "--no-wait"], (m) =>
+      m === "get" ? question : changed,
+    );
+    expect(r.calls.find((c) => c.method === "edit")?.payload["batch"]).toMatchObject([
+      { patch: { choices: { folder } } },
+    ]);
+    expect(await answeredInTerminal(question, [["Folder: ", text]])).toEqual([
+      { choices: { folder } },
+    ]);
+  }
+});
+
 it("refuses an --instead its question doesn't offer by naming options whose keys read as numbers by name and key, as it bullets them", async () => {
   // Hand-written: a missing prompt's profile keys may read as numbers.
   const keys = asks(task7, {

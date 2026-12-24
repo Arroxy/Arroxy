@@ -56,7 +56,7 @@ import {
   troubleStatus,
 } from "@arroxy/client/status";
 import { codecWords, fileTypeWords, leadOf, leadWords } from "@arroxy/client/formats";
-import { flagHint } from "./flags.ts";
+import { answerTyped, flagHint } from "./flags.ts";
 import { language, say, wordsFor } from "./say.ts";
 import { lengthText } from "@arroxy/client/length";
 
@@ -131,6 +131,8 @@ export type Wording = {
   readonly imported: (report: typeof Imported.strict.Type) => ReadonlyArray<string>;
   /** How a person types a choice: its flag, or its parts' flags. */
   readonly flag: (choice: string) => string;
+  /** What a value typed for a choice sends, read as its flag reads it on `add` (`answerTyped`). */
+  readonly typed: (choice: string, text: string) => unknown;
   /** Why a task isn't moving, from its state's `wait` (`waitText`). */
   readonly wait: (wait: TaskWait) => string;
   /** That Sleep when done is on and what it waits for, from the queue's record (`sleepWaitsText`). */
@@ -306,6 +308,7 @@ export const wordingOf = (names: Names, choices: ReadonlyArray<Field> = []): Wor
     },
     imported: (report) => importedText(en, language(), report, named()),
     flag: (choice) => flagHint(choices, choice),
+    typed: (choice, text) => answerTyped(choices, choice, text),
     sleepWaits: (queue) =>
       sleepWaitsText(en, queue as unknown as Parameters<typeof sleepWaitsText>[1]) || undefined,
     wait: (wait) =>

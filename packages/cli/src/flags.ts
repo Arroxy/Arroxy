@@ -409,6 +409,20 @@ export const fieldFlags = (
   };
 };
 
+// What a value typed as the answer about a field sends: an object or a list
+// as JSON, else as its flag reads it (`valueOf`), so a question takes what
+// `add` takes.  A field this core's schema lacks takes JSON, else the text.
+export const answerTyped = (fields: ReadonlyArray<Field>, key: string, text: string): unknown => {
+  const f = fields.find((x) => x.key === key);
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return f === undefined ? text : valueOf(f, text);
+  }
+  return f === undefined || (typeof json === "object" && json !== null) ? json : valueOf(f, text);
+};
+
 // How a person types a field, for a hint: its flag, its parts' flags, or
 // `--set` where none types it.  A key the fields lack, as a newer core may
 // send, by the flag its name would have.

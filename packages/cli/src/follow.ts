@@ -1121,22 +1121,16 @@ const answerWords = (prompts: ReadonlyArray<Obj>, answer: Obj) => {
 // What a typed answer to a choice prompt sends: the option it names
 // (`optionNamed`), or none, since a prompt that lists options is answered
 // with one of them (contract `Prompt`); or, where the prompt lists none, such
-// as a folder, the text as JSON or as itself.  Where each option is a list,
-// as a format or a subtitle track is, several numbers, comma- or
-// space-separated, take them together.
+// as a folder, the text as the choice's flag reads it (`Wording.typed`).
+// Where each option is a list, as a format or a subtitle track is, several
+// numbers, comma- or space-separated, take them together.
 export const pickOption = (
   p: Obj,
   text: string,
   w: Wording,
 ): { readonly value: unknown } | undefined => {
   const options = p["options"] as ReadonlyArray<Obj> | undefined;
-  if (options === undefined) {
-    try {
-      return { value: JSON.parse(text) };
-    } catch {
-      return { value: text };
-    }
-  }
+  if (options === undefined) return { value: w.typed(String(p["choice"]), text) };
   const numbers = text.split(/[\s,]+/).filter((x) => x !== "");
   if (
     numbered(options) &&
