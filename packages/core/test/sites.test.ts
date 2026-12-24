@@ -74,7 +74,7 @@ import {
   makeSignIns,
   type Mode,
 } from "../src/signins.ts";
-import { makeFiles } from "../src/files.ts";
+import { fileOps, makeFiles } from "../src/files.ts";
 import { flatpakOf } from "@arroxy/os/flatpak";
 import {
   type FetchData,
@@ -1430,6 +1430,46 @@ it.effect("an error met while the folder is full or unusable is the folder's, at
       e: { _tag: "failed", failure: { code: "pick_folder", params: { path: file } } },
     });
   }),
+);
+
+// Bug: it tried again for ever, saying it was trying the site.
+it.effect(
+  "a download whose own file in its work folder the OS refuses fails and names the file",
+  () =>
+    Effect.gen(function* () {
+      const { probe, fetch, call, end, finish } = yield* setup;
+      yield* probe("a", "https://example.org/a");
+      const ok = yield* finish(yield* call, { ok: probed("https://example.org/a") });
+      const data = ((ok.e as { value: Probed }).value as Probed).fetchData;
+      const real = { rename: fileOps.rename, pause: fileOps.pause };
+      yield* Effect.addFinalizer(() => Effect.sync(() => void Object.assign(fileOps, real)));
+      let refused = "";
+      fileOps.rename = (from, dest) => {
+        if (!path.basename(dest).startsWith(".kept.")) return real.rename(from, dest);
+        refused = dest;
+        return Promise.reject(
+          Object.assign(
+            new Error(`EPERM: operation not permitted, rename '${from}' -> '${dest}'`),
+            {
+              code: "EPERM",
+            },
+          ),
+        );
+      };
+      fileOps.pause = () => Promise.resolve();
+      yield* TestClock.adjust("1 minute");
+      yield* fetch("f", "example.org", data);
+      // Another program may hold it for a moment, so it is tried for seconds.
+      const goingOn = Effect.forever(TestClock.adjust("500 millis"));
+      const ended = yield* Effect.raceFirst(end, goingOn);
+      expect(refused).not.toBe("");
+      expect(ended).toMatchObject({
+        e: {
+          _tag: "failed",
+          failure: { code: "engine_error", params: { output: expect.stringContaining(refused) } },
+        },
+      });
+    }),
 );
 
 it.effect(

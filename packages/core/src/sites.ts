@@ -144,7 +144,7 @@ import {
   requestsAs,
   type SignInState,
 } from "./signins.ts";
-import { dataFolderFiles as files } from "./files.ts";
+import { dataFolderFiles as files, refusedByOs } from "./files.ts";
 import { fetchInto } from "./partials.ts";
 import {
   dispatcherFor,
@@ -2684,18 +2684,24 @@ interface Runner<A> {
   ) => Effect.Effect<A, DownloaderError, Scope.Scope | Spawner | FileSystem.FileSystem>;
 }
 // A work folder whose drive won't let what a stopped fetch left be made safe
-// to go on from: tried again later, as the drive may answer then.
-const UNSAFE: DownloaderError = {
+// to go on from: tried again later, as the drive may answer then, but where
+// the OS refuses the file, which no wait changes.
+const unsafe = (e: unknown): DownloaderError => ({
   _tag: "engine_error",
-  code: "write",
-  class: { _tag: "backoff" },
-};
+  ...(refusedByOs(e)
+    ? { code: "write_refused", class: { _tag: "final" }, raw: String(e) }
+    : { code: "write", class: { _tag: "backoff" } }),
+});
+// Whether an error is the drive's, the core's own or as the adapters name
+// it, which says nothing of the site.
+const ofDrive = (e: DownloaderError): boolean =>
+  e._tag === "engine_error" && ["no_space", "write", "write_refused"].includes(e.code);
 // Whether a fetch failed at its site or the network, as a refusal, a limit
 // or a cut connection, never at writing: an error the adapter didn't know
 // may be the drive's.
 const failedAtSite = (e: DownloaderError): boolean =>
   e._tag === "engine_error" &&
-  !["no_space", "write", "write_refused"].includes(e.code) &&
+  !ofDrive(e) &&
   (e.class._tag !== "downloader" || e.class.why !== "unreadable");
 const runnerOf = <A>(
   d: Downloader,
@@ -3922,11 +3928,11 @@ const originOf = (link: string | undefined) => {
 };
 // Whether an attempt's error is the site's own word, which only a host that
 // answered gives: a removal, a wall, a refusal, a limit, a final answer or
-// a site's error page.  A downloader that read nothing or stopped, and a
-// tool that never ran, say nothing of the host.
+// a site's error page.  A downloader that read nothing or stopped, a tool
+// that never ran and an error of the drive's say nothing of the host.
 const answeredBy = (e: DownloaderError) => {
   if (e._tag === "gone") return true;
-  if (e._tag === "spawn_error") return false;
+  if (e._tag === "spawn_error" || ofDrive(e)) return false;
   const c = e.class;
   return (
     c._tag === "wall" ||
@@ -6165,7 +6171,8 @@ export const makeSites = Effect.fn(function* (deps: {
       // answer.
       case "backoff": {
         const { after, noAnswer, unresolved } = e.class;
-        if (unresolved === undefined) return backoffOnRoute(after, noAnswer, true);
+        if (unresolved === undefined)
+          return backoffOnRoute(after, noAnswer, ofDrive(e) ? undefined : true);
         return Effect.flatMap(
           host.linkHostMissing({
             ...(signed.origin === undefined ? {} : { link: signed.origin }),
@@ -8818,7 +8825,7 @@ export const makeSites = Effect.fn(function* (deps: {
                         picks,
                         connections: run.connections ?? 1,
                       }),
-                      unsafe: UNSAFE,
+                      unsafe,
                       atSite: failedAtSite,
                     },
                     Effect.scoped(

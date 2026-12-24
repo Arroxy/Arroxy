@@ -38,7 +38,7 @@ const setup = (connections = 1) => {
           picks: ["137", "hls", "140"].map((format) => ({ format, parts: [] })),
           connections,
         }),
-        unsafe: "unsafe" as const,
+        unsafe: () => "unsafe" as const,
         atSite: (e) => e === "refused",
       },
       body,

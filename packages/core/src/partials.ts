@@ -29,9 +29,9 @@
 // has restarted since: a drive can lose power alone, and a clock can move.
 
 import * as path from "node:path";
-import { Effect, Exit, Fiber, Option } from "effect";
+import { Effect, Exit, Fiber, Option, Schedule } from "effect";
 import type { Leaves, Left } from "@arroxy/engine/downloader";
-import type { Files } from "./files.ts";
+import { type Files, refusedByOs } from "./files.ts";
 
 // How often a running fetch's files are flushed and noted: what a power cut
 // costs at most, in seconds of download, and twice that of a stream.
@@ -48,6 +48,9 @@ const LOOKS = [25, 40, 60, 100, 150, 250, 400, 600, 900];
 // How long the last note of a stopped fetch may take, since a pause waits
 // for it: past that, the one before it stands.
 const LAST = "5 seconds";
+// The tries again, before a fetch, of a file the OS refuses: another program
+// may hold it for a moment, as a virus scanner on Windows does.
+const REFUSED = { times: 10, schedule: Schedule.spaced("500 millis") };
 
 // How far a file counts: a length, with the downloader's own note that goes
 // with it, or, of a note of its own, what it said.
@@ -74,7 +77,8 @@ export interface Folder {
 }
 /** What the fetch fails with when the folder can't be made safe, and how. */
 interface Failures<E> {
-  readonly unsafe: E;
+  // By the error of the file that couldn't be.
+  readonly unsafe: (e: unknown) => E;
   // Whether a failed fetch failed at its site, all it got before written.
   readonly atSite: (e: E) => boolean;
 }
@@ -277,9 +281,9 @@ export const fetchInto = <A, E, R>(o: Folder & Failures<E>, fetch: Effect.Effect
             // leaves is never taken for an older Arroxy's.
             if (was === undefined) yield* save("start");
             else note = was;
-          }),
+          }).pipe(Effect.retry({ while: refusedByOs, ...REFUSED })),
         ),
-        () => o.unsafe,
+        o.unsafe,
       );
       const failedAtSite = (exit: Exit.Exit<A, E>) =>
         Option.exists(Exit.findErrorOption(exit), o.atSite);
