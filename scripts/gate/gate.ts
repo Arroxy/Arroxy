@@ -2652,10 +2652,9 @@ export const commands: globalThis.Record<
         ?.trim();
       if (app === undefined || app === "") throw new Error("the install printed no app path");
       stage = "warm-up";
-      extra = await emulated(
-        reach,
-        (packages as ReadonlyArray<Placed>).find((p) => p.file === file),
-        (more) => m.attempt(inWork(script("node")), [app, ...more]),
+      const placed = (packages as ReadonlyArray<Placed>).find((p) => p.file === file);
+      extra = await emulated(reach, placed, (more) =>
+        m.attempt(inWork(script("node")), [app, ...more]),
       );
       // A journey's report, or why it made none: it exits 1 for a failed
       // report but also when it never ran.
@@ -2717,7 +2716,17 @@ export const commands: globalThis.Record<
         () => server?.failed(),
       );
       stage = "parent journey";
-      const parentReport = journey(["--wait-update", ...plain(REPORT)], JOURNEY, REPORT) as Report;
+      // Under Rosetta the parent's core has taken 38 to 60 s to answer with
+      // the update its feed offers, on one and the same version: there each
+      // step keeps the journey's own limit, as step 2's do.
+      const parentReport = journey(
+        [
+          "--wait-update",
+          ...plain(REPORT, [], translated(placed) ? DOWNLOAD_STEP_LIMIT : STEP_LIMIT),
+        ],
+        JOURNEY,
+        REPORT,
+      ) as Report;
       fs.writeFileSync(`${saved}.parent.json`, JSON.stringify(parentReport));
       const parentVerdict = judged(parentReport, session);
       if (!parentVerdict.green) throw new Error(`the parent's ${parentVerdict.note}`);

@@ -2997,16 +2997,19 @@ describe("step 3, an update from the commit's parent", () => {
     });
   });
 
-  it("runs an x64 Mac package's installed parent once in Node mode before its journey, which Rosetta translates, and says so in the row; a native package has no warm-up", async () => {
+  it("runs an x64 Mac package's installed parent once in Node mode before its journey, which Rosetta translates, says so in the row, and gives each of its steps the journey's own limit; a native package has no warm-up and 60 s a step", async () => {
     open();
     const x64 = run({ answer: LINK });
     await x64.step3("b.dmg");
     expect(x64.words.warm).toEqual(["/home/gate/arroxy-gate/app/a", "--version"]);
     expect(x64.acts.indexOf("warm-up")).toBeLessThan(x64.acts.indexOf("parent journey"));
     expect(ended("3/b.dmg/from-parent")?.note).toMatch(/; Mac load 0\.0; Rosetta warm-up \d+ s; /);
+    const limitOf = (words: ReadonlyArray<string> = []) => words[words.indexOf("--step-limit") + 1];
+    expect(limitOf(x64.words.parent)).toBe("900");
     const arm = run({ answer: LINK });
     await arm.step3("a.dmg");
     expect(arm.acts).not.toContain("warm-up");
+    expect(limitOf(arm.words.parent)).toBe("60");
   });
 
   it("refuses a command that isn't the Flatpak's, with no row, and a package whose step has run", async () => {
