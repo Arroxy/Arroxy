@@ -2239,6 +2239,9 @@ const LIST_SUBCATEGORIES = new Set([
   "tagged",
 ]);
 const SITE_LISTINGS = new Set(["deviantart:gallery", "twitter:media", "bluesky:media"]);
+// The listings that are a site's own search, a list of kind `search`
+// (gallery-dl's `TwitterSearchExtractor` and `BlueskySearchExtractor`).
+const SEARCH_LISTINGS = new Set(["twitter:search", "bluesky:search"]);
 // Whether a message's extractor is a listing's.  A DeviantArt group's
 // listings are named as a person's after `group-` (`group-folder`), a
 // Reddit user's by what of theirs it lists (`user-submitted`), a
@@ -2388,7 +2391,9 @@ const probeList = (
     const header = (k: Obj, account: string | undefined): ListHeader => {
       return {
         link,
-        kind: "gallery",
+        kind: SEARCH_LISTINGS.has(`${str(k, "category")}:${str(k, "subcategory")}`)
+          ? "search"
+          : "gallery",
         // A profile lists its newest posts first; a manga its chapters in
         // order, a tag or a search as the site ranks them.
         newestFirst: str(k, "category") !== "mangadex" && !rankedList(k, link),

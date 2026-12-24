@@ -6477,8 +6477,6 @@ const galleryLists = [
   ["https://www.pixiv.net/en/tags/ai", { site: "pixiv", id: "pixiv.net/tags/ai" }],
   // Instagram's own pages are never a user's.
   ["https://www.instagram.com/reels/", { site: "instagram", id: "instagram.com/reels" }],
-  ["https://x.com/search?q=cats&f=live", { site: "x", id: "search?q=cats&f=live" }],
-  ["https://x.com/search?q=cats&f=top", { site: "x", id: "search?q=cats&f=top" }],
   [
     "https://www.deviantart.com/jo/gallery/12345/a-title",
     // With the folder's title, which gallery-dl finds it by.
@@ -6504,6 +6502,22 @@ const galleryLists = [
     { site: "tiktok", id: "tiktok.com/@jo.dance/reposts" },
   ],
 ] as const;
+
+// Words typed for a site and that site's own search link pasted are one
+// list, whatever the words hold.
+const hardWords = "rock & roll #1: 東京 a+b";
+const typed = encodeURIComponent(hardWords);
+it.each([
+  ["youtube", `https://www.youtube.com/results?search_query=${typed}`],
+  ["youtube-music", `https://music.youtube.com/search?q=${typed}`],
+  ["x", `https://x.com/search?q=${typed}&src=typed_query`],
+  ["bluesky", `https://bsky.app/search?q=${typed}`],
+] as const)("a search typed for %s is the list that %s pasted names, a search", (key, pasted) => {
+  const list = names(rules.searchLink(key, hardWords)!).list;
+  expect(list).toEqual(names(pasted).list);
+  expect(list?.kind).toBe("search");
+  expect(new URLSearchParams(list!.key!.id.split("?")[1]).get("q")).toBe(hardWords);
+});
 
 // An account's page on X, Instagram, Bluesky and TikTok, its profile or a tab, is
 // keyed by the account's own id its listing reports, never by the name a

@@ -318,7 +318,25 @@ interface SiteRule {
   readonly start?: ReadonlyArray<string>;
   // How its items' thumbnails are fetched for clients (see docs/adr/0011-every-request-on-the-users-route.md).
   readonly thumbnails?: ThumbnailRule;
+  readonly searches?: ReadonlyArray<SearchRule>;
 }
+// A site's search link: one search the site offers, by the key a search
+// names it by, its name for people and the link of its search page for
+// some words, which `names` reads back as a list of kind `search` keyed by
+// those words as given, so a typed search and the same search pasted are
+// one list.  A site with two searches keys the second apart, as YouTube
+// Music's.  Only a site whose search page a downloader on the signed list
+// reads has one.
+interface SearchRule {
+  readonly key: string;
+  readonly name: string;
+  readonly link: (words: string) => string;
+}
+const searchAt = (key: string, name: string, page: string, param = "q"): SearchRule => ({
+  key,
+  name,
+  link: (words) => `${page}?${new URLSearchParams({ [param]: words }).toString()}`,
+});
 // What a site's lists hold, in the site's word, which clients only label.
 // The list's own kind comes first where it says what the entries are (an
 // album's are tracks, a gallery's posts), then a channel's tab whose entries
@@ -1242,6 +1260,7 @@ const commonSites: ReadonlyArray<SiteRule> = [
 // client (Instagram).
 const segments = (u: URL) => u.pathname.split("/").filter((p) => p !== "");
 const gallery = (id: string): Named => ({ list: { id, kind: "gallery" } });
+const search = (id: string): Named => ({ list: { id, kind: "search" } });
 // A page of the account a link names by `name`: keyed from the account's
 // own id as `of` builds it, once its listing reports it.
 const ofAccount = (name: string, of: (account: string) => string): Named => ({
@@ -1426,7 +1445,7 @@ const xNames = (u: URL): Named => {
     return gallery(`hashtag/${b.toLowerCase()}`);
   if (a === "search" && b === undefined) {
     const q = queryOf(u, "q", "f");
-    return q === "" ? {} : gallery(`search?${q}`);
+    return q === "" ? {} : search(`search?${q}`);
   }
   if (
     !/^\w{1,15}$/.test(a) ||
@@ -1520,7 +1539,7 @@ const blueskyNames = (u: URL): Named => {
     return gallery(`hashtag/${handle.toLowerCase()}`);
   if (a === "search" && handle === undefined) {
     const q = queryOf(u, "q");
-    return q === "" ? {} : gallery(`search?${q}`);
+    return q === "" ? {} : search(`search?${q}`);
   }
   if (a !== "profile" || handle === undefined || e !== undefined) return {};
   // An account by its DID, its own id, or by its handle, a name it may
@@ -1706,7 +1725,9 @@ const gallerySites: ReadonlyArray<SiteRule> = [
     name: "X",
     hosts: ["x.com", "twitter.com", "mobile.twitter.com", "mobile.x.com"],
     names: xNames,
+    entries: "posts",
     signIn: { session: ["auth_token"] },
+    searches: [searchAt("x", "X", "https://x.com/search")],
   },
   {
     site: "reddit",
@@ -1739,6 +1760,8 @@ const gallerySites: ReadonlyArray<SiteRule> = [
     name: "Bluesky",
     hosts: ["bsky.app"],
     names: blueskyNames,
+    entries: "posts",
+    searches: [searchAt("bluesky", "Bluesky", "https://bsky.app/search")],
     // gallery-dl's Bluesky signs in to the API with an app password
     // (`createSession`), yt-dlp's has no sign-in, and neither reads a cookie
     // (read from their sources, gallery-dl 1.32.21), so no sign-in is offered.
@@ -1877,6 +1900,10 @@ const everyRule: ReadonlyArray<SiteRule> = [
     name: "YouTube",
     hosts: ["youtube.com", "m.youtube.com", "youtu.be", "music.youtube.com"],
     names: youtubeNames,
+    searches: [
+      searchAt("youtube", "YouTube", "https://www.youtube.com/results", "search_query"),
+      searchAt("youtube-music", "YouTube Music", "https://music.youtube.com/search"),
+    ],
     start: ["t", "start"],
     entries: "videos",
     types: { "music.youtube.com": "music" },
@@ -2464,6 +2491,16 @@ const readerOf = (o: { readonly fixture: boolean }) => {
     ruled: (site: string): boolean => ruleOf(site) !== undefined,
     entryWordOf: (site: string, kind?: ListKind, tab?: Tab) =>
       entryWordFor(ruleOf(site), kind, tab),
+    searches: rules.flatMap((r) =>
+      (r.searches ?? []).map((x) => ({ key: x.key, name: x.name, site: r.site })),
+    ),
+    searchLink: (key: string, words: string): string | undefined =>
+      words.trim() === ""
+        ? undefined
+        : rules
+            .flatMap((r) => r.searches ?? [])
+            .find((x) => x.key === key)
+            ?.link(words),
     embeddedFrom: (pasted: string, media: string) => {
       const p = recognize(pasted);
       const m = recognize(media);
@@ -2562,6 +2599,16 @@ export interface SiteRules {
   // What the site calls its lists' entries, given a list's kind and, for a
   // channel's tab, which one.
   readonly entryWordOf: (site: string, kind?: ListKind, tab?: Tab) => EntryWord;
+  // The searches the rules' sites offer, in the rules' order: each by its
+  // key and name, with the site its results come from (`SearchRule`).
+  readonly searches: ReadonlyArray<{
+    readonly key: string;
+    readonly name: string;
+    readonly site: string;
+  }>;
+  // A search's link for the words; nothing for a key no search has, or for
+  // blank words, which name no list.
+  readonly searchLink: (key: string, words: string) => string | undefined;
   // Where a pasted link's media came from when another site serves it, as
   // a page's embedded video is: that site, its host as a person reads it
   // and what it calls its media, and the page's own host (`page`).  Nothing where the media's own link is at
@@ -2653,6 +2700,8 @@ export const siteRules = (o: { readonly fixture: boolean }): SiteRules => {
     hostsOf: r.hostsOf,
     ruled: r.ruled,
     entryWordOf: r.entryWordOf,
+    searches: r.searches,
+    searchLink: r.searchLink,
     embeddedFrom: r.embeddedFrom,
     keyOf: r.keyOf,
     signInPageOf: r.signInPageOf,

@@ -2281,6 +2281,26 @@ describe("a walk", () => {
       }),
   );
 
+  // X's and Bluesky's own search, hand-written from gallery-dl's
+  // twitter.py and bluesky.py (`TwitterSearchExtractor` and
+  // `BlueskySearchExtractor`, subcategory `search`): the capture of a Reddit
+  // `/top/` listing, its category and subcategory renamed.
+  it.effect("reads X's and Bluesky's search as a list of kind search", () =>
+    Effect.gen(function* () {
+      const kindOf = (link: string, category: string) =>
+        walked(
+          link,
+          captured("reddit-top").map((l) =>
+            l
+              .replaceAll('"subreddit-top"', '"search"')
+              .replaceAll('"category":"reddit"', `"category":${JSON.stringify(category)}`),
+          ),
+        ).pipe(Effect.map((w) => w.headers[0]?.kind));
+      expect(yield* kindOf("https://x.com/search?q=lofi+mix", "twitter")).toBe("search");
+      expect(yield* kindOf("https://bsky.app/search?q=lofi+mix", "bluesky")).toBe("search");
+    }),
+  );
+
   // A list a term picks is named by it, whatever the link adds: a sort, a
   // page of the tag, an encoded name; one that names none keeps the old title.
   it.effect("names a list of a tag, a search or a subreddit by what its link names", () =>

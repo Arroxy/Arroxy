@@ -1,1 +1,1 @@
-A pasted search link now takes its top result instead of the first 100; the other results are listed to pick from when you choose first. Downloads from a search land where each would land alone, not in a folder named after the search.
+A pasted YouTube, YouTube Music, X or Bluesky search link now takes its top result instead of the first 100; the other results are listed to pick from when you choose first. Downloads from a search land where each would land alone, not in a folder named after the search.
