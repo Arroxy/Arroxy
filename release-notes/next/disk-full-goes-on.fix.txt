@@ -1,0 +1,1 @@
+A download that stopped because the disk was full goes on once there is room, without restarting Arroxy.

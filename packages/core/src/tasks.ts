@@ -1990,6 +1990,10 @@ const REMOVE_DONE_AFTER = 5_000_000; // µs from a task's done end to its remova
 // all (`keepReach`).  Beside them, those a live watch last sent are
 // pinned, counting against neither limit (`liveActions`).
 const KEEP_REACHES = 1_000;
+// How often a task whose end couldn't be written looks whether the database
+// takes a write again (`failOrWait`), and the longest it waits, in ms.
+const WRITE_AGAIN = 30_000;
+const WRITE_AGAIN_MOST = 3_600_000;
 const KEEP_KEYS = 200_000;
 const FOUND_FOR = 60_000_000; // µs a hold may last for its step to keep the folder its look found (`offer`)
 const START_NOW_EXTRA = 3; // how far past the network's and probe's slots Start now and the question lane run
@@ -5201,14 +5205,71 @@ export const makeTasks = (
         params: { engine: "arroxy", output: Cause.pretty(cause) },
       });
     });
+  // Where that can't be written either, the database takes no write, as on a
+  // full disk: once it does again, the task goes on from what it holds, so
+  // the step whose end was lost runs again, and never before, which would
+  // download the same file again and again.  `again` does what was lost
+  // instead, for a replace whose file is in place: made again, it would cut
+  // the remade file a second time; until then the replace counts as running.
+  // Should it fail again though the database writes, each next time waits
+  // twice as long.  Under the task's lock.
+  const failOrWait = (
+    task: string,
+    cause: Cause.Cause<unknown>,
+    again?: Effect.Effect<unknown, unknown>,
+  ): Effect.Effect<void> =>
+    failWith(task, cause).pipe(
+      Effect.asVoid,
+      Effect.catchCause((c) => {
+        if (Cause.hasInterruptsOnly(c)) return Effect.interrupt;
+        const had = unwritten.get(task);
+        const next = again ?? (had?.waiting === true ? had.again : undefined);
+        if (next !== undefined) replacing.add(task);
+        const times = had === undefined ? 1 : had.waiting ? had.times : had.times + 1;
+        unwritten.set(task, { times, waiting: true, again: next });
+        if (had?.waiting === true) return Effect.void;
+        return Effect.andThen(
+          Effect.logWarning(`task ${task} waits for the database to take a write`, c),
+          forkFree(
+            Effect.andThen(
+              Effect.sleep(Math.min(WRITE_AGAIN * 2 ** (times - 1), WRITE_AGAIN_MOST)),
+              onceWritable(task),
+            ),
+          ),
+        );
+      }),
+    );
+  // The tasks whose end couldn't be written since the core started: how
+  // often, whether one waits now, and what it does then (`failOrWait`).
+  const unwritten = new Map<
+    string,
+    {
+      readonly times: number;
+      readonly waiting: boolean;
+      readonly again: Effect.Effect<unknown, unknown> | undefined;
+    }
+  >();
+  const onceWritable = (task: string): Effect.Effect<void> =>
+    locked(task)(
+      Effect.gen(function* () {
+        yield* sql`UPDATE tasks_tasks SET want = want WHERE id = ${task}`;
+        const w = unwritten.get(task);
+        unwritten.set(task, { times: w?.times ?? 1, waiting: false, again: undefined });
+        yield* Effect.asVoid(w?.again ?? advanceU(task)).pipe(
+          Effect.catchCause((c) => failOrWait(task, c, w?.again)),
+        );
+      }),
+    ).pipe(
+      Effect.catchCause((c) =>
+        Cause.hasInterruptsOnly(c)
+          ? Effect.interrupt
+          : Effect.andThen(Effect.sleep(WRITE_AGAIN), onceWritable(task)),
+      ),
+    );
   const failOnDefect =
     (task: string) =>
     <A>(self: Effect.Effect<A, unknown>): Effect.Effect<A | undefined> =>
-      self.pipe(
-        Effect.catchCause((cause) =>
-          failWith(task, cause).pipe(Effect.ignore, Effect.as(undefined)),
-        ),
-      );
+      self.pipe(Effect.catchCause((cause) => Effect.as(failOrWait(task, cause), undefined)));
 
   // How a list task's walk step is readied (ARCHITECTURE.md, Questions,
   // and Waits): in Start now's lane; in the question lane for one that
@@ -7647,7 +7708,7 @@ export const makeTasks = (
         Effect.gen(function* () {
           if ((yield* current(step)) === undefined)
             return yield* landedAfterEnd(step, l.request.to === "result", undefined);
-          yield* failWith(step.task, cause);
+          yield* failOrWait(step.task, cause);
         }).pipe(Effect.ignore),
       false,
     )(undefined);
@@ -7709,7 +7770,7 @@ export const makeTasks = (
       const fiber = yield* forkFree(
         move.pipe(
           Effect.flatMap(landed),
-          Effect.catchCause((cause) => locked(step.task)(failWith(step.task, cause))),
+          Effect.catchCause((cause) => locked(step.task)(failOrWait(step.task, cause))),
         ),
       );
       deliveries.add(fiber);
@@ -7858,15 +7919,16 @@ export const makeTasks = (
   // done with the file as it was and the notice why; offline, waiting for
   // the folder; held, waiting for Library to finish an earlier replace; lost, the pass made again.
   const onReworkEnd = (step: StepRef) =>
-    landing(step, (r: ReplaceAnswer) =>
-      Effect.gen(function* () {
+    landing(step, (r: ReplaceAnswer) => {
+      const land = Effect.gen(function* () {
         replacing.delete(step.task);
         const t = yield* current(step);
         if (t === undefined) return yield* removeLater(step.task);
         yield* reworkLanded(t, r);
         yield* removeLater(t.id);
-      }).pipe(failOnDefect(step.task), Effect.asVoid),
-    );
+      });
+      return land.pipe(Effect.catchCause((cause) => failOrWait(step.task, cause, land)));
+    });
   const reworkLanded = (t: TaskFacts, r: ReplaceAnswer) =>
     Effect.gen(function* () {
       switch (r._tag) {
@@ -18353,9 +18415,7 @@ export const makeTasks = (
       for (const r of rows)
         yield* advance(r.id).pipe(
           Effect.catchCause((c) =>
-            Cause.hasInterruptsOnly(c)
-              ? Effect.void
-              : Effect.ignore(locked(r.id)(failWith(r.id, c))),
+            Cause.hasInterruptsOnly(c) ? Effect.void : locked(r.id)(failOrWait(r.id, c)),
           ),
         );
     }),

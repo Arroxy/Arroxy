@@ -17,6 +17,7 @@ import {
   Effect,
   Exit,
   Fiber,
+  Logger,
   Option,
   Queue,
   Result,
@@ -13140,6 +13141,85 @@ it.effect("a Cancel while a delivery still hashes its files delivers nothing", (
     const held = yield* h.sql<{ n: number }>`SELECT count(*) AS n FROM library_delivering`;
     expect(held[0]?.n).toBe(0);
   }),
+);
+
+// Bug: with the disk that holds Arroxy's database full, a download whose
+// file had come stayed as it was until the next start.
+it.effect(
+  "a download whose end couldn't be written goes on once the database takes a write again, and asks for nothing before",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add();
+      yield* h.probe(separate);
+      const c = yield* Queue.take(h.fetches);
+      yield* h.sql`PRAGMA query_only = 1`;
+      yield* h.fetched(c);
+      yield* TestClock.adjust("2 minutes");
+      expect(yield* Queue.size(h.fetches)).toBe(0);
+      yield* h.sql`PRAGMA query_only = 0`;
+      yield* TestClock.adjust("30 seconds");
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+    }),
+);
+
+it.effect(
+  "a delivery that failed, whose task's failure couldn't be written either, is made again once it can",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add();
+      yield* h.probe(separate);
+      yield* h.sql`CREATE TEMP TRIGGER full BEFORE UPDATE OF end_state ON tasks_tasks
+        BEGIN SELECT RAISE(ABORT, 'disk full'); END`;
+      h.gates.failDelivery = true;
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      expect(yield* Queue.take(h.landed)).toBe(id);
+      yield* h.sql`DROP TRIGGER full`;
+      yield* TestClock.adjust("30 seconds");
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+    }),
+);
+
+// The remade file is in place, so its pass must never run on it again.
+it.effect(
+  "a SponsorBlock cut whose end couldn't be written ends done once it can, the file cut once",
+  () => {
+    const waits = Deferred.makeUnsafe<void>();
+    return Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add({
+        choices: { "sponsorBlock.mode": "cut", cut: "exact", "embed.cover": false },
+      });
+      yield* h.probe(rich(), "fixture");
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      const none = yield* Queue.take(h.segmentCalls);
+      yield* none.end({ _tag: "done", value: { segments: [], none: "none_yet" } });
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      yield* send(h, actionOfNotice(done, "segments_missing", "rework"));
+      const later = yield* Queue.take(h.segmentCalls);
+      const passes = h.passes.length;
+      yield* h.sql`CREATE TEMP TRIGGER full BEFORE UPDATE OF end_state ON tasks_tasks
+        BEGIN SELECT RAISE(ABORT, 'disk full'); END`;
+      const segments = [{ start: 10_000, end: 20_000, category: "sponsor" }];
+      yield* later.end({ _tag: "done", value: { segments } });
+      yield* Deferred.await(waits);
+      yield* h.sql`DROP TRIGGER full`;
+      yield* TestClock.adjust("30 seconds");
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
+      expect(h.passes).toHaveLength(passes + 1);
+    }).pipe(
+      Effect.provide(
+        Logger.layer([
+          Logger.make((o) => {
+            if (String([o.message].flat()[0]).includes("waits for the database"))
+              Deferred.doneUnsafe(waits, Exit.void);
+          }),
+        ]),
+      ),
+    );
+  },
 );
 
 // An interrupt inside one task's resume is that task's alone: it stays as it

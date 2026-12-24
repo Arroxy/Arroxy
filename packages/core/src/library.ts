@@ -5447,13 +5447,7 @@ export const makeLibrary = (
               // Until its record goes, no resume takes it up again.
               concluding.set(task, state);
               if (runs.get(task) === state) runs.delete(task);
-              if (!offline) {
-                yield* sql`DELETE FROM library_delivering WHERE task = ${task} AND epoch = ${epoch}`;
-                // Whatever waits on what this task makes looks again.
-                for (const m of yield* sql<{ item_site: string; item_id: string }>`
-                  SELECT item_site, item_id FROM library_making WHERE task = ${task}`)
-                  yield* wake(makingKey(m.item_site, m.item_id));
-              }
+              if (!offline) yield* dropRecord(task, epoch);
               // An outcome that holds no result for the epoch, a missing file
               // or a failure, leaves nothing in hand: a start its landing
               // causes, as the task makes the file again, runs.  A delivered
@@ -5485,6 +5479,30 @@ export const makeLibrary = (
     const r = runs.get(task) ?? concluding.get(task);
     return r !== undefined && r.result && r.epoch === epoch;
   };
+  // Drops the record of a delivery that ended, after which whatever waits
+  // on what its task makes looks again.  Where the database takes no write,
+  // as on a full disk, it goes later, unless another delivery of the task
+  // has taken it over by then.
+  const dropRecord = (task: string, epoch: number): Effect.Effect<void> =>
+    Effect.gen(function* () {
+      yield* sql`DELETE FROM library_delivering WHERE task = ${task} AND epoch = ${epoch}`;
+      for (const m of yield* sql<{ item_site: string; item_id: string }>`
+        SELECT item_site, item_id FROM library_making WHERE task = ${task}`)
+        yield* wake(makingKey(m.item_site, m.item_id));
+    }).pipe(
+      Effect.catch(() =>
+        Effect.asVoid(
+          Effect.forkDetach(
+            Effect.andThen(
+              Effect.sleep(Duration.millis(RETRY_MS)),
+              Effect.suspend(() =>
+                drained || inHand(task) ? Effect.void : dropRecord(task, epoch),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   // Tries a delivery a quiet volume held up again after a while, or as
   // soon as Host has seen a change since `since`, as a drive answering
   // again, unless its task delivered it meanwhile.
