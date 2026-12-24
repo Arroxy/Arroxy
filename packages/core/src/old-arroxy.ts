@@ -1768,8 +1768,10 @@ export const oldArroxyQuestion = (o: {
   readonly files: Pick<Files, "read">;
 }): OldArroxyQuestion => {
   const read = (place: string) =>
-    Effect.flatMap(Effect.orDie(o.settings.profileKeys()), (taken) =>
-      readOldArroxy({ ...o, place, taken }),
+    // A removed profile keeps its key, for its Undo.
+    Effect.flatMap(
+      Effect.orDie(o.settings.profileKeys({ state: ["active", "removed"] })),
+      (taken) => readOldArroxy({ ...o, place, taken }),
     );
   const reportsOff = (at: Micros) =>
     Effect.gen(function* () {

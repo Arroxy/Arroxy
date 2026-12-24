@@ -1618,6 +1618,31 @@ it.effect.each([
     }),
 );
 
+// Bug: a profile whose name a removed one had kept was skipped.
+it.effect("a profile named as one the user removed comes too, beside it", () =>
+  Effect.gen(function* () {
+    const old = yield* oldFolder(changed());
+    const seen = yield* onCore(yield* tempDir("arroxy-data-"), old, (c) =>
+      Effect.gen(function* () {
+        const who = { device: yield* c.settings.thisDevice, client: "renderer" };
+        const ref = { _tag: "profile", key: "lectures" };
+        const write = { dryRun: false, who, at: AT };
+        yield* c.settings.write([{ ref, patch: { new: true, name: "Lectures" } }], write);
+        yield* c.settings.remove([{ ref }], write);
+        yield* c.host.answerImport({ groups: [], profiles: [LECTURES] });
+        return {
+          made: yield* c.settings.profileKeys({ builtIn: false }),
+          report: (yield* c.updated)?.["params"],
+        };
+      }),
+    );
+    expect(seen).toMatchObject({
+      made: ["lectures-2"],
+      report: { imported: { came: { profiles: 1 } } },
+    });
+  }),
+);
+
 // Bug: a profile ticked alone went first in Profiles, above every built-in,
 // because it was placed after the last profile placed, and none was.
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
