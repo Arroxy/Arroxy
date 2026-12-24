@@ -6,6 +6,11 @@
 # changed, and the tools cache is built once per pins.json, shared by every
 # worktree.  CI stays the gate; this is the quick loop.
 #
+# Each run deletes the copies no run used for a day whose worktree is gone;
+# the day keeps the one `pnpm red` comes back to, and any still in use.  To
+# delete one by hand, delete its `~/work/.<name>.lock` too: a lock without its
+# copy makes the next run skip `pnpm install` and fail.
+#
 #   scripts/sbx-test.sh [vitest args]       e.g.
 #   scripts/sbx-test.sh packages/blackbox/test/media.tools.test.ts -t 'pauses a DASH'
 #   scripts/sbx-test.sh -- pnpm check       any command, after --
@@ -18,17 +23,46 @@ wt=$(git rev-parse --show-toplevel)
 name=$(basename "$wt")-$(printf %s "$wt" | shasum | cut -c1-8)
 cd "$wt"
 
-git ls-files -co --exclude-standard -z |
+# Prints a line for each copy no run used for a day: its name, which has no
+# slash, then its worktree's path.
+copies=$(git ls-files -co --exclude-standard -z |
   COPYFILE_DISABLE=1 /usr/bin/tar --no-xattrs --no-mac-metadata --null -T - -czf - |
   sbx exec -i "$sbx" bash -lc '
     set -eu
     d=~/work/$1; s=$(mktemp -d)
     trap "rm -rf \"\$s\"" EXIT
     mkdir -p "$d"
+    printf "%s\n" "$2" >~/work/."$1".from
     tar -xzf - -C "$s"
     # Unchanged files keep their times, so caches keyed on them stay warm.
-    rsync -a --delete --exclude node_modules "$s"/ "$d"/
-  ' _ "$name" >&2
+    rsync -a --delete --exclude node_modules "$s"/ "$d"/ >&2
+    cd ~/work
+    find . -maxdepth 1 -name ".*.from" -mmin +1440 | while IFS= read -r f; do
+      n=${f#./.}
+      printf "arroxy-copy=%s%s\n" "${n%.from}" "$(cat "$f")"
+    done
+  ' _ "$name" "$wt")
+
+# sbx may print lines of its own, so a copy's line is known by its marker; one
+# without a path, from a note a full disk left empty, is no copy to delete.
+printf '%s\n' "$copies" | sed -n 's/^arroxy-copy=\(.*\/\)/\1/p' | while IFS= read -r copy; do
+  if [ -d "/${copy#*/}" ]; then continue; fi
+  # A run may come back to this copy at any moment, as `pnpm red` does: the
+  # copy is moved aside first, so that run starts on an empty folder without a
+  # lock.  A test can leave folders nobody may write to, which `rm` can't empty.
+  sbx exec "$sbx" sh -c '
+    set -e
+    cd ~/work
+    [ -n "$(find ".$1.from" -mmin +1440)" ] || exit 0
+    rm -f ".$1.lock"
+    aside=$(mktemp -d ./.gone-XXXXXX)
+    [ ! -d "$1" ] || mv "$1" "$aside"
+    rm -f ".$1.from"
+    chmod -R u+w "$aside"
+    rm -rf "$aside"
+  ' _ "${copy%%/*}" </dev/null >&2 ||
+    echo "sbx-test: couldn't delete ~/work/${copy%%/*}, whose worktree is gone" >&2
+done
 
 if [ "${1:-}" = "--" ]; then shift; else set -- npx vitest run "$@"; fi
 exec sbx exec "$sbx" bash -lc '
