@@ -335,6 +335,14 @@ export const languageWords = (t: Translate, lang: string): ((tag: string) => str
       : tag);
 };
 
+/**
+ * A site as a message names it: `Namer.site`, but a generic site of one word
+ * by its host alone, without the dot its key ends in, which a list of sites
+ * keeps, since what it shows may be typed back.
+ */
+export const siteInMessage = (name: Namer, key: string): string =>
+  name.site(key).replace(/\.$/, "");
+
 /** `n`'s names through `t`, whose words are in `lang`, the language lists and languages read in. */
 export const namer = (t: Translate, n: Names, lang = "en"): Namer => {
   const site = (key: string) => t(`code.site.${key}`, { defaultValue: n.sites.get(key) ?? key });
@@ -443,7 +451,7 @@ export const namedParams = (
         }),
       ),
     );
-  if (typeof ps["site"] === "string") out["site"] = name.site(ps["site"]);
+  if (typeof ps["site"] === "string") out["site"] = siteInMessage(name, ps["site"]);
   if (typeof ps["tool"] === "string") out["tool"] = name.tool(ps["tool"]);
   if (typeof ps["engine"] === "string") out["engine"] = name.engine(ps["engine"]);
   if (typeof ps["browser"] === "string") out["browser"] = name.browser(ps["browser"]);

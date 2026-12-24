@@ -22,7 +22,7 @@ import type { Catalog } from "./catalogCheck.ts";
 import { SchemaAST } from "effect";
 import { IntlMessageFormat } from "intl-messageformat";
 import en from "./locales/en.json" with { type: "json" };
-import { type Namer, languageWords, namedParams, namer, noNames } from "./names.ts";
+import { type Namer, languageWords, namedParams, namer, noNames, siteInMessage } from "./names.ts";
 
 /** English's catalog, whole: every code the core serves, and the words a key another language lacks reads as. */
 export const english = en;
@@ -497,7 +497,7 @@ export const triedText = (
     const line = t(`code.tried.${answer}`, {
       identity: turn.identity,
       engine,
-      site: name.site(site),
+      site: siteInMessage(name, site),
       defaultValue: fallback,
     });
     if (typeof turn.said !== "string" || turn.said === "") return line;

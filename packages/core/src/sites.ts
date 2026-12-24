@@ -2351,9 +2351,9 @@ export interface SiteName {
 // core's `SiteRules`, so the core's English needs no core to word a
 // message; a user's core never keys a site "fixture" but for a
 // single-label host of that name.  The generic site, which has no
-// rule, is known by its host, which is its name.
+// rule, is known by its host (`hostOfKey`), which is its name.
 export const siteName = (site: string): string =>
-  everyRule.find((r) => r.site === site)?.name ?? site;
+  everyRule.find((r) => r.site === site)?.name ?? hostOfKey(site);
 
 const READER = Symbol("site rules' reader");
 // The rules one core goes by: every rule this build ships, and the
@@ -2444,11 +2444,16 @@ export const siteOfWord = (
     : (rules.keyOf(w) ?? named());
   return site === undefined ? undefined : { site, hosts: rules.hostsOf(site) };
 };
+// The key of the site a filter's word names (`siteOfWord`); a word that
+// names none may be a generic site's host of one label, as messages name it
+// (`genericKey`).
+export const siteKeyOfWord = (rules: SiteRules, word: string): string =>
+  siteOfWord(rules, word)?.site ?? genericKey(word.trim().toLowerCase());
 // The site keys a site filter's words pick: each word as typed, and the
-// site it names (`siteOfWord`), so every record type's site filter takes a
-// key, a host, a link or a name alike.
+// site it names (`siteKeyOfWord`), so every record type's site filter takes
+// a key, a host, a link or a name alike.
 export const siteKeysOf = (rules: SiteRules, words: ReadonlyArray<string>): ReadonlySet<string> =>
-  new Set(words.flatMap((w) => [w, siteOfWord(rules, w)?.site ?? w]));
+  new Set(words.flatMap((w) => [w, siteKeyOfWord(rules, w)]));
 export const siteRules = (o: { readonly fixture: boolean }): SiteRules => {
   const r = readerOf(o);
   return {

@@ -1347,9 +1347,9 @@ export const SchemaRecord = record("schema", OwnText, SchemaOne, {
   // none, since they show every choice.
   uses: arr(struct({ kind: Kind, choices: arr(ChoiceKey) })),
   // The sites with a rule of their own; the generic site's key is its
-  // host, already its name, and its home that host's root.  `home`: the
-  // page a client opens to visit the site, absent for a key no person
-  // visits, as SponsorBlock's API.
+  // host, its name but for the dot one of one label ends in, and its home
+  // that host's root.  `home`: the page a client opens to visit the site,
+  // absent for a key no person visits, as SponsorBlock's API.
   sites: arr(struct({ site: SiteKey, name: OwnText, home: opt(OwnText) })),
   // The sites Explore's Home offers past the ones a person downloads from,
   // in order, each keyed as a link at its host is; a site without a rule

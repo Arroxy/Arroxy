@@ -290,7 +290,7 @@ import {
   resourceOf,
   siteName,
   siteKeysOf,
-  siteOfWord,
+  siteKeyOfWord,
 } from "./sites.ts";
 import type { PlayRefusal, PlayTask, PlaybackPaths, Playing } from "./playing.ts";
 import { isNote } from "./partials.ts";
@@ -896,7 +896,7 @@ export interface TaskWhere {
   readonly versions?: "older";
   readonly reach?: string;
   // Its item, unknown until probed; its site (`siteOfTask`), each named by
-  // its key, a host, a link or its name for people (`siteOfWord`); the kind
+  // its key, a host, a link or its name for people (`siteKeyOfWord`); the kind
   // its plan makes; when it was added and when it ended, `after` included and
   // `before` not, an unended task matching no `ended`; and text in its title,
   // who made it, the title of the list task whose walk added it, its site's
@@ -9915,7 +9915,7 @@ export const makeTasks = (
       }
       const troubles = w.trouble?.map((x) => ({
         x,
-        site: x.about === undefined ? undefined : siteOfWord(sites().rules, x.about)?.site,
+        site: x.about === undefined ? undefined : siteKeyOfWord(sites().rules, x.about),
       }));
       if (w.quietLookUp !== undefined)
         where.push(w.quietLookUp ? `(${quietWhere})` : `NOT (${quietWhere})`);
@@ -15254,7 +15254,7 @@ export const makeTasks = (
                   ? undefined
                   : {
                       _tag: "quiet",
-                      message: `No answer from ${stalled.q.site} yet`,
+                      message: `No answer from ${siteName(stalled.q.site)} yet`,
                       movedBy: "arroxy",
                       cause: "network",
                       step: stalled.x.id,

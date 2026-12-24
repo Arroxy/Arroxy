@@ -1,0 +1,1 @@
+Messages name a home server with a one-word name, such as nas, without a dot after it.
