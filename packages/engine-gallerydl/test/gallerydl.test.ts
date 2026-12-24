@@ -358,6 +358,8 @@ const runOf = (more: Partial<Run> = {}): Run => ({
   rate: { get: Effect.succeed(undefined), changes: Stream.empty },
   ...more,
 });
+// The cursor after a list's first `n` posts, each of which made a row.
+const after = (n: number) => ({ position: n, at: { posts: n, links: 0, rows: n } });
 const walked = (
   link: string,
   // What gallery-dl prints: the same for every run, or by the link it runs
@@ -856,7 +858,7 @@ describe("a probe's requests", () => {
           profile,
           [],
           undefined,
-          { position: 40, listing: `${profile}/posts` },
+          { ...after(40), listing: `${profile}/posts` },
           undefined,
           { stderr: verboseLog(3) },
         );
@@ -954,8 +956,9 @@ describe("a walk", () => {
           },
         });
         expect(w.cursors).toEqual([
-          { position: 20, listing: "https://x.com/jo/timeline" },
-          { position: 22, listing: "https://x.com/jo/timeline" },
+          { ...after(20), listing: "https://x.com/jo/timeline" },
+          // Its last post is read again: nothing came after it to end it.
+          { position: 22, at: after(21).at, listing: "https://x.com/jo/timeline" },
         ]);
         expect(w.probe).toMatchObject({
           _tag: "probed",
@@ -965,7 +968,7 @@ describe("a walk", () => {
   );
 
   it.effect(
-    "a TikTok profile walks its posts, its header naming the account by its posts' author's own id, and one with no posts by the id its avatar's data gives",
+    "a TikTok profile walks its posts, its header naming the account by its posts' author's own id, and one with no posts, or none after its cursor, by the id its avatar's data gives",
     () =>
       Effect.gen(function* () {
         const profile = "https://www.tiktok.com/@jo.dance";
@@ -999,21 +1002,23 @@ describe("a walk", () => {
             },
           ],
         ];
-        const none = yield* walked(
-          profile,
-          (l) =>
-            l.endsWith("/avatar")
-              ? avatar
-              : l.endsWith("/posts")
-                ? []
-                : profileHop("tiktok", `${profile}/posts`),
-          undefined,
-          undefined,
-          undefined,
-          { account: true },
-        );
-        expect(none.headers).toMatchObject([{ link: profile, account: tiktok.author.id }]);
-        expect(none.batches).toEqual([]);
+        for (const cursor of [undefined, { ...after(2), listing: `${profile}/posts` }]) {
+          const none = yield* walked(
+            profile,
+            (l) =>
+              l.endsWith("/avatar")
+                ? avatar
+                : l.endsWith("/posts")
+                  ? []
+                  : profileHop("tiktok", `${profile}/posts`),
+            undefined,
+            cursor,
+            undefined,
+            { account: true },
+          );
+          expect(none.headers).toMatchObject([{ link: profile, account: tiktok.author.id }]);
+          expect(none.batches).toEqual([]);
+        }
       }),
   );
 
@@ -1022,13 +1027,8 @@ describe("a walk", () => {
     () =>
       Effect.gen(function* () {
         const ids = Array.from({ length: 30 }, (_, i) => 200 - i);
-        const w = yield* walked("https://x.com/jo/media", tweets(ids), () => "enough", {
-          position: 40,
-        });
-        // Posts and, for a manga, its chapters alike.
-        expect(w.calls[0]).toEqual(
-          expect.arrayContaining(["--post-range", "41-", "--child-range", "41-"]),
-        );
+        const w = yield* walked("https://x.com/jo/media", tweets(ids), () => "enough", after(40));
+        expect(w.calls[0]).toEqual(expect.arrayContaining(["--post-range", "41-"]));
         expect(w.batches).toHaveLength(1);
         expect(w.batches[0]!.map((r) => r.position)).toEqual(
           Array.from({ length: 20 }, (_, i) => 41 + i),
@@ -1036,13 +1036,69 @@ describe("a walk", () => {
         expect(w.probe._tag).toBe("probed");
         // A profile's cursor goes straight at the listing it hopped to.
         const profile = yield* walked("https://x.com/jo", tweets(ids), () => "enough", {
-          position: 40,
+          ...after(40),
           listing: "https://x.com/jo/timeline",
         });
         expect(profile.calls).toHaveLength(1);
         expect(profile.calls[0]!.at(-1)).toBe("https://x.com/jo/timeline");
         expect(profile.calls[0]).toEqual(expect.arrayContaining(["--post-range", "41-"]));
         expect(profile.batches[0]![0]).toMatchObject({ position: 41 });
+      }),
+  );
+
+  // gallery-dl counts posts and links apart, and no link of a post it passes
+  // over (job.py's `dispatch` at the pinned commit).
+  it.effect(
+    "a list of pictures, links to other sites and posts of text, walked in parts, gives every entry once, and one an older Arroxy began is given again from its top",
+    () =>
+      Effect.gen(function* () {
+        const posts = Array.from({ length: 60 }, (_, i) => {
+          const id = `p${i}`;
+          const of = {
+            category: "reddit",
+            subcategory: "subreddit",
+            id,
+            permalink: `/r/sky/comments/${id}/a/`,
+          };
+          const picture = [
+            3,
+            `https://i.redd.it/${id}.jpg`,
+            { ...of, filename: id, extension: "jpg" },
+          ];
+          const link = (n: number) => [6, `https://other.example/${id}-${n}`, of];
+          return [
+            [2, of],
+            ...[[picture], [link(1)], [], [picture, link(1), link(2), link(3), link(4)]][i % 4]!,
+          ];
+        });
+        const out = (_: string, args: ReadonlyArray<string>) => {
+          const from = (option: string) => {
+            const at = args.indexOf(option);
+            return at < 0 ? 1 : Number.parseInt(args[at + 1]!);
+          };
+          let links = 0;
+          return dataJob(
+            posts
+              .slice(from("--post-range") - 1)
+              .flat()
+              .filter((m) => m[0] !== 6 || ++links >= from("--child-range")),
+          )(args);
+        };
+        const link = "https://www.reddit.com/r/sky/";
+        const rows = (w: { readonly batches: ReadonlyArray<ReadonlyArray<Entry>> }) =>
+          w.batches.flat().map((e) => [e.position, e.link]);
+        const whole = rows(yield* walked(link, out));
+        expect(whole).toHaveLength(105);
+        const parts: Array<unknown> = [];
+        let cursor: Json | undefined;
+        // A batch is 20 rows, and the 20th is in the middle of a post.
+        for (let n = 0; n < 6; n++) {
+          const w = yield* walked(link, out, () => "enough", cursor);
+          parts.push(...rows(w));
+          cursor = w.cursors.at(-1);
+        }
+        expect(parts).toEqual(whole);
+        expect(rows(yield* walked(link, out, undefined, { position: 20 }))).toEqual(whole);
       }),
   );
 

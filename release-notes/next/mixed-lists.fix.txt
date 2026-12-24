@@ -1,0 +1,1 @@
+A list that mixes pictures with links to other sites, such as a subreddit, no longer leaves out some of its links when Arroxy goes on listing it.

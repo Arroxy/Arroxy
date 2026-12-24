@@ -1083,9 +1083,28 @@ const runGalleryDl = <E = never>(
     return { exit: ran.exit, stderr: ran.stderr };
   });
 
-// One `-j` run of `target` (its own options, then its link), from the post
-// after `from` on, handing each message to `onMessage` as gallery-dl prints
-// it, an Imgur album's as one post (`albumHeaders`); it fails with
+// How much of a listing a run passes over, as `--post-range` and
+// `--child-range` count it: posts, and the links handed on before the first
+// of them.  A post passed over takes its links with it, uncounted (job.py,
+// `dispatch`, at the pinned commit), so the links after a post never add up
+// across runs.
+interface Passed {
+  readonly posts: number;
+  readonly links: number;
+}
+const TOP: Passed = { posts: 0, links: 0 };
+// The arguments of a run past `p`; `one`: to the next post or link alone.
+const rangesAfter = (p: Passed, one = false): ReadonlyArray<string> => {
+  const after = (n: number) => `${n + 1}-${one ? n + 1 : ""}`;
+  return [
+    ...(one || p.posts > 0 ? ["--post-range", after(p.posts)] : []),
+    ...(one || p.links > 0 ? ["--child-range", after(p.links)] : []),
+  ];
+};
+
+// One `-j` run of `target` (its own options, then its link), past what
+// `from` says, handing each message to `onMessage` as gallery-dl prints
+// it, with how much of the listing came by then, itself included, an Imgur album's as one post (`albumHeaders`); it fails with
 // gallery-dl's error.  Its JSON lines never print an
 // extraction error (the header's facts), so a run that printed nothing runs
 // once more as one array, after the run's spacing and for one post only,
@@ -1105,20 +1124,14 @@ const runJsonRaw = <E>(
   route: Route,
   requests: RequestCount,
   target: ReadonlyArray<string>,
-  onMessage: (m: Message) => Effect.Effect<void, E>,
-  from = 0,
+  onMessage: (m: Message, at: Passed) => Effect.Effect<void, E>,
+  from = TOP,
   listing: () => boolean = () => false,
 ) =>
   Effect.gen(function* () {
     const tool = yield* toolOf(run);
     const spacing = yield* run.spacing.get;
     const config = yield* keyConfig(run);
-    const posts = (range: string, children = range) => [
-      "--post-range",
-      range,
-      "--child-range",
-      children,
-    ];
     const command = (more: ReadonlyArray<string>): Command =>
       commandOf(
         tool,
@@ -1136,26 +1149,18 @@ const runJsonRaw = <E>(
         found = false;
         emptied = false;
         const album = albumHeaders();
-        // The posts and the links handed on so far, which gallery-dl's two
-        // ranges count each on its own.
-        let post = from;
-        let child = from;
+        let at = from;
         const ran = yield* runOnce(
           spawner,
-          command([
-            ...extra,
-            "-o",
-            "output.jsonl=true",
-            ...(from > 0 ? posts(`${from + 1}-`) : []),
-          ]),
+          command([...extra, "-o", "output.jsonl=true", ...rangesAfter(from)]),
           (line) => {
             const m = messageOf(line);
             if (m === undefined) return Effect.void;
             if (m.type !== -1) {
-              if (m.type === 2) post++;
-              else if (m.type === 6) child++;
+              if (m.type === 2) at = { ...at, posts: at.posts + 1 };
+              else if (m.type === 6 && at.posts === 0) at = { ...at, links: at.links + 1 };
               const kept = album(m);
-              return kept === undefined ? Effect.void : onMessage(kept);
+              return kept === undefined ? Effect.void : onMessage(kept, at);
             }
             failed ??= m;
             return Effect.void;
@@ -1170,7 +1175,7 @@ const runJsonRaw = <E>(
         yield* pause(run);
         const next = yield* runOnce(
           spawner,
-          command([...extra, ...posts(`${post + 1}-${post + 1}`, `${child + 1}-${child + 1}`)]),
+          command([...extra, ...rangesAfter(at, true)]),
           (line) =>
             Effect.sync(() => {
               const m = messageOf(line);
@@ -1219,8 +1224,8 @@ const runJson = <E>(
   route: Route,
   requests: RequestCount,
   target: ReadonlyArray<string>,
-  onMessage: (m: Message) => Effect.Effect<void, E>,
-  from = 0,
+  onMessage: (m: Message, at: Passed) => Effect.Effect<void, E>,
+  from = TOP,
   listing?: () => boolean,
 ) =>
   runJsonRaw(spawner, run, route, requests, target, onMessage, from, listing).pipe(
@@ -1691,6 +1696,34 @@ const BATCH = 20;
 // Why a listing stopped before gallery-dl ended it: the walk had enough.
 class Enough {}
 
+// Where a continued walk goes on: past `at`, whose posts and links made
+// `rows` rows, reading again and leaving out the rows after them up to
+// `position`, the last one given, as those of a post cut in its middle.
+interface Place extends Passed {
+  readonly rows: number;
+}
+interface Cursor {
+  readonly position: number;
+  readonly at: Place;
+}
+// None for a cursor with a position alone, which an older Arroxy kept: that
+// counts posts and links together, and no post that made no row, so it says
+// of neither how many to pass.  The walk then gives the list again from its
+// top, and with it what an earlier one passed over unseen.
+const cursorOf = (j: Json | undefined): Cursor | undefined => {
+  const at = isObj(j) ? j["at"] : undefined;
+  if (!isObj(j) || !isObj(at)) return undefined;
+  const [position, posts, links, rows] = [
+    num(j, "position"),
+    num(at, "posts"),
+    num(at, "links"),
+    num(at, "rows"),
+  ];
+  return position === undefined || posts === undefined || links === undefined || rows === undefined
+    ? undefined
+    : { position, at: { posts, links, rows } };
+};
+
 // A link walked, which may still be one post: it is a list once gallery-dl
 // yields a second post, a link for another extractor before any post, or
 // names its extractor as a listing's; then each post, with its files, is an
@@ -1700,9 +1733,9 @@ class Enough {}
 // its videos and the links it hands on, and its offer holds its images.
 // A profile's run only hops to its listing (PROFILE_LISTINGS), which is
 // walked in a second run, under the profile's own link.
-// Positions count from the list's top.  `cursor` holds the last row's
-// position and, for a profile, the listing hopped to; a continued walk runs
-// that listing from the next position (`--post-range`, `--child-range`).
+// Positions count from the list's top.  `cursor` says where the last row is
+// (`Cursor`) and, for a profile, the listing hopped to, which a continued
+// walk runs from there.
 // The listing stops as soon as the walk has enough.
 const probeList = (
   spawner: Spawner["Service"],
@@ -1715,14 +1748,19 @@ const probeList = (
   accountPage: boolean,
 ) =>
   Effect.gen(function* () {
-    const from = isObj(cursor) ? (num(cursor, "position") ?? 0) : 0;
+    const went = cursorOf(cursor);
+    const given = went?.position ?? 0;
+    const from: Place = went?.at ?? { ...TOP, rows: 0 };
     // gallery-dl reads the posts before `from` again to pass them.
     const requests = requestCount(report);
-    requests.reach(from);
+    requests.reach(given);
     // The listing a profile hopped to, once its run showed it.
     let listing = isObj(cursor) ? str(cursor, "listing") : undefined;
-    const rows: Array<Entry> = [];
-    let position = from;
+    // Each with where a walk goes on after it.
+    const rows: Array<{ readonly entry: Entry; at: Place }> = [];
+    let position = from.rows;
+    // The latest place no post was open at.
+    let place = from;
     let listed = false;
     let title: string | undefined;
     let post: { readonly meta: Obj; readonly files: Array<Message> } | undefined;
@@ -1747,11 +1785,24 @@ const probeList = (
         const batch = rows.splice(0, force ? rows.length : BATCH);
         // `last`: the tool has listed all, so no row follows the batch.
         const answer = yield* report.entries(
-          batch,
-          { position: batch.at(-1)!.position, ...(listing === undefined ? {} : { listing }) },
+          batch.map((r) => r.entry),
+          {
+            position: batch.at(-1)!.entry.position,
+            at: { ...batch.at(-1)!.at },
+            ...(listing === undefined ? {} : { listing }),
+          },
           last,
         );
         if (answer === "enough") return yield* Effect.fail(new Enough());
+      });
+    // The list's next row, but one an earlier walk gave.
+    const row = (entry: Omit<Entry, "position">) =>
+      Effect.suspend(() => {
+        position++;
+        requests.reach(position);
+        if (position <= given) return Effect.void;
+        rows.push({ entry: { ...entry, position }, at: place });
+        return send(false);
       });
     const begin = (k: Obj) =>
       Effect.gen(function* () {
@@ -1780,15 +1831,9 @@ const probeList = (
       if (p === undefined || !p.files.some((m) => m.type === 3)) return;
       const meta = { ...p.files[0]!.kwdict, ...p.meta };
       const own = postLinkOf(meta);
-      position++;
-      requests.reach(position);
       // A post its site's extractor gives no link of has nothing an entry
       // could be read by again: its row leads nowhere, which Sites counts.
-      if (own === undefined) {
-        rows.push({ link: "", isList: false, position });
-        yield* send(false);
-        return;
-      }
+      if (own === undefined) return yield* row({ link: "", isList: false });
       const messages: ReadonlyArray<Message> = [{ type: 2, kwdict: p.meta }, ...p.files];
       const shape = shapeOf(messages);
       const made =
@@ -1802,7 +1847,6 @@ const probeList = (
       if (nothing && (offer.skipped ?? []).length === 0) return;
       const shown = {
         link: own,
-        position,
         ...(offer.catalog.title === undefined ? {} : { title: offer.catalog.title }),
         ...(offer.catalog.date === undefined ? {} : { date: offer.catalog.date }),
         catalog: offer.catalog,
@@ -1813,7 +1857,7 @@ const probeList = (
         const p = postListOf(own, messages);
         return { probed: p.probed, entries: p.entries, cursor: { position: p.entries.length } };
       };
-      rows.push(
+      yield* row(
         shape === "post"
           ? { ...shown, isList: true, listKind: "post", listed: postListing() }
           : {
@@ -1822,17 +1866,19 @@ const probeList = (
               ...(nothing ? {} : { probed: probedFrom(made) }),
             },
       );
-      yield* send(false);
     });
     // Until the output shows a list, the link may name one post: its
     // messages wait here, and the probe ends as an item's if no list shows.
-    let held: Array<Message> | undefined = listing === undefined ? [] : undefined;
+    // One that goes on is a list, however little of it is left.
+    let held: Array<Message> | undefined =
+      listing === undefined && went === undefined ? [] : undefined;
+    const heldAt: Array<Passed> = [];
     // Where an account's page finds its account when its listing names
     // none: the profile's own data.
     const page = accountPage ? infoLinkOf(link) : undefined;
     const posts = () => held?.filter((x) => x.type === 2).length ?? 0;
     const first = firstOfRepeats();
-    const onMessage = (m: Message) =>
+    const onMessage = (m: Message, at: Passed) =>
       Effect.gen(function* () {
         if (held !== undefined) {
           if (!first(held, m)) return;
@@ -1846,39 +1892,41 @@ const probeList = (
             return;
           }
           held.push(m);
+          heldAt.push(at);
           const list =
             (m.type === 6 && posts() === 0) || (m.type === 2 && posts() > 1) || isListing(m.kwdict);
           if (!list) return;
           const seen = held;
           held = undefined;
-          for (const x of seen) yield* listMessage(x);
+          for (const [i, x] of seen.entries()) yield* listMessage(x, heldAt[i]!);
           return;
         }
-        yield* listMessage(m);
+        yield* listMessage(m, at);
       });
-    const listMessage = (m: Message) =>
+    const listMessage = (m: Message, at: Passed) =>
       Effect.gen(function* () {
         yield* begin(m.kwdict);
         if (m.type === 2) {
           yield* close;
+          // All before this post has ended, the last row's post too.
+          place = { ...at, posts: at.posts - 1, rows: position };
+          const last = rows.at(-1);
+          if (last !== undefined) last.at = place;
           post = { meta: m.kwdict, files: [] };
         } else if (m.type === 3) {
           post ??= { meta: {}, files: [] };
           post.files.push(m);
         } else {
           yield* close;
-          position++;
-          requests.reach(position);
+          if (at.posts === 0) place = { ...at, rows: position + 1 };
           const chapter = str(m.kwdict, "chapter") ?? idOf(m.kwdict, "chapter");
           const name = str(m.kwdict, "title");
-          rows.push({
+          yield* row({
             link: m.url!,
             isList: false,
-            position,
             ...(name === undefined ? {} : { title: name }),
             ...(chapter === undefined ? {} : { siteNumber: chapter }),
           });
-          yield* send(false);
         }
       });
     // One run over `target`, reading its messages; a failure ends the walk.
@@ -1921,7 +1969,9 @@ const probeList = (
       // a post.
       if (held !== undefined && !(held.length === 0 && accountPage)) return held;
       yield* close;
-      if (!listed) yield* begin({});
+      // One that goes on and finds no more has its header already, but an
+      // account's page is known by the account its header names.
+      if (!listed && (went === undefined || accountPage)) yield* begin({});
       yield* send(true);
       return undefined;
     }).pipe(Effect.scoped);
