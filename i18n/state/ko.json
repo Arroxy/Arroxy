@@ -27162,6 +27162,15 @@
       "review": "ok",
       "back": "Whether to keep subtitles as a separate file beside the video, put them inside the video, or do both is decided in the “Subtitles” section."
     },
+    "explore.openOne": {
+      "hash": "8d1478cdd74409f6",
+      "meaning": "2de2601a239aa9bc",
+      "terms": {
+        "download": "다운로드"
+      },
+      "review": "ok",
+      "back": "Open one of these results and download it, or press “Choose…” and pick from the list"
+    },
     "choices.asks": {
       "hash": "1a8c93ed239a4ee2",
       "meaning": "73a2a247be55df77",

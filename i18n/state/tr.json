@@ -27016,6 +27016,15 @@
       "review": "ok",
       "back": "Whether the subtitles are added beside the video, inside it or to both at once is set in the “Subtitles” section."
     },
+    "explore.openOne": {
+      "hash": "8d1478cdd74409f6",
+      "meaning": "2de2601a239aa9bc",
+      "terms": {
+        "download": "İndirme"
+      },
+      "review": "ok",
+      "back": "To download, open one of these results, or press the “Choose…” button to make a selection among them"
+    },
     "choices.asks": {
       "hash": "1a8c93ed239a4ee2",
       "meaning": "73a2a247be55df77",

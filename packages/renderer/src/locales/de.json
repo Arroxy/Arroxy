@@ -1671,6 +1671,7 @@
     "zoomOut": "Verkleinern",
     "zoomReset": "Zurücksetzen",
     "notTaken": "Arroxy kann von dieser Seite nichts herunterladen",
+    "openOne": "Öffnen Sie eines dieser Ergebnisse, um es herunterzuladen, oder klicken Sie auf „Auswählen…“, um eine Auswahl zu treffen",
     "listHint": "{action} statt dieses Videos, mit {profile}",
     "download": "Downloaden",
     "downloadHint": "Diese Seite mit {profile} herunterladen",

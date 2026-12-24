@@ -27397,6 +27397,15 @@
       "review": "ok",
       "back": "Whether subtitles are placed beside the video, embedded in the video, or both is decided by the “Subtitles” section."
     },
+    "explore.openOne": {
+      "hash": "8d1478cdd74409f6",
+      "meaning": "2de2601a239aa9bc",
+      "terms": {
+        "download": "下载"
+      },
+      "review": "ok",
+      "back": "Open one of the search results and then download, or click “Choose…” to pick from the results"
+    },
     "choices.asks": {
       "hash": "1a8c93ed239a4ee2",
       "meaning": "73a2a247be55df77",

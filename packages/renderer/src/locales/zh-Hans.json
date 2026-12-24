@@ -1671,6 +1671,7 @@
     "zoomOut": "缩小",
     "zoomReset": "重置",
     "notTaken": "Arroxy 无法从此页面下载",
+    "openOne": "打开某个搜索结果再下载，或点击“选择…”从结果中挑选",
     "listHint": "使用 {profile} {action}，而不只是此视频",
     "download": "下载",
     "downloadHint": "使用 {profile} 下载此页面",

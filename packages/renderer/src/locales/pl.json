@@ -1671,6 +1671,7 @@
     "zoomOut": "Mniejsza",
     "zoomReset": "Resetuj",
     "notTaken": "Arroxy nie może pobierać z tej strony",
+    "openOne": "Otwórz jeden z tych wyników, aby go pobrać, albo naciśnij „Wybierz…”, aby wybrać z listy",
     "listHint": "{action} zamiast tego filmu, z profilem {profile}",
     "download": "Pobierz",
     "downloadHint": "Pobierz tę stronę z profilem {profile}",

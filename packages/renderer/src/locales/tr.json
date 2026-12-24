@@ -1671,6 +1671,7 @@
     "zoomOut": "Küçült",
     "zoomReset": "Sıfırla",
     "notTaken": "Arroxy bu sayfadan indiremiyor",
+    "openOne": "İndirmek için bu sonuçlardan birini açın veya aralarından seçim yapmak için “Seç…” düğmesine basın",
     "listHint": "{action}: Bu video yerine listeyi {profile} profiliyle indirir",
     "download": "İndir",
     "downloadHint": "Bu sayfayı {profile} profiliyle indir",

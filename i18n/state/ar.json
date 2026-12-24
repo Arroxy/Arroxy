@@ -24512,6 +24512,15 @@
       "review": "ok",
       "back": "The “Subtitles” section determines whether the subtitles will be placed beside the video, inside it, or in both places together."
     },
+    "explore.openOne": {
+      "hash": "8d1478cdd74409f6",
+      "meaning": "2de2601a239aa9bc",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "One of these results can be opened to download it, or “Choose…” pressed to pick from among them"
+    },
     "choices.asks": {
       "hash": "1a8c93ed239a4ee2",
       "meaning": "73a2a247be55df77",

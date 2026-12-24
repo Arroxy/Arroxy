@@ -1671,6 +1671,7 @@
     "zoomOut": "縮小",
     "zoomReset": "重設",
     "notTaken": "Arroxy 無法從這個頁面下載",
+    "openOne": "開啟某個搜尋結果再下載，或按下「選擇…」從結果中挑選",
     "listHint": "使用「{profile}」{action}，而不只是這部影片",
     "download": "下載",
     "downloadHint": "使用「{profile}」下載此頁面",

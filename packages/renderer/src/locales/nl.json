@@ -1671,6 +1671,7 @@
     "zoomOut": "Uitzoomen",
     "zoomReset": "Herstellen",
     "notTaken": "Arroxy kan niet downloaden van deze pagina",
+    "openOne": "Open een van deze resultaten om het te downloaden, of klik op “Kiezen…” om een selectie te maken",
     "listHint": "{action} in plaats van deze video, met {profile}",
     "download": "Downloaden",
     "downloadHint": "Deze pagina downloaden met {profile}",

@@ -29312,6 +29312,15 @@
       "back": "In the \"Subtitles\" section you choose whether the subtitles are to be saved next to the video, in its file, or in both places.",
       "polished": true
     },
+    "explore.openOne": {
+      "hash": "8d1478cdd74409f6",
+      "meaning": "2de2601a239aa9bc",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "Open one of these results to download it, or press “Choose…” to choose from the list"
+    },
     "choices.asks": {
       "hash": "1a8c93ed239a4ee2",
       "meaning": "73a2a247be55df77",

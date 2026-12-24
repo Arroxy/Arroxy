@@ -28416,6 +28416,16 @@
       "review": "ok",
       "back": "In the “Subtitles” section you set whether the subtitles are saved next to the video, in the video or in both places."
     },
+    "explore.openOne": {
+      "hash": "8d1478cdd74409f6",
+      "meaning": "2de2601a239aa9bc",
+      "terms": {
+        "download": "Download"
+      },
+      "review": "ok",
+      "back": "Open one of these results to download it, or click “Select…” to make a selection",
+      "polished": true
+    },
     "choices.asks": {
       "hash": "1a8c93ed239a4ee2",
       "meaning": "73a2a247be55df77",

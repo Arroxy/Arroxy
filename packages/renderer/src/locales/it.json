@@ -1671,6 +1671,7 @@
     "zoomOut": "Riduci",
     "zoomReset": "Reimposta",
     "notTaken": "Arroxy non può scaricare da questa pagina",
+    "openOne": "Apri uno di questi risultati per scaricarlo oppure premi “Scegli…” per selezionare quali scaricare",
     "listHint": "{action} invece di questo video, con {profile}",
     "download": "Scarica",
     "downloadHint": "Scarica questa pagina con {profile}",
