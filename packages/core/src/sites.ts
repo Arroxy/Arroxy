@@ -491,7 +491,8 @@ const fixtureNames = (u: URL): Named => {
 // channel's, with its query; a channel's listing keys it by the channel's id,
 // which a handle or an old name doesn't say.  A search by its query and
 // filter (`/results`, `/search`; YouTube Music's apart), and a hashtag's
-// page, which YouTube matches in any case, as a search.  YouTube Music's
+// page, which YouTube matches in any case, as a playlist: its videos are what
+// was asked for, never a search's one top result.  YouTube Music's
 // album page (`/browse/MPRE…`) by that page's id, which may not be the id of
 // the playlist it lists.  A link that says it is a podcast's is Podcasts,
 // which goes before YouTube Music's own Music.
@@ -540,7 +541,7 @@ const youtubePageNames = (link: YoutubeLink): Named => {
       return {
         list: {
           id: `hashtag/${page.tag.toLowerCase()}${page.shorts ? "/shorts" : ""}`,
-          kind: "search",
+          kind: "playlist",
         },
       };
     case "clip":

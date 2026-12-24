@@ -97,6 +97,8 @@ import {
   type Level as NameLevel,
   levelsOf as typeLevels,
   listFilesOf,
+  kindValuesOf,
+  landsAlone,
   shippedFor,
 } from "./shipped.ts";
 
@@ -469,12 +471,16 @@ export const actsOnEveryItem = (key: string) =>
   key === "libraryType" ||
   key === "duplicates" ||
   isNamesKey(key);
+// The lists on an entry's origin that its names, folder and playlist read:
+// all but those whose entries land alone (shipped.ts, `listKinds`).
+const originOf = (known: Known): ReadonlyArray<OriginList> =>
+  (known.origin ?? []).filter((o) => !landsAlone(o.kind));
 // Whether there is a list's folder to name, so `names.list` asks: the item is
 // a list or an entry of one, or, before its look-up, its link may name one and
 // isn't set to its item.
 const inList = (offer: Offer | undefined, known: Known, itemOrList: unknown) =>
   known.list === true ||
-  (known.origin?.length ?? 0) > 0 ||
+  originOf(known).length > 0 ||
   (offer === undefined
     ? known.names === "both"
       ? itemOrList !== "item"
@@ -1985,7 +1991,9 @@ export const renderName = (
 
 // ---- Names per level (ARCHITECTURE.md, Library types; ARCHITECTURE.md,
 // Lists, "Library keeps every list a task found").  An item added alone
-// renders every level of its type from its own fields.  An entry's name
+// renders every level of its type from its own fields, and so does an
+// entry of a list whose entries land alone, a search (`originOf`).  Any
+// other entry's name
 // reads the list fields `{list}`, `{list_id}` and `{place}` of the nearest
 // list on its origin.  It lands under the folder Library keeps for the
 // nearest list on its origin that fills one of the type's levels: that
@@ -3563,7 +3571,7 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
     }),
   );
   const templateOf = (l: NameLevel) => templates.get(l.level) ?? l.names;
-  const origin = known.origin ?? [];
+  const origin = originOf(known);
   // Why a typed name names nothing here, if it doesn't.
   const unnamed =
     offer?.list !== undefined || known.list === true
@@ -5247,9 +5255,9 @@ export const itemEntryKeys: ReadonlyArray<string> = [
 
 // The one judge of a listed row (ARCHITECTURE.md, Lists, "Each entry
 // filter is an ordinary choice"), under the list task's resolved choices.
-// A nested list is judged by `filter.tab` alone, and by Arroxy's own value
-// only in a channel or a search (shipped.ts, "Automatic, the tab
-// filter").  An item entry by each item filter, its position and the
+// A nested list is judged by `filter.tab` alone, never a post, and by
+// Arroxy's own value only in a list whose kind judges tabs (shipped.ts,
+// `listKinds`).  An item entry by each item filter, its position and the
 // binding kind: turned away by the first that fails, in that order of
 // cost (position, title, length, date, views, live, kind), even while
 // another lacks what it needs; otherwise sent to an entry probe for every
@@ -5281,8 +5289,9 @@ export const screen = (
   if (row.isList) {
     const tabs = valueOf<ReadonlyArray<string>>("filter.tab");
     if (tabs === undefined) return { _tag: "kept" };
+    if (kindValuesOf(row.listKind).tab === false) return { _tag: "kept" };
     const automatic = choices["filter.tab"]?.source === "automatic";
-    if (automatic && row.inList !== "channel" && row.inList !== "search") return { _tag: "kept" };
+    if (automatic && kindValuesOf(row.inList).automaticTabs !== true) return { _tag: "kept" };
     const tab = tabOf(row);
     return tab !== undefined && tabs.includes(tab) ? { _tag: "kept" } : filter("filter.tab");
   }
@@ -5513,21 +5522,30 @@ export const siteFilters = (choices: Plan["choices"]): ReadonlyArray<Filter> => 
 
 // How many entries of one list an add keeps across its walks
 // (ARCHITECTURE.md, Questions, "Automatic, how many is all"), from the
-// list task's resolved choices and the `load_limit` setting.
-// `asksEntries`: whether the list is taken whole, as one whose question
-// asks which entries or that lies below a list the add answered which
-// entries of is, which only the caller knows (`lists.ts`, `planned`).  No library type ships
-// either choice, so a value of one is always a user's or a built-in
-// profile's.
+// list task's resolved choices and the `load_limit` setting.  What only
+// the caller knows of the list (`lists.ts`, `planned`):
+// `kind`: its kind as its listing gave it, none before its header.
+// `whole`: it is taken whole, as one whose question asks which entries or
+// that lies below a list the add answered which entries of is.
+// `page`: the count is the room of an asking walk's page, which a kind's
+// own how many never cuts: its question preselects that many instead.
+// No library type ships how many or the position filter, so a value of
+// one is always a user's or a built-in profile's.
 export const budgetOf = (
   choices: Plan["choices"],
   loadLimit: number,
-  asksEntries = choices["entries"]?.asked !== undefined,
+  list: {
+    readonly kind?: string | undefined;
+    readonly whole?: boolean;
+    readonly page?: true;
+  } = {},
 ): number | "all" => {
   const howMany = choices["howMany"];
   if (howMany?.value !== undefined) return howMany.value as number | "all";
-  if (asksEntries) return "all";
   if ((choices["filter.position"]?.value as Bounds | undefined)?.max !== undefined) return "all";
+  const own = list.page === true ? undefined : kindValuesOf(list.kind).howMany;
+  if (own !== undefined) return own;
+  if (list.whole ?? choices["entries"]?.asked !== undefined) return "all";
   return loadLimit;
 };
 
@@ -5618,11 +5636,15 @@ export const listPrompts = (items: Plan, sample: Offer, list: Plan): ReadonlyArr
 // keeps one; else the site rules'; else from its kind and catalog: a
 // channel, its tabs and uploads are Channels, an album Music, a feed
 // Podcasts, a show or a list whose catalog names a season Shows, any other
-// list General.  Tasks stores the pick as the list task's `picked`.
+// list General.  Tasks stores the pick as the list task's `picked`, which
+// its entries take.  A list whose entries land alone, a search, has only the
+// site rules': without one each entry picks its own (`pickType`), whatever
+// an entry of it was delivered as before.
 export const listType = (
   list: { readonly kind: string; readonly catalog?: Catalog },
   known: { readonly delivered?: string; readonly siteType?: string },
-): LibraryType => {
+): LibraryType | undefined => {
+  if (landsAlone(list.kind)) return isLibraryType(known.siteType) ? known.siteType : undefined;
   if (isLibraryType(known.delivered)) return known.delivered;
   if (isLibraryType(known.siteType)) return known.siteType;
   switch (list.kind) {

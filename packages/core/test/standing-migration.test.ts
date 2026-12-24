@@ -1,5 +1,5 @@
 // What the Library knows of a database from before it recorded how things
-// came (migrations/standing.ts).  The rows are hand-written, modelled on the
+// came (migrations/standing.ts, and searches.ts for what searches found).  The rows are hand-written, modelled on the
 // tables schema 6 (1.1.0) has: the databases saved from releases hold no
 // list, so they can't show this.
 
@@ -17,17 +17,18 @@ const older = () => {
   for (const s of migrations.slice(0, own).flat()) db.exec(s);
   const run = (sql: string, ...values: ReadonlyArray<string | number | null>) =>
     void db.prepare(sql).run(...values);
-  const item = (id: string) =>
-    run("INSERT INTO library_items (site, id, link) VALUES (?, ?, ?)", S, id, `http://f/${id}`);
+  const item = (id: string, site = S) =>
+    run("INSERT INTO library_items (site, id, link) VALUES (?, ?, ?)", site, id, `http://f/${id}`);
   return {
     item,
-    list: (id: string) => {
-      item(id);
+    list: (id: string, kind = "playlist", site = S) => {
+      item(id, site);
       run(
         `INSERT INTO library_lists (site, id, kind, changes, newest_first, first_listed)
-          VALUES (?, ?, 'playlist', 0, 0, 1)`,
-        S,
+          VALUES (?, ?, ?, 0, 0, 1)`,
+        site,
         id,
+        kind,
       );
     },
     entry: (list: string, to: string, recorded: number) =>
@@ -93,7 +94,7 @@ const older = () => {
         d.walks ?? null,
       ),
     migrated: () => {
-      for (const s of standing) db.exec(s);
+      for (const s of migrations.slice(own).flat()) db.exec(s);
       const rows = <R>(sql: string) => db.prepare(sql).all() as unknown as ReadonlyArray<R>;
       const came = rows<{ id: string; came: string | null }>("SELECT id, came FROM library_items");
       const holds = rows<{ list_id: string; id: string }>(
@@ -102,8 +103,10 @@ const older = () => {
       const became = rows<{ id: string; became_id: string }>(
         "SELECT id, became_id FROM library_entries WHERE became_id IS NOT NULL",
       );
+      const lists = rows<{ id: string; kind: string }>("SELECT id, kind FROM library_lists");
       db.close();
       return {
+        kinds: Object.fromEntries(lists.map((l) => [l.id, l.kind])),
         came: Object.fromEntries(came.map((r) => [r.id, r.came])),
         holds: holds.map((h) => `${h.list_id} holds ${h.id}`),
         became: became.map((e) => `${e.id} is ${e.became_id}`),
@@ -180,4 +183,30 @@ it("a list holds what its adds kept and what was added from its entries, their t
   ]);
   expect(now.became).toEqual(["L:link is inner"]);
   expect(now.came).toMatchObject({ L: "added", kept: "unknown", inner: "unknown" });
+});
+
+it("what an older core's search found is the person's own, and only the playlists that kept it hold it", () => {
+  const db = older();
+  for (const id of ["found", "both", "kept"]) db.item(id);
+  db.list("S", "search");
+  db.list("L");
+  db.add("a1");
+  db.task("walk", "a1", null);
+  for (const [i, to] of ["found", "both"].entries()) {
+    db.entry("S", to, i + 1);
+    db.decision("a1", "S", to, { walk: "walk" });
+  }
+  db.add("a2");
+  db.task("walk2", "a2", null);
+  for (const [i, to] of ["both", "kept"].entries()) {
+    db.entry("L", to, i + 1);
+    db.decision("a2", "L", to, { walk: "walk2" });
+  }
+  // X's and Bluesky's searches were galleries, as an account's posts are.
+  db.list("search?q=cats&f=live", "gallery", "x");
+  db.list("ann", "gallery", "x");
+  const now = db.migrated();
+  expect(now.kinds).toMatchObject({ "search?q=cats&f=live": "search", ann: "gallery" });
+  expect(now.holds).toEqual(["L holds both", "L holds kept"]);
+  expect(now.came).toMatchObject({ found: "added", both: "added", kept: "unknown" });
 });

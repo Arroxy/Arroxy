@@ -241,14 +241,15 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Automatic, it means the list for a subscription and otherwise the item, with a notice whose action is `{itemOrList: list, retry}` on its task once that task has ended.
   An item with both parts and entries, such as a post with an embedded video, takes both (see Lists).
   Why: a pasted video link gets the video, and its playlist is one action away.
-- **Automatic, how many is all for a subscription, for a list whose question a person answers by naming entries or all but some, or that lies below such a list, and under a user-set position range with an end, and otherwise the load limit, a setting:**
+- **Automatic, how many is all for a subscription, for a list whose question a person answers by naming entries or all but some, or that lies below such a list, and under a user-set position range with an end; 1 for a search the task names itself, unless its question's answer names entries; and otherwise the load limit, a setting:**
   an add keeps that many entries of each list, a list no one has seen at most 1,000 under all or the load limit (Contract and handshake, the add's bound),
   the first, or the newest for a list its downloader reports newest first (`lists.ts`, "Each list of an add keeps at most its budget"), with the notice "Kept N", never "the first N", since a filter or an answer may leave one of the first out; its params carry the site's total when it reports one.
-  So a look-up's list whose answer keeps the preselection, edited or not, as its Download does, keeps the load limit (`lists.ts`, `preselecting`), and that Download's size is bounded, asking no yes even before the list is listed (`lists.ts`, `capped`); an interactive add's preselection, which a person chose to see, still takes the list whole.
+  So a look-up's list whose answer keeps the preselection, edited or not, as its Download does, keeps the load limit (`lists.ts`, `preselecting`), and that Download's size is bounded, asking no yes even before the list is listed (`lists.ts`, `capped`); an interactive add's preselection, which a person chose to see, still takes the list whole, and a search's its top result.
   The lists below such an answer keep the load limit too, even after Download the rest of its list, since the answer records that it bounds them (`lists.ts`, `boundsBelow`).
   Its action, Download the rest, `rest` with `retry` on the list's task naming that list, walks it whole past the entries the add decided, leaving other lists' counts as they are; past 1,000 entries it needs the person's yes (Contract and handshake).
   `order`, list order or reversed, sets only the turns kept entries take, never which are kept or their numbers (`lists.ts`, "Under `order: reversed`").
   Why: naming entries, or a position range with an end, says what the user wants, and a Download pressed without choosing keeps what a plain add of the link would and starts at once; getting the rest is one restart of the same add, which never takes an entry twice; and a channel downloads oldest first and still keeps its newest 100.
+  A search means its top result, shown beside the rest before anything downloads, while a search inside another list is that list's content.
 - A list's walk asks which entries or how many at the first list with a choice to make, and its answer settles the lists around it (`lists.ts`, "A list asks while").
 - **A question holds back only the step that uses its answer, and any client can answer it.**
   That step waits outside the Dispatcher and is then readied in its normal lane.
@@ -394,7 +395,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **A list's task screens its entries, adds a task per item entry it keeps and walks each list entry it keeps.**
   When the list's item also has parts of the task's kind, the list's task adds a task for the item alone, which fetches them and is had like any item's, its choices about one input asked in the list's question and set on that task; when the item has parts but a binding kind leaves none of them, the list's task gets the `wrong_kind` notice instead.
   Why: the item's own parts go through `begin`, duplicates and numbering like every other item.
-- What the tab filter judges on Automatic is a shipped value (`shipped.ts`, "Automatic, the tab filter").
+- **What how many, folders, playlists and the tab filter make of a list kind is one shipped record per kind** (`shipped.ts`, `listKinds`): its Automatic how many, whether a level keeps a folder for it, whether its entries land as if each was added alone, whether the Automatic tab filter judges the lists it holds, and whether any tab filter judges it.
+  Why: those rules of a kind change in one place.
 - **Library keeps every list a task found, apart from the task:** its entries in order with their numbers, its nested lists, the library type it was first delivered under and, for each library type and folder choice it was placed under, the folder of its own level, where the list's and its entries' deliveries go.
   That folder's names are rendered from the list's own fields alone when it is first placed, and a list's item record names each such folder (`library.ts`, "A list's folder").
   Why: a list outlives its task, a channel the site or the user renames keeps one folder, the same list gets the same folder whichever entry is delivered first, and a subscription keeps its type through updates.
@@ -945,6 +947,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: a group's ref must find exactly the results it counted, whoever reads it, so no client maps a level to catalog fields itself.
 - **The Library shows each thing it has files of once: by itself, or inside the lists that hold it** (`standing.ts` has the rules, `shown.ts` keeps what they answer, `library-page.ts` reads pages of it).
   A list holds what its adds kept, whatever its site lists now, and a hold ends only with the list's trash, never with a task's or an add's removal.
+  A search holds nothing: what it found is the person's own, in the Library by itself, as if they had added its link.
   A thing stands by itself when no list in the Library holds it, so a video got alone and later in a playlist is inside the playlist, and stands again once the playlist is gone.
   Where each item shows, its newest file, its count and its chip are stored with it, worked out again in the transaction of each write that moves them, so a page is read by index however large the library is.
   Only a list's newest file, count and chip wait until somebody reads them, marked `due` meanwhile, since each count reads all that a list holds: so neither a download nor a removal costs more in a list of thousands, and a core that shows no Library counts one only as it starts.
@@ -1024,6 +1027,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **When Automatic, the library type is the site rules' for the link, which `recognize` names, such as Music for YouTube Music, and otherwise the planner's pick from the offer's catalog fields,** such as Podcasts for an episode of a show with no picture, or General for an official music video; either is a shipped value every user layer beats.
   Tasks stores the pick once per top-level task, even while a set type beats it, keeps it through restarts and edits, so a type set and unset again gives the first pick back.
   Every entry takes it, and for a list Library already keeps, the pick is the type it was first delivered under.
+  A search has no pick unless the site rules name one: each result picks its own, and the entries of a list it holds take that list's.
   At YouTube, a podcast's or an episode's page on YouTube Music and a channel's Podcasts tab are Podcasts, and so is a playlist that Library has seen in such a tab, or that a page of the site's has called a podcast since the core started, by the time its link is added or looked up;
   a link that names only the playlist keeps that from its add on, through a restart;
   any other playlist or video is typed as if there were no podcasts, since neither its link nor yt-dlp says it is one, and a title is no proof.
@@ -1056,6 +1060,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **Each level a library type names, its folders' and the item's file, is a choice of its own, `names.<level>`, listed in the contract,** so every client names it as any other choice and a library type names only listed levels.
   Renaming or removing a level needs a migration of the layers that store it: a stored value under a key the contract no longer lists still loads, but applies to nothing and no client shows it.
 - **An entry's name reads the list fields (`{list}`, `{list_id}`, `{place}`) of the nearest list on its origin, whether or not that list fills one of its library type's levels;** where none fills one, the entry goes where it would alone.
+  A search is no such list: its entries read nothing of it, and each picks its own library type (`shipped.ts`, `landsAlone`).
   So a playlist's tracks with no track number take its places under Music (`{track|place:02}`), as old Arroxy's `%(playlist_index)` numbered them, and a creator's uploads that a site lists as a newest-first playlist take their date numbers under Channels.
   Why: `{place}` is the entry's number in the list it came from, which the folder it lands in doesn't change.
 

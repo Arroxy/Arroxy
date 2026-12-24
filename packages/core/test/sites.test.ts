@@ -6244,8 +6244,8 @@ it.each([
   // Searches: YouTube's, YouTube Music's, and a channel's own.
   ["https://www.youtube.com/results?search_query=desk+build", "list", undefined, "search", true],
   // A hashtag's page, in any case, and its Shorts.
-  ["https://www.youtube.com/hashtag/Blender", "list", undefined, "search", true],
-  ["https://www.youtube.com/hashtag/blender/shorts", "list", undefined, "search", true],
+  ["https://www.youtube.com/hashtag/Blender", "list", undefined, "playlist", true],
+  ["https://www.youtube.com/hashtag/blender/shorts", "list", undefined, "playlist", true],
   ["https://music.youtube.com/search?q=desk+build", "list", undefined, "search", true],
   [
     "https://www.youtube.com/channel/UCfixturewoodAAAAAAAAAAA/search?query=desk",

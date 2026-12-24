@@ -884,7 +884,7 @@ export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
   // toolbar with Show and Add it again.
   const had = page?.verdict?._tag === "had";
   // Search results: a page to find something on, whose whole list nobody means by a press of
-  // Download here. Choose… still takes from them, and a pasted link of them is taken as any list.
+  // Download here. Choose… still takes from them, and a pasted link of them takes the top one.
   const isResults = (p: typeof page) => p?.list?.kind === "search";
   const results = isResults(page);
   const [again, againPaused] = had

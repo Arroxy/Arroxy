@@ -12,7 +12,7 @@ import { Effect, Fiber } from "effect";
 import { DatabaseSync } from "node:sqlite";
 import { readDiscovery } from "@arroxy/os/discovery";
 import { runDaemon } from "../src/daemon.ts";
-import { migrations, SCHEMA } from "../src/db.ts";
+import { migrations, openDatabase, SCHEMA } from "../src/db.ts";
 import { offers as offersMoved } from "../src/migrations/offers.ts";
 import {
   migrationHash,
@@ -214,4 +214,80 @@ describe.each(releases)("the database saved from %s", (version) => {
         }
     }
   });
+});
+
+// 1.1.0 recorded a YouTube hashtag as a search.  One under way when Arroxy
+// updates keeps its first 100 videos, as it began, where a search stops at one.
+it("a YouTube hashtag in 1.1.0's database is a playlist after the upgrade, in the library, on its task and in a listing under way, and nothing else of them changes, nor a search", async () => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-saved-hashtag-"));
+  const file = path.join(data, "arroxy.db");
+  onTestFinished(() => fs.rmSync(data, { recursive: true, force: true }));
+  fs.copyFileSync(path.join(savedFolder, "1.1.0.db"), file);
+  const ids = ["hashtag/blender", "search?q=blender"];
+  const rows = (table: string, id: string) => {
+    const db = new DatabaseSync(file, { readOnly: true });
+    try {
+      return db.prepare(`SELECT * FROM ${table} WHERE ${id} IN (?, ?) ORDER BY ${id}`).all(...ids);
+    } finally {
+      db.close();
+    }
+  };
+  const held = new DatabaseSync(file);
+  try {
+    const task = held.prepare("SELECT id, add_key FROM tasks_tasks LIMIT 1").get()!;
+    for (const id of ids) {
+      held
+        .prepare("INSERT INTO library_items (site, id, link) VALUES ('youtube', ?, ?)")
+        .run(id, `https://www.youtube.com/${id}`);
+      held
+        .prepare(
+          `INSERT INTO library_lists (site, id, kind, changes, newest_first, title, library_type, first_listed)
+            VALUES ('youtube', ?, 'search', 0, 0, 'Blender', 'general', 1)`,
+        )
+        .run(id);
+      held
+        .prepare(
+          `INSERT INTO tasks_walked (task, add_key, epoch, row, list_site, list_id, entry, seq, state, data)
+            VALUES (?, ?, 1, 'list', 'youtube', ?, '', 1, 'listing', ?)`,
+        )
+        .run(
+          task["id"]!,
+          task["add_key"]!,
+          id,
+          JSON.stringify({ link: "x", header: { kind: "search", title: "Blender" } }),
+        );
+    }
+    held
+      .prepare(
+        `UPDATE tasks_tasks SET item_site = 'youtube', item_id = 'hashtag/blender',
+          offer = json_object('link', 'hashtag/blender', 'list', json_object('kind', 'search')) WHERE id = ?`,
+      )
+      .run(task["id"]!);
+  } finally {
+    held.close();
+  }
+  const [hashtag, search] = rows("library_lists", "id");
+  const [listing, searching] = rows("tasks_walked", "list_id");
+  const opened = await Effect.runPromise(
+    Effect.scoped(
+      Effect.map(
+        openDatabase(data, 1, () => Effect.void),
+        (o) => o._tag,
+      ),
+    ),
+  );
+  expect(opened).toBe("open");
+  expect(rows("library_lists", "id")).toEqual([{ ...hashtag, kind: "playlist" }, search]);
+  expect(rows("tasks_offers", "json_extract(offer, '$.link')")).toEqual([
+    expect.objectContaining({
+      offer: JSON.stringify({ link: ids[0], list: { kind: "playlist" } }),
+    }),
+  ]);
+  expect(rows("tasks_walked", "list_id")).toEqual([
+    {
+      ...listing,
+      data: JSON.stringify({ link: "x", header: { kind: "playlist", title: "Blender" } }),
+    },
+    searching,
+  ]);
 });

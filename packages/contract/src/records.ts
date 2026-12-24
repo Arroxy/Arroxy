@@ -871,8 +871,8 @@ export const SubscriptionStatus = struct({
 // person ticked others, or the core can't tell yet, so of `takes` a client
 // says only the counts, never "the first".
 // `keeps`: how many of each list its Download keeps at most, the same
-// for every link: the load limit unless a how many was set; absent when it
-// keeps every entry, or its links keep different numbers.
+// for every link: the load limit, or 1 for a search, unless a how many was
+// set; absent when it keeps every entry, or its links keep different numbers.
 export const PasteFigures = struct({
   links: Tallied,
   ticked: Tallied,

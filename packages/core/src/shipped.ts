@@ -131,16 +131,7 @@ const general: Obj = {
   cut: "keyframes",
   duplicates: "skip_present",
   // A list's entries in list order.  Automatic, the tab filter judges only
-  // a channel's tabs and a search's results (planner.ts, `screen`): a
-  // pasted channel takes its Videos tab, 100 newest by the load limit, and
-  // a pasted search its videos, never its channels or playlists.  Every
-  // other list keeps the lists it holds: a playlist its playlists, a
-  // Bandcamp-style artist page its albums, a pasted tab what it lists.
-  // Past live streams, Shorts and a channel's playlists come only when
-  // asked for, through the tab filter; one the user or a built-in profile
-  // sets judges the lists inside every list.  A type may ship its own
-  // (`tabFilter` below).  Why: a pasted channel means its videos, and an
-  // artist's page means its albums, which on YouTube is a channel too.
+  // the lists a channel or a search holds (`listKinds`, `automaticTabs`).
   order: "list",
   "filter.tab": ["videos"],
 };
@@ -152,38 +143,87 @@ export interface ListFiles {
   readonly image?: "poster" | "cover";
 }
 
+// A list kind's own values (ARCHITECTURE.md, Lists, "What how many,
+// folders, playlists and the tab filter make of a list kind"), one record
+// per kind.
+// `howMany`: its Automatic how many (planner.ts, `budgetOf`).
+// `folder: false`: no library type's level keeps a folder for it, so its
+// entries land under the list around it, else as if added alone.  A post's
+// videos land beside its images and its uploader's other posts, whether or
+// not the post had images (see docs/adr/0010-items-keyed-by-site-id.md).
+// `alone`: its entries land as if each was added alone, or under the list
+// around it: their names read none of its fields, their place in it
+// included, they join no `.m3u` of it, and each picks its own library type
+// (`landsAlone`).
+// `automaticTabs`: Automatic, the tab filter judges the lists it holds
+// (planner.ts, `screen`), so a pasted channel takes its Videos tab, 100
+// newest by the load limit, and a pasted search its videos, never its
+// channels or playlists.  Every other list keeps the lists it holds: a
+// playlist its playlists, a Bandcamp-style artist page its albums, a
+// pasted tab what it lists.  Past live streams, Shorts and a channel's
+// playlists come only when asked for, through the tab filter; one the user
+// or a built-in profile sets judges the lists inside every list.  A type
+// may ship its own (`tabFilter` below).
+// `tab: false`: no tab filter, set or Automatic, judges it as a list
+// another holds.
+// Why: a pasted channel means its videos, an artist's page its albums,
+// which on YouTube is a channel too, and a typed search its top result,
+// shown beside the rest; a search's words are no collection the user
+// builds; and gallery-dl lists a post with several images as a list, which
+// is one item's parts, not a tab.
+export interface ListKindValues {
+  readonly howMany?: number;
+  readonly folder?: false;
+  readonly alone?: true;
+  readonly automaticTabs?: true;
+  readonly tab?: false;
+}
+const listKinds = {
+  playlist: {},
+  album: {},
+  mix: {},
+  uploads: {},
+  liked: {},
+  watch_later: {},
+  channel: { automaticTabs: true },
+  tab: {},
+  search: { howMany: 1, folder: false, alone: true, automaticTabs: true },
+  show: {},
+  feed: {},
+  gallery: {},
+  post: { folder: false, tab: false },
+} as const satisfies { readonly [K in ListKind]: ListKindValues };
+// A kind of list a level can keep a folder for.
+type FolderKind = {
+  [K in ListKind]: (typeof listKinds)[K] extends { readonly folder: false } ? never : K;
+}[ListKind];
+// A kind's values; none for a kind this core doesn't know, as one a newer
+// downloader reports.
+export const kindValuesOf = (kind: string | undefined): ListKindValues =>
+  kind !== undefined && Object.hasOwn(listKinds, kind) ? listKinds[kind as ListKind] : {};
+
+/** Whether a list of this kind leaves its entries to land as if each was added alone. */
+export const landsAlone = (kind: string | undefined): boolean => kindValuesOf(kind).alone === true;
+
 // One level a library type names, outermost first, the item's last
 // (ARCHITECTURE.md, Library types), one the contract lists.
 // `names` is its shipped template, the `names.<level>` choice's value; `/`
 // in it makes folders within the level.
 // `fills`: the kinds of list whose entries land under a folder Library
 // keeps for that list at this level; a level no list fills renders from
-// the entry's own fields.  No type's level takes a `post`, so a post's
-// videos land beside its images and its uploader's other posts, whether or
-// not the post had images (see docs/adr/0010-items-keyed-by-site-id.md).  `titleAs`: the field a list's title
+// the entry's own fields.  `titleAs`: the field a list's title
 // gives when the level renders that list's folder, as a channel's title is
 // its uploader.
 export interface Level {
   readonly level: NameLevel;
   readonly names: string;
-  readonly fills?: ReadonlyArray<Exclude<ListKind, "post">>;
+  readonly fills?: ReadonlyArray<FolderKind>;
   readonly titleAs?: "uploader" | "album" | "show";
 }
-// Every kind of list a folder can stand for: all but a `post`.
-const anyList = Object.keys({
-  playlist: true,
-  album: true,
-  mix: true,
-  uploads: true,
-  liked: true,
-  watch_later: true,
-  channel: true,
-  tab: true,
-  search: true,
-  show: true,
-  feed: true,
-  gallery: true,
-} satisfies Record<Exclude<ListKind, "post">, true>) as ReadonlyArray<Exclude<ListKind, "post">>;
+// Every kind of list a folder can stand for.
+const anyList = (Object.keys(listKinds) as ReadonlyArray<ListKind>).filter(
+  (k): k is FolderKind => kindValuesOf(k).folder !== false,
+);
 
 // What each type ships of its own.  A kind only these values set steers
 // (ARCHITECTURE.md, Tasks, "A choice no engine honors for this item").

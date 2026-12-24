@@ -585,7 +585,7 @@ it.effect("lists a channel's root as its tabs, each its own link under the chann
 
 // yt-dlp reads a hashtag's page as a list of the videos tagged with it, by
 // relevance, not newest first.
-it.effect("lists a hashtag's page as search results, from a captured walk", () =>
+it.effect("lists a hashtag's page as a playlist, never a search, from a captured walk", () =>
   Effect.gen(function* () {
     const walk = JSON.parse(
       fs.readFileSync(new URL("captured/youtube-hashtag-listing.json", import.meta.url), "utf8"),
@@ -593,7 +593,7 @@ it.effect("lists a hashtag's page as search results, from a captured walk", () =
     const link = walk.command.at(-1)!;
     const { headers, rows } = yield* list(link, [{ stdout: walk.stdout }]);
     expect(headers.map((h) => [h.link, h.kind, h.newestFirst])).toEqual([
-      ["https://www.youtube.com/hashtag/blender", "search", false],
+      ["https://www.youtube.com/hashtag/blender", "playlist", false],
     ]);
     expect(rows.slice(0, 2).map((r) => r.link)).toEqual([
       "https://www.youtube.com/watch?v=ztKrCt-j9wY",

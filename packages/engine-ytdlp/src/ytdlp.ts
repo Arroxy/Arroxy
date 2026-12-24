@@ -4869,7 +4869,8 @@ const youtubeListOf = (link: string): YoutubeList | undefined => {
       ...channel,
     };
   }
-  if (page.page === "search" || page.page === "hashtag") return { kind: "search" };
+  if (page.page === "search") return { kind: "search" };
+  if (page.page === "hashtag") return { kind: "playlist" };
   if (page.page === "browse") {
     if (page.show) return { kind: "show" };
     const kind = youtubeListKind(page.id);

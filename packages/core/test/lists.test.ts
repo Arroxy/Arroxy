@@ -1233,6 +1233,85 @@ it.effect(
     }),
 );
 
+// A search means its top result.  The channels a site's search returns, even
+// under a videos-only filter, are turned away and take no place.
+it.effect(
+  "a search keeps its top result, a channel among its results taking no place, and offers Download the rest; a how many the person set holds",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const results = [listRow("CH", 1, { listKind: "channel" }), ...items(2, 9)];
+      const kept = (choices: Rec) =>
+        Effect.gen(function* () {
+          const { id, key } = yield* h.add(linkOf("SR"), { choices });
+          const c = yield* h.probeOf(id);
+          const sr = header("SR", { kind: "search" });
+          yield* walk(c, "SR", sr, [results]);
+          yield* c.end(listed("SR", sr));
+          const r = yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+          return { links: linksOf(yield* h.entryTasks(key, id)), notice: notice(r, "kept_first") };
+        });
+      const top = yield* kept({});
+      expect(top.links).toEqual(["v2"]);
+      expect(top.notice?.["actions"][0]["call"]["batch"][0]["patch"]).toEqual({
+        rest: {},
+        retry: true,
+      });
+      expect((yield* kept({ howMany: 5 })).links).toEqual(range(2, 6));
+    }),
+);
+
+// The library type an entry's download starts under, once its look-up gave
+// `catalog`.
+const startedAs = (
+  h: Effect.Success<typeof setup>,
+  add: { readonly id: string; readonly key: string },
+  link: string,
+  catalog: Obj,
+) =>
+  Effect.gen(function* () {
+    const t = (yield* h.entryTasks(add.key, add.id)).find((x) => linksOf([x])[0] === link)!;
+    yield* (yield* h.probeOf(t.id)).end(itemProbed(link, catalog));
+    const r = yield* h.until(t.id, () => h.fetches.some((f) => f.step.task === t.id));
+    return r["resolved"]["libraryType"]["value"];
+  });
+const song = { artist: "Ana", album: "Hits", track: "One" };
+
+// A song found by a search is saved as the same song pasted is.
+it.effect("a search's results each take the library type they would alone", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const add = yield* h.add(linkOf("SR"), { choices: { howMany: 2 } });
+    const c = yield* h.probeOf(add.id);
+    const sr = header("SR", { kind: "search" });
+    yield* walk(c, "SR", sr, [items(1, 2)]);
+    yield* c.end(listed("SR", sr));
+    expect(yield* startedAs(h, add, "v1", song)).toBe("music");
+    expect(yield* startedAs(h, add, "v2", {})).toBe("general");
+  }),
+);
+
+// Else whichever of its videos downloads first would decide how the whole
+// playlist is saved from then on.
+it.effect("the entries of a playlist a search found all take that playlist's library type", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const add = yield* h.add(linkOf("SR"), {
+      choices: { howMany: 2, "filter.tab": ["playlists"] },
+    });
+    const c = yield* h.probeOf(add.id);
+    const sr = header("SR", { kind: "search" });
+    yield* walk(c, "SR", sr, [[listRow("PL", 1, { listKind: "playlist" })]]);
+    yield* c.end(listed("SR", sr));
+    const [found] = yield* h.library.entriesOf({ site: SITE, id: "SR" });
+    const pl = yield* h.probeOf(add.id, found!.id);
+    yield* walk(pl, "PL", header("PL"), [items(1, 2)]);
+    yield* pl.end(listed("PL", header("PL")));
+    expect(yield* startedAs(h, add, "v1", song)).toBe("general");
+    expect(yield* startedAs(h, add, "v2", {})).toBe("general");
+  }),
+);
+
 // Under Music, a DJ's channel has no Releases tab; it never falls back
 // to its Videos tab by itself, and its notice offers them, added once.
 it.effect(
@@ -3628,6 +3707,26 @@ it.effect(
         rest: true,
         upTo: 3,
       });
+    }),
+);
+
+it.effect(
+  "a search's question shows its whole page of results with only the top one ticked, which an answer naming no entries keeps",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id, key } = yield* h.add(linkOf("SR"), { choices: { entries: "ask" } });
+      const c = yield* h.probeOf(id);
+      const sr = header("SR", { kind: "search" });
+      yield* walk(c, "SR", sr, [titled(1, 6)]);
+      yield* c.end(listed("SR", sr));
+      const q = yield* openQuestion(h, id);
+      expect(
+        (yield* listedOf(h, q)).map((e) => [e["leadsTo"]["id"], e["preselected"] === true]),
+      ).toEqual(range(1, 6).map((v) => [v, v === "v1"]));
+      yield* send(h, answering(q, {}));
+      yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      expect(linksOf(yield* h.entryTasks(key, id))).toEqual(["v1"]);
     }),
 );
 
@@ -6610,7 +6709,7 @@ it.effect(
 );
 
 it.effect(
-  "a pasted link that doesn't say whether it is an item or a list offers one item beside its Download, which takes a list's first entry; a link that says offers none; the paste's figures say how many of each list Download keeps",
+  "a pasted link that doesn't say whether it is an item or a list offers one item beside its Download, which takes a list's first entry; a link that says offers none; the paste's figures say how many of each list Download keeps, a search's one included, before it is looked up",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -6635,6 +6734,8 @@ it.effect(
       ).toEqual(range(1, 1));
       const said = yield* pasted(h, ["http://fixture.test/list/abc"]);
       expect(yield* addActionOf(h, said.key, "download_one")).toBeUndefined();
+      const search = yield* pasted(h, ["https://www.youtube.com/results?search_query=lofi+mix"]);
+      expect(((yield* h.tasks().addRecord(search.key)) as Rec)["paste"]["keeps"]).toBe(1);
     }),
 );
 
@@ -9928,6 +10029,62 @@ it.effect(
         PM: "added, entry",
         v1: "added, inside",
         v2: "a list's, taken_out",
+      });
+    }),
+);
+
+it.effect(
+  "what a search found, a playlist too, is the person's own, in the Library by itself, and is also theirs when a playlist brought it first",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const found = (list: string, v: string) =>
+        Effect.gen(function* () {
+          const { id, key } = yield* h.add(linkOf(list));
+          const c = yield* h.probeOf(id);
+          const sr = header(list, { kind: "search" });
+          yield* walk(c, list, sr, [items(1, 1, () => v)]);
+          yield* c.end(listed(list, sr));
+          return (yield* h.entryTasks(key, id))[0]!.id;
+        });
+      yield* gotImage(h, yield* found("SR", "v1"));
+      expect(yield* inLibrary(h)).toEqual({ SR: "added, none", v1: "added, entry" });
+
+      // Found again after they took it out, it is back, with nothing to download.
+      yield* later;
+      yield* h.library.takeOut({ site: SITE, id: "v1" }, yield* now);
+      yield* later;
+      const again = yield* found("SS", "v1");
+      yield* (yield* h.probeOf(again)).end(imageProbed("v1", "v1"));
+      yield* h.until(again, (x) => x["state"]["_tag"] === "done");
+      expect((yield* inLibrary(h))["v1"]).toBe("added, entry");
+
+      // One that came with a playlist is theirs too once a search finds it.
+      yield* later;
+      const of = yield* playlistAdded(h, "PL", ["v2"]);
+      yield* gotImage(h, of("v2"));
+      expect((yield* inLibrary(h))["v2"]).toBe("a list's, inside");
+      yield* later;
+      const also = yield* found("ST", "v2");
+      yield* (yield* h.probeOf(also)).end(imageProbed("v2", "v2"));
+      yield* h.until(also, (x) => x["state"]["_tag"] === "done");
+      expect((yield* inLibrary(h))["v2"]).toBe("added, inside");
+
+      yield* later;
+      const add = yield* h.add(linkOf("SU"), { choices: { "filter.tab": ["playlists"] } });
+      const c = yield* h.probeOf(add.id);
+      const su = header("SU", { kind: "search" });
+      yield* walk(c, "SU", su, [[listRow("PF", 1, { listKind: "playlist" })]]);
+      yield* c.end(listed("SU", su));
+      const [entry] = yield* h.library.entriesOf({ site: SITE, id: "SU" });
+      const pf = yield* h.probeOf(add.id, entry!.id);
+      yield* walk(pf, "PF", header("PF"), [items(1, 1, () => "v3")]);
+      yield* pf.end(listed("PF", header("PF")));
+      yield* gotImage(h, (yield* h.entryTasks(add.key, add.id))[0]!.id);
+      expect(yield* inLibrary(h)).toMatchObject({
+        SU: "added, none",
+        PF: "added, entry",
+        v3: "a list's, inside",
       });
     }),
 );

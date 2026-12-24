@@ -1886,6 +1886,12 @@ describe("screening a nested list", () => {
       away("filter.tab"),
     );
   });
+
+  // gallery-dl lists a post with several images as a list of its own.
+  it("keeps a post, one item's parts, whatever tabs the filter takes", () => {
+    const post = list({ listKind: "post", inList: "gallery" });
+    expect(screen(post, walkOf({ add: { "filter.tab": ["videos"] } }))).toEqual(kept);
+  });
 });
 
 it("sponsor segments with no type picked say that a type is needed, unless a question asks", () => {
@@ -1999,7 +2005,6 @@ it.each([
   ["mix", "general"],
   ["liked", "general"],
   ["watch_later", "general"],
-  ["search", "general"],
   ["gallery", "general"],
 ] as const)(
   "a list of kind %s picks %s by its kind, whose levels file its entries under it",
@@ -2016,7 +2021,7 @@ it.each([
 describe("an entry's name on a list that fills no level", () => {
   const on = (
     libraryType: string,
-    list: Partial<OriginList>,
+    list: Partial<OriginList> | "added alone",
     catalog: Offer["catalog"],
     names?: string,
   ) => {
@@ -2027,19 +2032,23 @@ describe("an entry's name on a list that fills no level", () => {
       offer([picture, en], [f("18", ["picture", "sound:en"], { container: "mp4" })], catalog),
       known({
         item: { site: "fixture", id: "v1" },
-        origin: [
-          {
-            list: { site: "fixture", id: "PL" },
-            kind: "playlist",
-            newestFirst: false,
-            title: "Mixtape",
-            numbers: {},
-            ...list,
-          },
-        ],
+        origin:
+          list === "added alone"
+            ? []
+            : [
+                {
+                  list: { site: "fixture", id: "PL" },
+                  kind: "playlist",
+                  newestFirst: false,
+                  title: "Mixtape",
+                  numbers: {},
+                  ...list,
+                },
+              ],
       }),
     );
     return {
+      playlist: plan.playlist,
       name: plan.name?.map((g) => g.text).join(""),
       unknown: plan.name?.some((g) => "state" in g && g.state === "unknown"),
       under: plan.under,
@@ -2072,6 +2081,19 @@ describe("an entry's name on a list that fills no level", () => {
       on("general", { kind: "post", title: "A post" }, { title: "One", uploader: "Ana" }),
     ).toMatchObject({ name: "One [v1]", under: undefined });
   });
+
+  // A search's words are no collection a person builds, and a result's place
+  // is a rank, no track number.
+  it.each(["general", "music"])(
+    "under %s, a search's result lands as if added alone: no folder or playlist of the words, its rank not in its name",
+    (type) => {
+      const song = { title: "One", artist: "Ana", album: "Hits" };
+      const search = { kind: "search", title: "ana one", numbers: { place: 1 } };
+      const alone = on(type, "added alone", song);
+      expect(alone.name).toContain("One");
+      expect(on(type, search, song)).toEqual(alone);
+    },
+  );
 
   // A creator's uploads elsewhere than YouTube, such as a Twitch channel's
   // videos: a newest-first playlist, which Channels files under the item's

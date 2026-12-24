@@ -103,9 +103,9 @@ export const actionHelp: {
     restore_paste: "Bring back the paste a new paste or Clear set aside",
     choose_list: "Open the list",
     accept:
-      "Download what a paste looked up: each list its first entries, as many as --how-many says, else the load limit setting",
+      "Download what a paste looked up: each list its first entries, as many as --how-many says, else the load limit setting, and a search its top result",
     answer_paused:
-      "Add what a paste looked up without starting it: each list its first entries, as many as --how-many says, else the load limit setting",
+      "Add what a paste looked up without starting it: each list its first entries, as many as --how-many says, else the load limit setting, and a search its top result",
   },
   queue: {
     retry: "Retry every download that failed, except those removed at their site",

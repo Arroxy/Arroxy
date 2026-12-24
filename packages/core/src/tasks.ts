@@ -388,7 +388,7 @@ import {
   type LinkLines,
   onlyLineFor,
 } from "./link-profiles.ts";
-import { STARTING_PROFILE } from "./shipped.ts";
+import { landsAlone, STARTING_PROFILE } from "./shipped.ts";
 import type { Own } from "./shown.ts";
 import { isOwnTool } from "./tools.ts";
 import {
@@ -6366,7 +6366,12 @@ export const makeTasks = (
               : yield* lists.answerSize(c, tq.list.q, {}, yield* answerDraft(t, { howMany }));
           // Read with no offer: an item's drops what a walk reads, and a
           // link taken as its item still counts its list by it.
-          const cap = howMany ?? budgetOf(blindPlan(l, knownOf(t, a)).choices, limit, false);
+          const cap =
+            howMany ??
+            budgetOf(blindPlan(l, knownOf(t, a)).choices, limit, {
+              kind: r._tag === "link" ? r.list?.kind : undefined,
+              whole: false,
+            });
           const cover: Cover = {
             size: taskSize({
               t,
@@ -6413,8 +6418,8 @@ export const makeTasks = (
   // listed yet; none for a failed one.  The add's Download starts their sum
   // (`coveredSize`).
   // `cap`: the how many its list keeps when the Download takes the
-  // preselection, the load limit unless the person set one (`lists.ts`,
-  // `preselecting`).  Under a number a list not listed yet asks no yes:
+  // preselection, the load limit, or 1 for a search, unless the person set
+  // one (`lists.ts`, `preselecting`).  Under a number a list not listed yet asks no yes:
   // what it keeps is bounded as any plain add's list is, so a Download
   // before the look-up answers goes at once.  None for a task whose open
   // question the Download leaves to the person (`leftToPerson`), its own
@@ -8448,7 +8453,8 @@ export const makeTasks = (
 
   // The library type pick an Add it again of `entry` takes: the pick of a
   // list task that decided it, while one is there, else the type Library
-  // first delivered its list under.
+  // first delivered its list under; none, so its own, where the list's
+  // entries land alone.
   const typeOfEntry = (entry: string) =>
     Effect.gen(function* () {
       for (const d of yield* lists.decisionsOf({ entries: [entry] })) {
@@ -8456,7 +8462,8 @@ export const makeTasks = (
         if (picked != null) return picked;
       }
       const e = yield* library.entry(entry);
-      return e === undefined ? undefined : yield* library.listType(e.list);
+      const l = e === undefined ? undefined : yield* library.keptList(e.list);
+      return landsAlone(l?.kind) ? undefined : l?.libraryType;
     });
 
   const probeSlots = Effect.map(settings.read("slots.probe"), (r) =>
@@ -8592,6 +8599,13 @@ export const makeTasks = (
           ? e.probe.probed
           : undefined;
       const site = sites().rules.recognize(e.link);
+      // A list whose entries land alone has no pick to give (`pickOfList`),
+      // but a list it holds, such as a playlist a search found, is one
+      // library: its entries take its one pick.
+      const inList = l.library_type === null ? yield* e.landsIn : undefined;
+      const kept = inList === undefined ? undefined : yield* library.keptList(inList);
+      const type =
+        l.library_type ?? (kept === undefined ? undefined : yield* pickOfList(l, kept.list, kept));
       const failed: Failed | undefined =
         e.probe?._tag === "gone"
           ? goneAt(site._tag === "link" ? site.site : "")
@@ -8608,7 +8622,7 @@ export const makeTasks = (
         VALUES (${id}, ${l.add_key}, ${JSON.stringify({ _tag: "link", url: e.link })},
           ${l.want === "cancelled" ? null : l.want}, ${l.want === "cancelled" ? null : l.want_at},
           ${l.want === "cancelled" ? null : l.want_device},
-          ${l.want === "cancelled" ? null : l.want_client}, ${at}, ${l.pin}, ${l.library_type},
+          ${l.want === "cancelled" ? null : l.want_client}, ${at}, ${l.pin}, ${type ?? null},
           ${turnOrderOf(l.input_index, l.turn_order, e.turnOrder)}, ${failed === undefined ? null : at}, ${failed === undefined ? null : "failed"},
           ${failed?.code ?? null}, ${failed === undefined ? null : JSON.stringify(failed.params)},
           ${own ?? null}, ${own === undefined ? 0 : 1},
@@ -8783,7 +8797,8 @@ export const makeTasks = (
   // The library type a list's task picks, and its entries with it: the type
   // the list was first delivered under, else what the site says, by the
   // task's link, a list Library holds it in or a page of the site's, else
-  // its kind's.
+  // its kind's; none for a list whose entries each pick their own
+  // (planner.ts, `listType`).
   const pickOfList = (
     t: { readonly input: string },
     list: ItemKey,
@@ -8827,7 +8842,7 @@ export const makeTasks = (
       const { entry } = askedFor(t, (yield* addRow(t.add_key))!, yield* now);
       if (entry !== undefined) yield* library.became(entry, list, yield* now);
       const picked = yield* pickOfList(t, list, header);
-      yield* sql`UPDATE tasks_tasks SET library_type = coalesce(library_type, ${picked})
+      yield* sql`UPDATE tasks_tasks SET library_type = coalesce(library_type, ${picked ?? null})
         WHERE id = ${t.id}`;
     });
   const lists: Lists = makeLists({
@@ -10883,10 +10898,13 @@ export const makeTasks = (
     };
   };
 
-  // What an entry's result owes its lists, for Library (`ListsOf`).
+  // What an entry's result owes its lists, for Library (`ListsOf`): nothing
+  // to a list whose entries land alone, a search.
   const listsOfPlan = (id: string, plan: Plan) =>
     Effect.gen(function* () {
-      const levels = yield* lists.originOf(id);
+      const levels = yield* Effect.filter(yield* lists.originOf(id), (o) =>
+        Effect.map(library.keptList(o.list), (l) => !landsAlone(l?.kind)),
+      );
       if (levels.length === 0) return {};
       const under = plan.under;
       // The nearest list's, whose fields the name reads (planner.ts, "Names

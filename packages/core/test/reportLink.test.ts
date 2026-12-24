@@ -167,6 +167,7 @@ describe("in any doubt, a report's link reads as its site only", () => {
     ["https://vimeo.com/search/annsmith", "vimeo.com"],
     ["https://www.dailymotion.com/search/annsmith/videos", "dailymotion.com"],
     ["https://www.youtube.com/results?search_query=ann+smith+wedding", "youtube.com"],
+    ["https://www.youtube.com/hashtag/annsmithwedding", "youtube.com"],
     // Any other site may be someone's own, and a file host's link its only key.
     ["https://example.org/live/ann/hunter/1234.ts", "example.org"],
     ["https://media.smithfamily.net/Videos/birthday.mp4", "smithfamily.net"],

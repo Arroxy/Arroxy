@@ -287,6 +287,7 @@ import {
   convertCodecOf,
   wrongKindParams,
 } from "./planner.ts";
+import { landsAlone } from "./shipped.ts";
 import type {
   FetchData,
   Probed,
@@ -547,6 +548,10 @@ export interface NewEntryTask {
   // episode by its GUID), whatever link its offer names.
   readonly item: ItemKey;
   readonly turnOrder: number;
+  // The outermost list it came through whose entries don't land alone, none
+  // when every one does: the list whose library type it takes where the list
+  // task has no pick.
+  readonly landsIn: Effect.Effect<ItemKey | undefined, unknown>;
   readonly probe?: EntryOutcome;
   // The profile an answer gave its entry, read in place of the add's,
   // under the choices that answer changed.
@@ -1325,10 +1330,13 @@ const withHowMany = (c: WalkContext, n: number | "all"): WalkContext => {
 // How many a which-entries question's preselection keeps of its list:
 // all, as a question that asks which entries takes it whole, but a
 // look-up's the load limit, since its Download takes the preselection
-// with no one having chosen, as a plain add of the link would; a user-set
-// how many holds over both.
-const preselecting = (c: Pick<WalkContext, "plan" | "loadLimit" | "lookUp">) =>
-  budgetOf(c.plan.choices, c.loadLimit, !c.lookUp);
+// with no one having chosen, as a plain add of the link would; its `kind`'s
+// own how many, as a search's top result, holds over both, and a user-set
+// how many over that.
+const preselecting = (
+  c: Pick<WalkContext, "plan" | "loadLimit" | "lookUp">,
+  kind: string | undefined,
+) => budgetOf(c.plan.choices, c.loadLimit, { kind, whole: !c.lookUp });
 
 // Whether an answer's budget row bounds the lists below it: a look-up's
 // answered by its preselection under a how many (`preselecting`), as a
@@ -1342,6 +1350,7 @@ const boundsBelow = (
 
 const answeredBudget = (
   c: Pick<WalkContext, "plan" | "loadLimit" | "lookUp">,
+  kind: string | undefined,
   asked: EntriesAsked | undefined,
   pick: ListPick,
   outcome: "resolved" | "open" | "closed",
@@ -1350,7 +1359,7 @@ const answeredBudget = (
   if (pick.keep === "none") return { budget: null, closed: true };
   if (asked?._tag !== "which") return undefined;
   if (outcome !== "resolved") return { budget: null, closed: outcome === "closed" };
-  const b = preselecting(c);
+  const b = preselecting(c, kind);
   // `shift`: `placesOver`'s, for an edited preselection ("The answer decides the page").
   return { budget: b === "all" ? null : b + shift, closed: false };
 };
@@ -1547,6 +1556,7 @@ export const makeLists = (deps: ListsDeps) => {
       const of = (site: string, id: string) => asked.get(`${site}\0${id}`);
       return { of, newest: Math.max(-1, ...asked.values(), ...Object.values(own)) };
     });
+  const ownKindOf = (d: ListData) => (d.parent === undefined ? d.header?.kind : undefined);
   // What a walked list's site calls its entries, by its kind and tab.  A
   // channel's own rows are its tabs and pages, never its videos: items.
   const entryWordOfList = (l: WalkedDb, data: ListData) =>
@@ -1828,17 +1838,26 @@ export const makeLists = (deps: ListsDeps) => {
   // asks the person's yes (ARCHITECTURE.md, Contract and handshake); a how
   // many typed as a number, or a position range's end, holds, since the
   // person named it.
+  // A kind's own how many (planner.ts, `budgetOf`) never cuts the room of
+  // the page a walk asks about, which preselects that many of it instead.
   const planned = (c: WalkContext, list: ItemKey) =>
-    Effect.map(answeredNear(c, list), (at) => {
-      const b = plannedAt(c, at);
+    Effect.gen(function* () {
+      const b = plannedAt(c, yield* answeredNear(c, list), {
+        kind: yield* kindOf(c, list),
+        ...(c.asks.which || c.asks.howMany ? { page: true as const } : {}),
+      });
       return b === "all" ? Number.POSITIVE_INFINITY : b;
     });
   // `planned` for a list that stands as `at` says to the walk's answers
   // (`nearOf`'s), as a write that answers reads the lists it leaves below
-  // (`answerCount`).
-  const plannedAt = (c: WalkContext, at: "below" | "bounded" | "above" | undefined) => {
+  // (`answerCount`).  `list`: what `budgetOf` reads of the list itself.
+  const plannedAt = (
+    c: WalkContext,
+    at: "below" | "bounded" | "above" | undefined,
+    list: { readonly kind?: string | undefined; readonly page?: true } = {},
+  ) => {
     const whole = at === "below" ? true : at === "bounded" ? false : c.asks.which;
-    const b = budgetOf(c.plan.choices, c.loadLimit, whole);
+    const b = budgetOf(c.plan.choices, c.loadLimit, { ...list, whole });
     const typed =
       typeof c.plan.choices["howMany"]?.value === "number" ||
       (c.plan.choices["filter.position"]?.value as { readonly max?: number } | undefined)?.max !==
@@ -2062,9 +2081,12 @@ export const makeLists = (deps: ListsDeps) => {
     }>,
   ) =>
     Effect.gen(function* () {
+      const kind = yield* kindOf(c, list);
       const overlap = yield* overlapsOf(c);
       const p = placesOver(
-        c.asks.which ? preselecting(c) : budgetOf(c.plan.choices, c.loadLimit, false),
+        c.asks.which
+          ? preselecting(c, kind)
+          : budgetOf(c.plan.choices, c.loadLimit, { kind, whole: false }),
         yield* keptOf(c.add, list),
         rows.map((r) => ({ entry: r.entry, out: r.out, pasted: overlap(r) !== undefined })),
       );
@@ -2199,7 +2221,7 @@ export const makeLists = (deps: ListsDeps) => {
         yield* moveBudget(c.add, keyOf(r.list_site, r.list_id), -1);
       yield* dropRow(r);
       if (wrote.length === 0 || decision._tag !== "kept") return;
-      yield* library.hold(r.entry, undefined, at);
+      yield* library.hold(r.entry, undefined, c.askedAt ?? at);
       // Its add keeps something: the list itself is the person's, again
       // even after a trash of it while its add still listed.
       if (c.askedAt !== undefined) {
@@ -2215,6 +2237,7 @@ export const makeLists = (deps: ListsDeps) => {
         link: d.link,
         item: d.row.leadsTo,
         turnOrder: turnOrderIn(c, r),
+        landsIn: landsIn(c, keyOf(r.list_site, r.list_id)),
         ...(decision.probe === undefined ? {} : { probe: decision.probe }),
         ...(d.profile === undefined ? {} : { profile: d.profile }),
         ...(d.again === true ? { again: true as const } : {}),
@@ -2301,6 +2324,24 @@ export const makeLists = (deps: ListsDeps) => {
     );
   const listDataByKey = (c: WalkContext, list: ItemKey) =>
     Effect.map(listByKey(c, list), (l) => (l === undefined ? undefined : listDataOf(l)));
+  // `NewEntryTask.landsIn`, for an entry of `list`, by the lists the walk
+  // came through.  None is reached twice: a cycle is never walked.
+  const landsIn = (c: WalkContext, list: ItemKey) =>
+    Effect.gen(function* () {
+      let found: ItemKey | undefined;
+      for (let at: ItemKey | undefined = list; at !== undefined;) {
+        const d: ListData | undefined = yield* listDataByKey(c, at);
+        if (!landsAlone(d?.header?.kind)) found = at;
+        at = d?.parent;
+      }
+      return found;
+    });
+  // The kind a walked list's how many reads (planner.ts, `budgetOf`): its
+  // header's, for the list the task names itself; none before its header,
+  // nor for a list another list holds, which is part of what that list
+  // lists.
+  const kindOf = (c: WalkContext, list: ItemKey) =>
+    Effect.map(listDataByKey(c, list), (d) => (d === undefined ? undefined : ownKindOf(d)));
 
   // The entries an add takes alone, when Tasks made it to take a list's
   // skipped entries again (`facts.keepOnly`, the core's own, which no
@@ -3218,6 +3259,16 @@ export const makeLists = (deps: ListsDeps) => {
                   heard: true,
                   ...(listDataOf(known).link === undefined ? { link: header.link } : {}),
                 });
+              // A list that a search found is the person's own, which the
+              // library can say only once it has the list.
+              const from = via === "" ? undefined : yield* decisionDb(cur.add, via);
+              if (
+                from !== undefined &&
+                landsAlone((yield* library.keptList(keyOf(from.list_site, from.list_id)))?.kind)
+              )
+                yield* sql.withTransaction(
+                  library.hold(via, undefined, cur.askedAt ?? (yield* now)),
+                );
               // Its row first: the task is a list from here on.
               if (becomes) yield* deps.found(step.task, list, header);
             }),
@@ -3878,7 +3929,9 @@ export const makeLists = (deps: ListsDeps) => {
           ? reach
           : undefined);
       const budget =
-        entries?._tag === "which" ? preselecting(c) : budgetOf(c.plan.choices, c.loadLimit, false);
+        entries?._tag === "which"
+          ? preselecting(c, ownKindOf(data))
+          : budgetOf(c.plan.choices, c.loadLimit, { kind: ownKindOf(data), whole: false });
       const unfit =
         entries?._tag === "which" && profileKind(c.plan.kind.layer)
           ? page.filter(
@@ -3965,7 +4018,13 @@ export const makeLists = (deps: ListsDeps) => {
       if (at !== undefined) return undefined;
       return c.asks.which
         ? ({ _tag: "which" } as const)
-        : ({ _tag: "howMany", preselected: budgetOf(c.plan.choices, c.loadLimit, false) } as const);
+        : ({
+            _tag: "howMany",
+            preselected: budgetOf(c.plan.choices, c.loadLimit, {
+              kind: yield* kindOf(c, list),
+              whole: false,
+            }),
+          } as const);
     });
   // Whether the list's question asks which of its entries.
   const asksWhich = (c: WalkContext, l: WalkedDb) =>
@@ -4092,11 +4151,16 @@ export const makeLists = (deps: ListsDeps) => {
             pasted: overlap(d.row) !== undefined,
           });
         }
-        const p = placesOver(preselecting(c), yield* keptOf(c.add, list), judged, {
-          but,
-          also,
-          again,
-        });
+        const p = placesOver(
+          preselecting(c, yield* kindOf(c, list)),
+          yield* keptOf(c.add, list),
+          judged,
+          {
+            but,
+            also,
+            again,
+          },
+        );
         keep = p.kept;
         beyond = p.beyond;
         outside = p.outside;
@@ -4160,7 +4224,7 @@ export const makeLists = (deps: ListsDeps) => {
           if (!onPage.has(r.entry))
             yield* setRow(r, r.state as RowState, { ...rowDataOf(r), profile: pick.profile });
       }
-      const b = answeredBudget(c, asked, pick, o.budget, shift);
+      const b = answeredBudget(c, yield* kindOf(c, list), asked, pick, o.budget, shift);
       if (b !== undefined) yield* setBudget(c.add, list, b, boundsBelow(c, b));
       // A how-many answer's count is every list's how many: the walk's
       // rows that held another, open ones, go, a closed list staying
@@ -4417,7 +4481,8 @@ export const makeLists = (deps: ListsDeps) => {
       };
       const howMany = answeredHowMany(q.entries, taken);
       const after = howMany === undefined ? set : withHowMany(set, howMany);
-      const b = answeredBudget(after, q.entries, taken, o.budget);
+      const kind = ownKindOf(listDataOf(l));
+      const b = answeredBudget(after, kind, q.entries, taken, o.budget);
       const budget =
         b === undefined
           ? yield* (howMany === undefined ? budgetFor : planned)(after, q.list)
@@ -4452,7 +4517,7 @@ export const makeLists = (deps: ListsDeps) => {
         (givenAll.length > 0 || differs) &&
         !givenAll.some((p) => p !== null && gone.has(p)) &&
         q.entries?._tag === "which"
-          ? preselecting(after)
+          ? preselecting(after, kind)
           : undefined;
       // Each list it keeps as `planned` reads one below the answer once
       // written: the answer's budget row is what makes a list answered.

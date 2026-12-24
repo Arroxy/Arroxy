@@ -23,7 +23,7 @@ import type { SqlClient, Statement } from "effect/sql";
 import { Chip, type Kind } from "@arroxy/contract/values";
 import { itemKeyOf, itemOfKey } from "./hub.ts";
 import type { ItemKey } from "./library.ts";
-import type { LibraryType } from "./shipped.ts";
+import { landsAlone, type LibraryType } from "./shipped.ts";
 import { type Shown, shownOf, type Thing } from "./standing.ts";
 import type { Micros } from "./time.ts";
 
@@ -290,10 +290,44 @@ export const makeShown = (
       return true;
     });
 
-  // The list of `entry` holds what the entry leads to and `thing`; its own
-  // entry leads to the list itself, which it never holds.
-  const hold = (entry: string, thing: ItemKey | undefined, at: Micros) =>
+  const own = (item: ItemKey, why: Own, at: Micros): Effect.Effect<void, unknown> =>
     Effect.gen(function* () {
+      const lifts = sql`coalesce(taken_out <= ${why === "acted_on" ? -1 : at}, 0)`;
+      // The first reason stays, with its time.
+      const now = yield* sql<ItemKey>`
+        UPDATE library_items SET
+          came_at = CASE WHEN came IS NULL OR came = 'unknown' THEN ${at} ELSE came_at END,
+          came = CASE WHEN came IS NULL OR came = 'unknown' THEN ${why} ELSE came END,
+          revision = revision + ${lifts},
+          taken_out = CASE WHEN NOT ${lifts} THEN taken_out END
+        WHERE site = ${item.site} AND id = ${item.id}
+          AND (came IS NULL OR came = 'unknown' OR ${lifts})
+        RETURNING site, id`;
+      for (const i of now) {
+        yield* factsChanged;
+        yield* itemChanged(i);
+        yield* settle([i]);
+      }
+    });
+
+  // The list of `entry` holds what the entry leads to and `thing`; its own
+  // entry leads to the list itself, which it never holds.  A search holds
+  // nothing: what it found is the person's own.
+  const hold = (
+    entry: string,
+    thing: ItemKey | undefined,
+    at: Micros,
+  ): Effect.Effect<void, unknown> =>
+    Effect.gen(function* () {
+      const from = (yield* sql<ItemKey & { kind: string }>`
+        SELECT l.kind, e.leads_site AS site, e.leads_id AS id FROM library_entries e
+          JOIN library_lists l ON l.site = e.list_site AND l.id = e.list_id
+        WHERE e.id = ${entry}`)[0];
+      if (from !== undefined && landsAlone(from.kind)) {
+        yield* own({ site: from.site, id: from.id }, "added", at);
+        if (thing !== undefined) yield* own(thing, "added", at);
+        return;
+      }
       const held = yield* sql<ItemKey>`
         INSERT OR IGNORE INTO library_holds (list_site, list_id, site, id, since)
         SELECT list_site, list_id, site, id, ${at} FROM (
@@ -376,25 +410,7 @@ export const makeShown = (
      * lifted, but by an action on its file, which asks for no more than
      * that.  Only for an item the library has.
      */
-    own: (item: ItemKey, why: Own, at: Micros): Effect.Effect<void, unknown> =>
-      Effect.gen(function* () {
-        const lifts = sql`coalesce(taken_out <= ${why === "acted_on" ? -1 : at}, 0)`;
-        // The first reason stays, with its time.
-        const now = yield* sql<ItemKey>`
-          UPDATE library_items SET
-            came_at = CASE WHEN came IS NULL OR came = 'unknown' THEN ${at} ELSE came_at END,
-            came = CASE WHEN came IS NULL OR came = 'unknown' THEN ${why} ELSE came END,
-            revision = revision + ${lifts},
-            taken_out = CASE WHEN NOT ${lifts} THEN taken_out END
-          WHERE site = ${item.site} AND id = ${item.id}
-            AND (came IS NULL OR came = 'unknown' OR ${lifts})
-          RETURNING site, id`;
-        for (const i of now) {
-          yield* factsChanged;
-          yield* itemChanged(i);
-          yield* settle([i]);
-        }
-      }),
+    own,
     /**
      * Take out of the Library: the mark on `item` itself, whose files stay,
      * as does what it holds that is the person's or another list's.  Answers
@@ -408,7 +424,13 @@ export const makeShown = (
      */
     putBack: (item: ItemKey): Effect.Effect<boolean, unknown> =>
       mark(item, sql`taken_out = NULL`, sql`taken_out IS NOT NULL`),
-    /** An add kept `entry` or was made from it: its list holds what it leads to, and `thing`, what its download turned out to be. */
+    /**
+     * An add asked for at `at` kept `entry` or was made from it: its list
+     * holds what it leads to, and `thing`, what its download turned out to
+     * be.  Where the list's entries land as if each was added alone
+     * (shipped.ts, `landsAlone`), as a search's do, it holds neither: each is
+     * the person's, as `own` records it.
+     */
     hold,
     /** `entry` turned out to be `list`, which its own list holds too. */
     became: (entry: string, list: ItemKey, at: Micros): Effect.Effect<void, unknown> =>
