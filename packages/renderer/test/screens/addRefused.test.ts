@@ -59,8 +59,9 @@ test("a paste's choice the core refuses goes back, the toast saying why in the w
   await expect(pasteRow(page, /subtitled/)).toContainText("Looked up, ready to download");
   const core = await routeCore(page);
   await allChoices(page);
+  // Nothing sets it, so its row reads what Arroxy picks.
   const height = page.getByRole("combobox", { name: "Highest quality" });
-  await expect(height).toHaveText(/Automatic/);
+  await expect(height).toHaveText("1080p");
   // Hand-written around the problem the contract's strict decode
   // (`decodeRequest`) gives for a non-number `quality.height` (2026-11-18).
   core.refuse((sent) => sent.startsWith('{"method":"edit"'), {
@@ -84,7 +85,7 @@ test("a paste's choice the core refuses goes back, the toast saying why in the w
   await expect(page.locator("[data-sonner-toast]")).toHaveText(
     /^Not saved\s*Not a value this core accepts$/,
   );
-  await expect(height).toHaveText(/Automatic/);
+  await expect(height).toHaveText("1080p");
 });
 
 test("The paste's choices whose Automatic values the core refuses to work out say why, and Ask again asks the core again", async () => {
@@ -124,9 +125,11 @@ test("The paste's choices whose Automatic values the core refuses to work out sa
   await expect(alert).toHaveText(
     /^Arroxy couldn't work out what your unset choices give, so they read Automatic for now\.\s*Not a value this core accepts\s*Ask again$/,
   );
+  const height = page.getByRole("combobox", { name: "Highest quality" });
+  await expect(height).toHaveText("Automatic");
   await alert.getByRole("button", { name: "Ask again" }).click();
   await expect(alert).toHaveCount(0);
-  await expect(page.getByRole("combobox", { name: "Highest quality" })).toHaveText(/Automatic/);
+  await expect(height).toHaveText("1080p");
 });
 
 test("a paste's Download the core refuses keeps its links, the toast saying why in the window's words with what the choice takes", async () => {
