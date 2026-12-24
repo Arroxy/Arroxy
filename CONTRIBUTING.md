@@ -61,6 +61,15 @@ Whoever built a surface knows the contract, so it can't see the jargon and gaps 
   Report the commands you ran.
 - At scale too: a screen that lists tasks, entries or files is also used with hundreds, mixed in state and site, and each recovery job (retry what failed, act on one site's or one cause's tasks, carry on after a fix) has an action budget: a window test counts Retry's, and the others are counted by hand. A job that takes one action per task fails it.
 
+# Fast with big lists
+
+A playlist, a channel or Downloads can hold thousands of entries. Whatever lists, searches, selects or acts on them stays quick at that size on every surface: Downloads, an open playlist, the Add panel's entries, the phone web app, and the core, CLI and MCP calls behind them.
+
+- Before a change to any of these lands, measure it with 5,000 entries, mixed in state and site, beside the commit it started from, on the same machine, one after the other: open the list, scroll it, type in Find, select all, act on the selection, and let one download progress while the list is open. The report gives both sets of numbers, and a review of the change asks for them.
+- It passes when the first rows show within a second, a click or a typed letter shows its effect within 100 ms, scrolling never waits, and nothing got slower beyond the noise between two runs. What the change made slow is fixed before it lands; what was slow already becomes an item with its numbers.
+- The gate holds it by counting, never by time, which a loaded runner changes: how many rows redraw when one download changes, how many records a page reads, how large one answer gets. None of these grows with the list.
+- The usual causes: a row that reads the whole store, a call that reads every record to answer one page, an answer with no limit on its size, and one request or one process per entry.
+
 # Traps
 
 - Start this checkout's dev daemon with `pnpm dev start` and stop it with `pnpm dev stop`: it sends `stop` to the daemon this checkout's discovery file names, so it drains as on Quit, and kills by PID only a daemon that doesn't answer, and only while that PID still runs this checkout's daemon. Kill any other process only by a PID you started or one the request names. Never kill by name, path or pattern (`pkill -f`, `pgrep | kill`): that also hits other worktrees' daemons, any installed Arroxy, and your own tools.
