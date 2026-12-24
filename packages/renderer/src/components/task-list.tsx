@@ -1110,19 +1110,18 @@ function useRecordCells() {
   const x = useText();
   return (t: Task, byDay: boolean): Cells => {
     const size = sizeOf(t);
-    const kind = t.resolved.kind?.value;
     const height = t.result?.media?.height;
     const file = t.outputs.find((o) => o.required && o.state === "delivered")?.files[0];
     const folder = typeof file === "string" ? folderOf(file) : undefined;
     const fetching = fetchParts(x, statusOf(t));
     const until = statusOf(t).values?.["left"];
     return {
-      type: typeof kind === "string" ? valueText(bareWords(x), "kind", kind) : undefined,
+      type: t.kind && valueText(bareWords(x), "kind", t.kind),
       size: size === undefined ? undefined : <bdi>{x.bytes(size)}</bdi>,
       speed: fetching && <bdi>{fetching.speed}</bdi>,
       left: fetching && typeof until === "string" ? <bdi>{x.left(until)}</bdi> : undefined,
       channel: byOf(t) && <bdi title={byOf(t)}>{byOf(t)}</bdi>,
-      site: t.item && <bdi>{x.name.site(t.item.site)}</bdi>,
+      site: t.site && <bdi>{x.name.site(t.site)}</bdi>,
       quality: height === undefined ? undefined : valueText(bareWords(x), "quality.height", height),
       added: <span title={x.dateTime(t.added.at)}>{x.dayTime(t.added.at)}</span>,
       ended:

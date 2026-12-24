@@ -227,8 +227,8 @@ export const TaskWhere = where("Task", TaskId, {
   // come, unless that list's own task failed.  The other filters match a list by the finished and cancelled
   // downloads under it, one of which must match them all; `ids` names the rows.
   // For `find` and `watch`: the set's total counts the rows, and its actions
-  // reach the downloads that match, by their own refs, so a write or a `wait` names no such set, nor do counts
-  // by a key, which count downloads.
+  // reach the downloads that match, by their own refs, so a write or a `wait` names no such set.  Counted by
+  // a key, a row counts once for each value a download it stands for has: how many rows a filter by it leaves.
   finishedRow: optDescribed(
     Yes,
     "Finished and cancelled downloads as Downloads shows them, a list's as one row once nothing of it is to come",
@@ -661,7 +661,7 @@ export const TaskGroupKey = enumOf("TaskGroupKey", {
   cause: by("cause"),
   movedBy: by("who moves it next"),
   add: by("add"),
-  origin: by("the list it came from"),
+  origin: by("the outermost list it came from"),
   kind: by("kind"),
   libraryType: by("library type"),
   site: by("site"),

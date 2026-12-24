@@ -596,6 +596,10 @@ export const TaskRecord = record("task", SiteText, TaskOne, {
   // so a client matches a pasted link to its task by this, never by text.
   inputIndex: opt(Schema.Int),
   add: AddKey,
+  // Its site and the kind it makes, as `find`'s `site` and `kind` match them:
+  // the site its link's until its item is known, absent for a file's.
+  site: opt(SiteKey),
+  kind: opt(Kind),
   item: opt(ItemKey),
   origin: arr(OriginLevel), // outermost list first; empty when added directly
   live: opt(LiveKind), // a live recording or premiere, as its offer marks it

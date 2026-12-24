@@ -119,7 +119,11 @@ export const rowsWithin = (ids: ReadonlyArray<string>, narrowed: object) =>
  * every list still going shows then, or under a chip that shows none.
  */
 export const finishedOfGoing = (p: Picked, going: ReadonlyArray<string>) =>
-  going.length === 0 || liveSections[p.chip].length === 0 || Object.keys(anywhere(p)).length === 0
+  Object.keys(anywhere(p)).length === 0 ? undefined : doneOfGoing(p, going);
+
+/** What finished so far of the lists still going, which a site or a kind may find a list by; none under a chip that shows none. */
+export const doneOfGoing = (p: Picked, going: ReadonlyArray<string>) =>
+  going.length === 0 || liveSections[p.chip].length === 0
     ? undefined
     : tasks({
         origin: [...going].sort(),

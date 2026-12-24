@@ -879,32 +879,33 @@ export function useWhole<T>(of: object | undefined, sort: string): Paged<T> | un
   return useMemo(() => read && { ...read, more: next }, [read, next]);
 }
 
+/** A value of each key counted by, and how many tasks or rows have them. */
+export type Counted = {
+  readonly key: Readonly<Record<string, string>>;
+  readonly count: number;
+};
 /**
- * How many tasks `of` (a task set) holds for each value of `by` (a task group
- * key such as `site`), read once when the caller mounts, as a menu's rows each time it
- * opens: undefined until the core answers, and null when it refuses, as an
- * older core refuses a key it doesn't count by.
+ * How many tasks `of` (a task set) holds for each combination of values of `by`
+ * (task group keys such as `site`), read once when the caller mounts, as a menu's rows
+ * each time it opens: undefined until the core answers, the last set's until another's
+ * answer comes, and null when it refuses, as an older core refuses a key it doesn't
+ * count by. No set has none.
  */
 export function useCountsOnce(
-  of: object,
-  by: string,
-): Readonly<Record<string, number>> | null | undefined {
+  of: object | undefined,
+  ...by: ReadonlyArray<string>
+): ReadonlyArray<Counted> | null | undefined {
   const c = useContext(Ctx);
   if (!c) throw new Error("useCountsOnce outside StoreProvider");
   const l = c.core;
-  const key = `${by} ${refKey(of)}`;
-  const [got, setGot] = useState<Readonly<Record<string, number>> | null>();
+  const key = of && `${by.join(" ")} ${refKey(of)}`;
+  const [got, setGot] = useState<ReadonlyArray<Counted> | null>();
   useEffect(() => {
+    if (of === undefined) return setGot([]);
     let stale = false;
-    l.call("find", { of, groupBy: [by] }).then(
+    l.call("find", { of, groupBy: by }).then(
       (r) => {
-        const groups = (
-          r as { groups?: ReadonlyArray<{ key: Record<string, string>; count: number }> }
-        ).groups;
-        if (stale) return;
-        const counts: Record<string, number> = {};
-        for (const g of groups ?? []) if (g.key[by] !== undefined) counts[g.key[by]] = g.count;
-        setGot(groups === undefined ? null : counts);
+        if (!stale) setGot((r as { groups?: ReadonlyArray<Counted> }).groups ?? null);
       },
       () => {
         if (!stale) setGot(null);

@@ -205,6 +205,7 @@ export function QueueScreen({
             find={find}
             onFind={setFind}
             counts={shows.counts}
+            toCome={shows.toCome}
             sort={sort}
             onSort={onSort}
             sorts={finishedRows(picked) !== undefined}

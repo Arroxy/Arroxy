@@ -422,10 +422,14 @@ function HomeRows({
   const menu =
     counts === undefined
       ? { yours: [], popular: [] }
-      : homeMenuOf(counts ?? {}, popular, (key) => ({
-          name: x.name.site(key),
-          home: x.name.home(key),
-        }));
+      : homeMenuOf(
+          Object.fromEntries((counts ?? []).map((g) => [g.key["site"], g.count])),
+          popular,
+          (key) => ({
+            name: x.name.site(key),
+            home: x.name.home(key),
+          }),
+        );
   return (
     <>
       <DropdownMenuItem onClick={() => go(homeOf(engine))}>

@@ -160,6 +160,32 @@ export const countOf = (here: ReadonlyArray<Task>, wholes: ReadonlyArray<WholeLi
   const inList = new Map(wholes.flatMap((l) => l.tasks.map((t) => [t.ref.id, l.id] as const)));
   return new Set(here.map((t) => inList.get(t.ref.id) ?? t.ref.id)).size;
 };
+/**
+ * How many rows still to come each site or kind leaves in these sections, a list
+ * counted once for each its downloads have, finished ones too (`done`: the pairs of a
+ * list and a value that occur). `tasks`: those that every other pick leaves.
+ */
+export const rowsBy = (
+  by: "site" | "kind",
+  tasks: ReadonlyArray<Task>,
+  wholes: ReadonlyArray<WholeList>,
+  sections: ReadonlyArray<string>,
+  done: ReadonlyArray<{ readonly list: string; readonly value: string }>,
+): ReadonlyMap<string, number> => {
+  const rows = new Map<string, Set<string>>();
+  const add = (value: string, row: string) =>
+    rows.set(value, (rows.get(value) ?? new Set()).add(row));
+  const inList = new Map(wholes.flatMap((l) => l.tasks.map((t) => [t.ref.id, l.id] as const)));
+  const placed = placedIn(tasks, wholes);
+  for (const g of sections)
+    for (const t of placed(g)) {
+      const value = t[by];
+      if (value !== undefined) add(value, inList.get(t.ref.id) ?? t.ref.id);
+    }
+  const shown = new Set(wholes.filter((l) => sections.includes(l.section)).map((l) => l.id));
+  for (const { list, value } of done) if (shown.has(list)) add(value, list);
+  return new Map([...rows].map(([value, of]) => [value, of.size]));
+};
 
 /**
  * A group's rows. `all`: the tasks the screen read, where a list's row finds

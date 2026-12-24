@@ -3,7 +3,7 @@
 // what the queue offers of every download, and Clear under More.  Under it, a
 // chip for each site and kind and the time picked, which its ✕ takes off, and what the
 // picks hide of what needs the person.
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { ArrowDownUp, MoreHorizontal, Pause, Play, Rows3, Table2, ListX, X } from "lucide-react";
 import {
   Chips,
@@ -31,10 +31,20 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { type Action, useCountsOnce } from "@/store";
+import { type Action, type Task, useCountsOnce, useWhole } from "@/store";
 import { useActionText } from "@/view/action";
 import { type DoneSort, menuSorts } from "@/view/doneSort";
-import { type Chip, chips, type Picked, withSpan } from "@/view/downloads";
+import { rowsBy, type WholeList } from "@/view/downloadRows";
+import {
+  type Chip,
+  chips,
+  doneOfGoing,
+  finishedRows,
+  liveMatches,
+  liveSections,
+  type Picked,
+  withSpan,
+} from "@/view/downloads";
 import { showEverything } from "@/view/picked";
 import { type Span, spans } from "@/view/span";
 import type { View } from "@/view/tableColumns";
@@ -54,6 +64,7 @@ export function DownloadsBar({
   find,
   onFind,
   counts,
+  toCome,
   sort,
   onSort,
   sorts,
@@ -73,6 +84,8 @@ export function DownloadsBar({
   onFind: (text: string) => void;
   /** How many rows each chip shows, once the core has said. */
   counts: Readonly<Record<Chip, number | undefined>>;
+  /** What is still to come, whatever is picked, which the menu counts by site and kind. */
+  toCome: ToCome;
   sort: DoneSort;
   onSort: (to: DoneSort) => void;
   /** Whether the finished part, which the order is for, shows. */
@@ -141,7 +154,7 @@ export function DownloadsBar({
           />
           <FilterMenu
             on={picked.sites.length > 0 || picked.kinds.length > 0 || picked.span !== "any"}
-            useGroups={() => useFilterGroups(picked, onPick)}
+            useGroups={() => useFilterGroups(picked, onPick, toCome)}
           />
           {sorts && shows !== "table" ? (
             <DropdownMenu>
@@ -296,24 +309,79 @@ export const showAll = () => {
   focusChip();
 };
 
+/** The live downloads Downloads shows rows for, and the lists among them. */
+export type ToCome = {
+  readonly tasks: ReadonlyArray<Task>;
+  readonly lists: ReadonlyArray<WholeList>;
+};
+
 /**
- * Sites and kinds, for downloads in every state, each with how many downloads
- * it has, the one with most first, and the time, for those that ended.
+ * How many rows each site or kind would leave beside every other pick, a list as
+ * one, as the chips count them; undefined until the core has answered. Counted as
+ * the menu opens: a number that followed what is to come alone would lose a download
+ * as it finishes.
  */
-function useFilterGroups(picked: Picked, onPick: (to: Picked) => void): ReadonlyArray<FilterGroup> {
+function useRowCounts(
+  by: "site" | "kind",
+  picked: Picked,
+  toCome: ToCome,
+): ReadonlyMap<string, number> | undefined {
+  const [{ tasks, lists }] = useState(toCome);
+  const others = { ...picked, ...(by === "site" ? { sites: [] } : { kinds: [] }) };
+  const ended = useCountsOnce(finishedRows(others), by);
+  const done = useCountsOnce(
+    doneOfGoing(
+      others,
+      lists.map((l) => l.id),
+    ),
+    "origin",
+    by,
+  );
+  const words = liveMatches({ ...picked, sites: [], kinds: [] });
+  const found = useWhole<Task>(words, "added");
+  if (!ended || !done || (words && (!found || found.more))) return undefined;
+  const has = found && new Set(found.records.map((t) => t.ref.id));
+  const among = (picks: ReadonlyArray<string>, value: string | undefined) =>
+    picks.length === 0 || (value !== undefined && picks.includes(value));
+  const counts = new Map(
+    rowsBy(
+      by,
+      tasks.filter(
+        (t) =>
+          has?.has(t.ref.id) !== false &&
+          among(others.sites, t.site) &&
+          among(others.kinds, t.kind),
+      ),
+      lists,
+      liveSections[picked.chip],
+      done.map((g) => ({ list: g.key["origin"]!, value: g.key[by]! })),
+    ),
+  );
+  for (const g of ended) counts.set(g.key[by]!, (counts.get(g.key[by]!) ?? 0) + g.count);
+  return counts;
+}
+
+/**
+ * Sites and kinds, each with how many rows picking it would show, the one with
+ * most first, and the time, for those that ended.
+ */
+function useFilterGroups(
+  picked: Picked,
+  onPick: (to: Picked) => void,
+  toCome: ToCome,
+): ReadonlyArray<FilterGroup> {
   const x = useText();
-  const every = { _tag: "task", where: { quietLookUp: false, listTask: false } };
-  const bySite = useCountsOnce(every, "site");
-  const byKind = useCountsOnce(every, "kind");
+  const bySite = useRowCounts("site", picked, toCome);
+  const byKind = useRowCounts("kind", picked, toCome);
   const counted = (
-    read: Readonly<Record<string, number>> | null | undefined,
-    // One picked whose last download went still shows, so it can be taken off here too.
+    read: ReadonlyMap<string, number> | undefined,
+    // One picked that leaves no row now still shows, so it can be taken off here too.
     taken: ReadonlyArray<string>,
     nameOf: (key: string) => string,
   ) =>
-    Object.entries({ ...Object.fromEntries(taken.map((k) => [k, 0])), ...read })
-      .map(([key, count]) => ({ key, label: nameOf(key), count }))
-      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+    [...new Set([...taken, ...(read?.keys() ?? [])])]
+      .map((key) => ({ key, label: nameOf(key), count: read && (read.get(key) ?? 0) }))
+      .sort((a, b) => (b.count ?? 0) - (a.count ?? 0) || a.label.localeCompare(b.label));
   return [
     {
       key: "site",

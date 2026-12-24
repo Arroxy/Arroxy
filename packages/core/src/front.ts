@@ -1929,8 +1929,8 @@ export const makeFront = (deps: {
         return yield* refuse(notBuilt([...at, "where", bad], `the ${bad} filter`));
       return where as TaskWhere;
     });
-  // One a write or a `wait` names, or counts by a key read, which rows that
-  // stand for several downloads can't answer (contract `TaskWhere.finishedRow`).
+  // One a write or a `wait` names, which rows that stand for several downloads
+  // can't answer (contract `TaskWhere.finishedRow`).
   const plainTaskWhere = (where: Obj, at: Path) =>
     where["finishedRow"] === undefined
       ? taskWhere(where, at)
@@ -4344,7 +4344,7 @@ export const makeFront = (deps: {
           });
         const where = (of["where"] as Obj | undefined) ?? { ids: [of["id"]] };
         const groups = yield* tasks.groups(
-          yield* plainTaskWhere(where, ["of"]),
+          yield* taskWhere(where, ["of"]),
           groupBy as ReadonlyArray<TaskGroupKey>,
         );
         return { _tag: "groups" as const, groups };

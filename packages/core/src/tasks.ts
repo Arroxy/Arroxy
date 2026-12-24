@@ -898,7 +898,7 @@ export const sameTrouble = (a: Trouble, b: Trouble) =>
 // The keys a task set is counted by (contract `TaskGroupKey`), the others
 // refused as not built: each is a `TaskWhere` field, so a count's ref is
 // its set narrowed to the count's values.
-const taskGroupKeys = ["state", "want", "add", "kind", "site", "trouble"] as const;
+const taskGroupKeys = ["state", "want", "add", "origin", "kind", "site", "trouble"] as const;
 export type TaskGroupKey = (typeof taskGroupKeys)[number];
 export const isTaskGroupKey = (k: unknown): k is TaskGroupKey =>
   (taskGroupKeys as ReadonlyArray<unknown>).includes(k);
@@ -16195,6 +16195,8 @@ export const makeTasks = (
         input: parse<Obj>(t.input),
         ...(t.input_index === null ? {} : { inputIndex: t.input_index }),
         add: t.add_key,
+        ...(siteOfTask(t) === undefined ? {} : { site: siteOfTask(t) }),
+        kind: kindOf(plan),
         ...(t.item_site === null ? {} : { item: { site: t.item_site, id: t.item_id } }),
         origin: (yield* lists.originOf(t.id)).map((l) => ({
           list: l.list,
@@ -18968,24 +18970,38 @@ export const makeTasks = (
     // ref of those tasks (`w` narrowed to those values) and the one that
     // ended last.  By site, a task's own (`siteOfTask`): its link's while
     // its item isn't known yet; a task at none, as a file's, is in no group.
+    // By origin, the outermost list it came from; one from none is in no group.
+    // Of the finished part's rows, how many a value leaves: a list's row counts
+    // once for each value a download it stands for has.
     groups: (w: TaskWhere, keys: ReadonlyArray<TaskGroupKey>) =>
       Effect.gen(function* () {
         const out = new Map<
           string,
           {
             key: Record<string, unknown>;
-            count: number;
+            rows: Set<string>;
             of: { _tag: "task"; where: TaskWhere };
             latest?: { task: string; ended: number };
           }
         >();
-        const all = (yield* select(w)).rows;
+        // The rows each finished task stands in, where the set is of rows.
+        const standsIn = new Map<string, Array<string>>();
+        if (w.finishedRow === true)
+          for (const row of yield* finishedRows(w))
+            for (const id of row.finished) standsIn.set(id, [...(standsIn.get(id) ?? []), row.id]);
+        const all = (yield* selectTasks(w.finishedRow === true ? { ids: [...standsIn.keys()] } : w))
+          .rows;
         const ends = yield* shownEndsOf(all.map((r) => r.t));
+        const over = keys.includes("origin")
+          ? yield* lists.outermostOver(all.map((r) => r.t.id))
+          : undefined;
         rows: for (const { t, a, f } of all) {
           const key: Record<string, unknown> = {};
           for (const k of keys) {
             const site = k === "site" ? siteOfTask(t) : undefined;
             if (k === "site" && site === undefined) continue rows;
+            const list = k === "origin" ? over?.get(t.id)?.[0] : undefined;
+            if (k === "origin" && list === undefined) continue rows;
             if (k === "trouble") {
               // A task with none, as one in line for its turn, is in no group.
               const tr = (yield* troubleOfFacts(t))?.trouble;
@@ -19002,7 +19018,9 @@ export const makeTasks = (
                     ? t.add_key
                     : k === "site"
                       ? site
-                      : kindOf(yield* planOf(t, a));
+                      : k === "origin"
+                        ? list
+                        : kindOf(yield* planOf(t, a));
           }
           const id = JSON.stringify(keys.map((k) => key[k]));
           const group =
@@ -19010,23 +19028,38 @@ export const makeTasks = (
             out
               .set(id, {
                 key,
-                count: 0,
+                rows: new Set(),
                 of: {
                   _tag: "task",
                   where: { ...w, ...Object.fromEntries(keys.map((k) => [k, [key[k]]])) },
                 },
               })
               .get(id)!;
-          group.count++;
+          for (const row of standsIn.get(t.id) ?? [t.id]) group.rows.add(row);
           const ended = ends.get(t.id);
           if (ended !== undefined && (group.latest === undefined || ended > group.latest.ended))
             group.latest = { task: t.id, ended };
         }
-        return [...out.values()].map(({ latest, ...g }) =>
-          latest === undefined
-            ? g
-            : { ...g, latest: { task: latest.task, ended: rfc3339(latest.ended as Micros) } },
-        );
+        return [...out.values()].map(({ latest, rows, key, of: { where } }) => {
+          const { origin } = key;
+          // A list above the ones `w` names holds more than was counted.
+          const wider = w.origin !== undefined && !w.origin.includes(origin as string);
+          const of = {
+            _tag: "task" as const,
+            where:
+              origin !== undefined && wider
+                ? { ...where, origin: w.origin, ids: [...rows] }
+                : where,
+          };
+          return latest === undefined
+            ? { key, count: rows.size, of }
+            : {
+                key,
+                count: rows.size,
+                of,
+                latest: { task: latest.task, ended: rfc3339(latest.ended as Micros) },
+              };
+        });
       }),
     // A page of a set's tasks in the order `sort` names, after the place a
     // page's token names, so a task that left or joined the set since never

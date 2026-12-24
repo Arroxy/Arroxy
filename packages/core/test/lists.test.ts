@@ -47,6 +47,7 @@ import { makeStampClock } from "../src/clock.ts";
 import type { Playing } from "../src/playing.ts";
 import {
   makeTasks,
+  type TaskGroupKey,
   type TaskPatch,
   type TaskRef,
   type Tasks,
@@ -8134,6 +8135,36 @@ it.effect(
       yield* h.write(of["v2"]!, { want: "paused" });
       yield* h.until(of["v2"]!, (r) => r["section"] === "paused");
       expect(yield* rowsOf(h)).toEqual(["two", "one"]);
+    }),
+);
+
+it.effect(
+  "the finished part counted by a filter's values says how many rows each leaves, a list as one however many of its downloads have the value",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id, of } = yield* listOf(h, "PL", ["v1", "v2", "v3"]);
+      yield* finished(h, of["v1"]!, "v1");
+      yield* finished(h, of["v2"]!, "v2");
+      const counted = (where: TaskWhere, ...groupBy: ReadonlyArray<TaskGroupKey>) =>
+        Effect.map(h.tasks().groups(where, groupBy), (all) => all.map((g) => [g.key, g.count]));
+      // While the list goes on it has no row, and what finished of it is counted by the list.
+      expect(yield* counted({ finishedRow: true }, "state")).toEqual([]);
+      expect(yield* counted({ origin: [id], state: ["done"] }, "origin", "state")).toEqual([
+        [{ origin: id, state: "done" }, 2],
+      ]);
+      yield* cancelled(h, of["v3"]!);
+      yield* alone(h, "one");
+      const states = yield* counted({ finishedRow: true }, "state");
+      expect(states).toHaveLength(2);
+      expect(states).toEqual(
+        expect.arrayContaining([
+          [{ state: "done" }, 2],
+          [{ state: "cancelled" }, 1],
+        ]),
+      );
+      expect(yield* rowsOf(h, { state: ["done"] })).toEqual(["one", "PL"]);
+      expect(yield* rowsOf(h, { state: ["cancelled"] })).toEqual(["PL"]);
     }),
 );
 

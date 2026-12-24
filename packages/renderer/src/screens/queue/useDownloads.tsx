@@ -421,6 +421,7 @@ export function useDownloads({
     list,
     told,
     counts,
+    toCome: { tasks: visible, lists: wholes },
     hidden,
     /** The actions on the live downloads that Find, a site or a kind leaves under the chip; none where nothing narrows them. */
     found,

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Task } from "../src/store.ts";
-import { rowsOf, wholeListsOf } from "../src/view/downloadRows.ts";
+import { rowsBy, rowsOf, wholeListsOf } from "../src/view/downloadRows.ts";
 import { everything, finishedUnder, within } from "../src/view/downloads.ts";
 import { sameRow } from "../src/view/sameRow.ts";
 
@@ -54,4 +54,30 @@ it("in a list of 5,000 downloads one that moves draws its own row again and no o
   expect(drawnFor(tasks)).toEqual([]);
   expect(drawnFor(moving("t3000"))).toEqual(["t3000"]);
   expect(drawnFor(moving("t7"))).toEqual(["list:list"]);
+});
+
+it("the number beside a site is the rows it leaves: a playlist once, found by a finished video of its own too, and none under a chip that shows no such row", () => {
+  const task = (id: string, site: string, section: string, of?: string) =>
+    ({
+      ref: { _tag: "task", id },
+      site,
+      section,
+      origin: of === undefined ? [] : [{ task: of }],
+    }) as unknown as Task;
+  const list = { ...task("list", "a", "inLine"), section: undefined } as unknown as Task;
+  const tasks = [
+    task("v1", "a", "downloading", "list"),
+    task("v2", "a", "inLine", "list"),
+    task("v3", "a", "needsYou", "list"),
+    task("alone", "b", "paused"),
+  ];
+  const lists = wholeListsOf(tasks, [...tasks, list], () => false);
+  const done = [
+    { list: "list", value: "a" },
+    { list: "list", value: "c" },
+  ];
+  const by = (sections: ReadonlyArray<string>) =>
+    Object.fromEntries(rowsBy("site", tasks, lists, sections, done));
+  expect(by(["needsYou", "downloading", "inLine", "paused"])).toEqual({ a: 2, b: 1, c: 1 });
+  expect(by(["needsYou"])).toEqual({ a: 1 });
 });

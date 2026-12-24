@@ -324,6 +324,7 @@ export function DoneDemo() {
                     finished: over ? 1 : 0,
                     cancelled: 0,
                   }}
+                  toCome={{ tasks: [], lists: [] }}
                   sort="ended"
                   onSort={none}
                   sorts

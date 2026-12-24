@@ -4719,7 +4719,7 @@ it.effect(
 );
 
 it.effect(
-  "the finished part's rows are only read: an edit, a remove, a wait or a count by key that names them is refused and changes nothing",
+  "the finished part's rows are only read: an edit, a remove or a wait that names them is refused and changes nothing",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -4731,7 +4731,6 @@ it.effect(
         ["edit", { batch: [{ ref, patch: { retry: true } }] }, ["batch", 0, "ref"]],
         ["remove", { batch: [{ ref }] }, ["batch", 0, "ref"]],
         ["wait", { ref }, ["ref"]],
-        ["find", { of: ref, groupBy: ["state"] }, ["of"]],
       ] as const)
         expect(yield* Effect.flip(h.call(method, payload)), method).toMatchObject({
           _tag: "invalid",
