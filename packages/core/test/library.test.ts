@@ -2242,6 +2242,49 @@ const moveTo = (from: string, to: string) => {
   fs.renameSync(from, to);
 };
 
+// Bug: what the watch told while the first search walked the folder was
+// dropped, so a file the walk had passed by then stayed not found until the
+// next start.
+it.effect("a file moved while the first search still walks its folder is found", () =>
+  Effect.gen(function* () {
+    const s = yield* setup;
+    yield* s.library.begin(s.making("t1"), 1);
+    const one = yield* s.deliver("t1", "One", big("one"));
+    yield* s.library.begin(s.making("t2", { item: two }), 1);
+    const other = yield* s.deliver("t2", "Two", big("two"));
+    // Missing at the start, so the first search has one to walk for.
+    const away = path.join(s.dir, "away.mp4");
+    moveTo(other.files[0]!.path, away);
+    // The walk, which has listed the folder, is held at a file in it.
+    const held = path.join(s.folder, "held.txt");
+    fs.writeFileSync(held, "x");
+    const reached = Promise.withResolvers<void>();
+    const goOn = Promise.withResolvers<void>();
+    s.looks.stat = (file, stat) =>
+      Effect.andThen(
+        file === held ? Effect.promise(() => (reached.resolve(), goOn.promise)) : Effect.void,
+        stat(file),
+      );
+    const watched = Promise.withResolvers<void>();
+    s.watches.armed.push(watched.resolve);
+    const { until } = yield* startedOn(s);
+    yield* Effect.promise(() => Promise.all([reached.promise, watched.promise]));
+    const to = path.join(s.folder, "Moved", "Mine.mp4");
+    moveTo(one.files[0]!.path, to);
+    s.watches.tell([one.files[0]!.path, to]);
+    // Back and told of after it: once it is found, the move was dealt with.
+    moveTo(away, other.files[0]!.path);
+    s.watches.tell([other.files[0]!.path]);
+    yield* until(other.result, (r) => r["state"] === "present");
+    goOn.resolve();
+    const found = yield* until(
+      one.result,
+      (r) => r["state"] === "present" && pathOf(r) !== one.files[0]!.path,
+    );
+    expect(pathOf(found)).toBe(to);
+  }),
+);
+
 // A drive that keeps no time a file was made can't tell a retag from a
 // new file given the deleted one's ID, so there it is only a candidate.
 it.effect(
@@ -3254,10 +3297,16 @@ it.effect.each(["now", "by an older core", "by an older core, and moved then"] a
       if (recorded !== "now")
         yield* sharedAsBefore(s, again, recorded === "by an older core, and moved then");
       if (recorded === "by an older core, and moved then") moveTo(at, to);
+      const watched = Promise.withResolvers<void>();
+      s.watches.armed.push(watched.resolve);
       const { lib, until } = yield* startedOn(s);
       yield* lib.check([old, again]);
       if (recorded !== "by an older core, and moved then") {
+        // The start's search may have walked the folder before the move, so
+        // only the watch can tell of it.
+        yield* Effect.promise(() => watched.promise);
         moveTo(at, to);
+        s.watches.tell([at, to]);
         yield* lib.check([old, again]);
       }
       expect(pathOf(yield* until(again, (r) => r["state"] === "present"))).toBe(to);

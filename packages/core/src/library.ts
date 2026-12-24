@@ -3918,27 +3918,34 @@ export const makeLibrary = (
         if (!fresh && indexed.has(f)) continue;
         index.forget(f);
         indexed.delete(f);
-        const r = yield* Effect.result(walkInto(f));
-        if (r._tag === "Success") {
-          if (r.success !== undefined) indexed.set(f, (yield* host.volumeOf(f)).key);
-        } else {
-          index.forget(f);
-          if (isOffline(r.failure)) away.push(f);
-        }
+        walking = f;
+        yield* Effect.gen(function* () {
+          const r = yield* Effect.result(walkInto(f));
+          if (r._tag === "Success") {
+            if (r.success !== undefined) indexed.set(f, (yield* host.volumeOf(f)).key);
+          } else {
+            index.forget(f);
+            if (isOffline(r.failure)) away.push(f);
+          }
+        }).pipe(Effect.ensuring(Effect.sync(() => (walking = undefined))));
       }
       return away;
     });
-  // The paths of `paths` a walk would index: under an indexed folder, or
-  // above one, and in no folder passed over.
+  // The look-in folder being walked now (`indexFolders`), which may have
+  // passed by the place a file moves to meanwhile.
+  let walking: string | undefined;
+  // The paths of `paths` a walk would index: under an indexed folder or the
+  // one being walked, or above one, and in no folder passed over.
   const indexable = (paths: ReadonlyArray<string>) =>
-    Effect.map(host.folderAt("~"), (home) =>
-      paths.filter((p) => {
-        const under = [...indexed.keys()].find((f) => isWithin(p, f));
+    Effect.map(host.folderAt("~"), (home) => {
+      const folders = [...indexed.keys(), ...(walking === undefined ? [] : [walking])];
+      return paths.filter((p) => {
+        const under = folders.find((f) => isWithin(p, f));
         return under !== undefined
           ? !unindexed(under, p, home)
-          : [...indexed.keys()].some((f) => isWithin(f, p));
-      }),
-    );
+          : folders.some((f) => isWithin(f, p));
+      });
+    });
   // Brings the index up to date at each of `paths` a watch told of
   // (`indexable`): what was there is forgotten and what is there now
   // walked, that path alone.  Answers the files it indexed.
@@ -7525,7 +7532,6 @@ export const makeLibrary = (
         () => new Map(),
       );
       yield* Effect.ignore(queueOn(before, before.keys()));
-      askSearch({ _tag: "all" });
       // A chunk at a time, so a drive change is told between chunks of a
       // long pass; a chunk whose check fails is checked at the next ask.
       const loop = Effect.gen(function* () {
@@ -7537,6 +7543,8 @@ export const makeLibrary = (
           lookAgain = () => Queue.offerUnsafe(told, "rewatch");
         }
         yield* Effect.ignore(watchAgain(before));
+        // Once the watch is set, so a file moved during its walk is told of.
+        askSearch({ _tag: "all" });
         for (;;) {
           // What a watch told goes first, so it waits on one chunk at most.
           const next = yield* Effect.raceFirst(

@@ -1,0 +1,1 @@
+On a Mac, a file you move or rename just after Arroxy starts, while it is still looking through your folders, no longer shows as missing until the next start.
