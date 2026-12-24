@@ -2293,6 +2293,86 @@ describe("fetch", () => {
       }),
   );
 
+  // Bug: the download's own link given again was asked as a new one, whose no was
+  // noted nowhere, so its next look-up joined the two versions; and a new link's
+  // no counted against the own link, which then began the file again.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([403, 429, 503])(
+    "a link whose site said that the file had changed is never gone on from unchecked, however it was given, and no other link is held to it, as where the check meets %i",
+    (code) =>
+      Effect.gen(function* () {
+        const picks = [{ format: "0", parts: ["file:1"] }];
+        const at = (url: string) => ({
+          ...ownFile,
+          original_url: url,
+          formats: [{ ...ownFile.formats[0]!, url }],
+        });
+        const [own, other] = [at(link), at("https://mirror.example.org/harbor.iso")];
+        const [same, changed] = [says({ etag: '"a"' }), says({ etag: '"b"' }, "1000009")].map(
+          siteAnswering,
+        );
+        const refusing = siteAnswering(status(code));
+        const asked = (folder: string, info: object, newLink: boolean, http: typeof refusing) =>
+          Effect.exit(
+            Effect.flatMap(ytdlp.open({ identity: { _tag: "anonymous" }, route: direct }), (inst) =>
+              inst.continues!({
+                data: info as unknown as Json,
+                picks,
+                folder,
+                newLink,
+                run: { ...runOf(), http },
+              }),
+            ).pipe(Effect.scoped, Effect.provide(playback({}).layer)),
+          );
+        // Its own link given again, also after its site refused every check before.
+        for (const refusedBefore of [false, true]) {
+          const folder = yield* tempFolder;
+          held(folder);
+          if (refusedBefore)
+            expect(yield* asked(folder, own, false, refusing)).toEqual(Exit.succeed("yes"));
+          expect(yield* asked(folder, own, true, changed!)).toEqual(Exit.succeed("another"));
+          const again = yield* asked(folder, own, false, refusing);
+          if (code === 403) expect(again).toEqual(Exit.succeed("cannot"));
+          else expect(again._tag).toBe("Failure");
+          expect(yield* asked(folder, own, false, same!)).toEqual(Exit.succeed("yes"));
+          expect(yield* asked(folder, own, false, refusing)).toEqual(Exit.succeed("yes"));
+        }
+        const folder = yield* tempFolder;
+        held(folder);
+        expect(yield* asked(folder, other, true, same!)).toEqual(Exit.succeed("yes"));
+        const { result } = yield* fetchWith(folder, {}, picks, { http: changed!, info: other });
+        expect(errorOf(result)).toMatchObject({ code: "another_file" });
+        expect(yield* asked(folder, own, false, refusing)).toEqual(Exit.succeed("yes"));
+      }),
+  );
+
+  // Bug: notes that antivirus held for a moment were taken for none and deleted,
+  // so a good file could never go on again.  A folder in their place reads so.
+  it.effect("what is noted of a file is waited for while it can't be read, and stays", () =>
+    Effect.gen(function* () {
+      const folder = yield* tempFolder;
+      held(folder);
+      const [notes, aside] = [`${folder}/sizes.json`, `${folder}/aside`];
+      const asked = Effect.exit(
+        Effect.flatMap(ytdlp.open({ identity: { _tag: "anonymous" }, route: direct }), (inst) =>
+          inst.continues!({
+            data: ownFile as unknown as Json,
+            picks: [{ format: "0", parts: ["file:1"] }],
+            folder,
+            newLink: false,
+            run: { ...runOf(), http: siteAnswering(says({ etag: '"a"' })) },
+          }),
+        ).pipe(Effect.scoped, Effect.provide(playback({}).layer)),
+      );
+      nodeFs.renameSync(notes, aside);
+      nodeFs.mkdirSync(notes);
+      expect(errorOf(yield* asked)).toMatchObject({ code: "write", class: { _tag: "backoff" } });
+      nodeFs.rmdirSync(notes);
+      nodeFs.renameSync(aside, notes);
+      expect(yield* asked).toEqual(Exit.succeed("yes"));
+    }),
+  );
+
   // yt-dlp goes on by itself after a dropped connection, unseen.
   it.effect(
     "a person's own file that changed while it came starts over only once that is said, never as the mix",

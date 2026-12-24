@@ -72,6 +72,7 @@ import {
   FiberSet,
   FileSystem,
   Option,
+  Result,
   type Scope,
   Semaphore,
   Stream,
@@ -2586,14 +2587,18 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
     // The files whose link serves yt-dlp alone, or a single request: from then
     // on each is yt-dlp's alone to use (`goesOn`).
     const spent = new Set<string>();
-    // The files that their own link's site said can't go on, when last compared.
-    const differs = new Set<string>();
+    // The links whose site said, when last compared, that a file can't go on
+    // there, by the file (`linksOf`).
+    const differs = new Map<string, Set<string>>();
     // The files that their site's word alone called another version, and those
     // begun again for that: once for each download, since a site whose servers
     // each give their own word would start it over at every pause.
     const doubted = new Set<string>();
     const unsure = new Set<string>();
-    const text = yield* fs.readFileString(sizesFile).pipe(Effect.orElseSucceed(() => "{}"));
+    const read = yield* Effect.result(fs.readFileString(sizesFile));
+    // There, but not to be read, as while antivirus holds it.
+    const unread = Result.isFailure(read) && read.failure.reason._tag !== "NotFound";
+    const text = Result.isSuccess(read) ? read.success : "{}";
     let noted: Json = {};
     try {
       noted = JSON.parse(text) as Json;
@@ -2609,7 +2614,8 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
       if (o["tried"] === true) tried.add(id);
       if (o["mixed"] === true) mixed.add(id);
       if (o["spent"] === true) spent.add(id);
-      if (o["differs"] === true) differs.add(id);
+      const no = o["differs"];
+      if (Array.isArray(no)) differs.set(id, new Set(no.filter((l) => typeof l === "string")));
       if (o["doubted"] === true) doubted.add(id);
       if (o["unsure"] === true) unsure.add(id);
       const at = str(o, "at");
@@ -2640,7 +2646,8 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
     // again before it is gone on from, and as it ends.
     const keep = Effect.suspend(() => {
       const ids = Object.keys(sizes);
-      if (ids.length === 0) return fs.remove(sizesFile, { force: true }).pipe(Effect.ignore);
+      if (ids.length === 0)
+        return unread ? Effect.void : fs.remove(sizesFile, { force: true }).pipe(Effect.ignore);
       const text = JSON.stringify(
         Object.fromEntries(
           ids.map((id) => [
@@ -2651,7 +2658,7 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
               ...(tried.has(id) ? { tried: true } : {}),
               ...(mixed.has(id) ? { mixed: true } : {}),
               ...(spent.has(id) ? { spent: true } : {}),
-              ...(differs.has(id) ? { differs: true } : {}),
+              ...((differs.get(id)?.size ?? 0) > 0 ? { differs: [...differs.get(id)!] } : {}),
               ...(doubted.has(id) ? { doubted: true } : {}),
               ...(unsure.has(id) ? { unsure: true } : {}),
             },
@@ -2669,7 +2676,7 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
           Effect.ignore,
         );
     }).pipe(Semaphore.makeUnsafe(1).withPermits(1));
-    return { sizes, seen, tried, mixed, spent, differs, doubted, unsure, forget, keep };
+    return { sizes, seen, tried, mixed, spent, differs, doubted, unsure, unread, forget, keep };
   });
 type Notes = Effect.Success<ReturnType<typeof notesIn>>;
 
@@ -2722,6 +2729,14 @@ const clear = (fs: FileSystem.FileSystem, file: string) =>
     Effect.mapError((e) => engineError("write", backoff, { raw: String(e) })),
   );
 
+// What tells the link of a format from another: the one that was looked up,
+// and the file's address, which one that leads elsewhere may share.  Hashed,
+// since either may hold a key.
+const linksOf = (data: Obj, format: Obj) =>
+  [str(data, "original_url"), str(format, "url")].flatMap((l) =>
+    l === undefined ? [] : [createHash("sha256").update(l).digest("hex").slice(0, 16)],
+  );
+
 // Whether the format's unfinished `file` may be gone on from.  A check that
 // doesn't get through says nothing of the file, and deletes nothing.  The first
 // time, the link is looked up again, which fails by itself on a network that
@@ -2733,8 +2748,9 @@ const clear = (fs: FileSystem.FileSystem, file: string) =>
 // leads straight to is never gone on past.  `asking`: `again`, that look-up of
 // the link it came from, just answered, so the file goes on unchecked at once;
 // `new`, a link that may lead to another file, which is never gone on from
-// unchecked: where its site refuses the check, it `cannot`.  Nor is one whose
-// site said before that it can't go on (`differs`), whatever asks.
+// unchecked: where its site refuses the check, it `cannot`.  Nor is the file
+// at a link whose site said before that it can't go on there (`differs`),
+// whatever asks; what one link's site said counts against no other link.
 const goesOn = (
   c: { readonly fs: FileSystem.FileSystem; readonly run: Run; readonly data: Obj },
   { sizes, seen, tried, mixed, spent, differs, doubted, unsure, keep }: Notes,
@@ -2743,10 +2759,12 @@ const goesOn = (
   file: string,
   asking: "fetch" | "again" | "new" = "fetch",
 ): Effect.Effect<Continues, DownloaderError> => {
+  const links = linksOf(c.data, format);
+  const saidNo = links.some((l) => differs.get(id)?.has(l) === true);
   const passing = (error: DownloaderError, then: "yes" | "cannot" = "yes") =>
     Effect.suspend(() => {
       // A busy site says no more of a new link than that it is to be asked later.
-      if (asking === "new" || differs.has(id))
+      if (asking === "new" || saidNo)
         return error._tag === "engine_error" && error.class._tag === "reprobe"
           ? Effect.succeed("cannot" as const)
           : Effect.fail(error);
@@ -2760,7 +2778,7 @@ const goesOn = (
   return Effect.gen(function* () {
     // A mix tells nothing of a new link, which may well be the same file's.
     if (mixed.has(id)) return asking === "new" ? "cannot" : "another";
-    if (spent.has(id) && asking !== "new") return "yes";
+    if (spent.has(id) && asking !== "new" && !saidNo) return "yes";
     const from = askedOf(c.run, format);
     const kept = yield* keptAs(c.fs, file);
     if (sizes[id] === undefined || from === undefined) return "cannot";
@@ -2776,10 +2794,11 @@ const goesOn = (
       (unsure.has(id) ? undefined : seen[id]) ?? compact<Seen>({ at: "", size }),
     );
     tried.delete(id);
-    if (asking !== "new") {
-      if (is === "yes") differs.delete(id);
-      else differs.add(id);
-    }
+    const no = differs.get(id) ?? new Set();
+    for (const l of links)
+      if (is === "yes") no.delete(l);
+      else no.add(l);
+    differs.set(id, no);
     if (byWord === true) doubted.add(id);
     if (is === "yes") doubted.delete(id);
     if (is === "yes" && now !== undefined && seen[id] === undefined) {
@@ -5524,6 +5543,8 @@ const instance = (
     Effect.gen(function* () {
       if (!isObj(data)) return yield* Effect.fail(engineError("bad_data", notReadable));
       const notes = yield* notesIn(fs, folder);
+      // Without them a good file would read as one that can't go on.
+      if (notes.unread) return yield* Effect.fail(engineError("write", backoff));
       const names = yield* fs
         .readDirectory(folder)
         .pipe(Effect.mapError((e) => engineError("write", backoff, { raw: String(e) })));
