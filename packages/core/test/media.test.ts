@@ -669,6 +669,87 @@ it.effect("a pass that fails while its folder is held or unusable ends as the fo
   }).pipe(Effect.scoped),
 );
 
+// Bug: what a cut had written was gone by the time its room was asked about,
+// so a drive with room for its inputs, but not for its pieces too, failed it,
+// and Retry failed the same way.
+it.effect(
+  "a cut that runs out of room waits for more than it had written, and longer each time where that much is free already",
+  () =>
+    Effect.gen(function* () {
+      const work = yield* Effect.acquireRelease(
+        Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-media-"))),
+        (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
+      );
+      for (const f of ["picture.mp4", "sound.m4a"]) fs.writeFileSync(path.join(work, f), "x");
+      const disk = { free: 150, fills: true };
+      const processor: Processor = {
+        ...breaking,
+        open: () =>
+          Effect.map(breaking.open(), (inst) => ({
+            ...inst,
+            make: ({ make }) =>
+              Effect.gen(function* () {
+                const piece = `${make.output}.piece0.mkv`;
+                yield* Effect.addFinalizer(() => Effect.sync(() => fs.rmSync(piece)));
+                for (const f of [piece, make.output]) fs.writeFileSync(f, "x".repeat(100));
+                if (!disk.fills) return {};
+                return yield* Effect.fail({
+                  _tag: "engine_error",
+                  code: "no_space",
+                  class: { _tag: "final" },
+                } as const);
+              }),
+          })),
+      };
+      const media = yield* makeMedia(
+        {
+          ...hostOf(),
+          folderState: (folder, at, need = 0) =>
+            Effect.succeed(
+              disk.free < need
+                ? { _tag: "hold", state: "full", hold: folderFull(folder, at, need) }
+                : { _tag: "ready", volume: "v", free: disk.free },
+            ),
+          ensureTool: () =>
+            Effect.succeed({
+              _tag: "ready" as const,
+              ref: { tool: "ffmpeg" as const, version: "1", dir: work, files: {} },
+            }),
+        },
+        quiet,
+        processor,
+      );
+      const ends = yield* Queue.unbounded<PassEnded>();
+      const files = ["picture", "sound"].map((part) => ({
+        path: path.join(work, part === "picture" ? "picture.mp4" : "sound.m4a"),
+        parts: [part],
+      }));
+      const step = { task: "t1", epoch: 1, kind: "pass" } as const;
+      const offered = media.pass(step, input({ files, work, room: 100 }), (e) =>
+        Queue.offer(ends, e),
+      );
+      const lengthOf = (h: Hold) => h.until! - h.since;
+      yield* offered;
+      const first = yield* Queue.take(ends);
+      expect(first).toMatchObject({
+        hold: { code: "folder_full", params: { path: work, need: 250 } },
+      });
+      expect(media.roomFor(step)).toBe(250);
+      // Another program fills it while the cut runs again.
+      disk.free = 300;
+      yield* offered;
+      const again = yield* Queue.take(ends);
+      expect(again).toMatchObject({ hold: { code: "folder_full" } });
+      expect(lengthOf((again as { hold: Hold }).hold)).toBe(
+        2 * lengthOf((first as { hold: Hold }).hold),
+      );
+      disk.fills = false;
+      yield* offered;
+      expect(yield* Queue.take(ends)).toMatchObject({ _tag: "done" });
+      expect(media.roomFor(step)).toBe(0);
+    }).pipe(Effect.scoped),
+);
+
 // ---- embedding and cutting, decided from the inspected inputs alone
 
 const muxed = (codecs: { picture?: "h264" | "vp9"; sound?: "aac" | "opus" } = {}) => [

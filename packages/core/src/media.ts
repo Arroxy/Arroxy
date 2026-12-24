@@ -22,7 +22,7 @@
 import * as os from "node:os";
 import * as path from "node:path";
 import { NodeFileSystem } from "@effect/platform-node";
-import { Cause, Effect, type Fiber, FiberMap, Layer, Option, Schedule, Scope } from "effect";
+import { Cause, Effect, Exit, type Fiber, FiberMap, Layer, Option, Schedule, Scope } from "effect";
 import { languageKey } from "@arroxy/engine/media";
 import type {
   Chapter,
@@ -61,8 +61,15 @@ import {
   subtitleAs,
   subtitleFit,
 } from "./containers.ts";
-import { isOffline } from "./files.ts";
-import { folderFailure, folderOffline, type Host, type Lease } from "./host.ts";
+import { isFull, isOffline } from "./files.ts";
+import {
+  folderFailure,
+  folderFull,
+  folderOffline,
+  type FolderState,
+  type Host,
+  type Lease,
+} from "./host.ts";
 import { randomId } from "./ids.ts";
 import {
   chapterFiles,
@@ -1557,6 +1564,8 @@ export interface EncoderRow {
 const familyOrder = ["videotoolbox", "nvenc", "qsv", "amf"];
 const familyRank = (encoder: string) => familyOrder.findIndex((f) => encoder.endsWith(`_${f}`));
 
+// The longest a run that found its drive full waits while enough is free.
+const FULL_WAIT = 60 * 60 * 1_000_000;
 // The waits of a processor's backoff, one longer for each failure in a row.
 const BACKOFFS = [5, 30, 120, 600].map((s) => s * 1_000_000);
 
@@ -1957,14 +1966,57 @@ export const makeMedia = Effect.fn(function* (
   const folderEnd = (work: string, room: number): Effect.Effect<Stopped | undefined> =>
     Effect.gen(function* () {
       const state = yield* host.folderState(work, yield* now, room);
-      if (state._tag === "hold") return { _tag: "hold", hold: state.hold } as const;
-      if (state._tag === "failed")
-        return {
-          _tag: "failed",
-          failure: folderFailure(state),
-        } as const;
-      return undefined;
+      return state._tag === "ready" ? undefined : heldBy(state);
     });
+  const heldBy = (state: Exclude<FolderState, { readonly _tag: "ready" }>): Stopped =>
+    state._tag === "hold"
+      ? { _tag: "hold", hold: state.hold }
+      : { _tag: "failed", failure: folderFailure(state) };
+
+  // Whether a run ended for want of room on its drive.
+  const ranOut = (e: PassError) =>
+    e._tag === "engine_error" ? e.code === "no_space" : e._tag === "file" && isFull(e.error);
+  // What each step that found its drive full waits for (`roomFor`), by its key,
+  // until it ends or is stopped: `room` bytes free, and how many runs in a row
+  // found it so.
+  const full = new Map<
+    string,
+    { readonly step: StepRef; readonly room: number; readonly runs: number }
+  >();
+  // How a run that found its drive full ends: always as the hold for room,
+  // though what it wrote is gone by now and may leave enough free to look
+  // right.  It asks for `need`, the output's size, or a quarter more than the
+  // run had written (`wrote`), if that is more: a cut's pieces and a
+  // conversion may take more than their inputs.  With that much free already,
+  // as once another program gave its own back, only time says when to try
+  // again: each such run waits twice as long as the last, up to an hour.
+  const fullEnd = (step: StepRef, key: string, work: string, need: number, wrote: number) =>
+    Effect.gen(function* (): Effect.fn.Return<Stopped> {
+      const at = yield* now;
+      const state = yield* host.folderState(work, at);
+      if (state._tag !== "ready") return heldBy(state);
+      const room = Math.ceil(Math.max(need, wrote * 1.25, 1));
+      const runs = (full.get(key)?.runs ?? 0) + 1;
+      full.set(key, { step, room, runs });
+      const hold = folderFull(work, at, room);
+      return {
+        _tag: "hold",
+        hold:
+          state.free < room
+            ? hold
+            : { ...hold, until: at + Math.min((hold.until! - at) * 2 ** (runs - 1), FULL_WAIT) },
+      };
+    });
+  // The bytes of the files in a work folder, as far as they can be read.
+  const bytesIn = (work: string) =>
+    Effect.gen(function* () {
+      const sizes = yield* Effect.forEach(yield* files.entries(work), (f) =>
+        f.file
+          ? Effect.map(files.stat(path.join(work, f.name)), (st) => st?.size ?? 0)
+          : Effect.succeed(0),
+      );
+      return sizes.reduce((sum, n) => sum + n, 0);
+    }).pipe(Effect.orElseSucceed(() => 0));
 
   // A pass's error naming a file the tool couldn't read that is one of
   // `fetched`, the pass's media inputs: that file, to be fetched again
@@ -1984,20 +2036,15 @@ export const makeMedia = Effect.fn(function* (
 
   // A processor's error, as a step ends with it; a file the tool couldn't
   // read fails it, with the tool's words, unless the pass named it as one
-  // to fetch again (`fetchAgain`).  `need`: the bytes the step's output
-  // takes, about its inputs' size.
+  // to fetch again (`fetchAgain`).
   const endOf = (
     e: ProcessorError | SpawnError,
     passed: Gated | undefined,
     work: string,
     output: string,
-    need: number,
   ): Effect.Effect<Stopped> =>
     Effect.gen(function* () {
-      // The tool's own "no space" asks for room for the whole output, since
-      // its half-written one is deleted by now.
-      const room = e._tag === "engine_error" && e.code === "no_space" ? Math.max(need, 1) : 1;
-      const held = yield* folderEnd(work, room);
+      const held = yield* folderEnd(work, 1);
       if (held !== undefined) return held;
       // A tool whose file went missing, as antivirus quarantine does: the
       // next attempt's `ensureTool` checks it again and sets it up again.
@@ -2045,13 +2092,25 @@ export const makeMedia = Effect.fn(function* (
       const ended = (e: Ended<A> | Stopped) =>
         Effect.withFiber((f) => {
           reported.add(f);
+          if (e._tag !== "hold") full.delete(key);
           return onEnd(e);
         });
+      let wrote = 0;
+      const run = Effect.gen(function* () {
+        const before = yield* bytesIn(folder);
+        // Before the scope closes, which deletes what the run wrote.
+        return yield* Effect.tapError(work, (e) =>
+          ranOut(e)
+            ? Effect.map(bytesIn(folder), (after) => void (wrote = after - before))
+            : Effect.void,
+        );
+      });
       // How a failed run ends, or nothing for one stopped.
       const failedEnd = (cause: Cause.Cause<PassError>): Effect.Effect<Stopped | undefined> => {
         if (Cause.hasInterruptsOnly(cause)) return Effect.succeed(undefined);
         const fail = cause.reasons.find((r) => r._tag === "Fail");
         const e = fail?.error as PassError | undefined;
+        if (e !== undefined && ranOut(e)) return fullEnd(step, key, folder, need, wrote);
         if (e?._tag === "file")
           return isOffline(e.error)
             ? Effect.map(now, (at) => ({ _tag: "hold", hold: folderOffline(folder, at) }))
@@ -2094,12 +2153,12 @@ export const makeMedia = Effect.fn(function* (
             _tag: "failed",
             failure: { code: "pass_failed", params: { tool: "arroxy", output: e.output } },
           });
-        return endOf(e, passed, folder, output, need);
+        return endOf(e, passed, folder, output);
       };
       yield* FiberMap.run(
         fibers,
         key,
-        Effect.scoped(work).pipe(
+        Effect.scoped(run).pipe(
           Effect.provide(layer),
           Effect.provideService(SpawnScope, `media:${key}`),
           Effect.ensuring(cleanup),
@@ -2813,6 +2872,12 @@ export const makeMedia = Effect.fn(function* (
           const ext = extensionOf(container);
           ops.set(id, "split");
           const made: Array<Split["files"][number]> = [];
+          // Whole or not at all: finished files would hold room the next run needs.
+          yield* Effect.addFinalizer((exit) =>
+            Exit.isSuccess(exit)
+              ? Effect.void
+              : Effect.forEach(made, (f) => Effect.ignore(files.remove(f.path)), { discard: true }),
+          );
           let untagged = false;
           for (const c of planned) {
             progress.set(id, { done: made.length, total: planned.length, unit: "entries" });
@@ -2962,9 +3027,18 @@ export const makeMedia = Effect.fn(function* (
         return yield* start(step, id, "media", input.work, work, onEnd, input.room, t.passed);
       }),
 
+    // The bytes a step whose last run found its drive full needs free there
+    // before its next, else 0.
+    roomFor: (step: StepRef): number => full.get(keyOf(step))?.room ?? 0,
+    // The steps that wait for such room.
+    waitingForRoom: (): ReadonlyArray<StepRef> => [...full.values()].map((f) => f.step),
+    // Stops a step if it runs, and forgets the room it waits for.
     stop: (step: StepRef) =>
       Effect.andThen(
-        Effect.sync(() => looked.delete(keyOf(step))),
+        Effect.sync(() => {
+          looked.delete(keyOf(step));
+          full.delete(keyOf(step));
+        }),
         FiberMap.remove(fibers, keyOf(step)),
       ),
     // From its start until its end is reported (see `fibers`).
@@ -2998,7 +3072,7 @@ export const makeMedia = Effect.fn(function* (
     encoderOf: (step: StepRef) => encoders.get(keyOf(step)),
     // A removed task's: what its steps did, which no row reads any more.
     forget: (task: string) => {
-      for (const m of [ops, containers, encoders, fellBack])
+      for (const m of [ops, containers, encoders, fellBack, full])
         for (const k of m.keys()) if (k.startsWith(`${task}.`)) m.delete(k);
     },
     // The item a file's tags say it holds: Arroxy's key, which tagging writes

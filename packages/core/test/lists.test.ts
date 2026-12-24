@@ -418,6 +418,8 @@ const setup = Effect.gen(function* () {
         return { _tag: "started" } as const;
       }),
     running: (step: StepRef) => making.has(stepId(step)),
+    roomFor: () => 0,
+    waitingForRoom: () => [],
     stop: () => Effect.void,
     progressOf: () => undefined,
     opOf: () => undefined,

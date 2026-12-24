@@ -702,6 +702,8 @@ const setup = Effect.gen(function* () {
   } = { next: false, corrupt: 0, conversion: false };
   // `next`: the next pass holds as it is offered.
   const passHolds: { next?: Hold } = {};
+  // The room each pass's last run lacked, by its step.
+  const passRooms = new Map<string, { readonly step: StepRef; readonly room: number }>();
   // `next`: the next pass runs until the test ends it, which takes it from
   // `passRuns`; Media reports it running until then.
   const passWaits = { next: false };
@@ -1023,7 +1025,13 @@ const setup = Effect.gen(function* () {
         return { _tag: "started" } as const;
       }),
     running: (step: StepRef) => passesRunning.has(stepId(step)),
-    stop: (step: StepRef) => Effect.sync(() => void passesRunning.delete(stepId(step))),
+    roomFor: (step: StepRef) => passRooms.get(stepId(step))?.room ?? 0,
+    waitingForRoom: () => [...passRooms.values()].map((r) => r.step),
+    stop: (step: StepRef) =>
+      Effect.sync(() => {
+        passesRunning.delete(stepId(step));
+        passRooms.delete(stepId(step));
+      }),
     progressOf: (step: StepRef) => progress.get(stepId(step)),
     opOf: (step: StepRef) => passOps.get(stepId(step)),
     encoderOf: (step: StepRef) => passEncoders.get(stepId(step)),
@@ -1775,6 +1783,7 @@ const setup = Effect.gen(function* () {
     imported,
     probeHolds,
     passHolds,
+    passRooms,
     passWaits,
     passUnchanged,
     passKept,
@@ -6029,6 +6038,66 @@ it.effect(
       expect(path.dirname((yield* Queue.take(h.fetches)).work)).toBe(B);
       yield* h.probe(separate, "fake", "part");
       expect(path.dirname((yield* Queue.take(h.fetches)).work)).toBe(B);
+    }),
+);
+
+// Bug: a cut that had filled its drive went on asking for the room it had
+// lacked, though the person had turned the cut off, for it or for its list,
+// or had made what room they could and paused and resumed it.
+it.effect(
+  "a pass that waits for more room than its drive has tries again with what there is once its choices are edited, its own or its list's, or it is paused and resumed",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const link = "https://fake.test/PL";
+      const list = yield* addLink(h, link, path.join(h.dir, "out"));
+      const walk = yield* Queue.take(h.probes);
+      const header: ListHeader = { link, kind: "playlist", newestFirst: false };
+      yield* walk.walk!.list({ site: "fake", id: "PL" }, header);
+      yield* walk.walk!.entries(
+        [
+          {
+            leadsTo: { site: "fake", id: "e1" },
+            isList: false,
+            position: 1,
+            link: "https://fake.test/e1",
+          },
+        ],
+        "c1",
+        [],
+        0,
+      );
+      yield* probedAs(walk, "PL", video([], { link, parts: [], outputs: [], list: header }));
+      const entries = yield* h.call("find", { of: { _tag: "task", where: { origin: [list.id] } } });
+      const edit = { choices: { "embed.tags": false } };
+      const waits = (
+        id: string,
+        item: string,
+        writes: ReadonlyArray<readonly [string, TaskPatch]>,
+      ) =>
+        Effect.gen(function* () {
+          yield* h.probe(separate, "fake", item);
+          const step = { task: id, epoch: 1, kind: "pass" } as const;
+          h.passRooms.set(stepId(step), { step, room: 2 ** 50 });
+          yield* h.fetched(yield* Queue.take(h.fetches));
+          const held = yield* h.until(id, (r) => r["state"]["wait"]?.["_tag"] === "held");
+          expect(held["state"]["wait"]["hold"]).toMatchObject({
+            code: "folder_full",
+            params: { need: 2 ** 50 },
+          });
+          for (const [to, patch] of writes) yield* h.write(to, patch);
+          yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+        });
+      yield* waits((entries["records"] as ReadonlyArray<Rec>)[0]!["ref"]["id"], "e1", [
+        [list.id, edit],
+      ]);
+      const own = yield* h.add();
+      yield* waits(own.id, "own", [[own.id, edit]]);
+      const paused = yield* h.add();
+      yield* waits(paused.id, "paused", [
+        [paused.id, { want: "paused" }],
+        [paused.id, { want: "go" }],
+      ]);
     }),
 );
 

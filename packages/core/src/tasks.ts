@@ -4722,6 +4722,12 @@ export const makeTasks = (
       : step.kind === "deliver"
         ? library.stopDelivery(step.task)
         : sites().stop(step);
+  // A step held for the room its last run lacked asks for it no more: what
+  // it makes may take less now, or a person made what room they could.
+  const waitsNoMore = (step: StepRef) =>
+    Effect.suspend(() =>
+      !runningStep(step) && media().roomFor(step) > 0 ? media().stop(step) : Effect.void,
+    );
   // Takes a step out of line, as a pause does.  A try held between its
   // requests, as on its site's spacing, gives its turn up, as a running one
   // does when stopped.
@@ -4729,6 +4735,7 @@ export const makeTasks = (
     Effect.gen(function* () {
       yield* dispatcher().withdraw(step);
       if (!runningStep(step) && sites().againOf(step) !== undefined) yield* sites().stop(step);
+      yield* waitsNoMore(step);
     });
   // The wait a step is trying to get past (contract `Step.again`): from when
   // it leaves its hold, in line for its turn, and then as its try says.
@@ -5222,7 +5229,7 @@ export const makeTasks = (
       if (ids.length === 0) return;
       yield* sql`UPDATE tasks_tasks SET revision = revision + 1
         WHERE id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`;
-      for (const id of ids) yield* reofferU(id);
+      for (const id of ids) yield* locked(id)(reofferU(id));
     });
 
   const reofferU = (id: string) =>
@@ -5230,9 +5237,26 @@ export const makeTasks = (
       const t = yield* taskRow(id);
       if (t === undefined) return;
       if (t.ended !== null) return yield* hub.publish({ type: "task", key: id });
-      for (const step of dispatcher().readyOf(id)) yield* dispatcher().reoffer(step);
+      for (const step of dispatcher().readyOf(id)) {
+        yield* waitsNoMore(step);
+        yield* dispatcher().reoffer(step);
+      }
       yield* advanceU(id);
       yield* hub.publish({ type: "task", key: id });
+    });
+
+  // The tasks under a list whose choices were written, of which only those
+  // that wait for the room their last run lacked don't read them by themselves.
+  const roomUnder = (list: string) =>
+    Effect.gen(function* () {
+      const waiting = new Set(
+        media()
+          .waitingForRoom()
+          .map((s) => s.task),
+      );
+      if (waiting.size === 0) return;
+      for (const id of yield* lists.under([list]))
+        if (id !== list && waiting.has(id)) yield* locked(id)(reofferU(id));
     });
 
   // Stores what a probe found for a task's epoch: its item, offer and
@@ -7229,14 +7253,14 @@ export const makeTasks = (
   // drive doesn't answer.  On a drive that is there it is made, should a
   // quiet drive have kept it from being made.  Made only while it is still
   // the task's, under the lock sweeps take, so one its task just let go of
-  // is never made again.  Where it is, as a step's `work`.
-  const workFolderGate = (w: WorkFolder) =>
+  // is never made again.  Where it is, as a step's `work`.  One with less than
+  // `need` bytes free holds its step too.
+  const workFolderGate = (w: WorkFolder, need = 0) =>
     Effect.gen(function* () {
       const at = yield* workAt(w);
       if (at._tag === "offline") return { _tag: "hold", hold: at.hold } as const;
-      const s = yield* env.folderState(at.path, yield* now);
-      if (s._tag === "hold" && s.state === "offline")
-        return { _tag: "hold", hold: s.hold } as const;
+      const s = yield* env.folderState(at.path, yield* now, need);
+      if (s._tag === "hold") return { _tag: "hold", hold: s.hold } as const;
       // One a version that took such a folder left: its files would be lost.
       if (s._tag === "failed" && s.state === "not_shared")
         return {
@@ -7259,10 +7283,10 @@ export const makeTasks = (
   // made where the folder choice is now.  A hold is that step's, which its files wait
   // out or end as notices on, as any extra's (`settleExtras`); a failure
   // ends them all as notices.
-  const listGate = (t: TaskFacts, w: Work) =>
+  const listGate = (t: TaskFacts, w: Work, need: number) =>
     Effect.gen(function* () {
       const wf = yield* workFolderOf(t.id);
-      if (wf !== undefined) return yield* workFolderGate(wf);
+      if (wf !== undefined) return yield* workFolderGate(wf, need);
       const target = listTarget(t, w);
       if (target === undefined) return { _tag: "ended" } as const;
       const g = yield* library.beginList(target, yield* now);
@@ -7478,7 +7502,7 @@ export const makeTasks = (
 
   // A rework's gate: its work folder beside the result's file, on a volume
   // that is mounted, or the folder's hold.
-  const reworkGate = (t: TaskFacts, r: ReworkWork) =>
+  const reworkGate = (t: TaskFacts, r: ReworkWork, need: number) =>
     Effect.gen(function* () {
       const dir = path.dirname(r.path);
       const state = yield* env.folderState(dir, yield* now);
@@ -7488,7 +7512,7 @@ export const makeTasks = (
         return { _tag: "ended" } as const;
       }
       const wf = yield* workFolderOf(t.id);
-      if (wf !== undefined) return yield* workFolderGate(wf);
+      if (wf !== undefined) return yield* workFolderGate(wf, need);
       return yield* newWorkFolder(t.id, dir, dir, t.wf_type ?? t.library_type ?? "general");
     });
 
@@ -7717,8 +7741,10 @@ export const makeTasks = (
   // (`lookAt`), never in the Dispatcher's offer.
   const workFolderFor = (t: TaskFacts, w: Work, step: StepRef, isMain: boolean) =>
     Effect.gen(function* () {
-      if (w.list) return yield* listGate(t, w);
-      if (w.rework !== undefined) return yield* reworkGate(t, w.rework);
+      // More than its files say, where its last run found the drive full.
+      const more = media().roomFor(step);
+      if (w.list) return yield* listGate(t, w, more);
+      if (w.rework !== undefined) return yield* reworkGate(t, w.rework, more);
       if (
         isMain ||
         step.kind === "pass" ||
@@ -7748,10 +7774,10 @@ export const makeTasks = (
             : step.kind === "split" && w.pass !== undefined
               ? yield* passRoom([w.pass])
               : 0;
-        return yield* gate(t, w, need, step.kind === "deliver");
+        return yield* gate(t, w, Math.max(need, more), step.kind === "deliver");
       }
       const wf = yield* workFolderOf(t.id);
-      if (wf !== undefined) return yield* workFolderGate(wf);
+      if (wf !== undefined) return yield* workFolderGate(wf, more);
       if (!w.mediaDelivered) return { _tag: "ended" } as const;
       return yield* extrasOfHad(t, w, step);
     });
@@ -12702,8 +12728,10 @@ export const makeTasks = (
               p.pick !== undefined ||
               p.profile !== undefined ||
               p.inheritProfile === true)
-          )
+          ) {
             yield* reofferU(m.id);
+            yield* roomUnder(m.id);
+          }
           if (overtaken !== undefined) {
             // Named as the check's refusal names it.
             const remake = yield* remakingOf(resultOf(t)!, t.id);

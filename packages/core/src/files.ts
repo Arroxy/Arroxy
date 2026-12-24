@@ -38,6 +38,8 @@ const codeOf = (e: unknown) => (e as Errno | undefined)?.code ?? "";
 // now.
 export class Offline extends Data.TaggedError("Offline")<{ readonly path: string }> {}
 export const isOffline = (e: unknown): e is Offline => e instanceof Offline;
+/** Whether a write failed for want of room on its drive. */
+export const isFull = (e: unknown): boolean => codeOf(e) === "ENOSPC";
 /** Whether the OS refused a call its file, as in a folder closed to this user or on a read-only drive. */
 export const refusedByOs = (e: unknown) => ["EPERM", "EACCES", "EROFS"].includes(codeOf(e));
 // A call that answers `whenOffline` on a volume that doesn't answer; any

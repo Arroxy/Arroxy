@@ -498,6 +498,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A notice or a failure is a code with parameters and the actions that fix it.
   Every failure, hold and notice code belongs to one cause, such as network, site, sign-in, folder, tool or choice, which `find` filters and groups by; a notice that reports another code, such as an extra not made, takes that code's cause.
   What only the user or their client can do, such as getting access for the signed-in account, signing in to a site or picking a folder, is in its code and parameters, such as the site, as it is in a hold only a person lifts, such as a full folder; each client carries it out and sends the call it leads to, or says why it can't.
+  A full drive is a hold too: the step whose write met it waits for the room it still needs, which for a cut or conversion is its inputs' size, or more than its last run had written; with that much free already it tries again, after a longer wait each time.
   Any module call may return notices.
   Why: the user acts only when Arroxy has nothing left to wait for, every surface meets the same fix, and "the ones that failed because of the network" reaches the failed and the held tasks alike, each saying who moves it next.
 - **Retry all failed: the queue's record offers Retry while any download failed, reaching every failed task the verb takes, those removed at their site left out, as Retry on each would** (`tasks.ts`, `retryFailed`).

@@ -6,7 +6,7 @@
 // Every path reaches FFmpeg as a `file:` URL, so a name that starts with
 // `-` or holds a `:` is never read as an option or a protocol.
 
-import { Effect, FileSystem, Stream, type Scope } from "effect";
+import { Effect, FileSystem, type PlatformError, Stream, type Scope } from "effect";
 import type { Report } from "@arroxy/engine/downloader";
 import { audioCodec, languageNow, languageTag, videoCodec } from "@arroxy/engine/media";
 import type {
@@ -1587,6 +1587,8 @@ const progressReader = (duration: number | undefined, report: Report) => {
   };
 };
 
+// A full drive, in FFmpeg's words.
+const NO_SPACE = /No space left on device/i;
 // What FFmpeg's stderr says went wrong, in order: the first code whose
 // pattern matches any line wins.  Patterns are FFmpeg's own messages:
 // movenc.c, matroskaenc.c (WebM), mp3enc.c, oggenc.c and riffenc.c refuse
@@ -1596,7 +1598,7 @@ export const ffmpegErrors: ReadonlyArray<{
   readonly code: "no_space" | "container" | "corrupt_input";
   readonly pattern: RegExp;
 }> = [
-  { code: "no_space", pattern: /No space left on device/i },
+  { code: "no_space", pattern: NO_SPACE },
   {
     code: "container",
     pattern:
@@ -1679,6 +1681,12 @@ const namesAlone = (line: string, paths: ReadonlyArray<string>): string =>
 // the file system's own words, `lines`, each file in them by its name alone.
 const unrecognized = (m: Make, lines: ReadonlyArray<string>): ProcessorError =>
   final("ffmpeg", { raw: lines.map((l) => namesAlone(l, pathsOf(m))).join("\n") });
+// A file of the adapter's own, such as a list of pieces, that it couldn't
+// write.  The system's own error is the cause: Effect's text leaves its code out.
+const unwritten = (m: Make, e: PlatformError.PlatformError): ProcessorError =>
+  (e.reason.cause as { readonly code?: unknown } | undefined)?.code === "ENOSPC"
+    ? final("no_space")
+    : unrecognized(m, [String(e)]);
 
 // FFmpeg's line for an error, as a person reads it: without its
 // `[muxer @ 0x…]` tags, files by their names alone (`namesAlone`), and a
@@ -2367,7 +2375,7 @@ const exactPicture = (
           }),
         ),
       )
-      .pipe(Effect.mapError((e) => unrecognized(m, [String(e)])));
+      .pipe(Effect.mapError((e) => unwritten(m, e)));
     return { _tag: "joined", list, ...said } as const;
   });
 
@@ -2425,7 +2433,7 @@ const makeFile = (
         discard: true,
       }),
     );
-    const written = (e: unknown) => unrecognized(m, [String(e)]);
+    const written = (e: PlatformError.PlatformError) => unwritten(m, e);
     const write = (path: string, text: string) => {
       temps.push(path);
       return fsys.writeFileString(path, text).pipe(Effect.mapError(written));
@@ -2916,8 +2924,7 @@ const still = (spawn: Spawn, s: Still, run: ProcessorRun) =>
       () => Effect.void,
     );
     if (exit === 0) return;
-    if (stderr.some((l) => /No space left on device/i.test(l)))
-      return yield* Effect.fail(final("no_space"));
+    if (stderr.some((l) => NO_SPACE.test(l))) return yield* Effect.fail(final("no_space"));
     return yield* Effect.fail(
       final("unreadable", { params: { path: s.input }, raw: stderr.join("\n") }),
     );
