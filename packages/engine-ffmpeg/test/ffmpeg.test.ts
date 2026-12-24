@@ -828,7 +828,7 @@ describe("the error table", () => {
   // Bug: an input number was read as the place in `make`'s inputs, so a
   // piece cut of the second input, or an input read after a cut input's
   // lists, named another file, which the pass then fetched again.
-  it("names the input by its number in the command that failed: a piece of the second input's, one read after a cut input's lists, a cut input's list as that input, and none of several it can't tell apart", () => {
+  it("names the input by its number in the command that failed: a piece of the second input's, one read after a cut input's lists, a cut input's list as that input, one all its inputs stand for with no number, and none of several it can't tell apart", () => {
     const failing = (n: number) => [
       `[in#${n}/mov,mp4,m4a,3gp,3g2,mj2 @ 0x600] Error during demuxing: Invalid data found when processing input`,
     ];
@@ -869,6 +869,18 @@ describe("the error table", () => {
     expect(classify(failing(2), clip, lists)).toMatchObject({ params: { path: "/w/f1.mka" } });
     // A list the engine wrote stands for the input its pieces were cut from.
     expect(classify(failing(1), clip, lists)).toMatchObject({ params: { path: "/w/f1.mp4" } });
+    // A sound cut alone is read from its list, and its file for its tags.
+    const alone: Make = { ...clip, inputs: [{ path: "/w/f1.mka", streams: [sound(0)] }] };
+    const sounds = { list: "/w/o.mkv.0.sound.ffconcat", offset: 0 };
+    expect(
+      classify(
+        [
+          "[aost#0:0/copy @ 0x600] Error submitting a packet: Invalid data found when processing input",
+        ],
+        alone,
+        makeArgs(alone, { tools: {} }, { cut: { 0: { sound: sounds } } }),
+      ),
+    ).toMatchObject({ code: "corrupt_input", params: { path: "/w/f1.mka" } });
     // A line naming none of several inputs names none, never a guess.
     const none = classify(
       ["[mov,mp4,m4a,3gp,3g2,mj2 @ 0x14c704200] stream 0, offset 0x1f4a2c: partial file"],

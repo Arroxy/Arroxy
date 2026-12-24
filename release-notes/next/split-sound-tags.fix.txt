@@ -1,0 +1,1 @@
+A sound cut to a part or split into chapters keeps the artist, the album and the whole file's other tags when it has no cover, too.

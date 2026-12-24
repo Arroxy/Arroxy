@@ -2462,6 +2462,28 @@ describe("Media with the real FFmpeg", () => {
     }),
   );
 
+  // Bug: with no cover to copy from the whole file, its tags stayed behind.
+  it.live(
+    "splits sound with no cover into files with the whole's artist and album, each titled as its chapter",
+    () =>
+      Effect.gen(function* () {
+        const whole = yield* pass({
+          files: [{ path: s("sound.webm"), parts: ["sound:en"] }],
+          made: "audio",
+          parts: ["sound:en"],
+          container: { audio: "mp3" },
+          embed: { tags: { catalog: { title: "Clip", artist: "Ana", album: "Winter" } } },
+        });
+        const out = yield* splitInto({ path: whole.path, container: whole.container });
+        expect(
+          out.files.map((f) => {
+            const t = tags(probe(f.path));
+            return [t["title"], t["artist"], t["album"]];
+          }),
+        ).toEqual(chapters.map((c) => [c.title, "Ana", "Winter"]));
+      }),
+  );
+
   // Music numbers the chapters as tracks of an album named after the item.
   it.live(
     "splits sound where its chapters start, numbered as an album's tracks, each with its own loudness tags",

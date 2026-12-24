@@ -1362,6 +1362,11 @@ export const makeArgs = (make: Make, run: ProcessorRun, prepared: Prepared = {})
       },
     });
   });
+  // The first input's tags, where it is read only from pieces cut from it,
+  // which don't hold them: opened once more for them alone.
+  const unopened = make.tags !== "none" && at[0]?.self === -1;
+  const tagsFrom = unopened ? next++ : 0;
+  if (unopened) args.push("-t", "0", "-i", `file:${make.inputs[0]!.path}`);
   const joined = prepared.picture?._tag === "joined" ? next++ : undefined;
   if (prepared.picture?._tag === "joined")
     args.push("-f", "concat", "-safe", "0", "-i", `file:${prepared.picture.list}`);
@@ -1461,8 +1466,9 @@ export const makeArgs = (make: Make, run: ProcessorRun, prepared: Prepared = {})
   const long = meta === undefined ? [] : longTags(make).map(([k]) => k);
   const filed = meta !== undefined && (isOgg(c) || long.length > 0);
   if (make.tags === "none") args.push("-map_metadata:g", filed ? String(meta) : "-1");
-  else if (filed) {
-    args.push("-map_metadata:g", String(meta), "-map_metadata:g", "0");
+  else if (filed || unopened) {
+    if (filed) args.push("-map_metadata:g", String(meta));
+    args.push("-map_metadata:g", String(tagsFrom));
     // Named so, the first input's tags bring these, which FFmpeg leaves out
     // by itself (ffmpeg_mux_init.c, `copy_metadata_default`).
     if (!isOgg(c))
@@ -1605,10 +1611,12 @@ const inputOf = (m: Make, file: string): string => {
 
 // The input a corrupt-input error is about, of the command's `inputs`: the
 // one a line names by path, else by FFmpeg's input number (`in#1`,
-// `aist#1:0`), else the only one; none when several could be.  A number
+// `aist#1:0`), else the only one they all stand for (`inputOf`); none when
+// several could be.  A number
 // counts the command's own inputs, a cut input's lists and a piece's
 // single input included, never `make`'s, which `inputOf` maps them to.
 const corruptInput = (
+  m: Make,
   stderr: ReadonlyArray<string>,
   inputs: ReadonlyArray<string>,
 ): string | undefined => {
@@ -1622,7 +1630,8 @@ const corruptInput = (
     const input = n === undefined ? undefined : inputs[Number(n)];
     if (input !== undefined) return input;
   }
-  return inputs.length === 1 ? inputs[0] : undefined;
+  const [only, ...others] = new Set(inputs.map((x) => inputOf(m, x)));
+  return others.length === 0 ? only : undefined;
 };
 
 // `line` with any file in the folder of one of `paths` named by its name
@@ -1674,7 +1683,7 @@ export const classify = (
         said: saidLine(line!, pathsOf(make)),
       });
     case "corrupt_input": {
-      const read = corruptInput(stderr, inputsOf(args));
+      const read = corruptInput(make, stderr, inputsOf(args));
       const path = read === undefined ? undefined : inputOf(make, read);
       return final("corrupt_input", {
         ...(path === undefined ? {} : { params: { path } }),
@@ -2394,7 +2403,7 @@ const makeFile = (
     const heard = (stderr: ReadonlyArray<string>, args: ReadonlyArray<string>) => {
       for (const line of stderr) {
         if (!endsEarly.test(line)) continue;
-        const read = corruptInput([line], inputsOf(args));
+        const read = corruptInput(m, [line], inputsOf(args));
         const path = read === undefined ? undefined : inputOf(m, read);
         if (path !== undefined) early.add(path);
       }
