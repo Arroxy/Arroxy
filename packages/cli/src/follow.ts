@@ -589,14 +589,15 @@ export const questionText = (
           `    ${say("follow.listingStopped", { why: w.code("failure", { code, message, params }) })}`,
         );
       }
-      // Each entry with its position, "preselected" for one the answer as
-      // suggested keeps, "have it" for one the library has, and why the
+      // Each entry with its position, its length when the site says,
+      // "preselected" for one the answer as suggested keeps, "have it" for one the library has, and why the
       // filters would leave one out; then what the preselection takes of
       // the entries not listed yet.
       for (const e of listed) {
         const out = e["out"] as Obj | undefined;
+        const length = typeof e["duration"] === "number" ? `  ${lengthText(e["duration"])}` : "";
         lines.push(
-          `    ${String(e["position"] ?? "").padStart(4)}  ${String((e["ref"] as Obj)["entry"])}  ${String(e["title"] ?? "")}${preselectedOf(e) ? `  ${say("follow.preselectedMark")}` : ""}${e["had"] === true ? `  ${say("follow.haveIt")}` : ""}${out === undefined ? "" : `  (${leftOut(out, w)})`}`,
+          `    ${String(e["position"] ?? "").padStart(4)}  ${String((e["ref"] as Obj)["entry"])}  ${String(e["title"] ?? "")}${length}${preselectedOf(e) ? `  ${say("follow.preselectedMark")}` : ""}${e["had"] === true ? `  ${say("follow.haveIt")}` : ""}${out === undefined ? "" : `  (${leftOut(out, w)})`}`,
         );
       }
       if (p["howMany"] !== true && (p["more"] === true || p["listing"] === true)) {

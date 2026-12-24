@@ -1034,9 +1034,10 @@ function EntryThumb({ e }: { e: Entry }) {
   }, [key, s.thumbnail]);
   const hue = [...item.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
   return (
-    // In the narrowest pane a row gives its title the thumbnail's room.
+    // Shown at every width, as a row's picture and length are what tells
+    // one video from another; the title keeps the rest of the row.
     <div
-      className="relative h-8 w-14 shrink-0 overflow-hidden rounded-md @max-sm/rows:hidden"
+      className="relative h-8 w-14 shrink-0 overflow-hidden rounded-md"
       style={{
         background: `linear-gradient(135deg, oklch(0.62 0.11 ${hue}), oklch(0.4 0.08 ${hue + 40}))`,
       }}

@@ -14637,6 +14637,12 @@ export const makeTasks = (
           }),
     };
   };
+  // How long an offer's item runs, as `TaskSummary.duration` says it: none
+  // for a list, nor for a stream still live, whose length is still to come.
+  const lengthOf = (o: SiteOffer) =>
+    o.list !== undefined || o.duration === undefined || o.live === "live"
+      ? {}
+      : { duration: o.duration };
   // A task's summary: its offer's, else, between a restart or a reprobe and
   // the probe that answers it, what Library knows of its item, so its title
   // stays while it is probed again; before its first probe ends, what
@@ -14695,7 +14701,10 @@ export const makeTasks = (
         if (k?.list !== undefined) return summaryOf(k.link, k.catalog, k.list, k.key.site);
       }
       if (o !== undefined)
-        return summaryOf(o.link, o.catalog, o.list, t.item_site ?? "", inputUrl(t));
+        return {
+          ...summaryOf(o.link, o.catalog, o.list, t.item_site ?? "", inputUrl(t)),
+          ...lengthOf(o),
+        };
       const own =
         t.item_site !== null && t.item_id !== null
           ? { site: t.item_site, id: t.item_id }

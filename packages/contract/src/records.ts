@@ -498,7 +498,9 @@ const OlderLayer = struct({
 // What a task's row shows of its offer, once probed, on every read, which
 // the offer itself is not: its link at its site, its title and who made it
 // when the site says (the artist, else the uploader unless it only repeats
-// the title, as a channel's does), and `list` when it is a list, with how many entries
+// the title, as a channel's does), how long it runs when the site says
+// (`duration`; never on a list, nor on a live stream, whose length is still
+// growing), and `list` when it is a list, with how many entries
 // the site says it has when it says, its `kind` as Library recorded it from
 // its listing, which a link doesn't always show, what its site calls its
 // entries (`entryWord`) and, once any are listed, how many of the listed
@@ -518,6 +520,7 @@ export const TaskSummary = annotate(
     link: SiteText,
     title: opt(SiteText),
     by: opt(SiteText),
+    duration: opt(Offset),
     list: opt(
       struct({
         total: opt(Schema.Int),

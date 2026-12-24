@@ -82,8 +82,19 @@ export function useThumbnail(t: Task): string | undefined {
 }
 
 // The item's picture, over a tint from its id with the kind's icon while
-// the core has none, and a list's count of entries.
-export function Thumb({ t, className }: { t: Task; className?: string }) {
+// the core has none, and in its bottom end corner a list's count of
+// entries or how long the item runs, picture or not. The end corner, as a
+// row's checkbox covers the start. `length={false}` leaves the length out
+// where the words beside it say it.
+export function Thumb({
+  t,
+  className,
+  length = true,
+}: {
+  t: Task;
+  className?: string;
+  length?: boolean;
+}) {
   const x = useText();
   const picture = useThumbnail(t);
   const id = t.item?.id ?? t.ref.id;
@@ -114,6 +125,10 @@ export function Thumb({ t, className }: { t: Task; className?: string }) {
       {list && t.summary?.list?.total ? (
         <span className="absolute end-0.5 bottom-0.5 rounded-sm bg-black/70 px-1 text-2xs text-white tabular-nums">
           {x.number(t.summary.list.total)}
+        </span>
+      ) : length && !list && t.summary?.duration ? (
+        <span className="absolute end-0.5 bottom-0.5 rounded-sm bg-black/70 px-1 text-2xs text-white tabular-nums">
+          {x.length(t.summary.duration)}
         </span>
       ) : null}
     </div>

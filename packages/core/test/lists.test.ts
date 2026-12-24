@@ -4898,6 +4898,31 @@ it.effect(
     }),
 );
 
+// A row says how long its video runs, as a list's entry does: Downloads and
+// the link's card have nothing else to say it with.
+it.effect(
+  "a video's row says how long it runs, and a live stream's says nothing, as its length is still to come",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const probed = (id: string, more: Obj): SiteEnded<Probed> => {
+        const p = itemProbed(id) as { _tag: "done"; value: Probed };
+        return { ...p, value: { ...p.value, offer: { ...p.value.offer, ...more } as Offer } };
+      };
+      const lengthOf = (id: string, more: Obj) =>
+        Effect.gen(function* () {
+          const { id: task } = yield* h.add(`http://fixture.test/item/${id}`);
+          yield* (yield* h.probeOf(task)).end(probed(id, more));
+          const r = yield* h.until(task, (x) => x["summary"]?.["title"] === id);
+          return r["summary"]["duration"];
+        });
+      expect([
+        yield* lengthOf("v", { duration: 95_000 }),
+        yield* lengthOf("w", { duration: 95_000, live: "live" }),
+      ]).toEqual([95_000, undefined]);
+    }),
+);
+
 it.effect(
   "a pasted link naming both, switched to its video alone, adds its list's entries paused from Add the playlist without starting, listing it through that pause",
   () =>

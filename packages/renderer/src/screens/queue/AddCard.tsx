@@ -236,7 +236,7 @@ export function AddCard({
     <VerdictNote v={verdict} show={show} />
   ) : null;
   // What it is, under its title: a video's maker and length, and the list it is in; a list's
-  // own facts; a page's embed; else who made it.
+  // own facts; a page's embed; else who made it and how long it runs.
   const facts = named ? (
     <>
       {x.joined([named.by, named.duration === undefined ? undefined : x.length(named.duration)])}
@@ -258,7 +258,9 @@ export function AddCard({
   ) : embedded ? (
     x.t("add.embedFacts", { host: embedded.host, word: embedded.entryWord })
   ) : (
-    t?.summary?.by
+    [t?.summary?.by, t?.summary?.duration ? x.length(t.summary.duration) : undefined]
+      .filter(Boolean)
+      .join(" · ")
   );
   // Its height holds a title, a line of facts and a note, whichever come and when, so the
   // tiles under it never move.
@@ -286,7 +288,7 @@ export function AddCard({
             <ListVideo className="size-5 text-muted-foreground" />
           </div>
         ) : (
-          t && <Thumb t={t} className="aspect-video w-20 @2xl/paste:w-16" />
+          t && <Thumb t={t} length={false} className="aspect-video w-20 @2xl/paste:w-16" />
         )
       ) : (
         <div

@@ -415,10 +415,13 @@ export function TaskDetails({
   const heading = looking
     ? x.t("chooser.lookingUpList", { kind: listKindOf(t) })
     : (t.offer?.catalog.title ?? titleOf(t));
-  // One line under it: a list says what it is, who made it and how many it holds; else who made it.
+  // One line under it: a list says what it is, who made it and how many it holds; else who
+  // made it and how long it runs.
   const facts =
     q === undefined || !isList
-      ? by
+      ? [by, t.summary?.duration ? x.length(t.summary.duration) : undefined]
+          .filter(Boolean)
+          .join(" · ") || undefined
       : looking
         ? x.t("chooser.countingList", { entryWord: word })
         : x.t(entries?.list.changes ? "chooser.mixFacts" : "chooser.facts", {
