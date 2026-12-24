@@ -149,7 +149,11 @@ export const presence = (opts: {
   });
   const notified = happened(opts.everNotified);
   const notify = (title: string, body: string) => {
-    if (opts.balloons) return tray?.displayBalloon({ title, content: body });
+    // Windows shows no balloon whose text is empty.
+    if (opts.balloons)
+      return tray?.displayBalloon(
+        body === "" ? { title: "", content: title } : { title, content: body },
+      );
     if (!Notification.isSupported()) return;
     toast.notify(title, body);
     notified.now();
