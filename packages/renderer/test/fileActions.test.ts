@@ -45,20 +45,25 @@ it("a menu lists a result's copies, then its changes to the file, in the core's 
     act("embed", "in_place"),
     plain("remove"),
   ];
-  const grouped = fileActions(listed);
+  const grouped = fileActions(listed, "present");
   expect(grouped.copies.map((a) => a.code)).toEqual(["trim", "convert"]);
   expect(grouped.remakes.map((a) => a.code)).toEqual(["loudness", "embed"]);
   expect([grouped.away, grouped.find]).toEqual([undefined, []]);
   const away = fileActions(
     listed.map((a) => (a.outcome ? { ...a, unavailable: "not_found" } : a)) as never,
+    "not_found",
   );
   expect(away.away).toBe("not_found");
   expect(away.find.map((a) => a.code)).toEqual(["find_it"]);
+  // A plain file, such as an archive, has no copies or changes to say so.
+  const archive = fileActions([plain("find_it"), plain("remove")], "not_found");
+  expect([archive.away, archive.find.map((a) => a.code)]).toEqual(["not_found", ["find_it"]]);
   // A remake of the file under way holds its remakes alone, and the file isn't away.
   const making = fileActions(
     listed.map((a) =>
       a.outcome === "in_place" ? { ...a, unavailable: "being_made" } : a,
     ) as never,
+    "present",
   );
   expect([making.away, making.find]).toEqual([undefined, []]);
   expect(making.remakes.map((a) => a.unavailable)).toEqual(["being_made", "being_made"]);

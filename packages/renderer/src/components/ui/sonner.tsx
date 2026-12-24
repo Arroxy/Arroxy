@@ -38,7 +38,10 @@ const Toaster = ({ theme = "system", toastOptions, ...props }: ToasterProps) => 
       toastOptions={{
         ...toastOptions,
         classNames: {
-          toast: "cn-toast !pe-10 !text-[length:max(0.625rem,calc(0.8125rem*var(--text-scale,1)))]",
+          toast:
+            "cn-toast !pe-10 !flex-wrap !text-[length:max(0.625rem,calc(0.8125rem*var(--text-scale,1)))]",
+          // The room the words keep beside the buttons, which else go beneath.
+          content: "!flex-[1_1_9rem]",
           // Inside the toast's end corner, not astride it.
           closeButton:
             "!start-auto !end-2 !top-1/2 !-translate-y-1/2 !transform-none !border-0 !bg-transparent hover:!bg-muted",

@@ -5,7 +5,7 @@
 import { callFailureLines } from "@arroxy/client/live";
 import { takesOf } from "@arroxy/client/text";
 import { useText } from "../i18n";
-import type { Coded, Line, Unsaved, UnsavedLines, Toast } from "@/store";
+import type { Coded, Line, Unsaved, UnsavedLines, Toast, WriteReport } from "@/store";
 import { isSizeAsk } from "./size";
 
 /** A refused call's problems; undefined for a call that failed otherwise, or a refusal that names none, such as `stale`. */
@@ -21,9 +21,17 @@ export const refusedBy = (e: unknown): boolean =>
 /** A report's skip, as far as its line reads it. */
 type Skipped = Coded & Pick<Line, "of" | "missing">;
 
+// The file Find it didn't find, by its name alone: the person asked about that
+// one file, and the path it was recorded at fills the line with folders.
+const byName = (k: Skipped): Skipped => {
+  if (k.code !== "not_located") return k;
+  const params = k.params as { readonly path: string };
+  return { ...k, params: { ...params, path: params.path.split(/[\\/]/).at(-1)! } };
+};
+
 /** A refused write's skips. */
 export const skipsOf = (skipped: ReadonlyArray<Skipped>): UnsavedLines =>
-  skipped.map((k) => ({ ...k, kind: "skip" as const }));
+  skipped.map((k) => ({ ...byName(k), kind: "skip" as const }));
 
 export type { Unsaved };
 
@@ -76,6 +84,26 @@ export const unsavedToast = (u: Unsaved): Omit<Toast, "id"> =>
   "lines" in u
     ? { key: "toast.notSaved", lines: u.lines }
     : { key: "action.notSaved", values: { reason: u.reason } };
+
+/**
+ * Find it's answer that found no file, as a toast: why, and the ways on the
+ * core offers, a file of the same name among them; undefined for any other
+ * answer.
+ */
+export const notFoundToast = (r: WriteReport | undefined): Omit<Toast, "id"> | undefined => {
+  const [one, ...more] = r?.results ?? [];
+  const lines = skipsOf(one?.skipped ?? []);
+  if (more.length > 0 || lines.length === 0 || lines.some((l) => l.code !== "not_located"))
+    return undefined;
+  const actions = (one!.actions ?? []).filter(
+    (a) => a.code === "use_this_file" || a.code === "pick_result_file",
+  );
+  return {
+    key: "toast.notSaved",
+    ...(lines.length === 1 ? { heading: lines[0]! } : { lines }),
+    actions,
+  };
+};
 
 // The lines of a call that failed rather than being refused: no session to
 // the core, or the call failing in it (`callFailureLines`).

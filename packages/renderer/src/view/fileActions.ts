@@ -17,9 +17,11 @@ export type Also = NonNullable<Plan["planned"][number]["also"]>[number];
  * the changes to this file, in the core's order; `away`, the file's state
  * that disables them, when one does (a remake under way disables its own
  * alone, not the file), and `find`, the record's way to find
- * the file then (Find it, Point at the file).
+ * the file then (Find it, Point at the file).  A plain file, such as an
+ * archive, has neither copies nor changes; its record's `state` says it is
+ * away.
  */
-export const fileActions = (actions: ReadonlyArray<Action>) => {
+export const fileActions = (actions: ReadonlyArray<Action>, state: Result["state"] | undefined) => {
   const onFile = actions.filter((a) => a.outcome !== undefined);
   const copies = onFile.filter((a) => a.outcome === "copy");
   const remakes = onFile.filter((a) => a.outcome === "in_place");
@@ -27,7 +29,9 @@ export const fileActions = (actions: ReadonlyArray<Action>) => {
   // way holds the remakes alone (`being_made`), and the file is there.
   const away =
     copies.find((a) => a.unavailable !== undefined)?.unavailable ??
-    remakes.find((a) => a.unavailable !== undefined && a.unavailable !== "being_made")?.unavailable;
+    remakes.find((a) => a.unavailable !== undefined && a.unavailable !== "being_made")
+      ?.unavailable ??
+    (onFile.length === 0 && (state === "not_found" || state === "offline") ? state : undefined);
   return {
     copies,
     remakes,

@@ -38,7 +38,13 @@ export function ToastLines({
   );
 }
 
-/** A toast's buttons, at its end; `press` hears which, by its `id`. */
+/**
+ * A toast's buttons, at its end; `press` hears which, by its `id`.  Where
+ * they would leave the words too little room, as one that names a path
+ * does, they stand on a line of their own beneath (the Toaster's `content`
+ * says how much), and a label too long for that line wraps rather than
+ * being cut: which file Use this file names, its folder says.
+ */
 export function ToastButtonRow({
   buttons,
   press,
@@ -47,9 +53,15 @@ export function ToastButtonRow({
   press: (id: string) => void;
 }) {
   return buttons.length ? (
-    <span className="ms-auto flex gap-1">
+    <span className="ms-auto flex max-w-full flex-wrap justify-end gap-1">
       {buttons.map((b) => (
-        <Button key={b.id} size="xs" variant="outline" onClick={() => press(b.id)}>
+        <Button
+          key={b.id}
+          size="xs"
+          variant="outline"
+          className="h-auto shrink py-[3px] text-start wrap-anywhere whitespace-normal"
+          onClick={() => press(b.id)}
+        >
           {b.label}
         </Button>
       ))}

@@ -2408,6 +2408,7 @@ function RowMenu({
   }, [open, result, now]);
   const { copies, remakes, away, find } = fileActions(
     record?.ref.id === result ? (record?.actions ?? []) : [],
+    record?.state,
   );
   const onFile = [...copies, ...remakes];
   const fileItem = (a: Action) => (
@@ -2472,7 +2473,7 @@ function RowMenu({
               )}
             </DropdownMenuItem>
           ))}
-        {onFile.length ? (
+        {onFile.length || find.length ? (
           <>
             <DropdownMenuSeparator />
             {away ? (
@@ -2504,7 +2505,7 @@ function RowMenu({
         ) : null}
         {link ? (
           <>
-            {actions.length || onFile.length ? <DropdownMenuSeparator /> : null}
+            {actions.length || onFile.length || find.length ? <DropdownMenuSeparator /> : null}
             <DropdownMenuItem onClick={() => copy(link)}>
               <ActionIcon code="copy_link" />
               {x.t("task.copyLink")}

@@ -17,6 +17,7 @@ import { useFeedbackPane, useGo, useImportPane, useNotesPane } from "./nav";
 import { usePick } from "./pick";
 import { inDownloadsToast } from "./again";
 import {
+  notFoundToast,
   skipsOf,
   type Unsaved,
   unsavedBesideSize,
@@ -167,7 +168,8 @@ export function useTellReport() {
  * still returned; `tell` takes that telling over for a call that goes
  * through `said`, for a caller that sends many and says them together,
  * except one that would download again a video in Downloads, whose own
- * toast names that copy (`inDownloadsToast`). A
+ * toast names that copy (`inDownloadsToast`), and Find it's that found no
+ * file, whose own offers the ways on (`notFoundToast`). A
  * write that retried more than one task says how many (`retriedBy`) in a
  * toast. New link… without a link opens the details at its field; Choose sites opens Sites, Sign in on Sites the site's row there, Send feedback the form in the
  * side pane, Report this the same form about its download, and Star on GitHub its page before its call.
@@ -201,8 +203,9 @@ export function useAct() {
       const r = await sent;
       // One that would download again a video in Downloads names that copy and offers the core's Download again.
       const copy = reports ? inDownloadsToast(r, (task) => go("queue", { task })) : undefined;
-      if (copy) {
-        s.toast(copy);
+      const told = copy ?? (reports ? notFoundToast(r) : undefined);
+      if (told) {
+        s.toast(told);
         return r;
       }
       // A size the core asks about is the caller's to ask; any other refusal beside it is told now.
@@ -370,16 +373,18 @@ export function useAct() {
     if (open.length > 1)
       return void s.toast({ key: "action.cantHere", values: { action: x.action(a) } });
     const held = slotValue(a, slot);
+    let missed: ReturnType<typeof notFoundToast>;
     const used = await pick(slot.need, label(a), {
       ...(typeof held === "string" && held !== "" ? { at: held } : {}),
       use: async (path) => {
         const r = await s.send(a, [...standing, { at: slot.at, value: path }]);
         const no = unsavedIn(r);
+        missed = notFoundToast(r);
         return no ? { unsaved: no } : { done: r };
       },
     });
     if (used === undefined) return;
-    if ("unsaved" in used) return void s.toast(unsavedToast(used.unsaved));
+    if ("unsaved" in used) return void s.toast(missed ?? unsavedToast(used.unsaved));
     return counted(a, used.done);
   };
 }
