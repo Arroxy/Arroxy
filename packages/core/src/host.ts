@@ -2857,6 +2857,7 @@ export const makeHost = (
     // Host liveness, a route's per host (routes.ts): a step's wait while
     // its host is quiet, and how its request to the host ended.
     hostGate: routes.hostGate,
+    checkEnd: routes.checkEnd,
     hostEnded: routes.hostEnded,
     // Whether the link a downloader couldn't resolve has a host that doesn't
     // exist (`hostNames.ts`); a test sets its own, so no name server is asked.

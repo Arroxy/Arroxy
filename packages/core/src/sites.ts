@@ -7459,26 +7459,36 @@ export const makeSites = Effect.fn(function* (deps: {
         if ("code" in lease) return yield* held(lease);
         // Its host last, once nothing else holds it: a step a quiet host
         // lets out as its trial goes out at once, so no other hold passes
-        // the trial, and its check, from step to step.
-        const hostQuiet =
+        // the trial from step to step.
+        // Play is a person's press, as Try now is.
+        let playedAt: Micros | undefined;
+        const gateHost =
           origin === undefined
-            ? undefined
-            : yield* host.hostGate(
-                route,
-                origin,
-                at,
+            ? Effect.succeed(undefined)
+            : Effect.gen(function* () {
                 // A start whose stamp the database refuses, as on a full
                 // disk, isn't made: its site would be asked for what can't
                 // be kept.  It gives back its slot, and Tasks starts it
                 // again once the database takes a write.
-                yield* Effect.onError(Effect.orDie(written), () => lease.release),
-                id,
-                a.identity === "anonymous" ? tryAt : undefined,
-              );
-        if (hostQuiet === "tried") trying = true;
+                const stampNow = yield* Effect.onError(Effect.orDie(written), () => lease.release);
+                if (step.playing === true) playedAt ??= stampNow;
+                const tried = a.identity === "anonymous" ? (tryAt ?? playedAt) : playedAt;
+                return yield* host.hostGate(route, origin, at, stampNow, id, tried);
+              });
+        let hostQuiet = yield* gateHost;
+        // A playback's step isn't offered again, so it waits for the check:
+        // for its own too, where one begun before Play was pressed failed.
+        if (step.playing === true && origin !== undefined)
+          for (let n = 0; n < 2 && typeof hostQuiet === "object"; n++) {
+            yield* host.checkEnd(route, origin);
+            hostQuiet = yield* gateHost;
+          }
+        if (hostQuiet === "tried") trying ||= playedAt === undefined;
         else if (hostQuiet !== undefined) {
           yield* lease.release;
-          return yield* held(quietHostHold(site, hostQuiet, a, triedOn(stepId(step), hostQuiet)));
+          // A Try now that waits for its answer isn't the last one's.
+          const last = hostQuiet.trying ? undefined : triedOn(stepId(step), hostQuiet);
+          return yield* held(quietHostHold(site, hostQuiet, a, last));
         }
         // Ended with its refusal when a newer manifest refuses its link
         // (`refusalsChanged`), from here on.

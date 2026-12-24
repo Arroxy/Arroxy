@@ -304,9 +304,11 @@ const setupWith = (
       [];
     // `emitted.next`: completes as the next key does.
     const emitted: { next?: { readonly key: string; readonly got: Deferred.Deferred<void> } } = {};
+    const hearing = new Set<(k: string) => void>();
     const onKey = (k: string) =>
       Effect.suspend(() => {
         keys.push(k);
+        for (const hear of hearing) hear(k);
         return emitted.next?.key === k
           ? Effect.asVoid(Deferred.succeed(emitted.next.got, undefined))
           : Effect.void;
@@ -323,6 +325,11 @@ const setupWith = (
       hostAnswers: boolean;
       // How many checks of a host it made.
       hostChecks: number;
+      // The next check of a host waits, begun, until the test lets it go on.
+      hostCheck?: {
+        readonly entered: Deferred.Deferred<void>;
+        readonly go: Deferred.Deferred<void>;
+      };
     } = {
       route: { _tag: "direct" },
       gentle: "balanced",
@@ -356,13 +363,19 @@ const setupWith = (
     } = {};
     const base = makeHost(onKey, undefined, {
       mounts: fixedMounts,
-      ...(hostWith?.linkHostMissing === undefined
-        ? {}
-        : { linkHostMissing: hostWith.linkHostMissing }),
+      linkHostMissing: hostWith?.linkHostMissing ?? (() => Effect.succeed(false)),
       hostAnswers: () =>
-        Effect.sync(() => {
+        Effect.suspend(() => {
           set.hostChecks++;
-          return set.hostAnswers;
+          const p = set.hostCheck;
+          delete set.hostCheck;
+          const answer = Effect.sync(() => set.hostAnswers);
+          return p === undefined
+            ? answer
+            : Effect.andThen(
+                Effect.andThen(Deferred.succeed(p.entered, undefined), Deferred.await(p.go)),
+                answer,
+              );
         }),
       ...(host === undefined ? {} : { settings: host }),
     });
@@ -520,7 +533,7 @@ const setupWith = (
       // The download's own speed limit.
       readonly speedLimit?: number | OwnLimit;
     };
-    const probe = (task: string, link: string, x: Options = {}) =>
+    const offerProbe = (task: string, link: string, x: Options = {}) =>
       sites.probe(
         step(task, "probe", x.epoch),
         {
@@ -534,28 +547,54 @@ const setupWith = (
         x.extra ?? 0,
         x.tryAt,
       );
+    // Offered again when a key of its hold woke while it was offered, as the
+    // Dispatcher does.
+    const again = <A extends { readonly _tag: string }, E, R>(offer: Effect.Effect<A, E, R>) =>
+      Effect.gen(function* () {
+        const before = keys.length;
+        const r = yield* offer;
+        return woke(keys.slice(before), r) ? yield* offer : r;
+      });
+    const probe = (task: string, link: string, x: Options = {}) => again(offerProbe(task, link, x));
+    // Waits until a key of `held`'s hold wakes, from now on.
+    const wakes = (held: { readonly _tag: string; readonly hold?: Hold }) =>
+      Effect.callback<void>((resume) => {
+        const hear = (k: string) => {
+          if (!woke([k], held)) return;
+          hearing.delete(hear);
+          resume(Effect.void);
+        };
+        hearing.add(hear);
+        return Effect.sync(() => void hearing.delete(hear));
+      });
     const fetch = (task: string, site: string, data: FetchData, x: Options = {}) =>
-      sites.fetch(
-        step(task, x.request ?? "fetch"),
-        site,
-        data,
-        [],
-        x.folder ?? dir,
-        onEnd(task),
-        x.extra ?? 0,
-        x.tryAt,
-        {
-          ...(x.request === undefined ? {} : { request: x.request }),
-          ...(x.role === undefined ? {} : { role: x.role }),
-          ...(x.speedLimit === undefined
-            ? {}
-            : {
-                speedLimit:
-                  typeof x.speedLimit === "number"
-                    ? { now: Effect.succeed(x.speedLimit), fromNextStart: false, told: Effect.void }
-                    : x.speedLimit,
-              }),
-        },
+      again(
+        sites.fetch(
+          step(task, x.request ?? "fetch"),
+          site,
+          data,
+          [],
+          x.folder ?? dir,
+          onEnd(task),
+          x.extra ?? 0,
+          x.tryAt,
+          {
+            ...(x.request === undefined ? {} : { request: x.request }),
+            ...(x.role === undefined ? {} : { role: x.role }),
+            ...(x.speedLimit === undefined
+              ? {}
+              : {
+                  speedLimit:
+                    typeof x.speedLimit === "number"
+                      ? {
+                          now: Effect.succeed(x.speedLimit),
+                          fromNextStart: false,
+                          told: Effect.void,
+                        }
+                      : x.speedLimit,
+                }),
+          },
+        ),
       );
     // A playback's step, apart from the task's own fetch; `ready` hears the
     // formats the downloader gives.
@@ -609,6 +648,8 @@ const setupWith = (
       pauseNext,
       pauseFolderCheck,
       pauseLease,
+      paused,
+      wakes,
       step,
       onEnd,
       signIns,
@@ -863,6 +904,76 @@ it.effect(
     }),
 );
 
+// A host that drops every packet takes the check's whole 5 seconds, and its
+// name servers more: the queue offers one step at a time, so an offer that
+// waited on the check would hold up every other site's downloads.
+it.effect(
+  "a check of a quiet host holds up no offer however long it takes: a step on another site starts, its own steps wait on that one check, and once it passes the step whose Try now brought it goes out first",
+  () =>
+    Effect.gen(function* () {
+      const { probe, call, finish, set, paused, wakes } = yield* setup;
+      const silent = failing({ _tag: "backoff", noAnswer: true });
+      const quiet = { _tag: "hold", hold: { code: "no_answer" } };
+      yield* probe("a", "https://example.org/a");
+      yield* finish(yield* call, { error: silent });
+      yield* TestClock.adjust("3 seconds");
+      yield* probe("a", "https://example.org/a", { tryAt: 3 * S });
+      yield* finish(yield* call, { error: silent });
+      yield* TestClock.adjust("3 seconds");
+      const check = (set.hostCheck = yield* paused);
+      const offer = yield* Effect.forkChild(
+        Effect.timeoutOption(probe("a", "https://example.org/a", { tryAt: 6 * S }), "1 second"),
+      );
+      yield* Deferred.await(check.entered);
+      yield* TestClock.adjust("1 second");
+      const offered = yield* Fiber.join(offer);
+      expect(offered).toMatchObject({ _tag: "Some", value: quiet });
+      const held = Option.getOrThrow(offered) as { readonly _tag: string; readonly hold: Hold };
+      // Its first Try now got no answer, and this one has none yet.
+      expect(held.hold.params).toEqual({ site: "example.org" });
+      expect(yield* probe("c", "https://vimeo.com/76979871")).toEqual({ _tag: "started" });
+      yield* finish(yield* call, { ok: probed("https://vimeo.com/76979871") });
+      // Longer than the wait before the next check.
+      yield* TestClock.adjust("15 seconds");
+      expect(yield* probe("b", "https://example.org/b")).toMatchObject(quiet);
+      expect(set.hostChecks).toBe(1);
+      const woken = yield* Effect.forkChild(wakes(held), { startImmediately: true });
+      yield* Deferred.succeed(check.go, undefined);
+      yield* Fiber.join(woken);
+      expect(yield* probe("b", "https://example.org/b")).toMatchObject(quiet);
+      expect(yield* probe("a", "https://example.org/a", { tryAt: 6 * S })).toEqual({
+        _tag: "started",
+      });
+    }),
+);
+
+// As after turning a VPN on while the old network's check still runs.
+it.effect(
+  "a Try now pressed while a quiet host's check runs has the host checked again as soon as that one fails",
+  () =>
+    Effect.gen(function* () {
+      const { probe, call, finish, set, paused, wakes } = yield* setup;
+      for (let i = 0; i < 2; i++) {
+        yield* TestClock.adjust("5 seconds");
+        yield* probe("a", "https://example.org/a");
+        yield* finish(yield* call, { error: failing({ _tag: "backoff", noAnswer: true }) });
+      }
+      yield* TestClock.adjust("10 seconds");
+      set.hostAnswers = false;
+      const check = (set.hostCheck = yield* paused);
+      yield* probe("a", "https://example.org/a");
+      yield* Deferred.await(check.entered);
+      yield* TestClock.adjust("1 second");
+      const tryAt = 21 * S;
+      const held = yield* probe("b", "https://example.org/b", { tryAt });
+      const woken = yield* Effect.forkChild(wakes(held), { startImmediately: true });
+      yield* Deferred.succeed(check.go, undefined);
+      yield* Fiber.join(woken);
+      set.hostAnswers = true;
+      expect(yield* probe("b", "https://example.org/b", { tryAt })).toEqual({ _tag: "started" });
+    }),
+);
+
 // A host that takes the check but whose trial still gets no answer, as a
 // network that blocks a site by name: the trial's silence puts the host
 // back to quiet, checked again later each time, so a blocked site costs one
@@ -935,9 +1046,14 @@ it.effect(
         Promise.resolve(
           name === "example.org" ? answer : answer === "no_answer" ? "no_answer" : "found",
         );
-      const { set, probe, call, finish } = yield* setupWith(undefined, undefined, undefined, {
-        linkHostMissing: (unresolved) => linkHostMissing(unresolved, ask),
-      });
+      const { set, probe, call, finish, wakes, paused } = yield* setupWith(
+        undefined,
+        undefined,
+        undefined,
+        {
+          linkHostMissing: (unresolved) => linkHostMissing(unresolved, ask),
+        },
+      );
       const unresolved = failing({
         _tag: "backoff",
         noAnswer: true,
@@ -956,6 +1072,11 @@ it.effect(
       // check still fails on its name.
       answer = "missing";
       yield* TestClock.adjust("10 seconds");
+      const check = (set.hostCheck = yield* paused);
+      const held = yield* probe("a", "https://example.org/a");
+      const woken = yield* Effect.forkChild(wakes(held), { startImmediately: true });
+      yield* Deferred.succeed(check.go, undefined);
+      yield* Fiber.join(woken);
       expect(yield* probe("a", "https://example.org/a")).toEqual({ _tag: "started" });
       expect(yield* finish(yield* call, { error: unresolved })).toMatchObject({
         e: { _tag: "failed", failure: { code: "host_not_found", params: { site: "example.org" } } },
@@ -8537,6 +8658,32 @@ it.effect("a playback's retries are its own, and go when it is stopped", () =>
     yield* h.sites.stop({ task: "p", epoch: 1, kind: "fetch", on: "play1", playing: true });
     expect(yield* rows()).toEqual([]);
   }),
+);
+
+// The queue doesn't offer a playback again, so one held would only fail.
+it.effect(
+  "a playback on a host that had gone quiet plays at the first press once the host answers again",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.set.gentle = "off";
+      const y = "https://www.youtube.com/watch?v=aaaaaaaaaaa";
+      yield* h.probe("y", y);
+      const ok = yield* h.finish(yield* h.call, { ok: probed(y) });
+      const data = (ok.e as { value: Probed }).value.fetchData;
+      const z = "https://www.youtube.com/watch?v=bbbbbbbbbbb";
+      for (let i = 0; i < 2; i++) {
+        yield* TestClock.adjust("10 seconds");
+        yield* h.probe("z", z);
+        yield* h.finish(yield* h.call, { error: failing({ _tag: "backoff", noAnswer: true }) });
+      }
+      yield* TestClock.adjust("10 seconds");
+      const check = (h.set.hostCheck = yield* h.paused);
+      const pressed = yield* Effect.forkChild(h.play("p", "youtube", data));
+      yield* Deferred.await(check.entered);
+      yield* Deferred.succeed(check.go, undefined);
+      expect(yield* Fiber.join(pressed)).toEqual({ _tag: "started" });
+    }),
 );
 
 // Often the fix is out and only this app hasn't looked.

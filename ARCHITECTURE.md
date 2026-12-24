@@ -671,9 +671,10 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Same means the same downloader and the same error code of its adapter's; another error, a request that got no answer, the site asking to slow down, or progress past any earlier attempt's starts the count over.
   Why: a download that can't work otherwise reads as about to go on, for good.
 - **A host whose steps get no answer goes quiet on its route, and every step bound there waits on it together, starting no tool, until a check finds it answering and one step's first bytes, or any word of the site's own, wake the rest** (`routes.ts`, host liveness).
-  The first step offered once the wait since the last check is over checks the host with one request through the route, and a check that passes lets that step out alone as the host's trial, as does a direct check that fails on a link host the name servers say doesn't exist, whose tool then fails it as not found;
+  The first step offered once the wait since the last check is over has the host checked, one check at a time, with one request through the route, and a check that passes lets one step out alone as the host's trial, first one whose Try now has had no answer yet, as does a direct check that fails on a link host the name servers say doesn't exist, whose tool then fails it as not found;
   its silence makes the next wait longer (10 s, 30 s, then each minute), a failed check doesn't, and Try now brings the check forward.
-  Why: the network coming back moves every download within seconds with no one acting, an offline computer runs no tool, and a site the network blocks by name costs one try a minute, never one per download.
+  No offer waits on the check, since a host that drops every packet takes seconds to stay silent and the queue makes one offer at a time.
+  Why: the network coming back moves every download within seconds with no one acting, an offline computer runs no tool (or one for a host whose check had passed), and a site the network blocks by name costs one try a minute, never one per download.
   Ruled out: an OS online event, which Node lacks and the daemon can't take from Electron, and which no router or VPN coming back raises; and waking on any request answered alone, which never comes while every step waits.
 - **A task's main output is required; extras are optional.**
   An extra waits like any step, but one whose step fails ends as a notice whose action makes it again; how one held for what Tasks doesn't wait out ends is Tasks' (`tasks.ts`, "The holds an extra waits out").
