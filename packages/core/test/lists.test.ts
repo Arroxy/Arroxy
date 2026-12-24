@@ -5302,6 +5302,47 @@ it.effect(
 );
 
 it.effect(
+  "a link's choice changed after an answer was saved on it goes with the paste's Download, changed for the first time or again, beside the one saved",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { key, ids } = yield* pasted(h, [VA, VB]);
+      const [va, vb] = ids as [string, string];
+      yield* (yield* h.probeOf(va)).end(itemProbed("a"));
+      yield* (yield* h.probeOf(vb)).end(itemProbed("b"));
+      yield* openQuestion(h, va);
+      const q = yield* openQuestion(h, vb);
+      const several = (q["prompts"] as ReadonlyArray<Rec>).filter(
+        (p) => p["_tag"] === "choice" && (p["options"]?.length ?? 0) > 1,
+      );
+      const [saved, first, again] = several as [Rec, Rec, Rec];
+      const valueAt = (p: Rec, at: number) => (p["options"] as ReadonlyArray<Rec>).at(at)!["value"];
+      const change = (p: Rec, at: number) =>
+        h.write(vb, { choices: { [p["choice"]]: valueAt(p, at) } });
+      yield* change(again, 0);
+      const save = acting(yield* openQuestion(h, vb), "save_answer");
+      yield* send(h, {
+        ...save,
+        patch: {
+          savedAnswer: {
+            ...save.patch.savedAnswer,
+            choices: { ...save.patch.savedAnswer!.choices, [saved["choice"]]: valueAt(saved, -1) },
+          },
+        },
+      });
+      yield* change(first, -1);
+      yield* change(again, -1);
+      yield* sendAdd(h, yield* addActionOf(h, key, "accept"));
+      const video = yield* h.until(vb, (x) => x["state"]["_tag"] === "active");
+      expect(video["spec"]["choices"]).toMatchObject({
+        [saved["choice"]]: valueAt(saved, -1),
+        [first["choice"]]: valueAt(first, -1),
+        [again["choice"]]: valueAt(again, -1),
+      });
+    }),
+);
+
+it.effect(
   "a paste's record counts its links, those not added, which it names (never a row removed since), those still looking up (never a failed one) and those ticked, what its Download starts, what each list gives of how many and the biggest of them, and the Download's report says what it started and how many links it left out",
   () =>
     Effect.gen(function* () {

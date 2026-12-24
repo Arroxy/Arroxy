@@ -425,7 +425,9 @@ export const TaskW = writable(
     // Save: a question's answer, its `choices` and `pick`, kept as the
     // question's saved answer (`Question.savedAnswer`) in place of what was
     // saved before, on a quiet look-up's task only (ARCHITECTURE.md, Adds
-    // and subscriptions, "A paste is one look-up add").  Nothing is decided:
+    // and subscriptions, "A paste is one look-up add").  A choice sent as the
+    // question composed it, or as `accepted`, isn't kept: it follows later
+    // changes.  Nothing is decided:
     // the add's Download sends it as the answer, judged then, so it reads no
     // revision and changes none.  Beside another intent, `not_settable`.
     savedAnswer: struct({ choices: opt(PlainLayerPatch), pick: opt(Pick) }),

@@ -42,13 +42,13 @@ import type { SqlClient } from "effect/sql";
 import { actions } from "@arroxy/contract/codes";
 import type { EntriesAsked, Looks, Size } from "./lists.ts";
 import type { StepKey } from "./model.ts";
-import { actsOnEveryItem, type Plan, type Prompt, type Reader } from "./planner.ts";
+import { actsOnEveryItem, type Plan, type Prompt, type Reader, same } from "./planner.ts";
 import type { Micros } from "./time.ts";
 
 type Obj = { readonly [k: string]: unknown };
 
-// An answer saved without answering (`savedAnswer`): its choices and its pick,
-// the person's yes to a size left out.
+// An answer saved without answering (`savedAnswer`): the choices the person
+// picked (`pickedOf`) and its pick, their yes to a size left out.
 export interface SavedAnswer {
   readonly choices?: Obj;
   readonly pick?: Obj;
@@ -168,6 +168,29 @@ const saveOf = (call: Obj, slots: ReadonlyArray<Obj>) => {
   );
 };
 
+// What a prompt left as preselected writes: `accepted`, unless the layer
+// the answers land in (`lands`) gives the preselection itself, such as a
+// folder an Interactive add set beside its `"*": "ask"`, which `accepted`
+// would replace; that value is written back, unchanged.
+const leftOf = (p: Prompt, lands: "add" | "task"): unknown =>
+  p.preselected?.layer === lands ? p.preselected.value : "accepted";
+
+// What of `choices`, an answer's sent to be saved, the person picked: a
+// prompt left as preselected isn't saved, so its row, changed after the
+// save, still counts.
+export const pickedOf = (
+  choices: Obj,
+  prompts: ReadonlyArray<Prompt>,
+  lands: "add" | "task",
+): Obj => {
+  const left = new Map(prompts.map((p) => [p.key, leftOf(p, lands)]));
+  return Object.fromEntries(
+    Object.entries(choices).filter(
+      ([k, v]) => k !== "*" && v !== "accepted" && !(left.has(k) && same(v, left.get(k))),
+    ),
+  );
+};
+
 // The task's question, or none.  `plan` is the task's plan as it resolves
 // now; `offered` whether its offer is known, so the plan holds its prompts.
 export const questionOf = (f: QuestionFacts, plan: Plan, offered: boolean): Asked | undefined => {
@@ -175,12 +198,7 @@ export const questionOf = (f: QuestionFacts, plan: Plan, offered: boolean): Aske
   const live = (r: Reader) => !f.started(r);
   const ref = { _tag: "task", id: f.task };
   const revision = String(f.revision);
-  // What a prompt left as preselected writes: `accepted`, unless the layer
-  // the answers land in gives the preselection itself, such as a folder an
-  // Interactive add set beside its `"*": "ask"`, which `accepted` would
-  // replace; that value is written back, unchanged.
-  const left = (p: Prompt) =>
-    p.preselected?.layer === f.lands ? p.preselected.value : ("accepted" as unknown);
+  const left = (p: Prompt) => leftOf(p, f.lands);
   // An answer's choices: each prompt's, then what `also` writes on top, and
   // `"*": "accepted"`, which ends Interactive, unless it is given before the
   // offer, after which Interactive asks on over the offer.
@@ -352,8 +370,7 @@ export interface ListQuestionFacts {
 export const listQuestionOf = (f: ListQuestionFacts): Asked => {
   const ref = { _tag: "task", id: f.task };
   const revision = String(f.revision);
-  const left = (p: Prompt) =>
-    p.preselected?.layer === f.lands ? p.preselected.value : ("accepted" as unknown);
+  const left = (p: Prompt) => leftOf(p, f.lands);
   const answered = (also: (p: Prompt) => Obj = () => ({})) => ({
     ...Object.fromEntries(f.prompts.map((p) => [p.key, left(p)])),
     ...Object.assign({}, ...f.prompts.map(also)),

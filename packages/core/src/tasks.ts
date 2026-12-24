@@ -266,6 +266,7 @@ import {
   type Missing,
   missingOf,
   questionOf,
+  pickedOf,
   savedAnswerOf,
 } from "./questions.ts";
 import {
@@ -11237,9 +11238,8 @@ export const makeTasks = (
             if (tq === undefined) return { _tag: "skipped", code: "no_question" } as const;
             if (tq.asked.pending) return { _tag: "skipped", code: "question_pending" } as const;
             const { sizeOk: _ok, ...kept } = pick;
-            const set = Object.fromEntries(
-              Object.entries(choices ?? {}).filter(([k]) => k !== "*"),
-            );
+            const lands = (yield* landsOnAdd(t, a)) ? "add" : "task";
+            const set = pickedOf((choices ?? {}) as Obj, tq.asked.prompts, lands);
             const saved = {
               ...(Object.keys(set).length === 0 ? {} : { choices: set }),
               ...(Object.keys(kept).length === 0 ? {} : { pick: kept }),

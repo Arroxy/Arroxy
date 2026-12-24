@@ -85,9 +85,9 @@ export const actsUnasked = (q: Question, choice: string, picks: Drafted) =>
 /**
  * The value a question's saved answer (`savedAnswer`) holds for each prompt
  * that asks a choice, by the prompt's place: what the paste's Download will
- * send for a link chosen in its pane.  A prompt it left as preselected
- * (`accepted`, as the core saves one the person didn't touch) has no pick:
- * it reads the layers below, never the word as a value.
+ * send for a link chosen in its pane.  A prompt left as preselected, which
+ * the save leaves out, or holds as `accepted`, has no pick: it reads the
+ * layers below, never the word as a value.
  */
 export const savedChoices = (q: Question): Drafted =>
   q.prompts.map((p) => {
