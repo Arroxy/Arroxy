@@ -647,8 +647,15 @@ export const explore = (opts: {
         tell();
       }
     });
+    // Gives the page just opened the keyboard, where it is to have it.
+    const giveKeys = () => {
+      // In a window behind another app's, the keyboard would bring it to the front.
+      if (givesKeys && v.getVisible() && opts.window()?.isFocused() === true) wc.focus();
+      givesKeys = false;
+    };
     // A site such as YouTube goes from page to page without loading one.
-    wc.on("did-navigate-in-page", () => {
+    wc.on("did-navigate-in-page", (_e, _url, mainFrame) => {
+      if (mainFrame) giveKeys();
       keepShown();
       tell();
     });
@@ -658,9 +665,7 @@ export const explore = (opts: {
       // Chromium keeps zoom per host: each host Explore reaches gets its zoom.
       wc.setZoomFactor(pageZoom / 100);
       keepShown();
-      // In a window behind another app's, the keyboard would bring it to the front.
-      if (givesKeys && v.getVisible() && opts.window()?.isFocused() === true) wc.focus();
-      givesKeys = false;
+      giveKeys();
       tell();
     });
     wc.on("did-fail-load", (_e, code, description, _url, mainFrame) => {
