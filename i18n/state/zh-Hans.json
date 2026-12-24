@@ -28222,10 +28222,13 @@
       "back": "The download will pick up at the interruption point and keep its folder and name."
     },
     "add.continuing": {
-      "hash": "6cf6f6df2db84deb",
-      "meaning": "f459a6fba2ae722f",
+      "hash": "c5e9cec9fabb67ff",
+      "meaning": "03b696d02610306a",
+      "terms": {
+        "link": "链接"
+      },
       "review": "ok",
-      "back": "Resume downloading from the point of interruption"
+      "back": "The link is being checked"
     },
     "add.card.continues": {
       "hash": "82027fafbc396861",

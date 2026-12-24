@@ -664,7 +664,7 @@
       "missing": "“下载”会将其留在“需要你处理”中，由你决定如何处理",
       "continues": "下载会从中断处继续，文件夹和名称保持不变。"
     },
-    "continuing": "从中断处继续下载",
+    "continuing": "正在检查链接",
     "card": {
       "label": "粘贴的链接",
       "inList": "所在{kind, select, playlist {播放列表} album {专辑} mix {合辑} uploads {频道} liked {赞过的视频} watch_later {稍后观看} channel {频道} tab {频道} search {搜索结果} show {节目} feed {动态} gallery {图集} post {帖子} other {播放列表}}：{title}{hasTotal, select, yes { · {total, plural, other {# {word, select, tracks {首曲目} posts {篇帖子} items {个项目} other {个视频}}}}} other {}}{had, plural, =0 {} other {{all, select, yes {，你已全部拥有（{had, number} 个）} other {，你已有 {had, number} 个}}}}",

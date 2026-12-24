@@ -28576,10 +28576,14 @@
       "back": "The download picks up where it left off. The folder and the name stay as they are."
     },
     "add.continuing": {
-      "hash": "6cf6f6df2db84deb",
-      "meaning": "f459a6fba2ae722f",
+      "hash": "c5e9cec9fabb67ff",
+      "meaning": "03b696d02610306a",
+      "terms": {
+        "link": "link"
+      },
       "review": "ok",
-      "back": "Picks up where the download left off"
+      "back": "Checking the link",
+      "notes": "Use “Link wordt gecontroleerd” to make the progress message read more clearly."
     },
     "add.card.continues": {
       "hash": "82027fafbc396861",

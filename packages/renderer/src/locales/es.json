@@ -664,7 +664,7 @@
       "missing": "«Descargar» lo deja en «Te necesitan» hasta que elijas qué hacer con él",
       "continues": "Continúa desde donde se detuvo. Su carpeta y su nombre no cambian."
     },
-    "continuing": "Continúa desde donde se detuvo",
+    "continuing": "Comprobando el enlace",
     "card": {
       "label": "Enlace pegado",
       "inList": "En {kind, select, playlist {la lista de reproducción} album {el álbum} mix {el Mix} uploads {el canal} liked {los videos que te gustan} watch_later {la lista «Ver más tarde»} channel {el canal} tab {el canal} search {los resultados de búsqueda} show {el programa} feed {el feed} gallery {la galería} post {la publicación} other {la lista de reproducción}} {title}{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {pista} posts {publicación} items {elemento} other {video}}} many {# de {word, select, tracks {pistas} posts {publicaciones} items {elementos} other {videos}}} other {# {word, select, tracks {pistas} posts {publicaciones} items {elementos} other {videos}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, ya tienes todos ({had, number})} other {, ya tienes {had, number}}}} many {{all, select, yes {, ya tienes todos ({had, number})} other {, ya tienes {had, number}}}} other {{all, select, yes {, ya tienes todos ({had, number})} other {, ya tienes {had, number}}}}}",

@@ -664,7 +664,7 @@
       "missing": "Scarica lo lascia in «Da gestire» finché non scegli cosa farne",
       "continues": "Il download continua da dove si era interrotto. La cartella e il nome restano gli stessi."
     },
-    "continuing": "Il download continua da dove si era interrotto",
+    "continuing": "Controllo del link",
     "card": {
       "label": "Link incollato",
       "inList": "{kind, select, playlist {Nella playlist} album {Nell'album} mix {Nel Mix} uploads {Nel canale} liked {Nei video piaciuti} watch_later {In «Guarda più tardi»} channel {Nel canale} tab {Nel canale} search {Nei risultati di ricerca} show {Nel programma} feed {Nel feed} gallery {Nella galleria} post {Nel post} other {Nella playlist}} {title}{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {brano} posts {post} items {contenuto} other {video}}} many {# di {word, select, tracks {brani} posts {post} items {contenuti} other {video}}} other {# {word, select, tracks {brani} posts {post} items {contenuti} other {video}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, hai l'intero elenco ({had, number})} other {, ne hai già {had, number}}}} many {{all, select, yes {, li hai tutti ({had, number})} other {, ne hai già {had, number}}}} other {{all, select, yes {, li hai tutti ({had, number})} other {, ne hai già {had, number}}}}}",

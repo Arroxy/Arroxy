@@ -664,7 +664,7 @@
       "missing": "“Baixar” deixa o download em “Aguardando você” até você escolher o que fazer com ele",
       "continues": "O download continua de onde parou. A pasta e o nome não mudam."
     },
-    "continuing": "O download continua de onde parou",
+    "continuing": "Verificando o link",
     "card": {
       "label": "Link colado",
       "inList": "{kind, select, playlist {Na playlist} album {No álbum} mix {No Mix} uploads {No canal} liked {Nos vídeos curtidos} watch_later {Na lista “Assistir mais tarde”} channel {No canal} tab {No canal} search {Nos resultados da pesquisa} show {No programa} feed {No feed} gallery {Na galeria} post {Na publicação} other {Na playlist}} {title}{hasTotal, select, yes { · {total, plural, =1 {# {word, select, tracks {faixa} posts {publicação} items {item} other {vídeo}}} one {# {word, select, tracks {faixas} posts {publicações} items {itens} other {vídeos}}} many {# de {word, select, tracks {faixas} posts {publicações} items {itens} other {vídeos}}} other {# {word, select, tracks {faixas} posts {publicações} items {itens} other {vídeos}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, você já tem tudo ({had, number})} other {, você já tem {had, number}}}} many {{all, select, yes {, você já tem tudo ({had, number})} other {, você já tem {had, number}}}} other {{all, select, yes {, você já tem tudo ({had, number})} other {, você já tem {had, number}}}}}",

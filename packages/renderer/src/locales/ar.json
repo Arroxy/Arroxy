@@ -664,7 +664,7 @@
       "missing": "«تنزيل» يتركه في «بانتظار إجراء» إلى أن يتم اختيار طريقة التعامل معه",
       "continues": "يتواصل التنزيل من حيث توقف، ويبقى مجلده واسمه كما هما."
     },
-    "continuing": "يتواصل التنزيل من حيث توقف",
+    "continuing": "جارٍ التحقق من الرابط",
     "card": {
       "label": "الرابط الملصوق",
       "inList": "في {kind, select, playlist {قائمة التشغيل} album {الألبوم} mix {المزيج} uploads {القناة} liked {الفيديوهات المعجَب بها} watch_later {قائمة المشاهدة لاحقًا} channel {القناة} tab {القناة} search {نتائج البحث} show {البرنامج} feed {الخلاصة} gallery {المعرض} post {المنشور} other {قائمة التشغيل}} {title}{hasTotal, select, yes { · {total, plural, zero {# {word, select, tracks {مقطوعة} posts {منشور} items {عنصر} other {فيديو}}} one {{word, select, tracks {مقطوعة واحدة} posts {منشور واحد} items {عنصر واحد} other {فيديو واحد}}} two {{word, select, tracks {مقطوعتان} posts {منشوران} items {عنصران} other {فيديوهان}}} few {# {word, select, tracks {مقطوعات} posts {منشورات} items {عناصر} other {فيديوهات}}} many {# {word, select, tracks {مقطوعةً} posts {منشورًا} items {عنصرًا} other {فيديو}}} other {# {word, select, tracks {مقطوعة} posts {منشور} items {عنصر} other {فيديو}}}}} other {}}{had, plural, =0 {} zero {} one {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} two {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} few {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} many {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} other {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}}}",

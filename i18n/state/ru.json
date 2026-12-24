@@ -28324,10 +28324,13 @@
       "back": "The download will pick up from the point where it stopped. Its folder and name won't change."
     },
     "add.continuing": {
-      "hash": "6cf6f6df2db84deb",
-      "meaning": "f459a6fba2ae722f",
+      "hash": "c5e9cec9fabb67ff",
+      "meaning": "03b696d02610306a",
+      "terms": {
+        "link": "ссылка"
+      },
       "review": "ok",
-      "back": "The download is picking up where it left off"
+      "back": "Link verification"
     },
     "add.card.continues": {
       "hash": "82027fafbc396861",

@@ -27823,10 +27823,13 @@
       "back": "The download carries on from the point where it stopped. The folder and name stay the same."
     },
     "add.continuing": {
-      "hash": "6cf6f6df2db84deb",
-      "meaning": "f459a6fba2ae722f",
+      "hash": "c5e9cec9fabb67ff",
+      "meaning": "03b696d02610306a",
+      "terms": {
+        "link": "リンク"
+      },
       "review": "ok",
-      "back": "Carries on from the point where it stopped."
+      "back": "Checking the link"
     },
     "add.card.continues": {
       "hash": "82027fafbc396861",

@@ -27960,10 +27960,13 @@
       "back": "It picks up where it stopped. The folder and name stay as they are."
     },
     "add.continuing": {
-      "hash": "6cf6f6df2db84deb",
-      "meaning": "f459a6fba2ae722f",
+      "hash": "c5e9cec9fabb67ff",
+      "meaning": "03b696d02610306a",
+      "terms": {
+        "link": "링크"
+      },
       "review": "ok",
-      "back": "Picks up from where it stopped."
+      "back": "Checking the link"
     },
     "add.card.continues": {
       "hash": "82027fafbc396861",

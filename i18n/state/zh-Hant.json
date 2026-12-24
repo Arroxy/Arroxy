@@ -30098,10 +30098,13 @@
       "back": "The download will pick up where it was interrupted, with the same folder and name."
     },
     "add.continuing": {
-      "hash": "6cf6f6df2db84deb",
-      "meaning": "f459a6fba2ae722f",
+      "hash": "c5e9cec9fabb67ff",
+      "meaning": "03b696d02610306a",
+      "terms": {
+        "link": "連結"
+      },
       "review": "ok",
-      "back": "Resume downloading from where it was interrupted"
+      "back": "The link is being checked"
     },
     "add.card.continues": {
       "hash": "82027fafbc396861",

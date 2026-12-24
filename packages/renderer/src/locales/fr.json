@@ -664,7 +664,7 @@
       "missing": "Télécharger le laisse dans « Action requise » jusqu’à ce que vous choisissiez quoi en faire",
       "continues": "Le téléchargement continue là où il s’était arrêté. Son dossier et son nom ne changent pas."
     },
-    "continuing": "Le téléchargement continue là où il s’était arrêté",
+    "continuing": "Vérification du lien",
     "card": {
       "label": "Lien collé",
       "inList": "Dans {kind, select, playlist {la playlist} album {l’album} mix {le Mix} uploads {la chaîne} liked {les vidéos aimées} watch_later {la liste « À regarder plus tard »} channel {la chaîne} tab {la chaîne} search {les résultats de recherche} show {l’émission} feed {le flux} gallery {la galerie} post {la publication} other {la playlist}} {title}{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {piste} posts {publication} items {élément} other {vidéo}}} many {# {word, select, tracks {de pistes} posts {de publications} items {d’éléments} other {de vidéos}}} other {# {word, select, tracks {pistes} posts {publications} items {éléments} other {vidéos}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, vous l’avez déjà} other {, vous en avez {had, number}}}} many {{all, select, yes {, vous avez déjà tout ({had, number})} other {, vous en avez {had, number}}}} other {{all, select, yes {, vous avez déjà tout ({had, number})} other {, vous en avez {had, number}}}}}",

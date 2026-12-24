@@ -664,7 +664,7 @@
       "missing": "‘Downloaden’ laat het bij ‘Wacht op jou’ staan tot je kiest wat je ermee doet",
       "continues": "De download gaat verder waar hij was gestopt. De map en de naam blijven zoals ze zijn."
     },
-    "continuing": "Gaat verder waar de download was gestopt",
+    "continuing": "Link controleren",
     "card": {
       "label": "Geplakte link",
       "inList": "{kind, select, playlist {In de afspeellijst} album {In het album} mix {In de Mix} uploads {In het kanaal} liked {In de gelikete video's} watch_later {In ‘Later bekijken’} channel {In het kanaal} tab {In het kanaal} search {In de zoekresultaten} show {In de show} feed {In de feed} gallery {In de galerij} post {In de post} other {In de afspeellijst}} {title}{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {nummer} posts {post} items {item} other {video}}} other {# {word, select, tracks {nummers} posts {posts} items {items} other {video's}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, je hebt de hele lijst ({had, number})} other {, je hebt er al {had, number}}}} other {{all, select, yes {, je hebt ze alle {had, number}} other {, je hebt er al {had, number}}}}}",

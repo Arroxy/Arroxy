@@ -25327,10 +25327,13 @@
       "back": "The download resumes where it left off, and its folder and name stay the same."
     },
     "add.continuing": {
-      "hash": "6cf6f6df2db84deb",
-      "meaning": "f459a6fba2ae722f",
+      "hash": "c5e9cec9fabb67ff",
+      "meaning": "03b696d02610306a",
+      "terms": {
+        "link": "رابط"
+      },
       "review": "ok",
-      "back": "The download carries on from where it stopped."
+      "back": "Link verification is in progress"
     },
     "add.card.continues": {
       "hash": "82027fafbc396861",

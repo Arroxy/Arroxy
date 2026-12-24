@@ -664,7 +664,7 @@
       "missing": "„Herunterladen“ lässt es unter „Wartet auf Sie“, bis Sie entscheiden, was daraus werden soll",
       "continues": "Der Download wird dort fortgesetzt, wo er unterbrochen wurde. Ordner und Name bleiben unverändert."
     },
-    "continuing": "Wird dort fortgesetzt, wo er unterbrochen wurde",
+    "continuing": "Link wird geprüft",
     "card": {
       "label": "Eingefügter Link",
       "inList": "{kind, select, playlist {In der Playlist} album {Im Album} mix {Im Mix} uploads {Im Kanal} liked {In den „Mag ich“-Videos} watch_later {In „Später ansehen“} channel {Im Kanal} tab {Im Kanal} search {In den Suchergebnissen} show {In der Sendung} feed {Im Feed} gallery {In der Galerie} post {Im Beitrag} other {In der Playlist}} {title}{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {Titel} posts {Beitrag} items {Element} other {Video}}} other {# {word, select, tracks {Titel} posts {Beiträge} items {Elemente} other {Videos}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, Sie haben die ganze Liste ({had, number})} other {, Sie haben bereits {had, number}}}} other {{all, select, yes {, Sie haben alle {had, number}} other {, Sie haben bereits {had, number}}}}}",

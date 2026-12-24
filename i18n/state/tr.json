@@ -27824,10 +27824,14 @@
       "back": "It picks up where it left off. Its folder and name stay the same."
     },
     "add.continuing": {
-      "hash": "6cf6f6df2db84deb",
-      "meaning": "f459a6fba2ae722f",
+      "hash": "c5e9cec9fabb67ff",
+      "meaning": "03b696d02610306a",
+      "terms": {
+        "link": "Bağlantı"
+      },
       "review": "ok",
-      "back": "It's picking up where it left off"
+      "back": "The link is being inspected",
+      "notes": "Use “Bağlantı kontrol ediliyor” for a more natural progress message."
     },
     "add.card.continues": {
       "hash": "82027fafbc396861",

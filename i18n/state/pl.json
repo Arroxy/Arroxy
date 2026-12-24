@@ -30099,10 +30099,13 @@
       "back": "The download will pick up at the point where it was interrupted. Its folder and name will stay the same."
     },
     "add.continuing": {
-      "hash": "6cf6f6df2db84deb",
-      "meaning": "f459a6fba2ae722f",
+      "hash": "c5e9cec9fabb67ff",
+      "meaning": "03b696d02610306a",
+      "terms": {
+        "link": "link"
+      },
       "review": "ok",
-      "back": "The download is picking up where it broke off"
+      "back": "Checking the link"
     },
     "add.card.continues": {
       "hash": "82027fafbc396861",

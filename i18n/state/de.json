@@ -29192,10 +29192,13 @@
       "back": "The download resumes where it was interrupted. The folder and name stay unchanged."
     },
     "add.continuing": {
-      "hash": "6cf6f6df2db84deb",
-      "meaning": "f459a6fba2ae722f",
+      "hash": "c5e9cec9fabb67ff",
+      "meaning": "03b696d02610306a",
+      "terms": {
+        "link": "Link"
+      },
       "review": "ok",
-      "back": "Resumes from the point where it was interrupted"
+      "back": "The link is being checked"
     },
     "add.card.continues": {
       "hash": "82027fafbc396861",

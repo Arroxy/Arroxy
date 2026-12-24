@@ -664,7 +664,7 @@
       "missing": "「ダウンロード」を押すと、どう処理するかを選ぶまで「要対応」に残ります。",
       "continues": "停止したところから続行します。フォルダーと名前は変わりません。"
     },
-    "continuing": "停止したところから続行します",
+    "continuing": "リンクを確認中",
     "card": {
       "label": "貼り付けたリンク",
       "inList": "{kind, select, playlist {再生リスト} album {アルバム} mix {ミックスリスト} uploads {チャンネル} liked {高く評価した動画} watch_later {「後で見る」} channel {チャンネル} tab {チャンネル} search {検索結果} show {番組} feed {フィード} gallery {ギャラリー} post {投稿} other {再生リスト}}「{title}」内{hasTotal, select, yes { · {total, plural, other {{word, select, tracks {トラック} posts {投稿} items {アイテム} other {動画}}#件}}} other {}}{had, plural, =0 {} other {{all, select, yes {、{had, number}件すべて入手済み} other {、{had, number}件入手済み}}}}",

@@ -664,7 +664,7 @@
       "missing": "«Завантажити» залишає його в розділі «Чекають на вас», доки ви не виберете, що з ним робити",
       "continues": "Завантаження продовжиться з того місця, де зупинилося. Папка та ім’я залишаться без змін."
     },
-    "continuing": "Завантаження продовжується з того місця, де зупинилося",
+    "continuing": "Перевірка посилання",
     "card": {
       "label": "Вставлене посилання",
       "inList": "У {kind, select, playlist {плейлисті} album {альбомі} mix {міксі} uploads {каналі} liked {вподобаних відео} watch_later {списку «Переглянути пізніше»} channel {каналі} tab {каналі} search {результатах пошуку} show {шоу} feed {стрічці} gallery {галереї} post {дописі} other {плейлисті}} {title}{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {трек} posts {допис} items {елемент} other {відео}}} few {# {word, select, tracks {треки} posts {дописи} items {елементи} other {відео}}} many {# {word, select, tracks {треків} posts {дописів} items {елементів} other {відео}}} other {# {word, select, tracks {трека} posts {допису} items {елемента} other {відео}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, у вас є всі {had, number}} other {, у вас уже є {had, number}}}} few {{all, select, yes {, у вас є всі {had, number}} other {, у вас уже є {had, number}}}} many {{all, select, yes {, у вас є всі {had, number}} other {, у вас уже є {had, number}}}} other {{all, select, yes {, у вас є всі {had, number}} other {, у вас уже є {had, number}}}}}",

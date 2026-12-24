@@ -664,7 +664,7 @@
       "missing": "“İndir”, ne yapılacağını siz seçene kadar bunu “Sizi bekleyenler” içinde bırakır",
       "continues": "Kaldığı yerden devam eder. Klasörü ve adı aynı kalır."
     },
-    "continuing": "Kaldığı yerden devam ediyor",
+    "continuing": "Bağlantı denetleniyor",
     "card": {
       "label": "Yapıştırılan bağlantı",
       "inList": "{kind, select, playlist {Oynatma listesinde} album {Albümde} mix {Mix'te} uploads {Kanalda} liked {Beğenilen videolarda} watch_later {Daha sonra izle'de} channel {Kanalda} tab {Kanalda} search {Arama sonuçlarında} show {Programda} feed {Akışta} gallery {Galeride} post {Gönderide} other {Oynatma listesinde}}: {title}{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {şarkı} posts {gönderi} items {öğe} other {video}}} other {# {word, select, tracks {şarkı} posts {gönderi} items {öğe} other {video}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, tümü sizde ({had, number})} other {, {had, number} tanesi sizde}}} other {{all, select, yes {, tümü sizde ({had, number})} other {, {had, number} tanesi sizde}}}}",

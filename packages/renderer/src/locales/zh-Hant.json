@@ -664,7 +664,7 @@
       "missing": "「下載」會將它留在「需要您處理」中，直到您選擇要如何處理",
       "continues": "下載會從中斷處繼續，資料夾和名稱維持不變。"
     },
-    "continuing": "從中斷處繼續下載",
+    "continuing": "正在檢查連結",
     "card": {
       "label": "已貼上的連結",
       "inList": "位於{kind, select, playlist {播放清單} album {專輯} mix {合輯} uploads {頻道} liked {喜歡的影片} watch_later {稍後觀看清單} channel {頻道} tab {頻道} search {搜尋結果} show {節目} feed {動態消息} gallery {圖庫} post {貼文} other {播放清單}}「{title}」中{hasTotal, select, yes { · {total, plural, other {# {word, select, tracks {首曲目} posts {則貼文} items {個項目} other {部影片}}}}} other {}}{had, plural, =0 {} other {{all, select, yes {，您已有全部 {had, number} 個} other {，您已有 {had, number} 個}}}}",

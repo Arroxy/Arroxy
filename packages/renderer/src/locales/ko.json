@@ -664,7 +664,7 @@
       "missing": "“다운로드”를 누르면 처리 방법을 고를 때까지 “확인 필요”에 남아 있습니다.",
       "continues": "중단된 지점부터 이어집니다. 폴더와 이름은 그대로 유지됩니다."
     },
-    "continuing": "중단된 지점부터 이어집니다",
+    "continuing": "링크 확인 중",
     "card": {
       "label": "붙여 넣은 링크",
       "inList": "포함된 {kind, select, playlist {재생목록} album {앨범} mix {믹스} uploads {채널} liked {좋아요 표시한 동영상} watch_later {나중에 볼 동영상} channel {채널} tab {채널} search {검색 결과} show {프로그램} feed {피드} gallery {갤러리} post {게시물} other {재생목록}}: {title}{hasTotal, select, yes { · {total, plural, other {{word, select, tracks {트랙} posts {게시물} items {항목} other {동영상}} #개}}} other {}}{had, plural, =0 {} other {{all, select, yes {, {had, number}개 모두 보유 중} other {, {had, number}개 보유 중}}}}",

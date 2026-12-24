@@ -664,7 +664,7 @@
       "missing": "«Загрузить» оставит её в группе «Ждут вас», пока вы не выберете, что с ней делать",
       "continues": "Загрузка продолжится с того места, где остановилась. Папка и имя не изменятся."
     },
-    "continuing": "Загрузка продолжается с того места, где остановилась",
+    "continuing": "Проверка ссылки",
     "card": {
       "label": "Вставленная ссылка",
       "inList": "В {kind, select, playlist {плейлисте} album {альбоме} mix {Миксе} uploads {канале} liked {понравившихся видео} watch_later {списке «Смотреть позже»} channel {канале} tab {канале} search {результатах поиска} show {шоу} feed {ленте} gallery {галерее} post {публикации} other {плейлисте}} «{title}»{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {трек} posts {публикация} items {элемент} other {видео}}} few {# {word, select, tracks {трека} posts {публикации} items {элемента} other {видео}}} many {# {word, select, tracks {треков} posts {публикаций} items {элементов} other {видео}}} other {# {word, select, tracks {трека} posts {публикации} items {элемента} other {видео}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, у вас уже есть всё ({had, number})} other {, у вас уже есть {had, number}}}} few {{all, select, yes {, у вас уже есть всё ({had, number})} other {, у вас уже есть {had, number}}}} many {{all, select, yes {, у вас уже есть всё ({had, number})} other {, у вас уже есть {had, number}}}} other {{all, select, yes {, у вас уже есть всё ({had, number})} other {, у вас уже есть {had, number}}}}}",

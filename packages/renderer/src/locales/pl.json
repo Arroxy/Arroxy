@@ -664,7 +664,7 @@
       "missing": "„Pobierz” zostawi to pobieranie w „Czeka na Ciebie”, dopóki nie wybierzesz, co z nim zrobić",
       "continues": "Pobieranie będzie kontynuowane od miejsca przerwania. Folder i nazwa pozostaną bez zmian."
     },
-    "continuing": "Pobieranie jest kontynuowane od miejsca przerwania",
+    "continuing": "Sprawdzanie linku",
     "card": {
       "label": "Wklejony link",
       "inList": "W {kind, select, playlist {playliście} album {albumie} mix {składance} uploads {kanale} liked {polubionych filmach} watch_later {liście filmów do obejrzenia później} channel {kanale} tab {kanale} search {wynikach wyszukiwania} show {programie} feed {kanale aktualności} gallery {galerii} post {poście} other {playliście}} „{title}”{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {utwór} posts {post} items {element} other {film}}} few {# {word, select, tracks {utwory} posts {posty} items {elementy} other {filmy}}} many {# {word, select, tracks {utworów} posts {postów} items {elementów} other {filmów}}} other {# {word, select, tracks {utworu} posts {postu} items {elementu} other {filmu}}}}} other {}}{had, plural, =0 {} one {{all, select, yes {, masz już całość ({had, number})} other {, masz już {had, number}}}} few {{all, select, yes {, masz już wszystkie ({had, number})} other {, masz już {had, number}}}} many {{all, select, yes {, masz już wszystkie ({had, number})} other {, masz już {had, number}}}} other {{all, select, yes {, masz już wszystkie ({had, number})} other {, masz już {had, number}}}}}",
