@@ -2000,28 +2000,48 @@ describe("fetch", () => {
   );
 
   // A drop ends the run of such a link, and a file of gigabytes meets many.
+  // Bug: at a site that can't continue a file, each began it again a second later.
   // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
   it.effect.each([
-    ["a second where bytes had come", true, { _tag: "backoff", after: 1000 }],
-    ["as after any failure where none had", false, { _tag: "backoff", noAnswer: true }],
-  ] as const)("after a dropped connection a link straight to a file waits %s", ([, came, kind]) =>
-    Effect.gen(function* () {
-      const { result } = yield* fetchWith(
-        yield* tempFolder,
-        {
-          stdout: came
-            ? [
-                `ARXPROG {"status": "downloading", "downloaded_bytes": 9, "total_bytes": 1000000} "0"`,
-              ]
-            : [],
-          stderr: ["ERROR: \r[download] Got error: Connection reset by peer"],
-          exit: 1,
-        },
-        imageOf,
-        { info: image },
-      );
-      expect(errorOf(result)).toHaveProperty("class", kind);
-    }),
+    ["a second where bytes had come", 9, undefined, { _tag: "backoff", after: 1000 }],
+    ["a second where it went on", 400_009, says({}), { _tag: "backoff", after: 1000 }],
+    ["longer each time where the site can't continue it", 9, says({}, "*"), { _tag: "backoff" }],
+    ["longer each time where the site began it again", 9, says({}), { _tag: "backoff" }],
+    [
+      "as after any failure where none had",
+      undefined,
+      undefined,
+      { _tag: "backoff", noAnswer: true },
+    ],
+  ] as const)(
+    "after a dropped connection a link straight to a file waits %s",
+    ([, came, site, kind]) =>
+      Effect.gen(function* () {
+        const folder = yield* tempFolder;
+        if (site !== undefined) {
+          nodeFs.writeFileSync(`${folder}/0.unknown_video.part`, kept);
+          nodeFs.writeFileSync(
+            `${folder}/sizes.json`,
+            JSON.stringify({ "0": { size: 1_000_000, at: image.formats[0]!.url } }),
+          );
+        }
+        const { result } = yield* fetchWith(
+          folder,
+          {
+            stdout:
+              came === undefined
+                ? []
+                : [
+                    `ARXPROG {"status": "downloading", "downloaded_bytes": ${came}, "total_bytes": 1000000} "0"`,
+                  ],
+            stderr: ["ERROR: \r[download] Got error: Connection reset by peer"],
+            exit: 1,
+          },
+          imageOf,
+          { info: image, ...(site === undefined ? {} : { http: siteAnswering(site) }) },
+        );
+        expect(errorOf(result)).toHaveProperty("class", kind);
+      }),
   );
 
   // Noted as the download began.  yt-dlp may have gone on by

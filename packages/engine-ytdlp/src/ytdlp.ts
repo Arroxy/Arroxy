@@ -2780,6 +2780,9 @@ const fetchFormats = (c: Call, picks: ReadonlyArray<Pick>) =>
     const names = c.fs
       .readDirectory(c.folder)
       .pipe(Effect.mapError((e) => engineError("write", backoff, { raw: String(e) })));
+    // Whether bytes that were kept are gone, so that this fetch began a file
+    // again from its start.
+    let lost = false;
     // Everything of a file that may not be gone on from, or kept as finished,
     // goes before it is fetched again, whatever comes of that: only so can no
     // tool join the two.  It is marked first and forgotten last, so a crash in
@@ -2788,6 +2791,7 @@ const fetchFormats = (c: Call, picks: ReadonlyArray<Pick>) =>
       Effect.gen(function* () {
         const there = Object.values(heldOf(yield* names, id, formatIn(c.data, id)));
         if (there.length > 0) {
+          lost = true;
           mixed.add(id);
           sizes[id] ??= NO_LENGTH;
           yield* notes.keep;
@@ -2872,6 +2876,7 @@ const fetchFormats = (c: Call, picks: ReadonlyArray<Pick>) =>
         // or a web page in its place.  Its noted size stays, which tells them
         // apart from the file.
         if ((num(p, "downloaded_bytes") ?? Infinity) < (had.get(id) ?? 0)) {
+          lost = true;
           delete seen[id];
           looking.delete(id);
           had.delete(id);
@@ -2908,7 +2913,9 @@ const fetchFormats = (c: Call, picks: ReadonlyArray<Pick>) =>
           yield* notes.keep;
         }
         // A drop of a run that got further, which yt-dlp was given no retry for:
-        // the site answers, so the next needs no long wait.
+        // the site answers, so the next needs no long wait.  Where kept bytes
+        // were lost, as at a site that can't continue a file, each try is the
+        // whole file again, so the waits between them grow.
         if (
           straight(c.data) &&
           at !== undefined &&
@@ -2917,7 +2924,10 @@ const fetchFormats = (c: Call, picks: ReadonlyArray<Pick>) =>
           error.code === "network" &&
           error.class._tag === "backoff"
         )
-          return yield* Effect.fail({ ...error, class: { ...backoff, after: DROPPED } });
+          return yield* Effect.fail({
+            ...error,
+            class: lost ? backoff : { ...backoff, after: DROPPED },
+          });
         return yield* Effect.fail(error);
       }
 
