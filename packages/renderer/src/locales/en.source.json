@@ -8541,10 +8541,6 @@
       "text": "Changes this file; the old one goes to the trash.",
       "note": "Footer line of the side pane of an action on a downloaded file: the action remakes the file itself, and the previous version is moved to the system's trash, where it can be restored."
     },
-    "nothing": {
-      "text": "Nothing to change: the file already is what this makes.",
-      "note": "Shown in the side pane of an action on a downloaded file when the choices made would change nothing, so the main button is disabled."
-    },
     "notNow": {
       "being_made": {
         "text": "Another change to this file is still being made.",

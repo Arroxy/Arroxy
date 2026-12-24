@@ -660,6 +660,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Which choices are packaging is declared once, in `kindUses.ts` beside each choice's line.
   The sort reads the plan the add's choices resolve to over the result's own record, layers included, and is fixed when the add is made: anything the plan does that cuts, drops or re-encodes a stream makes a copy, so a profile that converts never makes a remake that re-encodes, and only the add's own packaging choices ever start a remake.
   It works on the file as it is: on the parts read from it, never on one the site offered and the file lacks, such as the sound of a silent clip (`library.ts`, `inFile`), and a kind from a profile or the defaults that the file can't give only steers, so a video profile cuts a song as a song.
+  Its plan leaves out what only picks among what a site serves, such as a resolution, since nothing changes the file to match it.
   The result itself stays recorded as what it was made for, which having compares with what the site offers.
   A video or sound file no pass made, delivered as it was fetched because it lacks such a part, is only ever copied, never remade in place: what else it holds, such as another sound track, is on no record, and the old file would go to the trash with it.
   Its task reads no site: the probe checks the result's file through Library and makes the offer from what Library records, so a copy fetches nothing from a site and its file is the source's, read where it is now and checked again before the pass.

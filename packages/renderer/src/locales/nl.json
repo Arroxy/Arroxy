@@ -2396,7 +2396,6 @@
     "changeFile": "Bestand wijzigen",
     "copyNote": "Maakt een kopie naast {file}; {file} blijft zoals het is.",
     "inPlaceNote": "Wijzigt dit bestand; het oude gaat naar de prullenbak.",
-    "nothing": "Niets te wijzigen: het bestand komt al overeen met het resultaat.",
     "notNow": {
       "being_made": "Dit bestand wordt nog door een andere actie gewijzigd.",
       "offline": "De schijf waarop dit bestand staat, is niet verbonden.",

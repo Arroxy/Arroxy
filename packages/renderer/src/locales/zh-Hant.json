@@ -2396,7 +2396,6 @@
     "changeFile": "變更檔案",
     "copyNote": "在 {file} 旁建立複本。{file} 會維持不變。",
     "inPlaceNote": "變更此檔案。舊檔案會移至垃圾桶。",
-    "nothing": "沒有需要變更的內容：檔案已經是此動作產生的結果。",
     "notNow": {
       "being_made": "此檔案的另一項變更仍在進行中。",
       "offline": "此檔案所在的磁碟機未連線。",

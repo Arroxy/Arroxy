@@ -3968,7 +3968,16 @@ export const makeTasks = (
             ),
           ),
       } as const;
-    if (outcomeOf(Object.entries(own).map(([key, value]) => ({ key, value }))) !== "in_place")
+    // A picture already in the codec asked for needs no Convert, so the rest
+    // of what was picked, such as a container, still may change the file. One
+    // whose codec nobody recorded may need it: it is never remade in place
+    // as if it had been converted.
+    const convertUnknown =
+      src.codec === undefined && convertCodecOf(plan.choices, plan.made) !== undefined;
+    const others = Object.entries(own).filter(
+      ([key]) => key !== "convert.missing" || convertUnknown,
+    );
+    if (outcomeOf(others.map(([key, value]) => ({ key, value }))) !== "in_place")
       return { outcome: "nothing" } as const;
     const remake = remakeOf(remade, src.record, own, {
       parts: src.parts,
@@ -15119,7 +15128,8 @@ export const makeTasks = (
       const acting = resultOf(t);
       if (acting !== undefined && o !== undefined) {
         const a = yield* addRow(t.add_key);
-        const did = didOf(Object.entries(parse<Obj>(a?.choices ?? null) ?? {}));
+        // A remake in place rewrites no stream, whatever its choices ask for.
+        const did = remakes(t) ? [] : didOf(Object.entries(parse<Obj>(a?.choices ?? null) ?? {}));
         return {
           ...summaryOf(o.link, o.catalog, undefined, t.item_site ?? ""),
           of: [{ _tag: "result" as const, id: acting }],

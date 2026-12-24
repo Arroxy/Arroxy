@@ -314,6 +314,9 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
       ? ofLists.has(k) && !ofParts.has(k)
       : planned && below[tells] === undefined;
   };
+  // What only picks among what a site serves, which the plan of an action on a file leaves out.
+  const picksNothing = (k: Key) =>
+    planned && k.startsWith("quality.") && below[k] === undefined && !setHere(k);
   const canShow = (d: ChoiceRow) =>
     // A choice of a feature this core doesn't ship has no row: the core says it isn't offered.
     below[d.key]?.reason?.code !== "not_built" &&
@@ -332,6 +335,7 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
     if (setHere(k) || waits(k)) return true;
     if (idle(k) !== undefined || aboutLists(k) || (input.oneItem && ofParts.has(k)))
       return someones(k) && shownFor(d, valueOf);
+    if (picksNothing(k)) return false;
     return shownWherePlanned(k) ? below[k] !== undefined : shownFor(d, valueOf);
   };
 
@@ -647,7 +651,12 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
             g.rows
               // A choice the question asks and that has no row now isn't this layer's to set.
               .filter(
-                (d) => shows(d) || (canShow(d) && !unasked?.has(d.key) && !leftOutOfPlans(d.key)),
+                (d) =>
+                  shows(d) ||
+                  (canShow(d) &&
+                    !unasked?.has(d.key) &&
+                    !leftOutOfPlans(d.key) &&
+                    !picksNothing(d.key)),
               )
               .map((d) => ({ d, section: x.t(`choices.group.${g.id}`) })),
           ),

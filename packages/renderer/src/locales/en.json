@@ -2423,7 +2423,6 @@
     "changeFile": "Change file",
     "copyNote": "Makes a copy beside {file}; {file} stays as it is.",
     "inPlaceNote": "Changes this file; the old one goes to the trash.",
-    "nothing": "Nothing to change: the file already is what this makes.",
     "notNow": {
       "being_made": "Another change to this file is still being made.",
       "offline": "The drive this file is on isn't connected.",

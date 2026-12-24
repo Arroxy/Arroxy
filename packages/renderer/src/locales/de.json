@@ -2396,7 +2396,6 @@
     "changeFile": "Datei ändern",
     "copyNote": "Erstellt eine Kopie neben {file}; {file} bleibt unverändert.",
     "inPlaceNote": "Ändert diese Datei; die alte wird in den Papierkorb verschoben.",
-    "nothing": "Nichts zu ändern: Die Datei entspricht bereits dem Ergebnis.",
     "notNow": {
       "being_made": "Eine andere Änderung an dieser Datei läuft noch.",
       "offline": "Das Laufwerk, auf dem diese Datei liegt, ist nicht verbunden.",

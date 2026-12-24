@@ -2396,7 +2396,6 @@
     "changeFile": "Dosyayı değiştir",
     "copyNote": "{file} dosyasının yanında bir kopya oluşturur; {file} olduğu gibi kalır.",
     "inPlaceNote": "Bu dosyayı değiştirir; eskisi çöp kutusuna gider.",
-    "nothing": "Değiştirilecek bir şey yok: dosya zaten bu işlemin sonucuyla aynı.",
     "notNow": {
       "being_made": "Bu dosyada başka bir değişiklik hâlâ yapılıyor.",
       "offline": "Bu dosyanın bulunduğu sürücü bağlı değil.",

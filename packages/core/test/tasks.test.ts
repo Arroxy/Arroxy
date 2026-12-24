@@ -11871,6 +11871,31 @@ it.effect(
         outcome: "not_built",
         notBuilt: "repack",
       });
+      // Convert's own call with what is picked in its pane: a codec it makes is
+      // a copy, a container alone changes the file, and only what leaves the
+      // file as it is changes nothing.
+      const vp9 = yield* downloaded(h, path.join(h.dir, "vp9"), { duplicates: "again" });
+      const convert = (
+        (yield* h.call("get", { ref: { _tag: "result", id: vp9 } }))[
+          "actions"
+        ] as ReadonlyArray<Rec>
+      ).find((x) => x["code"] === "convert")!["call"];
+      const converted = (picked: Rec) => planOf(vp9, { ...convert["choices"], ...picked });
+      for (const [picked, comes] of [
+        [{ "quality.codec": "h264" }, "copy"],
+        [{ "quality.codec": "h265" }, "copy"],
+        [{ "quality.codec": "av1", "container.video": "mkv" }, "copy"],
+        [{ "container.video": "mkv" }, "in_place"],
+        [{ "quality.codec": "vp9" }, "nothing"],
+        [{}, "nothing"],
+      ] as ReadonlyArray<readonly [Rec, string]>)
+        expect([picked, (yield* converted(picked))["outcome"]]).toEqual([picked, comes]);
+      // One whose codec nobody recorded may still need converting, so it is
+      // never remade in place, its old file in the trash, as if it had been.
+      const unread = { "quality.codec": "h264", "container.video": "mkv" };
+      expect(yield* planOf(source, { ...convert["choices"], ...unread })).toMatchObject({
+        outcome: "nothing",
+      });
       // add refuses it in the same words, for a client that shows the refusal as it is.
       const refused = yield* Effect.flip(
         h.call("add", {

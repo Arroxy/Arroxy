@@ -2396,7 +2396,6 @@
     "changeFile": "Modifica file",
     "copyNote": "Crea una copia accanto a {file}; {file} resta invariato.",
     "inPlaceNote": "Modifica questo file; quello vecchio va nel cestino.",
-    "nothing": "Niente da modificare: il file è già quello che si otterrebbe.",
     "notNow": {
       "being_made": "È ancora in corso un'altra modifica a questo file.",
       "offline": "L'unità su cui si trova questo file non è collegata.",

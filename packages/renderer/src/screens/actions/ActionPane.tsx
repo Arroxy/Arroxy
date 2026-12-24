@@ -13,6 +13,7 @@
 // the result lists it now, its main button disabled, with the reason, while
 // the result can't take it (removed, away, being made, no longer offered).
 import { useId, useState } from "react";
+import { ignored } from "@arroxy/contract/codes";
 import { Button } from "@/components/ui/button";
 import { Pane } from "@/components/pane";
 import { type Coded, useText } from "@/i18n";
@@ -139,7 +140,10 @@ export function ActionPane({
         {outcome === "nothing" || outcome === "not_built" ? (
           <p className="rounded-lg border p-3 text-muted-foreground">
             {outcome === "nothing"
-              ? x.t("actionPane.nothing")
+              ? x.code("ignored", {
+                  code: "nothing_to_change",
+                  message: ignored.nothing_to_change.message,
+                })
               : x.t(`actionPane.notBuiltWhy.${planned?.notBuilt}`, {
                   defaultValue: x.t("actionPane.notBuiltAny"),
                 })}
@@ -176,6 +180,7 @@ export function ActionPane({
           beneath={beneath}
           lead={first}
           perInput
+          oneItem
           // The choices the action is for lead the pane, so no search stands above them.
           search={false}
           skip={part ? partKeys : undefined}

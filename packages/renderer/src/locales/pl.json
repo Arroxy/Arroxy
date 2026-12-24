@@ -2396,7 +2396,6 @@
     "changeFile": "Zmień plik",
     "copyNote": "Tworzy kopię obok pliku {file}; plik {file} pozostaje bez zmian.",
     "inPlaceNote": "Zmienia ten plik; poprzednia wersja trafia do kosza.",
-    "nothing": "Nie ma nic do zmiany: plik już ma taką postać.",
     "notNow": {
       "being_made": "Inna zmiana tego pliku wciąż trwa.",
       "offline": "Dysk, na którym jest ten plik, nie jest podłączony.",

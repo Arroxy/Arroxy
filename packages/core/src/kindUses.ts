@@ -103,8 +103,8 @@ export const kindActs = (
  * What a choice does to a finished file when an action sets it and it changes
  * something, declared here beside `kindActs` so that the planner, the task
  * and the judgment of which writes delete all read one line: `rewrites`
- * cuts, drops or re-encodes a stream (an action that sets one makes a copy
- * beside the file), `packages` changes only how the streams are carried,
+ * cuts, drops or re-encodes a stream (an action it does that for makes a
+ * copy beside the file), `packages` changes only how the streams are carried,
  * every one over whole (an action that sets only these remakes the file in
  * place); a choice in neither changes no file.  `loudness` is read by its
  * value, tags packaging and an adjustment rewriting the sound.
@@ -248,6 +248,8 @@ export const resultActs = (r: {
     acts.push({
       code: "convert",
       outcome: "copy",
+      // Off, a codec picked would only choose among what a site serves.
+      set: { "convert.missing": true },
       keys: ["quality.codec", "convert.quality", "convert.speed"],
     });
   // A file that holds its loudness tags keeps them, which `off` can't say;

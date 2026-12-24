@@ -2396,7 +2396,6 @@
     "changeFile": "更改文件",
     "copyNote": "在 {file} 所在的文件夹中生成副本；{file} 保持不变。",
     "inPlaceNote": "更改此文件；旧文件将移到回收站。",
-    "nothing": "无需更改：文件已符合当前设置。",
     "notNow": {
       "being_made": "此文件的另一项更改仍在进行中。",
       "offline": "此文件所在的驱动器未连接。",

@@ -14,8 +14,11 @@ import { describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import * as fixture from "@arroxy/fixture-site/site";
 import {
+  call,
   download,
   media,
+  playable,
+  settled,
   site,
   split,
   streams,
@@ -160,6 +163,33 @@ describe("real tools", () => {
             params: { from: "vp9", to: "h264" },
           }),
         );
+      }),
+  );
+
+  it.live(
+    "Convert on a finished video makes an H.265 copy beside it that plays, and leaves the video as it was",
+    () =>
+      Effect.gen(function* () {
+        // A copy of its own: another test here may have downloaded the clip.
+        const source = yield* download(fixture.mediaLink("clip.mp4"), { duplicates: "again" });
+        expect(source.record["state"]["_tag"]).toBe("done");
+        const file = source.files[0]!;
+        const was = fs.readFileSync(file);
+        const result = yield* call("get", { ref: source.record["result"].ref });
+        const convert = (result["actions"] as ReadonlyArray<Obj>).find(
+          (a) => a["code"] === "convert",
+        )!;
+        const { _tag, ...payload } = convert["call"];
+        const added = yield* call(_tag, {
+          ...payload,
+          choices: { ...payload.choices, "quality.codec": "h265" },
+        });
+        const copy = yield* settled(added["tasks"][0].ref);
+        expect(copy.record["state"]["_tag"]).toBe("done");
+        expect(path.dirname(copy.files[0]!)).toBe(path.dirname(file));
+        expect(streams(copy.files[0]!).map((x) => x.codec)).toEqual(["hevc", "aac"]);
+        playable(copy.files[0]!);
+        expect(fs.readFileSync(file).equals(was)).toBe(true);
       }),
   );
 

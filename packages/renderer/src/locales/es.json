@@ -2396,7 +2396,6 @@
     "changeFile": "Cambiar archivo",
     "copyNote": "Crea una copia junto a {file}; {file} queda como está.",
     "inPlaceNote": "Cambia este archivo; el anterior va a la papelera.",
-    "nothing": "Nada que cambiar: el archivo ya está como quedaría después de esta acción.",
     "notNow": {
       "being_made": "Todavía se está haciendo otro cambio en este archivo.",
       "offline": "La unidad donde está este archivo no está conectada.",

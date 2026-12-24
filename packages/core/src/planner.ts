@@ -453,6 +453,18 @@ export const walkKeys: ReadonlySet<string> = new Set([
   "entries",
   "order",
 ]);
+// The choices that only pick among what a site serves, so on a file already
+// downloaded they change nothing and its action's plan leaves them out.
+// `quality.codec` isn't one: Convert makes a file in it.
+const servedPicks: ReadonlySet<string> = new Set([
+  "quality.height",
+  "quality.frameRate",
+  "quality.hdr",
+  "quality.sound",
+  "quality.channels",
+  "quality.aiUpscaled",
+  "quality.formats",
+] satisfies ReadonlyArray<ChoiceKey>);
 // What `"*": "ask"` leaves unasked: the standing setup (the library type
 // and duplicates), item or list, the entry filters and what a list's walk
 // reads (`walkKeys`).  Each is asked when set to `ask` itself.
@@ -2978,6 +2990,7 @@ const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan
       }
       if (!isBuilt(key) || key === "itemOrList") continue;
       if (key === "names.list" && !inList(offer, known)) continue;
+      if (known.beside !== undefined && servedPicks.has(key)) continue;
       // A file has one kind, so Interactive has nothing to ask of it.
       const covered = !notInteractive(key) && !(key === "kind" && file !== undefined);
       const by = askedBy(key, star !== undefined && covered);
@@ -3168,6 +3181,8 @@ const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan
   // A list's own files are its task's; its playlist an entry's, of any list.
   if (offer.list === undefined) delete choices["extras.listFiles"];
   if (offer.list === undefined && origin.length === 0) delete choices["extras.playlist"];
+  // An action's file is what it is: nothing is picked among what a site serves.
+  if (known.beside !== undefined) for (const k of servedPicks) delete choices[k];
   const notices: Array<PlanNotice> = [];
 
   // The filters on parts judge the item's parts, never the entry: what
