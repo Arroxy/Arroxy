@@ -14,7 +14,7 @@
 // stay outside the guard, each made only once a guarded call on the same
 // path answered: setting up a watch (`watchDir`), as of a sign-ins file,
 // Windows' Recycle Bin (host.ts, `recycleBin`), and Windows' `attrib`,
-// which hides a dot-named folder `mkdir` made.
+// which hides a dot-named folder `mkdir` made, waited for `HIDE_MS` at most.
 //
 // Windows refuses to rename a file, or over one, that another program has
 // open, and antivirus and the search indexer open files just written or
@@ -121,6 +121,8 @@ const flipCase = (name: string) =>
 // hard disk's 40 MB/s, minutes on a USB stick.  A drive that leaves fails
 // the flush at once, and one that hangs is found by any other call on it.
 const FLUSH_MS = 5 * 60_000;
+// How long a new folder waits to be hidden on Windows (`hide`).
+const HIDE_MS = 3_000;
 // How many flushes run at once.  Each holds one of libuv's 4 threads until
 // it is done, and with all of them held every other call would wait past its
 // own limit and make a drive that is there offline.  Two, so one slow flush
@@ -472,19 +474,26 @@ export const makeFiles = (
 
   // A folder named with a dot, as a download's work folder, is hidden on
   // Windows too, whose Explorer shows such names: other systems hide them.
-  // One it can't mark stays shown: on a share that keeps no attributes, or
-  // at a path longer than `attrib` takes (260 characters).
+  // One it can't mark stays shown: on a share that keeps no attributes, at
+  // a path longer than `attrib` takes (260 characters), or on a drive that
+  // gives no answer in `HIDE_MS`, since every download's work folder waits
+  // its turn behind this one.
   const hide = (dir: string) =>
     Effect.promise(
       () =>
-        new Promise<void>((done) =>
+        new Promise<void>((done) => {
+          // `timeout` kills it, which a call stuck in the drive may outlast.
+          const late = setTimeout(done, HIDE_MS);
           execFile(
             path.join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", "attrib.exe"),
             ["+H", dir],
-            { windowsHide: true },
-            () => done(),
-          ),
-        ),
+            { windowsHide: true, timeout: HIDE_MS },
+            () => {
+              clearTimeout(late);
+              done();
+            },
+          );
+        }),
     );
   const mkdirFirst = (
     dir: string,
