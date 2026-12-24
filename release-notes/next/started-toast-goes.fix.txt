@@ -1,0 +1,1 @@
+The message that a download started no longer stays on screen after the download finished while Arroxy was in the background.

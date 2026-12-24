@@ -963,6 +963,35 @@ function ToastButtons({ toast: t }: { toast: Toast }) {
 }
 
 /**
+ * Takes a toast about downloads away, in a hidden window, once its time is up
+ * and they have ended: Sonner's timers wait while a window is hidden, for a
+ * person to read what a toast says, which here is over; not one with more to
+ * say, such as a link left out. In a window that shows, Sonner's own time stands, which a pointer on the toast holds.
+ */
+function EndedDownloads({ toast: t, end }: { toast: Toast; end: number }) {
+  const s = useStore();
+  const live = useAdds(t.adds ?? []);
+  const ended =
+    live !== undefined &&
+    !live.some((add) => add.actions.some((a) => a.code === "pause" || a.code === "resume"));
+  const dismiss = useRef(s.dismiss);
+  dismiss.current = s.dismiss;
+  useEffect(() => {
+    if (!ended) return;
+    const go = () => {
+      if (document.hidden && Date.now() >= end) dismiss.current(t.id);
+    };
+    const timer = setTimeout(go, Math.max(0, end - Date.now()));
+    document.addEventListener("visibilitychange", go);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", go);
+    };
+  }, [ended, end, t.id]);
+  return null;
+}
+
+/**
  * Shows the store's toasts, each until its one time is up (`toastDuration`
  * from when it came), longer while the pointer is on it. The store keeps
  * each until it goes, by its close button, a button or its time, wherever it
@@ -1041,6 +1070,11 @@ function Toasts({ over }: { over: boolean }) {
         className="pointer-events-none invisible fixed top-0 w-[356px]"
         style={place}
       />
+      {s.toasts.map((t) =>
+        t.adds?.length && !t.lines?.length ? (
+          <EndedDownloads key={t.id} toast={t} end={endOf(t)} />
+        ) : null,
+      )}
       {layered ? <LayerToasts explore={s.explore!} stack={stack} endOf={endOf} /> : null}
     </>
   );
