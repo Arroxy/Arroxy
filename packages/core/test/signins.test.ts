@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
-import { Deferred, Effect, Exit, Fiber, Stream } from "effect";
+import { Deferred, Effect, Exit, Fiber, Logger, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import { openDatabase } from "../src/db.ts";
 import { type Change, makeHub } from "../src/hub.ts";
@@ -259,6 +259,43 @@ const sourceOf = (s: {
   readonly _tag: string;
   readonly credential?: { readonly source: string };
 }) => (s._tag === "signed_in" ? s.credential?.source : s._tag);
+
+// Bug: one look that failed ended the looks until the next start, and what
+// it couldn't store was never told.
+it.effect(
+  "a new sign-in the database couldn't store at one look, as on a full disk, is told at a look after it",
+  () => {
+    const refused = Deferred.makeUnsafe<void>();
+    return Effect.gen(function* () {
+      const { dir, sql, set, signIns, hub, published } = yield* setup;
+      const file = path.join(dir, "cookies.txt");
+      fs.writeFileSync(file, cookiesTxt([]));
+      set.cookiesFile = file;
+      yield* signIns.settingsChanged;
+      yield* sql`CREATE TRIGGER full BEFORE INSERT ON signins_sites
+        BEGIN SELECT RAISE(ABORT, 'disk full'); END`;
+      fs.writeFileSync(file, cookiesTxt([yt("SID", "from-file")]));
+      yield* TestClock.adjust("1 minute");
+      yield* Deferred.await(refused);
+      yield* sql`DROP TRIGGER full`;
+      const from = hub.current();
+      const told = yield* Effect.forkChild(published(from));
+      yield* TestClock.adjust("1 minute");
+      expect(yield* Fiber.join(told)).toMatchObject({
+        value: { change: { type: "signin", key: "youtube" } },
+      });
+    }).pipe(
+      Effect.provide(
+        Logger.layer([
+          Logger.make((o) => {
+            if (String(o.message).includes("looking at the sign-ins"))
+              Deferred.doneUnsafe(refused, Exit.void);
+          }),
+        ]),
+      ),
+    );
+  },
+);
 
 it.effect("keeps a cookies.txt file's sign-in while its drive doesn't answer", () =>
   Effect.gen(function* () {

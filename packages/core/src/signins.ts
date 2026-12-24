@@ -765,9 +765,6 @@ export const makeSignIns = Effect.fn(function* (deps: {
         const had = seen.get(site);
         const was = shown.get(site);
         const wasFailing = failed.get(site);
-        seen.set(site, hash);
-        shown.set(site, tag);
-        failed.set(site, failing);
         const expiry =
           state._tag === "signed_in"
             ? Math.min(
@@ -781,20 +778,22 @@ export const makeSignIns = Effect.fn(function* (deps: {
         else expiries.set(site, expiry);
         if (expiry < nextTick) wakeTick();
         if (hash !== undefined && hash !== had) yield* deps.onKey(keyOf(site));
-        // A browser failure beginning or ending changes only the notice.
-        if (was === tag) {
-          if (wasFailing === failing) return false;
-          yield* hub.publish({ type: "signin", key: site });
-          return true;
-        }
-        if (was !== undefined) {
+        if (was !== undefined && was !== tag) {
           const at = yield* now;
           yield* sql`INSERT INTO signins_sites (site, changed) VALUES (${site}, ${at})
           ON CONFLICT (site) DO UPDATE SET changed = excluded.changed`.pipe(Effect.orDie);
         }
-        if (was === undefined && state._tag === "none" && failing === undefined) return false;
-        yield* hub.publish({ type: "signin", key: site });
-        return true;
+        // A browser failure beginning or ending changes only the notice.
+        const changed =
+          was === tag
+            ? wasFailing !== failing
+            : was !== undefined || state._tag !== "none" || failing !== undefined;
+        if (changed) yield* hub.publish({ type: "signin", key: site });
+        // Last, so what a failed write left untold the next look tells.
+        seen.set(site, hash);
+        shown.set(site, tag);
+        failed.set(site, failing);
+        return changed;
       }),
     );
 
@@ -1038,7 +1037,17 @@ export const makeSignIns = Effect.fn(function* (deps: {
   // read at the start shows it; the browser, which a tool reads, waits for
   // the tick.
   yield* look(undefined, false);
-  yield* Effect.forkScoped(Effect.forever(tick));
+  // A look that fails, as when a full disk refuses its write, ends alone:
+  // the next comes a TICK later.
+  const ticking = Effect.catchCause(tick, (c) =>
+    Cause.hasInterruptsOnly(c)
+      ? Effect.interrupt
+      : Effect.andThen(
+          Effect.logWarning("looking at the sign-ins", c),
+          Effect.sleep(Duration.micros(BigInt(TICK))),
+        ),
+  );
+  yield* Effect.forkScoped(Effect.forever(ticking));
 
   // ---- The browser profiles on this computer, which the `browser`
   // setting's record offers as picks (ARCHITECTURE.md, Sign-ins, "The
