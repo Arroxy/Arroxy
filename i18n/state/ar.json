@@ -11794,6 +11794,46 @@
       "review": "ok",
       "back": "First {count}"
     },
+    "hold.failing": {
+      "hash": "e31baabaab2687d2",
+      "meaning": "8551016d4487ba8f",
+      "review": "ok",
+      "back": "The download failed {times} times consecutively and is being tried again with {site}. At two, it says “twice in succession”. The zero and one forms just say zero times and once."
+    },
+    "trouble.failing": {
+      "hash": "46f9d8666bf5ed07",
+      "meaning": "7c33054663f41b77",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "One download: The download failed {times} times in a row and is being retried with {site}, with “twice in succession” at two and plain zero times or once in those branches. Multiple downloads: Downloads from {site} continue to fail and are being retried."
+    },
+    "action.always_sign_in": {
+      "hash": "a7997889fc4a3a30",
+      "meaning": "0a3f3a5215703d58",
+      "terms": {
+        "sign-in": "تسجيل الدخول"
+      },
+      "review": "ok",
+      "back": "Always use the sign-in to {site}."
+    },
+    "hold_help.failing": {
+      "hash": "d045fab16e1335f8",
+      "meaning": "73d7f12cdb539751",
+      "review": "ok",
+      "back": "Arroxy keeps retrying automatically."
+    },
+    "hold_help.blocked_signed_out": {
+      "hash": "a4a74c3b5376fd5c",
+      "meaning": "73f588302b9104b1",
+      "terms": {
+        "sign-in": "تسجيل الدخول"
+      },
+      "review": "ok",
+      "back": "Arroxy retries automatically. If your sign-in session at {site} is currently active and the site only shows this content to signed-in users, you can select “Always use the sign-in to {site}” so the next attempt uses it. If the site rejects this network, you can try another network, turn off the VPN,",
+      "refused": "read as a different meaning: The condition refers to a previous sign-in, which can be true even if the person is currently signed out. (read back as: Arroxy retries automatically. If there has previously been a sign-in at {site} and the website shows this content only to users w / The Arabic condition is satisfied by an earlier sign-in even if the user has since signed out. (read back as: Arroxy retries automatically. If there has already been a sign-in to {site} and the site only displays this content to users who have logged"
+    },
     "cli.agents.about": {
       "hash": "b54bcf0ed428a616",
       "meaning": "5e4fdab028b68f09",

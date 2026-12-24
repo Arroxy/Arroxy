@@ -218,12 +218,14 @@
     "pacing": "{cap, select, true {{site} sitesinden başka bir indirmenin bitmesi bekleniyor} other {{site} sitesine istekler aralıklarla gönderiliyor}}",
     "after_trial": "Bir indirme {site} sitesini denerken bekleniyor; o geçerse bu da ardından gelir",
     "looking_up": "{site} sitesinde aynı öğe için süren başka bir sorgulama bekleniyor",
+    "failing": "Art arda {times, plural, one {# kez} other {# kez}} başarısız oldu; {site} yeniden deneniyor",
     "backoff": "{site} kısa süre sonra yeniden denenecek",
     "no_answer": "{site} yanıt vermiyor",
     "processor_backoff": "{tool} kısa süre sonra yeniden denenecek",
     "allowance": "{own, select, true {{site} anahtarınızın kotası {at} tarihine kadar dolu} other {{engine} indiricisinin {site} kotası {at} tarihine kadar dolu}}"
   },
   "trouble": {
+    "failing": "{count, plural, =1 {Art arda {times, plural, one {# kez} other {# kez}} başarısız oldu; {site} yeniden deneniyor} one {{site} indirmeleri sürekli başarısız oluyor; yeniden deneniyor} other {{site} indirmeleri sürekli başarısız oluyor; yeniden deneniyor}}",
     "after_trial": "{count, plural, one {Bir indirme {site} sitesini deniyor; o geçerse diğeri de ardından gelir} other {Bir indirme {site} sitesini deniyor; o geçerse diğer # indirme de ardından gelir}}"
   },
   "failure": {
@@ -338,6 +340,7 @@
     "stop_listing": "Listelemeyi durdur",
     "list_again": "Yeniden listele",
     "get_it_signed_in": "Oturumunuzu kullanarak indir",
+    "always_sign_in": "Her zaman {site} oturumunu kullan",
     "always_for_site": "{site} için her zaman",
     "take_list": "Listeyi indir",
     "take_rest": "Kalanını indir",
@@ -879,6 +882,8 @@
       "own": "Kota sıfırlandığında indirme kendiliğinden devam eder."
     },
     "no_connection": "{tool} aracının indirme sunucusundan yanıt yok. Çevrimiçiyseniz bir VPN veya proxy gerekebilir: VPN'in sistem proxy'sini ya da TUN modunu açın veya Arroxy'de Ayarlar ekranından bir proxy ayarlayın.",
+    "failing": "Arroxy otomatik olarak denemeye devam eder.",
+    "blocked_signed_out": "Arroxy otomatik olarak yeniden dener. {site} sitesinde oturum açtıysanız ve site bunu yalnızca oturum açmış kişilere gösteriyorsa “Her zaman {site} oturumunu kullan” seçeneğini belirleyin; sonraki deneme bu oturumla yapılır. Site bu ağı reddediyorsa başka bir ağ deneyin ya da VPN'inizi kapatın veya konumunu değiştirin.",
     "blocked": "{proof, select, true {{site}, VPN'leri, proxy'leri, veri merkezlerini veya bazı ülkeleri ve gerçek bir izleyiciden geldiğini doğrulayamadığı istekleri reddedebilir. Arroxy kendiliğinden yeniden dener; site reddetmeye devam ederse başka bir ağ deneyin ya da VPN'inizi kapatın veya konumunu değiştirin.} other {{site}, VPN'leri, proxy'leri, veri merkezlerini veya bazı ülkeleri reddedebilir. Başka bir ağ deneyin ya da VPN'inizi kapatın veya konumunu değiştirin; Arroxy kendiliğinden yeniden dener.}}",
     "no_answer": "Çevrimiçiyseniz {site} sitesine erişmek için bir VPN veya proxy gerekebilir: VPN'in sistem proxy'sini ya da TUN modunu açın veya Arroxy'de Ayarlar ekranından bir proxy ayarlayın."
   },

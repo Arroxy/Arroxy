@@ -218,12 +218,14 @@
     "pacing": "{cap, select, true {Wachten tot een andere download van {site} klaar is} other {Verzoeken aan {site} worden gespreid}}",
     "after_trial": "Wachten terwijl één download {site} probeert; deze volgt als die erdoor komt",
     "looking_up": "Wachten tot een andere taak hetzelfde item op {site} heeft opgezocht",
+    "failing": "{times, plural, one {# keer} other {# keer}} achter elkaar mislukt; nieuwe poging bij {site}",
     "backoff": "Zo opnieuw proberen bij {site}",
     "no_answer": "Geen antwoord van {site}",
     "processor_backoff": "Zo opnieuw proberen met {tool}",
     "allowance": "{own, select, true {Het quotum van je {site}-sleutel is op tot {at}} other {Het quotum van {engine} bij {site} is op tot {at}}}"
   },
   "trouble": {
+    "failing": "{count, plural, =1 {{times, plural, one {# keer} other {# keer}} achter elkaar mislukt; nieuwe poging bij {site}} one {Downloads van {site} blijven mislukken; nieuwe poging} other {Downloads van {site} blijven mislukken; nieuwe poging}}",
     "after_trial": "{count, plural, one {Eén download probeert {site}; de andere volgt als die erdoor komt} other {Eén download probeert {site}; de andere # volgen als die erdoor komt}}"
   },
   "failure": {
@@ -338,6 +340,7 @@
     "stop_listing": "Stoppen met laden",
     "list_again": "Opnieuw ophalen",
     "get_it_signed_in": "Aangemeld downloaden",
+    "always_sign_in": "Altijd je aanmelding bij {site} gebruiken",
     "always_for_site": "Altijd voor {site}",
     "take_list": "De lijst downloaden",
     "take_rest": "De rest downloaden",
@@ -879,6 +882,8 @@
       "own": "De download gaat vanzelf verder zodra het quotum wordt gereset."
     },
     "no_connection": "Geen antwoord van de downloadserver van {tool}. Als je online bent, is misschien een VPN of proxy nodig: zet de systeemproxy of TUN-modus van de VPN aan, of stel een proxy in via Instellingen in Arroxy.",
+    "failing": "Arroxy blijft het zelf proberen.",
+    "blocked_signed_out": "Arroxy probeert het zelf opnieuw. Als je bij {site} bent aangemeld en de site dit alleen toont aan mensen die zijn aangemeld, kies dan “Altijd je aanmelding bij {site} gebruiken”: Arroxy gebruikt die dan bij de volgende poging. Als de site dit netwerk weigert, probeer dan een ander netwerk, of zet je VPN uit of wijzig de locatie ervan.",
     "blocked": "{proof, select, true {{site} weigert mogelijk VPN’s, proxy’s, datacenters of bepaalde landen, en verzoeken waarvan de site niet kan verifiëren dat ze van een echte kijker komen. Arroxy probeert het zelf opnieuw; als de site blijft weigeren, probeer dan een ander netwerk, of zet je VPN uit of wijzig de locatie ervan.} other {{site} weigert mogelijk VPN’s, proxy’s, datacenters of bepaalde landen. Probeer een ander netwerk, of zet je VPN uit of wijzig de locatie ervan; Arroxy probeert het zelf opnieuw.}}",
     "no_answer": "Als je online bent, is misschien een VPN of proxy nodig om {site} te bereiken: zet de systeemproxy of TUN-modus van de VPN aan, of stel een proxy in via Instellingen in Arroxy."
   },

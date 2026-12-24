@@ -13188,6 +13188,46 @@
       "review": "ok",
       "back": "The first {count}"
     },
+    "hold.failing": {
+      "hash": "e31baabaab2687d2",
+      "meaning": "8551016d4487ba8f",
+      "review": "ok",
+      "back": "It failed {times} times straight. Another attempt is being made with {site}."
+    },
+    "trouble.failing": {
+      "hash": "46f9d8666bf5ed07",
+      "meaning": "7c33054663f41b77",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "One download: It failed {times} times straight and another attempt is being made with {site}. Multiple downloads: Downloads from {site} are still failing and another attempt is being made."
+    },
+    "action.always_sign_in": {
+      "hash": "a7997889fc4a3a30",
+      "meaning": "0a3f3a5215703d58",
+      "terms": {
+        "sign-in": "inicio de sesión"
+      },
+      "review": "ok",
+      "back": "Always use your sign-in at {site}."
+    },
+    "hold_help.failing": {
+      "hash": "d045fab16e1335f8",
+      "meaning": "73d7f12cdb539751",
+      "review": "ok",
+      "back": "Arroxy keeps trying on its own."
+    },
+    "hold_help.blocked_signed_out": {
+      "hash": "a4a74c3b5376fd5c",
+      "meaning": "73f588302b9104b1",
+      "terms": {
+        "sign-in": "inicio de sesión"
+      },
+      "review": "ok",
+      "back": "Arroxy gives it another try on its own. If you have an active sign-in at {site} and the site only shows this to people who have signed in, choose to always use your sign-in and the next attempt will use it. If the site rejects this network, try another network, turn off your VPN, or change its locat",
+      "polished": true
+    },
     "cli.agents.about": {
       "hash": "b54bcf0ed428a616",
       "meaning": "5e4fdab028b68f09",

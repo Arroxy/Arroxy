@@ -218,12 +218,14 @@
     "pacing": "{cap, select, true {Esperando a que termine otra descarga de {site}} other {Espaciando las solicitudes a {site}}}",
     "after_trial": "Esperando mientras una descarga prueba {site}; esta sigue si aquella lo logra",
     "looking_up": "Esperando a que termine otra consulta del mismo elemento en {site}",
+    "failing": "Falló {times, plural, one {# vez seguida} many {# de veces seguidas} other {# veces seguidas}}; se vuelve a intentar con {site}",
     "backoff": "Se volverá a intentar con {site} en breve",
     "no_answer": "Sin respuesta de {site}",
     "processor_backoff": "Se volverá a intentar con {tool} en breve",
     "allowance": "{own, select, true {La cuota de tu clave de {site} está agotada hasta {at}} other {La cuota de {engine} en {site} está agotada hasta {at}}}"
   },
   "trouble": {
+    "failing": "{count, plural, =1 {Falló {times, plural, one {# vez seguida} many {# de veces seguidas} other {# veces seguidas}}; se vuelve a intentar con {site}} one {Las descargas de {site} siguen fallando; se vuelve a intentar} many {Las descargas de {site} siguen fallando; se vuelve a intentar} other {Las descargas de {site} siguen fallando; se vuelve a intentar}}",
     "after_trial": "{count, plural, one {Una descarga está probando {site}; la otra sigue si lo logra} many {Una descarga está probando {site}; las otras # siguen si lo logra} other {Una descarga está probando {site}; las otras # siguen si lo logra}}"
   },
   "failure": {
@@ -338,6 +340,7 @@
     "stop_listing": "Dejar de listar",
     "list_again": "Volver a listar",
     "get_it_signed_in": "Descargarlo con inicio de sesión",
+    "always_sign_in": "Usar siempre tu inicio de sesión en {site}",
     "always_for_site": "Siempre para {site}",
     "take_list": "Descargar la lista",
     "take_rest": "Descargar el resto",
@@ -879,6 +882,8 @@
       "own": "La descarga continuará sola cuando se renueve la cuota."
     },
     "no_connection": "Sin respuesta del servidor de descarga de {tool}. Si estás en línea, puede que necesites una VPN o un proxy: activa el proxy del sistema o el modo TUN de la VPN, o configura un proxy en Configuración de Arroxy.",
+    "failing": "Arroxy sigue intentándolo por sí solo.",
+    "blocked_signed_out": "Arroxy vuelve a intentarlo por sí solo. Si tienes una sesión iniciada en {site} y el sitio muestra esto solo a quienes iniciaron sesión, elige usar siempre tu inicio de sesión: el próximo intento lo usará. Si el sitio rechaza esta red, prueba otra, o desactiva tu VPN o cambia su ubicación.",
     "blocked": "{proof, select, true {{site} podría rechazar VPN, proxies, centros de datos o algunos países. También podría rechazar solicitudes si no puede verificar que provengan de un espectador real. Arroxy vuelve a intentarlo por sí solo; si el rechazo continúa, prueba otra red o desactiva tu VPN o cambia su ubicación.} other {{site} podría rechazar VPN, proxies, centros de datos o algunos países. Prueba otra red o desactiva tu VPN o cambia su ubicación; Arroxy vuelve a intentarlo por sí solo.}}",
     "no_answer": "Si estás en línea, puede que necesites una VPN o un proxy para acceder a {site}: activa el proxy del sistema o el modo TUN de la VPN, o configura un proxy en Configuración de Arroxy."
   },

@@ -14078,6 +14078,48 @@
       "review": "ok",
       "back": "First {count}"
     },
+    "hold.failing": {
+      "hash": "e31baabaab2687d2",
+      "meaning": "8551016d4487ba8f",
+      "review": "ok",
+      "back": "It failed {times} times in a row. Another attempt to download from {site}.",
+      "refused": "read as a different meaning: The status specifically announces a connection attempt, which is narrower than retrying the download. (read back as: It failed {times} times running. Another attempt to connect to {site}.) / The Polish specifies reconnecting to the site, narrowing the retry of the download to a connection attempt. (read back as: It didn't work {times} times in succession. Another attempt to connect to {site}.)"
+    },
+    "trouble.failing": {
+      "hash": "46f9d8666bf5ed07",
+      "meaning": "7c33054663f41b77",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "One download: It failed {times} times in a row and there's another attempt to download from {site}. Multiple downloads: Downloading from {site} keeps failing and there's another attempt.",
+      "refused": "read as a different meaning: The single-download branch specifically announces a connection attempt, narrowing what is being retried. (read back as: One download: It failed {times} times running and another attempt is being made to connect to {site}. Multiple downloads: Download / The single-download branch specifies a new connection attempt, narrowing what is being retried. (read back as: One download: It didn't work {times} times in succession and there's another attempt to connect to {site}. Multiple downloads: Downloading "
+    },
+    "action.always_sign_in": {
+      "hash": "a7997889fc4a3a30",
+      "meaning": "0a3f3a5215703d58",
+      "terms": {
+        "sign-in": "logowanie"
+      },
+      "review": "ok",
+      "back": "Always use the sign-in for {site}."
+    },
+    "hold_help.failing": {
+      "hash": "d045fab16e1335f8",
+      "meaning": "73d7f12cdb539751",
+      "review": "ok",
+      "back": "Arroxy keeps making new attempts automatically."
+    },
+    "hold_help.blocked_signed_out": {
+      "hash": "a4a74c3b5376fd5c",
+      "meaning": "73f588302b9104b1",
+      "terms": {
+        "sign-in": "logowanie"
+      },
+      "review": "ok",
+      "back": "Arroxy retries automatically. If you're using {site} while signed in and it only shows this to signed-in people, select “Always use the sign-in for {site}” and Arroxy will use that sign-in on the next attempt. If the site refuses access from this network, try a different one, turn off the VPN, or ch",
+      "polished": true
+    },
     "cli.agents.about": {
       "hash": "b54bcf0ed428a616",
       "meaning": "5e4fdab028b68f09",

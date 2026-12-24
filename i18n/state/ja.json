@@ -13013,6 +13013,49 @@
       "review": "ok",
       "back": "The first {count} items"
     },
+    "hold.failing": {
+      "hash": "e31baabaab2687d2",
+      "meaning": "8551016d4487ba8f",
+      "review": "ok",
+      "back": "It failed {times} times in succession. The download from {site} is being retried.",
+      "polished": true
+    },
+    "trouble.failing": {
+      "hash": "46f9d8666bf5ed07",
+      "meaning": "7c33054663f41b77",
+      "terms": {
+        "download": "ダウンロード"
+      },
+      "review": "ok",
+      "back": "One download: It failed {times} times in succession and the download from {site} is being retried. Multiple downloads: Downloads from {site} have been failing and are being retried.",
+      "polished": true
+    },
+    "action.always_sign_in": {
+      "hash": "a7997889fc4a3a30",
+      "meaning": "0a3f3a5215703d58",
+      "terms": {
+        "sign-in": "ログイン"
+      },
+      "review": "ok",
+      "back": "Always use the login for {site}."
+    },
+    "hold_help.failing": {
+      "hash": "d045fab16e1335f8",
+      "meaning": "73d7f12cdb539751",
+      "review": "ok",
+      "back": "Arroxy keeps attempting it again automatically."
+    },
+    "hold_help.blocked_signed_out": {
+      "hash": "a4a74c3b5376fd5c",
+      "meaning": "73f588302b9104b1",
+      "terms": {
+        "sign-in": "ログイン"
+      },
+      "review": "ok",
+      "back": "Arroxy automatically retries. If you're logged in to {site} and the site displays this content only to logged-in users, select “Always use the login for {site}”. The login is used starting with the next attempt. If the site rejects this network, try another network, turn off the VPN, or change the V",
+      "notes": "Use 「このコンテンツがログイン済みのユーザーにのみ表示される場合」 to avoid the interruption at 「サイトが、」.",
+      "polished": true
+    },
     "cli.agents.about": {
       "hash": "b54bcf0ed428a616",
       "meaning": "5e4fdab028b68f09",

@@ -218,12 +218,14 @@
     "pacing": "{cap, select, true {{site}의 다른 다운로드가 끝나기를 기다리는 중} other {{site}에 보내는 요청 사이에 간격을 두는 중}}",
     "after_trial": "다운로드 하나가 {site}에서 시험 중이므로 대기 중이며, 통과하면 이어서 진행됩니다",
     "looking_up": "{site}에서 같은 항목에 대해 진행 중인 다른 조회를 기다리는 중",
+    "failing": "{times, plural, other {#회}} 연속 실패, {site} 다시 시도 중",
     "backoff": "잠시 후 {site} 요청을 다시 시도합니다",
     "no_answer": "{site}에서 응답 없음",
     "processor_backoff": "곧 {tool} 작업을 다시 시도합니다",
     "allowance": "{own, select, true {사용자의 {site} 키 허용량을 모두 사용했습니다. {at}에 다시 사용할 수 있습니다} other {{site}에서 {engine}의 허용량을 모두 사용했습니다. {at}에 다시 사용할 수 있습니다}}"
   },
   "trouble": {
+    "failing": "{count, plural, =1 {{times, plural, other {#회}} 연속 실패, {site} 다시 시도 중} other {{site} 다운로드가 계속 실패하여 다시 시도 중}}",
     "after_trial": "{count, plural, =1 {다운로드 하나가 {site}에서 시험 중이며, 통과하면 나머지 하나도 이어서 진행됩니다} other {다운로드 하나가 {site}에서 시험 중이며, 통과하면 나머지 #개도 이어서 진행됩니다}}"
   },
   "failure": {
@@ -338,6 +340,7 @@
     "stop_listing": "불러오기 중지",
     "list_again": "다시 불러오기",
     "get_it_signed_in": "로그인하여 다운로드",
+    "always_sign_in": "항상 {site} 로그인 사용",
     "always_for_site": "{site}에서 항상 로그인 사용",
     "take_list": "목록 다운로드",
     "take_rest": "나머지 다운로드",
@@ -879,6 +882,8 @@
       "own": "허용량이 재설정되면 다운로드가 자동으로 계속됩니다."
     },
     "no_connection": "{tool} 다운로드 서버에서 응답이 없습니다. 온라인 상태라면 VPN 또는 프록시가 필요할 수 있습니다. VPN의 시스템 프록시 또는 TUN 모드를 켜거나 Arroxy 설정에서 프록시를 지정하세요.",
+    "failing": "Arroxy가 자동으로 계속 시도합니다.",
+    "blocked_signed_out": "Arroxy가 자동으로 다시 시도합니다. {site}에 로그인되어 있고 사이트에서 로그인한 사람에게만 이 콘텐츠를 보여 주는 경우에는 “항상 {site} 로그인 사용”을 선택하십시오. 다음 시도부터 로그인을 사용합니다. 사이트에서 이 네트워크를 거부하는 경우에는 다른 네트워크를 사용하거나, 사용 중인 VPN을 끄거나 VPN 위치를 변경하십시오.",
     "blocked": "{proof, select, true {{site}에서는 VPN, 프록시, 데이터 센터 또는 일부 국가의 접속을 거부하거나, 실제 시청자가 보낸 것인지 확인할 수 없는 요청을 거부할 수 있습니다. Arroxy가 자동으로 다시 시도합니다. 계속 거부되면 다른 네트워크를 사용하거나, 사용 중인 VPN을 끄거나 VPN 위치를 변경하십시오.} other {{site}에서는 VPN, 프록시, 데이터 센터 또는 일부 국가의 접속을 거부할 수 있습니다. 다른 네트워크를 사용하거나, 사용 중인 VPN을 끄거나 VPN 위치를 변경하십시오. Arroxy가 자동으로 다시 시도합니다.}}",
     "no_answer": "온라인 상태라면 {site}에 연결하는 데 VPN 또는 프록시가 필요할 수 있습니다. VPN의 시스템 프록시 또는 TUN 모드를 켜거나 Arroxy 설정에서 프록시를 지정하세요."
   },

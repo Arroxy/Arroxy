@@ -218,12 +218,14 @@
     "pacing": "{cap, select, true {Warten, bis ein anderer Download von {site} fertig ist} other {Anfragen an {site} werden zeitlich verteilt}}",
     "after_trial": "Warten, während ein Download {site} ausprobiert; dieser folgt, wenn er durchkommt",
     "looking_up": "Wartet auf eine bereits laufende Abfrage desselben Elements auf {site}",
+    "failing": "{times, plural, one {# Mal} other {# Mal}} in Folge fehlgeschlagen; neuer Versuch bei {site}",
     "backoff": "Versucht es in Kürze bei {site} erneut",
     "no_answer": "Keine Antwort von {site}",
     "processor_backoff": "Versucht es in Kürze mit {tool} erneut",
     "allowance": "{own, select, true {Das Kontingent Ihres {site}-Schlüssels ist bis {at} aufgebraucht} other {Das Kontingent von {engine} bei {site} ist bis {at} aufgebraucht}}"
   },
   "trouble": {
+    "failing": "{count, plural, =1 {{times, plural, one {# Mal} other {# Mal}} in Folge fehlgeschlagen; neuer Versuch bei {site}} one {Downloads von {site} schlagen immer wieder fehl; neuer Versuch} other {Downloads von {site} schlagen immer wieder fehl; neuer Versuch}}",
     "after_trial": "{count, plural, one {Ein Download probiert {site} aus; der andere folgt, wenn er durchkommt} other {Ein Download probiert {site} aus; die anderen # folgen, wenn er durchkommt}}"
   },
   "failure": {
@@ -338,6 +340,7 @@
     "stop_listing": "Auflisten beenden",
     "list_again": "Erneut auflisten",
     "get_it_signed_in": "Mit Anmeldung herunterladen",
+    "always_sign_in": "Anmeldung bei {site} immer verwenden",
     "always_for_site": "Immer für {site}",
     "take_list": "Liste herunterladen",
     "take_rest": "Rest herunterladen",
@@ -879,6 +882,8 @@
       "own": "Der Download wird automatisch fortgesetzt, sobald das Kontingent zurückgesetzt wird."
     },
     "no_connection": "Keine Antwort vom Downloadserver von {tool}. Wenn Sie online sind, ist eventuell ein VPN oder Proxy nötig: Aktivieren Sie im VPN den Systemproxy oder den TUN-Modus oder legen Sie unter „Einstellungen“ in Arroxy einen Proxy fest.",
+    "failing": "Arroxy versucht es automatisch weiter.",
+    "blocked_signed_out": "Arroxy versucht es automatisch erneut. Wenn Sie bei {site} angemeldet sind und die Website dies nur angemeldeten Personen zeigt, wählen Sie „Anmeldung bei {site} immer verwenden“: Der nächste Versuch nutzt sie dann. Wenn die Website dieses Netzwerk ablehnt, probieren Sie ein anderes, oder schalten Sie Ihr VPN aus oder ändern Sie seinen Standort.",
     "blocked": "{proof, select, true {{site} lehnt möglicherweise VPNs, Proxys, Rechenzentren oder einige Länder ab, ebenso Anfragen, bei denen unklar ist, ob sie von einem echten Zuschauer stammen. Arroxy versucht es selbstständig erneut; wenn die Ablehnung anhält, probieren Sie ein anderes Netzwerk, oder schalten Sie Ihr VPN aus oder ändern Sie seinen Standort.} other {{site} lehnt möglicherweise VPNs, Proxys, Rechenzentren oder einige Länder ab. Probieren Sie ein anderes Netzwerk, oder schalten Sie Ihr VPN aus oder ändern Sie seinen Standort; Arroxy versucht es selbstständig erneut.}}",
     "no_answer": "Wenn Sie online sind, ist eventuell ein VPN oder Proxy nötig, um {site} zu erreichen: Aktivieren Sie im VPN den Systemproxy oder den TUN-Modus oder legen Sie unter „Einstellungen“ in Arroxy einen Proxy fest."
   },

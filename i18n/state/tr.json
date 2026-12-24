@@ -12990,6 +12990,47 @@
       "review": "ok",
       "back": "First {count}"
     },
+    "hold.failing": {
+      "hash": "e31baabaab2687d2",
+      "meaning": "8551016d4487ba8f",
+      "review": "ok",
+      "back": "It failed {times} times in succession. {site} is being tried again."
+    },
+    "trouble.failing": {
+      "hash": "46f9d8666bf5ed07",
+      "meaning": "7c33054663f41b77",
+      "terms": {
+        "download": "İndirme"
+      },
+      "review": "ok",
+      "back": "One download: It failed {times} times in succession and {site} is being tried again. Multiple downloads: Downloads from {site} keep failing and are being tried again."
+    },
+    "action.always_sign_in": {
+      "hash": "a7997889fc4a3a30",
+      "meaning": "0a3f3a5215703d58",
+      "terms": {
+        "sign-in": "Oturum"
+      },
+      "review": "ok",
+      "back": "Always use the session at {site}."
+    },
+    "hold_help.failing": {
+      "hash": "d045fab16e1335f8",
+      "meaning": "73d7f12cdb539751",
+      "review": "ok",
+      "back": "Arroxy carries on trying automatically.",
+      "polished": true
+    },
+    "hold_help.blocked_signed_out": {
+      "hash": "a4a74c3b5376fd5c",
+      "meaning": "73f588302b9104b1",
+      "terms": {
+        "sign-in": "Oturum"
+      },
+      "review": "ok",
+      "back": "Arroxy tries again automatically. If you've signed in on {site} and the site shows this only to signed-in people, select “Always use the session at {site}”. The next attempt is made with that session. If the site refuses this network, try a different network, turn off your VPN, or change its locatio",
+      "polished": true
+    },
     "cli.agents.about": {
       "hash": "b54bcf0ed428a616",
       "meaning": "5e4fdab028b68f09",

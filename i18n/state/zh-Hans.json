@@ -13103,6 +13103,46 @@
       "review": "ok",
       "back": "The first {count}"
     },
+    "hold.failing": {
+      "hash": "e31baabaab2687d2",
+      "meaning": "8551016d4487ba8f",
+      "review": "ok",
+      "back": "It's already failed {times} times back to back and is retrying {site}."
+    },
+    "trouble.failing": {
+      "hash": "46f9d8666bf5ed07",
+      "meaning": "7c33054663f41b77",
+      "terms": {
+        "download": "下载"
+      },
+      "review": "ok",
+      "back": "One download: It's already failed {times} times in a row and is retrying {site}. Multiple downloads: Downloads from {site} keep failing and are being retried."
+    },
+    "action.always_sign_in": {
+      "hash": "a7997889fc4a3a30",
+      "meaning": "0a3f3a5215703d58",
+      "terms": {
+        "sign-in": "登录"
+      },
+      "review": "ok",
+      "back": "Always use the status of your signed-in session at {site}."
+    },
+    "hold_help.failing": {
+      "hash": "d045fab16e1335f8",
+      "meaning": "73d7f12cdb539751",
+      "review": "ok",
+      "back": "Arroxy will keep retrying automatically."
+    },
+    "hold_help.blocked_signed_out": {
+      "hash": "a4a74c3b5376fd5c",
+      "meaning": "73f588302b9104b1",
+      "terms": {
+        "sign-in": "登录"
+      },
+      "review": "ok",
+      "back": "Arroxy will automatically retry. If you're logged in to {site} and it only displays this content to signed-in users, select “Always use your {site} sign-in status” and the next retry will use it. If the site refuses this network, try another one, turn off the VPN, or switch VPN servers.",
+      "polished": true
+    },
     "cli.agents.about": {
       "hash": "b54bcf0ed428a616",
       "meaning": "5e4fdab028b68f09",

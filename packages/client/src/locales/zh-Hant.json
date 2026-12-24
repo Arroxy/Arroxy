@@ -218,12 +218,14 @@
     "pacing": "{cap, select, true {正在等待來自 {site} 的另一項下載完成} other {正在分次向 {site} 傳送請求，每次間隔一段時間}}",
     "after_trial": "正在等待一項下載嘗試連線至 {site}；若成功，這項下載會接著進行",
     "looking_up": "正在等待 {site} 上同一項目的另一次查詢",
+    "failing": "已連續失敗 {times, plural, other {# 次}}，正在重試 {site}",
     "backoff": "即將重試 {site}",
     "no_answer": "{site} 沒有回應",
     "processor_backoff": "即將重試 {tool}",
     "allowance": "{own, select, true {您的 {site} 金鑰額度已用完，要等到 {at} 才會重設} other {{engine} 在 {site} 的額度已用完，要等到 {at} 才會重設}}"
   },
   "trouble": {
+    "failing": "{count, plural, =1 {已連續失敗 {times, plural, other {# 次}}，正在重試 {site}} other {{site} 的下載持續失敗，正在重試}}",
     "after_trial": "{count, plural, =1 {一項下載正在嘗試 {site}；若成功，另一項會接著進行} other {一項下載正在嘗試 {site}；若成功，其他 # 項會接著進行}}"
   },
   "failure": {
@@ -338,6 +340,7 @@
     "stop_listing": "停止列出",
     "list_again": "重新列出",
     "get_it_signed_in": "登入後下載",
+    "always_sign_in": "一律使用您的 {site} 登入狀態",
     "always_for_site": "一律套用於 {site}",
     "take_list": "下載清單",
     "take_rest": "下載其餘項目",
@@ -879,6 +882,8 @@
       "own": "額度重設後，下載會自動繼續。"
     },
     "no_connection": "{tool} 的下載伺服器沒有回應。如果您已連上網路，可能需要使用 VPN 或 Proxy：請開啟其系統 Proxy 或 TUN 模式，或在 Arroxy 的設定中設定 Proxy。",
+    "failing": "Arroxy 會繼續自動重試。",
+    "blocked_signed_out": "Arroxy 會自動重試。如果您已登入 {site}，而該網站只向已登入的使用者顯示此內容，請選擇「一律使用您的 {site} 登入狀態」，下次重試就會使用。如果網站拒絕這個網路，請嘗試其他網路、關閉 VPN 或切換 VPN 伺服器位置。",
     "blocked": "{proof, select, true {{site} 可能會拒絕來自 VPN、Proxy、資料中心或部分國家/地區的存取，以及無法驗證是否來自真實觀眾的請求。Arroxy 會自動重試；如果持續遭到拒絕，請嘗試其他網路，或關閉 VPN 或變更其位置。} other {{site} 可能會拒絕來自 VPN、Proxy、資料中心或部分國家/地區的存取。請嘗試其他網路，或關閉 VPN 或變更其位置；Arroxy 會自動重試。}}",
     "no_answer": "如果您已連上網路，可能需要使用 VPN 或 Proxy 才能連線到 {site}：請開啟其系統 Proxy 或 TUN 模式，或在 Arroxy 的設定中設定 Proxy。"
   },

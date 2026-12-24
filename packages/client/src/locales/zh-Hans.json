@@ -218,12 +218,14 @@
     "pacing": "{cap, select, true {正在等待来自 {site} 的另一个下载完成} other {正在间隔发送请求至 {site}}}",
     "after_trial": "正在等待一个下载试探 {site}；若其成功，此下载将随后进行",
     "looking_up": "正在等待 {site} 上同一项目的另一次查询完成",
+    "failing": "已连续失败 {times, plural, other {# 次}}，正在重试 {site}",
     "backoff": "即将再次尝试 {site}",
     "no_answer": "{site} 无响应",
     "processor_backoff": "即将再次尝试 {tool}",
     "allowance": "{own, select, true {你的 {site} 密钥额度已用完，{at} 前不可用} other {{engine} 在 {site} 的额度已用完，{at} 前不可用}}"
   },
   "trouble": {
+    "failing": "{count, plural, =1 {已连续失败 {times, plural, other {# 次}}，正在重试 {site}} other {{site} 的下载持续失败，正在重试}}",
     "after_trial": "{count, plural, =1 {一个下载正在测试 {site}；若其成功，另一个随后进行} other {一个下载正在测试 {site}；若其成功，其余 # 个随后进行}}"
   },
   "failure": {
@@ -338,6 +340,7 @@
     "stop_listing": "停止读取列表",
     "list_again": "重新列出",
     "get_it_signed_in": "登录后再下载",
+    "always_sign_in": "始终使用你的 {site} 登录状态",
     "always_for_site": "对 {site} 始终这样做",
     "take_list": "下载整个列表",
     "take_rest": "下载其余项目",
@@ -879,6 +882,8 @@
       "own": "额度重置后，下载会自动继续。"
     },
     "no_connection": "{tool} 的下载服务器无响应。如已联网，可能需要使用 VPN 或代理：请开启 VPN 的系统代理或 TUN 模式，或在 Arroxy 的“设置”中设置代理。",
+    "failing": "Arroxy 会继续自动重试。",
+    "blocked_signed_out": "Arroxy 会自动重试。如果你已登录 {site}，而该网站仅向已登录的用户显示此内容，请选择“始终使用你的 {site} 登录状态”，下次重试就会使用。如果网站拒绝此网络，请尝试其他网络、关闭 VPN 或切换 VPN 节点。",
     "blocked": "{proof, select, true {{site} 可能会拒绝来自 VPN、代理、数据中心或某些国家/地区的访问，以及无法验证是否来自真实观众的请求。Arroxy 会自动重试；如果一直被拒绝，请尝试其他网络，或关闭 VPN 或更换其位置。} other {{site} 可能会拒绝来自 VPN、代理、数据中心或某些国家/地区的访问。请尝试其他网络，或关闭 VPN 或更换其位置；Arroxy 会自动重试。}}",
     "no_answer": "如已联网，访问 {site} 可能需要使用 VPN 或代理：请开启 VPN 的系统代理或 TUN 模式，或在 Arroxy 的“设置”中设置代理。"
   },

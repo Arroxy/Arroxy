@@ -218,12 +218,14 @@
     "pacing": "{cap, select, true {En attente de la fin d’un autre téléchargement depuis {site}} other {Espacement des requêtes vers {site}}}",
     "after_trial": "En attente pendant qu’un téléchargement teste {site} ; celui-ci suivra s’il passe",
     "looking_up": "En attente d'une autre analyse du même élément sur {site}",
+    "failing": "{times, plural, one {# échec} many {# d'échecs} other {# échecs}} de suite ; nouvelle tentative sur {site}",
     "backoff": "Nouvelle tentative sur {site} sous peu",
     "no_answer": "Aucune réponse de {site}",
     "processor_backoff": "Nouvelle tentative avec {tool} dans un instant",
     "allowance": "{own, select, true {Le quota de votre clé {site} est épuisé jusqu'à {at}} other {Le quota de {engine} sur {site} est épuisé jusqu'à {at}}}"
   },
   "trouble": {
+    "failing": "{count, plural, =1 {{times, plural, one {# échec} many {# d'échecs} other {# échecs}} de suite ; nouvelle tentative sur {site}} one {Les téléchargements depuis {site} continuent d'échouer ; nouvelle tentative} many {Les téléchargements depuis {site} continuent d'échouer ; nouvelle tentative} other {Les téléchargements depuis {site} continuent d'échouer ; nouvelle tentative}}",
     "after_trial": "{count, plural, =1 {Un téléchargement teste {site} ; l’autre suivra s’il passe} one {Un téléchargement teste {site} ; # autre suivra s’il passe} many {Un téléchargement teste {site} ; les # autres suivront s’il passe} other {Un téléchargement teste {site} ; les # autres suivront s’il passe}}"
   },
   "failure": {
@@ -338,6 +340,7 @@
     "stop_listing": "Arrêter le chargement de la liste",
     "list_again": "Lister à nouveau",
     "get_it_signed_in": "Retélécharger en étant connecté au site",
+    "always_sign_in": "Toujours utiliser votre connexion à {site}",
     "always_for_site": "Toujours pour {site}",
     "take_list": "Télécharger la liste",
     "take_rest": "Télécharger le reste",
@@ -879,6 +882,8 @@
       "own": "Le téléchargement reprendra de lui-même quand le quota sera réinitialisé."
     },
     "no_connection": "Aucune réponse du serveur de téléchargement de {tool}. Si vous êtes en ligne, un VPN ou un proxy peut être nécessaire : activez le proxy système ou le mode TUN du VPN, ou définissez un proxy dans les Paramètres d’Arroxy.",
+    "failing": "Arroxy continue de réessayer de lui-même.",
+    "blocked_signed_out": "Arroxy réessaie de lui-même. Si vous êtes connecté à {site} et que le site ne montre ceci qu'aux personnes connectées, choisissez de toujours utiliser votre connexion : la prochaine tentative s'en servira. Si le site refuse ce réseau, essayez-en un autre, ou désactivez votre VPN ou changez sa localisation.",
     "blocked": "{proof, select, true {{site} peut refuser les VPN, les proxys, les centres de données ou certains pays, ainsi que les requêtes dont il ne peut pas vérifier qu’elles proviennent d’un vrai spectateur. Arroxy réessaie de lui-même ; si le refus persiste, essayez un autre réseau, ou désactivez votre VPN ou changez sa localisation.} other {{site} peut refuser les VPN, les proxys, les centres de données ou certains pays. Essayez un autre réseau, ou désactivez votre VPN ou changez sa localisation ; Arroxy réessaie de lui-même.}}",
     "no_answer": "Si vous êtes en ligne, un VPN ou un proxy peut être nécessaire pour accéder à {site} : activez le proxy système ou le mode TUN du VPN, ou définissez un proxy dans les Paramètres d’Arroxy."
   },

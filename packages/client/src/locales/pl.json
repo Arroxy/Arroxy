@@ -218,12 +218,14 @@
     "pacing": "{cap, select, true {Oczekiwanie na zakończenie innego pobierania z witryny {site}} other {Zachowywanie odstępów między żądaniami do witryny {site}}}",
     "after_trial": "Oczekiwanie: jedno pobieranie próbuje {site}; to ruszy, jeśli tamtemu się uda",
     "looking_up": "Oczekiwanie na inne sprawdzanie tego samego elementu w {site}",
+    "failing": "Nie udało się {times, plural, one {# raz} few {# razy} many {# razy} other {# raza}} z rzędu; ponowna próba pobrania z {site}",
     "backoff": "Wkrótce ponowna próba połączenia z {site}",
     "no_answer": "Brak odpowiedzi od {site}",
     "processor_backoff": "Wkrótce ponowna próba użycia narzędzia {tool}",
     "allowance": "{own, select, true {Przydział Twojego klucza {site} jest wyczerpany do {at}} other {Przydział {engine} w {site} jest wyczerpany do {at}}}"
   },
   "trouble": {
+    "failing": "{count, plural, =1 {Nie udało się {times, plural, one {# raz} few {# razy} many {# razy} other {# raza}} z rzędu; ponowna próba pobrania z {site}} one {Pobieranie z {site} wciąż się nie udaje; ponowna próba} few {Pobieranie z {site} wciąż się nie udaje; ponowna próba} many {Pobieranie z {site} wciąż się nie udaje; ponowna próba} other {Pobieranie z {site} wciąż się nie udaje; ponowna próba}}",
     "after_trial": "{count, plural, one {Jedno pobieranie próbuje {site}; drugie ruszy, jeśli się uda} few {Jedno pobieranie próbuje {site}; pozostałe # ruszą, jeśli się uda} many {Jedno pobieranie próbuje {site}; pozostałych # ruszy, jeśli się uda} other {Jedno pobieranie próbuje {site}; pozostałe # ruszy, jeśli się uda}}"
   },
   "failure": {
@@ -338,6 +340,7 @@
     "stop_listing": "Zatrzymaj wczytywanie",
     "list_again": "Wczytaj ponownie",
     "get_it_signed_in": "Pobierz po zalogowaniu",
+    "always_sign_in": "Zawsze używaj logowania do {site}",
     "always_for_site": "Zawsze dla {site}",
     "take_list": "Pobierz listę",
     "take_rest": "Pobierz resztę",
@@ -879,6 +882,8 @@
       "own": "Pobieranie wznowi się samo po odnowieniu przydziału."
     },
     "no_connection": "Brak odpowiedzi z serwera pobierania narzędzia {tool}. Jeśli masz połączenie z internetem, może być potrzebny VPN lub serwer proxy: włącz w aplikacji VPN systemowe proxy lub tryb TUN albo ustaw serwer proxy w ustawieniach Arroxy.",
+    "failing": "Arroxy dalej automatycznie ponawia próby.",
+    "blocked_signed_out": "Arroxy ponawia próbę automatycznie. Jeśli korzystasz z {site} po zalogowaniu, a witryna pokazuje to tylko zalogowanym osobom, wybierz „Zawsze używaj logowania do {site}”: przy następnej próbie Arroxy użyje tego logowania. Jeśli witryna odmawia dostępu z tej sieci, spróbuj innej albo wyłącz VPN lub zmień jego lokalizację.",
     "blocked": "{proof, select, true {Witryna {site} może blokować dostęp z sieci VPN, serwerów proxy, centrów danych lub niektórych krajów, a także odrzucać żądania, których nie może zweryfikować jako pochodzących od prawdziwego widza. Arroxy ponawia próbę automatycznie; jeśli odmowy się powtarzają, spróbuj innej sieci albo wyłącz VPN lub zmień jego lokalizację.} other {Witryna {site} może blokować dostęp z sieci VPN, serwerów proxy, centrów danych lub niektórych krajów. Spróbuj innej sieci albo wyłącz VPN lub zmień jego lokalizację; Arroxy ponawia próbę automatycznie.}}",
     "no_answer": "Jeśli masz połączenie z internetem, do połączenia z {site} może być potrzebny VPN lub serwer proxy: włącz w aplikacji VPN systemowe proxy lub tryb TUN albo ustaw serwer proxy w ustawieniach Arroxy."
   },
