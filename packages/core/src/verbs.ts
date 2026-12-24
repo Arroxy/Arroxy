@@ -114,7 +114,8 @@ export interface Verb {
   readonly write: Write;
   // Deletes something, as the one judgment of which writes delete says
   // (deletes.ts): its actions say so (`deletes`), and the core marks one
-  // that reaches more than one task `confirm`.
+  // that reaches more than one task `confirm`, and Remove of one that failed
+  // and would lose what it had downloaded.
   readonly deletes: boolean;
   // Moves a waiting task on: what a hold waiting on that task offers.
   readonly moves?: true;

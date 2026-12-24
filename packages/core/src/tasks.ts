@@ -302,7 +302,7 @@ import {
   siteKeyOfWord,
 } from "./sites.ts";
 import type { PlayRefusal, PlayTask, PlaybackPaths, Playing } from "./playing.ts";
-import { isNote } from "./partials.ts";
+import { isDownloaded, isNote } from "./partials.ts";
 import { makeBatch, unsizedOf, type Waits, waitingOf, type Weighed } from "./progress.ts";
 import { holdView as holdViewOf, type Mover } from "./hold-view.ts";
 import { fromRfc3339, now, rfc3339, type Micros } from "./time.ts";
@@ -3237,6 +3237,31 @@ export const makeTasks = (
       if (at._tag === "offline") return true;
       const names = yield* orOffline(files.readdir(at.path), undefined);
       return names === undefined || names.some((n) => !isNote(n));
+    });
+  // Whether Remove of the task, which failed, deletes some of its download: a
+  // file a step recorded, or one a downloader left with bytes in it.  One that
+  // can't be looked at may hold any.  `holds`: what `holdsFiles` said.
+  const losesFiles = (t: { readonly id: string; readonly state: TaskState }, holds: boolean) =>
+    Effect.gen(function* () {
+      if (t.state !== "failed" || !holds) return false;
+      const rows = yield* sql<{
+        n: number;
+      }>`SELECT count(*) AS n FROM tasks_files WHERE task = ${t.id}`;
+      if ((rows[0]?.n ?? 0) > 0) return true;
+      const wf = yield* workFolderOf(t.id);
+      const at = wf === undefined ? undefined : yield* workAt(wf);
+      if (at === undefined || at._tag === "offline") return true;
+      const names = yield* orOffline(files.readdir(at.path), undefined);
+      if (names === undefined) return true;
+      for (const name of names) {
+        if (!isDownloaded(name)) continue;
+        const size = yield* files.stat(path.join(at.path, name)).pipe(
+          Effect.map((st) => Number(st?.size ?? 0)),
+          Effect.orElseSucceed(() => Infinity),
+        );
+        if (size > 0) return true;
+      }
+      return false;
     });
   // A queued task none of whose making steps started: the choices it reads
   // from its layers are all still its to take.  Its first probe, which
@@ -9094,8 +9119,9 @@ export const makeTasks = (
     }
   };
   // A verb's action on task `t`, marked as the call deletes for this task:
-  // a Retry of an action's remake trashes its file again.
-  const taskAction = (v: Verb, t: TaskRow, pin: number) => {
+  // a Retry of an action's remake trashes its file again.  `loses`: what
+  // `losesFiles` says, for its Remove.
+  const taskAction = (v: Verb, t: TaskRow, pin: number, loses = false) => {
     const ref = { _tag: "task", id: t.id };
     const call =
       v.write._tag === "remove"
@@ -9107,7 +9133,7 @@ export const makeTasks = (
     return {
       code: v.code,
       message: actionMessage(v.code),
-      ...deletesMark(call, deleteFactsOf(t, call)),
+      ...deletesMarkOver(call, 1, deleteFactsOf(t, call), v.code === "remove" && loses),
       call,
     };
   };
@@ -10029,6 +10055,7 @@ export const makeTasks = (
   // or the queue.
   // `held`: another remake of the task's result hasn't ended, which holds
   // each way to make it again unavailable, as it does a result's remakes.
+  // `loses`: `taskAction`'s.
   const actionsOfTask = (
     t: TaskFacts,
     a: AddRow,
@@ -10037,9 +10064,10 @@ export const makeTasks = (
     pin: number,
     resumes?: number,
     held = false,
+    loses = false,
   ) => [
     ...verbsFor(f).map((v) => {
-      const action = taskAction(v, t, pin);
+      const action = taskAction(v, t, pin, loses);
       return held && (v.code === "retry" || v.code === "check_again" || v.code === "download_again")
         ? { ...action, unavailable: "being_made" as const }
         : action;
@@ -11004,11 +11032,16 @@ export const makeTasks = (
           v.write._tag === "remove"
             ? { _tag: "remove", batch: [{ ref }] }
             : { _tag: "edit", batch: [{ ref, patch: patchOf(v, pin) }] };
+        const alone =
+          v.code === "remove" && keys.size === 1
+            ? members.find((r) => keys.has(r.t.id))?.t
+            : undefined;
         // A Retry over a set deletes where a task it reaches is an action's remake.
         const marks = deletesMarkOver(
           call,
           keys.size,
           members.some((r) => keys.has(r.t.id) && remakes(r.t)) ? { remaking: new Set([0]) } : {},
+          alone !== undefined && (yield* losesFiles(alone, yield* holdsFiles(alone.id))),
         );
         out.push({
           code: v.code,
@@ -16462,7 +16495,16 @@ export const makeTasks = (
       const resumes = taskFacts.pausedBy === "add" ? yield* heldByAdd(a) : undefined;
       const offered = yield* followNamed(
         t,
-        actionsOfTask(t, a, q, taskFacts, pin, resumes, heldRemake),
+        actionsOfTask(
+          t,
+          a,
+          q,
+          taskFacts,
+          pin,
+          resumes,
+          heldRemake,
+          yield* losesFiles(t, ctx.files),
+        ),
       );
       // Once nothing of a list its downloads stand for is to come, its Remove
       // takes the finished ones it stands for, as its row's does (`finishedRow`),

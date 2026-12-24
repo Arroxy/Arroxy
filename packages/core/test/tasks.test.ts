@@ -7883,6 +7883,41 @@ it.effect(
     }),
 );
 
+// Bug: Remove of a single failed download deleted gigabytes of it at once.
+it.effect(
+  "Remove of one failed download asks first while it keeps an unfinished file, by itself and as a set, and not where it kept nothing but a downloader's own notes",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const failed = (item: string, left: { readonly [file: string]: string }) =>
+        Effect.gen(function* () {
+          const { id } = yield* h.add();
+          yield* h.probe(separate, "fake", item);
+          const f = yield* Queue.take(h.fetches);
+          for (const [name, bytes] of Object.entries(left))
+            fs.writeFileSync(path.join(f.work, name), bytes);
+          yield* f.end({ _tag: "failed", failure: { code: "gone", params: { site: "fake" } } });
+          return yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+        });
+      const removeOf = (r: Rec) =>
+        (r["actions"] as ReadonlyArray<Rec>).find((a) => a["code"] === "remove")!;
+      const kept = yield* failed("one", { "v.part": "v" });
+      const none = yield* failed("two", {
+        "v.part": "",
+        "v.ytdl": "{}",
+        "info.json": JSON.stringify("i".repeat(200_000)),
+      });
+      const sets = (...of: ReadonlyArray<Rec>) =>
+        Effect.map(h.tasks.setActions({ ids: of.map((r) => r["ref"]["id"]) }), removeOf);
+      for (const asks of [removeOf(kept), yield* sets(kept), yield* sets(none, kept)])
+        expect(asks).toMatchObject({ deletes: true, confirm: true });
+      for (const goes of [removeOf(none), yield* sets(none)]) {
+        expect(goes).toMatchObject({ deletes: true });
+        expect(goes).not.toHaveProperty("confirm");
+      }
+    }),
+);
+
 it.effect(
   "a Retry or a Start over of a task that ended, which would make a video another add's task in Downloads makes since, is skipped as in Downloads naming that task and changes nothing, unless the write says to download again",
   () =>

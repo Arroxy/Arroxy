@@ -245,7 +245,9 @@ export type PlayIndex =
  * takes it as finished: it grows no more.
  * `partial`: it goes on from its length.  `piece`: one piece of a partial
  * file, whole or not, yet to be joined to it.  `note`: a small text of the
- * downloader's own, which counts by what it says.
+ * downloader's own, which counts by what it says.  What a downloader writes
+ * for itself is named `.json`, `.ytdl` or `.etag`, by which the core tells it
+ * from a download (`isDownloaded`, core/src/partials.ts).
  */
 export interface Left {
   readonly file: string;

@@ -157,6 +157,14 @@ const drop = (o: Folder, l: Left) =>
 
 /** Whether a name in a work folder is this module's own, never a download's. */
 export const isNote = (name: string) => name.startsWith(".kept.");
+/**
+ * Whether a work folder's file is some of the download, whole or not, rather
+ * than what Arroxy or a downloader wrote there for itself: what the site said
+ * of the item, which alone can take hundreds of kilobytes, or how far a
+ * stream goes.
+ */
+export const isDownloaded = (name: string) =>
+  !isNote(name) && !/\.(json|ytdl|etag)(\.new)?$/.test(name);
 
 // A downloader's note as text; undefined when a cut wiped it, or it is in
 // the middle of being written.

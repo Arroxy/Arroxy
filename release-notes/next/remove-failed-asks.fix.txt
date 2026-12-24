@@ -1,0 +1,1 @@
+Remove on a failed download asks first when it would delete a part that was already downloaded.

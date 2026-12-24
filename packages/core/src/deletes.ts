@@ -114,19 +114,22 @@ export const callDeletes = (call: Obj, facts: DeleteFacts = {}): boolean =>
 
 /**
  * An action's `deletes` mark, for its call: `{deletes: true}` or nothing.
- * For a call that can't reach more than one task; one that can takes
- * `deletesMarkOver`.
+ * For a call that never asks first; one that may takes `deletesMarkOver`.
  */
 export const deletesMark = (call: Obj, facts: DeleteFacts = {}): { readonly deletes?: true } =>
   callDeletes(call, facts) ? { deletes: true } : {};
 
 /**
  * An action's `deletes` mark and, for a call that deletes and reaches more
- * than one task (`reaches`), its `confirm` (the contract's outcomes.ts).
+ * than one task (`reaches`), or one that failed and would lose what it had
+ * downloaded (`loses`), its `confirm` (the contract's outcomes.ts).
  */
 export const deletesMarkOver = (
   call: Obj,
   reaches: number,
   facts: DeleteFacts = {},
+  loses = false,
 ): { readonly deletes?: true; readonly confirm?: true } =>
-  callDeletes(call, facts) ? { deletes: true, ...(reaches > 1 ? { confirm: true } : {}) } : {};
+  callDeletes(call, facts)
+    ? { deletes: true, ...(reaches > 1 || loses ? { confirm: true } : {}) }
+    : {};
