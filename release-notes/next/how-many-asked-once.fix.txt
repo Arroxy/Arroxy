@@ -1,0 +1,1 @@
+A list that asks how many items to download, or which, no longer says that choice is already set.

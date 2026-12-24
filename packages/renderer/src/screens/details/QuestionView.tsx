@@ -820,9 +820,13 @@ export function QuestionView({
         set: (v) => answerRow(i, p.choice as Key, v),
       };
     });
-  // A quiet look-up draws no asked rows: its editor's rows are the layer's, as they were.
+  // A quiet look-up draws no asked rows: its editor's rows are the layer's, as they were.  Which
+  // entries or how many is asked above the editor, and the layer holds only that it is to be asked.
   const unasked = new Set(
-    q.prompts.flatMap((p) => (!quiet && drawn(p) && !(p.choice in asked) ? [p.choice as Key] : [])),
+    q.prompts.flatMap((p): Array<Key> => {
+      if (p._tag === "entries") return [p.howMany ? "howMany" : "entries"];
+      return !quiet && drawn(p) && !(p.choice in asked) ? [p.choice as Key] : [];
+    }),
   );
   // Picks an answer row's pick drops, each in one write: what it picks again.
   const answerRow = (i: number, key: Key, v: unknown) => {
