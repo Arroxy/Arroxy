@@ -7,7 +7,7 @@ import { useText } from "@/i18n";
 import type { Action } from "@/store";
 import { useActionText } from "@/view/action";
 import { describedByHeld, isHeld } from "@/view/held";
-import { moodOf, type SiteWait } from "@/view/siteWait";
+import { moodOf, roundsOf, type SiteWait } from "@/view/siteWait";
 
 export function SiteWaitCard({
   wait,
@@ -35,7 +35,7 @@ export function SiteWaitCard({
   const mood = moodOf(wait);
   return (
     <div className="flex flex-col items-center rounded-lg border px-4 pt-5 pb-4 text-center">
-      <WaitPicture mood={mood} trying={trying} rounds={hold.check} site={site ?? ""} />
+      <WaitPicture mood={mood} trying={trying} rounds={roundsOf(wait)} site={site ?? ""} />
       <h3 className="mt-3 text-base font-semibold text-balance">
         <bdi>{x.code("hold", hold)}</bdi>
       </h3>

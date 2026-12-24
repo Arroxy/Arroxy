@@ -43,8 +43,26 @@ export const siteWaitOf = (t: Task): SiteWait | undefined => {
   return again && { hold: again, trying: true };
 };
 
-/** When Arroxy last tried and next does, as the hold's `check` says; none where it does nothing by itself. */
-export type Rounds = { readonly last: string; readonly next?: string | undefined };
+/**
+ * When Arroxy last did something about a wait and next does; none where it
+ * does nothing by itself.  `looks`: next is a look for a newer downloader,
+ * which may come before the next try, rather than a try.
+ */
+export type Rounds = {
+  readonly last: string;
+  readonly next?: string | undefined;
+  readonly looks?: boolean;
+};
+
+/**
+ * A wait's rounds: as its hold's `check` says; with none, as for a person's
+ * own downloader, which Arroxy never looks for a newer one of, from its start
+ * to the try at `until`.
+ */
+export const roundsOf = ({ hold }: SiteWait): Rounds | undefined => {
+  if (hold.check !== undefined) return { ...hold.check, looks: hold.code === "page_unread" };
+  return hold.until === undefined ? undefined : { last: hold.since, next: hold.until };
+};
 
 /** How much of the way from the last try to the next has gone at `now`, 0 to 1; all of it during a try. */
 export const filledOf = (rounds: Rounds | undefined, trying: boolean, now: number): number => {

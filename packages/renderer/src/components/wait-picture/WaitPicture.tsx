@@ -138,7 +138,7 @@ export function WaitPicture({
         ? { pill: x.t("details.wait.soon") }
         : {
             pill: left,
-            whole: x.t(mood === "nap" ? "details.wait.checksIn" : "details.wait.triesIn", {
+            whole: x.t(rounds?.looks ? "details.wait.checksIn" : "details.wait.triesIn", {
               time: left,
             }),
           };
