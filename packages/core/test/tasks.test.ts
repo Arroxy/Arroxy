@@ -6915,7 +6915,7 @@ it.effect(
         ["https://fake.test/one", "no_answer", {}],
         ["https://fake.test/private.iso", "sign_in", { why: "sign_in", tried: [] }],
       ] as const) {
-        yield* h.write(f.id, { newLink: link });
+        yield* h.write(f.id, code === "no_answer" ? { tryAt: true } : { newLink: link });
         const since = (yield* Clock.currentTimeMillis) * 1000;
         const look = yield* Queue.take(h.looks);
         expect(look.link).toBe(link);
@@ -6940,6 +6940,106 @@ it.effect(
       yield* f.looked(look, f.offer("os.iso", 10), "yes");
       expect((yield* Queue.take(h.fetches)).more?.own?.fresh).toBe(false);
       expect(fs.readFileSync(f.partial, "utf8")).toBe("1234");
+    }),
+);
+
+// Bug: such a download asked its own link again, whose site couldn't continue
+// it, and started over by itself.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["another file", "another_file"],
+  ["nothing", "not_working"],
+] as const)(
+  "a new link to %s, given to a paused download whose own link hadn't stopped, leaves it waiting for the person with what is kept",
+  ([, why]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const f = yield* partOfAFile(h);
+      yield* h.write(f.id, { want: "paused" });
+      yield* h.write(f.id, { newLink: "https://fake.test/newer.iso" });
+      const look = yield* Queue.take(h.looks);
+      if (why === "another_file") yield* f.looked(look, f.offer("newer.iso", 12), "another");
+      else yield* look.end({ _tag: "stopped" });
+      const held = yield* f.heldOn("link_stopped");
+      expect(f.hold(held)["params"]).toMatchObject({ kept: 4, refused: { why } });
+      expect(yield* Queue.size(h.looks)).toBe(0);
+      yield* h.write(f.id, { tryAt: true });
+      const own = yield* Queue.take(h.looks);
+      expect(own.link).toBe("https://fake.test/one");
+      yield* f.looked(own, f.offer("os.iso", 10), "yes");
+      expect((yield* Queue.take(h.fetches)).more?.own?.fresh).toBe(false);
+    }),
+);
+
+it.effect(
+  "a link given to a stopped download, its own again too, whose site can't continue the file, at once or only as the download goes on, changes nothing and says so, and the person's Start over begins the file again from that link",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const f = yield* partOfAFile(h);
+      yield* f.stop;
+      const refused = Effect.gen(function* () {
+        const r = yield* h.until(
+          f.id,
+          (x) =>
+            x["state"]["wait"]?.["hold"]?.["params"]?.["refused"]?.["why"] === "cannot_continue",
+        );
+        expect(f.hold(r)["params"]).toMatchObject({ kept: 4, refused: { why: "cannot_continue" } });
+        expect(r["summary"]["link"]).toContain("https://fake.test/");
+        expect(r["notices"]).toEqual([]);
+        expect(fs.readFileSync(f.partial, "utf8")).toBe("1234");
+        return r;
+      });
+      yield* h.write(f.id, { newLink: "https://whole.test/os.iso" });
+      yield* f.looked(yield* Queue.take(h.looks), f.offer("os.iso", 10), "cannot");
+      yield* refused;
+      // Its own link again, given to it and then added, works, and can't go on.
+      for (const give of [
+        h.write(f.id, { newLink: "https://fake.test/one" }),
+        h.call("add", { inputs: [{ _tag: "link", url: "https://fake.test/one" }] }),
+      ]) {
+        yield* give;
+        const own = yield* Queue.take(h.looks);
+        expect(own).toMatchObject({ link: "https://fake.test/one", step: { task: f.id } });
+        yield* f.looked(own, f.offer("os.iso", 10), "cannot");
+        yield* refused;
+      }
+      // Taken by its look-up, it is refused by the download itself.
+      const link = "https://late.test/os.iso";
+      yield* h.write(f.id, { newLink: link });
+      yield* f.looked(yield* Queue.take(h.looks), { ...f.offer("os.iso", 10), link }, "yes");
+      const late = yield* Queue.take(h.fetches);
+      expect(late.more?.own?.fresh).toBe(false);
+      yield* late.end({ _tag: "start_over", why: "cannot" });
+      const startOver = Effect.gen(function* () {
+        const held = f.hold(yield* refused);
+        const over = (held["actions"] as ReadonlyArray<Rec>).find(
+          (a) => a["code"] === "start_over",
+        )!;
+        expect(over["deletes"]).toBeDefined();
+        const { _tag, ...edit } = over["call"] as Rec;
+        yield* h.call("edit", edit);
+      });
+      // Dead by then, that link costs nothing.
+      yield* startOver;
+      const dead = yield* Queue.take(h.looks);
+      expect(dead.link).toBe(link);
+      yield* dead.end({ _tag: "stopped" });
+      yield* h.until(
+        f.id,
+        (r) => r["state"]["wait"]?.["hold"]?.["params"]?.["refused"]?.["why"] === "not_working",
+      );
+      yield* h.write(f.id, { newLink: link });
+      yield* f.looked(yield* Queue.take(h.looks), f.offer("os.iso", 10), "cannot");
+      yield* startOver;
+      yield* f.looked(yield* Queue.take(h.looks), { ...f.offer("os.iso", 10), link }, "cannot");
+      const begun = yield* Queue.take(h.fetches);
+      expect(begun.more?.own?.fresh).toBe(true);
+      expect(fs.readFileSync(f.partial, "utf8")).toBe("1234");
+      yield* begun.more!.own!.came(true);
+      expect((yield* h.record(f.id))["notices"]).toEqual([]);
+      yield* h.fetched(begun);
+      yield* h.until(f.id, (r) => r["state"]["_tag"] === "done");
     }),
 );
 

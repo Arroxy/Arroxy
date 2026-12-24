@@ -7207,6 +7207,14 @@
         "text": "That link didn't work. Nothing was changed.",
         "note": "Answer of arroxy task new-link when the link given leads to no file, or its site is busy or doesn't answer, so the link may still be good."
       },
+      "linkCannotContinue": {
+        "text": "That link's site can't continue a download. Nothing was changed.",
+        "note": "Answer of arroxy task new-link when the link given leads to the same file on a site that sends it only whole, never from where the download stopped."
+      },
+      "startOverWith": {
+        "text": "to delete what is kept and download the whole file from that link: {command}",
+        "note": "Line under the previous one. {command} is the command, left in English, that starts the download over."
+      },
       "sameItemAs": {
         "text": "{why}, as entry {entry} was",
         "note": "Reason an entry of a list would be left out, ending by pointing to the entry it duplicates. {why} is the reason already in the user's language; {entry} is the other entry's number."

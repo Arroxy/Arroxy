@@ -155,6 +155,7 @@ import {
   asksFor,
   bytesCame,
   cannotGoOn,
+  givenLink,
   goesOn,
   linkRefused,
   type LinkState,
@@ -162,7 +163,9 @@ import {
   newLinkRefused,
   onItsOwn,
   personAsks,
+  type RefusedLink,
   restartedLink,
+  startsOver,
   type StartOverWhy,
 } from "./link-state.ts";
 import { offerOfResult } from "./actions.ts";
@@ -6887,7 +6890,7 @@ export const makeTasks = (
       const next = bytesCame(s);
       if (Object.keys(next).length === Object.keys(s).length) return;
       yield* writeLinkState(t, next);
-      if (s.fresh !== undefined && begunAgain) {
+      if (s.fresh !== undefined && s.fresh !== "asked" && begunAgain) {
         yield* dismiss(t.id, t.epoch, "started_over", {});
         yield* notice(t.id, t.epoch, "started_over", { why: s.fresh });
       }
@@ -6907,6 +6910,17 @@ export const makeTasks = (
         params: { site: t.item_site ?? "", why, count: s.overs ?? 0 },
       });
       return undefined;
+    });
+  // The link a person gave changes nothing, and the download holds again on
+  // the one before it, which its record shows.
+  const refuseLink = (t: TaskRow, s: LinkState, refused: Omit<RefusedLink, "link">) =>
+    Effect.gen(function* () {
+      const next = newLinkRefused(s, refused, yield* stamp);
+      yield* writeLinkState(t, next);
+      if (s.tries === undefined)
+        yield* sql`UPDATE tasks_tasks
+          SET offer = json_set(offer, '$.link', ${next.link ?? inputUrl(t)})
+          WHERE id = ${t.id} AND epoch = ${t.epoch}`;
     });
   // Looks a file's link up again: the new one a person gave, else its own; an
   // added one (`LinkState.for`) against what the waiting download kept.  A
@@ -6970,14 +6984,14 @@ export const makeTasks = (
           downloader: by,
           picks: w.remaining,
           folder: work,
-          newLink: s.tries !== undefined,
+          newLink: givenLink(s) !== undefined,
         },
         onLinkLookedUp(step, t.link_state),
         extra,
         tryAt,
       );
       if (r._tag !== "hold" || !refusesNew(s, r.hold, yield* now)) return r;
-      yield* writeLinkState(t, newLinkRefused(s, { why: "not_working" }, yield* stamp));
+      yield* refuseLink(t, s, { why: "not_working" });
       yield* hub.publish({ type: "task", key: t.id });
       yield* advanceU(t.id);
       return { _tag: "ended" } as const;
@@ -6994,6 +7008,8 @@ export const makeTasks = (
         const kept = yield* keptBytes(t.id);
         const size = fileSize(parse<Offer>(t.offer));
         const page = parse<{ page?: string }>(t.input)?.page;
+        // The refused link itself is the person's own to know.
+        const { link: _, ...refused } = s.refused ?? { why: undefined };
         return {
           code: "link_stopped",
           params: {
@@ -7001,7 +7017,7 @@ export const makeTasks = (
             ...(kept === undefined ? {} : { kept }),
             ...(size === undefined ? {} : { size }),
             ...(page === undefined ? {} : { page }),
-            ...(s.refused === undefined ? {} : { refused: s.refused }),
+            ...(refused.why === undefined ? {} : { refused }),
           },
           since: s.stopped,
           ...common,
@@ -7066,17 +7082,17 @@ export const makeTasks = (
             continues === "another" ||
             (size !== undefined && was !== undefined && size !== was) ||
             offer.file?.name !== had?.file?.name;
-          if (continues !== "yes" && s.tries !== undefined && differs)
-            yield* writeLinkState(
+          if (
+            continues !== "yes" &&
+            givenLink(s) !== undefined &&
+            (s.fresh === undefined || differs)
+          )
+            yield* refuseLink(
               t,
-              newLinkRefused(
-                s,
-                {
-                  why: "another_file",
-                  ...(size === undefined ? {} : { size }),
-                },
-                yield* stamp,
-              ),
+              s,
+              differs
+                ? { why: "another_file", ...(size === undefined ? {} : { size }) }
+                : { why: "cannot_continue" },
             );
           else {
             const next =
@@ -7148,6 +7164,10 @@ export const makeTasks = (
         if (e._tag === "stopped" || e._tag === "start_over") {
           const s = linkStateOf(t);
           if (e._tag === "stopped") yield* writeLinkState(t, linkRefused(s, yield* stamp));
+          else if (givenLink(s) !== undefined)
+            yield* refuseLink(t, s, {
+              why: e.why === "another" ? "another_file" : "cannot_continue",
+            });
           else if (
             (yield* notGoingOn(t, s, e.why === "another" ? "file_changed" : "cannot_continue")) ===
             undefined
@@ -11677,9 +11697,10 @@ export const makeTasks = (
 
   // "This download takes this link" (ARCHITECTURE.md, Tasks): a file's
   // download that isn't fetching now looks `link` up next, and goes on from
-  // what it holds, starts over, or stays as it was with the reason
+  // what it holds, or stays as it was with the reason
   // (`onLinkLookedUp`).  A failed one is tried again first, and one its own
-  // want pauses goes; its own link given again is only asked again.
+  // want pauses goes.  Its own link given again is a given one too: where its
+  // site can't go on, it is refused, never started over unasked.
   const takesLink = (t: TaskFacts) =>
     !ownFile(t) || t.rework !== null
       ? Effect.succeed(false)
@@ -11688,7 +11709,8 @@ export const makeTasks = (
         : t.end_state === "failed"
           ? holdsFiles(t.id)
           : Effect.succeed(false);
-  const takeLink = (id: string, link: string, session: Session) =>
+  // `over`: the file begins again from it, by the person's press.
+  const takeLink = (id: string, link: string, session: Session, over = false) =>
     Effect.gen(function* () {
       const had = yield* taskRow(id);
       if (had === undefined) return;
@@ -11699,8 +11721,8 @@ export const makeTasks = (
       const step = stepRef(t, "probe");
       yield* dispatcher().withdraw(step);
       if (runningStep(step)) yield* stopStep(step);
-      const same = link === linkNow(t);
-      yield* writeLinkState(t, personAsks(linkStateOf(t), same ? undefined : link));
+      const s = linkStateOf(t);
+      yield* writeLinkState(t, over ? startsOver(s, link) : personAsks(s, link));
       // As Try now: what holds its site's next request is passed once.
       yield* sql`UPDATE tasks_tasks SET try_at = ${yield* stamp}, revision = revision + 1
         WHERE id = ${id}`;
@@ -11983,7 +12005,7 @@ export const makeTasks = (
       const goesOnFrom =
         !fresh && !again && ownFile(t) && t.fetch_data !== null && (yield* holdsFiles(id)) ? 1 : 0;
       const linkLeft: LinkState = {
-        ...restartedLink(linkStateOf(t)),
+        ...restartedLink(linkStateOf(t), fresh),
         ...(goesOnFrom === 1 ? { asks: true as const } : {}),
       };
       // Only an action's remake waits while another remake of its result
@@ -13663,7 +13685,16 @@ export const makeTasks = (
             }
           }
           if (p.startOver === true && next("startOver") === "apply") {
-            if (dry || (yield* restart(m.id, session, true))) {
+            // From a refused link, with nothing else changed, what is kept goes
+            // only once that link answered, as with any start over of a file.
+            const link =
+              t.ended === null && p.choices === undefined && p.versions === undefined
+                ? linkStateOf(t).refused?.link
+                : undefined;
+            if (!dry && link !== undefined) {
+              yield* takeLink(m.id, link, session, true);
+              paths.push(["startOver"]);
+            } else if (dry || (yield* restart(m.id, session, true))) {
               paths.push(["startOver"]);
               notMade = [];
             } else overtaken = "startOver";
@@ -14702,6 +14733,18 @@ export const makeTasks = (
     slots: [{ at: ["batch", 0, "patch", "newLink"], need: "link" }],
   });
 
+  // Start over from the new link last refused because its site can't continue
+  // the file (`restartedLink`): what is kept goes, by the person's own press.
+  const startOverLink = (t: TaskRow) => {
+    const call = taskCall(t, { startOver: true });
+    return {
+      code: "start_over",
+      message: actionMessage("start_over"),
+      ...deletesMark(call, deleteFactsOf(t, call)),
+      call,
+    };
+  };
+
   // What an edit of the folder takes on a task that hasn't ended to start
   // again there, by the folder's editability, which a full folder's hold
   // offers as Pick a folder: nothing while it changes now, as while the
@@ -15143,7 +15186,10 @@ export const makeTasks = (
       ...signInToo(p, t, c),
     ],
     turned_away: (p, t, c) => [...showRoute(), ...signInToo(p, t, c)],
-    link_stopped: (_p, t) => [newLinkAction(t)],
+    link_stopped: (_p, t) => [
+      newLinkAction(t),
+      ...(linkStateOf(t).refused?.link === undefined ? [] : [startOverLink(t)]),
+    ],
     account_check: (p, _t, c) => [
       signInAction("confirm_at_site", p, c.sources),
       ...c.offers(String(p["site"])),

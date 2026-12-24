@@ -383,7 +383,7 @@ const byCode: { readonly [codeParam: string]: (r: Rng) => Json } = {
   "download_list_paused.kind": (r) => one(r, ["playlist", "album", "channel", "mix", "feed"]),
   "choose_list.kind": (r) => one(r, ["playlist", "album", "channel", "mix", "feed"]),
   "link_stopped.refused": (r) => ({
-    why: one(r, ["another_file", "not_working"]),
+    why: one(r, ["another_file", "not_working", "cannot_continue"]),
     ...(r() < 0.5 ? {} : { size: int(r, 0, 1e12) }),
   }),
   "started_over.why": (r) => one(r, ["cannot_continue", "file_changed"]),

@@ -410,11 +410,10 @@ export const TaskW = writable(
     // A new link to the same file, on a file's download that isn't
     // downloading now (its action's code is `new_link`).  The write answers at
     // once and the link is looked up next: the download goes on from what it
-    // has, starts over where the site can't continue it, or is left as it was
-    // and holds `link_stopped`, whose `refused` says why.  Skipped as
-    // `ignored_input` for what is no link Arroxy downloads, as `ended` on a
-    // download that is done, and as `not_settable` on any other or beside a
-    // Retry.
+    // has, or is left as it was and holds `link_stopped`, whose `refused`
+    // says why.  Skipped as `ignored_input` for what is no link Arroxy
+    // downloads, as `ended` on a download that is done, and as `not_settable`
+    // on any other or beside a Retry.
     newLink: SiteText,
     // Open: a done task's main file in its app, on the computer the core runs
     // on alone: the daemon starts the computer's own opener for a kind an app

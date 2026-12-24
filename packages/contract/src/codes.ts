@@ -533,7 +533,8 @@ export const holds = {
   // working").  `kept` and `size`: the bytes here and the whole file's, each
   // where known; `page`: the page the link was found on, an address its site
   // chose; `refused`: the last new link that changed nothing, and its file's
-  // size.
+  // size.  One whose site `cannot_continue` the file is offered as Start over,
+  // which deletes what is kept and downloads the file whole from that link.
   link_stopped: h("site", "person", "This link stopped working", {
     ...site,
     kept: Schema.optionalKey(Bytes),
@@ -544,6 +545,7 @@ export const holds = {
         why: enumOf("NewLinkRefusal", {
           another_file: "The new link leads to another file",
           not_working: "The new link didn't work",
+          cannot_continue: "The new link's site can't continue a file, only send it whole",
         }).strict,
         size: Schema.optionalKey(Bytes),
       }),

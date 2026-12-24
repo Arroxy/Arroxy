@@ -364,7 +364,7 @@ Another address of the same file, which the person gives a download whose own li
 _Avoid_: replacing the link, mirror
 
 **start over**:
-Downloading a file from its beginning again, by itself, because its site can't continue it or changed it.
+Downloading a file from its beginning again, what was kept of it deleted: by itself where the site of its own link can't continue it or changed it, else by the person's press.
 
 **trouble**:
 What holds a waiting task, or what a failed one failed with, about the one site, tool, folder, route or resource it names: tasks with the same trouble wait on the same thing and take the same fix, so Downloads says it once.

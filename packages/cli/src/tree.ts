@@ -1094,7 +1094,12 @@ const reportNewLink = (ref: Obj, answer: unknown, link: string) =>
             }),
             `  ${say("follow.separately", { command: commandLine(["arroxy", "add", link]) })}`,
           ].join("\n")
-        : say("follow.linkNotWorking"),
+        : refused?.why === "cannot_continue"
+          ? [
+              say("follow.linkCannotContinue"),
+              `  ${say("follow.startOverWith", { command: commandLine(["arroxy", "task", "start-over", String(ref["id"])]) })}`,
+            ].join("\n")
+          : say("follow.linkNotWorking"),
     );
     return yield* new Exit({ code: exitCodes.failed });
   });

@@ -2129,6 +2129,8 @@
       "anotherFile": "{sized, select, yes {That's another file: it is {size}, task {id} is {yours}. Nothing was changed.} other {That's another file. Nothing was changed.}}",
       "separately": "download it separately: {command}",
       "linkNotWorking": "That link didn't work. Nothing was changed.",
+      "linkCannotContinue": "That link's site can't continue a download. Nothing was changed.",
+      "startOverWith": "to delete what is kept and download the whole file from that link: {command}",
       "sameItemAs": "{why}, as entry {entry} was",
       "notSet": "not set",
       "isSet": "{name} is set",

@@ -9,21 +9,27 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useText } from "@/i18n";
 import { type Action, type Task, useStore } from "@/store";
-import { useAct } from "@/view/action";
+import { useAct, useActionText } from "@/view/action";
 import { downloadCodes } from "@/view/arroxy";
 import { waitOf } from "@/view/task";
 
-/** The hold of a download that waits for a new link (contract hold `link_stopped`), and its action. */
+/** The hold of a download that waits for a new link (contract hold `link_stopped`), and its actions. */
 export type LinkStopped = {
   readonly hold: { readonly code: string; readonly message: string; readonly params?: unknown };
   readonly takes: Action | undefined;
+  /** Offered where the last new link's site can't continue the file. */
+  readonly startOver?: Action | undefined;
 };
 const newLinkIn = (actions: ReadonlyArray<Action>) => actions.find((a) => a.code === "new_link");
 /** `t`'s wait for a new link; none while it waits for none, or while it is paused. */
 export const linkStoppedOf = (t: Task): LinkStopped | undefined => {
   const w = waitOf(t);
   return w?._tag === "held" && w.hold.code === "link_stopped"
-    ? { hold: w.hold, takes: newLinkIn(w.hold.actions) }
+    ? {
+        hold: w.hold,
+        takes: newLinkIn(w.hold.actions),
+        startOver: w.hold.actions.find((a) => a.code === "start_over"),
+      }
     : undefined;
 };
 /**
@@ -52,6 +58,8 @@ export type NewLinkField = {
   readonly setLink: (link: string) => void;
   /** Gives the link to the download whose action `a` is. */
   readonly give: (a: Action) => Promise<void>;
+  /** Begins the file again from the refused link, by `a`, the hold's Start over. */
+  readonly startOver: (a: Action) => Promise<void>;
   /** Downloads the link as a download of its own. */
   readonly separately: () => Promise<void>;
   /** What was pressed is on its way. */
@@ -92,6 +100,7 @@ export function useNewLink(): NewLinkField {
         const at = a.slots?.find((k) => k.need === "link")?.at;
         if (at !== undefined) await act(a, [{ at, value: url }]);
       }),
+    startOver: (a) => sending(() => act(a)),
     separately: () =>
       sending(async () => {
         const plan = await s
@@ -113,7 +122,7 @@ export function LinkStoppedCard({
   stopped,
   status,
   restarts,
-  field: { link, setLink, give, separately, busy, given, settled },
+  field: { link, setLink, give, startOver, separately, busy, given, settled },
   focus,
 }: {
   stopped: LinkStopped;
@@ -125,6 +134,7 @@ export function LinkStoppedCard({
   focus: unknown;
 }) {
   const x = useText();
+  const label = useActionText();
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -147,10 +157,11 @@ export function LinkStoppedCard({
   const refused = settled ? undefined : params.refused;
   const from = webPage(page);
   const another = refused?.why === "another_file";
+  const cannot = refused?.why === "cannot_continue";
   const typed = link.trim() !== "";
   // Text that is no link is said here, at once: nothing is sent.
   const [noLink, setNoLink] = useState(false);
-  const { takes } = stopped;
+  const { takes, startOver: over } = stopped;
   return (
     <div ref={card} className="flex flex-col gap-3 text-sm">
       {status === undefined ? null : (
@@ -226,7 +237,13 @@ export function LinkStoppedCard({
         >
           <p className="flex items-center gap-2 font-medium">
             <CircleAlert className="size-4 shrink-0 text-warning" aria-hidden />
-            {x.t(another ? "details.link.another" : "details.link.notWorking")}
+            {x.t(
+              another
+                ? "details.link.another"
+                : cannot
+                  ? "details.link.cannotContinue"
+                  : "details.link.notWorking",
+            )}
           </p>
           <p>
             {another &&
@@ -235,8 +252,19 @@ export function LinkStoppedCard({
             // Two sizes that read alike would say that it is the same file.
             x.bytes(refused.size) !== x.bytes(size)
               ? x.t("details.link.sizes", { size: x.bytes(refused.size), yours: x.bytes(size) })
-              : x.t("details.link.unchanged")}
+              : x.t(cannot ? "details.link.orStartOver" : "details.link.unchanged")}
           </p>
+          {cannot && over ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="self-start"
+              onClick={() => void startOver(over)}
+              aria-busy={busy}
+            >
+              {label(over)}
+            </Button>
+          ) : null}
           {another && given ? (
             <Button
               size="sm"
