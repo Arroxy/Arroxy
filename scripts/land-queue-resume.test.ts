@@ -35,8 +35,9 @@ import {
   remoteRef,
   repos,
   RUN_MS,
+  writeStateNow,
 } from "./land.fake.ts";
-import { readState, STATE_REF, transact } from "./queue/store.ts";
+import { readState, type State, STATE_REF, transact } from "./queue/store.ts";
 repos();
 describe("the queue's driver and the verdicts it writes", () => {
   /** `branch` joined by pid 1, killed right after the state recorded it. */
@@ -553,6 +554,70 @@ describe("the queue's driver and the verdicts it writes", () => {
       "part's entry is in a stack, so the queue is held until a person fixes it and runs pnpm land --go",
     );
     expect(remoteRef("refs/heads/next")).toBe(sha);
+  });
+
+  // A command that finds a driver recorded starts none, so work it brings
+  // while that driver is ending would wait with no one moving it.
+  it("a driver that found nothing more to do goes on with a queue opened for a branch before its record is out", async () => {
+    const dir = branchWith("part");
+    const f = fake();
+    f.drives = false;
+    await holdQueue(main, "landing in groups", f.caller(2).deps);
+    expect(await land("part", { keep: false }, dir, f.deps)).toBe(LANDED);
+    const [part] = readState(main).state.entries;
+    const openFor = (...ids: ReadonlyArray<number>) =>
+      writeStateNow((s) => {
+        const { stopped, ...open }: State = s;
+        expect(stopped).toMatchObject({ held: true });
+        return { ...open, group: { ids, why: "landing in groups" } };
+      }, "the queue opens for a group");
+    openFor();
+    const driver = f.caller(9);
+    let found: string | undefined;
+    const deps = {
+      ...driver.deps,
+      out: (line: string) => {
+        driver.deps.out(line);
+        if (found !== undefined || !/held again/.test(line)) return;
+        found = readState(main)
+          .state.drivers.map((c) => String(c.pid))
+          .join();
+        openFor(part!.id);
+      },
+    };
+
+    expect(await drive(main, deps)).toBe(LANDED);
+
+    expect(found).toBe("9");
+    expect(nextLog()).toEqual(["part.txt: part", "base.txt: base"]);
+    expect(readState(main).state.drivers).toEqual([]);
+  });
+
+  it("--go and --withdraw start a driver where the last one ends as they change the queue", async () => {
+    const dir = branchWith("part");
+    const f = fake();
+    f.drives = false;
+    expect(await land("part", { keep: true }, dir, f.deps)).toBe(LANDED);
+    for (const [command, done] of [
+      [{ kind: "hold", stop: undefined }, (s: State) => s.stopped === undefined],
+      [
+        { kind: "withdraw", branch: "part" },
+        (s: State) => s.entries[0]?.outcome?.kind === "withdrawn",
+      ],
+    ] as const) {
+      await holdQueue(main, "landing in groups", f.caller(2).deps);
+      const ending = f.caller(9).deps.self;
+      writeStateNow((s) => ({ ...s, drivers: [ending] }), "a driver that is ending");
+      f.started.length = 0;
+      const { deps } = f.caller(3);
+
+      await runCommand(command, main, {
+        ...deps,
+        alive: (c) => (c.pid === ending.pid ? !done(readState(main).state) : deps.alive(c)),
+      });
+
+      expect(f.started).toEqual([main]);
+    }
   });
 
   it("a second driver on the same machine leaves the queue to the live one at once", async () => {

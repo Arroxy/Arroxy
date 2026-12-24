@@ -2391,7 +2391,11 @@ export const land = async (
  * when a live driver of this machine is recorded already.  Between moves,
  * never in one, once next's `pnpm land` files have moved past the ones it
  * runs (`LandDeps.staleBy`), it leaves and starts a fresh driver, which runs
- * next's.  Resolves to `follow`'s code; its first and last lines name it.
+ * next's.  A command that finds it recorded starts none (`ensureDriven`),
+ * so one that ends for want of a move, no entry waiting or the queue
+ * stopped, takes its record out only with the queue as it last saw it, and
+ * goes on with what came in between.  Resolves to `follow`'s code; its
+ * first and last lines name it.
  */
 export const drive = async (cwd: string, d: LandDeps): Promise<number> => {
   const main = mainOf(cwd);
@@ -2438,8 +2442,9 @@ const driving = async (main: string, d: LandDeps): Promise<number> => {
     return LANDED;
   }
   let fresh: string | undefined;
-  // A driver that throws ends its process: its record stays, and is read as gone.
-  const code = await follow(main, d, (m) => {
+  let last: Moved | undefined;
+  const each = (m: Moved): boolean => {
+    last = m;
     for (const [e, home] of finishable(m.state, main)) {
       try {
         finishAndRecord(e, finishingOf(home, e), d);
@@ -2460,8 +2465,21 @@ const driving = async (main: string, d: LandDeps): Promise<number> => {
       // Git can't tell now: the next move asks again.
     }
     return fresh !== undefined;
-  });
-  await drivers((s) => ({ ...s, drivers: s.drivers.filter((c) => !same(c)) })).catch(() => {});
+  };
+  let code: number;
+  let more: boolean;
+  do {
+    // Wide, as `follow` sets it through `each`.
+    last = undefined as Moved | undefined;
+    // A driver that throws ends its process: its record stays, and is read as gone.
+    code = await follow(main, d, each);
+    const seen = movedOut(last) && fresh === undefined ? last.state : undefined;
+    more = false;
+    await drivers((s) => {
+      more = seen !== undefined && workIn(seen) !== workIn(s);
+      return more ? s : { ...s, drivers: s.drivers.filter((c) => !same(c)) };
+    }).catch(() => {});
+  } while (more);
   if (fresh !== undefined) {
     d.out(`next's pnpm land has moved on (${fresh}): this driver leaves to a fresh one`);
     // Whatever the state says: an extra driver leaves on its own.
@@ -2473,6 +2491,13 @@ const driving = async (main: string, d: LandDeps): Promise<number> => {
   }
   return code;
 };
+
+/** Whether `m` found no move to make, so the driver ends on it. */
+const movedOut = (m: Moved | undefined): m is Moved =>
+  m?.refused === undefined && (m?.action.kind === "idle" || m?.action.kind === "stop");
+
+/** What of `s` gives a driver work: its entries, and whether and for whom the queue is open. */
+const workIn = (s: State): string => JSON.stringify([s.entries, s.stopped, s.group]);
 
 /** Whether `c` runs on this machine: a record with no machine is from when only one wrote the state. */
 const ofThisMachine = (c: Caller): boolean => (c.host ?? HOST) === HOST;
@@ -5099,8 +5124,8 @@ const parsed = (args: ReadonlyArray<string>): Command => {
  * nothing (`--status`, `--verdict`, `--help`, a usage error) tries once,
  * and when the gate can't say, does its own work after a line saying why it
  * may be older than next's.  Every command that touches the queue, but the
- * driver itself, makes sure a driver moves it (`ensureDriven`): `land
- * <branch>` once it has joined, `--status` within its view, the others first.
+ * driver itself, makes sure a driver moves it (`ensureDriven`): one that
+ * changes the queue once it has, `--status` within its view, the others first.
  */
 export const runCommand = async (c: Command, cwd: string, d: LandDeps): Promise<number> => {
   const e: LandDeps = { ...d, until: d.until ?? d.now() + FOLLOW_MS };
@@ -5131,12 +5156,15 @@ export const runCommand = async (c: Command, cwd: string, d: LandDeps): Promise<
       return REFUSED;
     case "status":
       return status(cwd, e);
-    case "hold":
+    // These change the queue first: a driver that ends meanwhile sees that,
+    // or is gone by the look.
+    case "hold": {
+      const code = await holdQueue(cwd, c.stop, e);
       ensure();
-      return holdQueue(cwd, c.stop, e);
+      return code;
+    }
     case "group": {
       const code = await groupQueue(cwd, c.branch, e);
-      // Once opened: a driver may have been ending as the queue was held.
       ensure();
       return code;
     }
@@ -5150,9 +5178,11 @@ export const runCommand = async (c: Command, cwd: string, d: LandDeps): Promise<
       return waitFor(c.branch, cwd, e);
     case "drive":
       return drive(cwd, e);
-    case "withdraw":
+    case "withdraw": {
+      const code = await withdrawLanding(cwd, c.branch, e);
       ensure();
-      return withdrawLanding(cwd, c.branch, e);
+      return code;
+    }
     case "land":
       return land(c.branch, c.opts, cwd, e);
   }
