@@ -12,6 +12,7 @@
 import { Component, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from "react";
 import { MessageSquare, RotateCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { column } from "@/components/page";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { reportCrash } from "@/store";
@@ -96,7 +97,7 @@ export const crashOf = (error: unknown, part: string) => {
  * pane.  `close` gives the message a Close, for a pane; `feedback` false
  * leaves out Send feedback where the feedback form is what failed or can't
  * open (the guard leaves it out itself where the core takes no feedback);
- * `row` draws the message as one line, for a bar.
+ * `row` draws the message as one line, for a bar in the screen's column.
  */
 export function CrashGuard({
   part,
@@ -173,7 +174,7 @@ export function CrashGuard({
               className={cn(
                 "flex items-center gap-3 text-sm outline-none",
                 row
-                  ? "flex-wrap px-4 py-2"
+                  ? cn("flex-wrap py-2", column)
                   : "min-h-0 flex-1 flex-col justify-center p-6 text-center",
               )}
             >

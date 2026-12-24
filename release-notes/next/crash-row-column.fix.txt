@@ -1,0 +1,1 @@
+On a wide window, the message that the link box stopped working lines up with the list below it.
