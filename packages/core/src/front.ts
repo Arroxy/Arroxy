@@ -134,7 +134,7 @@ import {
 } from "./tasks.ts";
 import { holdView } from "./hold-view.ts";
 import type { Channel, Feed, Refresh } from "./feed.ts";
-import { fitted, type Unfit } from "./fitted.ts";
+import { fitted, leftOutOf, type Unfit } from "./fitted.ts";
 import { type Micros, now, rfc3339 } from "./time.ts";
 import type { Call } from "./uses.ts";
 import { type CrashReport, makeCrashes } from "./crashes.ts";
@@ -146,6 +146,7 @@ import { type Audience, isPersonsClient } from "./asks.ts";
 import type { HostNotice, ImportOutcome, ImportQuestion, ImportTicked, SetupLine } from "./host.ts";
 import { SIGN_INS } from "./old-data.ts";
 import { wearAurora, wearOwn } from "./old-look.ts";
+import { lengthOf, LONGEST_RECORD, MESSAGE_ROOM } from "./messages.ts";
 import { placeOfToken, tokenOf } from "./page-token.ts";
 import type { GoBackStep } from "./go-back.ts";
 import type { ReleaseNotes } from "./release-notes.ts";
@@ -603,6 +604,12 @@ export const makeFront = (deps: {
         return fit === undefined ? Effect.die(e) : encode(def, fit);
       }),
     );
+  // Whether a record is too long to send at all, which the daemon's log says.
+  const unsendable = (record: Obj, length = lengthOf(record)) => {
+    if (length <= LONGEST_RECORD) return false;
+    deps.unfit?.({ ...leftOutOf(record), whole: ["its length"] });
+    return true;
+  };
   const servedChoices = Object.keys(choiceMessages).filter((k) => !offParts.choices.has(k));
   const { tasks, settings, hub, startId } = deps;
   const votes =
@@ -4402,6 +4409,49 @@ export const makeFront = (deps: {
           message: refusals.invalid.message,
           problems: [{ path: ["page", "after"], ...said("not_a_page_given") }],
         });
+      // The records of a page's rows, read one after another until the next
+      // would make the answer too large for a client to read (messages.ts), and
+      // `held`, how many rows they took: at least one, so paging always moves on.
+      // The core's own read of a whole set (`limit` Infinity) sends no answer
+      // and takes all.
+      const filled = <R>(
+        rows: ReadonlyArray<R>,
+        record: (r: R) => Effect.Effect<Obj | undefined, unknown>,
+      ) =>
+        Effect.gen(function* () {
+          const records: Array<Obj> = [];
+          let length = 0;
+          let held = 0;
+          for (const r of rows) {
+            const rec = yield* record(r);
+            const own =
+              rec === undefined || limit === Infinity
+                ? 0
+                : lengthOf(fields === undefined ? rec : project(rec));
+            if (rec !== undefined && !unsendable(rec, own)) {
+              length += own;
+              if (records.length > 0 && length > MESSAGE_ROOM) break;
+              records.push(rec);
+            }
+            held++;
+          }
+          return { records, held };
+        });
+      // The same of records read together, with the cursor for the rest:
+      // `next`, or `after` fewer of them where they don't all fit.
+      const fitting = (
+        together: ReadonlyArray<Obj>,
+        next: string | undefined,
+        after: (held: number) => Effect.Effect<string | undefined, unknown>,
+      ) =>
+        Effect.flatMap(
+          filled(together, (r) => Effect.succeed(r)),
+          ({ records, held }) =>
+            Effect.map(held < together.length ? after(held) : Effect.succeed(next), (cursor) => ({
+              records,
+              next: cursor,
+            })),
+        );
       // A page of a set the core lists in order, its total on the first
       // page.  Each row comes with its place, a tuple that sorts as the set
       // does, and a page's token is its last row's place, so the next page
@@ -4419,16 +4469,12 @@ export const makeFront = (deps: {
           const at = from === undefined ? undefined : placeOf(from as P);
           const start = at === undefined ? 0 : rows.findIndex((r) => comparePlaces(r.at, at) > 0);
           const shown = start < 0 ? [] : rows.slice(start, start + limit);
-          const records = (yield* Effect.forEach(shown, (r) => record(r.key))).filter(
-            (r): r is Obj => r !== undefined,
-          );
-          const last = shown.at(-1);
+          const { records, held } = yield* filled(shown, (r) => record(r.key));
+          const last = shown[held - 1];
           return page(
             records,
             after === undefined ? { total: rows.length } : {},
-            start >= 0 && start + limit < rows.length && last !== undefined
-              ? tokenOf(last.at)
-              : undefined,
+            start + held < rows.length && last !== undefined ? tokenOf(last.at) : undefined,
           );
         });
       // The rows of a short list fixed for the call, placed by where each
@@ -4445,11 +4491,9 @@ export const makeFront = (deps: {
         const w = yield* taskWhere(where, ["of"]);
         const got = yield* tasks.page(w, taskSort ?? "added", after, limit, reverse);
         if (got === undefined) return yield* notAPage();
-        const records = (yield* Effect.forEach(got.rows, (r) =>
-          tasks.taskRecord(r.t.id, false),
-        )).filter((r): r is NonNullable<typeof r> => r !== undefined);
+        const { records, held } = yield* filled(got.rows, (r) => tasks.taskRecord(r.t.id, false));
         // The set's total and actions come on its first page (`find`).
-        return page(records, {}, got.next);
+        return page(records, {}, held < got.rows.length ? got.rows[held - 1]!.token : got.next);
       }
       if (of["_tag"] === "add" && where !== undefined)
         return yield* pageOf(yield* tasks.addPlaces(yield* addSetOf(where, ["of"])), (k) =>
@@ -4485,14 +4529,19 @@ export const makeFront = (deps: {
         const from = after !== undefined ? Number(after) : -Infinity;
         const shown = rows.filter((r) => r.seq > from).slice(0, limit);
         const last = shown.at(-1);
-        return page(
-          yield* tasks.listed.records(
-            walk,
-            shown.map((r) => r.entry),
-          ),
-          after === undefined ? { total: rows.length } : {},
-          last !== undefined && last !== rows.at(-1) ? String(last.seq) : undefined,
+        const read = yield* tasks.listed.records(
+          walk,
+          shown.map((r) => r.entry),
         );
+        const { records, next } = yield* fitting(
+          read,
+          last !== undefined && last !== rows.at(-1) ? String(last.seq) : undefined,
+          (held) => {
+            const entry = (read[held - 1]!.ref as { readonly entry: string }).entry;
+            return Effect.succeed(String(shown.find((r) => r.entry === entry)!.seq));
+          },
+        );
+        return page(records, after === undefined ? { total: rows.length } : {}, next);
       }
       if (of["_tag"] === "item") {
         if (where === undefined) {
@@ -4513,14 +4562,12 @@ export const makeFront = (deps: {
         const from = after === undefined ? undefined : placeOfToken(after);
         if (after !== undefined && from?.every((x) => typeof x === "number") !== true)
           return yield* notAPage();
-        const got = yield* deps.results.pageResults(
-          where as ResultWhere,
-          from as ResultPlace | undefined,
-          limit,
-        );
+        const readPage = (most: number) =>
+          deps.results.pageResults(where as ResultWhere, from as ResultPlace | undefined, most);
+        const got = yield* readPage(limit);
         if (got === "not_a_page") return yield* notAPage();
         const text = (where as ResultWhere).text;
-        const records = (yield* Effect.forEach(got.keys, (id) =>
+        const { records, held } = yield* filled(got.keys, (id) =>
           Effect.gen(function* () {
             const r = yield* resultRecord(id);
             const hits =
@@ -4529,11 +4576,12 @@ export const makeFront = (deps: {
                 : yield* deps.results.transcriptHits(id, text);
             return r === undefined || hits === undefined ? r : { ...r, hits };
           }),
-        )).filter((r) => r !== undefined);
+        );
+        const cut = held < got.keys.length ? yield* readPage(held) : got;
         return page(
           records,
           got.total === undefined ? {} : { total: got.total },
-          got.last === undefined ? undefined : tokenOf(got.last),
+          cut === "not_a_page" || cut.last === undefined ? undefined : tokenOf(cut.last),
         );
       }
       if (of["_tag"] === "passage") {
@@ -4646,13 +4694,18 @@ export const makeFront = (deps: {
       if (of["_tag"] === "site_page_row" && where?.["following"] === true) {
         const read = yield* followingRows(after, limit, where["refresh"] === true);
         if ("bad" in read) return yield* notAPage();
-        return page(
+        const { records, next } = yield* fitting(
           read.rows,
+          "next" in read ? read.next : undefined,
+          (held) => Effect.succeed(String(Number(after ?? 0) + held)),
+        );
+        return page(
+          records,
           {
             ...("problem" in read ? { problem: read.problem } : {}),
             ...("checked" in read ? { checked: read.checked } : {}),
           },
-          "next" in read ? read.next : undefined,
+          next,
         );
       }
       if (of["_tag"] === "site_comment") {
@@ -4664,20 +4717,19 @@ export const makeFront = (deps: {
             problems: [{ path: ["of", "where", "page"], ...said(code) }],
           });
         if (typeof address !== "string") return yield* invalid("missing");
-        const read = yield* deps.comments(
-          address,
-          where?.["order"] === "newest" ? "newest" : "top",
-          after,
-          limit,
-        );
+        const readUpTo = (most: number) =>
+          deps.comments(address, where?.["order"] === "newest" ? "newest" : "top", after, most);
+        const read = yield* readUpTo(limit);
         if (read._tag === "bad_token") return yield* notAPage();
         if (read._tag === "none") return yield* invalid("not_a_video_page");
         if (read._tag === "problem") return page([], { problem: problemView(read.problem) });
-        return page(
+        const { records, next } = yield* fitting(
           read.comments.map((c) => commentRecord(read.canonical, c)),
-          read.count === undefined ? {} : { siteCount: read.count },
           read.next,
+          // What a site gave is kept, so this asks it nothing.
+          (held) => Effect.map(readUpTo(held), (a) => (a._tag === "comments" ? a.next : undefined)),
         );
+        return page(records, read.count === undefined ? {} : { siteCount: read.count }, next);
       }
       if (of["_tag"] === "site_page_row") {
         const address = where?.["page"];
@@ -4696,11 +4748,16 @@ export const makeFront = (deps: {
                 message: refusals.invalid.message,
                 problems: [{ path: ["of", "where", "page"], ...said("not_a_page_given") }],
               });
-        return page(
+        const { records, next } = yield* fitting(
           read.rows,
-          "problem" in read ? { problem: read.problem } : {},
           "next" in read ? read.next : undefined,
+          // What a site gave is kept, so this asks it nothing.
+          (held) =>
+            Effect.map(sitePageRows(address, after, held), (a) =>
+              "next" in a ? a.next : undefined,
+            ),
         );
+        return page(records, "problem" in read ? { problem: read.problem } : {}, next);
       }
       return yield* refuse(notBuilt(["of"], `find of ${String(of["_tag"])}`));
     });
@@ -5154,7 +5211,7 @@ export const makeFront = (deps: {
             (got) =>
               readAnswer(
                 WatchEvent,
-                got === undefined
+                got === undefined || unsendable(got.record)
                   ? { _tag: "left", cursor: cursor(seq), ref }
                   : { _tag: "record", cursor: cursor(seq), view: got.view, record: got.record },
               ),

@@ -1214,6 +1214,12 @@ A few rules describe features designed but not built yet, such as subscriptions,
   The other calls' answers say what a write did or would do, so they leave whole or fail, and a test's core leaves nothing out unless the test asks, so a bug fails there.
   Why: one such number kept the window from starting and every command from listing or removing the download that held it.
   Ruled out: checking only where a site's answer comes in, which misses what is already stored, and a record that says it can't be read, which every client would have to show.
+- **No answer is larger than a client can read.** A line over `MESSAGE_LIMIT` (`calls.ts`) ends the session of whoever reads it, and with it the window, so the core keeps each one within it, whatever was asked (`messages.ts`).
+  A page of `find` ends early, with `next` for the rest: a client pages by `next` alone, never by counting records against its limit.
+  A watch's events split over more messages, and an answer that has no pages, such as a plan of thousands of links, fails its own call alone.
+  One record too large by itself is left out, as one the contract refuses is, and the log says so.
+  Why: the number of records says nothing about their size. A finished download's is about 18 kB, most of it its choices, so a page of 1,000 passed the limit.
+  Ruled out: a higher limit, since a page that large also holds the core for seconds, and a lower limit on the count, which a larger record passes again.
 - **`watch` is `find` kept live,** resuming from an opaque cursor.
   A cursor from another start of the daemon, or older than its oldest event, gets a reset, then a snapshot of the matching records, never the rest of the history or the library.
   A watch of tasks, whatever its filters, snapshots the matching tasks outside the section `done` and those that ended at or after the time its cursor carries, none of that section's on a watch with no cursor, so a failure, which waits in Needs you or with its paste, always comes;
@@ -1225,7 +1231,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   a task's lock marks it;
   a change that moves every task, such as the queue's pause or a profile's new version, marks them all, and a sign-in look or a settings write marks every sign-in.
   A watch whose client read too slowly, so the log dropped a change before it was read, starts over the same way, mid-stream (`hub.ts`).
-  Each message of a watch carries all it made while the last one waited for the client's ack, up to a batch.
+  Each message of a watch carries all it made while the last one waited for the client's ack, up to a batch or what a client can read.
   Each record a watch sends, in a snapshot or a change, carries the `view` it was read at (`db.ts`, `viewOf`), a number on the order of the daemon's reads and announced changes within one start.
   Two watches deliver one record's changes in no common order, and the hub's `seq` labels an event, not the read behind its copy, so only `view` says which copy is newer:
   a record is labelled with where its read's view was fixed, taken right after the statement that fixes it, so of two copies the one with the larger view holds every commit the other does, whichever read began first;

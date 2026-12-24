@@ -6,8 +6,8 @@
 // revision included (`changed_since`), so no client needs a second error
 // path for per-ref problems.
 
-import { Schema } from "effect";
-import { Rpc, RpcGroup } from "effect/rpc";
+import { Layer, Schema } from "effect";
+import { Rpc, RpcGroup, RpcSerialization } from "effect/rpc";
 import {
   Count,
   Cursor,
@@ -389,7 +389,7 @@ const oneMode = Schema.makeFilter(
 );
 const Paging = optDescribed(
   struct({ after: opt(PageToken), limit: opt(Count) }),
-  "after: the cursor the last page gave, for the next; limit: how many records a page holds",
+  "after: the cursor the last page gave, for the next; limit: at most how many records a page holds. Large records make a page hold fewer, so another page follows only where the answer has a next",
 );
 const findExtras = {
   sort: optDescribed(
@@ -652,6 +652,17 @@ export const WatchRpc = Rpc.make("watch", {
 });
 
 export class Contract extends RpcGroup.make(CallRpc, WatchRpc) {}
+
+/**
+ * The longest line either side of a session reads, in characters.  A longer
+ * one ends the session, so the core keeps every answer within it.  A client
+ * on a WebSocket may send less (the daemon's `loopback.ts`).
+ */
+export const MESSAGE_LIMIT = 16 * 1024 * 1024;
+/** How `effect/rpc` packs a session's lines, on both sides. */
+export const serialization = Layer.succeed(RpcSerialization.RpcSerialization)(
+  RpcSerialization.makeNdjson({ maxBufferSize: MESSAGE_LIMIT }),
+);
 
 // ARCHITECTURE.md, Contract and handshake, "One integer contract version".
 export const CONTRACT_VERSION = 1;

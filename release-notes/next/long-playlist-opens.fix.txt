@@ -1,0 +1,1 @@
+Opening a playlist with about a thousand finished downloads or more no longer stops the window with a message to quit Arroxy.

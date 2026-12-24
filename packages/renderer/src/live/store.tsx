@@ -802,10 +802,7 @@ export type Paged<T> = {
   readonly total: number | undefined;
 };
 
-/**
- * How many records a page asks for: a finished download's is some 18 kB, and
- * an answer past 16 MiB ends the connection.
- */
+/** How many records a page asks for at most: the core ends one sooner that would be too large to read. */
 const PAGE = 100;
 /** How many the first page asks for: a screenful, which shows sooner; the next page follows by itself. */
 const SCREENFUL = 30;

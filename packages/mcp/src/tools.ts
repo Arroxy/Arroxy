@@ -367,7 +367,7 @@ const find: Tool = {
     for (;;) {
       const a = await answer(core, "find", { ...args, page: { ...page, limit } }, signal);
       if (JSON.stringify(a).length <= RESULT_LIMIT) return a;
-      // A last page holds fewer records than its limit: halve what it holds.
+      // A page may hold fewer records than its limit: halve what it holds.
       const records = a["records"];
       const held = Array.isArray(records) ? records.length : limit;
       if (held <= 1 || limit === 1) return fittedPage(a);

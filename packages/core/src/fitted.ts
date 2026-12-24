@@ -70,12 +70,16 @@ const lastFirst = (a: Path, b: Path): number => {
   return String(x) < String(y) ? 1 : -1;
 };
 
-// `record` as the contract takes it; undefined when only leaving it out will do.
-const fittedRecord = (record: Obj, unfit: Unfit): Obj | undefined => {
+/** What names `record` as left out: its type, and its id where the core made it. */
+export const leftOutOf = (record: Obj): LeftOut => {
   const type = String(record["_tag"]);
   const id = (record["ref"] as Obj | undefined)?.["id"];
-  const named =
-    typeof id === "string" && ["task", "result"].includes(type) ? { type, id } : { type };
+  return typeof id === "string" && ["task", "result"].includes(type) ? { type, id } : { type };
+};
+
+// `record` as the contract takes it; undefined when only leaving it out will do.
+const fittedRecord = (record: Obj, unfit: Unfit): Obj | undefined => {
+  const named = leftOutOf(record);
   const parts: Array<string> = [];
   let fit: Obj | undefined;
   // Each round cuts what is refused, then what requires what went, so it ends.

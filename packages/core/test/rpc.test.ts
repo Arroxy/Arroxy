@@ -42,3 +42,39 @@ it("ends a watch whose failure is no refusal with its reason, leaving the sessio
     logged.mockRestore();
   }
 });
+
+// A window started over from a cursor may be sent hundreds of records at once.
+it("sends a watch's events over as many messages as they need, none too large for a client to read", async () => {
+  const [conn, client] = duplexPair();
+  const text = "x".repeat(1024 * 1024);
+  const front: RpcFront = {
+    call: () => Effect.succeed({ ok: 1 }),
+    watch: () => Stream.fromIterable(Array.from({ length: 40 }, (_, n) => ({ n, text }))) as never,
+  };
+  const fiber = Effect.runFork(
+    serveRpc(conn, front, { device: "d", client: "cli" }, makeWatches()) as Effect.Effect<never>,
+  );
+  const lengths: Array<number> = [];
+  const got: Array<number> = [];
+  const all = new Promise<void>((resolve) => {
+    let buf = "";
+    client.on("data", (d: Buffer) => {
+      buf += d.toString("latin1");
+      for (let i = buf.indexOf("\n"); i >= 0; i = buf.indexOf("\n")) {
+        const line = JSON.parse(buf.slice(0, i)) as Record<string, any>;
+        lengths.push(i);
+        buf = buf.slice(i + 1);
+        if (line["_tag"] !== "Chunk") continue;
+        got.push(...(line["values"] as ReadonlyArray<{ n: number }>).map((v) => v.n));
+        client.write(`${requests[3]}\n`);
+        if (got.length === 40) resolve();
+      }
+    });
+  });
+  client.write(`${requests[2]}\n`);
+  await all;
+  await Effect.runPromise(Fiber.interrupt(fiber));
+  expect(got).toEqual(Array.from({ length: 40 }, (_, n) => n));
+  // The longest line a client reads, in characters.
+  expect(Math.max(...lengths)).toBeLessThan(16 * 1024 * 1024);
+});

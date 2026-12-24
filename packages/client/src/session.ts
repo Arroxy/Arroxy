@@ -17,7 +17,7 @@
 import { Cause, Data, Deferred, Effect, Layer, Schema, type Scope, Stream } from "effect";
 import { RpcClient, RpcSerialization } from "effect/rpc";
 import { Socket } from "effect/socket";
-import { CONTRACT_VERSION, Contract } from "@arroxy/contract/calls";
+import { CONTRACT_VERSION, Contract, serialization } from "@arroxy/contract/calls";
 import {
   APP_VERSION,
   BootFailure,
@@ -534,7 +534,7 @@ export const rpcOver = (
           };
         },
       })),
-    ).pipe(Layer.provide(RpcSerialization.layerNdjson));
+    ).pipe(Layer.provide(serialization));
     const silence = `${startSeconds(translated)} seconds` as const;
     const protocol = RpcClient.layerProtocolSocket({
       retryTransientErrors: false,

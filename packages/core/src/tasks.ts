@@ -19122,13 +19122,18 @@ export const makeTasks = (
             : placed.findIndex((x) => comparePlaces(x.at, from, sort, reverse) > 0);
         const page = start < 0 ? [] : placed.slice(start, start + limit);
         const last = page.at(-1);
+        const tokenAt = (at: Place) => tokenOf([orderName(sort, reverse), ...at]);
         if (finished !== undefined && sort !== "name")
           for (const r of (yield* selectTasks({ ids: page.map((x) => x.id) })).rows)
             facts.set(r.t.id, r);
         return {
-          rows: page.flatMap((x) => facts.get(x.id) ?? []),
+          // Each with the token of a page after it, for one that ends early.
+          rows: page.flatMap((x) => {
+            const r = facts.get(x.id);
+            return r === undefined ? [] : [{ ...r, token: tokenAt(x.at) }];
+          }),
           ...(start >= 0 && start + limit < placed.length && last !== undefined
-            ? { next: tokenOf([orderName(sort, reverse), ...last.at]) }
+            ? { next: tokenAt(last.at) }
             : {}),
         };
       }),

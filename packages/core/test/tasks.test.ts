@@ -4261,14 +4261,21 @@ it.effect("takes into a set exactly the tasks every one of its filters allows", 
 // row leaving the set, or a row joining it before that row, never makes
 // the next page skip or repeat one.
 const refsOf = (page: Rec) => (page["records"] as ReadonlyArray<Rec>).map((r) => r["ref"]);
-const madeFrom = (h: Effect.Success<typeof setup>, name: string) =>
+const madeFrom = (h: Effect.Success<typeof setup>, name: string, title = name) =>
   Effect.gen(function* () {
     const url = `https://fake.test/${name}`;
     const { id } = yield* h.add({
       inputs: [{ _tag: "link", url }],
       choices: { folder: h.drive.point, "embed.cover": false },
     });
-    yield* h.probe(rich({ link: url, catalog: { title: name } }), "fake", name);
+    yield* h.probe(
+      rich({
+        link: url,
+        catalog: { title },
+      }),
+      "fake",
+      name,
+    );
     yield* h.fetched(yield* Queue.take(h.fetches));
     yield* h.until(id, (r) => r["state"]["_tag"] === "done");
   });
@@ -4567,6 +4574,41 @@ it.effect(
         of: { _tag: "task", where: { text: "someone@example" } },
       });
       expect(found["records"]).toEqual([]);
+    }),
+);
+
+// A line over the limit ends the client's session, and the window with it.
+it.effect(
+  "a page of downloads, or of the files they made, ends before it is too large for a client to read, and the next ones hold the rest",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      // The longest line a client reads, in characters.
+      const longest = 16 * 1024 * 1024;
+      // A site's text has no set length, so four long titles stand in for a
+      // thousand downloads: put in once the files are made, since making them
+      // indexes a title for search several times.
+      for (const name of ["a", "b", "c", "d"]) yield* madeFrom(h, name);
+      const title = "a".repeat(longest / 4);
+      yield* h.sql`UPDATE library_items SET catalog = json_set(catalog, '$.title', ${title})`;
+      yield* h.sql`UPDATE tasks_tasks SET offer = json_set(offer, '$.catalog.title', ${title})`;
+      for (const type of ["task", "result"]) {
+        const found: Array<string> = [];
+        let pages = 0;
+        let after: unknown;
+        do {
+          const page = yield* h.call("find", {
+            of: { _tag: type, where: {} },
+            page: { limit: 1000, ...(after === undefined ? {} : { after }) },
+          });
+          expect(JSON.stringify(page).length).toBeLessThan(longest);
+          found.push(...(page["records"] as ReadonlyArray<Rec>).map((r) => r["ref"]["id"]));
+          after = page["next"];
+          pages++;
+        } while (after !== undefined);
+        expect([type, found.length, new Set(found).size]).toEqual([type, 4, 4]);
+        expect(pages).toBeGreaterThan(1);
+      }
     }),
 );
 

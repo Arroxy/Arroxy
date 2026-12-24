@@ -8,10 +8,10 @@ import * as path from "node:path";
 import { NodeSocket } from "@effect/platform-node";
 import { Effect, Fiber, Stream } from "effect";
 import { NetAddress } from "effect/net";
-import { RpcSerialization, RpcServer } from "effect/rpc";
+import { RpcServer } from "effect/rpc";
 import { SocketServer } from "effect/socket";
 import { onTestFinished } from "vitest";
-import { CONTRACT_VERSION, Contract } from "@arroxy/contract/calls";
+import { CONTRACT_VERSION, Contract, serialization } from "@arroxy/contract/calls";
 import { APP_VERSION } from "@arroxy/contract/handshake";
 import { encodeFrame, randomToken } from "@arroxy/contract/proof";
 import { handshake } from "@arroxy/core/handshake";
@@ -102,7 +102,7 @@ const serveRpc = (
       }),
     ),
     Effect.provide(RpcServer.layerProtocolSocketServer),
-    Effect.provide(RpcSerialization.layerNdjson),
+    Effect.provide(serialization),
     Effect.provideService(SocketServer.SocketServer, socketServer),
   );
 };

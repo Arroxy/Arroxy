@@ -23,9 +23,9 @@ import {
   Stream,
 } from "effect";
 import { NetAddress } from "effect/net";
-import { RpcSerialization, RpcServer } from "effect/rpc";
+import { RpcServer } from "effect/rpc";
 import { SocketServer } from "effect/socket";
-import { CONTRACT_VERSION, Contract } from "@arroxy/contract/calls";
+import { CONTRACT_VERSION, Contract, serialization } from "@arroxy/contract/calls";
 import {
   APP_VERSION,
   DAEMON_EXIT,
@@ -57,6 +57,7 @@ import { oldLook } from "./old-look.ts";
 import { goBackSteps } from "./go-back.ts";
 import type { NotesData } from "./release-notes.ts";
 import { makeLibrary } from "./library.ts";
+import { inRuns, lengthOf, LONGEST } from "./messages.ts";
 import { isLoopbackHost, listenLoopback, type Loopback } from "./loopback.ts";
 import { makePlayback } from "./playback.ts";
 import { captionFetcher, makePlaying, type Playing } from "./playing.ts";
@@ -122,8 +123,9 @@ export type RpcFront = Pick<Front, "call" | "watch">;
 // last, so a watch is fed through a queue of this many events: each message
 // carries all the watch made while the last one waited, however the front's
 // stream chunks them, and a burst of N events costs ceil(N / WATCH_BATCH)
-// round trips rather than N.  It also bounds what a stalled client holds in
-// the daemon, and the size of one message.
+// round trips rather than N, more only where the events are too large for one
+// message (messages.ts).  It also bounds what a stalled client holds in the
+// daemon.
 const WATCH_BATCH = 256;
 
 /**
@@ -183,27 +185,49 @@ export const serveRpc = (conn: Duplex, front: RpcFront, session: Session, watche
   const handlers = Contract.toLayer({
     call: ({ method, payload }) =>
       (front.call(method, payload, session) as Effect.Effect<Answer, Refused>).pipe(
+        // An answer with no pages, such as a plan of thousands of links, may
+        // still pass what a client can read: only its own call fails.  A
+        // write is done by then, so it says so.
+        Effect.tap((answer) =>
+          lengthOf(answer) <= LONGEST
+            ? Effect.void
+            : Effect.die(
+                new Error(
+                  ["add", "edit", "remove"].includes(method) &&
+                    (payload as { readonly dryRun?: unknown } | null)?.dryRun !== true
+                    ? "This was carried out, but the report of it is too large to send"
+                    : "The answer is too large to send; ask for less at a time",
+                ),
+              ),
+        ),
+        Effect.tapError((refusal) =>
+          lengthOf(refusal) <= LONGEST
+            ? Effect.void
+            : Effect.die(new Error("This was refused, for more reasons than can be sent")),
+        ),
         Effect.catchCause((cause) =>
           named(cause) ? Effect.failCause(cause) : unmapped(method, cause),
         ),
       ),
     watch: ({ payload }) =>
-      Effect.andThen(
-        watches.serving,
-        Stream.toQueue(
+      Stream.unwrap(
+        Effect.as(
+          watches.serving,
           (front.watch(payload, session) as Stream.Stream<Answer, Refused>).pipe(
             Stream.catchCause((cause) =>
               named(cause) ? Stream.failCause(cause) : Stream.fromEffect(unmapped("watch", cause)),
             ),
+            Stream.buffer({ capacity: WATCH_BATCH }),
+            Stream.mapArray((events) => inRuns(events as [Answer, ...Array<Answer>])),
+            Stream.flattenArray,
           ),
-          { capacity: WATCH_BATCH },
         ),
       ),
   });
   return RpcServer.make(Contract, { disableFatalDefects: true }).pipe(
     Effect.provide(handlers),
     Effect.provide(RpcServer.layerProtocolSocketServer),
-    Effect.provide(RpcSerialization.layerNdjson),
+    Effect.provide(serialization),
     Effect.provideService(SocketServer.SocketServer, socketServer),
   );
 };
