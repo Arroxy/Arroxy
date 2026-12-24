@@ -2420,6 +2420,23 @@ const errorLines: ReadonlyArray<readonly [string, string, string | DownloaderCla
     "page_turned_away",
     { _tag: "downloader", why: "turned_away" },
   ],
+  // Hand-written from `vimeo.py` and `pornhub.py` (2026.12.12), the last
+  // as issue 16450 quotes it.
+  [
+    "ERROR: [vimeo] 1: This video is protected by a password, use the --video-password option",
+    "password_needed",
+    "final",
+  ],
+  [
+    "ERROR: [Wistia] 1: This content is password-protected. Use the --video-password option",
+    "password_needed",
+    "final",
+  ],
+  [
+    "ERROR: [PornHub] ph1: Unable to extract title; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template.",
+    "page_turned_away",
+    { _tag: "downloader", why: "turned_away" },
+  ],
   // YouTube's API refusing how yt-dlp asked, which a newer one mends: never
   // the end of every channel's downloads, as another site's 400 is of a post's.
   [
@@ -2582,7 +2599,7 @@ const errorLines: ReadonlyArray<readonly [string, string, string | DownloaderCla
   // yt-dlp 2026.12.12 gave it, signed out and signed in (2026-12-24).
   [
     "ERROR: [TikTok] 7446214857139752222: Your IP address is blocked from accessing this post",
-    "restricted_here",
+    "gone_or_closed",
     { _tag: "downloader", why: "turned_away" },
   ],
   [

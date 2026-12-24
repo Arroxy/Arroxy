@@ -10271,14 +10271,16 @@
       "back": "Waiting while a download tries {site}; this one goes on if that one makes it."
     },
     "hold_help.sign_in.refused": {
-      "hash": "a1a5e8ba11e347b1",
-      "meaning": "e123c29c59fe2b65",
+      "hash": "9f1e637542e2872b",
+      "meaning": "efb9ef994db4c6ec",
       "terms": {
         "download": "descarga",
-        "sign-in": "inicio de sesión"
+        "sign-in": "inicio de sesión",
+        "account": "cuenta"
       },
       "review": "ok",
-      "back": "{site} rejected your sign-in. Sign in again and the download will go on by itself."
+      "back": "{site} did not show this to your account. The account may lack access or its sign-in may have expired. Sign in again or with a different account and the download will carry on by itself.",
+      "notes": "Use «continuará automáticamente» for a more natural description of what the app does."
     },
     "hold_help.sign_in.no_access": {
       "hash": "1a62f491aed693f6",
@@ -13185,6 +13187,55 @@
       "meaning": "d8a832c11647e1d8",
       "review": "ok",
       "back": "The first {count}"
+    },
+    "failure.site_answered": {
+      "hash": "0116c8f8e481b650",
+      "meaning": "3f6f0e055f34314f",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "{site} did not deliver this download.",
+      "notes": "Use «proporcionó» in place of «entregó» to make the message read more naturally."
+    },
+    "failure.gone_or_closed": {
+      "hash": "9fd58edc790d6095",
+      "meaning": "c5c9c13bed53581c",
+      "review": "ok",
+      "back": "{site} does not show this, possibly because it was deleted or because it is blocked for this network."
+    },
+    "failure.password_needed": {
+      "hash": "0a4f3796bcb4220c",
+      "meaning": "eecf2e862fb7e758",
+      "review": "ok",
+      "back": "The owner protected this with a password, and Arroxy is still unable to enter it."
+    },
+    "failure.nothing_signed_out": {
+      "hash": "e13d0f28b0fbf1b6",
+      "meaning": "8c06eb5a4a693518",
+      "terms": {
+        "download": "descarga",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "There is nothing to download from this link."
+    },
+    "tried.answered": {
+      "hash": "c372169c746dcec8",
+      "meaning": "349357abdf485fc0",
+      "terms": {
+        "download": "descarga",
+        "answer": "respuesta"
+      },
+      "review": "ok",
+      "back": "Signed in: With a sign-in, {engine} received a reply from {site}, but no download. Signed out: Without a sign-in, {engine} received a reply from {site}, but no download.",
+      "notes": "Use «Con la sesión iniciada» in the signed-in branch for a more natural description of the session state."
+    },
+    "failure_answer": {
+      "hash": "fd97f644231e2be3",
+      "meaning": "e97399ab2473078d",
+      "review": "ok",
+      "back": "Response received: “{said}”"
     },
     "choice.subtitles.place.beside": {
       "hash": "57f75969960a7b3e",

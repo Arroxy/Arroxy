@@ -920,6 +920,14 @@
       "text": "{site} sent this item only in a form the downloader can't read yet; try again later",
       "note": "Error: the site (such as YouTube) sent this video only through its own streaming method, which Arroxy's downloader can't read yet, so there was nothing to download. The site does this for a while at a time, so trying again later may work. {site} is the site's name."
     },
+    "gone_or_closed": {
+      "text": "{site} won't show this: it may be removed, or closed to this network",
+      "note": "Error: the website refuses this item with words it uses both for a removed one and for a network (such as an office's or a VPN's) it turns away, so Arroxy can't tell which. {site} is the website's name."
+    },
+    "password_needed": {
+      "text": "Its owner protected this with a password, which Arroxy can't enter yet",
+      "note": "Error: the owner of the video or album protected it with a password of its own, not an account's; Arroxy has no place to type one in this release."
+    },
     "token_sign_in_not_supported_yet": {
       "text": "{site} sign-in isn't supported in this release: it doesn't take the cookies Arroxy signs in with",
       "note": "Error: the website wants a sign-in this version of the app cannot do, so its links cannot be downloaded when they need one, until a later release. {site} is the website's name. Does not say how to fix it."
@@ -3049,8 +3057,8 @@
         "note": "Help sentence under a paused download: the link is the person's own list (such as their saved items), which only their signed-in account can see; the download continues automatically after signing in. {site} is the website's name."
       },
       "refused": {
-        "text": "{site} refused your sign-in. Sign in again, and the download goes on by itself.",
-        "note": "Help sentence under a download waiting for a sign-in: the site refused the sign-in the person gave. {site} is the website's name."
+        "text": "{site} didn't show this to your account. It may not have access, or its sign-in may have ended. Sign in again, or with another account, and the download goes on by itself.",
+        "note": "Help sentence under a download waiting for a sign-in: the site turned the signed-in person away without a reason Arroxy can tell. Their account may not be allowed to see this item, or the saved sign-in may have stopped working. {site} is the website's name."
       },
       "no_access": {
         "text": "The account you're signed in to {site} with can't see this. Sign in with another account, and the download goes on by itself.",

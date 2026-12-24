@@ -10063,14 +10063,15 @@
       "back": "Waiting while one download tries {site}; if it gets through, this one comes after."
     },
     "hold_help.sign_in.refused": {
-      "hash": "a1a5e8ba11e347b1",
-      "meaning": "e123c29c59fe2b65",
+      "hash": "9f1e637542e2872b",
+      "meaning": "efb9ef994db4c6ec",
       "terms": {
         "download": "İndirme",
-        "sign-in": "Oturum"
+        "sign-in": "Oturum",
+        "account": "Hesap"
       },
       "review": "ok",
-      "back": "{site} rejected your sign-in request. Sign in again, and the download continues on its own."
+      "back": "{site} didn't show this to your account. Your account may lack access or your session may have ended. Sign in again or with a different account and the download will continue on its own."
     },
     "hold_help.sign_in.no_access": {
       "hash": "1a62f491aed693f6",
@@ -12988,6 +12989,55 @@
       "meaning": "d8a832c11647e1d8",
       "review": "ok",
       "back": "First {count}"
+    },
+    "failure.site_answered": {
+      "hash": "0116c8f8e481b650",
+      "meaning": "3f6f0e055f34314f",
+      "terms": {
+        "download": "İndirme"
+      },
+      "review": "ok",
+      "back": "{site} did not provide this download."
+    },
+    "failure.gone_or_closed": {
+      "hash": "9fd58edc790d6095",
+      "meaning": "c5c9c13bed53581c",
+      "review": "ok",
+      "back": "{site} isn't showing this. It may have been removed or made unavailable to this network.",
+      "notes": "Use “bu ağdan erişime kapalı” for a smoother description of the network restriction."
+    },
+    "failure.password_needed": {
+      "hash": "0a4f3796bcb4220c",
+      "meaning": "eecf2e862fb7e758",
+      "review": "ok",
+      "back": "Its owner has protected it with a password. Arroxy can't enter that password yet."
+    },
+    "failure.nothing_signed_out": {
+      "hash": "e13d0f28b0fbf1b6",
+      "meaning": "8c06eb5a4a693518",
+      "terms": {
+        "download": "İndirme",
+        "link": "Bağlantı"
+      },
+      "review": "ok",
+      "back": "There's nothing at this link to download."
+    },
+    "tried.answered": {
+      "hash": "c372169c746dcec8",
+      "meaning": "349357abdf485fc0",
+      "terms": {
+        "download": "İndirme",
+        "answer": "Yanıt"
+      },
+      "review": "ok",
+      "back": "{identity, select, signed_in {While signed in, {engine} received a reply from the site {site}, but got no download.} other {While not signed in, {engine} received a reply from the site {site}, but got no download.}}",
+      "notes": "Replace the awkward “indirme alamadı” with a clause saying the site provided nothing to download."
+    },
+    "failure_answer": {
+      "hash": "fd97f644231e2be3",
+      "meaning": "e97399ab2473078d",
+      "review": "ok",
+      "back": "Reply received: “{said}”"
     },
     "choice.subtitles.place.beside": {
       "hash": "57f75969960a7b3e",

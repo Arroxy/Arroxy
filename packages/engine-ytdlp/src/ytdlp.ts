@@ -276,6 +276,16 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     code: "page_refused",
     outcome: blocked,
   },
+  // Its page with no title: what a country it closed in for its age checks
+  // gets (yt-dlp issues 9889 and 16450), or a page it changed.  Another
+  // network passes the first, a newer yt-dlp the second, and this waits for
+  // either.
+  {
+    from: /^PornHub/,
+    match: /Unable to extract title/,
+    code: "page_turned_away",
+    outcome: turnedAway,
+  },
   {
     from: /^PornHub/,
     match: /PhantomJS not found/,
@@ -519,6 +529,9 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     outcome: cooldown,
   },
   { match: /captcha/i, code: "captcha", outcome: cooldown },
+  // A password of the item's own, in any site's words: yt-dlp ends each with
+  // the option that takes one.
+  { match: /--video-password/, code: "password_needed", outcome: final },
   // A country block, in any site's words: yt-dlp ends each it knows for one
   // with its advice on a VPN (`GEO_ADVICE`).
   {
@@ -543,7 +556,7 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
   // where a code the contract doesn't name asks for another sign-in.
   {
     match: /Your IP address is blocked from accessing this post/i,
-    code: "restricted_here",
+    code: "gone_or_closed",
     outcome: turnedAway,
     keepsLine: true,
     said: true,
@@ -889,7 +902,7 @@ const RAW_LINE_CHARS = 300;
 // to install its impersonation and pass a flag, none of which is an Arroxy
 // command: `raw` is what it said without it.
 const FLAG_ADVICE =
-  /\s*(?:If it is not, then )?[Uu]se --(?:cookies|username|netrc)[^.]*\.(?:\s*See\s+\S+\s+for how to manually pass cookies\.?)?(?:\s*Also see\s+\S+\s+for tips on effectively exporting YouTube cookies\.?)?|,?\s*use (?:the --video-password option\b|--video-password <password>)|\s*\(with --proxy\)|;\s*see\s+\S+\s+for how to install the required impersonation dependency[\s\S]*$/g;
+  /\s*(?:If it is not, then )?[Uu]se --(?:cookies|username|netrc)[^.]*\.(?:\s*See\s+\S+\s+for how to manually pass cookies\.?)?(?:\s*Also see\s+\S+\s+for tips on effectively exporting YouTube cookies\.?)?|\s*\(with --proxy\)|;\s*see\s+\S+\s+for how to install the required impersonation dependency[\s\S]*$/g;
 // Whether yt-dlp raised the ERROR line on purpose, as its extractor's reading
 // of the site's answer: it names its extractor before one, and asks for a
 // report after one it didn't expect (utils/_utils.py, `ExtractorError`),

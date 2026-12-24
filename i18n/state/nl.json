@@ -10231,14 +10231,16 @@
       "back": "Waiting while one download tries {site}; this one follows if that one gets through."
     },
     "hold_help.sign_in.refused": {
-      "hash": "a1a5e8ba11e347b1",
-      "meaning": "e123c29c59fe2b65",
+      "hash": "9f1e637542e2872b",
+      "meaning": "efb9ef994db4c6ec",
       "terms": {
         "download": "download",
-        "sign-in": "aanmelding"
+        "sign-in": "aanmelding",
+        "account": "account"
       },
       "review": "ok",
-      "back": "{site} refused your sign-in. Sign in again and the download continues by itself."
+      "back": "{site} did not display this to your account. The account might lack access, or the sign-in might have expired. Sign back in or sign in with a different account, and the download will carry on automatically.",
+      "notes": "Repeat « meld je aan » in the second option so « of met een ander account » does not hang on its own."
     },
     "hold_help.sign_in.no_access": {
       "hash": "1a62f491aed693f6",
@@ -13160,6 +13162,55 @@
       "meaning": "d8a832c11647e1d8",
       "review": "ok",
       "back": "First {count}"
+    },
+    "failure.site_answered": {
+      "hash": "0116c8f8e481b650",
+      "meaning": "3f6f0e055f34314f",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "{site} did not supply this download."
+    },
+    "failure.gone_or_closed": {
+      "hash": "9fd58edc790d6095",
+      "meaning": "c5c9c13bed53581c",
+      "review": "ok",
+      "back": "{site} is not displaying this. It might have been deleted or blocked off to this network.",
+      "notes": "Use « geblokkeerd voor dit netwerk » for a more idiomatic description of the network restriction."
+    },
+    "failure.password_needed": {
+      "hash": "0a4f3796bcb4220c",
+      "meaning": "eecf2e862fb7e758",
+      "review": "ok",
+      "back": "The owner secured this with a password that Arroxy cannot enter yet."
+    },
+    "failure.nothing_signed_out": {
+      "hash": "e13d0f28b0fbf1b6",
+      "meaning": "8c06eb5a4a693518",
+      "terms": {
+        "download": "download",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "There is nothing to download via this link."
+    },
+    "tried.answered": {
+      "hash": "c372169c746dcec8",
+      "meaning": "349357abdf485fc0",
+      "terms": {
+        "download": "download",
+        "answer": "antwoord"
+      },
+      "review": "ok",
+      "back": "{identity, select, signed_in {With a sign-in, {engine} received a reply from {site}, but did not receive a download.} other {Without a sign-in, {engine} received a reply from {site}, but did not receive a download.}}",
+      "notes": "Use « Aangemeld » and « Niet aangemeld » as the opening status phrases for smoother Dutch."
+    },
+    "failure_answer": {
+      "hash": "fd97f644231e2be3",
+      "meaning": "e97399ab2473078d",
+      "review": "ok",
+      "back": "Reply received: “{said}”"
     },
     "choice.subtitles.place.beside": {
       "hash": "57f75969960a7b3e",

@@ -781,7 +781,7 @@ export const classify = (
   // word of either.  For a post, classed as yt-dlp's words for the same status
   // are (its error table), so both end the same way.
   if (error === "AbortExtraction" && message.endsWith(": Requested post not available"))
-    return engineError("restricted_here", { _tag: "downloader", why: "turned_away" }, raw);
+    return engineError("gone_or_closed", { _tag: "downloader", why: "turned_away" }, raw);
   if (error === "AbortExtraction" && message.endsWith(": Requested profile not available"))
     return engineError("post_not_available", unreadable, raw);
   // Not served in this country, which no sign-in or other downloader changes.

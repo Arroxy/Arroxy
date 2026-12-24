@@ -5489,14 +5489,16 @@
       "back": "This is your own list on {site}, which {site} shows only to you. Sign in to {site} and the download will resume on its own."
     },
     "hold_help.sign_in.refused": {
-      "hash": "a1a5e8ba11e347b1",
-      "meaning": "e123c29c59fe2b65",
+      "hash": "9f1e637542e2872b",
+      "meaning": "efb9ef994db4c6ec",
       "terms": {
         "download": "pobieranie",
-        "sign-in": "logowanie"
+        "sign-in": "logowanie",
+        "account": "konto"
       },
       "review": "ok",
-      "back": "{site} rejected your sign-in. Sign in again and the download will resume on its own."
+      "back": "The site {site} didn't show this to your account. The account may not have access or the sign-in may have expired. Sign in again or use another account and the download will continue automatically.",
+      "notes": "Refer to “sesja logowania” as what may have expired for a more natural sentence."
     },
     "hold_help.sign_in.no_access": {
       "hash": "1a62f491aed693f6",
@@ -14070,6 +14072,54 @@
       "meaning": "d8a832c11647e1d8",
       "review": "ok",
       "back": "First {count}"
+    },
+    "failure.site_answered": {
+      "hash": "0116c8f8e481b650",
+      "meaning": "3f6f0e055f34314f",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "The site {site} didn't make this available for download."
+    },
+    "failure.gone_or_closed": {
+      "hash": "9fd58edc790d6095",
+      "meaning": "c5c9c13bed53581c",
+      "review": "ok",
+      "back": "The site {site} isn't showing this. The content may have been removed or may be blocked for this network."
+    },
+    "failure.password_needed": {
+      "hash": "0a4f3796bcb4220c",
+      "meaning": "eecf2e862fb7e758",
+      "review": "ok",
+      "back": "The owner has secured this with a password that Arroxy can't enter for now."
+    },
+    "failure.nothing_signed_out": {
+      "hash": "e13d0f28b0fbf1b6",
+      "meaning": "8c06eb5a4a693518",
+      "terms": {
+        "download": "pobieranie",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "There's nothing to download at this link."
+    },
+    "tried.answered": {
+      "hash": "c372169c746dcec8",
+      "meaning": "349357abdf485fc0",
+      "terms": {
+        "download": "pobieranie",
+        "answer": "odpowiedź"
+      },
+      "review": "ok",
+      "back": "{identity, select, signed_in {After signing in, the download engine {engine} got a reply from the site {site}, but with nothing to download.} other {Without signing in, the download engine {engine} got a reply from the site {site}, but with nothing to download.}}",
+      "notes": "Use “ale nie było nic do pobrania” in both branches for a smoother ending."
+    },
+    "failure_answer": {
+      "hash": "fd97f644231e2be3",
+      "meaning": "e97399ab2473078d",
+      "review": "ok",
+      "back": "Reply received: “{said}”"
     },
     "choice.subtitles.place.beside": {
       "hash": "57f75969960a7b3e",

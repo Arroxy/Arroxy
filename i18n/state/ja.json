@@ -10081,14 +10081,15 @@
       "back": "Waiting because one download is trying {site}. If it gets through, this download continues too."
     },
     "hold_help.sign_in.refused": {
-      "hash": "a1a5e8ba11e347b1",
-      "meaning": "e123c29c59fe2b65",
+      "hash": "9f1e637542e2872b",
+      "meaning": "efb9ef994db4c6ec",
       "terms": {
         "download": "ダウンロード",
-        "sign-in": "ログイン"
+        "sign-in": "ログイン",
+        "account": "アカウント"
       },
       "review": "ok",
-      "back": "{site} refused the login. Log in again and the download resumes automatically."
+      "back": "This item wasn't displayed on {site} for the account you're using. The account may lack permission or the login may have become invalid. If you sign in again or sign in with a different account, the download will continue automatically."
     },
     "hold_help.sign_in.no_access": {
       "hash": "1a62f491aed693f6",
@@ -13006,6 +13007,54 @@
       "meaning": "d8a832c11647e1d8",
       "review": "ok",
       "back": "The first {count} items"
+    },
+    "failure.site_answered": {
+      "hash": "0116c8f8e481b650",
+      "meaning": "3f6f0e055f34314f",
+      "terms": {
+        "download": "ダウンロード"
+      },
+      "review": "ok",
+      "back": "This download was not provided by {site}.",
+      "notes": "Use active phrasing with {site} as the subject to make the message less stiff."
+    },
+    "failure.gone_or_closed": {
+      "hash": "9fd58edc790d6095",
+      "meaning": "c5c9c13bed53581c",
+      "review": "ok",
+      "back": "{site} won't display this. It may have been deleted or may not be available to this network."
+    },
+    "failure.password_needed": {
+      "hash": "0a4f3796bcb4220c",
+      "meaning": "eecf2e862fb7e758",
+      "review": "ok",
+      "back": "The owner has protected it with a password, and Arroxy doesn't yet support entering the password."
+    },
+    "failure.nothing_signed_out": {
+      "hash": "e13d0f28b0fbf1b6",
+      "meaning": "8c06eb5a4a693518",
+      "terms": {
+        "download": "ダウンロード",
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "There's nothing downloadable at this link."
+    },
+    "tried.answered": {
+      "hash": "c372169c746dcec8",
+      "meaning": "349357abdf485fc0",
+      "terms": {
+        "download": "ダウンロード",
+        "answer": "回答"
+      },
+      "review": "ok",
+      "back": "{identity, select, signed_in {While signed in, {engine} got an answer from {site}, but no download was provided.} other {While not signed in, {engine} got an answer from {site}, but no download was provided.}}"
+    },
+    "failure_answer": {
+      "hash": "fd97f644231e2be3",
+      "meaning": "e97399ab2473078d",
+      "review": "ok",
+      "back": "Content that came back: 「{said}」"
     },
     "choice.subtitles.place.beside": {
       "hash": "57f75969960a7b3e",

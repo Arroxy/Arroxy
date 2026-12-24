@@ -311,7 +311,7 @@ export const SignInWhy = enumOf("SignInWhy", {
   chosen: "The user chose to download from this site signed in",
   own_list: "This is the account's own list, which the site shows only to it",
   // The site's answer to an account, waiting for another account or source.
-  refused: "The site refused the sign-in",
+  refused: "The site turned the signed-in account away and gave no reason",
   no_access: "The signed-in account can't see this",
   account_age: "The signed-in account isn't old enough to see this",
   account_members: "The signed-in account isn't a member who may see this",
@@ -609,6 +609,20 @@ export const failures = {
   // A site whose downloader signs in with a token Arroxy's sign-in can't
   // make, which no cookie stands for, as pixiv's does.
   token_sign_in_not_supported_yet: fl("sign_in", tokenSignIn.message, tokenSignIn.params),
+  // The site refuses the item in words it uses both for a removed one and for
+  // a network it turns away, as TikTok does.
+  gone_or_closed: fl(
+    "site",
+    "{site} won't show this: it may be removed, or closed to this network",
+    site,
+  ),
+  // The video opens only with a password its owner gives out, which no choice
+  // takes yet; no sign-in stands for it.
+  password_needed: fl(
+    "site",
+    "Its owner protected this with a password, which Arroxy can't enter yet",
+    site,
+  ),
   // Reddit answers every account's New, Hot and Rising lists, a search and
   // r/all, signed in or not, with a block, which nothing the person does lifts.
   reddit_list_refused: fl(

@@ -8915,14 +8915,16 @@
       "back": "Waiting: one download is checking {site}; this one goes next if that one gets through."
     },
     "hold_help.sign_in.refused": {
-      "hash": "a1a5e8ba11e347b1",
-      "meaning": "e123c29c59fe2b65",
+      "hash": "9f1e637542e2872b",
+      "meaning": "efb9ef994db4c6ec",
       "terms": {
         "download": "завантаження",
-        "sign-in": "вхід"
+        "sign-in": "вхід",
+        "account": "обліковий запис"
       },
       "review": "ok",
-      "back": "{site} rejected your sign-in. Sign in again and the download continues by itself."
+      "back": "The website {site} did not show this to your account. The account may lack access or the sign-in may no longer work. Sign in again or use another account and the download will continue automatically.",
+      "notes": "Use «матеріал» in place of «цього» in the opening sentence so the object is clearer."
     },
     "hold_help.sign_in.no_access": {
       "hash": "1a62f491aed693f6",
@@ -11845,6 +11847,55 @@
       "meaning": "d8a832c11647e1d8",
       "review": "ok",
       "back": "The first {count}"
+    },
+    "failure.site_answered": {
+      "hash": "0116c8f8e481b650",
+      "meaning": "3f6f0e055f34314f",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "The website {site} did not provide this download.",
+      "notes": "Phrase this as the site failing to provide the item for download so «не надав цього завантаження» reads less literally."
+    },
+    "failure.gone_or_closed": {
+      "hash": "9fd58edc790d6095",
+      "meaning": "c5c9c13bed53581c",
+      "review": "ok",
+      "back": "The website {site} is not showing this item, which may have been removed or made inaccessible to this network."
+    },
+    "failure.password_needed": {
+      "hash": "0a4f3796bcb4220c",
+      "meaning": "eecf2e862fb7e758",
+      "review": "ok",
+      "back": "The owner locked this behind a password that Arroxy cannot enter yet."
+    },
+    "failure.nothing_signed_out": {
+      "hash": "e13d0f28b0fbf1b6",
+      "meaning": "8c06eb5a4a693518",
+      "terms": {
+        "download": "завантаження",
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "There is nothing to download at this link."
+    },
+    "tried.answered": {
+      "hash": "c372169c746dcec8",
+      "meaning": "349357abdf485fc0",
+      "terms": {
+        "download": "завантаження",
+        "answer": "відповідь"
+      },
+      "review": "ok",
+      "back": "Signed in: The downloader {engine} received a response from the website {site} after signing in, but got no download. Signed out: The downloader {engine} received a response from the website {site} without signing in, but got no download.",
+      "notes": "Describe the sign-in as a status and give «але не завантаження» a complete clause in both branches."
+    },
+    "failure_answer": {
+      "hash": "fd97f644231e2be3",
+      "meaning": "e97399ab2473078d",
+      "review": "ok",
+      "back": "Response received: “{said}”"
     },
     "choice.subtitles.place.beside": {
       "hash": "57f75969960a7b3e",

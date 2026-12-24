@@ -5509,14 +5509,15 @@
       "back": "This is your personal list on {site}, which {site} only shows you. Sign in to {site} and the download will resume automatically."
     },
     "hold_help.sign_in.refused": {
-      "hash": "a1a5e8ba11e347b1",
-      "meaning": "e123c29c59fe2b65",
+      "hash": "9f1e637542e2872b",
+      "meaning": "efb9ef994db4c6ec",
       "terms": {
         "download": "下載",
-        "sign-in": "登入"
+        "sign-in": "登入",
+        "account": "帳戶"
       },
       "review": "ok",
-      "back": "{site} rejected your sign-in. Sign in again and the download will resume automatically."
+      "back": "{site} did not show this content to your account. The account may lack access or the sign-in may no longer be valid. Please sign in again or sign in with another account, and the download will continue automatically."
     },
     "hold_help.sign_in.no_access": {
       "hash": "1a62f491aed693f6",
@@ -14111,6 +14112,54 @@
       "meaning": "d8a832c11647e1d8",
       "review": "ok",
       "back": "The first {count}"
+    },
+    "failure.site_answered": {
+      "hash": "0116c8f8e481b650",
+      "meaning": "3f6f0e055f34314f",
+      "terms": {
+        "download": "下載"
+      },
+      "review": "ok",
+      "back": "{site} did not provide this download.",
+      "notes": "Use «未提供此內容的下載» so «此下載» reads more naturally in this error."
+    },
+    "failure.gone_or_closed": {
+      "hash": "9fd58edc790d6095",
+      "meaning": "c5c9c13bed53581c",
+      "review": "ok",
+      "back": "{site} refuses to display this content, which may have been removed or may be unavailable to the current network."
+    },
+    "failure.password_needed": {
+      "hash": "0a4f3796bcb4220c",
+      "meaning": "eecf2e862fb7e758",
+      "review": "ok",
+      "back": "The owner protected this content with a password, and Arroxy still cannot enter a password."
+    },
+    "failure.nothing_signed_out": {
+      "hash": "e13d0f28b0fbf1b6",
+      "meaning": "8c06eb5a4a693518",
+      "terms": {
+        "download": "下載",
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "This link has no content available for download."
+    },
+    "tried.answered": {
+      "hash": "c372169c746dcec8",
+      "meaning": "349357abdf485fc0",
+      "terms": {
+        "download": "下載",
+        "answer": "回答"
+      },
+      "review": "ok",
+      "back": "Signed in: While signed in, {engine} received a reply from {site}, but there was nothing downloadable in it. Signed out: While signed out, {engine} received a reply from {site}, but there was nothing downloadable in it."
+    },
+    "failure_answer": {
+      "hash": "fd97f644231e2be3",
+      "meaning": "e97399ab2473078d",
+      "review": "ok",
+      "back": "Content returned: “{said}”"
     },
     "choice.subtitles.place.beside": {
       "hash": "57f75969960a7b3e",

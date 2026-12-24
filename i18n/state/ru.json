@@ -10249,14 +10249,15 @@
       "back": "Waiting: one download is checking {site}; this one follows if that one gets through."
     },
     "hold_help.sign_in.refused": {
-      "hash": "a1a5e8ba11e347b1",
-      "meaning": "e123c29c59fe2b65",
+      "hash": "9f1e637542e2872b",
+      "meaning": "efb9ef994db4c6ec",
       "terms": {
         "download": "загрузка",
-        "sign-in": "вход"
+        "sign-in": "вход",
+        "account": "аккаунт"
       },
       "review": "ok",
-      "back": "{site} rejected your sign-in. Sign in again and the download continues by itself."
+      "back": "The site {site} did not show this to your account. The account might lack access or the sign-in might no longer be valid. Sign in again or use another account, and the download will continue on its own."
     },
     "hold_help.sign_in.no_access": {
       "hash": "1a62f491aed693f6",
@@ -13182,6 +13183,56 @@
       "meaning": "d8a832c11647e1d8",
       "review": "ok",
       "back": "First {count}"
+    },
+    "failure.site_answered": {
+      "hash": "0116c8f8e481b650",
+      "meaning": "3f6f0e055f34314f",
+      "terms": {
+        "download": "загрузка"
+      },
+      "review": "ok",
+      "back": "The site {site} did not supply this download.",
+      "notes": "Use « Сайт {site} ничего не дал загрузить » for more natural Russian."
+    },
+    "failure.gone_or_closed": {
+      "hash": "9fd58edc790d6095",
+      "meaning": "c5c9c13bed53581c",
+      "review": "ok",
+      "back": "The site {site} is not showing this. The content might have been deleted or restricted for this network.",
+      "notes": "Use « Сайт {site} не показывает этот материал » for more natural word order."
+    },
+    "failure.password_needed": {
+      "hash": "0a4f3796bcb4220c",
+      "meaning": "eecf2e862fb7e758",
+      "review": "ok",
+      "back": "The owner locked this with a password that Arroxy cannot type in yet."
+    },
+    "failure.nothing_signed_out": {
+      "hash": "e13d0f28b0fbf1b6",
+      "meaning": "8c06eb5a4a693518",
+      "terms": {
+        "download": "загрузка",
+        "link": "ссылка"
+      },
+      "review": "ok",
+      "back": "There is nothing to download from this link."
+    },
+    "tried.answered": {
+      "hash": "c372169c746dcec8",
+      "meaning": "349357abdf485fc0",
+      "terms": {
+        "download": "загрузка",
+        "answer": "ответ"
+      },
+      "review": "ok",
+      "back": "{identity, select, signed_in {After signing in to the account, the downloader {engine} got a reply from the site {site}, but did not get a download.} other {Without signing in to an account, the downloader {engine} got a reply from the site {site}, but did not get a download.}}",
+      "notes": "Replace the stiff « но не загрузку » with a clause saying the site gave the downloader nothing to download."
+    },
+    "failure_answer": {
+      "hash": "fd97f644231e2be3",
+      "meaning": "e97399ab2473078d",
+      "review": "ok",
+      "back": "Reply received: “{said}”"
     },
     "choice.subtitles.place.beside": {
       "hash": "57f75969960a7b3e",

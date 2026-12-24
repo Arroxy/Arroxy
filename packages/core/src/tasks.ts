@@ -14007,6 +14007,8 @@ export const makeTasks = (
     drm: none,
     streamed_only: none, // retry is the task's verb
     token_sign_in_not_supported_yet: none,
+    gone_or_closed: none, // retry is the task's verb
+    password_needed: none, // a choice that takes one: not built
     reddit_list_refused: none,
     share_not_followed: none,
     no_files: none,
