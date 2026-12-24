@@ -37,8 +37,8 @@ const finder = (
     readonly managers?: ReadonlyArray<ManagerPlace> | "sandboxed";
     // The tools Arroxy can't set up, every one unless given.
     readonly stuck?: ReadonlySet<string>;
-    // Every run prints nothing, or doesn't answer.
-    readonly prints?: "nothing" | "no answer";
+    // The system refuses to run every file.
+    readonly refused?: boolean;
   } = {},
 ) => {
   const runs: Array<string> = [];
@@ -55,7 +55,7 @@ const finder = (
     run: (ref: ToolRef) =>
       Effect.sync(() => {
         runs.push(ref.files[ref.tool]!);
-        if (o.prints !== undefined) return o.prints === "nothing" ? "" : undefined;
+        if (o.refused === true) return false;
         return ref.tool === "ffmpeg"
           ? "ffmpeg version 7.1.1 Copyright (c) 2000-2025 the FFmpeg developers"
           : ref.tool === "yt-dlp"
@@ -169,7 +169,7 @@ it.effect(
 );
 
 it.effect(
-  "offers each tool found, with its version from one run per file as it is now, and the set file's version, never the file its setting names, even before the next look, Arroxy's own or an FFmpeg without ffprobe, and tells a change only when one happens",
+  "offers each tool found, with its version from one run per file as it is now, and the set file's version, never the file its setting names, even before the next look, Arroxy's own, an FFmpeg without ffprobe or a file the system refuses to run, and tells a change only when one happens",
   () =>
     Effect.gen(function* () {
       const dir = yield* tmp;
@@ -219,5 +219,12 @@ it.effect(
       yield* found.look;
       expect(found.found().map((f) => f.tool)).toEqual(["ffmpeg"]);
       expect(told()).toBe(3);
+
+      // Refused, as by Windows, which shows a message each time: run once.
+      const blocked = finder([bin], { refused: true });
+      yield* blocked.found.look;
+      yield* blocked.found.look;
+      expect(blocked.found.found()).toEqual([]);
+      expect(blocked.runs).toEqual([ffmpeg]);
     }).pipe(Effect.scoped),
 );

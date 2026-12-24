@@ -170,7 +170,7 @@ import { endsAt } from "./progress.ts";
 import { now, rfc3339, type Micros } from "./time.ts";
 import { getDomain } from "tldts";
 import { type Browser, decodedBody, decodedText, makeBrowser } from "./browsers.ts";
-import { SpawnScope } from "./spawner.ts";
+import { refusedTool, SpawnScope } from "./spawner.ts";
 import { braveCatalog } from "@url-sanitize/brave";
 import { clearurlsCatalog } from "@url-sanitize/clearurls";
 import { compileSanitizer, mergeCatalogs } from "@url-sanitize/core";
@@ -5995,14 +5995,15 @@ export const makeSites = Effect.fn(function* (deps: {
         : failedOther(x, signedIn);
     const failedOther = (x: DownloaderError, signedIn: boolean): SiteEnded<never> => ({
       _tag: "failed",
-      failure: namedOf(x, site, signedIn) ?? {
-        code: "engine_error",
-        params: {
-          engine,
-          output:
-            x._tag === "spawn_error" ? x.reason : x._tag === "gone" ? "gone" : (x.raw ?? x.code),
+      failure: refusedTool(x) ??
+        namedOf(x, site, signedIn) ?? {
+          code: "engine_error",
+          params: {
+            engine,
+            output:
+              x._tag === "spawn_error" ? x.reason : x._tag === "gone" ? "gone" : (x.raw ?? x.code),
+          },
         },
-      },
     });
     const who = signed.who;
     // `e` as a turn of a probe's ladder: a downloader's own answer, a

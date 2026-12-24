@@ -1230,6 +1230,24 @@ it.effect(
     }),
 );
 
+// Bug: it failed with the system's code beside the file's path, and nothing
+// said that Windows had refused the tool.
+it.effect("a look-up whose tool the system refuses to start fails at once, naming the tool", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    yield* h.probe("p", "http://fixture.test/item/p");
+    const refused = {
+      _tag: "spawn_error",
+      tool: "yt-dlp",
+      reason: "yt-dlp.exe won't run (UNKNOWN)",
+      refused: true,
+    } as DownloaderError;
+    expect(yield* h.finish(yield* h.call, { error: refused })).toMatchObject({
+      e: { _tag: "failed", failure: { code: "tool_refused", params: { tool: "yt-dlp" } } },
+    });
+  }),
+);
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Bug: Try now compared its stamp, which never goes back, with a hold's

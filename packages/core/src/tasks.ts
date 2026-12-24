@@ -950,6 +950,7 @@ const toolFailures = [
   "tool_blocked",
   "tool_changed",
   "tool_check_failed",
+  "tool_refused",
   "no_tool_for_platform",
   "own_tool_missing",
 ] as const;
@@ -14857,6 +14858,9 @@ export const makeTasks = (
     tool_blocked: setUpAgainOrShow,
     tool_changed: setUpAgainOrShow,
     tool_check_failed: setUpAgain,
+    // Another build of it, which the system may know; Arroxy's own where the
+    // user's was refused (`ownRan`).
+    tool_refused: useFoundAndRetry,
     no_tool_for_platform: useFoundAndRetry,
     own_tool_missing: resetToolAndRetry,
     live_not_supported_yet: none,
@@ -16258,7 +16262,7 @@ export const makeTasks = (
         const tool =
           t.failure_code === "engine_error"
             ? p?.["engine"]
-            : t.failure_code === "pass_failed"
+            : t.failure_code === "pass_failed" || t.failure_code === "tool_refused"
               ? p?.["tool"]
               : undefined;
         return typeof tool === "string" && isOwnTool(tool) ? tool : undefined;
@@ -19816,7 +19820,7 @@ export const makeTasks = (
       toldFound = now;
       if (changed.length === 0) return;
       const failed = yield* sql<{ readonly id: string }>`SELECT id FROM tasks_tasks
-        WHERE failure_code = 'no_tool_for_platform'
+        WHERE failure_code IN ('no_tool_for_platform', 'tool_refused')
           AND json_extract(failure_params, '$.tool') IN ${sql.in(changed)}`;
       for (const t of failed) yield* hub.publish({ type: "task", key: t.id });
     }).pipe(Effect.orDie),

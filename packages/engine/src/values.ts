@@ -45,12 +45,15 @@ export interface Running {
   readonly stdin: Sink.Sink<void, string>; // lines, for a warm tool fed links
   readonly stdout: Stream.Stream<string>; // lines
   readonly stderr: Stream.Stream<string>;
-  readonly exit: Effect.Effect<number>;
+  // Fails when the system started the tool and then refused a part of it.
+  readonly exit: Effect.Effect<number, SpawnError>;
 }
 export interface SpawnError {
   readonly _tag: "spawn_error";
   readonly tool: string;
   readonly reason: string;
+  // The system won't run the tool, whose file is there.
+  readonly refused?: true;
 }
 export class Spawner extends Context.Service<
   Spawner,

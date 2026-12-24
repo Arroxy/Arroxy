@@ -54,6 +54,7 @@ import {
 } from "effect";
 import type { SqlClient } from "effect/sql";
 import { type Command, type Running, type SpawnError, Spawner } from "@arroxy/engine/values";
+import type { Failed } from "./model.ts";
 import { desktopSession, ownBinaryEnvironment } from "@arroxy/os/environment";
 import { membersOf, osProgram, type Started, startsOf } from "@arroxy/os/processes";
 import { spawn as spawnChild } from "@arroxy/os/spawn";
@@ -189,6 +190,23 @@ const failed = (c: Command, reason: string): SpawnError => ({
   tool: c.tool.tool,
   reason,
 });
+/**
+ * Whether a start's error `code` means the system won't run a file that is
+ * there, as far as Node tells: it has no name for the one Smart App Control
+ * gives (ERROR_SYSTEM_INTEGRITY_POLICY_VIOLATION), nor for some rarer ones, as
+ * Windows short of its page file, so "may" is all the user can be told.
+ */
+export const refusesStart = (code: string | undefined) =>
+  code === "UNKNOWN" || code === "EACCES" || code === "EPERM";
+// Windows ends a program whose DLL it refuses to load with a status of its
+// system integrity's (0xC0E9xxxx), as Smart App Control does to an FFmpeg
+// whose libraries it doesn't know.  No other system has an exit code so high.
+const refusedPart = (code: number) => code >>> 16 === 0xc0e9;
+/** What a step fails with whose tool the system refuses to run; undefined for any other error. */
+export const refusedTool = (e: { readonly _tag: string } | SpawnError): Failed | undefined =>
+  "refused" in e && e.refused === true
+    ? { code: "tool_refused", params: { tool: e.tool, windows: isWindows } }
+    : undefined;
 
 // A line stream fed from a pipe: every line is queued as it arrives, so a
 // tool never blocks on output its engine reads late.
@@ -266,7 +284,10 @@ export const makeSpawner = (sql: SqlClient.SqlClient, options: SpawnerOptions = 
               resume(
                 Effect.andThen(
                   Effect.logWarning(`${c.tool.tool} didn't start`, e.message),
-                  Effect.fail(failed(c, `${file} won't run (${e.code ?? "unknown"})`)),
+                  Effect.fail({
+                    ...failed(c, `${file} won't run (${e.code ?? "unknown"})`),
+                    ...(refusesStart(e.code) ? { refused: true as const } : {}),
+                  }),
                 ),
               ),
             );
@@ -304,7 +325,14 @@ export const makeSpawner = (sql: SqlClient.SqlClient, options: SpawnerOptions = 
         ),
         stdout: Stream.fromQueue(stdout),
         stderr: Stream.fromQueue(stderr),
-        exit: Deferred.await(exited),
+        exit: Effect.flatMap(Deferred.await(exited), (code) =>
+          refusedPart(code)
+            ? Effect.fail({
+                ...failed(c, `${file} won't run (0x${(code >>> 0).toString(16)})`),
+                refused: true as const,
+              })
+            : Effect.succeed(code),
+        ),
       } satisfies Running;
     });
 

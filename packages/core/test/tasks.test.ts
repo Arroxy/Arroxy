@@ -3088,7 +3088,7 @@ it.effect(
 // engine error, so every engine or pass failure of a tool the user runs
 // as their own offers Use Arroxy's own and a Retry in one fix.
 it.effect(
-  "a failed engine error or pass of a tool the user runs as their own offers Use Arroxy's own and retry, which retries that task, and one of another tool offers none",
+  "a failed engine error or pass of a tool the user runs as their own, or the system's refusal to run it, offers Use Arroxy's own and retry, which retries that task, and one of another tool offers none",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -3116,6 +3116,11 @@ it.effect(
       // Another tool's failure is not the own yt-dlp's.
       expect(yield* fixesOf("engine_error", { engine: "gallery-dl", output: "boom" })).toEqual([]);
       expect(yield* fixesOf("engine_error", { engine: "arroxy", output: "boom" })).toEqual([]);
+      expect(yield* fixesOf("tool_refused", { tool: "yt-dlp", windows: true })).toEqual([
+        "reset_tool_and_retry",
+      ]);
+      yield* h.call("remove", { batch: [{ ref: { _tag: "task", id: last } }] });
+      yield* h.removed(last);
       yield* h.call("edit", { batch: [{ ref: setting, patch: { value: null } }] });
       expect(yield* fixesOf("engine_error", boom)).toEqual([]);
       // Sent, it retries the task it was offered on, which failed as no

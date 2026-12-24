@@ -592,6 +592,14 @@ export const failures = {
   // Downloads keep failing their checksum, as behind a captive portal or a
   // proxy that rewrites them.
   tool_check_failed: fl("tool", toolCheckFailed.message, toolCheckFailed.params),
+  // The system won't run the tool, whose file is there, as Windows' Smart App
+  // Control won't one it doesn't know.  Actions use_found_tool_and_retry, and
+  // reset_tool_and_retry where it is the user's own.
+  tool_refused: fl(
+    "tool",
+    "{windows, select, true {Windows won't run {tool}. Smart App Control or an antivirus program may be blocking it} other {This computer won't run {tool}}}",
+    { tool: OwnText, windows: Schema.Boolean },
+  ),
   no_tool_for_platform: fl("tool", noToolForPlatform.message, noToolForPlatform.params), // action use_found_tool_and_retry
   own_tool_missing: fl("tool", ownToolMissing.message, ownToolMissing.params), // action reset_tool_and_retry
   live_not_supported_yet: fl("site", "This is a live stream, which Arroxy can't record yet"),
@@ -1903,7 +1911,7 @@ export const actions = {
   }),
   // A tool's file found on the core's computer made the user's own and the
   // task's Retry, in one edit, on a task that failed as `no_tool_for_platform`
-  // (`ownComputerOnly`).
+  // or `tool_refused` (`ownComputerOnly`).
   use_found_tool_and_retry: a("Use your {tool} at {path} and retry", {
     tool: OwnText.annotateKey({ description: "The tool, such as yt-dlp" }),
     path: OwnText.annotateKey({ description: "The file, on the core's computer" }),

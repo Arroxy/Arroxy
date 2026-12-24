@@ -106,7 +106,7 @@ import {
 import type { Convert } from "./planner.ts";
 import { endsAt } from "./progress.ts";
 import { type Micros, now, utcDay } from "./time.ts";
-import { SpawnScope } from "./spawner.ts";
+import { refusedTool, SpawnScope } from "./spawner.ts";
 import { saidOf } from "./redaction.ts";
 
 // A fetched subtitle track's file, to embed or to convert.
@@ -2050,10 +2050,13 @@ export const makeMedia = Effect.fn(function* (
       if (held !== undefined) return held;
       // A tool whose file went missing, as antivirus quarantine does: the
       // next attempt's `ensureTool` checks it again and sets it up again.
-      if (e._tag === "spawn_error")
+      if (e._tag === "spawn_error") {
+        const refused = refusedTool(e);
+        if (refused !== undefined) return { _tag: "failed", failure: refused } as const;
         return e.reason.startsWith("missing") && passed !== undefined
           ? ({ _tag: "hold", hold: yield* backOff(passed, undefined) } as const)
           : failed(output);
+      }
       // Only a run of the processor, which passed its backoff, meets one.
       if (e.class._tag === "backoff" && passed !== undefined)
         return { _tag: "hold", hold: yield* backOff(passed, e.class.after) } as const;

@@ -82,7 +82,7 @@ import type { Area } from "@arroxy/contract/areas";
 import type { OsRegion } from "@arroxy/os/region";
 import { type FoundTool, makeFoundTools, type NoInstall, toolFolders } from "./found-tools.ts";
 import { type InstallCommand, managerPlaces } from "./install-commands.ts";
-import { type Reap, reapLeftovers, SpawnScope, spawnerLayer } from "./spawner.ts";
+import { type Reap, reapLeftovers, refusedTool, SpawnScope, spawnerLayer } from "./spawner.ts";
 import { type Micros, now, utcDay } from "./time.ts";
 import { afterRead } from "./db.ts";
 import { APP_VERSION } from "@arroxy/contract/handshake";
@@ -2186,13 +2186,21 @@ export const makeHost = (
                   args: [ref.tool === "ffmpeg" ? "-version" : "--version"],
                   cwd: ref.dir,
                 });
-                return yield* Stream.runHead(Stream.filter(running.stdout, (l) => l.trim() !== ""));
+                const line = yield* Stream.runHead(
+                  Stream.filter(running.stdout, (l) => l.trim() !== ""),
+                );
+                // Its exit tells one that had nothing to print from one the
+                // system refused a part of.
+                if (Option.isNone(line)) yield* running.exit;
+                return line;
               }),
             ).pipe(
               // Answered with no line: no version, and no need to ask again.
               Effect.map((line) => Option.getOrElse(line, () => "")),
               Effect.timeout("1 minute"),
-              Effect.orElseSucceed(() => undefined),
+              Effect.catch((e) =>
+                Effect.succeed(refusedTool(e) === undefined ? undefined : (false as const)),
+              ),
               Effect.provide(spawner),
               Effect.provideService(SpawnScope, "host:version"),
             ),

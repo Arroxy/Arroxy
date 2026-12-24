@@ -166,6 +166,7 @@ const byName: { readonly [name: string]: (r: Rng) => Json } = {
   site: (r) => one(r, ["youtube", "bandcamp", "example.com", "fixture"]),
   signedIn: (r) => r() < 0.5,
   own: (r) => r() < 0.5,
+  windows: (r) => r() < 0.5,
   cap: (r) => r() < 0.5,
   proof: (r) => r() < 0.5,
   signIn: (r) => r() < 0.5,

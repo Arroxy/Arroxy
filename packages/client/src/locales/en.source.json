@@ -900,6 +900,10 @@
       "text": "Something on this computer keeps changing {tool} in {path}",
       "note": "Error: antivirus or similar software keeps modifying a helper tool. {tool} is the tool's name; {path} is the folder. Same as the notice."
     },
+    "tool_refused": {
+      "text": "{windows, select, true {Windows won't run {tool}. Smart App Control or an antivirus program may be blocking it} other {This computer won't run {tool}}}",
+      "note": "Error on a download: the system refuses to run a helper program Arroxy uses. {tool} is its name, such as yt-dlp or FFmpeg. {windows} is true on Windows. Smart App Control is the name of a protection in Windows 11's Windows Security app: use the name your language's Windows gives it."
+    },
     "tool_check_failed": {
       "text": "{tool} keeps arriving damaged",
       "note": "Error: the downloaded helper tool repeatedly fails its integrity check. {tool} is the tool's name. Same as the notice."

@@ -1,8 +1,8 @@
 // The user's own tools found on the core's computer, offered only to it
 // (ARCHITECTURE.md, Subprocesses and files, "The offers of a found tool"):
 // each yt-dlp, gallery-dl and FFmpeg (with `ffprobe` beside it) that a
-// package manager or the PATH put there and `lookOwn` finds runnable,
-// `.exe` only on Windows, offered once to be made the user's own, and the
+// package manager or the PATH put there and `lookOwn` finds runnable, but
+// one the system refused to run for its version, `.exe` only on Windows, offered once to be made the user's own, and the
 // real version of each found file and each file a `tools.<tool>` setting
 // names, from one run of it through the spawner per file as it is now.
 // Host looks at start and every 5 s, and tells again whenever what is
@@ -125,8 +125,9 @@ export interface FoundToolsDeps {
   readonly stuck: (tool: OwnToolName) => boolean;
   readonly own: () => OwnTools;
   // What one run of the file for its version printed, `""` for nothing,
-  // or none when it didn't run or answer, which a later look tries again.
-  readonly run: (ref: ToolRef) => Effect.Effect<string | undefined>;
+  // false when the system refuses to run it, or none when it didn't run or
+  // answer otherwise, which a later look tries again.
+  readonly run: (ref: ToolRef) => Effect.Effect<string | false | undefined>;
   // The offers or a version changed.
   readonly onChange: Effect.Effect<void>;
   // The file `tools.<tool>` names was replaced in place, as by an upgrade,
@@ -140,8 +141,10 @@ export const makeFoundTools = (deps: FoundToolsDeps) => {
   const { files, platform } = deps;
   const exe = (tool: OwnToolName) => (platform === "win32" ? `${tool}.exe` : tool);
   // Each file's version by the key `lookOwn` gives it, which a replaced
-  // file changes; `null` when its run answered without one.
-  let versions = new Map<string, string | null>();
+  // file changes; `null` when its run answered without one, false when the
+  // system refuses to run it.  Neither runs again until the file changes or
+  // the core starts anew: Windows shows a message at each refusal.
+  let versions = new Map<string, string | null | false>();
   let offers: ReadonlyArray<FoundTool> = [];
   let installs: ReadonlyArray<InstallCommand> = [];
   let cantInstall: { readonly [T in OwnToolName]?: NoInstall } = {};
@@ -158,7 +161,7 @@ export const makeFoundTools = (deps: FoundToolsDeps) => {
     return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
   };
 
-  const versionOf = (ref: ToolRef, seen: Map<string, string | null>) =>
+  const versionOf = (ref: ToolRef, seen: Map<string, string | null | false>) =>
     Effect.gen(function* () {
       const before = seen.has(ref.version) ? seen : versions;
       if (before.has(ref.version)) {
@@ -168,6 +171,10 @@ export const makeFoundTools = (deps: FoundToolsDeps) => {
       }
       const out = yield* deps.run(ref);
       if (out === undefined) return undefined;
+      if (out === false) {
+        seen.set(ref.version, false);
+        return false;
+      }
       const v = versionIn(ref.tool as OwnToolName, out);
       seen.set(ref.version, v ?? null);
       return v;
@@ -176,7 +183,7 @@ export const makeFoundTools = (deps: FoundToolsDeps) => {
   // One look at every folder; the offers and versions it finds replace the
   // last look's, and a change is told.
   const look = Effect.gen(function* () {
-    const seen = new Map<string, string | null>();
+    const seen = new Map<string, string | null | false>();
     const folders = yield* deps.folders;
     const ownReal = yield* realOf(deps.toolsFolder ?? "");
     const set = deps.own();
@@ -198,7 +205,7 @@ export const makeFoundTools = (deps: FoundToolsDeps) => {
           else if (was.key !== key && was.next === key) replaced.push(tool);
           else was.next = key;
           const v = yield* versionOf(r.ref, seen);
-          if (v !== undefined) nextOwn[tool] = { path: setFile, version: v };
+          if (typeof v === "string") nextOwn[tool] = { path: setFile, version: v };
         }
       }
       const reals = new Set<string>();
@@ -214,6 +221,7 @@ export const makeFoundTools = (deps: FoundToolsDeps) => {
         if (deps.toolsFolder !== undefined && under(real, ownReal)) continue;
         reals.add(real);
         const v = folder.runs ? yield* versionOf(r.ref, seen) : undefined;
+        if (v === false) continue; // no better than Arroxy's own refused
         nextOffers.push({ tool, path: file, ...(v === undefined ? {} : { version: v }) });
       }
     }

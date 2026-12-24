@@ -246,6 +246,7 @@
     "members_only": "{site} shows this only to the channel's members",
     "tool_blocked": "Something on this computer removes {tool} from {path}",
     "tool_changed": "Something on this computer keeps changing {tool} in {path}",
+    "tool_refused": "{windows, select, true {Windows won't run {tool}. Smart App Control or an antivirus program may be blocking it} other {This computer won't run {tool}}}",
     "tool_check_failed": "{tool} keeps arriving damaged",
     "no_tool_for_platform": "{tool} has no build for this computer",
     "not_live": "This channel isn't live now",

@@ -9,7 +9,13 @@ import type { ToolRef } from "@arroxy/engine/values";
 import { daemonEnvironment } from "@arroxy/os/environment";
 import { startsOf } from "@arroxy/os/processes";
 import { openDatabase } from "../src/db.ts";
-import { makeSpawner, reapLeftovers, SpawnScope } from "../src/spawner.ts";
+import {
+  makeSpawner,
+  reapLeftovers,
+  refusedTool,
+  refusesStart,
+  SpawnScope,
+} from "../src/spawner.ts";
 
 const database = Effect.gen(function* () {
   const dir = yield* Effect.acquireRelease(
@@ -360,7 +366,7 @@ describe("the spawner", () => {
   );
 
   it.effect(
-    "fails to spawn a tool whose file is missing or isn't a program, saying which file and why in the user's words",
+    "fails to spawn a tool whose file is missing or isn't a program, saying which file and why in the user's words, and tells one the system refuses to run, or a part of which it does, from one that is broken",
     () =>
       Effect.gen(function* () {
         const { sql, dir } = yield* database;
@@ -388,11 +394,16 @@ describe("the spawner", () => {
             ? []
             : [[broken, `${broken} won't run (<code>)`] as [string, string]]),
         ];
+        const refused = {
+          code: "tool_refused",
+          params: { tool: "yt-dlp", windows: isWindows },
+        };
         for (const [file, reason] of rows) {
           const tool: ToolRef = { tool: "yt-dlp", version: "1", dir, files: { y: file } };
           const e = yield* Effect.flip(
             Effect.scoped(makeSpawner(sql).spawn({ tool, args: [], cwd: dir })),
           );
+          expect(refusedTool(e), file).toEqual(file === locked ? refused : undefined);
           // The OS's code for why, such as ENOEXEC, varies by system.
           const said = e._tag === "spawn_error" ? e.reason.replace(/\([A-Z_]+\)$/, "(<code>)") : e;
           expect({ tag: e._tag, tool: e.tool, said }, file).toEqual({
@@ -401,6 +412,24 @@ describe("the spawner", () => {
             said: reason,
           });
         }
+        // UNKNOWN is Node's code for Smart App Control's refusal (error 4551).
+        expect(["UNKNOWN", "EACCES", "ENOEXEC", "EFTYPE", "EMFILE"].filter(refusesStart)).toEqual([
+          "UNKNOWN",
+          "EACCES",
+        ]);
+        // STATUS_SYSTEM_INTEGRITY_POLICY_VIOLATION, which Windows ends a
+        // program with whose DLL Smart App Control blocks; elsewhere an exit
+        // code is its low byte.
+        const ended = yield* makeSpawner(sql)
+          .spawn({ tool: node, args: ["-e", "process.exit(0xc0e90002 | 0)"], cwd: dir })
+          .pipe(
+            Effect.flatMap((r) => r.exit),
+            Effect.scoped,
+            Effect.catch((e) => Effect.succeed(refusedTool(e))),
+          );
+        expect(ended).toEqual(
+          isWindows ? { code: "tool_refused", params: { tool: "ffmpeg", windows: true } } : 2,
+        );
       }),
   );
 

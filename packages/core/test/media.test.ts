@@ -175,11 +175,13 @@ const passWith = (
 // then fails as `backoff`; `lag`, the same until `lagging`; or `slow`,
 // which writes its output at `release` and succeeds at `lagging`; or
 // `missing`, FFmpeg's file gone as it starts, as antivirus quarantine
-// leaves it.  `keys`
+// leaves it; or `refused`, FFmpeg the system won't run.  `keys`
 // are the keys Media wakes; `disk.full` fills the work folder's disk;
 // `inspecting.busy` fails the next inspect as `backoff`.
 const flaky = (
-  script: Array<"backoff" | "later" | "final" | "ok" | "wait" | "lag" | "slow" | "missing">,
+  script: Array<
+    "backoff" | "later" | "final" | "ok" | "wait" | "lag" | "slow" | "missing" | "refused"
+  >,
 ) =>
   Effect.gen(function* () {
     const work = yield* Effect.acquireRelease(
@@ -218,6 +220,13 @@ const flaky = (
                   _tag: "spawn_error",
                   tool: "ffmpeg",
                   reason: `missing ${path.join(work, "ffmpeg")}`,
+                } as unknown as ProcessorError);
+              if (next === "refused")
+                return Effect.fail({
+                  _tag: "spawn_error",
+                  tool: "ffmpeg",
+                  reason: "ffmpeg.exe won't run (0xc0e90002)",
+                  refused: true,
                 } as unknown as ProcessorError);
               if (next === "slow")
                 return Deferred.await(release).pipe(
@@ -432,14 +441,22 @@ it.effect(
 
 // Bug: a pass whose FFmpeg file was gone as it started failed for good,
 // where a fetch tries again and its next `ensureTool` sets the tool up again.
-it.effect("a pass whose tool's file is gone as it starts tries again, never failing", () =>
-  Effect.gen(function* () {
-    const { pass } = yield* flaky(["missing", "ok"]);
-    const held = holdOf(yield* (yield* pass("t1")).ended);
-    expect(held).toMatchObject({ code: "processor_backoff" });
-    yield* after(held);
-    expect(yield* (yield* pass("t1")).ended).toMatchObject({ _tag: "done" });
-  }).pipe(Effect.scoped),
+// Bug: one whose FFmpeg Windows refused said only that FFmpeg couldn't make
+// the file.
+it.effect(
+  "a pass whose tool's file is gone as it starts tries again, never failing, and one whose tool the system refuses to run fails, naming the tool",
+  () =>
+    Effect.gen(function* () {
+      const { pass } = yield* flaky(["missing", "ok", "refused"]);
+      const held = holdOf(yield* (yield* pass("t1")).ended);
+      expect(held).toMatchObject({ code: "processor_backoff" });
+      yield* after(held);
+      expect(yield* (yield* pass("t1")).ended).toMatchObject({ _tag: "done" });
+      expect(yield* (yield* pass("t2")).ended).toMatchObject({
+        _tag: "failed",
+        failure: { code: "tool_refused", params: { tool: "ffmpeg" } },
+      });
+    }).pipe(Effect.scoped),
 );
 
 it.effect(
