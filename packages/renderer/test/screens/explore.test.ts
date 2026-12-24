@@ -439,6 +439,34 @@ test("on the page of a video in a list, the toolbar's Download this item, once i
   ]);
 });
 
+test("Download reads Download again when the page's download finished while the core's answer about the page was on its way", async () => {
+  const { page: p, scenario } = await journey(browser, "fresh", { shell: true, everything: true });
+  // Whether the window was sent the finished download.
+  let finished = false;
+  const core = await routeCore(p, undefined, (frame) => {
+    finished ||= frame.includes('"state":{"_tag":"done"');
+    return frame;
+  });
+  const link = "http://fixture.test/item/p003?list=playlist";
+  const answer = core.hold((sent) => sent.includes('"_tag":"add"') && sent.includes(link));
+  const bar = await openExplore(p);
+  await visit(p, link);
+  await expect.poll(() => answer.asked).toBeGreaterThan(0);
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const c = yield* connect(scenario.data, "cli");
+        const inputs = [{ _tag: "link", url: "http://fixture.test/item/p003" }];
+        yield* c.call("add", { inputs } as never);
+      }),
+    ),
+  );
+  await expect.poll(() => finished).toBe(true);
+  await core.answered();
+  answer.release();
+  await bar.getByRole("button", { name: "Download again", exact: true }).waitFor();
+});
+
 test("an add answered after the user left Explore says what it added in the window's own toast, none over the page", async () => {
   const p = await open();
   const bar = await openExplore(p);

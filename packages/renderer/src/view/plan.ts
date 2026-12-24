@@ -5,6 +5,8 @@ import { type Plan, type PlanPayload, useStore } from "@/store";
 import { problemsOf } from "./refused";
 import { type Got, planState, type Refusal } from "./shown-plan";
 
+type Tasks = ReturnType<typeof useStore>["tasks"];
+
 /**
  * The core's answer for `p`. `also`: what else, changed, asks the core
  * again, such as a profile's revision. A change to your defaults always does. `keep`: while a new answer is on its
@@ -46,11 +48,12 @@ export function usePlanWait(
   // of `also` does: the answer made under the old defaults is not this
   // payload's own, and stands in only where `keep` says.
   const key = p === undefined ? "" : JSON.stringify([p, also, s.defaults.revision]);
-  const [got, setGot] = useState<Got>();
+  const [got, setGot] = useState<Got & { readonly under: Tasks }>();
   const [refused, setRefused] = useState<Refusal>();
   const [tries, setTries] = useState(0);
   // The tasks of the items the answer names, as the window holds them, by what may move a
-  // verdict; and those the answer came under, so only a change since asks again.
+  // verdict. A change since the answer was asked for asks again: the core may have answered before
+  // it, however late the answer came.
   const items = new Set(
     o.follow
       ? (got?.plan.planned ?? []).flatMap((x) =>
@@ -58,21 +61,23 @@ export function usePlanWait(
         )
       : [],
   );
-  const itemTasks = JSON.stringify(
-    items.size === 0
-      ? []
-      : s.tasks.flatMap((t) =>
-          t.item !== undefined && items.has(JSON.stringify(t.item))
-            ? [[t.ref.id, t.state._tag, t.quietLookUp ?? false]]
-            : [],
-        ),
-  );
+  const ofItems = (tasks: Tasks) =>
+    JSON.stringify(
+      items.size === 0
+        ? []
+        : tasks.flatMap((t) =>
+            t.item !== undefined && items.has(JSON.stringify(t.item))
+              ? [[t.ref.id, t.state._tag, t.quietLookUp ?? false]]
+              : [],
+          ),
+    );
+  const itemTasks = ofItems(s.tasks);
   const seen = useRef<{ readonly got: Got; readonly tasks: string }>(undefined);
   const [moved, setMoved] = useState(0);
   useEffect(() => {
     if (got === undefined || items.size === 0) return;
-    if (seen.current?.got !== got) seen.current = { got, tasks: itemTasks };
-    else if (seen.current.tasks !== itemTasks) {
+    if (seen.current?.got !== got) seen.current = { got, tasks: ofItems(got.under) };
+    if (seen.current.tasks !== itemTasks) {
       seen.current = { got, tasks: itemTasks };
       setMoved((n) => n + 1);
     }
@@ -81,8 +86,9 @@ export function usePlanWait(
   useEffect(() => {
     if (key === "") return;
     let live = true;
+    const under = s.tasks;
     s.plan((JSON.parse(key) as [PlanPayload])[0]).then(
-      (plan) => live && setGot({ key, plan, thing: keep ?? false }),
+      (plan) => live && setGot({ key, plan, thing: keep ?? false, under }),
       (e: unknown) => live && setRefused({ key, problems: problemsOf(e) }),
     );
     return () => {
