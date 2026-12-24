@@ -308,6 +308,8 @@ export function ListGrid({
           : (e.target as HTMLElement).closest<HTMLElement>("[data-key]");
         const key = onList ? current : row?.dataset["key"];
         if ((!row && !onList) || key === undefined) return;
+        // Held on past a question it answered, such as Delete's, either is no press of this list's.
+        if (e.repeat && (e.key === "Enter" || e.key === "Escape")) return;
         const i = rows.findIndex((r) => r.key === key);
         const onRow = onList || e.target === row;
         const tall = (row ?? ref.current?.querySelector<HTMLElement>("[data-key]"))?.offsetHeight;

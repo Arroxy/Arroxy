@@ -799,7 +799,8 @@ Nothing is reachable only by hover or drag: a row's actions take focus, a border
   its entries show from its chevron, reached with the right arrow).
   A finished download's file opens on a double-click and Cmd/Ctrl+O, and shows in its folder on Cmd/Ctrl+double-click and Cmd/Ctrl+Enter, as in Finder, Spotlight and Everything; a file's row in its details takes the same double-clicks, and a phone's double-tap does nothing more than its taps.
   Both clicks count for the row the first was on, even if the details that open have moved something else under the pointer.
-  A right click on a row, or the keyboard's menu key, opens the row's ⋯ menu at the pointer; on a row of a selection it opens what the bulk bar can do (a trouble's row picked alone keeps its own), and on a row outside one it ends the selection first, so a menu never leaves unsaid which rows it acts on.
+  A right click on a row, or the keyboard's menu key, opens the row's ⋯ menu at the pointer; on a row of a selection it opens what the bulk bar can do (a trouble's row picked alone keeps its own), and any other row it picks alone first, opening no details and no bulk bar, so what is picked is always what the menu acts on.
+  Delete (⌫ on a Mac) runs the Remove of what is picked, as its menu or the bulk bar does, but asks first even for one download, since a key takes one stray press and nothing brings the row back: Enter goes ahead, and Escape keeps the pick. It does nothing on a row that only has the focus, in a text field, or while a menu or dialog is open.
   In a row, the right arrow moves into its buttons and the left arrow back.
   Focus shows, and stays on its row when the list changes.
 - _Screen readers._

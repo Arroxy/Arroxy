@@ -5,7 +5,7 @@
 // a grid's arrows or a field's own Enter and Escape, aren't commands. The
 // global hotkey, which works with no window, isn't one either: the shell
 // registers it from the device record.
-import type { Keys } from "./keys";
+import { type Keys, platform } from "./keys";
 
 /**
  * Where a command works. `window`: anywhere in the window, while a mounted
@@ -43,6 +43,13 @@ export const commands = {
   // the list's own, opening the details as a click does.
   "row.open": { label: "action.openFile", keys: "Mod+O", scope: "list" },
   "row.reveal": { label: "action.reveal", keys: "Mod+Enter", scope: "list" },
+  // The picked downloads' own Remove, on the key a
+  // keyboard of the platform has for it: a Mac's Delete is Backspace.
+  "row.remove": {
+    label: "code.action_on.task.remove",
+    keys: platform === "mac" ? "Backspace" : "Delete",
+    scope: "list",
+  },
   // The search of the screen shown, such as Settings' or Done's.
   find: { label: "command.find", keys: "Mod+F", scope: "window" },
   "sidebar.toggle": { label: "command.toggleSidebar", keys: "Mod+B", scope: "window" },

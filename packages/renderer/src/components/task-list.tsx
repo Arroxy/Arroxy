@@ -63,6 +63,7 @@ import { useText } from "@/i18n";
 import { useActionText, useListActions, useOpenFile } from "@/view/action";
 import { placeActions, type Placing, shownActions } from "@/view/bar";
 import { heldWhy, isHeld } from "@/view/held";
+import { escapeIsFree } from "@/components/pane";
 import { columnOfRows } from "@/components/page";
 import { cn } from "@/lib/utils";
 import {
@@ -108,6 +109,11 @@ export const unreached = (a: Action): Action => {
 };
 
 const RunCtx = createContext<Run>(() => undefined);
+/**
+ * A row's ⋯ menu for a right click: `none` while that would hold nothing, and
+ * `kept` when it stays the row's own in a bulk selection the row is in.
+ */
+type RowsMenu = "none" | "own" | "kept";
 /** A menu of the list: a row's, or what a bulk selection can do. */
 type ListMenu = {
   /** The row whose menu it is, by key; none for the selection's. */
@@ -125,12 +131,20 @@ type ListMenu = {
 const MenuCtx = createContext<{
   readonly menu: ListMenu | undefined;
   readonly setMenu: (menu: ListMenu) => void;
-  readonly ask: (at: NonNullable<ListMenu["at"]>, own: boolean) => void;
+  readonly ask: (at: NonNullable<ListMenu["at"]>, menu: RowsMenu) => void;
   /** Puts a menu a right click asked for at the pointer, and focus back on its row as it closes. */
   readonly place: (
     at: ListMenu["at"],
   ) => Partial<React.ComponentProps<typeof DropdownMenuContent>> | undefined;
-}>({ menu: undefined, setMenu: () => {}, ask: () => {}, place: () => undefined });
+  /** The Remove each drawn row's own menu holds, by the row's key, for the key that runs it. */
+  readonly removes: Map<string, Action>;
+}>({
+  menu: undefined,
+  setMenu: () => {},
+  ask: () => {},
+  place: () => undefined,
+  removes: new Map(),
+});
 const useRun = () => useContext(RunCtx);
 /** What measures a drawn row's height for the grid's virtualizer, by its `data-index`. */
 const MeasureCtx = createContext<((el: HTMLElement | null) => void) | undefined>(undefined);
@@ -477,16 +491,19 @@ export function useTaskList({
   const shows = (x: Selection, id: string | undefined) =>
     (x.picked.size === 1 && x.picked.has(id ?? "")) ||
     everyRow.some((r) => r.listTask !== undefined && r.listTask === id && same(r.ids, x.picked));
-  // A selection a long-press started on a touch screen, which stays on, even
-  // of the task the details show, until nothing is picked or a plain pick or
-  // the details' own way in picks one task as usual.
-  const [selecting, setSelecting] = useState(false);
+  // What began the selection, where that decides whether it is a bulk one, until nothing is
+  // picked or another pick. A long-press on a touch screen starts one, which stays on, even of
+  // the task the details show; a right click picks one row for its menu, which is none, though
+  // it opens no details.
+  const [begun, setBegun] = useState<"press" | "menu">();
   useEffect(() => {
-    if (selecting && sel.picked.size === 0) setSelecting(false);
-  }, [selecting, sel.picked.size]);
-  const bulk = sel.picked.size > 0 && (selecting || !shows(sel, selected));
+    if (begun && sel.picked.size === 0) setBegun(undefined);
+  }, [begun, sel.picked.size]);
+  const bulk =
+    sel.picked.size > 0 && (begun === "press" || (begun !== "menu" && !shows(sel, selected)));
   const setActions = useSetActions(bulk ? [...sel.picked] : []);
   const [menu, setMenu] = useState<ListMenu>();
+  const [removes] = useState(() => new Map<string, Action>());
   // A menu whose row or selection has gone closes for good, so neither brings it back by itself.
   const gone =
     menu !== undefined && !(menu.of === undefined ? bulk : rows.some((r) => r.key === menu.of));
@@ -494,26 +511,26 @@ export function useTaskList({
     if (gone) setMenu(undefined);
   }, [gone]);
   // A right click on a row of a bulk selection asks for the selection's menu, once its actions
-  // are read; on any other row for the row's own, and a bulk selection gives way to it, as
-  // nothing would say the menu isn't the selection's. `own`: the row's own menu, whatever is
-  // selected.
-  const ask = (at: NonNullable<ListMenu["at"]>, own: boolean) => {
+  // are read; on any other row it picks that row alone and asks for the row's own, so what is
+  // picked is what the menu acts on, and is picked though its menu holds nothing yet.
+  const ask = (at: NonNullable<ListMenu["at"]>, own: RowsMenu) => {
     const row = rows.find((r) => r.key === at.row);
     if (!row) return;
     const inBulk = bulk && isPicked(sel, row);
-    if (inBulk && !own) {
+    if (inBulk && own !== "kept") {
       if (setActions.length > 0) setMenu({ of: undefined, at, open: true });
       return;
     }
-    if (bulk && !inBulk) {
-      setSel(none);
-      setSelecting(false);
+    if (!inBulk && !same(row.ids, sel.picked)) {
+      setSel(choose(none, rows, row.key, "plain"));
+      setBegun("menu");
     }
-    setMenu({ of: at.row, at, open: true });
+    if (own !== "none") setMenu({ of: at.row, at, open: true });
   };
   const pick = (key: string, how: How, from?: string) => {
     setSel(choose(sel, rows, key, how, from));
-    if (how === "plain") setSelecting(false);
+    // Adding to a long-press's selection keeps it on; any pick after a right click's is its own.
+    if (how === "plain" || begun === "menu") setBegun(undefined);
     const row = rows.find((r) => r.key === key);
     // A list's row opens its list's task, which it names before that
     // task's record has come.
@@ -523,7 +540,7 @@ export function useTaskList({
   // Every way into a task's details picks that task alone, so the two agree.
   const openTask = (id: string, through?: ReadonlyArray<string>) => {
     setSel({ picked: new Set([id]), anchor: id, base: new Set() });
-    setSelecting(false);
+    setBegun(undefined);
     onSelect(id, through);
   };
   const open = (key: string) => {
@@ -534,7 +551,7 @@ export function useTaskList({
   const press = (key: string) => {
     if (bulk) return pick(key, "toggle");
     setSel(choose(none, rows, key, "plain"));
-    setSelecting(true);
+    setBegun("press");
   };
   // Closing the details drops a selection that was only that task, or a
   // row picked whole while it's gone, which would come back picked; the
@@ -544,7 +561,7 @@ export function useTaskList({
     const was = shownTask.current;
     shownTask.current = selected;
     // A long-press's selection is the person's, whatever the details show.
-    if (selecting) return;
+    if (begun === "press") return;
     if (was && !selected && (sel.picked.size === 0 || shows(sel, was))) setSel(none);
     else if (was && selected && shows(sel, was) && !shows(sel, selected))
       setSel({ picked: new Set([selected]), anchor: selected, base: new Set() });
@@ -559,7 +576,7 @@ export function useTaskList({
       grid.current?.querySelector<HTMLElement>('[data-key][tabindex="0"]')?.focus(),
     );
   };
-  const { run, dialog } = useRunner(deselect);
+  const { run, runAsking, dialog } = useRunner(deselect);
   const place = (at: ListMenu["at"]) =>
     at && {
       anchor: { getBoundingClientRect: () => new DOMRect(at.x, at.y, 0, 0) },
@@ -573,6 +590,7 @@ export function useTaskList({
     /** Whether every list's task still there was read, so one missing is gone. */
     headsRead: elsewhere.complete,
     run,
+    runAsking,
     dialog,
     /** Runs an action from the bulk bar, which a selection's end closes. */
     onSet: (a: Action) => {
@@ -587,7 +605,7 @@ export function useTaskList({
     bulk,
     /** What a bulk selection can do; none until the core says. */
     setActions,
-    menus: { menu, setMenu, ask, place },
+    menus: { menu, setMenu, ask, place, removes },
     hiddenCount: hidden(sel, rows),
     pick,
     open,
@@ -603,8 +621,12 @@ export function useTaskList({
       setExpanded(next);
     },
     press,
-    selectAll: () => setSel(allOf(sel, rows)),
-    clear: () => setSel(none),
+    selectAll: () => {
+      setSel(allOf(sel, rows));
+      if (begun === "menu") setBegun(undefined);
+    },
+    /** Drops what is picked; none while that is just what the details show, which closing them drops. */
+    clear: bulk || begun === "menu" ? () => setSel(none) : undefined,
   };
 }
 export type TaskListState = ReturnType<typeof useTaskList>;
@@ -646,6 +668,33 @@ export function TaskGrid({
     area,
     enabled: offers("folder"),
   });
+  // Remove takes what is picked and nothing else: a bulk selection by its own Remove, or the one
+  // row picked by its menu's, while focus is on it. Focus alone, moved by the arrows, picks nothing.
+  const removal = () => {
+    const at = document.activeElement;
+    if (!escapeIsFree() || !at || !list.grid.current?.contains(at)) return undefined;
+    const row = list.rows.find((r) => r.key === rowKeyOf(at));
+    const a = bulk
+      ? list.setActions.find((b) => b.code === "remove")
+      : row && same(row.ids, sel.picked)
+        ? list.menus.removes.get(row.key)
+        : undefined;
+    return a && !isHeld(a) ? a : undefined;
+  };
+  useCommand(
+    "row.remove",
+    () => {
+      const one = sel.picked.size === 1 && list.known.find((t) => sel.picked.has(t.ref.id));
+      const count = sel.picked.size;
+      const hidden = list.hiddenCount;
+      list.runAsking(
+        removal()!,
+        // What no row shown says: the one download's name, or that a filter hides some.
+        one ? titleOf(one) : hidden ? x.t("queue.selectedHidden", { count, hidden }) : undefined,
+      );
+    },
+    { area, enabled: () => removal() !== undefined },
+  );
   // Each group's heading, then its rows, as one list the virtualizer places.
   const items = list.groups.flatMap((g) => [`group:${g.key}`, ...g.rows.map((r) => r.key)]);
   const heads = new Set<number>();
@@ -691,7 +740,7 @@ export function TaskGrid({
               rows={list.rows}
               onPick={pick}
               onAll={list.selectAll}
-              onClear={bulk ? list.clear : undefined}
+              onClear={list.clear}
               onOpen={list.open}
               onFocusRow={onFocusRow}
               rowCount={items.length}
@@ -929,11 +978,7 @@ function RowFrame({
   title: string;
   /** Its picture, 64 by 36 px, or what stands in its place, first in the row. */
   lead: React.ReactNode;
-  /**
-   * Its ⋯ menu for a right click: none while that would hold nothing, and
-   * `kept` when it stays the row's own in a bulk selection the row is in.
-   */
-  menu: "none" | "own" | "kept";
+  menu: RowsMenu;
   /** Told, as the row itself gains or loses focus, whether the keyboard brought it there. */
   onKeyed?: (keyed: boolean) => void;
   /**
@@ -992,9 +1037,7 @@ function RowFrame({
         // One on the row's open menu, or beside it, bubbles here from outside the row.
         if (!e.currentTarget.contains(e.target as Node)) return;
         if ((e.nativeEvent as PointerEvent).pointerType === "touch") return;
-        // A selection's menu says for itself whether it holds anything.
-        if (menu === "none" && !(bulk && picked)) return;
-        ask({ x: e.clientX, y: e.clientY, row: row.key }, menu === "kept");
+        ask({ x: e.clientX, y: e.clientY, row: row.key }, menu);
       }}
       className={cn(
         "group flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 select-none [-webkit-touch-callout:none] hover:bg-muted/60 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring",
@@ -1188,6 +1231,7 @@ function ListRow({
           rowKey={p.row.key}
           actions={actions}
           label={x.t("queue.moreForList")}
+          keys={rowKeys}
           hints={past ? { pause: x.t("queue.keepsPaused") } : undefined}
         />
       )}
@@ -1319,6 +1363,7 @@ function TroubleRow({
           rowKey={p.row.key}
           actions={trouble.actions}
           label={x.t("queue.moreForTrouble")}
+          keys={rowKeys}
           named={Object.fromEntries(trouble.actions.map((a) => [a.code, menuText(a)]))}
         />
       ) : null}
@@ -1337,8 +1382,12 @@ function FromList({ from }: { from: Task | undefined }) {
   );
 }
 
-// A download row's actions the list's keys run on the row focus is on, with those keys.
-const rowKeys = { open_file: keysOf("row.open"), show_folder: keysOf("row.reveal") };
+// A row's actions the list's keys run on the row focus is on, Remove once it is picked, with those keys.
+const rowKeys = {
+  open_file: keysOf("row.open"),
+  show_folder: keysOf("row.reveal"),
+  remove: keysOf("row.remove"),
+};
 
 // The actions a row offers as its one button, with their icon.
 const quick = new Set([
@@ -1866,7 +1915,16 @@ function RowMenu({
         () => false,
       )
       .then((copied) => s.toast({ key: copied ? "task.linkCopied" : "task.linkNotCopied" }));
-  const { menu, setMenu, place } = useContext(MenuCtx);
+  const { menu, setMenu, place, removes } = useContext(MenuCtx);
+  const remove = actions.find((a) => a.code === "remove");
+  useEffect(() => {
+    if (!remove) return;
+    removes.set(rowKey, remove);
+    return () => {
+      // The row may be drawn anew in another section by now.
+      if (removes.get(rowKey) === remove) removes.delete(rowKey);
+    };
+  }, [removes, rowKey, remove]);
   const mine = menu?.of === rowKey ? menu : undefined;
   const open = mine?.open === true;
   // Kept from when it last opened, so it still closes there once another menu has opened.

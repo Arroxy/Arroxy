@@ -1,0 +1,1 @@
+Delete, or ⌫ on a Mac, removes the downloads you picked from the list once you confirm; finished files stay in their folder.

@@ -1,6 +1,6 @@
 // Running an action the way a screen's buttons do: one marked `confirm`
 // asks first, in a dialog the screen renders.
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -35,9 +35,15 @@ const sure = (a: Action): Action => {
 /**
  * A screen's way to run actions: `run`, and the `dialog` to render, which
  * asks before an action the core marked `confirm` and calls `after` with it
- * once the user goes ahead.
+ * once the user goes ahead. `runAsking` always asks first, for a key, which one
+ * stray press runs: Enter then goes ahead. Either runs the action as it was
+ * when the dialog opened, so it reaches only what the dialog named.
  */
-export function useRunner(after: (a: Action) => void): { run: Run; dialog: ReactNode } {
+export function useRunner(after: (a: Action) => void): {
+  run: Run;
+  runAsking: (a: Action, what?: string) => void;
+  dialog: ReactNode;
+} {
   const x = useText();
   const label = useActionText();
   const act = useAct();
@@ -45,16 +51,20 @@ export function useRunner(after: (a: Action) => void): { run: Run; dialog: React
     readonly a: Action;
     readonly fills: ReadonlyArray<Fill> | undefined;
     readonly what: string | undefined;
+    readonly byKey?: true;
   }>();
+  const goAhead = useRef<HTMLButtonElement>(null);
   const asking = confirming?.a;
   const run: Run = (a, fills, what) => {
     if (!a.confirm) return act(a, fills);
     setConfirming({ a, fills, what });
     return undefined;
   };
+  const runAsking = (a: Action, what?: string) =>
+    setConfirming({ a, fills: undefined, what, byKey: true });
   const dialog = (
     <Dialog open={asking !== undefined} onOpenChange={(o) => !o && setConfirming(undefined)}>
-      <DialogContent>
+      <DialogContent {...(confirming?.byKey ? { initialFocus: goAhead } : {})}>
         <DialogHeader>
           <DialogTitle>
             {asking
@@ -74,6 +84,7 @@ export function useRunner(after: (a: Action) => void): { run: Run; dialog: React
             {x.t("confirm.keep")}
           </Button>
           <Button
+            ref={goAhead}
             variant="destructive"
             onClick={() => {
               setConfirming(undefined);
@@ -88,5 +99,5 @@ export function useRunner(after: (a: Action) => void): { run: Run; dialog: React
       </DialogContent>
     </Dialog>
   );
-  return { run, dialog };
+  return { run, runAsking, dialog };
 }

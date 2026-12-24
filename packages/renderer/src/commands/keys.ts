@@ -72,7 +72,10 @@ export const untypable = (k: Keys, p: Platform = platform) => {
 /** The keys as a hint shows them, in the platform's order and names, such as ⌥ ⇧ ⌘ ↵ on macOS. */
 export const parts = (k: Keys, p: Platform = platform): ReadonlyArray<string> =>
   // Any one chord; the cast only picks the overload for a chord over a sequence.
-  formatForDisplay(k as "A", { platform: tanstack(p), parts: true });
+  formatForDisplay(k as "A", { platform: tanstack(p), parts: true }).map((part) =>
+    // No keyboard but a Mac's prints that sign.
+    p === "other" && part === "⌦" ? "Del" : part,
+  );
 
 /** The keys as `aria-keyshortcuts` names them on this platform, such as `Meta+O` on macOS. */
 export const ariaKeys = (k: Keys, p: Platform = platform) =>

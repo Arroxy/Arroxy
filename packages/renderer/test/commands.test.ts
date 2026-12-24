@@ -75,6 +75,8 @@ describe("a shortcut's hint", () => {
     expect(parts(ofHotkey({ key: "Up", modifiers: ["primary"] }), "other")).toEqual(["Ctrl", "↑"]);
     expect(parts("F5", "mac")).toEqual(["F5"]);
     expect(parts("Escape", "other")).toEqual(["Esc"]);
+    expect(parts("Delete", "other")).toEqual(["Del"]);
+    expect(parts("Backspace", "mac")).toEqual(["⌫"]);
   });
 });
 
