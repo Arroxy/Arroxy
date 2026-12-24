@@ -1,7 +1,16 @@
 import { expect, it } from "vitest";
 import type { Task } from "../src/store.ts";
-import { rowsBy, rowsOf, wholeListsOf } from "../src/view/downloadRows.ts";
+import {
+  allAmong,
+  type DownloadRow,
+  pickAmong,
+  rowsBy,
+  rowsOf,
+  wholeListsOf,
+  withUnder,
+} from "../src/view/downloadRows.ts";
 import { everything, finishedUnder, within } from "../src/view/downloads.ts";
+import { type How, none } from "../src/view/selection.ts";
 import { sameRow } from "../src/view/sameRow.ts";
 
 it("Move to trash on a playlist reaches only the finished downloads its row shows: none under Cancelled, and under a site, a kind, a time or Find those alone", () => {
@@ -80,4 +89,48 @@ it("the number beside a site is the rows it leaves: a playlist once, found by a 
     Object.fromEntries(rowsBy("site", tasks, lists, sections, done));
   expect(by(["needsYou", "downloading", "inLine", "paused"])).toEqual({ a: 2, b: 1, c: 1 });
   expect(by(["needsYou"])).toEqual({ a: 1 });
+});
+
+it("a finished playlist picked is all its videos shown, and one unpicked leaves the playlist unpicked, so Remove takes no video that doesn't look picked", () => {
+  const rowsWith = (...under: ReadonlyArray<string>) =>
+    [
+      { key: "x", ids: ["x"] },
+      { key: "list:l", ids: ["l"], listTask: "l", over: true },
+      ...under.map((id) => ({ key: id, ids: [id], task: { ref: { id } }, nested: true })),
+      { key: "y", ids: ["y"] },
+    ] as unknown as ReadonlyArray<DownloadRow>;
+  const rows = rowsWith("a", "b");
+  const pick = (s: typeof none, key: string, how: How, among = rows) =>
+    pickAmong(withUnder(s, among), among, key, how);
+  const looks = (s: typeof none, among = rows) => [...withUnder(s, among).picked].sort();
+  const every = allAmong(none, rows);
+  expect(looks(every)).toEqual(["a", "b", "l", "x", "y"]);
+  expect(looks(pick(every, "a", "toggle"))).toEqual(["b", "x", "y"]);
+  // Its only video shown.
+  const one = rowsWith("a");
+  expect(looks(pick(allAmong(none, one), "a", "toggle", one), one)).toEqual(["x", "y"]);
+  // Find's words change: those it now shows are picked, those it hid no longer.
+  expect(looks(every, rowsWith("c"))).toEqual(["c", "l", "x", "y"]);
+  // Its own row picks them with it and unpicks them, closed meanwhile or not.
+  const list = pick(none, "list:l", "toggle");
+  expect(looks(list)).toEqual(["a", "b", "l"]);
+  expect(looks(pick(list, "list:l", "toggle"))).toEqual([]);
+  expect(looks(pick(list, "list:l", "toggle", rowsWith()))).toEqual([]);
+  // A range that ends inside it takes the videos it covers, one that ends on its row them all.
+  const from = pick(none, "x", "plain");
+  expect(looks(pick(from, "a", "range"))).toEqual(["a", "x"]);
+  expect(looks(pick(from, "b", "range"))).toEqual(["a", "b", "l", "x"]);
+  expect(looks(pick(from, "list:l", "range"))).toEqual(["a", "b", "l", "x"]);
+  const after = pick(pick(none, "b", "toggle"), "x", "toggle");
+  expect(looks(pick(after, "list:l", "range"))).toEqual(["a", "b", "l", "x"]);
+  // One made shorter again keeps what was picked before it.
+  expect(looks(pick(pick(after, "y", "range"), "x", "range"))).toEqual(["b", "x"]);
+  // Find's words change between two ranges with no row to start from: what it hid isn't back.
+  const other = rowsWith("c");
+  expect(looks(pick(pick(every, "y", "range"), "x", "range", other), other)).toEqual([
+    "c",
+    "l",
+    "x",
+    "y",
+  ]);
 });

@@ -26,6 +26,9 @@ describe("a Remove's questions that may stop asking", () => {
     expect(mayStop(remove(1), [failed], true)).toEqual([]);
     expect(mayStop(remove(3), [one, two, failed], true)).toEqual([]);
     expect(mayStop(remove(3), [one, two], false)).toEqual([]);
+    // A playlist closed, whose two finished videos aren't shown, beside one that is.
+    const list = { ...task("5", "done"), downloads: {} } as Task;
+    expect(mayStop(remove(3), [one, two, list], false)).toEqual([]);
     // One picked that offers no Remove doesn't stand for one that isn't known.
     expect(mayStop(remove(2), [one, task("4", "active", "cancel")], false)).toEqual([]);
     expect(mayStop({ ...remove(2), code: "cancel" }, [one, two], true)).toEqual([]);

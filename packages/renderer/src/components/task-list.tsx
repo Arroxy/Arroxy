@@ -74,7 +74,6 @@ import { cn } from "@/lib/utils";
 import {
   type How,
   type Selection,
-  all as allOf,
   choose,
   follow,
   hidden,
@@ -119,13 +118,16 @@ import { rowsWithin } from "@/view/downloads";
 import { alike, sameRow } from "@/view/sameRow";
 import { bareWords, valueText } from "@/view/value";
 import {
+  allAmong,
   type DownloadRow,
   type Group,
   isOver,
+  pickAmong,
   rowsOf,
   standsForList,
   type Trouble,
   type WholeList,
+  withUnder,
 } from "@/view/downloadRows";
 
 /** The action as if on one thing, so its label names no count. */
@@ -258,7 +260,7 @@ export function useTaskList({
       ),
     ),
   ];
-  const paged = useWhole<Task>(
+  const under = useWhole<Task>(
     openLists.length > 0
       ? {
           _tag: "task",
@@ -266,12 +268,12 @@ export function useTaskList({
         }
       : undefined,
     "added",
-  )?.records;
+  );
   const going = new Set(groups.flatMap((g) => (g.lists ?? []).map((l) => l.id)));
   const finished = [
     ...new Map(
       [
-        ...(paged ?? []),
+        ...(under?.records ?? []),
         ...live.filter(
           (t) =>
             t.state._tag === "done" &&
@@ -301,50 +303,68 @@ export function useTaskList({
   useEffect(() => {
     if (kept !== chosen) setSel(kept);
   }, [kept, chosen]);
-  const sel = follow(kept, everyRow);
+  const own = follow(kept, everyRow);
   // Whether a selection is just what the details show: that task, or the
-  // entries of the list's row whose task they show. Any other is a bulk selection.
+  // entries of the list's row whose task they show. Any other is a bulk selection, such as
+  // an open finished list's row picked with the downloads under it, not by a plain pick.
   const shows = (x: Selection, id: string | undefined) =>
-    (x.picked.size === 1 && x.picked.has(id ?? "")) ||
-    everyRow.some((r) => r.listTask !== undefined && r.listTask === id && same(r.ids, x.picked));
+    (x.whole !== undefined || x.anchor === id || withUnder(x, rows) === x) &&
+    ((x.picked.size === 1 && x.picked.has(id ?? "")) ||
+      everyRow.some((r) => r.listTask !== undefined && r.listTask === id && same(r.ids, x.picked)));
+  /** That task's row picked alone, as a plain pick does; one with no row yet by its id alone, its anchor. */
+  const just = (id: string): Selection => {
+    const list = rows.find((r) => r.listTask === id && r.over);
+    return list
+      ? choose(none, rows, list.key, "plain")
+      : { picked: new Set([id]), anchor: id, base: new Set() };
+  };
   // What began the selection, where that decides whether it is a bulk one, until nothing is
   // picked or another pick. A long-press on a touch screen starts one, which stays on, even of
   // the task the details show; a right click picks one row for its menu, which is none, though
   // it opens no details.
   const [begun, setBegun] = useState<"press" | "menu">();
   useEffect(() => {
-    if (begun && sel.picked.size === 0) setBegun(undefined);
-  }, [begun, sel.picked.size]);
+    if (begun && own.picked.size === 0) setBegun(undefined);
+  }, [begun, own.picked.size]);
   const bulk =
-    sel.picked.size > 0 && (begun === "press" || (begun !== "menu" && !shows(sel, selected)));
+    own.picked.size > 0 && (begun === "press" || (begun !== "menu" && !shows(own, selected)));
+  const sel = bulk ? withUnder(own, rows) : own;
   const pickedTasks = known.filter((t) => sel.picked.has(t.ref.id));
   const asked = useAsked();
-  const offered = useSetActions(bulk ? [...sel.picked] : []);
+  // While an open list's downloads are still read, its row alone stands for them: each page
+  // would be another set, whose actions the bar waits for.
+  const reading = openLists.length > 0 && (under === undefined || under.more !== undefined);
+  const offered = useSetActions(bulk ? [...(reading ? own : sel).picked] : []);
   // While a pick narrows what a finished list's row shows, the Remove of a selection with one in
   // it takes what is left of that list, beside the other rows picked: the two sets' as one.
   // One the pick hides, or whose row isn't read, loses nothing to it.
   const narrowed = bulk && narrowing(within);
-  const lists = narrowed
-    ? pickedTasks.flatMap((t) => (standsForList(t) && isOver(t) ? [t.ref.id] : []))
-    : [];
+  const lists = new Set<string>(
+    narrowed ? pickedTasks.flatMap((t) => (standsForList(t) && isOver(t) ? [t.ref.id] : [])) : [],
+  );
   const unread = narrowed && [...sel.picked].some((id) => !there.has(id));
+  // A download the pick hides isn't in its list's part, which an open list's rows show.
+  const inView = new Set(rows.flatMap((r) => r.ids));
   const others = known.flatMap((t) =>
     sel.picked.has(t.ref.id) &&
-    !lists.includes(t.ref.id) &&
-    !t.origin.some((o) => lists.includes(o.task ?? ""))
+    !lists.has(t.ref.id) &&
+    !t.origin.some(
+      ({ task: of }) =>
+        of !== undefined && lists.has(of) && (!expanded.has(`list:${of}`) || inView.has(t.ref.id)),
+    )
       ? [t.ref.id]
       : [],
   );
   const parts = useRefSets(
-    lists.length === 0
+    lists.size === 0
       ? []
       : [
-          rowsWithin(lists, within),
+          rowsWithin([...lists], within),
           ...(others.length === 0 ? [] : [{ _tag: "task", where: { ids: others.sort() } }]),
         ],
   );
   const setActions = (
-    lists.length === 0 && !unread
+    lists.size === 0 && !unread
       ? offered
       : [
           ...offered.filter((a) => a.code !== "remove"),
@@ -379,7 +399,7 @@ export function useTaskList({
     if (own !== "none") setMenu({ of: at.row, at, open: true });
   };
   const pick = (key: string, how: How, from?: string) => {
-    setSel(choose(sel, rows, key, how, from));
+    setSel(pickAmong(sel, rows, key, how, from));
     // Adding to a long-press's selection keeps it on; any pick after a right click's is its own.
     if (how === "plain" || begun === "menu") setBegun(undefined);
     const row = rows.find((r) => r.key === key);
@@ -390,7 +410,7 @@ export function useTaskList({
   };
   // Every way into a task's details picks that task alone, so the two agree.
   const openTask = (id: string, through?: ReadonlyArray<string>) => {
-    setSel({ picked: new Set([id]), anchor: id, base: new Set() });
+    setSel(just(id));
     setBegun(undefined);
     onSelect(id, through);
   };
@@ -413,10 +433,9 @@ export function useTaskList({
     shownTask.current = selected;
     // A long-press's selection is the person's, whatever the details show.
     if (begun === "press") return;
-    if (was && !selected && (sel.picked.size === 0 || shows(sel, was))) setSel(none);
-    else if (was && selected && shows(sel, was) && !shows(sel, selected))
-      setSel({ picked: new Set([selected]), anchor: selected, base: new Set() });
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- runs as the details close; `sel` and `shows` are read as they are then
+    if (was && !selected && (own.picked.size === 0 || shows(own, was))) setSel(none);
+    else if (was && selected && shows(own, was) && !shows(own, selected)) setSel(just(selected));
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- runs as the details close; `own` and `shows` are read as they are then
   }, [selected]);
   // Clears a bulk selection from its bar and gives focus back to the list,
   // since the bar it was in goes away.
@@ -486,7 +505,7 @@ export function useTaskList({
     },
     press,
     selectAll: () => {
-      setSel(allOf(sel, rows));
+      setSel(allAmong(sel, rows));
       if (begun === "menu") setBegun(undefined);
     },
     /** Drops what is picked; none while that is just what the details show, which closing them drops. */

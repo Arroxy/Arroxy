@@ -4,7 +4,7 @@
 // ended. The cards and the table draw the same rows.
 import type { ReactNode } from "react";
 import type { Action, Task } from "@/store";
-import type { Row as RowKey } from "./selection";
+import { all, choose, type How, type Row as RowKey, type Selection } from "./selection";
 import { sections } from "./task";
 
 /** A group of rows under its heading: a section of what is still to come, or a day of the finished part. */
@@ -357,6 +357,80 @@ const finishedRow = (
       ? kids.map((k) => ({ key: k.ref.id, ids: [k.ref.id], task: k, nested: true }))
       : []),
   ];
+};
+
+/**
+ * The open finished lists among `rows`: the row's key, its list's id, and the ids of the
+ * downloads under it. A finished list's row stands for all its downloads the screen shows, so
+ * while it is picked they are too: a selection holds the row alone, `withUnder` adds them
+ * where it is drawn or acted on, and `pickAmong` and `allAmong` keep it so. What Remove or
+ * Move to trash takes is then what looks picked, as downloads come, go or are filtered.
+ */
+const openLists = (rows: ReadonlyArray<DownloadRow>) => {
+  const lists: Array<{ readonly key: string; readonly id: string; readonly under: string[] }> = [];
+  let at: string[] | undefined;
+  for (const r of rows) {
+    if (r.task !== undefined && r.nested) {
+      at?.push(r.task.ref.id);
+      continue;
+    }
+    at = undefined;
+    if (r.listTask === undefined || !r.over) continue;
+    at = [];
+    lists.push({ key: r.key, id: r.listTask, under: at });
+  }
+  return lists;
+};
+
+/** The selection as it looks and acts: the downloads under a picked finished list's row with it. */
+export const withUnder = (s: Selection, rows: ReadonlyArray<DownloadRow>): Selection => {
+  const under = openLists(rows).flatMap((l) => (s.picked.has(l.id) ? l.under : []));
+  return under.length === 0 ? s : { ...s, picked: new Set([...s.picked, ...under]) };
+};
+
+const without = (ids: ReadonlySet<string>, gone: ReadonlySet<string>) =>
+  new Set([...ids].filter((id) => !gone.has(id)));
+
+/**
+ * `choose` on a selection as `withUnder` gives it. A download unpicked under a picked
+ * list's row leaves the others picked, without the row; a range that ends among them takes
+ * those it covers, one that ends on the row them all. Unpicking the row unpicks them all.
+ */
+export const pickAmong = (
+  s: Selection,
+  rows: ReadonlyArray<DownloadRow>,
+  key: string,
+  how: How,
+  from?: string,
+): Selection => {
+  const next = choose(s, rows, key, how, from);
+  const gone = new Set<string>();
+  // What a range adds to keeps the downloads picked before it, for when it shrinks again.
+  const goneBase = how === "range" ? new Set<string>() : gone;
+  for (const l of openLists(rows)) {
+    const some = l.under.some((id) => next.picked.has(id));
+    const apart =
+      how === "toggle"
+        ? l.under.includes(key)
+        : some &&
+          l.key !== key &&
+          !next.base.has(l.id) &&
+          !l.under.every((id) => next.picked.has(id));
+    if (apart) gone.add(l.id);
+    else if (next.picked.has(l.id) || l.key === key)
+      for (const id of l.under) {
+        gone.add(id);
+        if (next.base.has(l.id)) goneBase.add(id);
+      }
+  }
+  return { ...next, picked: without(next.picked, gone), base: without(next.base, goneBase) };
+};
+
+/** `all`, each finished list's row standing for the downloads under it. */
+export const allAmong = (s: Selection, rows: ReadonlyArray<DownloadRow>): Selection => {
+  const every = all(s, rows);
+  const under = new Set(openLists(rows).flatMap((l) => l.under));
+  return { ...every, picked: without(every.picked, under), base: without(every.base, under) };
 };
 
 const comingOrder = ["downloading", "inLine", "paused"];

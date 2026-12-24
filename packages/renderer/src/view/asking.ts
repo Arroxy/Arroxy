@@ -7,6 +7,7 @@
 // private is never one of these (DESIGN.md, "A question may stop asking").
 import { useSyncExternalStore } from "react";
 import type { Action, Task } from "@/store";
+import { standsForList } from "./downloadRows";
 import { isHeld } from "./held";
 
 /**
@@ -76,7 +77,8 @@ export const useAsks = (): typeof asks => {
  * stop asking: it asks while any of them is on, and always where there is
  * none. `tasks` are downloads it reaches, others among them. Only a Remove
  * has any, and only where every download it reaches is among `tasks` and none
- * failed, since a failed one's unfinished files are deleted with it.
+ * failed, since a failed one's unfinished files are deleted with it. A list's
+ * own task isn't one of them: it stands for downloads that may not be shown.
  */
 export const mayStop = (
   a: Action,
@@ -85,7 +87,9 @@ export const mayStop = (
 ): ReadonlyArray<Question> => {
   if (a.code !== "remove") return [];
   const count = a.reach?.count ?? 1;
-  const reached = tasks.filter((t) => t.actions.some((b) => b.code === a.code && !isHeld(b)));
+  const reached = tasks.filter(
+    (t) => !standsForList(t) && t.actions.some((b) => b.code === a.code && !isHeld(b)),
+  );
   if (new Set(reached.map((t) => t.ref.id)).size < count) return [];
   if (tasks.some((t) => t.state._tag === "failed")) return [];
   const key: ReadonlyArray<Question> = byKey ? ["removeKey"] : [];
