@@ -141,7 +141,7 @@ import { ownEngineWords } from "./english.ts";
 import type { FoundTool } from "./found-tools.ts";
 import type { InstallCommand } from "./install-commands.ts";
 import { type Audience, isPersonsClient } from "./asks.ts";
-import type { HostNotice, ImportQuestion, ImportTicked, SetupLine } from "./host.ts";
+import type { HostNotice, ImportOutcome, ImportQuestion, ImportTicked, SetupLine } from "./host.ts";
 import { SIGN_INS } from "./old-data.ts";
 import { placeOfToken, tokenOf } from "./page-token.ts";
 import type { GoBackStep } from "./go-back.ts";
@@ -497,7 +497,7 @@ export const makeFront = (deps: {
       ticked: ImportTicked,
       beside?: ReadonlyArray<string>,
       own?: boolean,
-    ) => Effect.Effect<"not_asked" | "answered" | "unchanged" | "done">;
+    ) => Effect.Effect<ImportOutcome>;
     readonly signInsCopied: (
       failed?: typeof ImportFailed.strict.Type,
       spared?: ReadonlyArray<string>,
@@ -2484,14 +2484,15 @@ export const makeFront = (deps: {
   // the answer, which reads old Arroxy's file before it writes, once the
   // lock is released, as a feedback send runs.  The report is the check's
   // until the answer's takes its place.  No question open refuses it as
-  // `not_found`, one answered first as `import_answered`; it carries no
+  // `not_found`, one answered first as `import_answered`, and settings that
+  // couldn't come over then as `import_failed`, the question still open; it carries no
   // revision, since it is read against the file as it is when it comes.
   // What it wrote reaches the modules that read settings as a settings
   // write's does, since it may write any of them.
   const importItem = (item: Item, dryRun: boolean, own: boolean) =>
     Effect.gen(function* () {
       const ref = item.ref;
-      const outcome = (o: "not_asked" | "answered" | "unchanged" | "done" | "asking") =>
+      const outcome = (o: ImportOutcome | "asking") =>
         o === "done" || o === "asking" || o === "unchanged"
           ? {
               ref,
@@ -2508,7 +2509,9 @@ export const makeFront = (deps: {
               skipped: [
                 o === "answered"
                   ? skipEntry("import_answered", {}, undefined, 1, ref)
-                  : skipEntry("not_found", {}, undefined, 1, ref),
+                  : typeof o === "object"
+                    ? skipEntry("import_failed", { why: o.failed }, undefined, 1, ref)
+                    : skipEntry("not_found", {}, undefined, 1, ref),
               ],
               reach: noReach,
               notices: [],
@@ -2618,7 +2621,8 @@ export const makeFront = (deps: {
             { type: "signin" },
             Effect.flatMap(answering.answer(ticked, named, own), (o) =>
               Effect.as(
-                o === "done" ? took : Effect.void,
+                // One that failed still turned usage reports off.
+                o === "done" || typeof o === "object" ? took : Effect.void,
                 // All it asks about is decided on this computer alone.
                 o === "unchanged" && !own
                   ? elsewhere(

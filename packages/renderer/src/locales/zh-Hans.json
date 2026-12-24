@@ -131,7 +131,6 @@
     "answered": "此提问已有回答。",
     "noCore": "Arroxy 无法读取此提问。",
     "retry": "重试",
-    "unreadable": "目前无法读取旧版 Arroxy 的设置：{reason}。你仍可以使用默认设置从头开始。",
     "profiles": "{count, plural, other {# 个预设}}",
     "kept": "旧版 Arroxy 的设置会保持原样。",
     "becomes": "{what}：{value}",

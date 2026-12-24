@@ -131,7 +131,6 @@
     "answered": "Deze vraag is al beantwoord.",
     "noCore": "Arroxy kon de vraag niet lezen.",
     "retry": "Opnieuw proberen",
-    "unreadable": "De instellingen van je vorige versie van Arroxy kunnen nu niet worden gelezen: {reason}. Je kunt nog steeds met de standaardinstellingen beginnen.",
     "profiles": "{count, plural, one {# profiel} other {# profielen}}",
     "kept": "De instellingen van je eerdere Arroxy blijven zoals je ze hebt achtergelaten.",
     "becomes": "{what}: {value}",

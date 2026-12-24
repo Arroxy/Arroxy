@@ -1394,10 +1394,12 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: a signed build can replace itself on every OS, so there is one update path and no brew call from the app, and no running download loses the binary it runs on.
   The core downloads, since only it goes out on the user's route, a proxy with a password included (`docs/adr/0011-every-request-on-the-users-route.md`), and it already decides which install updates how.
 - **The import from old Arroxy waits for the user's answer, and only reads old Arroxy's data folder.**
-  Creating the core's database brings nothing over but one setting: the hook the daemon passes `openDatabase` for a new database records old Arroxy's folder and the install's age in Host's upgrade record, within a time limit, so it can't stop the core starting, and keeps usage reports off where old Arroxy had them off, whatever the answer, since a user who said no there never said yes here.
+  Creating the core's database brings nothing over but one setting: the hook the daemon passes `openDatabase` for a new database records old Arroxy's folder and the install's age in Host's upgrade record, within a time limit, so it can't stop the core starting,
+  and keeps usage reports off where old Arroxy had them off, or its file can't be read, whatever the answer, since a user who said no there never said yes here.
   Only a user's app on the user's own data folder asks for it (`--old-arroxy`), and the core then looks in old Arroxy's usual folders, which it computes itself, the daemon's environment keeping the user's config folders for it; a dev or test core is never asked, so it never reads a real user's old Arroxy.
   Until the user answers, the core runs on its own defaults and What's new asks, with Bring over everything and Start fresh in place of Dismiss; the `import` record shows what old Arroxy's file would bring now, by groups of settings and by profile, and one `edit` of it answers with what the user ticked.
   The answer reads the file again, then writes what is ticked and the record of the answer in one transaction, which finds the question still open or writes nothing, so it runs at most once, from any number of clients.
+  An answer whose settings can't be read or written then brings nothing and leaves the question open, since what stops it, such as a locked file, may pass; only an old Arroxy gone since ends it.
   What the user already changed here stays theirs.
   What it writes and leaves behind is in `old-arroxy.ts`.
   An old proxy no request can go out on, such as a SOCKS4 one, still comes over: what needs the network then waits as `proxy_unusable`, since leaving the proxy behind would send every request out directly.

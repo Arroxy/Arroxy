@@ -82,7 +82,7 @@ export function UpgradeImport({ onClose }: { onClose: () => void }) {
     );
 
   const { record } = loaded;
-  const bring = record.failed === undefined && !q.nothing;
+  const bring = !q.nothing;
   // The core refuses any answer about the sign-ins alone from elsewhere, whose row says why.
   const elsewhere =
     s.shell === undefined &&
@@ -209,10 +209,13 @@ const lineList = "text-xs wrap-anywhere text-muted-foreground";
  */
 export function ImportChoices({
   record,
-  q: { groups, profiles, setGroups, setProfiles, sending },
+  q: { groups, profiles, setGroups, setProfiles, sending, retry, round },
 }: {
   record: ImportRead;
-  q: Pick<ImportQuestion, "groups" | "profiles" | "setGroups" | "setProfiles" | "sending">;
+  q: Pick<
+    ImportQuestion,
+    "groups" | "profiles" | "setGroups" | "setProfiles" | "sending" | "retry" | "round"
+  >;
 }) {
   const x = useText();
   const s = useStore();
@@ -264,13 +267,21 @@ export function ImportChoices({
   return (
     <div className="flex flex-col gap-3 text-sm">
       {record.failed !== undefined ? (
-        <p role="status">
-          {x.t("upgradeImport.unreadable", {
-            reason: x.t(codeKey("value", `ImportFailed.${record.failed}`), {
-              defaultValue: record.failed,
-            }),
-          })}
-        </p>
+        <div className="flex flex-col items-start gap-2">
+          <p role="status">
+            {x.t("upgradeImport.unreadable", {
+              reason: x.t(codeKey("value", `ImportFailed.${record.failed}`), {
+                defaultValue: record.failed,
+              }),
+            })}
+          </p>
+          <Retry
+            label={x.t("upgradeImport.retry")}
+            again={round > 0}
+            onRetry={retry}
+            className="m-0"
+          />
+        </div>
       ) : null}
       {rows.length + all.length > 0 ? (
         <div className="divide-y rounded-xl border bg-card">

@@ -1723,7 +1723,8 @@ export const VoteRecord = record("vote", OwnText, VoteOne, {
 // otherwise, with the profile's value, which a download with it reads;
 // absent where none is.  `left`:
 // what stays behind whatever is ticked.  `failed`: why old Arroxy's file
-// can't be read now, with nothing to tick; Start fresh still answers.
+// can't be read now, so none of its settings or profiles is listed; an
+// answer goes on without them.
 // The groups `old_downloads` and `explore_sign_ins` have no `changes`: what
 // they bring is in `downloads` and `signIns`.  `unticked`: a client that
 // ticks for the person starts with this group off, as they had turned what

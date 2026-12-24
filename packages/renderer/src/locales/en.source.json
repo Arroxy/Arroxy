@@ -512,8 +512,8 @@
       "note": "Button under the error that the import question could not be loaded, to ask for it again."
     },
     "unreadable": {
-      "text": "Your earlier Arroxy's settings can't be read now: {reason}. You can still start fresh.",
-      "note": "Error when the earlier version's settings cannot be read. {reason} is a short explanation of why. The person may still skip the import and start with defaults."
+      "text": "Your earlier Arroxy's settings can't be read now: {reason}. Try again, or go on without them.",
+      "note": "Error when the earlier version's settings cannot be read. {reason} is a short explanation of why. The person can ask again with the Try again button under it, or go on without those settings: bring only the other things listed, such as old downloads, or start with defaults."
     },
     "profiles": {
       "text": "{count, plural, one {# profile} other {# profiles}}",

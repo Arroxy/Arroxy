@@ -1774,8 +1774,8 @@ it.effect("the answer reads old Arroxy's file as it is when the answer comes", (
 );
 
 // What every answer to a file that can't be read leaves: none of what it
-// ticked written, usage reports off, the question answered, and the
-// account saying why.
+// ticked written, usage reports off, and why told: by the answer, its
+// question still open, or by the account where the file is gone for good.
 const answeredWith = (
   dir: string,
   old: string,
@@ -1802,19 +1802,77 @@ const answeredWith = (
         }),
       o,
     );
+    const gone = reason === "gone";
     expect(seen).toEqual({
-      answered: "done",
-      state: "answered",
+      answered: gone ? "done" : { failed: reason },
+      state: gone ? "answered" : "asking",
       brought: false,
       speedLimit: undefined,
       usageReports: false,
-      imported: {
-        came: { settings: 0, profiles: 0, signInSource: false },
-        left: [],
-        failed: reason,
-      },
+      imported: gone
+        ? { came: { settings: 0, profiles: 0, signInSource: false }, left: [], failed: reason }
+        : undefined,
     });
   });
+
+// Bug: the failure was kept as the question's one answer, so old Arroxy's
+// settings never came over.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["just failed", false],
+  ["failed in an earlier release, which kept that as the answer", true],
+] as const)(
+  "after an answer that %s, the question is asked again, and an answer that can read the settings brings them",
+  ([, kept]) =>
+    Effect.gen(function* () {
+      const old = yield* oldFolder(changed());
+      const dir = yield* tempDir("arroxy-data-");
+      const files = {
+        lstat: dataFolderFiles.lstat,
+        read: () => Effect.fail(Object.assign(new Error("EIO"), { code: "EIO" })),
+      };
+      yield* onCore(dir, old, (c) => c.host.answerImport(every), { files });
+      if (kept)
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const db = yield* openDatabase(dir, AT, () => Effect.void);
+            if (db._tag !== "open") return yield* Effect.die(db.failure);
+            // As 1.0.2 left it once What's new was dismissed.
+            const upgrade = {
+              place: old,
+              report: {
+                came: { settings: 0, profiles: 0, signInSource: false },
+                left: [],
+                failed: "io",
+              },
+              folders: [],
+              brought: false,
+              unticked: [],
+            };
+            yield* db.sql`UPDATE host_heartbeat
+              SET told_version = '1.0.0', upgrade = ${JSON.stringify(upgrade)}`;
+          }),
+        );
+      const seen = yield* onCore(dir, old, (c) =>
+        Effect.gen(function* () {
+          const asked = (yield* c.updated)?.["code"];
+          const answered = yield* c.host.answerImport(every);
+          return {
+            asked,
+            answered,
+            speedLimit: yield* c.value("speed_limit"),
+            told: (yield* c.updated)?.["code"],
+          };
+        }),
+      );
+      expect(seen).toEqual({
+        asked: "updated_asks",
+        answered: "done",
+        speedLimit: 2 * 1024 * 1024,
+        told: "updated",
+      });
+    }),
+);
 
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
 it.effect.each([
@@ -2189,6 +2247,40 @@ it.effect.each([
         first: { permit: undefined, notice: undefined },
         after: { permit: undefined, notice: undefined },
       });
+      // So does one whose settings the first start couldn't read.
+      const unreadable = {
+        lstat: dataFolderFiles.lstat,
+        read: () => Effect.fail(new Error("EIO")),
+      };
+      const unread = yield* onCore(
+        yield* tempDir("arroxy-data-"),
+        off,
+        (c) => c.value("usage_reports"),
+        { files: unreadable },
+      );
+      expect(reports(unread)).toEqual({ permit: undefined, notice: undefined });
+      // Nor does an earlier release's first start, which left them unset
+      // then, after an answer that fails or one that reads the off.
+      for (const files of [unreadable, dataFolderFiles]) {
+        const late = yield* onCore(
+          yield* tempDir("arroxy-data-"),
+          off,
+          (c) =>
+            Effect.gen(function* () {
+              const device = yield* c.settings.thisDevice;
+              yield* c.settings.write(
+                [{ ref: { _tag: "setting", key: "usage_reports" }, patch: { value: null } }],
+                { dryRun: false, who: { device, client: "core" }, at: AT },
+              );
+              const before = yield* c.value("usage_reports");
+              yield* c.host.answerImport(every);
+              return { before, after: yield* c.value("usage_reports") };
+            }),
+          { files },
+        );
+        expect(late.before).toBeUndefined();
+        expect(reports(late.after)).toEqual({ permit: undefined, notice: undefined });
+      }
       // Old Arroxy's on leaves the place's own rule.
       const on = yield* onCore(
         yield* tempDir("arroxy-data-"),

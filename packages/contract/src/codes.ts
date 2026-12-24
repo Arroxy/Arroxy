@@ -2345,6 +2345,14 @@ export const skips = {
   language_shipped: e("Arroxy has {language} words already", { language: OwnText }),
   // The import's question has its answer: it is asked once.
   import_answered: e("Old Arroxy's question already has its answer"),
+  // An answer that couldn't bring the settings over then: nothing changed,
+  // and the question stays open.
+  import_failed: e(
+    "Nothing came over from old Arroxy: {why}. Try again, or choose what else comes over",
+    {
+      why: ImportFailed.strict,
+    },
+  ),
   owned: e("Owned by {owner}", { owner: OwnText }), // `adopt` takes it
   user_made: e("Made by the user"), // `adopt` takes it
   generated_key: e("A managedBy batch creates only under a key it names"),

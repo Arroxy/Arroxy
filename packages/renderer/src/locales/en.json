@@ -133,7 +133,7 @@
     "answered": "This question already has its answer.",
     "noCore": "Arroxy couldn't read the question.",
     "retry": "Try again",
-    "unreadable": "Your earlier Arroxy's settings can't be read now: {reason}. You can still start fresh.",
+    "unreadable": "Your earlier Arroxy's settings can't be read now: {reason}. Try again, or go on without them.",
     "profiles": "{count, plural, one {# profile} other {# profiles}}",
     "kept": "Your earlier Arroxy's settings stay as you left them.",
     "becomes": "{what}: {value}",

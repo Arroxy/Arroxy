@@ -131,7 +131,6 @@
     "answered": "Bu soru zaten yanıtlandı.",
     "noCore": "Arroxy soruyu okuyamadı.",
     "retry": "Yeniden dene",
-    "unreadable": "Önceki Arroxy sürümünüzün ayarları şu anda okunamıyor: {reason}. Yine de sıfırdan başlayabilirsiniz.",
     "profiles": "{count, plural, one {# profil} other {# profil}}",
     "kept": "Önceki Arroxy'nizin ayarları bıraktığınız gibi kalır.",
     "becomes": "{what}: {value}",

@@ -2,7 +2,10 @@
 // anything comes over, its Choose opens the question in the side pane
 // beside the queue, and the answer brings only what is ticked.
 // Shows: settings, upgrade.
+import * as fs from "node:fs";
+import * as path from "node:path";
 import type { Browser, Page } from "playwright";
+import { oldFolder } from "@arroxy/dev/scenarios/upgrade";
 import { afterAll, beforeAll, test } from "vitest";
 import { journey, routeCore, setDeviceLanguage, usePlainProfile } from "./journey.ts";
 import { bringEverythingOver, openAccount, openRow } from "./oldArroxy.ts";
@@ -346,7 +349,7 @@ test("when the core can't give the notes, the pane says so, and Try again, which
   await expect(pane.getByRole("heading", { name: /^Version / })).toBeVisible();
 });
 
-test("the import's question keeps what is unticked through a change of the window's records, and when the core can't give it, Try again, which keeps the focus, asks once more", async () => {
+test("the import's question keeps what is unticked through a change of the window's records and an answer that fails, and when the core can't give it, or read the earlier Arroxy's settings, Try again, which keeps the focus, asks once more", async () => {
   const j = await journey(browser, "upgrade");
   const p = j.page;
   const core = await routeCore(p);
@@ -363,6 +366,13 @@ test("the import's question keeps what is unticked through a change of the windo
   await again.click();
   await expect(again).toBeFocused();
   refusing.lift();
+  const settings = path.join(oldFolder(path.dirname(j.scenario.data)), "settings.json");
+  const readable = fs.readFileSync(settings);
+  fs.writeFileSync(settings, "{");
+  await again.click();
+  await expect(pane.getByText(/^Your earlier Arroxy's settings can't be read now: /)).toBeVisible();
+  await expect(again).toBeFocused();
+  fs.writeFileSync(settings, readable);
   await again.click();
   await openRow(pane, "6 profiles");
   const lectures = pane.getByRole("checkbox", { name: "Lectures" });
@@ -380,6 +390,16 @@ test("the import's question keeps what is unticked through a change of the windo
   expect(asked.asked).toBe(0);
   asked.release();
   await expect(lectures).not.toBeChecked();
+  const bring = pane.getByRole("button", { name: "Bring over", exact: true });
+  fs.writeFileSync(settings, "{");
+  await bring.click();
+  await expect(
+    p.getByText(/earlier Arroxy: the file is damaged\. Try again, or choose what else/),
+  ).toBeVisible();
+  await expect(lectures).not.toBeChecked();
+  fs.writeFileSync(settings, readable);
+  await bring.click();
+  await expect(pane).toHaveCount(0);
 });
 
 // The import's line and its Ask read the core's verdict on old Arroxy's

@@ -35,10 +35,13 @@ export function ImportStep({ q }: { q: ImportQuestion }) {
   return <ImportChoices record={record} q={q} />;
 }
 
-/** Start fresh and Bring over; with nothing ticked, Bring over is Start fresh. */
+/**
+ * Start fresh and Bring over; with nothing ticked, Bring over is Start fresh.
+ * Where old Arroxy's settings can't be read, both go on without them, as the step says.
+ */
 export function ImportActions({ q }: { q: ImportQuestion }) {
   const x = useText();
-  const ready = q.loaded._tag === "ready" && q.loaded.record.failed === undefined;
+  const ready = q.loaded._tag === "ready" && (q.loaded.record.failed === undefined || !q.nothing);
   return (
     <>
       <Button

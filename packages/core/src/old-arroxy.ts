@@ -1667,8 +1667,8 @@ export const exploreWasOff = (files: Pick<Files, "read">, place: string): Effect
  * `IMPORT_LIMIT`, the install's heartbeat days.  With a place, Host's
  * upgrade seed (What's new due, asking the import's question, the install
  * of known or unknown age); with none, nothing.  It writes one setting: old
- * Arroxy's usage reports turned off stay off from the first start, whatever
- * the answer, since a user who said no there never said yes here; nothing
+ * Arroxy's usage reports turned off, or in a file that can't be read, stay
+ * off from the first start, whatever the answer, since a user who said no there never said yes here; nothing
  * else comes over until the user answers (`readOldArroxy`, `apply`).
  */
 export const findOldArroxy =
@@ -1685,7 +1685,8 @@ export const findOldArroxy =
       let place: string | undefined;
       let found = false;
       let days: Translated["days"] = {};
-      let reportsOff = false;
+      // Off too where the file can't be read, as it may say so.
+      let reportsOff = true;
       const run = Effect.gen(function* () {
         for (const p of o.places) {
           place = p;
@@ -1706,7 +1707,7 @@ export const findOldArroxy =
           platform: o.platform,
         });
         days = t.days;
-        reportsOff = t.failed === undefined && !t.usageReports;
+        reportsOff = !t.usageReports;
       });
       const exit = yield* run.pipe(Effect.timeoutOption(IMPORT_LIMIT), Effect.exit);
       if (Exit.isFailure(exit)) yield* Effect.logWarning("old_arroxy_unread", exit.cause);
@@ -1763,9 +1764,11 @@ export const readOldArroxy = (o: {
  * the write of what it ticks, in a savepoint of its own within
  * `ANSWER_WRITE_LIMIT`: a write that fails or runs past it leaves none of it, and
  * the report says `error` or `timed_out`.  An answer that brings nothing
- * for such a reason, or for a file it can't read, leaves usage reports off
- * unless the user answered them here, so a failed import never lets one go
- * out on old Arroxy's behalf.  Start fresh, nothing ticked, reads nothing.
+ * for such a reason, or for a file it can't read, writes only usage reports
+ * off, unless the user answered them here, so a failed import never lets one
+ * go out on old Arroxy's behalf; one whose file has them off writes that too,
+ * for a first start that couldn't read it.  Start fresh, nothing ticked,
+ * reads nothing.
  */
 export const oldArroxyQuestion = (o: {
   readonly sql: SqlClient.SqlClient;
@@ -1823,7 +1826,7 @@ export const oldArroxyQuestion = (o: {
               { readonly report: Imported; readonly browser?: string },
               unknown
             > = o.sql.withTransaction(apply(o.settings, picked(t, ticked), at));
-            return write.pipe(
+            return Effect.andThen(t.usageReports ? Effect.void : reportsOff(at), write).pipe(
               Effect.timeoutOption(ANSWER_WRITE_LIMIT),
               Effect.catchCause((c) =>
                 Effect.andThen(Effect.logWarning("import_failed", c), Effect.succeed(undefined)),

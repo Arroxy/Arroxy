@@ -131,7 +131,6 @@
     "answered": "Esta pergunta já foi respondida.",
     "noCore": "O Arroxy não conseguiu ler a pergunta.",
     "retry": "Tentar novamente",
-    "unreadable": "As configurações do seu Arroxy anterior não podem ser lidas agora: {reason}. Você ainda pode começar do zero.",
     "profiles": "{count, plural, one {# perfil} many {# de perfis} other {# perfis}}",
     "kept": "As configurações do seu Arroxy anterior continuam como você as deixou.",
     "becomes": "{what}: {value}",

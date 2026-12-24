@@ -22,8 +22,8 @@ const settings = fileURLToPath(
   new URL("../../../core/test/old-arroxy/settings-0.7.4-changed.json", import.meta.url),
 );
 
-// Where old Arroxy kept its folder under the dev daemon's home (daemon.ts).
-const oldFolder = (folder: string) =>
+/** Where old Arroxy kept its folder under the dev daemon's home (daemon.ts), in a scenario's `folder`. */
+export const oldFolder = (folder: string) =>
   path.join(
     folder,
     "home",

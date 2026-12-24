@@ -1841,6 +1841,10 @@
       "text": "The question about your earlier Arroxy already has its answer",
       "note": "Reason a request was skipped: the question about importing data from an older Arroxy was already answered."
     },
+    "import_failed": {
+      "text": "Nothing came over from your earlier Arroxy: {why}. Try again, or choose what else comes over",
+      "note": "Reason the answer to the question about bringing settings over from an older Arroxy wasn't taken: its settings couldn't be read or written, so nothing changed and the question still stands. {why} is a short phrase naming the cause, already in the person's language, such as: the file is damaged. The person can answer again, or choose only the other things that question lists, such as old downloads."
+    },
     "feedback_not_sent": {
       "text": "The feedback wasn't sent and nothing was kept. {minutes, plural, =0 {Check the connection and try again} one {Wait about # minute before you try again} other {Wait about # minutes before you try again}}",
       "note": "Error when sending feedback: it failed and nothing was saved. {minutes} is minutes until retry is allowed; zero means just try again, otherwise wait that long."

@@ -131,7 +131,6 @@
     "answered": "この質問にはすでに回答済みです。",
     "noCore": "Arroxy が質問を読み込めませんでした。",
     "retry": "再試行",
-    "unreadable": "以前の Arroxy の設定を現在読み込めません：{reason}。読み込まずに既定の設定で始めることもできます。",
     "profiles": "{count, plural, other {# 件のプロファイル}}",
     "kept": "以前の Arroxy の設定は、そのまま残ります。",
     "becomes": "{what}：{value}",

@@ -502,6 +502,13 @@ export interface ImportAnswered {
 export type ImportTicked =
   | { readonly groups: ReadonlyArray<string>; readonly profiles: ReadonlyArray<string> }
   | "everything";
+/** How an answer to the import's question went; `failed`: why the settings couldn't come over, the question still open. */
+export type ImportOutcome =
+  | "not_asked"
+  | "answered"
+  | "unchanged"
+  | "done"
+  | { readonly failed: NonNullable<Imported["failed"]> };
 export interface OldArroxyQuestion {
   readonly preview: (place: string) => Effect.Effect<ImportQuestion>;
   readonly answer: (
@@ -564,7 +571,8 @@ export type Imported = typeof ImportedSchema.strict.Type;
 // Written while the database is built with old Arroxy's folder, `place`,
 // which says the import's question is open; once the user answers, at
 // most once, with the import's report, which the `updated` notice
-// carries, the browser whose sign-ins came over but no site reads yet, and
+// carries, never one that failed but for an old Arroxy gone since
+// (`mayYetCome`), the browser whose sign-ins came over but no site reads yet, and
 // the folders old Arroxy downloaded to, kept for the library.  A record
 // with no `place` was written by a core that imported as it built the
 // database, so it holds its answer.  Host knows nothing of old Arroxy: the
@@ -593,6 +601,9 @@ const UpgradeRecord = Schema.Struct({
   ),
 });
 type WithPlace = UpgradeRecord & { readonly place: string };
+// An answer that brought nothing since old Arroxy's settings couldn't be
+// read, or written here, then: the next one may do better.
+const mayYetCome = (r: Imported | undefined) => r?.failed !== undefined && r.failed !== "gone";
 // The question is open: old Arroxy was found and no answer is written.
 const asking = (u: UpgradeRecord | undefined): u is WithPlace =>
   u?.place !== undefined && u.report === undefined;
@@ -1141,6 +1152,16 @@ export const makeHost = (
           WHERE told_version IS NULL`;
       else told = row.told_version;
       if (row?.upgrade != null) upgrade = decodeUpgrade(row.upgrade);
+      // An earlier release kept an answer that failed as the last one: its
+      // question is asked again, by What's new as after the upgrade.
+      const stored = Option.getOrUndefined(upgrade);
+      if (stored?.place !== undefined && mayYetCome(stored.report)) {
+        const { report: _, brought: __, unticked: ___, ...open } = stored;
+        told = PREDECESSOR;
+        upgrade = Option.some(open);
+        yield* sql`UPDATE host_heartbeat SET told_version = ${told},
+          upgrade = ${encodeUpgrade(open)}`;
+      }
     }
     return (seen ??= { version: told, at: yield* now, upgrade });
   }).pipe(Effect.orDie);
@@ -2658,7 +2679,9 @@ export const makeHost = (
         answered: true as const,
       };
     }).pipe((q): Effect.Effect<ImportQuestion | undefined> => q),
-    // Answers the import's question, once: the files are read first, then
+    // Answers the import's question, once, unless the settings it ticks
+    // can't be read or written then: that brings nothing, leaves the question
+    // open and answers why.  The files are read first, then
     // what is ticked is written beside the record of the answer in one
     // transaction, which finds that question still open or writes nothing,
     // so two clients answering at once write it once.  `beside`: the groups
@@ -2673,7 +2696,7 @@ export const makeHost = (
       ticked: ImportTicked,
       beside: ReadonlyArray<string> = [],
       own = true,
-    ): Effect.Effect<"not_asked" | "answered" | "unchanged" | "done"> =>
+    ): Effect.Effect<ImportOutcome> =>
       Effect.gen(function* () {
         const u = Option.getOrUndefined((yield* toldNow).upgrade);
         if (sql === undefined || options.oldArroxy === undefined || u?.place === undefined)
@@ -2715,11 +2738,16 @@ export const makeHost = (
                 profiles: ticked.profiles,
               };
         const write = yield* options.oldArroxy.answer(place, settingsOnly, yield* now);
+        let failed: Imported["failed"];
         const wrote = yield* changeUpgrade(
           (stored) =>
             Effect.gen(function* () {
               if (!asking(stored)) return undefined;
               const done = yield* write;
+              if (mayYetCome(done.report)) {
+                failed = done.report.failed;
+                return undefined;
+              }
               const data = decided(stored.data ?? {}, offers, said, "news");
               const took = [data.downloads?.state, data.signIns?.state].includes("waiting");
               return {
@@ -2735,7 +2763,7 @@ export const makeHost = (
           () => void (unasked = offers),
         );
         toBring.openUnsafe();
-        return wrote ? ("done" as const) : ("answered" as const);
+        return wrote ? "done" : failed === undefined ? "answered" : { failed };
       }),
     // The desktop app's word on how its copy of Explore's sign-ins ended.
     // Answers whether it changed anything: only the first, while they wait.
