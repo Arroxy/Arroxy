@@ -323,9 +323,11 @@ export const ItemWhere = where("Item", ItemKey, {
 });
 
 export const ResultWhere = where("Result", ResultId, {
+  // It finds what a transcript says too, which this leaves out while no
+  // release turns transcripts on (areas.ts): help promises only what is there.
   text: optDescribed(
     OwnText,
-    "Whose title, artist, album or other catalog field contains this, or, from 4 characters on, whose link or id at its site does or whose key starts with it, or whose transcript says these words",
+    "Whose title, artist, album or other catalog field contains this, or, from 4 characters on, whose link or id at its site does or whose key starts with it",
   ),
   item: opt(arr(ItemKey)),
   site: optDescribed(
