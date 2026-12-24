@@ -80,7 +80,7 @@ const minutes = (ms: number) => `${(ms / 60_000).toFixed(1)} min`;
 
 /**
  * The one line for a test run cut short: its log has the files' start marks
- * (scripts/vitest-progress.ts) but not Vitest's closing summary, so it was
+ * (scripts/vitest-progress.ts) but not Vitest's closing summary after them, so it was
  * killed (its step's limit, exit 137) or crashed.  Names when it stopped
  * (`stop.at`, else its last mark), and each file it started and never ended,
  * with how long it had run: a hang is among them.  Undefined for any other
@@ -90,12 +90,13 @@ export const cutShort = (
   log: string,
   stop: { readonly check: string; readonly at?: number },
 ): string | undefined => {
-  const text = log.replace(ansi, "");
-  if (summaryLine.test(text)) return undefined;
+  const lines = log.replace(ansi, "").split(/\r?\n/);
+  // A log of several rounds ends each before the last with its summary.
+  const round = lines.slice(lines.findLastIndex((l) => summaryLine.test(l)) + 1);
   const started = new Map<string, number>();
   let first = Infinity;
   let last = -Infinity;
-  for (const line of text.split(/\r?\n/)) {
+  for (const line of round) {
     const mark = line.startsWith(STARTED) ? STARTED : line.startsWith(ENDED) ? ENDED : undefined;
     if (mark === undefined) continue;
     const [time = "", ...file] = line.slice(mark.length).split(" ");
@@ -112,6 +113,9 @@ export const cutShort = (
   return `${CUT_SHORT}${stop.check} stopped at ${new Date(at).toISOString().slice(11, 19)}Z, ${minutes(at - first)} after its first file started, with no summary: its step's limit, or a kill such as exit 137 (out of memory); ${running.length === 0 ? "no file was running" : `${STILL_RUNNING}${running.join(", ")}`}`;
 };
 
+/** A report's first line, which no cut takes, when Vitest told of errors outside every test, such as a worker's crash or a teardown that failed. */
+export const STRAY = "Errors outside every test too: read the run's log";
+
 /**
  * What a reader needs from a failed step's log: for a test run cut short,
  * the one line `cutShort` gives (`stop` names the check, and when its log
@@ -120,7 +124,7 @@ export const cutShort = (
  * Tests"; for anything else (typecheck, lint, the format or contract check,
  * a crash) the log's last lines, where a stopped `&&` chain leaves its
  * failure.  Failing window journeys are led by what the kept ones would have
- * missed of them (`keptLine`).  Cut to fit a status.
+ * missed of them (`keptLine`).  `STRAY` leads it where it holds.  Cut to fit a status.
  */
 export const failureSummary = (
   log: string,
@@ -147,16 +151,19 @@ export const failureSummary = (
       }
     }
   }
+  // Vitest prints an error outside every test, such as a worker's crash, with no FAIL line.
+  const stray = lines.some((l) => /⎯ (Unhandled|Source) Errors ⎯|^error during close/.test(l));
   const kept = keptLine(lines.join("\n"));
-  const text = (
-    out.length > 0
+  const text = [
+    ...(stray ? [STRAY] : []),
+    ...(out.length > 0
       ? // First, so a long list of failures never cuts it.
         [...(kept === undefined ? [] : [kept]), ...out]
       : lines
           .filter((l) => l.trim() !== "")
           .slice(-TAIL_LINES)
-          .map((l) => l.trimEnd())
-  ).join("\n");
+          .map((l) => l.trimEnd())),
+  ].join("\n");
   return text.length <= MAX_CHARS ? text : `${text.slice(0, MAX_CHARS - 2)}\n…`;
 };
 
@@ -204,7 +211,8 @@ const report = async (logs: ReadonlyArray<string>, unread: string | undefined): 
       context: reportContext(job),
       target_url: run,
       description: failed
-        ? summary || "no check's log shows the failure: read the run's log"
+        ? [summary, unread].filter(Boolean).join("\n") ||
+          "no check's log shows the failure: read the run's log"
         : (unread ?? "none"),
     }),
   });

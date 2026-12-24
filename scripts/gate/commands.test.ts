@@ -5,6 +5,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { reportContext } from "../ci-gate.ts";
 import type { Status } from "../ci-wait.ts";
 import { DRAFT, MUTANTS_DRAFT, sumsText } from "../release-build.ts";
 import { PACKAGES as SHIPPED } from "../../packages/shell/package/packages.ts";
@@ -18,7 +19,7 @@ import { HOSTED_WORKFLOW, passedJobs } from "./hosted.fake.ts";
 import { commands, type Reach, realSiteCommand, runCommand } from "./gate.ts";
 import { inWork, type Machine } from "./machine.ts";
 import { dispatchKey, type Header, type Row, standing, title } from "./record.ts";
-import { appendRow, create, openRecord } from "./vault.ts";
+import { appendRow, create, openRecord, records } from "./vault.ts";
 
 process.env["GIT_AUTHOR_NAME"] = process.env["GIT_COMMITTER_NAME"] = "t";
 process.env["GIT_AUTHOR_EMAIL"] = process.env["GIT_COMMITTER_EMAIL"] = "t@example.com";
@@ -148,6 +149,14 @@ const fakeForgejo = () => {
           description: state,
         });
     },
+    /** Records that `job` of run `number` failed test file `file`, as the job's report does. */
+    failedTest: (number: number, job: string, file: string) =>
+      posted.push({
+        context: reportContext(job),
+        status: "failure",
+        target_url: `https://forgejo.example/run/${number}`,
+        description: `FAIL  |core| ${file} > a race\n  AssertionError: expected 1 to be 2`,
+      }),
     /** The tags of the drafts Forgejo holds now. */
     tags: () => drafts.map((d) => d.tag_name),
     removeDraft: (tag: string) => {
@@ -541,6 +550,104 @@ describe("the gate's commands", () => {
       { key: "1/screens windows", state: "pending" },
     ]);
     expect(rowsOf().find((r) => r.key === `ci/check-${landing}`)?.where).toMatch(/screens linux/);
+  });
+
+  describe("a red suite whose one failed test may have raced", () => {
+    const FILE = "packages/core/test/tasks.test.ts";
+    const EVIDENCE = "it read the state before the write ended";
+    const raced = async () => {
+      const { fake, going } = allButRuns();
+      fake.failedTest(going, "macos", FILE);
+      fake.end(going, "failure");
+      await gate("status", fake);
+      const key = `ci/check-${going}`;
+      const again = () =>
+        gate("repeat", fake, { args: [key, "--cause", "race", "--evidence", EVIDENCE] });
+      await again();
+      const passes = fake.dispatched.filter((d) => d.workflow === "manual.yml");
+      return { fake, again, passes, going };
+    };
+    const closes = (fake: Fake) => gate("close", fake);
+    /** The same file failed on Linux and on Windows in the candidate's run. */
+    const redOnBoth = () => {
+      const { fake, going } = allButRuns();
+      fake.setJobs(going, ["check (linux suite, docker)", "check (windows suite, windows-hunt)"]);
+      fake.failedTest(going, "linux suite", FILE);
+      fake.failedTest(going, "windows suite", FILE);
+      fake.end(going, "failure");
+      const run = (name: string, args: ReadonlyArray<string> = []) => gate(name, fake, { args });
+      return { fake, queue: going, run };
+    };
+
+    it("runs that file alone three times on the candidate's commit, once however often it is asked", async () => {
+      const { fake, again, passes } = await raced();
+      expect(passes).toMatchObject([
+        { commit: COMMIT, inputs: { runner: "macos", file: FILE, repeat: "3" } },
+      ]);
+      await again();
+      expect(fake.dispatched).toHaveLength(1);
+      expect(rowsOf().some((r) => r.key.startsWith("unsteady/"))).toBe(false);
+    });
+
+    it("starts again a run alone that was cancelled, and one more failure is a break for good, whatever cause is given but a fix", async () => {
+      const { fake, again, passes, going } = await raced();
+      fake.end(passes[0]!.number, "cancelled");
+      await again();
+      const second = fake.dispatched.at(-1)!.number;
+      expect(second).not.toBe(passes[0]!.number);
+      fake.failedTest(second, "manual macos", FILE);
+      fake.end(second, "failure");
+      await expect(again()).rejects.toThrow(/stays red/);
+      await expect(again()).rejects.toThrow(/a break/);
+      expect(fake.dispatched).toHaveLength(2);
+      const args = [`ci/check-${going}`, "--cause", "machine", "--evidence", "x", "--fixed", "y"];
+      await expect(gate("repeat", fake, { args })).rejects.toThrow(/only that says why/);
+      await closes(fake);
+      expect(records(c).at(-1)?.rows.at(-1)).toMatchObject({ key: "final", verdict: "red" });
+    });
+
+    it("a file that failed alone is a break though another's runs gave no verdict three times", async () => {
+      const { fake, queue, run } = redOnBoth();
+      const race = () =>
+        run("repeat", [`ci/check-${queue}`, "--cause", "race", "--evidence", EVIDENCE]);
+      const last = (runner: string) =>
+        fake.dispatched.findLast((d) => d.inputs["runner"] === runner)!.number;
+      await run("status");
+      await race();
+      fake.failedTest(last("windows"), "manual windows", FILE);
+      for (let i = 0; i < 2; i++) {
+        fake.end(last("docker"), "cancelled");
+        await race();
+      }
+      fake.end(last("docker"), "cancelled");
+      fake.end(last("windows"), "failure");
+      await expect(race()).rejects.toThrow(/a break/);
+      expect(rowsOf().at(-1)?.key).toBe(`race/${queue}/broke`);
+    });
+
+    it.each([
+      ["test", "green"],
+      ["blocks", "red"],
+    ])(
+      "read as %s, the candidate closes %s, which no later cause undoes",
+      async (what, verdict) => {
+        const { fake, again, passes, going } = await raced();
+        fake.end(passes[0]!.number, "success");
+        await again();
+        expect(rowsOf().at(-1)).toMatchObject({
+          key: `unsteady/1/ci/check-${going}`,
+          where: "macos",
+          run: String(passes[0]!.number),
+          note: expect.stringContaining(EVIDENCE),
+        });
+        await expect(closes(fake)).rejects.toThrow(/pending/);
+        await gate("read", fake, { args: ["1", what, "the trace shows it"] });
+        const args = ["read/1", "--cause", "machine", "--evidence", "x", "--fixed", "y"];
+        await expect(gate("repeat", fake, { args })).rejects.toThrow(/can't run again/);
+        await closes(fake);
+        expect(records(c).at(-1)?.rows.at(-1)).toMatchObject({ key: "final", verdict });
+      },
+    );
   });
 
   it("a red suite set aside for its test runs again at the fixed commit, and only that run counts there", async () => {
@@ -1177,6 +1284,20 @@ describe("a release's candidate, built on GitHub", () => {
       await setAside();
       await run("close");
       expect(openRecord(c)).toBeUndefined();
+    });
+
+    it("counts as passed for the landing too once the test that failed it passed alone and was read", async () => {
+      const { fake, queue, run } = red(COMMIT);
+      fake.setJobs(queue, ["check (queue)"]);
+      fake.failedTest(queue, "linux suite", "packages/core/test/tasks.test.ts");
+      const race = [`ci/check-${queue}`, "--cause", "race", "--evidence", "it read too early"];
+      await expect(run("close")).rejects.toThrow(/failure/);
+      await run("repeat", race);
+      fake.end(fake.dispatched.at(-1)!.number, "success");
+      await run("repeat", race);
+      await run("read", ["1", "test", "the trace shows it"]);
+      await run("close");
+      expect(records(c).at(-1)?.rows.at(-1)).toMatchObject({ key: "final", verdict: "green" });
     });
 
     it("is repeated at the commit once queue has moved on, which doesn't stand in for the landing's own", async () => {

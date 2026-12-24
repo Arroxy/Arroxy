@@ -273,6 +273,20 @@
 //                         CI run the gate didn't start doesn't run again: it
 //                         is set aside only once the gate's own run of the
 //                         candidate is green on all it covered
+//   pnpm gate repeat <ci key> --cause race --evidence <what the test read too early>
+//                         for a CI run of the candidate's own commit, red only
+//                         because at most three test files failed: runs each
+//                         three more times in a row, alone, on that commit and
+//                         each system it failed on.  Given again until each
+//                         has passed, it counts the run as passed and the
+//                         failure as unsteady.  One more failure is a break,
+//                         recorded as one, and there is no second try
+//   pnpm gate read <n> test|app|blocks <why>
+//                         records what reading unsteady failure <n> showed: a
+//                         fault of the test's, one of Arroxy's that can ship,
+//                         or one that blocks this candidate, such as lost
+//                         files, a crash or an everyday job that fails.  close
+//                         waits for it
 //   pnpm gate step7       starts Stryker's whole scope at the commit, only
 //                         while the landing queue has nothing waiting or
 //                         running: the run holds a Linux runner the queue
@@ -310,8 +324,10 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { FLATPAK_ID } from "../../packages/os/src/installKind.ts";
 import { git, gitOk } from "../git.ts";
+import { reportContext } from "../ci-gate.ts";
+import { failuresOf } from "../ci-wait.ts";
 import { idleQueue } from "../queue/decide.ts";
-import { queueRun, stackVerdict } from "../queue/forgejo.ts";
+import { PROBE_WORKFLOW, queueRun, stackVerdict } from "../queue/forgejo.ts";
 import { readState, type State } from "../queue/store.ts";
 import {
   DRAFT,
@@ -367,11 +383,15 @@ import {
   gateOf,
   gateRow,
   FIRST_RELEASE,
+  mayRace,
   NONE_OLDER,
   olderThan,
+  raceKey,
   OPENS_SAVED,
   type PackageRow,
+  readKey,
   type Record,
+  type Row,
   SCREENS_SYSTEMS,
   screensLabel,
   screensToStart,
@@ -384,7 +404,10 @@ import {
   testsAt,
   title,
   tryLabel,
+  unsteadyOf,
+  unsteadyRow,
 } from "./record.ts";
+import { passesFor, RACE_TRIES, ranAgain, showed } from "./race.ts";
 import {
   answerProblem,
   type Expected,
@@ -996,6 +1019,152 @@ const mergeParts = async (folder: string) => {
 const dropDraft = async (f: GateForgejo, prefix: string, run: number) => {
   const draft = await draftOf(f, prefix, run);
   if (draft !== undefined) await f.deleteDraft(draft.id);
+};
+
+type Inputs = Readonly<globalThis.Record<string, string>>;
+
+/**
+ * The runs alone red run `red`'s failed files take, as `manual.yml`'s inputs:
+ * the record's, once it has them, since a later run of the commit replaces
+ * the reports they are read from.
+ */
+const racesOf = async (
+  c: Config,
+  f: GateForgejo,
+  key: string,
+  red: Row,
+): Promise<ReadonlyArray<Inputs>> => {
+  const r = current(c);
+  const had = r.rows.find((row) => row.key === raceKey(red.run, "files"));
+  if (had !== undefined) return JSON.parse(had.note) as ReadonlyArray<Inputs>;
+  const no = (why: string) => new Error(`${key} can't pass alone: ${why}`);
+  const own = (await f.runs(r.header.commit)).find((x) => String(x.index_in_repo) === red.run);
+  if (own === undefined) throw no(`run ${red.run} isn't one of the candidate's commit`);
+  if (own.status !== "failure") throw no(`run ${red.run} ended ${own.status}, not in failure`);
+  const found = passesFor(failuresOf(own, await f.statuses(r.header.commit)), await f.tasks([own]));
+  if ("refused" in found) throw no(found.refused);
+  appendRow(c, r.file, {
+    key: raceKey(red.run, "files"),
+    phase: "ended",
+    where: red.where,
+    run: red.run,
+    start: now(),
+    end: now(),
+    verdict: "passed_over",
+    note: JSON.stringify(found.passes),
+  });
+  return found.passes;
+};
+
+/** How one file's runs alone stand: its latest run, `last`, and what that showed. */
+interface Stand {
+  readonly inputs: Inputs;
+  readonly runner: string;
+  readonly file: string;
+  readonly label: string;
+  readonly tries: number;
+  readonly last: number | undefined;
+  readonly run: GateRun | undefined;
+  readonly said: ReadonlyArray<string>;
+  readonly how: "passed" | "failed" | "none" | "going";
+}
+
+/**
+ * `repeat --cause race`: starts a run alone of each file that failed red run
+ * `key`, those of one runner one after another, since the next one's report
+ * replaces the last's; once each ended (`showed`) records the red run as
+ * unsteady, or a file's one more failure, which no further try undoes.
+ */
+const passAlone = async (
+  c: Config,
+  f: GateForgejo,
+  key: string,
+  evidence: string,
+): Promise<void> => {
+  const may = mayRace(current(c), key);
+  if ("refused" in may) throw new Error(`${key} can't pass alone: ${may.refused}`);
+  const { red } = may;
+  const races = await racesOf(c, f, key, red);
+  const r = current(c);
+  const sha = r.header.commit;
+  const runs = await f.runs(sha);
+  const statuses = await f.statuses(sha);
+  // Whether a later run of the same runner wrote its report over `run`'s.
+  const replaced = (run: GateRun, runner: string) =>
+    statuses.some(
+      (x) =>
+        x.context === reportContext(`manual ${runner}`) &&
+        Number(/\d+$/.exec(x.target_url)?.[0]) > run.index_in_repo,
+    );
+  // How each stands, all of them before any row: one file's end never hides another's failure.
+  const stands: Array<Stand> = [];
+  for (const [i, inputs] of races.entries()) {
+    const { runner = "", file = "" } = inputs;
+    const label = `race-${red.run}-${i + 1}`;
+    const tries = triesOf(r, label);
+    const last = tries.at(-1);
+    const run = runs.find((x) => x.index_in_repo === last);
+    const ended = run !== undefined && !isGoing(run.status);
+    const said = ended ? failuresOf(run, statuses) : [];
+    const how = ended
+      ? showed(run.status, said, await f.tasks([run]), replaced(run, runner))
+      : last === undefined
+        ? "none"
+        : "going";
+    stands.push({ inputs, runner, file, label, tries: tries.length, last, run, said, how });
+  }
+  const ends = (x: Stand, what: "broke" | "unjudged", note: string) =>
+    appendRow(c, r.file, {
+      key: raceKey(red.run, what),
+      phase: "ended",
+      where: red.where,
+      run: String(x.last),
+      start: x.run!.created,
+      end: now(),
+      verdict: "passed_over",
+      note: `${x.file} alone: ${note}`,
+    });
+  const broke = stands.find((x) => x.how === "failed");
+  if (broke !== undefined) {
+    ends(broke, "broke", broke.said[1]?.trim() ?? `ended ${broke.run!.status}`);
+    throw new Error(
+      `${key} stays red: ${broke.file} didn't pass alone in run ${broke.last}, so it is a break`,
+    );
+  }
+  const silent = stands.find((x) => x.how === "none" && x.tries >= RACE_TRIES);
+  const going = stands.flatMap((x) => (x.how === "going" ? [x.last!] : []));
+  if (silent !== undefined && going.length === 0) {
+    ends(silent, "unjudged", `${silent.tries} runs ended with no verdict`);
+    throw new Error(
+      `${key} stays red: ${silent.tries} runs alone of ${silent.file} ended with no verdict, the last ${silent.last}; find what stopped them, and if it was no fault of Arroxy's set ${key} aside for it (--cause machine, network or github)`,
+    );
+  }
+  const busy = new Set(stands.flatMap((x) => (x.how === "going" ? [x.runner] : [])));
+  for (const x of stands) {
+    if (silent !== undefined || x.how !== "none" || busy.has(x.runner)) continue;
+    busy.add(x.runner);
+    const on = onForgejoCI(f, PROBE_WORKFLOW, sha, x.inputs);
+    const label = tryLabel(x.label, x.tries + 1);
+    going.push((await ensureRun(c, current(c), label, PROBE_WORKFLOW, sha, x.inputs, on)).number);
+  }
+  const passed = stands.flatMap((x) => (x.how === "passed" ? [x.last!] : []));
+  if (going.length > 0) {
+    console.log(
+      `${passed.length} of ${races.length} runs alone passed; run ${going.join(", ")} goes on: give the same command again once it ended`,
+    );
+    return;
+  }
+  // Run again since its plan was made, it has a result of its own that no row tells.
+  const own = runs.filter((x) => String(x.index_in_repo) === red.run);
+  if (ranAgain(await f.tasks(own)))
+    throw new Error(`${key} stays red: a job of run ${red.run} was run again`);
+  const files = [...new Set(races.map((x) => x["file"]!))];
+  const row = unsteadyRow(r, red, passed.map(String), files, evidence, now());
+  appendRow(c, r.file, row);
+  const n = unsteadyOf(row)?.n;
+  console.log(
+    `${key} counts as passed, its failure as unsteady ${n}: read it from the failed job's evidence, then pnpm gate read ${n} test|app|blocks <why>`,
+  );
 };
 
 /**
@@ -1829,10 +1998,16 @@ const named = (systems: ReadonlyArray<(typeof SCREENS_SYSTEMS)[number]>) =>
 /** What the open candidate's landing still lacks (`landingLacks`), as Forgejo says now. */
 const landingOf = async ({ forgejo: f, onNext }: Reach, r: Record) => {
   const { commit } = r.header;
+  const run = queueRun(await f.runs(commit));
+  // Its red run counts as passed here too once its failed files passed alone.
+  const unsteady = r.rows.some(
+    (row) =>
+      run !== undefined && unsteadyOf(row)?.red === ciKey(run.workflow_id, run.index_in_repo),
+  );
   return landingLacks({
     onNext: onNext(commit),
     onRelease: r.header.branch !== undefined,
-    verdict: stackVerdict(queueRun(await f.runs(commit)), await f.statuses(commit)),
+    verdict: unsteady ? "passed" : stackVerdict(run, await f.statuses(commit)),
   });
 };
 
@@ -3307,6 +3482,26 @@ export const commands: globalThis.Record<
     }
   },
 
+  read: async (c, _reach, args) => {
+    const [n, what, ...why] = args;
+    if ((what !== "test" && what !== "app" && what !== "blocks") || why.join(" ").trim() === "")
+      throw new Usage("read <n> test|app|blocks <why>");
+    const r = current(c);
+    const unsteady = r.rows.find((row) => String(unsteadyOf(row)?.n) === n);
+    if (unsteady === undefined) throw new Error(`the record has no unsteady failure ${n}`);
+    appendRow(c, r.file, {
+      key: readKey(Number(n)),
+      phase: "ended",
+      where: unsteady.where,
+      run: unsteady.run,
+      start: unsteady.end,
+      end: now(),
+      verdict: what === "blocks" ? "red" : "read",
+      note: `${what === "test" ? "the test's fault" : what === "app" ? "a fault of Arroxy's that can ship" : "a fault of Arroxy's that blocks this candidate"}: ${why.join(" ").trim()}`,
+    });
+    console.log(`read/${n}: ${what === "blocks" ? "red, so this needs a new candidate" : "read"}`);
+  },
+
   repeat: async (c, reach, args) => {
     const { values, positionals } = parseArgs({
       args: [...args],
@@ -3318,9 +3513,14 @@ export const commands: globalThis.Record<
       },
     });
     const [key] = positionals;
+    if (values.cause === "race" && key !== undefined && positionals.length === 1) {
+      if (values.evidence.trim() === "" || values.fixed !== "")
+        throw new Usage("repeat <ci key> --cause race --evidence <what the test read too early>");
+      return passAlone(c, reach.forgejo, key, values.evidence);
+    }
     if (key === undefined || positionals.length !== 1)
       throw new Usage(
-        `repeat <key> --cause ${CAUSES.join("|")} --evidence <what shows it> --fixed <what was done>`,
+        `repeat <key> --cause race|${CAUSES.join("|")} --evidence <what shows it> --fixed <what was done>`,
       );
     const r = current(c);
     const out = setAside(r, key, values, now());

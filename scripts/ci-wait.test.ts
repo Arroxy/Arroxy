@@ -438,12 +438,16 @@ describe("ci-gate", () => {
     // folder's path replaced and the throwaway config's warning dropped.
     const log = readFileSync(new URL("fixtures/vitest-killed.log", import.meta.url), "utf8");
     const at = Date.parse("2026-12-12T17:18:02.668Z");
+    // The same after a round that ended, as a repeat's log holds them all.
+    expect(failureSummary(` Test Files  1 passed (1)\n${log}`, { check: "check", at })).toMatch(
+      /^cut short: check stopped at 17:18:02Z/,
+    );
     expect(failureSummary(log, { check: "check", at })).toBe(
       "cut short: check stopped at 17:18:02Z, 30.0 min after its first file started, with no summary: its step's limit, or a kill such as exit 137 (out of memory); still running: scripts/zz-hang.test.ts (30.0 min)",
     );
   });
 
-  it("a test run with the files' marks that reached its end is summed up as its failing tests, not as cut short", () => {
+  it("a test run with the files' marks that reached its end is summed up as its failing tests, not as cut short, with a line for errors outside every test", () => {
     // Captured 2026-12-12 with vitest 5.0.5: `CI=true vitest run` with
     // scripts/vitest-progress.ts as a reporter, on a throwaway file whose one
     // test fails; the folder's path replaced.
@@ -458,6 +462,15 @@ describe("ci-gate", () => {
         "  at scripts/zz-fail.test.ts:2:32",
       ].join("\n"),
     );
+    // Hand-written: the banner Vitest prints over errors outside every test, such as a worker's crash.
+    // And the line it prints when a teardown throws after them.
+    for (const told of [
+      "⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯\nError: Worker exited unexpectedly",
+      "error during close Error: Journeys' daemons didn't stop",
+    ])
+      expect(failureSummary(`${log}\n${told}`).split("\n")[0]).toMatch(
+        /^Errors outside every test/,
+      );
   });
 
   it("any other failure is summed up as the log's last lines, cut to fit a status", () => {

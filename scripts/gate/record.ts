@@ -47,6 +47,22 @@
 //                                evidence, and what was fixed.  For a CI run
 //                                the gate didn't start, the gate's own green
 //                                run of the same workflow stands in for it
+//   unsteady/<n>/<ci key>        a red CI run that counts as passed, as each
+//                                test file that failed it then passed three
+//                                times in a row alone (race.ts): `where` names
+//                                the systems it covers, `run` the runs that
+//                                passed, the note what the test read too early
+//   read/<n>                     what reading that failure showed: `read` for
+//                                a fault of the test's, or one of Arroxy's that
+//                                can ship; `red` for one that can't
+//   race/<run>/files             the files that failed CI run `<run>`, each
+//                                with the system and setup it runs alone with
+//   race/<run>/broke             one of them failed once more alone, so that
+//                                red stands until a fix to the test or the
+//                                gate lands
+//   race/<run>/unjudged          three runs alone of one of them ended with
+//                                no verdict and none failed, so what stopped
+//                                them is a cause of its own
 //   gate/<commit>                a newer gate went on with the candidate
 //                                (gate.ts, `goOn`); the rows below it
 //                                are its own
@@ -59,8 +75,8 @@
 // `ended` with its verdict after; one that never ends (the runner crashed
 // or was stopped) is red, unless its runner still runs.  A row `skipped`
 // is red in its step.  A key takes each phase once, so nothing is rerun to
-// green, unless a `repeat/` row sets its red result aside: then its rows
-// stay in the note and no longer count.  Rows after the first red or
+// green, unless a `repeat/` or `unsteady/` row sets its red result aside: then
+// its rows stay in the note and no longer count.  Rows after the first red or
 // skipped one that counts are information: they can't turn the candidate
 // green.
 
@@ -73,7 +89,7 @@ export type Phase = "started" | "ended" | "final";
 
 /**
  * A row's verdict: `green` or `red`; `passed_over` for a run that
- * gives no verdict (`judge.ts`, `github.ts`), and for a `repeat/` row; `read` for Stryker's report,
+ * gives no verdict (`judge.ts`, `github.ts`), and for a `repeat/`, `unsteady/` or `race/` row; `read` for Stryker's report,
  * never gated; `none_older` where nothing older exists to test;
  * `known_issue` for a real-site failure the maintainer ships with;
  * `not_provable` for what a dry run can't test and release day does (the
@@ -146,7 +162,7 @@ export interface Header {
 
 export interface Record {
   readonly header: Header;
-  /** The rows that count: every one but those a later `repeat/` row set aside. */
+  /** The rows that count: every one but those a later `repeat/` or `unsteady/` row set aside. */
   readonly rows: ReadonlyArray<Row>;
   /** The rows set aside, each still in the note. */
   readonly setAside: ReadonlyArray<Row>;
@@ -318,7 +334,13 @@ export const parseRecord = (text: string): Record => {
     rows.push(row);
   }
   const counts = (r: Row, i: number) =>
-    !rows.slice(i + 1).some((x) => x.key.startsWith(REPEAT) && x.where.split(", ").includes(r.key));
+    !rows
+      .slice(i + 1)
+      .some(
+        (x) =>
+          (x.key.startsWith(REPEAT) && x.where.split(", ").includes(r.key)) ||
+          unsteadyOf(x)?.red === r.key,
+      );
   return {
     header,
     rows: rows.filter(counts),
@@ -339,8 +361,8 @@ export type Cause = (typeof CAUSES)[number];
 /**
  * The systems of `red`, the row of a CI run the gate didn't start, on which
  * no run it did start stands in for it.  One does when it is of the same
- * workflow, on the candidate's own commit, created no earlier, and green with
- * no job of it re-run: a run the gate starts runs every suite of its systems,
+ * workflow, on the candidate's own commit, created no earlier, and green, or
+ * counted as passed (`unsteadyOf`), with no job of it re-run: a run the gate starts runs every suite of its systems,
  * so none the red one ran is missing.  For a run on GitHub's machines that is
  * `check.yml` on our own.  A red screens run counts as both
  * systems whatever its row says, since a later run's verdicts hide its own.
@@ -348,12 +370,15 @@ export type Cause = (typeof CAUSES)[number];
 const uncovered = (record: Record, red: Row): ReadonlyArray<string> => {
   const said = red.key.slice(0, red.key.lastIndexOf("-") + 1);
   const workflow = said === `ci/${HOSTED_CHECK}-` ? "ci/check-" : said;
+  const asPassed = new Set(record.rows.map((r) => unsteadyOf(r)?.red));
   const covered = new Set(
-    record.rows
+    [
+      ...record.rows.filter((r) => r.verdict === "green"),
+      ...record.setAside.filter((r) => asPassed.has(r.key)),
+    ]
       .filter(
         (r) =>
           r.key.startsWith(workflow) &&
-          r.verdict === "green" &&
           r.start >= red.start &&
           record.rows.some(
             (d) =>
@@ -399,8 +424,11 @@ export const setAside = (
   if (of(key).length === 0) return { refused: `${key} has no row that counts` };
   if (ended !== undefined && ended.verdict !== "red")
     return { refused: `${key} is ${ended.verdict}, and only a red result is set aside` };
-  if (/^(dispatch|repeat|gate|publish)\/|\/call$/.test(key))
+  if (/^(dispatch|repeat|gate|publish|unsteady|race|read)\/|\/call$/.test(key))
     return { refused: `${key} isn't a check` };
+  const race = (what: "files" | "unjudged") => of(raceKey(ended?.run ?? "", what)).length > 0;
+  if (cause !== "test" && cause !== "gate" && race("files") && !race("unjudged"))
+    return { refused: "its failed files run alone (repeat --cause race), and only that says why" };
   const file = /^(?:2|8|uninstall)\/(.*)$/.exec(key)?.[1];
   const label = /^build\/(.*)$/.exec(key)?.[1];
   // The run a CI row judged, or the one a build came from.
@@ -445,6 +473,84 @@ export const setAside = (
     },
   };
 };
+
+const UNSTEADY = "unsteady/";
+
+/** What an `unsteady/` row says: its number and the red run it counts as passed; none for any other row. */
+export const unsteadyOf = (r: Row): { readonly n: number; readonly red: string } | undefined => {
+  const m = /^unsteady\/(\d+)\/(ci\/.*)$/.exec(r.key);
+  return m === null ? undefined : { n: Number(m[1]), red: m[2] ?? "" };
+};
+
+/** The key of CI run `run`'s row for the files it failed, or for how their runs alone ended without passing. */
+export const raceKey = (run: string, what: "files" | "broke" | "unjudged") => `race/${run}/${what}`;
+
+/** The red run whose failed files still run alone: one that still counts and is not yet `unsteady/`, `broke` or `unjudged`. */
+export const racing = (record: Record): string | undefined =>
+  record.rows
+    .map((r) => /^race\/(.*)\/files$/.exec(r.key)?.[1])
+    .find(
+      (run) =>
+        run !== undefined &&
+        record.rows.some((r) => r.key.startsWith("ci/") && r.key.endsWith(`-${run}`)) &&
+        !record.rows.some(
+          (r) =>
+            r.key === raceKey(run, "broke") ||
+            r.key === raceKey(run, "unjudged") ||
+            unsteadyOf(r)?.red.endsWith(`-${run}`),
+        ),
+    );
+
+/** The red run `key` as one whose failed files may run alone, or why not. */
+export const mayRace = (
+  record: Record,
+  key: string,
+): { readonly red: Row } | { readonly refused: string } => {
+  const red = record.rows.find((r) => r.key === key && r.phase === "ended");
+  if (red === undefined) return { refused: `${key} has no row that counts` };
+  if (red.verdict !== "red")
+    return { refused: `${key} is ${red.verdict}, and only a red result is set aside` };
+  if (!/^ci\/(check|screens)-\d+$/.test(key))
+    return {
+      refused: `${key} isn't a run of the tests on our own runners, where its failed files would run again`,
+    };
+  if (record.rows.some((r) => r.key === raceKey(red.run, "broke")))
+    return { refused: "a file of it failed once more alone, so it is a break" };
+  if (record.rows.some((r) => r.key === raceKey(red.run, "unjudged")))
+    return {
+      refused:
+        "its files' runs alone ended with no verdict: set it aside for what stopped them (--cause machine, network or github)",
+    };
+  const other = racing(record);
+  if (other !== undefined && other !== red.run)
+    return {
+      refused: `the failed files of run ${other} run alone now, and one report replaces the other's`,
+    };
+  return { red };
+};
+
+/** The row that counts red run `red` as passed, once the runs `passes` passed `files` alone. */
+export const unsteadyRow = (
+  record: Record,
+  red: Row,
+  passes: ReadonlyArray<string>,
+  files: ReadonlyArray<string>,
+  evidence: string,
+  now: string,
+): Row => ({
+  key: `${UNSTEADY}${[...record.rows, ...record.setAside].filter((r) => unsteadyOf(r) !== undefined).length + 1}/${red.key}`,
+  phase: "ended",
+  where: red.where,
+  run: passes.join(", "),
+  start: red.end,
+  end: now,
+  // One the gates before this row's read too: to them the red still counts.
+  verdict: "passed_over",
+  note: `${files.join(", ")} passed three times in a row, each alone: ${evidence.trim()}`,
+});
+
+/** The key of what reading unsteady failure `n` showed. */
+export const readKey = (n: number) => `read/${n}`;
 
 /** Step 5's key on a candidate whose commit holds no older release's database. */
 export const NONE_OLDER = "5/none-older";
@@ -679,10 +785,13 @@ const SUITES = ["check", HOSTED_CHECK];
 const ciRows = (record: Record, workflow: string): ReadonlyArray<Row> =>
   record.rows.filter((r) => r.key.startsWith(`ci/${workflow}-`));
 
-/** Whether a green run of one of `workflows` covers `what`: a system, or `screensOn` one. */
+/** Whether a green run of one of `workflows`, or one that counts as passed (`unsteadyOf`), covers `what`: a system, or `screensOn` one. */
 const covers = (record: Record, workflows: ReadonlyArray<string>, what: string): boolean =>
   workflows.some((w) =>
-    ciRows(record, w).some((r) => r.verdict === "green" && r.where.split(", ").includes(what)),
+    [
+      ...ciRows(record, w).filter((r) => r.verdict === "green"),
+      ...record.rows.filter((r) => unsteadyOf(r)?.red.startsWith(`ci/${w}-`)),
+    ].some((r) => r.where.split(", ").includes(what)),
   );
 
 /** The gate's dispatch of `screens.yml` with `system`, one of them or `both`. */
@@ -831,6 +940,11 @@ export const standing = (
     return { key: run.key, state: stateOf(`6/${label}/call`) };
   };
   const asked = (record.header.asks ?? []).map(item);
+  // An unsteady failure is read before the candidate closes.
+  const unread = record.rows.flatMap((r) => {
+    const of = unsteadyOf(r);
+    return of === undefined ? [] : [item(readKey(of.n))];
+  });
   const listed = [
     {
       step: "1",
@@ -846,6 +960,7 @@ export const standing = (
               ? "green"
               : "pending",
         })),
+        ...unread,
         ...[...SUITES, "screens"].flatMap((w) => [...redRuns(w), ...goingRuns(w)]),
         ...(landed ? [] : [{ key: "1/landing", state: "pending" as const }]),
       ],

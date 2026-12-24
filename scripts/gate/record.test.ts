@@ -15,6 +15,7 @@ import {
   standing,
   sweepRows,
   testedAt,
+  unsteadyRow,
 } from "./record.ts";
 
 // Rules from the release gate's steps (gate.ts) and its record (record.ts's
@@ -329,6 +330,17 @@ describe("setAside", () => {
       expect(textOf(all)).toMatch(/^\| ci\/screens-1 \| ended .*\| red \|/m);
       expect(verdictOf([...GREEN, foreign("linux")])).toBe("red");
       expect(textOf(all)).toMatch(/ci\/screens-1 failed .*the VM's log: disk full/);
+    });
+
+    it("is set aside too when the gate's own run counts as passed, its failed file having passed alone", () => {
+      const red = own("linux, windows", "red");
+      const rows = [
+        foreign("linux"),
+        dispatched,
+        red,
+        unsteadyRow(recordOf([]), red, ["3"], ["a.test.ts"], "it read too early", NOW),
+      ];
+      expect(aside(rows, "ci/screens-1").where).toBe("ci/screens-1");
     });
 
     it("is set aside whatever system its row names, since a later run's verdicts hide its own", () => {
