@@ -232,9 +232,9 @@ const preload = fileURLToPath(new URL("./preload.cjs", import.meta.url));
  * its place (which Wayland tells no app and lets none choose) and whether it
  * was maximised, which Electron keeps under `name` in the profile's `Local
  * State` and fits to the screens there now.  Electron doesn't keep that it was
- * maximised when it ends full screen or minimised.  1100 by 760 until it was
- * left once, or when what was kept can't be read.  `look`: how the system
- * draws it (buttons.ts).
+ * maximised when it ends full screen, nor minimised, which maximised.ts
+ * keeps.  1100 by 760 until it was left once, or when what was kept can't be
+ * read.  `look`: how the system draws it (buttons.ts).
  */
 export const rendererWindow = (icon: string, look: BrowserWindowConstructorOptions) => {
   const window = new BrowserWindow({

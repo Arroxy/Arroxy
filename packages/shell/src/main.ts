@@ -77,6 +77,7 @@ import type { AgentApp } from "@arroxy/client/bridge";
 import { hostApps } from "@arroxy/os/hostCommand";
 import { addTo, type AppsHost } from "./agentApps.ts";
 import { kept } from "./kept.ts";
+import { opensMaximised } from "./maximised.ts";
 import { systemTheme, type Theme } from "./theme.ts";
 import { knownTheme } from "@arroxy/client/themes";
 import type { ThemeId } from "@arroxy/contract/values";
@@ -245,6 +246,7 @@ const show = () => {
   if (window?.isDestroyed() === true) return;
   if (window === undefined) {
     window = rendererWindow(appIcon, buttons.options());
+    opensMaximised(window, path.join(app.getPath("userData"), "maximised"));
     buttons.over(window);
     windowMenus(window, app.isPackaged);
     devMenu?.scenarioWindow(window, dataFolder);
